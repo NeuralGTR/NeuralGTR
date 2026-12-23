@@ -33,6 +33,7 @@ use crate::skills::{SkillAsk, Skilled, Skills};
 use crate::slash::{Move, Slash};
 use crate::talk::Talk;
 use crate::terminal::{Act, Does, Terminals};
+use crate::visuals::Visual;
 use crate::words::Words;
 use crate::worktree::{Branch, Trees};
 
@@ -109,6 +110,8 @@ pub enum Tag {
     Pane(PaneAsk, String),
     /// The project's hooks or servers are asked about again before they run.
     Forgot(Fact),
+    /// A chart or a question of a reply, by its key.
+    Visual(String),
     /// A secret for the call of this id.
     Secret(String),
     /// The read-only link of a session, for the asking of this number.
@@ -203,6 +206,8 @@ pub enum Msg {
     ApprovePlan,
     Archive(Arc<str>, bool),
     Toggle(String),
+    /// What is done with a chart, a table or a question in a reply.
+    Visual(Visual),
     /// Typed in the masked box of the call that waits for a secret, and given to it.
     Secret(Typed),
     GiveSecret,
@@ -549,6 +554,8 @@ impl Desk {
         self.draw_all(&session, cx);
         let run = self.view.running.get(&session.id);
         self.talk = Rc::new(self.talk.next(&session, run.map(|r| &**r)));
+        let talk = self.talk.clone();
+        talk.blocks().for_each(|b| self.draw_visuals(b));
         self.panel_changed();
         // It is being looked at.
         if session.unread == Some(true) {
@@ -666,6 +673,17 @@ impl Desk {
 
     /// Answers the agent's open question with one of the answers it offered.
     fn choose(&mut self, text: String, cx: &mut Cx<Msg>) {
+        if self.chats.shown() {
+            let chat = Some(self.chats.here()).filter(|c| !c.is_empty());
+            let attachments = Vec::new();
+            let command = ngtr_chat::ChatCommand::Send {
+                chat,
+                text,
+                attachments,
+                place: None,
+            };
+            return with_chats(self, |chats, out| chats.act(chats::Act::Do(command), String::new(), out, cx));
+        }
         let open = self.session().and_then(|s| s.items.last());
         let asks = open.is_some_and(|i| matches!(&**i, Said::Tool(t) if t.name == "ask_user"));
         let Some(id) = self.open.clone().filter(|_| asks && !self.running()) else {
@@ -734,6 +752,7 @@ impl Desk {
             | Tag::Branch(..)
             | Tag::Link(_)
             | Tag::Secret(_)
+            | Tag::Visual(_)
             | Tag::Rule(_)
             | Tag::Automation(_)
             | Tag::AutomationWords(_)
@@ -921,11 +940,17 @@ fn endings(filters: Vec<ngtr_protocol::FileFilter>) -> Vec<String> {
 fn with_chats<T>(desk: &mut Desk, f: impl FnOnce(&mut Chats, &dyn Fn(Out)) -> T) -> T {
     let Desk { chats, link, .. } = desk;
     let link = link.as_deref();
-    f(chats, &|out| {
+    let before = chats.blocks.clone();
+    let given = f(chats, &|out| {
         if let Some(link) = link {
             link(out);
         }
-    })
+    });
+    let now = desk.chats.blocks.clone();
+    if !Rc::ptr_eq(&before, &now) {
+        now.values().for_each(|b| desk.draw_visuals(&b.2));
+    }
+    given
 }
 
 impl App for Desk {
@@ -1058,6 +1083,7 @@ impl App for Desk {
             Msg::Reply(Tag::Automation(sent), answer) => self.automation_answered(sent, answer, cx),
             Msg::Reply(Tag::Skill(ask, project), answer) => self.skill_answered(ask, &project, answer, cx),
             Msg::Reply(Tag::AutomationWords(ask), Ok(words)) => self.automation_words(ask, words),
+            Msg::Reply(Tag::Visual(key), answer) => self.visual_drawn(key, answer),
             Msg::Reply(Tag::Secret(of), answer) => self.secret_given(&of, answer.map(|_| ())),
             Msg::Reply(Tag::Link(at), answer) => self.link_answered(at, answer),
             Msg::Reply(Tag::Rule(project), answer) => self.rules_changed(&project, answer),
@@ -1301,6 +1327,7 @@ impl App for Desk {
             Msg::Linking(what) => self.linking(what),
             Msg::Secret(typed) => self.secret_typed(typed),
             Msg::GiveSecret => self.give_secret(),
+            Msg::Visual(what) => self.visual(what),
             Msg::Pane(what) => self.pane(what),
             Msg::Branch(act) => self.branch(act),
             Msg::Auto(what) => self.auto(what, cx),

@@ -350,8 +350,20 @@ It is drawn as the web app draws it, from the same words and sizes (`rows.rs`, `
 - **Rewind** under a message puts back the files, the conversation or both. The message's words go into the field once the host has
   done it, and **Redo** above the field undoes it.
 
-Not there yet: the Canvas, Preview and chart buttons, a table's filter, formulas drawn as formulas, and previews of files
-and pages. Code colors are our own reading of the common languages, and can differ in detail.
+#### Visual answers
+
+[Charts, questions and tables](web.md#visual-answers) are drawn in Code and in the chats by the same code (`visuals.rs`, `markdown.rs`).
+Once a chart or a question is written to its end, the window asks the host to read it (`app:visual`,
+`desktop/src/app-host/visuals.ts`), once for each. The host gives a chart as shapes on a sheet of 640 by 300 with its numbers in
+words (`web/src/lib/visuals/chart-drawing.ts`), which the web app draws too, so a chart is the same in both. It turns into a table,
+and is copied and saved as CSV or saved as SVG. A table of more than 8 rows has a filter, and one with numbers is drawn by a column.
+A question's answers can be pressed in the last reply of a chat; in a session it is a record, as in the web app.
+
+Different from the web app: what the pointer is over is said in a tooltip without highlighting it, and points of a scatter chart and
+slices of a pie say nothing (their numbers are in the table).
+
+Not there yet: the Canvas and Preview buttons in Code, formulas drawn as formulas, Mermaid diagrams and SVG illustrations, quizzes and
+flashcards, pictures, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
 
 ### The message field
 

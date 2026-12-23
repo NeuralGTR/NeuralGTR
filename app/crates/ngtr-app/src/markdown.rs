@@ -10,6 +10,7 @@ use ngtr_text::table;
 
 use crate::desk::Msg;
 use crate::style::{self, Pic, hover, pic};
+use crate::visuals::{self, Column, Visual, Visuals};
 use crate::words::Words;
 
 /// Wide enough to read, not wider.
@@ -25,6 +26,8 @@ pub struct Reading {
     pub copied: Option<String>,
     /// The column a table is in the order of, and whether it goes up.
     pub sorted: HashMap<String, (usize, bool)>,
+    /// The charts and questions in them.
+    pub visuals: Visuals,
 }
 
 /// What a reply is drawn with.
@@ -40,6 +43,8 @@ pub struct Paper<'a> {
     pub bare: bool,
     /// There is a canvas that code can be opened in.
     pub canvas: bool,
+    /// A question in it can be answered: it is the last reply, and nothing is being written.
+    pub live: bool,
 }
 
 /// The room above and below a block. Of two that meet, the larger counts.
@@ -84,7 +89,10 @@ impl Paper<'_> {
                 .weight(600.0)
                 .line_height(1.35)
                 .role(Role::Heading),
-            Block::Code { text, language, .. } => self.code(text.trim_end_matches('\n'), language.as_deref().filter(|l| !l.is_empty())),
+            Block::Code { text, language, closed } => {
+                let (code, language) = (text.trim_end_matches('\n'), language.as_deref().filter(|l| !l.is_empty()));
+                self.visual(language, code, *closed).unwrap_or_else(|| self.code(code, language))
+            }
             // Formulas are shown as they are written until there is something here that draws them.
             Block::Math { tex, .. } | Block::Html(tex) => text(tex.clone()).mono().font_size(13.5).selectable(true),
             Block::Quote(inside) => row()
@@ -183,8 +191,16 @@ impl Paper<'_> {
     }
 
     /// The frame of code and tables: what it is at the left, what can be done with it at the right.
-    fn frame(&self, name: String, tools: impl IntoIterator<Item = El<Msg>>, inside: El<Msg>) -> El<Msg> {
+    pub(crate) fn frame(&self, name: String, title: Option<&str>, tools: impl IntoIterator<Item = El<Msg>>, inside: El<Msg>) -> El<Msg> {
         let t = self.t;
+        let title = title.map(|s| {
+            text(s.to_owned())
+                .font_size(12.0)
+                .line_height(4.0 / 3.0)
+                .weight(500.0)
+                .color(t.text)
+                .truncate()
+        });
         col()
             .align(Align::Stretch)
             // Inside its edge, which a filled cell would cover.
@@ -199,14 +215,20 @@ impl Paper<'_> {
                     .px(12.0)
                     .py(4.0)
                     .color(t.muted)
-                    .child(text(name).mono().font_size(12.0).line_height(4.0 / 3.0).truncate())
+                    .child(
+                        row()
+                            .gap(8.0)
+                            .min_w(0.0)
+                            .child(text(name).mono().font_size(12.0).line_height(4.0 / 3.0).truncate())
+                            .maybe(title),
+                    )
                     .child(row().fixed().gap(4.0).children(tools)),
             )
             .child(ui::divider(t))
             .child(inside)
     }
 
-    fn tool(&self, what: Option<Pic>, words: Option<String>, name: String, press: Msg) -> El<Msg> {
+    pub(crate) fn tool(&self, what: Option<Pic>, words: Option<String>, name: String, press: Msg) -> El<Msg> {
         let t = self.t;
         row()
             .center()
@@ -225,7 +247,7 @@ impl Paper<'_> {
             .maybe(words.map(|s| text(s).font_size(12.0).line_height(4.0 / 3.0)))
     }
 
-    fn copy(&self, all: String, named: bool) -> El<Msg> {
+    pub(crate) fn copy(&self, all: String, named: bool) -> El<Msg> {
         let done = self.how.copied.as_ref() == Some(&all);
         let name = self.w.t(if done { "ui.copyButton.copied" } else { "chat.dataTable.copy" });
         let what = if done { Pic::Check } else { Pic::Copy };
@@ -251,7 +273,7 @@ impl Paper<'_> {
                 put,
             )
         });
-        self.frame(name, canvas.into_iter().chain([self.copy(code.to_owned(), true)]), words)
+        self.frame(name, None, canvas.into_iter().chain([self.copy(code.to_owned(), true)]), words)
             .fill(style::code(t))
     }
 
@@ -263,7 +285,12 @@ impl Paper<'_> {
         let numeric: Vec<bool> = (0..names.len()).map(|i| table::is_numeric(&data, i)).collect();
         let key = format!("{}-{}", self.id, names.join("|"));
         let sorted = self.how.sorted.get(&key).copied();
-        let order = sorted.map_or_else(|| (0..rows.len()).collect(), |(at, up)| table::order(&data, at, up));
+        let mut order = sorted.map_or_else(|| (0..rows.len()).collect(), |(at, up)| table::order(&data, at, up));
+        let filter = self.how.visuals.filters.get(&key).map_or("", String::as_str);
+        let wanted = filter.trim().to_lowercase();
+        if !wanted.is_empty() {
+            order.retain(|&r| data[r].iter().any(|c| c.to_lowercase().contains(&wanted)));
+        }
 
         let wide = |i: usize| {
             let cell = |r: &Vec<String>| r.get(i).map_or(0, |c| c.chars().count());
@@ -320,10 +347,13 @@ impl Paper<'_> {
         let shown: Vec<Vec<String>> = std::iter::once(names.clone())
             .chain(order.iter().map(|&i| data[i].clone()))
             .collect();
-        let count = rows.len().into();
         let name = w.say(
             "chat.dataTable.table",
-            &[("filtered", "false".into()), ("shown", count), ("rows", rows.len().into())],
+            &[
+                ("filtered", if filter.is_empty() { "false" } else { "true" }.into()),
+                ("shown", order.len().into()),
+                ("rows", rows.len().into()),
+            ],
         );
         let csv = self.tool(
             None,
@@ -331,7 +361,67 @@ impl Paper<'_> {
             w.t("chat.dataTable.downloadCsv"),
             Msg::Save("table.csv".to_owned(), table::csv(&shown)),
         );
-        self.frame(name, [self.copy(table::tsv(&shown), false), csv], inside)
+        let say = |k: &str| w.t(&format!("chat.dataTable.{k}"));
+        let can = visuals::columns(names.len(), &data);
+        let now = self.how.visuals.columns.get(&key).copied().filter(|c| can.contains(c));
+        let to = |at: usize| {
+            let what = Column {
+                at,
+                head: names.clone(),
+                rows: data.clone(),
+            };
+            Visual::Column(key.clone(), Some(what))
+        };
+        let chart = can.first().map(|&first| {
+            let next = if now.is_some() {
+                Visual::Column(key.clone(), None)
+            } else {
+                to(first)
+            };
+            self.turned(say("chart"), now.is_some(), next).tooltip(say("chartANumericColumn"))
+        });
+        let find = (rows.len() > 8).then(|| {
+            let of = key.clone();
+            let field = input(filter)
+                .key("filter-rows")
+                .label(say("filterRows"))
+                .placeholder(say("filterRows"))
+                .font_size(14.0)
+                .line_height(10.0 / 7.0)
+                .grow()
+                .on_input(move |s| Msg::Visual(Visual::Filter(of.clone(), s)));
+            col()
+                .align(Align::Stretch)
+                .child(row().px(12.0).py(6.0).child(field))
+                .child(ui::divider(t))
+        });
+        let inside = now.map_or(inside, |at| {
+            let tabs = (can.len() > 1).then(|| {
+                let tab = |&c: &usize| {
+                    let name = if names[c].is_empty() {
+                        w.say("chat.dataTable.column", &[("value", (c + 1).into())])
+                    } else {
+                        names[c].clone()
+                    };
+                    self.turned(name, c == at, to(c)).role(Role::Tab)
+                };
+                let line = row()
+                    .wrap()
+                    .gap(4.0)
+                    .px(12.0)
+                    .py(6.0)
+                    .color(t.muted)
+                    .role(Role::TabList)
+                    .label(say("columnToChart"));
+                col()
+                    .align(Align::Stretch)
+                    .child(line.children(can.iter().map(tab)))
+                    .child(ui::divider(t))
+            });
+            col().align(Align::Stretch).maybe(tabs).child(self.column_chart(&key, at))
+        });
+        let tools = chart.into_iter().chain([self.copy(table::tsv(&shown), false), csv]);
+        self.frame(name, None, tools, col().align(Align::Stretch).maybe(find).child(inside))
     }
 }
 

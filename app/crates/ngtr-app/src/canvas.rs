@@ -318,6 +318,7 @@ impl Look<'_> {
                 size: SIZE,
                 bare: false,
                 canvas: true,
+                live: false,
             };
             col()
                 .key("canvas-page")

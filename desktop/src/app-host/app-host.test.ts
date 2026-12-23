@@ -292,6 +292,17 @@ describe("calls", () => {
     expect((await call("app:automations", { list: [], draft: { kind: "cron", expression: "nonsense", timeZone: "UTC" } })).value).toMatchObject({ draft: { error: text } });
   });
 
+  it("reads a reply's charts and questions with the web app's code", async () => {
+    const chart = await call("app:visual", { kind: "chart", source: '{"type":"line","x":["a","b"],"series":[{"name":"n","data":[1,2]}]}' });
+    expect(chart.value).toMatchObject({ kind: "chart", chart: { label: "line", table: { rows: [["a", "1"], ["b", "2"]] } } });
+    expect((await call("app:visual", { kind: "chart", source: "{" })).value).toEqual({ kind: "wrong", error: expect.any(String) as string });
+    const table = { kind: "table", head: ["Day", "Sold"], rows: [["Mon", "9"], ["Tue", "100"]] };
+    expect((await call("app:visual", { ...table, column: 1 })).value).toMatchObject({ kind: "chart", chart: { title: "Sold" } });
+    expect(await call("app:visual", { ...table, column: 0 })).toMatchObject({ ok: false });
+    expect((await call("app:visual", { kind: "choices", source: '{"question":"Which?","options":["A","B"]}' })).value).toMatchObject({ kind: "choices", choices: { options: [{ label: "A" }, { label: "B" }] } });
+    expect(await call("app:visual", { kind: "chart", source: "x".repeat(300_000) })).toMatchObject({ ok: false });
+  });
+
   it("answers what isn't a message when it has an id, and ignores the rest", async () => {
     expect(await send({ t: "nonsense" })).toMatchObject({ ok: false, error: "Not a protocol message." });
     link.receive("not json");

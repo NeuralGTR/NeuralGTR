@@ -35,6 +35,8 @@ pub struct Stage {
     to: Arc<Mutex<Option<Proxy<Msg>>>>,
     /// Also answers for a session's read-only link, as the account's service would.
     pub links: Arc<AtomicBool>,
+    /// What it answers when it is asked to read a chart or a question, as in `fixtures/visuals.json`.
+    pub visuals: Arc<Mutex<Vec<Value>>>,
 }
 
 impl Stage {
@@ -68,7 +70,7 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
             let update = crate::chats_sample::update(json!({}));
             to.send(Msg::Notice(crate::about_settings::UPDATES.to_owned(), update));
         }
-        let (asked, links) = (mine.asked, mine.links);
+        let (asked, links, visuals) = (mine.asked, mine.links, mine.visuals);
         Box::new(move |out: Out| {
             let reply = match &out {
                 Out::Call(Tag::Chat(Asked::State), ..) => chats.clone().map(|c| (Tag::Chat(Asked::State), c)),
@@ -177,6 +179,10 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                 )),
                 Out::Call(Tag::AutomationWords(ask), _, arg) => {
                     Some((Tag::AutomationWords(*ask), automation_words(arg.as_ref().unwrap_or(&Value::Null))))
+                }
+                Out::Call(tag @ Tag::Visual(_), _, Some(ask)) => {
+                    let known = visuals.lock().expect("no test panics while it holds this");
+                    known.iter().find(|v| v["ask"] == *ask).map(|v| (tag.clone(), v["value"].clone()))
                 }
                 Out::Call(Tag::Skill(ask, p), _, arg) => {
                     skills(ask, arg.as_ref().unwrap_or(&Value::Null)).map(|v| (Tag::Skill(ask.clone(), p.clone()), v))

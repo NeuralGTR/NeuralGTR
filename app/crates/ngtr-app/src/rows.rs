@@ -314,6 +314,7 @@ impl Look<'_> {
             size,
             bare: false,
             canvas: false,
+            live: false,
         }
     }
 

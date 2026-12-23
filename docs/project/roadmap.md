@@ -1155,7 +1155,7 @@ fix, until the last stage. In order:
 - [x] **The Inspector's overview, files and changes in the Code window** (2026-12-22): status, permissions, project, figures,
       checkpoints, the project's files, diffs, committing and undoing
       ([desktop-core.md](../product/desktop-core.md#the-inspector))
-- [ ] **The rest of the Code window:** the transcript's previews and formulas, the Inspector's Browser tab, previews of Office files, commits, settings
+- [ ] **The rest of the Code window:** the transcript's previews, formulas, diagrams and quizzes, the Inspector's Browser tab, previews of Office files, commits, settings
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
   - [x] **What's behind chats, settings and the account** (2026-12-22): the web app's own code runs in a thread for the app's
         host, with typed messages for the window ([desktop-core.md](../product/desktop-core.md#chats-settings-and-accounts))

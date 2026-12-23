@@ -17,6 +17,7 @@ import { rulesIn } from "./rules.js";
 import { openSessionFile, saveSession } from "./session-files.js";
 import type { codeSettingsIn } from "./settings.js";
 import { skillOf, skillsOf } from "./skills.js";
+import { visualOf } from "./visuals.js";
 import { commandAction, commandsOf } from "./slash.js";
 
 /** Commands, the view and the settings have their own way in. */
@@ -65,6 +66,8 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     "app:skill": skillOf,
     /** Automations' schedules and times in words, and what a schedule being made means. */
     "app:automations": (a) => automationWords(a),
+    /** A chart or a question in a reply, read by the web app's own code and ready to draw. */
+    "app:visual": visualOf,
     /** The models, which a page asks its own server for. */
     "code:models": async () => withDescribers((await invoke("code:models", {})) as ModelInfo[]),
     "code:settings": () => settings.get(),

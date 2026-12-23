@@ -65,6 +65,7 @@ mod tabs;
 mod talk;
 mod terminal;
 mod view;
+mod visuals;
 mod voice_settings;
 pub mod words;
 mod worktree;

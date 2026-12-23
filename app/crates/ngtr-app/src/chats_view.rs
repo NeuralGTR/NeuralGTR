@@ -2559,6 +2559,7 @@ where
                 size: SIZE,
                 bare: false,
                 canvas: true,
+                live: last && !self.busy,
             };
             Some(paper.blocks(&said))
         } else if writing && m.reasoning.is_none() {

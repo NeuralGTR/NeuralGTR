@@ -1,0 +1,2166 @@
+[
+ {
+  "ask": {
+   "kind": "chart",
+   "source": "{\"type\":\"bar\",\"title\":\"Revenue\",\"x\":[\"2023\",\"2024\",\"2025\"],\"series\":[{\"name\":\"EU\",\"data\":[4.1,5.3,6.2]},{\"name\":\"US\",\"data\":[3.2,4.9,7.7]}],\"unit\":\"$B\",\"yLabel\":\"Billions\"}"
+  },
+  "value": {
+   "kind": "chart",
+   "chart": {
+    "label": "bar",
+    "title": "Revenue",
+    "says": "Revenue",
+    "across": true,
+    "file": "revenue",
+    "csv": ",EU,US\n2023,4.1,3.2\n2024,5.3,4.9\n2025,6.2,7.7",
+    "table": {
+     "head": [
+      "",
+      "EU",
+      "US"
+     ],
+     "rows": [
+      [
+       "2023",
+       "4.1 $B",
+       "3.2 $B"
+      ],
+      [
+       "2024",
+       "5.3 $B",
+       "4.9 $B"
+      ],
+      [
+       "2025",
+       "6.2 $B",
+       "7.7 $B"
+      ]
+     ]
+    },
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 300\" font-family=\"system-ui, sans-serif\"><path d=\"M64,270L620,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"274\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">0 $B</text><path d=\"M64,206L620,206\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"210\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">2 $B</text><path d=\"M64,142L620,142\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"146\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">4 $B</text><path d=\"M64,78L620,78\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"82\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">6 $B</text><path d=\"M64,14L620,14\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"18\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">8 $B</text><path d=\"M64,270L620,270\" fill=\"none\" stroke=\"var(--muted)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\" opacity=\"0.6\"/><text x=\"156.66666666666669\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">2023</text><text x=\"342\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">2024</text><text x=\"527.3333333333334\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">2025</text><text transform=\"translate(12 142) rotate(-90)\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Billions</text><path d=\"M108.66666666666669,270V142.8Q108.66666666666669,138.8 112.66666666666669,138.8H151.66666666666669Q155.66666666666669,138.8 155.66666666666669,142.8V270Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M157.66666666666669,270V171.6Q157.66666666666669,167.6 161.66666666666669,167.6H200.66666666666669Q204.66666666666669,167.6 204.66666666666669,171.6V270Z\" fill=\"var(--series-1)\" opacity=\"1\"/><path d=\"M294,270V104.4Q294,100.4 298,100.4H337Q341,100.4 341,104.4V270Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M343,270V117.19999999999999Q343,113.19999999999999 347,113.19999999999999H386Q390,113.19999999999999 390,117.19999999999999V270Z\" fill=\"var(--series-1)\" opacity=\"1\"/><path d=\"M479.33333333333337,270V75.6Q479.33333333333337,71.6 483.33333333333337,71.6H522.3333333333334Q526.3333333333334,71.6 526.3333333333334,75.6V270Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M528.3333333333334,270V27.599999999999994Q528.3333333333334,23.599999999999994 532.3333333333334,23.599999999999994H571.3333333333334Q575.3333333333334,23.599999999999994 575.3333333333334,27.599999999999994V270Z\" fill=\"var(--series-1)\" opacity=\"1\"/></svg>",
+    "legend": [
+     {
+      "name": "EU",
+      "ink": 0
+     },
+     {
+      "name": "US",
+      "ink": 1
+     }
+    ],
+    "shapes": [
+     {
+      "kind": "path",
+      "d": "M64,270L620,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 274,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "0 $B"
+     },
+     {
+      "kind": "path",
+      "d": "M64,206L620,206",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 210,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "2 $B"
+     },
+     {
+      "kind": "path",
+      "d": "M64,142L620,142",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 146,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "4 $B"
+     },
+     {
+      "kind": "path",
+      "d": "M64,78L620,78",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 82,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "6 $B"
+     },
+     {
+      "kind": "path",
+      "d": "M64,14L620,14",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 18,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "8 $B"
+     },
+     {
+      "kind": "path",
+      "d": "M64,270L620,270",
+      "stroke": "muted",
+      "width": 1,
+      "opacity": 0.6
+     },
+     {
+      "kind": "words",
+      "x": 156.66666666666669,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "2023",
+      "whole": "2023"
+     },
+     {
+      "kind": "words",
+      "x": 342,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "2024",
+      "whole": "2024"
+     },
+     {
+      "kind": "words",
+      "x": 527.3333333333334,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "2025",
+      "whole": "2025"
+     },
+     {
+      "kind": "words",
+      "x": 12,
+      "y": 142,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Billions",
+      "turned": true
+     },
+     {
+      "kind": "path",
+      "d": "M108.66666666666669,270V142.8Q108.66666666666669,138.8 112.66666666666669,138.8H151.66666666666669Q155.66666666666669,138.8 155.66666666666669,142.8V270Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M157.66666666666669,270V171.6Q157.66666666666669,167.6 161.66666666666669,167.6H200.66666666666669Q204.66666666666669,167.6 204.66666666666669,171.6V270Z",
+      "fill": 1,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M294,270V104.4Q294,100.4 298,100.4H337Q341,100.4 341,104.4V270Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M343,270V117.19999999999999Q343,113.19999999999999 347,113.19999999999999H386Q390,113.19999999999999 390,117.19999999999999V270Z",
+      "fill": 1,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M479.33333333333337,270V75.6Q479.33333333333337,71.6 483.33333333333337,71.6H522.3333333333334Q526.3333333333334,71.6 526.3333333333334,75.6V270Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M528.3333333333334,270V27.599999999999994Q528.3333333333334,23.599999999999994 532.3333333333334,23.599999999999994H571.3333333333334Q575.3333333333334,23.599999999999994 575.3333333333334,27.599999999999994V270Z",
+      "fill": 1,
+      "opacity": 1
+     }
+    ],
+    "areas": [
+     {
+      "d": "M64.00000000000001,14h185.33333333333334v256h-185.33333333333334Z",
+      "box": {
+       "x": 64.00000000000001,
+       "y": 14,
+       "width": 185.33333333333334,
+       "height": 256
+      },
+      "at": 0,
+      "tip": {
+       "x": 156.66666666666669,
+       "y": 204.4,
+       "title": "2023",
+       "rows": [
+        {
+         "name": "EU",
+         "value": "4.1 $B",
+         "ink": 0
+        },
+        {
+         "name": "US",
+         "value": "3.2 $B",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M249.33333333333331,14h185.33333333333334v256h-185.33333333333334Z",
+      "box": {
+       "x": 249.33333333333331,
+       "y": 14,
+       "width": 185.33333333333334,
+       "height": 256
+      },
+      "at": 1,
+      "tip": {
+       "x": 342,
+       "y": 185.2,
+       "title": "2024",
+       "rows": [
+        {
+         "name": "EU",
+         "value": "5.3 $B",
+         "ink": 0
+        },
+        {
+         "name": "US",
+         "value": "4.9 $B",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M434.6666666666667,14h185.33333333333334v256h-185.33333333333334Z",
+      "box": {
+       "x": 434.6666666666667,
+       "y": 14,
+       "width": 185.33333333333334,
+       "height": 256
+      },
+      "at": 2,
+      "tip": {
+       "x": 527.3333333333334,
+       "y": 146.8,
+       "title": "2025",
+       "rows": [
+        {
+         "name": "EU",
+         "value": "6.2 $B",
+         "ink": 0
+        },
+        {
+         "name": "US",
+         "value": "7.7 $B",
+         "ink": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "ask": {
+   "kind": "chart",
+   "source": "{\"type\":\"area\",\"x\":[\"Mon\",\"Tue\",\"Wed\",\"Thu\",\"Fri\"],\"series\":[{\"name\":\"Visits\",\"data\":[120,340,null,410,520]},{\"name\":\"Sign-ups\",\"data\":[20,40,35,80,95]}]}"
+  },
+  "value": {
+   "kind": "chart",
+   "chart": {
+    "label": "area",
+    "title": null,
+    "says": "area chart",
+    "across": true,
+    "file": "chart",
+    "csv": ",Visits,Sign-ups\nMon,120,20\nTue,340,40\nWed,,35\nThu,410,80\nFri,520,95",
+    "table": {
+     "head": [
+      "",
+      "Visits",
+      "Sign-ups"
+     ],
+     "rows": [
+      [
+       "Mon",
+       "120",
+       "20"
+      ],
+      [
+       "Tue",
+       "340",
+       "40"
+      ],
+      [
+       "Wed",
+       "",
+       "35"
+      ],
+      [
+       "Thu",
+       "410",
+       "80"
+      ],
+      [
+       "Fri",
+       "520",
+       "95"
+      ]
+     ]
+    },
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 300\" font-family=\"system-ui, sans-serif\"><path d=\"M50,270L620,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"42\" y=\"274\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">0</text><path d=\"M50,184.66666666666669L620,184.66666666666669\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"42\" y=\"188.66666666666669\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">200</text><path d=\"M50,99.33333333333334L620,99.33333333333334\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"42\" y=\"103.33333333333334\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">400</text><path d=\"M50,14L620,14\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"42\" y=\"18\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">600</text><path d=\"M50,270L620,270\" fill=\"none\" stroke=\"var(--muted)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\" opacity=\"0.6\"/><text x=\"50\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Mon</text><text x=\"192.5\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Tue</text><text x=\"335\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Wed</text><text x=\"477.5\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Thu</text><text x=\"620\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Fri</text><path d=\"M50,261.46666666666664L192.5,252.93333333333334L335,255.06666666666666L477.5,235.86666666666667L620,229.46666666666667L620,270L477.5,270L335,270L192.5,270L50,270Z\" fill=\"var(--series-1)\" opacity=\"0.18\"/><path d=\"M50,218.8L192.5,124.93333333333334L477.5,95.06666666666666L620,48.133333333333326L620,270L477.5,270L192.5,270L50,270Z\" fill=\"var(--series-0)\" opacity=\"0.18\"/><path d=\"M50,218.8L192.5,124.93333333333334M477.5,95.06666666666666L620,48.133333333333326\" fill=\"none\" stroke=\"var(--series-0)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M47,218.8a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z\" fill=\"var(--series-0)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M189.5,124.93333333333334a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z\" fill=\"var(--series-0)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M474.5,95.06666666666666a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z\" fill=\"var(--series-0)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M617,48.133333333333326a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z\" fill=\"var(--series-0)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M50,261.46666666666664L192.5,252.93333333333334L335,255.06666666666666L477.5,235.86666666666667L620,229.46666666666667\" fill=\"none\" stroke=\"var(--series-1)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M47,261.46666666666664a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z\" fill=\"var(--series-1)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M189.5,252.93333333333334a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z\" fill=\"var(--series-1)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M332,255.06666666666666a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z\" fill=\"var(--series-1)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M474.5,235.86666666666667a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z\" fill=\"var(--series-1)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M617,229.46666666666667a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z\" fill=\"var(--series-1)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg>",
+    "legend": [
+     {
+      "name": "Visits",
+      "ink": 0
+     },
+     {
+      "name": "Sign-ups",
+      "ink": 1
+     }
+    ],
+    "shapes": [
+     {
+      "kind": "path",
+      "d": "M50,270L620,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 42,
+      "y": 274,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "0"
+     },
+     {
+      "kind": "path",
+      "d": "M50,184.66666666666669L620,184.66666666666669",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 42,
+      "y": 188.66666666666669,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "200"
+     },
+     {
+      "kind": "path",
+      "d": "M50,99.33333333333334L620,99.33333333333334",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 42,
+      "y": 103.33333333333334,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "400"
+     },
+     {
+      "kind": "path",
+      "d": "M50,14L620,14",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 42,
+      "y": 18,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "600"
+     },
+     {
+      "kind": "path",
+      "d": "M50,270L620,270",
+      "stroke": "muted",
+      "width": 1,
+      "opacity": 0.6
+     },
+     {
+      "kind": "words",
+      "x": 50,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Mon",
+      "whole": "Mon"
+     },
+     {
+      "kind": "words",
+      "x": 192.5,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Tue",
+      "whole": "Tue"
+     },
+     {
+      "kind": "words",
+      "x": 335,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Wed",
+      "whole": "Wed"
+     },
+     {
+      "kind": "words",
+      "x": 477.5,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Thu",
+      "whole": "Thu"
+     },
+     {
+      "kind": "words",
+      "x": 620,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Fri",
+      "whole": "Fri"
+     },
+     {
+      "kind": "path",
+      "d": "M50,261.46666666666664L192.5,252.93333333333334L335,255.06666666666666L477.5,235.86666666666667L620,229.46666666666667L620,270L477.5,270L335,270L192.5,270L50,270Z",
+      "fill": 1,
+      "opacity": 0.18
+     },
+     {
+      "kind": "path",
+      "d": "M50,218.8L192.5,124.93333333333334L477.5,95.06666666666666L620,48.133333333333326L620,270L477.5,270L192.5,270L50,270Z",
+      "fill": 0,
+      "opacity": 0.18
+     },
+     {
+      "kind": "path",
+      "d": "M50,218.8L192.5,124.93333333333334M477.5,95.06666666666666L620,48.133333333333326",
+      "stroke": 0,
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M47,218.8a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z",
+      "fill": 0,
+      "stroke": "background",
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M189.5,124.93333333333334a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z",
+      "fill": 0,
+      "stroke": "background",
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M474.5,95.06666666666666a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z",
+      "fill": 0,
+      "stroke": "background",
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M617,48.133333333333326a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z",
+      "fill": 0,
+      "stroke": "background",
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M50,261.46666666666664L192.5,252.93333333333334L335,255.06666666666666L477.5,235.86666666666667L620,229.46666666666667",
+      "stroke": 1,
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M47,261.46666666666664a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z",
+      "fill": 1,
+      "stroke": "background",
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M189.5,252.93333333333334a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z",
+      "fill": 1,
+      "stroke": "background",
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M332,255.06666666666666a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z",
+      "fill": 1,
+      "stroke": "background",
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M474.5,235.86666666666667a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z",
+      "fill": 1,
+      "stroke": "background",
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M617,229.46666666666667a3,3 0 1,0 6,0a3,3 0 1,0 -6,0Z",
+      "fill": 1,
+      "stroke": "background",
+      "width": 2
+     }
+    ],
+    "areas": [
+     {
+      "d": "M-21.25,14h142.5v256h-142.5Z",
+      "box": {
+       "x": -21.25,
+       "y": 14,
+       "width": 142.5,
+       "height": 256
+      },
+      "at": 0,
+      "tip": {
+       "x": 50,
+       "y": 244.4,
+       "title": "Mon",
+       "rows": [
+        {
+         "name": "Visits",
+         "value": "120",
+         "ink": 0
+        },
+        {
+         "name": "Sign-ups",
+         "value": "20",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M121.25,14h142.5v256h-142.5Z",
+      "box": {
+       "x": 121.25,
+       "y": 14,
+       "width": 142.5,
+       "height": 256
+      },
+      "at": 1,
+      "tip": {
+       "x": 192.5,
+       "y": 197.46666666666667,
+       "title": "Tue",
+       "rows": [
+        {
+         "name": "Visits",
+         "value": "340",
+         "ink": 0
+        },
+        {
+         "name": "Sign-ups",
+         "value": "40",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M263.75,14h142.5v256h-142.5Z",
+      "box": {
+       "x": 263.75,
+       "y": 14,
+       "width": 142.5,
+       "height": 256
+      },
+      "at": 2,
+      "tip": {
+       "x": 335,
+       "y": 262.5333333333333,
+       "title": "Wed",
+       "rows": [
+        {
+         "name": "Sign-ups",
+         "value": "35",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M406.25,14h142.5v256h-142.5Z",
+      "box": {
+       "x": 406.25,
+       "y": 14,
+       "width": 142.5,
+       "height": 256
+      },
+      "at": 3,
+      "tip": {
+       "x": 477.5,
+       "y": 182.53333333333333,
+       "title": "Thu",
+       "rows": [
+        {
+         "name": "Visits",
+         "value": "410",
+         "ink": 0
+        },
+        {
+         "name": "Sign-ups",
+         "value": "80",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M548.75,14h142.5v256h-142.5Z",
+      "box": {
+       "x": 548.75,
+       "y": 14,
+       "width": 142.5,
+       "height": 256
+      },
+      "at": 4,
+      "tip": {
+       "x": 620,
+       "y": 159.06666666666666,
+       "title": "Fri",
+       "rows": [
+        {
+         "name": "Visits",
+         "value": "520",
+         "ink": 0
+        },
+        {
+         "name": "Sign-ups",
+         "value": "95",
+         "ink": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "ask": {
+   "kind": "chart",
+   "source": "{\"type\":\"donut\",\"title\":\"Share\",\"x\":[\"Mac\",\"Windows\",\"Linux\"],\"series\":[{\"name\":\"Installs\",\"data\":[45,38,17]}]}"
+  },
+  "value": {
+   "kind": "chart",
+   "chart": {
+    "label": "donut",
+    "title": "Share",
+    "says": "Share",
+    "across": true,
+    "file": "share",
+    "csv": ",Installs\nMac,45\nWindows,38\nLinux,17",
+    "table": {
+     "head": [
+      "",
+      "Installs"
+     ],
+     "rows": [
+      [
+       "Mac",
+       "45"
+      ],
+      [
+       "Windows",
+       "38"
+      ],
+      [
+       "Linux",
+       "17"
+      ]
+     ]
+    },
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 300\" font-family=\"system-ui, sans-serif\"><path d=\"M320,16A134,134 0 0 1 361.40827724624296,277.4415731835506L344.0168008028209,223.91611244645935A77.72,77.72 0 0 0 320,72.28Z\" fill=\"var(--series-0)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M361.40827724624296,277.4415731835506A134,134 0 0 1 202.57490487412227,85.44500767037019L251.8934448269909,112.5581044488147A77.72,77.72 0 0 0 344.0168008028209,223.91611244645935Z\" fill=\"var(--series-1)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M202.57490487412227,85.44500767037019A134,134 0 0 1 320,16L320,72.28A77.72,77.72 0 0 0 251.8934448269909,112.5581044488147Z\" fill=\"var(--series-2)\" stroke=\"var(--background)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"320\" y=\"148\" text-anchor=\"middle\" font-size=\"20\" font-weight=\"600\" fill=\"var(--foreground)\">100</text><text x=\"320\" y=\"166\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Installs</text></svg>",
+    "legend": [
+     {
+      "name": "Mac",
+      "ink": 0,
+      "extra": "45%"
+     },
+     {
+      "name": "Windows",
+      "ink": 1,
+      "extra": "38%"
+     },
+     {
+      "name": "Linux",
+      "ink": 2,
+      "extra": "17%"
+     }
+    ],
+    "shapes": [
+     {
+      "kind": "path",
+      "d": "M320,16A134,134 0 0 1 361.40827724624296,277.4415731835506L344.0168008028209,223.91611244645935A77.72,77.72 0 0 0 320,72.28Z",
+      "fill": 0,
+      "stroke": "background",
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M361.40827724624296,277.4415731835506A134,134 0 0 1 202.57490487412227,85.44500767037019L251.8934448269909,112.5581044488147A77.72,77.72 0 0 0 344.0168008028209,223.91611244645935Z",
+      "fill": 1,
+      "stroke": "background",
+      "width": 2
+     },
+     {
+      "kind": "path",
+      "d": "M202.57490487412227,85.44500767037019A134,134 0 0 1 320,16L320,72.28A77.72,77.72 0 0 0 251.8934448269909,112.5581044488147Z",
+      "fill": 2,
+      "stroke": "background",
+      "width": 2
+     },
+     {
+      "kind": "words",
+      "x": 320,
+      "y": 148,
+      "size": 20,
+      "ink": "foreground",
+      "align": "middle",
+      "words": "100",
+      "bold": true
+     },
+     {
+      "kind": "words",
+      "x": 320,
+      "y": 166,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Installs"
+     }
+    ],
+    "areas": [
+     {
+      "d": "M320,16A134,134 0 0 1 361.40827724624296,277.4415731835506L344.0168008028209,223.91611244645935A77.72,77.72 0 0 0 320,72.28Z",
+      "box": {
+       "x": 400.64516634782393,
+       "y": 123.32644717922634,
+       "width": 24,
+       "height": 24
+      },
+      "tip": {
+       "x": 412.64516634782393,
+       "y": 135.32644717922634,
+       "title": "Mac",
+       "rows": [
+        {
+         "name": "Installs",
+         "value": "45 · 45%",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M361.40827724624296,277.4415731835506A134,134 0 0 1 202.57490487412227,85.44500767037019L251.8934448269909,112.5581044488147A77.72,77.72 0 0 0 344.0168008028209,223.91611244645935Z",
+      "box": {
+       "x": 235.725857827631,
+       "y": 197.7903702384271,
+       "width": 24,
+       "height": 24
+      },
+      "tip": {
+       "x": 247.725857827631,
+       "y": 209.7903702384271,
+       "title": "Windows",
+       "rows": [
+        {
+         "name": "Installs",
+         "value": "38 · 38%",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M202.57490487412227,85.44500767037019A134,134 0 0 1 320,16L320,72.28A77.72,77.72 0 0 0 251.8934448269909,112.5581044488147Z",
+      "box": {
+       "x": 260.2519152026151,
+       "y": 57.26239786703012,
+       "width": 24,
+       "height": 24
+      },
+      "tip": {
+       "x": 272.2519152026151,
+       "y": 69.26239786703012,
+       "title": "Linux",
+       "rows": [
+        {
+         "name": "Installs",
+         "value": "17 · 17%",
+         "ink": 2
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "ask": {
+   "kind": "chart",
+   "source": "{\"type\":\"bar\",\"horizontal\":true,\"stacked\":true,\"x\":[\"Reading files\",\"Commands\",\"Edits\"],\"series\":[{\"name\":\"Done\",\"data\":[14,6,9]},{\"name\":\"Failed\",\"data\":[1,2,0]}]}"
+  },
+  "value": {
+   "kind": "chart",
+   "chart": {
+    "label": "bar · stacked",
+    "title": null,
+    "says": "bar chart",
+    "across": false,
+    "file": "chart",
+    "csv": ",Done,Failed\nReading files,14,1\nCommands,6,2\nEdits,9,0",
+    "table": {
+     "head": [
+      "",
+      "Done",
+      "Failed"
+     ],
+     "rows": [
+      [
+       "Reading files",
+       "14",
+       "1"
+      ],
+      [
+       "Commands",
+       "6",
+       "2"
+      ],
+      [
+       "Edits",
+       "9",
+       "0"
+      ]
+     ]
+    },
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 300\" font-family=\"system-ui, sans-serif\"><path d=\"M98.5,14L98.5,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"98.5\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">0</text><path d=\"M272.3333333333333,14L272.3333333333333,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"272.3333333333333\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">5</text><path d=\"M446.16666666666663,14L446.16666666666663,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"446.16666666666663\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">10</text><path d=\"M620,14L620,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"620\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">15</text><path d=\"M98.5,14L98.5,270\" fill=\"none\" stroke=\"var(--muted)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\" opacity=\"0.6\"/><text x=\"90.5\" y=\"60.666666666666664\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Reading files</text><text x=\"90.5\" y=\"146\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Commands</text><text x=\"90.5\" y=\"231.33333333333331\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Edits</text><path d=\"M98.5,32.666666666666664h484.73333333333335v48h-484.73333333333335Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M585.2333333333333,32.666666666666664H614Q618,32.666666666666664 618,36.666666666666664V76.66666666666666Q618,80.66666666666666 614,80.66666666666666H585.2333333333333Z\" fill=\"var(--series-1)\" opacity=\"1\"/><path d=\"M98.5,118h206.60000000000002v48h-206.60000000000002Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M307.1,118H370.6333333333333Q374.6333333333333,118 374.6333333333333,122V162Q374.6333333333333,166 370.6333333333333,166H307.1Z\" fill=\"var(--series-1)\" opacity=\"1\"/><path d=\"M98.5,203.33333333333331H405.4Q409.4,203.33333333333331 409.4,207.33333333333331V247.33333333333331Q409.4,251.33333333333331 405.4,251.33333333333331H98.5Z\" fill=\"var(--series-0)\" opacity=\"1\"/></svg>",
+    "legend": [
+     {
+      "name": "Done",
+      "ink": 0
+     },
+     {
+      "name": "Failed",
+      "ink": 1
+     }
+    ],
+    "shapes": [
+     {
+      "kind": "path",
+      "d": "M98.5,14L98.5,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 98.5,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "0"
+     },
+     {
+      "kind": "path",
+      "d": "M272.3333333333333,14L272.3333333333333,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 272.3333333333333,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "5"
+     },
+     {
+      "kind": "path",
+      "d": "M446.16666666666663,14L446.16666666666663,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 446.16666666666663,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "10"
+     },
+     {
+      "kind": "path",
+      "d": "M620,14L620,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 620,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "15"
+     },
+     {
+      "kind": "path",
+      "d": "M98.5,14L98.5,270",
+      "stroke": "muted",
+      "width": 1,
+      "opacity": 0.6
+     },
+     {
+      "kind": "words",
+      "x": 90.5,
+      "y": 60.666666666666664,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Reading files",
+      "whole": "Reading files"
+     },
+     {
+      "kind": "words",
+      "x": 90.5,
+      "y": 146,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Commands",
+      "whole": "Commands"
+     },
+     {
+      "kind": "words",
+      "x": 90.5,
+      "y": 231.33333333333331,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Edits",
+      "whole": "Edits"
+     },
+     {
+      "kind": "path",
+      "d": "M98.5,32.666666666666664h484.73333333333335v48h-484.73333333333335Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M585.2333333333333,32.666666666666664H614Q618,32.666666666666664 618,36.666666666666664V76.66666666666666Q618,80.66666666666666 614,80.66666666666666H585.2333333333333Z",
+      "fill": 1,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M98.5,118h206.60000000000002v48h-206.60000000000002Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M307.1,118H370.6333333333333Q374.6333333333333,118 374.6333333333333,122V162Q374.6333333333333,166 370.6333333333333,166H307.1Z",
+      "fill": 1,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M98.5,203.33333333333331H405.4Q409.4,203.33333333333331 409.4,207.33333333333331V247.33333333333331Q409.4,251.33333333333331 405.4,251.33333333333331H98.5Z",
+      "fill": 0,
+      "opacity": 1
+     }
+    ],
+    "areas": [
+     {
+      "d": "M98.5,14h521.5v85.33333333333333h-521.5Z",
+      "box": {
+       "x": 98.5,
+       "y": 14,
+       "width": 521.5,
+       "height": 85.33333333333333
+      },
+      "at": 0,
+      "tip": {
+       "x": 585.2333333333333,
+       "y": 56.666666666666664,
+       "title": "Reading files",
+       "rows": [
+        {
+         "name": "Done",
+         "value": "14",
+         "ink": 0
+        },
+        {
+         "name": "Failed",
+         "value": "1",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M98.5,99.33333333333334h521.5v85.33333333333333h-521.5Z",
+      "box": {
+       "x": 98.5,
+       "y": 99.33333333333334,
+       "width": 521.5,
+       "height": 85.33333333333333
+      },
+      "at": 1,
+      "tip": {
+       "x": 307.1,
+       "y": 142,
+       "title": "Commands",
+       "rows": [
+        {
+         "name": "Done",
+         "value": "6",
+         "ink": 0
+        },
+        {
+         "name": "Failed",
+         "value": "2",
+         "ink": 1
+        }
+       ]
+      }
+     },
+     {
+      "d": "M98.5,184.66666666666666h521.5v85.33333333333333h-521.5Z",
+      "box": {
+       "x": 98.5,
+       "y": 184.66666666666666,
+       "width": 521.5,
+       "height": 85.33333333333333
+      },
+      "at": 2,
+      "tip": {
+       "x": 411.4,
+       "y": 227.33333333333331,
+       "title": "Edits",
+       "rows": [
+        {
+         "name": "Done",
+         "value": "9",
+         "ink": 0
+        },
+        {
+         "name": "Failed",
+         "value": "0",
+         "ink": 1
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "ask": {
+   "kind": "chart",
+   "source": "{\"type\":\"scatter\",\"xLabel\":\"Size\",\"yLabel\":\"Speed\",\"series\":[{\"name\":\"Models\",\"data\":[[4,52],[9,31],[20,18],[35,9]]}]}"
+  },
+  "value": {
+   "kind": "chart",
+   "chart": {
+    "label": "scatter",
+    "title": null,
+    "says": "scatter chart",
+    "across": true,
+    "file": "chart",
+    "csv": "series,x,y\nModels,4,52\nModels,9,31\nModels,20,18\nModels,35,9",
+    "table": {
+     "head": [
+      "Series",
+      "Size",
+      "Speed"
+     ],
+     "rows": [
+      [
+       "Models",
+       "4",
+       "52"
+      ],
+      [
+       "Models",
+       "9",
+       "31"
+      ],
+      [
+       "Models",
+       "20",
+       "18"
+      ],
+      [
+       "Models",
+       "35",
+       "9"
+      ]
+     ]
+    },
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 300\" font-family=\"system-ui, sans-serif\"><path d=\"M64,254L620,254\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"258\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">0</text><path d=\"M64,214L620,214\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"218\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">10</text><path d=\"M64,174L620,174\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"178\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">20</text><path d=\"M64,134L620,134\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"138\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">30</text><path d=\"M64,94L620,94\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"98\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">40</text><path d=\"M64,54L620,54\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"58\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">50</text><path d=\"M64,14L620,14\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"56\" y=\"18\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">60</text><path d=\"M64,254L620,254\" fill=\"none\" stroke=\"var(--muted)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\" opacity=\"0.6\"/><text x=\"64\" y=\"270\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">0</text><text x=\"203\" y=\"270\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">10</text><text x=\"342\" y=\"270\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">20</text><text x=\"481\" y=\"270\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">30</text><text x=\"620\" y=\"270\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">40</text><text x=\"342\" y=\"296\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Size</text><text transform=\"translate(12 134) rotate(-90)\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">Speed</text><path d=\"M115.6,46a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z\" fill=\"var(--series-0)\" opacity=\"0.85\"/><path d=\"M115.6,46a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z\" fill=\"none\" stroke=\"var(--background)\" stroke-width=\"1.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M185.10000000000002,130a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z\" fill=\"var(--series-0)\" opacity=\"0.85\"/><path d=\"M185.10000000000002,130a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z\" fill=\"none\" stroke=\"var(--background)\" stroke-width=\"1.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M338,182a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z\" fill=\"var(--series-0)\" opacity=\"0.85\"/><path d=\"M338,182a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z\" fill=\"none\" stroke=\"var(--background)\" stroke-width=\"1.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><path d=\"M546.5,218a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z\" fill=\"var(--series-0)\" opacity=\"0.85\"/><path d=\"M546.5,218a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z\" fill=\"none\" stroke=\"var(--background)\" stroke-width=\"1.5\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/></svg>",
+    "legend": [],
+    "shapes": [
+     {
+      "kind": "path",
+      "d": "M64,254L620,254",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 258,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "0"
+     },
+     {
+      "kind": "path",
+      "d": "M64,214L620,214",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 218,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "10"
+     },
+     {
+      "kind": "path",
+      "d": "M64,174L620,174",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 178,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "20"
+     },
+     {
+      "kind": "path",
+      "d": "M64,134L620,134",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 138,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "30"
+     },
+     {
+      "kind": "path",
+      "d": "M64,94L620,94",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 98,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "40"
+     },
+     {
+      "kind": "path",
+      "d": "M64,54L620,54",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 58,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "50"
+     },
+     {
+      "kind": "path",
+      "d": "M64,14L620,14",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 56,
+      "y": 18,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "60"
+     },
+     {
+      "kind": "path",
+      "d": "M64,254L620,254",
+      "stroke": "muted",
+      "width": 1,
+      "opacity": 0.6
+     },
+     {
+      "kind": "words",
+      "x": 64,
+      "y": 270,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "0"
+     },
+     {
+      "kind": "words",
+      "x": 203,
+      "y": 270,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "10"
+     },
+     {
+      "kind": "words",
+      "x": 342,
+      "y": 270,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "20"
+     },
+     {
+      "kind": "words",
+      "x": 481,
+      "y": 270,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "30"
+     },
+     {
+      "kind": "words",
+      "x": 620,
+      "y": 270,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "40"
+     },
+     {
+      "kind": "words",
+      "x": 342,
+      "y": 296,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Size"
+     },
+     {
+      "kind": "words",
+      "x": 12,
+      "y": 134,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "Speed",
+      "turned": true
+     },
+     {
+      "kind": "path",
+      "d": "M115.6,46a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "fill": 0,
+      "opacity": 0.85
+     },
+     {
+      "kind": "path",
+      "d": "M115.6,46a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "stroke": "background",
+      "width": 1.5
+     },
+     {
+      "kind": "path",
+      "d": "M185.10000000000002,130a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "fill": 0,
+      "opacity": 0.85
+     },
+     {
+      "kind": "path",
+      "d": "M185.10000000000002,130a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "stroke": "background",
+      "width": 1.5
+     },
+     {
+      "kind": "path",
+      "d": "M338,182a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "fill": 0,
+      "opacity": 0.85
+     },
+     {
+      "kind": "path",
+      "d": "M338,182a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "stroke": "background",
+      "width": 1.5
+     },
+     {
+      "kind": "path",
+      "d": "M546.5,218a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "fill": 0,
+      "opacity": 0.85
+     },
+     {
+      "kind": "path",
+      "d": "M546.5,218a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "stroke": "background",
+      "width": 1.5
+     }
+    ],
+    "areas": [
+     {
+      "d": "M115.6,46a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "box": {
+       "x": 115.6,
+       "y": 42,
+       "width": 8,
+       "height": 8
+      },
+      "tip": {
+       "x": 119.6,
+       "y": 46,
+       "title": "Models",
+       "rows": [
+        {
+         "name": "Size",
+         "value": "4",
+         "ink": 0
+        },
+        {
+         "name": "Speed",
+         "value": "52",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M185.10000000000002,130a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "box": {
+       "x": 185.10000000000002,
+       "y": 126,
+       "width": 8,
+       "height": 8
+      },
+      "tip": {
+       "x": 189.10000000000002,
+       "y": 130,
+       "title": "Models",
+       "rows": [
+        {
+         "name": "Size",
+         "value": "9",
+         "ink": 0
+        },
+        {
+         "name": "Speed",
+         "value": "31",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M338,182a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "box": {
+       "x": 338,
+       "y": 178,
+       "width": 8,
+       "height": 8
+      },
+      "tip": {
+       "x": 342,
+       "y": 182,
+       "title": "Models",
+       "rows": [
+        {
+         "name": "Size",
+         "value": "20",
+         "ink": 0
+        },
+        {
+         "name": "Speed",
+         "value": "18",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M546.5,218a4,4 0 1,0 8,0a4,4 0 1,0 -8,0Z",
+      "box": {
+       "x": 546.5,
+       "y": 214,
+       "width": 8,
+       "height": 8
+      },
+      "tip": {
+       "x": 550.5,
+       "y": 218,
+       "title": "Models",
+       "rows": [
+        {
+         "name": "Size",
+         "value": "35",
+         "ink": 0
+        },
+        {
+         "name": "Speed",
+         "value": "9",
+         "ink": 0
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ },
+ {
+  "ask": {
+   "kind": "chart",
+   "source": "{\"type\": \"bar\""
+  },
+  "value": {
+   "kind": "wrong",
+   "error": "The chart data is not valid JSON."
+  }
+ },
+ {
+  "ask": {
+   "kind": "choices",
+   "source": "{\"question\":\"Which one next?\",\"options\":[\"Tests\",{\"label\":\"Docs\",\"description\":\"The guide and the README\"}]}"
+  },
+  "value": {
+   "kind": "choices",
+   "choices": {
+    "question": "Which one next?",
+    "options": [
+     {
+      "label": "Tests"
+     },
+     {
+      "label": "Docs",
+      "description": "The guide and the README"
+     }
+    ],
+    "multi": false,
+    "other": true
+   }
+  }
+ },
+ {
+  "ask": {
+   "kind": "choices",
+   "source": "{\"question\":\"Which of these?\",\"options\":[\"Tests\",\"Docs\",\"Types\"],\"multi\":true}"
+  },
+  "value": {
+   "kind": "choices",
+   "choices": {
+    "question": "Which of these?",
+    "options": [
+     {
+      "label": "Tests"
+     },
+     {
+      "label": "Docs"
+     },
+     {
+      "label": "Types"
+     }
+    ],
+    "multi": true,
+    "other": true
+   }
+  }
+ },
+ {
+  "ask": {
+   "kind": "table",
+   "head": [
+    "Day",
+    "Sold",
+    "Price"
+   ],
+   "rows": [
+    [
+     "Day 1",
+     "7",
+     "$4"
+    ],
+    [
+     "Day 2",
+     "3",
+     "$5"
+    ],
+    [
+     "Day 3",
+     "10",
+     "$6"
+    ],
+    [
+     "Day 4",
+     "6",
+     "$7"
+    ],
+    [
+     "Day 5",
+     "2",
+     "$8"
+    ],
+    [
+     "Day 6",
+     "9",
+     "$9"
+    ],
+    [
+     "Day 7",
+     "5",
+     "$10"
+    ],
+    [
+     "Day 8",
+     "1",
+     "$11"
+    ],
+    [
+     "Day 9",
+     "8",
+     "$12"
+    ],
+    [
+     "Day 10",
+     "4",
+     "$13"
+    ]
+   ],
+   "column": 1
+  },
+  "value": {
+   "kind": "chart",
+   "chart": {
+    "label": "bar",
+    "title": "Sold",
+    "says": "Sold",
+    "across": false,
+    "file": "sold",
+    "csv": ",Sold\nDay 1,7\nDay 2,3\nDay 3,10\nDay 4,6\nDay 5,2\nDay 6,9\nDay 7,5\nDay 8,1\nDay 9,8\nDay 10,4",
+    "table": {
+     "head": [
+      "",
+      "Sold"
+     ],
+     "rows": [
+      [
+       "Day 1",
+       "7"
+      ],
+      [
+       "Day 2",
+       "3"
+      ],
+      [
+       "Day 3",
+       "10"
+      ],
+      [
+       "Day 4",
+       "6"
+      ],
+      [
+       "Day 5",
+       "2"
+      ],
+      [
+       "Day 6",
+       "9"
+      ],
+      [
+       "Day 7",
+       "5"
+      ],
+      [
+       "Day 8",
+       "1"
+      ],
+      [
+       "Day 9",
+       "8"
+      ],
+      [
+       "Day 10",
+       "4"
+      ]
+     ]
+    },
+    "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 640 300\" font-family=\"system-ui, sans-serif\"><path d=\"M53,14L53,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"53\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">0</text><path d=\"M166.4,14L166.4,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"166.4\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">2</text><path d=\"M279.8,14L279.8,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"279.8\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">4</text><path d=\"M393.2,14L393.2,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"393.2\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">6</text><path d=\"M506.6,14L506.6,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"506.6\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">8</text><path d=\"M620,14L620,270\" fill=\"none\" stroke=\"var(--border)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/><text x=\"620\" y=\"286\" text-anchor=\"middle\" font-size=\"11\" fill=\"var(--muted)\">10</text><path d=\"M53,14L53,270\" fill=\"none\" stroke=\"var(--muted)\" stroke-width=\"1\" stroke-linejoin=\"round\" stroke-linecap=\"round\" opacity=\"0.6\"/><text x=\"45\" y=\"30.8\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Day 1</text><text x=\"45\" y=\"56.400000000000006\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Day 2</text><text x=\"45\" y=\"82\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Day 3</text><text x=\"45\" y=\"107.60000000000001\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Day 4</text><text x=\"45\" y=\"133.2\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Day 5</text><text x=\"45\" y=\"158.8\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Day 6</text><text x=\"45\" y=\"184.40000000000003\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Day 7</text><text x=\"45\" y=\"210.00000000000003\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Day 8</text><text x=\"45\" y=\"235.60000000000002\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Day 9</text><text x=\"45\" y=\"261.20000000000005\" text-anchor=\"end\" font-size=\"11\" fill=\"var(--muted)\">Day 10</text><path d=\"M53,16.816H445.9Q449.9,16.816 449.9,20.816V32.784000000000006Q449.9,36.784000000000006 445.9,36.784000000000006H53Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M53,42.416000000000004H219.1Q223.1,42.416000000000004 223.1,46.416000000000004V58.38400000000001Q223.1,62.38400000000001 219.1,62.38400000000001H53Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M53,68.01599999999999H616Q620,68.01599999999999 620,72.01599999999999V83.984Q620,87.984 616,87.984H53Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M53,93.61600000000001H389.2Q393.2,93.61600000000001 393.2,97.61600000000001V109.58400000000002Q393.2,113.58400000000002 389.2,113.58400000000002H53Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M53,119.21599999999998H162.4Q166.4,119.21599999999998 166.4,123.21599999999998V135.18399999999997Q166.4,139.18399999999997 162.4,139.18399999999997H53Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M53,144.816H559.3Q563.3,144.816 563.3,148.816V160.784Q563.3,164.784 559.3,164.784H53Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M53,170.41600000000003H332.5Q336.5,170.41600000000003 336.5,174.41600000000003V186.38400000000001Q336.5,190.38400000000001 332.5,190.38400000000001H53Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M53,196.01600000000002H105.7Q109.7,196.01600000000002 109.7,200.01600000000002V211.98400000000004Q109.7,215.98400000000004 105.7,215.98400000000004H53Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M53,221.616H502.6Q506.6,221.616 506.6,225.616V237.584Q506.6,241.584 502.6,241.584H53Z\" fill=\"var(--series-0)\" opacity=\"1\"/><path d=\"M53,247.21600000000004H275.8Q279.8,247.21600000000004 279.8,251.21600000000004V263.184Q279.8,267.184 275.8,267.184H53Z\" fill=\"var(--series-0)\" opacity=\"1\"/></svg>",
+    "legend": [],
+    "shapes": [
+     {
+      "kind": "path",
+      "d": "M53,14L53,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 53,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "0"
+     },
+     {
+      "kind": "path",
+      "d": "M166.4,14L166.4,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 166.4,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "2"
+     },
+     {
+      "kind": "path",
+      "d": "M279.8,14L279.8,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 279.8,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "4"
+     },
+     {
+      "kind": "path",
+      "d": "M393.2,14L393.2,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 393.2,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "6"
+     },
+     {
+      "kind": "path",
+      "d": "M506.6,14L506.6,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 506.6,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "8"
+     },
+     {
+      "kind": "path",
+      "d": "M620,14L620,270",
+      "stroke": "border",
+      "width": 1
+     },
+     {
+      "kind": "words",
+      "x": 620,
+      "y": 286,
+      "size": 11,
+      "ink": "muted",
+      "align": "middle",
+      "words": "10"
+     },
+     {
+      "kind": "path",
+      "d": "M53,14L53,270",
+      "stroke": "muted",
+      "width": 1,
+      "opacity": 0.6
+     },
+     {
+      "kind": "words",
+      "x": 45,
+      "y": 30.8,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Day 1",
+      "whole": "Day 1"
+     },
+     {
+      "kind": "words",
+      "x": 45,
+      "y": 56.400000000000006,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Day 2",
+      "whole": "Day 2"
+     },
+     {
+      "kind": "words",
+      "x": 45,
+      "y": 82,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Day 3",
+      "whole": "Day 3"
+     },
+     {
+      "kind": "words",
+      "x": 45,
+      "y": 107.60000000000001,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Day 4",
+      "whole": "Day 4"
+     },
+     {
+      "kind": "words",
+      "x": 45,
+      "y": 133.2,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Day 5",
+      "whole": "Day 5"
+     },
+     {
+      "kind": "words",
+      "x": 45,
+      "y": 158.8,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Day 6",
+      "whole": "Day 6"
+     },
+     {
+      "kind": "words",
+      "x": 45,
+      "y": 184.40000000000003,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Day 7",
+      "whole": "Day 7"
+     },
+     {
+      "kind": "words",
+      "x": 45,
+      "y": 210.00000000000003,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Day 8",
+      "whole": "Day 8"
+     },
+     {
+      "kind": "words",
+      "x": 45,
+      "y": 235.60000000000002,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Day 9",
+      "whole": "Day 9"
+     },
+     {
+      "kind": "words",
+      "x": 45,
+      "y": 261.20000000000005,
+      "size": 11,
+      "ink": "muted",
+      "align": "end",
+      "words": "Day 10",
+      "whole": "Day 10"
+     },
+     {
+      "kind": "path",
+      "d": "M53,16.816H445.9Q449.9,16.816 449.9,20.816V32.784000000000006Q449.9,36.784000000000006 445.9,36.784000000000006H53Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M53,42.416000000000004H219.1Q223.1,42.416000000000004 223.1,46.416000000000004V58.38400000000001Q223.1,62.38400000000001 219.1,62.38400000000001H53Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M53,68.01599999999999H616Q620,68.01599999999999 620,72.01599999999999V83.984Q620,87.984 616,87.984H53Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M53,93.61600000000001H389.2Q393.2,93.61600000000001 393.2,97.61600000000001V109.58400000000002Q393.2,113.58400000000002 389.2,113.58400000000002H53Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M53,119.21599999999998H162.4Q166.4,119.21599999999998 166.4,123.21599999999998V135.18399999999997Q166.4,139.18399999999997 162.4,139.18399999999997H53Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M53,144.816H559.3Q563.3,144.816 563.3,148.816V160.784Q563.3,164.784 559.3,164.784H53Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M53,170.41600000000003H332.5Q336.5,170.41600000000003 336.5,174.41600000000003V186.38400000000001Q336.5,190.38400000000001 332.5,190.38400000000001H53Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M53,196.01600000000002H105.7Q109.7,196.01600000000002 109.7,200.01600000000002V211.98400000000004Q109.7,215.98400000000004 105.7,215.98400000000004H53Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M53,221.616H502.6Q506.6,221.616 506.6,225.616V237.584Q506.6,241.584 502.6,241.584H53Z",
+      "fill": 0,
+      "opacity": 1
+     },
+     {
+      "kind": "path",
+      "d": "M53,247.21600000000004H275.8Q279.8,247.21600000000004 279.8,251.21600000000004V263.184Q279.8,267.184 275.8,267.184H53Z",
+      "fill": 0,
+      "opacity": 1
+     }
+    ],
+    "areas": [
+     {
+      "d": "M53,14h567v25.6h-567Z",
+      "box": {
+       "x": 53,
+       "y": 14,
+       "width": 567,
+       "height": 25.6
+      },
+      "at": 0,
+      "tip": {
+       "x": 449.9,
+       "y": 26.8,
+       "title": "Day 1",
+       "rows": [
+        {
+         "name": "Sold",
+         "value": "7",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M53,39.60000000000001h567v25.6h-567Z",
+      "box": {
+       "x": 53,
+       "y": 39.60000000000001,
+       "width": 567,
+       "height": 25.6
+      },
+      "at": 1,
+      "tip": {
+       "x": 223.1,
+       "y": 52.400000000000006,
+       "title": "Day 2",
+       "rows": [
+        {
+         "name": "Sold",
+         "value": "3",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M53,65.2h567v25.6h-567Z",
+      "box": {
+       "x": 53,
+       "y": 65.2,
+       "width": 567,
+       "height": 25.6
+      },
+      "at": 2,
+      "tip": {
+       "x": 620,
+       "y": 78,
+       "title": "Day 3",
+       "rows": [
+        {
+         "name": "Sold",
+         "value": "10",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M53,90.80000000000001h567v25.6h-567Z",
+      "box": {
+       "x": 53,
+       "y": 90.80000000000001,
+       "width": 567,
+       "height": 25.6
+      },
+      "at": 3,
+      "tip": {
+       "x": 393.2,
+       "y": 103.60000000000001,
+       "title": "Day 4",
+       "rows": [
+        {
+         "name": "Sold",
+         "value": "6",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M53,116.39999999999999h567v25.6h-567Z",
+      "box": {
+       "x": 53,
+       "y": 116.39999999999999,
+       "width": 567,
+       "height": 25.6
+      },
+      "at": 4,
+      "tip": {
+       "x": 166.4,
+       "y": 129.2,
+       "title": "Day 5",
+       "rows": [
+        {
+         "name": "Sold",
+         "value": "2",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M53,142h567v25.6h-567Z",
+      "box": {
+       "x": 53,
+       "y": 142,
+       "width": 567,
+       "height": 25.6
+      },
+      "at": 5,
+      "tip": {
+       "x": 563.3,
+       "y": 154.8,
+       "title": "Day 6",
+       "rows": [
+        {
+         "name": "Sold",
+         "value": "9",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M53,167.60000000000002h567v25.6h-567Z",
+      "box": {
+       "x": 53,
+       "y": 167.60000000000002,
+       "width": 567,
+       "height": 25.6
+      },
+      "at": 6,
+      "tip": {
+       "x": 336.5,
+       "y": 180.40000000000003,
+       "title": "Day 7",
+       "rows": [
+        {
+         "name": "Sold",
+         "value": "5",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M53,193.20000000000002h567v25.6h-567Z",
+      "box": {
+       "x": 53,
+       "y": 193.20000000000002,
+       "width": 567,
+       "height": 25.6
+      },
+      "at": 7,
+      "tip": {
+       "x": 109.7,
+       "y": 206.00000000000003,
+       "title": "Day 8",
+       "rows": [
+        {
+         "name": "Sold",
+         "value": "1",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M53,218.8h567v25.6h-567Z",
+      "box": {
+       "x": 53,
+       "y": 218.8,
+       "width": 567,
+       "height": 25.6
+      },
+      "at": 8,
+      "tip": {
+       "x": 506.6,
+       "y": 231.60000000000002,
+       "title": "Day 9",
+       "rows": [
+        {
+         "name": "Sold",
+         "value": "8",
+         "ink": 0
+        }
+       ]
+      }
+     },
+     {
+      "d": "M53,244.40000000000003h567v25.6h-567Z",
+      "box": {
+       "x": 53,
+       "y": 244.40000000000003,
+       "width": 567,
+       "height": 25.6
+      },
+      "at": 9,
+      "tip": {
+       "x": 279.8,
+       "y": 257.20000000000005,
+       "title": "Day 10",
+       "rows": [
+        {
+         "name": "Sold",
+         "value": "4",
+         "ink": 0
+        }
+       ]
+      }
+     }
+    ]
+   }
+  }
+ }
+]

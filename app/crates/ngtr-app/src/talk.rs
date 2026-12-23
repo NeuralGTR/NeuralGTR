@@ -80,6 +80,11 @@ impl Read {
 }
 
 impl Talk {
+    /// What is written in each of its items.
+    pub fn blocks(&self) -> impl Iterator<Item = &[Block]> {
+        self.read.values().map(|r| &r.blocks[..])
+    }
+
     /// The same session a moment later, or another one.
     pub fn next(&self, session: &Session, run: Option<&Run>) -> Talk {
         let mut read = HashMap::new();
