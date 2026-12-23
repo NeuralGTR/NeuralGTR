@@ -252,6 +252,8 @@ jobs:
       - run: rustup target add x86_64-unknown-linux-gnu
       - run: node scripts/build-terminal.mjs && node scripts/build-input.mjs && node scripts/fetch-llama.mjs && node scripts/fetch-ripgrep.mjs
       - run: npm run package
+      # snapcraft downloads the libraries the Snap brings by the system's package list, which it can only refresh as root.
+      - run: sudo apt-get update
       - run: npm run make:snap
       - run: unsquashfs -l out/make/snap/*.snap | grep -F resources/llama/libgomp.so.1
       - uses: actions/upload-artifact@v7
