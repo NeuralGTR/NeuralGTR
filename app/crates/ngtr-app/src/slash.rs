@@ -128,7 +128,10 @@ impl Desk {
         if self.slash.closed || !here {
             return Vec::new();
         }
-        matching(self.draft(), &self.slash.all)
+        let mut all = matching(self.draft(), &self.slash.all);
+        // The host's chats answer a side question.
+        all.retain(|c| c.name != "btw" || self.chats.state.is_some());
+        all
     }
 
     pub(crate) fn slash_open(&self) -> bool {

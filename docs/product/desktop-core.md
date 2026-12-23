@@ -374,8 +374,8 @@ next step and **Alt+Enter** (or the clock) keeps it until the turn ends, and **S
 Typing `/` opens the menu of slash commands ([code.md](code.md#skills-and-slash-commands)) over the field, with the keys of the web
 app's. The host lists them and works out what a typed one does (`app:commands` and `app:command`, `desktop/src/app-host/slash.ts`) with
 the web app's own code, so built-in skills, your own and the project's are the same in both. The words stay in the field until it has
-answered; if the command can't run, the reason is above them. `/btw` and `/skills` open panels this window doesn't have yet, so they
-aren't offered.
+answered; if the command can't run, the reason is above them. `/skills` opens a panel this window doesn't have yet, so it
+isn't offered.
 
 `@` opens the menu of the project's references, folders and files, at the word the caret is in ([mentions](code.md#mentions)). The
 window ranks them itself (`ngtr_text::paths`, checked against what the web app's code answers in `app/fixtures/paths.json`), and
@@ -450,6 +450,10 @@ it offers to sign in. How often each runs, and when next, comes from the host in
 the model suggests it, over Code too. The dialog's state is the web app's own, in the host; the window keeps the goal while it is typed.
 **Start in Code** answers with the project and the first message, and the window makes the session and sends it. Without a model to run
 it the message waits in the field. `NGTR_SAMPLE_CHATS=handoff` shows it.
+
+[Side questions](code.md#side-questions-in-code) (`side.rs`, `web/src/lib/workspace/side-commands.ts`) are asked in Code with `/btw`, while the
+agent works too. The chats' part of the host asks the model, with the session as it is then, and nothing is added to it. Lines of a diff
+can't be selected in the window yet, so asking about them isn't there. `NGTR_SAMPLE_CHATS=side` shows the panel.
 
 The **canvas** (`canvas.rs`) is a document or code beside the chat, opened from the **+** menu, under a reply, or on a code block. What
 is typed stays until the host has it, so an older text never replaces it; an edit is asked for the selection, or for the whole text
