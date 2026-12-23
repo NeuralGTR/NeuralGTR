@@ -13,7 +13,7 @@ import type { useLocalSetup } from "@/hooks/use-local-setup";
 import { builtInTheme } from "@/lib/built-in-themes";
 import { parseLanguage, saveLanguage } from "@/lib/i18n/language-choice";
 import { loadCustomTheme, loadTheme, saveThemes } from "@/lib/theme";
-import { loadChatSkill, chatSkills, skillCommand } from "@/lib/tools/skill-tools";
+import { loadChatSkill, chatSkills, skillCommand, skillHintName } from "@/lib/tools/skill-tools";
 import { canvasTitle, undo, withVersion } from "@/lib/chat/canvas";
 import { backupJson, conversationToMarkdown, fileSlug, parseBackup } from "@/lib/chat/chat-export";
 import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/chat/tool-runs";
@@ -194,7 +194,11 @@ const COMMANDS: Record<string, Command> = {
   "notice.seen": (_a, { now }) => now().chat.sync.dismissNotice(),
   "message.remove": (a, r) => r.now().chat.sync.removeMessage(openChat(a, r).activeId!, id(a)),
   /** What the message field's / menu offers; nothing while skills are off. */
-  skills: async (_a, { now }) => (now().chat.settings.skills ? (await chatSkills()).map((s) => skillCommand(s, translator("composer"))) : []),
+  skills: async (_a, { now }) => {
+    if (!now().chat.settings.skills) return [];
+    const t = translator("composer");
+    return (await chatSkills()).map((s) => skillCommand(s, t("skillHint", { name: skillHintName(s) })));
+  },
   skill: (a) => loadChatSkill(text(a.name, "name", 200)),
   /** Written by the model from what the user asks for; nothing is saved. */
   "skill.draft": (a) => {

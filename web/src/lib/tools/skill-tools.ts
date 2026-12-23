@@ -62,11 +62,14 @@ export async function chatSkills(): Promise<SkillInfo[]> {
   return [...built, ...own].filter((s) => !off.has(s.name));
 }
 
-/** A skill as the message field's / menu shows it; `t` reads the `composer` messages. */
-export const skillCommand = (s: SkillInfo, t: (key: "skillHint", values: { name: string }) => string): SlashCommand => ({
+/** The name `composer.skillHint` picks a built-in skill's hint by. */
+export const skillHintName = (s: SkillInfo) => (s.source === "built-in" ? selectKey(s.name) : "");
+
+/** A skill as the message field's / menu shows it. */
+export const skillCommand = (s: SkillInfo, hint: string): SlashCommand => ({
   name: s.name,
   description: s.description,
-  hint: t("skillHint", { name: s.source === "built-in" ? selectKey(s.name) : "" }),
+  hint,
   kind: "skill",
   source: s.source,
 });
