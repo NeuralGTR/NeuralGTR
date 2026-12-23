@@ -20,6 +20,8 @@ import {
   MAX_EVERY_HOURS,
   MAX_PROMPT_CHARS,
   MIN_EVERY_HOURS,
+  weekdayName,
+  zoneName,
   type Cadence,
   type Schedule,
 } from "@/lib/schedules/schedules";
@@ -43,7 +45,6 @@ interface SchedulesDialogProps {
 const input =
   "w-full rounded-lg border border-border bg-background px-3.5 py-2.5 text-sm outline-none transition-colors focus:border-muted";
 const small = "rounded-full px-3 py-1.5 text-xs font-medium hover:bg-hover disabled:opacity-40";
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 /** One request from this dialog: none, one running (which row), or the last one failed. */
 type Action = { status: "idle" } | { status: "busy"; key: string } | { status: "failed"; error: string };
@@ -258,7 +259,7 @@ function ScheduleForm(props: {
   const [every, setEvery] = useState(6);
   const [model, setModel] = useState(() => (models.some((m) => m.id === props.defaultModel) ? props.defaultModel : (models[0]?.id ?? "")));
   const [search, setSearch] = useState(true);
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const tz = zoneName();
 
   const cadence: Cadence = kind === "hours" ? { kind, every } : kind === "weekly" ? { kind, hour, weekday } : { kind, hour };
   const save = () =>
@@ -329,9 +330,9 @@ function ScheduleForm(props: {
           <label className="flex flex-col gap-1.5 text-sm font-medium">
             {t("on")}
             <select value={weekday} onChange={(e) => setWeekday(Number(e.target.value))} className={input}>
-              {DAYS.map((d, i) => (
-                <option key={d} value={i}>
-                  {d}
+              {Array.from({ length: 7 }, (_, d) => (
+                <option key={d} value={d}>
+                  {weekdayName(d)}
                 </option>
               ))}
             </select>

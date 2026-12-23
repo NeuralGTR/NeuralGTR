@@ -166,6 +166,12 @@ export function nextRun(cadence: Cadence, tz: string, after: number): number {
 
 const clock = (hour: number) => `${String(hour).padStart(2, "0")}:00`;
 
+/** Sunday to Saturday in the user's language. 2026-11-01 was a Sunday: weekday d is the 1st + d. */
+export const weekdayName = (d: number) => formatter().dateTime(Date.UTC(2026, 10, 1 + d, 12), { weekday: "long", timeZone: "UTC" });
+
+/** The time zone here, by its IANA name. */
+export const zoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+
 /** "Every day at 08:00", "Every 6 hours", ... */
 export function describeCadence(c: Cadence): string {
   const t = translator("chat");
@@ -174,8 +180,7 @@ export function describeCadence(c: Cadence): string {
     case "weekdays":
       return t("schedules.cadence", { kind: c.kind, day: "", time: clock(c.hour) });
     case "weekly":
-      // 2026-11-01 was a Sunday: weekday d is the 1st + d.
-      return t("schedules.cadence", { kind: c.kind, day: formatter().dateTime(Date.UTC(2026, 10, 1 + c.weekday, 12), { weekday: "long", timeZone: "UTC" }), time: clock(c.hour) });
+      return t("schedules.cadence", { kind: c.kind, day: weekdayName(c.weekday), time: clock(c.hour) });
     case "hours":
       return t("schedules.everyHours", { count: c.every });
   }
