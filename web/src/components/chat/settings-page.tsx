@@ -46,7 +46,7 @@ import { usePlugins } from "@/lib/desktop/plugins-client";
 import { BUILT_IN_THEMES, builtInId } from "@/lib/built-in-themes";
 import { selectKey } from "@/lib/i18n/core";
 import { applyTheme, type CustomTheme, type Theme } from "@/lib/theme";
-import { SPEECH_LANGUAGES } from "@/lib/voice/voice";
+import { languageLabel, SPEECH_LANGUAGES } from "@/lib/voice/voice";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
 
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
@@ -67,16 +67,6 @@ import { ModelsSettings, type ModelsTab } from "./models-settings";
 import { SearchBackendSettings } from "./search-backend-settings";
 import { ShortcutsSettings } from "./shortcuts-settings";
 import { Group, input, Row, secondaryBtn, Switch } from "./settings-controls";
-
-/** A language code in the user's own language ("tr" -> "Turkish"), from the browser. */
-function languageLabel(code: string): string {
-  try {
-    const name = new Intl.DisplayNames([typeof navigator === "undefined" ? "en" : navigator.language], { type: "language" }).of(code);
-    return name ? name.charAt(0).toUpperCase() + name.slice(1) : code;
-  } catch {
-    return code;
-  }
-}
 
 interface SettingsPageProps {
   open: boolean;

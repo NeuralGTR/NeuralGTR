@@ -55,7 +55,7 @@ pub fn start() -> Value {
     let mut all = json!({
         "seq": 0, "chats": chats, "open": null, "messages": [], "rows": [], "queue": [], "canvas": null, "typing": null, "zone": 0,
         "settings": { "model": "gpt-oss-20b", "webSearch": false, "think": false, "research": false,
-            "temperature": 0.7, "maxTokens": 4096, "systemPrompt": "", "autoSearch": true, "readLinks": true, "citations": false,
+            "temperature": 0.7, "maxTokens": 4096, "systemPrompt": "", "autoSearch": true, "readLinks": true, "citations": false, "naturalVoice": true, "voiceLanguage": "auto",
             "visuals": true, "codeTool": true, "computerAccess": true, "memory": true, "chatRecall": true, "mcpInChats": true, "skills": true, "location": "" },
         "look": { "theme": "system", "look": null, "language": "auto" }, "themes": themes(), "shortcuts": shortcuts(),
         "models": [{ "id": "gpt-oss-20b", "context_length": 131_072 }, { "id": "qwen3.8-27b", "context_length": 65_536, "vision": true }],
@@ -389,7 +389,9 @@ pub fn talk() -> Value {
 pub fn project() -> Value {
     let mut all = start();
     all["account"] = account("signed-in");
-    (all["account"]["sharing"], all["account"]["sharedProjects"]) = (json!(true), json!(true));
+    for on in ["sharing", "sharedProjects", "sharedModels"] {
+        all["account"][on] = json!(true);
+    }
     let file = |id: &str, name: &str, size: u64, chars: u64| json!({ "id": id, "name": name, "size": size, "kind": "text", "chars": chars, "truncated": false });
     all["projects"] = json!([
         { "id": "p1", "name": "New kitchen", "description": "Plans, quotes and measurements for the summer.", "icon": "bulb", "color": "orange",

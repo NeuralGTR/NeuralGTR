@@ -21,6 +21,8 @@ pub enum Part {
     #[default]
     Local,
     Providers,
+    /// Connections shared with other accounts, where the service has them.
+    Shared,
     Presets,
     Preferences,
 }

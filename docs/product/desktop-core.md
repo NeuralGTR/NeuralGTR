@@ -207,6 +207,8 @@ The window uses four names on the connection it has:
   them, and changes catalogs, with the main process's own calls (`code:skill-*`, `code:catalog-*`), which ask in its dialogs.
 - **Plugins, the browser extension, paired devices and Local Anywhere** are answered (`code.plugins`, `code.browser`, `code.phones`,
   `anywhere`), never with a device's key. `pair` gives a link and its code as rows of dark and light, for a device of the user's own or a guest.
+- **Shared models** are answered by `model-shares` and each change to them (`model-shares.create`, `.change`, `.delete`, `.remove`,
+  `.leave`); `account.sharedModels` says whether the service has them. `voice.choices` gives the voices and languages to pick from.
 - **Code's settings** ([code.md](code.md#settings)) are in `code`, with the permission modes the team's policy allows, the user's own
   rules as they are read, and what **Use Code in your editor** gives to copy. `code.set` changes only what it names, `code.rule` adds a rule or says why it can't
   be one, `code.reset` puts all of it back. The user's hooks and MCP servers for every project are answered (`code.hooks`, `code.mcp`) as rows of
@@ -431,7 +433,7 @@ darker than there, so it can be read.
 
 **Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Models (models on this
 computer, your own API keys and how models are used), Responses, Tools (with the search engine), Connectors, Skills (with the catalogs), Memory, Knowledge, Keyboard shortcuts, Your data and About. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
-`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer (`own_models.rs`, `local_import.rs` and `local_api_settings.rs` are parts of it); `connectors_settings.rs`, `skills_settings.rs`, `code_settings.rs` (its hooks and MCP servers in `code_lists_settings.rs`, its plugins in `plugins_settings.rs`, the browser extension and phones in `devices_settings.rs`), `anywhere_settings.rs` (Local Anywhere; `joins.rs` has the state of all four and the pairing dialog), `knowledge_settings.rs`, `presets_settings.rs`, `shortcuts_settings.rs` and `about_settings.rs` are one part each, state and drawing. The host keeps
+`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer (`own_models.rs`, `local_import.rs` and `local_api_settings.rs` are parts of it); `connectors_settings.rs`, `skills_settings.rs`, `code_settings.rs` (its hooks and MCP servers in `code_lists_settings.rs`, its plugins in `plugins_settings.rs`, the browser extension and phones in `devices_settings.rs`), `anywhere_settings.rs` (Local Anywhere; `joins.rs` has the state of all four and the pairing dialog), `plan_settings.rs` (the ChatGPT plan), `shares_settings.rs` (Shared), `voice_settings.rs`, `knowledge_settings.rs`, `presets_settings.rs`, `shortcuts_settings.rs` and `about_settings.rs` are one part each, state and drawing. The host keeps
 every setting; a change shows at once and goes back, with the reason, when the host refuses it. A provider's or search key goes to the host and is
 dropped by the window; a list says only how a key ends. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
@@ -452,6 +454,12 @@ server, the user's own devices, and the people invited with their limit and end.
 and what a device may do, are the main process's own calls and dialogs. While Code's settings are open the window asks every few
 seconds whether a browser is there. A pairing link is held only while its dialog is open; closing it, using it or ten minutes end it.
 
+**API keys** starts with the ChatGPT plan ([providers.md](providers.md#chatgpt-plan)): the main process signs in and keeps the tokens,
+and the window shows how it is. **Shared** ([sharing.md](sharing.md#shared-models)) is there where the service has it: every change
+answers with the shares after it, and what can't be undone is asked about first.
+
+**Voice** has the same settings as the web app, which go with the account. The window itself doesn't listen or speak yet.
+
 **Knowledge** has the collections, what is in each and where it is kept ([web.md](web.md#knowledge-bases)). The window gives the
 host the paths of the files or the folder picked; the host reads them whole, by the web app's own rules, and never follows a link
 inside a folder. How many are being read and what went wrong are in the state.
@@ -465,8 +473,9 @@ are dropped by the window. The sign-in opens in the browser, from the host.
 **About** shows the version and its updates. `ngtr-native` (`notice.rs`) tells the window how the updates are and answers its check and
 restart; neither reaches the host. **Manage devices** opens the account's page on the website.
 
-Not there yet: in Models, Try it for models that speak or transcribe (it needs sound), Your computers, Shared, the ChatGPT plan, a model's raw request fields and the
-setup file; plugins' panels in Code; the other sections (Voice, Browser), tips, keeping
+Not there yet: in Models, Try it for models that speak or transcribe (it needs sound), Your computers (the host has no place yet to keep
+their keys), a model's raw request fields and the
+setup file; plugins' panels in Code; the Browser section, tips, keeping
 awake, finding the place by itself, plugins' themes and the usage statistics switch. The System theme's picture is split straight, not
 at a slant.
 

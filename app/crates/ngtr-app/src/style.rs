@@ -482,7 +482,7 @@ pub fn coloured(t: &Theme, language: Option<&str>, code: &str) -> El<crate::Msg>
 }
 
 /// A button's shape and words. The web app's are medium when filled and regular when not, unlike the framework's.
-fn pill(words: String, weight: f32, press: crate::Msg) -> El<crate::Msg> {
+pub(crate) fn pill(words: String, weight: f32, press: crate::Msg) -> El<crate::Msg> {
     row()
         .fixed()
         .center()

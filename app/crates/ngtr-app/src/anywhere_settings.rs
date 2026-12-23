@@ -266,11 +266,13 @@ impl Page<'_> {
         let name = self
             .blank(&now.name, self.guest_word("name"), self.guest_word("namePlaceholder"))
             .key("guest-name")
+            .color(t.muted)
             .on_input(|s| go(Reach::Name(s)))
             .when(can, |f| f.on_submit(press.clone()));
         let per_day = self
             .blank(per_day, self.guest_word("perDay"), String::new())
             .key("guest-per-day")
+            .color(t.muted)
             .on_input(|s| go(Reach::PerDay(s)));
         let choices = all.lengths.iter().map(|&d| {
             let words = self.w.say("anywhere.guests.lengthOption", &[("days", (d as usize).into())]);

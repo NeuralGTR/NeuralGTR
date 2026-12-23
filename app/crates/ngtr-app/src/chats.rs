@@ -118,6 +118,8 @@ pub enum Asked {
     Skills(crate::skills_settings::SkillsAsk),
     Coding(crate::code_settings::CodingAsk),
     Join(crate::joins::JoinAsk),
+    /// What Settings, Voice offers.
+    Voices,
     /// Giving this action other keys; empty is all of them.
     Keys(String),
     /// Where the account is signed in.
@@ -307,7 +309,9 @@ impl Chats {
     pub fn told(&mut self, channel: &str, data: Value, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         match channel {
             UPDATES => self.about.told(data),
-            _ if channel.starts_with("phone:") => self.setup.joins.told(channel, &data, self.setup.open, out),
+            _ if channel.starts_with("phone:") || channel.starts_with("plan:") => {
+                self.setup.joins.told(channel, &data, self.setup.open, out)
+            }
             RESET => {
                 self.state = None;
                 self.ask(out);
@@ -349,6 +353,7 @@ impl Chats {
                 | Asked::Skills(_)
                 | Asked::Coding(_)
                 | Asked::Join(_)
+                | Asked::Voices
                 | Asked::Keys(_)
         );
         // What went wrong is said where the user is.

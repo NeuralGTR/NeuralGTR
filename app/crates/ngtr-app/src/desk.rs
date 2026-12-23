@@ -1000,7 +1000,7 @@ impl App for Desk {
             Msg::Reply(Tag::Read, read) => self.have_read(read, cx),
             Msg::Reply(Tag::Terminal(id, does), reply) => self.shell_replied(&id, does, reply, cx),
             // The other channels belong to parts the window doesn't have yet, or to a newer host.
-            Msg::Notice(channel, data) if channel.starts_with("chat:") || channel.starts_with("phone:") => {
+            Msg::Notice(channel, data) if ["chat:", "phone:", "plan:"].iter().any(|p| channel.starts_with(p)) => {
                 with_chats(self, |chats, out| chats.told(&channel, data, out, cx))
             }
             Msg::Notice(channel, _) if channel == "agent:rules" => self.rules_told(),

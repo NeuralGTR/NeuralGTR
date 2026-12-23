@@ -80,6 +80,7 @@ export const emptyState = (): ChatState => ({
     off: [],
     sharing: false,
     sharedProjects: false,
+    sharedModels: false,
     sync: { status: "off", at: null, error: null, tooBig: 0, usage: null },
   },
   local: null,
@@ -118,6 +119,7 @@ function accountView({ account, features, sharingOn, sharedProjectsOn, chat }: W
     off: ACCOUNT_FEATURES.filter((f) => features.off(f)),
     sharing: sharingOn,
     sharedProjects: sharedProjectsOn,
+    sharedModels: !!info?.user && info.mode !== "off" && info.sharedModels === true && !features.off("providers"),
     sync: { status: s.status, at: s.lastSyncedAt, error: s.error, tooBig: s.tooBig, usage: s.usage },
   };
 }

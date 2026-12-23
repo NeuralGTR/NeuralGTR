@@ -110,6 +110,8 @@ export interface AccountView {
   /** Chats can be shared, once signed in; and projects too. */
   sharing: boolean;
   sharedProjects: boolean;
+  /** Provider connections can be shared with other accounts: signed in, and not kept out of the account. */
+  sharedModels: boolean;
   sync: { status: "off" | "idle" | "syncing" | "error"; at: number | null; error: string | null; tooBig: number; usage: { items: number; bytes: number } | null };
 }
 
@@ -231,6 +233,25 @@ export interface SkillsAll {
   chat: SkillLine[];
   code: SkillLine[];
   off: string[];
+}
+
+/** What Settings → Voice offers (lib/voice): the realtime model's voices, what is spoken, and the models used when none is named. */
+export interface VoiceChoices {
+  voices: { id: string; name: string }[];
+  languages: { id: string; name: string }[];
+  model: string;
+  transcribe: string;
+}
+
+/** What every `model-shares` command answers: the user's shares, those they are in, and the connections not shared yet. */
+export interface ModelSharesView {
+  /** `link`: whoever has it can join; null while it is off. */
+  owned: { id: string; name: string; line: string; perDay: number; link: string | null; members: { id: string; name: string; line: string }[] }[];
+  joined: { id: string; name: string; line: string }[];
+  connections: { id: string; label: string; models: string[] }[];
+  /** What a new share starts with. */
+  perDay: number;
+  maxMembers: number;
 }
 
 /** Settings → Code (lib/agent/code-settings.ts), with what a client needs to show them. */

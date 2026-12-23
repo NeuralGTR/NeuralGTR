@@ -377,6 +377,9 @@ pub struct Account {
     #[serde(default)]
     pub sharing: bool,
     pub shared_projects: bool,
+    /// Connections can be shared with other accounts.
+    #[serde(default)]
+    pub shared_models: bool,
     pub sync: Sync,
 }
 
@@ -394,6 +397,7 @@ impl Default for Account {
             off: Vec::new(),
             sharing: false,
             shared_projects: false,
+            shared_models: false,
             sync: Sync::default(),
         }
     }

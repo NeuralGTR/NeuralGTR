@@ -12,6 +12,7 @@ mod event;
 mod local;
 mod message;
 mod parts;
+mod shares;
 mod state;
 
 pub use code::*;
@@ -22,6 +23,7 @@ pub use event::{ChatEvent, Part, TextField};
 pub use local::*;
 pub use message::*;
 pub use parts::*;
+pub use shares::*;
 pub use state::{ChatInfo, ChatState, SharedInfo};
 
 /// The calls and notices of the app's host.

@@ -590,6 +590,36 @@ pub enum ChatCommand {
     /// Answers [`Phones`](crate::Phones).
     #[serde(rename = "code.phones")]
     CodePhones,
+    /// What the Voice settings offer. Answers [`VoiceChoices`](crate::VoiceChoices).
+    #[serde(rename = "voice.choices")]
+    VoiceChoices,
+    /// Connections shared with other accounts. This and every change to them answer [`ModelShares`](crate::ModelShares).
+    #[serde(rename = "model-shares")]
+    ModelShares,
+    /// `models` as typed; empty means all the connection lists.
+    #[serde(rename = "model-shares.create", rename_all = "camelCase")]
+    ShareModels {
+        connection: String,
+        name: String,
+        models: String,
+        per_day: u32,
+        max_members: u32,
+    },
+    #[serde(rename = "model-shares.change", rename_all = "camelCase")]
+    ChangeShare {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        per_day: Option<u32>,
+        /// "new" makes a link, and ends the one before; "off" ends it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        link: Option<String>,
+    },
+    #[serde(rename = "model-shares.delete")]
+    DeleteShare { id: String },
+    #[serde(rename = "model-shares.remove")]
+    RemoveFromShare { id: String, user: String },
+    #[serde(rename = "model-shares.leave")]
+    LeaveShare { id: String },
     /// Answers [`Anywhere`](crate::Anywhere).
     #[serde(rename = "anywhere")]
     Anywhere,

@@ -8,13 +8,14 @@ import type { CodeHook, McpServerInput, McpServerView } from "@/lib/agent/sessio
 import type { ApiStatus } from "@/lib/models/local-api-status";
 import type { DownloadState, ImportView, LocalModel, LocalStatus, RepoFiles, SearchResult, Suggestion } from "@/lib/models/local-models";
 import type { ShownPhone } from "@/lib/pairing/shown";
-import { decodeDeviceConnections, externalModelId, PROVIDERS_HEADER } from "@/lib/models/providers";
+import { type AccountConnection, decodeDeviceConnections, externalModelId, PROVIDERS_HEADER } from "@/lib/models/providers";
 
+import type { JoinedModelShare, OwnedModelShare } from "@/lib/sharing/model-shares";
 import { formatter } from "@/lib/i18n/core";
 
 import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
-import { applyChatEvent, type ChatEvent, type AnywhereView, type ChatState, type CodeHooks, type CodeServers, type PairView, type PhonesView, type PluginView, type SkillsAll } from "./protocol";
+import { applyChatEvent, type ChatEvent, type AnywhereView, type ChatState, type CodeHooks, type CodeServers, type ModelSharesView, type PairView, type PhonesView, type PluginView, type SkillsAll, type VoiceChoices } from "./protocol";
 import { chatEvents } from "./publish";
 
 /**
@@ -98,6 +99,12 @@ async function server(url: string, init: RequestInit): Promise<Response> {
           { id: "d1", createdAt: 0, lastSeenAt: clock, expiresAt: 0, ip: "", userAgent: "NeuralGTR-Desktop/0.1.0 (Linux)", current: true },
         ],
       });
+    case "/api/providers":
+      return Response.json({ connections: ACCOUNT_CONNECTIONS });
+    case "/api/model-shares":
+    case "/api/model-shares/members":
+      if ((init.method ?? "GET") !== "GET") asked.push([init.method!, url, init.body ? JSON.parse(String(init.body)) : null]);
+      return Response.json({ owned: OWNED, joined: JOINED });
     case "/api/title":
       return Response.json({ title: "A trip to the coast" });
     case "/api/memory":
@@ -109,6 +116,20 @@ async function server(url: string, init: RequestInit): Promise<Response> {
       return Response.json({ error: "Not here." }, { status: 404 });
   }
 }
+
+const ACCOUNT_CONNECTIONS: AccountConnection[] = [
+  { id: "c1", kind: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", keyHint: "1234", models: [] },
+  { id: "c2", kind: "custom", label: "Office server", baseUrl: "https://models.example/v1", keyHint: null, models: ["qwen3.8-9b", "gpt-oss-20b"] },
+] as unknown as AccountConnection[];
+const OWNED: OwnedModelShare[] = [
+  {
+    id: "s1", name: "The team", connection: "c1", connectionLabel: "OpenAI", models: ["gpt-5"], perDay: 200, maxMembers: 20, token: "made-up-invite", createdAt: 0,
+    members: [{ id: "u2", name: "Kim", email: "kim@example.test", addedAt: 0, usedToday: 12 }],
+  },
+];
+const JOINED: JoinedModelShare[] = [{ id: "s2", name: "Family", owner: "Alex", models: ["a", "b"], perDay: 0, usedToday: 3 }];
+/** What the service was asked to change about shares. */
+const asked: [string, string, unknown][] = [];
 
 /** The user's MCP servers: one of them a program, which is no connector and still has to stay. */
 const mcp: { apps: boolean; servers: McpServerView[]; saved: McpServerInput[] } = {
@@ -787,6 +808,37 @@ describe("chats without a page", () => {
     ]);
     await expect(w.command({ type: "pair", relay: "https://relay.example", access: "root" })).rejects.toThrow("access");
     await expect(w.command({ type: "pair", relay: "https://relay.example", guest: { label: "Sam", perDay: 5, days: 9000 } })).rejects.toThrow("days");
+  });
+
+  it("says what Settings → Voice offers", async () => {
+    const v = (await answer({ type: "voice.choices" })) as VoiceChoices;
+    expect(v.voices[0]).toEqual({ id: "marin", name: "Marin" });
+    expect(v.languages.slice(0, 3).map((l) => l.name)).toEqual(["Auto-detect", "English", "Turkish"]);
+  });
+
+  it("shares a connection of the account, and changes, ends and leaves shares", async () => {
+    const now = (await answer({ type: "model-shares" })) as ModelSharesView;
+    expect(now.owned).toMatchObject([{ id: "s1", link: "https://example.test/join/models#made-up-invite", members: [{ id: "u2", line: "kim@example.test · 12 of 200 today" }] }]);
+    expect(now.connections, "one that is shared already isn't offered").toEqual([{ id: "c2", label: "Office server", models: ["qwen3.8-9b", "gpt-oss-20b"] }]);
+    const share = { type: "model-shares.create", connection: "c2", name: " Friends ", perDay: 50, maxMembers: 0 };
+    await w.command({ ...share, models: "" });
+    await w.command({ ...share, models: "qwen3.8-9b, \n" });
+    await w.command({ type: "model-shares.change", id: "s1", perDay: 5 });
+    await w.command({ type: "model-shares.change", id: "s1", link: "off" });
+    await w.command({ type: "model-shares.delete", id: "s&1" });
+    await w.command({ type: "model-shares.remove", id: "s1", user: "u2" });
+    await w.command({ type: "model-shares.leave", id: "s2" });
+    const made = { connection: "c2", name: "Friends", perDay: 50, maxMembers: 1 };
+    expect(asked).toEqual([
+      ["POST", "/api/model-shares", { ...made, models: ["qwen3.8-9b", "gpt-oss-20b"] }],
+      ["POST", "/api/model-shares", { ...made, models: ["qwen3.8-9b"] }],
+      ["PATCH", "/api/model-shares", { id: "s1", perDay: 5 }],
+      ["PATCH", "/api/model-shares", { id: "s1", link: "off" }],
+      ["DELETE", "/api/model-shares?id=s%261", null],
+      ["DELETE", "/api/model-shares/members?share=s1&user=u2", null],
+      ["DELETE", "/api/model-shares/members?share=s2", null],
+    ]);
+    await expect(w.command({ type: "model-shares.change", id: "s1", link: "old" })).rejects.toThrow("link");
   });
 
   it("lists every skill, turns one off for chats and Code, and gives one as it is written", async () => {

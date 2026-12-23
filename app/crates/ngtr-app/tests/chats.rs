@@ -2284,3 +2284,153 @@ fn local_anywhere_lets_in_the_users_devices_and_people_they_invite() {
     s.click("#anywhere-awake").unwrap();
     assert_eq!(join_call(&stage).2, json!({ "awake": true }));
 }
+
+#[test]
+fn the_voice_settings_name_a_voice_a_model_and_a_language() {
+    let (mut s, stage) = settings("Voice");
+    assert!(s.find("#realtimeModel").is_err(), "only with the realtime voice on");
+    let changed = |stage: &Stage| commands(stage).pop().unwrap().1["change"].clone();
+    s.click("#voiceLanguage").unwrap();
+    s.settle();
+    s.click("list-box-option \"Turkish\"").unwrap();
+    assert_eq!(changed(&stage), json!({ "voiceLanguage": "tr" }));
+    s.click("#realtimeVoice").unwrap();
+    assert_eq!(changed(&stage), json!({ "realtimeVoice": true }));
+    s.settle();
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#realtimeVoiceName").unwrap();
+    s.settle();
+    s.click("list-box-option \"Cedar\"").unwrap();
+    assert_eq!(changed(&stage), json!({ "realtimeVoiceName": "cedar" }));
+    s.fill("#realtimeModel", "gpt realtime/2.1").unwrap();
+    assert_eq!(changed(&stage), json!({ "realtimeModel": "gptrealtime2.1" }));
+}
+
+fn plan(s: &mut Session, stage: &Stage, view: Value) {
+    stage.say(Msg::Notice("plan:changed".to_owned(), view));
+    s.settle();
+}
+
+#[test]
+fn a_chatgpt_plan_is_signed_in_to_in_the_browser() {
+    let (mut s, stage) = settings("Models");
+    s.click("tab \"API keys\"").unwrap();
+    stage.take();
+    s.click("#plan-continue").unwrap();
+    let (asked, channel, _) = join_call(&stage);
+    assert_eq!(channel, "plan:sign-in");
+    answer(&mut s, &stage, asked, Ok(json!({ "status": "waiting" })));
+    assert!(s.look().contains("Finish signing in in your browser."));
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    stage.take();
+
+    let refused = json!({ "status": "signed-out", "error": "planTimedOut" });
+    plan(&mut s, &stage, refused);
+    assert!(s.look().contains("Signing in took too long. Try again."));
+    plan(&mut s, &stage, json!({ "status": "signed-out", "error": "planSomethingNew" }));
+    assert!(s.look().contains("Signing in didn't work. Try again."));
+    assert!(commands(&stage).is_empty(), "no model came or went");
+
+    let mut view = json!({ "status": "signed-in", "email": "sam@example.test", "planUsage": true, "welcomed": false,
+        "error": null, "usageUrl": "https://usage.example", "keychain": false });
+    plan(&mut s, &stage, view.clone());
+    assert_eq!(commands(&stage).remove(0).1, json!({ "type": "models.refresh" }));
+    assert!(s.look().contains("You're using your ChatGPT plan"));
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#plan-gotIt").unwrap();
+    let (asked, channel, _) = join_call(&stage);
+    assert_eq!(channel, "plan:welcomed");
+    view["welcomed"] = json!(true);
+    answer(&mut s, &stage, asked, Ok(view));
+    assert!(s.find("#plan-welcome").is_err());
+    let look = s.look();
+    for words in ["Using ChatGPT plan", "sam@example.test", "keychain isn't available"] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    s.click("#plan-signOut").unwrap();
+    let (asked, channel, _) = join_call(&stage);
+    assert_eq!(channel, "plan:sign-out");
+    answer(&mut s, &stage, asked, Err("Not now.".to_owned()));
+    assert!(s.look().contains("Not now."));
+
+    // Settings closed while the browser was open: the models are read again all the same.
+    s.key("escape").unwrap();
+    stage.take();
+    plan(
+        &mut s,
+        &stage,
+        json!({ "status": "signed-in", "planUsage": true, "welcomed": true }),
+    );
+    assert_eq!(commands(&stage).remove(0).1, json!({ "type": "models.refresh" }));
+}
+
+#[test]
+fn a_connection_is_shared_with_others_and_shares_end_after_a_yes() {
+    let (mut s, _) = settings("Models");
+    assert!(s.find("tab \"Shared\"").is_err(), "only where the service has them");
+    let mut account = chats_sample::account("signed-in");
+    account["sharedModels"] = json!(true);
+    let (mut s, stage) = open(with_account(account));
+    s.click("#to-settings").unwrap();
+    s.click("tab \"Models\"").unwrap();
+    s.click("tab \"Shared\"").unwrap();
+    s.settle();
+    let look = s.look();
+    for words in [
+        "The team",
+        "OpenAI · 1 model · 1 of 20 people",
+        "12 of 200 today",
+        "by Alex · 2 models",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    assert!(!look.contains("made-up-invite"), "the link is copied, not shown");
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    stage.take();
+
+    s.fill("#share-limit-s1", "50 a day").unwrap();
+    s.key("enter").unwrap();
+    assert_eq!(
+        join_call(&stage).2,
+        json!({ "type": "model-shares.change", "id": "s1", "perDay": 50 })
+    );
+    s.click("#linkOff-s1").unwrap();
+    assert_eq!(join_call(&stage).2["link"], "off");
+    s.click("#newLink-s1").unwrap();
+    assert!(join_calls(&stage).is_empty(), "asked about first");
+    s.click("#sure").unwrap();
+    assert_eq!(join_call(&stage).2["link"], "new");
+    s.click("#remove-s1-u2").unwrap();
+    assert!(s.look().contains("Remove Kim?"));
+    s.click("#sure").unwrap();
+    assert_eq!(
+        join_call(&stage).2,
+        json!({ "type": "model-shares.remove", "id": "s1", "user": "u2" })
+    );
+    s.click("#leave-s2").unwrap();
+    s.key("escape").unwrap();
+    assert!(join_calls(&stage).is_empty());
+
+    assert!(s.click("#create-share").is_err(), "it has no name yet");
+    s.fill("#share-name", " Friends ").unwrap();
+    s.fill("#share-most", "0").unwrap();
+    s.click("#create-share").unwrap();
+    let (asked, _, command) = join_call(&stage);
+    let connection = chats_sample::answered("model-shares")["connections"][0]["id"].clone();
+    let made =
+        json!({ "type": "model-shares.create", "connection": connection, "name": "Friends", "models": "", "perDay": 200, "maxMembers": 1 });
+    assert_eq!(command, made);
+    answer(&mut s, &stage, asked.clone(), Err("You can share 10 connections.".to_owned()));
+    assert!(s.look().contains("You can share 10 connections."));
+    assert_eq!(
+        s.find("#share-name").unwrap().value.as_deref(),
+        Some(" Friends "),
+        "what was typed stays"
+    );
+    answer(&mut s, &stage, asked, Ok(chats_sample::answered("model-shares")));
+    assert_eq!(s.find("#share-name").unwrap().value.as_deref(), Some(""));
+}

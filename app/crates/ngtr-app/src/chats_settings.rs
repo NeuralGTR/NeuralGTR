@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use everglass::prelude::*;
-use ngtr_chat::{AccountStatus, Added, COMMAND, ChatCommand, ChatState, Connecting, Engines, Extra, Kept, Key as Secret};
+use ngtr_chat::{AccountStatus, Added, COMMAND, ChatCommand, ChatState, Connecting, Engines, Extra, Kept, Key as Secret, VoiceChoices};
 use serde_json::{Value, json};
 
 use crate::chats::{Act, Asked};
@@ -14,9 +14,11 @@ use crate::connectors_settings::{Plug, Plugs};
 use crate::desk::{Msg, Out, Tag};
 use crate::joins::{Join, Joins};
 use crate::knowledge_settings::{Books, Shelf};
-use crate::models_settings::{Models, ModelsSetup, Was, keeps};
+use crate::models_settings::{Models, ModelsSetup, Part, Was, keeps};
+use crate::shares_settings::Shares;
 use crate::shortcuts_settings::{Keys, Recorder};
 use crate::skills_settings::{Able, Skills, writer};
+use crate::voice_settings::model_name;
 
 /// The longest a reply can be set to.
 const LONGEST: i64 = 8_192;
@@ -35,6 +37,7 @@ pub enum Section {
     Models,
     Knowledge,
     Connectors,
+    Voice,
     Skills,
     Code,
     Shortcuts,
@@ -54,6 +57,9 @@ pub enum Field {
     /// Of the search engine. The key is a secret: it goes to the host and is dropped here.
     Key,
     Address,
+    /// The realtime model, and the one that writes down what is said.
+    Realtime,
+    Transcribe,
 }
 
 #[derive(Debug, Clone)]
@@ -135,6 +141,7 @@ pub(crate) struct Setup {
     pub skills: Skills,
     pub code: Codings,
     pub joins: Joins,
+    pub voice: Option<VoiceChoices>,
     pub keys: Recorder,
 }
 
@@ -238,6 +245,7 @@ impl Setup {
                 }
             }
             (Asked::BaseMade, Ok(v)) => self.books.made(&v),
+            (Asked::Voices, Ok(v)) => self.voice = serde_json::from_value(v).ok(),
             (Asked::Added, Ok(v)) => self.added = serde_json::from_value(v).ok(),
             (_, Err(error)) => self.said = Some((true, error)),
             _ => {}
@@ -315,6 +323,9 @@ impl Setup {
                 if section == Section::Connectors {
                     Plugs::load(out);
                 }
+                if section == Section::Voice {
+                    ask(Asked::Voices, ChatCommand::VoiceChoices, out);
+                }
                 if section == Section::Skills {
                     Skills::load(out);
                 }
@@ -339,6 +350,15 @@ impl Setup {
                 };
                 if let Some((end, _)) = text.char_indices().nth(most) {
                     text.truncate(end);
+                }
+                let model = match field {
+                    Field::Realtime => Some("realtimeModel"),
+                    Field::Transcribe => Some("realtimeTranscribeModel"),
+                    _ => None,
+                };
+                if let Some(name) = model {
+                    text = model_name(&text);
+                    self.set(name, json!(text), out);
                 }
                 if field == Field::Prompt {
                     self.set("systemPrompt", json!(text), out);
@@ -425,7 +445,15 @@ impl Setup {
                 let known = state.settings.presets.as_deref().unwrap_or_default();
                 self.models.presets.act(what, known, out, cx);
             }
-            Setting::Models(what) => self.of_models(state, out, |models, was, set| models.act(what, was, out, cx, set)),
+            Setting::Models(what) => {
+                if let Models::Part(part) = &what {
+                    self.joins.keep_typed(out);
+                    if *part == Part::Shared {
+                        Shares::load(out);
+                    }
+                }
+                self.of_models(state, out, |models, was, set| models.act(what, was, out, cx, set));
+            }
             Setting::Knowledge(what) => self.books.act(what, &state.knowledge, out, cx),
             Setting::Connectors(what) => {
                 let working = matches!(state.connectors.state, Connecting::Working { .. });

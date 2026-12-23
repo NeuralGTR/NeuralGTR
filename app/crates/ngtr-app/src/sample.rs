@@ -88,10 +88,13 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                 Out::Call(tag @ Tag::Chat(Asked::Coding(CodingAsk::Servers | CodingAsk::SignIns)), ..) => {
                     Some((tag.clone(), crate::chats_sample::coded("code.mcp")))
                 }
+                Out::Call(tag @ Tag::Chat(Asked::Voices), ..) => Some((tag.clone(), crate::chats_sample::answered("voice.choices"))),
                 Out::Call(tag @ Tag::Chat(Asked::Join(asked)), ..) => match asked {
                     JoinAsk::Plugin(PlugAsk::List) => Some((tag.clone(), crate::chats_sample::answered("code.plugins"))),
                     JoinAsk::Browser(_) => Some((tag.clone(), crate::chats_sample::browser())),
                     JoinAsk::Phones => Some((tag.clone(), crate::chats_sample::answered("code.phones"))),
+                    JoinAsk::Plan => Some((tag.clone(), json!({ "status": "signed-out" }))),
+                    JoinAsk::Shares(false) => Some((tag.clone(), crate::chats_sample::answered("model-shares"))),
                     JoinAsk::Anywhere => Some((tag.clone(), crate::chats_sample::answered("anywhere"))),
                     _ => None,
                 },

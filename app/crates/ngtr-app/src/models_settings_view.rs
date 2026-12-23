@@ -51,7 +51,7 @@ pub(crate) fn tile_of(t: &Theme, kind: &str, tile: Option<&Tile>, size: f32) -> 
 }
 
 impl Page<'_> {
-    fn models_setup(&self) -> &ModelsSetup {
+    pub(crate) fn models_setup(&self) -> &ModelsSetup {
         &self.setup().models
     }
 
@@ -63,6 +63,7 @@ impl Page<'_> {
         let inside = match self.models_setup().part {
             Part::Local => self.on_this_computer(),
             Part::Providers => self.providers(),
+            Part::Shared => self.shares(),
             Part::Presets => self.presets(),
             Part::Preferences => col()
                 .align(Align::Stretch)
@@ -74,24 +75,31 @@ impl Page<'_> {
     }
 
     fn parts(&self) -> El<Msg> {
+        let shared = self.s.account.shared_models;
         let tabs = [
             (Part::Local, "settings.models.tabs.local", Pic::Monitor),
             (Part::Providers, "settings.models.tabs.providers", Pic::Key),
+            (Part::Shared, "settings.models.tabs.shared", Pic::Users),
             (Part::Presets, "settings.models.tabs.presets", Pic::Book),
             (Part::Preferences, "settings.models.tabs.preferences", Pic::Sliders),
         ];
+        let tabs = tabs.into_iter().filter(|(part, ..)| shared || *part != Part::Shared);
         let tabs = tabs.map(|(part, name, p)| {
             let on = self.models_setup().part == part;
             (name.to_owned(), self.word(name), Some(p), on, go(Models::Part(part)))
         });
-        self.segments(self.word("settings.models.tabs.label"), tabs.into())
+        self.segments(self.word("settings.models.tabs.label"), tabs.collect())
     }
 
     /// Tabs inside a section (`Tabs`): of each its key, words and picture, whether it is open, and what opens it.
     pub(crate) fn segments(&self, name: String, tabs: Vec<(String, String, Option<Pic>, bool, Msg)>) -> El<Msg> {
         let t = self.t;
-        // Never a row that scrolls sideways: two a row on phones.
-        let across = if self.narrow { 2 } else { tabs.len() };
+        // Never a row that scrolls sideways: two a row on phones, and two rows of more than four.
+        let across = match tabs.len() {
+            _ if self.narrow => 2,
+            few @ ..=4 => few,
+            many => many.div_ceil(2),
+        };
         let tab = |(key, words, p, on, press): (String, String, Option<Pic>, bool, Msg)| {
             row()
                 .key(key)
@@ -135,6 +143,7 @@ impl Page<'_> {
         let page = col()
             .align(Align::Stretch)
             .gap(16.0)
+            .maybe(self.plan())
             .child(quiet("settings.models.useYourOwnApi"))
             .child(note);
         let trouble = m.trouble.as_ref().filter(|_| m.form.is_none());

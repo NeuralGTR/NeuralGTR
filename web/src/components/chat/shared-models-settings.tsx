@@ -8,6 +8,7 @@ import { TrashIcon } from "@/components/ui/icons";
 import { useDesktopAccount } from "@/hooks/use-desktop-account";
 import { api } from "@/lib/accounts/client";
 import type { AccountConnection } from "@/lib/models/providers";
+import { joinedLine, memberLine, ownedLine, sharedList } from "@/lib/sharing/model-share-lines";
 import { DEFAULT_MODEL_SHARE, modelShareLink, type JoinedModelShare, type OwnedModelShare } from "@/lib/sharing/model-shares";
 
 import { input, secondaryBtn } from "./settings-controls";
@@ -72,11 +73,7 @@ export function SharedModelsSettings({ connections, onModelsChanged }: { connect
                 <div className="min-w-0 flex-1 basis-40">
                   <p className="truncate text-sm font-medium">{s.name}</p>
                   <p className="text-xs text-muted">
-                    {t("joinedLine", {
-                      owner: s.owner,
-                      count: s.models.length,
-                    })}{" "}
-                    · {s.perDay ? t("usedOf", { used: s.usedToday, perDay: s.perDay }) : t("usedAny", { used: s.usedToday })}
+                    {joinedLine(s)}
                   </p>
                 </div>
                 <button
@@ -118,12 +115,7 @@ function OwnedShare({ share: s, base, onAct }: { share: OwnedModelShare; base: s
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{s.name}</p>
           <p className="text-xs text-muted">
-            {t("ownedLine", {
-              connection: s.connectionLabel,
-              count: s.models.length,
-              people: s.members.length,
-              max: s.maxMembers,
-            })}
+            {ownedLine(s)}
           </p>
         </div>
         <button
@@ -153,7 +145,7 @@ function OwnedShare({ share: s, base, onAct }: { share: OwnedModelShare; base: s
             const perDay = Math.max(0, Math.floor(Number(e.target.value) || 0));
             if (perDay !== s.perDay) patch({ perDay });
           }}
-          className={`${input} w-28`}
+          className={`${input} w-28!`}
         />
       </label>
       {s.token ? (
@@ -178,7 +170,7 @@ function OwnedShare({ share: s, base, onAct }: { share: OwnedModelShare; base: s
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm">{m.name}</p>
                 <p className="truncate text-xs text-muted">
-                  {m.email} · {s.perDay ? t("usedOf", { used: m.usedToday, perDay: s.perDay }) : t("usedAny", { used: m.usedToday })}
+                  {memberLine(m, s.perDay)}
                 </p>
               </div>
               <button
@@ -212,12 +204,7 @@ function NewShare({ connections, onCreate }: { connections: AccountConnection[];
   const [maxMembers, setMaxMembers] = useState(DEFAULT_MODEL_SHARE.maxMembers);
   const conn = connections.find((c) => c.id === connection) ?? connections[0];
   // A connection that lists its models offers them; otherwise the owner names the ones to share.
-  const list = models.trim()
-    ? models
-        .split(/[\n,]/)
-        .map((m) => m.trim())
-        .filter(Boolean)
-    : (conn?.models ?? []);
+  const list = sharedList(models, conn?.models ?? []);
   return (
     <form
       className={`${card} bg-surface`}

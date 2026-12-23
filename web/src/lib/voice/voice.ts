@@ -8,6 +8,8 @@
  *   not speech at all.
  */
 
+import { currentLocale } from "@/lib/i18n/core";
+
 /** Markdown to plain sentences, so read-aloud and voice mode does not say "asterisk" or read code. */
 export function speakableText(markdown: string): string {
   return markdown
@@ -328,3 +330,13 @@ export function languageCode(name: string | undefined): string | undefined {
 
 /** The choices of Settings -> Voice -> Speech language ("auto" detects it every turn). */
 export const SPEECH_LANGUAGES = ["auto", "en", "tr", "de", "fr", "es", "it", "pt", "nl", "pl", "ru", "uk", "ar", "fa", "hi", "zh", "ja", "ko", "sv", "da", "no", "fi", "el", "cs", "ro", "hu", "he", "id", "vi", "th"];
+
+/** A speech language's name in the app's language ("tr" -> "Turkish"). */
+export function languageLabel(code: string): string {
+  try {
+    const name = new Intl.DisplayNames([currentLocale()], { type: "language" }).of(code);
+    return name ? name.charAt(0).toUpperCase() + name.slice(1) : code;
+  } catch {
+    return code;
+  }
+}

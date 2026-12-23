@@ -34,16 +34,19 @@ import { projectShareApi } from "@/lib/sharing/projects";
 import { REPORT_REASONS } from "@/lib/sharing/types";
 import { runOutputTool } from "@/lib/tools/tool-output";
 import type { Attachment, ChatSettings, MemoryCategory, Project } from "@/types/chat";
+import { REALTIME_MODEL, REALTIME_VOICES, TRANSCRIBE_MODEL } from "@/lib/voice/realtime-request";
+import { languageLabel, SPEECH_LANGUAGES } from "@/lib/voice/voice";
 
 import { quickInstruction } from "./beside";
 import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
 import { codeCommands } from "./code-commands";
 import { deviceCommands } from "./device-commands";
 import { connectorCommands } from "./connector-commands";
+import { shareCommands } from "./share-commands";
 import { skillCommands } from "./skill-commands";
 import { localCommands } from "./local-commands";
 import { providerCommands } from "./provider-commands";
-import type { DeviceView } from "./protocol";
+import type { DeviceView, VoiceChoices } from "./protocol";
 import { shortcutCommands } from "./shortcut-commands";
 
 export interface Reach {
@@ -232,6 +235,13 @@ const COMMANDS: Record<string, Command> = {
     now().chat.setSettings((s) => savePreset(s, preset));
   },
   "preset.remove": (a, { now }) => now().chat.setSettings((s) => removePreset(s, id(a))),
+  /** What Settings → Voice offers, beside the settings themselves. */
+  "voice.choices": (): VoiceChoices => ({
+    voices: REALTIME_VOICES.map((id) => ({ id, name: id[0].toUpperCase() + id.slice(1) })),
+    languages: SPEECH_LANGUAGES.map((id) => ({ id, name: id === "auto" ? translator("settings")("page.autoDetect") : languageLabel(id) })),
+    model: REALTIME_MODEL,
+    transcribe: TRANSCRIBE_MODEL,
+  }),
   "models.refresh": (_a, { now }) => now().chat.refreshModels(),
   ...providerCommands,
   ...shortcutCommands,
@@ -240,6 +250,7 @@ const COMMANDS: Record<string, Command> = {
   ...codeCommands,
   ...deviceCommands,
   ...skillCommands,
+  ...shareCommands,
 
   // ---- Canvas
   canvas: (a, r) => {

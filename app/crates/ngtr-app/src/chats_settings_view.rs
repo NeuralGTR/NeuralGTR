@@ -21,7 +21,7 @@ const MEMORIES: usize = 200;
 const ROUNDS: f64 = 12.0;
 const MOST_ROUNDS: f64 = 40.0;
 
-const SECTIONS: [(Section, Pic, &str, &str); 13] = [
+const SECTIONS: [(Section, Pic, &str, &str); 14] = [
     (
         Section::General,
         Pic::Settings,
@@ -71,6 +71,12 @@ const SECTIONS: [(Section, Pic, &str, &str); 13] = [
         "settings.page.intros.knowledge",
     ),
     (
+        Section::Voice,
+        Pic::Speaker,
+        "settings.page.sections.voice",
+        "settings.page.intros.voice",
+    ),
+    (
         Section::Skills,
         Pic::File,
         "settings.page.sections.skills",
@@ -110,7 +116,7 @@ const LANGUAGES: [(&str, &str); 7] = [
 const CATEGORIES: [&str; 6] = ["identity", "preference", "work", "project", "relationship", "other"];
 const FEATURES: [&str; 4] = ["providers", "sync", "schedules", "sharing"];
 
-fn set(s: Setting) -> Msg {
+pub(crate) fn set(s: Setting) -> Msg {
     Msg::Chat(Act::Setting(s))
 }
 fn run(c: ChatCommand) -> Msg {
@@ -253,7 +259,9 @@ impl Page<'_> {
                 .maybe(self.local_question())
                 .maybe(self.skill_question())
                 .maybe(self.guest_question())
-                .maybe(self.pair_dialog()),
+                .maybe(self.share_question())
+                .maybe(self.pair_dialog())
+                .maybe(self.plan_welcome()),
         )
     }
 
@@ -370,6 +378,7 @@ impl Page<'_> {
             Section::Memory => self.memory(),
             Section::Knowledge => self.knowledge(),
             Section::Connectors => self.connectors(),
+            Section::Voice => self.voice(),
             Section::Skills => self.skills(),
             Section::Code => self.code(),
             Section::Shortcuts => self.shortcuts(),

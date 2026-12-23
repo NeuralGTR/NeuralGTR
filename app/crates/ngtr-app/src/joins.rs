@@ -1,6 +1,7 @@
 //! What connects to this computer, in Settings: Code's plugins (`plugins_settings.rs`), the user's browser and paired devices
 //! (`devices_settings.rs`), Local Anywhere (`anywhere_settings.rs`), and the dialog with a pairing link
-//! (`web/src/components/chat/pair-dialog.tsx`), which the last two share.
+//! (`web/src/components/chat/pair-dialog.tsx`), which the last two share. And what this app connects to: a ChatGPT plan
+//! (`plan_settings.rs`) and the connections shared with other accounts (`shares_settings.rs`).
 
 use everglass::Image;
 use everglass::prelude::*;
@@ -16,13 +17,17 @@ use crate::chats_view::say;
 use crate::desk::{Msg, Out, Tag};
 use crate::devices_settings::{BrowserPart, Linked, Phoned, Phoning};
 use crate::local_api_settings::copy;
+use crate::plan_settings::Plan;
 use crate::plugins_settings::{PlugAsk, Plugged, Plugging};
 use crate::project_dialog::Frame;
+use crate::shares_settings::Shares;
 use crate::style::{Pic, pic};
 
 /// The notices about devices, as the Electron app's window gets them.
 const CHANGED: &str = "phone:changed";
 const PAIRED: &str = "phone:paired";
+/// How the sign-in with a ChatGPT plan is.
+const PLAN: &str = "plan:changed";
 
 #[derive(Debug, Clone)]
 pub enum Join {
@@ -30,6 +35,9 @@ pub enum Join {
     Browser(BrowserPart),
     Phone(Phoning),
     Reach(Reach),
+    /// One of the plan's calls to the main process.
+    Plan(&'static str),
+    Shares(crate::shares_settings::Sharing),
     Pair(For),
     /// The code of this try can't be used any more.
     Expired(u32),
@@ -48,6 +56,9 @@ pub enum JoinAsk {
     Anywhere,
     /// A change to Local Anywhere, or to who uses it.
     Reach,
+    Plan,
+    /// The shares; whether a new one was asked for.
+    Shares(bool),
     Pair(u32),
     /// Nothing to be told.
     Nothing,
@@ -79,6 +90,8 @@ pub(crate) struct Joins {
     pub browser: Linked,
     pub phones: Phoned,
     pub sharing: Sharing,
+    pub plan: Plan,
+    pub shares: Shares,
     pairing: Pairing,
     tries: u32,
 }
@@ -124,7 +137,10 @@ impl Joins {
                 self.browser.load(out);
                 tell(JoinAsk::Phones, ChatCommand::CodePhones, out);
             }
-            Section::Models => tell(JoinAsk::Anywhere, ChatCommand::Anywhere, out),
+            Section::Models => {
+                Plan::load(out);
+                tell(JoinAsk::Anywhere, ChatCommand::Anywhere, out);
+            }
             _ => {}
         }
     }
@@ -133,6 +149,7 @@ impl Joins {
         match (channel, open) {
             (CHANGED, Some(Section::Code)) => tell(JoinAsk::Phones, ChatCommand::CodePhones, out),
             (CHANGED, Some(Section::Models)) => tell(JoinAsk::Anywhere, ChatCommand::Anywhere, out),
+            (PLAN, _) => self.plan.told(data.clone(), out),
             (PAIRED, _) => {
                 if let Pairing::Showing(whom, ..) = &self.pairing {
                     let word = |name: &str| data[name].as_str().map(str::to_owned);
@@ -152,6 +169,8 @@ impl Joins {
             Join::Browser(what) => self.browser.act(what, out),
             Join::Phone(what) => self.phones.act(what, out),
             Join::Reach(what) => self.sharing.act(what, out, cx),
+            Join::Plan(channel) => self.plan.act(channel, out),
+            Join::Shares(what) => self.shares.act(what, out, cx),
             Join::Pair(whom) => {
                 if matches!(self.pairing, Pairing::Starting(_) | Pairing::Showing(..)) {
                     return;
@@ -185,6 +204,7 @@ impl Joins {
     /// What was typed is saved, as leaving a field on the website does.
     pub fn keep_typed(&mut self, out: &dyn Fn(Out)) {
         self.sharing.keep_typed(out);
+        self.shares.keep_typed(out);
     }
 
     pub fn replied(&mut self, asked: &JoinAsk, reply: Result<Value, String>, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
@@ -193,6 +213,8 @@ impl Joins {
             JoinAsk::Browser(round) => self.browser.replied(*round, reply, cx),
             JoinAsk::Phones | JoinAsk::Phone => self.phones.replied(asked, reply),
             JoinAsk::Anywhere | JoinAsk::Reach => self.sharing.replied(asked, reply, out),
+            JoinAsk::Plan => self.plan.replied(reply, out),
+            JoinAsk::Shares(made) => self.shares.replied(*made, reply),
             JoinAsk::Pair(at) => {
                 let Pairing::Starting(whom) = &self.pairing else { return };
                 if *at != self.tries {
@@ -215,6 +237,24 @@ impl Joins {
 }
 
 impl Page<'_> {
+    /// `CopyButton` with its words, which say so for a moment once it is copied.
+    pub(crate) fn copy_link(&self, id: &str, link: &str, words: String) -> El<Msg> {
+        let done = self.on().api.copied.as_deref() == Some(id);
+        let (p, words) = if done {
+            (Pic::Check, self.word("ui.copyButton.copied"))
+        } else {
+            (Pic::Copy, words)
+        };
+        row()
+            .key(format!("copy-{id}"))
+            .gap(6.0)
+            .min_h(24.0)
+            .target()
+            .on_press(copy(id, link))
+            .child(pic(p, 15.0))
+            .child(say(words).font_size(16.0))
+    }
+
     pub(crate) fn joins(&self) -> &Joins {
         &self.setup().joins
     }
@@ -235,20 +275,7 @@ impl Page<'_> {
                     let picture = image(p).fit(Fit::Contain).size(224.0, 224.0).radius(8.0);
                     picture.key("pair-code").role(Role::Image).label(phones("pairingCode"))
                 });
-                let done = self.on().api.copied.as_deref() == Some("pair-link");
-                let (p, name) = if done {
-                    (Pic::Check, self.word("ui.copyButton.copied"))
-                } else {
-                    (Pic::Copy, phones("copyLink"))
-                };
-                let copy_it = row()
-                    .key("copy-pair-link")
-                    .gap(6.0)
-                    .min_h(24.0)
-                    .target()
-                    .on_press(copy("pair-link", &link.0))
-                    .child(pic(p, 15.0))
-                    .child(say(name).font_size(16.0));
+                let copy_it = self.copy_link("pair-link", &link.0, phones("copyLink"));
                 let words = row()
                     .align(Align::Start)
                     .w_full()
