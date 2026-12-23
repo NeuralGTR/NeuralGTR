@@ -1,25 +1,15 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { CheckIcon, CopyIcon } from "@/components/ui/icons";
-import { desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
+import { useLocalApi } from "@/hooks/use-local-api";
+import { apiEnv, maskedKey } from "@/lib/models/local-api-status";
 import { copyText } from "@/lib/secure-context";
 
 import { LaunchToolsCard } from "./launch-tools-card";
 import { input, Row, secondaryBtn, Switch } from "./settings-controls";
-
-/** As the main process reports it (desktop/src/local-models.ts `apiStatus`, desktop/src/local-api-rules.ts). */
-interface ApiStatus {
-  state: { status: "off" } | { status: "starting" | "on"; port: number } | { status: "failed"; port: number; error: "in-use" | "other"; detail: string };
-  on: boolean;
-  port: number;
-  key: string;
-  origins: string[];
-  url: string;
-  keychain: boolean;
-}
 
 /** A value with a Copy button that says it copied. */
 function Copyable({ value, shown, label }: { value: string; shown?: string; label: string }) {
@@ -53,28 +43,23 @@ function Copyable({ value, shown, label }: { value: string; shown?: string; labe
  */
 export function LocalApiSettings() {
   const t = useTranslations("localModels.api");
-  const [api, setApi] = useState<ApiStatus | null>(null);
+  const { api, failed, change, newKey } = useLocalApi();
   const [error, setError] = useState<string | null>(null);
   const [showKey, setShowKey] = useState(false);
   // What the user is typing; null shows the saved value.
   const [portDraft, setPort] = useState<string | null>(null);
   const [originsDraft, setOrigins] = useState<string | null>(null);
-  const fail = (e: unknown) => setError(e instanceof Error ? e.message : String(e));
 
-  useEffect(() => {
-    const read = () => void desktopCall<ApiStatus>("local-api:status").then(setApi, fail);
-    read();
-    return onDesktopEvent("local-api:changed", read);
-  }, []);
-
-  if (!api) return error ? <p className="text-sm text-danger">{error}</p> : null;
-  const call = (channel: string, arg?: unknown) => {
+  if (!api) return failed ? <p className="text-sm text-danger">{failed}</p> : null;
+  const run = (work: Promise<void>) => {
     setError(null);
-    void desktopCall<ApiStatus>(channel, arg).then((next) => {
-      setApi(next);
-      setPort(null);
-      setOrigins(null);
-    }, fail);
+    void work.then(
+      () => {
+        setPort(null);
+        setOrigins(null);
+      },
+      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+    );
   };
   const port = portDraft ?? String(api.port);
   const origins = originsDraft ?? api.origins.join("\n");
@@ -89,8 +74,9 @@ export function LocalApiSettings() {
             ? t("state.inUse", { port: String(s.port) })
             : t("state.failed", { error: s.detail })
           : t("state.off");
-  const base = api.url.replace(/\/v1$/, "");
-  const masked = `${api.key.slice(0, 15)}${"•".repeat(16)}`;
+  const masked = maskedKey(api.key);
+  const env = apiEnv(api.url, api.key);
+  const shownEnv = apiEnv(api.url, showKey ? api.key : masked);
   const portChanged = port.trim() !== String(api.port);
   const originsChanged = origins.trim() !== api.origins.join("\n");
 
@@ -106,7 +92,7 @@ export function LocalApiSettings() {
             </>
           }
         >
-          <Switch checked={api.on} onChange={(on) => call("local-api:set", { on })} label={t("title")} />
+          <Switch checked={api.on} onChange={(on) => run(change({ on }))} label={t("title")} />
         </Row>
         {!api.keychain && <p className="pb-3 text-xs text-muted">{t("keychain")}</p>}
         {api.on && (
@@ -120,23 +106,23 @@ export function LocalApiSettings() {
                 <button type="button" onClick={() => setShowKey((v) => !v)} className={secondaryBtn}>
                   {showKey ? t("hideKey") : t("showKey")}
                 </button>
-                <button type="button" onClick={() => window.confirm(t("newKeyConfirm")) && call("local-api:new-key")} className={secondaryBtn}>
+                <button type="button" onClick={() => window.confirm(t("newKeyConfirm")) && run(newKey())} className={secondaryBtn}>
                   {t("newKey")}
                 </button>
               </div>
             </Row>
             <Row title={t("setup")} hint={t("setupHint")} stack>
               <p className="text-xs text-muted">{t("openai")}</p>
-              <Copyable value={`OPENAI_BASE_URL=${api.url}\nOPENAI_API_KEY=${api.key}`} shown={`OPENAI_BASE_URL=${api.url}\nOPENAI_API_KEY=${showKey ? api.key : masked}`} label={t("openai")} />
+              <Copyable value={env.openai} shown={shownEnv.openai} label={t("openai")} />
               <p className="text-xs text-muted">{t("anthropic")}</p>
-              <Copyable value={`ANTHROPIC_BASE_URL=${base}\nANTHROPIC_API_KEY=${api.key}`} shown={`ANTHROPIC_BASE_URL=${base}\nANTHROPIC_API_KEY=${showKey ? api.key : masked}`} label={t("anthropic")} />
+              <Copyable value={env.anthropic} shown={shownEnv.anthropic} label={t("anthropic")} />
               <p className="text-xs leading-4 text-muted">{t("setupModels")}</p>
             </Row>
             <Row title={t("port")} hint={t("portHint")}>
               <div className="flex items-center gap-2">
                 <input value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} aria-label={t("port")} inputMode="numeric" className={`${input} w-24`} />
                 {portChanged && (
-                  <button type="button" onClick={() => call("local-api:set", { port: Number(port) })} className={secondaryBtn}>
+                  <button type="button" onClick={() => run(change({ port: Number(port) }))} className={secondaryBtn}>
                     {t("save")}
                   </button>
                 )}
@@ -145,7 +131,7 @@ export function LocalApiSettings() {
             <Row title={t("pages")} hint={t("pagesHint")} stack>
               <textarea value={origins} onChange={(e) => setOrigins(e.target.value)} aria-label={t("pages")} rows={2} placeholder={t("pagesPlaceholder")} className={`${input} font-mono text-[13px]`} autoComplete="off" spellCheck={false} />
               {originsChanged && (
-                <button type="button" onClick={() => call("local-api:set", { origins: origins.split("\n") })} className={`${secondaryBtn} self-start`}>
+                <button type="button" onClick={() => run(change({ origins: origins.split("\n") }))} className={`${secondaryBtn} self-start`}>
                   {t("save")}
                 </button>
               )}

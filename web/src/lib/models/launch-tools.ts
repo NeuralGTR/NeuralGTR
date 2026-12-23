@@ -43,5 +43,11 @@ export const TOOLS: readonly Tool[] = [
 
 export const toolOf = (id: string): Tool | null => TOOLS.find((t) => t.id === id.toLowerCase()) ?? null;
 
+/** Those Settings lists. `env` runs a command of the user's own: it has no name to look for there (`ngtr launch --list` shows it). */
+export const LISTED_TOOLS = TOOLS.filter((t) => t.id !== "env");
+/** Names and commands, not words: the same in every language. */
+export const INSTALL_NGTR = "npm install -g @neuralgtr/ngtr";
+export const LAUNCH_PICKER = "ngtr launch";
+
 /** What to type to start it; a tool that runs one task needs that task. */
 export const launchCommandOf = (tool: Tool, task: string) => `ngtr launch ${tool.id}${tool.oneTask ? ` -- "${task}"` : ""}`;

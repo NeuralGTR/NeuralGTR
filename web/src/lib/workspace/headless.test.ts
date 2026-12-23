@@ -3,7 +3,8 @@ import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
-import type { DownloadState, LocalModel, LocalStatus, RepoFiles, SearchResult, Suggestion } from "@/lib/models/local-models";
+import type { ApiStatus } from "@/lib/models/local-api-status";
+import type { DownloadState, ImportView, LocalModel, LocalStatus, RepoFiles, SearchResult, Suggestion } from "@/lib/models/local-models";
 import { decodeDeviceConnections, externalModelId, PROVIDERS_HEADER } from "@/lib/models/providers";
 
 import { formatter } from "@/lib/i18n/core";
@@ -108,6 +109,10 @@ async function server(url: string, init: RequestInit): Promise<Response> {
 
 async function main(channel: string, arg: unknown): Promise<unknown> {
   const a = arg as { name?: string; value?: string | null };
+  if (channel === "local-api:set" && (arg as { port?: number }).port === 80) throw new Error("Pick a port from 1024 to 65535.");
+  if (channel === "local-api:set") api = { ...api, ...JSON.parse(JSON.stringify(arg)), state: { status: "on", port: api.port } };
+  if (channel === "local-api:new-key") api = { ...api, key: `${API_KEY}-2` };
+  if (channel.startsWith("local-api:")) return api;
   if (channel.startsWith("local-models:")) return localMain(channel, (arg ?? {}) as object);
   switch (channel) {
     case "agent:providers-get":
@@ -155,6 +160,11 @@ const changed = (now: Partial<LocalStatus>) => {
   local = { ...local, ...now };
   listeners.get("local-models:changed")!(null);
 };
+const API_KEY = "ngtr-local-made-up-and-long-enough";
+let api: ApiStatus = { state: { status: "off" }, on: false, port: 11435, key: API_KEY, origins: [], url: "http://127.0.0.1:11435/v1", keychain: true };
+let importing: ImportView = { status: "idle" };
+const imported = (now: ImportView) => listeners.get("local-models:import")!((importing = now));
+let saved: unknown;
 /** Ends the download that runs: what it got, or null when it failed or was cancelled. */
 let downloaded: ((id: string | null) => void) | null = null;
 async function localMain(channel: string, a: { id?: string; on?: boolean; name?: string; query?: string }): Promise<unknown> {
@@ -189,6 +199,31 @@ async function localMain(channel: string, a: { id?: string; on?: boolean; name?:
       ] satisfies SearchResult[];
     case "files":
       return { repo: "bartowski/gemma-4-12b-it-GGUF", engine: "llama", gated: false, pick: "a-Q4_K_M.gguf", quants: [{ quant: "Q4_K_M", file: "a-Q4_K_M.gguf", parts: 1, size: 7_600_000_000, fit: fits }, { quant: "F16", file: "a-F16-1.gguf", parts: 2, size: 24_400_000_000, fit: { ...fits, level: "too-big", need: 27e9 } }] } satisfies RepoFiles;
+    case "import-status":
+      return importing;
+    case "import-check":
+      imported({ status: "checked", source: "acme/Tiny-1B", remote: true, quant: "Q4_K_M", quants: ["Q4_K_M", "Q8_0", "F16"], uv: true, params: 1.2e9, download: 2_400_000_000, converted: 2_400_000_000, result: 800_000_000, disk: 5_600_000_000, fit: fits, diskShort: false });
+      return importing;
+    case "import-start":
+      imported({ status: "working", source: "acme/Tiny-1B", quant: "Q4_K_M", step: "convert", progress: null });
+      return importing;
+    case "import-cancel":
+      imported({ status: "failed", error: "converter-download", detail: "fetch failed" });
+      return importing;
+    case "custom-adapter":
+      return { name: "tone.gguf", size: 40_000_000, token: "t1" };
+    case "custom-open":
+      return { name: "Pirate", base: null, wants: { name: "Gemma 4 12B", repo: "ggml-org/gemma-4-12b-it-GGUF", quant: "Q4_K_M" }, system: "Talk like a pirate.", options: { temperature: 0.9 }, adapter: null, scale: 1 };
+    case "custom-save":
+      saved = a;
+      changed({ models: [...local.models, { ...small, id: "custom:tutor", name: "Tutor", repo: undefined, custom: { base: small.id, baseName: small.name, system: "Teach.", options: { topK: 40 }, adapter: { name: "tone.gguf", size: 40_000_000 }, scale: 0.8 } }] });
+      return { id: "custom:tutor", status: local };
+    case "decide":
+      return [
+        { type: "noul", noul: 0.93 },
+        { type: "choice", choice: "Billing", probabilities: { Billing: 0.9, Shipping: 0.1 }, confidence: 0.9 },
+        { type: "score", score: 1.4, legend: { 0: "Calm", 1: "Cross", 2: "Angry" }, probabilities: { 0: 0.1, 1: 0.4, 2: 0.5 }, confidence: 0.5 },
+      ];
     default:
       throw new Error(`Not in this test: ${channel}`);
   }
@@ -533,6 +568,43 @@ describe("chats without a page", () => {
     changed({ download: { status: "failed", id: 1, label: "z", error: "Not enough disk space." } });
     await until(() => w.state().localDownload.status === "failed");
     record("a download that failed");
+  });
+
+  it("makes a model of one's own, on one that is here", async () => {
+    expect(await answer({ type: "local.custom.open" })).toMatchObject({ name: "Pirate", base: null });
+    expect(await answer({ type: "local.custom.adapter" })).toMatchObject({ token: "t1" });
+    const model = { name: "Tutor", base: small.id, system: "Teach.", options: { topK: 40 }, scale: 0.8, adapter: "t1" };
+    await w.command({ type: "local.custom.save", model });
+    expect(saved).toEqual(model);
+    await until(() => w.state().local?.models.some((m) => m.custom));
+    record("a model of one's own on it");
+    expect(await answer({ type: "local.decide", id: "judge", state: "I was charged twice.", questions: [{ type: "noul", ask: "Refund?", options: [] }] })).toHaveLength(3);
+  });
+
+  it("imports weights, step by step", async () => {
+    await w.command({ type: "local.import", do: "check", repo: "acme/Tiny-1B" });
+    await until(() => w.state().localImport.status === "checked");
+    record("weights that were checked");
+    await w.command({ type: "local.import", do: "start" });
+    await until(() => w.state().localImport.status === "working");
+    record("weights being converted");
+    await w.command({ type: "local.import", do: "cancel" });
+    await until(() => w.state().localImport.status === "failed");
+    record("an import that failed");
+    await expect(w.command({ type: "local.import", do: "check" })).rejects.toThrow("repo");
+  });
+
+  it("turns the local API on, and says its key only when it is asked for", async () => {
+    await w.command({ type: "local.api", change: { on: true } });
+    await until(() => w.state().localApi?.on);
+    expect(w.state().localApi).toMatchObject({ masked: `${API_KEY.slice(0, 15)}${"•".repeat(16)}`, picker: "ngtr launch" });
+    expect(w.state().localApi?.tools.find((x) => x.id === "openclaw")?.command).toBe('ngtr launch openclaw -- "what to do"');
+    record("the local API on");
+    await expect(w.command({ type: "local.api", change: { port: 80 } })).rejects.toThrow("1024");
+    expect(await w.command({ type: "local.api.key" })).toEqual({ key: API_KEY });
+    await w.command({ type: "local.api.newKey" });
+    expect(await w.command({ type: "local.api.key" })).toEqual({ key: `${API_KEY}-2` });
+    expect(JSON.stringify([w.state(), folded, recorded])).not.toContain(API_KEY);
   });
 
   it("records other keys for a shortcut, by the page's rules", async () => {

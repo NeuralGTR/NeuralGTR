@@ -115,5 +115,14 @@
   { "type": "local.cache.clear" },
   { "type": "local.mlx", "on": true },
   { "type": "local.engine", "do": "install", "name": "rocm" },
-  { "type": "local.setup", "do": "notNow" }
+  { "type": "local.setup", "do": "notNow" },
+  { "type": "local.custom.open" },
+  { "type": "local.custom.adapter" },
+  { "type": "local.custom.save", "model": { "id": "c", "name": "Tutor", "base": "m", "system": "Teach.", "options": { "topK": 40.0 }, "scale": 0.8, "adapter": null } },
+  { "type": "local.custom.share", "id": "c" },
+  { "type": "local.import", "do": "check", "repo": "a/b" },
+  { "type": "local.decide", "id": "m", "state": "I was charged twice.", "questions": [{ "type": "choice", "ask": "Which team?", "options": ["Billing", "Shipping"] }] },
+  { "type": "local.api", "change": { "port": 11435 } },
+  { "type": "local.api.newKey" },
+  { "type": "local.api.key" }
 ]

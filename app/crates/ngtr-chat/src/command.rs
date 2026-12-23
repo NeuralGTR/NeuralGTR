@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Extra, is_false};
+use crate::{CustomSave, Extra, Question, is_false};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -492,6 +492,42 @@ pub enum ChatCommand {
         #[serde(rename = "do")]
         what: SetupDo,
     },
+    /// Asks for a file somebody shared with the app's own dialog: a [`CustomDraft`](crate::CustomDraft), or null.
+    #[serde(rename = "local.custom.open")]
+    LocalCustomOpen,
+    /// The same for an adapter: an [`Adapter`](crate::Adapter), or null.
+    #[serde(rename = "local.custom.adapter")]
+    LocalCustomAdapter,
+    #[serde(rename = "local.custom.save")]
+    LocalCustomSave { model: Box<CustomSave> },
+    /// Writes a file to share, where the app's own dialog says.
+    #[serde(rename = "local.custom.share")]
+    LocalCustomShare { id: String },
+    /// How it goes is in `local_import`.
+    #[serde(rename = "local.import")]
+    LocalImport {
+        #[serde(rename = "do")]
+        what: ImportDo,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        repo: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quant: Option<String>,
+    },
+    /// Asks a decision model: a [`Decision`](crate::Decision) for each question.
+    #[serde(rename = "local.decide")]
+    LocalDecide {
+        id: String,
+        state: String,
+        questions: Vec<Question>,
+    },
+    /// Only what changes: `on`, `port`, `origins`.
+    #[serde(rename = "local.api")]
+    LocalApi { change: Extra },
+    #[serde(rename = "local.api.newKey")]
+    LocalApiNewKey,
+    /// Answers [`ApiKey`](crate::ApiKey). Only when the user asks to see or copy it.
+    #[serde(rename = "local.api.key")]
+    LocalApiKey,
 }
 
 /// A key or token on its way to the host, which keeps it: never printed.
@@ -802,7 +838,7 @@ pub struct Engine {
 }
 
 /// `Some(None)` is a null that was given, apart from a field that is missing.
-mod given {
+pub(crate) mod given {
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     pub fn serialize<S: Serializer>(v: &Option<Option<String>>, s: S) -> Result<S::Ok, S::Error> {
@@ -835,4 +871,16 @@ pub enum SetupDo {
     Start,
     NotNow,
     Close,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ImportDo {
+    /// Reads a repository, named in `repo`.
+    Check,
+    /// Asks for a folder with the app's own dialog.
+    Folder,
+    Quant,
+    Start,
+    Cancel,
 }

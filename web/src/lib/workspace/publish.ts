@@ -24,6 +24,8 @@ const PARTS: Record<PartName, true> = {
   local: true,
   localDownload: true,
   localSetup: true,
+  localImport: true,
+  localApi: true,
   makerTiles: true,
   rows: true,
   queue: true,

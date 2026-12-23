@@ -17,7 +17,10 @@ import { modelSwitch } from "@/lib/chat/model-switch";
 import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/chat/tool-runs";
 import { effortChoices, type ModelOptions } from "@/lib/models/model-options";
 import { SPECIALISTS } from "@/lib/models/local-jobs";
-import type { LocalStatus } from "@/lib/models/local-models";
+import { translator } from "@/lib/i18n/core";
+import { INSTALL_NGTR, LAUNCH_PICKER, launchCommandOf, LISTED_TOOLS } from "@/lib/models/launch-tools";
+import { maskedKey, type ApiStatus } from "@/lib/models/local-api-status";
+import type { ImportView, LocalStatus } from "@/lib/models/local-models";
 import { localConnectionId } from "@/lib/models/local-label";
 import { SETUP_IDLE } from "@/lib/models/local-setup-machine";
 import { externalModelId } from "@/lib/models/providers";
@@ -28,7 +31,7 @@ import { isLocalModel } from "@/lib/models/model-choice";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
 
-import type { AccountView, ChatInfo, ChatMeter, ChatState, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
+import type { AccountView, ChatInfo, ChatMeter, ChatState, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
 import { agoWords } from "./ago";
 import { canvasView, NO_SCHEDULES, schedulesView } from "./beside";
 import { attachmentView, chatInfo, codeSessionView, messageView, projectView } from "./publish";
@@ -74,6 +77,8 @@ export const emptyState = (): ChatState => ({
   local: null,
   localDownload: { status: "idle" },
   localSetup: { plan: null, state: SETUP_IDLE },
+  localImport: { status: "idle" },
+  localApi: null,
   makerTiles: MAKER_TILES,
   rows: [],
   queue: [],
@@ -168,6 +173,11 @@ function localView({ gateway: _key, download: _own, better: _plan, ...s }: Local
   };
 }
 
+function apiView({ key, ...s }: ApiStatus): LocalApiView {
+  const task = translator("localModels")("launchTools.task");
+  return { ...s, masked: maskedKey(key), tools: LISTED_TOOLS.map((x) => ({ id: x.id, name: x.name, command: launchCommandOf(x, task) })), install: INSTALL_NGTR, picker: LAUNCH_PICKER };
+}
+
 function rowsOf(messages: readonly ChatMessage[], streaming: boolean): RowView[] {
   const place = new Map(messages.map((m, i) => [m.id, i]));
   const entries = chatEntries(messages, streaming ? messages.at(-1)?.id : undefined);
@@ -183,10 +193,12 @@ function rowsOf(messages: readonly ChatMessage[], streaming: boolean): RowView[]
 export interface LocalPart {
   status: LocalStatus | null;
   setup: LocalSetupView;
+  importing: ImportView;
+  api: ApiStatus | null;
 }
 
 /** `before` keeps the messages' list when none of them changed. */
-export function stateOf(w: Workspace, p: Preferences, { status, setup }: LocalPart, before: ChatState): ChatState {
+export function stateOf(w: Workspace, p: Preferences, { status, setup, importing, api }: LocalPart, before: ChatState): ChatState {
   const { chat } = w;
   const chats: Record<string, ChatInfo> = {};
   for (const c of chat.conversations) chats[c.id] = chatInfo(c);
@@ -215,6 +227,8 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup }: LocalPa
     local: status && localView(status),
     localDownload: status && status.download.status !== "idle" ? made(status.download, status.download.label) : { status: "idle" },
     localSetup: setup,
+    localImport: importing,
+    localApi: api && apiView(api),
     makerTiles: MAKER_TILES,
     rows: rowsOf(chat.active?.messages ?? [], chat.isStreaming),
     queue: chat.queue.map((q) => ({ id: q.id, text: q.text, attachments: q.attachments.map(attachmentView) })),

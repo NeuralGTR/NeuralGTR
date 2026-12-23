@@ -6,10 +6,12 @@
 
 import { desktopCall } from "@/lib/desktop/desktop-bridge";
 import { translator } from "@/lib/i18n/core";
+import type { Decision } from "@/lib/models/local-jobs";
+import type { AdapterInfo, CustomDraft } from "@/lib/models/local-custom";
 import { addFoundModel, getAndStart, startLocalModel, type RepoFiles, type SearchResult } from "@/lib/models/local-models";
 
 import type { Command } from "./commands";
-import { bool, object, oneOf, optional, text, type Fields } from "./fields";
+import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
 import type { LocalFound } from "./protocol";
 import { made } from "./state";
 
@@ -67,4 +69,36 @@ export const localCommands: Record<string, Command> = {
     const go = { start: () => void run(), notNow, close: dismiss }[oneOf(a.do, ["start", "notNow", "close"] as const, "do")];
     go();
   },
+  /** The file dialogs are the app's own, and an adapter goes by the token it got there, never by a path. */
+  "local.custom.open": () => desktopCall<CustomDraft | null>("local-models:custom-open"),
+  "local.custom.adapter": () => desktopCall<AdapterInfo | null>("local-models:custom-adapter"),
+  /** One of the user's own: made without an `id`. The main process checks the fields. */
+  "local.custom.save": (a) => tell("custom-save", object(a.model, "model")),
+  "local.custom.share": (a) => tell("custom-share", { id: id(a) }),
+  /** How it goes comes as `localImport`. */
+  "local.import": (a) => {
+    const quant = optional(a.quant, (q) => text(q, "quant", 20));
+    const ways = {
+      check: () => tell("import-check", { repo: text(a.repo, "repo", 300).trim(), quant }),
+      folder: () => tell("import-check", { folder: true, quant }),
+      quant: () => tell("import-quant", { quant }),
+      start: () => tell("import-start"),
+      cancel: () => tell("import-cancel"),
+    };
+    return ways[oneOf(a.do, ["check", "folder", "quant", "start", "cancel"] as const, "do")]();
+  },
+  /** Asks a decision model; nothing of it is kept. */
+  "local.decide": (a) => desktopCall<Decision[]>("local-models:decide", { id: id(a), state: text(a.state, "state", 50_000), questions: list(a.questions, "questions", 20) }),
+  /** What changes; the main process checks each value. */
+  "local.api": (a, { api }) => {
+    const change = object(a.change, "change");
+    return api().change({
+      on: optional(change.on, (v) => bool(v, "on")),
+      port: optional(change.port, (v) => whole(v, "port")),
+      origins: optional(change.origins, (v) => list(v, "origins", 200).map(String)),
+    });
+  },
+  "local.api.newKey": (_a, { api }) => api().newKey(),
+  /** Only when the user asks to see or copy it. */
+  "local.api.key": (_a, { api }) => ({ key: api().api?.key ?? "" }),
 };

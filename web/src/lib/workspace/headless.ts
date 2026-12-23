@@ -13,7 +13,8 @@ import { ConcurrentRoot, DefaultEventPriority, NoEventPriority } from "react-rec
 import { useLocalSetup } from "@/hooks/use-local-setup";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useLinkedWorkspaces } from "@/hooks/use-linked-workspaces";
-import { useLocalModels } from "@/hooks/use-local-models";
+import { useLocalApi } from "@/hooks/use-local-api";
+import { useLocalImport, useLocalModels } from "@/hooks/use-local-models";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useReadAhead, useReadAheadState } from "@/hooks/use-read-ahead";
 import { useWorkspace, type Workspace } from "@/hooks/use-workspace";
@@ -95,9 +96,10 @@ const React = createReconciler({
 const IntlProvider = NextIntlClientProvider as ComponentType<Omit<ComponentProps<typeof NextIntlClientProvider>, "children">>;
 
 type LocalSetup = ReturnType<typeof useLocalSetup>;
+type LocalApi = ReturnType<typeof useLocalApi>;
 
 interface Props {
-  onRender: (w: Workspace, p: Preferences, local: LocalPart, setup: LocalSetup) => void;
+  onRender: (w: Workspace, p: Preferences, local: LocalPart, setup: LocalSetup, api: LocalApi) => void;
 }
 
 function Headless({ onRender }: Props) {
@@ -117,12 +119,14 @@ function Headless({ onRender }: Props) {
     if (started) setSettings((s) => (s.model === started ? s : pickModel(s, started)));
   }, [models, setSettings]);
   const setup = useLocalSetup(status);
+  const { view: importing } = useLocalImport();
+  const api = useLocalApi();
   // Drawn again as a model reads on.
   useReadAheadState();
   // And when a shortcut gets other keys.
   useSyncExternalStore(onShortcuts, savedShortcuts);
   useReadAhead(!chat.isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
-  useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state } }, setup));
+  useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state }, importing, api: api.api }, setup, api));
   return null;
 }
 
@@ -145,6 +149,7 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
   let preferences: Preferences | null = null;
   let local: LocalPart | null = null;
   let setup: LocalSetup | null = null;
+  let api: LocalApi | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const publish = () => {
@@ -157,8 +162,8 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
     told = { ...next, seq };
     events.forEach(emit);
   };
-  const onRender = (w: Workspace, p: Preferences, l: LocalPart, s: LocalSetup) => {
-    [now, preferences, local, setup] = [w, p, l, s];
+  const onRender = (w: Workspace, p: Preferences, l: LocalPart, s: LocalSetup, a: LocalApi) => {
+    [now, preferences, local, setup, api] = [w, p, l, s, a];
     timer ??= setTimeout(publish, EVERY_MS);
   };
 
@@ -186,7 +191,7 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
       // The one before may still be finishing: what it changed counts for this one.
       if (now) settle();
       try {
-        return await runCommand(cmd, { now: latest, settle, setup: () => setup! });
+        return await runCommand(cmd, { now: latest, settle, setup: () => setup!, api: () => api! });
       } finally {
         if (now) settle();
         // Everything the command changed is told before its answer.

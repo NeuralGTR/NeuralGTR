@@ -8,7 +8,8 @@
 import type { AvatarBlend } from "@/lib/accounts/avatar";
 import type { TileView } from "@/components/ui/brands";
 import type { Specialist } from "@/lib/models/local-jobs";
-import type { DownloadState, FoundModel, LocalModel, LocalStatus, SearchResult, Suggestion } from "@/lib/models/local-models";
+import type { ApiStatus } from "@/lib/models/local-api-status";
+import type { DownloadState, FoundModel, ImportView, LocalModel, LocalStatus, SearchResult, Suggestion } from "@/lib/models/local-models";
 import type { SetupPlan, SetupState } from "@/lib/models/local-setup-machine";
 import type { Strength } from "@/lib/models/model-strengths";
 import type { AccountFeature } from "@/lib/accounts/features";
@@ -168,6 +169,17 @@ export interface LocalSetupView {
   state: SetupState;
 }
 
+/** The local API for other apps. Its key stays in the host until the user asks to see or copy it (`local.api.key`). */
+export interface LocalApiView extends Omit<ApiStatus, "key"> {
+  /** The key as it shows until then. */
+  masked: string;
+  /** The coding tools `ngtr launch` starts, with what to type; what each is, is in the catalogs. */
+  tools: { id: string; name: string; command: string }[];
+  /** What gets `ngtr`, and what lists the tools in it. */
+  install: string;
+  picker: string;
+}
+
 export type LocalFound = Made<SearchResult>[];
 
 /** A row of the open chat: a message, or a run of tool calls folded into one quiet line (lib/chat/tool-runs.ts). */
@@ -238,6 +250,10 @@ export interface ChatParts {
   /** The download that runs or failed; on its own, as it changes many times while it runs. */
   localDownload: Made<DownloadState>;
   localSetup: LocalSetupView;
+  /** Safetensors weights on their way to a model here (docs/product/local-models.md#importing-safetensors-weights). */
+  localImport: ImportView;
+  /** null until it was read. */
+  localApi: LocalApiView | null;
   /** The makers' logos, by name. They never change while the app runs. */
   makerTiles: Record<string, TileView>;
   /** Of the open chat, as are the ones up to `meter`. */

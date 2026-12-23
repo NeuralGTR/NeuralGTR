@@ -196,7 +196,8 @@ The window uses four names on the connection it has:
   failures the host stops trying and says so.
 - **Signing in** is the main process's (`account:sign-in`, `account:reopen`, `account:cancel`). Sign out with the `account.signOut` command, which sends what isn't in the account yet first.
 - **Models on this computer** ([local-models.md](local-models.md)) are in the state as `local`, with the running download in
-  `localDownload` and **Set it up** in `localSetup`; the `local.*` commands search, download, start and change them. The window
+  `localDownload`, **Set it up** in `localSetup`, weights being imported in `localImport` and the local API in `localApi`, whose key the
+  host gives only when the user asks to see or copy it (`local.api.key`); the `local.*` commands search, download, start and change them. The window
   doesn't call `local-models:*` itself: those answers carry the address and key of the gateway the models run behind.
 - **Everything is kept in `chats.db`** in the data folder, which only the user can read. Provider and search keys are in the
   keychain. A client is told how a key ends, never the key.

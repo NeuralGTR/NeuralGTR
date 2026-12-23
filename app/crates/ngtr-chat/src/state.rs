@@ -4,8 +4,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Account, Canvas, ChatEvent, CodeSession, Download, Extra, Knowledge, Local, LocalSetup, Look, Memory, Message, Meter, Model, ModelName,
-    Palette, Part, Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
+    Account, Canvas, ChatEvent, CodeSession, Download, Extra, Import, Knowledge, Local, LocalApi, LocalSetup, Look, Memory, Message, Meter,
+    Model, ModelName, Palette, Part, Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
 };
 use crate::{TextField, is_false};
 
@@ -46,6 +46,11 @@ pub struct ChatState {
     pub local_download: Arc<Download>,
     #[serde(default)]
     pub local_setup: Arc<LocalSetup>,
+    /// Weights being made into a model here.
+    #[serde(default)]
+    pub local_import: Arc<Import>,
+    #[serde(default)]
+    pub local_api: Option<Arc<LocalApi>>,
     /// The model makers' logos, by name.
     #[serde(default)]
     pub maker_tiles: Arc<IndexMap<String, Tile>>,
@@ -157,6 +162,8 @@ impl ChatState {
             Part::Local(v) => self.local = v,
             Part::LocalDownload(v) => self.local_download = v,
             Part::LocalSetup(v) => self.local_setup = v,
+            Part::LocalImport(v) => self.local_import = v,
+            Part::LocalApi(v) => self.local_api = v,
             Part::MakerTiles(v) => self.maker_tiles = v,
             Part::Queue(v) => self.queue = v,
             Part::Canvas(v) => self.canvas = v,

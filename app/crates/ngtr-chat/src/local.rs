@@ -4,7 +4,7 @@
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-use crate::{Extra, is_false};
+use crate::{Extra, Key, is_false};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -138,8 +138,194 @@ pub struct Speed {
 pub struct Custom {
     pub base: String,
     pub base_name: String,
+    /// Its instructions.
+    pub system: String,
+    pub options: CustomOptions,
+    pub adapter: Option<Adapter>,
+    /// How strongly the adapter changes its base.
+    pub scale: f64,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+/// The settings a model of the user's own has, by their names ("temperature", "topP", ...).
+pub type CustomOptions = IndexMap<String, f64>;
+
+/// A LoRA in GGUF.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Adapter {
+    pub name: String,
+    pub size: f64,
+    /// Names one that was just picked and isn't saved yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub token: Option<String>,
+}
+
+/// What a model somebody shared is made of: the answer to
+/// [`ChatCommand::LocalCustomOpen`](crate::ChatCommand::LocalCustomOpen), none when no file was picked.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CustomDraft {
+    pub name: String,
+    /// None when its base isn't on this computer.
+    pub base: Option<String>,
+    pub wants: Option<Wanted>,
+    pub system: String,
+    pub options: CustomOptions,
+    pub adapter: Option<Adapter>,
+    pub scale: f64,
+}
+
+/// The base a shared model was made on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Wanted {
+    pub name: String,
+    pub repo: Option<String>,
+    pub quant: Option<String>,
+}
+
+/// Safetensors weights on their way to a model here. Sizes in bytes.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "lowercase")]
+pub enum Import {
+    #[default]
+    Idle,
+    Checking {
+        source: String,
+    },
+    Checked(Box<Checked>),
+    Working {
+        source: String,
+        quant: String,
+        /// "converter", "download", "convert" or "quantize".
+        step: String,
+        /// Of 1; none when it can't be told.
+        progress: Option<f64>,
+    },
+    Done {
+        name: String,
+        size: f64,
+    },
+    Failed {
+        /// Such as "no-uv" (`ImportError` in `web/src/lib/models/local-models.ts`).
+        error: String,
+        detail: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Checked {
+    pub source: String,
+    /// On Hugging Face, not a folder here.
+    pub remote: bool,
+    pub quant: String,
+    pub quants: Vec<String>,
+    /// What runs the converter is on this computer.
+    pub uv: bool,
+    pub params: f64,
+    pub download: f64,
+    pub converted: f64,
+    pub result: f64,
+    pub disk: f64,
+    pub fit: Fit,
+    pub disk_short: bool,
+}
+
+/// The local API for other apps. Its key isn't here: [`ChatCommand::LocalApiKey`](crate::ChatCommand::LocalApiKey).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LocalApi {
+    pub state: ApiState,
+    pub on: bool,
+    pub port: u32,
+    /// The web pages that may call it.
+    pub origins: Vec<String>,
+    pub url: String,
+    /// There is a keychain to keep the key.
+    pub keychain: bool,
+    /// The key as it shows until it is asked for.
+    pub masked: String,
+    /// What `ngtr launch` starts.
+    pub tools: Vec<LaunchTool>,
+    /// What gets `ngtr`.
+    pub install: String,
+    /// What lists the tools in a terminal.
+    pub picker: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "lowercase")]
+pub enum ApiState {
+    Off,
+    Starting {
+        port: u32,
+    },
+    On {
+        port: u32,
+    },
+    /// `error`: "in-use" or "other".
+    Failed {
+        port: u32,
+        error: String,
+        detail: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LaunchTool {
+    pub id: String,
+    pub name: String,
+    pub command: String,
+}
+
+/// The answer to [`ChatCommand::LocalApiKey`](crate::ChatCommand::LocalApiKey).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ApiKey {
+    pub key: Key,
+}
+
+/// What a decision model says to one question, each answer with how likely it is.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum Decision {
+    /// Yes or no: how likely yes is.
+    Noul { noul: f64 },
+    Choice {
+        choice: String,
+        probabilities: IndexMap<String, f64>,
+        confidence: f64,
+    },
+    /// `legend` names each level.
+    Score {
+        score: f64,
+        legend: IndexMap<String, String>,
+        probabilities: IndexMap<String, f64>,
+        confidence: f64,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Question {
+    /// "noul", "choice" or "score".
+    #[serde(rename = "type")]
+    pub kind: String,
+    pub ask: String,
+    pub options: Vec<String>,
+}
+
+/// What a model of the user's own is saved as.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CustomSave {
+    /// The one to change; without it, one is made.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    pub name: String,
+    pub base: String,
+    pub system: String,
+    pub options: CustomOptions,
+    pub scale: f64,
+    /// Not there keeps the one it has, null takes it away, a token is one that was just picked.
+    #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::command::given")]
+    pub adapter: Option<Option<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

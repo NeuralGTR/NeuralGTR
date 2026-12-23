@@ -4,16 +4,10 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { CopyButton } from "@/components/ui/copy-button";
-import { launchCommandOf, TOOLS } from "@/lib/models/launch-tools";
+import { INSTALL_NGTR, LAUNCH_PICKER, launchCommandOf, LISTED_TOOLS } from "@/lib/models/launch-tools";
 
 import { Group, secondaryBtn } from "./settings-controls";
 
-/** Names and commands, not words: the same in every language. */
-const INSTALL = "npm install -g @neuralgtr/ngtr";
-const PICKER = "ngtr launch";
-
-/** `env` runs a command of the user's own: it has no name to look for here (`ngtr launch --list` shows it). */
-const LISTED = TOOLS.filter((t) => t.id !== "env");
 /** How many show before **Show all**. */
 const FIRST = 6;
 
@@ -46,15 +40,15 @@ export function LaunchToolsCard({ on }: { on: boolean }) {
       <div className="flex flex-col gap-4 border-b border-border py-4">
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-[13px] leading-5">{t("getNgtr")}</p>
-          <Command text={INSTALL} />
+          <Command text={INSTALL_NGTR} />
         </div>
         <div className="flex min-w-0 flex-col gap-2">
           <p className="text-[13px] leading-5">{t("pickInTerminal")}</p>
-          <Command text={PICKER} />
+          <Command text={LAUNCH_PICKER} />
         </div>
       </div>
       <ul aria-label={t("title")} className="grid gap-x-6 sm:grid-cols-2">
-        {(all ? LISTED : LISTED.slice(0, FIRST)).map((tool) => (
+        {(all ? LISTED_TOOLS : LISTED_TOOLS.slice(0, FIRST)).map((tool) => (
           <li key={tool.id} className="flex min-w-0 flex-col gap-2 py-3">
             <div className="min-w-0">
               <p className="text-sm font-medium">{tool.name}</p>
@@ -68,7 +62,7 @@ export function LaunchToolsCard({ on }: { on: boolean }) {
       </ul>
       <div className="pt-1 pb-4">
         <button type="button" aria-expanded={all} onClick={() => setAll((v) => !v)} className={secondaryBtn}>
-          {all ? t("showLess") : t("showAll", { count: LISTED.length })}
+          {all ? t("showLess") : t("showAll", { count: LISTED_TOOLS.length })}
         </button>
       </div>
     </Group>

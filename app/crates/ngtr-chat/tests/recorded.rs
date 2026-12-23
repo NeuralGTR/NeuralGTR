@@ -1,8 +1,8 @@
 //! The chats recorded from the TypeScript code (`web/src/lib/workspace/headless.test.ts`), read by this one.
 
 use ngtr_chat::{
-    Added, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState, Device, Entry, Export, HubFiles, HubModel, KeysGiven, Made, ProviderList,
-    Schedules, Sent,
+    Adapter, Added, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState, CustomDraft, Decision, Device, Entry, Export, HubFiles, HubModel,
+    KeysGiven, Made, ProviderList, Schedules, Sent,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -91,6 +91,9 @@ fn reads_what_commands_answer() {
             "shortcut.set" | "shortcut.reset" => again::<KeysGiven>(answer),
             "account.devices" => again::<Vec<Device>>(answer),
             "local.files" => again::<HubFiles>(answer),
+            "local.custom.open" => again::<Option<CustomDraft>>(answer),
+            "local.custom.adapter" => again::<Option<Adapter>>(answer),
+            "local.decide" => again::<Vec<Decision>>(answer),
             other => panic!("no type for the answer to {other}"),
         };
         pretty_assertions::assert_eq!(canonical(read), canonical(answer.clone()), "{}", row["type"]);

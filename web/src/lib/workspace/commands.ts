@@ -7,6 +7,7 @@
 import { ago, api, deviceName } from "@/lib/accounts/client";
 import type { AccountDetails } from "@/lib/accounts/types";
 import { removeChat, type Workspace } from "@/hooks/use-workspace";
+import type { useLocalApi } from "@/hooks/use-local-api";
 import type { useLocalSetup } from "@/hooks/use-local-setup";
 import { builtInTheme } from "@/lib/built-in-themes";
 import { parseLanguage, saveLanguage } from "@/lib/i18n/language-choice";
@@ -45,6 +46,8 @@ export interface Reach {
   now(): Workspace;
   /** **Set it up** for a model on this computer. */
   setup(): ReturnType<typeof useLocalSetup>;
+  /** The local API for other apps. */
+  api(): ReturnType<typeof useLocalApi>;
   /** Renders what was changed, so `now` has it. */
   settle(): void;
 }
