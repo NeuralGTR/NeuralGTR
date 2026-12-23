@@ -269,7 +269,7 @@ tool work unchanged, with any model.
 
 | Backend | Endpoint | Recent pages | Price (the provider sets it; check their page) |
 | --- | --- | --- | --- |
-| Exa | `POST api.exa.ai/search`, highlights | `category: news`, `startPublishedDate` | about $5 per 1,000 searches ([exa.ai/pricing](https://exa.ai/pricing)) |
+| Exa | `POST api.exa.ai/search`, highlights | `category: news`, `startPublishedDate` | from about $4 per 1,000 searches ([exa.ai/pricing](https://exa.ai/pricing)) |
 | Tavily | `POST api.tavily.com/search`, basic depth | `topic: news`, `time_range` | 1 credit per search; 1,000 free a month, then about $0.008 ([tavily.com/pricing](https://www.tavily.com/pricing)) |
 | Firecrawl | `POST api.firecrawl.dev/v2/search` | `sources: news`, `tbs: qdr:*` | 2 credits per 10 results ([firecrawl.dev/pricing](https://www.firecrawl.dev/pricing)) |
 | Parallel | `POST api.parallel.ai/v1/search`, fast mode | `after_date` | about $1–5 per 1,000 searches by mode ([parallel.ai/pricing](https://parallel.ai/pricing)) |

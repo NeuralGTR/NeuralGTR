@@ -650,7 +650,7 @@
       "steerFromYourPhone": {
         "feature": "スマートフォンからコーディングセッションを誘導",
         "marks": {
-          "fromAnotherComputer": "Bionic で、別のコンピューターから"
+          "inBionicOnIphone": "Bionic で、iPhone と iPad から"
         }
       },
       "endToEnd": {
@@ -665,6 +665,7 @@
         "feature": "macOS、Windows、Linux 向けのデスクトップアプリ",
         "marks": {
           "linuxInBeta": "Linux はベータ版",
+          "linuxInPreview": "Linux はプレビュー版",
           "commandLineOnLinux": "Linux はコマンドラインのみ"
         }
       },

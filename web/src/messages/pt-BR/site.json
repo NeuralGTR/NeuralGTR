@@ -650,7 +650,7 @@
       "steerFromYourPhone": {
         "feature": "Direcione sessões de programação pelo celular",
         "marks": {
-          "fromAnotherComputer": "De outro computador, no Bionic"
+          "inBionicOnIphone": "No Bionic, no iPhone e no iPad"
         }
       },
       "endToEnd": {
@@ -665,6 +665,7 @@
         "feature": "App desktop para macOS, Windows e Linux",
         "marks": {
           "linuxInBeta": "Linux em beta",
+          "linuxInPreview": "Linux em prévia",
           "commandLineOnLinux": "Só linha de comando no Linux"
         }
       },

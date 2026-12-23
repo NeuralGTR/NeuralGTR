@@ -364,8 +364,8 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
   memory, search plans, summaries; `askModel`) always send `enable_thinking: false`, so a
   server started with thinking on doesn't spend their small token budgets on reasoning.
 - **Code tool:** with Settings → Tools → **Run Python** on (default), requests carry a
-  `run_python` tool. When the model calls it (or ends a reply with a runnable
-  ```python block), the code runs **in the browser** with Pyodide (CPython in
+  `run_python` tool. When the model calls it (or ends a reply with a runnable Python
+  code block), the code runs **in the browser** with Pyodide (CPython in
   WebAssembly, loaded from the jsDelivr CDN in a module worker; numpy, pandas and
   sympy load on import; 60 s limit), shown as a quiet "Ran Python" line that opens to the code and output, and the output
   goes back to the model to finish the answer (up to 3 rounds).

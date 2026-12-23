@@ -9,7 +9,7 @@ authors = [{ name = "Cemal Shabinas" }]
 dependencies = [
     "torch>=2.5",
     "numpy>=1.26",
-    "tokenizers>=0.20",
+    "tokenizers>=0.20,<1",
     "datasets>=3.0",
     "pyyaml>=6.0",
     "tqdm>=4.66",

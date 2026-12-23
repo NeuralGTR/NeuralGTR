@@ -3991,3 +3991,27 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
   with the app's Geist.
 - **Found on the way:** `ngtr-input` was started with an empty environment, so on Linux it found neither the X server nor Wayland and
   screen control couldn't start, in the Electron app too. It now gets the few variables that say where they are, and nothing else.
+
+## 2026-12-23: Update check
+
+The weekly check, run with the owner's go-ahead.
+
+- **Packages:** Python: torch 2.16, pyarrow 27, FastAPI 0.168.4, uvicorn 0.58, huggingface-hub 2.8, ruff 0.17.8 and smaller bumps. Web
+  app: Next.js 16.5.3, next-intl 4.17.5, the Anthropic SDK 1.25 and patch releases. Desktop app: Electron 45.8.2, Electron Forge
+  8.1.2, the Agent Client Protocol SDK 2.16. typescript-eslint 8.77 in the desktop app and both extensions. `cargo update` in the
+  native app, the terminal service and the input helper (patch releases); the Windows sandbox had nothing to update.
+- **MLX engine:** re-pinned (uv 0.14.0; mlx-lm 0.32.2 and Python 3.13.18 unchanged).
+- **llama.cpp held at v1.1.1** (b12977). v1.2.0 (b13368) is out, but llama.cpp stopped building for Intel Macs on 2026-12-11
+  (ggml-org/llama.cpp#34402), and bundling it would take local models away from them. The choices are for the owner: build the Intel
+  version ourselves, pin Intel Macs to the last build that has one, or end local models there.
+- **`tokenizers` held below 1.0:** 1.0 has no `trainers`, which the archived GTR tokenizer code and its tests use.
+- **Held, unchanged:** TypeScript 6.0 (typescript-eslint 8.77 accepts only below 6.1); `zbus` 5.x, and with it
+  `zbus-secret-service-keyring-store` 1.x; `@types/vscode` 1.146, to match `engines.vscode`. `intl-messageformat` stays on 12, the
+  version next-intl ships, since our catalog test must read messages as the app does.
+- **`plist` advisory (high), new, desktop app only:** `@electron/packager` and `@electron/universal` ask for plist 3. Forcing 5 with an
+  override clears `npm audit` but breaks packaging, as plist 5 has no default export and both import it that way. It reads only
+  our own and Electron's files while packaging. The 11 `glob` 7 advisories are gone with Forge 8.1.
+- **Still current:** ripgrep 16.0.0, Node 26.15.1, Inno Setup 7.1.1, every GitHub Action and Docker tag, Rust 1.100.1, Python 3.15.
+- **Comparison table:** ChatGPT's desktop app has a Linux preview, and LM Studio's Bionic came to iPhone and iPad on 2026-12-22; both
+  cells said otherwise.
+- **Prices:** Modal's L4 is $0.74 an hour and its A10 $0.99; Exa starts at $4 per 1,000 searches.

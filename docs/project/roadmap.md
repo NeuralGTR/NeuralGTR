@@ -223,7 +223,7 @@ without an account, and the app is free.
         [local-anywhere.md](../product/local-anywhere.md#on-the-other-device))
   - [x] The browser extension's side panel as the other device (2026-12-11,
         [browser-extension.md](../product/browser-extension.md#the-side-panel-chat))
-  - [ ] A server without a window as the computer (waits on `ngtr serve`,
+  - [ ] A server without a window as the computer (on `ngtr serve`, there since 2026-12-22,
         [#62](https://github.com/NeuralGTR/NeuralGTR/issues/62); it approves a device with a code in its terminal)
         ([limits](../product/local-anywhere.md#limits)) ([#74](https://github.com/NeuralGTR/NeuralGTR/issues/74))
   - [x] Sharing the computer's models with other people (2026-12-12): invite links for guests with a daily limit and an

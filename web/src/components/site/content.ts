@@ -40,7 +40,7 @@ export const KEYS = [
 
 /**
  * The comparison (/compare). Only features each product has publicly, kept conservative: a cell that needs a
- * qualifier says it in words instead of a tick. Columns follow RIVALS; every cell was checked 2026-12-07 (the local-model rows 2026-12-18) on the
+ * qualifier says it in words instead of a tick. Columns follow RIVALS; every cell was checked 2026-12-07 (the local-model rows 2026-12-18, ChatGPT on Linux and Bionic on iOS 2026-12-23) on the
  * products' own pages (chatgpt.com, claude.com and code.claude.com, opencode.ai, lmstudio.ai, ollama.com,
  * openinterpreter.com and its GitHub). LM Studio's agent is Bionic, a separate app, so cells that only Bionic earns
  * say so. Check every cell against the products' own pages when you change it, and update COMPARED_AS_OF. Names and
@@ -306,17 +306,17 @@ export function siteContent(locale: Locale = DEFAULT_LOCALE) {
     // opencode only the browser its desktop app attaches; Bionic's home page claims "computer control" without
     // describing it; Ollama none; Interpreter Desktop clicks and types in apps. Ours: macOS, Windows and Linux.
     { feature: t("content.compare.usesYourApps.feature"), marks: [true, t("content.compare.usesYourApps.marks.macosAndWindows"), t("content.compare.usesYourApps.marks.macosAndWindows"), t("content.compare.usesYourApps.marks.browserOnly"), t("content.compare.usesYourApps.marks.claimedForBionic"), false, true] },
-    // ChatGPT Remote, Claude Code Remote Control and opencode's phone apps; Bionic's Agent Remote Control is between
-    // computers (phones not named); Open Interpreter's remote is a terminal client.
-    { feature: t("content.compare.steerFromYourPhone.feature"), marks: [true, true, true, true, t("content.compare.steerFromYourPhone.marks.fromAnotherComputer"), false, false] },
+    // ChatGPT Remote, Claude Code Remote Control and opencode's phone apps; Bionic for iOS (2026-12-22) steers agent
+    // sessions on linked computers from an iPhone or iPad, no Android named; Open Interpreter's remote is a terminal client.
+    { feature: t("content.compare.steerFromYourPhone.feature"), marks: [true, true, true, true, t("content.compare.steerFromYourPhone.marks.inBionicOnIphone"), false, false] },
     // The link to a session on your computer: ours through a relay that can't read it (docs/product/phone.md); Claude
     // Code Remote Control "through the Anthropic API over TLS", with the transcript on Anthropic's servers; Bionic
-    // "end-to-end encrypted over LM Link", between computers; ChatGPT Remote, opencode's pairing and Open
+    // "end-to-end encrypted over LM Link", between computers and from its iOS app; ChatGPT Remote, opencode's pairing and Open
     // Interpreter's remote client don't say; Ollama has no remote.
     { feature: t("content.compare.endToEnd.feature"), marks: [true, t("content.compare.endToEnd.marks.notStated"), t("content.compare.endToEnd.marks.inTransitOnly"), t("content.compare.endToEnd.marks.notStated"), t("content.compare.endToEnd.marks.inBionic"), false, t("content.compare.endToEnd.marks.notStated")] },
-    // ChatGPT's desktop app is for macOS and Windows; Claude for Linux is in beta; Ollama's app is macOS and Windows,
+    // ChatGPT's desktop app for Linux is in preview (learn.chatgpt.com/docs/linux/linux-app); Claude for Linux is in beta; Ollama's app is macOS and Windows,
     // with the command line on Linux.
-    { feature: t("content.compare.desktopOnAll.feature"), marks: [true, false, t("content.compare.desktopOnAll.marks.linuxInBeta"), true, true, t("content.compare.desktopOnAll.marks.commandLineOnLinux"), true] },
+    { feature: t("content.compare.desktopOnAll.feature"), marks: [true, t("content.compare.desktopOnAll.marks.linuxInPreview"), t("content.compare.desktopOnAll.marks.linuxInBeta"), true, true, t("content.compare.desktopOnAll.marks.commandLineOnLinux"), true] },
     // Open Interpreter is Apache-2.0, but its site names no price for the desktop app.
     { feature: t("content.compare.freeToUse.feature"), marks: [true, t("content.compare.freeToUse.marks.freeTier"), t("content.compare.freeToUse.marks.freeTier"), true, true, true, t("content.compare.freeToUse.marks.appPriceNotStated")] },
     // Only once the repository is public (lib/site.ts).

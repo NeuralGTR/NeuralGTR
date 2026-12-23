@@ -278,7 +278,7 @@ credits; CPU functions run without one. To stay within the credits with a card a
 stops there instead of being charged ([Modal: budgets](https://modal.com/docs/guide/budgets)).
 
 While awake, the web container costs about $0.06 an hour (1 core and 2 GB at Modal's CPU and
-memory prices) and the L4 about $0.80 an hour. The web container sleeps 15 minutes after the
+memory prices) and the L4 about $0.74 an hour (2026-12-23). The web container sleeps 15 minutes after the
 last visit and the GPU 2 minutes after the last reply, so $30 covers roughly 30 hours of chatting
 a month. Check Modal's pricing page; it changes.
 
@@ -434,7 +434,7 @@ The RAM cache is `CACHE_RAM` MiB (default 12,288, up from llama-server's 8,192; 
 container reserves `MEMORY` MiB for it (default `CACHE_RAM` + 2,048). Before, the container had Modal's default
 128 MiB request, so the cache only grew while the machine had room to spare. **Cost:** memory is billed on the
 larger of the reservation and what is used, about $0.008 per GiB-hour (Modal's pricing page, 2026-11-26), so
-14 GiB is about $0.11 for each hour the GPU is awake, next to the L4's $0.80. There is no hard limit, which
+14 GiB is about $0.11 for each hour the GPU is awake, next to the L4's $0.74. There is no hard limit, which
 could kill the server mid-reply; `--cache-ram` is its cap. The cache lives only while the GPU is awake: after
 it scales to zero every chat starts cold. Not measured yet: run the load test (below) with chats that come back,
 and lower `CACHE_RAM` if the hit rate doesn't pay for it.
@@ -444,8 +444,8 @@ and lower `CACHE_RAM` if the hit rate doesn't pay for it.
 The allowance ([accounts.md](../product/accounts.md#usage-allowance)) counts model time, which is GPU time
 per reply slot, so it maps onto the credits. A GPU running `PARALLEL` slots spends one GPU-hour for up to
 `PARALLEL` hours of model time when it is full, and one hour per hour when one chat is on it. With about $30 of
-credits and an L4 at $0.80 an hour, there are about 37 GPU-hours a month (fewer with two hosted models, each its
-own GPU, the idle tail after the last reply, and the prompt cache's memory, about 12% on top of each GPU-hour).
+credits and an L4 at $0.74 an hour, there are about 40 GPU-hours a month (fewer with two hosted models, each its
+own GPU, the idle tail after the last reply, and the prompt cache's memory, about 15% on top of each GPU-hour).
 
 - **Site model time per month** (Admin → Settings): start at the GPU-hours the budget buys (e.g. 30 with the
   memory included), which is
@@ -456,11 +456,11 @@ own GPU, the idle tail after the last reply, and the prompt cache's memory, abou
 - **How many at once:** `PARALLEL` replies per GPU stream together; the next waits in the queue, and each account
   may have 2 at once. Measure with `scripts/serve/loadtest.py` (below) after each deploy.
 
-**GPU type:** an L4, or an A10G (also 24 GB, roughly $1.10 an hour) when Modal has no L4 free;
+**GPU type:** an L4, or an A10G (also 24 GB, roughly $0.99 an hour) when Modal has no L4 free;
 without the fallback, chats wait until an L4 frees up. `GPUS=L4` in front of `modal deploy` turns
 it off.
 
-How it spends credits: an L4 costs roughly $0.80 per hour of running time (check Modal's
+How it spends credits: an L4 costs roughly $0.74 per hour of running time (check Modal's
 pricing page), so the free credits are a few dozen GPU-hours a month. The GPU only runs while
 chats come in: the first message after a quiet spell waits about a minute for it to start (the web
 app waits up to 5 minutes for the model to load instead of failing, `LOADING_WAIT_MS`), and

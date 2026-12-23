@@ -187,6 +187,9 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
     `iss`/`aud`/`nonce`/expired tokens, an unverified email, no auto-linking, sign-up closed/invite/Terms, suspension,
     two-step, the admin host, link/unlink rules and rotation.
 
+- **Dependency audit (2026-12-23, weekly update check):** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app,
+  both extensions and the SDK. The desktop app has one high advisory (`plist` below 5.0.1, unbounded recursion on a crafted binary
+  property list), only in the tools that package the app: they read our own and Electron's files, and none of it ships in the app.
 - **Dependency audit (2026-12-22, before 0.6.1):** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app,
   both extensions and the SDK, and in the desktop app only a `plist` advisory in Electron Forge's packaging tools, which
   never ship in the app (`npm audit --omit=dev`: 0).

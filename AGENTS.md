@@ -489,10 +489,11 @@ consistent:
   (PyTorch, tokenizers, datasets, FastAPI, Python, etc.) unless there is a good,
   documented reason not to. When pinning or holding back a version, write the
   reason in `docs/project/decisions.md`.
-- Current exceptions (reasons in `docs/project/decisions.md`, "2026-11-25: Update check" and "2026-12-06: Update
-  check"): TypeScript stays on 6.0 until typescript-eslint supports 7; `zbus` (screen control's Wayland portal) stays
+- Current exceptions (reasons in `docs/project/decisions.md`, "2026-11-25: Update check", "2026-12-06: Update
+  check" and "2026-12-23: Update check"): TypeScript stays on 6.0 until typescript-eslint supports 7; `zbus` (screen control's Wayland portal) stays
   on 5.x until the port to 6 can be tried on a Wayland desktop; the Modal images keep `add_python="3.12"` until a
-  newer one is tried in a deploy.
+  newer one is tried in a deploy; llama.cpp stays on v1.1.1, the last stable release with an Intel Mac build; `tokenizers` stays
+  below 1.0, which can't train a tokenizer (the archived GTR code does).
 - Manage dependencies with `uv` (`uv add`, `uv lock --upgrade`). Do not use pip directly.
 - **Weekly update check (required).** Every week, bring every framework, language, package and tool
   to its latest stable release unless something forces otherwise (then record why in
@@ -510,7 +511,7 @@ consistent:
     the privacy promises in `docs/product/direction.md` and the Terms of Service and Privacy Policy against what the app really does, the website's comparison table
     against the other products' own pages (bump `COMPARED_AS_OF`), the prices of paid services in the docs, and the app's and agent's prompts and tool descriptions against the
     features they name.
-  - **Last update check: 2026-12-15.** Update this date after each run.
+  - **Last update check: 2026-12-23.** Update this date after each run.
   - At the start of every session, compare that date with today. If it is more than 7 days old (or
     says never), tell the owner the check is due and **ask for permission before running it**;
     run it as soon as they agree, in its own commit, and update the date.

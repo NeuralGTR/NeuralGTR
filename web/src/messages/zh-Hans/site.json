@@ -650,7 +650,7 @@
       "steerFromYourPhone": {
         "feature": "在手机上引导编程会话",
         "marks": {
-          "fromAnotherComputer": "从另一台电脑，在 Bionic 中"
+          "inBionicOnIphone": "在 Bionic 中，支持 iPhone 和 iPad"
         }
       },
       "endToEnd": {
@@ -665,6 +665,7 @@
         "feature": "适用于 macOS、Windows 和 Linux 的桌面应用",
         "marks": {
           "linuxInBeta": "Linux 版为测试版",
+          "linuxInPreview": "Linux 版为预览版",
           "commandLineOnLinux": "Linux 上仅有命令行"
         }
       },
