@@ -40,6 +40,10 @@ Filename: "{app}\{#Name}.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags:
 [Registry]
 ; Written by the app when the user has it start at login; only taken away here.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "com.neuralgtr.native"; Flags: uninsdeletevalue dontcreatekey
+; Links that open the app. It takes one only when nothing is beside it in the command.
+Root: HKCU; Subkey: "Software\Classes\neuralgtr-native"; ValueType: string; ValueData: "URL:{#Name}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\neuralgtr-native"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
+Root: HKCU; Subkey: "Software\Classes\neuralgtr-native\shell\open\command"; ValueType: string; ValueData: """{app}\{#Name}.exe"" ""%1"""
 
 [UninstallDelete]
 ; Only what installers put here: the user's data is elsewhere and stays.

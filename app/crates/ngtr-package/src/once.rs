@@ -1,8 +1,17 @@
-//! One running copy per data folder: two would write over each other. A second start asks the first to come forward.
+//! One running copy per data folder: two would write over each other. A second start asks the first to come forward,
+//! and may hand it a few words, such as the link it was started with.
 
 use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::Path;
+use std::time::Duration;
+
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
+
+/// The longest words that are handed over.
+const LONGEST: usize = 512;
+/// A copy that hangs holds up neither the other nor the app.
+const PATIENCE: Duration = Duration::from_secs(2);
 
 /// What starting found.
 #[derive(Debug)]
@@ -22,8 +31,8 @@ pub struct First {
 }
 
 impl Once {
-    /// Takes the data folder, made when it isn't there. Inside a tokio runtime.
-    pub async fn start(data: &Path) -> io::Result<Self> {
+    /// Takes the data folder, made when it isn't there, or hands `words` to the copy that has it. Inside a tokio runtime.
+    pub async fn start(data: &Path, words: &str) -> io::Result<Self> {
         make_private(data)?;
         let lock = File::create(data.join("app.lock"))?;
         match lock.try_lock() {
@@ -33,7 +42,7 @@ impl Once {
                 door: door::Door::open(data).ok(),
             })),
             Err(TryLockError::WouldBlock) => Ok(Self::Other {
-                told: door::knock(data).await,
+                told: door::knock(data, words).await,
             }),
             Err(TryLockError::Error(e)) => Err(e),
         }
@@ -41,8 +50,9 @@ impl Once {
 }
 
 impl First {
-    /// Waits for the next second start. Never ends when it can't be told.
-    pub async fn asked_forward(&mut self) {
+    /// Waits for the next second start, and gives its words, empty for none. They are from outside: any program of the user's
+    /// can say them. Never ends when it can't be told.
+    pub async fn asked_forward(&mut self) -> String {
         match &mut self.door {
             Some(d) => d.knocked().await,
             None => std::future::pending().await,
@@ -58,7 +68,26 @@ fn make_private(folder: &Path) -> io::Result<()> {
     b.create(folder)
 }
 
-/// Nothing is read from who knocks: coming forward is all it can ask for.
+/// All that is said until the other end closes; nothing when that is too much, too slow or no text.
+async fn heard(from: impl AsyncRead + Unpin) -> String {
+    let mut said = String::new();
+    let mut from = from.take(LONGEST as u64 + 1);
+    let read = tokio::time::timeout(PATIENCE, from.read_to_string(&mut said)).await;
+    // On Windows the other end closing is an error, after all it said.
+    let whole = matches!(&read, Ok(Ok(_))) || matches!(&read, Ok(Err(e)) if e.kind() == io::ErrorKind::BrokenPipe);
+    if whole && said.len() <= LONGEST { said } else { String::new() }
+}
+
+/// Whether the other copy was there. Words that don't reach it leave it in front.
+async fn say(mut to: impl AsyncWrite + Unpin, words: &str) -> bool {
+    let said = async {
+        to.write_all(words.as_bytes()).await?;
+        to.shutdown().await
+    };
+    let _ = tokio::time::timeout(PATIENCE, said).await;
+    true
+}
+
 #[cfg(unix)]
 mod door {
     use std::path::{Path, PathBuf};
@@ -66,6 +95,8 @@ mod door {
     use std::{fs, io};
 
     use tokio::net::{UnixListener, UnixStream};
+
+    use super::{heard, say};
 
     #[derive(Debug)]
     pub struct Door(UnixListener);
@@ -85,15 +116,21 @@ mod door {
             Ok(Self(UnixListener::bind(path(data))?))
         }
 
-        pub async fn knocked(&mut self) {
-            while self.0.accept().await.is_err() {
-                tokio::time::sleep(Duration::from_secs(1)).await;
+        pub async fn knocked(&mut self) -> String {
+            loop {
+                match self.0.accept().await {
+                    Ok((other, _)) => return heard(other).await,
+                    Err(_) => tokio::time::sleep(Duration::from_secs(1)).await,
+                }
             }
         }
     }
 
-    pub async fn knock(data: &Path) -> bool {
-        UnixStream::connect(path(data)).await.is_ok()
+    pub async fn knock(data: &Path, words: &str) -> bool {
+        match UnixStream::connect(path(data)).await {
+            Ok(to) => say(to, words).await,
+            Err(_) => false,
+        }
     }
 }
 
@@ -105,6 +142,8 @@ mod door {
     use std::time::Duration;
 
     use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeServer, ServerOptions};
+
+    use super::{heard, say};
 
     #[derive(Debug)]
     pub struct Door {
@@ -127,53 +166,60 @@ mod door {
             Ok(Self { name, pipe })
         }
 
-        pub async fn knocked(&mut self) {
+        pub async fn knocked(&mut self) -> String {
             loop {
                 let came = self.pipe.connect().await.is_ok();
                 match ServerOptions::new().create(&self.name) {
-                    Ok(next) => self.pipe = next,
+                    Ok(next) => {
+                        let other = std::mem::replace(&mut self.pipe, next);
+                        if came {
+                            return heard(other).await;
+                        }
+                    }
                     Err(_) => {
                         let _ = self.pipe.disconnect();
+                        if came {
+                            return String::new();
+                        }
                     }
-                }
-                if came {
-                    return;
                 }
                 tokio::time::sleep(Duration::from_secs(1)).await;
             }
         }
     }
 
-    pub async fn knock(data: &Path) -> bool {
-        ClientOptions::new().open(name(data)).is_ok()
+    pub async fn knock(data: &Path, words: &str) -> bool {
+        match ClientOptions::new().open(name(data)) {
+            Ok(to) => say(to, words).await,
+            Err(_) => false,
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::time::Duration;
-
     use super::*;
 
     #[tokio::test]
     async fn a_second_start_brings_the_first_forward() {
         let dir = tempfile::tempdir().unwrap();
         let data = dir.path().join("data");
-        let Once::First(mut first) = Once::start(&data).await.unwrap() else {
+        let Once::First(mut first) = Once::start(&data, "").await.unwrap() else {
             panic!("nobody has it yet")
         };
-        for _ in 0..2 {
+        let long = "a".repeat(LONGEST + 1);
+        for (words, given) in [("", ""), ("a link: ü", "a link: ü"), (&long, ""), ("", "")] {
             let (asked, second) = tokio::join!(
                 tokio::time::timeout(Duration::from_secs(5), first.asked_forward()),
-                Once::start(&data)
+                Once::start(&data, words)
             );
-            asked.expect("the first was told");
+            assert_eq!(asked.expect("the first was told"), given);
             assert!(matches!(second.unwrap(), Once::Other { told: true }));
         }
         // Another folder is another app.
-        assert!(matches!(Once::start(&dir.path().join("other")).await.unwrap(), Once::First(_)));
+        assert!(matches!(Once::start(&dir.path().join("other"), "").await.unwrap(), Once::First(_)));
         drop(first);
-        assert!(matches!(Once::start(&data).await.unwrap(), Once::First(_)));
+        assert!(matches!(Once::start(&data, "").await.unwrap(), Once::First(_)));
     }
 
     #[cfg(unix)]
@@ -182,7 +228,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dir = tempfile::tempdir().unwrap();
         let data = dir.path().join("data");
-        let _first = Once::start(&data).await.unwrap();
+        let _first = Once::start(&data, "").await.unwrap();
         assert_eq!(fs::metadata(&data).unwrap().permissions().mode() & 0o777, 0o700);
     }
 }

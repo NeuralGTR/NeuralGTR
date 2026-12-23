@@ -10,7 +10,8 @@ use std::time::Duration;
 
 use clap::Parser;
 use everglass::Proxy;
-use ngtr_app::{Desk, Msg, link};
+use ngtr_app::address::Address;
+use ngtr_app::{Desk, Msg};
 use ngtr_client::Client;
 use ngtr_host::{AppHost, HostProcess};
 use ngtr_keychain::Keychain;
@@ -62,8 +63,24 @@ struct Parts {
 
 type Ended = Result<(), Box<dyn Error>>;
 
+/// The link the system started the program with. Whoever wrote it may have tried to add options to the command it is part of,
+/// so it counts only alone.
+fn link(words: &[String]) -> Result<Option<&str>, &'static str> {
+    match words {
+        [one] if Address::ours(one) => Ok(Some(one)),
+        words if words.iter().any(|w| Address::ours(w)) => Err("A link is opened without anything beside it."),
+        _ => Ok(None),
+    }
+}
+
 fn main() -> ExitCode {
-    match run(Cli::parse()) {
+    let words: Vec<String> = std::env::args_os().skip(1).map(|w| w.to_string_lossy().into_owned()).collect();
+    let ran = match link(&words) {
+        Ok(Some(link)) => run(Cli::parse_from([NAME]), link),
+        Ok(None) => run(Cli::parse(), ""),
+        Err(e) => Err(e.into()),
+    };
+    match ran {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("{NAME}: {e}");
@@ -72,7 +89,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(cli: Cli) -> Ended {
+fn run(cli: Cli, link: &str) -> Ended {
     let parts = parts(&cli)?;
     let data = cli
         .data
@@ -83,7 +100,7 @@ fn run(cli: Cli) -> Ended {
         return Err("--data must be a full path.".into());
     }
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
-    let first = match runtime.block_on(Once::start(&data))? {
+    let first = match runtime.block_on(Once::start(&data, link))? {
         Once::First(first) => first,
         // What the user wanted has happened, unless they asked for something else.
         Once::Other { told: true } if !cli.check && !cli.update => return Ok(()),
@@ -94,7 +111,7 @@ fn run(cli: Cli) -> Ended {
         return update(updater, first);
     }
     let install = parts.package.as_ref().map(|p| p.install.clone());
-    let (update, shown) = window(&cli, parts, data, updater, first, runtime);
+    let (update, shown) = window(&cli, link, parts, data, updater, first, runtime);
     // The host has ended and the data folder is free: only now may the app's files change.
     if let (Some((ready, restart)), Some(install)) = (update, install) {
         let again = ready.install(restart).unwrap_or_else(|e| {
@@ -146,6 +163,7 @@ fn update(updater: Option<Updater>, first: First) -> Ended {
 /// Shows the window until it is closed. Gives the update to install now, and whether the user wants the app back after it.
 fn window(
     cli: &Cli,
+    link: &str,
     parts: Parts,
     data: PathBuf,
     updater: Option<Updater>,
@@ -196,7 +214,7 @@ fn window(
     let to_window = Arc::new(OnceLock::new());
     let notice = Notice::new(&language);
     let connect = {
-        let inner = link::connect(client.clone(), from_host, keychain, runtime.handle().clone());
+        let inner = ngtr_app::link::connect(client.clone(), from_host, keychain, runtime.handle().clone());
         login::connect(notice.connect(inner, to_window.clone(), updates.clone()), at_login)
     };
     runtime.spawn(notice.clone().follow(updates.watch(), to_window.clone()));
@@ -209,12 +227,16 @@ fn window(
             close(&to).await;
         });
     }
-    let to = to_window.clone();
+    let (to, started_with) = (to_window.clone(), Address::read(link));
     let forward = runtime.spawn(async move {
+        if let Some(address) = started_with {
+            opened(&to).await.send(Msg::Address(address));
+        }
         loop {
-            first.asked_forward().await;
+            let words = first.asked_forward().await;
+            let message = Address::read(&words).map_or(Msg::Asked(OURS, Ask::ShowWindow { session: None }), Msg::Address);
             if let Some(to) = to.get() {
-                to.send(Msg::Asked(OURS, Ask::ShowWindow { session: None }));
+                to.send(message);
             }
         }
     });
@@ -243,14 +265,18 @@ const OURS: u64 = u64::MAX;
 
 type ToWindow = Arc<OnceLock<Proxy<Msg>>>;
 
+/// The window's way in, there once it has begun.
+async fn opened(to: &ToWindow) -> &Proxy<Msg> {
+    loop {
+        match to.get() {
+            Some(to) => return to,
+            None => tokio::time::sleep(Duration::from_millis(50)).await,
+        }
+    }
+}
+
 async fn close(to: &ToWindow) {
-    // It is there once the window has begun.
-    while to.get().is_none() {
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    if let Some(to) = to.get() {
-        to.send(Msg::Asked(OURS, Ask::Quit { restart: false }));
-    }
+    opened(to).await.send(Msg::Asked(OURS, Ask::Quit { restart: false }));
 }
 
 /// Whether the host starts, and answers as the app needs it: with its server, the user's projects and the chats.
@@ -284,4 +310,24 @@ async fn answers(client: &Client) -> Result<(), String> {
 fn downloads(data: &Path) -> PathBuf {
     let home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
     home.map_or_else(|| data.join("downloads"), |h| PathBuf::from(h).join("Downloads"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_link_brings_no_options_with_it() {
+        let words = |w: &[&str]| w.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
+        assert_eq!(link(&words(&["neuralgtr-native://chat/a"])), Ok(Some("neuralgtr-native://chat/a")));
+        assert_eq!(link(&words(&["--check"])), Ok(None));
+        // `…chat/a" --node C:\evil.exe --app-host "x`, as Windows puts it in the command.
+        for added in [
+            &["neuralgtr-native://chat/a", "--node", "/evil", "--app-host", "/x"][..],
+            &["--data", "/x", "NEURALGTR-NATIVE:x"],
+            &["neuralgtr-native:a", "neuralgtr-native:b"],
+        ] {
+            assert!(link(&words(added)).is_err(), "{added:?}");
+        }
+    }
 }

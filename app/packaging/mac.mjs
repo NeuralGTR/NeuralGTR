@@ -30,6 +30,17 @@ ${Object.entries({
 })
   .map(([k, v]) => `  <key>${k}</key>\n  <string>${v}</string>`)
   .join("\n")}
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>${ID}</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>neuralgtr-native</string>
+      </array>
+    </dict>
+  </array>
   <key>NSHighResolutionCapable</key>
   <true/>
 </dict>

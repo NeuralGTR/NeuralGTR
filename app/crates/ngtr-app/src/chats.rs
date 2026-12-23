@@ -310,6 +310,16 @@ pub(crate) fn file(a: &ngtr_chat::Attachment) -> Option<Attachment> {
 }
 
 impl Chats {
+    /// Whether nothing is lost when another chat is shown: a private one ends then, and so does changing a message.
+    pub fn may_leave(&self) -> bool {
+        let private = |s: &ChatState| s.open.as_ref().and_then(|id| s.chats.get(id)).is_some_and(|c| c.private);
+        self.editing.is_none() && !self.state.as_ref().is_some_and(private)
+    }
+
+    pub fn has(&self, id: &str) -> bool {
+        self.state.as_ref().is_some_and(|s| s.chats.contains_key(id))
+    }
+
     /// Chats are there to show, and shown.
     pub fn shown(&self) -> bool {
         self.state.is_some() && !self.code

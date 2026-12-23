@@ -4,6 +4,7 @@
 
 pub mod about_settings;
 mod account_settings;
+pub mod address;
 mod anywhere_settings;
 mod attach;
 mod automations;

@@ -16,6 +16,7 @@ use ngtr_protocol::{
 use ngtr_session::{Tabs, TabsEvent, session_list};
 use serde_json::{Value, json};
 
+use crate::address::Address;
 use crate::attach::{Attached, Handed};
 use crate::automations::{Auto, Automations, Sent};
 use crate::bars::Bars;
@@ -267,6 +268,8 @@ pub enum Msg {
     Back,
     Leave,
     CloseWindow,
+    /// The app was opened by an address.
+    Address(Address),
     /// A button of the dialog in front; none closes it.
     Press(Option<usize>),
     Tick,
@@ -304,6 +307,8 @@ pub struct Desk {
     /// Projects whose archived sessions are shown.
     pub(crate) unarchived: HashSet<String>,
     pub(crate) question: Option<Question>,
+    /// What the app was asked to show, until it can.
+    pub(crate) address: Option<Address>,
     pub(crate) drafts: HashMap<Arc<str>, String>,
     pub(crate) attached: Attached,
     pub(crate) talk: Rc<Talk>,
@@ -399,6 +404,7 @@ impl Desk {
             over: None,
             unarchived: HashSet::new(),
             question: None,
+            address: None,
             drafts: HashMap::new(),
             attached: Attached::default(),
             talk: Rc::default(),
@@ -952,6 +958,13 @@ fn endings(filters: Vec<ngtr_protocol::FileFilter>) -> Vec<String> {
 }
 
 /// The chats, and the way to the host, which are both the window's.
+impl Desk {
+    /// Something for the chats to do that needs no words of the window's.
+    pub(crate) fn update_chats(&mut self, act: chats::Act, cx: &mut Cx<Msg>) {
+        with_chats(self, |chats, out| chats.act(act, String::new(), out, cx));
+    }
+}
+
 fn with_chats<T>(desk: &mut Desk, f: impl FnOnce(&mut Chats, &dyn Fn(Out)) -> T) -> T {
     (desk.chats.side, desk.chats.phone) = (desk.sidebar_shown(), desk.phone.get());
     let Desk { chats, link, .. } = desk;
@@ -1022,6 +1035,11 @@ impl App for Desk {
         Some(Msg::Back)
     }
 
+    /// macOS gives a link here; `ngtr-native` reads what the program was started with elsewhere.
+    fn opened(&self, words: &[String]) -> Option<Msg> {
+        words.iter().find_map(|w| Address::read(w)).map(Msg::Address)
+    }
+
     fn leaving(&self) -> Option<Msg> {
         None
     }
@@ -1041,6 +1059,7 @@ impl App for Desk {
                 }
                 self.keep_tabs(cx);
                 self.begin(cx);
+                self.follow_address(cx);
                 self.automations_in_words();
                 if self.open.is_some() {
                     self.refresh(cx);
@@ -1072,6 +1091,7 @@ impl App for Desk {
             // The other channels belong to parts the window doesn't have yet, or to a newer host.
             Msg::Notice(channel, data) if ["chat:", "phone:", "plan:"].iter().any(|p| channel.starts_with(p)) => {
                 with_chats(self, |chats, out| chats.told(&channel, data, out, cx));
+                self.follow_address(cx);
                 // Someone may have signed in, or out.
                 self.look_up_link();
             }
@@ -1094,6 +1114,7 @@ impl App for Desk {
                     self.read_plugins(false);
                 }
                 let trouble = with_chats(self, |chats, out| chats.replied(asked, reply, out, cx));
+                self.follow_address(cx);
                 if let Some(error) = trouble {
                     self.tell(error, cx);
                 }
@@ -1186,6 +1207,12 @@ impl App for Desk {
                 cx.hide();
             }
             Msg::Come => cx.show(),
+            Msg::Address(address) => {
+                // One that comes while a question is in front is dropped, not kept for after it.
+                self.address = (!self.asks()).then_some(address);
+                cx.show();
+                self.follow_address(cx);
+            }
             Msg::Back => self.life.window(true),
             Msg::Leave => cx.quit(),
             Msg::CloseWindow => match self.closing() {

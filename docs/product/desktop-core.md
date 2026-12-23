@@ -420,7 +420,7 @@ window, and what Chromium does to a page (zoom, pasting without style, speech).
 
 The tray's **Open NeuralGTR**, a notification, and starting the app a second time bring the window back. Wayland can't hide a window or
 bring one to the front: there closing makes it small, and the app doesn't quit by itself, since nobody has tried whether it notices there that
-the user has the window open again. **Quit** in the Dock's own menu ends the app without asking it first. Neither app registers links or file types. Only the native one can [start at login](#starting-at-login).
+the user has the window open again. **Quit** in the Dock's own menu ends the app without asking it first. Neither app registers file types. Only the native one can [start at login](#starting-at-login) and be opened by [links](#links-that-open-the-app).
 
 ### The chats
 
@@ -733,7 +733,28 @@ the pictures, draws the glow, the cursor and the Pause/Stop bar, and hears Esc.
   haven't been tried on a real screen on any system.
 
 **One running copy.** A lock in the data folder lets one copy use it. A second start tells the first through a socket (a named pipe
-on Windows) that only says "come forward", and ends. The first can't raise its window yet: Everglass has no way to.
+on Windows), hands it the link it was started with, if any, and ends. The first one shows its window.
+
+### Links that open the app
+
+An address of the app shows something that is already in it, for a note, a script or another program:
+
+| Address | Shows |
+| --- | --- |
+| `neuralgtr-native://session/<id>` | A Code session |
+| `neuralgtr-native://chat/<id>` | A chat |
+
+Any web page can hold such a link, so it can only show things (`address.rs` in `ngtr-app`):
+
+- **Nothing is written, sent, run, approved or changed by one,** and none fills in a message. Any other address, or an id that isn't there,
+  only opens the app.
+- **It never interrupts:** while a question is in front, a message is being changed or a private chat is open, the window comes forward as it is.
+- **A link counts only alone.** Windows puts it into a command, where a quote in it could end the word and add options such as
+  `--node`. The program refuses to start with a link and anything beside it.
+- **From a second copy** at most 512 bytes are read, and checked again by the first.
+
+The packages register the address with the system, apart from the AppImage and the `.tar.gz`, which install nothing. The app doesn't show or copy
+these addresses anywhere yet.
 
 ## From the Electron app
 
