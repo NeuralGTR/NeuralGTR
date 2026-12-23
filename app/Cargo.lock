@@ -1447,7 +1447,7 @@ dependencies = [
 [[package]]
 name = "everglass"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=8c805fc920e06d11ff4dcfd935179cd7e92ef015#8c805fc920e06d11ff4dcfd935179cd7e92ef015"
+source = "git+https://github.com/NeuralGTR/everglass?rev=9727ad7c16651b9f24ba62d29f2b92bba18ab33c#9727ad7c16651b9f24ba62d29f2b92bba18ab33c"
 dependencies = [
  "everglass-agent",
  "everglass-core",
@@ -1457,7 +1457,7 @@ dependencies = [
 [[package]]
 name = "everglass-agent"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=8c805fc920e06d11ff4dcfd935179cd7e92ef015#8c805fc920e06d11ff4dcfd935179cd7e92ef015"
+source = "git+https://github.com/NeuralGTR/everglass?rev=9727ad7c16651b9f24ba62d29f2b92bba18ab33c#9727ad7c16651b9f24ba62d29f2b92bba18ab33c"
 dependencies = [
  "base64",
  "everglass-core",
@@ -1469,7 +1469,7 @@ dependencies = [
 [[package]]
 name = "everglass-core"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=8c805fc920e06d11ff4dcfd935179cd7e92ef015#8c805fc920e06d11ff4dcfd935179cd7e92ef015"
+source = "git+https://github.com/NeuralGTR/everglass?rev=9727ad7c16651b9f24ba62d29f2b92bba18ab33c#9727ad7c16651b9f24ba62d29f2b92bba18ab33c"
 dependencies = [
  "accesskit",
  "epaint_default_fonts",
@@ -1487,7 +1487,7 @@ dependencies = [
 [[package]]
 name = "everglass-paint"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=8c805fc920e06d11ff4dcfd935179cd7e92ef015#8c805fc920e06d11ff4dcfd935179cd7e92ef015"
+source = "git+https://github.com/NeuralGTR/everglass?rev=9727ad7c16651b9f24ba62d29f2b92bba18ab33c#9727ad7c16651b9f24ba62d29f2b92bba18ab33c"
 dependencies = [
  "everglass-core",
  "glifo 0.6.0",
@@ -1500,7 +1500,7 @@ dependencies = [
 [[package]]
 name = "everglass-window"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=8c805fc920e06d11ff4dcfd935179cd7e92ef015#8c805fc920e06d11ff4dcfd935179cd7e92ef015"
+source = "git+https://github.com/NeuralGTR/everglass?rev=9727ad7c16651b9f24ba62d29f2b92bba18ab33c#9727ad7c16651b9f24ba62d29f2b92bba18ab33c"
 dependencies = [
  "accesskit_winit",
  "arboard",
