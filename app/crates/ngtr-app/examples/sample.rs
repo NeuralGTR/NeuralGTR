@@ -31,8 +31,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if let Some(chats) = &mut chats {
         chats["settings"]["presets"] = ngtr_app::chats_sample::presets();
     }
-    everglass::run(
-        "NeuralGTR",
-        ngtr_app::sample::desk_with(&language, ngtr_app::sample::view(), chats).0,
-    )
+    let (desk, stage) = ngtr_app::sample::desk_with(&language, ngtr_app::sample::view(), chats);
+    stage.links.store(true, std::sync::atomic::Ordering::Relaxed);
+    everglass::run("NeuralGTR", desk)
 }

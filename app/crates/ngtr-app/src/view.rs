@@ -56,12 +56,12 @@ impl Desk {
                         .on_dismiss(Msg::Sidebar(false)),
                 )
         });
-        self.whole(t, page, [drawer, over, self.automations_dialog(env)])
+        self.whole(t, page, [drawer, over, self.automations_dialog(env), self.link_dialog(env)])
             .children(self.chats_over(env))
     }
 
     /// The page with what lies over it, whichever page it is.
-    fn whole(&self, t: &Theme, page: El<Msg>, over: [Option<El<Msg>>; 3]) -> El<Msg> {
+    fn whole(&self, t: &Theme, page: El<Msg>, over: impl IntoIterator<Item = Option<El<Msg>>>) -> El<Msg> {
         stack()
             .w_full()
             .h_full()

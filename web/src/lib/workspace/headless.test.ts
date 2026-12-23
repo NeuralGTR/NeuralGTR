@@ -10,7 +10,9 @@ import type { DownloadState, ImportView, LocalModel, LocalStatus, RepoFiles, Sea
 import type { ShownPhone } from "@/lib/pairing/shown";
 import { type AccountConnection, decodeDeviceConnections, externalModelId, PROVIDERS_HEADER } from "@/lib/models/providers";
 
+import type { SharedSessionContent } from "@/lib/agent/session-share";
 import type { JoinedModelShare, OwnedModelShare } from "@/lib/sharing/model-shares";
+import type { SharedCodeSession } from "@/lib/sharing/types";
 import { formatter } from "@/lib/i18n/core";
 
 import type { HeadlessWorkspace } from "./headless";
@@ -107,6 +109,16 @@ async function server(url: string, init: RequestInit): Promise<Response> {
       return Response.json({ owned: OWNED, joined: JOINED });
     case "/api/account/computers":
       return Response.json({ computers: [{ id: "k2", name: "Office", platform: "linux", room: "abcdefghijklmnopqrstuw", key: "made-up", models: true, updatedAt: 0, online: true }, { id: "k3", name: "Off", platform: "linux", room: "r", key: "k", models: true, updatedAt: 0, online: false }] });
+    case "/api/shared-sessions":
+      if (init.method === "POST") {
+        const { source, session } = JSON.parse(String(init.body)) as { source: string; session: SharedSessionContent };
+        shared = { body: session, link: { id: "cs1", title: session.title, link: `made-up-${source}`, diffs: session.diffs, sessionUpdatedAt: session.updatedAt, status: "active", removedReason: "", createdAt: 0, updatedAt: 0 } };
+        return Response.json(shared.link);
+      }
+      return Response.json({ items: shared ? [shared.link] : [] });
+    case "/api/shared-sessions/cs1":
+      if (init.method === "DELETE") return ((shared = null), Response.json({ ok: true }));
+      return Response.json({ ...shared!.link, link: "made-up-new" });
     case "/api/title":
       return Response.json({ title: "A trip to the coast" });
     case "/api/memory":
@@ -130,6 +142,15 @@ const OWNED: OwnedModelShare[] = [
   },
 ];
 const JOINED: JoinedModelShare[] = [{ id: "s2", name: "Family", owner: "Alex", models: ["a", "b"], perDay: 0, usedToday: 3 }];
+/** The Code session's link on the service, and what was sent for it. */
+let shared: { body: SharedSessionContent; link: SharedCodeSession } | null = null;
+const SESSION = {
+  id: "s1", projectId: "p1", workProjectId: "w1", title: "Fix it", mode: "ask", createdAt: 1, updatedAt: 7,
+  items: [
+    { kind: "user", id: "u1", text: "Look in /home/sam/shop/a.ts and /home/sam/wt/b.ts", at: 1 },
+    { kind: "tool", id: "t1", callId: "c1", name: "edit_file", args: { path: "a.ts" }, status: "done", output: "", edit: { path: "a.ts", before: "one\n", after: "two\n" } },
+  ],
+};
 /** What the service was asked to change about shares. */
 const asked: [string, string, unknown][] = [];
 
@@ -194,6 +215,10 @@ async function main(channel: string, arg: unknown): Promise<unknown> {
       return { commands: [], skills: [{ name: "summarize", description: "In three lines", source: "user" }, { name: "deck", description: "", source: "user" }, { name: "ship", description: "", source: "project" }] };
     case "code:skill-get":
       return { name: a.name, description: "", source: "user", body: "1. Ask who it is for.", files: ["SKILL.md"] };
+    case "agent:snapshot":
+      return { sessions: { s1: SESSION } };
+    case "code:projects":
+      return [{ id: "p1", root: "/home/sam/shop" }, { id: "w1", root: "/home/sam/wt", worktreeOf: "p1" }, { id: "p2", root: "/home/sam/other" }];
     case "code:hooks":
       return { user: hooks, userError: "It isn't valid JSON.", project: null };
     case "code:hooks-save-user":
@@ -816,6 +841,29 @@ describe("chats without a page", () => {
     const v = (await answer({ type: "voice.choices" })) as VoiceChoices;
     expect(v.voices[0]).toEqual({ id: "marin", name: "Marin" });
     expect(v.languages.slice(0, 3).map((l) => l.name)).toEqual(["Auto-detect", "English", "Turkish"]);
+  });
+
+  it("makes a Code session's link from its stripped copy, sends it again, replaces and deletes it", async () => {
+    expect(await w.command({ type: "session-link", id: "s1" })).toBeNull();
+    const made = await answer({ type: "session-link.share", id: "s1", diffs: true });
+    expect(made).toEqual({ id: "cs1", url: "https://example.test/share/made-up-s1", diffs: true, sessionUpdatedAt: 7, removed: null });
+    const sent = JSON.stringify(shared!.body);
+    expect(sent).toContain("Look in <project>/a.ts and <project>/b.ts");
+    expect(sent).not.toContain("/home/sam");
+    expect(shared!.body.changes.t1[0].diff).toContain("+two");
+    // Without the changed lines only which files changed goes.
+    await w.command({ type: "session-link.share", id: "s1", diffs: false });
+    expect(shared!.body.changes.t1).toEqual([{ path: "a.ts", added: 1, removed: 1 }]);
+    expect(await w.command({ type: "session-link", id: "s1" })).toMatchObject({ diffs: false });
+    expect(await w.command({ type: "session-link.new", link: "cs1" })).toMatchObject({ url: "https://example.test/share/made-up-new" });
+    shared!.link = { ...shared!.link, status: "removed", link: null };
+    expect(await w.command({ type: "session-link", id: "s1" })).toMatchObject({ url: null, removed: "none" });
+    expect(await w.command({ type: "session-link.delete", link: "cs1" })).toBeNull();
+    expect(shared).toBeNull();
+    // Nothing goes without a choice about the changed lines, or for a session there isn't.
+    await expect(w.command({ type: "session-link.share", id: "s1" })).rejects.toThrow("diffs");
+    await expect(w.command({ type: "session-link.share", id: "constructor", diffs: false })).rejects.toThrow("no such session");
+    expect(shared).toBeNull();
   });
 
   it("shares a connection of the account, and changes, ends and leaves shares", async () => {

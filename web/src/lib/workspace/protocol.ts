@@ -255,6 +255,19 @@ export interface ModelSharesView {
   maxMembers: number;
 }
 
+/** What every `session-link` command answers: a Code session's read-only link, null without one. */
+export interface SessionLinkView {
+  id: string;
+  /** Null once an admin removed it. */
+  url: string | null;
+  /** The changed lines are in it, not only which files changed. */
+  diffs: boolean;
+  /** When the session last changed, as the link shows it. */
+  sessionUpdatedAt: number;
+  /** Why an admin removed it, "none" without a reason; null while it works. */
+  removed: string | null;
+}
+
 /** Settings → Code (lib/agent/code-settings.ts), with what a client needs to show them. */
 export interface CodeView {
   settings: CodeSettings;

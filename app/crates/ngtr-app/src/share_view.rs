@@ -15,6 +15,7 @@ use crate::projects_view::{avatar, filled, heading, quiet};
 use crate::share::{Report, Share, Sharing, What};
 use crate::style::{self, Pic, hover, pic, soft};
 use crate::view::round;
+use crate::words::Words;
 
 /// `REPORT_REASONS` in `web/src/lib/sharing/types.ts`.
 const REASONS: [&str; 5] = ["illegal", "harassment", "privacy", "spam", "other"];
@@ -130,7 +131,8 @@ impl Look<'_> {
             .child(heading(t, &word(said.people)).px(8.0))
             .child(col().align(Align::Stretch).role(Role::List).children(people));
         let access = matches!(mine.what, What::Chat(_)).then(|| self.access(mine, owner));
-        let notes = self.notes(mine.notes.unwrap_or(shared.is_none()), said.notes.iter().map(|n| word(n)));
+        let open = mine.notes.unwrap_or(shared.is_none());
+        let notes = notes(t, w, open, go(Share::Notes(!open)), said.notes.iter().map(|n| word(n)));
         let ends = if owner { said.stop } else { said.leave };
         let ends = shared.map(|_| ends.map(word));
         let report = shared.is_some() && said.of == CHAT.of;
@@ -306,22 +308,7 @@ impl Look<'_> {
         let link = url.filter(|_| owner && on).map(|url| {
             let copied = self.c.copied.as_deref() == Some("share-link");
             let words = if copied { w.t("ui.copyButton.copied") } else { word("copyLink") };
-            let copy = row()
-                .key("copy-link")
-                .fixed()
-                .center()
-                .gap(6.0)
-                .min_h(28.0)
-                .px(12.0)
-                .radius(12.0)
-                .fill(t.accent)
-                .color(t.on_accent)
-                .target()
-                .role(Role::Button)
-                .label(words.clone())
-                .on_press(act(Act::Copy("share-link".to_owned(), url.clone())))
-                .child(pic(if copied { Pic::Check } else { Pic::Copy }, 15.0))
-                .child(text(words).font_size(12.0).weight(500.0));
+            let copy = copy_link(t, words, copied, act(Act::Copy("share-link".to_owned(), url.clone())));
             let new = row()
                 .key("new-link")
                 .fixed()
@@ -352,50 +339,6 @@ impl Look<'_> {
             .gap(8.0)
             .child(heading(t, &w.t("share.shareDialog.generalAccess")).px(8.0))
             .child(col().align(Align::Stretch).gap(12.0).child(line).maybe(link))
-    }
-
-    /// `SharingNotes`: what sharing means, folded once something is shared.
-    fn notes(&self, open: bool, items: impl Iterator<Item = String>) -> El<Msg> {
-        let (t, w) = (self.t, self.w);
-        let head = row()
-            .key("sharing-notes")
-            .min_h(24.0)
-            .margin(-2.0, 0.0, -2.0, 0.0)
-            .gap(8.0)
-            .color(t.muted)
-            .target()
-            .role(Role::Button)
-            .label(w.t("share.panel.howItWorks"))
-            .expanded(open)
-            .on_press(go(Share::Notes(!open)))
-            .child(pic(Pic::Shield, 15.0))
-            .child(say(w.t("share.panel.howItWorks")).grow())
-            .child(pic(if open { Pic::Less } else { Pic::Down }, 14.0));
-        let line = |words: String| {
-            let line = |words: String| text(words).font_size(13.0).line_height(20.0 / 13.0).color(t.muted);
-            row()
-                .align(Align::Start)
-                .role(Role::ListItem)
-                .child(line("•".to_owned()).fixed().w(16.0))
-                .child(line(words).grow().min_w(0.0))
-        };
-        let list = open.then(|| {
-            col()
-                .align(Align::Stretch)
-                .gap(6.0)
-                .pt(10.0)
-                .ps(4.0)
-                .role(Role::List)
-                .children(items.map(line))
-        });
-        col()
-            .align(Align::Stretch)
-            .px(16.0)
-            .py(12.0)
-            .radius(16.0)
-            .fill(t.surface)
-            .child(head)
-            .maybe(list)
     }
 
     /// `PanelFooter`: Report and what ends it at the left, the latter asked about in place, and Done.
@@ -505,8 +448,71 @@ impl Look<'_> {
     }
 }
 
+/// `SharingNotes`: what sharing means, folded once something is shared.
+pub(crate) fn notes(t: &Theme, w: &Words, open: bool, press: Msg, items: impl Iterator<Item = String>) -> El<Msg> {
+    let head = row()
+        .key("sharing-notes")
+        .min_h(24.0)
+        .margin(-2.0, 0.0, -2.0, 0.0)
+        .gap(8.0)
+        .color(t.muted)
+        .target()
+        .role(Role::Button)
+        .label(w.t("share.panel.howItWorks"))
+        .expanded(open)
+        .on_press(press)
+        .child(pic(Pic::Shield, 15.0))
+        .child(say(w.t("share.panel.howItWorks")).grow())
+        .child(pic(if open { Pic::Less } else { Pic::Down }, 14.0));
+    let line = |words: String| {
+        let line = |words: String| text(words).font_size(13.0).line_height(20.0 / 13.0).color(t.muted);
+        row()
+            .align(Align::Start)
+            .role(Role::ListItem)
+            .child(line("•".to_owned()).fixed().w(16.0))
+            .child(line(words).grow().min_w(0.0))
+    };
+    let list = open.then(|| {
+        col()
+            .align(Align::Stretch)
+            .gap(6.0)
+            .pt(10.0)
+            .ps(4.0)
+            .role(Role::List)
+            .children(items.map(line))
+    });
+    col()
+        .align(Align::Stretch)
+        .px(16.0)
+        .py(12.0)
+        .radius(16.0)
+        .fill(t.surface)
+        .child(head)
+        .maybe(list)
+}
+
+/// The button beside a link, said to be done once it is.
+pub(crate) fn copy_link(t: &Theme, words: String, copied: bool, press: Msg) -> El<Msg> {
+    row()
+        .key("copy-link")
+        .fixed()
+        .center()
+        .gap(6.0)
+        .min_h(28.0)
+        .px(12.0)
+        .radius(12.0)
+        .fill(t.accent)
+        .color(t.on_accent)
+        .target()
+        .role(Role::Button)
+        .label(words.clone())
+        .on_press(press)
+        .child(pic(if copied { Pic::Check } else { Pic::Copy }, 15.0))
+        .child(text(words).font_size(12.0).weight(500.0))
+}
+
 /// Why it can't be shared here, with what to do instead under it.
-fn blocked(t: &Theme, words: String) -> El<Msg> {
+pub(crate) fn blocked(t: &Theme, words: String) -> El<Msg> {
     let mark = row()
         .fixed()
         .center()

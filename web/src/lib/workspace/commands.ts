@@ -43,6 +43,7 @@ import { codeCommands } from "./code-commands";
 import { deviceCommands } from "./device-commands";
 import { connectorCommands } from "./connector-commands";
 import { computerCommands } from "./computers";
+import { sessionLinkCommands } from "./session-link-commands";
 import { shareCommands } from "./share-commands";
 import { skillCommands } from "./skill-commands";
 import { localCommands } from "./local-commands";
@@ -252,6 +253,7 @@ const COMMANDS: Record<string, Command> = {
   ...deviceCommands,
   ...skillCommands,
   ...shareCommands,
+  ...sessionLinkCommands,
   ...computerCommands,
 
   // ---- Canvas

@@ -47,6 +47,8 @@ pub enum Sure {
     /// A worktree, by its id; with `true` its uncommitted changes too.
     Worktree(String, bool),
     Automation(String),
+    /// The read-only link of the session shown.
+    Link,
     /// By its name, and whose it is.
     Skill(String, crate::skills::Whose),
 }
@@ -157,6 +159,7 @@ impl Desk {
         let force = matches!(sure, Sure::Discard(_));
         match sure {
             Sure::UndoAll(id) => self.undo_all(id),
+            Sure::Link => self.delete_link(),
             Sure::Automation(id) => self.delete_automation(id),
             Sure::Skill(name, of) => self.delete_skill(name, of),
             Sure::Worktree(id, force) => self.branch_call(id, Branch::Remove, force),

@@ -10,6 +10,7 @@ use ngtr_session::{Stats, activity, display_path, stats};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::code_share::Linking;
 use crate::desk::{Desk, Msg, Out, Panel, Tag};
 use crate::foot::MODES;
 use crate::rows::rewind_menu;
@@ -805,12 +806,14 @@ impl Desk {
                 .child(pic(p, 14.0))
                 .child(body(words).min_w(0.0))
         };
+        let link = button("overview-link", Pic::Share, "shareLink", Msg::Linking(Linking::Open)).tooltip(self.say("shareLinkHint"));
         let save = |key, words, hint, strip| button(key, Pic::Download, words, Msg::About(About::Save(strip))).tooltip(self.say(hint));
         col()
             .align(Align::Stretch)
             .gap(4.0)
             .px(16.0)
             .py(16.0)
+            .child(row().child(link))
             .child(row().child(save("overview-save", "exportSession", "theWholeSessionTo", false)))
             .child(row().child(save("overview-save-clean", "exportToShareNo", "secretsFileContentsAnd", true)))
             .child(row().child(button("overview-delete", Pic::Trash, "deleteSession", Msg::Delete(id.clone())).color(t.danger)))

@@ -21,6 +21,7 @@ use crate::automations::{Auto, Automations, Sent};
 use crate::bars::Bars;
 use crate::chats::{self, Chats};
 use crate::chats_settings::{Section, Setting};
+use crate::code_share::{Link, Linking};
 use crate::life::Life;
 use crate::markdown::{Reading, opens};
 use crate::mention::{Half, Mention};
@@ -104,6 +105,8 @@ pub enum Tag {
     Pane(PaneAsk, String),
     /// The project's hooks or servers are asked about again before they run.
     Forgot(Fact),
+    /// The read-only link of a session, for the asking of this number.
+    Link(u32),
     /// A permission rule of this project was added or taken out.
     Rule(String),
     /// What `@` can name in this project.
@@ -194,6 +197,8 @@ pub enum Msg {
     ApprovePlan,
     Archive(Arc<str>, bool),
     Toggle(String),
+    /// The dialog of the session's read-only link.
+    Linking(Linking),
     /// Puts these words on the clipboard.
     Copy(String),
     /// Copied long enough ago to stop saying so.
@@ -289,6 +294,9 @@ pub struct Desk {
     /// The window has room for the panel beside a session, as last drawn.
     pub(crate) wide: std::cell::Cell<Option<bool>>,
     pub(crate) facts: Facts,
+    /// The dialog of a session's read-only link, and how often one was asked about.
+    pub(crate) linked: Option<Link>,
+    pub(crate) link_asks: u32,
     pub(crate) panes: Panes,
     pub(crate) bars: Bars,
     pub(crate) trees: Trees,
@@ -372,6 +380,8 @@ impl Desk {
             tab: Panel::Overview,
             wide: std::cell::Cell::new(None),
             facts: Facts::default(),
+            linked: None,
+            link_asks: 0,
             panes: Panes::default(),
             bars: Bars::default(),
             trees: Trees::default(),
@@ -708,7 +718,13 @@ impl Desk {
             // Goes to the chats before it comes here.
             Tag::Chat(_) | Tag::Pane(..) => {}
             // False when it had just ended, which the session shows.
-            Tag::SubagentStopped(_) | Tag::Branch(..) | Tag::Rule(_) | Tag::Automation(_) | Tag::AutomationWords(_) | Tag::Skill(..) => {}
+            Tag::SubagentStopped(_)
+            | Tag::Branch(..)
+            | Tag::Link(_)
+            | Tag::Rule(_)
+            | Tag::Automation(_)
+            | Tag::AutomationWords(_)
+            | Tag::Skill(..) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Commands(project) => self.have_commands(project, value),
             Tag::Slash(id, typed) => self.command_answered(&id, typed, Ok(value), cx),
@@ -1001,7 +1017,9 @@ impl App for Desk {
             Msg::Reply(Tag::Terminal(id, does), reply) => self.shell_replied(&id, does, reply, cx),
             // The other channels belong to parts the window doesn't have yet, or to a newer host.
             Msg::Notice(channel, data) if ["chat:", "phone:", "plan:"].iter().any(|p| channel.starts_with(p)) => {
-                with_chats(self, |chats, out| chats.told(&channel, data, out, cx))
+                with_chats(self, |chats, out| chats.told(&channel, data, out, cx));
+                // Someone may have signed in, or out.
+                self.look_up_link();
             }
             Msg::Notice(channel, _) if channel == "agent:rules" => self.rules_told(),
             Msg::Notice(channel, data) if channel == "app:work" => {
@@ -1020,12 +1038,14 @@ impl App for Desk {
                 if let Some(error) = with_chats(self, |chats, out| chats.replied(asked, reply, out, cx)) {
                     self.tell(error, cx);
                 }
+                self.look_up_link();
             }
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply, cx),
             Msg::Previewed(asked, drawn) => self.preview_drawn(asked, drawn),
             Msg::Reply(Tag::Automation(sent), answer) => self.automation_answered(sent, answer, cx),
             Msg::Reply(Tag::Skill(ask, project), answer) => self.skill_answered(ask, &project, answer, cx),
             Msg::Reply(Tag::AutomationWords(ask), Ok(words)) => self.automation_words(ask, words),
+            Msg::Reply(Tag::Link(at), answer) => self.link_answered(at, answer),
             Msg::Reply(Tag::Rule(project), answer) => self.rules_changed(&project, answer),
             Msg::Reply(Tag::Branch(id, act), answer) => self.branch_answered(id, act, answer, cx),
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
@@ -1264,6 +1284,7 @@ impl App for Desk {
                 self.open_shell();
             }
             Msg::About(what) => self.about(what, cx),
+            Msg::Linking(what) => self.linking(what),
             Msg::Pane(what) => self.pane(what),
             Msg::Branch(act) => self.branch(act),
             Msg::Auto(what) => self.auto(what, cx),

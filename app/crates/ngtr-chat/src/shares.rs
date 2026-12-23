@@ -1,9 +1,25 @@
-//! Settings → Models → Shared (`docs/product/sharing.md#shared-models`) and what Settings → Voice offers. Both are answered,
-//! not kept in the state, with their lines in words already.
+//! A Code session's link (`docs/product/sharing.md#code-session-links`), Settings → Models → Shared
+//! (`docs/product/sharing.md#shared-models`) and what Settings → Voice offers. All are answered, not kept in the state, with
+//! their lines in words already.
 
 use serde::{Deserialize, Serialize};
 
 use crate::Key;
+
+/// A Code session's read-only link (`docs/product/sharing.md#code-session-links`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SessionLink {
+    pub id: String,
+    /// None once an admin removed it.
+    pub url: Option<String>,
+    /// The changed lines are in it, not only which files changed.
+    pub diffs: bool,
+    /// When the session last changed, as the link shows it.
+    pub session_updated_at: i64,
+    /// Why an admin removed it, "none" without a reason; None while it works.
+    pub removed: Option<String>,
+}
 
 /// Connections of the account shared with others, and those the user is in.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

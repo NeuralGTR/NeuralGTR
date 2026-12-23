@@ -1,6 +1,7 @@
 //! A host that isn't there, with made-up sessions, for the tests and for looking at the window without one
 //! (`cargo run -p ngtr-app --example sample`).
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use base64::Engine;
@@ -32,6 +33,8 @@ const DIFF: &str = "diff --git a/src/cart.ts b/src/cart.ts\nindex 1a2b3c4..5d6e7
 pub struct Stage {
     pub asked: Arc<Mutex<Vec<Out>>>,
     to: Arc<Mutex<Option<Proxy<Msg>>>>,
+    /// Also answers for a session's read-only link, as the account's service would.
+    pub links: Arc<AtomicBool>,
 }
 
 impl Stage {
@@ -65,7 +68,7 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
             let update = crate::chats_sample::update(json!({}));
             to.send(Msg::Notice(crate::about_settings::UPDATES.to_owned(), update));
         }
-        let asked = mine.asked;
+        let (asked, links) = (mine.asked, mine.links);
         Box::new(move |out: Out| {
             let reply = match &out {
                 Out::Call(Tag::Chat(Asked::State), ..) => chats.clone().map(|c| (Tag::Chat(Asked::State), c)),
@@ -157,6 +160,14 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                         ]),
                     };
                     Some((Tag::Fact(*fact, p.clone()), known))
+                }
+                Out::Call(Tag::Link(at), _, Some(ask)) if links.load(Ordering::Relaxed) => {
+                    let there = ask["type"] == "session-link.share" || ask["type"] == "session-link.new";
+                    let link = there.then(|| {
+                        json!({ "id": "cs1", "url": "https://neuralgtr.example/share/made-up", "diffs": ask["diffs"] == true,
+                            "sessionUpdatedAt": i64::MAX, "removed": null })
+                    });
+                    Some((Tag::Link(*at), json!(link)))
                 }
                 Out::Call(Tag::Info, ..) => Some((Tag::Info, json!({ "sandbox": true, "platform": "linux" }))),
                 Out::Call(Tag::Settings, ..) => Some((

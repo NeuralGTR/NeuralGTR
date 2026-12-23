@@ -593,6 +593,18 @@ pub enum ChatCommand {
     /// What the Voice settings offer. Answers [`VoiceChoices`](crate::VoiceChoices).
     #[serde(rename = "voice.choices")]
     VoiceChoices,
+    /// A Code session's read-only link. This and every change to it answer an [`SessionLink`](crate::SessionLink), or
+    /// nothing without one.
+    #[serde(rename = "session-link")]
+    SessionLink { id: String },
+    /// Makes it, or sends the session as it is now. `diffs`: the changed lines go too.
+    #[serde(rename = "session-link.share")]
+    SessionLinkShare { id: String, diffs: bool },
+    /// Ends the address it had. `link` is the link's own id.
+    #[serde(rename = "session-link.new")]
+    SessionLinkNew { link: String },
+    #[serde(rename = "session-link.delete")]
+    SessionLinkDelete { link: String },
     /// Connections shared with other accounts. This and every change to them answer [`ModelShares`](crate::ModelShares).
     #[serde(rename = "model-shares")]
     ModelShares,
