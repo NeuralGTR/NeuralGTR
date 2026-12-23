@@ -23,8 +23,35 @@ pub struct Local {
     pub suggestions: Vec<Suggestion>,
     /// Models for one job that aren't here yet.
     pub specialists: Vec<Specialist>,
+    /// What a model of the user's own can have.
+    pub custom_limits: CustomLimits,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CustomLimits {
+    /// Characters.
+    pub name: usize,
+    pub system: usize,
+    pub scale: Limit,
+    pub options: Vec<OptionLimit>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct Limit {
+    pub min: f64,
+    pub max: f64,
+    pub step: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OptionLimit {
+    pub name: String,
+    pub min: f64,
+    pub max: f64,
+    /// Only whole numbers.
+    pub whole: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -80,6 +107,9 @@ pub struct LocalModel {
     pub maker: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quant: Option<String>,
+    /// Where it was downloaded from on Hugging Face.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo: Option<String>,
     /// Whose file it is, when another app's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app: Option<String>,
@@ -242,8 +272,8 @@ pub struct LocalApi {
     pub url: String,
     /// There is a keychain to keep the key.
     pub keychain: bool,
-    /// The key as it shows until it is asked for.
-    pub masked: String,
+    /// As they show until the key is asked for, with it covered.
+    pub masked: ApiKeys,
     /// What `ngtr launch` starts.
     pub tools: Vec<LaunchTool>,
     /// What gets `ngtr`.
@@ -277,10 +307,13 @@ pub struct LaunchTool {
     pub command: String,
 }
 
-/// The answer to [`ChatCommand::LocalApiKey`](crate::ChatCommand::LocalApiKey).
+/// The local API's key, and what a tool reads from its environment with the key in it: the answer to
+/// [`ChatCommand::LocalApiKey`](crate::ChatCommand::LocalApiKey).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ApiKey {
+pub struct ApiKeys {
     pub key: Key,
+    pub openai: Key,
+    pub anthropic: Key,
 }
 
 /// What a decision model says to one question, each answer with how likely it is.

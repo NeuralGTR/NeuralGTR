@@ -119,6 +119,8 @@ pub(crate) struct Was {
     pub options: Value,
     pub limits: Value,
     pub account: bool,
+    /// How many characters the name and the instructions of a local model of the user's own can have.
+    pub own: (usize, usize),
 }
 
 /// Changes one setting, as [`Setting::Set`] does.
@@ -156,7 +158,7 @@ impl ModelsSetup {
         })
     }
 
-    pub fn replied(&mut self, asked: &Asked, reply: Result<Value, String>, out: &dyn Fn(Out)) {
+    pub fn replied(&mut self, asked: &Asked, reply: Result<Value, String>, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         match (asked, reply) {
             (Asked::Providers, reply) => match reply.and_then(|v| serde_json::from_value::<ProviderList>(v).map_err(|e| e.to_string())) {
                 Ok(list) => {
@@ -184,7 +186,7 @@ impl ModelsSetup {
                 Some(form) => (form.busy, form.trouble) = (false, Some(error)),
                 None => self.trouble = Some(error),
             },
-            (asked, reply) => self.local.replied(asked, reply),
+            (asked, reply) => self.local.replied(asked, reply, out, cx),
         }
     }
 
@@ -312,7 +314,7 @@ impl ModelsSetup {
             }
             // Its own part has it (`Setup::act`).
             Models::Preset(_) => {}
-            Models::Here(what) => self.local.act(what, out, cx),
+            Models::Here(what) => self.local.act(what, was.own, out, cx),
             Models::Helper(id) => set("helperModel", json!(id)),
             Models::SetUp(id) => {
                 self.keep_typed(was, set);

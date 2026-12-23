@@ -13,14 +13,14 @@ use crate::chats_settings::Typed;
 use crate::chats_settings_view::Page;
 use crate::chats_view::{say, tiny};
 use crate::desk::Msg;
-use crate::local_models::{Here, OnComputer, Search, here};
+use crate::local_models::{Here, OnComputer, Question, Search, here};
 use crate::models_settings_view::tile_of;
 use crate::style::{self, Pic, ROUND, hover, pic};
 use crate::words::Arg;
 
 // Tailwind's emerald and amber, as the web app has them.
 const GREEN: Color = style::rgb(0x00_bc_7d);
-const GREEN_INK: Color = style::rgb(0x00_99_66);
+pub(crate) const GREEN_INK: Color = style::rgb(0x00_99_66);
 const AMBER: Color = style::rgb(0xfe_9a_00);
 const AMBER_INK: Color = style::rgb(0xe1_71_00);
 
@@ -57,18 +57,20 @@ fn get(repo: &str, file: Option<&str>, engine: &str) -> Msg {
 }
 
 /// `text-xs leading-4 text-muted`
-fn small(t: &Theme, words: String) -> El<Msg> {
+pub(crate) fn small(t: &Theme, words: String) -> El<Msg> {
     text(words).font_size(12.0).line_height(16.0 / 12.0).color(t.muted)
 }
-fn title(words: String) -> El<Msg> {
+pub(crate) fn title(words: String) -> El<Msg> {
     say(words).weight(600.0).role(Role::Heading)
 }
 /// The facts under a model's name, which go on to the next line where there is no room.
+#[track_caller]
 fn facts(all: Vec<El<Msg>>) -> El<Msg> {
     lines(8.0, 4.0, all)
 }
 /// A row that wraps, with other room between its lines than along them.
-fn lines(along: f32, between: f32, all: Vec<El<Msg>>) -> El<Msg> {
+#[track_caller]
+pub(crate) fn lines(along: f32, between: f32, all: Vec<El<Msg>>) -> El<Msg> {
     row()
         .wrap()
         .gap(between)
@@ -78,7 +80,6 @@ fn lines(along: f32, between: f32, all: Vec<El<Msg>>) -> El<Msg> {
 /// `rounded-full px-2 py-0.5 text-[11px] font-medium`
 fn badge(words: String, ink: Color, behind: Color, picture: Option<Pic>) -> El<Msg> {
     row()
-        .fixed()
         .gap(4.0)
         .px(8.0)
         .py(2.0)
@@ -86,7 +87,7 @@ fn badge(words: String, ink: Color, behind: Color, picture: Option<Pic>) -> El<M
         .fill(behind)
         .color(ink)
         .maybe(picture.map(|p| pic(p, 11.0)))
-        .child(text(words).font_size(11.0).line_height(1.5).weight(500.0).allow(
+        .child(text(words).font_size(11.0).line_height(16.0 / 11.0).weight(500.0).truncate().allow(
             Rule::Contrast,
             "a badge in the web app's own colours, with a tooltip that says it at length",
         ))
@@ -96,10 +97,10 @@ fn paint(words: El<Msg>) -> El<Msg> {
 }
 
 impl Page<'_> {
-    fn on(&self) -> &OnComputer {
+    pub(crate) fn on(&self) -> &OnComputer {
         &self.setup().models.local
     }
-    fn gb(&self, bytes: f64) -> Arg {
+    pub(crate) fn gb(&self, bytes: f64) -> Arg {
         Arg::Text(self.w.amount(gb(bytes)))
     }
     fn device(&self) -> &'static str {
@@ -108,15 +109,15 @@ impl Page<'_> {
             _ => "other",
         }
     }
-    fn busy(&self) -> bool {
+    pub(crate) fn busy(&self) -> bool {
         self.on().busy.is_some()
     }
-    fn downloading(&self) -> bool {
+    pub(crate) fn downloading(&self) -> bool {
         self.s.local_download.busy()
     }
 
     /// `getBtn`
-    fn get_button(&self, picture: Option<Pic>, words: String, press: Msg, off: bool) -> El<Msg> {
+    pub(crate) fn get_button(&self, picture: Option<Pic>, words: String, press: Msg, off: bool) -> El<Msg> {
         let t = self.t;
         row()
             .fixed()
@@ -134,7 +135,7 @@ impl Page<'_> {
             .child(say(words).weight(500.0))
     }
     /// `quietBtn`
-    fn quiet(&self, picture: Option<Pic>, words: String, press: Msg, off: bool) -> El<Msg> {
+    pub(crate) fn quiet(&self, picture: Option<Pic>, words: String, press: Msg, off: bool) -> El<Msg> {
         let t = self.t;
         row()
             .fixed()
@@ -152,16 +153,17 @@ impl Page<'_> {
             .child(say(words))
     }
     /// Words to press among the small ones.
-    fn worded(&self, words: String, press: Msg, off: bool) -> El<Msg> {
+    pub(crate) fn worded(&self, words: String, press: Msg, off: bool) -> El<Msg> {
         row()
             .fixed()
             .min_h(28.0)
+            .min_w(24.0)
             .target()
             .disabled(off)
             .on_press(press)
             .child(small(self.t, words))
     }
-    fn boxed(&self) -> El<Msg> {
+    pub(crate) fn boxed(&self) -> El<Msg> {
         col().align(Align::Stretch).radius(16.0).border(1.0, self.t.border)
     }
     /// Rows in one box, with a line between them.
@@ -177,8 +179,29 @@ impl Page<'_> {
         tile_of(self.t, "", maker.and_then(|m| self.s.maker_tiles.get(m)), size)
     }
 
+    /// How far something is, of 1; none when it can't be told.
+    pub(crate) fn progress(&self, share: Option<f64>, name: String) -> El<Msg> {
+        let t = self.t;
+        let done = share.map_or(0.25, |s| s.max(0.02)) as f32;
+        let bar = row().h(6.0).w_part(done).fixed().radius(3.0).fill(t.accent);
+        let bar = if share.is_none() { bar.pulse(2.0, 0.0) } else { bar };
+        let track = row()
+            .w_full()
+            .h(6.0)
+            .radius(3.0)
+            .clip()
+            .fill(t.surface)
+            .role(Role::ProgressIndicator)
+            .label(name)
+            .child(bar);
+        match share {
+            Some(s) => track.range((s * 100.0).round(), 0.0, 100.0),
+            None => track,
+        }
+    }
+
     /// `FitNote`, in its short form.
-    fn fit(&self, fit: &Fit) -> Vec<El<Msg>> {
+    pub(crate) fn fit(&self, fit: &Fit) -> Vec<El<Msg>> {
         let t = self.t;
         let place = if fit.gpu && self.device() != "mac" { "gpu" } else { self.device() };
         let values = [
@@ -262,10 +285,12 @@ impl Page<'_> {
             .maybe(trouble);
         page.child(top)
             .child(self.yours(l))
+            .maybe(self.s.local_api.as_deref().map(|api| self.local_api(api)))
             .maybe((!l.found.is_empty()).then(|| self.found(l)))
             .maybe((!l.suggestions.is_empty()).then(|| self.recommended(l)))
             .maybe((!l.specialists.is_empty()).then(|| self.specialists(l)))
             .child(self.find(Some(l)))
+            .child(self.import())
             .child(self.more())
     }
 
@@ -374,14 +399,10 @@ impl Page<'_> {
         let remove = installed.iter().map(|i| {
             let name = [("engine", (&i.name).into())];
             let label = w.say("localModels.engine.remove", &name);
-            let sure = (
+            let sure = Question(
                 w.say("localModels.engine.confirmRemove", &name),
                 label.clone(),
-                format!("engine:{}", i.name),
-                ChatCommand::LocalEngine {
-                    what: EngineDo::Remove,
-                    name: Some(i.name.clone()),
-                },
+                act(EngineDo::Remove, Some(&i.name)),
             );
             row()
                 .fixed()
@@ -610,22 +631,7 @@ impl Page<'_> {
                 }
             }
         };
-        let done = share.map_or(0.25, |s| s.max(0.02)) as f32;
-        let bar = row().h(6.0).w_part(done).fixed().radius(3.0).fill(t.accent);
-        let bar = if share.is_none() { bar.pulse(2.0, 0.0) } else { bar };
-        let track = row()
-            .w_full()
-            .h(6.0)
-            .radius(3.0)
-            .clip()
-            .fill(t.surface)
-            .role(Role::ProgressIndicator)
-            .label(self.word("localModels.download.progressLabel"))
-            .child(bar);
-        let track = match share {
-            Some(s) => track.range((s * 100.0).round(), 0.0, 100.0),
-            None => track,
-        };
+        let track = self.progress(share, self.word("localModels.download.progressLabel"));
         Some(
             self.boxed()
                 .key("download")
@@ -665,6 +671,7 @@ impl Page<'_> {
             .align(Align::Stretch)
             .gap(8.0)
             .child(title(self.word("localModels.installed.title")))
+            .maybe(self.own_ways(l))
             .child(list)
             .children(self.settings(l))
     }
@@ -843,31 +850,47 @@ impl Page<'_> {
             },
             &name,
         );
-        let sure = (sure, label.clone(), m.id.clone(), ChatCommand::LocalRemove { id: m.id.clone() });
+        let sure = Question(
+            sure,
+            label.clone(),
+            ask(m.id.clone(), ChatCommand::LocalRemove { id: m.id.clone() }),
+        );
         let remove = crate::view::round(t, Pic::Trash, 15.0, label, here(Here::Sure(Some(Box::new(sure)))))
             .size(36.0, 36.0)
             .disabled(off)
             .key(format!("remove-{}", m.id));
-        let buttons = row().fixed().gap(12.0).child(run.key(format!("run-{}", m.id))).child(remove);
+        let buttons = row()
+            .fixed()
+            .gap(12.0)
+            .maybe(self.try_button(l, m))
+            .child(run.key(format!("run-{}", m.id)))
+            .child(remove);
 
         let what = col()
             .grow()
+            .min_w(192.0)
             .align(Align::Stretch)
             .child(say(m.name.clone()).weight(500.0).truncate().tooltip(m.path.clone()))
             .child(facts(about))
+            .maybe(self.own_line(m))
             .maybe((!more.is_empty()).then(|| lines(16.0, 0.0, more).pt(4.0)));
-        let top = row().gap(12.0).child(self.maker(m.maker.as_ref(), 36.0)).child(what);
-        // On phones the buttons take a line of their own.
-        let line = if self.narrow {
-            col()
-                .align(Align::Stretch)
-                .gap(12.0)
-                .child(top)
-                .child(row().justify(Justify::End).child(buttons))
-        } else {
-            top.child(buttons)
-        };
-        line.key(format!("model-{}", m.id)).px(16.0).py(12.0)
+        // Without room beside the words, the buttons take a line of their own.
+        let line = row()
+            .wrap()
+            .justify(Justify::End)
+            .gap(12.0)
+            .child(self.maker(m.maker.as_ref(), 36.0))
+            .child(what)
+            .child(buttons);
+        let trial = self.trying(m).map(|trial| self.trial(trial));
+        col()
+            .key(format!("model-{}", m.id))
+            .align(Align::Stretch)
+            .gap(12.0)
+            .px(16.0)
+            .py(12.0)
+            .child(line)
+            .maybe(trial)
     }
 
     /// `RunState`
@@ -1118,7 +1141,8 @@ impl Page<'_> {
             .gap(8.0)
             .child(title(head))
             .maybe(none)
-            .child(grid(if self.narrow { 1 } else { 2 }).gap(8.0).children(cards))
+            // Two beside each other leave their words no room in a small window.
+            .child(grid(if self.size.0 < 900.0 { 1 } else { 2 }).gap(8.0).children(cards))
     }
 
     fn specialists(&self, l: &Local) -> El<Msg> {
@@ -1159,12 +1183,13 @@ impl Page<'_> {
                     .child(small(t, self.word(key)).weight(500.0).color(if is { t.text } else { t.muted }))
             };
             row()
+                .wrap()
                 .align_self(Align::Start)
                 .role(Role::RadioGroup)
                 .label(self.word("localModels.mlx.format"))
                 .gap(4.0)
                 .p(4.0)
-                .radius(ROUND)
+                .radius(20.0)
                 .fill(t.surface)
                 .child(one(false, "format-gguf", "localModels.mlx.gguf"))
                 .child(one(true, "format-mlx", "localModels.mlx.mlx"))
@@ -1178,11 +1203,10 @@ impl Page<'_> {
                 ("localModels.mlx.missing", "localModels.mlx.install")
             };
             let press = if l.mlx.installed {
-                let sure = (
+                let sure = Question(
                     self.word("localModels.mlx.confirmRemove"),
                     self.word(words),
-                    "mlx".to_owned(),
-                    ChatCommand::LocalMlx { on: false },
+                    ask("mlx", ChatCommand::LocalMlx { on: false }),
                 );
                 here(Here::Sure(Some(Box::new(sure))))
             } else {
@@ -1255,7 +1279,7 @@ impl Page<'_> {
     }
 
     /// A field with a small picture at its start, 44 high.
-    fn pill(&self, picture: Pic, field: El<Msg>) -> El<Msg> {
+    pub(crate) fn pill(&self, picture: Pic, field: El<Msg>) -> El<Msg> {
         let t = self.t;
         row()
             .gap(8.0)
@@ -1272,7 +1296,7 @@ impl Page<'_> {
                     .fill(t.background)
                     .border(0.0, t.border)
                     .px(0.0)
-                    .py(10.0),
+                    .py(12.0),
             )
     }
 
@@ -1452,10 +1476,10 @@ impl Page<'_> {
 
     /// The question before something is removed, over the page.
     pub(crate) fn local_question(&self) -> Option<El<Msg>> {
-        let (words, yes, name, command) = &**self.on().sure.as_ref()?;
+        let Question(words, yes, press) = &**self.on().sure.as_ref()?;
         let t = self.t;
         let no = style::button(t, self.word("settings.models.cancel"), here(Here::Sure(None)));
-        let yes = style::main_button(t, yes.clone(), ask(name.clone(), command.clone())).key("sure");
+        let yes = style::main_button(t, yes.clone(), press.clone()).key("sure");
         let buttons = row().wrap().justify(Justify::End).gap(8.0).child(no).child(yes);
         Some(ui::dialog(t, words.clone(), here(Here::Sure(None)), buttons).key("local-sure"))
     }

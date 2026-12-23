@@ -597,13 +597,13 @@ describe("chats without a page", () => {
   it("turns the local API on, and says its key only when it is asked for", async () => {
     await w.command({ type: "local.api", change: { on: true } });
     await until(() => w.state().localApi?.on);
-    expect(w.state().localApi).toMatchObject({ masked: `${API_KEY.slice(0, 15)}${"•".repeat(16)}`, picker: "ngtr launch" });
+    expect(w.state().localApi).toMatchObject({ masked: { key: `${API_KEY.slice(0, 15)}${"•".repeat(16)}` }, picker: "ngtr launch" });
     expect(w.state().localApi?.tools.find((x) => x.id === "openclaw")?.command).toBe('ngtr launch openclaw -- "what to do"');
     record("the local API on");
     await expect(w.command({ type: "local.api", change: { port: 80 } })).rejects.toThrow("1024");
-    expect(await w.command({ type: "local.api.key" })).toEqual({ key: API_KEY });
+    expect(await w.command({ type: "local.api.key" })).toMatchObject({ key: API_KEY, openai: `OPENAI_BASE_URL=${api.url}\nOPENAI_API_KEY=${API_KEY}` });
     await w.command({ type: "local.api.newKey" });
-    expect(await w.command({ type: "local.api.key" })).toEqual({ key: `${API_KEY}-2` });
+    expect(await w.command({ type: "local.api.key" })).toMatchObject({ key: `${API_KEY}-2` });
     expect(JSON.stringify([w.state(), folded, recorded])).not.toContain(API_KEY);
   });
 

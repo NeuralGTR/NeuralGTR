@@ -277,7 +277,17 @@ fn what_is_typed_in_settings_is_saved_by_enter_and_by_leaving() {
 
 #[test]
 fn a_theme_is_picked_and_worn() {
+    // A bare spot of the settings, as it is painted.
+    let paint = |s: &mut Session| {
+        s.set("size 1280x860").unwrap();
+        s.settle();
+        let p = s.picture();
+        let scale = usize::from(p.width) / 1280;
+        let at = (70 * scale * usize::from(p.width) + 700 * scale) * 4;
+        p.rgba[at..at + 3].to_vec()
+    };
     let (mut s, stage) = settings("Appearance");
+    assert_eq!(paint(&mut s), [255, 255, 255]);
     s.click("#theme-forest").unwrap();
     assert_eq!(one(&stage), json!({ "type": "look", "look": "forest" }));
     event(
@@ -285,6 +295,7 @@ fn a_theme_is_picked_and_worn() {
         &stage,
         json!({ "seq": 1, "type": "part", "name": "look", "value": { "theme": "system", "look": "forest", "language": "auto" } }),
     );
+    assert_eq!(paint(&mut s), [0x15, 0x20, 0x1a], "the window wears it at once");
     assert_eq!(s.find("#theme-forest").unwrap().checked, Some(true));
     assert_eq!(s.find("#theme-system").unwrap().checked, Some(false));
     let found = s.audit();
@@ -1458,4 +1469,240 @@ fn scheduled_chats_and_the_canvas_fit_a_phone_in_every_language() {
             assert!(found.is_empty(), "{language} {to:?}: {found:?}");
         }
     }
+}
+
+fn asked_for(stage: &Stage) -> (ChatAsked, Value) {
+    let mut all = commands(stage);
+    assert_eq!(all.len(), 1, "{all:?}");
+    all.remove(0)
+}
+
+#[test]
+fn a_model_of_ones_own_is_made_changed_and_shared() {
+    let (mut s, stage) = settings("Models");
+    s.click("#own-create").unwrap();
+    s.fill("#own-name", "Poet").unwrap();
+    // Without a base there is nothing to make it on.
+    assert!(s.click("#own-save").is_err() || commands(&stage).is_empty());
+    s.click("#own-base").unwrap();
+    s.click("list-box-option \"Qwen3.8 9B (Q4_K_M)\"").unwrap();
+    s.fill("#own-system", "Answer in verse.").unwrap();
+    s.click("#own-settings").unwrap();
+    s.fill("#own-topK", "2.5").unwrap();
+    s.click("#own-save").ok();
+    assert!(commands(&stage).is_empty(), "half a token can't be saved");
+    s.fill("#own-topK", "").unwrap();
+    s.fill("#own-temperature", "1,2").unwrap();
+    s.click("#own-adapter").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command, json!({ "type": "local.custom.adapter" }));
+    answer(
+        &mut s,
+        &stage,
+        asked,
+        Ok(json!({ "name": "verse.gguf", "size": 1e8, "token": "t1" })),
+    );
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#own-save").unwrap();
+    let (asked, command) = asked_for(&stage);
+    let model = json!({ "name": "Poet", "base": "qwen3.8-9b", "system": "Answer in verse.", "options": { "temperature": 1.2 }, "scale": 1.0, "adapter": "t1" });
+    assert_eq!(command, json!({ "type": "local.custom.save", "model": model }));
+    answer(&mut s, &stage, asked, Err("There is a model of that name.".into()));
+    assert!(s.look().contains("There is a model of that name."));
+    s.click("#own-save").unwrap();
+    let (asked, _) = asked_for(&stage);
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    assert!(!s.look().contains("There is a model of that name."));
+
+    // An adapter that was saved with the model is left alone, or taken away.
+    s.click("#edit-support-writer").unwrap();
+    assert!(s.look().contains("Edit Support writer"));
+    s.click("#own-save").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command["model"]["id"], "support-writer");
+    assert!(command["model"].get("adapter").is_none(), "{command}");
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    s.click("#edit-support-writer").unwrap();
+    s.click("#own-adapter-remove").unwrap();
+    s.click("#own-save").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command["model"].get("adapter"), Some(&Value::Null), "{command}");
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    s.click("#share-support-writer").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "local.custom.share", "id": "support-writer" }));
+}
+
+#[test]
+fn a_shared_model_asks_for_the_base_it_was_made_on() {
+    let (mut s, stage) = settings("Models");
+    s.click("#own-open").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command, json!({ "type": "local.custom.open" }));
+    let wants = json!({ "name": "Tiny 1B", "repo": "acme/Tiny-1B-GGUF", "quant": null });
+    let draft = json!({ "name": "Pirate", "base": null, "wants": wants, "system": "Arr.", "options": {}, "adapter": null, "scale": 1.0 });
+    answer(&mut s, &stage, asked, Ok(draft));
+    assert!(s.look().contains("Tiny 1B, which isn't on this computer."), "{}", s.look());
+    s.click("#own-base-get").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command["repo"], "acme/Tiny-1B-GGUF");
+    answer(&mut s, &stage, asked, Err("The download failed.".into()));
+    assert!(s.look().contains("The download failed."));
+    // Once it is here it is the base.
+    let mut local = chats_sample::local();
+    let mut tiny = local["models"][0].clone();
+    (tiny["id"], tiny["name"], tiny["repo"]) = (json!("tiny"), json!("Tiny 1B"), json!("acme/Tiny-1B-GGUF"));
+    local["models"].as_array_mut().unwrap().push(tiny);
+    part(&mut s, &stage, 1, "local", local);
+    s.click("#own-save").unwrap();
+    assert_eq!(one(&stage)["model"]["base"], "tiny");
+}
+
+#[test]
+fn a_model_that_decides_can_be_tried() {
+    let (mut s, stage) = settings("Models");
+    s.click("#try-noul-1b").unwrap();
+    s.click("#try-add").unwrap();
+    s.click("#try-decide").ok();
+    assert!(commands(&stage).is_empty(), "a question without words can't be asked");
+    s.click("#try-remove-3").unwrap();
+    s.fill("#try-options-2", "Billing\n\n Shipping ").unwrap();
+    s.click("#try-decide").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!((&command["type"], &command["id"]), (&json!("local.decide"), &json!("noul-1b")));
+    assert_eq!(
+        command["questions"][1],
+        json!({ "type": "choice", "ask": "Which team should handle this?", "options": ["Billing", "Shipping"] })
+    );
+    let score = json!({ "type": "score", "score": 1.4, "legend": { "0": "Calm", "1": "Cross" }, "probabilities": { "0": 0.3, "1": 0.7 }, "confidence": 0.7 });
+    answer(&mut s, &stage, asked, Ok(json!([{ "type": "noul", "noul": 0.91 }, score])));
+    let look = s.look();
+    for words in ["91%", "9%", "Cross", "Score: 1.4 on a scale of 0 to 1"] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn weights_are_checked_before_they_are_imported() {
+    let (mut s, stage) = settings("Models");
+    s.fill("#import-repo", " acme/Tiny-1B ").unwrap();
+    s.click("#import-check").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "local.import", "do": "check", "repo": "acme/Tiny-1B" })
+    );
+    let fit = json!({ "level": "fits", "need": 9e9, "memory": 25e9, "gpu": true, "diskShort": false });
+    let mut checked = json!({ "status": "checked", "source": "acme/Tiny-1B", "remote": true, "quant": "Q4_K_M", "quants": ["Q4_K_M", "F16"], "uv": false,
+        "params": 1.2e9, "download": 2.4e9, "converted": 2.4e9, "result": 0.8e9, "disk": 5.6e9, "fit": fit, "diskShort": false });
+    part(&mut s, &stage, 1, "localImport", checked.clone());
+    let look = s.look();
+    for words in ["1.2 billion weights, 2.4 GB to download.", "Install uv", "needs 5.6 GB"] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    s.click("#import-start").ok();
+    assert!(commands(&stage).is_empty(), "nothing converts them without uv");
+    checked["uv"] = json!(true);
+    part(&mut s, &stage, 2, "localImport", checked);
+    s.click("#import-size").unwrap();
+    s.click("list-box-option \"F16 (not made smaller)\"").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "local.import", "do": "quant", "quant": "F16" }));
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#import-start").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "local.import", "do": "start" }));
+
+    let working = json!({ "status": "working", "source": "acme/Tiny-1B", "quant": "Q4_K_M", "step": "download", "progress": 0.4 });
+    part(&mut s, &stage, 3, "localImport", working);
+    assert!(s.look().contains("Downloading the weights"));
+    s.click("#import-stop").unwrap();
+    assert!(commands(&stage).is_empty(), "it asks first");
+    s.click("#sure").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "local.import", "do": "cancel" }));
+    assert!(!s.look().contains("Stop the import?"));
+
+    let failed = json!({ "status": "failed", "error": "converter-download", "detail": "fetch failed" });
+    part(&mut s, &stage, 4, "localImport", failed);
+    assert!(
+        s.look()
+            .contains("Couldn't download llama.cpp's converter. Check the connection and try again.")
+    );
+    s.click("#import-details").unwrap();
+    assert!(s.look().contains("fetch failed"));
+    let source = json!({ "status": "failed", "error": "source", "detail": "no-config" });
+    part(&mut s, &stage, 5, "localImport", source);
+    assert!(s.look().contains("There's no config.json beside the weights."));
+    let done = json!({ "status": "done", "name": "Tiny 1B", "size": 0.8e9 });
+    part(&mut s, &stage, 6, "localImport", done);
+    assert!(s.look().contains("Imported Tiny 1B (0.8 GB)."));
+}
+
+#[test]
+fn the_local_apis_key_is_asked_for_only_to_show_or_copy_it() {
+    let (mut s, stage) = settings("Models");
+    assert!(s.look().contains("••••") && s.look().contains("Answering at http://127.0.0.1:11435/v1."));
+    let keys =
+        |key: &str| json!({ "key": key, "openai": format!("OPENAI_API_KEY={key}"), "anthropic": format!("ANTHROPIC_API_KEY={key}") });
+    s.click("#copy-openai").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command, json!({ "type": "local.api.key" }));
+    answer(&mut s, &stage, asked, Ok(keys("made-up-one")));
+    assert_eq!(s.copied(), "OPENAI_API_KEY=made-up-one");
+    assert!(!s.look().contains("made-up-one"), "copying it doesn't show it");
+    s.click("#api-show").unwrap();
+    let (asked, _) = asked_for(&stage);
+    answer(&mut s, &stage, asked, Ok(keys("made-up-one")));
+    assert!(s.look().contains("ANTHROPIC_API_KEY=made-up-one"));
+
+    // Another key: the old one doesn't stay on the screen.
+    s.click("#api-new-key").unwrap();
+    assert!(commands(&stage).is_empty(), "it asks first");
+    s.click("#sure").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command, json!({ "type": "local.api.newKey" }));
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command, json!({ "type": "local.api.key" }));
+    answer(&mut s, &stage, asked, Ok(keys("made-up-two")));
+    assert!(s.look().contains("made-up-two") && !s.look().contains("made-up-one"));
+    s.click("#api-show").unwrap();
+    assert!(!s.look().contains("made-up-two"));
+}
+
+#[test]
+fn the_local_api_is_set_up_and_says_what_is_wrong() {
+    let (mut s, stage) = settings("Models");
+    s.fill("#api-port", "12x000").unwrap();
+    s.click("#api-port-save").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command, json!({ "type": "local.api", "change": { "port": 12000 } }));
+    answer(&mut s, &stage, asked, Err("Pick a port from 1024 to 65535.".into()));
+    assert!(s.look().contains("Pick a port from 1024 to 65535."));
+    s.fill("#api-pages", "https://a.example\nhttps://b.example").unwrap();
+    s.click("#api-pages-save").unwrap();
+    assert_eq!(
+        one(&stage)["change"],
+        json!({ "origins": ["https://a.example", "https://b.example"] })
+    );
+    s.click("#all-tools").unwrap();
+    assert!(s.look().contains("ngtr launch vscode") && s.look().contains("Show fewer"));
+
+    let mut api = chats_sample::api();
+    api["state"] = json!({ "status": "failed", "port": 11435, "error": "in-use", "detail": "" });
+    part(&mut s, &stage, 1, "localApi", api.clone());
+    let look = s.look();
+    assert!(
+        look.contains("Port 11435 is in use by another program.") && look.contains("Turn on Local API for other apps first."),
+        "{look}"
+    );
+    (api["on"], api["state"], api["keychain"]) = (json!(false), json!({ "status": "off" }), json!(false));
+    part(&mut s, &stage, 2, "localApi", api);
+    let look = s.look();
+    assert!(
+        look.contains("needs the system keychain") && !look.contains("Point a tool at it"),
+        "{look}"
+    );
+    s.click("#api-on").unwrap();
+    assert_eq!(one(&stage)["change"], json!({ "on": true }));
 }

@@ -525,7 +525,7 @@ pub enum ChatCommand {
     LocalApi { change: Extra },
     #[serde(rename = "local.api.newKey")]
     LocalApiNewKey,
-    /// Answers [`ApiKey`](crate::ApiKey). Only when the user asks to see or copy it.
+    /// Answers [`ApiKeys`](crate::ApiKeys). Only when the user asks to see or copy it.
     #[serde(rename = "local.api.key")]
     LocalApiKey,
 }

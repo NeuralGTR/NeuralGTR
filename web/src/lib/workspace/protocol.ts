@@ -161,6 +161,8 @@ export interface LocalView extends Omit<LocalStatus, "gateway" | "download" | "m
   suggestions: Made<Suggestion>[];
   /** Models for one job that aren't here yet. */
   specialists: Made<Specialist>[];
+  /** What a model of one's own can have (lib/models/local-custom.ts). */
+  customLimits: { name: number; system: number; scale: { min: number; max: number; step: number }; options: { name: string; min: number; max: number; whole: boolean }[] };
 }
 
 /** The best setup for this computer: what it would be, and how far setting it up is. */
@@ -169,10 +171,17 @@ export interface LocalSetupView {
   state: SetupState;
 }
 
+/** The local API's key, and the settings a tool reads from its environment with the key in them. */
+export interface LocalApiKeys {
+  key: string;
+  openai: string;
+  anthropic: string;
+}
+
 /** The local API for other apps. Its key stays in the host until the user asks to see or copy it (`local.api.key`). */
 export interface LocalApiView extends Omit<ApiStatus, "key"> {
-  /** The key as it shows until then. */
-  masked: string;
+  /** As they show until then, with the key covered. */
+  masked: LocalApiKeys;
   /** The coding tools `ngtr launch` starts, with what to type; what each is, is in the catalogs. */
   tools: { id: string; name: string; command: string }[];
   /** What gets `ngtr`, and what lists the tools in it. */

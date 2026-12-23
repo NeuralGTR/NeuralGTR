@@ -236,6 +236,7 @@ impl Page<'_> {
                 .center()
                 .fill(Color::BLACK.with_alpha(0.4))
                 .child(card)
+                .maybe(self.own_dialog())
                 .maybe(self.local_question()),
         )
     }

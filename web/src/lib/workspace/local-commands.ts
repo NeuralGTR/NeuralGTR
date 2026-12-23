@@ -12,8 +12,8 @@ import { addFoundModel, getAndStart, startLocalModel, type RepoFiles, type Searc
 
 import type { Command } from "./commands";
 import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
-import type { LocalFound } from "./protocol";
-import { made } from "./state";
+import type { LocalApiKeys, LocalFound } from "./protocol";
+import { apiKeys, made } from "./state";
 
 const ENGINES = ["llama", "mlx"] as const;
 const JOBS = ["chat", "speak", "listen", "embed"] as const;
@@ -100,5 +100,8 @@ export const localCommands: Record<string, Command> = {
   },
   "local.api.newKey": (_a, { api }) => api().newKey(),
   /** Only when the user asks to see or copy it. */
-  "local.api.key": (_a, { api }) => ({ key: api().api?.key ?? "" }),
+  "local.api.key": (_a, { api }): LocalApiKeys => {
+    const now = api().api;
+    return apiKeys(now?.url ?? "", now?.key ?? "");
+  },
 };

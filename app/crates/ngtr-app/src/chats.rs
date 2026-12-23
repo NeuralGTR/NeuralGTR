@@ -108,6 +108,7 @@ pub enum Asked {
     LocalFound(u32),
     LocalFiles(String),
     LocalLinked,
+    LocalPart(crate::local_models::Ask),
     /// Chats from a backup.
     Added,
     /// A knowledge base was made, with the id it has.
@@ -335,13 +336,14 @@ impl Chats {
                 | Asked::LocalFound(_)
                 | Asked::LocalFiles(_)
                 | Asked::LocalLinked
+                | Asked::LocalPart(_)
                 | Asked::Added
                 | Asked::BaseMade
                 | Asked::Keys(_)
         );
         // What went wrong is said where the user is.
         if of_settings || (self.setup.open.is_some() && reply.is_err() && matches!(asked, Asked::Done | Asked::Export)) {
-            self.setup.replied(&asked, reply, out);
+            self.setup.replied(&asked, reply, out, cx);
             return None;
         }
         if asked == Asked::SignIn {

@@ -16,10 +16,11 @@ import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { modelSwitch } from "@/lib/chat/model-switch";
 import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/chat/tool-runs";
 import { effortChoices, type ModelOptions } from "@/lib/models/model-options";
+import { ADAPTER_SCALE, CUSTOM_OPTIONS, MAX_CUSTOM_NAME, MAX_CUSTOM_SYSTEM, OPTION_NAMES } from "@/lib/models/local-custom";
 import { SPECIALISTS } from "@/lib/models/local-jobs";
 import { translator } from "@/lib/i18n/core";
 import { INSTALL_NGTR, LAUNCH_PICKER, launchCommandOf, LISTED_TOOLS } from "@/lib/models/launch-tools";
-import { maskedKey, type ApiStatus } from "@/lib/models/local-api-status";
+import { apiEnv, maskedKey, type ApiStatus } from "@/lib/models/local-api-status";
 import type { ImportView, LocalStatus } from "@/lib/models/local-models";
 import { localConnectionId } from "@/lib/models/local-label";
 import { SETUP_IDLE } from "@/lib/models/local-setup-machine";
@@ -31,7 +32,7 @@ import { isLocalModel } from "@/lib/models/model-choice";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
 
-import type { AccountView, ChatInfo, ChatMeter, ChatState, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
+import type { AccountView, ChatInfo, ChatMeter, ChatState, LocalApiKeys, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
 import { agoWords } from "./ago";
 import { canvasView, NO_SCHEDULES, schedulesView } from "./beside";
 import { attachmentView, chatInfo, codeSessionView, messageView, projectView } from "./publish";
@@ -158,6 +159,13 @@ export const made = <T extends object>(x: T, name: string): Made<T> => {
   return maker ? { ...x, maker } : x;
 };
 
+const CUSTOM_LIMITS: LocalView["customLimits"] = {
+  name: MAX_CUSTOM_NAME,
+  system: MAX_CUSTOM_SYSTEM,
+  scale: ADAPTER_SCALE,
+  options: OPTION_NAMES.map((name) => ({ name, min: CUSTOM_OPTIONS[name].min, max: CUSTOM_OPTIONS[name].max, whole: CUSTOM_OPTIONS[name].step === 1 })),
+};
+
 function localView({ gateway: _key, download: _own, better: _plan, ...s }: LocalStatus): LocalView {
   void [_key, _own, _plan];
   const ahead = readAheadState();
@@ -170,12 +178,15 @@ function localView({ gateway: _key, download: _own, better: _plan, ...s }: Local
     found: s.found.map((f) => made(f, f.name)),
     suggestions: s.suggestions.map((x) => made(x, x.repo)),
     specialists: SPECIALISTS.filter((x) => !s.models.some((m) => m.repo === x.repo)).map((x) => made(x, x.name)),
+    customLimits: CUSTOM_LIMITS,
   };
 }
 
+export const apiKeys = (url: string, key: string): LocalApiKeys => ({ key, ...apiEnv(url, key) });
+
 function apiView({ key, ...s }: ApiStatus): LocalApiView {
   const task = translator("localModels")("launchTools.task");
-  return { ...s, masked: maskedKey(key), tools: LISTED_TOOLS.map((x) => ({ id: x.id, name: x.name, command: launchCommandOf(x, task) })), install: INSTALL_NGTR, picker: LAUNCH_PICKER };
+  return { ...s, masked: apiKeys(s.url, maskedKey(key)), tools: LISTED_TOOLS.map((x) => ({ id: x.id, name: x.name, command: launchCommandOf(x, task) })), install: INSTALL_NGTR, picker: LAUNCH_PICKER };
 }
 
 function rowsOf(messages: readonly ChatMessage[], streaming: boolean): RowView[] {

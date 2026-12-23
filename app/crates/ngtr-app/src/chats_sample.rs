@@ -79,6 +79,8 @@ pub fn start() -> Value {
     all["local"] = local();
     all["localDownload"] = json!({ "status": "idle" });
     all["localSetup"] = json!({ "plan": null, "state": { "status": "idle" } });
+    all["localImport"] = json!({ "status": "idle" });
+    all["localApi"] = api();
     all["makerTiles"] = makers();
     all
 }
@@ -200,10 +202,18 @@ pub fn local() -> Value {
     voice["jobs"] = json!(["speak"]);
     voice["drafts"] = Value::Null;
     voice["maker"] = Value::Null;
+    let mut own = model("support-writer", "Support writer", 0.1);
+    own["custom"] = json!({ "base": "qwen3.8-9b", "baseName": "Qwen3.8 9B", "system": "You write replies to customers. Be warm.",
+        "options": { "temperature": 0.4 }, "adapter": { "name": "support-lora.gguf", "size": 0.1 * GB }, "scale": 0.8 });
+    (own["drafts"], own["maker"]) = (Value::Null, Value::Null);
+    let mut judge = model("noul-1b", "Noul 1B", 0.8);
+    judge["jobs"] = json!(["decide"]);
+    judge["drafts"] = Value::Null;
+    judge["maker"] = Value::Null;
     json!({
         "server": "/opt/llama-server",
         "hardware": { "platform": "darwin", "memory": 34_359_738_368_u64, "gpu": { "name": "Apple M4 Pro", "vram": 25.8 * GB, "unified": true }, "freeDisk": 212.0 * GB },
-        "models": [running, big, voice],
+        "models": [running, big, voice, own, judge],
         "found": [{ "id": "f1", "name": "llama3.3:8b", "size": 4.9 * GB, "app": "Ollama", "engine": "llama", "fit": fit("fits", 7.0) }],
         "mlx": { "available": true, "installed": false, "outdated": false }, "engines": null, "cache": { "gb": 10, "size": 0 },
         "settings": { "idleMinutes": 15, "context": 0, "loadWhen": "pick", "loadIn": "both", "speakWith": null, "listenWith": null },
@@ -213,8 +223,21 @@ pub fn local() -> Value {
             suggestion("ggml-org/Qwen3.8-4B-GGUF", "Qwen3.8 4B", 2.7, 5.0, false, Some(9)),
             suggestion("ggml-org/Qwen3.8-1.7B-GGUF", "Qwen3.8 1.7B", 1.3, 3.0, false, None),
         ],
+        "customLimits": recorded("local")["customLimits"],
         "specialists": [{ "repo": "ggml-org/Qwen3-Embedding-0.6B-GGUF", "name": "Qwen3 Embedding 0.6B", "job": "embed", "size": 0.6 * GB, "license": "Apache-2.0", "maker": "Qwen" }],
     })
+}
+
+/// The last this part of the state was in the recording.
+fn recorded(part: &str) -> Value {
+    let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chats.json")).unwrap_or_default();
+    let mut all = rows.as_array().into_iter().flatten().rev().map(|r| &r["state"][part]);
+    all.find(|p| !p.is_null()).cloned().unwrap_or_default()
+}
+
+/// The local API, answering.
+pub fn api() -> Value {
+    recorded("localApi")
 }
 
 /// The makers' marks, from the same recording as the themes.

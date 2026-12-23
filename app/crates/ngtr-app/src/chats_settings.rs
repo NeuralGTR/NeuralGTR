@@ -177,7 +177,7 @@ impl Setup {
         }
     }
 
-    pub fn replied(&mut self, asked: &Asked, reply: Result<Value, String>, out: &dyn Fn(Out)) {
+    pub fn replied(&mut self, asked: &Asked, reply: Result<Value, String>, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         match (asked, reply) {
             (Asked::Set(name), Err(error)) => {
                 self.set.remove(name);
@@ -208,9 +208,10 @@ impl Setup {
                 | Asked::Local(_)
                 | Asked::LocalFound(_)
                 | Asked::LocalFiles(_)
-                | Asked::LocalLinked,
+                | Asked::LocalLinked
+                | Asked::LocalPart(_),
                 reply,
-            ) => self.models.replied(asked, reply, out),
+            ) => self.models.replied(asked, reply, out, cx),
             (Asked::Keys(id), reply) => self.said = self.keys.replied(id, reply).map(|e| (true, e)),
             (Asked::BaseMade, Ok(v)) => self.books.made(&v),
             (Asked::Added, Ok(v)) => self.added = serde_json::from_value(v).ok(),
@@ -238,6 +239,10 @@ impl Setup {
             options: self.value(state, "modelOptions"),
             limits: self.value(state, "spendLimits"),
             account: keeps(state),
+            own: state
+                .local
+                .as_ref()
+                .map_or((60, 32_000), |l| (l.custom_limits.name, l.custom_limits.system)),
         };
         let mut models = std::mem::take(&mut self.models);
         f(&mut models, &was, &mut |name, value| self.set(name, value, out));

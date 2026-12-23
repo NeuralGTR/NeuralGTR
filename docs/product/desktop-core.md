@@ -403,7 +403,7 @@ darker than there, so it can be read.
 
 **Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Models (models on this
 computer, your own API keys and how models are used), Responses, Tools (with the search engine), Memory, Knowledge, Keyboard shortcuts, Your data and About. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
-`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer; `knowledge_settings.rs`, `presets_settings.rs`, `shortcuts_settings.rs` and `about_settings.rs` are one part each, state and drawing. The host keeps
+`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer (`own_models.rs`, `local_import.rs` and `local_api_settings.rs` are parts of it); `knowledge_settings.rs`, `presets_settings.rs`, `shortcuts_settings.rs` and `about_settings.rs` are one part each, state and drawing. The host keeps
 every setting; a change shows at once and goes back, with the reason, when the host refuses it. A provider's or search key goes to the host and is
 dropped by the window; a list says only how a key ends. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
@@ -411,6 +411,11 @@ dropped by the window; a list says only how a key ends. The providers' logos com
 **On this computer** has the computer's memory and GPU, the engines, the best setup, the running download, your models and their
 settings, what other apps downloaded, the recommended ones and the search of Hugging Face ([local-models.md](local-models.md)).
 A search goes out once typing pauses, and an answer to earlier words is passed over. Deleting asks first.
+A model of the user's own is made on one that is there, or opened from a file somebody shared; the file dialogs are the host's, and an
+adapter goes by the token it gets there. Safetensors weights are checked, with the disk and the memory they need, before anything is
+downloaded. The local API has its switch, address, port and web pages, and the coding tools `ngtr launch` starts. Its key is covered:
+the window asks the host for it only when the user presses **Show** or a copy button, and drops it when it is hidden or Settings closes.
+A model that decides can be tried.
 
 **Knowledge** has the collections, what is in each and where it is kept ([web.md](web.md#knowledge-bases)). The window gives the
 host the paths of the files or the folder picked; the host reads them whole, by the web app's own rules, and never follows a link
@@ -422,7 +427,7 @@ inside a folder. How many are being read and what went wrong are in the state.
 **About** shows the version and its updates. `ngtr-native` (`notice.rs`) tells the window how the updates are and answers its check and
 restart; neither reaches the host. **Manage devices** opens the account's page on the website.
 
-Not there yet: in Models, On this computer's own models, Try it, imports, Local API, Local Anywhere and the tools to launch; Your computers, Shared, the ChatGPT plan, a model's raw request fields and the
+Not there yet: in Models, Try it for models that speak or transcribe (it needs sound), Local Anywhere, Your computers, Shared, the ChatGPT plan, a model's raw request fields and the
 setup file; the other sections (Connectors, Voice, Skills, Code, Browser), tips, keeping
 awake, finding the place by itself, plugins' themes and the usage statistics switch. The System theme's picture is split straight, not
 at a slant.
