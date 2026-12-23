@@ -1661,9 +1661,81 @@ impl Look<'_> {
                 .child(row().fixed().px(6.0).radius(9.0).border(1.0, t.border).color(t.muted).child(place))
                 .child(pic(Pic::Down, 14.0).color(if title { t.text } else { t.muted }))
                 .popup(if title { Side::Below } else { Side::Above }, move || {
-                    all.menu(&theme, &w, menu_name.clone(), true, |id| ChatCommand::Model { id, custom: false })
+                    all.menu(&theme, &w, menu_name.clone(), true, |id| {
+                        run(ChatCommand::Model { id, custom: false })
+                    })
                 }),
         )
+    }
+}
+
+impl Desk {
+    /// The models Code can use, in the chats' own menu (`ModelPicker` in `session-view.tsx`). Presets are for chats.
+    pub(crate) fn code_models(&self, t: &Theme) -> El<Msg> {
+        let w = &self.words;
+        let names = self.chats.state.as_ref().map(|s| &s.model_names);
+        let offer = |m: &crate::desk::Model| {
+            let place = match m.place() {
+                None => "hosted",
+                Some(p) if crate::foot::is_here(p) => "device",
+                Some(_) => "provider",
+            };
+            // What the chats know of it, or what its listing says.
+            let name = names.and_then(|n| n.get(&m.id)).cloned().unwrap_or_else(|| ModelName {
+                title: m.title.clone(),
+                place: place.to_owned(),
+                provider: m.place().map(str::to_owned),
+                blurb: None,
+                best: Vec::new(),
+                ranks: Default::default(),
+                fast: false,
+                facts: Vec::new(),
+                efforts: Vec::new(),
+            });
+            Offer {
+                id: m.id.clone(),
+                name,
+                sees: m.listing["vision"] == true,
+                watches: m.listing["video"] == true,
+            }
+        };
+        let chosen = self.model().filter(|m| self.models.iter().any(|x| x.id == m.id));
+        let words = chosen.map_or_else(
+            || {
+                // The session's own model isn't offered now: say so, and let another be picked.
+                let gone = self.session().and_then(|s| s.model.clone()).unwrap_or_default();
+                w.say("code.codeWorkspace.missing", &[("agent", (&gone).into())])
+            },
+            |m| m.title.clone(),
+        );
+        let all = Models {
+            all: self.models.iter().map(offer).collect(),
+            chosen: chosen.map(|m| m.id.clone()).unwrap_or_default(),
+            presets: Rc::new([]),
+            picked: None,
+            filter: self.chats.filter.clone(),
+            rank: self.chats.rank,
+        };
+        let name = w.say("chat.modelPicker.model", &[("label", (&words).into())]);
+        let (theme, w, menu_name) = (*t, w.clone(), name.clone());
+        row()
+            .key("model")
+            .min_w(72.0)
+            .max_w(260.0)
+            .gap(6.0)
+            .h(36.0)
+            .px(10.0)
+            .radius(18.0)
+            .color(t.muted)
+            .hover_fill(hover(t))
+            .target()
+            .role(Role::ComboBox)
+            .label(name.clone())
+            .tooltip(name)
+            .on_press(act(Act::Rank(None)))
+            .child(say(words).truncate())
+            .child(pic(Pic::Down, 14.0))
+            .popup(Side::Above, move || all.menu(&theme, &w, menu_name.clone(), false, Msg::Model))
     }
 }
 
@@ -1697,7 +1769,7 @@ const USES: [(&str, &str); 3] = [("chat", "Chat"), ("coding", "Coding"), ("visio
 
 impl Models {
     /// `presets`: also the user's own.
-    fn menu(&self, t: &Theme, w: &Words, name: String, presets: bool, pick: fn(String) -> ChatCommand) -> El<Msg> {
+    fn menu(&self, t: &Theme, w: &Words, name: String, presets: bool, pick: fn(String) -> Msg) -> El<Msg> {
         let typed = self.filter.trim().to_lowercase();
         let fits = |m: &&Offer| {
             let all = format!("{} {} {}", m.id, m.name.title, m.name.provider.as_deref().unwrap_or_default());
@@ -1844,7 +1916,7 @@ impl Models {
             .child(if on { pic(Pic::Check, 16.0) } else { row().fixed().w(16.0) })
     }
 
-    fn line(&self, t: &Theme, w: &Words, m: &Offer, pick: fn(String) -> ChatCommand) -> El<Msg> {
+    fn line(&self, t: &Theme, w: &Words, m: &Offer, pick: fn(String) -> Msg) -> El<Msg> {
         let on = m.id == self.chosen && self.picked.is_none();
         let n = &m.name;
         let best = (!n.best.is_empty()).then(|| {
@@ -1892,7 +1964,7 @@ impl Models {
             .checked(on)
             .when(on, |r| r.fill(hover(t)))
             .hover_fill(hover(t))
-            .on_press(run(pick(m.id.clone())))
+            .on_press(pick(m.id.clone()))
             .child(
                 col()
                     .grow()
@@ -2252,10 +2324,10 @@ where
                 .key("other-model")
                 .popup(Side::Above, move || {
                     all.menu(&theme, &words, words.t("chat.modelPicker.tryAnother"), false, |id| {
-                        ChatCommand::Regenerate {
+                        run(ChatCommand::Regenerate {
                             chat: None,
                             model: Some(id),
-                        }
+                        })
                     })
                 })
         });

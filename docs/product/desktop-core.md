@@ -346,6 +346,9 @@ aren't offered.
 window ranks them itself (`ngtr_text::paths`, checked against what the web app's code answers in `app/fixtures/paths.json`), and
 the host reads what a sent message names.
 
+The model's name opens the menu the chats have (`code_models` in `chats_view.rs`), with where each runs and what it is good at. Presets are
+for chats, so they aren't in it. Not there yet: typing any model id, and **Add a local model** and **Add an API key** under the list.
+
 The ring shows how full the model's window is, the message being typed included, and opens a card with the figures (`meter.rs`, the
 same one in the chats). Different from the web app: the card opens over the ring, not above the whole field.
 

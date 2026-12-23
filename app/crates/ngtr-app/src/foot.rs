@@ -246,25 +246,10 @@ impl Desk {
 
     fn models_menu(&self, t: &Theme) -> El<Msg> {
         let w = &self.words;
-        let mut all: Vec<(String, Msg)> = self.models.iter().map(|m| (m.title.clone(), Msg::Model(m.id.clone()))).collect();
-        if all.is_empty() {
+        if self.models.is_empty() {
             return text(w.t("code.codeWorkspace.noModel")).font_size(14.0).color(t.muted).truncate();
         }
-        let on = self
-            .model()
-            .and_then(|m| self.models.iter().position(|x| x.id == m.id))
-            .unwrap_or_else(|| {
-                // The session's own model isn't offered now: say so, and let another be picked.
-                let gone = self.session().and_then(|s| s.model.clone()).unwrap_or_default();
-                let gone = w.say("code.codeWorkspace.missing", &[("agent", (&gone).into())]);
-                all.push((gone, Msg::Model(String::new())));
-                all.len() - 1
-            });
-        // The model's name gives way first, so the row never overflows.
-        style::quiet_select(t, w.t("code.codeWorkspace.summary.model"), all, on)
-            .key("model")
-            .min_w(72.0)
-            .max_w(260.0)
+        self.code_models(t)
     }
 
     /// **Send**; while a turn runs **Stop**, with the two ways to add to it once something is typed.
@@ -389,7 +374,7 @@ impl Desk {
 }
 
 /// Whether a model's place is this computer (`destination` in session-view.tsx).
-fn is_here(place: &str) -> bool {
+pub(crate) fn is_here(place: &str) -> bool {
     let place = place.to_lowercase();
     place.starts_with("this mac") || place.starts_with("local")
 }

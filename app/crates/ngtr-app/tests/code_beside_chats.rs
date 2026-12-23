@@ -46,3 +46,26 @@ fn settings_open_over_code_and_leave_the_session_where_it_was() {
     };
     assert_eq!(*command, json!({ "type": "shortcut.set", "id": "searchChats", "keys": "mod+t" }));
 }
+
+#[test]
+fn a_model_is_picked_in_code_from_the_menu_the_chats_have() {
+    let (mut s, stage) = open();
+    s.click("#to-code").unwrap();
+    // The Inspector opens beside the session first, which moves the button.
+    s.wait(0.5);
+    s.click("#model").unwrap();
+    s.settle();
+    assert!(s.find("heading \"On this computer\"").is_ok(), "{}", s.look());
+    s.click("#rank-coding").unwrap();
+    assert!(s.find("heading \"Best for coding\"").is_ok(), "{}", s.look());
+    stage.take();
+    s.click("list-box-option \"Qwen3.8 27B\"").unwrap();
+    s.settle();
+    assert_eq!(s.find("#model").unwrap().name, "Model: Qwen3.8 27B");
+    let sent = stage.take();
+    // Code's own choice: the chats keep theirs.
+    assert!(
+        !sent.iter().any(|o| matches!(o, Out::Call(Tag::Chat(_), "chat:command", _))),
+        "{sent:?}"
+    );
+}
