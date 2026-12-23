@@ -69,7 +69,7 @@ impl Desk {
             return;
         };
         self.beside(ChatCommand::SideClose);
-        self.to_message(&message, cx);
+        self.add_to_message(&message, cx);
     }
 
     pub(crate) fn side_panel(&self, env: &Env) -> Option<El<Msg>> {

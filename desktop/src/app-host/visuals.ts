@@ -3,7 +3,7 @@
  * model wrote, or the column of a table, read by the web app's own code. A chart comes back as shapes, with its numbers already in words.
  */
 
-import { chartToDraw, type ChartToDraw } from "@/lib/visuals/chart-drawing";
+import { chartToDraw, drawChart, type ChartShape, type ChartToDraw } from "@/lib/visuals/chart-drawing";
 import { parseChart } from "@/lib/visuals/chart";
 import { parseChoices, quizQuestionAsChoices, type Choices } from "@/lib/visuals/choices";
 import { parseFlashcards, parseQuiz, splitTextFlashcards, splitTextQuiz, type Flashcards, type Quiz } from "@/lib/visuals/quiz";
@@ -16,6 +16,8 @@ const LONGEST = 200_000;
 
 export type Visual =
   | { kind: "chart"; chart: ChartToDraw }
+  /** A chart's shapes with the pointer over one of its labels. */
+  | { kind: "lit"; shapes: ChartShape[] }
   | { kind: "choices"; choices: Choices }
   | { kind: "quiz"; quiz: Quiz }
   | { kind: "flashcards"; flashcards: Flashcards }
@@ -23,9 +25,12 @@ export type Visual =
   | { kind: "reply"; text: string }
   | { kind: "wrong"; error: string };
 
-const chart = (source: string): Visual => {
+/** `at`: the label the pointer is over. */
+const chart = (source: string, at: unknown): Visual => {
   const read = parseChart(source);
-  return read.ok ? { kind: "chart", chart: chartToDraw(read.spec) } : { kind: "wrong", error: read.error };
+  if (!read.ok) return { kind: "wrong", error: read.error };
+  const over = typeof at === "number" && at in read.spec.x;
+  return over ? { kind: "lit", shapes: drawChart(read.spec, at).shapes } : { kind: "chart", chart: chartToDraw(read.spec) };
 };
 
 const fence = (kind: string, value: unknown) => `\`\`\`${kind}\n${JSON.stringify(value)}\n\`\`\``;
@@ -43,7 +48,7 @@ export function visualOf(a: Record<string, unknown>): Visual {
   const source = typeof a.source === "string" ? a.source : "";
   const row = (r: unknown) => (Array.isArray(r) ? r.map(String) : []);
   if (source.length > LONGEST) throw new Error("Too long to draw.");
-  if (a.kind === "chart") return chart(source);
+  if (a.kind === "chart") return chart(source, a.at);
   if (a.kind === "math") {
     try {
       return { kind: "math", formula: formula(source, a.display === true) };
@@ -68,7 +73,7 @@ export function visualOf(a: Record<string, unknown>): Visual {
   }
   if (a.kind === "table") {
     const drawn = tableChart({ head: row(a.head), rows: Array.isArray(a.rows) ? a.rows.map(row) : [] }, Number(a.column));
-    if (drawn) return chart(drawn);
+    if (drawn) return chart(drawn, a.at);
   }
   throw new Error("Not something to draw.");
 }

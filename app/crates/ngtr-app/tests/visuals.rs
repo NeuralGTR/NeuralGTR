@@ -317,3 +317,72 @@ fn half_a_formula_isnt_read_yet() {
     s.settle();
     assert_eq!(asked(&stage), 0);
 }
+
+/// The pointer goes to a place on the sheet, in its own units (640 by 300).
+fn over(s: &mut Session, sheet: &str, x: f64, y: f64) {
+    let r = s.find(sheet).unwrap().rect;
+    let by = r.width() / 640.0;
+    let at = everglass::Point::new(r.x0 + x * by, r.y0 + y * by);
+    s.app().handle(everglass::Input::Move(at));
+    s.settle();
+}
+
+#[test]
+fn the_pointer_over_a_chart_shows_what_is_there_and_lights_it() {
+    let (mut s, stage) = open(view(&fence(0), false));
+    s.settle();
+    stage.take();
+    over(&mut s, "image \"Revenue\"", 20.0, 290.0);
+    let plain = s.png();
+    assert!(!s.look().contains("#chart-tip"));
+    over(&mut s, "image \"Revenue\"", 342.0, 100.0);
+    let asks: Vec<Value> = stage
+        .take()
+        .into_iter()
+        .filter_map(|o| match o {
+            Out::Call(Tag::Visual(_), "app:visual", ask) => ask,
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asks.len(), 1);
+    assert_eq!(asks[0]["at"], json!(1), "the second label");
+    let look = s.look();
+    let tip = look.split("#chart-tip").nth(1).expect("it says what is there");
+    let tip = tip.lines().take(8).collect::<Vec<_>>().join("\n");
+    assert!(["2024", "EU", "5.3 $B", "US", "4.9 $B"].iter().all(|w| tip.contains(w)), "{tip}");
+    let lit = s.png();
+    // Another place of the same label asks nothing new, and the one before is known by now.
+    over(&mut s, "image \"Revenue\"", 400.0, 50.0);
+    over(&mut s, "image \"Revenue\"", 100.0, 50.0);
+    over(&mut s, "image \"Revenue\"", 342.0, 100.0);
+    assert_eq!(asked(&stage), 1, "only the first label");
+    assert!(s.png() == lit);
+    // Away from it.
+    over(&mut s, "image \"Revenue\"", 20.0, 290.0);
+    assert!(!s.look().contains("#chart-tip"));
+    assert!(s.png() == plain, "as it was");
+    assert!(lit != plain);
+}
+
+#[test]
+fn a_slice_is_told_apart_wherever_the_pointer_is_in_it() {
+    let (mut s, stage) = open(view(&fence(2), false));
+    s.settle();
+    stage.take();
+    // Far from the middle of the slice, and between two others at the same height.
+    for (x, y, name) in [
+        (430.0, 190.0, "Mac"),
+        (330.0, 40.0, "Mac"),
+        (300.0, 260.0, "Windows"),
+        (300.0, 40.0, "Linux"),
+    ] {
+        over(&mut s, "image \"Share\"", x, y);
+        let look = s.look();
+        let tip = look.split("#chart-tip").nth(1).unwrap_or_else(|| panic!("nothing at {x}, {y}"));
+        assert!(tip.lines().nth(1).unwrap().contains(name), "{x}, {y}: {tip}");
+        assert!(s.audit().is_empty(), "{:?}", s.audit());
+    }
+    assert_eq!(asked(&stage), 0, "a slice isn't lit in the web app either");
+    over(&mut s, "image \"Share\"", 100.0, 40.0);
+    assert!(!s.look().contains("#chart-tip"), "beside it");
+}

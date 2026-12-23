@@ -352,7 +352,9 @@ It is drawn as the web app draws it, from the same words and sizes (`rows.rs`, `
 [Charts, questions and tables](web.md#visual-answers) are drawn in Code and in the chats by the same code (`visuals.rs`, `markdown.rs`).
 Once a chart or a question is written to its end, the window asks the host to read it (`app:visual`,
 `desktop/src/app-host/visuals.ts`), once for each. The host gives a chart as shapes on a sheet of 640 by 300 with its numbers in
-words (`web/src/lib/visuals/chart-drawing.ts`), which the web app draws too, so a chart is the same in both. It turns into a table,
+words (`web/src/lib/visuals/chart-drawing.ts`), which the web app draws too, so a chart is the same in both. What the pointer is over is lit and
+its numbers are said beside it: the window finds the place in the outlines the host gave, and asks once per label for the chart with
+that label lit. It turns into a table,
 and is copied and saved as CSV or saved as SVG. A table of more than 8 rows has a filter, and one with numbers is drawn by a column.
 A question's answers can be pressed in the last reply of a chat; in a session it is a record, as in the web app. **Quizzes and
 flashcards** (`quiz.rs`) are answered in both. One that a model wrote as lettered text is held back while it is written, so no answer
@@ -364,9 +366,6 @@ itself is loaded.
 
 A **formula** on lines of its own is turned into shapes by the host (`desktop/src/app-host/formula.ts`, MathJax) and drawn the same way, as
 large as the web app's and growing with the system's text size. One that is wrong stays as it was written, in red, and says why.
-
-Different from the web app: what the pointer is over is said in a tooltip without highlighting it, and points of a scatter chart and
-slices of a pie say nothing (their numbers are in the table).
 
 Not there yet: the Canvas and Preview buttons in Code, formulas inside a sentence (they show as written), Mermaid diagrams, HTML inside an SVG illustration, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
 

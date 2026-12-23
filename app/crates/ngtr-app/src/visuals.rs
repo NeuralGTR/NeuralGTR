@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use std::panic::catch_unwind;
 use std::rc::Rc;
 
-use everglass::kurbo::{Affine, BezPath, Point, Stroke, StrokeOpts, stroke};
+use everglass::kurbo::{Affine, BezPath, Point, Shape as _, Stroke, StrokeOpts, stroke};
 use everglass::prelude::*;
 use everglass::{Color, Image, Pen, Track};
 use ngtr_text::markdown::{Block, Inline, parse};
@@ -33,14 +33,14 @@ const DARK: [u32; 8] = [
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(untagged)]
-enum Ink {
+pub enum Ink {
     Series(usize),
     Named(String),
 }
 
 #[derive(Debug, PartialEq, Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
-enum Shape {
+pub enum Shape {
     Path {
         d: String,
         fill: Option<Ink>,
@@ -74,23 +74,17 @@ struct Legend {
 
 #[derive(Debug, PartialEq, Deserialize)]
 struct Spot {
-    #[serde(rename = "box")]
-    place: Place,
+    /// The outline of the place.
+    d: String,
     /// The label it is for; none in charts without any.
     at: Option<usize>,
     tip: Tip,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
-struct Place {
-    x: f64,
-    y: f64,
-    width: f64,
-    height: f64,
-}
-
 #[derive(Debug, PartialEq, Deserialize)]
 struct Tip {
+    x: f32,
+    y: f32,
     title: String,
     rows: Vec<TipRow>,
 }
@@ -99,6 +93,7 @@ struct Tip {
 struct TipRow {
     name: String,
     value: String,
+    ink: Ink,
 }
 
 #[derive(Debug, PartialEq, Deserialize)]
@@ -113,8 +108,6 @@ pub struct Chart {
     label: String,
     title: Option<String>,
     says: String,
-    /// Its labels are side by side, not one below the other.
-    across: bool,
     file: String,
     csv: String,
     svg: String,
@@ -122,6 +115,53 @@ pub struct Chart {
     legend: Vec<Legend>,
     shapes: Vec<Shape>,
     areas: Vec<Spot>,
+    /// The areas as rows of cells, from the top.
+    #[serde(skip)]
+    field: Vec<Band>,
+}
+
+/// Rows of the sheet with the same areas side by side: how tall, and each area (or none) with how wide.
+#[derive(Debug, PartialEq)]
+struct Band {
+    tall: f32,
+    cells: Vec<(Option<usize>, f32)>,
+}
+
+/// How finely the areas are read, in the sheet's units.
+const GRAIN: u16 = 4;
+
+/// What is under the pointer at each place: the last area drawn there, as on a page.
+fn field(areas: &[Spot]) -> Vec<Band> {
+    let read = |a: &Spot| BezPath::from_svg(&a.d).unwrap_or_default();
+    let areas: Vec<_> = areas.iter().map(read).map(|p| (p.bounding_box(), p)).collect();
+    let grain = f32::from(GRAIN);
+    let steps = |all: f64| (0u16..).step_by(GRAIN.into()).take_while(move |at| f64::from(*at) < all);
+    let middle = |at: u16| f64::from(at) + f64::from(GRAIN) / 2.0;
+    let mut bands: Vec<Band> = Vec::new();
+    for y in steps(TALL) {
+        let mut cells: Vec<(Option<usize>, f32)> = Vec::new();
+        for x in steps(WIDE) {
+            let at = Point::new(middle(x), middle(y));
+            let on = areas.iter().rposition(|(room, p)| room.contains(at) && p.contains(at));
+            match cells.last_mut() {
+                Some((was, wide)) if *was == on => *wide += grain,
+                _ => cells.push((on, grain)),
+            }
+        }
+        match bands.last_mut() {
+            Some(b) if b.cells == cells => b.tall += grain,
+            _ => bands.push(Band { tall: grain, cells }),
+        }
+    }
+    bands
+}
+
+fn read_paths(shapes: &mut [Shape]) {
+    for s in shapes {
+        if let Shape::Path { d, path, .. } = s {
+            *path = BezPath::from_svg(d).unwrap_or_default();
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Deserialize)]
@@ -187,6 +227,8 @@ const LETTERS: f32 = 1.21;
 pub enum Drawn {
     Asked,
     Chart(Rc<Chart>),
+    /// A chart's shapes with the pointer over one of its labels.
+    Lit(Rc<Vec<Shape>>),
     Choices(Rc<Choices>),
     Quiz(Rc<Quiz>),
     Flashcards(Rc<Flashcards>),
@@ -205,6 +247,7 @@ impl Drawn {
         #[serde(tag = "kind", rename_all = "lowercase")]
         enum Answer {
             Chart { chart: Box<Chart> },
+            Lit { shapes: Vec<Shape> },
             Choices { choices: Choices },
             Quiz { quiz: Quiz },
             Flashcards { flashcards: Flashcards },
@@ -214,12 +257,13 @@ impl Drawn {
         }
         match answer.and_then(|v| serde_json::from_value(v).map_err(|e| e.to_string())) {
             Ok(Answer::Chart { mut chart }) => {
-                for s in &mut chart.shapes {
-                    if let Shape::Path { d, path, .. } = s {
-                        *path = BezPath::from_svg(d).unwrap_or_default();
-                    }
-                }
+                read_paths(&mut chart.shapes);
+                chart.field = field(&chart.areas);
                 Drawn::Chart(Rc::from(chart))
+            }
+            Ok(Answer::Lit { mut shapes }) => {
+                read_paths(&mut shapes);
+                Drawn::Lit(Rc::new(shapes))
             }
             Ok(Answer::Math { formula }) => Drawn::Shapes(formula),
             Ok(Answer::Choices { choices }) => Drawn::Choices(Rc::new(choices)),
@@ -236,6 +280,8 @@ impl Drawn {
 pub enum Visual {
     /// A chart's numbers as a table, or the chart again.
     Flip(String),
+    /// The pointer came to one of a chart's areas, or left it.
+    Over(String, usize, bool),
     /// Which rows of a table show.
     Filter(String, String),
     /// A column of a table as a chart, or the table again.
@@ -260,6 +306,10 @@ pub struct Column {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Visuals {
     drawn: HashMap<String, Drawn>,
+    /// What was asked for each chart, to ask again with the pointer over it.
+    asked: HashMap<String, Value>,
+    /// The chart the pointer is over, and which of its areas.
+    over: Option<(String, usize)>,
     as_table: std::collections::HashSet<String>,
     pub(crate) filters: HashMap<String, String>,
     /// The column a table is drawn by.
@@ -278,6 +328,10 @@ fn key(kind: &str, source: &str) -> String {
 
 pub(crate) fn column_key(table: &str, at: usize) -> String {
     format!("column\0{at}\0{table}")
+}
+
+fn lit_key(chart: &str, at: usize) -> String {
+    format!("lit\0{at}\0{chart}")
 }
 
 fn math_key(tex: &str, display: bool) -> String {
@@ -362,7 +416,11 @@ impl Desk {
         if key.starts_with("svg\0") {
             return mine.waiting.push((key, None));
         }
-        self.out(Out::Call(Tag::Visual(key), "app:visual", Some(ask())));
+        let ask = ask();
+        if key.starts_with("chart\0") || key.starts_with("column\0") {
+            mine.asked.insert(key.clone(), ask.clone());
+        }
+        self.out(Out::Call(Tag::Visual(key), "app:visual", Some(ask)));
     }
 
     /// Draws what waits for it, away from the window's thread.
@@ -411,7 +469,28 @@ impl Desk {
     pub(crate) fn visual(&mut self, what: Visual) {
         let mine = &mut Rc::make_mut(&mut self.reading).visuals;
         match what {
+            Visual::Over(key, area, true) => {
+                mine.over = Some((key.clone(), area));
+                let at = match mine.drawn.get(&key) {
+                    Some(Drawn::Chart(c)) => c.areas.get(area).and_then(|a| a.at),
+                    _ => None,
+                };
+                let Some((at, ask)) = at.zip(mine.asked.get(&key).cloned()) else {
+                    return;
+                };
+                self.draw_visual(lit_key(&key, at), || {
+                    let mut ask = ask;
+                    ask["at"] = json!(at);
+                    ask
+                });
+            }
+            Visual::Over(key, area, false) => {
+                if mine.over.as_ref().is_some_and(|o| o.0 == key && o.1 == area) {
+                    mine.over = None;
+                }
+            }
             Visual::Flip(key) => {
+                mine.over = None;
                 if !mine.as_table.remove(&key) {
                     mine.as_table.insert(key);
                 }
@@ -493,11 +572,11 @@ fn svg(t: &Theme, of: &str) -> String {
     })
 }
 
-fn sheet(p: &mut Pen<'_>, chart: &Chart) {
+fn sheet(p: &mut Pen<'_>, shapes: &[Shape]) {
     let (t, by) = (p.theme, p.size.width / WIDE);
     // The words are part of the drawing: they grow with it, not with the user's text size, as in the web app.
     let scale = p.text_scale;
-    for s in &chart.shapes {
+    for s in shapes {
         match s {
             Shape::Path {
                 path,
@@ -556,45 +635,28 @@ fn sheet(p: &mut Pen<'_>, chart: &Chart) {
 }
 
 /// The places that say what is drawn there, over the sheet: a pointer, a screen reader and an agent read the same.
-fn spots(chart: &Chart) -> Option<El<Msg>> {
-    let along = |p: Place| {
-        if chart.across {
-            (p.x, p.x + p.width)
-        } else {
-            (p.y, p.y + p.height)
-        }
-    };
-    let all = if chart.across { WIDE } else { TALL };
-    let mut at = 0.0;
-    #[expect(clippy::cast_possible_truncation, reason = "at most 640")]
-    let part = |of: f64| of.max(0.0) as f32;
-    let mut cells: Vec<El<Msg>> = Vec::new();
-    for s in chart.areas.iter().filter(|s| s.at.is_some()) {
-        let (from, to) = along(s.place);
-        if from > at {
-            cells.push(row().share(part(from - at)));
-            at = from;
-        }
-        let to = to.min(all);
-        let rows = s.tip.rows.iter().map(|r| format!("{} {}", r.name, r.value));
-        let says = std::iter::once(s.tip.title.clone())
-            .filter(|t| !t.is_empty())
-            .chain(rows)
-            .collect::<Vec<_>>()
-            .join("\n");
-        cells.push(row().share(part(to - at)).label(says.replace('\n', ", ")).tooltip(says));
-        at = to;
-    }
-    if cells.is_empty() {
-        return None;
-    }
-    cells.push(row().share(part(all - at)));
-    let line = if chart.across { row() } else { col() };
-    Some(
-        line.align(Align::Stretch)
-            .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-            .children(cells),
-    )
+fn spots(key: &str, chart: &Chart) -> El<Msg> {
+    let mut named = std::collections::HashSet::new();
+    let bands = chart.field.iter().map(|b| {
+        let cells = b.cells.iter().map(|&(on, wide)| {
+            let cell = row().share(wide);
+            let Some(on) = on else { return cell };
+            let to = key.to_owned();
+            let cell = cell.on_hover(move |here| Msg::Visual(Visual::Over(to.clone(), on, here)));
+            if !named.insert(on) {
+                return cell;
+            }
+            let tip = &chart.areas[on].tip;
+            let rows = tip.rows.iter().map(|r| format!("{} {}", r.name, r.value));
+            let all = std::iter::once(tip.title.clone()).filter(|t| !t.is_empty()).chain(rows);
+            cell.label(all.collect::<Vec<_>>().join(", "))
+        });
+        row().align(Align::Stretch).share(b.tall).children(cells.collect::<Vec<_>>())
+    });
+    col()
+        .align(Align::Stretch)
+        .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+        .children(bands.collect::<Vec<_>>())
 }
 
 impl Paper<'_> {
@@ -770,7 +832,11 @@ impl Paper<'_> {
         if !as_table {
             tools.push(self.tool(None, Some(say("svg")), say("downloadSvg"), save("svg", svg(t, &chart.svg))));
         }
-        let inside = if as_table { self.numbers(&chart.table) } else { self.sheet(chart) };
+        let inside = if as_table {
+            self.numbers(&chart.table)
+        } else {
+            self.sheet(key, chart)
+        };
         self.frame(chart.label.clone(), chart.title.as_deref(), tools, inside)
     }
 
@@ -780,8 +846,14 @@ impl Paper<'_> {
         if on { b.fill(hover(self.t)).color(self.t.text) } else { b }
     }
 
-    fn sheet(&self, chart: &Rc<Chart>) -> El<Msg> {
+    fn sheet(&self, key: &str, chart: &Rc<Chart>) -> El<Msg> {
         let t = self.t;
+        let visuals = &self.how.visuals;
+        let over = visuals.over.as_ref().filter(|o| o.0 == key).and_then(|o| chart.areas.get(o.1));
+        let lit = over.and_then(|a| a.at).and_then(|at| match visuals.drawn.get(&lit_key(key, at))? {
+            Drawn::Lit(shapes) => Some(shapes.clone()),
+            _ => None,
+        });
         let small = |s: String| text(s).font_size(12.0).line_height(4.0 / 3.0);
         let legend = (!chart.legend.is_empty()).then(|| {
             row().wrap().gap(16.0).px(16.0).pt(12.0).children(chart.legend.iter().map(|l| {
@@ -794,15 +866,71 @@ impl Paper<'_> {
         });
         let drawn = chart.clone();
         #[expect(clippy::cast_possible_truncation, reason = "a ratio")]
-        let paper = canvas(move |p| sheet(p, &drawn))
+        let paper = canvas(move |p| sheet(p, lit.as_ref().map_or(&drawn.shapes, |l| l)))
             .ratio((WIDE / TALL) as f32)
             .role(Role::Image)
             .label(chart.says.clone());
-        let paper = stack().align(Align::Stretch).child(paper).maybe(spots(chart));
+        // The places are above the words about one, so those never take the pointer from it.
+        let paper = stack()
+            .align(Align::Stretch)
+            .child(paper)
+            .maybe(over.map(|a| self.tip(&a.tip)))
+            .child(spots(key, chart));
         col()
             .align(Align::Stretch)
             .maybe(legend)
             .child(col().align(Align::Stretch).px(8.0).pt(4.0).pb(8.0).child(paper))
+    }
+
+    /// What is under the pointer, beside its place (`Tooltip` in chart-block.tsx).
+    fn tip(&self, tip: &Tip) -> El<Msg> {
+        let t = self.t;
+        let small = |s: &str| text(s.to_owned()).font_size(12.0).line_height(4.0 / 3.0).no_wrap();
+        let title = (!tip.title.is_empty()).then(|| small(&tip.title).weight(500.0).margin(0.0, 0.0, 4.0, 0.0));
+        let rows = tip.rows.iter().map(|r| {
+            row()
+                .gap(8.0)
+                .child(row().fixed().size(8.0, 8.0).radius(4.0).fill(colour(t, &r.ink)))
+                .child(small(&r.name).color(t.muted).fixed())
+                .child(row().share(1.0))
+                .child(small(&r.value).weight(500.0).ps(12.0).fixed())
+        });
+        #[expect(clippy::cast_possible_truncation, reason = "640 and 300")]
+        let (wide, tall) = (WIDE as f32, TALL as f32);
+        let (left, right) = if tip.x / wide > 0.6 {
+            (None, Some(10.0))
+        } else {
+            (Some(10.0), None)
+        };
+        let card = col()
+            .key("chart-tip")
+            .allow(everglass::Rule::Spills, "it stands beside a point, which has no size")
+            .absolute(None, right, None, left)
+            .align(Align::Stretch)
+            .min_w(112.0)
+            .px(10.0)
+            .py(6.0)
+            .radius(8.0)
+            .border(1.0, t.border)
+            .fill(t.background)
+            .shadow(1.0, 3.0, Color::BLACK.with_alpha(if t.dark { 0.3 } else { 0.05 }))
+            .role(Role::Status)
+            .maybe(title)
+            .children(rows);
+        // A point on the sheet, whatever size it is drawn at, with the card beside it.
+        let point = row().fixed().size(0.0, 0.0).child(card);
+        let line = row()
+            .fixed()
+            .h(0.0)
+            .child(row().share(tip.x))
+            .child(point)
+            .child(row().share(wide - tip.x));
+        col()
+            .align(Align::Stretch)
+            .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+            .child(row().share(tip.y))
+            .child(line)
+            .child(row().share(tall - tip.y))
     }
 
     fn numbers(&self, all: &Numbers) -> El<Msg> {

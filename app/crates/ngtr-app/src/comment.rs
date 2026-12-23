@@ -199,13 +199,13 @@ impl Desk {
         let Some(p) = self.unpick(cx) else { return };
         let reference = p.piece.reference(p.range);
         match what {
-            WithLines::Comment => self.to_message(&format!("{reference}\n\n"), cx),
+            WithLines::Comment => self.add_to_message(&format!("{reference}\n\n"), cx),
             WithLines::Side => self.ask_beside_about(reference),
         }
     }
 
     /// Adds to what is in the message field, with the caret after it.
-    pub(crate) fn to_message(&mut self, words: &str, cx: &mut Cx<Msg>) {
+    pub(crate) fn add_to_message(&mut self, words: &str, cx: &mut Cx<Msg>) {
         let Some(id) = self.open.clone() else { return };
         let draft = self.drafts.entry(id).or_default();
         *draft = match draft.trim_end() {

@@ -44,6 +44,11 @@ it("gives the native app what it draws", async () => {
     if (kind) all.push({ ask: { kind, source }, value: visualOf({ kind, source }) });
   }
   expect(all.slice(ASKS.length).map((a) => a.value.kind)).toEqual(["quiz", "flashcards"]);
+  // A chart again, with the pointer over its second label.
+  const over = [0, 1, 8].map((i) => ({ ...ASKS[i], at: 1 }));
+  all.push(...over.map((ask) => ({ ask, value: visualOf(ask) })));
+  expect(all.slice(-3).map((a) => a.value.kind)).toEqual(["lit", "lit", "lit"]);
+  expect(visualOf({ ...ASKS[0], at: 99 }).kind).toBe("chart");
   await expect(JSON.stringify(all, null, 1) + "\n").toMatchFileSnapshot(path.join(import.meta.dirname, "../../../app/fixtures/visuals.json"));
 });
 
