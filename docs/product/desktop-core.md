@@ -346,11 +346,6 @@ The field and its row are the web app's: the permission mode, **Normal**, **Fast
 field where the task goes, or why it can't. The agent's task list is above it. While a turn runs, **Enter** adds a message before the
 next step and **Alt+Enter** (or the clock) keeps it until the turn ends, and **Stop** is always there.
 
-**The Mac's menu bar** (`menus.rs`) has the items, words and keys of the [Electron app's](desktop.md#native-feel), the user's own keys
-included. An item does what its key does, in the chats or in Code, whichever is in front, and is grey when that is nothing. Missing until
-Everglass has them: **Edit**, zoom, full screen, minimize, **Close Window**, and **Settings** and **Check for Updates** in the menu with the
-app's name; **New Window** comes with a second window. Windows and Linux show no menu bar.
-
 Typing `/` opens the menu of slash commands ([code.md](code.md#skills-and-slash-commands)) over the field, with the keys of the web
 app's. The host lists them and works out what a typed one does (`app:commands` and `app:command`, `desktop/src/app-host/slash.ts`) with
 the web app's own code, so built-in skills, your own and the project's are the same in both. The words stay in the field until it has
@@ -374,6 +369,27 @@ and tokens, and **Stop** for one), and after a change of model what the new one 
 A started session says it runs on this computer (**Local**). Not there yet: custom agents, the choice of a cloud computer before
 the first message, the microphone, plugin prompts, and the line that says a usage limit is
 near.
+
+### Menus and the tray
+
+**The menu bar** (`menus.rs`) has the items, words and keys of the [Electron app's](desktop.md#native-feel), the user's own keys
+included. An item does what its key does, in the chats or in Code, whichever is in front, and is grey when that is nothing. On Windows
+and Linux the bar stays away until **Alt** is pressed, and its keys work without it. Left out: **New Window**, until there is a second
+window, and what Chromium does to a page (zoom, pasting without style, speech).
+
+**Without the window** (`life.rs`) the app follows the rules of `desktop/src/lifecycle.ts`, from the host's `app:work`:
+
+| When | What happens |
+| --- | --- |
+| The window is closed while turns run, automations are on or Local Anywhere is on | The window goes, the app stays, and the tray says why |
+| The last of these ends with the window closed | The app quits. On macOS it stays, as Mac apps do |
+| The window is closed with none of them | The app quits; on macOS it stays |
+| The user quits, from a menu, its keys or the tray | What runs is stopped, and its sessions are saved |
+| Turns run | The tray says how many, and so does the icon in the Dock of macOS |
+
+The tray's **Open NeuralGTR**, a notification, and starting the app a second time bring the window back. Wayland can't hide a window or
+bring one to the front: there closing makes it small, and the app doesn't quit by itself, since it can't tell whether the user has the
+window open again. Neither app starts at login, and neither registers links or file types.
 
 ### The chats
 
@@ -667,6 +683,5 @@ hangs or speaks another version.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** windows and their tabs, shortcuts that work outside the window, and the anonymous install
   count. Their calls (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host; the window asks `ngtr-native` for updates.
-- **Around the package:** a served update feed, package repositories, Homebrew and winget, a tray, the rest of the Mac's menu bar, and coming to the front
-  on a second start. The packages still carry the website's prerendered pages (about 290 MB), as the Electron app's do.
+- **Around the package:** a served update feed, package repositories, Homebrew and winget. The packages still carry the website's prerendered pages (about 290 MB), as the Electron app's do.
 - **Data of the Electron app.** Its sealed files and what its page stored aren't carried over yet.

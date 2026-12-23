@@ -6,8 +6,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use everglass::Proxy;
 use everglass::prelude::*;
+use everglass::{Proxy, TextMenu};
 use ngtr_client::State;
 use ngtr_protocol::{
     Answer, Approval, Ask, CommandRun, HostCommand, HostView, Item as Said, MessageDialog, Mode, PlanStatus, Project, RewindRestore,
@@ -20,6 +20,8 @@ use crate::attach::{Attached, Handed};
 use crate::automations::{Auto, Automations, Sent};
 use crate::bars::Bars;
 use crate::chats::{self, Chats};
+use crate::chats_settings::{Section, Setting};
+use crate::life::Life;
 use crate::markdown::{Reading, opens};
 use crate::mention::{Half, Mention};
 use crate::overview::{About, Fact, Facts};
@@ -215,6 +217,12 @@ pub enum Msg {
     InChats(Box<Msg>),
     /// An item of Help → Troubleshooting (`desktop/src/troubleshooting.ts`).
     Troubleshoot(&'static str),
+    CheckUpdates,
+    /// The window goes and the app stays; it comes back; the app ends with what runs; the window is closed as by its button.
+    Away,
+    Come,
+    Leave,
+    CloseWindow,
     /// A button of the dialog in front; none closes it.
     Press(Option<usize>),
     Tick,
@@ -282,6 +290,7 @@ pub struct Desk {
     pub(crate) skills: Skills,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
+    life: Life,
     /// The host's dialogs, the first in front, with its box ticked or not.
     pub(crate) asked: VecDeque<(u64, MessageDialog, bool)>,
     pub(crate) said: Option<String>,
@@ -364,6 +373,7 @@ impl Desk {
             skills: Skills::default(),
             terminals: Terminals::default(),
             chats: Chats::default(),
+            life: Life::new(),
             asked: VecDeque::new(),
             said: None,
             model: None,
@@ -815,6 +825,7 @@ impl Desk {
                 if let Some(s) = session.and_then(|s| self.view.sessions.get_key_value(s.as_str()).map(|(id, _)| id.clone())) {
                     self.show(s, cx);
                 }
+                self.update(Msg::Come, cx);
                 self.out(Out::Answer(id, Answer::Done));
             }
             Ask::Quit { .. } => {
@@ -891,7 +902,41 @@ impl App for Desk {
     }
 
     fn menus(&self) -> Vec<Menu<Msg>> {
-        if cfg!(target_os = "macos") { self.menu_bar() } else { Vec::new() }
+        self.menu_bar(cfg!(target_os = "macos"))
+    }
+
+    fn app_menu(&self) -> AppMenu<Msg> {
+        self.own_menu(cfg!(target_os = "macos"))
+    }
+
+    fn menu_bar_waits(&self) -> bool {
+        true
+    }
+
+    fn text_menu(&self, _: &Env) -> TextMenu {
+        let w = |key| self.words.t(key);
+        TextMenu {
+            cut: w("desktop.menu.cut"),
+            copy: w("desktop.menu.copy"),
+            paste: w("desktop.menu.paste"),
+            all: w("desktop.menu.selectAll"),
+        }
+    }
+
+    fn badge(&self) -> Option<String> {
+        self.life.badge()
+    }
+
+    fn tray(&self) -> Option<Tray<Msg>> {
+        self.life.tray(&self.words)
+    }
+
+    fn closing(&self) -> Option<Msg> {
+        (!self.life.ends_with_window()).then_some(Msg::Away)
+    }
+
+    fn leaving(&self) -> Option<Msg> {
+        None
     }
 
     fn start(&mut self, cx: &mut Cx<Msg>) {
@@ -940,6 +985,11 @@ impl App for Desk {
             // The other channels belong to parts the window doesn't have yet, or to a newer host.
             Msg::Notice(channel, data) if channel.starts_with("chat:") => {
                 with_chats(self, |chats, out| chats.told(&channel, data, out, cx))
+            }
+            Msg::Notice(channel, data) if channel == "app:work" => {
+                if serde_json::from_value(data).is_ok_and(|work| self.life.works(work)) {
+                    cx.quit();
+                }
             }
             Msg::Notice(channel, data) => {
                 if channel == "code:terminal"
@@ -1022,6 +1072,24 @@ impl App for Desk {
                 self.update(Msg::Chat(chats::Act::Show(true)), cx);
                 self.update(*what, cx);
             }
+            Msg::CheckUpdates => {
+                for setting in [Setting::Open(Some(Section::About)), Setting::Program(crate::about_settings::CHECK)] {
+                    self.update(Msg::Chat(chats::Act::Setting(setting)), cx);
+                }
+            }
+            Msg::Away => {
+                self.life.window(false);
+                cx.hide();
+            }
+            Msg::Come => {
+                self.life.window(true);
+                cx.show();
+            }
+            Msg::Leave => cx.quit(),
+            Msg::CloseWindow => match self.closing() {
+                Some(stays) => self.update(stays, cx),
+                None => cx.quit(),
+            },
             Msg::Troubleshoot(what) => self.out(Out::Call(Tag::Done, "app:troubleshoot", Some(json!({ "do": what })))),
             Msg::Chat(act) => {
                 let title = self.words.t("composer.attach.label");

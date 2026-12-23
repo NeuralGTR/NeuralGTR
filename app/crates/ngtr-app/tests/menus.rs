@@ -1,8 +1,9 @@
-//! The Mac's menu bar (`src/menus.rs`). Other systems show none.
-#![cfg(target_os = "macos")]
+//! The menu bar (`src/menus.rs`), and the app without its window (`src/life.rs`).
 
 use everglass::agent::Session;
-use ngtr_app::{Out, chats_sample, sample};
+use ngtr_app::{Msg, Out, chats_sample, sample};
+use ngtr_protocol::Ask;
+use serde_json::json;
 
 fn menus(s: &mut Session) -> String {
     let look = s.look();
@@ -25,7 +26,7 @@ fn an_item_does_what_its_key_does_where_the_user_is() {
         assert!(by_menu.contains("chat:command"), "{by_menu}");
         assert_eq!(by_menu, sent(&mut s, &format!("key {key}")), "{item}");
     }
-    assert!(menus(&mut s).contains("File > Close Tab (disabled)"), "tabs are Code's");
+    assert!(menus(&mut s).contains("File > Reopen Closed Tab (disabled)"), "tabs are Code's");
     s.step("choose File > Open Code").unwrap();
     s.settle();
     assert!(s.find("#to-chats").is_ok(), "{}", s.look());
@@ -50,7 +51,12 @@ fn it_shows_the_users_own_keys_and_none_while_new_ones_are_asked() {
     s.settle();
     s.click("#keys-sidebar").unwrap();
     s.settle();
-    assert!(!keys(&mut s).contains("primary+"), "{}", keys(&mut s));
+    // Those of the text and the window stay.
+    let left = keys(&mut s);
+    assert!(
+        !left.contains("primary+j") && !left.contains("primary+n") && left.contains("primary+c"),
+        "{left}"
+    );
 }
 
 #[test]
@@ -76,4 +82,48 @@ fn every_language_has_the_words() {
         let bar = menus(&mut s);
         assert!(!bar.is_empty() && !bar.contains("desktop."), "{language}: {bar}");
     }
+}
+
+#[test]
+fn the_window_goes_and_the_app_stays_while_something_runs() {
+    let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats_sample::start()));
+    let mut s = everglass::test(desk);
+    s.settle();
+    let work = |s: &mut Session, running: u32| {
+        let work = json!({ "running": running, "automations": 0, "sharing": false });
+        stage.say(Msg::Notice("app:work".to_owned(), work));
+        s.settle();
+    };
+    work(&mut s, 1);
+    // There is no tab to close in the chats, so it is the window's key.
+    for close in ["close", "choose File > Close Window", "choose File > Close Tab"] {
+        s.step(close).unwrap();
+        s.settle();
+        assert!(s.hidden() && !s.ended(), "{close}");
+        s.step("tray Open NeuralGTR").unwrap();
+        s.settle();
+        assert!(!s.hidden(), "{close}");
+    }
+    s.step("close").unwrap();
+    s.settle();
+    // As when the app is started a second time.
+    stage.say(Msg::Asked(7, Ask::ShowWindow { session: None }));
+    s.settle();
+    assert!(!s.hidden());
+    s.step("tray Quit and stop running turns").unwrap();
+    assert!(s.ended());
+}
+
+#[test]
+fn updates_are_looked_for_in_about() {
+    let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats_sample::start()));
+    let mut s = everglass::test(desk);
+    s.settle();
+    stage.take();
+    let own = if cfg!(target_os = "macos") { "App" } else { "File" };
+    s.step(&format!("choose {own} > Check for Updates…")).unwrap();
+    s.settle();
+    let out = format!("{:?}", stage.take());
+    assert!(out.contains("updates:check"), "{out}");
+    assert!(s.look().contains("0.3.0"), "{}", s.look());
 }

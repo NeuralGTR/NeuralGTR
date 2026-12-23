@@ -1173,7 +1173,8 @@ fix, until the last stage. In order:
         [desktop-core.md](../product/desktop-core.md#packages))
   - [ ] The update key and a served feed, signed and notarized packages, the Linux repositories, Homebrew, winget and the stores
   - [ ] Carrying an Electron install over with its data
-  - [ ] Menus, tray, and coming to the front on a second start
+  - [x] Menus, tray, going on without the window, and coming to the front on a second start (2026-12-23;
+        [desktop-core.md](../product/desktop-core.md#menus-and-the-tray))
 - [ ] **Parity:** a checklist of every feature, run on macOS, Windows and Linux, then a beta next to the Electron app
 - [ ] **Before the native app's first public build** (owner only): make its update key, choose the feed's address, connect the
       release workflow's signing secrets to its builds ([desktop-core.md](../product/desktop-core.md#updates))

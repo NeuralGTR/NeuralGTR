@@ -20,6 +20,7 @@ mod describe;
 mod desk;
 mod foot;
 mod knowledge_settings;
+mod life;
 pub mod link;
 mod local_api_settings;
 mod local_import;

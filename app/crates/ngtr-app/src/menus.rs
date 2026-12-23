@@ -1,8 +1,8 @@
-//! The Mac's menu bar, as `desktop/src/menu.ts` has it: the same menus, items, words and keys. An item does what its key does
-//! ([`Desk::does`]), in the chats or in Code, whichever is in front; one that has nothing to do now is grey.
+//! The menu bar, as `desktop/src/menu.ts` has it: the same menus, items, words and keys. An item does what its key does
+//! ([`Desk::does`]), in the chats or in Code, whichever is in front; one that has nothing to do now is grey. On Windows and Linux,
+//! where the Electron app shows none, it stays away until Alt is pressed.
 //!
-//! Not here yet, since Everglass has no items that the system does itself, and none of ours in the menu with the app's name:
-//! Edit, zoom, full screen, minimize, Settings and Check for Updates. Windows and Linux show no menu bar.
+//! Not here: New Window, since there is one window, and what Chromium does to a page (its zoom, pasting without style, speech).
 
 use everglass::prelude::*;
 use ngtr_chat::ChatCommand;
@@ -33,7 +33,11 @@ impl Chats {
             "sidebar" => Some(Msg::Sidebar(!sidebar)),
             "shortcuts" => settings(Section::Shortcuts),
             "settings" => settings(Section::General),
+            "about" => settings(Section::About),
+            "updates" => Some(Msg::CheckUpdates),
             "code" => Some(Msg::Chat(Act::Show(false))),
+            // Tabs are Code's, so it is the window's.
+            "closeTab" => Some(Msg::CloseWindow),
             _ => None,
         }
     }
@@ -51,56 +55,104 @@ impl Desk {
             "sidebar" => Some(Msg::Sidebar(!self.sidebar_shown())),
             "nextTab" => Some(Msg::Tab(TabsEvent::Next)),
             "previousTab" => Some(Msg::Tab(TabsEvent::Previous)),
-            "closeTab" => self.open.clone().map(|id| Msg::Tab(TabsEvent::Close(id))),
+            "closeTab" => Some(self.open.clone().map_or(Msg::CloseWindow, |id| Msg::Tab(TabsEvent::Close(id)))),
             "reopenTab" => Some(Msg::Tab(TabsEvent::Reopen)),
             // A private chat is one of the chats.
             "privateChat" => Some(Msg::InChats(Box::new(self.chats.does(action, self.sidebar_shown())?))),
-            "shortcuts" | "settings" => self.chats.does(action, self.sidebar_shown()),
+            "shortcuts" | "settings" | "about" | "updates" => self.chats.does(action, self.sidebar_shown()),
             _ => None,
         }
     }
 
-    pub(crate) fn menu_bar(&self) -> Vec<Menu<Msg>> {
+    /// An item that does this action, with the user's own keys or the ones it always has.
+    fn action(&self, label: &str, action: &str, always: Option<&str>) -> Item<Msg> {
+        let message = self.does(action);
         let known = self.chats.state.as_ref().map(|s| &s.shortcuts);
-        let listening = self.chats.setup.keys.listening();
-        let item = |label: &str, action: &str, always: Option<&str>| {
-            let message = self.does(action);
-            let own = known.and_then(|k| k.list.iter().find(|s| s.id == action)?.keys.as_deref());
-            let item = Item::new(self.words.t(label), message.clone().unwrap_or(Msg::Quiet)).enabled(message.is_some());
-            match always.or(own) {
-                // The menu gets keys before the window does, which may be waiting for new ones.
-                Some(combo) if !listening => item.keys(keys(combo)),
-                _ => item,
-            }
-        };
-        let trouble = |label: &str, what| Item::new(self.words.t(label), Msg::Troubleshoot(what));
-        let menu = |title: &str| Menu::new(self.words.t(title));
-        vec![
-            menu("desktop.menu.file")
-                .item(item("desktop.menu.newChat", "newChat", Some("mod+n")))
-                .item(item("desktop.menu.newPrivateChat", "privateChat", None))
+        let own = known.and_then(|k| k.list.iter().find(|s| s.id == action)?.keys.as_deref());
+        let item = Item::new(self.words.t(label), message.clone().unwrap_or(Msg::Quiet)).enabled(message.is_some());
+        match always.or(own) {
+            // The menu gets keys before the window does, which may be waiting for new ones.
+            Some(combo) if !self.chats.setup.keys.listening() => item.keys(keys(combo)),
+            _ => item,
+        }
+    }
+
+    /// The items in the menu with the app's name, which only a Mac has, and that menu's words.
+    pub(crate) fn own_menu(&self, mac: bool) -> AppMenu<Msg> {
+        let w = |key| self.words.t(key);
+        let items = vec![
+            self.action("desktop.menu.checkUpdates", "updates", None),
+            Item::Line,
+            self.action("desktop.menu.settings", "settings", Some("mod+,")),
+        ];
+        AppMenu {
+            items: if mac { items } else { Vec::new() },
+            about: w("desktop.menu.about"),
+            services: w("desktop.menu.services"),
+            hide: w("desktop.menu.hide"),
+            hide_others: w("desktop.menu.hideOthers"),
+            show_all: w("desktop.menu.showAll"),
+            quit: w("desktop.app.quit"),
+            ..AppMenu::default()
+        }
+    }
+
+    pub(crate) fn menu_bar(&self, mac: bool) -> Vec<Menu<Msg>> {
+        let item = |label, action, always| self.action(label, action, always);
+        let does = |what, label| Item::does(what, self.words.t(label));
+        let trouble = |label, what| Item::new(self.words.t(label), Msg::Troubleshoot(what));
+        let menu = |title| Menu::new(self.words.t(title));
+
+        let mut file = menu("desktop.menu.file")
+            .item(item("desktop.menu.newChat", "newChat", Some("mod+n")))
+            .item(item("desktop.menu.newPrivateChat", "privateChat", None))
+            .line()
+            .item(item("desktop.menu.searchChats", "searchChats", None))
+            .line()
+            .item(item("desktop.menu.openCode", "code", Some("mod+shift+c")))
+            .line()
+            .item(item("desktop.menu.closeTab", "closeTab", None))
+            .item(item("desktop.menu.reopenTab", "reopenTab", None))
+            .item(Item::new(self.words.t("desktop.menu.closeWindow"), Msg::CloseWindow).keys("primary+shift+w"));
+        let mut window = menu("desktop.menu.window")
+            .item(does(Does::Minimize, "desktop.menu.minimize"))
+            .item(does(Does::Zoom, "desktop.menu.zoom"))
+            .line()
+            .item(item("desktop.menu.nextTab", "nextTab", None))
+            .item(item("desktop.menu.previousTab", "previousTab", None));
+        let mut help = menu("desktop.menu.help")
+            .item(item("desktop.menu.shortcuts", "shortcuts", None))
+            .line()
+            .more(
+                menu("desktop.menu.troubleshooting")
+                    .item(trouble("desktop.troubleshooting.showLogs", "logs"))
+                    .item(trouble("desktop.troubleshooting.saveBugReport", "report"))
+                    .line()
+                    .item(trouble("desktop.troubleshooting.profileMenu", "profile"))
+                    .item(trouble("desktop.troubleshooting.heapMenu", "heap")),
+            );
+        if mac {
+            window = window.line().item(does(Does::AllToFront, "desktop.menu.allToFront"));
+        } else {
+            file = file
                 .line()
-                .item(item("desktop.menu.searchChats", "searchChats", None))
-                .line()
-                .item(item("desktop.menu.openCode", "code", Some("mod+shift+c")))
-                .line()
-                .item(item("desktop.menu.closeTab", "closeTab", None))
-                .item(item("desktop.menu.reopenTab", "reopenTab", None)),
-            menu("desktop.menu.view").item(item("desktop.menu.toggleSidebar", "sidebar", None)),
-            menu("desktop.menu.window")
-                .item(item("desktop.menu.nextTab", "nextTab", None))
-                .item(item("desktop.menu.previousTab", "previousTab", None)),
-            menu("desktop.menu.help")
-                .item(item("desktop.menu.shortcuts", "shortcuts", None))
-                .line()
-                .more(
-                    menu("desktop.menu.troubleshooting")
-                        .item(trouble("desktop.troubleshooting.showLogs", "logs"))
-                        .item(trouble("desktop.troubleshooting.saveBugReport", "report"))
-                        .line()
-                        .item(trouble("desktop.troubleshooting.profileMenu", "profile"))
-                        .item(trouble("desktop.troubleshooting.heapMenu", "heap")),
-                ),
-        ]
+                .item(item("desktop.menu.settings", "settings", Some("mod+,")))
+                .item(item("desktop.menu.checkUpdates", "updates", None))
+                .item(does(Does::Quit, "desktop.app.quit"));
+            help = help.line().item(item("desktop.menu.about", "about", None));
+        }
+        let edit = menu("desktop.menu.edit")
+            .item(does(Does::Undo, "desktop.menu.undo"))
+            .item(does(Does::Redo, "desktop.menu.redo"))
+            .line()
+            .item(does(Does::Cut, "desktop.menu.cut"))
+            .item(does(Does::Copy, "desktop.menu.copy"))
+            .item(does(Does::Paste, "desktop.menu.paste"))
+            .item(does(Does::SelectAll, "desktop.menu.selectAll"));
+        let view = menu("desktop.menu.view")
+            .item(item("desktop.menu.toggleSidebar", "sidebar", None))
+            .line()
+            .item(does(Does::FullScreen, "desktop.menu.fullScreen"));
+        vec![file, edit, view, window, help]
     }
 }
