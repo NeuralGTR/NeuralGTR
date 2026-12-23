@@ -48,7 +48,7 @@ fn it_shows_the_users_own_keys_and_none_while_new_ones_are_asked() {
     // Control is the primary key itself, but on a Mac.
     let next = if cfg!(target_os = "macos") { "\"ctrl+tab" } else { "\"primary+tab" };
     assert!(bar.contains("primary+j") && bar.contains(next), "{bar}");
-    assert!(!bar.contains("primary+shift+t") && !bar.contains("mod+"), "{bar}");
+    assert!(!bar.contains("\"primary+shift+t\"") && !bar.contains("mod+"), "{bar}");
     s.step("choose Help > Keyboard Shortcuts").unwrap();
     s.settle();
     s.click("#keys-sidebar").unwrap();
