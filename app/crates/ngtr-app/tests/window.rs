@@ -2358,3 +2358,70 @@ fn a_session_is_saved_as_a_file_and_one_from_a_file_opens() {
     s.settle();
     assert!(s.look().contains("The session in this file is damaged."));
 }
+
+#[test]
+fn a_projects_permission_rules_are_added_refused_and_removed_in_the_overview() {
+    let (mut s, stage) = sample();
+    s.wait(0.5);
+    let sent = |stage: &Stage| {
+        let sent = stage.take();
+        let [Out::Call(Tag::Rule(project), "app:rules", Some(arg))] = &sent[..] else {
+            panic!("{sent:?}")
+        };
+        assert_eq!(project, "p1");
+        arg.clone()
+    };
+    let answer = |stage: &Stage, project: &str, answer| stage.say(Msg::Reply(Tag::Rule(project.into()), answer));
+    let push = json!({ "rule": "deny command(git push *)", "effect": "deny", "target": "command(git push *)" });
+    let remove = json!({ "rule": "deny command(rm *)", "effect": "deny", "target": "command(rm *)" });
+    stage.take();
+
+    s.click("#rule-effect").unwrap();
+    s.click("list-box-option \"Deny\"").unwrap();
+    s.fill("#rule-to-add", "rm; ls").unwrap();
+    s.click("#add-rule").unwrap();
+    assert_eq!(
+        sent(&stage),
+        json!({ "project": "p1", "add": { "effect": "deny", "target": "rm; ls" } })
+    );
+    answer(&stage, "p1", Err("A rule is a command.".into()));
+    s.settle();
+    assert!(s.look().contains("A rule is a command."), "{}", s.look());
+    assert_eq!(
+        s.find("#rule-to-add").unwrap().value.as_deref(),
+        Some("rm; ls"),
+        "kept, to be put right"
+    );
+
+    s.fill("#rule-to-add", "rm *").unwrap();
+    s.settle();
+    assert!(!s.look().contains("A rule is a command."));
+    s.key("enter").unwrap();
+    assert_eq!(sent(&stage)["add"]["target"], "rm *");
+    let npm = json!({ "rule": "allow command(npm test)", "effect": "allow", "target": "command(npm test)" });
+    answer(&stage, "p1", Ok(json!([npm, push, remove])));
+    s.settle();
+    assert!(s.find("button \"Remove deny command(rm *)\"").is_ok(), "{}", s.look());
+    assert_eq!(s.find("#rule-to-add").unwrap().value.unwrap_or_default(), "");
+
+    // Taking one out leaves what is being typed, and an answer about another project changes nothing.
+    s.fill("#rule-to-add", "npm run").unwrap();
+    s.click("button \"Remove allow command(npm test)\"").unwrap();
+    assert_eq!(sent(&stage), json!({ "project": "p1", "remove": "allow command(npm test)" }));
+    answer(&stage, "p2", Ok(json!([])));
+    answer(&stage, "p1", Ok(json!([push, remove])));
+    s.settle();
+    assert!(s.find("button \"Remove allow command(npm test)\"").is_err());
+    assert!(s.find("button \"Remove deny command(rm *)\"").is_ok(), "{}", s.look());
+    assert_eq!(s.find("#rule-to-add").unwrap().value.as_deref(), Some("npm run"));
+
+    // "Always allow" in the conversation adds one: the list is read again.
+    stage.take();
+    stage.say(Msg::Notice("agent:rules".into(), json!({ "projectId": "p1", "rules": [] })));
+    s.settle();
+    let asked = stage.take();
+    assert!(
+        matches!(&asked[..], [Out::Call(Tag::Fact(Fact::Rules, _), "app:rules", _)]),
+        "{asked:?}"
+    );
+}

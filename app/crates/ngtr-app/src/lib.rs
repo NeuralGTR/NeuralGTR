@@ -45,6 +45,7 @@ mod project_dialog;
 mod projects;
 mod projects_view;
 mod rows;
+mod rules;
 pub mod sample;
 mod schedules;
 mod share;

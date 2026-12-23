@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use everglass::prelude::*;
+use ngtr_chat::CodeRule;
 use ngtr_protocol::{Item as Said, SessionSettings, ToolStatus};
 use ngtr_session::{Stats, activity, display_path, stats};
 use serde::Deserialize;
@@ -12,6 +13,7 @@ use serde_json::{Value, json};
 use crate::desk::{Desk, Msg, Out, Panel, Tag};
 use crate::foot::MODES;
 use crate::rows::rewind_menu;
+use crate::rules::{self, Change, Draft};
 use crate::sidebar::Do;
 use crate::style::{self, Pic, hover, pic};
 use crate::talk::{call_named, doing};
@@ -29,6 +31,7 @@ pub enum Fact {
     Hooks,
     Servers,
     Background,
+    Rules,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -46,6 +49,8 @@ pub enum About {
     Restart,
     /// Goes to the message a checkpoint was saved for.
     Jump(String),
+    /// The project's permission rules.
+    Rule(Change),
     /// Saves the session as a file; with `true` without secrets, file contents and paths, fit to share.
     Save(bool),
 }
@@ -86,6 +91,8 @@ pub(crate) struct Facts {
     hooks: Option<Extras>,
     servers: Option<Extras>,
     background: Vec<Command>,
+    rules: Vec<CodeRule>,
+    rule: Draft,
     /// A look at the commands in the background is on its way.
     looking: bool,
     /// What the commands in the background were last asked for.
@@ -132,7 +139,7 @@ impl Desk {
                 typed: self.facts.typed,
                 ..Facts::default()
             };
-            for fact in [Fact::Instructions, Fact::Git, Fact::Hooks, Fact::Servers] {
+            for fact in [Fact::Instructions, Fact::Git, Fact::Hooks, Fact::Servers, Fact::Rules] {
                 self.ask_fact(fact);
             }
         }
@@ -156,6 +163,7 @@ impl Desk {
             Fact::Hooks => ("code:hooks", json!({ "project": project })),
             Fact::Servers => ("code:mcp-servers", json!({ "project": project })),
             Fact::Background => ("code:background-list", json!({ "project": project })),
+            Fact::Rules => ("app:rules", json!({ "project": project })),
         };
         self.out(Out::Call(Tag::Fact(fact, project.clone()), channel, Some(arg)));
     }
@@ -171,6 +179,7 @@ impl Desk {
             Fact::Git => f.git = value["output"].as_str().map(|s| !s.contains("not a git repository")),
             Fact::Hooks => f.hooks = serde_json::from_value(value).ok(),
             Fact::Servers => f.servers = serde_json::from_value(value).ok(),
+            Fact::Rules => f.rules = serde_json::from_value(value).unwrap_or_default(),
             Fact::Background => {
                 f.background = serde_json::from_value(value).unwrap_or_default();
                 if !f.background.is_empty() && !std::mem::replace(&mut f.looking, true) {
@@ -229,6 +238,17 @@ impl Desk {
                 self.out(Out::Call(Tag::Forgot(fact), channel, Some(json!({ "project": project }))));
             }
             About::Restart => self.out(Out::Call(Tag::Done, "code:mcp-restart", Some(json!({ "project": project })))),
+            About::Rule(what) => {
+                let mut arg = json!({ "project": project });
+                if let Change::Remove(rule) = what {
+                    arg["remove"] = json!(rule);
+                } else if let Some((effect, target)) = self.facts.rule.change(what) {
+                    arg["add"] = json!({ "effect": effect, "target": target });
+                } else {
+                    return;
+                }
+                self.out(Out::Call(Tag::Rule(project), "app:rules", Some(arg)));
+            }
             About::Save(strip) => {
                 let arg = json!({ "id": id, "strip": strip });
                 self.out(Out::Call(Tag::Done, "app:session-save", Some(arg)));
@@ -260,6 +280,7 @@ impl Desk {
             Some(self.figures(t)),
             self.tasks_section(t),
             Some(self.checkpoints(t)),
+            Some(self.project_rules(t)),
             Some(self.last(t, &session.id)),
         ];
         let inside = col().align(Align::Stretch).children(sections.into_iter().flatten());
@@ -731,6 +752,39 @@ impl Desk {
             col().align(Align::Stretch).role(Role::List).children(rows)
         };
         section(t, self.say("checkpoints"), [list])
+    }
+
+    /// The project's rules after a change, or why there was none.
+    pub(crate) fn rules_changed(&mut self, project: &str, answer: Result<Value, String>) {
+        if self.facts.project != project {
+            return;
+        }
+        match answer {
+            Ok(rules) => {
+                let rules: Vec<CodeRule> = serde_json::from_value(rules).unwrap_or_default();
+                // Taking one out leaves what is being typed.
+                if rules.len() >= self.facts.rules.len() {
+                    self.facts.rule.added();
+                }
+                self.facts.rules = rules;
+            }
+            Err(why) => self.facts.rule.refused(why),
+        }
+    }
+
+    /// The agent wrote a rule down, after an "always allow".
+    pub(crate) fn rules_told(&self) {
+        if !self.facts.project.is_empty() {
+            self.ask_fact(Fact::Rules);
+        }
+    }
+
+    fn project_rules(&self, t: &Theme) -> El<Msg> {
+        let about = small(self.say("theLastRuleThat")).color(t.muted);
+        let empty = self.say("noneYetAlwaysAllow");
+        let go = |what| Msg::About(About::Rule(what));
+        let list = rules::editor(t, &self.words, &self.facts.rules, &self.facts.rule, empty, go);
+        section(t, self.say("permissionRules"), [about, list])
     }
 
     fn last(&self, t: &Theme, id: &Arc<str>) -> El<Msg> {

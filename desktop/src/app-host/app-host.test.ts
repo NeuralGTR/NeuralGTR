@@ -247,6 +247,33 @@ describe("calls", () => {
     }
   });
 
+  it("adds and removes a project's permission rules, and gives a worktree its project's", async () => {
+    const { id: project } = (await call("code:new-scratch")).value as { id: string };
+    const list = path.join(data, "code-projects.json");
+    const before = readFileSync(list, "utf8");
+    const rule = (effect: string, target: string, rule = `${effect} ${target}`) => ({ rule, effect, target });
+    try {
+      expect(await call("app:rules", { project })).toMatchObject({ ok: true, value: [] });
+      await call("app:rules", { project, add: { effect: "allow", target: "npm test" } });
+      expect((await call("app:rules", { project, add: { effect: "deny", target: "git push *" } })).value).toEqual([rule("allow", "command(npm test)"), rule("deny", "command(git push *)")]);
+      // One that is there moves to the end, where it decides.
+      expect((await call("app:rules", { project, add: { effect: "allow", target: "npm test" } })).value).toEqual([rule("deny", "command(git push *)"), rule("allow", "command(npm test)")]);
+      for (const add of [{ effect: "allow", target: "*" }, { effect: "allow", target: "ls; rm x" }, { effect: "maybe", target: "ls" }, { effect: "deny" }, null])
+        expect(await call("app:rules", { project, add }), JSON.stringify(add)).toMatchObject({ ok: false });
+      const saved = JSON.parse(before) as object[];
+      writeFileSync(list, JSON.stringify([...saved, { ...saved.at(-1), id: "wt1", worktreeOf: project }]));
+      await call("app:rules", { project: "wt1", add: { effect: "deny", target: "rm *" } });
+      expect(settings.get().rules).toEqual({ ...settings.get().rules, [project]: ["deny command(git push *)", "allow command(npm test)", "deny command(rm *)"] });
+      expect(settings.get().rules).not.toHaveProperty("wt1");
+      expect((await call("app:rules", { project, remove: "deny command(rm *)" })).value).toHaveLength(2);
+      expect(await call("app:rules", { project: "nobody's" })).toMatchObject({ ok: false });
+    } finally {
+      writeFileSync(list, before);
+      await call("code:set-settings", { rules: { [project]: [] } });
+      await call("code:remove-project", { project });
+    }
+  });
+
   it("asks before it makes a bug report, and knows no other troubleshooting than the menu's", async () => {
     expect(await call("app:troubleshoot", { do: "report" })).toMatchObject({ ok: true });
     await vi.waitFor(() => expect(lines).toContainEqual(expect.objectContaining({ what: "dialog.message", arg: expect.objectContaining({ message: "Save a bug report" }) as unknown })));

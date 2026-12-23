@@ -512,6 +512,10 @@ its colours, Markdown, pictures and a PDF's first 20 pages, read again as the se
 `code:preview-file` as the web app's window (`app:preview`, `desktop/src/app-host/preview.ts`). Pictures and pages are drawn away from
 the window's thread, and a damaged file says that it can't be read. The panel is wider while a file is in it, as in the web app. Nothing in a file runs, and nothing outside it is loaded.
 
+The overview has the project's [permission rules](code.md#permission-rules), with the editor Settings → Code has for the user's own
+(`rules.rs`). The host alone knows what a rule is and keeps them (`app:rules`, `desktop/src/app-host/rules.ts`); a worktree has its
+project's. They are read again when **Always allow** adds one.
+
 A session is saved as a file from the foot of the overview, whole or fit to share, and a project's menu makes a new session from one. The
 host reads and cleans the session by the web app's own code and shows the system's dialogs (`app:session-save` and `app:session-open`,
 `desktop/src/app-host/session-files.ts`; [what a file holds](code.md#exporting-and-importing-a-session)).
@@ -522,7 +526,7 @@ one through the chats' `skill.draft`. One that is turned off is neither in the `
 
 Different from the web app: no **Browser** tab and comments on lines yet; Word, Excel, PowerPoint, SVG and AVIF
 files have no preview, pictures in a Markdown file show as their description, and a locked PDF only says that it can't be read; a diff
-stops after 2,000 lines; in the overview no permission rules, plugins, share links or signing in to a server; times older than a day
+stops after 2,000 lines; in the overview no plugins, share links or signing in to a server; times older than a day
 are said in days, not as a date; and the panel can't be made wider.
 
 ### The terminal

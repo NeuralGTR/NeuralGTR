@@ -104,6 +104,8 @@ pub enum Tag {
     Pane(PaneAsk, String),
     /// The project's hooks or servers are asked about again before they run.
     Forgot(Fact),
+    /// A permission rule of this project was added or taken out.
+    Rule(String),
     /// What `@` can name in this project.
     Mentionable(Half, String),
     /// This session was taken back to before a message; the answer has its words.
@@ -706,7 +708,7 @@ impl Desk {
             // Goes to the chats before it comes here.
             Tag::Chat(_) | Tag::Pane(..) => {}
             // False when it had just ended, which the session shows.
-            Tag::SubagentStopped(_) | Tag::Branch(..) | Tag::Automation(_) | Tag::AutomationWords(_) | Tag::Skill(..) => {}
+            Tag::SubagentStopped(_) | Tag::Branch(..) | Tag::Rule(_) | Tag::Automation(_) | Tag::AutomationWords(_) | Tag::Skill(..) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Commands(project) => self.have_commands(project, value),
             Tag::Slash(id, typed) => self.command_answered(&id, typed, Ok(value), cx),
@@ -1001,6 +1003,7 @@ impl App for Desk {
             Msg::Notice(channel, data) if channel.starts_with("chat:") || channel.starts_with("phone:") => {
                 with_chats(self, |chats, out| chats.told(&channel, data, out, cx))
             }
+            Msg::Notice(channel, _) if channel == "agent:rules" => self.rules_told(),
             Msg::Notice(channel, data) if channel == "app:work" => {
                 if serde_json::from_value(data).is_ok_and(|work| self.life.works(work)) {
                     cx.quit();
@@ -1023,6 +1026,7 @@ impl App for Desk {
             Msg::Reply(Tag::Automation(sent), answer) => self.automation_answered(sent, answer, cx),
             Msg::Reply(Tag::Skill(ask, project), answer) => self.skill_answered(ask, &project, answer, cx),
             Msg::Reply(Tag::AutomationWords(ask), Ok(words)) => self.automation_words(ask, words),
+            Msg::Reply(Tag::Rule(project), answer) => self.rules_changed(&project, answer),
             Msg::Reply(Tag::Branch(id, act), answer) => self.branch_answered(id, act, answer, cx),
             Msg::Reply(tag, Ok(value)) => self.replied(tag, value, cx),
             Msg::Reply(Tag::SubagentStopped(id), Err(_)) => self.bars.not_stopped(id),

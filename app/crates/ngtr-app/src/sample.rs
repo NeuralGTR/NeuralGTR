@@ -147,6 +147,10 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                         Fact::Hooks => json!({ "user": [], "userError": null, "project": null }),
                         Fact::Servers => json!({ "user": [], "userError": null, "project": null }),
                         Fact::Background => json!([]),
+                        Fact::Rules => json!([
+                            { "rule": "allow command(npm test)", "effect": "allow", "target": "command(npm test)" },
+                            { "rule": "deny command(git push *)", "effect": "deny", "target": "command(git push *)" }
+                        ]),
                     };
                     Some((Tag::Fact(*fact, p.clone()), known))
                 }

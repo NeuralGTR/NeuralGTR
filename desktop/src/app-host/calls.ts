@@ -13,6 +13,7 @@ import { readFiles, withDescribers } from "./attachments.js";
 import { BrowserWindow, invoke } from "./electron.js";
 import { previewFile } from "./preview.js";
 import { screenAction } from "./screen-system.js";
+import { rulesIn } from "./rules.js";
 import { openSessionFile, saveSession } from "./session-files.js";
 import type { codeSettingsIn } from "./settings.js";
 import { skillOf, skillsOf } from "./skills.js";
@@ -57,6 +58,8 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     /** A session as a file, whole or fit to share, and a new session from one. */
     "app:session-save": saveSession,
     "app:session-open": openSessionFile,
+    /** A project's permission rules, and adding or removing one. */
+    "app:rules": rulesIn(settings),
     /** Every skill of a project, also those turned off, and one with its instructions. */
     "app:skills": skillsOf,
     "app:skill": skillOf,

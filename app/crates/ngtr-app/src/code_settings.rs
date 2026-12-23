@@ -3,7 +3,7 @@
 //! `code_lists_settings.rs`. The host checks and keeps what is set, and alone knows what a rule is.
 
 use everglass::prelude::*;
-use ngtr_chat::{ChatCommand, CodeSettings, Effect, Extra};
+use ngtr_chat::{ChatCommand, CodeSettings, Extra};
 use serde_json::{Value, json};
 
 use crate::chats::{Act, Asked};
@@ -14,7 +14,8 @@ use crate::code_lists_settings::{Listed, Lists};
 use crate::desk::{Msg, Out};
 use crate::local_api_settings::copy;
 use crate::local_models_view::{small, title};
-use crate::style::{self, Pic, hover};
+use crate::rules::{self, Change, Draft};
+use crate::style::{Pic, hover};
 use crate::view::round;
 
 /// The permission modes and what `code.modes` calls them.
@@ -31,10 +32,7 @@ pub enum Coding {
     Type(Blank, String),
     /// Done typing.
     Keep,
-    Effect(Effect),
-    Rule(String),
-    AddRule,
-    Unrule(String),
+    Rule(Change),
     Reset,
     Editor(usize),
     List(Listed),
@@ -75,9 +73,7 @@ pub(crate) struct Codings {
     typing: Option<(Blank, String)>,
     /// Typed and sent, and not yet said back by the host.
     sent: Vec<(Blank, String)>,
-    effect: Effect,
-    rule: String,
-    rule_error: Option<String>,
+    rule: Draft,
     editor: usize,
     pub lists: Lists,
 }
@@ -175,15 +171,12 @@ impl Codings {
             Coding::Type(Blank::Direct, text) => self.typing = Some((Blank::Direct, text)),
             Coding::Type(blank, text) => self.typing = Some((blank, digits(&text, blank))),
             Coding::Keep => {}
-            Coding::Effect(effect) => self.effect = effect,
-            Coding::Rule(text) => (self.rule, self.rule_error) = (text, None),
-            Coding::AddRule => {
-                if !self.rule.trim().is_empty() {
-                    let (effect, target) = (self.effect, self.rule.clone());
+            Coding::Rule(Change::Remove(rule)) => tell(CodingAsk::Set, ChatCommand::CodeRuleRemove { rule }, out),
+            Coding::Rule(what) => {
+                if let Some((effect, target)) = self.rule.change(what) {
                     tell(CodingAsk::Rule, ChatCommand::CodeRule { effect, target }, out);
                 }
             }
-            Coding::Unrule(rule) => tell(CodingAsk::Set, ChatCommand::CodeRuleRemove { rule }, out),
             Coding::Reset => {
                 self.typing = None;
                 tell(CodingAsk::Set, ChatCommand::CodeReset, out);
@@ -200,8 +193,8 @@ impl Codings {
                 self.sent.clear();
                 return reply.err();
             }
-            (CodingAsk::Rule, Ok(_)) => self.rule.clear(),
-            (CodingAsk::Rule, Err(error)) => self.rule_error = Some(error),
+            (CodingAsk::Rule, Ok(_)) => self.rule.added(),
+            (CodingAsk::Rule, Err(error)) => self.rule.refused(error),
             (asked, reply) => self.lists.replied(asked, reply),
         }
         None
@@ -388,64 +381,12 @@ impl Page<'_> {
         vec![self.group(None, false, rows), self.other_editors()]
     }
 
-    /// The user's rules for every project, the last that matches deciding, and a field to add one (`RulesEditor`).
+    /// The user's rules for every project.
     fn own_rules(&self) -> El<Msg> {
-        let (t, codings) = (self.t, self.codings());
-        let word = |key: &str| self.word(&format!("code.rulesEditor.{key}"));
-        let rules = &self.s.code.rules;
-        let line = |r: &ngtr_chat::CodeRule| {
-            let (words, ink) = match r.effect {
-                Effect::Deny => (word("deny"), t.danger),
-                Effect::Allow => (word("allow"), t.muted),
-            };
-            let effect = text(words).font_size(12.0).line_height(16.0 / 12.0).weight(500.0).color(ink);
-            let target = text(r.target.clone()).mono().font_size(13.0).line_height(20.0 / 13.0).truncate();
-            let name = self.w.say("code.rulesEditor.remove", &[("r", (&r.rule).into())]);
-            let remove = round(t, Pic::Close, 13.0, name, go(Coding::Unrule(r.rule.clone())))
-                .key(format!("unrule-{}", r.rule))
-                .size(32.0, 32.0);
-            row()
-                .min_h(32.0)
-                .gap(8.0)
-                .child(row().fixed().min_w(48.0).child(effect))
-                .child(row().grow().child(target))
-                .child(remove)
-        };
-        let list = if rules.is_empty() {
-            say(self.code_word("noneAddOneE")).color(t.muted)
-        } else {
-            col().align(Align::Stretch).gap(4.0).children(rules.iter().map(line))
-        };
-        let effects = [Effect::Allow, Effect::Deny].map(|e| {
-            let key = if e == Effect::Deny { "deny" } else { "allow" };
-            (word(key), go(Coding::Effect(e)))
-        });
-        let effect = self
-            .select(word("allowOrDeny"), effects.into(), usize::from(codings.effect == Effect::Deny))
-            .key("rule-effect")
-            .px(8.0)
-            .min_h(36.0)
-            .fixed();
-        let field = self
-            .blank(&codings.rule, word("ruleToAdd"), word("npmTestGitPush"))
-            .key("rule-to-add")
-            .mono()
-            .font_size(13.0)
-            .px(12.0)
-            .py(8.0)
-            .when(codings.rule_error.is_some(), |f| f.border(1.0, t.danger))
-            .on_input(|s| go(Coding::Rule(s)))
-            .on_submit(go(Coding::AddRule));
-        let add = style::plain_button(t, word("add"), go(Coding::AddRule))
-            .key("add-rule")
-            .min_h(36.0)
-            .px(12.0)
-            .fixed();
-        let add = style::off(add, codings.rule.trim().is_empty(), 0.4);
-        let form = row().gap(8.0).child(effect).child(field.grow()).child(add);
-        let error = codings.rule_error.clone().map(|e| small(t, e).color(t.danger).role(Role::Alert));
-        let form = col().align(Align::Stretch).gap(4.0).child(form).maybe(error);
-        col().align(Align::Stretch).gap(6.0).child(list).child(form)
+        let empty = self.code_word("noneAddOneE");
+        rules::editor(self.t, self.w, &self.s.code.rules, &self.codings().rule, empty, |what| {
+            go(Coding::Rule(what))
+        })
     }
 
     /// NeuralGTR Code inside another editor, with what to copy.
