@@ -163,13 +163,16 @@
     "passkeyRemoved": "Removed “{name}”. Delete it from your device or password manager too.",
     "passkeyAdded": "Added “{name}”. Next time, choose “Sign in with a passkey”.",
     "signedOutDevices": "Signed out {count, plural, one {# device} other {# devices}}.",
-    "confirmSignOutEverywhere": "Sign out every device, this one too?"
+    "confirmSignOutEverywhere": "Sign out every device, this one too?",
+    "nameSaved": "Saved."
   },
   "allowanceMeters": {
     "used": "{pct, number}% used",
     "used2": "{label}: {pct, number}% used",
     "fullFreesUp": "Full. Frees up {untilText}.",
-    "freesUpAsOlder": "Frees up as older use passes out of the window."
+    "freesUpAsOlder": "Frees up as older use passes out of the window.",
+    "fiveHours": "Any 5 hours",
+    "sevenDays": "Any 7 days"
   },
   "authPage": {
     "accountsAreOff": "Accounts are off",

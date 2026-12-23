@@ -104,7 +104,16 @@
     "describe": "请描述要生成的内容。",
     "promptLength": "描述为空或超过 {max, number} 个字符。",
     "stopped": "已停止。",
-    "videoTooLarge": "视频大于服务器可转发的大小。"
+    "videoTooLarge": "视频大于服务器可转发的大小。",
+    "unreachable": "无法连接提供商：{error}",
+    "policy": "未运行：你所在组织的策略关闭了 {tool}。",
+    "noProvider": "{kind, select, image {你的提供商都不能生成图片。请在设置 → 模型中添加 OpenAI、xAI 或 Google Gemini 密钥。} other {你的提供商都不能生成视频。请在设置 → 模型中添加 xAI 或 Google Gemini 密钥。}}",
+    "requestFailed": "{provider}：请求失败（{status}）",
+    "noPicture": "{provider} 没有返回图片（可能拒绝了此描述）。",
+    "pictureTooLarge": "{provider} 返回的图片超过了服务器可转发的大小。",
+    "notStarted": "{provider} 没有开始生成视频。",
+    "noVideo": "{provider} 已结束但没有视频（可能拒绝了此描述）。",
+    "videoFailed": "{provider}：视频{why, select, expired {已过期} other {生成失败}}。"
   },
   "models": {
     "noVideo": "此模型无法观看视频。请在模型选择器中选择标有“视频”的模型。",
@@ -134,7 +143,8 @@
     "pasteKey": "请粘贴你的 {provider} API 密钥。",
     "redirect": "提供商返回了重定向，而重定向不会被跟随。请检查其地址。",
     "serviceUnreachable": "从这里无法访问该服务。",
-    "tooMany": "你最多可以连接 {max, number} 个提供商。"
+    "tooMany": "你最多可以连接 {max, number} 个提供商。",
+    "unreachable": "无法连接 {provider}：{error}"
   },
   "relay": {
     "dailyLimit": "此配对已超过今天的限额。明天会恢复。",

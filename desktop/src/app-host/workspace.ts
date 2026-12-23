@@ -9,6 +9,7 @@ import { chmodSync, closeSync, openSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 
 import type { CodePart, FromWorkspace, ToWorkspace, WorkspaceData } from "@/lib/workspace/worker";
+import { translator } from "@/lib/i18n/core";
 
 export interface WorkspaceHost {
   /** The worker's bundle. */
@@ -85,11 +86,11 @@ export function openWorkspace(o: WorkspaceHost) {
       for (const [id, w] of waiting) {
         if (w.what === "state" || mine.status === "starting") continue;
         waiting.delete(id);
-        w.reject(new Error("The chats started again before this was answered. Look whether it was done."));
+        w.reject(new Error(translator("desktop")("host.chatsRestarted")));
       }
       quits = again ? 0 : Date.now() - mine.since < TOO_SOON_MS ? quits + 1 : 1;
       if (quits < 3) return start(false);
-      const why = "Chats and settings couldn't start. Restart NeuralGTR; its log says what happened.";
+      const why = translator("desktop")("host.chatsFailed");
       now = { status: "stopped", why };
       for (const w of waiting.values()) w.reject(new Error(why));
       waiting.clear();

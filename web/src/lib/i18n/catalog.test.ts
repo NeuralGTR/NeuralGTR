@@ -84,7 +84,8 @@ function usedKeys() {
           : ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression) && KEY_METHODS.has(callee.name.text)
             ? callee.expression.text
             : undefined;
-        const ns = name === undefined ? undefined : lookup(name);
+        // `translator("chat")("media.stopped")` too, where the words are needed once.
+        const ns = name === undefined ? (ts.isCallExpression(callee) ? factoryNamespace(callee) : undefined) : lookup(name);
         if (ns !== undefined) {
           const arg = node.arguments[0];
           if (arg && ts.isStringLiteralLike(arg)) used.set(ns ? `${ns}.${arg.text}` : arg.text, where(arg));

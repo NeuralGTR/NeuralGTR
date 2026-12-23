@@ -12,6 +12,7 @@ export async function register() {
       console.error(`Network settings not applied: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
+  await (await import("./lib/i18n/request-errors")).followRequests();
   // Scheduled chats run on this server (lib/server/schedules/runner.ts), on a minute ticker in its process.
   (await import("./lib/server/schedules/runner")).ensureTicker();
 }

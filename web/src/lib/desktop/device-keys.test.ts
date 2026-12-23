@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { encodeDeviceConnections, externalModelId, normalizeConnection } from "@/lib/models/providers";
+import { encodeDeviceConnections, normalizeConnection } from "@/lib/models/providers";
 
 import { transition, type DeviceKeysState } from "./device-keys";
 

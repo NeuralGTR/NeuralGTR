@@ -7,10 +7,12 @@ import type { PageOptions } from "./page";
 /** A model on this computer can think for longer than undici waits by itself; Stop ends a request instead. */
 const patient = new Agent({ headersTimeout: 0, bodyTimeout: 0 });
 
-export function throughDoor(door: { origin: string; key: string }): PageOptions["request"] {
+/** `locale`: the language the window is in, for what the server says when something is wrong. */
+export function throughDoor(door: { origin: string; key: string }, locale: string): PageOptions["request"] {
   return async (path, init) => {
     const headers = new Headers(init.headers);
     headers.set("x-neuralgtr-app", door.key);
+    headers.set("accept-language", locale);
     let body = init.body ?? undefined;
     if (body !== undefined && typeof body !== "string") {
       // Forms and files as the bytes they are sent as.

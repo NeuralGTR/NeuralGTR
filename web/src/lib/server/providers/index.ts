@@ -55,7 +55,7 @@ export async function providerChat(conn: ResolvedConnection, model: string, body
   } catch (e) {
     if (e instanceof EndpointError) return Response.json({ error: `${conn.label}: ${e.message}` }, { status: 400 });
     if (signal.aborted) throw e;
-    return Response.json({ error: `${conn.label} is unreachable: ${e instanceof Error ? e.message : String(e)}` }, { status: 502 });
+    return Response.json({ error: errorText("providers.unreachable", { provider: conn.label, error: e instanceof Error ? e.message : String(e) }) }, { status: 502 });
   }
 }
 

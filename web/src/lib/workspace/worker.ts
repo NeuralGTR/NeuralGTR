@@ -76,7 +76,7 @@ async function run(): Promise<void> {
     languages: o.languages,
     // After what asked for it has finished, as a browser leaves a page.
     reload: () => void setTimeout(end, 0, true),
-    request: throughDoor(o.door),
+    request: throughDoor(o.door, o.locale),
     bridge: {
       platform: o.platform,
       window: "main",

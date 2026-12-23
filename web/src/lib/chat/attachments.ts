@@ -37,7 +37,7 @@ async function officeFileText(file: File): Promise<string> {
   try {
     return officeText(file.name, new Uint8Array(await file.arrayBuffer()));
   } catch {
-    throw new Error(`${file.name} could not be read. Save it again from Word or Excel (.docx or .xlsx) and attach that.`);
+    throw new Error(translator("chat")("attachmentChip.unreadableOffice", { name: file.name }));
   }
 }
 
@@ -94,7 +94,7 @@ function videoDuration(file: File): Promise<number> {
       fn();
     };
     video.onloadedmetadata = () => done(() => resolve(video.duration));
-    video.onerror = () => done(() => reject(new Error(`${file.name}: this browser can't open that video. Try an MP4 or WebM file.`)));
+    video.onerror = () => done(() => reject(new Error(translator("chat")("attachmentChip.videoUnplayable", { name: file.name }))));
     video.src = url;
   });
 }
@@ -103,7 +103,7 @@ function dataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(new Error(`${file.name} could not be read.`));
+    reader.onerror = () => reject(new Error(translator("chat")("attachmentChip.unreadable", { name: file.name })));
     reader.readAsDataURL(file);
   });
 }
@@ -134,7 +134,7 @@ export function zipEntryWanted(path: string, opts: { images?: boolean } = {}): b
  * MAX_FILE_BYTES and anything that isn't text, code, PDF (or an image when `images`).
  */
 export async function zipFiles(file: File, opts: { images?: boolean } = {}): Promise<File[]> {
-  if (file.size > MAX_ZIP_BYTES) throw new Error(`${file.name} is larger than ${MAX_ZIP_BYTES / 1024 / 1024} MB.`);
+  if (file.size > MAX_ZIP_BYTES) throw new Error(translator("chat")("attachmentChip.tooLarge", { name: file.name, max: MAX_ZIP_BYTES / 1024 / 1024 }));
   const { unzip } = await import("fflate");
   const data = new Uint8Array(await file.arrayBuffer());
   let kept = 0;
@@ -148,7 +148,7 @@ export async function zipFiles(file: File, opts: { images?: boolean } = {}): Pro
           return true;
         },
       },
-      (err, out) => (err ? fail(new Error(`${file.name} could not be opened as a zip archive.`)) : ok(out)),
+      (err, out) => (err ? fail(new Error(translator("chat")("attachmentChip.badZip", { name: file.name }))) : ok(out)),
     ),
   );
   return Object.entries(entries).map(([path, bytes]) => {
@@ -273,17 +273,17 @@ async function readFile(
 ): Promise<{ attachments: Attachment[]; notice?: string }> {
   const reading = opts.reading ?? inPage;
   if (file.type.startsWith("video/")) return { attachments: [await readVideo(file, opts.video)] };
-  if (file.size > MAX_FILE_BYTES) throw new Error(`${file.name} is larger than ${MAX_FILE_BYTES / 1024 / 1024} MB.`);
+  if (file.size > MAX_FILE_BYTES) throw new Error(translator("chat")("attachmentChip.tooLarge", { name: file.name, max: MAX_FILE_BYTES / 1024 / 1024 }));
   const isPdf = file.type === "application/pdf" || extension(file.name) === "pdf";
   const path = file.webkitRelativePath || undefined;
   if (file.type.startsWith("image/")) {
     if (!opts.images)
-      throw new Error(`${file.name}: this model can't read images. Pick a model marked Images in the model picker.`);
+      throw new Error(translator("chat")("attachmentChip.noImages", { name: file.name }));
     return { attachments: [{ id: createId(), name: file.name, size: file.size, kind: "image", text: "", truncated: false, dataUrl: await reading.picture(file) }] };
   }
   const office = isOffice(file.name);
   if (!isPdf && !office && !isText(file))
-    throw new Error(`${file.name}: unsupported file type. Attach images, text, code, PDF, Word, Excel or zip files.`);
+    throw new Error(translator("chat")("attachmentChip.unsupported", { name: file.name }));
 
   let raw: string;
   if (isPdf) {
@@ -301,16 +301,16 @@ async function readFile(
       }));
       const notice =
         pdf.numPages > pdf.pages.length
-          ? `${file.name} is a scanned PDF: its first ${pdf.pages.length} of ${pdf.numPages} pages were attached as pictures.`
+          ? translator("chat")("attachmentChip.scannedPages", { name: file.name, shown: pdf.pages.length, pages: pdf.numPages })
           : undefined;
       return { attachments, notice };
     }
     raw = pdf.text.slice(0, MAX_FULL_CHARS);
     if (!raw.trim())
-      throw new Error(`${file.name} is a scanned PDF with no text. Pick a model marked Images to read its pages.`);
+      throw new Error(translator("chat")("attachmentChip.scanned", { name: file.name }));
   } else {
     raw = (office ? await officeFileText(file) : await file.text()).slice(0, MAX_FULL_CHARS);
-    if (!raw.trim()) throw new Error(`${file.name} has no readable text.`);
+    if (!raw.trim()) throw new Error(translator("chat")("attachmentChip.empty", { name: file.name }));
   }
   const truncated = raw.length > MAX_CHARS_PER_FILE;
   const id = createId();
@@ -334,11 +334,11 @@ async function readFile(
 }
 
 async function readVideo(file: File, allowed: boolean | undefined): Promise<Attachment> {
-  if (allowed === undefined) throw new Error(`${file.name}: videos can be attached in chats only.`);
-  if (!allowed) throw new Error(`${file.name}: this model can't watch videos. Pick a model marked Video in the model picker.`);
-  if (file.size > MAX_VIDEO_BYTES) throw new Error(`${file.name} is larger than ${MAX_VIDEO_BYTES / 1024 / 1024} MB, the most a video can be.`);
+  if (allowed === undefined) throw new Error(translator("chat")("attachmentChip.videosInChats", { name: file.name }));
+  if (!allowed) throw new Error(translator("chat")("attachmentChip.noVideos", { name: file.name }));
+  if (file.size > MAX_VIDEO_BYTES) throw new Error(translator("chat")("attachmentChip.videoTooLarge", { name: file.name, max: MAX_VIDEO_BYTES / 1024 / 1024 }));
   const duration = await videoDuration(file);
-  if (duration > MAX_VIDEO_SECONDS) throw new Error(`${file.name} is ${Math.round(duration)} seconds long. Videos can be up to ${MAX_VIDEO_SECONDS / 60} minutes.`);
+  if (duration > MAX_VIDEO_SECONDS) throw new Error(translator("chat")("attachmentChip.videoTooLong", { name: file.name, seconds: Math.round(duration), minutes: MAX_VIDEO_SECONDS / 60 }));
   const id = createId();
   // The clip stays in this browser; the saved chat keeps only its name, size and length.
   await putFullText(id, await dataUrl(file));

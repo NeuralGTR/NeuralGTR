@@ -5,7 +5,22 @@
     "video": "Video{length, select, none {} other { · {length}}}",
     "emptyZip": "{name}: keine Text-, Code-, PDF-, Word- oder Excel-Dateien darin.",
     "moreSkipped": "{first} (und {count, plural, one {# weitere Datei} other {# weitere Dateien}} übersprungen)",
-    "mention": "@{name} in die Nachricht schreiben"
+    "mention": "@{name} in die Nachricht schreiben",
+    "unreadable": "{name} konnte nicht gelesen werden.",
+    "unreadableOffice": "{name} konnte nicht gelesen werden. Speichere die Datei in Word oder Excel neu (.docx oder .xlsx) und hänge sie dann an.",
+    "videoUnplayable": "{name}: Dieser Browser kann das Video nicht öffnen. Versuch es mit einer MP4- oder WebM-Datei.",
+    "tooLarge": "{name} ist größer als {max, number} MB.",
+    "badZip": "{name} konnte nicht als ZIP-Archiv geöffnet werden.",
+    "noImages": "{name}: Dieses Modell kann keine Bilder lesen. Wähle in der Modellauswahl ein Modell, das mit „Bilder“ markiert ist.",
+    "unsupported": "{name}: Dieser Dateityp wird nicht unterstützt. Hänge Bilder, Text-, Code-, PDF-, Word-, Excel- oder ZIP-Dateien an.",
+    "scannedPages": "{name} ist ein gescanntes PDF: Die ersten {shown, number} von {pages, number} Seiten wurden als Bilder angehängt.",
+    "scanned": "{name} ist ein gescanntes PDF ohne Text. Wähle ein Modell, das mit „Bilder“ markiert ist, um die Seiten zu lesen.",
+    "empty": "{name} enthält keinen lesbaren Text.",
+    "videosInChats": "{name}: Videos können nur in Chats angehängt werden.",
+    "noVideos": "{name}: Dieses Modell kann keine Videos ansehen. Wähle in der Modellauswahl ein Modell, das mit „Video“ markiert ist.",
+    "videoTooLarge": "{name} ist größer als {max, number} MB. Mehr darf ein Video nicht haben.",
+    "videoTooLong": "{name} ist {seconds, number} Sekunden lang. Videos dürfen höchstens {minutes, plural, one {# Minute} other {# Minuten}} lang sein.",
+    "notDescribed": "Das Bild konnte mit {model} nicht gelesen werden: {error, select, none {Es kam keine Antwort} other {{error}}}. Versuch es noch mal oder wähle ein Modell, das Bilder liest."
   },
   "canvasPanel": {
     "canvas": "Canvas",
@@ -74,7 +89,11 @@
       "prompt": "{id, select, explain {Erkläre, wie ein Transformer-Sprachmodell funktioniert} code {Schreib eine Python-Funktion, die eine CSV-Datei einliest} ideas {Gib mir drei Ideen für ein Wochenendprojekt} other {Erzähl mir etwas, das die meisten Leute falsch verstehen}}"
     },
     "interrupted": "⚠️ Diese Antwort wurde unterbrochen, bevor sie fertig war. Lass sie neu generieren, um es noch mal zu versuchen.",
-    "openProject": "Projektseite öffnen"
+    "openProject": "Projektseite öffnen",
+    "anotherChatOpen": "Jetzt ist ein anderer Chat geöffnet.",
+    "noChatOpen": "Es ist kein Chat geöffnet.",
+    "chatGone": "Diesen Chat gibt es nicht mehr.",
+    "projectGone": "Dieses Projekt gibt es nicht mehr."
   },
   "contextMeter": {
     "contextAndModelDetails": "Kontext und Modelldetails",
@@ -716,7 +735,9 @@
   "media": {
     "call": "{kind, select, image {{running, select, true {Erstellt ein Bild} other {Bild erstellt}}} other {{running, select, true {Erstellt ein Video} other {Video erstellt}}}}",
     "serverAnswered": "Der Server hat mit {status} geantwortet.",
-    "callWith": "{kind, select, image {{running, select, true {Erstellt ein Bild} other {Bild erstellt}}} other {{running, select, true {Erstellt ein Video} other {Video erstellt}}}}: {prompt}"
+    "callWith": "{kind, select, image {{running, select, true {Erstellt ein Bild} other {Bild erstellt}}} other {{running, select, true {Erstellt ein Video} other {Video erstellt}}}}: {prompt}",
+    "stopped": "Gestoppt.",
+    "timedOut": "Das Video war nach {minutes, plural, one {# Minute} other {# Minuten}} nicht fertig; {provider} stellt es vielleicht noch fertig und berechnet es."
   },
   "liveView": {
     "live": "Live",
@@ -853,5 +874,10 @@
     "panelFrom": "{title}, vom Plugin {plugin}",
     "notOursPlugin": "Vom Plugin erstellt, nicht von NeuralGTR",
     "tryAgain": "Erneut versuchen"
+  },
+  "backup": {
+    "notJson": "Diese Datei ist kein gültiges JSON.",
+    "notBackup": "Diese Datei ist keine NeuralGTR-Chat-Sicherung.",
+    "noChats": "In dieser Datei sind keine lesbaren Chats."
   }
 }

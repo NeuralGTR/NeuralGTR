@@ -163,13 +163,16 @@
     "passkeyRemoved": "已移除“{name}”。请同时从你的设备或密码管理器中删除它。",
     "passkeyAdded": "已添加“{name}”。下次请选择“使用通行密钥登录”。",
     "signedOutDevices": "已让 {count, plural, other {# 台设备}}退出登录。",
-    "confirmSignOutEverywhere": "要让所有设备（包括这台）退出登录吗？"
+    "confirmSignOutEverywhere": "要让所有设备（包括这台）退出登录吗？",
+    "nameSaved": "已保存。"
   },
   "allowanceMeters": {
     "used": "已使用 {pct, number}%",
     "used2": "{label}：已使用 {pct, number}%",
     "fullFreesUp": "已满。将于 {untilText}恢复。",
-    "freesUpAsOlder": "随着较早的用量移出时间窗口而逐步恢复。"
+    "freesUpAsOlder": "随着较早的用量移出时间窗口而逐步恢复。",
+    "fiveHours": "任意 5 小时",
+    "sevenDays": "任意 7 天"
   },
   "authPage": {
     "accountsAreOff": "账号功能已关闭",

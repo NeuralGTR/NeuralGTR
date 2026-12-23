@@ -5,7 +5,22 @@
     "video": "Vidéo{length, select, none {} other { · {length}}}",
     "emptyZip": "{name} : aucun fichier texte, code, PDF, Word ou Excel à l’intérieur.",
     "moreSkipped": "{first} ({count, plural, one {# autre fichier ignoré} other {# autres fichiers ignorés}})",
-    "mention": "Écrire @{name} dans le message"
+    "mention": "Écrire @{name} dans le message",
+    "unreadable": "Impossible de lire {name}.",
+    "unreadableOffice": "Impossible de lire {name}. Enregistrez-le de nouveau depuis Word ou Excel (.docx ou .xlsx) et joignez ce fichier.",
+    "videoUnplayable": "{name} : ce navigateur ne peut pas ouvrir cette vidéo. Essayez un fichier MP4 ou WebM.",
+    "tooLarge": "{name} dépasse {max, number} Mo.",
+    "badZip": "Impossible d’ouvrir {name} comme archive zip.",
+    "noImages": "{name} : ce modèle ne peut pas lire d’images. Choisissez un modèle marqué Images dans le sélecteur de modèles.",
+    "unsupported": "{name} : type de fichier non pris en charge. Joignez des images ou des fichiers texte, code, PDF, Word, Excel ou zip.",
+    "scannedPages": "{name} est un PDF numérisé : ses {shown, number} premières pages sur {pages, number} ont été jointes sous forme d’images.",
+    "scanned": "{name} est un PDF numérisé sans texte. Choisissez un modèle marqué Images pour lire ses pages.",
+    "empty": "{name} ne contient aucun texte lisible.",
+    "videosInChats": "{name} : les vidéos ne peuvent être jointes que dans les discussions.",
+    "noVideos": "{name} : ce modèle ne peut pas regarder de vidéos. Choisissez un modèle marqué Vidéo dans le sélecteur de modèles.",
+    "videoTooLarge": "{name} dépasse {max, number} Mo, la taille maximale d’une vidéo.",
+    "videoTooLong": "{name} dure {seconds, number} secondes. Les vidéos peuvent durer jusqu’à {minutes, plural, one {# minute} other {# minutes}}.",
+    "notDescribed": "Impossible de lire l’image avec {model} : {error, select, none {il n’a rien renvoyé} other {{error}}}. Réessayez ou choisissez un modèle qui lit les images."
   },
   "canvasPanel": {
     "canvas": "Canvas",
@@ -74,7 +89,11 @@
       "prompt": "{id, select, explain {Explique comment fonctionne un modèle de langage transformer} code {Écris une fonction Python qui analyse un fichier CSV} ideas {Donne-moi trois idées de projet pour le week-end} other {Dis-moi une chose que la plupart des gens comprennent mal}}"
     },
     "interrupted": "⚠️ Cette réponse a été interrompue avant la fin. Régénérez-la pour réessayer.",
-    "openProject": "Ouvrir la page du projet"
+    "openProject": "Ouvrir la page du projet",
+    "anotherChatOpen": "Une autre discussion est ouverte maintenant.",
+    "noChatOpen": "Aucune discussion n’est ouverte.",
+    "chatGone": "Cette discussion n’existe plus.",
+    "projectGone": "Ce projet n’existe plus."
   },
   "contextMeter": {
     "contextAndModelDetails": "Contexte et détails du modèle",
@@ -716,7 +735,9 @@
   "media": {
     "call": "{kind, select, image {{running, select, true {Création d’une image} other {Image créée}}} other {{running, select, true {Création d’une vidéo} other {Vidéo créée}}}}",
     "serverAnswered": "Le serveur a répondu {status}.",
-    "callWith": "{kind, select, image {{running, select, true {Création d’une image} other {Image créée}}} other {{running, select, true {Création d’une vidéo} other {Vidéo créée}}}} : {prompt}"
+    "callWith": "{kind, select, image {{running, select, true {Création d’une image} other {Image créée}}} other {{running, select, true {Création d’une vidéo} other {Vidéo créée}}}} : {prompt}",
+    "stopped": "Arrêté.",
+    "timedOut": "La vidéo n’était pas prête après {minutes, plural, one {# minute} other {# minutes}} ; {provider} peut encore la terminer et la facturer."
   },
   "liveView": {
     "live": "En direct",
@@ -853,5 +874,10 @@
     "panelFrom": "{title}, du plugin {plugin}",
     "notOursPlugin": "Créé par le plugin, pas par NeuralGTR",
     "tryAgain": "Réessayer"
+  },
+  "backup": {
+    "notJson": "Ce fichier n’est pas un JSON valide.",
+    "notBackup": "Ce fichier n’est pas une sauvegarde de discussions NeuralGTR.",
+    "noChats": "Aucune discussion lisible dans ce fichier."
   }
 }

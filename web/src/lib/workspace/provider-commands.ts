@@ -19,6 +19,7 @@ import { deviceSearchBackend, setDeviceSearchBackend } from "@/lib/search/device
 
 import type { Command } from "./commands";
 import { bool, oneOf, place, text, type Fields } from "./fields";
+import { translator } from "@/lib/i18n/core";
 
 const KEPT = ["account", "device"] as const;
 const words = (v: unknown, max = 20_000) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -95,7 +96,7 @@ export const providerCommands: Record<string, Command> = {
   /** Adds what such a file has; answers what to say. */
   "models.setup.import": async (a, { now }) => {
     const from = place(a.path);
-    if ((await stat(from)).size > MAX_SETUP_FILE) throw new Error("That isn't a NeuralGTR model setup file.");
+    if ((await stat(from)).size > MAX_SETUP_FILE) throw new Error(translator("settings")("models.notSetupFile"));
     const file = await readFile(from, "utf8");
     const account = providersInAccount(now()) ? await listAccountConnections() : [];
     const { settings, said } = importSetup(file, now().chat.settings, account);

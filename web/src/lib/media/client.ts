@@ -35,7 +35,7 @@ async function ask(input: string, init: RequestInit, signal: AbortSignal): Promi
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     const t = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => (clearTimeout(t), reject(new Error("Stopped."))), { once: true });
+    signal.addEventListener("abort", () => (clearTimeout(t), reject(new Error(translator("chat")("media.stopped")))), { once: true });
   });
 
 /** `connection`: the provider to prefer (the chat's own, when it makes media). Throws with a plain message on failure. */
@@ -46,7 +46,7 @@ export async function generateMedia(name: MediaToolName, args: Record<string, un
   const cost = r.status === "error" ? 0 : r.cost;
   const until = Date.now() + VIDEO_TIMEOUT_MS;
   while (r.status === "running") {
-    if (Date.now() > until) throw new Error(`The video wasn't done after ${VIDEO_TIMEOUT_MS / 60_000} minutes; ${r.provider} may still finish and bill it.`);
+    if (Date.now() > until) throw new Error(translator("chat")("media.timedOut", { minutes: VIDEO_TIMEOUT_MS / 60_000, provider: r.provider }));
     await wait(POLL_MS, opts.signal);
     r = await ask(`/api/media?${new URLSearchParams({ connection: r.connection, job: r.job })}`, { method: "GET" }, opts.signal);
   }

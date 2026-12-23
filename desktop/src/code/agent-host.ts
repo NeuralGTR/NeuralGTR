@@ -50,6 +50,8 @@ import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 
 const say = translator("desktop.dialogs", appLocale);
+const t = translator("desktop", appLocale);
+const tw = translator("anywhere", appLocale);
 
 type Result = { ok: true; value: unknown } | { ok: false; error: string };
 type FromHost =
@@ -155,7 +157,7 @@ async function loadPhones(): Promise<Pairing[]> {
 
 /** Throws when the keychain can't keep them: a phone's key is never written down in the clear. */
 function savePhones(list: Pairing[]): void {
-  if (list.length && !keychainAvailable()) throw new Error("Pairing a phone needs the system keychain, which isn't available.");
+  if (list.length && !keychainAvailable()) throw new Error(t("host.pairingKeychain"));
   // On failure the pairings last until the app quits.
   void writeSealed(phonesFile(), list.length ? JSON.stringify(list) : null).catch((e: unknown) => console.error("Couldn't save the phone pairings:", e));
 }
@@ -419,7 +421,7 @@ export async function installAgentHost(server: { origin: string; token: string }
       anywhereWorking = 0;
       watch = attentionWatcher();
       report();
-      for (const done of waiting.values()) done({ ok: false, error: "The agent host stopped. Send the message again." });
+      for (const done of waiting.values()) done({ ok: false, error: t("host.agentStopped") });
       waiting.clear();
       // Its turns ended with it; windows take a fresh snapshot from a new one, which also starts automations again.
       if (!stopping) {
@@ -491,14 +493,14 @@ export async function installAgentHost(server: { origin: string; token: string }
     return { ok: true, value: { phones: list, relay: relay || accountService(), keychain, listed, trust, account: signedInService() } };
   });
   handle("phone:pair", async (a) => {
-    if (typeof a.relay !== "string" || a.relay.length > 300) return { ok: false, error: "Give the relay's address." };
-    if (!keychainAvailable()) return { ok: false, error: "Pairing a phone needs the system keychain, which isn't available." };
+    if (typeof a.relay !== "string" || a.relay.length > 300) return { ok: false, error: tw("errors.needRelay") };
+    if (!keychainAvailable()) return { ok: false, error: t("host.pairingKeychain") };
     const use = a.use === "models" ? "models" : "code";
-    if (use === "models" && !anywhere.on) return { ok: false, error: "Turn on Local Anywhere first." };
+    if (use === "models" && !anywhere.on) return { ok: false, error: tw("errors.turnOn") };
     // An invite for another person (docs/product/local-anywhere.md#sharing-with-other-people): models only, with terms.
     const guest = a.guest === undefined ? undefined : cleanGuestTerms(a.guest);
-    if (guest === null) return { ok: false, error: "Give the person a name." };
-    if (guest && use !== "models") return { ok: false, error: "Only a computer's models can be shared with other people." };
+    if (guest === null) return { ok: false, error: tw("errors.needName") };
+    if (guest && use !== "models") return { ok: false, error: tw("errors.onlyModels") };
     const group = guest ? "guest" : use;
     const max = guest ? MAX_GUESTS : MAX_PHONES;
     if (phones.filter((p) => pairingGroup(p) === group).length >= max)
@@ -548,7 +550,7 @@ export async function installAgentHost(server: { origin: string; token: string }
     const asked = ACCESS.find((x) => x === a.access);
     // A guest's terms can be changed later (a higher limit, a later end); the host reconnects them with the new ones.
     const terms = p.guest && a.guest !== undefined ? cleanGuestTerms({ ...p.guest, ...(a.guest as object), label: name }) : p.guest ? { ...p.guest, label: name } : undefined;
-    if (terms === null) return { ok: false, error: "Give the person a name." };
+    if (terms === null) return { ok: false, error: tw("errors.needName") };
     setPhones(phones.map((x) => (x === p ? { ...p, name, access: asked ?? p.access, ...(terms ? { guest: terms } : {}) } : x)));
     return { ok: true, value: true };
   });

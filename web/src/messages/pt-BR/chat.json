@@ -5,7 +5,22 @@
     "video": "Vídeo{length, select, none {} other { · {length}}}",
     "emptyZip": "{name}: não há arquivos de texto, código, PDF, Word ou Excel dentro.",
     "moreSkipped": "{first} (e {count, plural, one {mais # arquivo ignorado} other {mais # arquivos ignorados}})",
-    "mention": "Escrever @{name} na mensagem"
+    "mention": "Escrever @{name} na mensagem",
+    "unreadable": "Não foi possível ler {name}.",
+    "unreadableOffice": "Não foi possível ler {name}. Salve de novo pelo Word ou Excel (.docx ou .xlsx) e anexe esse arquivo.",
+    "videoUnplayable": "{name}: este navegador não consegue abrir esse vídeo. Tente um arquivo MP4 ou WebM.",
+    "tooLarge": "{name} tem mais de {max, number} MB.",
+    "badZip": "Não foi possível abrir {name} como arquivo zip.",
+    "noImages": "{name}: este modelo não consegue ler imagens. Escolha um modelo marcado como Imagens no seletor de modelos.",
+    "unsupported": "{name}: tipo de arquivo não suportado. Anexe imagens ou arquivos de texto, código, PDF, Word, Excel ou zip.",
+    "scannedPages": "{name} é um PDF digitalizado: as primeiras {shown, number} de {pages, number} páginas foram anexadas como imagens.",
+    "scanned": "{name} é um PDF digitalizado sem texto. Escolha um modelo marcado como Imagens para ler as páginas.",
+    "empty": "{name} não tem texto legível.",
+    "videosInChats": "{name}: vídeos só podem ser anexados em conversas.",
+    "noVideos": "{name}: este modelo não consegue assistir a vídeos. Escolha um modelo marcado como Vídeo no seletor de modelos.",
+    "videoTooLarge": "{name} tem mais de {max, number} MB, o máximo para um vídeo.",
+    "videoTooLong": "{name} tem {seconds, number} segundos. Vídeos podem ter até {minutes, plural, one {# minuto} other {# minutos}}.",
+    "notDescribed": "Não foi possível ler a imagem com {model}: {error, select, none {ele não retornou nada} other {{error}}}. Tente de novo ou escolha um modelo que leia imagens."
   },
   "canvasPanel": {
     "canvas": "Canvas",
@@ -74,7 +89,11 @@
       "prompt": "{id, select, explain {Explique como funciona um modelo de linguagem transformer} code {Escreva uma função em Python que leia um arquivo CSV} ideas {Me dê três ideias para um projeto de fim de semana} other {Me conte algo que a maioria das pessoas entende errado}}"
     },
     "interrupted": "⚠️ Esta resposta foi interrompida antes de terminar. Gere de novo para tentar outra vez.",
-    "openProject": "Abrir a página do projeto"
+    "openProject": "Abrir a página do projeto",
+    "anotherChatOpen": "Outra conversa está aberta agora.",
+    "noChatOpen": "Nenhuma conversa está aberta.",
+    "chatGone": "Essa conversa não existe mais.",
+    "projectGone": "Esse projeto não existe mais."
   },
   "contextMeter": {
     "contextAndModelDetails": "Contexto e detalhes do modelo",
@@ -716,7 +735,9 @@
   "media": {
     "call": "{kind, select, image {{running, select, true {Criando uma imagem} other {Criou uma imagem}}} other {{running, select, true {Criando um vídeo} other {Criou um vídeo}}}}",
     "serverAnswered": "O servidor respondeu {status}.",
-    "callWith": "{kind, select, image {{running, select, true {Criando uma imagem} other {Criou uma imagem}}} other {{running, select, true {Criando um vídeo} other {Criou um vídeo}}}}: {prompt}"
+    "callWith": "{kind, select, image {{running, select, true {Criando uma imagem} other {Criou uma imagem}}} other {{running, select, true {Criando um vídeo} other {Criou um vídeo}}}}: {prompt}",
+    "stopped": "Parado.",
+    "timedOut": "O vídeo não ficou pronto depois de {minutes, plural, one {# minuto} other {# minutos}}; {provider} ainda pode terminá-lo e cobrar por ele."
   },
   "liveView": {
     "live": "Ao vivo",
@@ -853,5 +874,10 @@
     "panelFrom": "{title}, do plugin {plugin}",
     "notOursPlugin": "Feito pelo plugin, não pelo NeuralGTR",
     "tryAgain": "Tentar de novo"
+  },
+  "backup": {
+    "notJson": "Esse arquivo não é um JSON válido.",
+    "notBackup": "Esse arquivo não é um backup de conversas do NeuralGTR.",
+    "noChats": "Não há conversas legíveis nesse arquivo."
   }
 }

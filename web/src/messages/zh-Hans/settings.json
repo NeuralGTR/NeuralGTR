@@ -338,7 +338,11 @@
         "planRefused": "OpenAI 不允许此次登录：你的 ChatGPT 订阅或工作空间无法在其他应用中使用（ChatGPT Free 不行）。请改为在 设置 → 模型 中使用 OpenAI API 密钥。",
         "planFailed": "登录失败。请重试。"
       }
-    }
+    },
+    "setupNotJson": "该文件不是 JSON。",
+    "notSetupFile": "这不是 NeuralGTR 模型设置文件。",
+    "imported": "已导入 {providers, plural, other {# 个提供商}}和 {options, plural, other {# 项模型设置}}。",
+    "importedNoKey": "{count, plural, other {# 个需要密钥：请编辑添加。}}"
   },
   "phones": {
     "phonesAndBrowsers": "手机和浏览器",
@@ -697,7 +701,12 @@
     "usedInEveryCode": "用于每个 Code 项目。项目自己的技能在 Code 的 检查器 → 技能 中管理。",
     "confirmDelete": "删除技能 {name}？",
     "deleted": "已删除 {name}。",
-    "exported": "已导出 {name}。"
+    "exported": "已导出 {name}。",
+    "nameNeeded": "请为技能命名（字母、数字和短横线）。",
+    "textNeeded": "请填写技能的说明。",
+    "nameTaken": "已有名为 {name} 的技能。",
+    "tooMany": "最多 {max, number} 个技能。",
+    "notSaved": "无法保存：此浏览器的存储已满或已关闭。"
   },
   "policy": {
     "unreadable": "无法读取托管策略。",

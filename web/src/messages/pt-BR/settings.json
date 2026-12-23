@@ -338,7 +338,11 @@
         "planRefused": "A OpenAI não permitiu esta entrada: seu plano ou espaço de trabalho do ChatGPT não pode ser usado em outros apps (o ChatGPT Free não pode). Use uma chave de API da OpenAI em Configurações → Modelos.",
         "planFailed": "Não foi possível entrar. Tente de novo."
       }
-    }
+    },
+    "setupNotJson": "Esse arquivo não é JSON.",
+    "notSetupFile": "Esse não é um arquivo de configuração de modelos do NeuralGTR.",
+    "imported": "Importação concluída: {providers, plural, one {# provedor} other {# provedores}} e {options, plural, one {# configuração de modelo} other {# configurações de modelo}}.",
+    "importedNoKey": "{count, plural, one {# precisa de uma chave: edite para adicioná-la.} other {# precisam de uma chave: edite para adicioná-la.}}"
   },
   "phones": {
     "phonesAndBrowsers": "Celulares e navegadores",
@@ -697,7 +701,12 @@
     "usedInEveryCode": "Usadas em todos os projetos do Code. As skills do próprio projeto são gerenciadas no Code, em Inspetor → Skills.",
     "confirmDelete": "Excluir a skill {name}?",
     "deleted": "{name} excluída.",
-    "exported": "{name} exportada."
+    "exported": "{name} exportada.",
+    "nameNeeded": "Dê um nome à skill (letras, números e hífens).",
+    "textNeeded": "Escreva as instruções da skill.",
+    "nameTaken": "Já existe uma skill chamada {name}.",
+    "tooMany": "No máximo {max, number} skills.",
+    "notSaved": "Não foi possível salvar: o armazenamento deste navegador está cheio ou desativado."
   },
   "policy": {
     "unreadable": "Não foi possível ler a política gerenciada.",

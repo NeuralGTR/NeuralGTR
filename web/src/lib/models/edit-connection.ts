@@ -3,6 +3,7 @@ import { deleteAccountConnection, saveAccountConnection, testConnection, type Te
 import { MAX_CONNECTIONS, normalizeConnection, PROVIDERS, type AccountConnection, type ProviderKind } from "@/lib/models/providers";
 import { parseConfig } from "@/lib/models/workspace-config";
 import type { ChatSettings } from "@/types/chat";
+import { translator } from "@/lib/i18n/core";
 
 /**
  * Adding, changing, testing and removing a provider connection (docs/product/providers.md), for Settings → Models and
@@ -95,9 +96,10 @@ export function importSetup(text: string, settings: ChatSettings, account: Accou
   setDeviceConnections([...here, ...added]);
   const options = Object.keys(parsed.modelOptions).length;
   const noKey = added.filter((p) => !p.key && !PROVIDERS[p.kind].keyOptional).length;
+  const t = translator("settings");
   const said = [
-    `Imported ${added.length} provider${added.length === 1 ? "" : "s"} and ${options} model setting${options === 1 ? "" : "s"}.`,
-    noKey ? `${noKey} need${noKey === 1 ? "s" : ""} a key: edit to add it.` : "",
+    t("models.imported", { providers: added.length, options }),
+    noKey ? t("models.importedNoKey", { count: noKey }) : "",
     ...parsed.skipped,
   ];
   return {

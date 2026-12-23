@@ -9,7 +9,12 @@
     "insecure": "连接电脑需要安全页面。请用 https:// 打开此地址。",
     "notLink": "这不是 Local Anywhere 链接。请在你的电脑上点击“连接手机或浏览器”，并复制二维码下方的链接。",
     "otherSite": "此链接用于 {site}，本应用无法访问它。请在你的电脑上将“网站或服务器”设为本应用使用的那个，然后生成新的二维码。",
-    "noRelay": "本应用尚未设置为可访问你的电脑。请登录你的账号，或使用来自你电脑的链接进行连接。"
+    "noRelay": "本应用尚未设置为可访问你的电脑。请登录你的账号，或使用来自你电脑的链接进行连接。",
+    "needName": "请为对方填写名称。",
+    "needRelay": "请填写中继地址，以 https:// 开头。",
+    "turnOn": "请先开启 Local Anywhere。",
+    "onlyModels": "只有电脑上的模型可以与他人共享。",
+    "tooManyGuests": "最多可与 {max, plural, other {# 人}}共享。请先移除一人。"
   },
   "share": {
     "title": "Local Anywhere",

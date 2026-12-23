@@ -5,6 +5,7 @@
  */
 
 import { frontMatter, skillMarkdown as skillFile, skillSlug } from "./skill-file";
+import { translator } from "@/lib/i18n/core";
 
 export { skillSlug };
 
@@ -33,7 +34,7 @@ function write(list: StoredSkill[]): void {
   try {
     localStorage.setItem(KEY, JSON.stringify(list));
   } catch {
-    throw new Error("Couldn't save: this browser's storage is full or turned off.");
+    throw new Error(translator("settings")("skills.notSaved"));
   }
   listeners.forEach((fn) => fn());
 }
@@ -41,12 +42,12 @@ function write(list: StoredSkill[]): void {
 /** Adds or replaces a skill (`previous`: its old name, when renamed). Returns the saved name. */
 export function saveBrowserSkill(d: StoredSkill & { previous?: string }): string {
   const name = skillSlug(d.name);
-  if (!NAME.test(name)) throw new Error("Give the skill a name (letters, numbers and dashes).");
-  if (!d.body.trim()) throw new Error("Write the skill's instructions.");
+  if (!NAME.test(name)) throw new Error(translator("settings")("skills.nameNeeded"));
+  if (!d.body.trim()) throw new Error(translator("settings")("skills.textNeeded"));
   const list = browserSkills().filter((s) => s.name !== d.previous);
-  if (d.previous !== name && list.some((s) => s.name === name)) throw new Error(`There is already a skill named ${name}.`);
+  if (d.previous !== name && list.some((s) => s.name === name)) throw new Error(translator("settings")("skills.nameTaken", { name }));
   const next = list.filter((s) => s.name !== name);
-  if (next.length >= MAX) throw new Error(`At most ${MAX} skills.`);
+  if (next.length >= MAX) throw new Error(translator("settings")("skills.tooMany", { max: MAX }));
   write([...next, { name, description: d.description.replace(/\s+/g, " ").trim().slice(0, 400), body: d.body.trim() }].sort((a, b) => a.name.localeCompare(b.name)));
   return name;
 }

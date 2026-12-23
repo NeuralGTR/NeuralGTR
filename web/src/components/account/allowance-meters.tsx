@@ -11,8 +11,8 @@ export function AllowanceMeters({ status }: { status: AllowanceStatus }) {
   // When the page loaded the status: the reset times are read against it.
   const [now] = useState(() => Date.now());
   const rows: [string, AllowanceMeter][] = [];
-  if (status.window) rows.push(["Any 5 hours", status.window]);
-  if (status.week) rows.push(["Any 7 days", status.week]);
+  if (status.window) rows.push([t("fiveHours"), status.window]);
+  if (status.week) rows.push([t("sevenDays"), status.week]);
   if (!rows.length) return null;
   return (
     <div className="grid gap-4 sm:grid-cols-2">

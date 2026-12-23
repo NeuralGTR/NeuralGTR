@@ -26,7 +26,7 @@ const fail = (error: string, status = 400) => reply({ status: "error", error }, 
 function failure(e: unknown, signal: AbortSignal) {
   if (e instanceof MediaError || e instanceof EndpointError) return fail(e.message, 502);
   if (signal.aborted) return fail(errorText("media.stopped"), 499);
-  return fail(`The provider is unreachable: ${e instanceof Error ? e.message : String(e)}`, 502);
+  return fail(errorText("media.unreachable", { error: e instanceof Error ? e.message : String(e) }), 502);
 }
 
 export async function POST(request: Request) {
@@ -38,15 +38,15 @@ export async function POST(request: Request) {
     const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
     if (!kind) return fail("kind is image or video.");
     if (!prompt) return fail(errorText("media.describe"));
-    if (prompt.length > MEDIA_LIMITS.prompt) return fail(`The description can be at most ${MEDIA_LIMITS.prompt} characters.`);
+    if (prompt.length > MEDIA_LIMITS.prompt) return fail(errorText("media.promptLength", { max: MEDIA_LIMITS.prompt }));
     const tool = kind === "image" ? "generate_image" : "generate_video";
-    if (toolOff(readPolicy(process.env.NEURALGTR_MANAGED_POLICY), tool)) return fail(`Not run: your organization's policy turns off ${tool}.`, 403);
+    if (toolOff(readPolicy(process.env.NEURALGTR_MANAGED_POLICY), tool)) return fail(errorText("media.policy", { tool }), 403);
     return await withConnections(request, who.user, async () => {
       // A shared model is someone else's key, for chats only (docs/product/sharing.md#shared-models).
       const conn = pickConnection(currentConnections().filter((c) => !c.share), kind, typeof body?.connection === "string" ? body.connection : null);
       const offer = conn && offerFor(conn.kind, kind);
       if (!conn || !offer)
-        return fail(`None of your providers makes ${kind === "image" ? "pictures" : "videos"}. Add an ${kind === "image" ? "OpenAI, xAI or Google Gemini" : "xAI or Google Gemini"} key in Settings → Models.`, 404);
+        return fail(errorText("media.noProvider", { kind }), 404);
       const owner = who.user?.id ?? `net:${networkOf(clientOf(request).ip)}`;
       // Claimed before the provider is called, so two calls at once can't both slip under the cap.
       const capped = claimMedia(owner, kind);

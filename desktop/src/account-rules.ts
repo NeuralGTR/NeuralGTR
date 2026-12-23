@@ -6,6 +6,7 @@
  */
 
 import { isRoom } from "@/lib/pairing/channel";
+import { translator } from "@/lib/i18n/core";
 
 export interface AccountUser {
   id: string;
@@ -74,7 +75,7 @@ export function transition(s: AccountState, ev: AccountEvent): { state: AccountS
       return { state: { ...s, token: ev.token }, effects: [{ type: "save" }] };
     case "ended":
       if (s.status !== "signed-in") return same;
-      return { state: { status: "signed-out", attempt: s.attempt, server: s.server, error: "Your sign-in ended. Sign in again to keep syncing." }, effects: [{ type: "clear" }] };
+      return { state: { status: "signed-out", attempt: s.attempt, server: s.server, error: translator("desktop")("account.ended") }, effects: [{ type: "clear" }] };
   }
 }
 

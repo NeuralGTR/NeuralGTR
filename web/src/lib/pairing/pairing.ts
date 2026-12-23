@@ -8,6 +8,7 @@ import type { HostCommand } from "@/lib/agent/protocol";
 
 import type { PairingUse } from "./channel";
 import { cleanGuestTerms, MAX_GUESTS, type GuestTerms } from "./guests";
+import { translator } from "@/lib/i18n/core";
 
 /**
  * What a paired device may do, chosen per device when it pairs and changeable later:
@@ -204,7 +205,7 @@ export function addPairing(list: readonly PhonePairing[], p: PhonePairing): Phon
   const group = pairingGroup(p);
   const same = list.filter((x) => pairingGroup(x) === group).sort((a, b) => a.createdAt - b.createdAt);
   if (group === "guest") {
-    if (same.length >= MAX_GUESTS) throw new Error(`You can share with up to ${MAX_GUESTS} people. Remove one first.`);
+    if (same.length >= MAX_GUESTS) throw new Error(translator("anywhere")("errors.tooManyGuests", { max: MAX_GUESTS }));
     return [...list, p];
   }
   if (same.length < MAX_PHONES) return [...list, p];

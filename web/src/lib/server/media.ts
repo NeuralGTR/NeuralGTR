@@ -39,7 +39,7 @@ const geminiBase = (c: ResolvedConnection) => trim(c.baseUrl).replace(/\/openai$
 async function failure(res: Response, label: string): Promise<MediaError> {
   const body = (await res.json().catch(() => null)) as { error?: { message?: unknown } | string; message?: unknown } | null;
   const text = typeof body?.error === "string" ? body.error : body?.error?.message ?? body?.message;
-  return new MediaError(`${label}: ${typeof text === "string" && text ? text.slice(0, 400) : `request failed (${res.status})`}`);
+  return new MediaError(typeof text === "string" && text ? `${label}: ${text.slice(0, 400)}` : errorText("media.requestFailed", { provider: label, status: String(res.status) }));
 }
 
 async function call(c: ResolvedConnection, url: string, init: RequestInit, signal: AbortSignal): Promise<Record<string, unknown>> {
@@ -87,8 +87,8 @@ export async function generateImage(c: ResolvedConnection, offer: MediaOffer, pr
     data = (r.data as { b64_json?: unknown }[] | undefined)?.[0]?.b64_json;
   }
   // A provider that declines a prompt answers with no picture rather than an error.
-  if (typeof data !== "string" || !data) throw new MediaError(`${c.label} sent no picture back (it may have declined this description).`);
-  if (data.length * 0.75 > MAX_IMAGE_BYTES) throw new MediaError(`${c.label} sent a picture larger than the server passes on.`);
+  if (typeof data !== "string" || !data) throw new MediaError(errorText("media.noPicture", { provider: c.label }));
+  if (data.length * 0.75 > MAX_IMAGE_BYTES) throw new MediaError(errorText("media.pictureTooLarge", { provider: c.label }));
   return { mime: sniffImage(data), data };
 }
 
@@ -102,7 +102,7 @@ export async function startVideo(c: ResolvedConnection, offer: MediaOffer, promp
     // Veo makes wide or tall clips only: a square ask becomes wide.
     const parameters = { aspectRatio: aspect === "9:16" ? "9:16" : "16:9", durationSeconds: seconds, resolution: "720p" };
     const r = await call(c, `${geminiBase(c)}/models/${offer.model}:predictLongRunning`, { method: "POST", headers: google(c), body: JSON.stringify({ instances: [{ prompt }], parameters }) }, signal);
-    if (typeof r.name !== "string" || !GEMINI_OP.test(r.name)) throw new MediaError(`${c.label} didn't start the video.`);
+    if (typeof r.name !== "string" || !GEMINI_OP.test(r.name)) throw new MediaError(errorText("media.notStarted", { provider: c.label }));
     return r.name;
   }
   const r = await call(
@@ -111,7 +111,7 @@ export async function startVideo(c: ResolvedConnection, offer: MediaOffer, promp
     { method: "POST", headers: bearer(c), body: JSON.stringify({ model: offer.model, prompt, duration: seconds, aspect_ratio: aspect, resolution: "720p" }) },
     signal,
   );
-  if (typeof r.request_id !== "string" || !XAI_ID.test(r.request_id)) throw new MediaError(`${c.label} didn't start the video.`);
+  if (typeof r.request_id !== "string" || !XAI_ID.test(r.request_id)) throw new MediaError(errorText("media.notStarted", { provider: c.label }));
   return r.request_id;
 }
 
@@ -123,17 +123,17 @@ export async function pollVideo(c: ResolvedConnection, job: string, signal: Abor
     const r = await call(c, `${geminiBase(c)}/${job}`, { headers: google(c) }, signal);
     if (!r.done) return null;
     const err = r.error as { message?: unknown } | undefined;
-    if (err) throw new MediaError(`${c.label}: ${typeof err.message === "string" ? err.message : "the video failed"}`);
+    if (err) throw new MediaError(typeof err.message === "string" ? `${c.label}: ${err.message}` : errorText("media.videoFailed", { provider: c.label, why: "failed" }));
     const res = r.response as { generateVideoResponse?: { generatedSamples?: { video?: { uri?: unknown } }[] } } | undefined;
     const uri = res?.generateVideoResponse?.generatedSamples?.[0]?.video?.uri;
-    if (typeof uri !== "string") throw new MediaError(`${c.label} finished without a video (it may have declined this description).`);
+    if (typeof uri !== "string") throw new MediaError(errorText("media.noVideo", { provider: c.label }));
     return download(c, uri, google(c), signal);
   }
   if (!XAI_ID.test(job)) throw new MediaError("That isn't a video this server started.");
   const r = await call(c, `${trim(c.baseUrl)}/videos/${job}`, { headers: bearer(c) }, signal);
   const url = (r.video as { url?: unknown } | undefined)?.url;
   if (typeof url === "string") return download(c, url, {}, signal);
-  if (typeof r.status === "string" && ["failed", "expired", "error"].includes(r.status)) throw new MediaError(`${c.label}: the video ${r.status === "expired" ? "expired" : "failed"}.`);
+  if (typeof r.status === "string" && ["failed", "expired", "error"].includes(r.status)) throw new MediaError(errorText("media.videoFailed", { provider: c.label, why: r.status === "expired" ? "expired" : "failed" }));
   return null;
 }
 

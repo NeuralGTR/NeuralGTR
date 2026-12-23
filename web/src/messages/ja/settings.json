@@ -338,7 +338,11 @@
         "planRefused": "OpenAI がこのサインインを許可しませんでした：お使いの ChatGPT プランまたはワークスペースはほかのアプリで使えません（ChatGPT Free は使えません）。代わりに、設定 → モデルで OpenAI の APIキーを使ってください。",
         "planFailed": "サインインできませんでした。もう一度お試しください。"
       }
-    }
+    },
+    "setupNotJson": "このファイルは JSON ではありません。",
+    "notSetupFile": "NeuralGTR のモデル設定ファイルではありません。",
+    "imported": "{providers, plural, other {プロバイダー # 個}}と{options, plural, other {モデル設定 # 個}}を読み込みました。",
+    "importedNoKey": "{count, plural, other {# 個にはキーが必要です。編集して追加してください。}}"
   },
   "phones": {
     "phonesAndBrowsers": "スマートフォンとブラウザ",
@@ -697,7 +701,12 @@
     "usedInEveryCode": "すべての Code プロジェクトで使われます。プロジェクト自身のスキルは、Code の Inspector → スキルで管理します。",
     "confirmDelete": "スキル {name} を削除しますか？",
     "deleted": "{name} を削除しました。",
-    "exported": "{name} をエクスポートしました。"
+    "exported": "{name} をエクスポートしました。",
+    "nameNeeded": "スキルに名前を付けてください（英字、数字、ハイフン）。",
+    "textNeeded": "スキルの指示を書いてください。",
+    "nameTaken": "{name} という名前のスキルはすでにあります。",
+    "tooMany": "スキルは {max, number} 個までです。",
+    "notSaved": "保存できませんでした：このブラウザのストレージがいっぱいか、オフになっています。"
   },
   "policy": {
     "unreadable": "管理ポリシーを読み取れませんでした。",

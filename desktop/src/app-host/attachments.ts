@@ -18,6 +18,7 @@ import { modelTitle } from "@/lib/models/model-strengths";
 import type { Attachment } from "@/types/chat";
 
 import { ask } from "./native.js";
+import { translator } from "@/lib/i18n/core";
 
 /** What a browser says a file is, by its ending: `readAttachments` goes by it. */
 const TYPES: Record<string, string> = {
@@ -45,7 +46,7 @@ export const reading: FileReading = {
     try {
       return jpegUrl((await ask("picture.fit", { data: Buffer.from(await file.arrayBuffer()), side: MAX_IMAGE_SIDE })).jpeg);
     } catch {
-      throw new Error(`${file.name} could not be read.`);
+      throw new Error(translator("chat")("attachmentChip.unreadable", { name: file.name }));
     }
   },
   async pdf(file, images) {
@@ -57,7 +58,7 @@ export const reading: FileReading = {
         return { text, pages: drawn.map(jpegUrl), numPages: doc.numPages };
       });
     } catch {
-      throw new Error(`${file.name} could not be read.`);
+      throw new Error(translator("chat")("attachmentChip.unreadable", { name: file.name }));
     }
   },
 };

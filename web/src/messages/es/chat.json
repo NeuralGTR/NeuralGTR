@@ -5,7 +5,22 @@
     "video": "Video{length, select, none {} other { · {length}}}",
     "emptyZip": "{name}: no contiene archivos de texto, código, PDF, Word ni Excel.",
     "moreSkipped": "{first} (y {count, plural, one {# archivo más omitido} other {# archivos más omitidos}})",
-    "mention": "Escribir @{name} en el mensaje"
+    "mention": "Escribir @{name} en el mensaje",
+    "unreadable": "No se pudo leer {name}.",
+    "unreadableOffice": "No se pudo leer {name}. Guárdalo de nuevo desde Word o Excel (.docx o .xlsx) y adjunta ese archivo.",
+    "videoUnplayable": "{name}: este navegador no puede abrir ese video. Prueba con un archivo MP4 o WebM.",
+    "tooLarge": "{name} ocupa más de {max, number} MB.",
+    "badZip": "No se pudo abrir {name} como archivo zip.",
+    "noImages": "{name}: este modelo no puede leer imágenes. Elige un modelo marcado como Imágenes en el selector de modelos.",
+    "unsupported": "{name}: tipo de archivo no compatible. Adjunta imágenes o archivos de texto, código, PDF, Word, Excel o zip.",
+    "scannedPages": "{name} es un PDF escaneado: se adjuntaron como imágenes las primeras {shown, number} de {pages, number} páginas.",
+    "scanned": "{name} es un PDF escaneado sin texto. Elige un modelo marcado como Imágenes para leer sus páginas.",
+    "empty": "{name} no tiene texto legible.",
+    "videosInChats": "{name}: los videos solo se pueden adjuntar en los chats.",
+    "noVideos": "{name}: este modelo no puede ver videos. Elige un modelo marcado como Video en el selector de modelos.",
+    "videoTooLarge": "{name} ocupa más de {max, number} MB, el máximo para un video.",
+    "videoTooLong": "{name} dura {seconds, number} segundos. Los videos pueden durar hasta {minutes, plural, one {# minuto} other {# minutos}}.",
+    "notDescribed": "No se pudo leer la imagen con {model}: {error, select, none {no devolvió nada} other {{error}}}. Vuelve a intentarlo o elige un modelo que lea imágenes."
   },
   "canvasPanel": {
     "canvas": "Lienzo",
@@ -74,7 +89,11 @@
       "prompt": "{id, select, explain {Explica cómo funciona un modelo de lenguaje transformer} code {Escribe una función de Python que lea un archivo CSV} ideas {Dame tres ideas para un proyecto de fin de semana} other {Cuéntame algo en lo que la mayoría se equivoca}}"
     },
     "interrupted": "⚠️ Esta respuesta se interrumpió antes de terminar. Regénérala para intentarlo de nuevo.",
-    "openProject": "Abrir la página del proyecto"
+    "openProject": "Abrir la página del proyecto",
+    "anotherChatOpen": "Ahora hay otro chat abierto.",
+    "noChatOpen": "No hay ningún chat abierto.",
+    "chatGone": "Ese chat ya no existe.",
+    "projectGone": "Ese proyecto ya no existe."
   },
   "contextMeter": {
     "contextAndModelDetails": "Detalles del contexto y del modelo",
@@ -716,7 +735,9 @@
   "media": {
     "call": "{kind, select, image {{running, select, true {Creando una imagen} other {Creó una imagen}}} other {{running, select, true {Creando un video} other {Creó un video}}}}",
     "serverAnswered": "El servidor respondió {status}.",
-    "callWith": "{kind, select, image {{running, select, true {Creando una imagen} other {Creó una imagen}}} other {{running, select, true {Creando un video} other {Creó un video}}}}: {prompt}"
+    "callWith": "{kind, select, image {{running, select, true {Creando una imagen} other {Creó una imagen}}} other {{running, select, true {Creando un video} other {Creó un video}}}}: {prompt}",
+    "stopped": "Detenido.",
+    "timedOut": "El video no estaba listo después de {minutes, plural, one {# minuto} other {# minutos}}; es posible que {provider} lo termine y lo cobre de todos modos."
   },
   "liveView": {
     "live": "En directo",
@@ -853,5 +874,10 @@
     "panelFrom": "{title}, del plugin {plugin}",
     "notOursPlugin": "Hecho por el plugin, no por NeuralGTR",
     "tryAgain": "Reintentar"
+  },
+  "backup": {
+    "notJson": "Ese archivo no es un JSON válido.",
+    "notBackup": "Ese archivo no es una copia de seguridad de chats de NeuralGTR.",
+    "noChats": "No hay chats legibles en ese archivo."
   }
 }

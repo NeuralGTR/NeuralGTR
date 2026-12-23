@@ -13,6 +13,7 @@
  */
 
 import { ACCOUNT_FEATURES, accountRoute, featureOffMessage, readFeatures, savedFeatures, type AccountFeature, type AccountFeatures } from "@/lib/accounts/features";
+import { translator } from "@/lib/i18n/core";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
@@ -22,6 +23,7 @@ import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
 import { BrowserWindow, app, ipcMain, net, shell } from "electron";
+import { appLocale } from "./app-locale.js";
 import { keychainAvailable, readSealed, writeSealed } from "./keychain.js";
 
 import {
@@ -135,7 +137,7 @@ export async function accountRequest(method: "PUT" | "DELETE", pathname: string,
   try {
     const res = await net.fetch(`${server}${pathname}`, {
       method,
-      headers: { "content-type": "application/json", "user-agent": userAgent(), cookie: `ngtr_session=${token}` },
+      headers: { "content-type": "application/json", "user-agent": userAgent(), "accept-language": appLocale(), cookie: `ngtr_session=${token}` },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(REQUEST_TIMEOUT),
     });
@@ -156,7 +158,7 @@ export async function accountJson(method: "GET" | "POST" | "DELETE", pathname: s
   const { server, token } = state;
   const res = await net.fetch(`${server}${pathname}`, {
     method,
-    headers: { "content-type": "application/json", "user-agent": userAgent(), cookie: `ngtr_session=${token}` },
+    headers: { "content-type": "application/json", "user-agent": userAgent(), "accept-language": appLocale(), cookie: `ngtr_session=${token}` },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     // A start waits for the provider to make the sandbox (the broker gives it 60 seconds).
     signal: AbortSignal.timeout(method === "POST" ? 90_000 : REQUEST_TIMEOUT),
@@ -226,12 +228,13 @@ async function errorOf(res: Response): Promise<string> {
 const post = (url: string, body: unknown, token?: string) =>
   net.fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json", "user-agent": userAgent(), ...(token ? { cookie: `ngtr_session=${token}` } : {}) },
+    headers: { "content-type": "application/json", "user-agent": userAgent(), "accept-language": appLocale(), ...(token ? { cookie: `ngtr_session=${token}` } : {}) },
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT),
   });
 
-const unreachable = (server: string) => `Couldn't reach ${new URL(server).host}. Check the address and your connection.`;
+const t = translator("desktop");
+const unreachable = (server: string) => t("account.unreachable", { host: new URL(server).host });
 
 /** How long the app waits for the browser before giving up. */
 const WAIT_MS = 10 * 60_000;
@@ -265,10 +268,10 @@ function focusApp(): void {
 async function redeem(server: string, code: string, verifier: string): Promise<{ token: string; user: AccountUser } | { error: string }> {
   try {
     const res = await post(`${server}/api/auth/device/token`, { code, verifier });
-    if (res.status === 404) return { error: "That service doesn't have accounts turned on." };
+    if (res.status === 404) return { error: t("account.noAccounts") };
     if (!res.ok) return { error: await errorOf(res) };
     const b = (await res.json()) as { token?: unknown; user?: { id?: unknown; email?: unknown; name?: unknown } };
-    if (typeof b.token !== "string" || typeof b.user?.id !== "string") return { error: "The service sent an answer the app doesn't understand." };
+    if (typeof b.token !== "string" || typeof b.user?.id !== "string") return { error: t("account.unclear") };
     return { token: b.token, user: { id: b.user.id, email: String(b.user.email ?? ""), name: String(b.user.name ?? "") } };
   } catch {
     return { error: unreachable(server) };
@@ -277,7 +280,7 @@ async function redeem(server: string, code: string, verifier: string): Promise<{
 
 /** Without the page there is nothing to wait for. */
 function openPage(attempt: number, url: string): void {
-  shell.openExternal(url).catch(() => dispatch({ type: "failed", attempt, error: "The app couldn't open your browser. Try again." }));
+  shell.openExternal(url).catch(() => dispatch({ type: "failed", attempt, error: t("account.noBrowser") }));
 }
 
 function listen(attempt: number, server: string): void {
@@ -310,13 +313,13 @@ function listen(attempt: number, server: string): void {
       }
     });
   });
-  http.on("error", () => dispatch({ type: "failed", attempt, error: "The app couldn't wait for the browser. Try again." }));
+  http.on("error", () => dispatch({ type: "failed", attempt, error: t("account.noWait") }));
   // Loopback only, on a port the system picks: nothing outside this computer can reach it.
   http.listen(0, "127.0.0.1", () => {
     const address = http.address();
-    if (!address || typeof address === "string") return dispatch({ type: "failed", attempt, error: "The app couldn't wait for the browser. Try again." });
+    if (!address || typeof address === "string") return dispatch({ type: "failed", attempt, error: t("account.noWait") });
     const url = linkPageUrl(server, { port: address.port, state, challenge, name: hostname().replace(/\.local$/, "") });
-    const timer = setTimeout(() => dispatch({ type: "failed", attempt, error: "Signing in took too long. Try again." }), WAIT_MS);
+    const timer = setTimeout(() => dispatch({ type: "failed", attempt, error: t("account.tooLong") }), WAIT_MS);
     listening = { attempt, server: http, timer, url };
     openPage(attempt, url);
   });
@@ -371,6 +374,7 @@ export async function accountForward(req: Request, url: URL): Promise<Response |
   }
   headers.set("cookie", `ngtr_session=${token}`);
   headers.set("user-agent", userAgent());
+  headers.set("accept-language", appLocale());
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
   let res: Response;
   try {
@@ -417,7 +421,7 @@ export async function relayForward(req: Request, url: URL): Promise<Response | n
   const { server } = state;
   // No service in this build: the relay answers as one that is turned off.
   if (!server) return Response.json({ error: "Not found." }, { status: 404 });
-  const headers = new Headers({ "user-agent": userAgent() });
+  const headers = new Headers({ "user-agent": userAgent(), "accept-language": appLocale() });
   for (const h of ["content-type", "accept"]) {
     const v = req.headers.get(h);
     if (v) headers.set(h, v);
@@ -502,14 +506,14 @@ async function relayRequest(req: IncomingMessage, res: ServerResponse): Promise<
     // not JSON: the service says so
   }
   if (parsed && isPlanConnection(parsed.id)) return pipeOut(res, await planRelay(parsed, abort.signal).catch(() => Response.json({ error: "The ChatGPT plan request failed." }, { status: 502 })));
-  if (state.status !== "signed-in") return fail(401, "Sign in to use your account's providers in this app.");
+  if (state.status !== "signed-in") return fail(401, t("account.signInProviders"));
   if (!features.providers) return fail(403, featureOffMessage("providers", "app"));
   const { server, token } = state;
   let up: Response;
   try {
     up = await net.fetch(`${server}/api/providers/relay`, {
       method: "POST",
-      headers: { "content-type": "application/json", "user-agent": userAgent(), cookie: `ngtr_session=${token}` },
+      headers: { "content-type": "application/json", "user-agent": userAgent(), "accept-language": appLocale(), cookie: `ngtr_session=${token}` },
       body: raw,
       signal: abort.signal,
     } as RequestInit);
@@ -537,7 +541,7 @@ async function relayHosted(req: IncomingMessage, res: ServerResponse, pathname: 
     res.end(JSON.stringify({ error }));
   };
   const server = state.server;
-  if (!server) return fail(503, "This app has no NeuralGTR service set. Sign in to one to use NeuralGTR's hosted models.");
+  if (!server) return fail(503, t("account.noService"));
   const token = state.status === "signed-in" ? state.token : null;
   const abort = new AbortController();
   res.on("close", () => abort.abort());
@@ -546,7 +550,7 @@ async function relayHosted(req: IncomingMessage, res: ServerResponse, pathname: 
   try {
     up = await net.fetch(`${server}${pathname}`, {
       method: req.method,
-      headers: { "content-type": "application/json", "user-agent": userAgent(), ...(token ? { cookie: `ngtr_session=${token}` } : {}) },
+      headers: { "content-type": "application/json", "user-agent": userAgent(), "accept-language": appLocale(), ...(token ? { cookie: `ngtr_session=${token}` } : {}) },
       ...(post ? { body: Readable.toWeb(req) as ReadableStream, duplex: "half" } : {}),
       signal: abort.signal,
     } as RequestInit);

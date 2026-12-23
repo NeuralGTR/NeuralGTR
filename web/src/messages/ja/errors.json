@@ -104,7 +104,16 @@
     "describe": "作りたいものを説明してください。",
     "promptLength": "説明が空か、{max, number} 文字を超えています。",
     "stopped": "停止しました。",
-    "videoTooLarge": "動画が、サーバーが転送できるサイズを超えています。"
+    "videoTooLarge": "動画が、サーバーが転送できるサイズを超えています。",
+    "unreachable": "プロバイダーに接続できません：{error}",
+    "policy": "実行されませんでした：組織のポリシーで {tool} がオフになっています。",
+    "noProvider": "{kind, select, image {画像を作れるプロバイダーがありません。設定 → モデル で OpenAI、xAI、Google Gemini のいずれかのキーを追加してください。} other {動画を作れるプロバイダーがありません。設定 → モデル で xAI または Google Gemini のキーを追加してください。}}",
+    "requestFailed": "{provider}：リクエストに失敗しました（{status}）",
+    "noPicture": "{provider} から画像が返ってきませんでした（この説明が拒否された可能性があります）。",
+    "pictureTooLarge": "{provider} から、サーバーが受け渡せる大きさを超える画像が送られてきました。",
+    "notStarted": "{provider} が動画の作成を開始しませんでした。",
+    "noVideo": "{provider} は動画なしで終了しました（この説明が拒否された可能性があります）。",
+    "videoFailed": "{provider}：動画{why, select, expired {の有効期限が切れました} other {の作成に失敗しました}}。"
   },
   "models": {
     "noVideo": "このモデルは動画を見られません。モデル選択で「動画」と表示されたモデルを選んでください。",
@@ -134,7 +143,8 @@
     "pasteKey": "{provider} の APIキーを貼り付けてください。",
     "redirect": "プロバイダーがリダイレクトを返しましたが、リダイレクトはたどりません。アドレスを確認してください。",
     "serviceUnreachable": "ここからはサービスに接続できません。",
-    "tooMany": "接続できるプロバイダーは {max, number} 個までです。"
+    "tooMany": "接続できるプロバイダーは {max, number} 個までです。",
+    "unreachable": "{provider} に接続できません：{error}"
   },
   "relay": {
     "dailyLimit": "このペアリングは今日の上限を超えました。明日また使えるようになります。",

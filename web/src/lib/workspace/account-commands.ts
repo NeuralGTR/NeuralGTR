@@ -97,7 +97,7 @@ function usageView(u: UsageSummary): AccountUsageView {
       },
     ],
     // As components/account/allowance-meters.tsx names them.
-    allowance: u.allowance ? [...meter("Any 5 hours", u.allowance.window), ...meter("Any 7 days", u.allowance.week)] : [],
+    allowance: u.allowance ? [...meter(t("allowanceMeters.fiveHours"), u.allowance.window), ...meter(t("allowanceMeters.sevenDays"), u.allowance.week)] : [],
     today: u.limit === null ? null : Math.min(100, (u.today / Math.max(1, u.limit)) * 100),
     days: u.days.map((d) => ({ day: d.day, requests: d.requests, words: `${d.day}: ${formatter().number(d.requests)}` })),
   };
@@ -181,7 +181,7 @@ export const accountCommands: Record<string, Command> = {
   "account.name": (a, r) =>
     change(r, async () => {
       await api("/api/account", { method: "PATCH", body: { name: text(a.name, "name", 80) } });
-      return "Saved.";
+      return translator("account")("accountPage.nameSaved");
     }),
   "account.email": (a, r) =>
     change(r, async () => {

@@ -9,7 +9,12 @@
     "insecure": "Connecting a computer needs a secure page. Open this address with https://.",
     "notLink": "That isn’t a Local Anywhere link. On your computer, click Connect a phone or browser and copy the link under the code.",
     "otherSite": "This link is for {site}, which this app can’t reach. On your computer, set Website or server to the one this app uses, then make a new code.",
-    "noRelay": "This app isn’t set up to reach your computers. Sign in to your account, or connect with a link from your computer."
+    "noRelay": "This app isn’t set up to reach your computers. Sign in to your account, or connect with a link from your computer.",
+    "needName": "Give the person a name.",
+    "needRelay": "Give the relay's address, starting with https://.",
+    "turnOn": "Turn on Local Anywhere first.",
+    "onlyModels": "Only a computer's models can be shared with other people.",
+    "tooManyGuests": "You can share with up to {max, plural, one {# person} other {# people}}. Remove one first."
   },
   "share": {
     "title": "Local Anywhere",

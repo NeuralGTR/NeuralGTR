@@ -163,13 +163,16 @@
     "passkeyRemoved": "Se quitó «{name}». Elimínala también de tu dispositivo o gestor de contraseñas.",
     "passkeyAdded": "Se añadió «{name}». La próxima vez, elige «Iniciar sesión con una llave de acceso».",
     "signedOutDevices": "Se cerró la sesión en {count, plural, one {# dispositivo} other {# dispositivos}}.",
-    "confirmSignOutEverywhere": "¿Cerrar sesión en todos los dispositivos, incluido este?"
+    "confirmSignOutEverywhere": "¿Cerrar sesión en todos los dispositivos, incluido este?",
+    "nameSaved": "Guardado."
   },
   "allowanceMeters": {
     "used": "{pct, number} % usado",
     "used2": "{label}: {pct, number} % usado",
     "fullFreesUp": "Lleno. Se libera {untilText}.",
-    "freesUpAsOlder": "Se libera a medida que el uso más antiguo sale del periodo."
+    "freesUpAsOlder": "Se libera a medida que el uso más antiguo sale del periodo.",
+    "fiveHours": "Cualquier período de 5 horas",
+    "sevenDays": "Cualquier período de 7 días"
   },
   "authPage": {
     "accountsAreOff": "Las cuentas están desactivadas",

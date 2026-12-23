@@ -338,7 +338,11 @@
         "planRefused": "OpenAI hat diese Anmeldung nicht erlaubt: Dein ChatGPT-Abo oder Workspace kann nicht in anderen Apps genutzt werden (ChatGPT Free kann das nicht). Nutze stattdessen einen OpenAI-API-Schlüssel unter Einstellungen → Modelle.",
         "planFailed": "Die Anmeldung hat nicht funktioniert. Versuch es noch mal."
       }
-    }
+    },
+    "setupNotJson": "Diese Datei ist kein JSON.",
+    "notSetupFile": "Das ist keine NeuralGTR-Datei zur Modelleinrichtung.",
+    "imported": "{providers, plural, one {# Anbieter} other {# Anbieter}} und {options, plural, one {# Modelleinstellung} other {# Modelleinstellungen}} importiert.",
+    "importedNoKey": "{count, plural, one {# braucht einen Schlüssel: Bearbeite ihn, um ihn hinzuzufügen.} other {# brauchen einen Schlüssel: Bearbeite sie, um ihn hinzuzufügen.}}"
   },
   "phones": {
     "phonesAndBrowsers": "Handys und Browser",
@@ -697,7 +701,12 @@
     "usedInEveryCode": "In jedem Code-Projekt genutzt. Die eigenen Skills eines Projekts verwaltest du in Code, unter Inspektor → Skills.",
     "confirmDelete": "Den Skill {name} löschen?",
     "deleted": "{name} gelöscht.",
-    "exported": "{name} exportiert."
+    "exported": "{name} exportiert.",
+    "nameNeeded": "Gib dem Skill einen Namen (Buchstaben, Zahlen und Bindestriche).",
+    "textNeeded": "Schreib die Anweisungen des Skills.",
+    "nameTaken": "Es gibt schon einen Skill namens {name}.",
+    "tooMany": "Höchstens {max, number} Skills.",
+    "notSaved": "Speichern nicht möglich: Der Speicher dieses Browsers ist voll oder ausgeschaltet."
   },
   "policy": {
     "unreadable": "Die verwaltete Richtlinie konnte nicht gelesen werden.",

@@ -1,4 +1,5 @@
 import type { Conversation } from "@/types/chat";
+import { translator } from "@/lib/i18n/core";
 
 const BACKUP_KIND = "neuralgtr-chats";
 const BACKUP_VERSION = 1;
@@ -71,11 +72,11 @@ export function parseBackup(text: string): Conversation[] {
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error("That file is not valid JSON.");
+    throw new Error(translator("chat")("backup.notJson"));
   }
   const list = Array.isArray(data) ? data : isObj(data) && data.kind === BACKUP_KIND ? data.conversations : null;
-  if (!Array.isArray(list)) throw new Error("That file is not a NeuralGTR chat backup.");
+  if (!Array.isArray(list)) throw new Error(translator("chat")("backup.notBackup"));
   const valid = list.filter(isConversation);
-  if (!valid.length && list.length) throw new Error("No readable chats in that file.");
+  if (!valid.length && list.length) throw new Error(translator("chat")("backup.noChats"));
   return valid;
 }

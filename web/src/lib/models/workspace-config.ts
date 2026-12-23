@@ -1,5 +1,6 @@
 import { cleanOptions, type ModelOptions } from "@/lib/models/model-options";
 import { ConnectionError, MAX_CONNECTIONS, normalizeConnection, type ProviderConnection, type ProviderHeaders } from "@/lib/models/providers";
+import { translator } from "@/lib/i18n/core";
 
 /**
  * The whole model setup as one JSON file:
@@ -57,10 +58,10 @@ export function parseConfig(text: string): ParsedConfig {
   try {
     raw = JSON.parse(text);
   } catch {
-    throw new Error("That file isn't JSON.");
+    throw new Error(translator("settings")("models.setupNotJson"));
   }
   const o = (raw && typeof raw === "object" ? raw : null) as Record<string, unknown> | null;
-  if (!o || o.format !== CONFIG_FORMAT) throw new Error("That isn't a NeuralGTR model setup file.");
+  if (!o || o.format !== CONFIG_FORMAT) throw new Error(translator("settings")("models.notSetupFile"));
   const providers: ParsedConfig["providers"] = [];
   const skipped: string[] = [];
   for (const p of (Array.isArray(o.providers) ? o.providers : []).slice(0, MAX_CONNECTIONS)) {

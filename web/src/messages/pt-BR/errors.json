@@ -104,7 +104,16 @@
     "describe": "Descreva o que criar.",
     "promptLength": "A descrição está vazia ou tem mais de {max, number} caracteres.",
     "stopped": "Parado.",
-    "videoTooLarge": "O vídeo é maior do que o servidor repassa."
+    "videoTooLarge": "O vídeo é maior do que o servidor repassa.",
+    "unreachable": "Não é possível alcançar o provedor: {error}",
+    "policy": "Não executado: a política da sua organização desativa {tool}.",
+    "noProvider": "{kind, select, image {Nenhum dos seus provedores cria imagens. Adicione uma chave da OpenAI, xAI ou Google Gemini em Configurações → Modelos.} other {Nenhum dos seus provedores cria vídeos. Adicione uma chave da xAI ou Google Gemini em Configurações → Modelos.}}",
+    "requestFailed": "{provider}: a solicitação falhou ({status})",
+    "noPicture": "{provider} não devolveu nenhuma imagem (talvez tenha recusado esta descrição).",
+    "pictureTooLarge": "{provider} enviou uma imagem maior do que o servidor repassa.",
+    "notStarted": "{provider} não iniciou o vídeo.",
+    "noVideo": "{provider} terminou sem um vídeo (talvez tenha recusado esta descrição).",
+    "videoFailed": "{provider}: o vídeo {why, select, expired {expirou} other {falhou}}."
   },
   "models": {
     "noVideo": "Este modelo não consegue assistir a vídeos. Escolha um modelo marcado como Vídeo no seletor de modelos.",
@@ -134,7 +143,8 @@
     "pasteKey": "Cole sua chave de API de {provider}.",
     "redirect": "O provedor respondeu com um redirecionamento, que não é seguido. Verifique o endereço dele.",
     "serviceUnreachable": "O serviço não pode ser alcançado daqui.",
-    "tooMany": "Você pode conectar até {max, number} provedores."
+    "tooMany": "Você pode conectar até {max, number} provedores.",
+    "unreachable": "Não é possível alcançar {provider}: {error}"
   },
   "relay": {
     "dailyLimit": "Este pareamento passou do limite de hoje. Ele volta a funcionar amanhã.",

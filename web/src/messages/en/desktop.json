@@ -415,5 +415,22 @@
     "openDetail": "The agent can read this folder on {name}, and change files and run commands there as you allow in Code.",
     "open": "Open folder",
     "noFile": "This build has no copy of ngtr to send. From source, run npm run cli in desktop/ first."
+  },
+  "account": {
+    "ended": "Your sign-in ended. Sign in again to keep syncing.",
+    "noAccounts": "That service doesn't have accounts turned on.",
+    "unclear": "The service sent an answer the app doesn't understand.",
+    "noBrowser": "The app couldn't open your browser. Try again.",
+    "noWait": "The app couldn't wait for the browser. Try again.",
+    "tooLong": "Signing in took too long. Try again.",
+    "unreachable": "Couldn't reach {host}. Check the address and your connection.",
+    "signInProviders": "Sign in to use your account's providers in this app.",
+    "noService": "This app has no NeuralGTR service set. Sign in to one to use NeuralGTR's hosted models."
+  },
+  "host": {
+    "chatsRestarted": "The chats started again before this was answered. Look whether it was done.",
+    "chatsFailed": "Chats and settings couldn't start. Restart NeuralGTR; its log says what happened.",
+    "agentStopped": "The agent host stopped. Send the message again.",
+    "pairingKeychain": "Pairing a phone needs the system keychain, which isn't available."
   }
 }

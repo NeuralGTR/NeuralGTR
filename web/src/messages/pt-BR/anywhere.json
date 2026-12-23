@@ -9,7 +9,12 @@
     "insecure": "Conectar um computador exige uma página segura. Abra este endereço com https://.",
     "notLink": "Esse não é um link do Local Anywhere. No seu computador, clique em Conectar um celular ou navegador e copie o link abaixo do código.",
     "otherSite": "Este link é para {site}, que este app não consegue alcançar. No seu computador, defina Site ou servidor como o que este app usa e gere um novo código.",
-    "noRelay": "Este app não está configurado para alcançar seus computadores. Entre na sua conta ou conecte com um link do seu computador."
+    "noRelay": "Este app não está configurado para alcançar seus computadores. Entre na sua conta ou conecte com um link do seu computador.",
+    "needName": "Dê um nome à pessoa.",
+    "needRelay": "Informe o endereço do relay, começando com https://.",
+    "turnOn": "Ative o Local Anywhere primeiro.",
+    "onlyModels": "Só os modelos de um computador podem ser compartilhados com outras pessoas.",
+    "tooManyGuests": "Você pode compartilhar com até {max, plural, one {# pessoa} other {# pessoas}}. Remova alguém primeiro."
   },
   "share": {
     "title": "Local Anywhere",

@@ -21,6 +21,7 @@ import { serveAnywhere, type AnywhereOptions } from "./anywhere";
 import { serveHost, type Connection, type ServeOptions } from "../wire";
 import { pushEndpointAllowed, pushSender, vapidKeys, type PushMessage } from "./web-push";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
+import { translator } from "@/lib/i18n/core";
 
 /** A call to the desktop's main process, answered only from its remote allowlist (desktop/src/code/host.ts callFromRemote). */
 export type RemoteCall = (channel: string, arg?: unknown) => Promise<unknown>;
@@ -274,8 +275,8 @@ export function phoneLinks(
     async pair(raw, access, use = "code", guest) {
       cancel();
       const origin = relayOrigin(raw);
-      if (!origin) throw new Error("Give the relay's address, starting with https://.");
-      if (guest && use !== "models") throw new Error("Only a computer's models can be shared with other people.");
+      if (!origin) throw new Error(translator("anywhere")("errors.needRelay"));
+      if (guest && use !== "models") throw new Error(translator("anywhere")("errors.onlyModels"));
       const offer = await startPairing();
       const ttl = guest ? GUEST_INVITE_TTL_MS : PAIRING_TTL_MS;
       const expiresAt = Date.now() + ttl;

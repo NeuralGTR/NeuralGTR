@@ -338,7 +338,11 @@
         "planRefused": "OpenAI didn't allow this sign-in: your ChatGPT plan or workspace can't be used in other apps (ChatGPT Free can't). Use an OpenAI API key in Settings → Models instead.",
         "planFailed": "Signing in didn't work. Try again."
       }
-    }
+    },
+    "setupNotJson": "That file isn't JSON.",
+    "notSetupFile": "That isn't a NeuralGTR model setup file.",
+    "imported": "Imported {providers, plural, one {# provider} other {# providers}} and {options, plural, one {# model setting} other {# model settings}}.",
+    "importedNoKey": "{count, plural, one {# needs a key: edit to add it.} other {# need a key: edit to add it.}}"
   },
   "phones": {
     "phonesAndBrowsers": "Phones and browsers",
@@ -697,7 +701,12 @@
     "usedInEveryCode": "Used in every Code project. A project's own skills are managed in Code, under Inspector → Skills.",
     "confirmDelete": "Delete the skill {name}?",
     "deleted": "Deleted {name}.",
-    "exported": "Exported {name}."
+    "exported": "Exported {name}.",
+    "nameNeeded": "Give the skill a name (letters, numbers and dashes).",
+    "textNeeded": "Write the skill's instructions.",
+    "nameTaken": "There is already a skill named {name}.",
+    "tooMany": "At most {max, number} skills.",
+    "notSaved": "Couldn't save: this browser's storage is full or turned off."
   },
   "policy": {
     "unreadable": "The managed policy couldn''t be read.",

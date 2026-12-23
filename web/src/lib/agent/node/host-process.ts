@@ -42,6 +42,7 @@ import { localModelsIn } from "./anywhere";
 import { phoneLinks, type GuestUsage, type PhoneLinks } from "./phones";
 import type { PushMessage } from "./web-push";
 import { quickjs, runScriptInHost } from "./script-engine";
+import { translator } from "@/lib/i18n/core";
 
 /** What the window keeps and the host reads. */
 export interface HostConfig {
@@ -220,7 +221,7 @@ export function startHostProcess(port: Port): void {
         return reply(m.id, async () => {
           if (!phones) throw new Error("The agent host isn't ready.");
           const guest = m.guest === undefined ? undefined : cleanGuestTerms(m.guest);
-          if (guest === null) throw new Error("Give the person a name.");
+          if (guest === null) throw new Error(translator("anywhere")("errors.needName"));
           return phones.pair(m.relay, ACCESS_LEVELS.includes(m.access) ? m.access : "watch", m.use === "models" ? "models" : "code", guest);
         });
       case "guest-usage":

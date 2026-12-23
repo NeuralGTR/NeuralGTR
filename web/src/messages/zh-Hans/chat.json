@@ -5,7 +5,22 @@
     "video": "视频{length, select, none {} other { · {length}}}",
     "emptyZip": "{name}：其中没有文本、代码、PDF、Word 或 Excel 文件。",
     "moreSkipped": "{first}（另有 {count, plural, other {# 个文件}}被跳过）",
-    "mention": "在消息中写入 @{name}"
+    "mention": "在消息中写入 @{name}",
+    "unreadable": "无法读取 {name}。",
+    "unreadableOffice": "无法读取 {name}。请在 Word 或 Excel 中重新保存（.docx 或 .xlsx），再附加该文件。",
+    "videoUnplayable": "{name}：此浏览器无法打开该视频。请尝试 MP4 或 WebM 文件。",
+    "tooLarge": "{name} 超过 {max, number} MB。",
+    "badZip": "无法将 {name} 作为 zip 压缩包打开。",
+    "noImages": "{name}：此模型无法读取图片。请在模型选择器中选择标有“图片”的模型。",
+    "unsupported": "{name}：不支持的文件类型。请附加图片、文本、代码、PDF、Word、Excel 或 zip 文件。",
+    "scannedPages": "{name} 是扫描的 PDF：共 {pages, number} 页，前 {shown, number} 页已作为图片附加。",
+    "scanned": "{name} 是没有文本的扫描 PDF。请选择标有“图片”的模型来读取页面。",
+    "empty": "{name} 没有可读取的文本。",
+    "videosInChats": "{name}：视频只能在聊天中附加。",
+    "noVideos": "{name}：此模型无法观看视频。请在模型选择器中选择标有“视频”的模型。",
+    "videoTooLarge": "{name} 超过了视频的上限 {max, number} MB。",
+    "videoTooLong": "{name} 时长 {seconds, number} 秒。视频最长 {minutes, plural, other {# 分钟}}。",
+    "notDescribed": "无法用 {model} 读取图片：{error, select, none {没有返回任何内容} other {{error}}}。请重试，或选择能读取图片的模型。"
   },
   "canvasPanel": {
     "canvas": "画布",
@@ -74,7 +89,11 @@
       "prompt": "{id, select, explain {解释 Transformer 语言模型是如何工作的} code {写一个解析 CSV 文件的 Python 函数} ideas {给我三个周末项目的点子} other {告诉我一件大多数人都搞错的事}}"
     },
     "interrupted": "⚠️ 此回复在完成前被中断。请重新生成以重试。",
-    "openProject": "打开项目页面"
+    "openProject": "打开项目页面",
+    "anotherChatOpen": "现在打开的是另一个聊天。",
+    "noChatOpen": "没有打开的聊天。",
+    "chatGone": "该聊天已不存在。",
+    "projectGone": "该项目已不存在。"
   },
   "contextMeter": {
     "contextAndModelDetails": "上下文和模型详情",
@@ -716,7 +735,9 @@
   "media": {
     "call": "{kind, select, image {{running, select, true {正在生成图片} other {已生成图片}}} other {{running, select, true {正在生成视频} other {已生成视频}}}}",
     "serverAnswered": "服务器返回了 {status}。",
-    "callWith": "{kind, select, image {{running, select, true {正在生成图片} other {已生成图片}}} other {{running, select, true {正在生成视频} other {已生成视频}}}}：{prompt}"
+    "callWith": "{kind, select, image {{running, select, true {正在生成图片} other {已生成图片}}} other {{running, select, true {正在生成视频} other {已生成视频}}}}：{prompt}",
+    "stopped": "已停止。",
+    "timedOut": "{minutes, plural, other {# 分钟}}后视频仍未完成；{provider} 之后仍可能完成并收费。"
   },
   "liveView": {
     "live": "实时",
@@ -853,5 +874,10 @@
     "panelFrom": "{title}，来自插件 {plugin}",
     "notOursPlugin": "由插件提供，并非 NeuralGTR",
     "tryAgain": "重试"
+  },
+  "backup": {
+    "notJson": "该文件不是有效的 JSON。",
+    "notBackup": "该文件不是 NeuralGTR 聊天备份。",
+    "noChats": "该文件中没有可读取的聊天。"
   }
 }

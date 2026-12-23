@@ -104,7 +104,16 @@
     "describe": "Décrivez ce qu’il faut créer.",
     "promptLength": "La description est vide ou dépasse {max, number} caractères.",
     "stopped": "Arrêté.",
-    "videoTooLarge": "La vidéo dépasse la taille que le serveur transmet."
+    "videoTooLarge": "La vidéo dépasse la taille que le serveur transmet.",
+    "unreachable": "Impossible de joindre le fournisseur : {error}",
+    "policy": "Non exécuté : la politique de votre organisation désactive {tool}.",
+    "noProvider": "{kind, select, image {Aucun de vos fournisseurs ne crée d’images. Ajoutez une clé OpenAI, xAI ou Google Gemini dans Paramètres → Modèles.} other {Aucun de vos fournisseurs ne crée de vidéos. Ajoutez une clé xAI ou Google Gemini dans Paramètres → Modèles.}}",
+    "requestFailed": "{provider} : la requête a échoué ({status})",
+    "noPicture": "{provider} n’a renvoyé aucune image (cette description a peut-être été refusée).",
+    "pictureTooLarge": "{provider} a envoyé une image plus grande que ce que le serveur transmet.",
+    "notStarted": "{provider} n’a pas lancé la vidéo.",
+    "noVideo": "{provider} a terminé sans vidéo (cette description a peut-être été refusée).",
+    "videoFailed": "{provider} : la vidéo {why, select, expired {a expiré} other {a échoué}}."
   },
   "models": {
     "noVideo": "Ce modèle ne peut pas regarder de vidéos. Choisissez un modèle marqué Vidéo dans le sélecteur de modèles.",
@@ -134,7 +143,8 @@
     "pasteKey": "Collez votre clé API {provider}.",
     "redirect": "Le fournisseur a répondu par une redirection, qui n’est pas suivie. Vérifiez son adresse.",
     "serviceUnreachable": "Le service est injoignable depuis ici.",
-    "tooMany": "Vous pouvez connecter jusqu’à {max, number} fournisseurs."
+    "tooMany": "Vous pouvez connecter jusqu’à {max, number} fournisseurs.",
+    "unreachable": "{provider} est injoignable : {error}"
   },
   "relay": {
     "dailyLimit": "Cette association a dépassé sa limite pour aujourd’hui. Elle fonctionnera de nouveau demain.",

@@ -104,7 +104,16 @@
     "describe": "Beschreibe, was erstellt werden soll.",
     "promptLength": "Die Beschreibung ist leer oder länger als {max, number} Zeichen.",
     "stopped": "Gestoppt.",
-    "videoTooLarge": "Das Video ist größer, als der Server weitergibt."
+    "videoTooLarge": "Das Video ist größer, als der Server weitergibt.",
+    "unreachable": "Der Anbieter ist nicht erreichbar: {error}",
+    "policy": "Nicht ausgeführt: Die Richtlinie deiner Organisation schaltet {tool} aus.",
+    "noProvider": "{kind, select, image {Keiner deiner Anbieter erstellt Bilder. Füge unter Einstellungen → Modelle einen Schlüssel von OpenAI, xAI oder Google Gemini hinzu.} other {Keiner deiner Anbieter erstellt Videos. Füge unter Einstellungen → Modelle einen Schlüssel von xAI oder Google Gemini hinzu.}}",
+    "requestFailed": "{provider}: Anfrage fehlgeschlagen ({status})",
+    "noPicture": "{provider} hat kein Bild zurückgeschickt (vielleicht wurde diese Beschreibung abgelehnt).",
+    "pictureTooLarge": "{provider} hat ein Bild geschickt, das größer ist, als der Server weitergibt.",
+    "notStarted": "{provider} hat das Video nicht gestartet.",
+    "noVideo": "{provider} war fertig, aber ohne Video (vielleicht wurde diese Beschreibung abgelehnt).",
+    "videoFailed": "{provider}: Das Video {why, select, expired {ist abgelaufen} other {ist fehlgeschlagen}}."
   },
   "models": {
     "noVideo": "Dieses Modell kann keine Videos ansehen. Wähle in der Modellauswahl ein Modell, das mit „Video“ markiert ist.",
@@ -134,7 +143,8 @@
     "pasteKey": "Füge deinen API-Schlüssel für {provider} ein.",
     "redirect": "Der Anbieter hat mit einer Weiterleitung geantwortet, der nicht gefolgt wird. Prüfe seine Adresse.",
     "serviceUnreachable": "Der Dienst ist von hier aus nicht erreichbar.",
-    "tooMany": "Du kannst bis zu {max, number} Anbieter verbinden."
+    "tooMany": "Du kannst bis zu {max, number} Anbieter verbinden.",
+    "unreachable": "{provider} ist nicht erreichbar: {error}"
   },
   "relay": {
     "dailyLimit": "Diese Kopplung hat ihr Limit für heute überschritten. Morgen funktioniert sie wieder.",

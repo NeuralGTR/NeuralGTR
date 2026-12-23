@@ -415,5 +415,22 @@
     "openDetail": "El agente puede leer esta carpeta en {name}, y cambiar archivos y ejecutar comandos allí según lo que permitas en Code.",
     "open": "Abrir carpeta",
     "noFile": "Esta versión no incluye ngtr para enviarlo. Desde el código fuente, ejecuta antes npm run cli en desktop/."
+  },
+  "account": {
+    "ended": "Tu sesión terminó. Inicia sesión de nuevo para seguir sincronizando.",
+    "noAccounts": "Ese servicio no tiene las cuentas activadas.",
+    "unclear": "El servicio envió una respuesta que la app no entiende.",
+    "noBrowser": "La app no pudo abrir tu navegador. Vuelve a intentarlo.",
+    "noWait": "La app no pudo esperar al navegador. Vuelve a intentarlo.",
+    "tooLong": "El inicio de sesión tardó demasiado. Vuelve a intentarlo.",
+    "unreachable": "No se pudo conectar con {host}. Revisa la dirección y tu conexión.",
+    "signInProviders": "Inicia sesión para usar los proveedores de tu cuenta en esta app.",
+    "noService": "Esta app no tiene configurado ningún servicio de NeuralGTR. Inicia sesión en uno para usar los modelos alojados de NeuralGTR."
+  },
+  "host": {
+    "chatsRestarted": "Los chats se reiniciaron antes de responder a esto. Comprueba si se hizo.",
+    "chatsFailed": "No se pudieron iniciar los chats ni los ajustes. Reinicia NeuralGTR; su registro dice qué pasó.",
+    "agentStopped": "El host del agente se detuvo. Envía el mensaje de nuevo.",
+    "pairingKeychain": "Para vincular un teléfono hace falta el llavero del sistema, que no está disponible."
   }
 }

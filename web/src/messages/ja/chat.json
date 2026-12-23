@@ -5,7 +5,22 @@
     "video": "動画{length, select, none {} other { · {length}}}",
     "emptyZip": "{name}：テキスト、コード、PDF、Word、Excel のファイルが入っていません。",
     "moreSkipped": "{first}（ほか {count, plural, other {# 個のファイル}}はスキップ）",
-    "mention": "メッセージに @{name} を書く"
+    "mention": "メッセージに @{name} を書く",
+    "unreadable": "{name} を読み取れませんでした。",
+    "unreadableOffice": "{name} を読み取れませんでした。Word または Excel で保存し直し（.docx または .xlsx）、そのファイルを添付してください。",
+    "videoUnplayable": "{name}：このブラウザではこの動画を開けません。MP4 または WebM のファイルをお試しください。",
+    "tooLarge": "{name} は {max, number} MB を超えています。",
+    "badZip": "{name} を ZIP アーカイブとして開けませんでした。",
+    "noImages": "{name}：このモデルは画像を読み取れません。モデル選択で「画像」と表示されたモデルを選んでください。",
+    "unsupported": "{name}：対応していない種類のファイルです。画像、テキスト、コード、PDF、Word、Excel、ZIP のファイルを添付してください。",
+    "scannedPages": "{name} はスキャンされた PDF です。全 {pages, number} ページのうち最初の {shown, number} ページを画像として添付しました。",
+    "scanned": "{name} はテキストのないスキャン PDF です。ページを読むには「画像」と表示されたモデルを選んでください。",
+    "empty": "{name} には読み取れるテキストがありません。",
+    "videosInChats": "{name}：動画を添付できるのはチャットだけです。",
+    "noVideos": "{name}：このモデルは動画を見られません。モデル選択で「動画」と表示されたモデルを選んでください。",
+    "videoTooLarge": "{name} は動画の上限である {max, number} MB を超えています。",
+    "videoTooLong": "{name} の長さは {seconds, number} 秒です。動画は最長 {minutes, plural, other {# 分}}までです。",
+    "notDescribed": "{model} で画像を読み取れませんでした：{error, select, none {何も返ってきませんでした} other {{error}}}。もう一度試すか、画像を読めるモデルを選んでください。"
   },
   "canvasPanel": {
     "canvas": "キャンバス",
@@ -74,7 +89,11 @@
       "prompt": "{id, select, explain {Transformer 言語モデルの仕組みを説明して} code {CSV ファイルを解析する Python 関数を書いて} ideas {週末のプロジェクトのアイデアを 3 つ挙げて} other {多くの人が誤解していることを教えて}}"
     },
     "interrupted": "⚠️ この回答は終わる前に中断されました。もう一度試すには再生成してください。",
-    "openProject": "プロジェクトのページを開く"
+    "openProject": "プロジェクトのページを開く",
+    "anotherChatOpen": "現在は別のチャットが開いています。",
+    "noChatOpen": "開いているチャットがありません。",
+    "chatGone": "そのチャットはもうありません。",
+    "projectGone": "そのプロジェクトはもうありません。"
   },
   "contextMeter": {
     "contextAndModelDetails": "コンテキストとモデルの詳細",
@@ -716,7 +735,9 @@
   "media": {
     "call": "{kind, select, image {{running, select, true {画像を作成しています} other {画像を作成しました}}} other {{running, select, true {動画を作成しています} other {動画を作成しました}}}}",
     "serverAnswered": "サーバーの応答：{status}。",
-    "callWith": "{kind, select, image {{running, select, true {画像を作成しています} other {画像を作成しました}}} other {{running, select, true {動画を作成しています} other {動画を作成しました}}}}：{prompt}"
+    "callWith": "{kind, select, image {{running, select, true {画像を作成しています} other {画像を作成しました}}} other {{running, select, true {動画を作成しています} other {動画を作成しました}}}}：{prompt}",
+    "stopped": "停止しました。",
+    "timedOut": "{minutes, plural, other {# 分}}たっても動画が完成しませんでした。{provider} がこのあと完成させて課金する場合があります。"
   },
   "liveView": {
     "live": "ライブ",
@@ -853,5 +874,10 @@
     "panelFrom": "{title}（プラグイン {plugin}）",
     "notOursPlugin": "NeuralGTR ではなくプラグインが作成",
     "tryAgain": "再試行"
+  },
+  "backup": {
+    "notJson": "このファイルは有効な JSON ではありません。",
+    "notBackup": "このファイルは NeuralGTR のチャットのバックアップではありません。",
+    "noChats": "このファイルには読み取れるチャットがありません。"
   }
 }

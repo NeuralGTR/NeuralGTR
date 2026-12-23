@@ -103,8 +103,8 @@ const attachments = (v: unknown, most = 50): Attachment[] =>
 /** The chat being shown is the one a command is about: the window may be a moment behind. */
 function openChat(a: Fields, { now }: Reach) {
   const { chat } = now();
-  if (a.chat !== undefined && a.chat !== chat.activeId) throw new Error("Another chat is open now.");
-  if (!chat.active) throw new Error("No chat is open.");
+  if (a.chat !== undefined && a.chat !== chat.activeId) throw new Error(translator("chat")("chatApp.anotherChatOpen"));
+  if (!chat.active) throw new Error(translator("chat")("chatApp.noChatOpen"));
   return chat;
 }
 
@@ -112,13 +112,13 @@ function openChat(a: Fields, { now }: Reach) {
 function chatOf(a: Fields, { now }: Reach) {
   const { chat } = now();
   const c = [...chat.conversations, ...(chat.active ? [chat.active] : [])].find((x) => x.id === id(a));
-  if (!c) throw new Error("That chat isn't there any more.");
+  if (!c) throw new Error(translator("chat")("chatApp.chatGone"));
   return c;
 }
 
 const project = (a: Fields, { now }: Reach): Project => {
   const p = now().chat.projects.find((x) => x.id === id(a));
-  if (!p) throw new Error("That project isn't there any more.");
+  if (!p) throw new Error(translator("chat")("chatApp.projectGone"));
   return p;
 };
 

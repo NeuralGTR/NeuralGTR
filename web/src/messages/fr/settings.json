@@ -338,7 +338,11 @@
         "planRefused": "OpenAI n’a pas autorisé cette connexion : votre abonnement ou votre espace de travail ChatGPT ne peut pas être utilisé dans d’autres applications (ChatGPT Free ne le peut pas). Utilisez plutôt une clé d’API OpenAI dans Paramètres → Modèles.",
         "planFailed": "La connexion n’a pas fonctionné. Réessayez."
       }
-    }
+    },
+    "setupNotJson": "Ce fichier n’est pas du JSON.",
+    "notSetupFile": "Ce n’est pas un fichier de configuration de modèles NeuralGTR.",
+    "imported": "Import terminé : {providers, plural, one {# fournisseur} other {# fournisseurs}} et {options, plural, one {# réglage de modèle} other {# réglages de modèle}}.",
+    "importedNoKey": "{count, plural, one {Il manque une clé à # d’entre eux : modifiez-le pour l’ajouter.} other {Il manque une clé à # d’entre eux : modifiez-les pour l’ajouter.}}"
   },
   "phones": {
     "phonesAndBrowsers": "Téléphones et navigateurs",
@@ -697,7 +701,12 @@
     "usedInEveryCode": "Utilisées dans tous les projets Code. Les compétences propres à un projet se gèrent dans Code, sous Inspecteur → Compétences.",
     "confirmDelete": "Supprimer la compétence {name} ?",
     "deleted": "{name} supprimée.",
-    "exported": "{name} exportée."
+    "exported": "{name} exportée.",
+    "nameNeeded": "Donnez un nom à la compétence (lettres, chiffres et tirets).",
+    "textNeeded": "Écrivez les instructions de la compétence.",
+    "nameTaken": "Il existe déjà une compétence nommée {name}.",
+    "tooMany": "{max, number} compétences au maximum.",
+    "notSaved": "Enregistrement impossible : le stockage de ce navigateur est plein ou désactivé."
   },
   "policy": {
     "unreadable": "Les règles gérées n’ont pas pu être lues.",

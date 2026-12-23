@@ -415,5 +415,22 @@
     "openDetail": "Der Agent kann diesen Ordner auf {name} lesen und dort Dateien ändern und Befehle ausführen, soweit du es in Code erlaubst.",
     "open": "Ordner öffnen",
     "noFile": "Dieser Build enthält kein ngtr zum Übertragen. Führe im Quellcode zuerst npm run cli in desktop/ aus."
+  },
+  "account": {
+    "ended": "Deine Anmeldung ist abgelaufen. Melde dich wieder an, um weiter zu synchronisieren.",
+    "noAccounts": "Bei diesem Dienst sind Konten nicht eingeschaltet.",
+    "unclear": "Der Dienst hat eine Antwort geschickt, die die App nicht versteht.",
+    "noBrowser": "Die App konnte deinen Browser nicht öffnen. Versuch es noch mal.",
+    "noWait": "Die App konnte nicht auf den Browser warten. Versuch es noch mal.",
+    "tooLong": "Die Anmeldung hat zu lange gedauert. Versuch es noch mal.",
+    "unreachable": "{host} ist nicht erreichbar. Prüfe die Adresse und deine Verbindung.",
+    "signInProviders": "Melde dich an, um die Anbieter deines Kontos in dieser App zu nutzen.",
+    "noService": "In dieser App ist kein NeuralGTR-Dienst eingestellt. Melde dich bei einem an, um die gehosteten Modelle von NeuralGTR zu nutzen."
+  },
+  "host": {
+    "chatsRestarted": "Die Chats sind neu gestartet, bevor das beantwortet war. Sieh nach, ob es erledigt wurde.",
+    "chatsFailed": "Chats und Einstellungen konnten nicht starten. Starte NeuralGTR neu; im Protokoll steht, was passiert ist.",
+    "agentStopped": "Der Agent-Host wurde beendet. Sende die Nachricht noch mal.",
+    "pairingKeychain": "Zum Koppeln eines Handys wird der Schlüsselbund des Systems gebraucht, und der ist nicht verfügbar."
   }
 }

@@ -338,7 +338,11 @@
         "planRefused": "OpenAI no permitió este inicio de sesión: tu plan o espacio de trabajo de ChatGPT no se puede usar en otras apps (ChatGPT Free no puede). Usa una clave de API de OpenAI en Ajustes → Modelos.",
         "planFailed": "No se pudo iniciar sesión. Vuelve a intentarlo."
       }
-    }
+    },
+    "setupNotJson": "Ese archivo no es JSON.",
+    "notSetupFile": "Ese no es un archivo de configuración de modelos de NeuralGTR.",
+    "imported": "Se importaron {providers, plural, one {# proveedor} other {# proveedores}} y {options, plural, one {# ajuste de modelo} other {# ajustes de modelo}}.",
+    "importedNoKey": "{count, plural, one {A # le falta una clave: edítalo para añadirla.} other {A # les falta una clave: edítalos para añadirla.}}"
   },
   "phones": {
     "phonesAndBrowsers": "Teléfonos y navegadores",
@@ -697,7 +701,12 @@
     "usedInEveryCode": "Se usan en todos los proyectos de Code. Las skills propias de un proyecto se gestionan en Code, en Inspector → Skills.",
     "confirmDelete": "¿Eliminar la skill {name}?",
     "deleted": "Se eliminó {name}.",
-    "exported": "Se exportó {name}."
+    "exported": "Se exportó {name}.",
+    "nameNeeded": "Ponle un nombre a la skill (letras, números y guiones).",
+    "textNeeded": "Escribe las instrucciones de la skill.",
+    "nameTaken": "Ya hay una skill llamada {name}.",
+    "tooMany": "Como máximo, {max, number} skills.",
+    "notSaved": "No se pudo guardar: el almacenamiento de este navegador está lleno o desactivado."
   },
   "policy": {
     "unreadable": "No se pudo leer la directiva gestionada.",

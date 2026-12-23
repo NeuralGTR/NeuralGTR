@@ -5,7 +5,22 @@
     "video": "Video{length, select, none {} other { · {length}}}",
     "emptyZip": "{name}: no text, code, PDF, Word or Excel files inside.",
     "moreSkipped": "{first} (and {count, plural, one {# more file} other {# more files}} skipped)",
-    "mention": "Write @{name} in the message"
+    "mention": "Write @{name} in the message",
+    "unreadable": "{name} could not be read.",
+    "unreadableOffice": "{name} could not be read. Save it again from Word or Excel (.docx or .xlsx) and attach that.",
+    "videoUnplayable": "{name}: this browser can't open that video. Try an MP4 or WebM file.",
+    "tooLarge": "{name} is larger than {max, number} MB.",
+    "badZip": "{name} could not be opened as a zip archive.",
+    "noImages": "{name}: this model can't read images. Pick a model marked Images in the model picker.",
+    "unsupported": "{name}: unsupported file type. Attach images, text, code, PDF, Word, Excel or zip files.",
+    "scannedPages": "{name} is a scanned PDF: its first {shown, number} of {pages, number} pages were attached as pictures.",
+    "scanned": "{name} is a scanned PDF with no text. Pick a model marked Images to read its pages.",
+    "empty": "{name} has no readable text.",
+    "videosInChats": "{name}: videos can be attached in chats only.",
+    "noVideos": "{name}: this model can't watch videos. Pick a model marked Video in the model picker.",
+    "videoTooLarge": "{name} is larger than {max, number} MB, the most a video can be.",
+    "videoTooLong": "{name} is {seconds, number} seconds long. Videos can be up to {minutes, plural, one {# minute} other {# minutes}}.",
+    "notDescribed": "Couldn't read the image with {model}: {error, select, none {it returned nothing} other {{error}}}. Try again, or pick a model that reads images."
   },
   "canvasPanel": {
     "canvas": "Canvas",
@@ -74,7 +89,11 @@
       "prompt": "{id, select, explain {Explain how a transformer language model works} code {Write a Python function that parses a CSV file} ideas {Give me three ideas for a weekend project} other {Tell me something most people get wrong}}"
     },
     "interrupted": "⚠️ This reply was interrupted before it finished. Regenerate it to try again.",
-    "openProject": "Open the project's page"
+    "openProject": "Open the project's page",
+    "anotherChatOpen": "Another chat is open now.",
+    "noChatOpen": "No chat is open.",
+    "chatGone": "That chat isn't there any more.",
+    "projectGone": "That project isn't there any more."
   },
   "contextMeter": {
     "contextAndModelDetails": "Context and model details",
@@ -716,7 +735,9 @@
   "media": {
     "call": "{kind, select, image {{running, select, true {Making a picture} other {Made a picture}}} other {{running, select, true {Making a video} other {Made a video}}}}",
     "serverAnswered": "The server answered {status}.",
-    "callWith": "{kind, select, image {{running, select, true {Making a picture} other {Made a picture}}} other {{running, select, true {Making a video} other {Made a video}}}}: {prompt}"
+    "callWith": "{kind, select, image {{running, select, true {Making a picture} other {Made a picture}}} other {{running, select, true {Making a video} other {Made a video}}}}: {prompt}",
+    "stopped": "Stopped.",
+    "timedOut": "The video wasn't done after {minutes, plural, one {# minute} other {# minutes}}; {provider} may still finish and bill it."
   },
   "liveView": {
     "live": "Live",
@@ -853,5 +874,10 @@
     "panelFrom": "{title}, from the plugin {plugin}",
     "notOursPlugin": "Made by the plugin, not by NeuralGTR",
     "tryAgain": "Try again"
+  },
+  "backup": {
+    "notJson": "That file is not valid JSON.",
+    "notBackup": "That file is not a NeuralGTR chat backup.",
+    "noChats": "No readable chats in that file."
   }
 }

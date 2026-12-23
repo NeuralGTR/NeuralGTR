@@ -1,6 +1,7 @@
 import { streamCompletion, type ModelInfo } from "@/lib/chat/api-client";
 import { modelTitle, rankedFor } from "@/lib/models/model-strengths";
 import type { Attachment } from "@/types/chat";
+import { translator } from "@/lib/i18n/core";
 
 /**
  * Images for models that can't see (docs/product/web.md#images-for-text-only-models): one of our own vision
@@ -56,7 +57,7 @@ export async function describeImage(dataUrl: string, describer: ModelInfo, signa
     failed = e instanceof Error ? e.message : String(e);
   }
   text = text.replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-  if (failed || !text) throw new Error(`Couldn't read the image with ${describerName(describer)}: ${failed ?? "it returned nothing"}. Try again, or pick a model that reads images.`);
+  if (failed || !text) throw new Error(translator("chat")("attachmentChip.notDescribed", { model: describerName(describer), error: failed ?? "none" }));
   return text;
 }
 

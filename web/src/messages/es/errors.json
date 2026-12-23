@@ -104,7 +104,16 @@
     "describe": "Describe qué quieres crear.",
     "promptLength": "La descripción está vacía o supera los {max, number} caracteres.",
     "stopped": "Detenido.",
-    "videoTooLarge": "El video es más grande de lo que el servidor deja pasar."
+    "videoTooLarge": "El video es más grande de lo que el servidor deja pasar.",
+    "unreachable": "No se puede conectar con el proveedor: {error}",
+    "policy": "No se ejecutó: la política de tu organización desactiva {tool}.",
+    "noProvider": "{kind, select, image {Ninguno de tus proveedores crea imágenes. Añade una clave de OpenAI, xAI o Google Gemini en Ajustes → Modelos.} other {Ninguno de tus proveedores crea videos. Añade una clave de xAI o Google Gemini en Ajustes → Modelos.}}",
+    "requestFailed": "{provider}: la solicitud falló ({status})",
+    "noPicture": "{provider} no devolvió ninguna imagen (puede que haya rechazado esta descripción).",
+    "pictureTooLarge": "{provider} envió una imagen más grande de lo que el servidor transmite.",
+    "notStarted": "{provider} no inició el video.",
+    "noVideo": "{provider} terminó sin un video (puede que haya rechazado esta descripción).",
+    "videoFailed": "{provider}: el video {why, select, expired {caducó} other {falló}}."
   },
   "models": {
     "noVideo": "Este modelo no puede ver videos. Elige un modelo marcado como Video en el selector de modelos.",
@@ -134,7 +143,8 @@
     "pasteKey": "Pega tu clave de API de {provider}.",
     "redirect": "El proveedor respondió con una redirección, que no se sigue. Comprueba su dirección.",
     "serviceUnreachable": "No se puede acceder al servicio desde aquí.",
-    "tooMany": "Puedes conectar hasta {max, number} proveedores."
+    "tooMany": "Puedes conectar hasta {max, number} proveedores.",
+    "unreachable": "No se puede conectar con {provider}: {error}"
   },
   "relay": {
     "dailyLimit": "Esta vinculación superó su límite de hoy. Vuelve a funcionar mañana.",

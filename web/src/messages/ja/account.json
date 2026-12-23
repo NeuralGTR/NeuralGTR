@@ -163,13 +163,16 @@
     "passkeyRemoved": "「{name}」を削除しました。デバイスやパスワードマネージャーからも削除してください。",
     "passkeyAdded": "「{name}」を追加しました。次回は「パスキーでサインイン」を選んでください。",
     "signedOutDevices": "{count, plural, other {# 台のデバイス}}をサインアウトしました。",
-    "confirmSignOutEverywhere": "このデバイスも含め、すべてのデバイスをサインアウトしますか？"
+    "confirmSignOutEverywhere": "このデバイスも含め、すべてのデバイスをサインアウトしますか？",
+    "nameSaved": "保存しました。"
   },
   "allowanceMeters": {
     "used": "{pct, number}% 使用",
     "used2": "{label}：{pct, number}% 使用",
     "fullFreesUp": "上限に達しました。{untilText} に空きます。",
-    "freesUpAsOlder": "古い使用分が期間外になるにつれて空きます。"
+    "freesUpAsOlder": "古い使用分が期間外になるにつれて空きます。",
+    "fiveHours": "任意の 5 時間",
+    "sevenDays": "任意の 7 日間"
   },
   "authPage": {
     "accountsAreOff": "アカウントはオフです",

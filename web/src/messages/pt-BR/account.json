@@ -163,13 +163,16 @@
     "passkeyRemoved": "“{name}” removida. Exclua-a também do seu dispositivo ou gerenciador de senhas.",
     "passkeyAdded": "“{name}” adicionada. Da próxima vez, escolha “Entrar com uma chave de acesso”.",
     "signedOutDevices": "{count, plural, one {# dispositivo desconectado} other {# dispositivos desconectados}}.",
-    "confirmSignOutEverywhere": "Desconectar todos os dispositivos, incluindo este?"
+    "confirmSignOutEverywhere": "Desconectar todos os dispositivos, incluindo este?",
+    "nameSaved": "Salvo."
   },
   "allowanceMeters": {
     "used": "{pct, number}% usado",
     "used2": "{label}: {pct, number}% usado",
     "fullFreesUp": "Cheio. Libera {untilText}.",
-    "freesUpAsOlder": "Libera conforme o uso mais antigo sai da janela."
+    "freesUpAsOlder": "Libera conforme o uso mais antigo sai da janela.",
+    "fiveHours": "Qualquer período de 5 horas",
+    "sevenDays": "Qualquer período de 7 dias"
   },
   "authPage": {
     "accountsAreOff": "As contas estão desativadas",

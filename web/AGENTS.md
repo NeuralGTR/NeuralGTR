@@ -262,7 +262,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
     network/          corporate.ts (proxy, extra certificate authorities, client certificate for every Node process; docs/operations/corporate-networks.md)
   src/messages/       UI strings: <locale>/<namespace>.json ICU catalogs (locales.ts lists the languages; each one's index.ts) + index.ts the registry and `Messages` type;
                       read through next-intl (lib/i18n/request.ts, components/i18n/i18n-provider.tsx + app-i18n-provider.tsx; the website gets only
-                      lib/i18n/website-messages.ts, docs/product/i18n.md#what-each-page-loads), lib/i18n/core.ts outside React,
+                      lib/i18n/website-messages.ts, docs/product/i18n.md#what-each-page-loads), lib/i18n/core.ts outside React, request-errors.ts (the server's errors in the language of each request),
                       lib/i18n/locale.ts locale choice, formats.ts named Intl formats, types/i18n.d.ts typed keys; docs/product/i18n.md
   eslint/             no-ui-literals.mjs: the lint rule against hard-coded UI text in migrated files (I18N_FILES in eslint.config.mjs)
   src/types/          shared types

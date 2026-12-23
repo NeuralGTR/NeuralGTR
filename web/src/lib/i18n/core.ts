@@ -32,20 +32,39 @@ export async function startLocale(locale: Locale): Promise<void> {
   setCurrentLocale(locale);
 }
 
+/** The language of the request being answered, with its `errors` catalog; undefined outside one. */
+export interface RequestLanguage {
+  locale: Locale;
+  messages: Messages;
+}
+
+/** Next bundles the server's start apart from its routes, so what the one sets reaches the other only through the global object. */
+const REQUEST = Symbol.for("neuralgtr.request-language");
+type WithRequest = { [REQUEST]?: () => RequestLanguage | undefined };
+const askedIn = () => (globalThis as WithRequest)[REQUEST]?.();
+
+/** On the server: how `translator("errors")` learns the language of the request it answers (request-errors.ts). */
+export function setRequestLanguage(read: () => RequestLanguage | undefined): void {
+  (globalThis as WithRequest)[REQUEST] = read;
+}
+
 /**
  * `t(key, values)` for one namespace: `translator("sidebar")("chat.shared", { members: 3 })`. Without a `locale` it
  * reads the current one at each call, so a translator made when a module loads still follows the language loaded
  * and set later (`loadLocale`, `setCurrentLocale`).
  */
 export function translator<N extends Namespace>(namespace: N, locale?: Locale) {
-  const make = (l: Locale) => createTranslator({ locale: l, messages: messagesFor(l), namespace, formats });
+  // Only what the server's routes answer follows the request: the rest is also read by models and kept in the database.
+  const asked = namespace === "errors" && !locale ? askedIn : () => undefined;
+  const make = (l: Locale, messages: Messages) => createTranslator({ locale: l, messages, namespace, formats });
   type T = ReturnType<typeof make>;
   let made: { key: Messages; t: T } | null = null;
   const get = (): T => {
-    const l = locale ?? current;
+    const request = asked();
+    const l = request?.locale ?? locale ?? current;
     // Keyed by the catalog object: it changes when the language changes or its catalogs finish loading.
-    const key = messagesFor(l);
-    if (made?.key !== key) made = { key, t: make(l) };
+    const key = request?.messages ?? messagesFor(l);
+    if (made?.key !== key) made = { key, t: make(l, key) };
     return made.t;
   };
   // Each call goes to the translator for the language now; typed as one, so keys and arguments are still checked.

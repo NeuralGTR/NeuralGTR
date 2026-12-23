@@ -163,13 +163,16 @@
     "passkeyRemoved": "„{name}“ entfernt. Lösche ihn auch von deinem Gerät oder aus deinem Passwortmanager.",
     "passkeyAdded": "„{name}“ hinzugefügt. Wähle beim nächsten Mal „Mit einem Passkey anmelden“.",
     "signedOutDevices": "{count, plural, one {# Gerät} other {# Geräte}} abgemeldet.",
-    "confirmSignOutEverywhere": "Alle Geräte abmelden, auch dieses?"
+    "confirmSignOutEverywhere": "Alle Geräte abmelden, auch dieses?",
+    "nameSaved": "Gespeichert."
   },
   "allowanceMeters": {
     "used": "{pct, number} % verbraucht",
     "used2": "{label}: {pct, number} % verbraucht",
     "fullFreesUp": "Voll. Wird {untilText} wieder frei.",
-    "freesUpAsOlder": "Wird frei, sobald ältere Nutzung aus dem Zeitfenster fällt."
+    "freesUpAsOlder": "Wird frei, sobald ältere Nutzung aus dem Zeitfenster fällt.",
+    "fiveHours": "Beliebige 5 Stunden",
+    "sevenDays": "Beliebige 7 Tage"
   },
   "authPage": {
     "accountsAreOff": "Konten sind aus",

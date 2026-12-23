@@ -415,5 +415,22 @@
     "openDetail": "智能体可以读取 {name} 上的这个文件夹，并按你在 Code 中的许可在那里更改文件和运行命令。",
     "open": "打开文件夹",
     "noFile": "此版本不含可发送的 ngtr。从源代码运行时，请先在 desktop/ 中执行 npm run cli。"
+  },
+  "account": {
+    "ended": "你的登录已结束。请重新登录以继续同步。",
+    "noAccounts": "该服务未开启账户功能。",
+    "unclear": "该服务返回了应用无法识别的回应。",
+    "noBrowser": "应用无法打开你的浏览器。请重试。",
+    "noWait": "应用无法等待浏览器回应。请重试。",
+    "tooLong": "登录用时过长。请重试。",
+    "unreachable": "无法连接 {host}。请检查地址和网络连接。",
+    "signInProviders": "请登录以在此应用中使用你账户的提供商。",
+    "noService": "此应用未设置 NeuralGTR 服务。请登录一个服务以使用 NeuralGTR 托管的模型。"
+  },
+  "host": {
+    "chatsRestarted": "聊天在回应之前重新启动了。请查看操作是否已完成。",
+    "chatsFailed": "聊天和设置无法启动。请重启 NeuralGTR；日志中记录了原因。",
+    "agentStopped": "智能体主机已停止。请重新发送消息。",
+    "pairingKeychain": "配对手机需要系统钥匙串，但它不可用。"
   }
 }
