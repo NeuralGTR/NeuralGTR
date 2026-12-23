@@ -120,7 +120,7 @@ export function LocalApiSettings() {
             </Row>
             <Row title={t("port")} hint={t("portHint")}>
               <div className="flex items-center gap-2">
-                <input value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} aria-label={t("port")} inputMode="numeric" className={`${input} w-24`} />
+                <input value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} aria-label={t("port")} inputMode="numeric" className={`${input} w-24!`} />
                 {portChanged && (
                   <button type="button" onClick={() => run(change({ port: Number(port) }))} className={secondaryBtn}>
                     {t("save")}

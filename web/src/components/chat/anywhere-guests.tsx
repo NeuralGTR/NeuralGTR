@@ -72,7 +72,7 @@ export function AnywhereGuests({ guests, relay, ready, onError }: { guests: Show
                         guest: { perDay: next },
                       }).catch(onError);
                   }}
-                  className={`${input} w-24`}
+                  className={`${input} w-24!`}
                 />
                 <button
                   type="button"

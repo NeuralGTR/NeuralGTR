@@ -929,7 +929,7 @@ function SpendLimitsRow({
           onBlur={() => commit(key)}
           onKeyDown={(e) => e.key === "Enter" && commit(key)}
           aria-label={t("spendingLimit", { value: label.toLowerCase() })}
-          className={`${input} w-32 pl-6 text-foreground`}
+          className={`${input} w-32! pl-6 text-foreground`}
         />
       </span>
     </label>

@@ -38,7 +38,7 @@ function useAccessText() {
 function AccessPicker({ value, onChange, label }: { value: Access; onChange: (a: Access) => void; label: string }) {
   const access = useAccessText();
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value as Access)} aria-label={label} className={`${input} w-auto max-md:min-h-11`}>
+    <select value={value} onChange={(e) => onChange(e.target.value as Access)} aria-label={label} className={`${input} w-auto! max-md:min-h-11`}>
       {ACCESS_LEVELS.map((a) => (
         <option key={a} value={a}>
           {access.labels[a]}
@@ -151,7 +151,7 @@ export function PhonesSettings() {
             value={trust}
             onChange={(e) => changeTrust(e.target.value as AccountTrust)}
             aria-label={tr("browsersInYourAccount")}
-            className={`${input} w-auto max-md:min-h-11`}
+            className={`${input} w-auto! max-md:min-h-11`}
           >
             {ACCOUNT_TRUSTS.map((x) => (
               <option key={x} value={x}>
