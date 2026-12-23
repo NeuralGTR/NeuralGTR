@@ -26,7 +26,7 @@ apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
 aws-lc-rs = "1.20.0"
 base64 = "0.23.1"
 chacha20poly1305 = { version = "0.11.0", features = ["getrandom"] }
-everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "554322ac3759603bc8068b6d192ac0e203440e3f", default-features = false }
+everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "8c805fc920e06d11ff4dcfd935179cd7e92ef015", default-features = false }
 clap = { version = "4.6.10", features = ["derive"] }
 comrak = { version = "1.4.0", default-features = false }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }

@@ -2311,3 +2311,22 @@ fn a_long_message_leaves_room_beside_it_however_narrow_the_window() {
         assert!(bubble <= column * 0.85 + 1.0, "{size}: {bubble} of {column}");
     }
 }
+
+#[test]
+fn the_cards_of_the_message_field_open_above_all_of_it() {
+    let (mut s, _) = sample();
+    s.wait(0.5);
+    for press in ["#model", "#meter"] {
+        s.click(press).unwrap();
+        s.settle();
+        let (field, card) = (s.find("#message").unwrap().rect, s.find("#popup").unwrap().rect);
+        assert!(card.y1 < field.y0, "{press}: {card:?} over {field:?}");
+        s.key("escape").unwrap();
+        s.settle();
+    }
+    // A menu under a button at the end of its row ends where the button does.
+    s.click("#tab-options").unwrap();
+    s.settle();
+    let (button, menu) = (s.find("#tab-options").unwrap().rect, s.find("#popup").unwrap().rect);
+    assert!((button.x1 - menu.x1).abs() < 1.0, "{button:?} {menu:?}");
+}

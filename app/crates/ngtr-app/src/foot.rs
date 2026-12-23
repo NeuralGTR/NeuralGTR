@@ -150,6 +150,7 @@ impl Desk {
             .child(self.models_menu(t))
             .children(self.buttons(t));
         col()
+            .key("composer")
             .align(Align::Stretch)
             .px(16.0)
             .pt(12.0)

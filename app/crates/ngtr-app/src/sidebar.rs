@@ -409,6 +409,7 @@ impl Desk {
                 .role(Role::Button)
                 .label(options)
                 .popup(Side::Below, move || menu(&theme, 240.0, &lines))
+                .popup_at_end()
                 .child(pic(Pic::Dots, 15.0))
         };
         let over = key.clone();

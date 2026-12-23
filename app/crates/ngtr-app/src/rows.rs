@@ -1139,6 +1139,7 @@ pub(crate) fn rewind_menu(t: &Theme, w: &Rc<Words>, id: &str, checkpoint: bool) 
         .label(name.clone())
         .tooltip(hint)
         .popup(Side::Below, menu)
+        .popup_at_end()
         .child(pic(Pic::Undo, 13.0))
         .child(small(name))
 }

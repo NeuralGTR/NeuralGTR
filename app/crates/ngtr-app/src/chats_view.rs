@@ -1736,6 +1736,9 @@ impl Desk {
             .child(say(words).truncate())
             .child(pic(Pic::Down, 14.0))
             .popup(Side::Above, move || all.menu(&theme, &w, menu_name.clone(), false, Msg::Model))
+            .popup_beside("composer")
+            .popup_room(6.0, 8.0)
+            .popup_at_end()
     }
 }
 

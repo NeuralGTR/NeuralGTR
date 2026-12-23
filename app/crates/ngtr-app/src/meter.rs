@@ -158,7 +158,10 @@ pub(crate) fn meter(t: &Theme, w: &Rc<Words>, m: Arc<Meter>, narrow: bool) -> Op
                     .child(col().align(Align::Stretch).gap(6.0).children(m.rows.iter().map(line)))
                     .maybe(price)
                     .maybe(m.summarized.then(|| note("thisChatOutgrewThe")))
-            }),
+            })
+            .popup_beside("composer")
+            .popup_room(6.0, 8.0)
+            .popup_at_end(),
     )
 }
 

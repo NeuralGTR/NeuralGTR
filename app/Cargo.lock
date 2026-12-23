@@ -1447,7 +1447,7 @@ dependencies = [
 [[package]]
 name = "everglass"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=554322ac3759603bc8068b6d192ac0e203440e3f#554322ac3759603bc8068b6d192ac0e203440e3f"
+source = "git+https://github.com/NeuralGTR/everglass?rev=8c805fc920e06d11ff4dcfd935179cd7e92ef015#8c805fc920e06d11ff4dcfd935179cd7e92ef015"
 dependencies = [
  "everglass-agent",
  "everglass-core",
@@ -1457,7 +1457,7 @@ dependencies = [
 [[package]]
 name = "everglass-agent"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=554322ac3759603bc8068b6d192ac0e203440e3f#554322ac3759603bc8068b6d192ac0e203440e3f"
+source = "git+https://github.com/NeuralGTR/everglass?rev=8c805fc920e06d11ff4dcfd935179cd7e92ef015#8c805fc920e06d11ff4dcfd935179cd7e92ef015"
 dependencies = [
  "base64",
  "everglass-core",
@@ -1469,15 +1469,17 @@ dependencies = [
 [[package]]
 name = "everglass-core"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=554322ac3759603bc8068b6d192ac0e203440e3f#554322ac3759603bc8068b6d192ac0e203440e3f"
+source = "git+https://github.com/NeuralGTR/everglass?rev=8c805fc920e06d11ff4dcfd935179cd7e92ef015#8c805fc920e06d11ff4dcfd935179cd7e92ef015"
 dependencies = [
  "accesskit",
  "epaint_default_fonts",
  "fontique",
+ "icu_provider",
  "image",
  "kurbo",
  "parley",
  "peniko",
+ "rustc-hash 2.1.5",
  "taffy",
  "unicode-width",
 ]
@@ -1485,7 +1487,7 @@ dependencies = [
 [[package]]
 name = "everglass-paint"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=554322ac3759603bc8068b6d192ac0e203440e3f#554322ac3759603bc8068b6d192ac0e203440e3f"
+source = "git+https://github.com/NeuralGTR/everglass?rev=8c805fc920e06d11ff4dcfd935179cd7e92ef015#8c805fc920e06d11ff4dcfd935179cd7e92ef015"
 dependencies = [
  "everglass-core",
  "glifo 0.6.0",
@@ -1498,12 +1500,13 @@ dependencies = [
 [[package]]
 name = "everglass-window"
 version = "0.1.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=554322ac3759603bc8068b6d192ac0e203440e3f#554322ac3759603bc8068b6d192ac0e203440e3f"
+source = "git+https://github.com/NeuralGTR/everglass?rev=8c805fc920e06d11ff4dcfd935179cd7e92ef015#8c805fc920e06d11ff4dcfd935179cd7e92ef015"
 dependencies = [
  "accesskit_winit",
  "arboard",
  "everglass-core",
  "everglass-paint",
+ "global-hotkey",
  "kurbo",
  "notify-rust",
  "objc2 0.6.5",
@@ -1511,6 +1514,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "pollster",
  "rfd",
+ "sys-locale",
  "tray-icon",
  "wgpu",
  "winit",
@@ -1837,6 +1841,25 @@ dependencies = [
  "skrifa 0.50.0",
  "smallvec",
  "vello_common 0.5.0",
+]
+
+[[package]]
+name = "global-hotkey"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ef08e1e37be25fe8a8b8b1c45ef91227786d735e909b3fb7e37080caeca69ef"
+dependencies = [
+ "block2 0.6.2",
+ "crossbeam-channel",
+ "keyboard-types",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "once_cell",
+ "thiserror 2.0.21",
+ "windows-sys 0.59.0",
+ "x11rb",
+ "xkeysym",
 ]
 
 [[package]]
@@ -2203,6 +2226,7 @@ checksum = "413099315636c588ee8f011190b329b971a09a8fae9d157e01dcae8379468514"
 dependencies = [
  "displaydoc",
  "icu_locale_core",
+ "log",
  "serde",
  "stable_deref_trait",
  "writeable",
@@ -6029,6 +6053,15 @@ name = "windows-sys"
 version = "0.52.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "282be5f36a8ce781fad8c8ae18fa3f9beff57ec1b52cb3de0789201425d9a33d"
+dependencies = [
+ "windows-targets",
+]
+
+[[package]]
+name = "windows-sys"
+version = "0.59.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1e38bc4d79ed67fd075bcc251a1c39b32a1776bbe92e5bef1f0bf1f8c531853b"
 dependencies = [
  "windows-targets",
 ]

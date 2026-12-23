@@ -350,7 +350,7 @@ The model's name opens the menu the chats have (`code_models` in `chats_view.rs`
 for chats, so they aren't in it. Not there yet: typing any model id, and **Add a local model** and **Add an API key** under the list.
 
 The ring shows how full the model's window is, the message being typed included, and opens a card with the figures (`meter.rs`, the
-same one in the chats). Different from the web app: the card opens over the ring, not above the whole field.
+same one in the chats).
 
 Above it (`bars.rs`) are the goal and where it stands, how many subagents are at work, opening to their tree (what each does, its steps
 and tokens, and **Stop** for one), and after a change of model what the new one has to read first. The overview shows the tree too.

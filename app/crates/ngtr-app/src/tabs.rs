@@ -84,6 +84,7 @@ impl Desk {
                 .label(w.t("code.sessionTabs.options"))
                 .tooltip(w.t("code.sessionTabs.options"))
                 .popup(Side::Below, move || menu(&theme, 256.0, &lines))
+                .popup_at_end()
                 .child(pic(Pic::Dots, 17.0))
         });
         let line = start

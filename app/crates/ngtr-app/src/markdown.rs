@@ -357,7 +357,7 @@ fn add(t: &Theme, line: &[Inline], look: &dyn Fn(Span) -> Span, out: &mut Vec<Sp
     for part in line {
         match part {
             Inline::Text(s) => out.push(look(Span::new(s.clone()))),
-            Inline::Code(s) => out.push(look(Span::new(s.clone()).mono().chip(t.surface, t.border))),
+            Inline::Code(s) => out.push(look(Span::new(s.clone()).mono().chip_like(chip(t)))),
             Inline::Math { tex: s, .. } => out.push(look(Span::new(s.clone()).mono())),
             Inline::Emphasis(inside) => add(t, inside, &|s| look(s.italic()), out),
             Inline::Strong(inside) => add(t, inside, &|s| look(s.bold()), out),
@@ -375,4 +375,14 @@ fn add(t: &Theme, line: &[Inline], look: &dyn Fn(Span) -> Span, out: &mut Vec<Sp
 pub fn opens(address: &str) -> bool {
     let a = address.to_ascii_lowercase();
     a.starts_with("https://") || a.starts_with("http://") || a.starts_with("mailto:")
+}
+
+/// The box behind code in a sentence (`.prose-chat :not(pre) > code` in `globals.css`), its edge included.
+fn chip(t: &Theme) -> everglass::Chip {
+    everglass::Chip {
+        edge: Some(t.border),
+        size: 0.875,
+        pad: (6.6, 3.0),
+        ..everglass::Chip::new(t.surface)
+    }
 }
