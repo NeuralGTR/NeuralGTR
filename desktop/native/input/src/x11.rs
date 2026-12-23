@@ -176,6 +176,26 @@ impl X11 {
         Some((t.dst_x.into(), t.dst_y.into(), g.width.into(), g.height.into()))
     }
 
+    /// The native app's Pause/Stop bar, if it is at this point: the window manager doesn't know it, so it is in no list, but a
+    /// click there would press it.
+    fn bar_at(&self, x: i32, y: i32) -> Result<Option<AppInfo>, String> {
+        let mark = self.atom(crate::screen::BAR)?;
+        for win in self.conn.query_tree(self.root).map_err(err)?.reply().map_err(err)?.children {
+            // A window can go at any moment; only the bar has this mark.
+            let marked = self.conn.get_property(false, win, mark, AtomEnum::ANY, 0, 1).map_err(err)?.reply();
+            if !marked.is_ok_and(|m| m.value_len > 0) {
+                continue;
+            }
+            if let Some((left, top, width, height)) = self.frame(win)
+                && (left..left + width as i32).contains(&x)
+                && (top..top + height as i32).contains(&y)
+            {
+                return self.app_of(win);
+            }
+        }
+        Ok(None)
+    }
+
     fn title(&self, win: Window) -> String {
         let (Ok(name), Ok(utf8)) = (self.atom("_NET_WM_NAME"), self.atom("UTF8_STRING")) else {
             return String::new();
@@ -277,6 +297,9 @@ impl Backend for X11 {
 
     fn at(&mut self, x: f64, y: f64, skip: &[u64]) -> Result<Option<AppInfo>, String> {
         let (x, y) = (x.round() as i32, y.round() as i32);
+        if let Some(bar) = self.bar_at(x, y)? {
+            return Ok(Some(bar));
+        }
         // Bottom to top; the topmost window containing the point wins.
         for win in self.windows_prop(self.root, "_NET_CLIENT_LIST_STACKING")?.into_iter().rev() {
             if skip.contains(&u64::from(win)) {

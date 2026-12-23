@@ -113,7 +113,7 @@ accounts, the agent's tools and the bundled server, behind one process. It is th
 | In Electron | In the app host |
 | --- | --- |
 | `electron` | `electron.ts`: Node's own ways, and questions to the app for the rest |
-| `code/screen-system.ts` | `screen-system.ts`: pictures, permissions and the glow come from the app |
+| `code/screen-system.ts` | `screen-system.ts`: pictures, permissions and the glow come from `ngtr-input` ([Screen control](#screen-control)) |
 | `code/browser.ts` | `browser.ts`: refuses, since there is no web view yet |
 
 `AppHost` in `ngtr-host` says how to start it, and `Client::start_own` connects to it:
@@ -145,7 +145,6 @@ same handlers, and these:
 | --- | --- |
 | `app:info` | The address and key for the app's own requests, and the language |
 | `app:focused { on }` | Says whether one of the app's windows is in front, so no notification is needed |
-| `app:screen { do }` | `pause`, `resume` or `stop`, from the Pause/Stop bar and Esc |
 | `app:read-files { files, images, taken }` | Reads files for a message: paths, or a pasted picture's bytes. Gives `attachments`, the names to `mention` and an `error` in words |
 | `app:add-documents { base, paths }` | Reads files, or a folder, into a knowledge base |
 | `app:automations { list, draft }` | Automations in words: each one's schedule, next run and past runs, and what the schedule in the form means or what is wrong with it |
@@ -235,13 +234,11 @@ dropped refuses itself. Only a host the app started may ask: `Client::start`, fo
 | `dialog.message`, `dialog.open`, `dialog.save` | Approvals and file pickers |
 | `keychain.available`, `keychain.seal`, `keychain.open` | Secrets ([The keychain](#the-keychain)) |
 | `picture.fit`, `pdf.draw` | A picture as a JPEG no larger than asked, a scanned PDF's pages as pictures: Node has nothing to draw with |
-| `facts`, `screen.*` | Screen control: permissions, pictures, the glow, the cursor, the bar, Esc |
 | `window.show`, `app.quit` | The app itself |
 | `open.*`, `clipboard.*`, `notify`, `beep`, `awake.*`, `proxy.resolve` | The system |
 
 **No clear yes is a no.** An error, a button that isn't there or an answer of the wrong shape counts as the cancel button, with
-the checkbox unticked. A file dialog gives nothing, a keychain keeps nothing, and screen control doesn't start when the glow
-can't be shown. `dialog.message` is the user's decision: the app shows it in its own window and never answers it by itself,
+the checkbox unticked. A file dialog gives nothing and a keychain keeps nothing. `dialog.message` is the user's decision: the app shows it in its own window and never answers it by itself,
 and nothing the agent reads or writes may press its buttons.
 
 ## The keychain
@@ -658,6 +655,33 @@ An automatic configuration file (PAC) is a program that may come from the networ
 is ended when it takes too long. One that can't be used leaves the proxy that is set by hand. KDE's automatic file isn't followed: there
 it has to be set in the [network settings](../operations/corporate-networks.md).
 
+### Screen control
+
+[Screen control](code.md#screen-control) has the same rules as in the Electron app, since the same code decides
+(`desktop/src/code/screen.ts`). The window has no part in it. The host starts `ngtr-input --screen` (`desktop/native/input/src/screen/`), a second
+copy of the program that sends the input, and it does what Electron did: it knows the screens and macOS's permissions, takes
+the pictures, draws the glow, the cursor and the Pause/Stop bar, and hears Esc.
+
+| | macOS | Windows | Linux, X11 | Linux, Wayland |
+| --- | --- | --- | --- | --- |
+| The glow, the cursor, the bar | Panels that never take the keyboard | Layered windows | Windows no window manager moves | The same, through XWayland |
+| A picture of the screen | `screencapture` | GDI | The X server | The Screenshot portal, which may ask first |
+| A picture of a window that others cover | `screencapture` | `PrintWindow` | The compositor's own; none without one | Not available |
+| Esc from anywhere | Yes | Yes | Yes | Only **Stop** on the bar: no program hears keys meant for another |
+
+- **All of it or nothing.** If the glow, the cursor or the bar can't be shown, none is and screen control ends. It also ends when the
+  program stops or doesn't answer in time.
+- **NeuralGTR's own windows** are those of the app, the host and this program, so the agent can't press the bar's buttons. On X11 the
+  bar is in no window list, so it carries a mark that the input side looks for. On Wayland, where no window can be told from
+  another, every action is asked about.
+- **On macOS nothing asks for a permission by itself:** without Screen Recording no picture is tried. The system's own prompt
+  comes only from **Open Settings** in the setup. The setup dialog isn't in the native window yet, so there a missing permission
+  is only said in the chat.
+- **A picture passes through a file** on macOS (in a folder only the user can read) and with the portal; it is deleted right after.
+- **The bar's words** are in English, as in the Electron app. The glow doesn't pulse.
+- **Tested** without a screen: the drawing, the refusals and the conversation between the programs. The windows, the pictures and Esc
+  haven't been tried on a real screen on any system.
+
 **One running copy.** A lock in the data folder lets one copy use it. A second start tells the first through a socket (a named pipe
 on Windows) that only says "come forward", and ends. The first can't raise its window yet: Everglass has no way to.
 
@@ -768,7 +792,7 @@ hangs or speaks another version.
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
-- **Screen control.** The window refuses its questions, so it doesn't start.
+- **The setup dialog for macOS's permissions,** and screen control hasn't been tried on a real screen yet ([Screen control](#screen-control)).
 - **Formulas** are shown as they are written.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** windows and their tabs, shortcuts that work outside the window, and the anonymous install

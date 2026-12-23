@@ -12,7 +12,6 @@ import { troubleshoot } from "../troubleshooting.js";
 import { readFiles, withDescribers } from "./attachments.js";
 import { BrowserWindow, invoke } from "./electron.js";
 import { previewFile } from "./preview.js";
-import { screenAction } from "./screen-system.js";
 import { rulesIn } from "./rules.js";
 import { openSessionFile, saveSession } from "./session-files.js";
 import type { codeSettingsIn } from "./settings.js";
@@ -39,11 +38,6 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     /** Whether one of the app's windows is in front: no notification then (docs/product/code.md#attention). */
     "app:focused": (a) => {
       BrowserWindow.focused = a.on === true;
-    },
-    /** The Pause/Stop bar's buttons, and Esc while `screen.stop-key` is on. */
-    "app:screen": (a) => {
-      if (a.do !== "pause" && a.do !== "resume" && a.do !== "stop") throw new Error("Not a choice.");
-      screenAction(a.do);
     },
     /** Help → Troubleshooting. */
     "app:troubleshoot": (a) => {

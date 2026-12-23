@@ -51,6 +51,23 @@ fn text(v: &Value) -> Option<String> {
     }
 }
 
+/// "file:///home/a/My%20shot.png" → its path.
+fn file_of(uri: &str) -> Option<std::path::PathBuf> {
+    use std::os::unix::ffi::OsStringExt;
+    let mut rest = uri.strip_prefix("file://")?.bytes();
+    let mut path = Vec::new();
+    while let Some(b) = rest.next() {
+        path.push(if b == b'%' {
+            let hex = [rest.next()?, rest.next()?];
+            u8::from_str_radix(std::str::from_utf8(&hex).ok()?, 16).ok()?
+        } else {
+            b
+        });
+    }
+    let path = std::path::PathBuf::from(std::ffi::OsString::from_vec(path));
+    path.is_absolute().then_some(path)
+}
+
 impl Portal {
     pub fn new() -> Result<Self, String> {
         let conn = Connection::session().map_err(err)?;
@@ -97,6 +114,21 @@ impl Portal {
             1 => Err("You cancelled the screen-control prompt.".into()),
             _ => Err("The desktop portal refused screen control.".into()),
         }
+    }
+
+    /// A picture of every screen, side by side. The desktop asks the user itself the first time.
+    pub fn picture(&mut self) -> Result<image::RgbImage, String> {
+        let taken = self.request("org.freedesktop.portal.Screenshot", "Screenshot", |token| {
+            let opts: HashMap<&str, Value> = HashMap::from([("handle_token", Value::from(token)), ("interactive", Value::from(false))]);
+            ("", opts)
+        })?;
+        let uri = taken.get("uri").and_then(|v| text(v)).ok_or("The portal gave no picture.")?;
+        let file = file_of(&uri).ok_or("The portal gave no picture.")?;
+        let bytes = std::fs::read(&file);
+        // Made for us, in the user's own folder on some desktops: it doesn't stay there.
+        let _ = std::fs::remove_file(&file);
+        let picture = image::load_from_memory(&bytes.map_err(err)?).map_err(err)?;
+        Ok(picture.into_rgb8())
     }
 
     fn session(&self) -> Result<&Session, String> {
@@ -259,5 +291,18 @@ impl Backend for Portal {
             self.keysym_event(sym, false)?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::file_of;
+
+    #[test]
+    fn reads_the_picture_s_address() {
+        assert_eq!(file_of("file:///home/a/My%20shot.png"), Some("/home/a/My shot.png".into()));
+        for wrong in ["https://example.com/a.png", "file://a.png", "file:///a%2", "file:///a%zz"] {
+            assert_eq!(file_of(wrong), None, "{wrong}");
+        }
     }
 }

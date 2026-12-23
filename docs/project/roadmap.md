@@ -1132,8 +1132,9 @@ fix, until the last stage. In order:
 - [x] **A host program for the app** (2026-12-22): the main process's own code without Electron: projects, models, settings,
       tools and the server behind one process, which asks the Rust app for native dialogs, the keychain and the screen
       ([desktop-core.md](../product/desktop-core.md#the-app-host))
-- [ ] **The app's answers:** screen pictures and the glow on each system (dialogs, notifications, links, the keychain,
-      staying awake, opening files and reading the clipboard are done)
+- [ ] **The app's answers:** trying screen control on a real screen on each system, and its setup dialog for macOS's permissions
+      in the native window (dialogs, notifications, links, the keychain, staying awake, opening files, reading the clipboard,
+      screen pictures and the glow are written)
 - [x] **Our own Node runtime** (2026-12-22) in every package, pinned by version and SHA-256, and part of the weekly update check
       ([desktop-core.md](../product/desktop-core.md#packages))
 - [x] **A first Code window** (2026-12-22): sessions, transcript, composer, approvals, plans and diffs, on the real host

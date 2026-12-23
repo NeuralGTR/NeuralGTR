@@ -5,9 +5,6 @@
  */
 
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-
-import { app } from "electron";
 
 import { installAccount } from "./account.js";
 import { installPlan } from "./chatgpt-plan.js";
@@ -21,12 +18,8 @@ import { useRipgrep, useSandboxHelper } from "./code/tools.js";
 import { installKeepAwake, setWorking } from "./keep-awake.js";
 import { startKeychain } from "./keychain.js";
 import { installLocalModels, stopLocalModels } from "./local-models.js";
+import { program } from "./programs.js";
 import type { WebServer } from "./web-server.js";
-
-const here = path.dirname(fileURLToPath(import.meta.url));
-
-/** A program shipped in the app's resources, or built into build/bin/ while developing. */
-const program = (name: string) => path.join(...(app.isPackaged ? [process.resourcesPath] : [here, "..", "build"]), "bin", process.platform === "win32" ? `${name}.exe` : name);
 
 export interface Window {
   /** Brings the chats forward (a sign-in came back, a local model asks something). */

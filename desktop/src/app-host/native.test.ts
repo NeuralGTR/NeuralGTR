@@ -13,12 +13,8 @@ import { BrowserWindow, dialog, safeStorage, session, shell } from "./electron";
 import { answered, ask, askThrough, type AskMessage, type Questions } from "./native";
 import { fromLine, toLine } from "./serve";
 
-const rect = { x: 0, y: 25, width: 1440, height: 875 };
-const screen = { id: 1, bounds: { x: 0, y: 0, width: 1440, height: 900 }, work: rect };
-
 /** One of each, with an answer the app gives. */
 const EXAMPLES: { [K in keyof Questions]: { arg: Questions[K]; value: unknown } } = {
-  facts: { arg: {}, value: { screens: [screen], recording: true, accessibility: false, bundle: "com.example.app" } },
   "dialog.message": {
     arg: { type: "warning", title: "", message: "Run this command?", detail: "npm test", buttons: ["Run", "Don't run"], default: 1, cancel: 1, checkbox: { label: "Always", checked: false } },
     value: { button: 0, checked: true },
@@ -40,13 +36,8 @@ const EXAMPLES: { [K in keyof Questions]: { arg: Questions[K]; value: unknown } 
   "keychain.seal": { arg: { text: "secret" }, value: { sealed: "c2VhbGVk" } },
   "keychain.open": { arg: { sealed: "c2VhbGVk" }, value: { text: "secret" } },
   "proxy.resolve": { arg: { url: "https://example.com/" }, value: { proxy: "PROXY proxy.example.com:8080; DIRECT" } },
-  "screen.pictures": { arg: { of: "windows", width: 1280, height: 800 }, value: { pictures: [{ id: 42, name: "Notes", width: 640, height: 400, jpeg: "/9j/" }] } },
-  "screen.overlay": { arg: { screen, paused: false, hidden: false }, value: { windows: [77] } },
   "picture.fit": { arg: { data: new Uint8Array([137, 80, 78, 71]), side: 1024 }, value: { jpeg: new Uint8Array([255, 216]) } },
   "pdf.draw": { arg: { data: new Uint8Array([37, 80, 68, 70]), pages: 20, side: 1600 }, value: { jpegs: [new Uint8Array([255, 216])] } },
-  "screen.pointer": { arg: { x: 10.5, y: 20, click: true }, value: null },
-  "screen.stop-key": { arg: { on: true }, value: null },
-  "screen.ask-accessibility": { arg: {}, value: null },
 };
 
 let asked: AskMessage[] = [];

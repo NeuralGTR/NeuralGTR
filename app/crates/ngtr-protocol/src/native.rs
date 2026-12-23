@@ -1,5 +1,5 @@
 //! What the app's own host asks the app (`desktop/src/app-host/native.ts`, docs/product/desktop-core.md#what-the-host-asks):
-//! the system's dialogs, the keychain, pictures of the screen and the like. Only on the connection to a host the app
+//! the system's dialogs, the keychain and the like. Only on the connection to a host the app
 //! started itself.
 
 use serde::{Deserialize, Serialize};
@@ -9,9 +9,6 @@ use serde_json::Value;
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(tag = "what", content = "arg")]
 pub enum Ask {
-    /// Answered with [`Answer::Facts`].
-    #[serde(rename = "facts")]
-    Facts {},
     /// Answered with [`Answer::Message`]. It is the user's own decision: never answer it for them.
     #[serde(rename = "dialog.message")]
     Message(MessageDialog),
@@ -64,31 +61,12 @@ pub enum Ask {
     /// Answered with [`Answer::Proxy`].
     #[serde(rename = "proxy.resolve")]
     ResolveProxy { url: String },
-    /// Answered with [`Answer::Pictures`].
-    #[serde(rename = "screen.pictures")]
-    Pictures { of: PicturesOf, width: u32, height: u32 },
     /// A picture as a JPEG on white, its longer side at most `side`. Answered with [`Answer::Jpeg`].
     #[serde(rename = "picture.fit")]
     FitPicture { data: Bytes, side: u32 },
     /// A PDF's first pages, each with its longer side `side`. Answered with [`Answer::Jpegs`].
     #[serde(rename = "pdf.draw")]
     DrawPdf { data: Bytes, pages: usize, side: u32 },
-    /// The glow, the cursor and the Pause/Stop bar as they should be now; no screen takes them away. Answered with
-    /// [`Answer::Windows`] once they are shown.
-    #[serde(rename = "screen.overlay")]
-    Overlay {
-        screen: Option<Screen>,
-        paused: bool,
-        hidden: bool,
-    },
-    /// NeuralGTR's cursor glides to a point, or shows a click there.
-    #[serde(rename = "screen.pointer")]
-    Pointer { x: f64, y: f64, click: bool },
-    /// While on, Esc calls `app:screen` with `stop`, whichever app is in front.
-    #[serde(rename = "screen.stop-key")]
-    StopKey { on: bool },
-    #[serde(rename = "screen.ask-accessibility")]
-    AskAccessibility {},
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -151,30 +129,6 @@ pub enum Awake {
     Screen,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PicturesOf {
-    Screens,
-    Windows,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Rectangle {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
-}
-
-/// A display, in the units `ngtr-input` takes: points on macOS, physical pixels on Windows and Linux.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct Screen {
-    pub id: u64,
-    pub bounds: Rectangle,
-    /// Without the menu bar, the taskbar and the Dock.
-    pub work: Rectangle,
-}
-
 /// Bytes as they travel to and from the host: `{ "$bytes": "<base64>" }`.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Bytes {
@@ -205,15 +159,6 @@ impl std::fmt::Debug for Secret {
 pub enum Answer {
     /// It is done; for every question that wants nothing back.
     Done,
-    Facts {
-        /// The main one first.
-        screens: Vec<Screen>,
-        /// macOS's Screen Recording and Accessibility permissions; true elsewhere.
-        recording: bool,
-        accessibility: bool,
-        /// The app's id as macOS keeps its permissions; none outside a .app bundle.
-        bundle: Option<String>,
-    },
     /// `button`: the one pressed; none when the dialog was closed without one.
     Message {
         button: Option<usize>,
@@ -243,30 +188,12 @@ pub enum Answer {
     Proxy {
         proxy: String,
     },
-    Pictures {
-        pictures: Vec<Picture>,
-    },
     Jpeg {
         jpeg: Bytes,
     },
     Jpegs {
         jpegs: Vec<Bytes>,
     },
-    /// The overlay's own windows, as `ngtr-input` knows them, so that its pointer goes through them.
-    Windows {
-        windows: Vec<u64>,
-    },
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize)]
-pub struct Picture {
-    /// The window's id as `ngtr-input` knows it, or the screen's.
-    pub id: u64,
-    pub name: String,
-    pub width: u32,
-    pub height: u32,
-    /// Base64.
-    pub jpeg: String,
 }
 
 impl Ask {

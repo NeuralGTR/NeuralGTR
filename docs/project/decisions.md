@@ -3979,3 +3979,15 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
 - **Nothing may run twice.** A session's `claim` makes a host continue its turn, and an automation runs in every app that has it on. The
   first is left out and the second is turned off.
 - **Permissions aren't copied.** They were given to another program, and asking again costs little.
+
+## 2026-12-23: The native app's glow is drawn by ngtr-input
+
+- **What:** `ngtr-input --screen` shows screen control's glow, cursor and bar, takes the pictures and hears Esc for the native app,
+  not the app's window. The questions the host asked the window for this are gone.
+- **Why there:** it needs each system's own window calls, and `unsafe` is forbidden in `app/`. This helper has it already, ships in every
+  package, and macOS counts it as the app. The host talks to it directly, so when it stops, screen control stops.
+- **`screencapture` for pictures on macOS,** not ScreenCaptureKit: it works from macOS 13.5 on and needs no more of our own code.
+- **Packages:** global-hotkey, image, base64 and foreign-types (MIT or Apache-2.0) and ab_glyph (Apache-2.0). The words are drawn
+  with the app's Geist.
+- **Found on the way:** `ngtr-input` was started with an empty environment, so on Linux it found neither the X server nor Wayland and
+  screen control couldn't start, in the Electron app too. It now gets the few variables that say where they are, and nothing else.

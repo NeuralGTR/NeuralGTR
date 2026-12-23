@@ -1,14 +1,15 @@
 /**
  * What screen control (screen.ts) needs of the operating system: the screens and their pictures, macOS's permissions,
  * the stop key, and the glow, cursor and Pause/Stop bar over the screen. Here with Electron. The host program of the
- * native app has its own of the same shape, which asks that app (src/app-host/screen-system.ts,
- * docs/product/desktop-core.md#the-app-host). Nothing is decided here: which app may be used is screen.ts's.
+ * native app has its own of the same shape, with `ngtr-input --screen` (src/app-host/screen-system.ts,
+ * docs/product/desktop-core.md#screen-control). Nothing is decided here: which app may be used is screen.ts's.
  */
 
-import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import { BrowserWindow, desktopCapturer, globalShortcut, screen, session, systemPreferences } from "electron";
+
+import { bundleIdIn } from "../programs.js";
 
 export interface Rectangle {
   x: number;
@@ -38,8 +39,8 @@ export interface Source {
 }
 export type OverlayAction = "pause" | "resume" | "stop";
 
-/** The process NeuralGTR's windows belong to. */
-export const appPid = process.pid;
+/** The processes NeuralGTR's windows belong to. */
+export const ownPids = (): number[] => [process.pid];
 
 /** Brings what the functions below answer up to date. Electron always knows. */
 export const refresh = async (): Promise<void> => undefined;
@@ -50,13 +51,7 @@ export const accessibilityAllowed = (): boolean => systemPreferences.isTrustedAc
 export const askAccessibility = async (): Promise<void> => void systemPreferences.isTrustedAccessibilityClient(true);
 
 /** The app's id as macOS keeps permissions for it, from the running app's Info.plist; none outside a .app bundle. */
-export function bundleId(): string | undefined {
-  try {
-    return /<key>CFBundleIdentifier<\/key>\s*<string>([\w.-]+)<\/string>/.exec(readFileSync(path.join(path.dirname(process.execPath), "..", "Info.plist"), "utf8"))?.[1];
-  } catch {
-    return undefined;
-  }
-}
+export const bundleId = (): string | undefined => bundleIdIn(path.join(path.dirname(process.execPath), ".."));
 
 /** Every screen, the main one first. */
 export function displays(): Display[] {
@@ -67,12 +62,15 @@ export function displays(): Display[] {
 /** Windows: the app's own coordinates as physical pixels. */
 export const toPhysical = (p: { x: number; y: number }): { x: number; y: number } => screen.dipToScreenPoint(p);
 
-/** Pictures of every screen or window at most this large. Rejects when the system doesn't share them. */
-export const sources = (kind: "screen" | "window", size: { width: number; height: number }): Promise<Source[]> =>
+/**
+ * Pictures of every screen or window at most this large. Rejects when the system doesn't share them. `window` is the one that
+ * is wanted, for the native app's side, which can take it alone; Electron gives them all.
+ */
+export const sources: (kind: "screen" | "window", size: { width: number; height: number }, window?: number) => Promise<Source[]> = (kind, size) =>
   desktopCapturer.getSources({ types: [kind], thumbnailSize: size, fetchWindowIcons: false });
 
-/** Esc, wherever the user is, calls `fn`; null gives the key back. */
-export function stopKey(fn: (() => void) | null): void {
+/** Esc, wherever the user is, calls `fn`; null gives the key back. Done once it resolves. */
+export async function stopKey(fn: (() => void) | null): Promise<void> {
   const held = globalShortcut.isRegistered("Escape");
   if (fn && !held) globalShortcut.register("Escape", fn);
   if (!fn && held) globalShortcut.unregister("Escape");

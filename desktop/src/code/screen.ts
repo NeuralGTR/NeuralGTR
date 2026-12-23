@@ -73,6 +73,7 @@ import {
 import type { ToolResult } from "./tools.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
+import { inputEnv } from "../programs.js";
 
 const say = translator("desktop.dialogs", appLocale);
 
@@ -97,7 +98,7 @@ export function useScreenControl(file: string): void {
 export const screenStatus = () => ({ enabled: binary !== null && screenSettings().access !== "denied", installed: binary !== null, background: backgroundPossible() });
 
 /** NeuralGTR itself: its windows are never pictured, clicked or typed into. */
-const own = (pid: number) => pid === process.pid || pid === system.appPid;
+const own = (pid: number) => pid === process.pid || system.ownPids().includes(pid);
 
 /** Background app control needs a system that says which window is which: not Wayland (as `ngtr-input` decides). */
 const backgroundPossible = () => binary !== null && !(process.platform === "linux" && (process.env.XDG_SESSION_TYPE === "wayland" || !!process.env.WAYLAND_DISPLAY));
@@ -238,7 +239,7 @@ class Helper {
   private chain: Promise<unknown> = Promise.resolve();
 
   constructor(file: string) {
-    this.proc = spawn(file, ["--app", String(system.appPid)], { stdio: ["pipe", "pipe", "pipe"], env: {} });
+    this.proc = spawn(file, system.ownPids().flatMap((pid) => ["--app", String(pid)]), { stdio: ["pipe", "pipe", "pipe"], env: inputEnv() });
     readline.createInterface({ input: this.proc.stdout }).on("line", (line) => {
       let r: Reply;
       try {
@@ -310,7 +311,7 @@ function teardown(): void {
   shot = null;
   if (idle) clearTimeout(idle);
   idle = null;
-  system.stopKey(null);
+  void system.stopKey(null);
   for (const r of resumers.splice(0)) r.reject(new ToolError(STOPPED));
 }
 
@@ -385,7 +386,7 @@ async function start(): Promise<void> {
   }
   helper = h;
   send({ type: "start" });
-  system.stopKey(stopScreenControl);
+  await system.stopKey(stopScreenControl);
 }
 
 function touch(): void {
@@ -510,11 +511,11 @@ async function act(a: Exclude<ScreenAction, { kind: "screenshot" }>): Promise<To
   }
   // Esc is the stop key while screen control runs; the model's own Esc goes through to the app.
   const escape = /^(esc|escape)$/i.test(a.keys);
-  if (escape) system.stopKey(null);
+  if (escape) await system.stopKey(null);
   try {
     await h.call({ op: "key", keys: a.keys, pid });
   } finally {
-    if (escape && isOn(phase)) system.stopKey(stopScreenControl);
+    if (escape && isOn(phase)) await system.stopKey(stopScreenControl);
   }
   return { output: `Pressed ${a.keys}${target ? ` in ${target.name}` : ""}.` };
 }
@@ -578,7 +579,7 @@ async function captureWindow(w: AppWindow, width: number): Promise<system.Pictur
   const size = shotSize({ x: 0, y: 0, width: w.width, height: w.height });
   const scale = Math.min(1, width / size.width);
   const thumbnailSize = { width: Math.round(size.width * scale), height: Math.round(size.height * scale) };
-  const sources = await system.sources("window", thumbnailSize).catch(() => []);
+  const sources = await system.sources("window", thumbnailSize, w.window).catch(() => []);
   // Sources are "window:<id>:<n>"; on X11 the id can be the window manager's frame, so the title is the fallback.
   const byId = sources.find((s) => s.id.split(":")[1] === String(w.window));
   const byTitle = w.title ? sources.filter((s) => s.name === w.title) : [];

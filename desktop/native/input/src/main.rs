@@ -14,12 +14,15 @@
 //! taking their keyboard (the Accessibility API and events posted to the process on macOS, window messages on Windows,
 //! events sent to the window on X11). Each of those names the window and its process, and the helper checks both
 //! again right before posting.
+//!
+//! `ngtr-input --screen` is the other half, for the native app: pictures, the glow, the cursor, the bar and Esc (screen/mod.rs).
 
 mod keys;
 #[cfg(target_os = "macos")]
 mod mac;
 #[cfg(target_os = "linux")]
 mod portal;
+mod screen;
 #[cfg(target_os = "windows")]
 mod win;
 #[cfg(target_os = "linux")]
@@ -414,7 +417,8 @@ fn parent_pid() -> u32 {
 }
 
 /// NeuralGTR's own processes, whose windows are never listed, clicked or typed into: this helper, the program that started
-/// it, and the app when that is another program (`--app <process id>`: the native app's windows aren't its host's).
+/// it, and others named with `--app <process id>`: the native app, whose windows aren't its host's, and the program that draws
+/// the Pause/Stop bar for it.
 fn own_pids(mut args: impl Iterator<Item = String>, parent: u32) -> Result<Vec<u32>, String> {
     let mut own = vec![std::process::id(), parent];
     while let Some(arg) = args.next() {
@@ -426,6 +430,9 @@ fn own_pids(mut args: impl Iterator<Item = String>, parent: u32) -> Result<Vec<u
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--screen") {
+        return screen::main();
+    }
     let started = own_pids(std::env::args().skip(1), parent_pid()).and_then(|own| Ok((own, backend()?)));
     let (own, mut b) = match started {
         Ok(started) => started,

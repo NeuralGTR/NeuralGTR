@@ -1,6 +1,6 @@
 //! The questions of the app's own host, as `desktop/src/app-host/native.test.ts` recorded them, with the answers it takes.
 
-use ngtr_protocol::{Answer, Ask, Bytes, ClientMessage, Picture, Secret, ServerMessage, parse_message};
+use ngtr_protocol::{Answer, Ask, Bytes, ClientMessage, Secret, ServerMessage, parse_message};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 
@@ -8,12 +8,6 @@ use serde_json::{Value, json};
 fn answer(ask: &Ask, recorded: &Value) -> Answer {
     let text = |k: &str| recorded[k].as_str().unwrap().to_owned();
     match ask {
-        Ask::Facts {} => Answer::Facts {
-            screens: serde_json::from_value(recorded["screens"].clone()).unwrap(),
-            recording: true,
-            accessibility: false,
-            bundle: Some(text("bundle")),
-        },
         Ask::Message(m) => {
             assert_eq!((m.default, m.cancel), (1, Some(1)));
             Answer::Message {
@@ -41,15 +35,6 @@ fn answer(ask: &Ask, recorded: &Value) -> Answer {
             }
         }
         Ask::ResolveProxy { .. } => Answer::Proxy { proxy: text("proxy") },
-        Ask::Pictures { .. } => Answer::Pictures {
-            pictures: vec![Picture {
-                id: 42,
-                name: "Notes".to_owned(),
-                width: 640,
-                height: 400,
-                jpeg: "/9j/".to_owned(),
-            }],
-        },
         Ask::FitPicture { data, side } => {
             assert_eq!((data.base64.as_str(), *side), ("iVBORw==", 1024));
             Answer::Jpeg {
@@ -62,10 +47,6 @@ fn answer(ask: &Ask, recorded: &Value) -> Answer {
                 jpegs: vec![Bytes { base64: "/9g=".to_owned() }],
             }
         }
-        Ask::Overlay { screen, .. } => {
-            assert!(screen.is_some());
-            Answer::Windows { windows: vec![77] }
-        }
         Ask::ShowWindow { .. }
         | Ask::Quit { .. }
         | Ask::OpenUrl { .. }
@@ -74,17 +55,14 @@ fn answer(ask: &Ask, recorded: &Value) -> Answer {
         | Ask::WriteClipboard { .. }
         | Ask::Beep {}
         | Ask::KeepAwake { .. }
-        | Ask::LetSleep { .. }
-        | Ask::Pointer { .. }
-        | Ask::StopKey { .. }
-        | Ask::AskAccessibility {} => Answer::Done,
+        | Ask::LetSleep { .. } => Answer::Done,
     }
 }
 
 #[test]
 fn reads_every_question_and_answers_as_the_host_takes_it() {
     let rows: Vec<Value> = serde_json::from_str(include_str!("../../../fixtures/native.json")).unwrap();
-    assert_eq!(rows.len(), 26);
+    assert_eq!(rows.len(), 20);
     for row in rows {
         let ServerMessage::Ask { id, what, arg } = parse_message(&row["ask"].to_string()).unwrap() else {
             panic!("{row}")

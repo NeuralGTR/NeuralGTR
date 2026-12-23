@@ -90,7 +90,8 @@ jobs:
             case "$f" in vscode/*|web/src/*|web/package.json|web/package-lock.json) vscode=true ;; esac
             case "$f" in sdk/*|web/src/*|web/package.json|web/package-lock.json) sdk=true ;; esac
             case "$f" in desktop/native/terminal/*) terminal=true ;; esac
-            case "$f" in desktop/native/input/*) input=true ;; esac
+            # It draws with the native app's font.
+            case "$f" in desktop/native/input/* | app/crates/ngtr-app/fonts/*) input=true ;; esac
             case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
             # The native app reads its words from the web app's catalogs; the rest it takes from web/src reaches it as app/fixtures.
             case "$f" in app/*|web/src/messages/*/code.json|web/src/messages/*/chat.json|web/src/messages/*/desktop.json) app=true ;; esac

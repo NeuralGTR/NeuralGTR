@@ -1,5 +1,4 @@
 [
-{"ask":{"t":"ask","id":7,"what":"facts","arg":{}},"answer":{"t":"answer","id":7,"ok":true,"value":{"screens":[{"id":1,"bounds":{"x":0,"y":0,"width":1440,"height":900},"work":{"x":0,"y":25,"width":1440,"height":875}}],"recording":true,"accessibility":false,"bundle":"com.example.app"}}},
 {"ask":{"t":"ask","id":7,"what":"dialog.message","arg":{"type":"warning","title":"","message":"Run this command?","detail":"npm test","buttons":["Run","Don't run"],"default":1,"cancel":1,"checkbox":{"label":"Always","checked":false}}},"answer":{"t":"answer","id":7,"ok":true,"value":{"button":0,"checked":true}}},
 {"ask":{"t":"ask","id":7,"what":"dialog.open","arg":{"title":"Open project folder","message":"","button":"Open","folder":"","filters":[{"name":"Models","extensions":["gguf"]}],"folders":true,"many":false}},"answer":{"t":"answer","id":7,"ok":true,"value":{"paths":["/work/site"]}}},
 {"ask":{"t":"ask","id":7,"what":"dialog.save","arg":{"title":"Export","path":"session.json","filters":[]}},"answer":{"t":"answer","id":7,"ok":true,"value":{"path":null}}},
@@ -18,11 +17,6 @@
 {"ask":{"t":"ask","id":7,"what":"keychain.seal","arg":{"text":"secret"}},"answer":{"t":"answer","id":7,"ok":true,"value":{"sealed":"c2VhbGVk"}}},
 {"ask":{"t":"ask","id":7,"what":"keychain.open","arg":{"sealed":"c2VhbGVk"}},"answer":{"t":"answer","id":7,"ok":true,"value":{"text":"secret"}}},
 {"ask":{"t":"ask","id":7,"what":"proxy.resolve","arg":{"url":"https://example.com/"}},"answer":{"t":"answer","id":7,"ok":true,"value":{"proxy":"PROXY proxy.example.com:8080; DIRECT"}}},
-{"ask":{"t":"ask","id":7,"what":"screen.pictures","arg":{"of":"windows","width":1280,"height":800}},"answer":{"t":"answer","id":7,"ok":true,"value":{"pictures":[{"id":42,"name":"Notes","width":640,"height":400,"jpeg":"/9j/"}]}}},
-{"ask":{"t":"ask","id":7,"what":"screen.overlay","arg":{"screen":{"id":1,"bounds":{"x":0,"y":0,"width":1440,"height":900},"work":{"x":0,"y":25,"width":1440,"height":875}},"paused":false,"hidden":false}},"answer":{"t":"answer","id":7,"ok":true,"value":{"windows":[77]}}},
 {"ask":{"t":"ask","id":7,"what":"picture.fit","arg":{"data":{"$bytes":"iVBORw=="},"side":1024}},"answer":{"t":"answer","id":7,"ok":true,"value":{"jpeg":{"$bytes":"/9g="}}}},
-{"ask":{"t":"ask","id":7,"what":"pdf.draw","arg":{"data":{"$bytes":"JVBERg=="},"pages":20,"side":1600}},"answer":{"t":"answer","id":7,"ok":true,"value":{"jpegs":[{"$bytes":"/9g="}]}}},
-{"ask":{"t":"ask","id":7,"what":"screen.pointer","arg":{"x":10.5,"y":20,"click":true}},"answer":{"t":"answer","id":7,"ok":true,"value":null}},
-{"ask":{"t":"ask","id":7,"what":"screen.stop-key","arg":{"on":true}},"answer":{"t":"answer","id":7,"ok":true,"value":null}},
-{"ask":{"t":"ask","id":7,"what":"screen.ask-accessibility","arg":{}},"answer":{"t":"answer","id":7,"ok":true,"value":null}}
+{"ask":{"t":"ask","id":7,"what":"pdf.draw","arg":{"data":{"$bytes":"JVBERg=="},"pages":20,"side":1600}},"answer":{"t":"answer","id":7,"ok":true,"value":{"jpegs":[{"$bytes":"/9g="}]}}}
 ]

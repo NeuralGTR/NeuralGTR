@@ -907,16 +907,6 @@ impl Desk {
                 cx.notify(title, body);
                 self.out(Out::Answer(id, Answer::Clicked { clicked: false }));
             }
-            Ask::Facts {} => self.out(Out::Answer(
-                id,
-                // No screen control yet: nothing here can show its glow.
-                Answer::Facts {
-                    screens: Vec::new(),
-                    recording: false,
-                    accessibility: false,
-                    bundle: None,
-                },
-            )),
             _ => self.out(Out::Refuse(id, "The native app can't do that yet.")),
         }
     }

@@ -1,62 +1,116 @@
-/** Screen control's side of the native app's answers: it is never used without the user seeing it, and Esc always stops it. */
+/**
+ * Screen control's side of the native app: it is never used without the user seeing it, and it ends when the glow does. The
+ * helper is a real process speaking `ngtr-input --screen`'s lines (its own side is tested in desktop/native/input).
+ */
 
-import { beforeEach, expect, it, vi } from "vitest";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
-import { answered, askThrough, type AskMessage } from "./native";
-import { accessibilityAllowed, displays, overlay, recordingAllowed, refresh, screenAction, sources, stopKey } from "./screen-system";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const dir = mkdtempSync(path.join(os.tmpdir(), "ngtr-screens-"));
+const helper = path.join(dir, "ngtr-input");
+const log = path.join(dir, "log.jsonl");
+const config = path.join(dir, "config.json");
+vi.mock("../programs.js", () => ({ program: () => helper, inputEnv: () => ({}), bundleIdIn: () => undefined }));
 
 const rect = { x: 0, y: 0, width: 100, height: 80 };
-let asked: AskMessage[] = [];
-let replies: Record<string, unknown> = {};
-beforeEach(() => {
-  overlay.close();
-  stopKey(null);
-  asked = [];
-  replies = {};
-  vi.spyOn(console, "warn").mockImplementation(() => undefined);
-  askThrough((m) => {
-    asked.push(structuredClone(m));
-    const value = replies[m.what];
-    answered({ t: "answer", id: m.id, ...(value === undefined ? { ok: false } : { ok: true, value }) });
-  });
+const facts = { screens: [{ id: 1, bounds: rect, work: rect }], recording: true, accessibility: false };
+/** An op not named here fails; `before` is said ahead of an answer, `exit` ends the program instead. */
+const answers = (c: Record<string, unknown>) => writeFileSync(config, JSON.stringify(c));
+const asked = (): Record<string, unknown>[] => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n").filter(Boolean).map((l) => JSON.parse(l)) : []);
+
+writeFileSync(
+  helper,
+  `#!${process.execPath}
+const fs = require("fs");
+if (process.argv[2] !== "--screen") process.exit(2);
+require("readline").createInterface({ input: process.stdin }).on("line", (line) => {
+  fs.appendFileSync(${JSON.stringify(log)}, line + "\\n");
+  const cfg = JSON.parse(fs.readFileSync(${JSON.stringify(config)}, "utf8"));
+  const a = cfg[JSON.parse(line).op];
+  if (a === "exit") process.exit(1);
+  for (const e of a?.before ?? []) console.log(JSON.stringify({ event: e }));
+  console.log(JSON.stringify(a ? { ok: true, ...a } : { ok: false, error: "no" }));
 });
+`,
+);
+chmodSync(helper, 0o755);
+afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
 const display = { id: 1, bounds: rect, workArea: rect, scaleFactor: 1 };
+let system: typeof import("./screen-system");
+let heard: string[] = [];
+const hear = (what: string) => void heard.push(what);
 
-it("has no permission and no screen until the app says so", async () => {
-  await expect(refresh()).rejects.toThrow();
-  expect([recordingAllowed(), accessibilityAllowed(), displays()]).toEqual([false, false, []]);
-  replies = { facts: { screens: [{ id: 1, bounds: rect, work: rect }], recording: true, accessibility: true, bundle: null } };
-  await refresh();
-  expect([recordingAllowed(), accessibilityAllowed(), displays()]).toEqual([true, true, [display]]);
+beforeEach(async () => {
+  vi.resetModules();
+  writeFileSync(log, "");
+  heard = [];
+  answers({ facts, overlay: { windows: [7, 8] }, "stop-key": {}, pointer: {} });
+  system = await import("./screen-system");
 });
 
-it("fails when the glow can't be shown, and knows its windows when it can", async () => {
-  await expect(overlay.show(display, () => undefined)).rejects.toThrow();
-  replies = { "screen.overlay": { windows: [7, 8] } };
-  await overlay.show(display, () => undefined);
-  expect(overlay.ids()).toEqual([7, 8]);
-  overlay.pause(true);
-  expect(asked.at(-1)).toMatchObject({ what: "screen.overlay", arg: { screen: { id: 1 }, paused: true, hidden: false } });
-  overlay.close();
-  expect(asked.at(-1)).toMatchObject({ what: "screen.overlay", arg: { screen: null } });
-  expect(overlay.ids()).toEqual([]);
-});
+describe.skipIf(process.platform === "win32")("screen control for the native app", () => {
+  it("has no permission and no screen until the helper says so", async () => {
+    answers({});
+    await system.refresh();
+    expect([system.recordingAllowed(), system.accessibilityAllowed(), system.displays()]).toEqual([false, false, []]);
+    answers({ facts });
+    await system.refresh();
+    expect([system.recordingAllowed(), system.accessibilityAllowed(), system.displays()]).toEqual([true, false, [display]]);
+  });
 
-it("takes the bar's buttons and Esc as they come", async () => {
-  replies = { "screen.overlay": { windows: [] }, "screen.stop-key": null };
-  const heard: string[] = [];
-  await overlay.show(display, (what) => heard.push(what));
-  screenAction("pause");
-  screenAction("stop");
-  stopKey(() => heard.push("esc"));
-  screenAction("stop");
-  stopKey(null);
-  expect(heard).toEqual(["pause", "stop", "esc"]);
-  expect(asked.filter((a) => a.what === "screen.stop-key").map((a) => a.arg)).toEqual([{ on: true }, { on: false }]);
-});
+  it("shows and hears nothing before it runs, and its process counts as NeuralGTR", async () => {
+    await expect(system.overlay.show(display, hear)).rejects.toThrow("isn't running");
+    system.overlay.close();
+    expect(system.ownPids()).toEqual([process.pid, process.ppid]);
+    await system.refresh();
+    expect(system.ownPids()).toEqual([process.pid, process.ppid, expect.any(Number)]);
+  });
 
-it("gives windows the ids ngtr-input knows", async () => {
-  replies = { "screen.pictures": { pictures: [{ id: 42, name: "Notes", width: 2, height: 1, jpeg: "/9j/" }] } };
-  const [source] = await sources("window", { width: 10, height: 10 });
-  expect([source.id, source.name, source.thumbnail.toJPEG(80)]).toEqual(["window:42:0", "Notes", Buffer.from("/9j/", "base64")]);
+  it("ends screen control when the glow can't be shown, or stops being shown", async () => {
+    await system.refresh();
+    answers({ facts });
+    await expect(system.overlay.show(display, hear)).rejects.toThrow("no");
+    expect(heard).toEqual(["stop"]);
+    system.overlay.close();
+    answers({ facts, overlay: { windows: [7, 8] } });
+    await system.overlay.show(display, hear);
+    expect(system.overlay.ids()).toEqual([7, 8]);
+    answers({ facts, overlay: "exit" });
+    await expect(system.overlay.hide(true)).rejects.toThrow();
+    expect(heard.slice(1)).toContain("stop");
+    system.overlay.close();
+    expect(system.overlay.ids()).toEqual([]);
+  });
+
+  it("takes the bar's buttons and Esc as they come, and nothing else", async () => {
+    await system.refresh();
+    answers({ facts, overlay: { windows: [], before: ["pause", "stop", "allow"] }, "stop-key": { before: ["stop"] } });
+    await system.overlay.show(display, hear);
+    await system.stopKey(() => hear("esc"));
+    expect(heard).toEqual(["pause", "stop", "esc"]);
+    await system.stopKey(null);
+    expect(asked().filter((a) => a.op === "stop-key")).toEqual([{ op: "stop-key", on: true }, { op: "stop-key", on: false }]);
+  });
+
+  it("fails when Esc can't be taken", async () => {
+    await system.refresh();
+    answers({ facts });
+    await expect(system.stopKey(() => undefined)).rejects.toThrow("no");
+  });
+
+  it("pictures only the window that is wanted", async () => {
+    await system.refresh();
+    answers({ facts, pictures: { pictures: [{ id: 42, width: 2, height: 1, jpeg: "/9j/" }] } });
+    expect(await system.sources("window", { width: 10, height: 10 })).toEqual([]);
+    expect(asked().some((a) => a.op === "pictures")).toBe(false);
+    const [source] = await system.sources("window", { width: 10, height: 10 }, 42);
+    expect([source.id, source.thumbnail.toJPEG(80)]).toEqual(["window:42:0", Buffer.from("/9j/", "base64")]);
+    expect(asked().at(-1)).toEqual({ op: "pictures", width: 10, height: 10, window: 42 });
+    answers({ facts });
+    await expect(system.sources("screen", { width: 10, height: 10 })).rejects.toThrow("no");
+  });
 });
