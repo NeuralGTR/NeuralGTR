@@ -291,7 +291,8 @@ impl Desk {
                     .child(entry(Pic::Plus, w.t("code.codeWorkspace.startWithoutAFolder"), Msg::Scratch)),
             )
             .maybe(search)
-            .child(self.projects_list(env, phone));
+            .child(self.projects_list(env, phone))
+            .maybe(self.side_foot(t));
         row()
             .key("sidebar")
             .fixed()

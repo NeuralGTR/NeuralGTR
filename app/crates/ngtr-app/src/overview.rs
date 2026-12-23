@@ -429,7 +429,7 @@ impl Desk {
             row()
                 .gap(12.0)
                 .child(words)
-                .child(style::switch(t, on, say(name), press).disabled(!can))
+                .child(style::off(style::switch(t, on, say(name), press), !can, 0.4))
         };
         let folder = row()
             .key("overview-folder")

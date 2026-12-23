@@ -1,0 +1,48 @@
+//! What Code's window has of the chats beside it: their Settings, and the account.
+
+use everglass::agent::Session;
+use ngtr_app::sample::{self, Stage};
+use ngtr_app::{Out, Tag, chats_sample};
+use serde_json::json;
+
+fn open() -> (Session, Stage) {
+    let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats_sample::start()));
+    let mut s = everglass::test(desk);
+    s.settle();
+    stage.take();
+    (s, stage)
+}
+
+#[test]
+fn settings_open_over_code_and_leave_the_session_where_it_was() {
+    let (mut s, stage) = open();
+    s.click("#to-code").unwrap();
+    assert!(
+        s.find("#sign-in").is_ok(),
+        "the account is at the foot of Code's sidebar too: {}",
+        s.look()
+    );
+    s.click("#to-settings").unwrap();
+    s.settle();
+    assert!(s.find("tab \"About\"").is_ok(), "{}", s.look());
+    s.key("escape").unwrap();
+    s.settle();
+    assert!(s.find("tab \"About\"").is_err(), "{}", s.look());
+    assert!(
+        s.find("#message").is_ok() && s.find("#to-chats").is_ok(),
+        "still in Code: {}",
+        s.look()
+    );
+
+    // A key pressed for a new shortcut is written down, and does nothing in Code.
+    s.key("primary+shift+/").unwrap();
+    s.settle();
+    s.click("#keys-searchChats").unwrap();
+    stage.take();
+    s.key("primary+t").unwrap();
+    let sent = stage.take();
+    let [Out::Call(Tag::Chat(_), "chat:command", Some(command))] = &sent[..] else {
+        panic!("{sent:?}")
+    };
+    assert_eq!(*command, json!({ "type": "shortcut.set", "id": "searchChats", "keys": "mod+t" }));
+}

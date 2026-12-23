@@ -2252,3 +2252,47 @@ fn the_panel_is_wider_with_a_file_in_it() {
     s.settle();
     assert_eq!(page, copies(&mut s));
 }
+
+#[test]
+fn an_empty_session_says_how_it_will_work_and_where() {
+    let (mut s, stage) = sample();
+    s.click("#s4").unwrap();
+    let look = s.look();
+    for words in [
+        "Model",
+        "Permissions",
+        "Commands",
+        "Run as you, no sandbox",
+        "Attach files or images with +",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    stage.take();
+    s.click("#first-folder").unwrap();
+    let asked = stage.take();
+    assert!(
+        asked
+            .iter()
+            .any(|o| matches!(o, Out::Call(_, channel, _) if *channel == "code:reveal")),
+        "{asked:?}"
+    );
+    // The project whose commands are in the sandbox says so.
+    let mut view = sample::view();
+    view["sessions"]["s1"]["items"] = json!([]);
+    let (mut s, _) = open(view);
+    s.click("#s1").unwrap();
+    assert!(s.look().contains("Sandbox, network on"), "{}", s.look());
+}
+
+#[test]
+fn a_started_session_says_where_it_runs_and_why_that_stays() {
+    let (mut s, _) = sample();
+    s.click("#s4").unwrap();
+    assert!(s.find("#where-it-runs").is_err(), "nothing has started yet");
+    s.click("#s1").unwrap();
+    s.click("#where-it-runs").unwrap();
+    s.settle();
+    s.find("dialog \"Runs on this computer\"").unwrap();
+    s.find("label \"Picked before a session's first message. Start a new session to change it.\"")
+        .unwrap();
+}

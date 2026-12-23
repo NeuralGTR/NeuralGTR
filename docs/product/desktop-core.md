@@ -298,8 +298,8 @@ code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). D
 
 Different from the web app: open tabs aren't kept for the next start, a tab can't move to a window of its own, **Ctrl+Tab** doesn't
 change tabs on macOS yet, the middle mouse button doesn't close one, and a project's menu has no **Import a
-session**. **Chats**, **Open on another computer**, **Donate**, **Settings** and **Sign in** come with their screens. A
-worktree is named in the header, and opens the same menu as in the web app (`worktree.rs`): how far its branch is, merging it back and
+session**. **Open on another computer** and **Donate** come with their screens. **Settings** and the account are at the foot of the
+sidebar and open over Code, as in the web app, once the host has the chats. A worktree is named in the header, and opens the same menu as in the web app (`worktree.rs`): how far its branch is, merging it back and
 removing it, which is asked about, and again when changes in it would be lost. A session whose worktree is gone is shown with its
 project, and never runs there. Running local models aren't shown there yet.
 
@@ -351,8 +351,9 @@ same one in the chats). Different from the web app: the card opens over the ring
 Above it (`bars.rs`) are the goal and where it stands, how many subagents are at work, opening to their tree (what each does, its steps
 and tokens, and **Stop** for one), and after a change of model what the new one has to read first. The overview shows the tree too.
 
-Not there yet: custom agents, **Local** (cloud computers), the microphone, plugin prompts, and the line that says a usage limit is
-near (the limits are in Settings, which the window doesn't have for Code yet).
+A started session says it runs on this computer (**Local**). Not there yet: custom agents, the choice of a cloud computer before
+the first message, the microphone, plugin prompts, and the line that says a usage limit is
+near.
 
 ### The chats
 

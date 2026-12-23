@@ -1205,6 +1205,10 @@ impl App for Desk {
         if self.chats.shown() {
             return self.chats.key(key, mods, self.sidebar_shown());
         }
+        // Settings are open over Code too, and may be waiting for a new shortcut.
+        if self.chats.setup.keys.listening() || matches!(key, Key::Char(',')) && mods.primary() {
+            return self.chats.key(key, mods, self.sidebar_shown());
+        }
         let action = match &self.chats.state {
             Some(_) => self.chats.shortcut(key, mods),
             // The user's own aren't known yet: the ones everybody starts with.
@@ -1226,8 +1230,9 @@ impl App for Desk {
             Some("previousTab") => return Some(Msg::Tab(TabsEvent::Previous)),
             Some("closeTab") => return self.open.clone().map(|id| Msg::Tab(TabsEvent::Close(id))),
             Some("reopenTab") => return Some(Msg::Tab(TabsEvent::Reopen)),
-            // What these are about is in the chats, as in the web app's window for Code.
-            Some("privateChat" | "shortcuts") => {
+            Some("shortcuts") => return self.chats.key(key, mods, self.sidebar_shown()),
+            // A private chat is one of the chats.
+            Some("privateChat") => {
                 let there = self.chats.key(key, mods, self.sidebar_shown())?;
                 return Some(Msg::InChats(Box::new(there)));
             }

@@ -57,6 +57,7 @@ impl Desk {
                 )
         });
         self.whole(t, page, [drawer, over, self.automations_dialog(env)])
+            .children(self.chats_over(env))
     }
 
     /// The page with what lies over it, whichever page it is.
@@ -285,7 +286,14 @@ impl Desk {
                 .allow(everglass::Rule::SmallTarget, "a line of text, also in the project's menu")
                 .child(pic(Pic::Folder, 12.0))
                 .child(text(path).mono().font_size(12.0).line_height(16.0 / 12.0).truncate())
-                .when(!phone, |r| r.child(text(say(how)).font_size(12.0).line_height(16.0 / 12.0).fixed()))
+                .when(!phone, |r| {
+                    r.child(
+                        text(say(how).trim_start().to_owned())
+                            .font_size(12.0)
+                            .line_height(16.0 / 12.0)
+                            .fixed(),
+                    )
+                })
         });
         let line = row()
             .gap(8.0)
@@ -432,66 +440,99 @@ impl Desk {
     /// A session without messages: where it works and with what.
     fn first(&self, t: &Theme, session: &Session, project: Option<&Project>, phone: bool) -> El<Msg> {
         let w = &self.words;
-        let name = project.map(|p| p.name.clone()).unwrap_or_default();
+        let say = |key: &str| w.t(&format!("code.codeWorkspace.{key}"));
         let mode = MODES.iter().find(|m| m.0 == session.mode).map(|m| w.t(m.1)).unwrap_or_default();
-        let model = self
-            .model()
-            .map_or_else(|| w.t("code.codeWorkspace.summary.pickModel"), |m| m.id.clone());
+        let model = self.model().map_or_else(|| say("summary.pickModel"), |m| m.id.clone());
+        let commands = match project.map(|p| (self.sandboxed(p), p.network)) {
+            Some((true, true)) => "summary.sandboxNetwork",
+            Some((true, false)) => "summary.sandboxNoNetwork",
+            _ => "summary.noSandbox",
+        };
         let facts = [
-            ("code.codeWorkspace.summary.model", model),
-            ("code.codeWorkspace.summary.permissions", mode),
+            ("summary.model", model),
+            ("summary.permissions", mode),
+            ("summary.commands", say(commands)),
         ];
         let facts = facts.map(|(what, value)| {
             col()
                 .align(Align::Stretch)
-                .gap(2.0)
                 .px(12.0)
-                .py(9.0)
+                .py(8.0)
                 .radius(12.0)
                 .border(1.0, t.border)
-                .child(text(w.t(what)).font_size(12.0).color(t.muted).truncate())
-                .child(text(value).truncate())
+                .tooltip(value.clone())
+                .child(small(say(what)).color(t.muted).truncate())
+                .child(line(value).truncate())
         });
+        let scratch = project.is_some_and(|p| p.extra.get("scratch").is_some_and(|s| s == true));
+        let (title, what) = if scratch {
+            (say("whatShouldWeBuild"), "aScriptASmall")
+        } else {
+            let name = project.map(|p| p.name.clone()).unwrap_or_default();
+            let title = w.say("code.codeWorkspace.whatShouldWeWork", &[("name", (&name).into())]);
+            (title, "fixABugAdd")
+        };
+        let folder = project.map(|p| {
+            let path = display_path(&p.root);
+            row()
+                .key("first-folder")
+                .margin(12.0, 0.0, 0.0, 0.0)
+                .gap(8.0)
+                .px(13.0)
+                .min_h(36.0)
+                .radius(18.0)
+                .border(1.0, t.border)
+                .hover_fill(hover(t))
+                .target()
+                .role(Role::Button)
+                .label(format!("{}: {path}", say("showInFinder")))
+                .tooltip(say("showInFinder"))
+                .on_press(Msg::Project(p.id.clone(), Do::Reveal))
+                .child(pic(Pic::Folder, 15.0).color(t.muted))
+                .child(text(path).mono().font_size(13.0).truncate())
+        });
+        let facts = grid(if phone { 1 } else { 3 })
+            .align(Align::Stretch)
+            .grow()
+            .max_w(576.0)
+            .gap(8.0)
+            .children(facts);
+        let centred = |el: El<Msg>, above: f32| row().w_full().justify(Justify::Center).margin(above, 0.0, 0.0, 0.0).child(el);
+        let page = col()
+            .fixed()
+            .center()
+            .grow()
+            .max_w(768.0)
+            .px(if phone { 16.0 } else { 24.0 })
+            .py(72.0)
+            .child(heading(title))
+            .child(line(say(what)).color(t.muted).text_center().margin(8.0, 0.0, 0.0, 0.0))
+            .maybe(folder)
+            .child(centred(facts, 32.0))
+            .child(
+                small(say("attachFilesOrImages"))
+                    .color(t.muted)
+                    .text_center()
+                    .margin(16.0, 0.0, 0.0, 0.0),
+            );
         col()
             .grow()
-            .center()
+            .align(Align::Stretch)
             .scroll()
-            .gap(10.0)
-            .p(24.0)
-            .child(heading(w.say("code.codeWorkspace.whatShouldWeWork", &[("name", (&name).into())])))
-            .child(
-                text(w.t("code.codeWorkspace.fixABugAdd"))
-                    .color(t.muted)
-                    .line_height(1.55)
-                    .text_center()
-                    .max_w(460.0),
-            )
-            .maybe(project.map(|p| {
-                row()
-                    .gap(8.0)
-                    .px(14.0)
-                    .min_h(34.0)
-                    .max_w(460.0)
-                    .radius(17.0)
-                    .border(1.0, t.border)
-                    .child(pic(Pic::Folder, 15.0).color(t.muted))
-                    .child(text(display_path(&p.root)).mono().font_size(12.5).truncate())
-            }))
-            .child(
-                row().w_full().justify(Justify::Center).py(16.0).child(
-                    grid(if phone { 1 } else { 2 })
-                        .align(Align::Stretch)
-                        .grow()
-                        .max_w(420.0)
-                        .gap(8.0)
-                        .children(facts),
-                ),
-            )
+            .child(row().fixed().justify(Justify::Center).child(page))
     }
 }
 
+/// `text-xs` and `text-sm`.
+fn small(words: String) -> El<Msg> {
+    text(words).font_size(12.0).line_height(4.0 / 3.0)
+}
+fn line(words: String) -> El<Msg> {
+    text(words).font_size(14.0).line_height(20.0 / 14.0)
+}
+
 /// How tall the top edge is, as tall as a title bar with the window's buttons in it.
-const TOP: f32 = 52.0;
+const TOP: f32 = 51.0;
 
 /// The buttons of a page with nothing else on it.
 fn tall(button: El<Msg>) -> El<Msg> {
@@ -512,7 +553,7 @@ fn heading(words: String) -> El<Msg> {
     text(words)
         .font_size(24.0)
         .weight(600.0)
-        .line_height(1.3)
+        .line_height(4.0 / 3.0)
         .text_center()
         .role(Role::Heading)
 }

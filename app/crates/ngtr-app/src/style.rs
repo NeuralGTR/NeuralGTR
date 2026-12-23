@@ -481,18 +481,38 @@ pub fn coloured(t: &Theme, language: Option<&str>, code: &str) -> El<crate::Msg>
     rich(spans.collect())
 }
 
+/// A button's shape and words. The web app's are medium when filled and regular when not, unlike the framework's.
+fn pill(words: String, weight: f32, press: crate::Msg) -> El<crate::Msg> {
+    row()
+        .fixed()
+        .center()
+        .min_h(36.0)
+        .px(16.0)
+        .radius(ROUND)
+        .target()
+        .on_press(press)
+        .child(text(words).font_size(14.0).line_height(20.0 / 14.0).weight(weight).truncate())
+}
+
 /// The filled button, one to a place.
 pub fn main_button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
-    ui::primary(t, words, press).radius(ROUND).px(16.0).weight(500.0)
+    pill(words, 500.0, press)
+        .fill(t.accent)
+        .hover_fill(t.accent.with_alpha(0.9))
+        .color(t.on_accent)
 }
 
 /// A button with an edge.
 pub fn button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
-    ui::button(t, words, press)
-        .radius(ROUND)
-        .px(16.0)
+    pill(words, 400.0, press)
+        .border(1.0, t.border)
         .fill(t.background)
         .hover_fill(hover(t))
+}
+
+/// Off, and as pale as the web app draws it (its `disabled:opacity-…`): the framework's own is half.
+pub fn off(button: El<crate::Msg>, off: bool, opacity: f32) -> El<crate::Msg> {
+    button.disabled(off).when(off, |b| b.opacity(opacity * 2.0))
 }
 
 /// A field to type in (`input` in `web/src/components/chat/settings-controls.tsx`).

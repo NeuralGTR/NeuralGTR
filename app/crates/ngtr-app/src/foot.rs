@@ -2,7 +2,7 @@
 //! (`components/code/session-view.tsx`).
 
 use everglass::prelude::*;
-use ngtr_protocol::{Mode, TodoStatus};
+use ngtr_protocol::{Item, Mode, TodoStatus};
 
 use crate::attach::pictures;
 use crate::desk::{Desk, Msg, Panel};
@@ -65,7 +65,7 @@ impl Desk {
                 .maybe(self.redo_line(t))
                 .maybe(self.tasks(t))
                 .maybe(self.switch_note(t))
-                .child(self.with_menu(t, self.field(t, field), phone))
+                .child(self.with_menu(t, self.field(t, field / env.text_scale), phone))
                 .child(self.under(t)),
         )
     }
@@ -136,7 +136,7 @@ impl Desk {
         let row = if narrow {
             row.child(attach)
         } else {
-            row.child(attach).children(self.settings(t))
+            row.child(attach).children(self.settings(t, false))
         };
         let row = row
             .child(spacer())
@@ -155,12 +155,19 @@ impl Desk {
             .shadow(1.0, 3.0, everglass::Color::BLACK.with_alpha(if t.dark { 0.3 } else { 0.05 }))
             .maybe(self.chips(t))
             .child(words)
-            .when(narrow, |c| c.child(everglass::prelude::row().gap(4.0).children(self.settings(t))))
+            .when(narrow, |c| {
+                c.child(
+                    everglass::prelude::row()
+                        .gap(4.0)
+                        .margin(0.0, 0.0, 4.0, 0.0)
+                        .children(self.settings(t, true)),
+                )
+            })
             .child(row)
     }
 
     /// How the session works: what it may do without asking, and how hard its model thinks.
-    fn settings(&self, t: &Theme) -> [El<Msg>; 2] {
+    fn settings(&self, t: &Theme, narrow: bool) -> Vec<El<Msg>> {
         let w = &self.words;
         let mode = self.session().map_or(Mode::Ask, |s| s.mode.clone());
         let on = MODES.iter().position(|m| m.0 == mode).unwrap_or(MODES.len());
@@ -176,12 +183,59 @@ impl Desk {
             "" => w.t("code.codeWorkspace.theModelSOwn"),
             id => w.say("code.codeWorkspace.variant.hint", &[("id", id.into())]),
         };
-        [
-            style::quiet_select(t, w.t("code.codeWorkspace.permissions"), modes, on).key("mode"),
-            style::quiet_select(t, w.t("code.codeWorkspace.modelVariant"), variants, hard)
-                .key("variant")
-                .tooltip(hint),
-        ]
+        let mode = style::quiet_select(t, w.t("code.codeWorkspace.permissions"), modes, on)
+            .key("mode")
+            .min_w(64.0);
+        let variant = style::quiet_select(t, w.t("code.codeWorkspace.modelVariant"), variants, hard)
+            .key("variant")
+            .min_w(64.0)
+            .tooltip(hint);
+        [Some(mode), self.runs_here(t, narrow), Some(variant)]
+            .into_iter()
+            .flatten()
+            .collect()
+    }
+
+    /// Where a started session runs, and why that can't change (`WhereItRuns` in `cloud-session.tsx`). Before its first
+    /// message the web app offers a cloud computer here, which this window doesn't have yet.
+    fn runs_here(&self, t: &Theme, narrow: bool) -> Option<El<Msg>> {
+        let s = self.session()?;
+        let started = s.items.iter().any(|i| matches!(&**i, Item::User(_)));
+        if !started || s.extra.contains_key("cloud") {
+            return None;
+        }
+        let say = |key: &str| self.words.t(&format!("code.cloudSession.{key}"));
+        let (theme, here, fixed) = (*t, say("runsHere"), say("fixed"));
+        let line = |s: String, size: f32, height: f32| text(s).font_size(size).line_height(height / size);
+        Some(
+            row()
+                .key("where-it-runs")
+                .fixed()
+                .h(if narrow { 44.0 } else { 36.0 })
+                .gap(6.0)
+                .px(8.0)
+                .radius(ROUND)
+                .color(t.muted)
+                .hover_fill(hover(t))
+                .target()
+                .role(Role::Button)
+                .label(say("local"))
+                .tooltip(say("where"))
+                .popup(Side::Above, move || {
+                    ui::menu(&theme)
+                        .role(Role::Dialog)
+                        .label(here.clone())
+                        .w(256.0)
+                        .p(12.0)
+                        .gap(4.0)
+                        .radius(16.0)
+                        .fill(theme.background)
+                        .child(line(here.clone(), 14.0, 20.0).weight(500.0))
+                        .child(line(fixed.clone(), 12.0, 19.5).color(theme.muted))
+                })
+                .child(pic(Pic::Monitor, 15.0))
+                .child(line(say("local"), 14.0, 20.0)),
+        )
     }
 
     fn models_menu(&self, t: &Theme) -> El<Msg> {
@@ -203,6 +257,7 @@ impl Desk {
         // The model's name gives way first, so the row never overflows.
         style::quiet_select(t, w.t("code.codeWorkspace.summary.model"), all, on)
             .key("model")
+            .min_w(72.0)
             .max_w(260.0)
     }
 
@@ -211,10 +266,8 @@ impl Desk {
         let say = |key: &str| self.words.t(&format!("code.codeWorkspace.{key}"));
         let send = self.can_send();
         if !self.running() {
-            let send = circle(t, say("send"), Msg::Send)
-                .key("send")
-                .disabled(!send)
-                .child(pic(Pic::Up, 17.0));
+            let circle = circle(t, say("send"), Msg::Send).key("send").child(pic(Pic::Up, 17.0));
+            let send = style::off(circle, !send, 0.3);
             return vec![send];
         }
         let add = |key: &'static str, p: Pic, size: f32, name: &str, hint: &str, press: Msg| {

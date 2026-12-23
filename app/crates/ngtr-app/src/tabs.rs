@@ -146,10 +146,9 @@ impl Desk {
         let inside = row()
             .w_full()
             .h_full()
-            .gap(8.0)
             .ps(13.0)
             .pe(7.0)
-            .maybe(style::dot(t, waits, run.is_some(), unread))
+            .maybe(style::dot(t, waits, run.is_some(), unread).map(|d| d.margin(0.0, 8.0, 0.0, 0.0)))
             .child(
                 text(title)
                     .font_size(13.0)

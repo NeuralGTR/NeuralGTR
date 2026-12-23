@@ -130,19 +130,48 @@ fn action(t: &Theme, p: Pic, name: String, off: bool, press: Msg) -> El<Msg> {
 }
 
 impl Desk {
-    pub(crate) fn chats_page(&self, env: &Env) -> El<Msg> {
-        let t = &env.theme;
-        let Some(state) = &self.chats.state else { return row() };
-        let look = Look {
-            t,
+    fn look<'a>(&'a self, env: &'a Env) -> Option<Look<'a>> {
+        Some(Look {
+            t: &env.theme,
             w: &self.words,
             c: &self.chats,
             how: &self.reading,
-            s: state,
+            s: self.chats.state.as_ref()?,
             narrow: env.size.width < 768.0,
             side: self.sidebar_shown(),
             code: &self.view,
-        };
+        })
+    }
+
+    /// Settings and signing in, which open over Code as they do over the chats.
+    pub(crate) fn chats_over(&self, env: &Env) -> Vec<El<Msg>> {
+        let Some(look) = self.look(env) else { return Vec::new() };
+        let size = (env.size.width, env.size.height);
+        let signing = self.chats.signing.as_ref();
+        let signing = signing.and_then(|s| chats_account::dialog(look.t, look.w, &look.s.account, s, size));
+        look.settings(env).draw().into_iter().chain(signing).collect()
+    }
+
+    /// The foot of both sidebars: Settings, and the account.
+    pub(crate) fn side_foot(&self, t: &Theme) -> Option<El<Msg>> {
+        let state = self.chats.state.as_ref()?;
+        let w = &self.words;
+        let settings = act(Act::Setting(Setting::Open(Some(Section::General))));
+        let face = self.chats.face.as_ref().map(|f| &f.1);
+        Some(
+            col()
+                .fixed()
+                .align(Align::Stretch)
+                .gap(4.0)
+                .p(12.0)
+                .child(side_row(t, Pic::Settings, w.t("sidebar.settings"), None, settings).key("to-settings"))
+                .maybe(chats_account::row_of(t, w, &state.account, face)),
+        )
+    }
+
+    pub(crate) fn chats_page(&self, env: &Env) -> El<Msg> {
+        let t = &env.theme;
+        let Some(look) = self.look(env) else { return row() };
         let size = (env.size.width, env.size.height);
         let page = row()
             .w_full()
@@ -165,7 +194,7 @@ impl Desk {
                 )
         });
         let signing = self.chats.signing.as_ref();
-        let signing = signing.and_then(|s| chats_account::dialog(t, &self.words, &state.account, s, size));
+        let signing = signing.and_then(|s| chats_account::dialog(t, &self.words, &look.s.account, s, size));
         stack()
             .w_full()
             .h_full()

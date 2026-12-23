@@ -382,8 +382,8 @@ impl Desk {
                 .min_h(44.0)
                 .px(20.0)
                 .radius(22.0)
-                .font_size(14.0)
-                .disabled(p.busy || p.words.trim().is_empty());
+                .font_size(14.0);
+            let go = style::off(go, p.busy || p.words.trim().is_empty(), 0.4);
             // One under the other on a phone.
             if env.size.width < 640.0 {
                 col().align(Align::Stretch).gap(8.0).child(message).child(go)
