@@ -223,6 +223,8 @@ pub enum Msg {
     /// The window goes and the app stays; it comes back; the app ends with what runs; the window is closed as by its button.
     Away,
     Come,
+    /// It is there again, whoever brought it.
+    Back,
     Leave,
     CloseWindow,
     /// A button of the dialog in front; none closes it.
@@ -944,6 +946,10 @@ impl App for Desk {
         (!self.life.ends_with_window()).then_some(Msg::Away)
     }
 
+    fn came_back(&self) -> Option<Msg> {
+        Some(Msg::Back)
+    }
+
     fn leaving(&self) -> Option<Msg> {
         None
     }
@@ -1090,10 +1096,8 @@ impl App for Desk {
                 self.life.window(false);
                 cx.hide();
             }
-            Msg::Come => {
-                self.life.window(true);
-                cx.show();
-            }
+            Msg::Come => cx.show(),
+            Msg::Back => self.life.window(true),
             Msg::Leave => cx.quit(),
             Msg::CloseWindow => match self.closing() {
                 Some(stays) => self.update(stays, cx),

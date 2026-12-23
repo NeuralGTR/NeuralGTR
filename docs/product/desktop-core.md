@@ -388,8 +388,8 @@ window, and what Chromium does to a page (zoom, pasting without style, speech).
 | Turns run | The tray says how many, and so does the icon in the Dock of macOS |
 
 The tray's **Open NeuralGTR**, a notification, and starting the app a second time bring the window back. Wayland can't hide a window or
-bring one to the front: there closing makes it small, and the app doesn't quit by itself, since it can't tell whether the user has the
-window open again. Neither app starts at login, and neither registers links or file types.
+bring one to the front: there closing makes it small, and the app doesn't quit by itself, since nobody has tried whether it notices there that
+the user has the window open again. **Quit** in the Dock's own menu ends the app without asking it first. Neither app starts at login, and neither registers links or file types.
 
 ### The chats
 

@@ -106,6 +106,14 @@ fn the_window_goes_and_the_app_stays_while_something_runs() {
     }
     s.step("close").unwrap();
     s.settle();
+    // As with a click in the Dock: the app knows it has its window, so the last turn's end doesn't end it.
+    s.step("show").unwrap();
+    s.settle();
+    work(&mut s, 0);
+    assert!(!s.hidden() && !s.ended());
+    work(&mut s, 1);
+    s.step("close").unwrap();
+    s.settle();
     // As when the app is started a second time.
     stage.say(Msg::Asked(7, Ask::ShowWindow { session: None }));
     s.settle();
