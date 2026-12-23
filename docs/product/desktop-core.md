@@ -471,6 +471,11 @@ dropped by the window; a list says only how a key ends. The model setup file is 
 host at the place picked in the window, so keys the user wants in it never come to the window, and only the user can read that file. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
 
+**The first start** (`first.rs`) asks where chats run ([desktop.md](desktop.md#first-run)), with the same one click for a model on this
+computer; `welcome` in `ChatState` says how far that is. Then come the [tips](web.md#tips): the window tells the host which of their controls
+are on screen once nothing has changed for a moment, and the host picks the one that is due. **Show tips** is in General. **Detect** for the
+user's place isn't there: it needs each system's own location service, so the place is typed.
+
 **The account's sections** ([accounts.md](accounts.md#in-settings)) make the same requests as the web app's (`web/src/lib/workspace/account-commands.ts`),
 so the service keeps every check, and a refusal is said under the form it belongs to. A password is masked, goes to the host once, and is
 dropped when the change is made or the section is left; the key for an authenticator app and recovery codes are in one answer, shown once,

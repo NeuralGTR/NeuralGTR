@@ -25,6 +25,7 @@ const PARTS: Record<PartName, true> = {
   local: true,
   localDownload: true,
   localSetup: true,
+  welcome: true,
   localImport: true,
   localApi: true,
   connectors: true,

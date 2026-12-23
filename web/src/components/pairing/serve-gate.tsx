@@ -80,7 +80,7 @@ export function ServeGate() {
         if (e.tell) void fetch(SERVE_SESSION, { method: "DELETE", headers: bearer(e.tell) }).catch(() => undefined);
       } else {
         // The chat app's welcome is about chatting on this device; here the page is Code on another computer.
-        const { WELCOME_KEY } = await import("@/components/chat/welcome-dialog");
+        const { WELCOME_KEY } = await import("@/hooks/use-first-run");
         try {
           window.localStorage.setItem(WELCOME_KEY, "1");
         } catch {

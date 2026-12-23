@@ -216,6 +216,15 @@ export interface LocalView extends Omit<LocalStatus, "gateway" | "download" | "m
   customLimits: { name: number; system: number; scale: { min: number; max: number; step: number }; options: { name: string; min: number; max: number; whole: boolean }[] };
 }
 
+/** The first start's **Where should your chats run?** (docs/product/desktop.md#first-run). */
+export interface WelcomeView {
+  /** What one click on **On this computer** gets or starts; null when nothing fits or nothing is known yet. */
+  pick: { kind: "get" | "start" | "use"; name: string; size?: number } | null;
+  /** It is being got and started; `localDownload` says how far. */
+  working: boolean;
+  error: string | null;
+}
+
 /** The best setup for this computer: what it would be, and how far setting it up is. */
 export interface LocalSetupView {
   plan: SetupPlan | null;
@@ -529,6 +538,8 @@ export interface ChatParts {
   /** The download that runs or failed; on its own, as it changes many times while it runs. */
   localDownload: Made<DownloadState>;
   localSetup: LocalSetupView;
+  /** Null once it was closed on this computer. */
+  welcome: WelcomeView | null;
   /** Safetensors weights on their way to a model here (docs/product/local-models.md#importing-safetensors-weights). */
   localImport: ImportView;
   /** null until it was read. */

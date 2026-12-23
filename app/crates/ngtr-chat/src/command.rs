@@ -533,6 +533,19 @@ pub enum ChatCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         name: Option<String>,
     },
+    /// **On this computer** at the first start, in one click: answered at once, then `welcome` says how it goes, and is gone
+    /// once a model runs.
+    #[serde(rename = "welcome.local")]
+    WelcomeLocal,
+    #[serde(rename = "welcome.close")]
+    WelcomeClose,
+    /// The tip that is due for the controls on screen: a [`Tip`](crate::Tip), or null.
+    #[serde(rename = "tip.next")]
+    TipNext { available: Vec<String>, typing: bool },
+    #[serde(rename = "tip.seen")]
+    TipSeen { id: String },
+    #[serde(rename = "tip.skip")]
+    TipSkip,
     /// **Set it up**: answered at once, then `local_setup` says how it goes.
     #[serde(rename = "local.setup")]
     LocalSetup {

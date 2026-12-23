@@ -529,9 +529,44 @@ pub enum Download {
 }
 
 impl Download {
+    /// How much of it is here, when that is known (`downloadShare`).
+    pub fn share(&self) -> Option<f64> {
+        match self {
+            Download::Downloading { done, total, .. } if *total > 0.0 => Some((done / total).min(1.0)),
+            _ => None,
+        }
+    }
+
     pub fn busy(&self) -> bool {
         matches!(self, Download::Preparing { .. } | Download::Downloading { .. })
     }
+}
+
+/// **Where should your chats run?** at the first start.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Welcome {
+    /// What one click on **On this computer** gets or starts, when something fits.
+    pub pick: Option<FirstPick>,
+    /// It is being got and started; `local_download` says how far.
+    pub working: bool,
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct FirstPick {
+    /// "get", or what is here already: "start" and "use".
+    pub kind: String,
+    pub name: String,
+    /// Bytes to download.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<f64>,
+}
+
+/// A small hint beside a control. What it says is the host's.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Tip {
+    pub id: String,
+    pub text: String,
 }
 
 /// The best setup for this computer, and how far **Set it up** is.

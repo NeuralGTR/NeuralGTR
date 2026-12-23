@@ -784,6 +784,36 @@ describe("chats without a page", () => {
     expect(await w.command({ type: "providers" })).toMatchObject({ connections: [] });
   });
 
+  it("asks once where chats run, and starts a model on this computer in one click", async () => {
+    expect(w.state().welcome).toEqual({ pick: { kind: "get", name: "Qwen3.5 9B", size: expect.any(Number) }, working: false, error: null });
+    record("the first start");
+    await w.command({ type: "welcome.local" });
+    await until(() => downloaded);
+    expect(w.state().welcome).toMatchObject({ working: true });
+    // Cancelled: the question is still there.
+    changed({ download: { status: "idle" } });
+    downloaded!(null);
+    await until(() => w.state().welcome?.working === false);
+    downloaded = null;
+    await w.command({ type: "welcome.close" });
+    expect(w.state().welcome).toBeNull();
+    record("where chats run is settled");
+  });
+
+  it("gives one tip at a time, and never one that was seen", async () => {
+    const available = ["attach", "settings"];
+    expect(await w.command({ type: "tip.next", available: [], typing: true })).toBeNull();
+    const tip = (await answer({ type: "tip.next", available, typing: true })) as { id: string };
+    expect(tip.id).toBe("attach");
+    await w.command({ type: "tip.seen", id: "attach" });
+    expect(w.state().settings.tipsSeen).toEqual(["attach"]);
+    // A quiet spell first.
+    expect(await w.command({ type: "tip.next", available, typing: true })).toBeNull();
+    await w.command({ type: "tip.skip" });
+    expect(w.state().settings.tips).toBe(false);
+    await expect(w.command({ type: "tip.seen", id: "moon" })).rejects.toThrow("id");
+  });
+
   it("sets up the best model for this computer, step by step, and picks it for the chat", async () => {
     expect(w.state().localSetup.plan).toMatchObject({ kind: "first", engine: "cuda-13", model: { name: "Qwen3.5 9B" } });
     await w.command({ type: "local.setup", do: "start" });

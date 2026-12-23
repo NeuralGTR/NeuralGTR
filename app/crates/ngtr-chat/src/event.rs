@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::{
     Account, Canvas, ChatInfo, Code, CodeSession, Computers, ConnectorOffer, Connectors, Download, Extra, Handoff, Import, Knowledge,
     Local, LocalApi, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette, Project, Queued, Row, Schedules, Settings,
-    Shortcuts, SideQuestion, Tile,
+    Shortcuts, SideQuestion, Tile, Welcome,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -76,6 +76,7 @@ pub enum Part {
     Local(Option<Arc<Local>>),
     LocalDownload(Arc<Download>),
     LocalSetup(Arc<LocalSetup>),
+    Welcome(Option<Arc<Welcome>>),
     LocalImport(Arc<Import>),
     LocalApi(Option<Arc<LocalApi>>),
     Connectors(Arc<Connectors>),
@@ -181,6 +182,7 @@ fn part<E: Error>(name: &str, ev: &mut Extra) -> Result<Part, E> {
         "local" => Part::Local(take(ev, "value")?),
         "localDownload" => Part::LocalDownload(take(ev, "value")?),
         "localSetup" => Part::LocalSetup(take(ev, "value")?),
+        "welcome" => Part::Welcome(take(ev, "value")?),
         "localImport" => Part::LocalImport(take(ev, "value")?),
         "localApi" => Part::LocalApi(take(ev, "value")?),
         "connectors" => Part::Connectors(take(ev, "value")?),

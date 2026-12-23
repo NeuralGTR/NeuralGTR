@@ -22,7 +22,9 @@ fn commands(stage: &Stage) -> Vec<(ChatAsked, Value)> {
         Out::Call(Tag::Chat(asked), "chat:command", arg) => Some((asked, arg.unwrap_or_default())),
         _ => None,
     };
-    stage.take().into_iter().filter_map(command).collect()
+    // The window asks for a tip whenever it is quiet; only the tests about tips look at that.
+    let asks = |(asked, _): &(ChatAsked, Value)| *asked != ChatAsked::Tip;
+    stage.take().into_iter().filter_map(command).filter(asks).collect()
 }
 
 fn one(stage: &Stage) -> Value {
@@ -1214,6 +1216,106 @@ fn a_providers_model_takes_raw_fields_and_the_setup_goes_to_a_file() {
     assert_eq!(command, json!({ "type": "models.setup.import", "path": "/made-up/setup.json" }));
     answer(&mut s, &stage, tag, Ok(json!("Imported 1 provider and 0 model settings.")));
     assert!(s.look().contains("Imported 1 provider") && !s.look().contains("no room left"));
+}
+
+#[test]
+fn the_first_start_asks_where_chats_run() {
+    let ask = |pick: Value, working: bool, error: Value| json!({ "pick": pick, "working": working, "error": error });
+    let pick = json!({ "kind": "get", "name": "Made-up 9B", "size": 5.7e9 });
+    let (mut s, stage) = open(chats_sample::start());
+    part(&mut s, &stage, 1, "welcome", ask(pick.clone(), false, Value::Null));
+    assert!(s.look().contains("Gets Made-up 9B (5.7 GB)"), "{}", s.look());
+    stage.take();
+    s.click("#route-local").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "welcome.local" }));
+    part(&mut s, &stage, 2, "welcome", ask(pick.clone(), true, Value::Null));
+    assert!(s.look().contains("Starting Made-up 9B"), "{}", s.look());
+    let load = json!({ "status": "downloading", "id": 1, "label": "Made-up", "quant": null, "done": 1.0e9, "total": 5.7e9 });
+    part(&mut s, &stage, 3, "localDownload", load);
+    assert!(s.look().contains("Downloading Made-up 9B"), "{}", s.look());
+    // Pressed again while it works, nothing more is asked.
+    stage.take();
+    s.click("#route-local").unwrap();
+    assert!(commands(&stage).is_empty());
+    part(&mut s, &stage, 4, "welcome", ask(pick, false, json!("The disk is full.")));
+    assert!(s.look().contains("The disk is full. Click to try again"), "{}", s.look());
+
+    s.click("#route-key").unwrap();
+    assert_eq!(commands(&stage)[0].1, json!({ "type": "welcome.close" }));
+    part(&mut s, &stage, 5, "welcome", Value::Null);
+    assert!(s.find("tab \"API keys\"").is_ok(), "a key is added there");
+    s.key("escape").unwrap();
+    // Closing it is the third way: nothing to set up.
+    part(&mut s, &stage, 6, "welcome", ask(Value::Null, false, Value::Null));
+    stage.take();
+    s.key("escape").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "welcome.close" }));
+}
+
+/// The tip the window asks for, given this one.
+fn tip(s: &mut Session, stage: &Stage, id: &str) -> Value {
+    s.wait(31.0);
+    let asked = stage.take().into_iter().rev().find_map(|o| match o {
+        Out::Call(Tag::Chat(ChatAsked::Tip), _, asked) => asked,
+        _ => None,
+    });
+    let asked = asked.expect("asks for a tip");
+    answer(s, stage, ChatAsked::Tip, Ok(json!({ "id": id, "text": "A made-up hint." })));
+    asked
+}
+
+#[test]
+fn a_tip_is_beside_its_control_until_it_is_read_or_used() {
+    let (mut s, stage) = open(chats_sample::start());
+    let asked = tip(&mut s, &stage, "attach");
+    let there = asked["available"].as_array().unwrap();
+    assert!(there.contains(&json!("attach")) && there.contains(&json!("settings")), "{asked}");
+    assert!(s.look().contains("A made-up hint."), "{}", s.look());
+    s.click("#tip-seen").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "tip.seen", "id": "attach" }));
+    assert!(!s.look().contains("A made-up hint."));
+    // Escape closes one, and so does using what it is about.
+    tip(&mut s, &stage, "projects");
+    s.key("escape").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "tip.seen", "id": "projects" }));
+    tip(&mut s, &stage, "settings");
+    s.click("#to-settings").unwrap();
+    assert_eq!(commands(&stage)[0].1, json!({ "type": "tip.seen", "id": "settings" }));
+    s.key("escape").unwrap();
+    tip(&mut s, &stage, "model");
+    s.click("#model").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "tip.seen", "id": "model" }));
+    assert!(s.find("list-box-option \"gpt-oss 20B\"").is_ok(), "its menu is open: {}", s.look());
+    s.key("escape").unwrap();
+    tip(&mut s, &stage, "attach");
+    s.click("#skip-tips").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "tip.skip" }));
+}
+
+#[test]
+fn the_first_start_and_tips_can_be_read_everywhere() {
+    let mut bad = Vec::new();
+    for language in ["en", "de", "ja"] {
+        for size in ["size 1280x860", "size 375x812, dark"] {
+            let mut start = chats_sample::start();
+            start["welcome"] = json!({ "pick": { "kind": "get", "name": "Made-up 9B", "size": 5.7e9 }, "working": true, "error": null });
+            let (desk, stage) = sample::desk_with(language, sample::view(), Some(start));
+            let mut s = everglass::test(desk);
+            s.set(size).unwrap();
+            s.settle();
+            bad.extend(s.audit().into_iter().map(|f| format!("{language} {size} welcome: {f:?}")));
+            part(&mut s, &stage, 1, "welcome", Value::Null);
+            let hints = ["attach", "model"]
+                .into_iter()
+                .chain(size.contains("1280").then_some(["projects", "settings"]).into_iter().flatten());
+            for id in hints {
+                tip(&mut s, &stage, id);
+                bad.extend(s.audit().into_iter().map(|f| format!("{language} {size} {id}: {f:?}")));
+                s.click("#tip-seen").unwrap();
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
 /// The host says a part of its state anew.

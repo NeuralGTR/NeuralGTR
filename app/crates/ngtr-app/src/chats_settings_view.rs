@@ -589,7 +589,16 @@ impl Page<'_> {
             .w(if self.narrow { 224.0 } else { 160.0 });
         let language = self.line(name, Some(self.word("common.languageMenu.hint")), language);
 
-        let look = std::iter::once(language).chain(self.keep_awake()).collect();
+        let on = self.setup().value(self.s, "tips") != false;
+        let tips = self.word("settings.page.showTips");
+        let tips = self.line(
+            tips.clone(),
+            Some(self.word("settings.page.smallHintsNextTo")),
+            self.switch(on, tips, set(Setting::Tips(!on))).key("tips"),
+        );
+        let awake = self
+            .keep_awake()
+            .map(|line| self.group(Some("settings.page.groups.computer"), false, vec![line]));
 
         let place = self.setup().value(self.s, "location");
         let place = place.as_str().unwrap_or_default();
@@ -612,12 +621,15 @@ impl Page<'_> {
             Some(self.word("settings.page.putEverySettingExcept")),
             self.button("settings.page.resetToDefaults", Setting::Reset).key("reset"),
         );
-        vec![
-            self.group(Some("settings.page.groups.look"), false, look),
-            self.group(Some("settings.page.groups.context"), false, vec![place]),
-            self.group(Some("settings.page.groups.connection"), false, vec![server]),
-            self.group(Some("settings.page.groups.reset"), true, vec![reset]),
-        ]
+        [self.group(Some("settings.page.groups.look"), false, vec![language, tips])]
+            .into_iter()
+            .chain(awake)
+            .chain([
+                self.group(Some("settings.page.groups.context"), false, vec![place]),
+                self.group(Some("settings.page.groups.connection"), false, vec![server]),
+                self.group(Some("settings.page.groups.reset"), true, vec![reset]),
+            ])
+            .collect()
     }
 
     /// A theme to pick: its picture, and its name under it.

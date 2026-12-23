@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Account, Canvas, ChatEvent, Code, CodeSession, Computers, ConnectorOffer, Connectors, Download, Extra, Handoff, Import, Knowledge,
     Local, LocalApi, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette, Part, Project, Queued, Row, Schedules, Settings,
-    Shortcuts, SideQuestion, Tile,
+    Shortcuts, SideQuestion, Tile, Welcome,
 };
 use crate::{TextField, is_false};
 
@@ -47,6 +47,9 @@ pub struct ChatState {
     pub local_download: Arc<Download>,
     #[serde(default)]
     pub local_setup: Arc<LocalSetup>,
+    /// Where the chats should run, asked at the first start; none once it was answered.
+    #[serde(default)]
+    pub welcome: Option<Arc<Welcome>>,
     /// Weights being made into a model here.
     #[serde(default)]
     pub local_import: Arc<Import>,
@@ -180,6 +183,7 @@ impl ChatState {
             Part::Local(v) => self.local = v,
             Part::LocalDownload(v) => self.local_download = v,
             Part::LocalSetup(v) => self.local_setup = v,
+            Part::Welcome(v) => self.welcome = v,
             Part::LocalImport(v) => self.local_import = v,
             Part::LocalApi(v) => self.local_api = v,
             Part::Connectors(v) => self.connectors = v,

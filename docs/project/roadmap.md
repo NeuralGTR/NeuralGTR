@@ -1202,7 +1202,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Projects** | Page with chats, Code sessions, instructions, files, knowledge, memories; icon and color; sharing | Yes | Yes |
 | **Scheduled chats** | List, new, pause, run now, delete | Yes | Yes |
 | **Sharing** | Members, link, invite, leave, report | Yes | Yes |
-| **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without tips and finding the place |
+| **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without finding the place |
 | **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes, without plugins' themes | The same |
 | **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes | Local models (without trying one that speaks or transcribes), Local Anywhere, providers, the ChatGPT plan, shared models, your other computers, presets, helper model, options per model and spending limits |
 | **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without screen control and remembered answers |
@@ -1217,7 +1217,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Settings: About** | Version, updates, what's new, devices | Yes | Yes |
 | **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | Yes |
 | **Other computers** | Local Anywhere: their models here, and this one's there | Yes | Yes, in Settings: Models |
-| **First start and notes** | Welcome, one-click local setup, tips, update banner, announcement, donate | Local setup and the announcement | No |
+| **First start and notes** | Welcome, one-click local setup, tips, what's new, announcement, donate (the update banner is for browser tabs) | Yes, without what's new | Yes, without what's new (it comes with the update feed) and donate |
 | **System** | Menus, tray, shortcuts that work outside the window, several windows, deep links | Menus and tray | Menus and tray |
 
 ## To check later (not scheduled)

@@ -5,7 +5,7 @@ use std::rc::Rc;
 
 use everglass::prelude::*;
 use everglass::{Color, Rule};
-use ngtr_chat::{ChatCommand, ChatHit, ChatInfo, ChatState, Message, ModelName, Place, Preset, Project, Quoted, Row, Search, ToolRun};
+use ngtr_chat::{ChatCommand, ChatHit, ChatInfo, ChatState, Message, ModelName, Place, Preset, Project, Quoted, Row, Search, Tip, ToolRun};
 use ngtr_protocol::HostView;
 use ngtr_text::markdown::Block;
 
@@ -16,6 +16,7 @@ use crate::chats_account;
 use crate::chats_settings::{Section, Setting};
 use crate::chats_settings_view::Page;
 use crate::desk::{Desk, Msg};
+use crate::first::beside;
 use crate::foot::menu_over;
 use crate::markdown::{Paper, Reading, SIZE};
 use crate::meter::meter;
@@ -184,6 +185,7 @@ impl Desk {
             .into_iter()
             .chain(signing)
             .chain(look.handoff_dialog(size))
+            .chain(look.welcome(size))
             .chain(self.side_panel(env))
             .collect()
     }
@@ -247,6 +249,7 @@ impl Desk {
             .maybe(look.schedules_dialog(size))
             .maybe(look.bases_dialog(env))
             .maybe(look.handoff_dialog(size))
+            .maybe(look.welcome(size))
             .maybe(signing)
     }
 }
@@ -276,13 +279,18 @@ const GROUPS: [&str; 6] = [
 
 impl Look<'_> {
     pub(crate) fn settings(&self, env: &Env) -> Page<'_> {
+        self.settings_like((env.size.width, env.size.height))
+    }
+
+    /// The same for a window of this size.
+    pub(crate) fn settings_like(&self, size: (f64, f64)) -> Page<'_> {
         Page {
             t: self.t,
             w: self.w,
             c: self.c,
             s: self.s,
             narrow: self.narrow,
-            size: (env.size.width, env.size.height),
+            size,
         }
     }
 
@@ -332,18 +340,23 @@ impl Look<'_> {
                     .pb(6.0)
                     .child(label(t, w.t("sidebar.projects.heading")).role(Role::Heading).grow())
                     .child(
-                        row()
-                            .key("new-project")
-                            .fixed()
-                            .min_h(24.0)
-                            .margin(-4.0, 0.0, -4.0, 0.0)
-                            .px(6.0)
-                            .target()
-                            .role(Role::Button)
-                            .label(w.t("sidebar.projects.new"))
-                            .tooltip(w.t("sidebar.projects.newTitle"))
-                            .on_press(act(Act::Project(Do::New(None))))
-                            .child(label(t, w.t("sidebar.projects.new"))),
+                        self.tipped(
+                            "projects",
+                            row()
+                                .key("new-project")
+                                .fixed()
+                                .min_h(24.0)
+                                .px(6.0)
+                                .target()
+                                .role(Role::Button)
+                                .label(w.t("sidebar.projects.new"))
+                                .tooltip(w.t("sidebar.projects.newTitle"))
+                                .on_press(act(Act::Project(Do::New(None))))
+                                .child(label(t, w.t("sidebar.projects.new"))),
+                            Side::Below,
+                            true,
+                        )
+                        .margin(-4.0, 0.0, -4.0, 0.0),
                     ),
             );
         let dragging = self.c.carried.is_some();
@@ -480,14 +493,19 @@ impl Look<'_> {
                     .gap(4.0)
                     .p(12.0)
                     .child(
-                        side_row(
-                            t,
-                            Pic::Settings,
-                            w.t("sidebar.settings"),
-                            None,
-                            act(Act::Setting(Setting::Open(Some(Section::General)))),
-                        )
-                        .key("to-settings"),
+                        self.tipped(
+                            "settings",
+                            side_row(
+                                t,
+                                Pic::Settings,
+                                w.t("sidebar.settings"),
+                                None,
+                                act(Act::Setting(Setting::Open(Some(Section::General)))),
+                            )
+                            .key("to-settings"),
+                            Side::Above,
+                            false,
+                        ),
                     )
                     .maybe(chats_account::row_of(t, w, &self.s.account, self.c.face.as_ref().map(|f| &f.1))),
             );
@@ -866,7 +884,7 @@ impl Look<'_> {
                     share_chat(c),
                 ),
             };
-            button.px(12.0).key("share-chat")
+            self.tipped("share", button.px(12.0).key("share-chat"), Side::Below, true).fixed()
         });
         let name = if private {
             w.t("chat.chatApp.turnOffPrivateChat")
@@ -976,7 +994,12 @@ impl Look<'_> {
         top(env, 56.0)
             .px(8.0)
             .child(round(Pic::Sidebar, 18.0, "chat.chatApp.openSidebar", Msg::Sidebar(true)).key("open-sidebar"))
-            .child(row().grow().justify(Justify::Center).maybe(self.model(true)))
+            .child(
+                row()
+                    .grow()
+                    .justify(Justify::Center)
+                    .maybe(self.model(true).map(|m| self.tipped("model", m, Side::Below, false))),
+            )
             .maybe(on)
             .child(more)
             .child(round(
@@ -1244,6 +1267,7 @@ impl Look<'_> {
         let (busy, narrow, others) = (self.s.busy(), self.narrow, self.models());
         let wide = self.room(env) - if narrow { 32.0 } else { 48.0 };
         let shared = self.open().is_some_and(|c| c.shared.is_some());
+        let tip = self.c.tip().filter(|tip| tip.id == "memory").cloned();
         let last = messages.last().map(|m| m.id.clone());
         let feed = feed(rows.len() + 1, 90.0, move |i| {
             // The space under the chat is a row of its own, so it is known when its end can be seen.
@@ -1264,6 +1288,7 @@ impl Look<'_> {
                 busy,
                 narrow,
                 shared,
+                tip: tip.as_ref().filter(|_| i + 1 == rows.len()),
                 wide,
                 others: &others,
             };
@@ -1624,6 +1649,11 @@ impl Look<'_> {
                 .child(pic(*p, 17.0))
                 .when(!tight, |r| r.child(say(w.t(words)).weight(500.0)))
         });
+        let on = on.zip(tools.iter().filter(|x| x.0)).map(|(chip, tool)| match tool.1 {
+            "webSearch" => self.tipped("search", chip, Side::Above, false).fixed(),
+            "think" => self.tipped("think", chip, Side::Above, false).fixed(),
+            _ => chip,
+        });
         let bases = &self.s.meter.bases;
         let searched = (!bases.is_empty()).then(|| self.s.meter.searched.clone());
         let chip = searched.as_ref().map(|names| {
@@ -1662,6 +1692,7 @@ impl Look<'_> {
             .label(w.t("composer.attach.menu"))
             .tooltip(w.t("composer.attach.menu"))
             .child(pic(Pic::Plus, if tight { 21.0 } else { 20.0 }))
+            .on_press(act(Act::Attaches))
             .popup(Side::Above, move || {
                 let t = &theme;
                 let line = |p, name: &str, hint: &str, on, press| action_line(t, p, words.t(name), Some(words.t(hint)), on, press);
@@ -1792,12 +1823,16 @@ impl Look<'_> {
                 row()
                     .gap(4.0)
                     .px(if tight { 10.0 } else { 12.0 })
-                    .child(plus)
+                    .child(self.tipped("attach", plus, Side::Above, false).fixed())
                     .children(on)
                     .maybe(chip)
                     .child(spacer())
                     .maybe(meter(self.t, self.w, self.s.meter.clone(), tight))
-                    .maybe(self.model(false).filter(|_| !phone))
+                    .maybe(
+                        self.model(false)
+                            .filter(|_| !phone)
+                            .map(|m| self.tipped("model", m, Side::Above, true)),
+                    )
                     .maybe(wait)
                     .child(go),
             )
@@ -2279,6 +2314,8 @@ struct Line<'a, O, B, P, N> {
     busy: bool,
     narrow: bool,
     shared: bool,
+    /// The one about what the chat remembered.
+    tip: Option<&'a Tip>,
     /// The width it has.
     wide: f32,
     others: &'a Models,
@@ -2756,7 +2793,14 @@ where
         (!m.memory.is_empty()).then(|| {
             col()
                 .align(Align::Stretch)
-                .child(self.fold(key, Pic::Bulb, words, None, false))
+                .child(row().child(beside(
+                    t,
+                    w,
+                    self.tip,
+                    self.fold(key, Pic::Bulb, words, None, false),
+                    Side::Above,
+                    false,
+                )))
                 .maybe(inside)
         })
     }

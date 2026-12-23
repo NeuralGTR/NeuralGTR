@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use everglass::prelude::*;
-use ngtr_chat::{COMMAND, ChatCommand, ChatEvent, ChatHit, ChatState, EVENT, Export, Extra, Message, Place, RESET, STATE, Sent};
+use ngtr_chat::{COMMAND, ChatCommand, ChatEvent, ChatHit, ChatState, EVENT, Export, Extra, Message, Place, RESET, STATE, Sent, Tip};
 use ngtr_protocol::Attachment;
 use ngtr_text::markdown::{Block, parse, parse_streaming};
 use serde_json::{Value, json};
@@ -19,6 +19,7 @@ use crate::canvas::{Draw, Drawing};
 use crate::chats_account::{SignIn, Signing};
 use crate::chats_settings::{Setting, Setup, save};
 use crate::desk::{Msg, Out, Tag};
+use crate::first::First;
 use crate::projects::{self, Projects};
 use crate::schedules::{Plan, Planning};
 use crate::share::{self, Share, Sharing};
@@ -96,6 +97,10 @@ pub enum Act {
     /// In the dialog of scheduled chats, and in the canvas.
     Plan(Plan),
     Canvas(Draw),
+    /// The menu beside the message field opened.
+    Attaches,
+    /// The first start, and the tips.
+    First(First),
     /// The user picked where a chat's file goes.
     Save(Vec<PathBuf>, String),
 }
@@ -134,6 +139,8 @@ pub enum Asked {
     /// The connections there are, how a test of one went, and one saved or removed.
     Providers,
     Tested,
+    /// The tip that is due.
+    Tip,
     ProviderSaved,
     /// What is wrong with these raw request fields.
     Extra(String),
@@ -252,6 +259,10 @@ pub(crate) struct Chats {
     pub carried: Option<Onto>,
     /// The dialog that signs in, while it is open.
     pub signing: Option<Signing>,
+    /// The tip on screen, and whether the sidebar is there and the window is a phone's, which decide what one can be about.
+    pub tip: Option<Tip>,
+    pub side: bool,
+    pub phone: bool,
     /// The picture of whoever is signed in, and whose it is.
     pub face: Option<(String, Image)>,
 }
@@ -348,6 +359,8 @@ impl Chats {
             return Some(does);
         }
         match key {
+            // Before a reply is stopped with it.
+            Key::Escape if self.tip().is_some() => Some(Msg::Chat(Act::First(First::Seen))),
             Key::Char('n') if mods.primary() && !mods.shift => self.does("newChat", sidebar),
             Key::Char(',') if mods.primary() => self.does("settings", sidebar),
             Key::Escape if state.busy() => Some(Msg::Chat(Act::Do(ChatCommand::Stop { chat: None }))),
@@ -491,6 +504,7 @@ impl Chats {
                     save(&export.name, export.text, cx);
                 }
             }
+            Asked::Tip => self.tip = serde_json::from_value(value).unwrap_or_default(),
             Asked::Offers => self.offers = serde_json::from_value(value).unwrap_or_default(),
             Asked::Found(words) => {
                 // An answer to what was typed before is late.
@@ -529,7 +543,10 @@ impl Chats {
 
     pub fn act(&mut self, act: Act, attach: String, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         let say = |command: ChatCommand| out(Out::Call(Tag::Chat(Asked::Done), COMMAND, Some(json!(command))));
+        self.tip_used(&act, out, cx);
         match act {
+            Act::Attaches => {}
+            Act::First(what) => self.first(what, out, cx),
             Act::Show(chats) => {
                 self.code = !chats;
                 cx.focus("message");
@@ -846,6 +863,7 @@ impl Chats {
 
     /// Reads the replies that are new or longer, and makes the small pictures of files.
     fn changed(&mut self, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
+        self.look_for_tip(cx);
         let Some(state) = &self.state else { return };
         self.projects.follow(state, out);
         self.drawing.follow(state);

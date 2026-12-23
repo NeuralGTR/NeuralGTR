@@ -84,6 +84,7 @@ import { PreviewPanel } from "./preview-panel";
 import { KnowledgePicker } from "./knowledge-picker";
 import { ProjectDialog } from "./project-dialog";
 import { projectChats, projectForCode, workspaceContext } from "@/lib/chat/projects";
+import { useWelcome } from "@/hooks/use-first-run";
 import { useLinkedWorkspaces } from "@/hooks/use-linked-workspaces";
 import { ProjectHeader, ProjectPanels, type PeopleAccess } from "./project-home";
 import { SearchDialog } from "./search-dialog";
@@ -95,7 +96,7 @@ import { CODE_NEW_EVENT, CODE_SEARCH_EVENT } from "@/components/code/code-events
 import { ElsewhereFrame } from "@/components/code/elsewhere";
 import { desktopBridge, onDesktopEvent, useCodeBridge, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { UpdateBanner } from "./update-banner";
-import { SETUP_KEY, WelcomeDialog, WELCOME_KEY, type Route } from "./welcome-dialog";
+import { WelcomeDialog, type Route } from "./welcome-dialog";
 
 /*
  * Parts that aren't on screen when the chat opens load after it, in their own script, so the chat is ready sooner
@@ -162,17 +163,6 @@ export function ChatApp({ initialView = "chat" }: { initialView?: AppView } = {}
       </span>
     </div>
   );
-}
-
-/** The welcome's key: the desktop app asks where chats run (its own key), a browser shows the welcome. */
-const welcomeKey = () => (desktopBridge() ? SETUP_KEY : WELCOME_KEY);
-
-function loadWelcome(): boolean {
-  try {
-    return window.localStorage.getItem(welcomeKey()) === null;
-  } catch {
-    return false;
-  }
 }
 
 function loadSidebarOpen(): boolean {
@@ -348,13 +338,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
   const [projectChat, setProjectChat] = useState<string | null>(null);
   const [donateOpen, setDonateOpen] = useState(false);
   // First visit on this device: the welcome (docs/product/web.md#welcome), before any tips.
-  const [welcomeOpen, setWelcomeOpen] = useState(loadWelcome);
-  const closeWelcome = useCallback(() => {
-    setWelcomeOpen(false);
-    try {
-      window.localStorage.setItem(welcomeKey(), "1");
-    } catch {}
-  }, []);
+  const { open: welcomeOpen, close: closeWelcome } = useWelcome();
   const isDesktop = useMediaQuery("(min-width: 768px)");
   // Phones get their own header: the model is its title, the rest sits in a More menu (docs/product/web.md#phones).
   const isPhone = useMediaQuery("(max-width: 639px)");

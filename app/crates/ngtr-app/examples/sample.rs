@@ -6,6 +6,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let language = std::env::var("NGTR_SAMPLE_LANGUAGE").unwrap_or_else(|_| "en".to_owned());
     let mut chats = match std::env::var("NGTR_SAMPLE_CHATS").as_deref() {
         Ok("start") => Some(ngtr_app::chats_sample::start()),
+        Ok("welcome") => {
+            let mut chats = ngtr_app::chats_sample::start();
+            let pick = serde_json::json!({ "kind": "get", "name": "Qwen3.5 9B", "size": 5.7e9 });
+            chats["welcome"] = serde_json::json!({ "pick": pick, "working": false, "error": null });
+            Some(chats)
+        }
         Ok("side") => Some(ngtr_app::chats_sample::side()),
         Ok("handoff") => Some(ngtr_app::chats_sample::handoff()),
         Ok("quotes") => Some(ngtr_app::chats_sample::quotes()),

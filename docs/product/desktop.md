@@ -714,7 +714,7 @@ NeuralGTR Code has its own page: [code.md](code.md).
 ## First run
 
 The first time the desktop app opens it asks **Where should your chats run?**
-(`web/src/components/chat/welcome-dialog.tsx`, saved as `neuralgtr.setup`, so earlier installs see it once too):
+(`web/src/components/chat/welcome-dialog.tsx` over `web/src/hooks/use-first-run.ts`, saved as `neuralgtr.setup`, so earlier installs see it once too):
 
 | Choice | What happens | Where messages go |
 | --- | --- | --- |

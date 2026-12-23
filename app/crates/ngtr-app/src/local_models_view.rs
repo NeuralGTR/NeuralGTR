@@ -103,7 +103,7 @@ impl Page<'_> {
     pub(crate) fn gb(&self, bytes: f64) -> Arg {
         Arg::Text(self.w.amount(gb(bytes)))
     }
-    fn device(&self) -> &'static str {
+    pub(crate) fn device(&self) -> &'static str {
         match self.s.local.as_ref() {
             Some(l) if l.hardware.platform == "darwin" => "mac",
             _ => "other",

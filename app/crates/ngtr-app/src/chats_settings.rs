@@ -78,6 +78,7 @@ pub enum Setting {
     /// Done typing.
     Keep(Field),
     ClearPlace,
+    Tips(bool),
     Reset,
     Look(ChatCommand),
     /// The whole app in this theme while the pointer is on it.
@@ -429,6 +430,13 @@ impl Setup {
                 }
             }
             Setting::Keep(_) => {}
+            // Turned on, they all come again.
+            Setting::Tips(on) => {
+                self.set("tips", json!(on), out);
+                if on {
+                    self.set("tipsSeen", json!([]), out);
+                }
+            }
             Setting::ClearPlace => {
                 self.typed.remove(&Field::Place);
                 self.set("location", json!(""), out);

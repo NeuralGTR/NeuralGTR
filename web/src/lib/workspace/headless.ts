@@ -11,6 +11,7 @@ import createReconciler, { type OpaqueRoot } from "react-reconciler";
 import { ConcurrentRoot, DefaultEventPriority, NoEventPriority } from "react-reconciler/constants.js";
 
 import { useLocalSetup } from "@/hooks/use-local-setup";
+import { useFirstRun, useWelcome } from "@/hooks/use-first-run";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useLinkedWorkspaces } from "@/hooks/use-linked-workspaces";
 import { useCodeHandoff, type HandoffStart } from "@/hooks/use-code-handoff";
@@ -35,6 +36,7 @@ import { messagesFor, type Locale } from "@/messages";
 
 import { runCommand } from "./commands";
 import { computersView, onComputersView } from "./computers";
+import { welcomeView, type First } from "./first-commands";
 import { handoffView, type Handoff } from "./handoff-commands";
 import type { ChatEvent, ChatState } from "./protocol";
 import { chatEvents } from "./publish";
@@ -108,7 +110,7 @@ type LocalApi = ReturnType<typeof useLocalApi>;
 type ConnectorsNow = { list: ReturnType<typeof useConnectors>; apps: ReturnType<typeof useMcpApps> };
 
 interface Props {
-  onRender: (w: Workspace, p: Preferences, local: LocalPart, setup: LocalSetup, api: LocalApi, connectors: ConnectorsNow, handoff: Handoff, side: Side) => void;
+  onRender: (w: Workspace, p: Preferences, local: LocalPart, setup: LocalSetup, api: LocalApi, connectors: ConnectorsNow, handoff: Handoff, side: Side, first: First) => void;
 }
 
 function Headless({ onRender }: Props) {
@@ -128,6 +130,7 @@ function Headless({ onRender }: Props) {
     if (started) setSettings((s) => (s.model === started ? s : pickModel(s, started)));
   }, [models, setSettings]);
   const setup = useLocalSetup(status);
+  const first = { ...useWelcome(), ...useFirstRun(status) };
   const { view: importing } = useLocalImport();
   const api = useLocalApi();
   // Connecting is asking to use it: chats offer connectors from the next message.
@@ -146,7 +149,7 @@ function Headless({ onRender }: Props) {
   // And when a shortcut gets other keys.
   useSyncExternalStore(onShortcuts, savedShortcuts);
   useReadAhead(!chat.isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
-  useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state }, importing, api: api.api, connectors: { ...list, apps }, policy, handoff: handoffView(handoff), side: sideView(side) }, setup, api, { list, apps }, { ...handoff, made }, side));
+  useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state }, welcome: welcomeView(first), importing, api: api.api, connectors: { ...list, apps }, policy, handoff: handoffView(handoff), side: sideView(side) }, setup, api, { list, apps }, { ...handoff, made }, side, first));
   return null;
 }
 
@@ -173,6 +176,7 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
   let connectors: ConnectorsNow | null = null;
   let handoff: Handoff | null = null;
   let side: Side | null = null;
+  let first: First | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const publish = () => {
@@ -185,8 +189,8 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
     told = { ...next, seq };
     events.forEach(emit);
   };
-  const onRender = (w: Workspace, p: Preferences, l: LocalPart, s: LocalSetup, a: LocalApi, c: ConnectorsNow, h: Handoff, q: Side) => {
-    [now, preferences, local, setup, api, connectors, handoff, side] = [w, p, l, s, a, c, h, q];
+  const onRender = (w: Workspace, p: Preferences, l: LocalPart, s: LocalSetup, a: LocalApi, c: ConnectorsNow, h: Handoff, q: Side, f: First) => {
+    [now, preferences, local, setup, api, connectors, handoff, side, first] = [w, p, l, s, a, c, h, q, f];
     timer ??= setTimeout(publish, EVERY_MS);
   };
 
@@ -214,7 +218,7 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
       // The one before may still be finishing: what it changed counts for this one.
       if (now) settle();
       try {
-        return await runCommand(cmd, { now: latest, settle, setup: () => setup!, api: () => api!, connectors: () => connectors!, handoff: () => handoff!, side: () => side! });
+        return await runCommand(cmd, { now: latest, settle, setup: () => setup!, api: () => api!, connectors: () => connectors!, handoff: () => handoff!, side: () => side!, first: () => first! });
       } finally {
         if (now) settle();
         // Everything the command changed is told before its answer.

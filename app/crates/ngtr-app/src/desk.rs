@@ -930,6 +930,7 @@ fn endings(filters: Vec<ngtr_protocol::FileFilter>) -> Vec<String> {
 
 /// The chats, and the way to the host, which are both the window's.
 fn with_chats<T>(desk: &mut Desk, f: impl FnOnce(&mut Chats, &dyn Fn(Out)) -> T) -> T {
+    (desk.chats.side, desk.chats.phone) = (desk.sidebar_shown(), desk.phone.get());
     let Desk { chats, link, .. } = desk;
     let link = link.as_deref();
     let before = chats.blocks.clone();

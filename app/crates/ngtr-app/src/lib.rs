@@ -23,6 +23,7 @@ mod connectors_settings;
 mod describe;
 mod desk;
 mod devices_settings;
+mod first;
 mod foot;
 mod handoff;
 mod joins;

@@ -45,6 +45,7 @@ import { codeCommands } from "./code-commands";
 import { deviceCommands } from "./device-commands";
 import { connectorCommands } from "./connector-commands";
 import { computerCommands } from "./computers";
+import { firstCommands, type First } from "./first-commands";
 import { handoffCommands, type Handoff } from "./handoff-commands";
 import { sessionLinkCommands } from "./session-link-commands";
 import { sideCommands, type Side } from "./side-commands";
@@ -60,6 +61,8 @@ export interface Reach {
   now(): Workspace;
   /** **Set it up** for a model on this computer. */
   setup(): ReturnType<typeof useLocalSetup>;
+  /** The first start's welcome. */
+  first(): First;
   /** The local API for other apps. */
   api(): ReturnType<typeof useLocalApi>;
   /** The connectors, and whether MCP servers may show pages of their own. */
@@ -259,6 +262,7 @@ const COMMANDS: Record<string, Command> = {
   }),
   "models.refresh": (_a, { now }) => now().chat.refreshModels(),
   ...accountCommands,
+  ...firstCommands,
   ...providerCommands,
   ...shortcutCommands,
   ...localCommands,

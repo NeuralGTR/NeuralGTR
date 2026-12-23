@@ -39,7 +39,7 @@ import { isLocalModel } from "@/lib/models/model-choice";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
 
-import type { AccountView, ChatInfo, ConnectorOffer, ConnectorsView, ChatMeter, ChatState, HandoffView, LocalApiKeys, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, SideView, ThemeView } from "./protocol";
+import type { AccountView, ChatInfo, ConnectorOffer, ConnectorsView, ChatMeter, ChatState, HandoffView, LocalApiKeys, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, SideView, ThemeView, WelcomeView } from "./protocol";
 import { agoWords } from "./ago";
 import { canvasView, NO_SCHEDULES, schedulesView } from "./beside";
 import { attachmentView, chatInfo, codeSessionView, messageView, projectView } from "./publish";
@@ -91,6 +91,7 @@ export const emptyState = (): ChatState => ({
   local: null,
   localDownload: { status: "idle" },
   localSetup: { plan: null, state: SETUP_IDLE },
+  welcome: null,
   localImport: { status: "idle" },
   localApi: null,
   connectors: { servers: null, loadError: null, state: IDLE, placing: null, placeError: null, apps: { on: null, error: null } },
@@ -254,6 +255,7 @@ function connectorsView({ servers, loadError, state, placing, placeError, apps }
 export interface LocalPart {
   status: LocalStatus | null;
   setup: LocalSetupView;
+  welcome: WelcomeView | null;
   importing: ImportView;
   api: ApiStatus | null;
   policy: ManagedPolicy | null;
@@ -263,7 +265,7 @@ export interface LocalPart {
 }
 
 /** `before` keeps the messages' list when none of them changed. */
-export function stateOf(w: Workspace, p: Preferences, { status, setup, importing, api, connectors, policy, handoff, side }: LocalPart, before: ChatState): ChatState {
+export function stateOf(w: Workspace, p: Preferences, { status, setup, welcome, importing, api, connectors, policy, handoff, side }: LocalPart, before: ChatState): ChatState {
   const { chat } = w;
   const chats: Record<string, ChatInfo> = {};
   for (const c of chat.conversations) chats[c.id] = chatInfo(c);
@@ -294,6 +296,7 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup, importing
     local: status && localView(status),
     localDownload: status && status.download.status !== "idle" ? made(status.download, status.download.label) : { status: "idle" },
     localSetup: setup,
+    welcome,
     localImport: importing,
     localApi: api && apiView(api),
     connectors: connectorsView(connectors),

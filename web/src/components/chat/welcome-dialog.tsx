@@ -1,20 +1,16 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useReducer, useRef, type ComponentType } from "react";
+import type { ComponentType } from "react";
 
 import { BoltIcon, GlobeIcon, HeartIcon, LinkIcon, LogoMark, MonitorIcon, ShieldIcon, type IconProps } from "@/components/ui/icons";
 import { Modal } from "@/components/ui/modal";
+import { useFirstRun } from "@/hooks/use-first-run";
 import { useLocalStatus } from "@/hooks/use-local-models";
-import { FIRST_RUN_IDLE, firstRunBusy, firstRunError, firstRunTransition } from "@/lib/models/first-run-machine";
-import { downloadBusy, downloadShare, firstRunPick, runFirstRun } from "@/lib/models/local-models";
+import { firstRunBusy, firstRunError } from "@/lib/models/first-run-machine";
+import { downloadBusy, downloadShare } from "@/lib/models/local-models";
 
 import { gbOf } from "./local-models-settings";
-
-/** Set once the welcome has been closed on this device. */
-export const WELCOME_KEY = "neuralgtr.welcome";
-/** Set once the desktop app's "where should your chats run?" has been answered (its own key, so earlier installs see it once too). */
-export const SETUP_KEY = "neuralgtr.setup";
 
 /** Where the desktop app's first chats run: a model on this computer, the user's own key, or our hosted models. */
 export type Route = "local" | "key" | "hosted";
@@ -41,20 +37,9 @@ export function WelcomeDialog({ open, onClose, onChoose }: WelcomeDialogProps) {
   const t = useTranslations("chat.welcomeDialog");
   // On this computer in one click: the best model for it, downloaded and started while the dialog shows how far it is.
   const status = useLocalStatus();
-  const [run, dispatch] = useReducer(firstRunTransition, FIRST_RUN_IDLE);
-  const attempt = useRef(0);
-  const pick = run.status === "working" ? run.pick : firstRunPick(status);
+  const { run, pick, setUp } = useFirstRun(status);
   const device = status?.hardware.platform === "darwin" ? "mac" : "other";
-  const setUpHere = () => {
-    if (!pick || firstRunBusy(run)) return;
-    const id = ++attempt.current;
-    dispatch({ type: "start", attempt: id, pick });
-    void runFirstRun(pick).then((r) => {
-      if (typeof r === "object") return dispatch({ type: "failed", attempt: id, error: r.error });
-      dispatch({ type: "done", attempt: id });
-      if (r === "started") onChoose?.("local", true);
-    });
-  };
+  const setUpHere = () => void setUp().then((runs) => runs && onChoose?.("local", true));
   const d = status?.download;
   const share = d ? downloadShare(d) : null;
   const localText = !pick
