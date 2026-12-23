@@ -79,6 +79,20 @@ describe("readAttachments", () => {
     expect(errors.join(" ")).toMatch(/empty\.zip: no text/);
   });
 
+  it("keeps the order files were picked in, however long each takes", async () => {
+    const slow = new File(["first"], "first.txt");
+    let ready = () => {};
+    slow.text = () => new Promise((resolve) => (ready = () => resolve("first")));
+    const read: string[] = [];
+    let done = 0;
+    const all = readAttachments([slow, new File([new Uint8Array([0])], "bad.bin"), new File(["last"], "last.txt")], { onRead: (a) => read.push(a.name), onDone: () => done++ });
+    await vi.waitFor(() => expect(done).toBe(2));
+    expect(read).toEqual([]);
+    ready();
+    expect(await all).toHaveLength(1);
+    expect(read).toEqual(["first.txt", "last.txt"]);
+  });
+
   it("summarises several errors in one line", () => {
     expect(errorSummary([])).toBeNull();
     expect(errorSummary(["a failed"])).toBe("a failed");

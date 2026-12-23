@@ -166,7 +166,8 @@ const READ_CONCURRENCY = 4;
 
 /**
  * Reads many files (zip archives are opened and their files read) into attachments, a few at a time.
- * Each attachment is handed to `onRead` as soon as it is ready; the problems come back as one
+ * Each attachment is handed to `onRead` once it and the files before it are read, so they keep the order they were
+ * picked in ("the first picture" is the first one); the problems come back in that order too, as one
  * user-facing message per file (unsupported type, too big, unreadable, a scanned PDF cut short).
  */
 export async function readAttachments(
@@ -191,18 +192,28 @@ export async function readAttachments(
   }
   opts.onStart?.(queue.length);
   let next = 0;
+  /** What was read of each file, until those before it are read too. */
+  const done: { attachments: Attachment[]; error?: string }[] = [];
+  let told = 0;
+  const tell = () => {
+    for (; done[told]; told++) {
+      const { attachments, error } = done[told];
+      for (const a of attachments) opts.onRead(a);
+      if (error) errors.push(error);
+      done[told].attachments = [];
+    }
+  };
   const worker = async () => {
     while (next < queue.length) {
-      const file = queue[next++];
+      const at = next++;
       try {
-        const { attachments, notice } = await readFile(file, opts);
-        for (const a of attachments) opts.onRead(a);
-        if (notice) errors.push(notice);
+        const { attachments, notice } = await readFile(queue[at], opts);
+        done[at] = { attachments, error: notice };
       } catch (e) {
-        errors.push(e instanceof Error ? e.message : String(e));
-      } finally {
-        opts.onDone?.();
+        done[at] = { attachments: [], error: e instanceof Error ? e.message : String(e) };
       }
+      tell();
+      opts.onDone?.();
     }
   };
   await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, queue.length) }, worker));
