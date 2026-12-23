@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{CustomSave, Extra, Question, is_false};
+use crate::{ConnectorPlace, CustomSave, Extra, Question, is_false};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -528,6 +528,45 @@ pub enum ChatCommand {
     /// Answers [`ApiKeys`](crate::ApiKeys). Only when the user asks to see or copy it.
     #[serde(rename = "local.api.key")]
     LocalApiKey,
+
+    /// Reads the user's connectors into `connectors`. Until then nothing can be connected.
+    #[serde(rename = "connectors.load")]
+    ConnectorsLoad,
+    /// How it goes is in `connectors`.
+    #[serde(rename = "connectors.connect")]
+    ConnectorsConnect(Connect),
+    #[serde(rename = "connectors.remove")]
+    ConnectorsRemove { name: String },
+    /// Takes away what failed.
+    #[serde(rename = "connectors.dismiss")]
+    ConnectorsDismiss,
+    #[serde(rename = "connectors.place")]
+    ConnectorsPlace { name: String, place: ConnectorPlace },
+    /// Answers once the browser's sign-in is done, or it is signed `out`.
+    #[serde(rename = "connectors.signIn")]
+    ConnectorsSignIn { name: String, out: bool },
+    /// Whether MCP servers may show pages of their own.
+    #[serde(rename = "connectors.apps")]
+    ConnectorsApps { on: bool },
+}
+
+/// What is being connected.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum Connect {
+    /// One of the directory, with its token where it needs one.
+    Listed {
+        id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        token: Option<Key>,
+    },
+    /// A server at an address of the user's own. `headers` as typed, one per line.
+    Own {
+        name: String,
+        url: Key,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        headers: Option<Key>,
+    },
 }
 
 /// A key or token on its way to the host, which keeps it: never printed.

@@ -1706,3 +1706,95 @@ fn the_local_api_is_set_up_and_says_what_is_wrong() {
     s.click("#api-on").unwrap();
     assert_eq!(one(&stage)["change"], json!({ "on": true }));
 }
+
+/// Settings, Connectors, with what the host has read.
+fn connectors(now: Value) -> (Session, Stage) {
+    let (mut s, stage) = open(chats_sample::start());
+    part(&mut s, &stage, 1, "connectors", now);
+    s.click("#to-settings").unwrap();
+    s.click("tab \"Connectors\"").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "connectors.load" }));
+    (s, stage)
+}
+
+#[test]
+fn a_connector_is_added_by_a_press_or_with_a_token() {
+    let mut none = chats_sample::connectors();
+    none["servers"] = json!([]);
+    let (mut s, stage) = connectors(none);
+    s.click("#connect-notion").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "connectors.connect", "id": "notion" }));
+    // One that needs a token asks for it first, and never prints it.
+    s.click("#connect-github").unwrap();
+    assert!(commands(&stage).is_empty());
+    s.fill("#connector-token", "made-up").unwrap();
+    assert!(!s.look().contains("made-up"));
+    s.click("#send-token").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "connectors.connect", "id": "github", "token": "made-up" })
+    );
+    assert!(s.find("#connector-token").is_err(), "it is dropped here");
+    s.fill("#find-connector", "context").unwrap();
+    assert!(s.find("#connect-context7").is_ok() && s.find("#connect-notion").is_err());
+    s.fill("#find-connector", "nobody").unwrap();
+    assert!(s.look().contains("No connector matches."));
+    // While one is being connected, no other can be.
+    s.fill("#find-connector", "").unwrap();
+    let mut busy = chats_sample::connectors();
+    busy["servers"] = json!([]);
+    busy["state"] = json!({ "status": "working", "attempt": 1, "name": "notion", "step": "signingIn" });
+    part(&mut s, &stage, 2, "connectors", busy);
+    assert!(s.look().contains("Finish signing in in your browser"));
+    let _ = s.click("#connect-context7");
+    assert!(commands(&stage).is_empty());
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+}
+
+#[test]
+fn a_server_of_ones_own_is_added_with_its_headers() {
+    let (mut s, stage) = connectors(chats_sample::connectors());
+    s.fill("#own-server-name", "my tracker!").unwrap();
+    s.fill("#own-server-address", " https://tracker.example/mcp ").unwrap();
+    s.fill("#own-server-headers", "X-Key: made-up").unwrap();
+    s.click("#own-server-add").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "connectors.connect", "name": "mytracker", "url": "https://tracker.example/mcp", "headers": "X-Key: made-up" })
+    );
+    assert_eq!(s.find("#own-server-headers").unwrap().value.unwrap_or_default(), "");
+}
+
+#[test]
+fn a_connector_signs_in_moves_to_the_account_and_goes() {
+    let (mut s, stage) = connectors(chats_sample::connectors());
+    assert!(s.find("#place-notion").is_err(), "only where an account keeps it");
+    s.click("#sign-tracker").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command, json!({ "type": "connectors.signIn", "name": "tracker", "out": false }));
+    assert!(s.look().contains("Finish signing in in your browser"));
+    answer(&mut s, &stage, asked, Err("The server didn't answer.".to_owned()));
+    assert!(s.look().contains("The server didn't answer."));
+    s.click("#sign-notion").unwrap();
+    assert_eq!(one(&stage)["out"], true, "it is signed in");
+    s.click("#remove-github").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "connectors.remove", "name": "github" }));
+    part(&mut s, &stage, 2, "account", chats_sample::account("signed-in"));
+    s.click("#place-notion").unwrap();
+    s.click("list-box-option \"In your account, with its sign-in\"").unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "connectors.place", "name": "notion", "place": "account-signin" })
+    );
+    s.click("#mcp-apps").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "connectors.apps", "on": false }));
+    let mut failed = chats_sample::connectors();
+    failed["state"] = json!({ "status": "failed", "attempt": 1, "name": "github", "error": "No such token." });
+    part(&mut s, &stage, 3, "connectors", failed);
+    assert!(s.look().contains("Couldn't finish with GitHub: No such token."));
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#dismiss-failed").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "connectors.dismiss" }));
+}

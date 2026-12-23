@@ -3,6 +3,7 @@ import path from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
+import type { McpServerInput, McpServerView } from "@/lib/agent/sessions";
 import type { ApiStatus } from "@/lib/models/local-api-status";
 import type { DownloadState, ImportView, LocalModel, LocalStatus, RepoFiles, SearchResult, Suggestion } from "@/lib/models/local-models";
 import { decodeDeviceConnections, externalModelId, PROVIDERS_HEADER } from "@/lib/models/providers";
@@ -107,6 +108,14 @@ async function server(url: string, init: RequestInit): Promise<Response> {
   }
 }
 
+/** The user's MCP servers: one of them a program, which is no connector and still has to stay. */
+const mcp: { apps: boolean; servers: McpServerView[]; saved: McpServerInput[] } = {
+  apps: false,
+  servers: [{ name: "files", type: "stdio", command: "npx", args: ["files-server"], envKeys: ["FILES_KEY"], headerKeys: [] }],
+  saved: [],
+};
+const TOKEN = "made-up-token";
+
 async function main(channel: string, arg: unknown): Promise<unknown> {
   const a = arg as { name?: string; value?: string | null };
   if (channel === "local-api:set" && (arg as { port?: number }).port === 80) throw new Error("Pick a port from 1024 to 65535.");
@@ -124,6 +133,23 @@ async function main(channel: string, arg: unknown): Promise<unknown> {
       return { status: "signed-out", server: "https://example.test", error: null };
     case "chat:mcp-tools":
       return { servers: [] };
+    case "code:mcp-apps":
+      return { on: (mcp.apps = (arg as { on?: boolean }).on ?? mcp.apps) };
+    case "code:mcp-servers":
+      return { user: mcp.servers, userError: null, project: null };
+    case "code:mcp-save-user":
+      if ((arg as { servers: McpServerInput[] }).servers.some((s) => s.name === "broken")) throw new Error("Couldn't save it.");
+      mcp.saved = JSON.parse(JSON.stringify((arg as { servers: McpServerInput[] }).servers));
+      return (mcp.servers = mcp.saved.map((s): McpServerView => {
+        const was = mcp.servers.find((x) => x.name === s.name);
+        return s.type === "http" ? { name: s.name, type: "http", url: s.url, envKeys: [], headerKeys: Object.keys(s.headers), signedIn: false, needsSignIn: s.name === "tracker", place: "device", ...was } : { name: s.name, type: "stdio", command: s.command, args: s.args, envKeys: Object.keys(s.env), headerKeys: [] };
+      }));
+    case "code:mcp-sign-in":
+      if (a.name === "tracker") throw new Error("The server didn't answer.");
+      mcp.servers = mcp.servers.map((s) => (s.name === a.name ? { ...s, signedIn: !(arg as { signOut: boolean }).signOut } : s));
+      return true;
+    case "code:mcp-place":
+      throw new Error("Sign in to your account first.");
     default:
       throw new Error(`Not in this test: ${channel} ${a?.name ?? ""}`);
   }
@@ -255,8 +281,8 @@ async function answer(cmd: { type: string } & Record<string, unknown>): Promise<
 
 const recorded: { did: string; events: unknown[]; state: ChatState }[] = [];
 let before: ChatState;
-/** Three of the makers' logos are enough to record: they are long, and in every state. */
-const few = (s: ChatState): ChatState => ({ ...s, makerTiles: Object.fromEntries(["Qwen", "Google", "DeepSeek"].map((m) => [m, s.makerTiles[m]])) });
+/** Three of the makers' logos and of the connectors are enough to record: they are long, and in every state. */
+const few = (s: ChatState): ChatState => ({ ...s, connectorDirectory: s.connectorDirectory.filter((c) => ["notion", "github", "context7"].includes(c.id)), makerTiles: Object.fromEntries(["Qwen", "Google", "DeepSeek"].map((m) => [m, s.makerTiles[m]])) });
 /** Writes down what a client is told between two moments of the test; the clock moves on. */
 function record(did: string): void {
   const state = few(JSON.parse(JSON.stringify(w.state())) as ChatState);
@@ -605,6 +631,50 @@ describe("chats without a page", () => {
     await w.command({ type: "local.api.newKey" });
     expect(await w.command({ type: "local.api.key" })).toMatchObject({ key: `${API_KEY}-2` });
     expect(JSON.stringify([w.state(), folded, recorded])).not.toContain(API_KEY);
+  });
+
+  it("connects, signs in and removes connectors, and keeps their tokens in the host", async () => {
+    const names = () => w.state().connectors.servers?.map((s) => s.name);
+    const idle = () => until(() => w.state().connectors.state.status !== "working");
+    expect(names()).toBeUndefined();
+    await w.command({ type: "connectors.connect", id: "notion" });
+    expect(mcp.saved, "nothing is saved over a list that wasn't read").toEqual([]);
+    await w.command({ type: "connectors.load" });
+    expect(names()).toEqual([]);
+    await w.command({ type: "settings", change: { mcpInChats: false } });
+    await w.command({ type: "connectors.connect", id: "notion" });
+    await until(() => w.state().connectors.servers?.[0]?.signedIn);
+    await idle();
+    expect(w.state().settings.mcpInChats, "connecting is asking to use it").toBe(true);
+    await w.command({ type: "connectors.connect", id: "github", token: TOKEN });
+    await until(() => names()?.length === 2);
+    await idle();
+    expect(mcp.saved).toEqual([
+      { name: "files", type: "stdio", command: "npx", args: ["files-server"], env: { FILES_KEY: null } },
+      { name: "notion", type: "http", url: "https://mcp.notion.com/mcp", headers: {} },
+      { name: "github", type: "http", url: "https://api.githubcopilot.com/mcp/", headers: { Authorization: `Bearer ${TOKEN}` } },
+    ]);
+    await w.command({ type: "connectors.connect", name: "tracker", url: `https://tracker.example/mcp?key=${TOKEN}`, headers: `X-Key: ${TOKEN}\nX-Bare` });
+    await until(() => names()?.length === 3);
+    await idle();
+    expect(mcp.saved.at(-1)).toMatchObject({ headers: { "X-Key": TOKEN } });
+    await w.command({ type: "connectors.apps", on: true });
+    record("three connectors");
+    await expect(w.command({ type: "connectors.signIn", name: "tracker" })).rejects.toThrow("The server didn't answer.");
+    await w.command({ type: "connectors.place", name: "notion", place: "account" });
+    expect(w.state().connectors).toMatchObject({ placing: null, placeError: "Sign in to your account first." });
+    await w.command({ type: "connectors.remove", name: "notion" });
+    await until(() => names()?.length === 2);
+    await idle();
+    await w.command({ type: "connectors.connect", name: "broken", url: "https://broken.example/mcp" });
+    await until(() => w.state().connectors.state.status === "failed");
+    expect(w.state().connectors.state).toMatchObject({ name: "broken", error: "Couldn't save it." });
+    record("a connector that failed");
+    await w.command({ type: "connectors.dismiss" });
+    expect(w.state().connectors.state.status).toBe("idle");
+    await expect(w.command({ type: "connectors.connect", id: "github" })).rejects.toThrow("token");
+    await expect(w.command({ type: "connectors.connect", id: "nobody" })).rejects.toThrow("id");
+    expect(JSON.stringify([w.state(), folded, recorded])).not.toContain(TOKEN);
   });
 
   it("records other keys for a shortcut, by the page's rules", async () => {

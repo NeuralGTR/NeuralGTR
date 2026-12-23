@@ -10,6 +10,9 @@ import type { TileView } from "@/components/ui/brands";
 import type { Specialist } from "@/lib/models/local-jobs";
 import type { ApiStatus } from "@/lib/models/local-api-status";
 import type { DownloadState, FoundModel, ImportView, LocalModel, LocalStatus, SearchResult, Suggestion } from "@/lib/models/local-models";
+import type { ConnectorPlace } from "@/lib/connectors/account";
+import type { ConnectState } from "@/lib/connectors/connect-machine";
+import type { Connector } from "@/lib/connectors/directory";
 import type { SetupPlan, SetupState } from "@/lib/models/local-setup-machine";
 import type { Strength } from "@/lib/models/model-strengths";
 import type { AccountFeature } from "@/lib/accounts/features";
@@ -178,6 +181,38 @@ export interface LocalApiKeys {
   anthropic: string;
 }
 
+/** A remote MCP server of the user's. Its address stays in the host but for the site: one may have a token in it. */
+export interface ConnectorView {
+  /** What its commands call it. */
+  name: string;
+  /** Whose it is in the directory, if it is there. */
+  id: string | null;
+  title: string;
+  host: string;
+  place: ConnectorPlace;
+  /** It may sign in with an account of its own. */
+  signsIn: boolean;
+  signedIn: boolean;
+  needsSignIn: boolean;
+}
+export interface ConnectorsView {
+  /** null until `connectors.load`. */
+  servers: ConnectorView[] | null;
+  /** Why the file they are in couldn't be read. */
+  loadError: string | null;
+  state: ConnectState;
+  /** The one whose place is being changed. */
+  placing: string | null;
+  placeError: string | null;
+  /** MCP servers may show pages of their own; null until it was read. */
+  apps: { on: boolean | null; error: string | null };
+}
+export interface ConnectorOffer extends Pick<Connector, "id" | "name" | "auth" | "category"> {
+  /** Where a token is made. */
+  makeToken: string | null;
+  tile: TileView;
+}
+
 /** The local API for other apps. Its key stays in the host until the user asks to see or copy it (`local.api.key`). */
 export interface LocalApiView extends Omit<ApiStatus, "key"> {
   /** As they show until then, with the key covered. */
@@ -263,6 +298,9 @@ export interface ChatParts {
   localImport: ImportView;
   /** null until it was read. */
   localApi: LocalApiView | null;
+  connectors: ConnectorsView;
+  /** The connectors on offer. They never change while the app runs. */
+  connectorDirectory: ConnectorOffer[];
   /** The makers' logos, by name. They never change while the app runs. */
   makerTiles: Record<string, TileView>;
   /** Of the open chat, as are the ones up to `meter`. */

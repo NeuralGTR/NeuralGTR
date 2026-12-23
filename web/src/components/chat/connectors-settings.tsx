@@ -1,22 +1,21 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { ConnectorTile } from "@/components/ui/brand-tile";
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { useConnectors } from "@/hooks/use-connectors";
 import { useDesktopAccount } from "@/hooks/use-desktop-account";
-import { loadMcpServers, placeMcp, saveMcpServers, signInMcp, type McpServerList, type McpServerView } from "@/lib/agent/sessions";
 import type { ConnectorPlace } from "@/lib/connectors/account";
-import { IDLE, busyName, keepInput, transition, withTarget, type ConnectEffect, type ConnectEvent, type ConnectState, type Target } from "@/lib/connectors/connect-machine";
+import { busyName } from "@/lib/connectors/connect-machine";
 import { CONNECTOR_CATEGORIES, CONNECTORS, connectorFor, findConnectors, type Connector, type ConnectorCategory } from "@/lib/connectors/directory";
+import { typedHeaders } from "@/lib/connectors/secrets";
 import { DOWNLOAD_URL } from "@/lib/site";
-import { forgetMcpTools } from "@/lib/tools/mcp-tools";
 
-import { McpAppsSwitch, McpSignIn, parseSecrets } from "./mcp-settings";
+import { McpAppsSwitch, McpSignIn } from "./mcp-settings";
 import { Group, input, Row, secondaryBtn, Switch } from "./settings-controls";
 
-const cleanError = (e: unknown) => (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Tool)?Error: /, "");
 const hostOf = (url: string | undefined) => {
   try {
     return url ? new URL(url).host : "";
@@ -86,106 +85,18 @@ export function ConnectorsSettings({ desktop, inChats, setInChats }: { desktop: 
 
 function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: ReactNode; shown: Connector[]; inChats: boolean; setInChats: (on: boolean) => void }) {
   const t = useTranslations("settings.connectors");
-  const [views, setViews] = useState<McpServerView[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [state, setState] = useState<ConnectState>(IDLE);
+  const { servers: views, loadError, state, placing, placeError, load, connect, remove, dismiss, place } = useConnectors(() => {
+    // Connecting is asking to use it: chats offer connectors from the next message.
+    if (!inChats) setInChats(true);
+  });
   const [tokenFor, setTokenFor] = useState<string | null>(null);
   const [token, setToken] = useState("");
   const [custom, setCustom] = useState({ name: "", url: "", headers: "" });
-  const stateRef = useRef(state);
-  const targetRef = useRef<Target | null>(null);
-  const viewsRef = useRef<McpServerView[]>([]);
-  const live = useRef(true);
   const { account } = useDesktopAccount();
   // Kept in the account needs it signed in with sync on (Settings → Your data); the main process checks it too.
   const accountReady = account?.status === "signed-in" && account.features?.sync !== false;
-  const [placing, setPlacing] = useState<string | null>(null);
-  const [placeError, setPlaceError] = useState<string | null>(null);
-  const place = async (name: string, to: ConnectorPlace) => {
-    setPlacing(name);
-    setPlaceError(null);
-    try {
-      await placeMcp(name, to);
-    } catch (e) {
-      setPlaceError(cleanError(e));
-    }
-    await reload();
-    setPlacing(null);
-  };
   const placeLabel = (p: ConnectorPlace) => ({ device: t("places.device"), account: t("places.account"), "account-signin": t("places.accountSignin") })[p];
-
-  const show = useCallback((l: McpServerList) => {
-    viewsRef.current = l.user;
-    setViews(l.user);
-    setLoadError(l.userError);
-  }, []);
-  const reload = useCallback(async () => {
-    try {
-      const l = await loadMcpServers();
-      if (live.current) show(l);
-    } catch (e) {
-      if (!live.current) return;
-      setViews([]);
-      setLoadError(cleanError(e));
-    }
-  }, [show]);
-
-  useEffect(() => {
-    live.current = true;
-    loadMcpServers().then(
-      (l) => live.current && show(l),
-      (e: unknown) => {
-        if (!live.current) return;
-        setViews([]);
-        setLoadError(cleanError(e));
-      },
-    );
-    return () => {
-      live.current = false;
-    };
-  }, [show]);
-
-  // The driver (web/AGENTS.md#lifecycles-are-state-machines): events go through the pure transition, effects run here.
-  const dispatch = (event: ConnectEvent) => {
-    const r = transition(stateRef.current, event);
-    stateRef.current = r.state;
-    setState(r.state);
-    for (const effect of r.effects) void run(effect, r.state.attempt);
-  };
-  const run = async (effect: ConnectEffect, attempt: number) => {
-    try {
-      if (effect.type === "save") {
-        const target = targetRef.current!;
-        const { servers, signIn } = withTarget(viewsRef.current, target);
-        await saveMcpServers(servers);
-        forgetMcpTools();
-        await reload();
-        // Connecting is asking to use it: chats offer connectors from the next message.
-        if (!inChats) setInChats(true);
-        dispatch({ type: "saved", attempt, signIn });
-      } else if (effect.type === "signIn") {
-        await signInMcp(effect.name);
-        await reload();
-        dispatch({ type: "done", attempt });
-      } else {
-        // Forget the sign-in first, so a later connector at the same address starts signed out.
-        const v = viewsRef.current.find((s) => s.name === effect.name);
-        if (v?.signedIn) await signInMcp(effect.name, undefined, true).catch(() => undefined);
-        await saveMcpServers(viewsRef.current.filter((s) => s.name !== effect.name).map(keepInput));
-        forgetMcpTools();
-        await reload();
-        dispatch({ type: "done", attempt });
-      }
-    } catch (e) {
-      await reload();
-      dispatch({ type: "failed", attempt, error: cleanError(e) });
-    }
-  };
-
-  const connect = (target: Target, name: string) => {
-    targetRef.current = target;
-    dispatch({ type: "connect", name });
-  };
+  useEffect(() => void load(), [load]);
 
   if (!views) return <p className="text-sm text-muted">{t("loading")}</p>;
   const busy = busyName(state);
@@ -225,7 +136,7 @@ function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: R
                       <button
                         type="button"
                         disabled={working}
-                        onClick={() => dispatch({ type: "remove", name: v.name })}
+                        onClick={() => remove(v.name)}
                         aria-label={t("remove", { name: v.name })}
                         className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-hover hover:text-danger disabled:opacity-50"
                       >
@@ -253,7 +164,7 @@ function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: R
                     </label>
                   )}
                   {/* A token or public connector has nothing to sign in to; a custom one might use OAuth. */}
-                  {(connectorFor(v.url)?.auth ?? "oauth") === "oauth" && <McpSignIn server={v} onDone={() => void reload()} />}
+                  {(connectorFor(v.url)?.auth ?? "oauth") === "oauth" && <McpSignIn server={v} onDone={() => void load()} />}
                 </li>
               ))}
             </ul>
@@ -264,7 +175,7 @@ function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: R
       {state.status === "failed" && (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-sm text-danger">
           {t("failed", { name: state.name, error: state.error })}
-          <button type="button" className="underline" onClick={() => dispatch({ type: "dismiss" })}>
+          <button type="button" className="underline" onClick={dismiss}>
             {t("dismiss")}
           </button>
         </p>
@@ -341,8 +252,7 @@ function DesktopConnectors({ filters, shown, inChats, setInChats }: { filters: R
             const name = custom.name.trim();
             const url = custom.url.trim();
             if (!name || !url || working) return;
-            const headers = Object.fromEntries(Object.entries(parseSecrets(custom.headers, true)).filter((x): x is [string, string] => x[1] !== null));
-            connect({ kind: "custom", name, url, headers }, name);
+            connect({ kind: "custom", name, url, headers: typedHeaders(custom.headers) }, name);
             setCustom({ name: "", url: "", headers: "" });
           }}
         >

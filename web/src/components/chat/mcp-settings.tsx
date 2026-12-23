@@ -4,8 +4,9 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { PlusIcon, TrashIcon } from "@/components/ui/icons";
+import { useMcpApps } from "@/hooks/use-connectors";
 import { loadMcpServers, saveMcpServers, signInMcp, type McpServerInput, type McpServerView } from "@/lib/agent/sessions";
-import { desktopCall } from "@/lib/desktop/desktop-bridge";
+import { parseSecrets } from "@/lib/connectors/secrets";
 import { forgetMcpTools } from "@/lib/tools/mcp-tools";
 
 import { input, Row as SettingRow, secondaryBtn, Switch } from "./settings-controls";
@@ -29,19 +30,6 @@ const toRow = (s: McpServerView): Row => ({
 export function splitArgs(line: string): string[] {
   const out: string[] = [];
   for (const m of line.matchAll(/"((?:[^"\\]|\\.)*)"|(\S+)/g)) out.push(m[1] !== undefined ? m[1].replace(/\\(.)/g, "$1") : m[2]);
-  return out;
-}
-
-/** `KEY=value` lines to values; a bare `KEY` is null (keep the stored value). Header lines may use `Key: value`. */
-export function parseSecrets(text: string, headers: boolean): Record<string, string | null> {
-  const out: Record<string, string | null> = {};
-  for (const raw of text.split("\n")) {
-    const line = raw.trim();
-    if (!line) continue;
-    const m = (headers ? /^([^=:\s]+)\s*[:=]\s*(.*)$/ : /^([^=\s]+)=(.*)$/).exec(line);
-    if (m) out[m[1]] = m[2];
-    else out[line] = null;
-  }
   return out;
 }
 
@@ -107,25 +95,11 @@ export function McpSignIn({ server, projectId, onDone, className = "" }: { serve
  */
 export function McpAppsSwitch() {
   const t = useTranslations("settings.mcp");
-  const [on, setOn] = useState<boolean | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const call = (arg: { on?: boolean }) =>
-    desktopCall<{ on: boolean }>("code:mcp-apps", arg).then(
-      (r) => {
-        setOn(r.on);
-        setError(null);
-      },
-      (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
-    );
-  useEffect(() => void call({}), []);
-  const change = (v: boolean) =>
-    void call({ on: v }).then(() => {
-      // The servers were closed: chats list their tools again on the next message.
-      forgetMcpTools();
-    });
+  const { on, error, load, change } = useMcpApps();
+  useEffect(() => void load(), [load]);
   return (
     <SettingRow title={t("apps")} hint={error ? <span className="text-danger">{error}</span> : t("appsHint")}>
-      {on !== null && <Switch checked={on} onChange={change} label={t("apps")} />}
+      {on !== null && <Switch checked={on} onChange={(v) => void change(v)} label={t("apps")} />}
     </SettingRow>
   );
 }

@@ -1201,7 +1201,8 @@ message exists, or it is a call of the main process the window can already make.
 | **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes, without plugins' themes | The same |
 | **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes, without shared models and the setup file | Local models (without trying one that speaks or transcribes, and Local Anywhere), providers, presets, helper model, options per model and spending limits |
 | **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without screen control and remembered answers |
-| **Settings: Connectors, Skills, Code, Browser** | MCP servers, skills and catalogs, Code's settings, hooks, plugins, phones, the browser's profile | The main process's calls; no built-in browser | No |
+| **Settings: Connectors** | Your connectors, where each is kept, signing in, the directory, a server of your own | Yes | Yes |
+| **Settings: Skills, Code, Browser** | Skills and catalogs, Code's settings, MCP servers, hooks, plugins, phones, the browser's profile | The main process's calls; no built-in browser | No |
 | **Settings: Memory and Knowledge** | Memories by category and project, pin, where they are kept; bases with files and links, sync, export and import | Yes | Yes |
 | **Settings: Shortcuts** | Every shortcut, with the user's own keys | Yes | Yes |
 | **Settings: Account** | Profile, password, passkeys, two-step codes, devices, usage | The app server's routes; no typed messages | No |

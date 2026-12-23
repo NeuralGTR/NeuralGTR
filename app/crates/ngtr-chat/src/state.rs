@@ -4,8 +4,8 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
 use crate::{
-    Account, Canvas, ChatEvent, CodeSession, Download, Extra, Import, Knowledge, Local, LocalApi, LocalSetup, Look, Memory, Message, Meter,
-    Model, ModelName, Palette, Part, Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
+    Account, Canvas, ChatEvent, CodeSession, ConnectorOffer, Connectors, Download, Extra, Import, Knowledge, Local, LocalApi, LocalSetup,
+    Look, Memory, Message, Meter, Model, ModelName, Palette, Part, Project, Queued, Row, Schedules, Settings, Shortcuts, Tile,
 };
 use crate::{TextField, is_false};
 
@@ -51,6 +51,11 @@ pub struct ChatState {
     pub local_import: Arc<Import>,
     #[serde(default)]
     pub local_api: Option<Arc<LocalApi>>,
+    #[serde(default)]
+    pub connectors: Arc<Connectors>,
+    /// The connectors on offer.
+    #[serde(default)]
+    pub connector_directory: Arc<Vec<ConnectorOffer>>,
     /// The model makers' logos, by name.
     #[serde(default)]
     pub maker_tiles: Arc<IndexMap<String, Tile>>,
@@ -164,6 +169,8 @@ impl ChatState {
             Part::LocalSetup(v) => self.local_setup = v,
             Part::LocalImport(v) => self.local_import = v,
             Part::LocalApi(v) => self.local_api = v,
+            Part::Connectors(v) => self.connectors = v,
+            Part::ConnectorDirectory(v) => self.connector_directory = v,
             Part::MakerTiles(v) => self.maker_tiles = v,
             Part::Queue(v) => self.queue = v,
             Part::Canvas(v) => self.canvas = v,

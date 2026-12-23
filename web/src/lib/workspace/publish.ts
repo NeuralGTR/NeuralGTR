@@ -26,6 +26,8 @@ const PARTS: Record<PartName, true> = {
   localSetup: true,
   localImport: true,
   localApi: true,
+  connectors: true,
+  connectorDirectory: true,
   makerTiles: true,
   rows: true,
   queue: true,

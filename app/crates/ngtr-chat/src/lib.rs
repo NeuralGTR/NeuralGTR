@@ -5,6 +5,7 @@
 //! pure functions. What a newer host adds is kept in `extra` or passed over, never an error.
 
 mod command;
+mod connectors;
 mod event;
 mod local;
 mod message;
@@ -12,6 +13,7 @@ mod parts;
 mod state;
 
 pub use command::*;
+pub use connectors::*;
 pub use event::{ChatEvent, Part, TextField};
 pub use local::*;
 pub use message::*;

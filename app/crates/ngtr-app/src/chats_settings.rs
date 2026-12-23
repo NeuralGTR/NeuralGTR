@@ -5,10 +5,11 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use everglass::prelude::*;
-use ngtr_chat::{AccountStatus, Added, COMMAND, ChatCommand, ChatState, Engines, Extra, Kept, Key as Secret};
+use ngtr_chat::{AccountStatus, Added, COMMAND, ChatCommand, ChatState, Connecting, Engines, Extra, Kept, Key as Secret};
 use serde_json::{Value, json};
 
 use crate::chats::{Act, Asked};
+use crate::connectors_settings::{Plug, Plugs};
 use crate::desk::{Msg, Out, Tag};
 use crate::knowledge_settings::{Books, Shelf};
 use crate::models_settings::{Models, ModelsSetup, Was, keeps};
@@ -30,6 +31,7 @@ pub enum Section {
     Data,
     Models,
     Knowledge,
+    Connectors,
     Shortcuts,
     About,
 }
@@ -84,6 +86,7 @@ pub enum Setting {
     Changed,
     Models(Models),
     Knowledge(Shelf),
+    Connectors(Plug),
     Keys(Keys),
     /// Asks the program around the window, about its updates.
     Program(&'static str),
@@ -120,6 +123,7 @@ pub(crate) struct Setup {
     pub changing: Option<String>,
     pub models: ModelsSetup,
     pub books: Books,
+    pub plugs: Plugs,
     pub keys: Recorder,
 }
 
@@ -213,6 +217,7 @@ impl Setup {
                 reply,
             ) => self.models.replied(asked, reply, out, cx),
             (Asked::Keys(id), reply) => self.said = self.keys.replied(id, reply).map(|e| (true, e)),
+            (Asked::SignedIn(name), reply) => self.plugs.signed(name, reply),
             (Asked::BaseMade, Ok(v)) => self.books.made(&v),
             (Asked::Added, Ok(v)) => self.added = serde_json::from_value(v).ok(),
             (_, Err(error)) => self.said = Some((true, error)),
@@ -272,12 +277,16 @@ impl Setup {
                     (self.sure, self.said, self.added, self.trying) = (false, None, None, None);
                     self.changing = None;
                     self.keys = Recorder::default();
+                    self.plugs = Plugs::default();
                 }
                 if was.is_none() {
                     cx.focus("settings-section");
                 }
                 if section == Section::Models {
                     self.models.load(out);
+                }
+                if section == Section::Connectors {
+                    Plugs::load(out);
                 }
                 if section == Section::About && state.account.status == AccountStatus::SignedIn {
                     ask(Asked::Devices, ChatCommand::AccountDevices, out);
@@ -383,6 +392,10 @@ impl Setup {
             }
             Setting::Models(what) => self.of_models(state, out, |models, was, set| models.act(what, was, out, cx, set)),
             Setting::Knowledge(what) => self.books.act(what, &state.knowledge, out, cx),
+            Setting::Connectors(what) => {
+                let working = matches!(state.connectors.state, Connecting::Working { .. });
+                self.plugs.act(what, &state.connector_directory, working, out, cx);
+            }
             Setting::Keys(what) => {
                 self.said = None;
                 self.keys.act(what, out, cx);

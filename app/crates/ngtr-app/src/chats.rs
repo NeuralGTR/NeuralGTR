@@ -113,6 +113,8 @@ pub enum Asked {
     Added,
     /// A knowledge base was made, with the id it has.
     BaseMade,
+    /// A sign-in to this connector, or out of it.
+    SignedIn(String),
     /// Giving this action other keys; empty is all of them.
     Keys(String),
     /// Where the account is signed in.
@@ -339,6 +341,7 @@ impl Chats {
                 | Asked::LocalPart(_)
                 | Asked::Added
                 | Asked::BaseMade
+                | Asked::SignedIn(_)
                 | Asked::Keys(_)
         );
         // What went wrong is said where the user is.

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSecrets, splitArgs } from "./mcp-settings";
+import { parseSecrets } from "@/lib/connectors/secrets";
+
+import { splitArgs } from "./mcp-settings";
 
 describe("MCP settings", () => {
   it("splits arguments, keeping quoted parts", () => {

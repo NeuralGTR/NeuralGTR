@@ -1,6 +1,6 @@
 /** What the app keeps, as `chat-protocol/v1` shows it (protocol.ts). */
 
-import { makerTile } from "@/components/ui/brands";
+import { connectorTile, makerTile } from "@/components/ui/brands";
 import * as marks from "@/components/ui/brand-marks";
 import { avatarBlend } from "@/lib/accounts/avatar";
 import { projectCodeSessions } from "@/lib/chat/projects";
@@ -23,6 +23,9 @@ import { INSTALL_NGTR, LAUNCH_PICKER, launchCommandOf, LISTED_TOOLS } from "@/li
 import { apiEnv, maskedKey, type ApiStatus } from "@/lib/models/local-api-status";
 import type { ImportView, LocalStatus } from "@/lib/models/local-models";
 import { localConnectionId } from "@/lib/models/local-label";
+import type { Connectors, useMcpApps } from "@/hooks/use-connectors";
+import { IDLE } from "@/lib/connectors/connect-machine";
+import { connectorFor, CONNECTORS } from "@/lib/connectors/directory";
 import { SETUP_IDLE } from "@/lib/models/local-setup-machine";
 import { externalModelId } from "@/lib/models/providers";
 import { readAheadState, readingOf } from "@/lib/models/read-ahead";
@@ -32,13 +35,14 @@ import { isLocalModel } from "@/lib/models/model-choice";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
 
-import type { AccountView, ChatInfo, ChatMeter, ChatState, LocalApiKeys, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
+import type { AccountView, ChatInfo, ConnectorOffer, ConnectorsView, ChatMeter, ChatState, LocalApiKeys, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, ThemeView } from "./protocol";
 import { agoWords } from "./ago";
 import { canvasView, NO_SCHEDULES, schedulesView } from "./beside";
 import { attachmentView, chatInfo, codeSessionView, messageView, projectView } from "./publish";
 import { shortcutsView } from "./shortcut-commands";
 
 const THEMES: ThemeView[] = BUILT_IN_THEMES.map((t) => ({ id: builtInId(t)!, base: t.base, colors: t.colors }));
+const CONNECTOR_OFFERS: ConnectorOffer[] = CONNECTORS.map(({ id, name, auth, category, token }) => ({ id, name, auth, category, makeToken: token?.url ?? null, tile: connectorTile(id, marks) }));
 const MAKER_TILES = Object.fromEntries(MAKER_NAMES.map((m) => [m, makerTile(m, marks)]));
 
 const NO_METER: ChatMeter = { context: { used: 0, exact: false }, usage: chatUsage([]), summarized: false, switched: null, total: null, rows: [] };
@@ -80,6 +84,8 @@ export const emptyState = (): ChatState => ({
   localSetup: { plan: null, state: SETUP_IDLE },
   localImport: { status: "idle" },
   localApi: null,
+  connectors: { servers: null, loadError: null, state: IDLE, placing: null, placeError: null, apps: { on: null, error: null } },
+  connectorDirectory: CONNECTOR_OFFERS,
   makerTiles: MAKER_TILES,
   rows: [],
   queue: [],
@@ -200,16 +206,44 @@ function rowsOf(messages: readonly ChatMessage[], streaming: boolean): RowView[]
   });
 }
 
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return "";
+  }
+};
+
+function connectorsView({ servers, loadError, state, placing, placeError, apps }: LocalPart["connectors"]): ConnectorsView {
+  return {
+    servers:
+      servers &&
+      servers
+        .filter((s) => s.type === "http")
+        .map((s) => {
+          const c = connectorFor(s.url);
+          // A token or public connector has nothing to sign in to; a custom one might use OAuth.
+          return { name: s.name, id: c?.id ?? null, title: c?.name ?? s.name, host: hostOf(s.url ?? ""), place: s.place ?? "device", signsIn: (c?.auth ?? "oauth") === "oauth", signedIn: s.signedIn === true, needsSignIn: s.needsSignIn === true };
+        }),
+    loadError,
+    state,
+    placing,
+    placeError,
+    apps: { on: apps.on, error: apps.error },
+  };
+}
+
 /** What runs on this computer, for {@link stateOf}. */
 export interface LocalPart {
   status: LocalStatus | null;
   setup: LocalSetupView;
   importing: ImportView;
   api: ApiStatus | null;
+  connectors: Connectors & { apps: Pick<ReturnType<typeof useMcpApps>, "on" | "error"> };
 }
 
 /** `before` keeps the messages' list when none of them changed. */
-export function stateOf(w: Workspace, p: Preferences, { status, setup, importing, api }: LocalPart, before: ChatState): ChatState {
+export function stateOf(w: Workspace, p: Preferences, { status, setup, importing, api, connectors }: LocalPart, before: ChatState): ChatState {
   const { chat } = w;
   const chats: Record<string, ChatInfo> = {};
   for (const c of chat.conversations) chats[c.id] = chatInfo(c);
@@ -240,6 +274,8 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup, importing
     localSetup: setup,
     localImport: importing,
     localApi: api && apiView(api),
+    connectors: connectorsView(connectors),
+    connectorDirectory: CONNECTOR_OFFERS,
     makerTiles: MAKER_TILES,
     rows: rowsOf(chat.active?.messages ?? [], chat.isStreaming),
     queue: chat.queue.map((q) => ({ id: q.id, text: q.text, attachments: q.attachments.map(attachmentView) })),

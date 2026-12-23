@@ -21,7 +21,7 @@ const MEMORIES: usize = 200;
 const ROUNDS: f64 = 12.0;
 const MOST_ROUNDS: f64 = 40.0;
 
-const SECTIONS: [(Section, Pic, &str, &str); 10] = [
+const SECTIONS: [(Section, Pic, &str, &str); 11] = [
     (
         Section::General,
         Pic::Settings,
@@ -51,6 +51,12 @@ const SECTIONS: [(Section, Pic, &str, &str); 10] = [
         Pic::Terminal,
         "settings.page.sections.tools",
         "settings.page.intros.tools",
+    ),
+    (
+        Section::Connectors,
+        Pic::Link,
+        "settings.page.sections.connectors",
+        "settings.page.intros.connectors",
     ),
     (
         Section::Memory,
@@ -353,6 +359,7 @@ impl Page<'_> {
             Section::Tools => self.tools(),
             Section::Memory => self.memory(),
             Section::Knowledge => self.knowledge(),
+            Section::Connectors => self.connectors(),
             Section::Shortcuts => self.shortcuts(),
             Section::Data => self.data(),
             Section::About => self.about(),
@@ -458,10 +465,11 @@ impl Page<'_> {
             .fill(if on { t.accent } else { t.border })
             .justify(if on { Justify::End } else { Justify::Start })
             .child(knob);
-        // A finger's room is around the pill: given to the pill itself, it stretches it.
+        // A finger's room is around the pill: given to the pill itself, it stretches it. On a phone the row is as wide as
+        // the page, with the pill where the words start.
         row()
             .fixed()
-            .center()
+            .align(Align::Center)
             .radius(12.0)
             .target()
             .role(Role::Switch)
@@ -472,7 +480,7 @@ impl Page<'_> {
     }
 
     /// A switch over one of the chats' settings. `label` names it when the title alone wouldn't.
-    fn toggle(&self, title: &str, hint: &str, label: &str, name: &'static str) -> El<Msg> {
+    pub(crate) fn toggle(&self, title: &str, hint: &str, label: &str, name: &'static str) -> El<Msg> {
         let on = self.setup().on(self.s, name);
         let switch = self.switch(on, self.word(label), set(Setting::Set(name, json!(!on)))).key(name);
         self.line(self.word(title), Some(self.word(hint)), switch)

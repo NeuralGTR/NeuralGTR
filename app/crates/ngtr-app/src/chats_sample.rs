@@ -56,7 +56,7 @@ pub fn start() -> Value {
         "seq": 0, "chats": chats, "open": null, "messages": [], "rows": [], "queue": [], "canvas": null, "typing": null, "zone": 0,
         "settings": { "model": "gpt-oss-20b", "webSearch": false, "think": false, "research": false,
             "temperature": 0.7, "maxTokens": 4096, "systemPrompt": "", "autoSearch": true, "readLinks": true, "citations": false,
-            "visuals": true, "codeTool": true, "computerAccess": true, "memory": true, "chatRecall": true, "location": "" },
+            "visuals": true, "codeTool": true, "computerAccess": true, "memory": true, "chatRecall": true, "mcpInChats": true, "location": "" },
         "look": { "theme": "system", "look": null, "language": "auto" }, "themes": themes(), "shortcuts": shortcuts(),
         "models": [{ "id": "gpt-oss-20b", "context_length": 131_072 }, { "id": "qwen3.8-27b", "context_length": 65_536, "vision": true }],
         "modelNames": {
@@ -81,7 +81,9 @@ pub fn start() -> Value {
     all["localSetup"] = json!({ "plan": null, "state": { "status": "idle" } });
     all["localImport"] = json!({ "status": "idle" });
     all["localApi"] = api();
-    all["makerTiles"] = makers();
+    all["connectors"] = connectors();
+    all["connectorDirectory"] = first("connectorDirectory");
+    all["makerTiles"] = first("makerTiles");
     all
 }
 
@@ -240,10 +242,17 @@ pub fn api() -> Value {
     recorded("localApi")
 }
 
-/// The makers' marks, from the same recording as the themes.
-fn makers() -> Value {
+/// Three connectors, one that wants a sign-in.
+pub fn connectors() -> Value {
     let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chats.json")).unwrap_or_default();
-    rows[0]["state"]["makerTiles"].clone()
+    let three = rows.as_array().into_iter().flatten().find(|r| r["did"] == "three connectors");
+    three.map(|r| r["state"]["connectors"].clone()).unwrap_or_default()
+}
+
+/// What never changes, like the makers' marks, from the same recording.
+fn first(part: &str) -> Value {
+    let rows: Value = serde_json::from_str(include_str!("../../../fixtures/chats.json")).unwrap_or_default();
+    rows[0]["state"][part].clone()
 }
 
 /// Our own themes, from the recording of the real ones.

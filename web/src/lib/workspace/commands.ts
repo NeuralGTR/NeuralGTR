@@ -7,6 +7,7 @@
 import { ago, api, deviceName } from "@/lib/accounts/client";
 import type { AccountDetails } from "@/lib/accounts/types";
 import { removeChat, type Workspace } from "@/hooks/use-workspace";
+import type { useConnectors, useMcpApps } from "@/hooks/use-connectors";
 import type { useLocalApi } from "@/hooks/use-local-api";
 import type { useLocalSetup } from "@/hooks/use-local-setup";
 import { builtInTheme } from "@/lib/built-in-themes";
@@ -36,6 +37,7 @@ import type { Attachment, ChatSettings, MemoryCategory, Project } from "@/types/
 
 import { quickInstruction } from "./beside";
 import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
+import { connectorCommands } from "./connector-commands";
 import { localCommands } from "./local-commands";
 import { providerCommands } from "./provider-commands";
 import type { DeviceView } from "./protocol";
@@ -48,6 +50,8 @@ export interface Reach {
   setup(): ReturnType<typeof useLocalSetup>;
   /** The local API for other apps. */
   api(): ReturnType<typeof useLocalApi>;
+  /** The connectors, and whether MCP servers may show pages of their own. */
+  connectors(): { list: ReturnType<typeof useConnectors>; apps: ReturnType<typeof useMcpApps> };
   /** Renders what was changed, so `now` has it. */
   settle(): void;
 }
@@ -229,6 +233,7 @@ const COMMANDS: Record<string, Command> = {
   ...providerCommands,
   ...shortcutCommands,
   ...localCommands,
+  ...connectorCommands,
 
   // ---- Canvas
   canvas: (a, r) => {

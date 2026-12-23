@@ -88,3 +88,9 @@ export function makerTile(maker: string, more: More): TileView {
   const mark = makerMark(maker, more);
   return { brand: (mark && MAKER_BRANDS[maker]) ?? null, mark: mark ?? [] };
 }
+
+/** A connector's (lib/connectors/directory.ts id). */
+export function connectorTile(id: string, more: More): TileView {
+  const c = more.CONNECTOR_MARKS[id];
+  return { brand: c?.bg && c.fg ? { bg: c.bg, fg: c.fg } : null, mark: c?.mark ?? [] };
+}

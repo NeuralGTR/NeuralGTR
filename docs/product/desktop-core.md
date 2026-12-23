@@ -200,6 +200,8 @@ The window uses four names on the connection it has:
   `localDownload`, **Set it up** in `localSetup`, weights being imported in `localImport` and the local API in `localApi`, whose key the
   host gives only when the user asks to see or copy it (`local.api.key`); the `local.*` commands search, download, start and change them. The window
   doesn't call `local-models:*` itself: those answers carry the address and key of the gateway the models run behind.
+- **Connectors** ([connectors.md](connectors.md)) are in `connectors` once `connectors.load` was sent, and what is on offer in
+  `connectorDirectory`. A server is told by its name and site, never by its whole address or its headers, as a token may be in them.
 - **Everything is kept in `chats.db`** in the data folder, which only the user can read. Provider and search keys are in the
   keychain. A client is told how a key ends, never the key.
 - **The page it stands for can reach only the app's own server.** Any other address is refused, as the window's policy does.
@@ -402,8 +404,8 @@ darker than there, so it can be read.
 ### Settings
 
 **Settings** at the foot of the chats' sidebar opens the web app's window of sections: General, Appearance, Models (models on this
-computer, your own API keys and how models are used), Responses, Tools (with the search engine), Memory, Knowledge, Keyboard shortcuts, Your data and About. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
-`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer (`own_models.rs`, `local_import.rs` and `local_api_settings.rs` are parts of it); `knowledge_settings.rs`, `presets_settings.rs`, `shortcuts_settings.rs` and `about_settings.rs` are one part each, state and drawing. The host keeps
+computer, your own API keys and how models are used), Responses, Tools (with the search engine), Connectors, Memory, Knowledge, Keyboard shortcuts, Your data and About. `chats_settings.rs` is what is open and typed, `chats_settings_view.rs` draws it; `models_settings.rs` and
+`models_settings_view.rs` are the same for Models, with `local_models.rs` and `local_models_view.rs` for On this computer (`own_models.rs`, `local_import.rs` and `local_api_settings.rs` are parts of it); `connectors_settings.rs`, `knowledge_settings.rs`, `presets_settings.rs`, `shortcuts_settings.rs` and `about_settings.rs` are one part each, state and drawing. The host keeps
 every setting; a change shows at once and goes back, with the reason, when the host refuses it. A provider's or search key goes to the host and is
 dropped by the window; a list says only how a key ends. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
@@ -421,6 +423,9 @@ A model that decides can be tried.
 host the paths of the files or the folder picked; the host reads them whole, by the web app's own rules, and never follows a link
 inside a folder. How many are being read and what went wrong are in the state.
 
+**Connectors** has the user's own, those on offer and a form for any other server. A token or headers typed there go to the host and
+are dropped by the window. The sign-in opens in the browser, from the host.
+
 **Keyboard shortcuts** sends the keys pressed to the host, which decides with the web app's own rules (`shortcut-commands.ts` in
 `web/src/lib/workspace`) whether they can be used and whose they are. The chats and Code both follow them (`Desk::key`).
 
@@ -428,7 +433,7 @@ inside a folder. How many are being read and what went wrong are in the state.
 restart; neither reaches the host. **Manage devices** opens the account's page on the website.
 
 Not there yet: in Models, Try it for models that speak or transcribe (it needs sound), Local Anywhere, Your computers, Shared, the ChatGPT plan, a model's raw request fields and the
-setup file; the other sections (Connectors, Voice, Skills, Code, Browser), tips, keeping
+setup file; the other sections (Voice, Skills, Code, Browser), tips, keeping
 awake, finding the place by itself, plugins' themes and the usage statistics switch. The System theme's picture is split straight, not
 at a slant.
 
