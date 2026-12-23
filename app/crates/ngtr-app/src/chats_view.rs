@@ -160,7 +160,7 @@ fn action(t: &Theme, p: Pic, name: String, off: bool, press: Msg) -> El<Msg> {
 }
 
 impl Desk {
-    fn look<'a>(&'a self, env: &'a Env) -> Option<Look<'a>> {
+    pub(crate) fn look<'a>(&'a self, env: &'a Env) -> Option<Look<'a>> {
         Some(Look {
             t: &env.theme,
             w: &self.words,
@@ -184,6 +184,7 @@ impl Desk {
             .into_iter()
             .chain(signing)
             .chain(look.handoff_dialog(size))
+            .chain(self.side_panel(env))
             .collect()
     }
 

@@ -173,6 +173,8 @@ pub enum Msg {
     Open(Arc<str>),
     New(String),
     OpenFolder,
+    /// The side question goes into the message field, for the agent.
+    SideToAgent,
     Scratch,
     Mode(Mode),
     /// In the menu of slash commands, or the one for `@`.
@@ -506,6 +508,7 @@ impl Desk {
         if let Some(s) = self.session() {
             self.project = Some(s.project_id.clone());
         }
+        self.leave_side();
         self.talk = Rc::default();
         self.unfolded = Rc::default();
         self.bars = Bars::default();
@@ -589,8 +592,10 @@ impl Desk {
         if !self.can_send() {
             return;
         }
-        if self.running() {
-            if files || text.starts_with('/') {
+        if text.starts_with('/') {
+            self.ask_command(&id, text);
+        } else if self.running() {
+            if files {
                 self.attached.trouble = Some(self.words.t("code.codeWorkspace.steerLater"));
                 return;
             }
@@ -599,13 +604,10 @@ impl Desk {
                 text,
                 queue: later,
             }));
+            self.sent(&id, cx);
         } else {
-            if text.starts_with('/') {
-                return self.ask_command(&id, text);
-            }
-            return self.go(&id, text, None, None, false, cx);
+            self.go(&id, text, None, None, false, cx);
         }
-        self.sent(&id, cx);
     }
 
     /// Starts a turn. `command`: what the user typed, when `text` is the prompt it became.
@@ -1221,6 +1223,7 @@ impl App for Desk {
             }
             Msg::Open(id) => self.show(id, cx),
             Msg::New(project) => self.start_session(project, None, cx),
+            Msg::SideToAgent => self.side_to_agent(cx),
             Msg::OpenFolder => self.out(Out::Call(Tag::Opened, "code:add-project", None)),
             Msg::Scratch => self.out(Out::Call(Tag::Opened, "code:new-scratch", None)),
             Msg::Mode(mode) => {

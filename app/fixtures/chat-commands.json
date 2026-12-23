@@ -168,5 +168,10 @@
 {"type":"handoff.project","id":"p1"},
 {"type":"handoff.folder"},
 {"type":"handoff.cancel"},
-{"type":"handoff.start","goal":"Fix the total"}
+{"type":"handoff.start","goal":"Fix the total"},
+{"type":"side.open","session":"s1","model":"small-model","question":"What is a cart?"},
+{"type":"side.ask","question":"And a total?"},
+{"type":"side.stop"},
+{"type":"side.again"},
+{"type":"side.close"}
 ]

@@ -6,7 +6,7 @@
  */
 
 import { NextIntlClientProvider } from "next-intl";
-import { createContext, createElement, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type ComponentType } from "react";
+import { createContext, createElement, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ComponentProps, type ComponentType } from "react";
 import createReconciler, { type OpaqueRoot } from "react-reconciler";
 import { ConcurrentRoot, DefaultEventPriority, NoEventPriority } from "react-reconciler/constants.js";
 
@@ -21,6 +21,7 @@ import { useLocalApi } from "@/hooks/use-local-api";
 import { useLocalImport, useLocalModels } from "@/hooks/use-local-models";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useReadAhead, useReadAheadState } from "@/hooks/use-read-ahead";
+import { useSideQuestion } from "@/hooks/use-side-question";
 import { useWorkspace, type Workspace } from "@/hooks/use-workspace";
 import { startLocale } from "@/lib/i18n/core";
 import { formats, ignoreTimeZoneFallback } from "@/lib/i18n/formats";
@@ -37,6 +38,7 @@ import { computersView, onComputersView } from "./computers";
 import { handoffView, type Handoff } from "./handoff-commands";
 import type { ChatEvent, ChatState } from "./protocol";
 import { chatEvents } from "./publish";
+import { sideRequest, sideView, type Side, type SideOf } from "./side-commands";
 import { emptyState, stateOf, type LocalPart } from "./state";
 
 /** Nothing is drawn, so nothing is ever made: React only runs the hooks. */
@@ -106,7 +108,7 @@ type LocalApi = ReturnType<typeof useLocalApi>;
 type ConnectorsNow = { list: ReturnType<typeof useConnectors>; apps: ReturnType<typeof useMcpApps> };
 
 interface Props {
-  onRender: (w: Workspace, p: Preferences, local: LocalPart, setup: LocalSetup, api: LocalApi, connectors: ConnectorsNow, handoff: Handoff) => void;
+  onRender: (w: Workspace, p: Preferences, local: LocalPart, setup: LocalSetup, api: LocalApi, connectors: ConnectorsNow, handoff: Handoff, side: Side) => void;
 }
 
 function Headless({ onRender }: Props) {
@@ -138,11 +140,13 @@ function Headless({ onRender }: Props) {
   // The window makes the session it answers with (handoff-commands.ts).
   const made = useRef<HandoffStart | null>(null);
   const handoff = useCodeHandoff(true, useCallback((s: HandoffStart) => void (made.current = s), []));
+  const [of, about] = useState<SideOf>({ session: "", model: "" });
+  const side = { ...useSideQuestion(useMemo(() => sideRequest(of, models), [of, models]), null), of, about };
   const { policy } = useManagedPolicy();
   // And when a shortcut gets other keys.
   useSyncExternalStore(onShortcuts, savedShortcuts);
   useReadAhead(!chat.isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
-  useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state }, importing, api: api.api, connectors: { ...list, apps }, policy, handoff: handoffView(handoff) }, setup, api, { list, apps }, { ...handoff, made }));
+  useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state }, importing, api: api.api, connectors: { ...list, apps }, policy, handoff: handoffView(handoff), side: sideView(side) }, setup, api, { list, apps }, { ...handoff, made }, side));
   return null;
 }
 
@@ -168,6 +172,7 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
   let api: LocalApi | null = null;
   let connectors: ConnectorsNow | null = null;
   let handoff: Handoff | null = null;
+  let side: Side | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const publish = () => {
@@ -180,8 +185,8 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
     told = { ...next, seq };
     events.forEach(emit);
   };
-  const onRender = (w: Workspace, p: Preferences, l: LocalPart, s: LocalSetup, a: LocalApi, c: ConnectorsNow, h: Handoff) => {
-    [now, preferences, local, setup, api, connectors, handoff] = [w, p, l, s, a, c, h];
+  const onRender = (w: Workspace, p: Preferences, l: LocalPart, s: LocalSetup, a: LocalApi, c: ConnectorsNow, h: Handoff, q: Side) => {
+    [now, preferences, local, setup, api, connectors, handoff, side] = [w, p, l, s, a, c, h, q];
     timer ??= setTimeout(publish, EVERY_MS);
   };
 
@@ -209,7 +214,7 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
       // The one before may still be finishing: what it changed counts for this one.
       if (now) settle();
       try {
-        return await runCommand(cmd, { now: latest, settle, setup: () => setup!, api: () => api!, connectors: () => connectors!, handoff: () => handoff! });
+        return await runCommand(cmd, { now: latest, settle, setup: () => setup!, api: () => api!, connectors: () => connectors!, handoff: () => handoff!, side: () => side! });
       } finally {
         if (now) settle();
         // Everything the command changed is told before its answer.

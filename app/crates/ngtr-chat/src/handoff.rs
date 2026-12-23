@@ -1,4 +1,5 @@
-//! **Continue in Code** (`docs/product/web.md#continue-in-code`): the open dialog, and the session its **Start** makes.
+//! What chats and Code hand each other: **Continue in Code** (`docs/product/web.md#continue-in-code`), and side questions
+//! about a Code session (`docs/product/code.md#side-questions-in-code`).
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -36,4 +37,28 @@ pub struct HandedOff {
     pub text: String,
     /// As Code's messages have them.
     pub attachments: Vec<Value>,
+}
+
+/// The open panel with a side question.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SideQuestion {
+    /// The session it is about.
+    pub session: String,
+    pub status: SideStatus,
+    pub quote: String,
+    pub question: String,
+    pub answer: String,
+    pub stopped: bool,
+    pub error: Option<String>,
+    /// The quote and the question as a message for the agent.
+    pub message: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum SideStatus {
+    Open,
+    Asking,
+    Answered,
+    Failed,
 }

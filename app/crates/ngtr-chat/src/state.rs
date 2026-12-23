@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Account, Canvas, ChatEvent, Code, CodeSession, Computers, ConnectorOffer, Connectors, Download, Extra, Handoff, Import, Knowledge,
     Local, LocalApi, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette, Part, Project, Queued, Row, Schedules, Settings,
-    Shortcuts, Tile,
+    Shortcuts, SideQuestion, Tile,
 };
 use crate::{TextField, is_false};
 
@@ -60,6 +60,9 @@ pub struct ChatState {
     /// The open **Continue in Code** dialog.
     #[serde(default)]
     pub handoff: Option<Arc<Handoff>>,
+    /// The open panel with a side question about a Code session.
+    #[serde(default)]
+    pub side: Option<Arc<SideQuestion>>,
     /// Settings for Code.
     #[serde(default)]
     pub code: Arc<Code>,
@@ -182,6 +185,7 @@ impl ChatState {
             Part::Connectors(v) => self.connectors = v,
             Part::Computers(v) => self.computers = v,
             Part::Handoff(v) => self.handoff = v,
+            Part::Side(v) => self.side = v,
             Part::Code(v) => self.code = v,
             Part::ConnectorDirectory(v) => self.connector_directory = v,
             Part::MakerTiles(v) => self.maker_tiles = v,

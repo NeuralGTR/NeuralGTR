@@ -57,6 +57,7 @@ mod share;
 mod share_view;
 mod shares_settings;
 mod shortcuts_settings;
+mod side;
 mod sidebar;
 mod skills;
 mod skills_settings;

@@ -616,6 +616,27 @@ describe("chats without a page", () => {
     record("memories");
   });
 
+  it("answers a question beside a Code session", async () => {
+    await w.command({ type: "side.open", session: "s1", model: "small-model", quote: "total = 1", question: "What is this?" });
+    const n = replies.length;
+    await until(() => replies.length > n || replies.at(-1)?.body.messages.at(-1)?.content === "> total = 1\n\nWhat is this?");
+    const asked = replies.at(-1)!;
+    // The session goes along, and nothing is offered to call.
+    expect(asked.body.messages.length).toBeGreaterThan(2);
+    expect(asked.body).not.toHaveProperty("tools");
+    asked.say("A sum.");
+    await until(() => w.state().side?.answer);
+    record("side answer");
+    asked.end();
+    await until(() => w.state().side?.status === "answered");
+    expect(w.state().side).toMatchObject({ session: "s1", question: "What is this?", answer: "A sum.", stopped: false, message: "> total = 1\n\nWhat is this?" });
+    await w.command({ type: "side.again" });
+    expect(w.state().side).toMatchObject({ status: "open", quote: "total = 1", question: "" });
+    await w.command({ type: "side.close" });
+    expect(w.state().side).toBeNull();
+    record("side closed");
+  });
+
   it("hands a chat's task over to Code", async () => {
     const id = w.state().open!;
     await w.command({ type: "handoff.open", id });

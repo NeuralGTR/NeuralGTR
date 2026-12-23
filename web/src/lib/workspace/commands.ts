@@ -46,6 +46,7 @@ import { connectorCommands } from "./connector-commands";
 import { computerCommands } from "./computers";
 import { handoffCommands, type Handoff } from "./handoff-commands";
 import { sessionLinkCommands } from "./session-link-commands";
+import { sideCommands, type Side } from "./side-commands";
 import { shareCommands } from "./share-commands";
 import { skillCommands } from "./skill-commands";
 import { localCommands } from "./local-commands";
@@ -64,6 +65,8 @@ export interface Reach {
   connectors(): { list: ReturnType<typeof useConnectors>; apps: ReturnType<typeof useMcpApps> };
   /** The **Continue in Code** dialog. */
   handoff(): Handoff;
+  /** The panel with a side question about a Code session. */
+  side(): Side;
   /** Renders what was changed, so `now` has it. */
   settle(): void;
 }
@@ -264,6 +267,7 @@ const COMMANDS: Record<string, Command> = {
   ...shareCommands,
   ...handoffCommands,
   ...sessionLinkCommands,
+  ...sideCommands,
   ...computerCommands,
 
   // ---- Canvas

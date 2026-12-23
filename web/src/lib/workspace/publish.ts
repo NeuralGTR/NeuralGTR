@@ -30,6 +30,7 @@ const PARTS: Record<PartName, true> = {
   connectors: true,
   computers: true,
   handoff: true,
+  side: true,
   code: true,
   connectorDirectory: true,
   makerTiles: true,

@@ -115,6 +115,19 @@ export interface HandoffView {
   error: string | null;
 }
 
+/** The open panel with a side question about a Code session (docs/product/code.md#side-questions-in-code). */
+export interface SideView {
+  session: string;
+  status: "open" | "asking" | "answered" | "failed";
+  quote: string;
+  question: string;
+  answer: string;
+  stopped: boolean;
+  error: string | null;
+  /** The quote and the question as a message for the agent. */
+  message: string;
+}
+
 /** Who is signed in, and how the account's parts are doing. */
 export interface AccountView {
   /** `loading` until the first answer. */
@@ -467,6 +480,8 @@ export interface ChatParts {
   computers: ComputersView;
   /** Null while it is closed. */
   handoff: HandoffView | null;
+  /** Null while it is closed. */
+  side: SideView | null;
   code: CodeView;
   /** The connectors on offer. They never change while the app runs. */
   connectorDirectory: ConnectorOffer[];

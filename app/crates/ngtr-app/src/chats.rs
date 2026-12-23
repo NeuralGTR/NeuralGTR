@@ -73,6 +73,9 @@ pub enum Act {
     /// What Code should do, in **Continue in Code**, and starting it there.
     Goal(String),
     HandOff,
+    /// What is typed in the panel with a side question, and asking it.
+    Beside(String),
+    AskBeside,
     /// Which rows of the chat can be seen, and going to its end.
     Seen(std::ops::Range<usize>),
     ToEnd,
@@ -233,6 +236,8 @@ pub(crate) struct Chats {
     pub bases: bool,
     /// The goal in **Continue in Code**, and the request it is of.
     pub goal: Option<(String, String)>,
+    /// The side question being typed, and the answer to the one before.
+    pub beside: (String, Rc<Vec<Block>>),
     /// The end of the chat is out of sight.
     pub above: bool,
     /// What a chat is held over.
@@ -556,6 +561,13 @@ impl Chats {
                     goal.1 = words;
                 }
             }
+            Act::Beside(words) => self.beside.0 = words,
+            Act::AskBeside => {
+                let question = std::mem::take(&mut self.beside.0);
+                if !question.trim().is_empty() {
+                    say(ChatCommand::SideAsk { question });
+                }
+            }
             Act::HandOff => {
                 if let Some((_, goal)) = self.goal.clone() {
                     let start = json!(ChatCommand::HandoffStart { goal });
@@ -824,6 +836,7 @@ impl Chats {
         let Some(state) = &self.state else { return };
         self.projects.follow(state, out);
         self.drawing.follow(state);
+        self.beside.1 = crate::side::read(state.side.as_deref());
         // What was typed stays as long as the dialog is of the same request.
         self.goal = state.handoff.as_ref().map(|h| match self.goal.take() {
             Some(goal) if goal.0 == h.id => goal,

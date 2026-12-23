@@ -663,6 +663,26 @@ pub enum ChatCommand {
     /// Answers a [`HandedOff`](crate::HandedOff), or nothing while it can't start.
     #[serde(rename = "handoff.start")]
     HandoffStart { goal: String },
+    /// Opens the panel with a side question about a Code session, or a `quote` of it, and asks at once with a `question`. What is
+    /// in it is the state's `side`.
+    #[serde(rename = "side.open")]
+    AskBeside {
+        session: String,
+        model: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        quote: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        question: Option<String>,
+    },
+    #[serde(rename = "side.ask")]
+    SideAsk { question: String },
+    #[serde(rename = "side.stop")]
+    SideStop,
+    /// Another question about the same.
+    #[serde(rename = "side.again")]
+    SideAgain,
+    #[serde(rename = "side.close")]
+    SideClose,
     /// Answers [`Anywhere`](crate::Anywhere).
     #[serde(rename = "anywhere")]
     Anywhere,

@@ -241,3 +241,78 @@ fn sharing_a_session_asks_to_sign_in_and_goes_on_once_someone_has() {
     assert!(stage.take().is_empty(), "kept out of the account");
     assert!(s.look().contains("Sharing is turned off"), "{}", s.look());
 }
+
+/// What the window told the host's chats to do.
+fn told(stage: &Stage) -> Vec<Value> {
+    let command = |o| match o {
+        Out::Call(Tag::Chat(_), "chat:command", arg) => arg,
+        _ => None,
+    };
+    stage.take().into_iter().filter_map(command).collect()
+}
+
+fn side(s: &mut Session, stage: &Stage, seq: u64, session: &Value, change: impl FnOnce(&mut Value)) {
+    let mut value = json!({ "session": session, "status": "asking", "quote": "", "question": "Why tax?", "answer": "", "stopped": false,
+        "error": null, "message": "Why tax?" });
+    change(&mut value);
+    stage.say(Msg::Notice(
+        "chat:event".to_owned(),
+        json!({ "seq": seq, "type": "part", "name": "side", "value": value }),
+    ));
+    s.settle();
+}
+
+#[test]
+fn a_question_beside_the_session_is_answered_in_a_panel() {
+    let (mut s, stage) = open();
+    s.click("#to-code").unwrap();
+    s.fill("#message", "/btw Why tax?").unwrap();
+    stage.take();
+    s.key("enter").unwrap();
+    let asked = stage.take().into_iter().find_map(|o| {
+        if let Out::Call(tag @ Tag::Slash(..), ..) = o {
+            Some(tag)
+        } else {
+            None
+        }
+    });
+    let reply = json!({ "kind": "side", "question": "Why tax?" });
+    stage.say(Msg::Reply(asked.expect("the host reads it"), Ok(reply)));
+    s.settle();
+    let mut sent = told(&stage);
+    assert_eq!(sent.len(), 1, "{sent:?}");
+    let mut open = sent.remove(0);
+    let session = open["session"].take();
+    assert!(session.is_string());
+    assert_eq!((&open["type"], &open["question"]), (&json!("side.open"), &json!("Why tax?")));
+    assert!(open["model"].is_string());
+    assert_eq!(s.find("#message").unwrap().value.unwrap_or_default(), "");
+
+    side(&mut s, &stage, 1, &session, |_| {});
+    assert!(s.look().contains("Thinking about it"), "{}", s.look());
+    s.click("#side-stop").unwrap();
+    assert_eq!(told(&stage), [json!({ "type": "side.stop" })]);
+    side(&mut s, &stage, 2, &session, |v| {
+        (v["status"], v["answer"]) = (json!("answered"), json!("It is **added** last."));
+    });
+    assert!(s.look().contains("Not added to the session"), "{}", s.look());
+    for situation in ["size 1100x720", "size 375x740, touch"] {
+        s.set(situation).unwrap();
+        assert!(s.audit().is_empty(), "{situation}: {:#?}", s.audit());
+    }
+    s.click("#side-again").unwrap();
+    assert_eq!(told(&stage), [json!({ "type": "side.again" })]);
+    side(&mut s, &stage, 3, &session, |v| v["status"] = json!("open"));
+    assert!(s.find("#side-ask").unwrap().disabled);
+    s.fill("#side-question", "And shipping?").unwrap();
+    s.click("#side-ask").unwrap();
+    assert_eq!(told(&stage), [json!({ "type": "side.ask", "question": "And shipping?" })]);
+    side(&mut s, &stage, 4, &session, |v| {
+        (v["status"], v["error"]) = (json!("failed"), json!("The model is away."));
+    });
+    assert!(s.look().contains("The model is away."), "{}", s.look());
+    // Asked of the agent instead: in the field, to send.
+    s.click("#side-to-agent").unwrap();
+    assert_eq!(told(&stage), [json!({ "type": "side.close" })]);
+    assert_eq!(s.find("#message").unwrap().value.as_deref(), Some("Why tax?"));
+}

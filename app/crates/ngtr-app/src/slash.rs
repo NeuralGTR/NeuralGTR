@@ -12,8 +12,8 @@ use crate::desk::{Desk, Msg, Out, Tag};
 use crate::style::hover;
 use crate::words::Words;
 
-/// They open panels this window doesn't have yet.
-const NOT_YET: [&str; 2] = ["skills", "btw"];
+/// It opens a panel this window doesn't have yet.
+const NOT_YET: [&str; 1] = ["skills"];
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Command {
@@ -44,6 +44,10 @@ enum Action {
     ImportSkill,
     ExportSkill {
         name: String,
+    },
+    /// Asked beside the session, while the agent works too.
+    Side {
+        question: String,
     },
     #[serde(other)]
     NotYet,
@@ -203,10 +207,15 @@ impl Desk {
     pub(crate) fn command_answered(&mut self, id: &Arc<str>, typed: String, reply: Result<Value, String>, cx: &mut Cx<Msg>) {
         self.slash.asked = None;
         // The user went on to something else, or wrote on: nothing runs that isn't in front of them.
-        if self.open.as_ref() != Some(id) || self.draft().trim() != typed || self.running() {
+        if self.open.as_ref() != Some(id) || self.draft().trim() != typed {
             return;
         }
         let say = |key: &str| self.words.t(&format!("code.codeWorkspace.{key}"));
+        let beside = matches!(&reply, Ok(value) if value["kind"] == "side");
+        if self.running() && !beside {
+            self.attached.trouble = Some(say("steerLater"));
+            return;
+        }
         let action = match reply {
             Err(error) => {
                 self.attached.trouble = Some(error);
@@ -238,6 +247,8 @@ impl Desk {
                     self.start_session(project, None, cx);
                 }
             }
+            // The host's chats answer it.
+            Action::Side { question } if self.chats.state.is_some() => self.ask_beside(question),
             Action::Compact => {
                 let Some(ctx) = self.context() else {
                     self.attached.trouble = Some(self.no_turn());
@@ -259,7 +270,7 @@ impl Desk {
                 };
                 self.out(Out::Call(Tag::Done, channel, Some(arg)));
             }
-            Action::NotYet => {
+            Action::NotYet | Action::Side { .. } => {
                 let missing = [("agent", (&typed).into())];
                 self.attached.trouble = Some(self.words.say("code.codeWorkspace.missing", &missing));
             }

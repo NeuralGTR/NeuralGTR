@@ -423,6 +423,15 @@ pub fn handoff() -> Value {
     all
 }
 
+/// A side question about the Code session that is open, answered.
+pub fn side() -> Value {
+    let mut all = start();
+    all["side"] = json!({ "session": "s1", "status": "answered", "quote": "", "question": "What does the cart do with a coupon?",
+        "answer": "It takes the discount off **before** tax, in `cart/total.ts`.", "stopped": false, "error": null,
+        "message": "What does the cart do with a coupon?" });
+    all
+}
+
 /// A project's page, signed in where projects can be shared: one of the user's own, and one of somebody else.
 pub fn project() -> Value {
     let mut all = start();
