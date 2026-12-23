@@ -17,7 +17,7 @@ use crate::words::Words;
 pub const COLUMN: f32 = 720.0;
 /// The size of a reply's words.
 pub const SIZE: f32 = 16.0;
-const LINE: f32 = 1.75;
+pub const LINE: f32 = 1.75;
 
 /// What the user did with the replies they read.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -60,7 +60,7 @@ fn room(b: &Block, size: f32) -> (f32, f32) {
     }
 }
 
-fn heading(level: u8) -> f32 {
+pub fn heading(level: u8) -> f32 {
     match level {
         0 | 1 => 1.5,
         2 => 1.25,

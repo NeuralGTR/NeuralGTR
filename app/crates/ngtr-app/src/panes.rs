@@ -30,6 +30,8 @@ pub enum Pane {
     UndoAll,
     /// Shows a file here, wherever it was named.
     Show(String),
+    /// Another sheet of the workbook shown.
+    Sheet(usize),
     /// Back to the list from it.
     Files,
 }
@@ -175,6 +177,11 @@ impl Desk {
                 (self.panel, self.tab) = (true, Panel::Files);
                 self.panel_changed();
                 self.show_file(path);
+            }
+            Pane::Sheet(i) => {
+                if let Some(shown) = &mut p.preview {
+                    shown.sheet = i;
+                }
             }
             Pane::Files => p.preview = None,
             Pane::Turn(path) => p.turned = if p.turned.as_ref() == Some(&path) { None } else { Some(path) },

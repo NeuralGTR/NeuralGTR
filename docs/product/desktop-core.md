@@ -547,7 +547,8 @@ changed since the session's first checkpoint, or what isn't committed when there
 session goes on.
 
 A click on a file's name, in the list or after a turn, shows the [file](code.md#file-previews) in **Files** (`preview.rs`): text with
-its colours, Markdown, pictures and a PDF's first 20 pages, read again as the session changes it. The host reads it through the same
+its colours, Markdown, pictures, a PDF's first 20 pages, and the text, tables and pictures of Word, Excel and PowerPoint files
+(`office.rs`, read by the web app's own reader in the host, `desktop/src/app-host/office.ts`), read again as the session changes it. The host reads it through the same
 `code:preview-file` as the web app's window (`app:preview`, `desktop/src/app-host/preview.ts`). Pictures and pages are drawn away from
 the window's thread, and a damaged file says that it can't be read. The panel is wider while a file is in it, as in the web app. Nothing in a file runs, and nothing outside it is loaded.
 
@@ -568,8 +569,8 @@ host reads and cleans the session by the web app's own code and shows the system
 changes, imports, exports and deletes them. The host lists them (`app:skills`, `desktop/src/app-host/skills.ts`) and the model writes
 one through the chats' `skill.draft`. One that is turned off is neither in the `/` menu nor run.
 
-Different from the web app: no **Browser** tab and comments on lines yet; Word, Excel, PowerPoint, SVG and AVIF
-files have no preview, pictures in a Markdown file show as their description, and a locked PDF only says that it can't be read; a diff
+Different from the web app: no **Browser** tab and comments on lines yet; SVG and AVIF
+files have no preview, a workbook's row numbers scroll away with its columns, pictures in a Markdown file show as their description, and a locked PDF only says that it can't be read; a diff
 stops after 2,000 lines; in the overview no plugins or signing in to a server; times older than a day
 are said in days, not as a date; and the panel can't be made wider.
 
@@ -759,7 +760,8 @@ hangs or speaks another version.
 
 ## What it doesn't do yet
 
-- **The rest of Code:** the other tabs of the Inspector, commits, renaming, and settings.
+- **The rest of Code:** the Inspector's **Browser** tab, plugins and signing in to MCP servers in its overview, and what the
+  [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control.** The window refuses its questions, so it doesn't start.

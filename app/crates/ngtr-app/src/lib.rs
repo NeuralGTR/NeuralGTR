@@ -39,6 +39,7 @@ mod meter;
 mod models_settings;
 mod models_settings_view;
 mod overview;
+mod office;
 mod own_models;
 mod panes;
 mod plan_settings;

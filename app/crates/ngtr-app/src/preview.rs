@@ -2,6 +2,7 @@
 //! only drawn, as an untrusted file: nothing in it runs, and nothing outside it is loaded.
 
 use std::panic::catch_unwind;
+use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -12,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg};
 use crate::markdown::{Paper, SIZE};
+use crate::office::{Office, office};
 use crate::panes::{Pane, PaneAsk};
 use crate::rows::{can_open, small_button};
 use crate::style::{self, Pic};
@@ -31,6 +33,8 @@ pub(crate) struct Preview {
     /// The file's time, so that one that didn't change isn't sent again.
     changed: Value,
     note: Option<String>,
+    /// Which sheet of a workbook is open.
+    pub sheet: usize,
     shown: Shown,
 }
 
@@ -40,6 +44,7 @@ enum Shown {
     Failed(String),
     Text(String),
     Markdown(Vec<Block>),
+    Office(Arc<Office>),
     /// Pictures, or a PDF's pages with whether there are more.
     Pictures {
         of: Vec<Image>,
@@ -50,7 +55,12 @@ enum Shown {
 
 /// What was drawn of a file, away from the window's thread; nothing when it can't be read.
 #[derive(Clone)]
-pub struct Drawn(Option<(Vec<Image>, bool)>);
+pub enum Drawn {
+    Nothing,
+    /// Pictures, and whether the file has more.
+    Pictures(Vec<Image>, bool),
+    Office(Arc<Office>),
+}
 
 /// A damaged file may also stop its reader halfway.
 fn draw(data: &[u8], pdf: bool) -> Drawn {
@@ -67,7 +77,10 @@ fn draw(data: &[u8], pdf: bool) -> Drawn {
         pages.truncate(PAGES);
         Some((pages.iter().map(|p| image(p)).collect::<Option<Vec<_>>>()?, more))
     };
-    Drawn(catch_unwind(all).ok().flatten())
+    catch_unwind(all)
+        .ok()
+        .flatten()
+        .map_or(Drawn::Nothing, |(of, more)| Drawn::Pictures(of, more))
 }
 
 impl Desk {
@@ -78,6 +91,7 @@ impl Desk {
             asked,
             changed: Value::Null,
             note: None,
+            sheet: 0,
             shown: Shown::Reading,
         });
         self.read_preview();
@@ -108,6 +122,14 @@ impl Desk {
         p.shown = match v["kind"].as_str() {
             Some("markdown") => Shown::Markdown(parse(text)),
             Some("text") => Shown::Text(text.replace("\r\n", "\n")),
+            Some("word" | "excel" | "powerpoint") => {
+                // Its pictures are drawn while it is read.
+                cx.spawn(move || {
+                    let read = serde_json::from_value(v).map_or(Drawn::Nothing, |o| Drawn::Office(Arc::new(o)));
+                    Msg::Previewed(asked, read)
+                });
+                return;
+            }
             Some(kind) => {
                 let pdf = kind == "pdf";
                 let data = STANDARD.decode(v["data"]["$bytes"].as_str().unwrap_or_default());
@@ -119,17 +141,18 @@ impl Desk {
         };
     }
 
-    pub(crate) fn preview_drawn(&mut self, asked: u64, Drawn(drawn): Drawn) {
+    pub(crate) fn preview_drawn(&mut self, asked: u64, drawn: Drawn) {
         let Some(p) = self.panes.preview.as_mut().filter(|p| p.asked == asked) else {
             return;
         };
         p.shown = match drawn {
-            Some((of, more)) => Shown::Pictures {
+            Drawn::Office(file) => Shown::Office(file),
+            Drawn::Pictures(of, more) => Shown::Pictures {
                 of,
                 pages: p.path.to_lowercase().ends_with(".pdf"),
                 more,
             },
-            None => Shown::Words(self.words.t("code.filePreview.unreadable")),
+            Drawn::Nothing => Shown::Words(self.words.t("code.filePreview.unreadable")),
         };
     }
 
@@ -189,6 +212,7 @@ impl Desk {
                 };
                 col().align(Align::Stretch).p(16.0).child(paper.blocks(blocks))
             }
+            Shown::Office(file) => office(t, &self.words, file, p.sheet),
             Shown::Pictures { of, pages: false, .. } => col().grow().center().p(16.0).children(of.iter().map(|i| {
                 picture(i)
                     .radius(8.0)
@@ -228,7 +252,11 @@ impl Desk {
                     .key(format!("preview-{}", p.path))
                     .grow()
                     .align(Align::Stretch)
-                    .scroll()
+                    // A workbook's rows scroll under its sheets.
+                    .when(
+                        !matches!(&p.shown, Shown::Office(o) if matches!(**o, Office::Excel { .. })),
+                        El::scroll,
+                    )
                     .child(inside),
             )
     }

@@ -7,6 +7,7 @@ import { imageType, previewText, type PreviewAnswer } from "@/lib/documents/prev
 import { formatter, translator } from "@/lib/i18n/core";
 
 import { invoke } from "./electron.js";
+import { isOffice, officeOf, type Office } from "./office.js";
 
 export type NativePreview =
   | { state: "unchanged" }
@@ -14,10 +15,11 @@ export type NativePreview =
   | { state: "none"; words: string }
   /** `note`: that only its beginning is here. */
   | { state: "file"; kind: "text" | "markdown"; changed: number; note: string | null; text: string }
-  | { state: "file"; kind: "pdf" | "image"; changed: number; note: null; data: Uint8Array };
+  | { state: "file"; kind: "pdf" | "image"; changed: number; note: null; data: Uint8Array }
+  | ({ state: "file"; changed: number; note: null } & Office);
 
 /** What the window has no reader for: it offers to open the file in its own app. */
-const notDrawn = (kind: string, path: string) => kind === "word" || kind === "excel" || kind === "powerpoint" || (kind === "image" && /avif|svg/.test(imageType(path) ?? ""));
+const notDrawn = (kind: string, path: string) => kind === "image" && /avif|svg/.test(imageType(path) ?? "");
 
 export async function previewFile(a: Record<string, unknown>): Promise<NativePreview> {
   const path = String(a.path ?? "");
@@ -30,6 +32,11 @@ export async function previewFile(a: Record<string, unknown>): Promise<NativePre
   const { kind, changed, data } = answer;
   if (!answer.size) return { state: "none", words: t("filePreview.empty") };
   if (notDrawn(kind, path)) return { state: "none", words: t("filePreview.binary") };
+  if (isOffice(kind)) {
+    const read = officeOf(kind, data);
+    if (typeof read === "string") return { state: "none", words: read === "large" ? t("filePreview.unpacksLarge") : t("filePreview.unreadable") };
+    return { state: "file", changed, note: null, ...read };
+  }
   if (kind === "text" || kind === "markdown") return { state: "file", kind, changed, note: answer.cut ? t("filePreview.beginning", { size: size(data.length) }) : null, text: previewText(data) };
   return { state: "file", kind: kind === "pdf" ? "pdf" : "image", changed, note: null, data };
 }

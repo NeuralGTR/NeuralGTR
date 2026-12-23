@@ -25,7 +25,7 @@ use crate::share::Ask as ShareAsk;
 use crate::skills::SkillAsk;
 use crate::skills_settings::SkillsAsk;
 
-const PATHS: &str = "README.md\npackage.json\nsrc\nsrc/cart.test.ts\nsrc/cart.ts\nsrc/lib\nsrc/lib/money.ts\nsrc/lib/my notes.md";
+const PATHS: &str = "README.md\ndocs\ndocs/costs.xlsx\ndocs/opening.pptx\ndocs/plan.docx\npackage.json\nsrc\nsrc/cart.test.ts\nsrc/cart.ts\nsrc/lib\nsrc/lib/money.ts\nsrc/lib/my notes.md";
 const DIFF: &str = "diff --git a/src/cart.ts b/src/cart.ts\nindex 1a2b3c4..5d6e7f8 100644\n--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,3 +1,5 @@\n-export const total = (sum: number, off: number) =>\n-  sum + tax(sum) - off;\n+export const total = (sum: number, off: number) => {\n+  const net = sum - off;\n+  return net + tax(net);\n+};\n \ndiff --git a/src/lib/money.ts b/src/lib/money.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/lib/money.ts\n@@ -0,0 +1 @@\n+export const round = (n: number) => Math.round(n * 100) / 100;\n";
 
 /// What the window asked, and a way to say something as the host.
@@ -378,6 +378,14 @@ fn preview(path: &str) -> Value {
     match path.rsplit_once('.').map(|p| p.1) {
         Some("md") => json!({ "state": "file", "kind": "markdown", "changed": 1, "note": null,
             "text": "# Shop\n\nA small shop, with **tax** on the total.\n\n- `cart.ts` adds up\n- see [the rules](https://example.com/tax)\n\n```ts\nconst net = sum - off; // what is left once the discount is taken off, before tax\n```\n" }),
+        // As the host really read them.
+        Some(end @ ("docx" | "xlsx" | "pptx")) => {
+            let at = ["docx", "xlsx", "pptx"].iter().position(|e| *e == end).unwrap_or(0);
+            let line = include_str!("../../../fixtures/office.json").lines().nth(at).unwrap_or("null");
+            let mut file: Value = serde_json::from_str(line).unwrap_or_default();
+            (file["state"], file["changed"]) = (json!("file"), json!(1));
+            file
+        }
         Some("json") => json!({ "state": "none", "words": "This file can't be previewed." }),
         _ => json!({ "state": "file", "kind": "text", "changed": 1, "note": "Showing the first 1 MB.",
             "text": "// Adds up a cart.\nexport const total = (sum: number, off: number) => {\n  const net = sum - off;\n  return net + tax(net);\n};\n" }),

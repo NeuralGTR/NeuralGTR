@@ -13,6 +13,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 import type { HostConfig, ToHost } from "@/lib/agent/node/host-process";
 import type { HostCommand, HostView } from "@/lib/agent/protocol";
 
+import { writeZip } from "../code/zip";
 import type { ReadFiles } from "./attachments";
 
 /** The agent host's process: it answers as host-process.ts does. */
@@ -203,7 +204,10 @@ describe("calls", () => {
     expect((await call("app:preview", { project, path: "a.md", since: (text as { changed: number }).changed })).value).toEqual({ state: "unchanged" });
     expect(await show("long.txt", "a".repeat(1024 * 1024 + 1))).toMatchObject({ kind: "text", note: "Showing the first 1 MB." });
     expect(await show("a.png", new Uint8Array([1, 2]))).toMatchObject({ kind: "image", data: { $bytes: "AQI=" } });
-    expect(await show("a.docx", "PK")).toEqual({ state: "none", words: "This file can't be previewed." });
+    expect(await show("a.docx", "PK")).toEqual({ state: "none", words: "This file can't be read. It may be damaged, or not what its name says." });
+    expect(await show("a.svg", "<svg/>")).toEqual({ state: "none", words: "This file can't be previewed." });
+    const docx = writeZip([{ name: "word/document.xml", data: Buffer.from("<w:document><w:body><w:p><w:r><w:t>Hello</w:t></w:r></w:p></w:body></w:document>") }]);
+    expect(await show("b.docx", docx)).toMatchObject({ state: "file", kind: "word", cut: false, blocks: [{ type: "text", runs: [{ text: "Hello" }] }] });
     expect(await show("a.bin", new Uint8Array([0]))).toEqual({ state: "none", words: "This file can't be previewed." });
     expect(await show("empty.txt", "")).toEqual({ state: "none", words: "This file is empty." });
     expect(await call("app:preview", { project, path: "../../etc/hosts" })).toMatchObject({ ok: false });
