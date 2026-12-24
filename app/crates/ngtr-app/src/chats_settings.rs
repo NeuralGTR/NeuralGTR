@@ -138,6 +138,8 @@ pub(crate) struct Setup {
     /// Changed here, and not yet said back by the host.
     set: HashMap<&'static str, Value>,
     pub trying: Option<String>,
+    /// The system shows no page to run it in.
+    pub no_python: bool,
     pub sure: bool,
     /// How the import went, or what couldn't be saved; whether it is bad news.
     pub said: Option<(bool, String)>,

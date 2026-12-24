@@ -31,6 +31,7 @@ import { openDoor } from "./door.js";
 import { app, configure, invoke, onWindowMessage } from "./electron.js";
 import { askThrough, tell } from "./native.js";
 import { readOptions } from "./options.js";
+import { openPython } from "./python.js";
 import { refresh } from "./screen-system.js";
 import { serveApp } from "./serve.js";
 import { codeSettingsIn } from "./settings.js";
@@ -64,7 +65,9 @@ async function run(): Promise<void> {
   let door: { origin: string; key: string } | null = null;
   const settings = codeSettingsIn(path.join(app.getPath("userData"), "code-settings.json"), (c: HostConfig) => invoke("agent:config", c));
 
-  const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }), (channel, data) => link.notice(channel, data));
+  const notice = (channel: string, data: unknown) => link.notice(channel, data);
+  const python = openPython(notice, (is) => chats?.event("python:able", is));
+  const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }), notice, python);
 
   const link = serveApp(
     {
@@ -120,7 +123,7 @@ async function run(): Promise<void> {
   });
   await invoke("agent:config", settings.get());
   door = await openDoor(server.answer);
-  chats = openChats({ door, settings, call, notice: link.notice });
+  chats = openChats({ door, settings, call, python, notice: link.notice });
   ready();
 }
 

@@ -144,6 +144,9 @@ async function run(): Promise<void> {
   const place = { read: () => desktopCall<string | null>("computers:read"), write: (kept: string | null) => desktopCall<void>("computers:write", kept) };
   setComputerStore(textComputerStore(place, (relay) => relay === window.location.origin));
   setAnywhereReach({ ...(await pageReach()), extractable: true });
+  const { setPythonPlace } = await import("@/lib/chat/python-runner");
+  const { windowPython } = await import("./python");
+  setPythonPlace(windowPython());
   const { startWorkspace } = await import("./headless");
   workspace = await startWorkspace(
     o.locale,

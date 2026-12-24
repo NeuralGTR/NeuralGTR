@@ -14,13 +14,17 @@ const MAX_OUTPUT = 2_000_000;
 
 // A module worker importing pyodide.mjs (classic importScripts from a blob worker is
 // blocked cross-origin in some browsers).
-const WORKER = `
+// A request that WebKit refuses fails with an error that has no stack, and Pyodide then never tells the code that waits for
+// it: a new error has one.
+const workerCode = (from: string) => `
+const ask = self.fetch;
+self.fetch = (...what) => ask(...what).catch((e) => { throw new TypeError(e.message); });
 let ready = null;
 self.onmessage = async (e) => {
   const { id, code } = e.data;
   let out = "";
   try {
-    ready ??= import("${PYODIDE_URL}pyodide.mjs").then((m) => m.loadPyodide({ indexURL: "${PYODIDE_URL}" }));
+    ready ??= import("${from}pyodide.mjs").then((m) => m.loadPyodide({ indexURL: "${from}" }));
     const py = await ready;
     py.setStdout({ batched: (s) => (out += s + "\\n") });
     py.setStderr({ batched: (s) => (out += s + "\\n") });
@@ -35,9 +39,6 @@ self.onmessage = async (e) => {
   }
 };`;
 
-let worker: Worker | null = null;
-let seq = 0;
-
 export interface RunResult {
   ok: boolean;
   output: string;
@@ -45,40 +46,63 @@ export interface RunResult {
   unavailable?: boolean;
 }
 
-/**
- * Whether Python can run here: it needs a browser's worker, which also holds it in. Without one (the native app's host,
- * docs/product/desktop-core.md#chats-settings-and-accounts) the tool isn't offered.
- */
-export const pythonRuns = () => typeof Worker !== "undefined";
+export type RunPython = (code: string, signal?: AbortSignal) => Promise<RunResult>;
 
-export function runPython(code: string, signal?: AbortSignal): Promise<RunResult> {
-  worker ??= new Worker(URL.createObjectURL(new Blob([WORKER], { type: "text/javascript" })), { type: "module" });
-  const w = worker;
-  const id = ++seq;
-  return new Promise((resolve) => {
-    const finish = (r: RunResult, kill = false) => {
-      clearTimeout(timer);
-      w.removeEventListener("message", onMessage);
-      w.removeEventListener("error", onError);
-      signal?.removeEventListener("abort", onAbort);
-      if (kill) {
-        w.terminate();
-        if (worker === w) worker = null;
-      }
-      const output = r.output.trimEnd();
-      resolve({ ok: r.ok, unavailable: r.unavailable, output: output.length > MAX_OUTPUT ? `${output.slice(0, MAX_OUTPUT)}\n[output truncated]` : output });
-    };
-    const onMessage = (e: MessageEvent<RunResult & { id: number }>) => {
-      if (e.data.id === id) finish(e.data);
-    };
-    // Worker script failed (e.g. offline, so Pyodide could not load).
-    const onError = () =>
-      finish({ ok: false, unavailable: true, output: "Python could not start (Pyodide failed to load; are you online?)." }, true);
-    const onAbort = () => finish({ ok: false, output: "Stopped." }, true);
-    const timer = setTimeout(() => finish({ ok: false, output: `Timed out after ${TIMEOUT_MS / 1000} s.` }, true), TIMEOUT_MS);
-    w.addEventListener("message", onMessage);
-    w.addEventListener("error", onError);
-    signal?.addEventListener("abort", onAbort);
-    w.postMessage({ id, code });
-  });
+/**
+ * Runs code in one worker of `source`, started when it is needed. It is also written out as text, into the page that runs Python
+ * for the native app (desktop/src/app-host/python.ts), so it uses nothing from around it.
+ */
+export function pythonIn(source: string, timeoutMs: number, maxOutput: number): RunPython {
+  let worker: Worker | null = null;
+  let seq = 0;
+  return (code, signal) => {
+    worker ??= new Worker(URL.createObjectURL(new Blob([source], { type: "text/javascript" })), { type: "module" });
+    const w = worker;
+    const id = ++seq;
+    return new Promise((resolve) => {
+      const finish = (r: RunResult, kill = false) => {
+        clearTimeout(timer);
+        w.removeEventListener("message", onMessage);
+        w.removeEventListener("error", onError);
+        signal?.removeEventListener("abort", onAbort);
+        if (kill) {
+          w.terminate();
+          if (worker === w) worker = null;
+        }
+        const output = r.output.trimEnd();
+        resolve({ ok: r.ok, unavailable: r.unavailable, output: output.length > maxOutput ? `${output.slice(0, maxOutput)}\n[output truncated]` : output });
+      };
+      const onMessage = (e: MessageEvent<RunResult & { id: number }>) => {
+        if (e.data.id === id) finish(e.data);
+      };
+      // Worker script failed (e.g. offline, so Pyodide could not load).
+      const onError = () => finish({ ok: false, unavailable: true, output: "Python could not start (Pyodide failed to load; are you online?)." }, true);
+      const onAbort = () => finish({ ok: false, output: "Stopped." }, true);
+      const timer = setTimeout(() => finish({ ok: false, output: `Timed out after ${timeoutMs / 1000} s.` }, true), timeoutMs);
+      w.addEventListener("message", onMessage);
+      w.addEventListener("error", onError);
+      signal?.addEventListener("abort", onAbort);
+      w.postMessage({ id, code });
+    });
+  };
 }
+
+/** What {@link pythonIn} is given, here and in the native app's page. */
+export const PYTHON = [workerCode(PYODIDE_URL), TIMEOUT_MS, MAX_OUTPUT] as const;
+
+/** Where Python runs when it isn't in this page's own worker. */
+export interface PythonPlace {
+  ready: () => boolean;
+  run: RunPython;
+}
+let place: PythonPlace | null = null;
+export const setPythonPlace = (p: PythonPlace | null): void => void (place = p);
+
+/**
+ * Whether Python can run here: it needs a browser's worker, which also holds it in, or a place that says it can (the native
+ * app's window, docs/product/desktop-core.md#python). Without one the tool isn't offered.
+ */
+export const pythonRuns = () => (place ? place.ready() : typeof Worker !== "undefined");
+
+const inPage = pythonIn(...PYTHON);
+export const runPython: RunPython = (code, signal) => (place ? place.run : inPage)(code, signal);

@@ -9,13 +9,14 @@ import { CALLS } from "../bridge-calls.js";
 import { computerKeys } from "./computers.js";
 import { addDocuments } from "./documents.js";
 import { app, invoke } from "./electron.js";
+import type { openPython } from "./python.js";
 import type { codeSettingsIn } from "./settings.js";
 import { systemVoice } from "./system-voice.js";
 import { openWorkspace } from "./workspace.js";
 
 type Call = (channel: string, arg: unknown) => Promise<unknown>;
 
-export function openChats(o: { door: { origin: string; key: string }; settings: ReturnType<typeof codeSettingsIn>; call: Call; notice: (channel: string, data: unknown) => void }) {
+export function openChats(o: { door: { origin: string; key: string }; settings: ReturnType<typeof codeSettingsIn>; call: Call; python: Pick<ReturnType<typeof openPython>, "able" | "run" | "stop">; notice: (channel: string, data: unknown) => void }) {
   const keys = computerKeys(() => app.getPath("userData"));
   const workspace = openWorkspace({
     script: path.join(path.dirname(fileURLToPath(import.meta.url)), "app-host-chats.cjs"),
@@ -27,11 +28,14 @@ export function openChats(o: { door: { origin: string; key: string }; settings: 
       language: chosenLanguage(),
       languages: app.getPreferredSystemLanguages(),
     }),
-    // What the app's window may call, but Code's settings, which go through `code`; the other computers' keys, and the
-    // computer's own voice.
+    // What the app's window may call, but Code's settings, which go through `code`; the other computers' keys, the
+    // computer's own voice, and Python, which the window runs.
     call: async (channel, arg) => {
       if (channel === "computers:read") return keys.read();
       if (channel === "computers:write") return keys.write(arg);
+      if (channel === "python:able") return o.python.able();
+      if (channel === "python:run") return o.python.run(arg as Record<string, unknown>);
+      if (channel === "python:stop") return o.python.stop(arg as Record<string, unknown>);
       if (channel === "voice:tell") return o.notice("chat:voice", arg);
       if (channel === "voice:system") return systemVoice((arg ?? {}) as Record<string, unknown>);
       if (!CALLS.has(channel) || channel === "agent:config") throw new Error("Chats can't do that.");

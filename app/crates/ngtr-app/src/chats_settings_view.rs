@@ -850,21 +850,24 @@ impl Page<'_> {
         let title = self
             .w
             .say("settings.page.toolRoundsPerMessage", &[("value", (rounds.round() as usize).into())]);
-        let answers = vec![
+        let mut answers = vec![
             self.toggle(
                 "settings.page.visualAnswers",
                 "settings.page.theModelAnswersWith",
                 "settings.page.letTheModelAnswer",
                 "visuals",
             ),
-            self.toggle(
+            self.line(title, Some(self.word("settings.page.howManyRoundsOf")), slider),
+        ];
+        if !setup.no_python {
+            let python = self.toggle(
                 "settings.page.runPython",
                 "settings.page.theModelWritesPython",
                 "settings.page.letTheModelRun",
                 "codeTool",
-            ),
-            self.line(title, Some(self.word("settings.page.howManyRoundsOf")), slider),
-        ];
+            );
+            answers.insert(1, python);
+        }
         let computer = self.toggle(
             "settings.page.computerAccess",
             "settings.page.theModelCanRun",

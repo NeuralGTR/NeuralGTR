@@ -160,6 +160,8 @@ pub enum Tag {
     Chat(chats::Asked),
     /// The page of this frame, opened as this one.
     Frame(String, u64),
+    /// The page that runs Python.
+    Python,
     /// About screen control.
     Screen(crate::screen_setup::Asked),
     /// About what is said into the microphone.
@@ -247,6 +249,8 @@ pub enum Msg {
     /// A picture in the Markdown file shown, for this question, by the address the file gives it.
     Pictured(u64, String, Option<crate::markdown::Drawing>),
     /// An illustration in a reply, by its key.
+    /// What the page that runs Python did, or didn't in time.
+    Python(crate::python::Pythoning),
     /// What the page that draws diagrams did, or didn't in time.
     Diagram(crate::diagrams::Heard),
     Illustrated(String, Result<crate::visuals::Illustration, String>),
@@ -368,6 +372,7 @@ pub struct Desk {
     pub(crate) unfolded: Rc<HashSet<String>>,
     pub(crate) reading: Rc<Reading>,
     pub(crate) diagrams: crate::diagrams::Diagrams,
+    pub(crate) python: crate::python::Python,
     pub(crate) slash: Slash,
     pub(crate) mention: Mention,
     /// Why the models couldn't be listed.
@@ -475,6 +480,7 @@ impl Desk {
             unfolded: Rc::default(),
             reading: Rc::default(),
             diagrams: crate::diagrams::Diagrams::default(),
+            python: crate::python::Python::default(),
             slash: Slash::default(),
             mention: Mention::default(),
             no_models: None,
@@ -875,6 +881,7 @@ impl Desk {
             Tag::Chat(_) | Tag::Pane(..) | Tag::Frame(..) => {}
             // Its window gets what is in it.
             Tag::Of(..) => {}
+            Tag::Python => self.python_given(&value),
             // False when it had just ended, which the session shows.
             Tag::SubagentStopped(_)
             | Tag::Branch(..)
@@ -1189,6 +1196,7 @@ impl App for Desk {
                         self.out(Out::Call(tag, channel, None));
                     }
                     with_chats(self, |chats, out| chats.ask(out));
+                    self.offer_python(crate::python::shows_pages());
                     self.forget_shells();
                 }
             }
@@ -1208,6 +1216,8 @@ impl App for Desk {
                 self.look_up_link();
             }
             Msg::Notice(channel, data) if channel == "app:frame" => self.frame_told(data, cx),
+            Msg::Notice(channel, data) if channel == "app:python" => self.python_told(data, cx),
+            Msg::Python(what) => self.python(what, cx),
             Msg::Notice(channel, _) if channel == "agent:rules" => self.rules_told(),
             // One window shows it, and the host brings the app forward itself.
             Msg::Notice(channel, data) if channel == "screen:setup" => {
@@ -1596,8 +1606,8 @@ impl App for Desk {
     }
 
     fn view(&self, env: &Env) -> El<Msg> {
-        // The page has to be on screen to draw, whatever else is.
-        self.window(env).maybe(self.drawing_page())
+        // These pages have to be on screen to work, whatever else is.
+        self.window(env).maybe(self.drawing_page()).maybe(self.python_page())
     }
 }
 

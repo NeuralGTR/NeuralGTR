@@ -61,6 +61,7 @@ mod preview;
 mod project_dialog;
 mod projects;
 mod projects_view;
+mod python;
 mod quiz;
 mod rows;
 mod rules;

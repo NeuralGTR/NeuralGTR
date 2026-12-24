@@ -399,13 +399,55 @@ Markdown and pictures in it are drawn by the window. HTML runs in the system's w
 - it is HTML the window is given, not an address, so it has no site, no storage and nothing of the user's
 - its first line is our Content-Security-Policy, which one of its own can't loosen: scripts, styles, pictures and requests over
   `https` only, so nothing on this computer or its network that speaks plain `http`, no frames, no plugins, no forms
-- it may go nowhere, open no window, download nothing, and use neither the camera nor the microphone. A press on a link does nothing
+- it may go nowhere, open no window, download nothing, and use neither the camera nor the microphone. A press on a link does nothing, unless it leads to a part of the same page
 - it can't talk to the window
 
 **Reload** starts a new page, and closing the preview ends it. Where the system has no web view, and on Windows for a page of more than
 2 MB, the panel says so and offers to save the page.
 
 Different from the web app: a link in a page opens nothing (the web app opens a tab), and `http` addresses don't load.
+
+##### Pages of servers and plugins
+
+An MCP server's app ([code.md](code.md#mcp-apps)) shows under the call that brought it, in chats and in Code, and a plugin's panel
+([code.md](code.md#panels)) in the overview or under the plugin in Settings, in the web app's frame (`frames.rs`): it always names its
+maker and what it can reach, can be made larger or hidden, and is started when it comes into sight. The host reads the page and
+decides what its words mean, with the web app's own code (`desktop/src/app-host/frames.ts`); the window passes them on as text.
+
+Its security, reviewed on 2026-12-24:
+
+- **The page is a stranger in a sandbox.** The web view shows a small page of ours with the stranger's in the web app's own sandboxed frame
+  (`APP_SANDBOX`), under the policy that names its sites; a panel has none. It can't read our page, keep anything, open a window
+  or a dialog, or go to another address (`frame-src 'none'`, also where the system doesn't ask the window about frames).
+- **Only our page is heard.** A message counts when it comes from `about:blank`; one the frame sends past our page is dropped. Where a
+  system can't tell the two apart, the frame gains nothing, since what our page passes on is the frame's words anyway.
+- **What it wants is asked outside it.** A link or a message to send is shown whole, over the page, and done by the window after a
+  yes. The window checks the address again. In Code nothing is sent while a turn runs, and a panel in Settings can't ask to.
+- **Its tools are the server's own, approved as the model's are.** The name of the call comes from the chat or session, never from the page.
+- **It can't wear the app down.** Too many messages, questions, starts or frames, or a message of more than 4 MB, end it or are refused, and one that never
+  greets is ended after a while. Leaving the chat or the session, hiding it, or losing the host closes it.
+- **A panel's one value** is in `plugin-panels.json` in the app's data, 100,000 characters at most, and goes with the plugin.
+
+A hostile page was tried in a real web view on macOS: windows, dialogs, storage, our page, other addresses, requests and a download were
+all refused. Windows and Linux have the same checks in the tests, but weren't tried by hand.
+
+Different from the web app: an app that scrolled far away starts anew when it comes back. On Wayland, and on Windows for a page of more than 2 MB,
+the frame says that the page can't be shown.
+
+##### Python
+
+Code that a model runs in a chat ([web.md](web.md#how-it-works)) runs as in the web app: Pyodide in a browser's worker, by the
+same code (`web/src/lib/chat/python-runner.ts`). The host makes the page (`desktop/src/app-host/python.ts`), and the window opens it in the
+system's web view, too small to be seen (`python.rs`). It is there from the first run until ten minutes after the last one, since Python takes a while to
+load. The model is offered it only where the window can show a page: not on Wayland, nor where the system's web view is missing, and the switch in Settings
+isn't there then either.
+
+- **It reaches Pyodide's own files and nothing else.** The page's policy, which the worker takes with it, names that one folder of the
+  mirror, so what the code reads can't be sent anywhere. In the web app it may ask other sites, as any page may.
+- **It has nothing of the user's:** no files, no app, and no site whose data it could read.
+- **The page answers only for what runs,** and the host ends a run that nobody answers for. **Stop** ends the worker.
+- **Tried in a real web view on macOS** (2026-12-24): packages load, requests to other addresses are refused and never leave, and an
+  endless loop can be stopped. Windows and Linux weren't tried by hand.
 
 Not there yet: the Canvas button in Code, and HTML inside an SVG illustration. Code colors are our own reading of the common languages, and can differ in detail.
 
@@ -1005,7 +1047,7 @@ hangs or speaks another version.
 - **The rest of Code:** websites and the agent in the Inspector's **Browser** tab, and what the
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
-- **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
+- **In chats:** voice, and models of a connected computer (Local Anywhere).
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **The built-in browser** beyond the user's own servers ([what is missing](#the-inspector)). The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** the anonymous install

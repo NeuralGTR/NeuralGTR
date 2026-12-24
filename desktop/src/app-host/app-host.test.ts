@@ -47,6 +47,7 @@ const { startServices, stopServices } = await import("../services");
 const { appCalls } = await import("./calls");
 const { answers, configure, invoke, onWindowMessage } = await import("./electron");
 const { askThrough } = await import("./native");
+const { openPython } = await import("./python");
 const { serveApp } = await import("./serve");
 const { toLine } = await import("@/lib/workspace/wire");
 const { codeSettingsIn } = await import("./settings");
@@ -88,7 +89,7 @@ beforeAll(async () => {
     {
       view: async () => (await invoke("agent:snapshot", {})) as HostView,
       command: (cmd: HostCommand) => invoke("agent:command", cmd),
-      call: appCalls(settings, () => ({ server: null, language: null, locale: "en" }), (channel, d) => link.notice(channel, d)),
+      call: appCalls(settings, () => ({ server: null, language: null, locale: "en" }), (channel, d) => link.notice(channel, d), openPython(() => {}, () => {})),
     },
     write,
   );

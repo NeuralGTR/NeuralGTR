@@ -15,6 +15,7 @@ import { readFiles, withDescribers } from "./attachments.js";
 import { app, BrowserWindow, invoke } from "./electron.js";
 import { openFrames } from "./frames.js";
 import { previewFile } from "./preview.js";
+import type { openPython } from "./python.js";
 import { rulesIn } from "./rules.js";
 import { openSessionFile, saveSession } from "./session-files.js";
 import type { codeSettingsIn } from "./settings.js";
@@ -35,7 +36,7 @@ export interface AppInfo {
   locale: string;
 }
 
-export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void) {
+export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>) {
   const frames = openFrames({ call: invoke, notice, file: () => path.join(app.getPath("userData"), "plugin-panels.json"), locale: () => info().locale });
   const own: Record<string, (a: Record<string, unknown>) => unknown> = {
     "app:info": info,
@@ -68,6 +69,8 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     "app:visual": visualOf,
     /** Pages of MCP servers and plugins, and what they say. */
     ...frames.calls,
+    /** Whether the window can run Python for chats, and what came of it. */
+    ...python.calls,
     "code:plugin-remove": async (a) => {
       const r = (await invoke("code:plugin-remove", a)) as { removed?: boolean };
       if (r.removed) frames.forget(String(a.id));

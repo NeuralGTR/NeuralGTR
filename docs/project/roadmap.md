@@ -1198,11 +1198,11 @@ message exists, or it is a call of the main process the window can already make.
 | **Sidebar** | New chat, search, pinned, projects, chats by day, rename, pin, move, export, share, delete, drag into projects and Pinned, account menu | Yes | Yes |
 | **Chat** | Messages, streaming, thinking, tool runs in one line, search sources, stop, regenerate (with another model), continue, edit, versions, copy, quotes, long messages folded, memory changes | Yes | Yes |
 | **Continue in Code** | A chat's task handed to a Code session, from its menu or by the model | Yes | Yes |
-| **Side questions** | Asking beside a Code session, about selected lines of a diff or with `/btw` | Yes | Yes, with `/btw` alone |
-| **Answers drawn** | Tables, charts, diagrams, callouts, choices, quizzes, flashcards, HTML and SVG previews, formulas, MCP pages, pictures and videos made | The text and files | In part: made pictures and HTML pages are shown, made videos can only be saved, and MCP pages are missing |
+| **Side questions** | Asking beside a Code session, about selected lines of a diff or with `/btw` | Yes | Yes |
+| **Answers drawn** | Tables, charts, diagrams, callouts, choices, quizzes, flashcards, HTML and SVG previews, formulas, MCP pages, pictures and videos made | The text and files | In part: made videos can only be saved |
 | **Composer** | Text, files, folders, pictures, paste and drop, model picker, Think, Search, Research, skills, knowledge, private chat, queue, context meter, cost, spending limit, model-switch note, place question | Yes | Yes |
 | **Canvas** | A document beside the chat: edit, ask for a change, undo, copy, download, preview | Yes | Yes |
-| **Python in chats** | Runs in the page, from a CDN | No: not offered to the model | No |
+| **Python in chats** | Runs in the page, from a CDN | The setting; the window runs it | Yes |
 | **Voice** | Dictation, read aloud, voice mode, realtime voice | No: needs the microphone and speaker | Dictation, read aloud, voice mode |
 | **Projects** | Page with chats, Code sessions, instructions, files, knowledge, memories; icon and color; sharing | Yes | Yes |
 | **Scheduled chats** | List, new, pause, run now, delete | Yes | Yes |

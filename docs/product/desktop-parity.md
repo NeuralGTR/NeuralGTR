@@ -45,7 +45,7 @@ No row was checked by a person using the installed app with a real model.
 | Made pictures | Yes | T |
 | Made videos | Saved only, no player | T |
 | Canvas | Yes | T |
-| Python in chats | **No:** not offered to the model | - |
+| Python in chats | Yes, not on Wayland | T |
 | Dictation | Yes, with a local model or a Whisper server; not tried with a real microphone | T |
 | Read aloud | Yes, with a model that speaks or the computer's own voice; the natural voice (Kokoro) needs a page | T |
 | Voice mode | Yes, without talking over the reply (a tap stops it); not tried with a real microphone | T |
