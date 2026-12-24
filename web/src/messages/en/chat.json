@@ -856,7 +856,7 @@
   "mcpApp": {
     "from": "App from {server}",
     "notOurs": "Made by the server, not by NeuralGTR",
-    "reaches": "{count, plural, one {Can connect to {first}} other {Can connect to {first} and # more}}",
+    "reaches": "{count, plural, one {Can connect to {first}} other {Can connect to {first} and others (# in all)}}",
     "reachesNothing": "Can''t connect to the internet by itself",
     "larger": "Larger",
     "smaller": "Smaller",
