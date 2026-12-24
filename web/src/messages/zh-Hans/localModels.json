@@ -113,6 +113,7 @@
     "listenFile": "选择录音文件",
     "listenNothing": "没有听到语音。",
     "listenUnreadable": "NeuralGTR 无法读取这个文件中的声音。请尝试 WAV、MP3、M4A 或 FLAC。",
+    "listenKinds": "无法读取这段录音。请选择不超过 20 MB 的 WAV、MP3 或 FLAC 文件。",
     "micBlocked": "麦克风已被阻止。请在系统的隐私设置中允许访问，然后重试。",
     "listenUse": "用于语音输入",
     "listenUseHint": "麦克风按钮和语音模式会用它代替内置识别。",

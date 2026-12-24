@@ -588,6 +588,20 @@ pub enum ChatCommand {
         state: String,
         questions: Vec<Question>,
     },
+    /// **Try it** for a model that speaks: a WAV file, as `$bytes`.
+    #[serde(rename = "local.speak")]
+    LocalSpeak {
+        id: String,
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        voice: Option<String>,
+    },
+    /// The names of its voices, once it runs.
+    #[serde(rename = "local.voices")]
+    LocalVoices { id: String },
+    /// And for one that listens: a WAV, MP3 or FLAC file in Base64, as text.
+    #[serde(rename = "local.transcribe")]
+    LocalTranscribe { id: String, audio: String },
     /// Only what changes: `on`, `port`, `origins`.
     #[serde(rename = "local.api")]
     LocalApi { change: Extra },

@@ -12,6 +12,7 @@ use crate::local_api_settings::{Api, ApiForm, Secret};
 use crate::local_import::{Importing, Weights};
 use crate::models_settings::{Models, go};
 use crate::own_models::{Own, OwnModels};
+use crate::speech_trial::{Speech, Spoken, Trying};
 
 /// Typing pauses this long before a search goes out.
 const PAUSE: f64 = 0.35;
@@ -49,6 +50,8 @@ pub enum Here {
     GetLink,
     /// The user's own models, and trying one that decides.
     Own(Own),
+    /// Trying one that speaks or listens.
+    Speech(Speech),
     Weights(Weights),
     Api(Api),
 }
@@ -63,6 +66,7 @@ pub enum Ask {
     Saved(u32),
     /// With the questions.
     Decided(u32, Vec<String>),
+    Speech(Spoken),
     Import,
     Api,
     ShowKey,
@@ -99,6 +103,7 @@ pub(crate) struct OnComputer {
     pub trouble: Option<String>,
     pub sure: Option<Box<Question>>,
     pub own: OwnModels,
+    pub speech: Trying,
     pub weights: Importing,
     pub api: ApiForm,
     /// The last search or file list that was asked for: an older one's answer is passed over.
@@ -120,6 +125,7 @@ impl Default for OnComputer {
             trouble: None,
             sure: None,
             own: OwnModels::default(),
+            speech: Trying::default(),
             weights: Importing::default(),
             api: ApiForm::default(),
             attempt: 0,
@@ -160,6 +166,7 @@ impl OnComputer {
                 self.trouble = None;
                 self.own.act(what, limits, out);
             }
+            Here::Speech(what) => self.speech.act(what, out, cx),
             Here::Weights(what) => self.weights.act(what, out),
             Here::Api(what) => self.api.act(what, out, cx),
             Here::Do(name, command) => {
@@ -236,6 +243,7 @@ impl OnComputer {
             (Asked::LocalPart(asked @ (Ask::Api | Ask::ShowKey | Ask::CopyKey(_))), reply) => {
                 self.api.replied(asked, reply, out, cx);
             }
+            (Asked::LocalPart(Ask::Speech(asked)), reply) => self.speech.replied(*asked, reply, out, cx),
             (Asked::LocalPart(asked), reply) => {
                 if let Some(error) = self.own.replied(asked, reply) {
                     self.trouble = Some(error);

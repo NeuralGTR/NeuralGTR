@@ -206,5 +206,8 @@
 {"type":"side.stop"},
 {"type":"side.again"},
 {"type":"side.close"},
-{"type":"donate"}
+{"type":"donate"},
+{"type":"local.speak","id":"kokoro","text":"Hello!","voice":"bella"},
+{"type":"local.voices","id":"kokoro"},
+{"type":"local.transcribe","id":"whisper","audio":"UklGRg=="}
 ]

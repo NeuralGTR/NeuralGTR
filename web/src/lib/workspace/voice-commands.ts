@@ -10,12 +10,10 @@ import { transcribeWav } from "@/lib/voice/transcribe";
 import { sentences, speakableText } from "@/lib/voice/voice";
 
 import type { Command } from "./commands";
-import { bool, optional, text, whole } from "./fields";
+import { MAX_AUDIO, bool, optional, text, whole } from "./fields";
 import type { VoiceView } from "./protocol";
 import { heard, micTold, nativeEngine, played, soundOf } from "./voice-sound";
 
-/** Ten minutes of speech as a 16 kHz WAV file with 16 bits, in Base64, and a little more: what one message to the host can hold. */
-const MAX_AUDIO = 27_000_000;
 const MAX_REPLY = 1_000_000;
 const MAX_PIECE = 5000;
 

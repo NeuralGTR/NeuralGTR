@@ -3157,3 +3157,32 @@ fn the_ways_to_donate_are_the_hosts_and_an_address_is_copied_whole() {
         assert!(s.find("#donate-dialog").is_err());
     }
 }
+
+#[test]
+fn a_model_that_speaks_can_be_tried_and_given_to_the_apps_voice() {
+    let (mut s, stage) = settings("Models");
+    s.click("#try-kokoro-82m").unwrap();
+    s.fill("#try-text", "Good morning.").unwrap();
+    s.click("#try-speak").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(
+        command,
+        json!({ "type": "local.speak", "id": "kokoro-82m", "text": "Good morning." })
+    );
+    // A sound of a tenth of a second.
+    let wav = everglass::Sound::new(16_000, 1, vec![0.1; 1600]).to_wav();
+    let wav = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, wav);
+    answer(&mut s, &stage, asked, Ok(json!({ "$bytes": wav })));
+    assert_eq!(s.played().len(), 1);
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command["type"], "local.voices");
+    answer(&mut s, &stage, asked, Ok(json!(["bella", "sam"])));
+    assert!(s.find("#try-voice").is_ok());
+    s.click("#try-use").unwrap();
+    let (asked, command) = asked_for(&stage);
+    assert_eq!(command["change"]["speakWith"], "kokoro-82m");
+    answer(&mut s, &stage, asked, Err("Not now.".into()));
+    assert!(s.look().contains("Not now."));
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+}

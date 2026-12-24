@@ -79,6 +79,7 @@ mod sidebar;
 mod skills;
 mod skills_settings;
 mod slash;
+mod speech_trial;
 mod style;
 mod tabs;
 mod talk;

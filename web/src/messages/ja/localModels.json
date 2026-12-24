@@ -113,6 +113,7 @@
     "listenFile": "録音ファイルを選ぶ",
     "listenNothing": "音声が聞き取れませんでした。",
     "listenUnreadable": "このファイルには NeuralGTR が読み取れる音声がありません。WAV、MP3、M4A、FLAC をお試しください。",
+    "listenKinds": "この録音は読み取れません。20 MB までの WAV、MP3、FLAC ファイルを選んでください。",
     "micBlocked": "マイクがブロックされています。システムのプライバシー設定で許可してから、もう一度お試しください。",
     "listenUse": "音声入力に使う",
     "listenUseHint": "マイクボタンと音声モードで、内蔵の音声認識の代わりに使います。",

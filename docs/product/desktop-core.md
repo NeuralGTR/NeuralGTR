@@ -1049,6 +1049,7 @@ hangs or speaks another version.
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
 - **In chats:** models of a connected computer (Local Anywhere).
+- **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **The built-in browser** beyond the user's own servers ([what is missing](#the-inspector)). The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** the anonymous install

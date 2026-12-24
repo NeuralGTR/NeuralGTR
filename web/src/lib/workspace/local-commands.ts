@@ -11,7 +11,7 @@ import type { AdapterInfo, CustomDraft } from "@/lib/models/local-custom";
 import { addFoundModel, getAndStart, startLocalModel, type RepoFiles, type SearchResult } from "@/lib/models/local-models";
 
 import type { Command } from "./commands";
-import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
+import { MAX_AUDIO, bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
 import type { LocalApiKeys, LocalFound } from "./protocol";
 import { apiKeys, made } from "./state";
 
@@ -89,6 +89,12 @@ export const localCommands: Record<string, Command> = {
   },
   /** Asks a decision model; nothing of it is kept. */
   "local.decide": (a) => desktopCall<Decision[]>("local-models:decide", { id: id(a), state: text(a.state, "state", 50_000), questions: list(a.questions, "questions", 20) }),
+  /** **Try it** for a model that speaks: a WAV file. */
+  "local.speak": (a) => desktopCall<Uint8Array>("local-models:speak", { id: id(a), text: text(a.text, "text", 5000), voice: optional(a.voice, (v) => text(v, "voice", 100)) }),
+  /** The voices it has, once it runs. */
+  "local.voices": (a) => desktopCall<string[]>("local-models:voices", { id: id(a) }),
+  /** And for one that listens: a recording in Base64, a WAV, MP3 or FLAC file, as text. */
+  "local.transcribe": (a) => desktopCall<string>("local-models:transcribe", { id: id(a), audio: new Uint8Array(Buffer.from(text(a.audio, "audio", MAX_AUDIO), "base64")) }),
   /** What changes; the main process checks each value. */
   "local.api": (a, { api }) => {
     const change = object(a.change, "change");

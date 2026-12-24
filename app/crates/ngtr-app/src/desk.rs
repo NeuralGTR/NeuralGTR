@@ -1578,6 +1578,7 @@ impl App for Desk {
         self.frame_all();
         self.illustrate(cx);
         self.draw_diagrams(cx);
+        self.quiet_unseen_trial(cx);
     }
 
     fn key(&self, key: &Key, mods: Mods) -> Option<Msg> {

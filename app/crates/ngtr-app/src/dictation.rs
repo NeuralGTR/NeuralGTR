@@ -20,9 +20,9 @@ use crate::words::Words;
 /// What the sound has in the window; every window has its own.
 const KEY: &str = "dictation";
 /// Seconds after which it ends by itself: what one message to the host can hold (`MAX_AUDIO` in voice-commands.ts).
-const LONGEST: f64 = 600.0;
+pub(crate) const LONGEST: f64 = 600.0;
 /// A press by mistake, not speech.
-const SHORTEST: f64 = 0.3;
+pub(crate) const SHORTEST: f64 = 0.3;
 /// Moments a second, as models that transcribe want it.
 const RATE: u32 = 16_000;
 
@@ -67,15 +67,15 @@ enum Now {
 
 /// What was said so far. It is made smaller a second at a time, so ten minutes of it stay small.
 #[derive(Default)]
-struct Recording {
+pub(crate) struct Recording {
     whole: Vec<Sound>,
     last: Vec<Sound>,
-    seconds: f64,
+    pub seconds: f64,
     loud: f32,
 }
 
 impl Recording {
-    fn add(&mut self, piece: Sound) {
+    pub fn add(&mut self, piece: Sound) {
         self.loud = piece.loudness();
         self.seconds += piece.seconds();
         self.last.push(piece);
@@ -91,7 +91,7 @@ impl Recording {
         }
     }
 
-    fn end(mut self) -> Sound {
+    pub fn end(mut self) -> Sound {
         self.shrink();
         Sound::join(&self.whole)
     }

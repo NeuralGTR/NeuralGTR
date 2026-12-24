@@ -4,6 +4,9 @@ import path from "node:path";
 
 export type Fields = Record<string, unknown>;
 
+/** Ten minutes of speech as a 16 kHz WAV file with 16 bits, in Base64, and a little more: what one message to the host can hold. */
+export const MAX_AUDIO = 27_000_000;
+
 const wrong = (name: string): never => {
   throw new Error(`Not a valid command: ${name}`);
 };

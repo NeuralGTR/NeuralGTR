@@ -568,6 +568,16 @@ impl Page<'_> {
     /// **Try it**, for a model that decides.
     pub(crate) fn try_button(&self, l: &Local, m: &LocalModel) -> Option<El<Msg>> {
         let has = |job: &str| m.jobs.iter().any(|j| j == job);
+        if let Some(press) = self.speech_trial(m, &l.settings) {
+            let on = self.on().speech.trying(&m.id);
+            let words = self.word(if on {
+                "localModels.installed.tryClose"
+            } else {
+                "localModels.installed.try"
+            });
+            let button = self.quiet(None, words, press, l.server.is_none());
+            return Some(button.expanded(on).key(format!("try-{}", m.id)));
+        }
         if has("chat") || !has("decide") {
             return None;
         }

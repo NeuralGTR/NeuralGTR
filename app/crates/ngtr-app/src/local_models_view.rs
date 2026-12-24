@@ -883,7 +883,10 @@ impl Page<'_> {
             .child(self.maker(m.maker.as_ref(), 36.0))
             .child(what)
             .child(buttons);
-        let trial = self.trying(m).map(|trial| self.trial(trial));
+        let trial = self
+            .trying(m)
+            .map(|trial| self.trial(trial))
+            .or_else(|| self.tries_speech(m, &l.settings));
         col()
             .key(format!("model-{}", m.id))
             .align(Align::Stretch)

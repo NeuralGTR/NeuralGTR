@@ -113,6 +113,7 @@
     "listenFile": "Aufnahme auswählen",
     "listenNothing": "Keine Sprache erkannt.",
     "listenUnreadable": "Diese Datei enthält keinen Ton, den NeuralGTR lesen kann. Versuche WAV, MP3, M4A oder FLAC.",
+    "listenKinds": "Diese Aufnahme kann nicht gelesen werden. Wähle eine WAV-, MP3- oder FLAC-Datei mit höchstens 20 MB.",
     "micBlocked": "Das Mikrofon ist blockiert. Erlaube es in den Datenschutzeinstellungen deines Systems und versuche es erneut.",
     "listenUse": "Für die Spracheingabe verwenden",
     "listenUseHint": "Die Mikrofontaste und der Sprachmodus nutzen es statt der eingebauten Erkennung.",
