@@ -4067,3 +4067,9 @@ The web app talks to OpenAI over WebRTC, which only a browser has. A WebRTC stac
 for a call from the user's own computer. OpenAI offers the same session over a WebSocket, so the host opens one
 ([desktop-core.md](../product/desktop-core.md#realtime-voice)). The key stays in the bundled server, which hands the host a secret that is good for a
 minute; servers on the web don't hand one out.
+
+## 2026-12-24: The native app is counted as the Electron app is
+
+It sends the same daily report to the same address, from the same code, with nothing that says which of the two apps it is: telling them apart would
+send more than the Privacy Policy describes, and that is the owner's to decide. So the totals are of both. Whoever turned it off in the
+Electron app is not counted in the native one either. Only a release that was built with the address counts ([desktop-core.md](../product/desktop-core.md#updates)).

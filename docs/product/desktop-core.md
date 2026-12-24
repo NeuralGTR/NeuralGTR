@@ -627,8 +627,8 @@ user's place isn't there: it needs each system's own location service, so the pl
 so the service keeps every check, and a refusal is said under the form it belongs to. A password is masked, goes to the host once, and is
 dropped when the change is made or the section is left; the key for an authenticator app and recovery codes are in one answer, shown once,
 and never in `ChatState`. A passkey, Google and the confirmation of an account without a password belong to the service's address, so those
-open in the browser. Keeping the computer awake is in General; **Share usage statistics** is in Your data where the main process counts the
-copy, which the native app's doesn't yet.
+open in the browser. Keeping the computer awake is in General; **Share usage statistics** is in Your data, as in the
+Electron app: the host keeps the choice and makes the [daily count](analytics.md#app-installs) (`desktop/src/install-count.ts`).
 
 **On this computer** has the computer's memory and GPU, the engines, the best setup, the running download, your models and their
 settings, what other apps downloaded, the recommended ones and the search of Hugging Face ([local-models.md](local-models.md)).
@@ -676,7 +676,7 @@ are dropped by the window. The sign-in opens in the browser, from the host.
 **About** shows the version and its updates. `ngtr-native` (`notice.rs`) tells the window how the updates are and answers its check and
 restart; neither reaches the host. **Manage devices** opens the account's page on the website.
 
-Not there yet: the Browser section, finding the place by itself and the usage statistics switch. The System theme's picture is split straight, not
+Not there yet: the Browser section and finding the place by itself. The System theme's picture is split straight, not
 at a slant.
 
 ### Signing in
@@ -1044,6 +1044,10 @@ closes. Restart Now in its dialog closes the app for it and opens it again. `--u
 **A build updates itself only when it was given both** `NGTR_UPDATE_FEED` (an `https` address) and `NGTR_UPDATE_KEYS` (Ed25519 public keys,
 separated by commas). Neither can be changed later by a setting, a file or the environment. No feed is served yet, so updates are off.
 
+**A release is counted** when it was also given `NGTR_COUNT_FEED`, the Electron app's `NEURALGTR_UPDATE_FEED`: our server's `/updates/desktop`,
+over `https`. A build without updates is refused one, so test builds and CI's never [count](analytics.md#app-installs). CI's packages have
+their updates from this computer, so they can't be given one either.
+
 | Installed as | How it updates |
 | --- | --- |
 | The Mac app | Unpacked beside the old one, checked, then swapped by renaming |
@@ -1125,8 +1129,7 @@ hangs or speaks another version.
 - **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **The built-in browser** beyond the user's own servers ([what is missing](#the-inspector)). The agent isn't offered the browser tools.
-- **What belongs to the app's own window and package:** the anonymous install
-  count. The calls for these (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host: the app has its own windows, asks `ngtr-native` for updates, and its menus take the
-  user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
+- **Calls of the Electron app's window and package** (`windows:*`, `shortcuts:set`, `updates:*`) are refused by the host: the app has its own windows, asks
+  `ngtr-native` for updates, and its menus take the user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
 - **Around the package:** a served update feed, package repositories, Homebrew and winget.
 - **The rest of the Electron app's data:** chats, settings, the account and keys ([why](#from-the-electron-app)).

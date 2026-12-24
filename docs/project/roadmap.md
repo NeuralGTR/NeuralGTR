@@ -1218,7 +1218,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Settings: Memory and Knowledge** | Memories by category and project, pin, where they are kept; bases with files and links, sync, export and import | Yes | Yes |
 | **Settings: Shortcuts** | Every shortcut, with the user's own keys | Yes | Yes |
 | **Settings: Account** | Profile, password, passkeys, two-step codes, devices, usage, export, deleting it | Yes | Yes; adding a passkey and Google happen in the browser, as in the current app |
-| **Settings: Data** | What goes through the account, sync, backup and import, delete all chats, analytics | Yes; this app isn't counted yet | Yes; the usage statistics switch shows once it is |
+| **Settings: Data** | What goes through the account, sync, backup and import, delete all chats, analytics | Yes | Yes |
 | **Settings: About** | Version, updates, what's new, devices | Yes | Yes |
 | **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | Yes |
 | **Other computers** | Local Anywhere: their models here, and this one's there | Yes | Yes, in Settings: Models |

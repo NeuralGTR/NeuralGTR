@@ -188,6 +188,7 @@ fn the_apps_own_host_gets_the_environment_without_what_loads_code() {
         version: "1.2.3".to_owned(),
         languages: vec!["de-DE".to_owned(), "en".to_owned()],
         electron_data: None,
+        count_feed: None,
     };
     let env = ["PATH", "HOME", "NODE_OPTIONS", "node_path", "NODE_EXTRA_CA_CERTS"].map(|k| (k.into(), "x".into()));
     let host = app.process(env);
@@ -214,6 +215,7 @@ fn the_apps_own_host_gets_the_environment_without_what_loads_code() {
         AppHost {
             resources: Some("/res".into()),
             electron_data: Some("/electron".into()),
+            count_feed: Some("https://a.example/d".into()),
             ..app
         }
         .process([])
@@ -226,7 +228,9 @@ fn the_apps_own_host_gets_the_environment_without_what_loads_code() {
             "--languages",
             "de-DE,en",
             "--electron-data",
-            "/electron"
+            "/electron",
+            "--count-feed",
+            "https://a.example/d"
         ]
     );
 }

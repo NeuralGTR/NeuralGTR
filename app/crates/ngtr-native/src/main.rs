@@ -146,6 +146,13 @@ fn updater(parts: &Parts, data: &Path) -> Option<Updater> {
         .ok()
 }
 
+/// Where this copy says once a day that it was used (docs/product/analytics.md#app-installs), fixed when it was built. Only the
+/// installed app with its usual data does: not a trial, a check of a package or a build that never updates.
+fn count_feed(cli: &Cli, updates: bool) -> Option<String> {
+    let counts = updates && !cli.check && cli.data.is_none();
+    option_env!("NGTR_COUNT_FEED").filter(|_| counts).map(str::to_owned)
+}
+
 fn update(updater: Option<Updater>, first: First) -> Ended {
     let updater = updater.ok_or("This copy doesn't update itself.")?;
     match updater.check(By::User)? {
@@ -207,6 +214,7 @@ fn window(
         version: VERSION.to_owned(),
         languages: vec![language.clone()],
         electron_data,
+        count_feed: count_feed(cli, updater.is_some()),
     };
     let (client, from_host) = Client::start_own(host.process(std::env::vars_os()), HostProcess::retry(), runtime.handle());
     let from_host = system::answering(&client, from_host, runtime.handle());

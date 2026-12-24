@@ -5,7 +5,7 @@
  * Settings → Your data turns it off, kept here so the page can't get around it.
  */
 
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { app, ipcMain, net, type IpcMainInvokeEvent } from "electron";
@@ -23,7 +23,8 @@ interface Saved {
   used: boolean;
 }
 
-const file = () => path.join(app.getPath("userData"), "install-count.json");
+const FILE = "install-count.json";
+const file = () => path.join(app.getPath("userData"), FILE);
 
 function load(): Saved {
   try {
@@ -43,6 +44,20 @@ function usedBefore(): boolean {
     return Date.now() - statSync(app.getPath("userData")).birthtimeMs > HOUR;
   } catch {
     return false;
+  }
+}
+
+/**
+ * A no said in the Electron app holds in the native one too, whether or not its data is copied (app-host/carry.ts). Its
+ * folder is only read, and only until something was chosen here.
+ */
+function keepTheNo(folder: string): void {
+  if (existsSync(file())) return;
+  try {
+    const { off } = JSON.parse(readFileSync(path.join(folder, FILE), "utf8")) as { off?: unknown };
+    if (off === true) save({ ...load(), off });
+  } catch {
+    // It never counted there.
   }
 }
 
@@ -73,8 +88,12 @@ async function report(url: string): Promise<void> {
   }
 }
 
-/** The switch in Settings, and the daily report to `url` (null when this build has no update feed). */
-export function installCounting(url: string | null): void {
+/**
+ * The switch in Settings, and the daily report to `url` (null when this build has no update feed). `before`: the data
+ * folder of the app this one follows, whose no is kept.
+ */
+export function installCounting(url: string | null, before: string | null = null): void {
+  if (before) keepTheNo(before);
   const handle = (channel: string, fn: (arg: unknown) => { ok: true; value: unknown } | { ok: false; error: string }) =>
     ipcMain.handle(channel, (e: IpcMainInvokeEvent, arg: unknown) => {
       if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Only NeuralGTR's own page can do this.");

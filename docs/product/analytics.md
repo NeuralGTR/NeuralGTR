@@ -140,6 +140,10 @@ version to the new (`activeCopies` in `web/src/lib/analytics/installs.ts`). Tota
   tried again at the app's next check, four hours later.
 - **Not counted:** builds without an update feed, versions up to 0.1.1, copies that stay offline, `ngtr` on its own, and
   copies where it is turned off.
+- **The native app** ([desktop-core.md](desktop-core.md)) sends the same report to the same address, so the totals don't say which of the two
+  apps a copy is. Its address is fixed when it is built (`NGTR_COUNT_FEED`, [desktop-core.md](desktop-core.md#updates)); no build has one yet.
+  Runs from a checkout, with `--check` or with a `--data` folder of their own never count. A choice to turn it off in the Electron app holds
+  in the native one too.
 - An app that was installed before it could count comes in as "30 or more", not as a new install.
 
 ## App events

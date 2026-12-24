@@ -101,7 +101,7 @@ No row was checked by a person using the installed app with a real model.
 | Screen control's switches | Yes | T |
 | The built-in browser's settings | In part, hidden until websites open: no importing sign-ins, no extensions | T, H |
 | Managed by your organization: what the policy fixes, and why it can't be read | Yes | T, H |
-| The usage statistics switch | **No:** this app isn't counted yet | - |
+| The usage statistics switch | Yes; counted from the first release that is built for it | T |
 | The Admin label and its link | Yes | T |
 
 ## The app itself

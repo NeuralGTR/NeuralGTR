@@ -137,6 +137,7 @@ fn start(Cli { at, app, .. }: &Cli, args: &[String], retry: Retry) -> Result<Cli
             version: env!("CARGO_PKG_VERSION").to_owned(),
             languages: vec!["en".to_owned()],
             electron_data: None,
+            count_feed: None,
         };
         let keychain = app.keychain.then(|| Keychain::system("ngtr-follow")).transpose();
         let (client, from_host) = Client::start_own(host.process(std::env::vars_os()), retry, &Handle::current());

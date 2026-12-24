@@ -14,13 +14,15 @@ export interface Options {
   version: string;
   /** The Electron app's data folder, to offer a copy of it (carry.ts); null without one. */
   electronData: string | null;
+  /** The server this copy tells once a day that it was used (install-count.ts); null for one that isn't counted. */
+  countFeed: string | null;
   /** The system's languages, the preferred one first ("de-DE"). */
   languages: string[];
 }
 
 export function readOptions(args: string[]): Options {
   const text = { type: "string" } as const;
-  const { values } = parseArgs({ args, options: { data: text, logs: text, downloads: text, resources: text, version: text, languages: text, "electron-data": text } });
+  const { values } = parseArgs({ args, options: { data: text, logs: text, downloads: text, resources: text, version: text, languages: text, "electron-data": text, "count-feed": text } });
   for (const [name, v] of Object.entries(values)) {
     if (["data", "logs", "downloads", "resources", "electron-data"].includes(name) && !path.isAbsolute(v)) throw new Error(`--${name} must be a full path.`);
   }
@@ -33,6 +35,7 @@ export function readOptions(args: string[]): Options {
     resources: values.resources ? path.resolve(values.resources) : null,
     version: values.version,
     electronData: values["electron-data"] ? path.resolve(values["electron-data"]) : null,
+    countFeed: values["count-feed"] ?? null,
     languages: (values.languages ?? "").split(",").filter(Boolean),
   };
 }

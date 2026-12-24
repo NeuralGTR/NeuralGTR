@@ -114,11 +114,13 @@ export function program(arch, { link = [], plain = false } = {}) {
   if (tree.includes("everglass-agent")) throw new Error("Everglass's agent part is in the app. It must not be shipped.");
   // Half of the two would be an app that never updates, found out only later.
   if (!process.env.NGTR_UPDATE_FEED !== !process.env.NGTR_UPDATE_KEYS) throw new Error("Set both NGTR_UPDATE_FEED and NGTR_UPDATE_KEYS, or neither.");
+  // Copies are counted by our server (docs/product/analytics.md#app-installs): released ones only, which update themselves over https.
+  if (process.env.NGTR_COUNT_FEED && ![process.env.NGTR_COUNT_FEED, process.env.NGTR_UPDATE_FEED].every((u) => u?.startsWith("https://"))) throw new Error("NGTR_COUNT_FEED is for a release: it and NGTR_UPDATE_FEED must be https addresses.");
   const env = { ...process.env, NGTR_APP_VERSION: version };
-  for (const name of ["NGTR_UPDATE_FEED", "NGTR_UPDATE_KEYS"]) if (!env[name]) delete env[name];
+  for (const name of ["NGTR_UPDATE_FEED", "NGTR_UPDATE_KEYS", "NGTR_COUNT_FEED"]) if (!env[name]) delete env[name];
   const flags = link.flatMap((a) => ["-C", `link-arg=${a}`]);
   run("cargo", ["rustc", "--release", "--locked", "--target", TARGETS[arch], "-p", "ngtr-native", "--bin", "neuralgtr-native", ...(plain ? ["--no-default-features"] : []), "--", ...flags], { cwd: app, env });
   const target = process.env.CARGO_TARGET_DIR ? path.resolve(app, process.env.CARGO_TARGET_DIR) : path.join(app, "target");
-  console.log(`updates: ${env.NGTR_UPDATE_FEED ?? "off"}`);
+  console.log(`updates: ${env.NGTR_UPDATE_FEED ?? "off"}, counted: ${env.NGTR_COUNT_FEED ?? "no"}`);
   return path.join(target, TARGETS[arch], "release", exe(PROGRAM));
 }

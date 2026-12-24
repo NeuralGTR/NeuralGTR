@@ -17,9 +17,11 @@ import { toLine } from "@/lib/workspace/wire";
 
 import { appLocale, chosenLanguage, followLanguage } from "../app-locale.js";
 import { EVENTS } from "../bridge-calls.js";
+import { installCounting } from "../install-count.js";
 import { appendLog, logConsole } from "../log-file.js";
 import { syncRemotePolicy } from "../managed-policy.js";
 import { useNetwork } from "../network-electron.js";
+import { updateFeedUrl } from "../policy.js";
 import { startServices, stopServices } from "../services.js";
 import { mainLogFile } from "../troubleshooting.js";
 import { envFileSettings, startWebServer, type WebServer } from "../web-server.js";
@@ -131,6 +133,7 @@ async function run(): Promise<void> {
     showSession: (session) => tell("window.show", { session: session ?? null }),
     onWork: (w) => link.notice("app:work", w),
   });
+  installCounting(updateFeedUrl(options.countFeed, process.platform, process.arch, options.version)?.count ?? null, options.electronData);
   reached("services");
   await invoke("agent:config", settings.get());
   door = await openDoor(server.answer);

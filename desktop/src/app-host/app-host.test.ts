@@ -43,6 +43,7 @@ vi.mock("../code/browser.js", () => import("./browser"));
 
 const { followLanguage } = await import("../app-locale");
 const { CALLS } = await import("../bridge-calls");
+const { installCounting } = await import("../install-count");
 const { startServices, stopServices } = await import("../services");
 const { appCalls } = await import("./calls");
 const { answers, configure, invoke, onWindowMessage } = await import("./electron");
@@ -79,7 +80,7 @@ beforeAll(async () => {
   const resources = path.join(base, "resources");
   mkdirSync(path.join(resources, "agent-host"), { recursive: true });
   writeFileSync(path.join(resources, "agent-host", "host.cjs"), "");
-  configure({ data, logs: path.join(data, "logs"), downloads: base, resources, version: "1.2.3", languages: ["en-US"], electronData: null });
+  configure({ data, logs: path.join(data, "logs"), downloads: base, resources, version: "1.2.3", languages: ["en-US"], electronData: null, countFeed: null });
   const write = (line: string) => {
     expect(line).not.toContain("\n");
     lines.push(JSON.parse(line) as Line);
@@ -101,6 +102,7 @@ beforeAll(async () => {
   });
   onWindowMessage((channel, d) => (channel === "agent:reset" ? link.restarted() : link.notice(channel, d)));
   await followLanguage(() => undefined);
+  installCounting(null);
   await startServices({ origin: "http://127.0.0.1:9", token: "the-servers-secret" }, { showMain: () => undefined, showSession: () => undefined, onWork: () => undefined });
 }, 30_000);
 beforeEach(() => {
@@ -118,8 +120,6 @@ describe("calls", () => {
     // Windows and menus are the native app's own; the rest is listed in docs/product/desktop-core.md#what-it-doesnt-do-yet.
     expect([...CALLS].filter((c) => !answers(c)).sort()).toMatchInlineSnapshot(`
       [
-        "counting:get",
-        "counting:set",
         "shortcuts:set",
         "updates:check",
         "updates:restart",

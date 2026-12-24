@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -92,6 +92,19 @@ describe("counting this copy", () => {
     expect(() => invoke("counting:set", { on: false }, "https://example.com/")).toThrow();
     expect(() => invoke("counting:get", undefined, "https://example.com/")).toThrow();
     expect(invoke("counting:set", { on: "no" })).toMatchObject({ ok: false });
+    expect(invoke("counting:get")).toEqual({ ok: true, value: true });
+  });
+
+  it("keeps a no from the app it follows, and lets the user say yes again here", async () => {
+    const before = path.join(electron.userData, "electron");
+    mkdirSync(before);
+    writeFileSync(path.join(before, "install-count.json"), JSON.stringify({ last: { day: 1, version: "0.1.2" }, off: true, used: false }));
+    installCounting(URL_, before);
+    expect(invoke("counting:get")).toEqual({ ok: true, value: false });
+    await after(48 * HOUR);
+    expect(electron.sent).toEqual([]);
+    invoke("counting:set", { on: true });
+    installCounting(URL_, before);
     expect(invoke("counting:get")).toEqual({ ok: true, value: true });
   });
 

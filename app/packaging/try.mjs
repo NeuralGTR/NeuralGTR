@@ -91,6 +91,8 @@ async function links() {
     const session = { id, projectId: "none", title: id, createdAt: now, updatedAt: now, items: [], todos: [], mode: "ask" };
     writeFileSync(path.join(sessions, `${id}.json`), JSON.stringify(session));
   }
+  // Nobody uses this copy, so it mustn't be counted (docs/product/analytics.md#app-installs).
+  writeFileSync(path.join(folder, "install-count.json"), JSON.stringify({ last: null, off: true, used: false }));
   // The app writes down which session its window shows.
   const kept = path.join(folder, "native-windows.json");
   const shown = () => (existsSync(kept) ? JSON.parse(readFileSync(kept, "utf8")).windows?.[0]?.active : undefined);
