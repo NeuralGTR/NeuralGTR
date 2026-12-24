@@ -470,6 +470,7 @@ impl Desk {
                 .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .center()
                 .fill(Color::BLACK.with_alpha(0.4))
+                .glass(style::BEHIND)
                 .child(card),
         )
     }
