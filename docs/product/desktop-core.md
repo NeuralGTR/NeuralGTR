@@ -496,7 +496,7 @@ are never looked up. On Linux it needs hunspell or aspell; Windows has none yet.
 
 The model's name opens the menu the chats have (`code_models` in `chats_view.rs`), with where each runs and what it is good at, a search field,
 and **Add a local model** and **Add an API key** at its foot, which open Settings → Models over Code. Presets are for chats, so they aren't in it.
-Not there yet: typing the id of a model that isn't listed, and the local model the web app offers to download in the list.
+The id of a model that a provider doesn't list can be typed there, and the list offers models for this computer to download.
 
 The ring shows how full the model's window is, the message being typed included, and opens a card with the figures (`meter.rs`, the
 same one in the chats).
@@ -600,8 +600,7 @@ picks. The host keeps them beside the chats (`web/src/lib/workspace/media-comman
 is open. It has no player: a video shows its name. A file made on another device isn't here, and the card says so.
 `NGTR_SAMPLE_CHATS=media` shows the cards.
 
-Not there yet: playing a made video, realtime voice, running a canvas's page, dragging chats, a chat's knowledge bases in the message
-field, and adding a model from its menu. Solid lines stand where the web app has dashed ones, and a hint in an empty field or line is
+Not there yet: playing a made video and realtime voice. Solid lines stand where the web app has dashed ones, and a hint in an empty field or line is
 darker than there, so it can be read.
 
 ### Settings
@@ -669,9 +668,7 @@ are dropped by the window. The sign-in opens in the browser, from the host.
 **About** shows the version and its updates. `ngtr-native` (`notice.rs`) tells the window how the updates are and answers its check and
 restart; neither reaches the host. **Manage devices** opens the account's page on the website.
 
-Not there yet: in Models, Try it for models that speak or transcribe (it needs sound), a model's raw request fields and the
-setup file; the Browser section, tips, keeping
-awake, finding the place by itself and the usage statistics switch. The System theme's picture is split straight, not
+Not there yet: the Browser section, finding the place by itself and the usage statistics switch. The System theme's picture is split straight, not
 at a slant.
 
 ### Signing in
@@ -682,7 +679,7 @@ at a slant.
 by `avatarBlend` in `web/src/lib/accounts/avatar.ts`, drawn by the window), its name and **Sign out**. While the service doesn't answer,
 the row says so and offers to try again. `chats_account.rs` is all of it.
 
-Not there yet: the **Admin** label and the link to the admin console.
+An administrator has a link to the admin console there.
 
 ### Attachments
 
@@ -1097,8 +1094,8 @@ hangs or speaks another version.
 
 - **The rest of Code:** websites and the agent in the Inspector's **Browser** tab, and what the
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
-- **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
-- **In chats:** models of a connected computer (Local Anywhere).
+- **The rest of Settings** ([what is missing](#settings)).
+- **In chats:** playing a made video, and realtime voice.
 - **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **The built-in browser** beyond the user's own servers ([what is missing](#the-inspector)). The agent isn't offered the browser tools.

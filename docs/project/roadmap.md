@@ -1169,7 +1169,8 @@ fix, until the last stage. In order:
   - [x] Signing in and the account at the foot of the sidebar (2026-12-22; [desktop-core.md](../product/desktop-core.md#signing-in))
   - [ ] The other screens, area by area ([the list](#every-screen-outside-code))
   - [x] Python in chats, in a locked-down page of the system's web view
-  - [ ] Connected computers' models, and the chats an Electron install already has
+  - [x] Connected computers' models (Local Anywhere)
+  - [ ] The chats an Electron install already has
 - [ ] **The built-in browser** in the native app: the user's own servers open in the Inspector's Browser tab (2026-12-24).
       Websites and the agent's tools are missing: the web view, which is there on each system except Wayland, can't yet run a
       script and give its answer, take a picture, or go through a proxy of ours, which the agent's tools and the rules need
@@ -1202,14 +1203,14 @@ message exists, or it is a call of the main process the window can already make.
 | **Composer** | Text, files, folders, pictures, paste and drop, model picker, Think, Search, Research, skills, knowledge, private chat, queue, context meter, cost, spending limit, model-switch note, place question | Yes | Yes |
 | **Canvas** | A document beside the chat: edit, ask for a change, undo, copy, download, preview | Yes | Yes |
 | **Python in chats** | Runs in the page, from a CDN | The setting; the window runs it | Yes |
-| **Voice** | Dictation, read aloud, voice mode, realtime voice | No: needs the microphone and speaker | Dictation, read aloud, voice mode |
+| **Voice** | Dictation, read aloud, voice mode, realtime voice | Yes, without realtime voice | Dictation, read aloud, voice mode |
 | **Projects** | Page with chats, Code sessions, instructions, files, knowledge, memories; icon and color; sharing | Yes | Yes |
 | **Scheduled chats** | List, new, pause, run now, delete | Yes | Yes |
 | **Sharing** | Members, link, invite, leave, report | Yes | Yes |
 | **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without finding the place |
 | **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes | Yes |
 | **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes | Local models (without trying one that speaks or transcribes), Local Anywhere, providers, the ChatGPT plan, shared models, your other computers, presets, helper model, options per model and spending limits |
-| **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without remembered answers |
+| **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes |
 | **Settings: Connectors** | Your connectors, where each is kept, signing in, the directory, a server of your own | Yes | Yes |
 | **Settings: Skills** | Your skills, the built-in ones, the form with the model's help, catalogs | Yes | Yes |
 | **Settings: Code** | Code's settings, permission rules, MCP servers, hooks, plugins, the browser extension, phones, other editors | Yes | Yes |
