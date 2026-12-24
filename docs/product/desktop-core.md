@@ -728,7 +728,10 @@ host to answer and closes it again. `try.mjs` uses it to try a package with a da
 node app/packaging/try.mjs start "/path/to/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"
 ```
 
-`.github/workflows/native-builds.yml` builds the packages, starts each one, and runs an update on macOS, Windows and Linux. It runs by
+`try.mjs link` has the system open a link to a session in an installed app, first with the app closed and then with it open. It refuses to run where the
+app already has data, so use it on CI's machines.
+
+`.github/workflows/native-builds.yml` builds the packages, starts each one, opens a link to the installed app, and runs an update on macOS, Windows and Linux. It runs by
 hand and on pull requests that change the packaging, never on a release, and reads no secrets.
 
 ### Web pages and sound

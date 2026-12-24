@@ -1,11 +1,14 @@
 // Tries a packaged app: that it opens its window and reaches its host with nothing but its own files.
 //   node app/packaging/try.mjs start <program> [words before its options...]
+//   node app/packaging/try.mjs link <program>
 //   node app/packaging/try.mjs update <program> <folder of the newer version's packages> <newer version>
 // NGTR_TRY_PAGES=no expects a computer without a web view, where the app starts all the same; otherwise it must draw a page.
-// The second serves the packages on this computer, signed with NGTR_UPDATE_SIGNING_KEY, for a program built with that key and
+// `link` is for an installed app on a computer that never had it, such as CI's: it puts two sessions into the app's usual data
+// folder and has the system open a link to each, first with the app closed and then with it open. It ends the app and takes the folder away.
+// `update` serves the packages on this computer, signed with NGTR_UPDATE_SIGNING_KEY, for a program built with that key and
 // NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json. It gives a changed file first, which must be refused.
-import { spawn } from "node:child_process";
-import { createReadStream, existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -53,6 +56,62 @@ async function version() {
   return said.split(" ").pop();
 }
 
+/** Where the installed app keeps its data (docs/product/desktop-core.md#packages). */
+function usualData() {
+  const name = "NeuralGTR Native";
+  if (process.platform === "darwin") return path.join(os.homedir(), "Library", "Application Support", name);
+  if (process.platform === "win32") return path.join(process.env.APPDATA, name);
+  return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), name);
+}
+
+/** As a press on a link does it: the system decides which program that is. */
+function press(link) {
+  const [command, args] = { darwin: ["/usr/bin/open", [link]], win32: ["rundll32.exe", ["url.dll,FileProtocolHandler", link]] }[process.platform] ?? ["xdg-open", [link]];
+  spawn(command, args, { env, stdio: "inherit", detached: true }).unref();
+}
+
+function end() {
+  try {
+    if (process.platform === "win32") execFileSync("taskkill", ["/F", "/T", "/IM", path.basename(program)], { stdio: "ignore" });
+    // Not this script, whose own command names the program too. On Linux it is started by its name alone.
+    else execFileSync("pkill", ["-f", process.platform === "darwin" ? `^${program}` : `^([^ ]*/)?${path.basename(program)}( |$)`], { stdio: "ignore" });
+  } catch {
+    // It isn't running.
+  }
+}
+
+async function links() {
+  const folder = usualData();
+  if (existsSync(folder)) throw new Error(`${folder} is there already. This is for a computer that never had the app.`);
+  const sessions = path.join(folder, "code-sessions");
+  mkdirSync(sessions, { recursive: true });
+  const now = Date.now();
+  const ids = ["linkone", "linktwo"];
+  for (const id of ids) {
+    const session = { id, projectId: "none", title: id, createdAt: now, updatedAt: now, items: [], todos: [], mode: "ask" };
+    writeFileSync(path.join(sessions, `${id}.json`), JSON.stringify(session));
+  }
+  // The app writes down which session its window shows.
+  const kept = path.join(folder, "native-windows.json");
+  const shown = () => (existsSync(kept) ? JSON.parse(readFileSync(kept, "utf8")).windows?.[0]?.active : undefined);
+  try {
+    for (const id of ids) {
+      press(`neuralgtr-native://session/${id}`);
+      for (let i = 0; shown() !== id; i++) {
+        if (i === 120) {
+          const log = path.join(folder, "logs", "main.log");
+          throw new Error(`The link to ${id} wasn't followed; it shows ${shown()}.\n${existsSync(log) ? readFileSync(log, "utf8") : "(no log)"}`);
+        }
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      console.log(`The system opened the app at ${id}.`);
+    }
+  } finally {
+    end();
+    rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+}
+
 /** Serves the packages. `spoil`: with one byte changed. */
 function serve(folder, latest, state) {
   const server = http.createServer((req, res) => {
@@ -76,7 +135,6 @@ async function updates() {
   const [folder, wanted] = more;
   const before = await version();
   if (before === wanted) throw new Error(`It is ${wanted} already.`);
-  const { execFileSync } = await import("node:child_process");
   const latest = execFileSync(process.execPath, [path.join(here, "release.mjs"), folder, `http://127.0.0.1:${PORT}`, "0"]);
   const state = { spoil: true };
   const server = await serve(folder, latest, state);
@@ -103,7 +161,8 @@ async function updates() {
 try {
   if (what === "start") await starts(program, more);
   else if (what === "update") await updates();
-  else throw new Error("Say start or update.");
+  else if (what === "link") await links();
+  else throw new Error("Say start, link or update.");
 } finally {
   // Something it started may take a moment to let go of its files.
   rmSync(path.dirname(data), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

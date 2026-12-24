@@ -116,6 +116,14 @@ jobs:
             # It wrote nothing into itself.
             codesign --verify --deep --strict "/tmp/NeuralGTR Native.app"
           done
+          # A link, once the app is where a user puts it. The disk image for this machine's processor.
+          rm -rf "/tmp/NeuralGTR Native.app"
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/native app/packaging/build/packages/*-aarch64.dmg
+          ditto "/tmp/native/NeuralGTR Native.app" "/Applications/NeuralGTR Native.app"
+          hdiutil detach -quiet /tmp/native
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/NeuralGTR Native.app"
+          node app/packaging/try.mjs link "/Applications/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"
+          rm -rf "/Applications/NeuralGTR Native.app"
       - name: Install and start the Windows app
         if: matrix.script == 'windows'
         shell: pwsh
@@ -132,12 +140,16 @@ jobs:
           if (Test-Path "$env:RUNNER_TEMP\webview2.reg") { reg import "$env:RUNNER_TEMP\webview2.reg" }
           node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR Native\NeuralGTR Native.exe"
           if ($LASTEXITCODE -ne 0) { throw "it didn't start" }
+          node app/packaging/try.mjs link "$env:LOCALAPPDATA\Programs\NeuralGTR Native\NeuralGTR Native.exe"
+          if ($LASTEXITCODE -ne 0) { throw "a link didn't open it" }
       - name: Install and start the .deb, and start the AppImage
         if: matrix.script == 'linux'
         run: |
           sudo apt-get install -y ./app/packaging/build/packages/*.deb
           xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
           xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
+          sudo apt-get install -y xdg-utils desktop-file-utils && sudo update-desktop-database
+          xvfb-run -a dbus-run-session node app/packaging/try.mjs link /usr/lib/neuralgtr-native/neuralgtr-native
 
       - uses: actions/upload-artifact@v7
         with:
