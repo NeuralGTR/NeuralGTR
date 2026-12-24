@@ -498,7 +498,7 @@ export function useSandboxHelper(file: string): void {
 }
 
 const comspec = () => process.env.ComSpec ?? path.win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe");
-const windowsArgs = (policy: SandboxPolicy) => windowsSandboxArgs(policy, process.env.PATH ?? "", process.env.SystemRoot ?? "C:\\Windows");
+const windowsArgs = (policy: SandboxPolicy, tools = process.env.PATH ?? "") => windowsSandboxArgs(policy, tools, process.env.SystemRoot ?? "C:\\Windows");
 
 /**
  * The sandbox this computer has: Seatbelt on macOS; on Linux, bubblewrap when it is installed and works (a kernel or
@@ -517,8 +517,10 @@ function findSandbox(): Sandboxer | null {
       if (spawnSync(c, a, { stdio: "ignore", timeout: 5000, env }).status === 0) sandboxer = { kind: "bwrap", path: bwrap };
     }
   } else if (process.platform === "win32" && windowsHelper && existsSync(windowsHelper)) {
-    // With the network on: off needs the one-time setup (networkOffReady), and the sandbox works without it.
-    const probe = spawnSync(windowsHelper, [...windowsArgs({ write: [], network: true, home }), "--", comspec(), "/d", "/c", "exit 0"], {
+    // With the network on: off needs the one-time setup (networkOffReady), and the sandbox works without it. And without the
+    // tools on PATH, which cmd.exe doesn't need: the first command that gets them has Windows change the permissions of
+    // everything in their folders, which can take longer than this may, while the app waits.
+    const probe = spawnSync(windowsHelper, [...windowsArgs({ write: [], network: true, home }, ""), "--", comspec(), "/d", "/c", "exit 0"], {
       stdio: "ignore",
       timeout: 15_000,
       windowsHide: true,
