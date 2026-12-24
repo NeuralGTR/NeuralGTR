@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { ShieldIcon, SignOutIcon } from "@/components/ui/icons";
 import { useDesktopAccount } from "@/hooks/use-desktop-account";
+import { consoleUrl } from "@/lib/accounts/client";
 import type { SessionInfo } from "@/lib/accounts/types";
 
 import { DesktopSignIn } from "./desktop-sign-in";
@@ -103,6 +104,7 @@ export function AccountMenu({
   }
 
   const u = info.user;
+  const adminConsole = consoleUrl(info.adminUrl, desktop.account?.server);
   return (
     <div ref={ref} className="relative">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} aria-haspopup="menu" className={rowBtn}>
@@ -120,12 +122,11 @@ export function AccountMenu({
           }}
           className="animate-fade-up absolute right-0 bottom-full left-0 z-50 mb-1.5 rounded-xl border border-border bg-background py-1 shadow-pop">
           <p className="truncate px-3 pt-1.5 pb-2 text-xs text-muted">{u.email}</p>
-          {u.role === "admin" && info.adminUrl && (
-            // In NeuralGTR Desktop the console lives on the service (the app's own server has no /admin), so it
-            // opens there, in the browser.
+          {u.role === "admin" && adminConsole && (
+            // In NeuralGTR Desktop it opens in the browser.
             <a
               role="menuitem"
-              href={desktop.account?.server ? new URL(info.adminUrl, desktop.account.server).href : info.adminUrl}
+              href={adminConsole}
               {...(desktop.account?.server ? { target: "_blank", rel: "noreferrer" } : {})}
               className={menuItem}
             >

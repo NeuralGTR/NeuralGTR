@@ -3,6 +3,7 @@
 import { connectorTile, makerTile } from "@/components/ui/brands";
 import * as marks from "@/components/ui/brand-marks";
 import { avatarBlend } from "@/lib/accounts/avatar";
+import { consoleUrl } from "@/lib/accounts/client";
 import { projectCodeSessions } from "@/lib/chat/projects";
 import type { Workspace } from "@/hooks/use-workspace";
 import { ACCOUNT_FEATURES } from "@/lib/accounts/features";
@@ -23,6 +24,7 @@ import { activePreset } from "@/lib/models/presets";
 import { INSTALL_NGTR, LAUNCH_PICKER, launchCommandOf, LISTED_TOOLS } from "@/lib/models/launch-tools";
 import { apiEnv, maskedKey, type ApiStatus } from "@/lib/models/local-api-status";
 import type { ImportView, LocalStatus } from "@/lib/models/local-models";
+import { isAnywhereModel } from "@/lib/models/anywhere";
 import { localConnectionId } from "@/lib/models/local-label";
 import type { Connectors, useMcpApps } from "@/hooks/use-connectors";
 import { IDLE } from "@/lib/connectors/connect-machine";
@@ -33,7 +35,7 @@ import { SETUP_IDLE } from "@/lib/models/local-setup-machine";
 import { externalModelId } from "@/lib/models/providers";
 import { readAheadState, readingOf } from "@/lib/models/read-ahead";
 import { bestFor, isFast, MAKER_NAMES, makerFromName, modelCard, modelTitle, STRENGTHS, strengthScore } from "@/lib/models/model-strengths";
-import { modelFacts } from "@/lib/models/model-tags";
+import { modelFacts, tagLines } from "@/lib/models/model-tags";
 import { isLocalModel, isMissing } from "@/lib/models/model-choice";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
@@ -118,7 +120,15 @@ function accountView({ account, features, sharingOn, sharedProjectsOn, chat }: W
     status: features.app?.status === "waiting" ? "waiting" : !info ? "loading" : info.user ? "signed-in" : "signed-out",
     host: features.host,
     mode: info?.mode ?? null,
-    user: info?.user ? { id: info.user.id, email: info.user.email, name: info.user.name, picture: avatarBlend(info.user.id) } : null,
+    user: info?.user
+      ? {
+          id: info.user.id,
+          email: info.user.email,
+          name: info.user.name,
+          picture: avatarBlend(info.user.id),
+          ...(info.user.role === "admin" ? { admin: { console: consoleUrl(info.adminUrl, features.app && "server" in features.app ? features.app.server : undefined) } } : {}),
+        }
+      : null,
     unanswered: features.app?.status === "signed-in" && info && !info.user ? features.app.user.email : null,
     error: features.error ?? (features.app?.status === "signed-out" ? features.app.error : null) ?? account.error,
     keychain: features.app?.keychain !== false,
@@ -165,13 +175,15 @@ function modelNames(models: ModelInfo[], options: Record<string, ModelOptions>, 
       const ranks = STRENGTHS.map((s) => [s.id, strengthScore(m, s.id)] as const).filter(([, n]) => n > 0);
       const view: ModelNameView = {
         title: modelTitle(m, options[m.id]?.alias),
-        place: missing && m.id === chosen ? "missing" : isLocalModel(m) ? "device" : m.provider ? "provider" : "hosted",
+        place: missing && m.id === chosen ? "missing" : isLocalModel(m) ? "device" : isAnywhereModel(m) ? "anywhere" : m.provider ? "provider" : "hosted",
         ...(m.provider ? { provider: m.provider.label } : {}),
+        ...(m.provider && !isLocalModel(m) && !isAnywhereModel(m) ? { prefix: externalModelId(m.provider.id, "") } : {}),
         ...(card ? { blurb: card.blurb } : {}),
         best: best.get(m.id) ?? [],
         ranks: Object.fromEntries(ranks),
         fast: isFast(m),
         facts: modelFacts(m, true),
+        tags: tagLines(m),
         efforts: effortChoices(m.id),
       };
       return [m.id, view];

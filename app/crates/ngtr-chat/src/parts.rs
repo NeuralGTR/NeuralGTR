@@ -61,10 +61,13 @@ pub struct Preset {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ModelName {
     pub title: String,
-    /// "device", "provider" (the user's own) or "hosted"; "missing" for a chosen model that can't be reached or is gone.
+    /// "device", "anywhere" (another of the user's computers), "provider" (the user's own) or "hosted"; "missing" for a chosen model that can't be reached or is gone.
     pub place: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider: Option<String>,
+    /// What the id of any model of that provider begins with, also of one that isn't listed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prefix: Option<String>,
     /// One line on what it is good at.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub blurb: Option<String>,
@@ -74,6 +77,9 @@ pub struct ModelName {
     pub ranks: IndexMap<String, f64>,
     pub fast: bool,
     pub facts: Vec<Fact>,
+    /// How open it is, a line for each tag.
+    #[serde(default)]
+    pub tags: String,
     /// How hard it can be told to think.
     #[serde(default)]
     pub efforts: Vec<String>,
@@ -413,6 +419,15 @@ pub struct User {
     pub name: String,
     #[serde(default)]
     pub picture: Option<Blend>,
+    /// Of an administrator of the service.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub admin: Option<Admin>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Admin {
+    /// Where the service's console is, when it has one.
+    pub console: Option<String>,
 }
 
 /// An account's picture: a colour all over, a light one on one side and a deep one opposite.

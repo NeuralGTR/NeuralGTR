@@ -21,6 +21,7 @@ use crate::desk::{Desk, Msg};
 use crate::donate::Donating;
 use crate::first::beside;
 use crate::foot::menu_over;
+use crate::local_offer::Offering;
 use crate::markdown::{Paper, Reading, SIZE};
 use crate::meter::meter;
 use crate::presets_settings::Choice;
@@ -1939,6 +1940,7 @@ impl Look<'_> {
             filter: self.c.filter.clone(),
             rank: self.c.rank,
             adds: false,
+            more: self.c.gets.on(self.s),
         }
     }
 
@@ -2042,7 +2044,9 @@ impl Desk {
                 best: Vec::new(),
                 ranks: Default::default(),
                 fast: false,
+                prefix: None,
                 facts: Vec::new(),
+                tags: String::new(),
                 efforts: Vec::new(),
             });
             Offer {
@@ -2070,6 +2074,7 @@ impl Desk {
             rank: self.chats.rank,
             // They are added in Settings, which the chats bring.
             adds: self.chats.state.is_some(),
+            more: self.chats.state.as_ref().and_then(|s| self.chats.gets.on(s)),
         };
         let name = w.say("chat.modelPicker.model", &[("label", (&words).into())]);
         let (theme, w, menu_name) = (*t, w.clone(), name.clone());
@@ -2122,6 +2127,8 @@ struct Models {
     rank: Option<&'static str>,
     /// More can be added from here: the picker of a message field has it, the one under a reply only lists them.
     adds: bool,
+    /// What can be started or downloaded here, where more can be added.
+    more: Option<Offering>,
 }
 
 /// The picker says these three the same in every language.
@@ -2147,10 +2154,32 @@ impl Models {
                 .child(small(words).weight(500.0).color(t.muted).grow().role(Role::Heading))
                 .child(faint(small(more).color(t.muted.with_alpha(0.7))))
         };
+        // Any model of a provider can be asked for by the name it has there, also one that isn't listed.
+        let mut providers: Vec<(&str, &str)> = Vec::new();
+        for n in self.all.iter().map(|m| &m.name).filter(|_| self.adds && presets) {
+            if let (Some(prefix), Some(label)) = (&n.prefix, &n.provider)
+                && !providers.iter().any(|p| p.0 == prefix)
+            {
+                providers.push((prefix, label));
+            }
+        }
+        let own = self.filter.trim();
+        let whole = !own.is_empty() && own.chars().count() <= 200 && !own.chars().any(|c| c.is_whitespace() || c.is_control());
+        let named: Vec<El<Msg>> = providers
+            .iter()
+            .filter(|_| whole)
+            .map(|(prefix, label)| (format!("{prefix}{own}"), label))
+            .filter(|(id, _)| !self.all.iter().any(|m| m.id == *id))
+            .map(|(id, label)| Self::named(t, w, own, id, label))
+            .collect();
         let field = (self.adds || self.all.len() > 12).then(|| {
             let field = input(&self.filter)
                 .key("filter-models")
-                .placeholder(w.t("chat.modelPicker.searchModels"))
+                .placeholder(w.t(if providers.is_empty() {
+                    "chat.modelPicker.searchModels"
+                } else {
+                    "chat.modelPicker.searchOrTypeAny"
+                }))
                 .label(w.t("chat.modelPicker.filterModelsOrType"))
                 .font_size(SMALL)
                 .min_h(36.0)
@@ -2205,15 +2234,19 @@ impl Models {
                 .children(uses.iter().map(|u| chip(Some(u.0), u.1.to_owned())))
         });
         let mut list = col().align(Align::Stretch).scroll().p(6.0).role(Role::ListBox).label(name.clone());
-        if shown.is_empty() {
-            list = list.child(say(w.t("chat.modelPicker.noModelMatches")).color(t.muted).px(12.0).py(12.0));
-        } else if let Some(focus) = self.rank {
+        let nothing = || say(w.t("chat.modelPicker.noModelMatches")).color(t.muted).px(12.0).py(12.0);
+        if !typed.is_empty() && shown.is_empty() && named.is_empty() {
+            list = list.child(nothing());
+        }
+        list = list.children(named);
+        if let Some(focus) = self.rank {
             let rank = |m: &Offer| m.name.ranks.get(focus).copied().unwrap_or_default();
             let mut ranked: Vec<&Offer> = shown.into_iter().filter(|m| rank(m) > 0.0).collect();
             ranked.sort_by(|a, b| rank(b).total_cmp(&rank(a)));
             let words = w.say("chat.modelPicker.bestFor2", &[("focus", focus.into())]);
             list = list
                 .child(head(words, w.t("chat.modelPicker.bestFirst")))
+                .maybe((ranked.is_empty() && typed.is_empty()).then(nothing))
                 .children(ranked.iter().map(line));
         } else {
             let fits = |p: &&(String, String, String)| typed.is_empty() || format!("{} {}", p.1, p.2).to_lowercase().contains(&typed);
@@ -2223,8 +2256,26 @@ impl Models {
                     .child(head(w.t("chat.modelPicker.presets"), w.t("chat.modelPicker.presetsHint")))
                     .children(of.map(|p| self.preset(t, w, p)));
             }
+            let here: Vec<_> = shown.iter().filter(|m| m.name.place == "device").map(line).collect();
+            let more = self.more.as_ref().filter(|_| self.adds);
+            if !here.is_empty() || more.is_some() {
+                list = list
+                    .child(head(w.t("chat.modelPicker.onThisComputer"), w.t("chat.modelPicker.privateOffline")))
+                    .children(here)
+                    .maybe(more.map(|m| m.view(t, w, &typed)));
+            }
+            // The user's other computers, each under its name.
+            let away: Vec<_> = shown.iter().filter(|m| m.name.place == "anywhere").collect();
+            let mut computers: Vec<&String> = away.iter().filter_map(|m| m.name.provider.as_ref()).collect();
+            computers.dedup();
+            for name in computers {
+                let hint = w.say("chat.modelPicker.anywhereHint", &[("name", name.into())]);
+                let on = away.iter().filter(|m| m.name.provider.as_ref() == Some(name));
+                list = list
+                    .child(head(w.t("chat.modelPicker.anywhere"), hint).tooltip(w.t("chat.modelPicker.anywhereTitle")))
+                    .children(on.map(|m| line(m)));
+            }
             for (place, words, more) in [
-                ("device", "chat.modelPicker.onThisComputer", "chat.modelPicker.privateOffline"),
                 ("provider", "chat.modelPicker.yourOwnModels", "chat.modelPicker.withYourKeys"),
                 ("hosted", "chat.modelPicker.hostedOpenModels", "chat.modelPicker.onOurServers"),
             ] {
@@ -2246,6 +2297,26 @@ impl Models {
             .maybe(chips)
             .child(list)
             .maybe(self.adds.then(|| Self::adding(t, w)))
+    }
+
+    /// A provider's model by the name typed for it.
+    fn named(t: &Theme, w: &Words, typed: &str, id: String, provider: &str) -> El<Msg> {
+        let words = w.say("chat.modelPicker.use", &[("typed", typed.into())]);
+        let with = format!("{} {provider}{}", w.t("chat.modelPicker.with"), w.t("chat.modelPicker.evenIfItIsn"));
+        col()
+            .key(format!("named-{id}"))
+            .fixed()
+            .align(Align::Stretch)
+            .px(10.0)
+            .py(8.0)
+            .radius(12.0)
+            .hover_fill(hover(t))
+            .target()
+            .role(Role::ListBoxOption)
+            .label(format!("{words} {with}"))
+            .on_press(run(ChatCommand::Model { id, custom: true }))
+            .child(say(words).weight(500.0).truncate())
+            .child(text(with).font_size(12.0).line_height(16.0 / 12.0).color(t.muted))
     }
 
     /// The buttons at its foot, wherever the list is scrolled to. Both lead to Settings, Models.
@@ -2364,6 +2435,7 @@ impl Models {
             .checked(on)
             .when(on, |r| r.fill(hover(t)))
             .hover_fill(hover(t))
+            .when(!n.tags.is_empty(), |r| r.tooltip(n.tags.clone()))
             .on_press(pick(m.id.clone()))
             .child(
                 col()

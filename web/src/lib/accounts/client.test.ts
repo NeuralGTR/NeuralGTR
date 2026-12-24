@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ago, deviceName, NUDGE_NEVER, nudgeAfterSend, nudgeLater, safeNext } from "./client";
+import { ago, consoleUrl, deviceName, NUDGE_NEVER, nudgeAfterSend, nudgeLater, safeNext } from "./client";
 
 describe("account client helpers", () => {
   it("only follows same-site next paths, else lands in the chat", () => {
@@ -33,6 +33,14 @@ describe("account client helpers", () => {
     expect(prompts("never", 100)).toEqual([5]);
     expect(nudgeAfterSend("100", 0).show).toBe(false);
     expect(nudgeAfterSend(null, 1).show).toBe(true);
+  });
+
+  it("finds the console on the service the desktop app is signed in to", () => {
+    expect(consoleUrl("/admin")).toBe("/admin");
+    expect(consoleUrl("/admin", "https://chat.example")).toBe("https://chat.example/admin");
+    expect(consoleUrl("https://admin.example/", "https://chat.example")).toBe("https://admin.example/");
+    expect(consoleUrl(null, "https://chat.example")).toBeNull();
+    expect(consoleUrl("https://", "https://chat.example")).toBeNull();
   });
 
   it("names devices and times", () => {

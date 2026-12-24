@@ -9,7 +9,7 @@ use crate::chats::{Act, Asked};
 use crate::chats_settings::{Section, Setting};
 use crate::chats_view::say;
 use crate::desk::{Desk, Msg, Out, Tag};
-use crate::local_models_view::{GREEN, runs, track};
+use crate::local_models_view::{GREEN, downloading as named, runs, track};
 use crate::models_settings::{Models, Part, go};
 use crate::models_settings_view::tile_of;
 use crate::style::{self, hover};
@@ -177,10 +177,7 @@ impl Running {
                 .child(what)
                 .child(style::off(stop, self.stopping.contains(&m.id), 0.5))
         });
-        let maker = match load {
-            Download::Preparing { maker, .. } | Download::Downloading { maker, .. } => maker.as_ref(),
-            _ => None,
-        };
+        let maker = named(load).1;
         let load = load.busy().then(|| {
             let words = downloading(w, load);
             let what = col()
@@ -228,9 +225,5 @@ impl Running {
 }
 
 fn downloading(w: &Words, load: &Download) -> String {
-    let label = match load {
-        Download::Preparing { label, .. } | Download::Downloading { label, .. } => label.as_str(),
-        _ => "",
-    };
-    w.say("localModels.running.downloading", &[("name", label.into())])
+    w.say("localModels.running.downloading", &[("name", named(load).0.into())])
 }

@@ -1124,6 +1124,9 @@ pub struct ProviderKind {
     pub tile: Tile,
 }
 
+/// The tiles of the makers we know, by the maker.
+pub type Tiles = IndexMap<String, Tile>;
+
 /// A provider's logo on its colour. No colours is a quiet tile, no mark a plain server.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Tile {

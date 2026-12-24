@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Account, Canvas, ChatEvent, Code, CodeSession, Computers, ConnectorOffer, Connectors, Download, Extra, Handoff, Import, Knowledge,
     Local, LocalApi, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette, Part, Project, Queued, Row, Schedules, Settings,
-    Shortcuts, SideQuestion, Tile, Voice, Welcome,
+    Shortcuts, SideQuestion, Tiles, Voice, Welcome,
 };
 use crate::{TextField, is_false};
 
@@ -77,7 +77,7 @@ pub struct ChatState {
     pub connector_directory: Arc<Vec<ConnectorOffer>>,
     /// The model makers' logos, by name.
     #[serde(default)]
-    pub maker_tiles: Arc<IndexMap<String, Tile>>,
+    pub maker_tiles: Arc<Tiles>,
     pub rows: Arc<Vec<Row>>,
     pub queue: Arc<Vec<Queued>>,
     pub canvas: Option<Arc<Canvas>>,

@@ -197,6 +197,8 @@ fn person(t: &Theme, w: &Words, user: &User, face: Option<&Image>) -> El<Msg> {
         None => row().fill(t.border),
     };
     let (theme, email, out) = (*t, user.email.clone(), w.t("account.accountMenu.signOut"));
+    let console = user.admin.as_ref().and_then(|a| a.console.clone());
+    let console = console.map(|url| (w.t("account.accountMenu.adminPanel"), url));
     row()
         .key("account")
         .fixed()
@@ -210,12 +212,21 @@ fn person(t: &Theme, w: &Words, user: &User, face: Option<&Image>) -> El<Msg> {
         .label(name.clone())
         .child(picture.fixed().size(24.0, 24.0).radius(12.0).clip())
         .child(say(name.clone()).truncate().grow())
+        .maybe(user.admin.as_ref().map(|_| {
+            let words = text(w.t("account.accountMenu.admin")).font_size(11.0).line_height(1.5);
+            words.color(t.muted).fixed()
+        }))
         .popup(Side::Above, move || {
             let t = &theme;
             menu(t, email.clone(), 255.0)
                 .px(0.0)
                 .py(4.0)
                 .child(tiny(t, email.clone()).truncate().px(12.0).pt(6.0).pb(8.0))
+                .maybe(
+                    console
+                        .clone()
+                        .map(|(words, url)| menu_line(t, Pic::Shield, words, Msg::Link(url)).key("admin-panel")),
+                )
                 .child(ui::divider(t))
                 .child(menu_line(t, Pic::SignOut, out.clone(), Msg::Chat(Act::Do(ChatCommand::AccountSignOut))).color(t.danger))
         })

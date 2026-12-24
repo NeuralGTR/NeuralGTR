@@ -3331,3 +3331,103 @@ fn a_rows_buttons_are_pressed_without_the_pointer_near() {
     s.click("button \"Edit project New kitchen\"").unwrap();
     assert!(s.look().contains("dialog"), "{}", s.look());
 }
+
+/// The menu of a message field, with a model of a provider of the user's own.
+fn with_provider() -> Value {
+    let mut all = chats_sample::talk();
+    let id = "ext:c0ffee12:deepseek-chat";
+    let model = json!({ "id": id, "provider": { "id": "c0ffee12", "kind": "custom", "label": "My lab" } });
+    all["models"].as_array_mut().unwrap().push(model);
+    all["modelNames"][id] = json!({ "title": "DeepSeek Chat", "place": "provider", "provider": "My lab", "prefix": "ext:c0ffee12:", "best": [], "ranks": {},
+        "fast": false, "facts": [], "tags": "No content filter: nothing here turns questions away" });
+    all
+}
+
+#[test]
+fn a_model_a_provider_doesnt_list_is_used_by_its_name() {
+    let mut chats = with_provider();
+    chats["models"].as_array_mut().unwrap().push(json!({ "id": "away" }));
+    chats["modelNames"]["away"] =
+        json!({ "title": "Gemma 4", "place": "anywhere", "provider": "Studio", "best": [], "ranks": {}, "fast": false, "facts": [] });
+    let (mut s, stage) = open(chats);
+    s.click("#model").unwrap();
+    let look = s.look();
+    assert!(look.contains("heading \"Local Anywhere\""), "{look}");
+    s.fill("#filter-models", "deepseek-chat").unwrap();
+    assert!(!s.look().contains("Use “"), "it is listed: {}", s.look());
+    s.fill("#filter-models", "two words").unwrap();
+    assert!(!s.look().contains("Use “"), "no model is called that");
+    s.fill("#filter-models", " brand-new:70b ").unwrap();
+    commands(&stage);
+    s.click("list-box-option \"Use “brand-new:70b” with My lab, even if it isn't listed\"")
+        .unwrap();
+    assert_eq!(
+        one(&stage),
+        json!({ "type": "model", "id": "ext:c0ffee12:brand-new:70b", "custom": true })
+    );
+    // Under a reply it only lists models.
+    s.click("#other-model").unwrap();
+    assert!(s.find("#local-offer").is_err());
+}
+
+#[test]
+fn the_model_menu_starts_and_gets_models_for_this_computer() {
+    let mut chats = chats_sample::talk();
+    let (mut s, stage) = open(chats.clone());
+    s.click("#model").unwrap();
+    s.click("#start-gpt-oss-20b-local").unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "local.start", "id": "gpt-oss-20b-local" }));
+    assert!(s.look().contains("Starting…"));
+    assert!(s.find("#start-kokoro-82m").is_err(), "it can't chat");
+    assert!(s.click("#start-support-writer").is_err(), "one at a time");
+    answer(&mut s, &stage, asked, Err("There isn't enough memory.".to_owned()));
+    assert!(s.look().contains("There isn't enough memory."));
+
+    // What Hugging Face has for the words typed, once typing pauses.
+    s.fill("#filter-models", "gemma").unwrap();
+    s.wait(0.5);
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(
+        command,
+        json!({ "type": "local.search", "query": "gemma", "engine": "llama", "job": "chat" })
+    );
+    let hit =
+        |repo: &str, gated: bool| json!({ "repo": repo, "downloads": 1200, "gated": gated, "params": 4e9, "size": 2.6e9, "fit": null });
+    let hits = json!([hit("ggml-org/gemma-4-4b-GGUF", false), hit("someone/gemma-secret", true)]);
+    answer(&mut s, &stage, asked, Ok(hits));
+    assert!(s.click("#get-someone/gemma-secret").is_err(), "its terms come first");
+    s.click("#get-ggml-org/gemma-4-4b-GGUF").unwrap();
+    let get = json!({ "type": "local.get", "repo": "ggml-org/gemma-4-4b-GGUF", "engine": "llama" });
+    assert_eq!(one(&stage), get);
+
+    // None here yet: what another app has comes before what is recommended.
+    chats["local"]["models"] = json!([]);
+    let (mut s, _) = open(chats.clone());
+    s.click("#model").unwrap();
+    assert!(s.find("#start-f1").is_ok());
+    assert!(!s.look().contains("Get Qwen3.8 14B"));
+    chats["local"]["found"] = json!([]);
+    let (mut s, stage) = open(chats);
+    s.click("#model").unwrap();
+    s.click("button \"Get Qwen3.8 14B\"").unwrap();
+    assert_eq!(one(&stage)["repo"], "ggml-org/Qwen3.8-14B-GGUF");
+}
+
+#[test]
+fn an_administrator_finds_the_console() {
+    let mut account = chats_sample::account("signed-in");
+    let (mut s, _) = open(with_account(account.clone()));
+    s.click("#account").unwrap();
+    assert!(s.find("#admin-panel").is_err());
+    account["user"]["admin"] = json!({ "console": "https://chat.example/admin" });
+    let (mut s, _) = open(with_account(account.clone()));
+    s.click("#account").unwrap();
+    s.click("#admin-panel").unwrap();
+    assert_eq!(s.opened(), ["https://chat.example/admin"]);
+    // A service without a console of its own.
+    account["user"]["admin"] = json!({ "console": null });
+    let (mut s, _) = open(with_account(account));
+    s.click("#account").unwrap();
+    assert!(s.find("#admin-panel").is_err());
+}

@@ -22,6 +22,7 @@ use crate::chats_account::{SignIn, Signing};
 use crate::chats_settings::{Setting, Setup, save, saving};
 use crate::desk::{Msg, Out, Tag};
 use crate::first::First;
+use crate::local_offer::{OfferAsk, Offered, Offers};
 use crate::projects::{self, Projects};
 use crate::schedules::{Plan, Planning};
 use crate::share::{self, Share, Sharing};
@@ -96,6 +97,8 @@ pub enum Act {
     /// Words the model menu is narrowed to, and the use it is ranked for.
     Filter(String),
     Rank(Option<&'static str>),
+    /// A model for this computer, from the model menu.
+    Offer(Offered),
     Setting(Setting),
     SignIn(SignIn),
     /// On a project's page or in its dialog, and in the dialog that shares.
@@ -126,6 +129,8 @@ pub enum Onto {
 /// Which question an answer is to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Asked {
+    /// For the model menu's models that can be got.
+    Offer(OfferAsk),
     State,
     Done,
     /// The message of this chat, kept until the host has it.
@@ -263,6 +268,7 @@ pub(crate) struct Chats {
     pub copied: Option<String>,
     pub find: Option<Find>,
     pub filter: String,
+    pub(crate) gets: Offers,
     pub rank: Option<&'static str>,
     pub blocks: Rc<HashMap<String, Parsed>>,
     pub small: Rc<HashMap<String, Option<Image>>>,
@@ -488,6 +494,10 @@ impl Chats {
         }
         let (asked, reply) = match asked {
             Asked::Project(ask) => return self.projects.replied(ask, reply, out),
+            Asked::Offer(ask) => {
+                self.gets.replied(&ask, reply);
+                return None;
+            }
             Asked::Share(at, ask) => {
                 self.share_answered(at, &ask, reply, out);
                 return None;
@@ -637,6 +647,7 @@ impl Chats {
                 (self.picking, self.sure) = (false, false);
                 self.find = None;
                 self.filter.clear();
+                self.gets.opened();
                 self.rank = None;
                 say(command);
             }
@@ -880,8 +891,12 @@ impl Chats {
                     self.setup.act(setting, state, out, cx);
                 }
             }
-            Act::Filter(words) => self.filter = words,
+            Act::Filter(words) => {
+                self.gets.typed(&words, cx);
+                self.filter = words;
+            }
             Act::Rank(on) => self.rank = on,
+            Act::Offer(what) => self.gets.act(what, out),
             Act::Copy(id, text) => {
                 cx.copy(text);
                 self.copied = Some(id);

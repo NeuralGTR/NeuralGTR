@@ -36,7 +36,7 @@ No row was checked by a person using the installed app with a real model.
 | Message field: files, pictures, folders, paste, drop, queue, skills, knowledge, private chat | Yes | T |
 | Context meter, cost, spending limit, the note after a change of model | Yes | T |
 | Model menu: search, where each runs, what it is good at, presets | Yes | T, P |
-| Model menu: an id that isn't listed, a local model on offer to download or start, how open a model is (its tags) | **No** | - |
+| Model menu: an id that isn't listed, a local model on offer to download or start, how open a model is (its tags) | Yes | T, P |
 | The button that shows which local models run, with **Stop** | Yes | T, P |
 | Charts, tables, choices, quizzes, flashcards, callouts, formulas | Yes | T, P |
 | Mermaid diagrams, HTML previews, running a canvas's page | Yes, not on Wayland | T; diagrams P |
@@ -55,7 +55,6 @@ No row was checked by a person using the installed app with a real model.
 | Continue in Code | Yes | T |
 | Welcome, one-click local setup, tips, announcement | Yes | T |
 | Donate | Yes | T, P |
-| Offer of an account to a guest | **No** | - |
 
 ## Code
 
@@ -101,7 +100,7 @@ No row was checked by a person using the installed app with a real model.
 | The built-in browser's settings | **No** | - |
 | Managed by your organization: what the policy fixes, and why it can't be read | Yes | T, H |
 | The usage statistics switch | **No:** this app isn't counted yet | - |
-| The Admin label and its link | **No** | - |
+| The Admin label and its link | Yes | T |
 
 ## The app itself
 

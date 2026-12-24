@@ -65,7 +65,7 @@ pub(crate) fn title(words: String) -> El<Msg> {
 }
 /// The facts under a model's name, which go on to the next line where there is no room.
 #[track_caller]
-fn facts(all: Vec<El<Msg>>) -> El<Msg> {
+pub(crate) fn facts(all: Vec<El<Msg>>) -> El<Msg> {
     lines(8.0, 4.0, all)
 }
 /// A row that wraps, with other room between its lines than along them.
@@ -96,18 +96,76 @@ fn paint(words: El<Msg>) -> El<Msg> {
     words.pulse(1.6, 0.0)
 }
 
+/// Bytes as gigabytes, for a message.
+pub(crate) fn gigabytes(w: &Words, bytes: f64) -> Arg {
+    Arg::Text(w.amount(gb(bytes)))
+}
+/// What the messages call this computer.
+pub(crate) fn on_device(l: Option<&Local>) -> &'static str {
+    match l {
+        Some(l) if l.hardware.platform == "darwin" => "mac",
+        _ => "other",
+    }
+}
+/// The name of what downloads, and whose it is.
+pub(crate) fn downloading(load: &Download) -> (&str, Option<&String>) {
+    match load {
+        Download::Preparing { label, maker, .. } | Download::Downloading { label, maker, .. } => (label, maker.as_ref()),
+        _ => ("", None),
+    }
+}
+
+/// `FitNote`, in its short form.
+pub(crate) fn fit_note(t: &Theme, w: &Words, device: &str, fit: &Fit) -> Vec<El<Msg>> {
+    let place = if fit.gpu && device != "mac" { "gpu" } else { device };
+    let values = [
+        ("need", need(fit).into()),
+        ("memory", memory(fit.memory).into()),
+        ("where", place.into()),
+    ];
+    let note = match fit.level {
+        FitLevel::Fits => badge(
+            w.t("localModels.fit.recommended"),
+            GREEN_INK,
+            GREEN.with_alpha(0.15),
+            Some(Pic::Check),
+        )
+        .tooltip(w.t("localModels.fit.recommendedTip")),
+        FitLevel::Tight => badge(w.t("localModels.fit.tightShort"), AMBER_INK, AMBER.with_alpha(0.15), None)
+            .tooltip(w.say("localModels.fit.tight", &values)),
+        FitLevel::TooBig => badge(w.t("localModels.fit.tooBigShort"), t.danger, t.danger.with_alpha(0.1), None)
+            .tooltip(w.say("localModels.fit.tooBig", &values)),
+    };
+    let disk = fit.disk_short.then(|| small(t, w.t("localModels.fit.disk")).color(t.danger));
+    [Some(note), disk].into_iter().flatten().collect()
+}
+
+/// `ModelFacts`
+pub(crate) fn takes(t: &Theme, w: &Words, s: &Suggestion) -> Vec<El<Msg>> {
+    let needs =
+        small(t, w.say("localModels.suggested.memory", &[("need", need(&s.fit).into())])).tooltip(w.t("localModels.suggested.memoryTip"));
+    let score = s.score.as_ref().map(|s| {
+        let values = [
+            ("code", s.code.passed.into()),
+            ("codeOf", s.code.of.into()),
+            ("chat", s.chat.passed.into()),
+            ("chatOf", s.chat.of.into()),
+        ];
+        small(t, w.say("localModels.suggested.score", &values))
+            .tooltip(w.say("localModels.suggested.scoreTip", &[("date", (&s.date).into())]))
+    });
+    [Some(needs), score].into_iter().flatten().collect()
+}
+
 impl Page<'_> {
     pub(crate) fn on(&self) -> &OnComputer {
         &self.setup().models.local
     }
     pub(crate) fn gb(&self, bytes: f64) -> Arg {
-        Arg::Text(self.w.amount(gb(bytes)))
+        gigabytes(self.w, bytes)
     }
     pub(crate) fn device(&self) -> &'static str {
-        match self.s.local.as_ref() {
-            Some(l) if l.hardware.platform == "darwin" => "mac",
-            _ => "other",
-        }
+        on_device(self.s.local.as_deref())
     }
     pub(crate) fn busy(&self) -> bool {
         self.on().busy.is_some()
@@ -183,47 +241,8 @@ impl Page<'_> {
         track(self.t, share, name, 6.0)
     }
 
-    /// `FitNote`, in its short form.
     pub(crate) fn fit(&self, fit: &Fit) -> Vec<El<Msg>> {
-        let t = self.t;
-        let place = if fit.gpu && self.device() != "mac" { "gpu" } else { self.device() };
-        let values = [
-            ("need", need(fit).into()),
-            ("memory", memory(fit.memory).into()),
-            ("where", place.into()),
-        ];
-        let note = match fit.level {
-            FitLevel::Fits => badge(
-                self.word("localModels.fit.recommended"),
-                GREEN_INK,
-                GREEN.with_alpha(0.15),
-                Some(Pic::Check),
-            )
-            .tooltip(self.word("localModels.fit.recommendedTip")),
-            FitLevel::Tight => badge(self.word("localModels.fit.tightShort"), AMBER_INK, AMBER.with_alpha(0.15), None)
-                .tooltip(self.w.say("localModels.fit.tight", &values)),
-            FitLevel::TooBig => badge(self.word("localModels.fit.tooBigShort"), t.danger, t.danger.with_alpha(0.1), None)
-                .tooltip(self.w.say("localModels.fit.tooBig", &values)),
-        };
-        let disk = fit.disk_short.then(|| small(t, self.word("localModels.fit.disk")).color(t.danger));
-        [Some(note), disk].into_iter().flatten().collect()
-    }
-
-    /// `ModelFacts`
-    fn takes(&self, s: &Suggestion) -> Vec<El<Msg>> {
-        let needs = small(self.t, self.w.say("localModels.suggested.memory", &[("need", need(&s.fit).into())]))
-            .tooltip(self.word("localModels.suggested.memoryTip"));
-        let score = s.score.as_ref().map(|s| {
-            let values = [
-                ("code", s.code.passed.into()),
-                ("codeOf", s.code.of.into()),
-                ("chat", s.chat.passed.into()),
-                ("chatOf", s.chat.of.into()),
-            ];
-            small(self.t, self.w.say("localModels.suggested.score", &values))
-                .tooltip(self.w.say("localModels.suggested.scoreTip", &[("date", (&s.date).into())]))
-        });
-        [Some(needs), score].into_iter().flatten().collect()
+        fit_note(self.t, self.w, self.device(), fit)
     }
 
     fn job(&self, job: &str) -> El<Msg> {
@@ -501,7 +520,7 @@ impl Page<'_> {
             .gap(2.0)
             .child(title(self.word(head)))
             .child(say(w.say(pick, &values)))
-            .child(facts(self.takes(model)))
+            .child(facts(takes(self.t, self.w, model)))
             .child(small(t, self.word(hint)));
         let working = matches!(setup.state, SetupState::Working { .. });
         let failed = matches!(setup.state, SetupState::Failed { .. });
@@ -1091,7 +1110,7 @@ impl Page<'_> {
         let cards = l.suggestions.iter().map(|s| {
             let size = w.say("localModels.suggested.download", &[("size", self.gb(s.size))]);
             let about = facts(
-                [vec![small(t, size)], self.takes(s), self.fit(&s.fit)]
+                [vec![small(t, size)], takes(self.t, self.w, s), self.fit(&s.fit)]
                     .into_iter()
                     .flatten()
                     .collect(),

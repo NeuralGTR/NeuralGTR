@@ -12,7 +12,7 @@ import { isAnywhereModel } from "@/lib/models/anywhere";
 import { customModelId, type ModelOptions } from "@/lib/models/model-options";
 import type { ModelPreset } from "@/lib/models/presets";
 import { bestFor, isFast, modelCard, modelTitle, rankedFor, rankedStrengths, type Strength } from "@/lib/models/model-strengths";
-import { isGtrFineTune, modelFacts, modelFamily, modelTags } from "@/lib/models/model-tags";
+import { isGtrFineTune, modelFacts, modelFamily, tagLines } from "@/lib/models/model-tags";
 
 import { LocalOffer } from "./local-model-offer";
 
@@ -137,8 +137,9 @@ export function ModelPicker({
     provider: p,
     models: shown.filter((m) => m.provider?.id === p.id),
   }));
-  // Every provider the list shows, for "use the typed id with …" (filtering doesn't hide them).
-  const providers = [...new Map(models.filter((m) => m.provider && !isAnywhereModel(m)).map((m) => [m.provider!.id, m.provider!])).values()];
+  // Every provider the list shows, for "use the typed id with …" (filtering doesn't hide them). A model on this computer
+  // is a connection of its own, so there is nothing to type for it.
+  const providers = [...new Map(models.filter((m) => m.provider && !isLocalModel(m) && !isAnywhereModel(m)).map((m) => [m.provider!.id, m.provider!])).values()];
   const typed = filter.trim();
   const custom = onCustom && typed ? providers.map((p) => ({ provider: p, id: customModelId(p.id, typed) })).filter((c) => c.id && !models.some((m) => m.id === c.id)) : [];
   const current = models.find((m) => m.id === value);
@@ -159,9 +160,8 @@ export function ModelPicker({
     const card = modelCard(m);
     const top = tops.get(m.id);
     // The tags it leaves out go to the tooltip.
-    const tags = modelTags(m);
     const facts = modelFacts(m, forChat);
-    const allTags = tags.map((t) => `${t.label}: ${t.note}`).join("\n");
+    const allTags = tagLines(m);
     return (
       <li key={m.id}>
         <button

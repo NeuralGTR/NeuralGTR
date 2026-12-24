@@ -28,6 +28,15 @@ export function safeNext(next: string | null | undefined): string {
   return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/app";
 }
 
+/**
+ * Where an admin finds the console, or null. In NeuralGTR Desktop it lives on the service the app is signed in to
+ * (`server`), since the app's own server has no /admin.
+ */
+export function consoleUrl(adminUrl: string | null | undefined, server?: string): string | null {
+  if (!adminUrl || !server) return adminUrl ?? null;
+  return URL.canParse(adminUrl, server) ? new URL(adminUrl, server).href : null;
+}
+
 export const NUDGE_KEY = "neuralgtr.signupNudge";
 
 /** What NUDGE_KEY holds after **No thanks**: the prompt never shows again in this browser. */

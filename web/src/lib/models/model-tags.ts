@@ -48,6 +48,12 @@ export function modelTags(m: ModelInfo): ModelTag[] {
   ];
 }
 
+/** Every tag with what it means, a line each: the picker's tooltip. */
+export const tagLines = (m: ModelInfo): string =>
+  modelTags(m)
+    .map((t) => `${t.label}: ${t.note}`)
+    .join("\n");
+
 /**
  * The picker's quiet line of facts: the plain tags that say something (the usual "No content filter" and "Not fine-tuned"
  * are left out), the context (chats fit into the chat window of our hosted models; Code uses the whole one) and the price.

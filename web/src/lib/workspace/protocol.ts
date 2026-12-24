@@ -151,7 +151,8 @@ export interface AccountView {
   /** The service's address, as the user sees it. */
   host: string;
   mode: AccountsMode | null;
-  user: (Pick<PublicUser, "id" | "email" | "name"> & { picture: AvatarBlend }) | null;
+  /** `admin`: an administrator of the service, and where its console is, when it has one. */
+  user: (Pick<PublicUser, "id" | "email" | "name"> & { picture: AvatarBlend; admin?: { console: string | null } }) | null;
   /** The email the app is signed in with while the service doesn't say who that is: nothing syncs until it answers. */
   unanswered: string | null;
   /** Why the last sign-in or check failed. */
@@ -207,10 +208,12 @@ export interface ThemeView {
 /** How a model is named and where it runs, as the picker shows it (docs/product/web.md#model-picker). */
 export interface ModelNameView {
   title: string;
-  /** "missing": the chosen one, which can't be reached or whose connection is gone. */
-  place: "device" | "provider" | "hosted" | "missing";
+  /** "anywhere": on another of the user's computers. "missing": the chosen one, which can't be reached or whose connection is gone. */
+  place: "device" | "anywhere" | "provider" | "hosted" | "missing";
   /** The provider's name, for one of the user's own. */
   provider?: string;
+  /** What the id of any model of that provider begins with: its own name for the model follows, also for one that isn't listed. */
+  prefix?: string;
   /** One line on what it is good at, for a model we know. */
   blurb?: string;
   /** What it ranks highest at of the models on offer, in words. */
@@ -220,6 +223,8 @@ export interface ModelNameView {
   fast: boolean;
   /** Its context, price and what else is worth saying, with what each means. */
   facts: { label: string; note: string }[];
+  /** How open it is (lib/models/model-tags.ts): what each tag says and means, a line each. */
+  tags: string;
   /** How hard it can be told to think. */
   efforts: readonly string[];
 }
