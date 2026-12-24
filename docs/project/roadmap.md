@@ -1156,7 +1156,9 @@ fix, until the last stage. In order:
 - [x] **The Inspector's overview, files and changes in the Code window** (2026-12-22): status, permissions, project, figures,
       checkpoints, the project's files, diffs, committing and undoing
       ([desktop-core.md](../product/desktop-core.md#the-inspector))
-- [ ] **The rest of the Code window:** the transcript's previews, Mermaid diagrams on Linux, the Inspector's Browser tab, plugins' own pages
+- [ ] **The rest of the Code window:** the Inspector's Browser tab, plugins' own pages, and the small differences listed under
+      each part ([desktop-core.md](../product/desktop-core.md#the-window)); file previews, and diagrams on Linux except on
+      Wayland, are done
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
   - [x] **What's behind chats, settings and the account** (2026-12-22): the web app's own code runs in a thread for the app's
         host, with typed messages for the window ([desktop-core.md](../product/desktop-core.md#chats-settings-and-accounts))
@@ -1168,7 +1170,8 @@ fix, until the last stage. In order:
   - [x] Signing in and the account at the foot of the sidebar (2026-12-22; [desktop-core.md](../product/desktop-core.md#signing-in))
   - [ ] The other screens, area by area ([the list](#every-screen-outside-code))
   - [ ] Python in chats, connected computers' models, and the chats an Electron install already has
-- [ ] **The built-in browser** in the native app, which needs a web view on each system
+- [ ] **The built-in browser** in the native app: the web view is there on each system except Wayland, but can't yet run a
+      script and give its answer, take a picture, or go through a proxy of ours, which the agent's tools and the rules need
 - [ ] **The system around it:**
   - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;
         [desktop-core.md](../product/desktop-core.md#packages))

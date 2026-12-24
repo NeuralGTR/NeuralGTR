@@ -8,12 +8,10 @@ use ngtr_protocol::{CommandRun, HostCommand, Mode, SessionSettings};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::desk::{Desk, Msg, Out, Tag};
+use crate::desk::{Desk, Msg, Out, Panel, Tag};
+use crate::skills::{Skilled, Whose};
 use crate::style::hover;
 use crate::words::Words;
-
-/// It opens a panel this window doesn't have yet.
-const NOT_YET: [&str; 1] = ["skills"];
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Command {
@@ -41,6 +39,7 @@ enum Action {
     },
     New,
     Compact,
+    Skills,
     ImportSkill,
     ExportSkill {
         name: String,
@@ -153,8 +152,7 @@ impl Desk {
     }
 
     pub(crate) fn have_commands(&mut self, project: String, value: Value) {
-        let all: Vec<Command> = serde_json::from_value(value).unwrap_or_default();
-        self.slash.all = all.into_iter().filter(|c| !NOT_YET.contains(&c.name.as_str())).collect();
+        self.slash.all = serde_json::from_value(value).unwrap_or_default();
         self.slash.project = project;
     }
 
@@ -261,17 +259,19 @@ impl Desk {
                 let cmd = HostCommand::Compact { id: id.clone(), ctx };
                 self.out(Out::Order(Tag::Compacted, cmd));
             }
-            Action::ImportSkill | Action::ExportSkill { .. } => {
+            Action::Skills | Action::ImportSkill => {
                 self.drafts.remove(id);
-                let project = self.session().map(|s| s.project_id.clone());
-                let (channel, arg) = match action {
-                    Action::ExportSkill { name } => ("code:skill-export", json!({ "project": project, "name": name })),
-                    _ => (
-                        "code:skill-import",
-                        json!({ "project": project, "scope": "project", "kind": "zip" }),
-                    ),
-                };
-                self.out(Out::Call(Tag::Done, channel, Some(arg)));
+                (self.panel, self.tab) = (true, Panel::Skills);
+                self.panel_changed();
+                if matches!(action, Action::ImportSkill) {
+                    self.skill(Skilled::Scope(Whose::Project), cx);
+                    self.skill(Skilled::Import("zip"), cx);
+                }
+            }
+            Action::ExportSkill { name } => {
+                self.drafts.remove(id);
+                let arg = json!({ "project": self.session().map(|s| s.project_id.clone()), "name": name });
+                self.out(Out::Call(Tag::Done, "code:skill-export", Some(arg)));
             }
             Action::NotYet | Action::Side { .. } => {
                 let missing = [("agent", (&typed).into())];

@@ -395,6 +395,19 @@ fn a_message_can_wait_for_the_end_of_the_turn() {
 }
 
 #[test]
+fn the_skills_commands_open_the_skills_tab() {
+    for (typed, kind) in [("/skills", "skills"), ("/import-skill", "import-skill")] {
+        let (mut s, stage) = command(typed, Ok(json!({ "kind": kind })));
+        assert_eq!(message(&mut s), "", "{typed}");
+        assert!(s.find("#import-zip").is_ok(), "{typed}: {}", s.look());
+        let picks = stage.take().iter().any(|o| {
+            matches!(o, Out::Call(_, "code:skill-import", Some(arg)) if arg["project"] == "p1" && arg["scope"] == "project" && arg["kind"] == "zip")
+        });
+        assert_eq!(picks, kind == "import-skill", "{typed}");
+    }
+}
+
+#[test]
 fn the_field_says_where_a_task_goes_and_how_hard_the_model_thinks() {
     let (mut s, stage) = sample();
     s.click("list-item \"Fix the cart total\"").unwrap();

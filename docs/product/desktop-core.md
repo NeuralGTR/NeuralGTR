@@ -315,8 +315,7 @@ the first project's latest session. Which tabs are open, what a search finds and
 code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). Deleting a session and removing a project are asked about first.
 
 Different from the web app: **Ctrl+Tab** doesn't
-change tabs on macOS yet, the middle mouse button doesn't close one, and a project's menu has no **Import a
-session**. **Open on another computer** and **Donate** come with their screens. **Settings** and the account are at the foot of the
+change tabs on macOS yet, and the middle mouse button doesn't close one. **Open on another computer** and **Donate** come with their screens. **Settings** and the account are at the foot of the
 sidebar and open over Code, as in the web app, once the host has the chats. A worktree is named in the header, and opens the same menu as in the web app (`worktree.rs`): how far its branch is, merging it back and
 removing it, which is asked about, and again when changes in it would be lost. A session whose worktree is gone is shown with its
 project, and never runs there. Running local models aren't shown there yet.
@@ -419,8 +418,7 @@ next step and **Alt+Enter** (or the clock) keeps it until the turn ends, and **S
 Typing `/` opens the menu of slash commands ([code.md](code.md#skills-and-slash-commands)) over the field, with the keys of the web
 app's. The host lists them and works out what a typed one does (`app:commands` and `app:command`, `desktop/src/app-host/slash.ts`) with
 the web app's own code, so built-in skills, your own and the project's are the same in both. The words stay in the field until it has
-answered; if the command can't run, the reason is above them. `/skills` opens a panel this window doesn't have yet, so it
-isn't offered.
+answered; if the command can't run, the reason is above them.
 
 `@` opens the menu of the project's references, folders and files, at the word the caret is in ([mentions](code.md#mentions)). The
 window ranks them itself (`ngtr_text::paths`, checked against what the web app's code answers in `app/fixtures/paths.json`), and
@@ -643,7 +641,7 @@ changed since the session's first checkpoint, or what isn't committed when there
 session goes on.
 
 A click on a file's name, in the list or after a turn, shows the [file](code.md#file-previews) in **Files** (`preview.rs`): text with
-its colours, Markdown, pictures, a PDF's first 20 pages, and the text, tables and pictures of Word, Excel and PowerPoint files
+its colours, Markdown, pictures, a PDF's pages (the first 500), and the text, tables and pictures of Word, Excel and PowerPoint files
 (`office.rs`, read by the web app's own reader in the host, `desktop/src/app-host/office.ts`), read again as the session changes it. The host reads it through the same
 `code:preview-file` as the web app's window (`app:preview`, `desktop/src/app-host/preview.ts`). Pictures and pages are drawn away from
 the window's thread, and a damaged file says that it can't be read. An AVIF picture is read by the page that draws [diagrams](#diagrams), so where
@@ -829,8 +827,7 @@ the pictures, draws the glow, the cursor and the Pause/Stop bar, and hears Esc.
   bar is in no window list, so it carries a mark that the input side looks for. On Wayland, where no window can be told from
   another, every action is asked about.
 - **On macOS nothing asks for a permission by itself:** without Screen Recording no picture is tried. The system's own prompt
-  comes only from **Open Settings** in the setup. The setup dialog isn't in the native window yet, so there a missing permission
-  is only said in the chat.
+  comes only from **Open Settings** in the setup.
 - **A picture passes through a file** on macOS (in a folder only the user can read) and with the portal; it is deleted right after.
 - **The bar's words** are in English, as in the Electron app. The glow doesn't pulse.
 - **Tested** without a screen: the drawing, the refusals and the conversation between the programs. The windows, the pictures and Esc
