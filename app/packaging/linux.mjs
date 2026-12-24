@@ -1,7 +1,7 @@
 // The Linux packages for this computer's processor: `node app/packaging/linux.mjs` makes the .deb, .rpm, AppImage and
 // .tar.gz. Then `linux.mjs flatpak`, `linux.mjs snap` and `linux.mjs aur` make those from the same files. Needs Debian
 // or Ubuntu with rpmbuild, mksquashfs, patchelf, libatomic1 and libgomp1; those three flatpak-builder, snapcraft and makepkg. The .rpm is signed with the key named by
-// NEURALGTR_LINUX_REPO_KEY when that is set.
+// NEURALGTR_LINUX_REPO_KEY when that is set. Building needs libwebkit2gtk-4.1-dev and libasound2-dev.
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
@@ -13,6 +13,7 @@ const [glibc, libstdcxx] = arch === "arm64" ? ["2.39", "14"] : ["2.35", "12"];
 /** The installed files, as they are below /. */
 const root = path.join(out, "linux", "root");
 const files = path.join(here, "linux");
+const PLAIN = `${PROGRAM}-plain`;
 const lib = path.join(root, "usr", "lib", PROGRAM);
 const place = (from, ...to) => {
   const at = path.join(...to);
@@ -39,16 +40,32 @@ async function makeRoot() {
   rmSync(path.join(out, "linux"), { recursive: true, force: true });
   await resources(arch, path.join(lib, "resources"));
   ownLibraries(path.join(lib, "resources"));
-  copyFileSync(program(arch), path.join(lib, PROGRAM));
-  chmodSync(path.join(lib, PROGRAM), 0o755);
+  // The same file is built twice, so each is taken before the other.
+  for (const [name, plain] of [[PROGRAM, false], [PLAIN, true]]) {
+    copyFileSync(program(arch, { plain }), path.join(lib, name));
+    chmodSync(path.join(lib, name), 0o755);
+  }
+  copyFileSync(path.join(files, "start.sh"), path.join(lib, "start"));
+  chmodSync(path.join(lib, "start"), 0o755);
   const share = path.join(root, "usr", "share");
   mkdirSync(path.join(root, "usr", "bin"), { recursive: true });
-  symlinkSync(`../lib/${PROGRAM}/${PROGRAM}`, path.join(root, "usr", "bin", PROGRAM));
+  symlinkSync(`../lib/${PROGRAM}/start`, path.join(root, "usr", "bin", PROGRAM));
   place(path.join(files, `${PROGRAM}.desktop`), share, "applications", `${ID}.desktop`);
   place(path.join(files, `${ID}.metainfo.xml`), share, "metainfo", `${ID}.metainfo.xml`);
   place(path.join(desktop, "assets", "icon-512.png"), share, "icons", "hicolor", "512x512", "apps", `${ID}.png`);
   // Everyone may read what root installs, whatever this computer's settings are.
   run("chmod", ["-R", "u+rwX,go+rX,go-w", root]);
+}
+
+/**
+ * For packages that ask the system for WebKitGTK and ALSA: only the whole program. The others can't, so they carry one
+ * without web pages and sound too, and `start` picks the one that runs.
+ */
+function onlyWhole(usr) {
+  for (const f of [PLAIN, "start"]) rmSync(path.join(usr, "lib", PROGRAM, f));
+  const link = path.join(usr, "bin", PROGRAM);
+  rmSync(link);
+  symlinkSync(`../lib/${PROGRAM}/${PROGRAM}`, link);
 }
 
 function tar() {
@@ -58,7 +75,8 @@ function tar() {
 function deb() {
   const dir = path.join(out, "linux", "deb");
   cpSync(root, dir, { recursive: true, verbatimSymlinks: true });
-  const size = Number(String(run("du", ["-sk", root], { stdio: "pipe" })).split("\t")[0]);
+  onlyWhole(path.join(dir, "usr"));
+  const size = Number(String(run("du", ["-sk", dir], { stdio: "pipe" })).split("\t")[0]);
   mkdirSync(path.join(dir, "DEBIAN"));
   writeFileSync(
     path.join(dir, "DEBIAN", "control"),
@@ -70,7 +88,7 @@ Installed-Size: ${size}
 Section: utils
 Priority: optional
 Homepage: https://github.com/NeuralGTR/NeuralGTR
-Depends: libc6 (>= ${glibc}), libgcc-s1, libstdc++6 (>= ${libstdcxx}), libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libvulkan1 | libgl1
+Depends: libc6 (>= ${glibc}), libgcc-s1, libstdc++6 (>= ${libstdcxx}), libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0, libasound2t64 | libasound2, libvulkan1 | libgl1
 Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal
 Description: ${NAME}
  ${ABOUT}
@@ -84,6 +102,9 @@ Description: ${NAME}
 function rpm() {
   const dir = path.join(out, "linux", "rpm");
   mkdirSync(dir, { recursive: true });
+  const files = path.join(dir, "root");
+  cpSync(root, files, { recursive: true, verbatimSymlinks: true });
+  onlyWhole(path.join(files, "usr"));
   const spec = path.join(dir, "app.spec");
   const machine = arch === "arm64" ? "aarch64" : "x86_64";
   writeFileSync(
@@ -97,6 +118,8 @@ URL: https://github.com/NeuralGTR/NeuralGTR
 # Named here: the programs it carries would otherwise ask for, and offer, things of their own.
 AutoReqProv: no
 Requires: glibc >= ${glibc}, libgcc, libstdc++ >= ${libstdcxx}, libX11, libX11-xcb, libXcursor, libXi, libxkbcommon, libxkbcommon-x11, libwayland-client
+# By the libraries' own names: each distribution calls the packages something else.
+Requires: libwebkit2gtk-4.1.so.0()(64bit), libgtk-3.so.0()(64bit), libasound.so.2()(64bit)
 Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal
 %global __os_install_post %{nil}
 %global debug_package %{nil}
@@ -106,7 +129,7 @@ Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal
 ${ABOUT}
 
 %install
-cp -a ${root}/. %{buildroot}/
+cp -a ${files}/. %{buildroot}/
 
 %files
 %defattr(-,root,root)
@@ -127,7 +150,7 @@ cp -a ${root}/. %{buildroot}/
 async function appImage() {
   const dir = path.join(out, "linux", "AppDir");
   cpSync(root, dir, { recursive: true, verbatimSymlinks: true });
-  symlinkSync(`usr/lib/${PROGRAM}/${PROGRAM}`, path.join(dir, "AppRun"));
+  symlinkSync(`usr/lib/${PROGRAM}/start`, path.join(dir, "AppRun"));
   copyFileSync(path.join(files, `${PROGRAM}.desktop`), path.join(dir, `${ID}.desktop`));
   copyFileSync(path.join(desktop, "assets", "icon-512.png"), path.join(dir, `${ID}.png`));
   symlinkSync(`${ID}.png`, path.join(dir, ".DirIcon"));
@@ -153,6 +176,7 @@ function flatpak() {
   rmSync(from, { recursive: true, force: true });
   mkdirSync(from, { recursive: true });
   cpSync(lib, path.join(from, PROGRAM), { recursive: true, verbatimSymlinks: true });
+  for (const f of [PLAIN, "start"]) rmSync(path.join(from, PROGRAM, f));
   copyFileSync(path.join(files, `${PROGRAM}.desktop`), path.join(from, `${ID}.desktop`));
   copyFileSync(path.join(files, `${ID}.metainfo.xml`), path.join(from, `${ID}.metainfo.xml`));
   copyFileSync(path.join(desktop, "assets", "icon-512.png"), path.join(from, "icon-512.png"));

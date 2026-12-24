@@ -39,7 +39,7 @@ What each part does is in [docs/product/desktop-core.md](../docs/product/desktop
 ```
 Cargo.toml            the workspace: versions of every dependency, lints
 fixtures/             recorded host conversations, views, transcripts, activities, calls in words, turns' files, folders, sessions' figures and subagents, lists, diffs, code colors, tables, session tabs and search, named pictures, comments on code and the terminal's rules (JSON, one row a line)
-packaging/            stage.mjs (what every package has), mac.mjs, windows.mjs + windows.iss, linux.mjs + linux/, pins.json (Node and the tools, by SHA-256),
+packaging/            stage.mjs (what every package has), mac.mjs, windows.mjs + windows.iss, linux.mjs + linux/ (start.sh picks the program where the system may lack WebKitGTK), pins.json (Node and the tools, by SHA-256),
                       release.mjs (the signed feed), try.mjs (starts or updates a package); build/ is output, gitignored
 crates/
   ngtr-protocol/      agent-protocol/v1 as types: item.rs, session.rs, view.rs (HostView, apply), wire.rs, command.rs, native.rs (what the app's own host asks, and the answers), terminal.rs (a project's terminal)

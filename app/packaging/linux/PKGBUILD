@@ -7,7 +7,7 @@ pkgdesc="A free AI workspace for local models, with a coding agent (the native a
 arch=('x86_64' 'aarch64')
 url="https://github.com/NeuralGTR/NeuralGTR"
 license=('AGPL-3.0-only')
-depends=('gcc-libs' 'glibc' 'libx11' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'wayland' 'vulkan-icd-loader')
+depends=('gcc-libs' 'glibc' 'libx11' 'libxcursor' 'libxi' 'libxkbcommon' 'libxkbcommon-x11' 'wayland' 'vulkan-icd-loader' 'webkit2gtk-4.1' 'gtk3' 'alsa-lib')
 optdepends=('bubblewrap: the command sandbox'
             'git: version control'
             'xdg-desktop-portal: file windows')
@@ -19,4 +19,7 @@ sha256sums=('SKIP')
 
 package() {
   cp -a "$srcdir/neuralgtr-native-${pkgver}/usr" "$pkgdir/usr"
+  # What is for computers without the libraries above.
+  rm "$pkgdir/usr/lib/neuralgtr-native/neuralgtr-native-plain" "$pkgdir/usr/lib/neuralgtr-native/start"
+  ln -sf ../lib/neuralgtr-native/neuralgtr-native "$pkgdir/usr/bin/neuralgtr-native"
 }

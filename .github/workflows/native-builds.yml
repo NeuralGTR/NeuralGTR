@@ -97,10 +97,10 @@ jobs:
           rustup target add ${{ matrix.script == 'mac' && 'x86_64-apple-darwin aarch64-apple-darwin' || (matrix.arches == 'x64' && 'x86_64-pc-windows-msvc' || 'aarch64-pc-windows-msvc') }}
       - name: Linux tools
         if: matrix.script == 'linux'
-        # The last three are for its window: a screen, and a graphics card in software.
+        # The two -dev ones for web pages and sound; the last three for its window: a screen, and a graphics card in software.
         run: |
           rustup target add "$(uname -m)-unknown-linux-gnu"
-          sudo apt-get update && sudo apt-get install -y rpm squashfs-tools patchelf libatomic1 libgomp1 xvfb mesa-vulkan-drivers libxkbcommon-x11-0
+          sudo apt-get update && sudo apt-get install -y rpm squashfs-tools patchelf libatomic1 libgomp1 libwebkit2gtk-4.1-dev libasound2-dev xvfb mesa-vulkan-drivers libxkbcommon-x11-0
       - name: Build the packages
         run: node app/packaging/${{ matrix.script }}.mjs ${{ matrix.arches }}
 
@@ -121,8 +121,15 @@ jobs:
         shell: pwsh
         run: |
           $setup = Get-Item app/packaging/build/packages/*.exe
+          # As on a computer without WebView2, which the installer then gets from Microsoft.
+          $known = "HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          reg export $known "$env:RUNNER_TEMP\webview2.reg" /y
+          if ($LASTEXITCODE -eq 0) { reg delete $known /f }
           $p = Start-Process $setup -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART, "/LOG=$env:RUNNER_TEMP\setup.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\setup.log"; throw "the installer ended with $($p.ExitCode)" }
+          Get-Content "$env:RUNNER_TEMP\setup.log" | Select-String WebView2
+          if (-not (Select-String -Quiet -SimpleMatch "WebView2 comes from Microsoft." "$env:RUNNER_TEMP\setup.log")) { throw "it didn't get WebView2" }
+          if (Test-Path "$env:RUNNER_TEMP\webview2.reg") { reg import "$env:RUNNER_TEMP\webview2.reg" }
           node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR Native\NeuralGTR Native.exe"
           if ($LASTEXITCODE -ne 0) { throw "it didn't start" }
       - name: Install and start the .deb, and start the AppImage
@@ -190,6 +197,10 @@ jobs:
         run: |
           node app/packaging/linux.mjs snap
           sudo snap install --dangerous --classic app/packaging/build/packages/*.snap
+          # Without WebKitGTK it starts all the same, and with it it shows pages.
+          sudo apt-get remove -y libwebkit2gtk-4.1-0 || true
+          NGTR_TRY_PAGES=no xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+          sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64
           xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
       - uses: actions/upload-artifact@v7
         with:

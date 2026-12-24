@@ -427,6 +427,9 @@
     "signInProviders": "Sign in to use your account's providers in this app.",
     "noService": "This app has no NeuralGTR service set. Sign in to one to use NeuralGTR's hosted models."
   },
+  "permissions": {
+    "microphone": "NeuralGTR listens when you talk to it: voice input and voice mode."
+  },
   "host": {
     "chatsRestarted": "The chats started again before this was answered. Look whether it was done.",
     "chatsFailed": "Chats and settings couldn't start. Restart NeuralGTR; its log says what happened.",

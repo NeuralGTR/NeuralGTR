@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use everglass::prelude::*;
-use everglass::{FontUse, Place, Point, Size, TextMenu};
+use everglass::{FontUse, Place, Point, Size, TextMenu, Web, WebEvent};
 use ngtr_chat::ChatCommand;
 use ngtr_protocol::Ask;
 use ngtr_session::TabsEvent;
@@ -20,6 +20,8 @@ use crate::desk::{Desk, Msg, Out, Tag};
 /// The windows there can be.
 const MOST: usize = 10;
 const TABS: usize = 30;
+/// What a page says to show that it runs.
+const HERE: &str = "here";
 
 /// What the user does with windows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -30,12 +32,16 @@ pub enum Go {
     To(Arc<str>, Arc<str>),
 }
 
+/// Told whether a page came, or why not.
+pub type Report = Arc<dyn Fn(Result<(), String>) + Send + Sync>;
+
 /// Something that happened, in the window with this key; the main one's is empty.
 #[derive(Clone)]
 pub enum Happened {
     In(Arc<str>, Msg),
     Closed(Arc<str>),
     Placed(Arc<str>, Place),
+    Tried(WebEvent),
 }
 
 /// Another window, as the menu of a tab names it.
@@ -156,6 +162,8 @@ pub struct Windows {
     link: Option<Rc<dyn Fn(Out)>>,
     saved: Saved,
     save: Box<dyn Fn(&Saved)>,
+    /// Waits for a page to say that it is there.
+    trial: Option<Report>,
 }
 
 type Going<'a> = &'a mut Cx<Happened>;
@@ -172,6 +180,7 @@ impl Windows {
             link: None,
             saved: Saved::default(),
             save,
+            trial: None,
         };
         let mut kept = saved.windows.iter();
         all.all.push(One::new("".into(), main, kept.next().unwrap_or(&Kept::default())));
@@ -287,6 +296,7 @@ impl Windows {
                 self.tell(&to, msg, cx);
             }
             Msg::Come => self.come(&self.seen(), cx),
+            Msg::TryPage(report) => self.trial = Some(report),
             Msg::Back if cx.window().is_none_or(str::is_empty) => {
                 self.away = false;
                 self.front = "".into();
@@ -507,6 +517,16 @@ impl App for Windows {
         match msg {
             Happened::In(key, msg) => self.happened(&key, msg, cx),
             Happened::Closed(key) => self.close(&key, cx),
+            Happened::Tried(event) => {
+                let came = match event {
+                    WebEvent::Message { text, .. } if text == HERE => Ok(()),
+                    WebEvent::Failed(why) => Err(why),
+                    _ => return,
+                };
+                if let Some(report) = self.trial.take() {
+                    report(came);
+                }
+            }
             Happened::Placed(key, place) => {
                 if let Some(i) = self.at(&key) {
                     self.all[i].is = Some(place);
@@ -519,7 +539,12 @@ impl App for Windows {
     fn view(&self, env: &Env) -> El<Happened> {
         let Some(i) = self.at(&env.window) else { return row() };
         let of = self.all[i].key.clone();
-        self.all[i].desk.view(env).map(move |m| Happened::In(of.clone(), m))
+        let trial = self.trial.as_ref().filter(|_| i == 0).map(|_| {
+            let page = format!("<script>window.ipc.postMessage('{HERE}')</script>");
+            let page = web(Web::html(page).messages()).key("trial").on_web(Happened::Tried).size(1.0, 1.0);
+            row().layer().absolute(None, Some(0.0), Some(0.0), None).child(page)
+        });
+        self.all[i].desk.view(env).map(move |m| Happened::In(of.clone(), m)).maybe(trial)
     }
 
     fn first_window(&self) -> Window {

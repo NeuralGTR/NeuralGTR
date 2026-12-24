@@ -9,7 +9,7 @@ license = "AGPL-3.0-only"
 publish = false
 
 [workspace.dependencies]
-ngtr-app = { path = "crates/ngtr-app" }
+ngtr-app = { path = "crates/ngtr-app", default-features = false }
 ngtr-chat = { path = "crates/ngtr-chat" }
 ngtr-client = { path = "crates/ngtr-client" }
 ngtr-keychain = { path = "crates/ngtr-keychain" }

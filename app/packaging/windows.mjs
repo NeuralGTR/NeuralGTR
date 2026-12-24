@@ -73,7 +73,7 @@ for (const arch of arches(["x64", "arm64"])) {
   const dir = path.join(out, `windows-${arch}`);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  const built = program(arch, [programResources(dir)]);
+  const built = program(arch, { link: [programResources(dir)] });
   const folder = path.join(dir, "app");
   await resources(arch, path.join(folder, version));
   const exe = path.join(folder, `${NAME}.exe`);

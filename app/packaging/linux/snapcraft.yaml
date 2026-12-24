@@ -20,7 +20,7 @@ platforms:
 
 apps:
   neuralgtr-native:
-    command: usr/lib/neuralgtr-native/neuralgtr-native
+    command: usr/lib/neuralgtr-native/start
     desktop: usr/share/applications/com.neuralgtr.native.desktop
 
 parts:

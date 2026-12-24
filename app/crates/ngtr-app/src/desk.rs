@@ -38,7 +38,7 @@ use crate::slash::{Move, Slash};
 use crate::talk::Talk;
 use crate::terminal::{Act, Does, Terminals};
 use crate::visuals::Visual;
-use crate::windows::{Go, Other};
+use crate::windows::{Go, Other, Report};
 use crate::words::Words;
 use crate::worktree::{Branch, Trees};
 
@@ -294,6 +294,8 @@ pub enum Msg {
     CloseWindow,
     /// For what holds all windows.
     Windows(Go),
+    /// Loads a page that nobody sees, to find out whether this computer shows any.
+    TryPage(Report),
     /// The app was opened by an address.
     Address(Address),
     /// A button of the dialog in front; none closes it.
@@ -1280,7 +1282,7 @@ impl App for Desk {
                 Some(stays) => self.update(stays, cx),
                 None => cx.quit(),
             },
-            Msg::Windows(_) => {}
+            Msg::Windows(_) | Msg::TryPage(_) => {}
             Msg::Troubleshoot(what) => self.out(Out::Call(Tag::Done, "app:troubleshoot", Some(json!({ "do": what })))),
             Msg::Chat(act) => {
                 let title = self.words.t("composer.attach.label");

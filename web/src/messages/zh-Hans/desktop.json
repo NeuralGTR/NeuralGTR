@@ -427,6 +427,9 @@
     "signInProviders": "请登录以在此应用中使用你账户的提供商。",
     "noService": "此应用未设置 NeuralGTR 服务。请登录一个服务以使用 NeuralGTR 托管的模型。"
   },
+  "permissions": {
+    "microphone": "你对 NeuralGTR 说话时，它会使用麦克风（语音输入和语音模式）。"
+  },
   "host": {
     "chatsRestarted": "聊天在回应之前重新启动了。请查看操作是否已完成。",
     "chatsFailed": "聊天和设置无法启动。请重启 NeuralGTR；日志中记录了原因。",

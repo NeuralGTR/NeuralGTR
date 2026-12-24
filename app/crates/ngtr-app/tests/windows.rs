@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex};
 
 use everglass::agent::Session;
-use everglass::{Place, Point, Size};
+use everglass::{Place, Point, Size, WebEvent};
 use ngtr_app::address::Address;
 use ngtr_app::sample::Stage;
 use ngtr_app::windows::{Saved, Windows};
@@ -199,4 +199,17 @@ fn a_file_made_by_someone_else_opens_nothing_strange() {
         saved.words()
     );
     assert_eq!(Saved::read("[1"), Saved::default());
+}
+
+#[test]
+fn a_page_is_tried_once_and_goes_again() {
+    let (mut s, stage, _) = open(Saved::default());
+    let came = Arc::new(Mutex::new(Vec::new()));
+    let to = came.clone();
+    stage.say(Msg::TryPage(Arc::new(move |r| to.lock().unwrap().push(r))));
+    s.settle();
+    s.page("#trial", WebEvent::Failed("no web view".to_owned())).unwrap();
+    s.settle();
+    assert_eq!(*came.lock().unwrap(), [Err("no web view".to_owned())]);
+    assert!(!has(&mut s, "#trial"));
 }

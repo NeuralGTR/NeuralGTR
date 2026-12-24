@@ -107,8 +107,8 @@ export async function resources(arch, to) {
   }
 }
 
-/** Builds the program, by its full path. `link`: more for the linker. */
-export function program(arch, link = []) {
+/** Builds the program, by its full path. `link`: more for the linker. `plain`: without web pages and sound. */
+export function program(arch, { link = [], plain = false } = {}) {
   // With it a program could press an approval's buttons (docs/product/desktop-core.md#the-window).
   const tree = execFileSync("cargo", ["tree", "--locked", "-p", "ngtr-native", "-e", "normal"], { cwd: app, encoding: "utf8" });
   if (tree.includes("everglass-agent")) throw new Error("Everglass's agent part is in the app. It must not be shipped.");
@@ -117,7 +117,7 @@ export function program(arch, link = []) {
   const env = { ...process.env, NGTR_APP_VERSION: version };
   for (const name of ["NGTR_UPDATE_FEED", "NGTR_UPDATE_KEYS"]) if (!env[name]) delete env[name];
   const flags = link.flatMap((a) => ["-C", `link-arg=${a}`]);
-  run("cargo", ["rustc", "--release", "--locked", "--target", TARGETS[arch], "-p", "ngtr-native", "--bin", "neuralgtr-native", "--", ...flags], { cwd: app, env });
+  run("cargo", ["rustc", "--release", "--locked", "--target", TARGETS[arch], "-p", "ngtr-native", "--bin", "neuralgtr-native", ...(plain ? ["--no-default-features"] : []), "--", ...flags], { cwd: app, env });
   const target = process.env.CARGO_TARGET_DIR ? path.resolve(app, process.env.CARGO_TARGET_DIR) : path.join(app, "target");
   console.log(`updates: ${env.NGTR_UPDATE_FEED ?? "off"}`);
   return path.join(target, TARGETS[arch], "release", exe(PROGRAM));

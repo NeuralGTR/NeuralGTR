@@ -9,6 +9,13 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = ["pages", "sound"]
+# Web pages in the system's web view, and the microphone and loudspeaker. On Linux the program then doesn't start without
+# WebKitGTK and ALSA, so packages that can't ask for them bring one without these too (docs/product/desktop-core.md#web-pages-and-sound).
+pages = ["everglass/web"]
+sound = ["everglass/sound"]
+
 [dependencies]
 # Without its `agent` part: what ships must not let a program press an approval's buttons (docs/product/desktop-core.md#what-the-host-asks).
 everglass = { workspace = true, features = ["window"] }
@@ -24,10 +31,6 @@ serde.workspace = true
 serde_json.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 uuid.workspace = true
-
-# The page that draws diagrams. Not on Linux yet: there it would need WebKitGTK on every computer to start at all.
-[target.'cfg(not(target_os = "linux"))'.dependencies]
-everglass = { workspace = true, features = ["web"] }
 
 [dev-dependencies]
 everglass = { workspace = true, features = ["agent"] }

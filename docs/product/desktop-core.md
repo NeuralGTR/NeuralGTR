@@ -388,8 +388,8 @@ One that takes more than 20 seconds is given up, and the next gets a new page. A
 Where there is no web view, the source is shown with a note.
 
 Different from the web app: the words are part of the drawing, not HTML, so those in a state diagram stand at the left of their boxes,
-and a diagram that asks for HTML in its words shows its source. **On Linux** diagrams show their source for now: WebKitGTK would have to be on every
-computer for the app to start at all, and Wayland has no web view yet.
+and a diagram that asks for HTML in its words shows its source. **On Linux** they need X11 and WebKitGTK ([packages](#web-pages-and-sound));
+on Wayland, which has no web view yet, a diagram shows its source.
 
 Not there yet: the Canvas and Preview buttons in Code, HTML inside an SVG illustration, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
 
@@ -713,6 +713,27 @@ node app/packaging/try.mjs start "/path/to/NeuralGTR Native.app/Contents/MacOS/n
 
 `.github/workflows/native-builds.yml` builds the packages, starts each one, and runs an update on macOS, Windows and Linux. It runs by
 hand and on pull requests that change the packaging, never on a release, and reads no secrets.
+
+### Web pages and sound
+
+The app shows web pages in the system's own web view and hears and plays sound with the system's libraries, so no package carries a
+browser. The cargo features `pages` and `sound` turn them on, and both are on by default.
+
+| System | Web pages | Microphone and loudspeaker |
+| --- | --- | --- |
+| macOS | WebKit, part of the system. `http://` pages are allowed in a web view only | macOS asks the user, with the reason in their language (`permissions.microphone` in the catalogs, one `.lproj` folder each) |
+| Windows | WebView2. Where it is missing, the installer gets Microsoft's own, checks its signature and installs it for the user | Part of the system |
+| Linux: `.deb`, `.rpm`, Arch | WebKitGTK 4.1, asked for by the package | ALSA, asked for by the package |
+| Linux: Flatpak | WebKitGTK in GNOME's runtime | PulseAudio's or PipeWire's socket |
+| Linux: AppImage, archive, Snap | WebKitGTK 4.1, if the computer has it | ALSA, if the computer has it |
+
+- **The last three can't ask for a library,** and WebKitGTK can't be carried along: it starts programs of its own from fixed folders. A
+  program linked to it doesn't start at all without it. So they hold the program twice, and `start` runs the one without pages and
+  sound where the other can't run.
+- **On Wayland there are no pages yet,** whatever the package: the web view needs X11. The app shows what it shows without one.
+- **Building on Linux** needs `libwebkit2gtk-4.1-dev` and `libasound2-dev`, or `--no-default-features`.
+- `--check` says whether a page came, and `try.mjs` fails when none did; `NGTR_TRY_PAGES=no` expects none. Nothing tries the
+  microphone or the loudspeaker of a packaged app yet.
 
 ### What the system does for it
 

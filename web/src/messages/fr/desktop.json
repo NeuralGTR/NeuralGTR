@@ -427,6 +427,9 @@
     "signInProviders": "Connectez-vous pour utiliser les fournisseurs de votre compte dans cette app.",
     "noService": "Aucun service NeuralGTR n’est défini dans cette app. Connectez-vous à un service pour utiliser les modèles hébergés de NeuralGTR."
   },
+  "permissions": {
+    "microphone": "NeuralGTR écoute quand vous lui parlez : saisie vocale et mode vocal."
+  },
   "host": {
     "chatsRestarted": "Les discussions ont redémarré avant la réponse. Vérifiez si l’action a été faite.",
     "chatsFailed": "Les discussions et les paramètres n’ont pas pu démarrer. Redémarrez NeuralGTR ; son journal indique ce qui s’est passé.",

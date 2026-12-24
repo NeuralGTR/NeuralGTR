@@ -51,6 +51,42 @@ Type: filesandordirs; Name: "{app}\{#Version}"
 Type: dirifempty; Name: "{app}"
 
 [Code]
+{ WebView2 shows web pages. Windows 11 has it, and nearly every Windows 10. }
+function HasWebView2: Boolean;
+var
+  Key, V: String;
+begin
+  Key := 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  Result := (RegQueryStringValue(HKLM32, 'SOFTWARE\' + Key, 'pv', V) or RegQueryStringValue(HKCU, 'Software\' + Key, 'pv', V))
+    and (V <> '') and (V <> '0.0.0.0');
+end;
+
+{ Microsoft's own installer of it, for this user, once its signature is checked. The app works without it, but for its pages. }
+procedure GetWebView2;
+var
+  F, Check: String;
+  Code: Integer;
+begin
+  try
+    DownloadTemporaryFile('https://go.microsoft.com/fwlink/p/?LinkId=2124703', 'webview2.exe', '', nil);
+    F := ExpandConstant('{tmp}\webview2.exe');
+    Check := F;
+    StringChangeEx(Check, '''', '''''', True);
+    Check := '-NoProfile -NonInteractive -Command "$s = Get-AuthenticodeSignature -LiteralPath ''' + Check + '''; '
+      + 'if ($s.Status -eq ''Valid'' -and $s.SignerCertificate.Subject -like ''*O=Microsoft Corporation,*'') { exit 0 }; exit 1"';
+    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Check, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+    begin
+      Log('WebView2 was refused: it is not signed by Microsoft.');
+      Exit;
+    end;
+    Log('WebView2 comes from Microsoft.');
+    Exec(F, '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Code);
+    Log(Format('WebView2''s installer ended with %d.', [Code]));
+  except
+    Log('WebView2 could not be fetched: ' + GetExceptionMessage);
+  end;
+end;
+
 function AppFile: String;
 begin
   Result := ExpandConstant('{app}\{#Name}.exe');
@@ -109,7 +145,11 @@ end;
 procedure CurStepChanged(Step: TSetupStep);
 begin
   if Step = ssPostInstall then
+  begin
     DeleteOthers;
+    if not HasWebView2 then
+      GetWebView2;
+  end;
 end;
 
 { After an update, also one that failed: the old app is still there then. }

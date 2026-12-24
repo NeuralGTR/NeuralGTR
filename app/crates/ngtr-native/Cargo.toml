@@ -13,6 +13,12 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
+[features]
+default = ["pages", "sound"]
+# As in ngtr-app.
+pages = ["ngtr-app/pages"]
+sound = ["ngtr-app/sound"]
+
 [dependencies]
 # Without its `agent` part, as in ngtr-app: what ships must not let a program press an approval's buttons.
 everglass = { workspace = true, features = ["window"] }

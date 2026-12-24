@@ -1,6 +1,7 @@
 // Tries a packaged app: that it opens its window and reaches its host with nothing but its own files.
 //   node app/packaging/try.mjs start <program> [words before its options...]
 //   node app/packaging/try.mjs update <program> <folder of the newer version's packages> <newer version>
+// NGTR_TRY_PAGES=no expects a computer without a web view, where the app starts all the same; otherwise it must draw a page.
 // The second serves the packages on this computer, signed with NGTR_UPDATE_SIGNING_KEY, for a program built with that key and
 // NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json. It gives a changed file first, which must be refused.
 import { spawn } from "node:child_process";
@@ -42,6 +43,8 @@ async function starts(command = program, before = []) {
     const log = path.join(data, "logs", "main.log");
     throw new Error(`It ended with ${code}:\n${said}\n${existsSync(log) ? readFileSync(log, "utf8") : "(no log)"}`);
   }
+  const wanted = process.env.NGTR_TRY_PAGES === "no" ? "no" : "yes";
+  if (!said.split(/\r?\n/).some((l) => l.startsWith(`pages: ${wanted}`))) throw new Error(`Expected "pages: ${wanted}":\n${said}`);
   console.log(`It opened and reached its host in ${((Date.now() - begun) / 1000).toFixed(1)} s. ${said}`);
 }
 

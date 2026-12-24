@@ -226,7 +226,14 @@ fn window(
     if cli.check {
         let (client, to, result) = (client.clone(), to_window.clone(), checked.clone());
         runtime.spawn(async move {
-            let _ = result.set(answers(&client).await);
+            let host = answers(&client).await;
+            if host.is_ok() {
+                match shows_pages(&to).await {
+                    Ok(()) => println!("pages: yes"),
+                    Err(why) => println!("pages: no ({why})"),
+                }
+            }
+            let _ = result.set(host);
             close(&to).await;
         });
     }
@@ -281,6 +288,23 @@ async fn opened(to: &ToWindow) -> &Proxy<Msg> {
 
 async fn close(to: &ToWindow) {
     opened(to).await.send(Msg::Asked(OURS, Ask::Quit { restart: false }));
+}
+
+/// Whether this computer's web view runs a page of the app's own. The app goes on without one.
+async fn shows_pages(to: &ToWindow) -> Result<(), String> {
+    if !cfg!(feature = "pages") {
+        return Err("built without them".to_owned());
+    }
+    let (tell, told) = tokio::sync::oneshot::channel();
+    let tell = std::sync::Mutex::new(Some(tell));
+    opened(to).await.send(Msg::TryPage(Arc::new(move |came| {
+        if let Some(tell) = tell.lock().ok().and_then(|mut t| t.take()) {
+            let _ = tell.send(came);
+        }
+    })));
+    let came = tokio::time::timeout(Duration::from_secs(60), told).await;
+    came.map_err(|_| "it took too long".to_owned())?
+        .unwrap_or_else(|_| Err("the window closed".to_owned()))
 }
 
 /// Whether the host starts, and answers as the app needs it: with its server, the user's projects and the chats.

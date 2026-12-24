@@ -1,14 +1,22 @@
 // The Mac app and its packages, one per processor: `node app/packaging/mac.mjs arm64 x64`. The .dmg is the download, the
 // .zip is for updates. Signed with APPLE_SIGN_IDENTITY and notarized with the settings of desktop/forge.config.js; without
 // them it is signed for this computer only, for trying it.
-import { copyFileSync, lstatSync, mkdirSync, openSync, readdirSync, readSync, closeSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, closeSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { arches, buildShared, desktop, here, ID, NAME, out, packageName, packages, PROGRAM, program, resources, run, version } from "./stage.mjs";
+import { app, arches, buildShared, desktop, here, ID, NAME, out, packageName, packages, PROGRAM, program, resources, run, version } from "./stage.mjs";
 
 const identity = process.env.APPLE_SIGN_IDENTITY;
 const { APPLE_API_KEY: key, APPLE_API_KEY_ID: keyId, APPLE_API_ISSUER: issuer, APPLE_KEYCHAIN_PROFILE: profile } = process.env;
 const login = key && keyId && issuer ? ["--key", key, "--key-id", keyId, "--issuer", issuer] : profile ? ["--keychain-profile", profile] : null;
+
+/** Why the app listens, in the user's language: macOS shows it when it asks. English is for all others. */
+const messages = path.join(app, "..", "web", "src", "messages");
+function microphone(locale) {
+  const [file, ...key] = "desktop.permissions.microphone".split(".");
+  return key.reduce((at, k) => at[k], JSON.parse(readFileSync(path.join(messages, locale, `${file}.json`), "utf8")));
+}
+
 
 const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -27,6 +35,7 @@ ${Object.entries({
   LSApplicationCategoryType: "public.app-category.productivity",
   // The bundled Node's own.
   LSMinimumSystemVersion: "13.5",
+  NSMicrophoneUsageDescription: microphone("en"),
 })
   .map(([k, v]) => `  <key>${k}</key>\n  <string>${v}</string>`)
   .join("\n")}
@@ -43,9 +52,26 @@ ${Object.entries({
   </array>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>NSAppTransportSecurity</key>
+  <dict>
+    <!-- Pages in a web view, such as a dev server on this computer. The app's own requests don't go through it. -->
+    <key>NSAllowsArbitraryLoadsInWebContent</key>
+    <true/>
+    <key>NSAllowsLocalNetworking</key>
+    <true/>
+  </dict>
 </dict>
 </plist>
 `;
+
+/** A folder per language, with what macOS shows in it. */
+function languages(resources) {
+  for (const locale of readdirSync(messages, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)) {
+    const dir = path.join(resources, `${locale}.lproj`);
+    mkdirSync(dir);
+    writeFileSync(path.join(dir, "InfoPlist.strings"), `"NSMicrophoneUsageDescription" = ${JSON.stringify(microphone(locale))};\n`);
+  }
+}
 
 /** Whether a file is a program or a library, which macOS wants signed one by one. */
 function isCode(file) {
@@ -90,12 +116,13 @@ for (const arch of arches(["arm64", "x64"])) {
   copyFileSync(program(arch), path.join(contents, "MacOS", PROGRAM));
   await resources(arch, path.join(contents, "Resources"));
   copyFileSync(path.join(desktop, "assets", "icon.icns"), path.join(contents, "Resources", "icon.icns"));
+  languages(path.join(contents, "Resources"));
   writeFileSync(path.join(contents, "Info.plist"), plist);
 
   // From the inside out: the app's own signature covers the others.
   const inside = files(path.join(contents, "Resources")).filter(isCode);
   for (const f of inside) sign(f, ...(path.basename(f) === "node" && identity ? ["--entitlements", path.join(here, "entitlements.plist")] : []));
-  sign(bundle);
+  sign(bundle, ...(identity ? ["--entitlements", path.join(here, "app-entitlements.plist")] : []));
   run("/usr/bin/codesign", ["--verify", "--deep", "--strict", bundle]);
 
   const zip = path.join(packages, packageName(arch, "zip"));

@@ -4035,7 +4035,7 @@ since a page can be 2 MB at most on Windows. Both have the same version, which a
 This turns on Everglass's `web` feature on macOS and Windows. It brings `wry` (MIT or Apache-2.0) and, on macOS, `option-ext`
 (MPL-2.0, which may be combined with the AGPL). On Linux it stays off: the program would link to WebKitGTK and not start without it,
 which every package would have to bring, and it shows nothing on Wayland. That is to be solved before the native app replaces the
-Electron one.
+Electron one (the packages: [2026-12-24](#2026-12-24-web-pages-and-sound-in-every-linux-package)).
 
 ## 2026-12-23: Formulas in the native app come from MathJax
 
@@ -4043,3 +4043,11 @@ The web app lays formulas out with KaTeX, whose output is HTML that only a brows
 gives the same letters as SVG shapes in Node, a few milliseconds each, so the app's host makes them and the window draws them like any
 other SVG. It is bundled into the host only: the web app stays with KaTeX, which is smaller to load. Line breaking inside a formula is
 off, since it gives several drawings for one.
+
+## 2026-12-24: Web pages and sound in every Linux package
+
+The native app now links to WebKitGTK 4.1 and ALSA on Linux too. Packages that can ask for libraries do, and the Flatpak moved to GNOME's
+runtime, which has WebKitGTK. The AppImage, the archive and the Snap can't ask. Copying WebKitGTK into them was the other choice: it adds over
+100 MB, its paths have to be patched in the binary, and an old copy beside a newer system's graphics drivers is a known source of blank
+windows. So they carry a second program without pages and sound, and start always works. On Windows the installer fetches WebView2
+from Microsoft only where it is missing, which is how Microsoft hands it out. Sound brings `cpal` (Apache-2.0) and `alsa` (MIT or Apache-2.0).

@@ -110,7 +110,7 @@ function usedKeys() {
   // The VS Code extension's package.json names `package` messages as %key% (vscode/scripts/build.mjs writes package.nls.json).
   for (const m of readFileSync(path.join(REPO, "vscode/package.json"), "utf8").matchAll(/"%(\w+)%"/g)) used.set(`vscode.package.${m[1]}`, "vscode/package.json");
   // What only the native app says; its own tests check that the keys it reads are there.
-  for (const file of rustFiles(path.join(REPO, "app/crates"))) {
+  for (const file of [...rustFiles(path.join(REPO, "app/crates")), path.join(REPO, "app/packaging/mac.mjs")]) {
     for (const m of readFileSync(file, "utf8").matchAll(/"([a-z][\w-]*(?:\.\w+)+)"/g)) {
       if (english.has(m[1]) && !used.has(m[1])) used.set(m[1], path.relative(REPO, file));
     }
