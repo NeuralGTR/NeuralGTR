@@ -1,15 +1,20 @@
 // Tries a packaged app: that it opens its window and reaches its host with nothing but its own files.
 //   node app/packaging/try.mjs start <program> [words before its options...]
 //   node app/packaging/try.mjs link <program>
+//   node app/packaging/try.mjs changed <program>
+//   node app/packaging/try.mjs meet <the package's Node> [words before its options...]
 //   node app/packaging/try.mjs update <program> <folder of the newer version's packages> <newer version>
 // NGTR_TRY_PAGES=no expects a computer without a web view, where the app starts all the same; otherwise it must draw a page.
 // `link` is for an installed app on a computer that never had it, such as CI's: it puts two sessions into the app's usual data
 // folder and has the system open a link to each, first with the app closed and then with it open. It ends the app and takes the folder away.
+// `changed` is for a copy of a Mac app: it changes one file of the host at a time, and the app mustn't reach its host.
+// `meet` is for a Flatpak or a Snap: that what runs in it reaches ~/.neuralgtr/handover, where the two desktop apps meet.
 // `update` serves the packages on this computer, signed with NGTR_UPDATE_SIGNING_KEY, for a program built with that key and
 // NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json. It gives a changed file first, which must be refused.
 import { execFileSync, spawn } from "node:child_process";
 import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
@@ -114,6 +119,43 @@ async function links() {
   }
 }
 
+async function meets() {
+  const folder = path.join(os.homedir(), ".neuralgtr", "handover");
+  if (existsSync(folder)) throw new Error(`${folder} is there already. This is for a computer that never had the app.`);
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  const address = path.join(folder, "door");
+  const word = String(Math.random());
+  const server = net.createServer((s) => s.end(word)).listen(address);
+  try {
+    await new Promise((r) => server.on("listening", r));
+    const inside = `const at = require("node:path").join(require("node:os").homedir(), ".neuralgtr", "handover", "door");
+      require("node:net").connect(at).on("data", (d) => console.log("said " + d)).on("error", (e) => { console.error(e); process.exitCode = 1; });`;
+    const { code, said } = await run(program, [...more, "-e", inside]);
+    if (code !== 0 || !said.includes(`said ${word}`)) throw new Error(`It doesn't reach ${address} (${code}):\n${said}`);
+    console.log("It reaches the folder where the apps meet.");
+  } finally {
+    server.close();
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+async function changed() {
+  const resources = path.join(path.dirname(program), "..", "Resources");
+  for (const name of ["host/app-host.js", "host/app-host-chats.cjs", "host/app-host-child.cjs", "web/server.js", "agent-host/host.cjs", "host-files.txt"]) {
+    const file = path.join(resources, name);
+    const was = readFileSync(file);
+    writeFileSync(file, Buffer.concat([was, Buffer.from("\n")]));
+    const { code, said } = await run(program, ["--check", "--data", data]);
+    const log = path.join(data, "logs", "main.log");
+    const all = said + (existsSync(log) ? readFileSync(log, "utf8") : "");
+    writeFileSync(file, was);
+    rmSync(data, { recursive: true, force: true });
+    if (!/isn't the app's own/.test(all)) throw new Error(`Nothing refused a changed ${name} (${code}):\n${all}`);
+    console.log(`A changed ${name} is refused.`);
+  }
+  await starts();
+}
+
 /** Serves the packages. `spoil`: with one byte changed. */
 function serve(folder, latest, state) {
   const server = http.createServer((req, res) => {
@@ -164,7 +206,9 @@ try {
   if (what === "start") await starts(program, more);
   else if (what === "update") await updates();
   else if (what === "link") await links();
-  else throw new Error("Say start, link or update.");
+  else if (what === "changed") await changed();
+  else if (what === "meet") await meets();
+  else throw new Error("Say start, link, changed, meet or update.");
 } finally {
   // Something it started may take a moment to let go of its files.
   rmSync(path.dirname(data), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

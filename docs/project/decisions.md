@@ -4092,6 +4092,10 @@ dialog, since only it can read its window's storage, and nothing is released unt
   every package. It keeps other users out, not other programs of the same user, so no secret goes through it.
 - **The account signs in again.** Its session changes with use, so a shared one would sign one of the two apps out. A ChatGPT plan and MCP sign-ins
   renew the same way.
-- **Typed keys are typed again.** Only macOS lets two apps of one team share a secret that other programs can't get. Whether to build that for the
-  Mac alone is the owner's to decide.
+- **Typed keys are typed again, on every system.** Only macOS lets two apps of one team share a secret that other programs can't get. A way for the
+  Mac alone would be one more thing that handles keys, for a step each user takes once. The native app lists what to type again.
+- **No part of an address that may be a key is sent:** an MCP server comes along only with a plain address, others are set up again.
+- **A Mac package runs only the host it was built with** ([desktop-core.md](../product/desktop-core.md#only-its-own-host)). The keychain there trusts the
+  app, so what the app runs has to be its own. Node's scripts aren't covered one by one by a signature, and macOS checks a bundle's seal when it is first
+  opened, not at each start, so the program knows their hashes. It protects the keys typed into the native app too.
 - **The Terms and the Privacy Policy stay as they are:** nothing leaves the computer, and nothing new is collected.

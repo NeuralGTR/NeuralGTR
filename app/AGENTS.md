@@ -40,11 +40,11 @@ What each part does is in [docs/product/desktop-core.md](../docs/product/desktop
 Cargo.toml            the workspace: versions of every dependency, lints
 fixtures/             recorded host conversations, views, transcripts, activities, calls in words, turns' files, folders, sessions' figures and subagents, lists, diffs, code colors, tables, session tabs and search, named pictures, comments on code and the terminal's rules (JSON, one row a line)
 packaging/            stage.mjs (what every package has), mac.mjs, windows.mjs + windows.iss, linux.mjs + linux/ (start.sh picks the program where the system may lack WebKitGTK), pins.json (Node and the tools, by SHA-256),
-                      release.mjs (the signed feed), try.mjs (starts or updates a package); build/ is output, gitignored
+                      release.mjs (the signed feed), host-files.mjs (the list of a Mac app's host files, by SHA-256), try.mjs (starts, alters or updates a package); build/ is output, gitignored
 crates/
   ngtr-protocol/      agent-protocol/v1 as types: item.rs, session.rs, view.rs (HostView, apply), wire.rs, command.rs, native.rs (what the app's own host asks, and the answers), terminal.rs (a project's terminal)
   ngtr-client/        the client: core.rs (no I/O), state.rs (its lifecycle), driver.rs, client.rs (the handle), serve.rs (`ngtr serve`), link.rs, own.rs (questions and notices of the app's own host), error.rs
-  ngtr-host/          HostProcess: starts, watches and stops the TypeScript host; app.rs (AppHost: how the app's own is started)
+  ngtr-host/          HostProcess: starts, watches and stops the TypeScript host; app.rs (AppHost: how the app's own is started), own.rs + own-files.mjs (a Mac package's host runs only its own files and Node)
   ngtr-keychain/      seals the host's secrets with a key in the system's keychain
   ngtr-chat/          chat-protocol/v1: state.rs (ChatState, apply), event.rs, message.rs, parts.rs (settings, projects, the account, ...), account.rs (the account's sections in Settings), connectors.rs, code.rs (Settings → Code), devices.rs (plugins, the browser extension, paired devices, Local Anywhere), shares.rs (shared models, what Voice offers), computers.rs (other computers whose models are used here), command.rs (every command, and the answers)
   ngtr-session/       what the Code window shows: list.rs, tabs.rs (open tabs), search.rs (finding past work, shown paths), activity.rs, transcript.rs, changes.rs, stats.rs (a session's figures), subagents.rs (their tree), terminal.rs (its output and keys)

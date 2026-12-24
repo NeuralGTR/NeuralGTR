@@ -85,7 +85,7 @@ jobs:
             case "$f" in web/*|heroku.yml|app/fixtures/*) web=true ;; esac
             # The desktop app, ngtr and both extensions build on web/src and web's packages; the desktop tests also read evals/app
             # (the scoreboard's cases).
-            case "$f" in desktop/*|app/fixtures/*|evals/app/*|web/src/*|web/package.json|web/package-lock.json) desktop=true ;; esac
+            case "$f" in desktop/*|app/fixtures/*|app/crates/ngtr-host/src/own-files.mjs|app/packaging/host-files.mjs|app/packaging/linux/*|evals/app/*|web/src/*|web/package.json|web/package-lock.json) desktop=true ;; esac
             case "$f" in extension/*|web/src/*|web/package.json|web/package-lock.json) extension=true ;; esac
             case "$f" in vscode/*|web/src/*|web/package.json|web/package-lock.json) vscode=true ;; esac
             case "$f" in sdk/*|web/src/*|web/package.json|web/package-lock.json) sdk=true ;; esac

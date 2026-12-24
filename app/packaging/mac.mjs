@@ -1,12 +1,16 @@
 // The Mac app and its packages, one per processor: `node app/packaging/mac.mjs arm64 x64`. The .dmg is the download, the
 // .zip is for updates. Signed with APPLE_SIGN_IDENTITY and notarized with the settings of desktop/forge.config.js; without
 // them it is signed for this computer only, for trying it.
+import { execFileSync } from "node:child_process";
 import { copyFileSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, closeSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { app, arches, buildShared, desktop, here, ID, NAME, out, packageName, packages, PROGRAM, program, resources, run, version } from "./stage.mjs";
 
 const identity = process.env.APPLE_SIGN_IDENTITY;
+// "Developer ID Application: Name (TEAMID)": the program is told its team, to know its own Node by.
+const team = identity && /\(([A-Z0-9]{10})\)$/.exec(identity)?.[1];
+if (identity && !team) throw new Error("APPLE_SIGN_IDENTITY must be the certificate's full name, with the team's id at its end.");
 const { APPLE_API_KEY: key, APPLE_API_KEY_ID: keyId, APPLE_API_ISSUER: issuer, APPLE_KEYCHAIN_PROFILE: profile } = process.env;
 const login = key && keyId && issuer ? ["--key", key, "--key-id", keyId, "--issuer", issuer] : profile ? ["--keychain-profile", profile] : null;
 
@@ -113,11 +117,14 @@ for (const arch of arches(["arm64", "x64"])) {
   const bundle = path.join(dir, `${NAME}.app`);
   const contents = path.join(bundle, "Contents");
   mkdirSync(path.join(contents, "MacOS"), { recursive: true });
-  copyFileSync(program(arch), path.join(contents, "MacOS", PROGRAM));
   await resources(arch, path.join(contents, "Resources"));
   copyFileSync(path.join(desktop, "assets", "icon.icns"), path.join(contents, "Resources", "icon.icns"));
   languages(path.join(contents, "Resources"));
   writeFileSync(path.join(contents, "Info.plist"), plist);
+
+  // The program runs no other host than this one. Node's scripts aren't signed one by one, so they are listed.
+  const list = execFileSync(process.execPath, [path.join(here, "host-files.mjs"), path.join(contents, "Resources"), "host", "web", "agent-host"], { encoding: "utf8" }).trim();
+  copyFileSync(program(arch, { built: { NGTR_HOST_FILES: list, ...(team && { NGTR_APPLE_TEAM: team }) } }), path.join(contents, "MacOS", PROGRAM));
 
   // From the inside out: the app's own signature covers the others.
   const inside = files(path.join(contents, "Resources")).filter(isCode);

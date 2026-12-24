@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -13,7 +13,7 @@ import { openStorage } from "@/lib/workspace/page/storage";
 
 vi.mock("electron", () => import("../app-host/electron"));
 
-const { openDoor, enter } = await import("./door");
+const { openDoor, enter, sweepDoor } = await import("./door");
 const { feed } = await import("./feed");
 const { filesData } = await import("./files-data");
 const { HandoverError, linesFrom, jsonItem, PART_BYTES } = await import("./format");
@@ -139,7 +139,7 @@ beforeEach(async () => {
   put(`snapshots/${GIT}/objects/ab/cdef`, "an object");
   put(`snapshots/${GIT}/index.lock`, "");
   put(`snapshots/${GIT}/hooks/post-checkout`, "a program");
-  put("mcp-servers.json", { mcpServers: { docs: { type: "http", url: "https://docs.example/mcp" }, keyed: { type: "http", url: `https://a.example/mcp?key=${KEY}` }, headed: { type: "http", url: "https://b.example/mcp", headers: { Authorization: `enc:${KEY}` } }, local: { command: "npx", args: ["--key", KEY], env: { TOKEN: KEY } } } });
+  put("mcp-servers.json", { mcpServers: { docs: { type: "http", url: "https://docs.example/mcp" }, keyed: { type: "http", url: `https://a.example/mcp?key=${KEY}` }, pathed: { type: "http", url: `https://c.example/s/${KEY}/mcp` }, named: { type: "http", url: `https://me:${KEY}@d.example/mcp` }, marked: { type: "http", url: `https://e.example/mcp#${KEY}` }, headed: { type: "http", url: "https://b.example/mcp", headers: { Authorization: `enc:${KEY}` } }, local: { command: "npx", args: ["--key", KEY], env: { TOKEN: KEY } } } });
   for (const f of ["account.bin", "code-providers.bin", "phone-pairings.bin", "remembered-approvals.json", "code-hooks-trust.json", "screen-control.json", "local-api.json", "mcp-auth.json"]) put(f, KEY);
 });
 afterEach(() => {
@@ -154,7 +154,7 @@ describe("the whole way", () => {
     expect(done.added).toEqual(expect.arrayContaining([{ kind: "chats", count: 2 }, { kind: "projects", count: 1 }, { kind: "memories", count: 1 }, { kind: "knowledge", count: 1 }, { kind: "files", count: 4 }, { kind: "settings", count: 1 }, { kind: "servers", count: 1 }, { kind: "code", count: 4 }]));
     expect(done.already).toEqual([]);
     expect(done.missed).toEqual([]);
-    expect(done.again.map((a) => a.name).sort()).toEqual(["headed", "keyed", "local"]);
+    expect(done.again.map((a) => a.name).sort()).toEqual(["headed", "keyed", "local", "marked", "named", "pathed"]);
     expect((local("neuralgtr.conversations.v1") as { id: string }[]).map((c) => c.id)).toEqual(["a", "b"]);
     expect(local("neuralgtr.conversations.v1")[0]).toEqual(electron()["neuralgtr.conversations.v1"][0]);
     expect(await kept("neuralgtr-files", "texts", "f1")).toBe(big);
@@ -308,6 +308,43 @@ describe("the door", () => {
     mkdirSync(elsewhere, { mode: 0o700 });
     symlinkSync(elsewhere, folder);
     await expect(openDoor(folder)).rejects.toThrow("only yours");
+  });
+
+  it("is taken away when an app that crashed left it, but not while it may be open", async () => {
+    sweepDoor(folder);
+    const door = await openDoor(folder);
+    sweepDoor(folder);
+    expect(readdirSync(folder)).toContain("door.json");
+    const old = Date.now() / 1000 - 3600;
+    utimesSync(path.join(folder, "door.json"), old, old);
+    sweepDoor(folder);
+    expect(readdirSync(folder)).toEqual([]);
+    door.close();
+  });
+
+  it.skipIf(process.platform === "win32")("follows no link to another file or folder", async () => {
+    const other = path.join(base, "other");
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    writeFileSync(other, JSON.stringify({ v: 9, address: path.join(folder, "door"), word: "x" }));
+    symlinkSync(other, path.join(folder, "door.json"));
+    expect(await why(enter(folder, never, 20, 5))).toBe("expired");
+    // What came is kept in a new folder, not where a link in its place leads.
+    const elsewhere = path.join(base, "elsewhere");
+    mkdirSync(elsewhere, { mode: 0o700 });
+    symlinkSync(elsewhere, path.join(to, "handover"));
+    expect(staged(to)).toBeNull();
+    symlinkSync(elsewhere, path.join(to, "handover"));
+    await handOver();
+    expect(readdirSync(elsewhere)).toEqual([]);
+  });
+
+  it.runIf(process.platform === "win32")("can be opened by this user alone", async () => {
+    const door = await openDoor(folder);
+    const { execFileSync } = await import("node:child_process");
+    const allowed = execFileSync("icacls", [folder], { encoding: "utf8" }).split(/\r?\n/).filter((l) => /:\(/.test(l));
+    expect(allowed).toHaveLength(1);
+    expect(allowed[0]).toContain(os.userInfo().username);
+    door.close();
   });
 
   it("leads nowhere but to its own folder's door", async () => {

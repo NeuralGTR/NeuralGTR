@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { open, type FileHandle } from "node:fs/promises";
 import path from "node:path";
 
+import { ownFolder, usersAlone } from "./access.js";
 import { HANDOVER_VERSION, HandoverError, MAX_ITEM_BYTES, PART_BYTES, readLine, seal, type Again, type Kind, type Missed } from "./format.js";
 
 const MAX_ITEMS = 1_000_000;
@@ -36,6 +37,7 @@ export const dropStaged = (data: string): void => rmSync(folderIn(data), { recur
 export function staged(data: string): Staged | null {
   if (!existsSync(folderIn(data))) return null;
   try {
+    if (!usersAlone(folderIn(data))) throw new Error("not ours");
     return JSON.parse(readFileSync(listIn(data), "utf8")) as Staged;
   } catch {
     dropStaged(data);
@@ -51,7 +53,8 @@ const isFull = (e: unknown) => ["ENOSPC", "EDQUOT"].includes((e as NodeJS.ErrnoE
 /** Keeps all that `lines` say. Whatever goes wrong, nothing of it is left. */
 export async function stage(data: string, lines: AsyncIterable<string>, tell: (p: Progress) => void): Promise<void> {
   dropStaged(data);
-  mkdirSync(folderIn(data), { recursive: true, mode: 0o700 });
+  mkdirSync(data, { recursive: true });
+  ownFolder(folderIn(data));
   let writing: { kind: Kind; id: string; file: string; size: number; to: FileHandle } | null = null;
   try {
     const all: Staged = { items: [], missed: [], again: [] };
@@ -92,7 +95,7 @@ export async function stage(data: string, lines: AsyncIterable<string>, tell: (p
           ids.add(`${l.kind}/${l.id}`);
           // Named by us: an id never becomes a path here.
           const file = String(all.items.length);
-          writing = { kind: l.kind, id: l.id, file, size: 0, to: await open(stagedPath(data, file), "w", 0o600) };
+          writing = { kind: l.kind, id: l.id, file, size: 0, to: await open(stagedPath(data, file), "wx", 0o600) };
         } else if (writing.kind !== l.kind || writing.id !== l.id) throw new HandoverError("changed");
         const part = Buffer.from(l.data, "base64");
         writing.size += part.length;
@@ -108,7 +111,7 @@ export async function stage(data: string, lines: AsyncIterable<string>, tell: (p
       }
     }
     if (!ended) throw new HandoverError("cut");
-    writeFileSync(`${listIn(data)}.tmp`, JSON.stringify(all), { mode: 0o600, flush: true });
+    writeFileSync(`${listIn(data)}.tmp`, JSON.stringify(all), { mode: 0o600, flag: "wx", flush: true });
     renameSync(`${listIn(data)}.tmp`, listIn(data));
   } catch (e) {
     await writing?.to.close().catch(() => undefined);

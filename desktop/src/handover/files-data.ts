@@ -11,6 +11,9 @@ import { CODE_PROJECTS_FILE } from "../code/rules.js";
 import { AUTOMATIONS, SESSIONS, SNAPSHOT, SNAPSHOTS, readSession, sessionFiles, turnedOff } from "./code-data.js";
 import { jsonItem, type Again, type Item, type Source } from "./format.js";
 
+/** Where MCP servers usually are; any other path may have been made for this user. */
+const PLAIN_PATHS = /^\/(mcp\/?|sse\/?)?$/;
+
 const missing = (e: unknown): boolean => (e as NodeJS.ErrnoException).code === "ENOENT";
 
 export async function filesData(from: string): Promise<Source> {
@@ -64,8 +67,9 @@ export async function filesData(from: string): Promise<Source> {
   const servers = ((await json("mcp-servers.json", "servers")) as { mcpServers?: Record<string, { url?: unknown; headers?: object } | null> } | null)?.mcpServers ?? {};
   for (const [name, s] of Object.entries(servers)) {
     const url = typeof s?.url === "string" && URL.canParse(s.url) ? new URL(s.url) : null;
-    // An address may have a key in it, and a server without its headers isn't the same one: both are typed again.
-    if (url && !url.search && !url.hash && !url.username && !url.password && !Object.keys(s?.headers ?? {}).length) items.push(jsonItem("servers", name, { type: "http", url: url.href }, name));
+    // Any part of an address after its host may be a key, and a server without its headers isn't the same one: those are typed again.
+    const plain = url && !url.search && !url.hash && !url.username && !url.password && PLAIN_PATHS.test(url.pathname);
+    if (plain && !Object.keys(s?.headers ?? {}).length) items.push(jsonItem("servers", name, { type: "http", url: url.href }, name));
     else again.push({ what: "server", name });
   }
 

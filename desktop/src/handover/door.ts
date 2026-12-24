@@ -8,10 +8,11 @@
  */
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { lstatSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 
+import { ownFolder, readOwn, usersAlone } from "./access.js";
 import { HANDOVER_VERSION, HandoverError, linesOf } from "./format.js";
 
 /** Both apps' part of it is off without this (docs/product/desktop-core.md#from-the-electron-app). */
@@ -31,16 +32,22 @@ interface Note {
   word: string;
 }
 
-/** Only a real folder of this user's that nobody else can open. */
-function usersAlone(folder: string): boolean {
-  const is = lstatSync(folder);
-  return is.isDirectory() && (process.platform === "win32" || (is.uid === process.getuid!() && (is.mode & 0o077) === 0));
-}
-
 const same = (a: string, b: string): boolean => {
   const [x, y] = [Buffer.from(a), Buffer.from(b)];
   return x.length === y.length && timingSafeEqual(x, y);
 };
+
+const socketIn = (folder: string) => path.join(folder, "door");
+function clean(folder: string): void {
+  rmSync(noteIn(folder), { force: true });
+  if (process.platform !== "win32") rmSync(socketIn(folder), { force: true });
+}
+
+/** Takes away what an app that crashed left. A door that may still be open is the other app's to close. */
+export function sweepDoor(folder: string): void {
+  const made = lstatSync(noteIn(folder), { throwIfNoEntry: false })?.mtimeMs;
+  if (made !== undefined && Date.now() - made > OPEN_MS) clean(folder);
+}
 
 export interface Door {
   /** The one that had the word, and the lines it says after it. Fails with `expired` or `refused`. */
@@ -49,15 +56,10 @@ export interface Door {
 }
 
 export async function openDoor(folder: string, openMs = OPEN_MS): Promise<Door> {
-  mkdirSync(folder, { recursive: true, mode: 0o700 });
-  if (!usersAlone(folder)) throw new Error(`${folder} isn't only yours.`);
-  const address = process.platform === "win32" ? `\\\\.\\pipe\\neuralgtr-handover-${randomBytes(16).toString("hex")}` : path.join(folder, "door");
+  ownFolder(folder);
+  const address = process.platform === "win32" ? `\\\\.\\pipe\\neuralgtr-handover-${randomBytes(16).toString("hex")}` : socketIn(folder);
   if (process.platform !== "win32" && Buffer.byteLength(address) > LONGEST_SOCKET) throw new Error(`${address} is too long for a socket.`);
-  const clean = () => {
-    rmSync(noteIn(folder), { force: true });
-    if (process.platform !== "win32") rmSync(address, { force: true });
-  };
-  clean();
+  clean(folder);
   const word = randomBytes(32).toString("hex");
   const server = net.createServer({ pauseOnConnect: true });
   let settle: { yes: (v: Awaited<Door["opened"]>) => void; no: (e: Error) => void };
@@ -69,7 +71,7 @@ export async function openDoor(folder: string, openMs = OPEN_MS): Promise<Door> 
     over = true;
     clearTimeout(timer);
     server.close();
-    clean();
+    clean(folder);
     how();
   };
   const timer = setTimeout(() => finish(() => settle.no(new HandoverError("expired"))), openMs);
@@ -111,10 +113,10 @@ export async function openDoor(folder: string, openMs = OPEN_MS): Promise<Door> 
 function noteOf(folder: string): Note | null {
   try {
     if (!usersAlone(folder)) return null;
-    const n = JSON.parse(readFileSync(noteIn(folder), "utf8")) as Partial<Note> | null;
+    const n = JSON.parse(readOwn(noteIn(folder))) as Partial<Note> | null;
     if (typeof n?.v !== "number" || typeof n.address !== "string" || typeof n.word !== "string") return null;
     // Never anything but the door this folder is for.
-    const ours = process.platform === "win32" ? /^\\\\\.\\pipe\\neuralgtr-handover-[0-9a-f]{32}$/.test(n.address) : n.address === path.join(folder, "door");
+    const ours = process.platform === "win32" ? /^\\\\\.\\pipe\\neuralgtr-handover-[0-9a-f]{32}$/.test(n.address) : n.address === socketIn(folder);
     return ours ? (n as Note) : null;
   } catch {
     return null;

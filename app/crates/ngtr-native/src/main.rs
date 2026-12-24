@@ -14,9 +14,9 @@ use ngtr_app::address::Address;
 use ngtr_app::windows::Windows;
 use ngtr_app::{Desk, Msg};
 use ngtr_client::Client;
-use ngtr_host::{AppHost, HostProcess};
+use ngtr_host::{AppHost, HostProcess, Own};
 use ngtr_keychain::Keychain;
-use ngtr_package::{First, ID, NAME, Once, PACKAGED, Package, VERSION, data_folder, electron_data_folder};
+use ngtr_package::{First, HOST_FILES, ID, NAME, Once, PACKAGED, Package, TEAM, VERSION, data_folder, electron_data_folder};
 use ngtr_protocol::Ask;
 use ngtr_system::Login;
 use ngtr_update::{By, Config, Found, Ready, Restart, Updater, Updates};
@@ -225,6 +225,10 @@ fn window(
         languages: vec![language.clone()],
         electron_data,
         count_feed: count_feed(cli, updater.is_some()),
+        own: HOST_FILES.map(|list| Own {
+            list: list.to_owned(),
+            team: TEAM.map(str::to_owned),
+        }),
     };
     let (client, from_host) = Client::start_own(host.process(std::env::vars_os()), HostProcess::retry(), runtime.handle());
     let from_host = system::answering(&client, from_host, runtime.handle());

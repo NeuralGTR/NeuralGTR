@@ -19,7 +19,7 @@ import { toLine } from "@/lib/workspace/wire";
 
 import { appLocale, chosenLanguage, followLanguage } from "../app-locale.js";
 import { EVENTS } from "../bridge-calls.js";
-import { handoverOn } from "../handover/door.js";
+import { doorFolder, handoverOn, sweepDoor } from "../handover/door.js";
 import { installCounting } from "../install-count.js";
 import { appendLog, logConsole } from "../log-file.js";
 import { syncRemotePolicy } from "../managed-policy.js";
@@ -121,6 +121,7 @@ async function run(): Promise<void> {
   // The order is the Electron app's (src/main.ts).
   await followLanguage(() => undefined);
   // Before anything has these files open, and after the hello, which the app waits for only so long: gigabytes take a while.
+  sweepDoor(doorFolder(homedir()));
   const failed = await addHandedOver(options.data);
   const handover = openHandover({
     data: options.data,

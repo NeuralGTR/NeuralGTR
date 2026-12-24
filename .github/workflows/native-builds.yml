@@ -14,6 +14,7 @@ on:
       - app/crates/ngtr-package/**
       - app/crates/ngtr-system/**
       - app/crates/ngtr-update/**
+      - desktop/src/handover/**
       - .github/workflows/native-builds.yml
 
 permissions:
@@ -116,6 +117,8 @@ jobs:
             # It wrote nothing into itself.
             codesign --verify --deep --strict "/tmp/NeuralGTR Native.app"
           done
+          # The last of them, with one file of its host changed at a time.
+          node app/packaging/try.mjs changed "/tmp/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"
           # A link, once the app is where a user puts it. The disk image for this machine's processor.
           rm -rf "/tmp/NeuralGTR Native.app"
           hdiutil attach -quiet -nobrowse -mountpoint /tmp/native app/packaging/build/packages/*-aarch64.dmg
@@ -179,6 +182,27 @@ jobs:
               xvfb-run -a node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
           esac
 
+  handover-windows:
+    # Who can open the folder where the two desktop apps meet, and their pipe, can only be tried on Windows.
+    name: Handover (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            web/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: web
+      - run: npm ci --ignore-scripts
+        working-directory: desktop
+      - run: npx vitest run src/handover src/app-host/handover.test.ts src/app-host/own-files.test.ts
+        working-directory: desktop
+
   other-linux:
     # From the archive the build made: the Flatpak, and the Snap, which snapcraft makes only on Ubuntu 24.04.
     name: Flatpak and Snap (x64)
@@ -207,6 +231,7 @@ jobs:
           node app/packaging/linux.mjs flatpak
           flatpak install --user -y app/packaging/build/packages/*.flatpak
           xvfb-run -a dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native
+          node app/packaging/try.mjs meet "$(command -v flatpak)" run --command=/app/lib/neuralgtr-native/resources/bin/node com.neuralgtr.native
           # The marks under misspelled words come from a program the app starts: the runtime's own here.
           echo "^speling" | flatpak run --command=hunspell com.neuralgtr.native -a -i utf-8 -d en_US | grep "spelling"
           flatpak run --command=sh com.neuralgtr.native -c 'command -v espeak-ng || echo "The runtime has no espeak-ng."'
@@ -219,6 +244,7 @@ jobs:
           NGTR_TRY_PAGES=no xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
           sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64
           xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+          node app/packaging/try.mjs meet "$(command -v snap)" run --shell neuralgtr-native -c 'exec "$SNAP/usr/lib/neuralgtr-native/resources/bin/node" "$@"' node
           # And the computer's own here.
           sudo apt-get install -y hunspell hunspell-en-us
           echo "^speling" | snap run --shell neuralgtr-native -c "hunspell -a -i utf-8 -d en_US" | grep "spelling"

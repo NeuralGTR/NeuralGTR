@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use ngtr_client::{Client, LinkError, State};
-use ngtr_host::{AppHost, HostProcess};
+use ngtr_host::{AppHost, HostProcess, Own};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
@@ -57,6 +57,8 @@ fn host(part: &str) -> HostProcess {
     // Windows programs don't start without it.
     env.extend(std::env::var_os("SystemRoot").map(|v| ("SystemRoot".into(), v)));
     HostProcess {
+        options: Vec::new(),
+        team: None,
         runtime: std::env::current_exe().unwrap(),
         script: None,
         args: ["fake_host", "--exact", "--nocapture"].map(Into::into).to_vec(),
@@ -189,11 +191,23 @@ fn the_apps_own_host_gets_the_environment_without_what_loads_code() {
         languages: vec!["de-DE".to_owned(), "en".to_owned()],
         electron_data: None,
         count_feed: None,
+        own: None,
     };
-    let env = ["PATH", "HOME", "NODE_OPTIONS", "node_path", "NODE_EXTRA_CA_CERTS"].map(|k| (k.into(), "x".into()));
+    let env = [
+        "PATH",
+        "HOME",
+        "NODE_ENV",
+        "NODE_OPTIONS",
+        "node_path",
+        "NODE_EXTRA_CA_CERTS",
+        "NODE_TLS_REJECT_UNAUTHORIZED",
+        "OPENSSL_CONF",
+    ]
+    .map(|k| (k.into(), "x".into()));
     let host = app.process(env);
     let kept: Vec<_> = host.env.iter().map(|(k, _)| k.to_str().unwrap()).collect();
-    assert_eq!(kept, ["PATH", "HOME"]);
+    assert_eq!(kept, ["PATH", "HOME", "NODE_ENV"]);
+    assert_eq!(host.options, ["--disable-sigusr1"]);
     assert_eq!(host.folder, PathBuf::from("/app/host"));
     let args: Vec<_> = host.args.iter().map(|a| a.to_str().unwrap()).collect();
     assert_eq!(
@@ -233,4 +247,30 @@ fn the_apps_own_host_gets_the_environment_without_what_loads_code() {
             "https://a.example/d"
         ]
     );
+}
+
+#[test]
+fn a_packaged_mac_apps_host_is_told_which_files_and_whose_node_are_its_own() {
+    let app = AppHost {
+        node: "/app/bin/node".into(),
+        script: "/app/host/app-host.js".into(),
+        data: "/data".into(),
+        logs: "/logs".into(),
+        downloads: "/downloads".into(),
+        resources: Some("/app".into()),
+        version: "1.2.3".to_owned(),
+        languages: Vec::new(),
+        electron_data: None,
+        count_feed: None,
+        own: Some(Own {
+            list: "abc".to_owned(),
+            team: Some("AAAAAAAAAA".to_owned()),
+        }),
+    };
+    let host = app.process([]);
+    assert_eq!(host.team.as_deref(), Some("AAAAAAAAAA"));
+    assert!(host.args.ends_with(&["--node-team".into(), "AAAAAAAAAA".into()]));
+    // The checker comes before the script, which is the first file to be checked.
+    assert_eq!(host.options[..2], ["--disable-sigusr1", "--import"]);
+    assert!(host.options[2].to_str().unwrap().starts_with("data:text/javascript;base64,"));
 }

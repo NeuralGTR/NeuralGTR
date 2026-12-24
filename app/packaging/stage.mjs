@@ -107,8 +107,8 @@ export async function resources(arch, to) {
   }
 }
 
-/** Builds the program, by its full path. `link`: more for the linker. `plain`: without web pages and sound. */
-export function program(arch, { link = [], plain = false } = {}) {
+/** Builds the program, by its full path. `link`: more for the linker. `plain`: without web pages and sound. `built`: more that is fixed in it. */
+export function program(arch, { link = [], plain = false, built = {} } = {}) {
   // With it a program could press an approval's buttons (docs/product/desktop-core.md#the-window).
   const tree = execFileSync("cargo", ["tree", "--locked", "-p", "ngtr-native", "-e", "normal"], { cwd: app, encoding: "utf8" });
   if (tree.includes("everglass-agent")) throw new Error("Everglass's agent part is in the app. It must not be shipped.");
@@ -117,6 +117,9 @@ export function program(arch, { link = [], plain = false } = {}) {
   // Copies are counted by our server (docs/product/analytics.md#app-installs): released ones only, which update themselves over https.
   if (process.env.NGTR_COUNT_FEED && ![process.env.NGTR_COUNT_FEED, process.env.NGTR_UPDATE_FEED].every((u) => u?.startsWith("https://"))) throw new Error("NGTR_COUNT_FEED is for a release: it and NGTR_UPDATE_FEED must be https addresses.");
   const env = { ...process.env, NGTR_APP_VERSION: version };
+  // Only what a package's script says may be in it.
+  for (const name of ["NGTR_HOST_FILES", "NGTR_APPLE_TEAM"]) delete env[name];
+  Object.assign(env, built);
   for (const name of ["NGTR_UPDATE_FEED", "NGTR_UPDATE_KEYS", "NGTR_COUNT_FEED"]) if (!env[name]) delete env[name];
   const flags = link.flatMap((a) => ["-C", `link-arg=${a}`]);
   run("cargo", ["rustc", "--release", "--locked", "--target", TARGETS[arch], "-p", "ngtr-native", "--bin", "neuralgtr-native", ...(plain ? ["--no-default-features"] : []), "--", ...flags], { cwd: app, env });

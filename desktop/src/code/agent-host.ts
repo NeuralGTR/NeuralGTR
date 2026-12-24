@@ -86,7 +86,7 @@ async function loadDeviceKeys(): Promise<DeviceKeys> {
 /** Which keys typed for this device there are, by their providers' names: never a key, nor an address, which may have one in it. */
 export async function deviceKeyNames(): Promise<{ providers: string[]; search: boolean }> {
   const keys = await loadDeviceKeys();
-  return { providers: decodeDeviceConnections(keys.providers).map((c) => c.label), search: !!keys.search };
+  return { providers: decodeDeviceConnections(keys.providers).map((c) => (URL.canParse(c.label) ? new URL(c.label).host : c.label)), search: !!keys.search };
 }
 
 function saveDeviceKeys(keys: DeviceKeys): void {

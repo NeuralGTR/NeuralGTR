@@ -17,7 +17,7 @@ import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 import { isAppUrl } from "../policy.js";
 
-import { OPEN_MS, doorFolder, handoverOn, openDoor } from "./door.js";
+import { OPEN_MS, doorFolder, handoverOn, openDoor, sweepDoor } from "./door.js";
 import { feed, type Feed } from "./feed.js";
 import { filesData } from "./files-data.js";
 import { HandoverError, type Again, type Missed, type Source } from "./format.js";
@@ -43,6 +43,7 @@ const isMissed = (v: unknown): v is Missed => {
 
 /** `again`: what the user signs in to or types a key for in the other app, by name only. */
 export function installHandover(again: () => Promise<Again[]>, on = handoverOn()): void {
+  sweepDoor(doorFolder(homedir()));
   if (!on) return;
   let state: GiveState = { status: "idle" };
   let stop = new AbortController();

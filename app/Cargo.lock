@@ -3637,6 +3637,7 @@ dependencies = [
 name = "ngtr-host"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "ngtr-client",
  "serde_json",
  "tokio",

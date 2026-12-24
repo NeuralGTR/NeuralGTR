@@ -7,12 +7,12 @@
  * A question without an answer is a no: the cancel button, no folder, no keychain.
  */
 
-import { fork, type ChildProcess } from "node:child_process";
+import { fork, spawnSync, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { mkdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { MessageBoxOptions, MessageBoxReturnValue, OpenDialogOptions, OpenDialogReturnValue, SaveDialogOptions, SaveDialogReturnValue } from "electron";
 
@@ -259,20 +259,31 @@ export class UtilityProcess extends EventEmitter {
   kill = (): boolean => this.child.kill();
 }
 
+/** The file it was started from may have been changed since this process was: the running program is asked (as ngtr-host does). */
+function isTeamsNode(pid: number | undefined, team: string): boolean {
+  const wanted = `-R=identifier "node" and anchor apple generic and certificate leaf[subject.OU] = "${team}"`;
+  return pid !== undefined && spawnSync("/usr/bin/codesign", ["--verify", wanted, String(pid)], { env: {} }).status === 0;
+}
+
 export const utilityProcess = {
   fork(script: string, args: string[], o: { env?: Record<string, string | undefined>; cwd?: string }): UtilityProcess {
     // Windows programs don't start without it.
     const system = process.env.SystemRoot === undefined ? {} : { SystemRoot: process.env.SystemRoot };
-    return new UtilityProcess(
-      fork(script, args, {
-        cwd: o.cwd,
-        env: { ...system, ...o.env },
-        execArgv: ["--require", path.join(here, "app-host-child.cjs")],
-        stdio: ["ignore", "pipe", "pipe", "ipc"],
-        // Copies values the way Electron does, `undefined` and bytes included.
-        serialization: "advanced",
-        windowsHide: true,
-      } as Parameters<typeof fork>[2]),
-    );
+    const child = fork(script, args, {
+      cwd: o.cwd,
+      env: { ...system, ...o.env },
+      // This process's own options come first: in a packaged Mac app they check every file that is loaded, also the one here.
+      execArgv: [...process.execArgv, "--import", pathToFileURL(path.join(here, "app-host-child.cjs")).href],
+      stdio: ["ignore", "pipe", "pipe", "ipc"],
+      // Copies values the way Electron does, `undefined` and bytes included.
+      serialization: "advanced",
+      windowsHide: true,
+    } as Parameters<typeof fork>[2]);
+    const team = started().nodeTeam;
+    if (team && !isTeamsNode(child.pid, team)) {
+      child.kill("SIGKILL");
+      throw new Error("Its Node isn't the app's own. Install the app again.");
+    }
+    return new UtilityProcess(child);
   },
 };

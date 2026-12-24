@@ -1182,7 +1182,9 @@ fix, until the last stage. In order:
         [desktop-core.md](../product/desktop-core.md#from-the-electron-app))
   - [ ] Carrying an Electron install over: chats, projects, memories, knowledge bases and settings. Built behind `NEURALGTR_HANDOVER=1`
         ([desktop-core.md](../product/desktop-core.md#the-whole-handover)); to be tried in the packaged apps on each system, then turned on
-  - [ ] Keys typed in the Electron app: typed again, or moved between the two signed Mac apps (owner)
+  - [x] Keys typed in the Electron app are typed again on every system; the native app lists them (2026-12-24;
+        [decision](decisions.md#2026-12-24-the-electron-app-hands-its-data-over-without-keys))
+  - [x] A Mac package runs only the host it was built with (2026-12-24; [desktop-core.md](../product/desktop-core.md#only-its-own-host))
   - [x] Menus, tray, going on without the window, and coming to the front on a second start (2026-12-23;
         [desktop-core.md](../product/desktop-core.md#menus-and-the-tray))
 - [ ] **Parity:** every row of [the checklist](../product/desktop-parity.md) on macOS, Windows and Linux, then a beta next to the Electron app

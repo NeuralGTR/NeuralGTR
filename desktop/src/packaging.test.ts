@@ -36,6 +36,15 @@ describe("Linux packages", () => {
     expect(manifest).toContain("path: ../../out/NeuralGTR-linux-arm64");
   });
 
+  it("reach the folder where the two desktop apps meet, ~/.neuralgtr", () => {
+    // A strict Snap doesn't see hidden folders of the home folder, and a Flatpak only what its manifest names.
+    for (const f of ["packaging/snap/snapcraft.yaml", "../app/packaging/linux/snapcraft.yaml"]) expect(read(f), f).toMatch(/^confinement: classic$/m);
+    for (const f of ["packaging/flatpak/com.neuralgtr.desktop.yml", "../app/packaging/linux/com.neuralgtr.native.yml"]) {
+      expect(read(f), f).toMatch(/^ +- --filesystem=host$/m);
+      expect(read(f), f).not.toMatch(/--(nofilesystem|persist)=/);
+    }
+  });
+
   it("ask for the library the bundled llama-server needs", async () => {
     const { default: forge } = (await import("../forge.config.js")) as unknown as {
       default: { makers: { name: string; config: { options?: { depends?: string[]; requires?: string[] } } }[] };

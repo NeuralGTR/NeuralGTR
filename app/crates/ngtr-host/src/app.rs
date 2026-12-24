@@ -1,7 +1,7 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use crate::HostProcess;
+use crate::{HostProcess, Own};
 
 /// The app's own host (`desktop/src/app-host/`, docs/product/desktop-core.md#the-app-host): everything behind the window.
 /// Only one may use a data folder at a time, so the app makes sure it runs once.
@@ -26,6 +26,8 @@ pub struct AppHost {
     /// The server this copy tells once a day that it was used, without an id (docs/product/analytics.md#app-installs). None
     /// for one that isn't counted.
     pub count_feed: Option<String>,
+    /// For an installed app whose keychain is its own; with `resources`.
+    pub own: Option<Own>,
 }
 
 impl AppHost {
@@ -48,7 +50,18 @@ impl AppHost {
         if let Some(feed) = &self.count_feed {
             give("--count-feed", feed.into());
         }
+        // Any program of the user's could open Node's debugger with a signal, and have the host run its code.
+        let mut options: Vec<OsString> = vec!["--disable-sigusr1".into()];
+        let team = self.own.as_ref().and_then(|o| o.team.clone());
+        if let Some(team) = &team {
+            give("--node-team", team.into());
+        }
+        if let (Some(own), Some(resources)) = (&self.own, &self.resources) {
+            options.extend(own.options(resources));
+        }
         HostProcess {
+            options,
+            team,
             runtime: self.node.clone(),
             script: Some(self.script.clone()),
             args,
@@ -59,10 +72,11 @@ impl AppHost {
     }
 }
 
-/// The variables the Electron app's fuses turn off (`desktop/forge.config.js`), and `NODE_PATH`.
+/// Everything that steers Node or its OpenSSL: they load code, trust other servers, or write files. The Electron app's fuses turn
+/// off the ones that Electron reads (`desktop/forge.config.js`). `NODE_ENV` only says how a program was built, and
+/// `SSL_CERT_FILE` is for the commands the user runs: Node doesn't read it unless it is told to.
 fn loads_code(name: &OsString) -> bool {
-    ["NODE_OPTIONS", "NODE_EXTRA_CA_CERTS", "NODE_PATH", "NODE_REPL_EXTERNAL_MODULE"]
-        .iter()
-        // Windows doesn't tell letters apart by case.
-        .any(|n| name.eq_ignore_ascii_case(n))
+    // Windows doesn't tell letters apart by case.
+    let name = name.to_string_lossy().to_ascii_uppercase();
+    name != "NODE_ENV" && ["NODE_", "OPENSSL_"].iter().any(|start| name.starts_with(start))
 }

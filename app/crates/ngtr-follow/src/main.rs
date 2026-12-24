@@ -138,6 +138,7 @@ fn start(Cli { at, app, .. }: &Cli, args: &[String], retry: Retry) -> Result<Cli
             languages: vec!["en".to_owned()],
             electron_data: None,
             count_feed: None,
+            own: None,
         };
         let keychain = app.keychain.then(|| Keychain::system("ngtr-follow")).transpose();
         let (client, from_host) = Client::start_own(host.process(std::env::vars_os()), retry, &Handle::current());
@@ -145,6 +146,8 @@ fn start(Cli { at, app, .. }: &Cli, args: &[String], retry: Retry) -> Result<Cli
         return Ok(client);
     }
     let host = HostProcess {
+        options: Vec::new(),
+        team: None,
         runtime: at.host.clone().unwrap_or_default(),
         script: None,
         args: args.iter().map(Into::into).collect(),

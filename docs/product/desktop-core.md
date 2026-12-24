@@ -132,9 +132,32 @@ let (client, from_host) = Client::start_own(app_host.process(std::env::vars_os()
 - **Requests of the app's own** (chats, uploads) go to a loopback address with a key made for this launch, both from
   `app:info`. The key goes in the `x-neuralgtr-app` header. A request without it, with an `Origin`, or for another host name is
   refused. The bundled server's own secret never leaves the host.
-- **Its environment** is the app's, without the variables that make Node load other code.
+- **Its environment** is the app's, without the variables that steer Node or its OpenSSL (`NODE_*` but `NODE_ENV`, `OPENSSL_*`): they load code, or turn
+  off the check of who a server is.
+- **Node's debugger stays closed.** Any program of the user could open it with a signal, so Node starts with `--disable-sigusr1`, here and in
+  the processes the host starts.
 
 The Electron package leaves these files out.
+
+### Only its own host
+
+An installed app takes no `--node` and no `--app-host`. On macOS that isn't enough: the keychain opens for the app alone, so a program that
+could change the app's files, or put its own code into the host, would get the keys that the user typed there. So a Mac package also checks what runs:
+
+| What | How |
+| --- | --- |
+| The host's scripts and data | `mac.mjs` lists every file of the host, the web app and the agent's host with its SHA-256 in `host-files.txt`, and builds the list's own SHA-256 into the program |
+| Each file, when it is used | The program gives Node a checker as an argument (`ngtr-host/src/own-files.mjs`), which runs before anything else in the host, its processes and its threads. It checks the very bytes that Node is about to run or the host has read, so changing a file after a check gains nothing. Code from anywhere else is refused |
+| Node | The running process, not its file, has to be signed by the app's own team. A build signed for one computer only has no team and skips this |
+
+When something doesn't fit, the host doesn't start, and the app says to install it again. Runs from source and CI's use of `--node` and `--app-host` have
+no list and no check.
+
+**Windows and Linux have no such check,** since it would protect nothing there: DPAPI and the keyring open for every program of the user, which
+can take the keys without touching the app. The helpers, ripgrep and llama-server aren't on the list either; they get no key.
+
+What stays open on every system: a program of the user can change `~/.neuralgtr/network.json` or the `NEURALGTR_*` variables the app starts with, and so
+send its traffic through a proxy ([Corporate networks](../operations/corporate-networks.md#security)).
 
 ## What the app calls
 
@@ -824,6 +847,9 @@ host to answer and closes it again. `try.mjs` uses it to try a package with a da
 node app/packaging/try.mjs start "/path/to/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"
 ```
 
+`try.mjs changed` alters one file of a Mac app's host at a time and expects the app to refuse each, and `try.mjs meet` checks that a Flatpak or a Snap
+reaches the folder of [the whole handover](#the-whole-handover).
+
 `try.mjs link` has the system open a link to a session in an installed app, first with the app closed and then with it open. It refuses to run where the
 app already has data, so use it on CI's machines.
 
@@ -1062,24 +1088,27 @@ makes the offer above instead. With it, this takes that offer's place.
 | Chats, projects, memories, knowledge bases, attachments, canvases, made pictures and videos | Read by the Electron app's own window (`web/src/lib/handover/read.ts`), one item at a time |
 | Settings, shortcuts, presets, skills, theme and language | Taken only where the native app still has the default |
 | Code's projects, sessions, checkpoints and automations | As in the table above |
-| MCP servers with a plain web address | Without headers. One with a header, a query in its address or a command is named, to be set up again |
+| MCP servers with a plain web address | Only its scheme and host, with no path, `/mcp` or `/sse`. Any other part may hold a key, so a server with more in its address, with a header or with a command is named, to be set up again |
 
 - **Signed in to or typed again:** the account, a ChatGPT plan, connectors, provider keys and search keys. The result names them; no key is in
   what is sent.
+- **What the user wrote comes as it is.** A key that they put into a chat, a session or an automation's words is in the copy too.
 - **Left in the account:** chats shared with others. They are back once the user signs in, and the result names them.
 - **Asked anew:** permission modes, rules, remembered approvals, trusted hooks, screen control, paired phones and browsers.
 - **The Electron app only reads its data.** Both apps go on side by side, and what is deleted later in one stays in the other.
 - **Nothing here is replaced, and a second time adds only what is new.** What was brought over once and deleted here doesn't come back.
 - **An interruption leaves nothing half done.** What arrives waits in `handover/` in the native app's data folder, and counts only once its last line, with
   the number of items and their SHA-256, matches. Adding it is one transaction for the chats and a rename for each file; when the app is closed
-  meanwhile, the next start does it again.
-- **On every system and in every package.** The two meet in `~/.neuralgtr/handover/`, which the Flatpaks reach too. A Flatpak doesn't see whether
+  meanwhile, the next start does it again. What a crash left half done is deleted at the next start of either app.
+- **On every system and in every package.** The two meet in `~/.neuralgtr/handover/`, which the Flatpaks reach too (`--filesystem=host`), and the Snaps, being classic. A Flatpak doesn't see whether
   the other app is installed, so there it is always offered.
 
 #### Who can take part
 
 The Electron app opens a Unix socket (Windows: a named pipe with a random name) after the user's yes, for 5 minutes and one connection, and
-leaves its address and a random 256-bit word in that folder, which only the user can open. Whoever connects must say the word first; a wrong one
+leaves its address and a random 256-bit word in that folder, which only the user can open: by its mode, and on Windows by an access list with the user alone. Files there
+and in `handover/` are the user's only from the moment they are made, and no link is followed. Node can't set who may open a named pipe on Windows; its
+default lets others read at most, and without the word nothing is said. Whoever connects must say the word first; a wrong one
 closes the door.
 
 | Who | What stops them |

@@ -5,8 +5,10 @@
 //! host that crashed, by [`HostProcess::retry`]'s rules, and its state says what went wrong ([`LinkError`]).
 
 mod app;
+mod own;
 
 pub use app::AppHost;
+pub use own::Own;
 
 use std::collections::VecDeque;
 use std::ffi::OsString;
@@ -32,12 +34,16 @@ const LOG_LINE: usize = 500;
 pub struct HostProcess {
     /// The program that runs it: Node, by its full path (never looked up in `PATH`, where a project could put its own).
     pub runtime: PathBuf,
+    /// Its own options, before the script.
+    pub options: Vec<OsString>,
     /// The host's own file, given to the runtime first; none when `runtime` is the host itself.
     pub script: Option<PathBuf>,
     pub args: Vec<OsString>,
     /// Everything of the environment it gets: the app's own is never passed on by itself.
     pub env: Vec<(OsString, OsString)>,
     pub folder: PathBuf,
+    /// The Apple team whose Node it has to be, by the signature of the running process.
+    pub team: Option<String>,
 }
 
 impl HostProcess {
@@ -60,6 +66,7 @@ impl HostProcess {
         }
         let mut command = Command::new(&self.runtime);
         command
+            .args(&self.options)
             .args(&self.script)
             .args(&self.args)
             .env_clear()
@@ -80,6 +87,14 @@ impl HostProcess {
 impl Connector for HostProcess {
     async fn connect(&mut self) -> Result<Link, LinkError> {
         let mut child = self.start()?;
+        if let Some(team) = &self.team
+            && !own::is_teams_node(&child, team).await
+        {
+            let _ = child.kill().await;
+            return Err(LinkError::CantStart(
+                "its Node isn't the app's own. Install the app again".to_owned(),
+            ));
+        }
         let (Some(stdin), Some(stdout), Some(stderr)) = (child.stdin.take(), child.stdout.take(), child.stderr.take()) else {
             return Err(LinkError::CantStart("it has no input and output".to_owned()));
         };

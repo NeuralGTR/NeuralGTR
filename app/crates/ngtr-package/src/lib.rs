@@ -24,6 +24,11 @@ pub const VERSION: &str = match option_env!("NGTR_APP_VERSION") {
 /// program copied out of its package is still one.
 pub const PACKAGED: bool = option_env!("NGTR_APP_VERSION").is_some();
 
+/// The SHA-256 of the list of the host's files, in a Mac package (`app/packaging/mac.mjs`).
+pub const HOST_FILES: Option<&str> = option_env!("NGTR_HOST_FILES");
+/// The Apple team that signed this copy; none for one signed for the computer it was built on.
+pub const TEAM: Option<&str> = option_env!("NGTR_APPLE_TEAM");
+
 /// How this copy was installed, which decides how it can be updated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Install {
