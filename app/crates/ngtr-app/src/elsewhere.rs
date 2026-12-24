@@ -165,12 +165,14 @@ impl Desk {
         self.elsewhere.place.on
     }
 
-    /// This computer's tabs, to be kept for the next start.
+    /// This computer's tabs, to be kept for the next start. Without a project a window never starts by itself, and what the
+    /// user opened in it is kept all the same.
     pub(crate) fn own_tabs(&self) -> Option<&Tabs> {
-        match &self.elsewhere.left {
-            Some((tabs, started, _)) => started.then_some(tabs),
-            None => self.started.then_some(&self.tabs),
-        }
+        let (tabs, started) = match &self.elsewhere.left {
+            Some((tabs, started, _)) => (tabs, *started),
+            None => (&self.tabs, self.started),
+        };
+        (started || !tabs.tabs.is_empty()).then_some(tabs)
     }
 
     fn ask_away(&self, ask: AwayAsk, channel: &'static str, arg: Value) {
@@ -844,6 +846,15 @@ pub(crate) const fn only_here(tab: Panel) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn what_was_opened_without_a_project_is_kept_too() {
+        let (mut desk, _stage) = crate::sample::desk("en", crate::sample::view());
+        assert!(desk.own_tabs().is_none(), "a window that never showed anything");
+        desk.tabs.tabs.push("s1".into());
+        desk.tabs.active = Some("s1".into());
+        assert_eq!(desk.own_tabs().and_then(|t| t.active.as_deref()), Some("s1"));
+    }
 
     #[test]
     fn an_address_is_read_as_the_web_app_reads_it() {
