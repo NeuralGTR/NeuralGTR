@@ -249,10 +249,10 @@ export interface LocalView extends Omit<LocalStatus, "gateway" | "download" | "m
   customLimits: { name: number; system: number; scale: { min: number; max: number; step: number }; options: { name: string; min: number; max: number; whole: boolean }[] };
 }
 
-/** A picture or video the model made (`media`): what to call its file, and a picture as a `data:` address. */
+/** A picture or video the model made (`media`): what to call its file, and all of it as a `data:` address. */
 export interface MadeView {
   name: string;
-  data?: string;
+  data: string;
 }
 
 /** The first start's **Where should your chats run?** (docs/product/desktop.md#first-run). */

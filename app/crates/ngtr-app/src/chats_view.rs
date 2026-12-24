@@ -2622,15 +2622,16 @@ where
             .maybe(inside)
     }
 
-    /// What the model made (`MadeMedia` in message-bubble.tsx). The window has no player: a video is named and can be saved.
+    /// What the model made (`MadeMedia` in message-bubble.tsx). A video that can't be played here is named, and can be saved.
     fn made(&self, media: &Media, alt: String) -> El<Msg> {
         let (t, w) = (self.t, self.w);
-        let (name, picture) = match self.media.get(&media.id) {
-            Some(Made::Here(name, picture)) => (name, picture),
+        let (name, picture, video) = match self.media.get(&media.id) {
+            Some(Made::Here(name, picture)) => (name, picture.as_ref(), None),
+            Some(Made::Plays(name, video)) => (name, None, Some(video)),
             Some(Made::Elsewhere) => return tiny(t, w.t("chat.messageBubble.theFileIsKept")).px(16.0).py(12.0),
             _ => return row(),
         };
-        let video = (media.kind == "video").then(|| {
+        let named = (media.kind == "video" && video.is_none()).then(|| {
             row()
                 .gap(8.0)
                 .px(16.0)
@@ -2638,7 +2639,8 @@ where
                 .child(pic(Pic::Video, 16.0).fixed())
                 .child(say(name.clone()).truncate())
         });
-        let shown = picture.as_ref().map(|p| {
+        let video = video.map(|v| v.view(&media.id, &alt, self.wide));
+        let shown = picture.map(|p| {
             // As wide as the card, no taller than `max-h-[32rem]`.
             let high = (self.wide * p.height() as f32 / p.width() as f32).min(512.0);
             row()
@@ -2657,7 +2659,12 @@ where
             .label(words.clone())
             .on_press(act(Act::Download(media.id.clone(), name.clone())))
             .child(text(words).font_size(12.0));
-        col().align(Align::Stretch).maybe(video).maybe(shown).child(row().child(save))
+        col()
+            .align(Align::Stretch)
+            .maybe(named)
+            .maybe(video)
+            .maybe(shown)
+            .child(row().child(save))
     }
 
     fn versions(&self, m: &Message) -> Option<El<Msg>> {

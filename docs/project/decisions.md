@@ -4058,8 +4058,16 @@ Voice mode in the native app has to hear the user while a reply plays. Everglass
 `sonora` (BSD-3-Clause), WebRTC's echo canceller written in Rust, so no C++ library has to be built for each system. The same version of
 Everglass finds misspelled words on Windows (`spellkit`, MIT or Apache-2.0) and follows the system's setting for less motion.
 
-Its `video` feature stays off: it brings H.264 and AAC decoders, and both formats are covered by patents in some countries. Whether to
-ship them is the owner's decision, so a made video still shows its name only.
+Its `video` feature stays off: it brings H.264 and AAC decoders, and both formats are covered by patents in some countries.
+
+The owner decided the same day that made videos should play. They do so in the system's web view, whose decoders come with the computer,
+so the app still ships none.
+
+## 2026-12-24: The native app's browser gets sign-ins and extensions too
+
+The owner decided that the native app's built-in browser imports sign-ins from the user's own browser and takes extensions, as the Electron
+app's does, with the same questions and refusals ([code.md](../product/code.md#the-browser-profile)). Both come after websites, which stay off until
+blocked addresses are proven to be refused on each system. Extensions depend on the system's web view: where it has none, the app says so.
 
 ## 2026-12-24: Realtime voice in the native app uses OpenAI's WebSocket
 

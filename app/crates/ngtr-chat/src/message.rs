@@ -173,7 +173,7 @@ pub struct Media {
     pub id: String,
 }
 
-/// A picture or video the model made: what to call its file, and a picture as a `data:` address.
+/// A picture or video the model made: what to call its file, and all of it as a `data:` address.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MadeFile {
     pub name: String,

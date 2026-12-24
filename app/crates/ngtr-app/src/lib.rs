@@ -50,6 +50,7 @@ mod local_import;
 mod local_models;
 mod local_models_view;
 mod local_offer;
+mod made_video;
 mod markdown;
 mod mention;
 mod menus;

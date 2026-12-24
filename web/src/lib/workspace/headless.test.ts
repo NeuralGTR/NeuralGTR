@@ -633,13 +633,13 @@ describe("chats without a page", () => {
     record("attachment");
   });
 
-  it("gives a picture the model made, a video only as a name, and writes either to a file", async () => {
+  it("gives a picture or a video the model made, and writes either to a file", async () => {
     const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
     await putFullText("media-picture", `data:image/png;base64,${png}`);
     await putFullText("media-video", "data:video/mp4;base64,AAAA");
     await answer({ type: "media", id: "media-picture" });
     expect(await w.command({ type: "media", id: "media-picture" })).toEqual({ name: "made.png", data: `data:image/png;base64,${png}` });
-    expect(await w.command({ type: "media", id: "media-video" })).toEqual({ name: "made.mp4" });
+    expect(await w.command({ type: "media", id: "media-video" })).toEqual({ name: "made.mp4", data: "data:video/mp4;base64,AAAA" });
     expect(await w.command({ type: "media", id: "elsewhere" })).toBeNull();
 
     const folder = mkdtempSync(path.join(tmpdir(), "made-"));

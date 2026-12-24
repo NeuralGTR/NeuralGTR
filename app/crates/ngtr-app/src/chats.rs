@@ -23,6 +23,7 @@ use crate::chats_settings::{Setting, Setup, save, saving};
 use crate::desk::{Msg, Out, Tag};
 use crate::first::First;
 use crate::local_offer::{OfferAsk, Offered, Offers};
+use crate::made_video::{self, Heard, Video};
 use crate::projects::{self, Projects};
 use crate::schedules::{Plan, Planning};
 use crate::share::{self, Share, Sharing};
@@ -69,6 +70,8 @@ pub enum Act {
     Drawn(String, Option<Image>),
     /// A picture the model made can be shown, or can't be read.
     Painted(String, Option<Image>),
+    /// Something of the page that plays a video.
+    Played(String, WebEvent),
     /// Asks where to save what the model made, and the place the user picked for it.
     Download(String, String),
     DownloadTo(String, Vec<PathBuf>),
@@ -223,6 +226,7 @@ pub(crate) enum Made {
     Elsewhere,
     /// With what to call its file, and a picture once it is read.
     Here(String, Option<Image>),
+    Plays(String, Video),
 }
 
 /// The search over the chats.
@@ -573,11 +577,15 @@ impl Chats {
             Asked::Made(id) => {
                 let made = match serde_json::from_value::<Option<MadeFile>>(value) {
                     Ok(Some(file)) => {
-                        if let Some(data) = file.data {
-                            let id = id.clone();
-                            cx.spawn(move || Msg::Chat(Act::Painted(id, picture(&data, MADE))));
+                        if let Some(video) = file.data.as_deref().and_then(Video::of) {
+                            Made::Plays(file.name, video)
+                        } else {
+                            if let Some(data) = file.data.filter(|d| !d.starts_with("data:video/")) {
+                                let id = id.clone();
+                                cx.spawn(move || Msg::Chat(Act::Painted(id, picture(&data, MADE))));
+                            }
+                            Made::Here(file.name, None)
                         }
-                        Made::Here(file.name, None)
                     }
                     _ => Made::Elsewhere,
                 };
@@ -913,6 +921,17 @@ impl Chats {
                 // The chat may have been left meanwhile.
                 if let Some(Made::Here(_, shown)) = Rc::make_mut(&mut self.made).get_mut(&id) {
                     *shown = painted;
+                }
+            }
+            Act::Played(id, event) => {
+                let Some(made) = Rc::make_mut(&mut self.made).get_mut(&id) else {
+                    return;
+                };
+                let Made::Plays(name, video) = made else { return };
+                match video.hear(event) {
+                    Heard::Nothing => {}
+                    Heard::Failed => *made = Made::Here(std::mem::take(name), None),
+                    Heard::Tell(all) => all.into_iter().for_each(|one| cx.web(made_video::key(&id), one)),
                 }
             }
             Act::Download(id, name) => {

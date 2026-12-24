@@ -20,10 +20,10 @@ async function made(id: string, { now }: Reach) {
 }
 
 export const mediaCommands: Record<string, Command> = {
-  /** Null when it isn't kept here. A video comes without its data, which the window can't play: `media.save` puts it in a file. */
+  /** Null when it isn't kept here. */
   media: async (a, r): Promise<MadeView | null> => {
     const m = await made(text(a.id, "id", 300), r);
-    return m && { name: m.name, ...(m.kind === "image" ? { data: m.url } : {}) };
+    return m && { name: m.name, data: m.url };
   },
   /** Written where the user chose in the window. */
   "media.save": async (a, r) => {

@@ -43,7 +43,7 @@ No row was checked by a person using the installed app with a real model.
 | Pages of MCP apps | Yes, not on Wayland | T |
 | Forms from MCP servers | Yes | T, H |
 | Made pictures | Yes | T |
-| Made videos | Saved only, no player | T |
+| Made videos | Yes, in the system's web view; named only on Wayland | T |
 | Canvas | Yes | T |
 | Python in chats | Yes, not on Wayland | T |
 | Dictation | Yes, with a local model or a Whisper server; not tried with a real microphone | T |

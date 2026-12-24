@@ -604,10 +604,12 @@ Electron app; a window of its own for a session has no canvas, and no button for
 
 **Pictures and videos the model made** show open on their own card, as in the web app, and **Download** writes the file where the user
 picks. The host keeps them beside the chats (`web/src/lib/workspace/media-commands.ts`), and the window asks for those of the chat that
-is open. It has no player: a video shows its name. A file made on another device isn't here, and the card says so.
+is open. A video plays in the system's web view (`made_video.rs`), with the decoders the computer already has; the app ships none. Its page is
+the app's own, may load nothing and is told the video in pieces. Where there is no web view (Wayland), or the system can't play it (Linux
+without the GStreamer codecs), the card shows its name. A file made on another device isn't here, and the card says so.
 `NGTR_SAMPLE_CHATS=media` shows the cards.
 
-Not there yet: playing a made video. A hint in an empty field or line is darker than in the web app, so it can be read. As there,
+A hint in an empty field or line is darker than in the web app, so it can be read. As there,
 selecting text in a chat opens no toolbar: one got in the way of copying (`selection-toolbar.tsx`).
 
 ### Settings
@@ -1131,7 +1133,6 @@ hangs or speaks another version.
 - **The rest of Code:** websites and the agent in the Inspector's **Browser** tab, and what the
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings)).
-- **In chats:** playing a made video.
 - **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **The built-in browser** beyond the user's own servers ([what is missing](#the-inspector)). The agent isn't offered the browser tools.
