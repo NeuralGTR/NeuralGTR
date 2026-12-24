@@ -214,6 +214,7 @@
   },
   "voice": {
     "realtimeNeedsOpenai": "La voz en tiempo real funciona con una conexión de OpenAI. Elige uno de sus modelos o desactiva la voz en tiempo real en Ajustes → Voz.",
+    "realtimeNeedsKeyHere": "La voz en tiempo real necesita una clave de OpenAI guardada en este equipo, y esta está guardada en tu cuenta. Añádela aquí en Ajustes → Modelos o desactiva la voz en tiempo real en Ajustes → Voz.",
     "recordingTooLong": "La grabación es demasiado larga."
   },
   "sharedProjects": {

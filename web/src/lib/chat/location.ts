@@ -5,6 +5,7 @@
  */
 
 import { ownWords } from "@/lib/chat/side-question";
+import { translator } from "@/lib/i18n/core";
 import { anyPhrase } from "@/lib/text-languages";
 
 // Each rule covers the languages in lib/text-languages.ts.
@@ -61,27 +62,23 @@ export function shouldAskLocation(location: string, text: string): boolean {
   }
 }
 
-/**
- * The browser asks the user for their position; our server turns it (rounded to about 1 km)
- * into a city name (`/api/geo`), and only the name is kept. Rejects with a sentence to show.
- */
+/** The name of the town at a position, which leaves this computer rounded to about 1 km (`/api/geo`). Rejects with a sentence to show. */
+export async function placeAt(latitude: number, longitude: number): Promise<string> {
+  const errorText = translator("errors");
+  const res = await fetch(`/api/geo?lat=${latitude.toFixed(2)}&lon=${longitude.toFixed(2)}`).catch(() => {
+    throw new Error(errorText("geo.unreachable"));
+  });
+  const data = (await res.json().catch(() => ({}))) as { location?: string; error?: string };
+  if (!data.location) throw new Error(data.error ?? errorText("geo.noName"));
+  return data.location;
+}
+
+/** The browser asks the user for their position, and only the name of the place is kept. Rejects with a sentence to show. */
 export function detectLocation(): Promise<string> {
   return new Promise((resolve, reject) => {
     if (typeof navigator === "undefined" || !navigator.geolocation) return reject(new Error("This browser can't share a location."));
     navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        try {
-          const res = await fetch(`/api/geo?lat=${coords.latitude.toFixed(2)}&lon=${coords.longitude.toFixed(2)}`);
-          const data = (await res.json().catch(() => ({}))) as {
-            location?: string;
-            error?: string;
-          };
-          if (data.location) resolve(data.location);
-          else reject(new Error(data.error ?? "Couldn't find the place."));
-        } catch {
-          reject(new Error("Couldn't reach the server."));
-        }
-      },
+      ({ coords }) => placeAt(coords.latitude, coords.longitude).then(resolve, reject),
       (e) =>
         reject(new Error(e.code === e.PERMISSION_DENIED ? "Location access was declined. You can type it instead." : "Couldn't get the location.")),
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 3_600_000 },

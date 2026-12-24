@@ -61,7 +61,8 @@
     "modeTitle": "语音模式：免提对话",
     "cancel": "取消语音输入",
     "turningOn": "正在打开麦克风…",
-    "staysHere": "录音只留在这台电脑上。"
+    "staysHere": "录音只留在这台电脑上。",
+    "goesToOpenai": "你说的话会使用你自己的密钥发送给 OpenAI。"
   },
   "stop": "停止生成",
   "stopTitle": "停止",

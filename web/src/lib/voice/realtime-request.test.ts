@@ -40,4 +40,12 @@ describe("realtime voice requests", () => {
       audio: { input: { transcription: { model: "gpt-4o-mini-transcribe", language: "de" }, turn_detection: { type: "semantic_vad" } }, output: { voice: "cedar" } },
     });
   });
+
+  it("names the sound for the native app's socket, which WebRTC settles by itself", () => {
+    const r = readRealtimeRequest({ model: ok.model, socket: true });
+    if (typeof r === "string") throw new Error(r);
+    const format = { type: "audio/pcm", rate: 24_000 };
+    expect([r.sdp, realtimeSession(r)]).toMatchObject([null, { audio: { input: { format }, output: { format, voice: "marin" } } }]);
+    expect(readRealtimeRequest({ model: ok.model })).toMatch(/WebRTC offer/);
+  });
 });

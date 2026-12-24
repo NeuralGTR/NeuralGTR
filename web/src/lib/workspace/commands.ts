@@ -21,7 +21,7 @@ import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/cha
 import { draftSkill } from "@/lib/chat/api-client";
 import { cleanSettings, createId, DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { getFullText } from "@/lib/chat/file-store";
-import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/chat/location";
+import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, placeAt, shouldAskLocation } from "@/lib/chat/location";
 import { withQuestion } from "@/lib/chat/side-question";
 import { searchChats } from "@/lib/chat/search-chats";
 import { translator } from "@/lib/i18n/core";
@@ -40,7 +40,7 @@ import { REALTIME_MODEL, REALTIME_VOICES, TRANSCRIBE_MODEL } from "@/lib/voice/r
 import { languageLabel, SPEECH_LANGUAGES } from "@/lib/voice/voice";
 
 import { quickInstruction } from "./beside";
-import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
+import { bool, list, object, oneOf, optional, text, whole, type Fields, within } from "./fields";
 import { accountCommands } from "./account-commands";
 import { codeCommands } from "./code-commands";
 import { controlCommands } from "./control-commands";
@@ -167,6 +167,8 @@ const COMMANDS: Record<string, Command> = {
     void r.now().chat.send(withQuestion(said), files);
     return { sent: true };
   },
+  /** The name of the town at a position, which the window had from the system after the user asked for it. */
+  "place.name": (a) => placeAt(within(a.latitude, "latitude", -90, 90), within(a.longitude, "longitude", -180, 180)),
   stop: (a, r) => openChat(a, r).stop(),
   "queue.now": (a, { now }) => now().chat.sendNow(id(a)),
   "queue.remove": (a, { now }) => now().chat.unqueue(id(a)),

@@ -1488,7 +1488,7 @@ With any other model, or with the setting off, voice mode works as above.
 
 - **The key stays on the server.** The page makes a WebRTC offer and sends it to `POST /api/voice/realtime` with the
   chat's model id; the server checks it (`readRealtimeRequest`, `lib/voice/realtime-request.ts`), finds the
-  connection, refuses anything that isn't OpenAI, and passes the offer to OpenAI's `/realtime/calls` with the key and
+  connection, refuses anything that isn't OpenAI (and, in the desktop app, a key that is kept in the account), and passes the offer to OpenAI's `/realtime/calls` with the key and
   the session settings (`openaiRealtimeCall` in `lib/server/providers/openai.ts`). Only the call's audio then goes
   between the browser and OpenAI. The per-minute and concurrent request limits apply; the usage allowance doesn't
   (the user's key pays).
@@ -1506,8 +1506,8 @@ With any other model, or with the setting off, voice mode works as above.
   tokens and $64 per million output on `gpt-realtime`, OpenAI's pricing page, 2026-11); a minute of talk is a few
   cents. NeuralGTR pays nothing.
 - **Internals:** the lifecycle is `lib/voice/realtime-machine.ts` (connecting, then listening, hearing, thinking and
-  speaking, or failed), driven by `hooks/use-realtime-voice.ts`, which reads OpenAI's events off the call's data
-  channel; the same voice-mode screen shows it.
+  speaking, or failed), driven by `hooks/use-realtime-voice.ts`, over the line in `lib/voice/realtime-call.ts` (WebRTC, whose data
+  channel brings OpenAI's events; the native app has [its own](desktop-core.md#realtime-voice)); the same voice-mode screen shows it.
 
 ## Interface
 

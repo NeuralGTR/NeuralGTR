@@ -21,8 +21,8 @@ const MAX_INSTRUCTIONS = 16_000;
 export interface RealtimeRequest {
   /** The chat's `ext:` model id: which connection's key starts the call. */
   model: string;
-  /** The page's WebRTC offer. */
-  sdp: string;
+  /** The page's WebRTC offer; null for the native app, which has no page and opens a WebSocket. */
+  sdp: string | null;
   voice: RealtimeVoice;
   /** "auto" or a language code (Settings → Voice → Speech language), for transcribing what the user says. */
   language: string;
@@ -37,7 +37,8 @@ export function readRealtimeRequest(body: unknown): RealtimeRequest | string {
   if (!body || typeof body !== "object") return "A JSON body is required.";
   const b = body as Record<string, unknown>;
   if (typeof b.model !== "string" || !b.model.startsWith("ext:") || b.model.length > 300) return "model must be one of your connections' models.";
-  if (typeof b.sdp !== "string" || !b.sdp.startsWith("v=0") || b.sdp.length > MAX_SDP) return "sdp must be a WebRTC offer.";
+  const sdp = b.socket === true ? null : b.sdp;
+  if (sdp !== null && (typeof sdp !== "string" || !sdp.startsWith("v=0") || sdp.length > MAX_SDP)) return "sdp must be a WebRTC offer.";
   const voice = b.voice === undefined ? "marin" : b.voice;
   if (!REALTIME_VOICES.includes(voice as RealtimeVoice)) return `voice must be one of ${REALTIME_VOICES.join(", ")}.`;
   const language = b.language === undefined ? "auto" : b.language;
@@ -48,7 +49,16 @@ export function readRealtimeRequest(body: unknown): RealtimeRequest | string {
   if (typeof realtimeModel !== "string" || !MODEL_ID.test(realtimeModel)) return "realtimeModel must be a model id.";
   const transcribeModel = b.transcribeModel === undefined || b.transcribeModel === "" ? TRANSCRIBE_MODEL : b.transcribeModel;
   if (typeof transcribeModel !== "string" || !MODEL_ID.test(transcribeModel)) return "transcribeModel must be a model id.";
-  return { model: b.model, sdp: b.sdp, voice: voice as RealtimeVoice, language, instructions, realtimeModel, transcribeModel };
+  return { model: b.model, sdp, voice: voice as RealtimeVoice, language, instructions, realtimeModel, transcribeModel };
+}
+
+/** Moments a second of the sound both ways on a WebSocket, 16 bits each: the one rate OpenAI takes there. */
+export const SOCKET_RATE = 24_000;
+
+/** What the native app opens its WebSocket with: a secret OpenAI made for one call, good for a minute. */
+export interface SocketPass {
+  secret: string;
+  model: string;
 }
 
 /**
@@ -56,16 +66,19 @@ export function readRealtimeRequest(body: unknown): RealtimeRequest | string {
  * and semantic turn detection (it waits while a sentence sounds unfinished, like our own voice mode).
  */
 export function realtimeSession(r: RealtimeRequest): Record<string, unknown> {
+  // WebRTC settles the sound by itself.
+  const format = r.sdp === null ? { format: { type: "audio/pcm", rate: SOCKET_RATE } } : {};
   return {
     type: "realtime",
     model: r.realtimeModel,
     ...(r.instructions ? { instructions: r.instructions } : {}),
     audio: {
       input: {
+        ...format,
         transcription: { model: r.transcribeModel, ...(r.language === "auto" ? {} : { language: r.language }) },
         turn_detection: { type: "semantic_vad" },
       },
-      output: { voice: r.voice },
+      output: { ...format, voice: r.voice },
     },
   };
 }

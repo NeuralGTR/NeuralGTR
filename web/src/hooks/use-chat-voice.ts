@@ -59,8 +59,7 @@ export function useChatVoice(chat: Workspace["chat"], send: Workspace["chat"]["s
   });
   // Realtime voice (docs/product/web.md#realtime-voice): speech to speech on the chat's OpenAI connection when it's on.
   const voiceModel = chat.models.find((m) => m.id === chat.settings.model);
-  // It needs a page's WebRTC, so a sound of its own means the chat's model answers.
-  const realtimeOn = !sound && chat.settings.realtimeVoice && voiceModel?.provider?.kind === "openai";
+  const realtimeOn = chat.settings.realtimeVoice && voiceModel?.provider?.kind === "openai";
   const realtime = useRealtimeVoice({
     model: chat.settings.model,
     voice: (REALTIME_VOICES as readonly string[]).includes(chat.settings.realtimeVoiceName) ? (chat.settings.realtimeVoiceName as RealtimeVoice) : "marin",
@@ -82,6 +81,7 @@ export function useChatVoice(chat: Workspace["chat"], send: Workspace["chat"]["s
         .filter(Boolean)
         .join("\n\n"),
     onTurn: chat.addSpoken,
+    open: sound?.openCall,
   });
   const voice = realtimeOn
     ? { ...pipelineVoice, ...realtime, detail: realtime.status === "starting" ? t("realtime.connecting") : null, since: 0, talkOver: true }
@@ -122,7 +122,7 @@ export function useChatVoice(chat: Workspace["chat"], send: Workspace["chat"]["s
     stop();
     stopReply();
   }, [stop, stopReply]);
-  return { ...voice, line, end };
+  return { ...voice, realtime: realtimeOn, line, end };
 }
 
 export type ChatVoice = ReturnType<typeof useChatVoice>;

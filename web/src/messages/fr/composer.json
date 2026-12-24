@@ -61,7 +61,8 @@
     "modeTitle": "Mode vocal : parler en mains libres",
     "cancel": "Annuler la saisie vocale",
     "turningOn": "Activation du micro…",
-    "staysHere": "L’enregistrement reste sur cet ordinateur."
+    "staysHere": "L’enregistrement reste sur cet ordinateur.",
+    "goesToOpenai": "Ce que vous dites va à OpenAI, avec votre propre clé."
   },
   "stop": "Arrêter la génération",
   "stopTitle": "Arrêter",

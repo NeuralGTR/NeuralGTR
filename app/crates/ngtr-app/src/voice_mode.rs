@@ -44,8 +44,6 @@ pub(crate) struct Talk {
     /// What was heard and hasn't gone to the host yet.
     waiting: Vec<Sound>,
     loud: f32,
-    /// How many pieces of the reply are still to be heard.
-    playing: usize,
 }
 
 /// 16 bits a moment, the lower byte first.
@@ -105,8 +103,6 @@ impl Desk {
             Do::Interrupt => self.tell_voice(&ChatCommand::VoiceInterrupt),
             Do::Heard(of, heard) if self.chats.talk.wanted && of == self.chats.talk.tries => self.voice_heard(heard, cx),
             Do::Played(of, n, how) if self.chats.talk.wanted && of == self.chats.talk.tries => {
-                let mine = &mut self.chats.talk;
-                mine.playing = mine.playing.saturating_sub(1);
                 self.tell_voice(&ChatCommand::VoicePlayed { n, error: how.err() });
             }
             Do::Heard(..) | Do::Played(..) => {}
@@ -133,10 +129,6 @@ impl Desk {
             }
             Heard::Sound(piece) => {
                 mine.loud = piece.loudness();
-                // The microphone hears the reply too: that isn't the user.
-                if mine.playing > 0 {
-                    return mine.waiting.clear();
-                }
                 mine.waiting.push(piece);
                 if mine.waiting.iter().map(Sound::seconds).sum::<f64>() >= PIECE - 0.001 {
                     let audio = plain(&Sound::join(&std::mem::take(&mut mine.waiting)).mono(RATE));
@@ -161,7 +153,8 @@ impl Desk {
         }
         let of = mine.tries;
         match data["do"].as_str() {
-            Some("listen") => cx.listen(MIC, move |heard| Msg::Voice(Do::Heard(of, heard))),
+            // Without its own replies in it, so the user can talk over them.
+            Some("listen") => cx.converse(MIC, move |heard| Msg::Voice(Do::Heard(of, heard))),
             Some("close") => {
                 cx.stop(MIC);
                 (mine.on, mine.loud) = (false, 0.0);
@@ -172,7 +165,6 @@ impl Desk {
                 let wav = data["wav"]["$bytes"].as_str().and_then(|b| STANDARD.decode(b).ok());
                 match wav.and_then(|b| Sound::wav(&b)) {
                     Some(sound) => {
-                        mine.playing += 1;
                         cx.play(REPLY, sound, move |how| Msg::Voice(Do::Played(of, n, how)));
                     }
                     None => {
@@ -181,10 +173,7 @@ impl Desk {
                     }
                 }
             }
-            Some("quiet") => {
-                mine.playing = 0;
-                cx.stop(REPLY);
-            }
+            Some("quiet") => cx.stop(REPLY),
             _ => {}
         }
     }
@@ -239,7 +228,12 @@ impl Look<'_> {
             .weight(500.0)
             .text_center()
             .role(if voice.failed { Role::Alert } else { Role::Status });
-        let tap = (voice.status == VoiceStatus::Speaking).then(|| middle(w.t("chat.voiceMode.tapTheCircleTo")));
+        let cut_in = if voice.talk_over {
+            "chat.voiceMode.talkOrTapThe"
+        } else {
+            "chat.voiceMode.tapTheCircleTo"
+        };
+        let tap = (voice.status == VoiceStatus::Speaking).then(|| middle(w.t(cut_in)));
         let heard = Some(&voice.heard).filter(|h| !h.is_empty());
         let words = col()
             .gap(8.0)

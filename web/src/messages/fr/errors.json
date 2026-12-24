@@ -214,6 +214,7 @@
   },
   "voice": {
     "realtimeNeedsOpenai": "La voix en temps réel fonctionne avec une connexion OpenAI. Choisissez l’un de ses modèles, ou désactivez Voix en temps réel dans Paramètres → Voix.",
+    "realtimeNeedsKeyHere": "La voix en temps réel nécessite une clé OpenAI conservée sur cet ordinateur, et celle-ci est conservée dans votre compte. Ajoutez-la ici dans Paramètres → Modèles, ou désactivez Voix en temps réel dans Paramètres → Voix.",
     "recordingTooLong": "L’enregistrement est trop long."
   },
   "sharedProjects": {

@@ -601,7 +601,7 @@ picks. The host keeps them beside the chats (`web/src/lib/workspace/media-comman
 is open. It has no player: a video shows its name. A file made on another device isn't here, and the card says so.
 `NGTR_SAMPLE_CHATS=media` shows the cards.
 
-Not there yet: playing a made video and realtime voice. Solid lines stand where the web app has dashed ones, and a hint in an empty field or line is
+Not there yet: playing a made video. Solid lines stand where the web app has dashed ones, and a hint in an empty field or line is
 darker than there, so it can be read.
 
 ### Settings
@@ -926,12 +926,27 @@ loudspeaker (`web/src/lib/workspace/voice-sound.ts`, `voice_mode.rs`):
   typed message does.
 - The microphone comes on only after the user pressed the button here: the window ignores the host's `listen` otherwise. It is
   off once voice mode ends, the window is hidden or the host's chats start again.
-- **Echo isn't removed** by the framework's microphone, so what it hears while a reply plays is thrown away, in the window and in the host. A tap on
-  the circle stops the reply; talking over it doesn't.
-- With **Realtime voice** on in Settings, the chat's model still answers this way here: the realtime one isn't in this app yet.
+- **Talking over the reply** stops it, as in the web app, and so does a tap on the circle. The framework's microphone (`cx.converse`)
+  takes what the window plays out of what it hears. It needs a second or two of a reply to know the room; what is left of the reply until
+  then is told from the user by the web app's own echo gate, for which the host works out how loud each piece it sends is.
 - Not there: Silero's speech detection, which needs a page. Loudness decides when a turn begins and ends, so a noisy room starts turns
   more easily than in the web app.
-- Nobody has tried it with a real microphone yet; the tests use made-up sound (`tests/voice_mode.rs`, `headless.test.ts`).
+- Nobody has tried it with a real microphone yet; the tests use made-up sound (`tests/voice_mode.rs`, `headless.test.ts`). How well
+  echo goes away in a real room is untried too.
+
+### Realtime voice
+
+With **Realtime voice** on and a model of the user's own OpenAI connection picked, the same button starts a
+[realtime call](web.md#realtime-voice), with the same screen, limits and instructions. Only the line differs, as there is no page for
+WebRTC: the host opens OpenAI's WebSocket (`web/src/lib/workspace/realtime-socket.ts`).
+
+- **The screen says that what is said goes to OpenAI,** with the user's own key. The setting is off at first.
+- The key stays in the bundled server. `POST /api/voice/realtime` with `socket: true` asks OpenAI for a secret that is good for a minute, and
+  gives it to the host. Only the desktop app's server does that, and the window never has it.
+- Sound goes there at 24000 moments a second and comes back so. What is left of the reply in the microphone is sent as silence.
+- When the user cuts in, OpenAI is told how much of the reply was heard, so its model knows what wasn't.
+- A key that is kept in the account can't be used: the account's service only passes chats on. The app says so.
+- Tried with a made-up socket only (`headless.test.ts`), never with OpenAI itself.
 
 ### Screen control
 
@@ -1095,7 +1110,7 @@ hangs or speaks another version.
 - **The rest of Code:** websites and the agent in the Inspector's **Browser** tab, and what the
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings)).
-- **In chats:** playing a made video, and realtime voice.
+- **In chats:** playing a made video.
 - **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **The built-in browser** beyond the user's own servers ([what is missing](#the-inspector)). The agent isn't offered the browser tools.

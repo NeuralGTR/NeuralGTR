@@ -37,7 +37,7 @@ fn asked(stage: &Stage) -> Vec<Value> {
 /// What the host says of it, as events of the chats have it.
 fn shows(s: &mut Session, stage: &Stage, seq: u64, status: &str, more: Value) {
     let mut value = json!({ "status": status, "title": status, "note": null, "heard": "", "failed": false,
-        "place": "The recording stays on this computer." });
+        "talkOver": true, "place": "The recording stays on this computer." });
     for (k, v) in more.as_object().into_iter().flatten() {
         value[k] = v.clone();
     }
@@ -85,9 +85,10 @@ fn it_gives_what_it_hears_and_plays_the_reply() {
         assert_eq!(s.played().len(), 1);
         assert!(s.look().contains("“When is high tide?”"));
         assert!(s.audit_everywhere().is_empty(), "{size}: {:?}", s.audit_everywhere());
-        // The microphone hears the reply.
+        // The user may talk over it: the host tells them from what is left of the reply.
+        assert!(s.look().contains("Talk or tap the circle"));
         s.hear(MIC, &tone(0.5)).unwrap();
-        assert!(asked(&stage).is_empty());
+        assert_eq!(asked(&stage).len(), 5);
         s.wait(1.1);
         assert_eq!(asked(&stage), [json!({ "type": "voice.played", "n": 4 })]);
         s.hear(MIC, &tone(0.1)).unwrap();

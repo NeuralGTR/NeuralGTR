@@ -127,6 +127,8 @@ export interface VoiceView {
   /** What the user said last. */
   heard: string;
   failed: boolean;
+  /** The user may cut in by talking. */
+  talkOver: boolean;
   /** Where the recording goes. */
   place: string;
 }

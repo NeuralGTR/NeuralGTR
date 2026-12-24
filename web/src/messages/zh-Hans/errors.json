@@ -214,6 +214,7 @@
   },
   "voice": {
     "realtimeNeedsOpenai": "实时语音需要 OpenAI 连接。请选择它的一个模型，或在设置 → 语音中关闭实时语音。",
+    "realtimeNeedsKeyHere": "实时语音需要保存在这台电脑上的 OpenAI 密钥，而这个密钥保存在你的账户中。请在设置 → 模型中把它添加到这里，或在设置 → 语音中关闭实时语音。",
     "recordingTooLong": "录音太长。"
   },
   "sharedProjects": {

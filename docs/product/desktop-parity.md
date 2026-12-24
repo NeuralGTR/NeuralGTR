@@ -48,8 +48,8 @@ No row was checked by a person using the installed app with a real model.
 | Python in chats | Yes, not on Wayland | T |
 | Dictation | Yes, with a local model or a Whisper server; not tried with a real microphone | T |
 | Read aloud | Yes, with a model that speaks or the computer's own voice; the natural voice (Kokoro) needs a page | T |
-| Voice mode | Yes, without talking over the reply (a tap stops it); not tried with a real microphone | T |
-| Realtime voice | **No** | H |
+| Voice mode | Yes, talking over the reply too; not tried with a real microphone | T |
+| Realtime voice | Yes, over a WebSocket, with a key kept on this computer; not tried with OpenAI itself | T |
 | Projects: page, files, instructions, memories, sharing | Yes | T |
 | Scheduled chats, shared chats, links, reports | Yes | T |
 | Continue in Code | Yes | T |

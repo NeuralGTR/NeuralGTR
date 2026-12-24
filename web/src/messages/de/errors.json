@@ -214,6 +214,7 @@
   },
   "voice": {
     "realtimeNeedsOpenai": "Echtzeit-Sprache funktioniert mit einer OpenAI-Verbindung. Wähle eines ihrer Modelle oder schalte Echtzeit-Sprache unter Einstellungen → Stimme aus.",
+    "realtimeNeedsKeyHere": "Echtzeit-Sprache braucht einen OpenAI-Schlüssel, der auf diesem Computer liegt, und dieser liegt in deinem Konto. Füge ihn hier unter Einstellungen → Modelle hinzu oder schalte Echtzeit-Sprache unter Einstellungen → Stimme aus.",
     "recordingTooLong": "Die Aufnahme ist zu lang."
   },
   "sharedProjects": {

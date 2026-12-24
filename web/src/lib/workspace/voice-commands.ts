@@ -20,7 +20,8 @@ const MAX_PIECE = 5000;
 /** Voice mode as the window shows it; null while it is off. */
 export function voiceView(v: ChatVoice): VoiceView | null {
   if (v.status === "off" && !v.error) return null;
-  return { status: v.status, title: v.line.title, note: v.line.note, heard: v.heard, failed: !!v.error, place: translator("composer")("voice.staysHere") };
+  const words = translator("composer");
+  return { status: v.status, title: v.line.title, note: v.line.note, heard: v.heard, failed: !!v.error, talkOver: v.talkOver, place: v.realtime ? words("voice.goesToOpenai") : words("voice.staysHere") };
 }
 
 /** What comes many times a second and changes nothing by itself: nothing is rendered for it (headless.ts). */

@@ -4,6 +4,7 @@
 {"type":"private","on":true},
 {"type":"keep"},
 {"type":"send","chat":"c1","text":"Hi","attachments":[],"place":{"location":"Lisbon"}},
+{"type":"place.name","latitude":52.5,"longitude":13.4},
 {"type":"stop","chat":"c1"},
 {"type":"queue.now","id":"q1"},
 {"type":"queue.remove","id":"q1"},

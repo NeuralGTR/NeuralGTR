@@ -61,7 +61,8 @@
     "modeTitle": "Voice mode: talk hands-free",
     "cancel": "Cancel voice input",
     "turningOn": "Turning on the microphone…",
-    "staysHere": "The recording stays on this computer."
+    "staysHere": "The recording stays on this computer.",
+    "goesToOpenai": "What you say goes to OpenAI, with your own key."
   },
   "stop": "Stop generating",
   "stopTitle": "Stop",

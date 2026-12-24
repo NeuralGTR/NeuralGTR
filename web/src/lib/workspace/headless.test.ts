@@ -22,6 +22,7 @@ import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
 import { applyChatEvent, type AccountActivityView, type AccountPageView, type ChatEvent, type AnywhereView, type ChatState, type DonateView, type CodeHooks, type CodeServers, type ModelSharesView, type RememberedView, type PairView, type PhonesView, type PluginView, type SkillsAll, type VoiceChoices } from "./protocol";
 import type { VoiceTell } from "./voice-sound";
+import { encodeWav } from "@/lib/voice/wav";
 import { chatEvents } from "./publish";
 
 /**
@@ -94,8 +95,8 @@ async function server(url: string, init: RequestInit): Promise<Response> {
           { id: "large-model", context_length: 128_000, vision: true },
           // The connections a request brings, as the server lists them.
           ...decodeDeviceConnections(new Headers(init.headers).get(PROVIDERS_HEADER))
-            .filter((c) => c.kind === "custom")
-            .flatMap((c) => c.models.map((m) => ({ id: externalModelId(c.id, m), context_length: c.context, provider: { id: c.id, label: c.label } }))),
+            .filter((c) => c.kind === "custom" || c.kind === "openai")
+            .flatMap((c) => c.models.map((m) => ({ id: externalModelId(c.id, m), context_length: c.context, provider: { id: c.id, label: c.label, ...(c.kind === "openai" && { kind: c.kind }) } }))),
         ],
       });
     case "/api/account":
@@ -140,6 +141,12 @@ async function server(url: string, init: RequestInit): Promise<Response> {
       return Response.json({ title: "A trip to the coast" });
     case "/api/memory":
       return Response.json({ ops: [] });
+    case "/api/voice/realtime":
+      calls.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+      return Response.json({ secret: "made-up-pass", model: "gpt-realtime" });
+    case "/api/geo":
+      asked.push(["GET", url, null]);
+      return url.includes("lat=0") ? Response.json({ error: "Couldn't name that place." }, { status: 404 }) : Response.json({ location: "Berlin, Germany" });
     case "/api/chat":
       if (refuse) return Response.json({ error: refuse.error }, { status: refuse.status });
       return reply(init);
@@ -253,7 +260,7 @@ async function main(channel: string, arg: unknown): Promise<unknown> {
     case "voice:system":
       if (mute) throw new Error("There is no voice on this computer.");
       spoken.push(arg as (typeof spoken)[number]);
-      return new Uint8Array([82, 73, 70, 70]);
+      return tone;
     case "approvals:list":
       return allowed;
     case "approvals:forget":
@@ -356,6 +363,10 @@ let heard: unknown;
 let says = " Buy sun cream. ";
 /** What the window is told to do with sound, and what the computer's own voice said. */
 const sound: VoiceTell[] = [];
+/** Two seconds of a voice, as a WAV file. */
+const tone = new Uint8Array(await encodeWav(Float32Array.from({ length: 32_000 }, (_, i) => Math.sin(i / 5) * 0.2), 16_000).arrayBuffer());
+/** What our server was asked for realtime calls. */
+const calls: Record<string, unknown>[] = [];
 const spoken: { text: string; language?: string }[] = [];
 let mute = false;
 let importing: ImportView = { status: "idle" };
@@ -1298,6 +1309,14 @@ describe("chats without a page", () => {
     expect(JSON.stringify(answers)).not.toContain(PASSWORD);
   });
 
+  it("names the town at a position, which it rounds first", async () => {
+    asked.length = 0;
+    expect(await answer({ type: "place.name", latitude: 52.51704, longitude: 13.38886 })).toBe("Berlin, Germany");
+    expect(asked).toEqual([["GET", "/api/geo?lat=52.52&lon=13.39", null]]);
+    await expect(w.command({ type: "place.name", latitude: 0, longitude: 0 })).rejects.toThrow("Couldn't name that place.");
+    await expect(w.command({ type: "place.name", latitude: 91, longitude: 0 })).rejects.toThrow("latitude");
+  });
+
   it("searches Hugging Face for models", async () => {
     expect(await answer({ type: "local.search", query: "gemma" })).toMatchObject([{ maker: "Google" }, { gated: true }]);
     await answer({ type: "local.files", repo: "bartowski/gemma-4-12b-it-GGUF" });
@@ -1388,14 +1407,14 @@ describe("chats without a page", () => {
       r.say(" until six in the evening, so go early and take a towel with you.");
       r.end();
       await plays(2);
-      // The loudspeaker, which the microphone hears too.
-      await hear(20, 0.5);
+      // What is left of the loudspeaker in the microphone.
+      await hear(15, 0.1);
       const all = sound.flatMap((s) => (s.do === "play" ? [s] : []));
       await w.command({ type: "voice.played", n: all[0].n });
       expect(voice()?.status).toBe("speaking");
       await w.command({ type: "voice.played", n: all[1].n });
       await now("listening");
-      await hear(2, 0.5);
+      await hear(2, 0.005);
       await hear(10, 0);
       expect(voice()?.status).toBe("listening");
       expect(replies.length).toBe(n + 1);
@@ -1410,9 +1429,120 @@ describe("chats without a page", () => {
       await now("listening");
       expect(sound.at(-1)).toEqual({ do: "quiet" });
       await idle();
+
+      // The user talks over the next one, and is heard from their first word on.
+      await hear(6, 0.3);
+      await hear(10, 0);
+      const third = await next(n + 2);
+      third.say("There are two high tides a day in most places. And");
+      await plays(4);
+      await now("speaking");
+      expect(voice()?.talkOver).toBe(true);
+      await hear(5, 0.1);
+      expect(third.stopped).toBe(false);
+      says = " And tomorrow? ";
+      await hear(8, 0.9);
+      await until(() => third.stopped);
+      expect(sound.at(-1)).toEqual({ do: "quiet" });
+      await hear(10, 0);
+      const fourth = await next(n + 3);
+      expect(fourth.body.messages.at(-1)).toMatchObject({ content: expect.stringContaining("And tomorrow?") });
+      await until(() => w.state().replying.length);
+      fourth.end();
+      await idle();
       await w.command({ type: "voice.end" });
       await until(() => !voice() && sound.at(-1)!.do === "close");
       record("voice over");
+    });
+
+    it("talks with OpenAI's realtime model over a socket, on the user's own connection", async () => {
+      class Line {
+        static last: Line;
+        readyState = 0;
+        sent: Record<string, unknown>[] = [];
+        closed = false;
+        onopen = () => {};
+        onclose = () => {};
+        onmessage: (m: { data: string }) => void = () => {};
+        readonly url: string;
+        readonly protocols: string[];
+        constructor(url: string, protocols: string[]) {
+          [this.url, this.protocols] = [url, protocols];
+          Line.last = this;
+        }
+        send = (data: string) => void this.sent.push(JSON.parse(data));
+        close = () => void (this.closed = true);
+        says = (e: object) => this.onmessage({ data: JSON.stringify(e) });
+      }
+      const real = globalThis.WebSocket;
+      vi.stubGlobal("WebSocket", Line);
+      const was = w.state().settings;
+      try {
+        await w.command({ type: "provider.save", kind: "openai", label: "Mine", baseUrl: "https://api.openai.com/v1", key: KEY, models: "gpt-5", headers: "", where: "device" });
+        await until(() => w.state().models.some((m) => m.id.endsWith("gpt-5")));
+        const model = w.state().models.find((m) => m.id.endsWith("gpt-5"))!.id;
+        await w.command({ type: "settings", change: { model, realtimeVoice: true } });
+        await start();
+        expect(voice()).toMatchObject({ place: "What you say goes to OpenAI, with your own key." });
+        await w.command({ type: "voice.mic" });
+        await until(() => calls.length);
+        expect(calls[0]).toMatchObject({ socket: true, model, voice: "marin" });
+        expect(JSON.stringify(calls)).not.toContain(KEY);
+        await until(() => Line.last);
+        const line = Line.last;
+        expect([line.url, line.protocols]).toEqual(["wss://api.openai.com/v1/realtime?model=gpt-realtime", ["realtime", "openai-insecure-api-key.made-up-pass"]]);
+        line.readyState = 1;
+        line.onopen();
+        await now("listening");
+        // What is heard goes there, at the rate it takes.
+        await hear(10, 0.3);
+        const audio = line.sent.filter((e) => e.type === "input_audio_buffer.append").map((e) => Buffer.from(String(e.audio), "base64").length);
+        expect(audio.reduce((a, b) => a + b, 0)).toBeGreaterThan(2 * 24_000 - 20);
+        line.says({ type: "input_audio_buffer.speech_started" });
+        await now("hearing");
+        line.says({ type: "input_audio_buffer.speech_stopped" });
+        line.says({ type: "conversation.item.input_audio_transcription.completed", transcript: "Is it raining?" });
+        await now("thinking");
+        expect(voice()?.heard).toBe("Is it raining?");
+        const second = Buffer.from(Int16Array.from({ length: 24_000 }, (_, i) => Math.sin(i / 5) * 6000).buffer).toString("base64");
+        line.says({ type: "response.created", response: { id: "r1" } });
+        line.says({ type: "response.output_audio.delta", response_id: "r1", item_id: "i1", delta: second });
+        line.says({ type: "response.output_audio_transcript.done", transcript: "Not today." });
+        await now("speaking");
+        await plays(1);
+        // It hears itself: silence goes there instead.
+        line.sent.length = 0;
+        await hear(3, 0.05);
+        // But for the moment that was cut off by the end of the last piece.
+        expect(line.sent.every((e) => !Buffer.from(String(e.audio), "base64").subarray(6).some(Boolean))).toBe(true);
+        // A tap in the middle: what wasn't heard is taken back, and what still comes of it isn't played.
+        line.sent.length = 0;
+        await w.command({ type: "voice.interrupt" });
+        expect(line.sent).toEqual([{ type: "response.cancel" }, { type: "conversation.item.truncate", item_id: "i1", content_index: 0, audio_end_ms: 300 }]);
+        expect(sound.at(-1)).toEqual({ do: "quiet" });
+        await now("listening");
+        line.says({ type: "response.output_audio.delta", response_id: "r1", item_id: "i1", delta: second });
+        line.says({ type: "response.done", response: { id: "r1", status: "cancelled" } });
+        // The next one is heard to its end.
+        line.says({ type: "response.created", response: { id: "r2" } });
+        line.says({ type: "response.output_audio.delta", response_id: "r2", item_id: "i2", delta: second });
+        line.says({ type: "response.done", response: { id: "r2", status: "completed" } });
+        await plays(2);
+        await now("speaking");
+        const piece = sound.at(-1)!;
+        await w.command({ type: "voice.played", n: piece.do === "play" ? piece.n : 0 });
+        await now("listening");
+        expect(w.state().messages.slice(-2).map((m) => [m.role, m.content])).toEqual([["user", "Is it raining?"], ["assistant", "Not today."]]);
+        expect(JSON.stringify(w.state())).not.toContain("made-up-pass");
+        line.says({ type: "response.done", response: { id: "r3", status: "failed", status_details: { error: { code: "insufficient_quota" } } } });
+        await until(() => voice()?.failed);
+        expect([voice()?.title, line.closed, sound.at(-1)]).toEqual(["OpenAI: insufficient_quota", true, { do: "close" }]);
+        await w.command({ type: "voice.end" });
+        await until(() => !voice());
+      } finally {
+        vi.stubGlobal("WebSocket", real);
+        await w.command({ type: "settings", change: { model: was.model, realtimeVoice: false } });
+      }
     });
 
     it("says why it can't, and turns the microphone off", async () => {

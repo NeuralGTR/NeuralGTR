@@ -4060,3 +4060,10 @@ Everglass finds misspelled words on Windows (`spellkit`, MIT or Apache-2.0) and 
 
 Its `video` feature stays off: it brings H.264 and AAC decoders, and both formats are covered by patents in some countries. Whether to
 ship them is the owner's decision, so a made video still shows its name only.
+
+## 2026-12-24: Realtime voice in the native app uses OpenAI's WebSocket
+
+The web app talks to OpenAI over WebRTC, which only a browser has. A WebRTC stack in Rust would be a large part to build and to keep safe,
+for a call from the user's own computer. OpenAI offers the same session over a WebSocket, so the host opens one
+([desktop-core.md](../product/desktop-core.md#realtime-voice)). The key stays in the bundled server, which hands the host a secret that is good for a
+minute; servers on the web don't hand one out.

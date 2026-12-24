@@ -214,6 +214,7 @@
   },
   "voice": {
     "realtimeNeedsOpenai": "Realtime voice works with an OpenAI connection. Pick one of its models, or turn Realtime voice off in Settings → Voice.",
+    "realtimeNeedsKeyHere": "Realtime voice needs an OpenAI key kept on this computer, and this one is kept in your account. Add it here in Settings → Models, or turn Realtime voice off in Settings → Voice.",
     "recordingTooLong": "Recording is too long."
   },
   "sharedProjects": {

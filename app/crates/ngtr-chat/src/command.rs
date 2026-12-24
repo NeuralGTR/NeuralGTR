@@ -39,6 +39,9 @@ pub enum ChatCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         place: Option<Place>,
     },
+    /// The name of the town at a position, as a `String`: it leaves the computer rounded to about a kilometre.
+    #[serde(rename = "place.name")]
+    PlaceName { latitude: f64, longitude: f64 },
     /// Stops the reply being written.
     #[serde(rename = "stop")]
     Stop {

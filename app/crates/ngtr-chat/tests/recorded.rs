@@ -116,7 +116,7 @@ fn reads_what_commands_answer() {
             "model-shares" => again::<ModelShares>(answer),
             "voice.choices" => again::<VoiceChoices>(answer),
             "local.voices" => again::<Vec<String>>(answer),
-            "voice.transcribe" | "local.transcribe" => again::<String>(answer),
+            "place.name" | "voice.transcribe" | "local.transcribe" => again::<String>(answer),
             "pair" => again::<PairLink>(answer),
             "skills" => again::<Vec<SkillOffer>>(answer),
             "skills.all" => again::<SkillsAll>(answer),

@@ -566,6 +566,9 @@ pub struct Voice {
     /// What the user said last.
     pub heard: String,
     pub failed: bool,
+    /// The user may cut in by talking.
+    #[serde(rename = "talkOver")]
+    pub talk_over: bool,
     /// Where the recording goes.
     pub place: String,
 }
