@@ -355,8 +355,12 @@ impl Paper<'_> {
                 put,
             )
         });
-        self.frame(name, None, canvas.into_iter().chain([self.copy(code.to_owned(), true)]), words)
-            .fill(style::code(t))
+        let preview = crate::peek::is_html(language).then(|| {
+            let name = self.w.t("chat.markdown.preview");
+            self.tool(None, Some(name.clone()), name, crate::peek::open("html", code))
+        });
+        let tools = preview.into_iter().chain(canvas).chain([self.copy(code.to_owned(), true)]);
+        self.frame(name, None, tools, words).fill(style::code(t))
     }
 
     fn table(&self, head: &[Vec<Inline>], rows: &[Vec<Vec<Inline>>]) -> El<Msg> {
