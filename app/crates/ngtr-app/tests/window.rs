@@ -801,6 +801,47 @@ fn a_picture_and_its_name_go_together() {
     assert_eq!(send(&mut s, &stage).unwrap().1, ["a.png", "b.png"]);
 }
 
+/// How many dots of the message field are neither its background nor letters, but the mark behind a name.
+fn marked(s: &mut Session) -> usize {
+    s.wait(0.1);
+    s.settle();
+    let field = s.nodes().into_iter().find(|n| n.key.as_deref() == Some("message")).unwrap().rect;
+    let (w, _, dots) = ngtr_pictures::small(&s.png(), u32::MAX).unwrap();
+    let scale = f64::from(w) / 1200.0;
+    let dot = |x: f64, y: f64| {
+        let at = ((y * scale) as usize * w as usize + (x * scale) as usize) * 4;
+        [dots[at], dots[at + 1], dots[at + 2]].map(f64::from)
+    };
+    let around = dot(field.x1 - 2.0, field.y1 - 2.0);
+    // A fifth of the accent, which is 0d0d0d in light.
+    let mark = around.map(|c| c * 0.8 + 13.0 * 0.2);
+    let mut found = 0;
+    for y in field.y0 as usize..field.y1 as usize {
+        for x in field.x0 as usize..field.x1 as usize {
+            let d = dot(x as f64, y as f64);
+            found += usize::from(d.iter().zip(mark).all(|(a, b)| (a - b).abs() < 3.0));
+        }
+    }
+    found
+}
+
+#[test]
+fn a_pictures_name_is_marked_in_the_message() {
+    let (mut s, _stage) = seeing();
+    s.set("size 1200x800").unwrap();
+    s.step("drop #main = /work/a.png").unwrap();
+    s.settle();
+    assert_eq!(message(&mut s), "@a.png ");
+    let one = marked(&mut s);
+    assert!(one > 200, "{one}");
+    s.type_text("and @a.png too").unwrap();
+    let two = marked(&mut s);
+    assert!(two > one * 3 / 2, "{one} {two}");
+    // The name of something else isn't one.
+    s.type_text(", not @b.png").unwrap();
+    assert!(marked(&mut s) < two + 40);
+}
+
 #[test]
 fn nothing_goes_out_while_a_file_is_read_and_a_late_one_reaches_its_own_session() {
     let (mut s, stage) = seeing();
@@ -1823,6 +1864,24 @@ fn a_new_session_that_is_still_empty_is_used_again() {
     s.key("primary+o").unwrap();
     s.click("#new-tab").unwrap();
     assert!(commands(&stage).is_empty());
+}
+
+#[test]
+fn control_and_tab_go_through_the_tabs_from_the_message() {
+    let (mut s, _stage) = sample();
+    s.click("list-item \"New session\"").unwrap();
+    s.click("#message").unwrap();
+    let all = tabs(&mut s);
+    assert_eq!(all.len(), 2, "{all:?}");
+    let shown = |s: &mut Session| tabs(s).into_iter().position(|t| t.starts_with('['));
+    let first = shown(&mut s);
+    s.key("ctrl+tab").unwrap();
+    s.settle();
+    let then = shown(&mut s);
+    assert!(then.is_some() && then != first, "{first:?} {then:?}");
+    s.key("ctrl+shift+tab").unwrap();
+    s.settle();
+    assert_eq!(shown(&mut s), first);
 }
 
 #[test]

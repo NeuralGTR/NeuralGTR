@@ -11,7 +11,7 @@ use ngtr_chat::{
 use ngtr_protocol::HostView;
 use ngtr_text::markdown::Block;
 
-use crate::attach::{Handed, chip, pictures};
+use crate::attach::{Handed, chip};
 use crate::canvas::Draw;
 use crate::chats::{Act, Chats, Made, Onto, file, handed, words_of};
 use crate::chats_account;
@@ -1867,7 +1867,6 @@ impl Look<'_> {
             .spelled()
             .placeholder(w.t(hint))
             .label(w.t("composer.message"))
-            .whole_words(pictures(files).map(|n| format!("@{n}")))
             .on_input(|s| act(Act::Draft(s)))
             .font_size(16.0)
             .line_height(1.5)
@@ -1887,6 +1886,7 @@ impl Look<'_> {
                     _ => None,
                 }
             });
+        let field = crate::attach::naming(field, t, files);
         let field = if mod_enter { field } else { field.on_submit(act(Act::Send)) };
         col()
             .align(Align::Stretch)

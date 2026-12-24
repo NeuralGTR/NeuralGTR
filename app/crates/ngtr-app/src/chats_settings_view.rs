@@ -23,7 +23,7 @@ const MEMORIES: usize = 200;
 const ROUNDS: f64 = 12.0;
 const MOST_ROUNDS: f64 = 40.0;
 
-const SECTIONS: [(Section, Pic, &str, &str); 18] = [
+const SECTIONS: [(Section, Pic, &str, &str); 19] = [
     (
         Section::General,
         Pic::Settings,
@@ -90,6 +90,12 @@ const SECTIONS: [(Section, Pic, &str, &str); 18] = [
         Pic::Keyboard,
         "settings.page.sections.shortcuts",
         "settings.page.intros.shortcuts",
+    ),
+    (
+        Section::Browser,
+        Pic::Globe,
+        "settings.page.sections.browser",
+        "settings.page.intros.browser",
     ),
     (
         Section::Profile,
@@ -259,6 +265,9 @@ impl Page<'_> {
     }
 
     fn has(&self, section: Section) -> bool {
+        if section == Section::Browser {
+            return self.setup().web.there();
+        }
         self.signed_in() || !of_account(section)
     }
     fn sections(&self) -> impl Iterator<Item = (Section, Pic, &'static str, &'static str)> {
@@ -443,6 +452,7 @@ impl Page<'_> {
             Section::Skills => self.skills(),
             Section::Code => self.code(),
             Section::Shortcuts => self.shortcuts(),
+            Section::Browser => self.browser(),
             Section::Data => self.data(),
             Section::Profile | Section::Security | Section::Devices | Section::Usage => self.account(on),
             Section::About => self.about(),

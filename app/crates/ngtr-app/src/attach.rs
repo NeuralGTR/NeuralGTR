@@ -78,6 +78,32 @@ pub(crate) fn pictures(files: &[Attachment]) -> impl Iterator<Item = &str> {
     files.iter().filter(|a| a.kind == "image").map(|a| a.name.as_str())
 }
 
+/// The text cut at each `@name` of a picture, with a box behind those (`mention-backdrop.tsx`).
+pub(crate) fn marked(t: &Theme, words: &str, names: &[&str], ink: f32) -> Vec<Span> {
+    let behind = Chip {
+        radius: 6.0,
+        pad: (0.0, 0.0),
+        ..Chip::new(t.accent.with_alpha(ink))
+    };
+    let span = |(piece, is_name)| {
+        let span = Span::new(piece);
+        if is_name { span.chip_like(behind) } else { span }
+    };
+    mentions::parts(words, names).into_iter().map(span).collect()
+}
+
+/// Marks the names of the attached pictures in a message field.
+pub(crate) fn naming(field: El<Msg>, t: &Theme, files: &[Attachment]) -> El<Msg> {
+    let names: Vec<String> = pictures(files).map(str::to_owned).collect();
+    if names.is_empty() {
+        return field;
+    }
+    let t = *t;
+    field
+        .whole_words(names.iter().map(|n| format!("@{n}")))
+        .parts(move |words| marked(&t, words, &names.iter().map(String::as_str).collect::<Vec<_>>(), 0.2))
+}
+
 impl Desk {
     pub(crate) fn hand(&mut self, all: Vec<Handed>) {
         let Some(id) = self.open.clone().filter(|_| !all.is_empty()) else {

@@ -76,7 +76,7 @@ No row was checked by a person using the installed app with a real model.
 | Comments on lines, side questions | Yes | T, P |
 | Several folders in a project: picked or dropped one at a time, put in order | Yes | T, H |
 | Folders over SSH and in WSL | Yes | T, P |
-| Sessions on a cloud computer (behind a flag) | **No** | - |
+| Sessions on a cloud computer (behind a flag) | Yes | - |
 | Plugins: installing, buttons, sections | Yes | T |
 | Plugins: their own pages | Yes, not on Wayland | T |
 | Plugins: themes | Yes | T |
@@ -99,7 +99,7 @@ No row was checked by a person using the installed app with a real model.
 | Finding the user's place | **No:** it is typed | - |
 | Remembered approvals: seeing and removing them | Yes | T, H |
 | Screen control's switches | Yes | T |
-| The built-in browser's settings | **No** | - |
+| The built-in browser's settings | In part, hidden until websites open: no importing sign-ins, no extensions | T, H |
 | Managed by your organization: what the policy fixes, and why it can't be read | Yes | T, H |
 | The usage statistics switch | **No:** this app isn't counted yet | - |
 | The Admin label and its link | Yes | T |

@@ -114,7 +114,7 @@ accounts, the agent's tools and the bundled server, behind one process. It is th
 | --- | --- |
 | `electron` | `electron.ts`: Node's own ways, and questions to the app for the rest |
 | `code/screen-system.ts` | `screen-system.ts`: pictures, permissions and the glow come from `ngtr-input` ([Screen control](#screen-control)) |
-| `code/browser.ts` | `browser.ts`: refuses, since there is no web view yet |
+| `code/browser.ts` | `browser.ts`: refuses, since no website opens yet; Settings → Browser is behind `NEURALGTR_NATIVE_WEBSITES=on` |
 
 `AppHost` in `ngtr-host` says how to start it, and `Client::start_own` connects to it:
 
@@ -331,8 +331,7 @@ code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). D
 **Open folders…** and a project's **Add folders…** open the web app's dialog (`folders.rs`): folders are picked or dropped a few at a
 time and put in order, and the host keeps their paths and gives the window ids for them.
 
-Different from the web app: **Ctrl+Tab** doesn't
-change tabs on macOS yet, and the middle mouse button doesn't close one. **Donate** (`donate.rs`), **Settings** and the account are at the foot of the
+Different from the web app: the middle mouse button doesn't close a tab yet. **Donate** (`donate.rs`), **Settings** and the account are at the foot of the
 sidebar and open over Code, as in the web app, once the host has the chats. A worktree is named in the header, and opens the same menu as in the web app (`worktree.rs`): how far its branch is, merging it back and
 removing it, which is asked about, and again when changes in it would be lost. A session whose worktree is gone is shown with its
 project, and never runs there. While [local models](local-models.md) run or download, a button beside the Inspector's says so, in chats
@@ -512,7 +511,11 @@ moment, without a restart.
 Where the project or the user has [custom agents](code.md#custom-agents), the session's is chosen beside the mode. The host lists
 those a session can run as (`app:agents`), read again each time a session is opened, and one whose file is gone is marked as missing.
 
-A started session says it runs on this computer (**Local**). Not there yet: the choice of a cloud computer before the first message.
+Beside the permission mode, a new session chooses where it runs: **Local** or **Cloud** (`cloud.rs`; behind the same setting as in
+the Electron app, [cloud-coding.md](cloud-coding.md#sessions-on-the-cloud-computer)). **Cloud** opens the notice first, or says why it can't be
+used yet, and nothing is copied until **Start**. A session that runs there has a line over its message box: which copy, how long is left, and
+**Stop and delete** or **Start again**. After the first message the choice is a label that says why it stays. The host holds the link to
+the cloud computer, as the Electron app's main process does.
 
 ### Menus and the tray
 
@@ -639,6 +642,10 @@ A model that decides can be tried.
 **Local Anywhere** ([local-anywhere.md](local-anywhere.md)) shows once a model can be used from other devices: its switch, the
 server, the user's own devices, and the people invited with their limit and end.
 
+**Browser** (`browser_settings.rs`) has the search engine, the sites the agent may use, what websites were answered, and clearing it all,
+which the host asks about in the app's own dialog. The section is there only when the host says so: not until websites open
+([what is missing](#the-inspector)). Not there yet: importing sign-ins, and extensions.
+
 **Code** also has the plugins, the browser extension and the paired phones and browsers. Installing, turning on and removing a plugin,
 and what a device may do, are the main process's own calls and dialogs. While Code's settings are open the window asks every few
 seconds whether a browser is there. A pairing link is held only while its dialog is open; closing it, using it or ten minutes end it.
@@ -690,8 +697,9 @@ same; only drawing is Rust's (`ngtr-pictures`). A picture is named in the text w
 the name takes both away, and pressing the picture names it again. Files are read one lot at a time, for the session they were
 given to, and nothing is sent while one is read.
 
-Different from the web app: AVIF, HEIC and SVG pictures can't be read, the names of pictures aren't marked in the message
-field (they are in the sent message), and of a long document only the part that fits the message is kept.
+The names of attached pictures are marked in the message field and in the sent message.
+
+Different from the web app: AVIF, HEIC and SVG pictures can't be read, and of a long document only the part that fits the message is kept.
 
 ### The Inspector
 

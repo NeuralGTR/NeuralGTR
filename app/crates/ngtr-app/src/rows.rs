@@ -10,7 +10,6 @@ use ngtr_protocol::{Approval, Attachment, Item as Said, PlanStatus, RewindRestor
 use ngtr_session::{ChangedFile, display_path, quiet_run};
 use ngtr_text::diff::{CONTEXT, Diff, LineKind, diff};
 use ngtr_text::markdown::Block;
-use ngtr_text::mentions;
 use serde_json::Value;
 
 use crate::attach::{chip, pictures};
@@ -487,11 +486,10 @@ impl Look<'_> {
         let words = u.command.as_ref().unwrap_or(&u.text);
         let names: Vec<&str> = pictures(&u.attachments).collect();
         let line = |s: &str| {
-            let spans = mentions::parts(s, &names).into_iter().map(|(piece, is_name)| {
-                let span = Span::new(piece);
-                if is_name { span.behind(t.accent.with_alpha(0.15)) } else { span }
-            });
-            rich(spans.collect()).font_size(OWN).line_height(1.5).selectable(true)
+            rich(crate::attach::marked(t, s, &names, 0.15))
+                .font_size(OWN)
+                .line_height(1.5)
+                .selectable(true)
         };
         let inside = if let Some(command) = &u.command {
             text(command.clone()).mono().font_size(14.0).line_height(1.5).selectable(true)

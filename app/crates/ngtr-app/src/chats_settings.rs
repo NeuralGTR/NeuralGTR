@@ -9,6 +9,7 @@ use ngtr_chat::{AccountStatus, Added, COMMAND, ChatCommand, ChatState, Connectin
 use serde_json::{Value, json};
 
 use crate::account_settings::{Accounting, Accounts};
+use crate::browser_settings::{WebSettings, Webbing};
 use crate::chats::{Act, Asked};
 use crate::code_settings::{Coding, CodingAsk, Codings, tell};
 use crate::computers_settings::Computed;
@@ -44,6 +45,8 @@ pub enum Section {
     Skills,
     Code,
     Shortcuts,
+    /// Only where the built-in browser opens websites.
+    Browser,
     /// These four are the account's, and there once signed in.
     Profile,
     Security,
@@ -110,6 +113,7 @@ pub enum Setting {
     Skills(Able),
     Code(Coding),
     Join(Join),
+    Web(Webbing),
     Keys(Keys),
     Account(Accounting),
     /// How long the computer is kept awake: "off", "working" or "display".
@@ -162,6 +166,7 @@ pub(crate) struct Setup {
     pub code: Codings,
     pub control: Controls,
     pub joins: Joins,
+    pub web: WebSettings,
     pub voice: Option<VoiceChoices>,
     pub keys: Recorder,
     pub account: Accounts,
@@ -297,6 +302,7 @@ impl Setup {
             },
             (Asked::Coding(asked), reply) => self.said = self.code.replied(*asked, reply).map(|e| (true, e)),
             (Asked::Control(asked), reply) => self.control.replied(*asked, reply),
+            (Asked::Web(asked), reply) => self.web.replied(*asked, reply, out),
             (Asked::Join(asked), reply) => self.joins.replied(asked, reply, out, cx),
             (Asked::SignedIn(name), reply) => {
                 self.plugs.signed(name, reply);
@@ -363,6 +369,9 @@ impl Setup {
                     self.joins.close(out);
                     self.joins = Joins::default();
                     self.joins.load(section, out);
+                }
+                if was.is_none() || (section == Section::Browser && was != Some(section)) {
+                    WebSettings::load(out);
                 }
                 if was.is_none() {
                     cx.focus("settings-section");
@@ -531,6 +540,7 @@ impl Setup {
                 self.said = None;
                 self.code.act(what, &state.code.settings, out, cx);
             }
+            Setting::Web(what) => self.web.act(what, out),
             Setting::Join(what) => self.joins.act(what, state, out, cx),
             Setting::Keys(what) => {
                 self.said = None;

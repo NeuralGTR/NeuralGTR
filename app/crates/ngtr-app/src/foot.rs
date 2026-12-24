@@ -2,9 +2,9 @@
 //! (`components/code/session-view.tsx`).
 
 use everglass::prelude::*;
-use ngtr_protocol::{Item, Mode, TodoStatus};
+use ngtr_protocol::{Mode, TodoStatus};
 
-use crate::attach::pictures;
+use crate::attach::naming;
 use crate::desk::{Desk, Msg, Panel};
 use crate::sidebar;
 use crate::slash::Move;
@@ -72,6 +72,7 @@ impl Desk {
                 .maybe(self.redo_line(t))
                 .maybe(self.tasks(t))
                 .maybe(self.limit_line(t))
+                .maybe(self.cloud_banner(t))
                 .maybe(self.switch_note(t))
                 .child(self.with_menu(t, self.field(t, field / env.text_scale), phone))
                 .child(self.under(t)),
@@ -115,7 +116,6 @@ impl Desk {
             .spelled()
             .placeholder(hint.clone())
             .label(hint)
-            .whole_words(pictures(files).map(|n| format!("@{n}")))
             .on_input(Msg::Draft)
             .on_select(|r| Msg::Caret(r.end))
             .on_submit(Msg::Send)
@@ -124,6 +124,7 @@ impl Desk {
             .line_height(1.5)
             .min_h(48.0)
             .max_h(240.0);
+        let words = naming(words, t, files);
         let attach = say(if self.model().is_some_and(crate::desk::Model::sees) {
             "attachImagesTextCode"
         } else {
@@ -196,7 +197,7 @@ impl Desk {
             .key("variant")
             .min_w(64.0)
             .tooltip(hint);
-        [Some(mode), self.runs_here(t, narrow), self.agents_menu(t), Some(variant)]
+        [Some(mode), self.where_it_runs(t, narrow), self.agents_menu(t), Some(variant)]
             .into_iter()
             .flatten()
             .collect()
@@ -239,48 +240,6 @@ impl Desk {
                 .min_w(64.0)
                 .max_w(112.0)
                 .tooltip(hint),
-        )
-    }
-
-    /// Where a started session runs, and why that can't change (`WhereItRuns` in `cloud-session.tsx`). Before its first
-    /// message the web app offers a cloud computer here, which this window doesn't have yet.
-    fn runs_here(&self, t: &Theme, narrow: bool) -> Option<El<Msg>> {
-        let s = self.session()?;
-        let started = s.items.iter().any(|i| matches!(&**i, Item::User(_)));
-        if !started || s.extra.contains_key("cloud") {
-            return None;
-        }
-        let say = |key: &str| self.words.t(&format!("code.cloudSession.{key}"));
-        let (theme, here, fixed) = (*t, say("runsHere"), say("fixed"));
-        let line = |s: String, size: f32, height: f32| text(s).font_size(size).line_height(height / size);
-        Some(
-            row()
-                .key("where-it-runs")
-                .fixed()
-                .h(if narrow { 44.0 } else { 36.0 })
-                .gap(6.0)
-                .px(8.0)
-                .radius(ROUND)
-                .color(t.muted)
-                .hover_fill(hover(t))
-                .target()
-                .role(Role::Button)
-                .label(say("local"))
-                .tooltip(say("where"))
-                .popup(Side::Above, move || {
-                    ui::menu(&theme)
-                        .role(Role::Dialog)
-                        .label(here.clone())
-                        .w(256.0)
-                        .p(12.0)
-                        .gap(4.0)
-                        .radius(16.0)
-                        .fill(theme.background)
-                        .child(line(here.clone(), 14.0, 20.0).weight(500.0))
-                        .child(line(fixed.clone(), 12.0, 19.5).color(theme.muted))
-                })
-                .child(pic(Pic::Monitor, 15.0))
-                .child(line(say("local"), 14.0, 20.0)),
         )
     }
 

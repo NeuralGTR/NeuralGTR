@@ -172,6 +172,8 @@ pub enum Asked {
     Added,
     /// A knowledge base was made, with the id it has.
     BaseMade,
+    /// The built-in browser's settings.
+    Web(crate::browser_settings::WebAsk),
     /// A sign-in to this connector, or out of it.
     SignedIn(String),
     Skills(crate::skills_settings::SkillsAsk),
@@ -476,6 +478,7 @@ impl Chats {
                 | Asked::Coding(_)
                 | Asked::Control(_)
                 | Asked::Join(_)
+                | Asked::Web(_)
                 | Asked::Voices
                 | Asked::Keys(_)
                 | Asked::Account(_)

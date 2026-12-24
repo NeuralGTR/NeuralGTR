@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, statSync, truncateSyn
 import os from "node:os";
 import path from "node:path";
 
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { HostConfig, ToHost } from "@/lib/agent/node/host-process";
 import type { HostCommand, HostView } from "@/lib/agent/protocol";
@@ -147,6 +147,12 @@ describe("calls", () => {
   it("gives the models with the app's connections, and says the app has no browser", async () => {
     expect(await call("code:models")).toMatchObject({ ok: true, value: [{ id: "m1", title: "m1", describer: null }] });
     expect(child.said[0]).toMatchObject({ t: "init", browser: false });
+  });
+
+  it("offers no cloud computer while that is off, and starts none", async () => {
+    expect(await call("code:cloud-status")).toMatchObject({ ok: true, value: { offered: false, reason: "off" } });
+    const start = { session: "s", repo: "https://github.com/owner/project", commit: "0".repeat(40) };
+    expect(await call("code:cloud-start", start)).toMatchObject({ ok: false, error: "Cloud sessions are off in this app." });
   });
 
   it("say which of ours describes pictures for one that can't see them, and never for another provider's", async () => {
@@ -334,6 +340,34 @@ describe("calls", () => {
     link.receive("not json");
     link.receive("null");
     expect(lines.filter((l) => l.t === "reply")).toHaveLength(1);
+  });
+});
+
+describe("the browser's settings", () => {
+  const web = (op: Record<string, unknown>) => call("code:browser-view", op);
+  afterEach(() => void delete process.env.NEURALGTR_NATIVE_WEBSITES);
+
+  it("aren't there while no website opens, and nothing of them can be changed", async () => {
+    expect(await web({ op: "settings" })).toMatchObject({ ok: true, value: null });
+    for (const op of [{ op: "engine", engine: "google" }, { op: "clear" }, { op: "import-sources" }, { op: "extension-add" }]) expect(await web(op)).toMatchObject({ ok: false });
+    expect(asked).toEqual([]);
+  });
+
+  it("keep the search engine, and clear only after a yes in the app's own dialog", async () => {
+    process.env.NEURALGTR_NATIVE_WEBSITES = "on";
+    writeFileSync(path.join(data, "browser.json"), JSON.stringify({ engine: "bing", sites: { gone: ["https://example.com"] } }));
+    expect(await web({ op: "settings" })).toMatchObject({ value: { engine: "bing", sites: [{ site: "https://example.com", always: true, project: "gone", name: "" }], permissions: [] } });
+    expect(await web({ op: "engine", engine: "google" })).toMatchObject({ value: { engine: "google", sites: [{}] } });
+    expect(await web({ op: "engine", engine: "another" })).toMatchObject({ ok: false });
+    for (const answer of [undefined, { button: null, checked: false }, { button: 1, checked: false }]) {
+      replies = answer ? { "dialog.message": answer } : {};
+      expect(await web({ op: "clear" })).toMatchObject({ value: { cleared: false } });
+    }
+    expect(await web({ op: "settings" })).toMatchObject({ value: { sites: [{}] } });
+    replies = { "dialog.message": { button: 0, checked: false } };
+    expect(await web({ op: "clear" })).toMatchObject({ value: { cleared: true } });
+    // The engine is a choice, not something a website left.
+    expect(await web({ op: "settings" })).toMatchObject({ value: { engine: "google", sites: [] } });
   });
 });
 

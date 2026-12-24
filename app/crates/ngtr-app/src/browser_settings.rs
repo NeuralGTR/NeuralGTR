@@ -1,0 +1,254 @@
+//! Settings, Browser (`web/src/components/chat/browser-settings.tsx`; docs/product/code.md#the-browser-profile): how the
+//! built-in browser searches, and what the agent and websites may do. The host keeps it and confirms clearing it; without
+//! websites it answers nothing, and the section isn't there. Not yet: importing sign-ins, and extensions.
+
+use everglass::prelude::*;
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+use crate::chats::Asked;
+use crate::chats_settings::Setting;
+use crate::chats_settings_view::{Page, set};
+use crate::chats_view::say;
+use crate::desk::{Msg, Out, Tag};
+use crate::joins::read;
+use crate::style::{self, Pic, ROUND, hover, pic};
+
+/// `BrowserSettingsInfo` in `web/src/lib/browser/state.ts`.
+#[derive(Debug, Clone, Deserialize)]
+struct Info {
+    engine: String,
+    engines: Vec<Engine>,
+    sites: Vec<Site>,
+    permissions: Vec<Permission>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Engine {
+    id: String,
+    name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Site {
+    site: String,
+    always: bool,
+    project: String,
+    name: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct Permission {
+    site: String,
+    permission: String,
+    allowed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WebAsk {
+    Settings,
+    Clear,
+}
+
+#[derive(Debug, Clone)]
+pub enum Webbing {
+    Engine(String),
+    /// The agent of this project may not use this site any more without asking.
+    Site {
+        site: String,
+        project: String,
+    },
+    /// This site has to ask for this again.
+    Permission {
+        site: String,
+        permission: String,
+    },
+    Clear,
+}
+
+#[derive(Default)]
+pub(crate) struct WebSettings {
+    info: Option<Info>,
+    error: Option<String>,
+    clearing: bool,
+    cleared: bool,
+}
+
+fn view(ask: WebAsk, op: Value, out: &dyn Fn(Out)) {
+    out(Out::Call(Tag::Chat(Asked::Web(ask)), "code:browser-view", Some(op)));
+}
+
+fn go(what: Webbing) -> Msg {
+    set(Setting::Web(what))
+}
+
+/// `hostOf`: the site without its scheme.
+fn host_of(site: &str) -> String {
+    site.split_once("://").map_or(site, |s| s.1).to_owned()
+}
+
+impl WebSettings {
+    /// Settings opened: whether the section is there is the host's to say.
+    pub fn load(out: &dyn Fn(Out)) {
+        view(WebAsk::Settings, json!({ "op": "settings" }), out);
+    }
+
+    pub fn there(&self) -> bool {
+        self.info.is_some()
+    }
+
+    pub fn act(&mut self, what: Webbing, out: &dyn Fn(Out)) {
+        self.error = None;
+        let op = match what {
+            Webbing::Engine(id) => json!({ "op": "engine", "engine": id }),
+            Webbing::Site { site, project } => json!({ "op": "forget-site", "site": site, "of": project }),
+            Webbing::Permission { site, permission } => {
+                json!({ "op": "forget-permission", "site": site, "permission": permission })
+            }
+            Webbing::Clear => {
+                if !std::mem::replace(&mut self.clearing, true) {
+                    self.cleared = false;
+                    view(WebAsk::Clear, json!({ "op": "clear" }), out);
+                }
+                return;
+            }
+        };
+        view(WebAsk::Settings, op, out);
+    }
+
+    pub fn replied(&mut self, ask: WebAsk, reply: Result<Value, String>, out: &dyn Fn(Out)) {
+        match ask {
+            WebAsk::Settings => match read::<Option<Info>>(reply) {
+                Ok(info) => self.info = info,
+                Err(error) => self.error = Some(error),
+            },
+            WebAsk::Clear => {
+                self.clearing = false;
+                match reply {
+                    // Saying no in the host's question isn't an error.
+                    Ok(done) => self.cleared = done["cleared"] == true,
+                    Err(error) => self.error = Some(error),
+                }
+                if self.cleared {
+                    Self::load(out);
+                }
+            }
+        }
+    }
+}
+
+impl Page<'_> {
+    pub(crate) fn browser(&self) -> Vec<El<Msg>> {
+        let mine = &self.setup().web;
+        let Some(info) = &mine.info else { return Vec::new() };
+        let t = self.t;
+        let word = |key: &str| self.word(&format!("settings.browser.{key}"));
+        let named = |key: &str, name: &str| self.w.say(&format!("settings.browser.{key}"), &[("name", name.into())]);
+        let item = |key: String, title: String, hint: String, action: String, label: String, press: Msg| {
+            let hint = text(hint).font_size(12.0).line_height(4.0 / 3.0).color(t.muted);
+            row()
+                .gap(12.0)
+                .role(Role::ListItem)
+                .label(title.clone())
+                .child(col().grow().align(Align::Stretch).child(say(title).truncate()).child(hint))
+                .child(self.press(action, press).key(key).label(label).fixed())
+        };
+        let titled = |key: &str, hint: &str, none: &str, items: Vec<El<Msg>>| {
+            let hint = text(word(hint)).font_size(12.0).line_height(4.0 / 3.0).color(t.muted);
+            let head = say(word(key)).weight(600.0).role(Role::Heading);
+            let head = col().align(Align::Stretch).gap(2.0).px(4.0).child(head).child(hint);
+            let items = if items.is_empty() {
+                vec![say(word(none)).color(t.muted)]
+            } else {
+                // A line of a list has less room above and below it than a setting.
+                let close = |one: El<Msg>| col().align(Align::Stretch).child(one.margin(-4.0, 0.0, -4.0, 0.0));
+                items.into_iter().map(close).collect()
+            };
+            let list = self.group(None, false, items).role(Role::List).label(word(key));
+            col().align(Align::Stretch).gap(8.0).child(head).child(list)
+        };
+        let error = mine.error.as_ref().map(|e| say(e.clone()).color(t.danger).role(Role::Alert));
+        let on = info.engines.iter().position(|e| e.id == info.engine).unwrap_or(info.engines.len());
+        let engines = info
+            .engines
+            .iter()
+            .map(|e| (e.name.clone(), go(Webbing::Engine(e.id.clone()))))
+            .collect();
+        let engine = self.select(word("searchEngine"), engines, on).key("browser-engine");
+        let engine = self.line(word("searchEngine"), Some(word("searchEngineHint")), engine);
+        let sites = info.sites.iter().map(|s| {
+            let host = host_of(&s.site);
+            let until = word(if s.always { "always" } else { "untilYouQuit" });
+            let hint = if s.name.is_empty() {
+                until
+            } else {
+                format!("{} · {until}", s.name)
+            };
+            let (site, project) = (s.site.clone(), s.project.clone());
+            let key = format!("site-{project}-{site}");
+            item(
+                key,
+                host.clone(),
+                hint,
+                word("remove"),
+                named("removeNamed", &host),
+                go(Webbing::Site { site, project }),
+            )
+        });
+        let permissions = info.permissions.iter().map(|p| {
+            let host = host_of(&p.site);
+            let key = if p.allowed { "allowedTo" } else { "refusedTo" };
+            let hint = self
+                .w
+                .say(&format!("settings.browser.{key}"), &[("permission", (&p.permission).into())]);
+            let (site, permission) = (p.site.clone(), p.permission.clone());
+            let key = format!("permission-{permission}-{site}");
+            item(
+                key,
+                host.clone(),
+                hint,
+                word("askAgain"),
+                named("askAgainNamed", &host),
+                go(Webbing::Permission { site, permission }),
+            )
+        });
+        let clear = word(if mine.clearing { "working" } else { "clear" });
+        let button = row()
+            .key("browser-clear")
+            .center()
+            .gap(8.0)
+            .min_h(38.0)
+            .px(16.0)
+            .radius(ROUND)
+            .border(1.0, t.danger.with_alpha(0.4))
+            .color(t.danger)
+            .hover_fill(hover(t))
+            .target()
+            .role(Role::Button)
+            .label(clear.clone())
+            .on_press(go(Webbing::Clear))
+            .child(pic(Pic::Trash, 15.0))
+            .child(say(clear));
+        let done = mine.cleared.then(|| {
+            let words = text(word("cleared")).font_size(12.0).line_height(4.0 / 3.0).color(t.muted);
+            words.role(Role::Status)
+        });
+        let button = col()
+            .align(Align::Stretch)
+            .gap(8.0)
+            .child(style::off(button, mine.clearing, 0.4))
+            .maybe(done);
+        let clear = self.line(word("clearData"), Some(word("clearHint")), button);
+        [
+            Some(say(word("intro")).line_height(24.0 / 14.0).color(t.muted).px(4.0)),
+            error,
+            Some(self.group(None, false, vec![engine])),
+            Some(titled("sites", "sitesHint", "noSites", sites.collect())),
+            Some(titled("permissions", "permissionsHint", "noPermissions", permissions.collect())),
+            Some(self.group(Some("settings.browser.clearTitle"), true, vec![clear])),
+        ]
+        .into_iter()
+        .flatten()
+        .collect()
+    }
+}

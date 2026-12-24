@@ -158,6 +158,8 @@ pub enum Tag {
     Folders(u64),
     /// Show window, under a reply that uses an app.
     Live,
+    /// About a cloud computer for a session.
+    Cloud(crate::cloud::CloudAsk),
     /// About another computer to work on.
     Away(crate::elsewhere::AwayAsk),
     /// What `@` can name in this project.
@@ -259,6 +261,8 @@ pub enum Msg {
     Gather(crate::folders::Gather),
     /// The app a reply uses in the background, as it is seen.
     Live(crate::live::Living),
+    /// A session on a cloud computer.
+    Cloud(crate::cloud::Clouding),
     /// Working on another computer.
     Elsewhere(crate::elsewhere::Away),
     /// The pages of a PDF in sight, and one of them drawn.
@@ -440,6 +444,7 @@ pub struct Desk {
     /// The dialog that gathers folders, while it is open, and how often the host was asked for some.
     pub(crate) folders: Option<crate::folders::Folders>,
     pub(crate) live: crate::live::Live,
+    pub(crate) cloud: crate::cloud::Cloud,
     /// The other computer that Code works on, and the dialog to choose one.
     pub(crate) elsewhere: crate::elsewhere::Elsewhere,
     pub(crate) gathers: u64,
@@ -554,6 +559,7 @@ impl Desk {
             forms: Default::default(),
             folders: None,
             live: Default::default(),
+            cloud: Default::default(),
             elsewhere: Default::default(),
             gathers: 0,
             terminals: Terminals::default(),
@@ -735,6 +741,7 @@ impl Desk {
             return;
         };
         self.draw_all(&session, cx);
+        self.cloud_seen();
         let run = self.view.running.get(&session.id);
         self.talk = Rc::new(self.talk.next(&session, run.map(|r| &**r)));
         let talk = self.talk.clone();
@@ -972,6 +979,7 @@ impl Desk {
             | Tag::ServerForm(_)
             | Tag::Folders(_)
             | Tag::Away(_)
+            | Tag::Cloud(_)
             | Tag::Live
             | Tag::Screen(_)
             | Tag::Dictation(_)
@@ -1301,6 +1309,10 @@ impl App for Desk {
             }
             Msg::Notice(channel, data) if channel == "app:elsewhere" => self.away_told(data, cx),
             Msg::Elsewhere(what) => self.elsewhere(what, cx),
+            Msg::Notice(channel, data) if channel == "code:cloud-changed" => self.cloud_told(data, cx),
+            Msg::Notice(channel, _) if channel == "account:changed" => self.cloud_again(),
+            Msg::Cloud(what) => self.clouding(what, cx),
+            Msg::Reply(Tag::Cloud(ask), reply) => self.cloud_replied(ask, reply, cx),
             Msg::Notice(channel, data) if channel == "screen:live" => self.live_told(data, cx),
             Msg::Live(what) => self.living(what),
             Msg::Reply(Tag::Live, reply) => self.live_shown(&reply),
