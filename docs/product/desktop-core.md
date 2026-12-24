@@ -343,7 +343,7 @@ A project's menu opens its automations (`automations.rs`), as [in the web app](c
 the form to make or change one. The host checks and saves them, and asks in a dialog before a command or a script is kept. The window
 asks the host to put them in words (`app:automations`, `web/src/lib/agent/automation-words.ts`): a schedule, when it runs next, and what
 is wrong with one being typed, so cron, time zones and dates are read by the web app's own code. Different from the web app: the time
-is typed as `HH:MM` without a clock to pick from, and the time zone and the MCP server have no list of suggestions.
+is typed as `HH:MM` without a clock to pick from.
 
 ### The transcript
 

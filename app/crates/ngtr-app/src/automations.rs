@@ -60,6 +60,9 @@ pub enum First {
     Script,
 }
 
+/// How many names are offered under a field.
+const OFFERED: usize = 100;
+
 /// What the host was asked to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sent {
@@ -90,6 +93,7 @@ struct InWords {
     draft: Option<Meaning>,
     days: Vec<String>,
     time_zone: String,
+    zones: Vec<String>,
 }
 
 #[derive(Default, Deserialize)]
@@ -116,6 +120,8 @@ pub(crate) struct Automations {
     busy: bool,
     unfolded: HashSet<String>,
     said: InWords,
+    /// The names of the MCP servers the project gets, once a schedule needs one.
+    servers: Option<Vec<String>>,
     /// What was asked last, and how many times: only the latest answer counts.
     asked: Value,
     asks: u64,
@@ -383,6 +389,12 @@ impl Desk {
             })
             .collect();
         let schedule = self.automations.draft.as_ref().map(|d| d.schedule.clone());
+        if schedule.as_ref().is_some_and(|s| s["kind"] == "event") && self.automations.servers.is_none() {
+            self.automations.servers = Some(Vec::new());
+            let project = self.automations.project.clone().unwrap_or_default();
+            let ask = json!({ "project": project });
+            self.out(Out::Call(Tag::AutomationServers(project), "code:mcp-servers", Some(ask)));
+        }
         let ask = json!({ "list": list, "draft": schedule });
         if ask == self.automations.asked {
             return;
@@ -396,6 +408,21 @@ impl Desk {
         if ask == self.automations.asks {
             self.automations.said = serde_json::from_value(words).unwrap_or_default();
         }
+    }
+
+    pub(crate) fn automation_servers(&mut self, project: &str, answer: &Value) {
+        if self.automations.project.as_deref() != Some(project) {
+            return;
+        }
+        let mut names: Vec<String> = Vec::new();
+        for list in [&answer["user"], &answer["project"]["servers"]] {
+            for name in list.as_array().into_iter().flatten().filter_map(|s| s["name"].as_str()) {
+                if !names.iter().any(|n| n == name) {
+                    names.push(name.to_owned());
+                }
+            }
+        }
+        self.automations.servers = Some(names);
     }
 
     pub(crate) fn automations_dialog(&self, env: &Env) -> Option<El<Msg>> {
@@ -805,6 +832,30 @@ impl Desk {
                 .key(format!("schedule-{key}"))
                 .on_input(move |v| change(with(&whole, key, v)))
         };
+        // What can be typed there, those with what is typed in them.
+        let listed = |key: &'static str, name: &str, all: &[String]| {
+            let typed = s[key].as_str().unwrap_or_default().to_lowercase();
+            let fit = all.iter().filter(|c| c.to_lowercase().contains(&typed)).take(OFFERED);
+            let fit: Vec<String> = fit.filter(|c| c.to_lowercase() != typed).cloned().collect();
+            let (t, whole, name_of) = (*t, s.clone(), say(name));
+            part(key, name).role(Role::ComboBox).suggests(move || {
+                let lines = fit.iter().map(|c| {
+                    row()
+                        .fixed()
+                        .min_h(32.0)
+                        .px(10.0)
+                        .radius(8.0)
+                        .hover_fill(hover(&t))
+                        .target()
+                        .role(Role::ListBoxOption)
+                        .label(c.clone())
+                        .on_press(change(with(&whole, key, c.clone())))
+                        .child(body(c.clone()).truncate())
+                });
+                let menu = crate::chats_view::menu(&t, name_of.clone(), 260.0).role(Role::ListBox).max_h(240.0);
+                (!fit.is_empty()).then(|| menu.children(lines))
+            })
+        };
         let short = |field: El<Msg>| {
             if wide {
                 row().child(field.w(144.0))
@@ -868,7 +919,7 @@ impl Desk {
                     .gap(4.0)
                     .child(beside(
                         named(say("cronExpression"), part("expression", "cronExpression").mono().font_size(13.0)),
-                        named(say("timeZone"), part("timeZone", "timeZone")),
+                        named(say("timeZone"), listed("timeZone", "timeZone", &self.automations.said.zones)),
                     ))
                     .child(small(t, say("cronHint"))),
             ),
@@ -890,7 +941,10 @@ impl Desk {
                         .align(Align::Stretch)
                         .gap(8.0)
                         .child(beside(
-                            named(say("server"), part("server", "server")),
+                            named(
+                                say("server"),
+                                listed("server", "server", self.automations.servers.as_deref().unwrap_or_default()),
+                            ),
                             named(say("whatChanges"), what),
                         ))
                         .maybe(uri)

@@ -20,6 +20,8 @@ export interface AutomationWords {
   /** Sunday to Saturday. */
   days: string[];
   timeZone: string;
+  /** What the time zone of a cron schedule can be; empty while no such schedule is in the form. */
+  zones: string[];
 }
 
 type Asked = { id: string; schedule: Schedule; nextAt: number | null; script?: string; runs: number[] };
@@ -52,5 +54,6 @@ export function automationWords(a: { list?: unknown; draft?: unknown }, now = Da
     draft: a.draft ? meaning(a.draft, now) : null,
     days: [0, 1, 2, 3, 4, 5, 6].map(day),
     timeZone: ownTimeZone(),
+    zones: (a.draft as Partial<Schedule> | undefined)?.kind === "cron" ? ["UTC", ...Intl.supportedValuesOf("timeZone").filter((z) => z !== "UTC")] : [],
   };
 }

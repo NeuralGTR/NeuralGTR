@@ -1456,9 +1456,26 @@ fn every_kind_of_schedule_has_its_fields() {
         now(&mut s),
         json!({ "kind": "cron", "expression": "0 8 * * 1", "timeZone": "Europe/Berlin" })
     );
+    // The zones that fit are offered; what is there already isn't.
+    s.click("#schedule-timeZone").unwrap();
+    assert!(s.find("list-box-option \"Europe/Berlin\"").is_err());
+    s.fill("#schedule-timeZone", "europe").unwrap();
+    s.settle();
+    assert!(s.find("list-box-option \"UTC\"").is_err() && s.find("list-box-option \"Europe/Berlin\"").is_ok());
+    s.click("list-box-option \"Europe/Paris\"").unwrap();
+    assert_eq!(now(&mut s)["timeZone"], "Europe/Paris");
     s.click("radio-button \"When an MCP server changes\"").unwrap();
     s.settle();
-    s.fill("#schedule-server", "docs").unwrap();
+    let servers = json!({ "user": [{ "name": "docs" }, { "name": "wiki" }], "project": { "servers": [{ "name": "docs" }] } });
+    stage.say(Msg::Reply(
+        Tag::AutomationServers("p2".to_owned()),
+        Ok(json!({ "user": [{ "name": "another's" }] })),
+    ));
+    stage.say(Msg::Reply(Tag::AutomationServers("p1".to_owned()), Ok(servers)));
+    s.settle();
+    s.click("#schedule-server").unwrap();
+    assert_eq!(s.look().matches("list-box-option").count(), 2, "{}", s.look());
+    s.click("list-box-option \"docs\"").unwrap();
     s.settle();
     s.fill("#schedule-uri", "file:///a").unwrap();
     assert_eq!(

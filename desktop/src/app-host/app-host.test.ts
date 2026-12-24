@@ -320,6 +320,7 @@ describe("calls", () => {
       draft: { words: text, runs: [text, text, text] },
       days: Array(7).fill(text),
       timeZone: text,
+      zones: [],
     });
     expect((await call("app:automations", { list: [], draft: { kind: "cron", expression: "nonsense", timeZone: "UTC" } })).value).toMatchObject({ draft: { error: text } });
   });

@@ -236,6 +236,8 @@ impl Desk {
         let t = &env.theme;
         let w = &self.words;
         let say = |key: &str| w.t(&format!("code.codeWorkspace.{key}"));
+        // Beside a preview or the canvas there can be as little room as on a phone.
+        let tight = self.column(env) < 400.0;
         let pill = |words: String| {
             let words = text(words).font_size(12.0).color(t.muted).truncate();
             row().px(8.0).py(2.0).radius(10.0).fill(hover(t)).child(words)
@@ -321,7 +323,7 @@ impl Desk {
                 })
                 .child(pic(Pic::Folder, 12.0))
                 .child(text(path).mono().font_size(12.0).line_height(16.0 / 12.0).truncate())
-                .when(!phone, |r| {
+                .when(!phone && !tight, |r| {
                     r.child(
                         text(say(how).trim_start().to_owned())
                             .font_size(12.0)
@@ -391,7 +393,7 @@ impl Desk {
                     .pe(12.0)
                     .gap(8.0)
                     .child(col().grow().align(Align::Stretch).child(line).maybe(root))
-                    .maybe(self.running_models(env, 56.0))
+                    .maybe(self.running_models(env, 56.0 + self.panel_beside(env).unwrap_or(0.0), tight))
                     .maybe(panel),
             )
             .child(ui::divider(t))

@@ -119,6 +119,8 @@ pub enum Tag {
     Skill(SkillAsk, String),
     /// The words of the automations shown, by how many times they were asked for.
     AutomationWords(u64),
+    /// The MCP servers of a project, for the form of an automation.
+    AutomationServers(String),
     /// What was asked about this worktree.
     Branch(String, Branch),
     /// A session was made from a file: its id, or null when none was picked.
@@ -994,6 +996,7 @@ impl Desk {
             | Tag::SigningIn(..)
             | Tag::Automation(_)
             | Tag::AutomationWords(_)
+            | Tag::AutomationServers(_)
             | Tag::Skill(..) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Commands(project) => self.have_commands(project, value),
@@ -1388,6 +1391,8 @@ impl App for Desk {
             Msg::Reply(Tag::Automation(sent), answer) => self.automation_answered(sent, answer, cx),
             Msg::Reply(Tag::Skill(ask, project), answer) => self.skill_answered(ask, &project, answer, cx),
             Msg::Reply(Tag::AutomationWords(ask), Ok(words)) => self.automation_words(ask, words),
+            // As in the web app, one that can't be read offers nothing.
+            Msg::Reply(Tag::AutomationServers(project), answer) => self.automation_servers(&project, &answer.unwrap_or_default()),
             Msg::Reply(Tag::Visual(key), answer) => self.visual_drawn(key, answer),
             Msg::Reply(Tag::Secret(of), answer) => self.secret_given(&of, answer.map(|_| ())),
             Msg::Reply(Tag::Link(at), answer) => self.link_answered(at, answer),

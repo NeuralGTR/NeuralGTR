@@ -207,6 +207,17 @@ fn code_in_a_session_opens_in_the_canvas_beside_it() {
             beside,
             "{size}"
         );
+        if beside {
+            // With little room the head says less, and nothing in it runs under something else.
+            s.set("size 1200x800").unwrap();
+            s.settle();
+            let _ = s.click("#close-panel");
+            s.settle();
+            stage.take();
+            assert!(!s.look().contains("no sandbox"), "{}", s.look());
+            let (folder, runs) = (s.find("#reveal").unwrap().rect, s.find("#running-models").unwrap().rect);
+            assert!(folder.x1 <= runs.x0, "{folder:?} {runs:?}");
+        }
         assert_eq!(s.audit(), [], "{size}");
         s.click("#canvas-close").unwrap();
         let shut = |o: Out| matches!(o, Out::Call(_, _, Some(arg)) if arg["type"] == "canvas.show" && arg["on"] == false);

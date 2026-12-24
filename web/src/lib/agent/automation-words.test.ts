@@ -21,4 +21,11 @@ describe("automations in words, for the native app", () => {
     expect(draft({ kind: "every", minutes: 5 })).toEqual({ error: "An automation runs at most every 15 minutes." });
     expect(automationWords({}).draft).toBeNull();
   });
+
+  it("lists the time zones for a cron schedule only", () => {
+    const { zones } = automationWords({ draft: { kind: "cron", expression: "0 9 * * *", timeZone: "UTC" } });
+    expect(zones).toEqual(expect.arrayContaining(["UTC", "Europe/Berlin"]));
+    expect(new Set(zones).size).toBe(zones.length);
+    expect(automationWords({ draft: { kind: "every", minutes: 60 } }).zones).toEqual([]);
+  });
 });

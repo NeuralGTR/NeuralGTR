@@ -401,7 +401,7 @@ fn automation_words(arg: &Value) -> Value {
         Some(n) if n < 15 => json!({ "error": "An automation runs at most every 15 minutes." }),
         _ => json!({ "words": "Weekdays at 09:00", "runs": ["Wednesday, December 23 at 9:00 AM", "Thursday, December 24 at 9:00 AM", "Friday, December 25 at 9:00 AM"] }),
     });
-    json!({ "list": list.collect::<serde_json::Map<_, _>>(), "draft": draft, "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "timeZone": "Europe/Berlin" })
+    json!({ "list": list.collect::<serde_json::Map<_, _>>(), "draft": draft, "days": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "timeZone": "Europe/Berlin", "zones": ["UTC", "Europe/Berlin", "Europe/Paris"] })
 }
 
 /// Every group of skills, with one of the user's own that replaces a built-in one.
