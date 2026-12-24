@@ -159,7 +159,7 @@ fn nothing(t: &Theme, p: Pic, title: String, hint: Option<String>) -> El<Msg> {
             .text_center()
             .max_w(384.0)
     });
-    col()
+    style::dashes(col())
         .center()
         .gap(8.0)
         .px(24.0)
@@ -808,7 +808,7 @@ impl Look<'_> {
             (!p.files.is_empty() || reading.is_some()).then(|| lines(t, 12.0, p.files.iter().map(line).chain(reading)).fill(t.background));
         let trouble = mine.trouble.as_ref().map(|e| small(t, e.clone()).color(t.danger).role(Role::Alert));
         let edge = if mine.held { t.accent } else { t.border };
-        let all = col()
+        let all = style::dashes(col())
             .key("project-files")
             .align(Align::Stretch)
             .gap(12.0)

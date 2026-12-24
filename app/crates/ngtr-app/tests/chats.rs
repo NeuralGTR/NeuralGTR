@@ -3463,3 +3463,17 @@ fn menus_open_over_the_message_box_and_leave_it_in_sight() {
     s.click("button \"Attach and tools\"").unwrap();
     assert!(s.find("menu-item \"Knowledge\"").unwrap().rect.y1 < top);
 }
+
+#[test]
+fn a_task_says_whether_it_is_done_and_a_callout_keeps_its_room() {
+    let mut chats = chats_sample::talk();
+    chats["messages"][6]["content"] = json!("- [x] Measure\n- [ ] Cut\n\n> [!TIP]\n> Twice.");
+    let (mut s, _) = open(chats);
+    s.set("size 1280x900").unwrap();
+    s.settle();
+    let look = s.look();
+    assert!(look.contains("☑ Measure") && look.contains("☐ Cut"), "{look}");
+    // The title, the line and the room above and under it, as globals.css gives them.
+    let tip = s.find("note \"Tip\"").unwrap().rect;
+    assert!((tip.height() - 101.2).abs() < 1.0, "{tip:?}");
+}

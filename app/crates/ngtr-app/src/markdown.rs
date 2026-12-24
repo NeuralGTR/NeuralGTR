@@ -4,8 +4,9 @@
 use std::cell::Cell;
 use std::collections::HashMap;
 
+use everglass::kurbo::{BezPath, RoundedRect};
 use everglass::prelude::*;
-use everglass::{Color, Track};
+use everglass::{Color, Size, Track};
 use ngtr_text::markdown::{self as md, Block, Callout, Inline};
 use ngtr_text::table;
 
@@ -201,19 +202,12 @@ impl Paper<'_> {
 
     fn list(&self, start: Option<usize>, items: &[md::ListItem], tight: bool) -> El<Msg> {
         let line = |(i, item): (usize, &md::ListItem)| {
-            let mark = match (item.checked, start) {
-                (Some(on), _) => (if on { "☑" } else { "☐" }).to_owned(),
-                (None, Some(first)) => format!("{}.", first + i),
-                (None, None) => String::new(),
+            let mark = match start {
+                Some(first) => format!("{}.", first + i),
+                None => String::new(),
             };
-            let dot = item.checked.is_none() && start.is_none();
-            let after = if dot {
-                11.0
-            } else if start.is_some() {
-                4.0
-            } else {
-                9.0
-            };
+            let dot = start.is_none();
+            let after = if dot { 11.0 } else { 4.0 };
             let mark = if dot {
                 // As large as a browser's.
                 let round = row().size(6.0, 6.0).radius(3.0).fill(self.t.muted);
@@ -225,13 +219,45 @@ impl Paper<'_> {
                 .align(Align::Start)
                 .role(Role::ListItem)
                 .child(row().fixed().min_w(self.size * 1.5).justify(Justify::End).pe(after).child(mark))
-                .child(self.blocks(&item.blocks).grow())
+                .child(self.item(item).grow())
         };
         col()
             .align(Align::Stretch)
             .gap(self.size * if tight { 0.25 } else { 0.85 })
             .role(Role::List)
             .children(items.iter().enumerate().map(line))
+    }
+
+    /// What a list's line says. The box of a task stands in its first line, as a browser's own does.
+    fn item(&self, item: &md::ListItem) -> El<Msg> {
+        let (Some(on), Some((Block::Paragraph(line), rest))) = (item.checked, item.blocks.split_first()) else {
+            return self.blocks(&item.blocks);
+        };
+        let mut spans = vec![self.ticked(on), Span::new(" ")];
+        self.add(line, self.size, &|s| s, &mut spans);
+        let first = self.line(spans, self.size).line_height(LINE);
+        let gap = self.size * 0.85;
+        let rest = (!rest.is_empty()).then(|| self.blocks(rest).margin(gap, 0.0, 0.0, 0.0));
+        col().align(Align::Stretch).child(first).maybe(rest)
+    }
+
+    /// The box of a task, which can't be pressed.
+    fn ticked(&self, on: bool) -> Span {
+        let (ink, tick) = (self.t.muted, self.t.background);
+        let words = if on { "☑" } else { "☐" };
+        Span::drawn(words, Size::new(13.0, 13.0), 1.5, move |pen| {
+            let square = RoundedRect::new(0.5, 0.5, 12.5, 12.5, 2.0);
+            if on {
+                pen.fill(&square, ink.with_alpha(0.5));
+                let mut line = BezPath::new();
+                line.move_to((3.2, 6.8));
+                line.line_to((5.6, 9.2));
+                line.line_to((9.9, 3.9));
+                pen.stroke(&line, 1.6, tick);
+            } else {
+                pen.stroke(&square, 1.0, ink.with_alpha(0.5));
+            }
+        })
     }
 
     fn callout(&self, kind: Callout, title: Option<&str>, inside: &[Block]) -> El<Msg> {
@@ -244,6 +270,9 @@ impl Paper<'_> {
             Callout::Caution => ("caution", "!", 0xd0_3b_3b),
         };
         let bar = style::rgb(bar);
+        // The room around what is in it stays, as on the website.
+        let above = inside.first().map_or(0.0, |b| room(b, self.size).0.max(4.0));
+        let below = inside.last().map_or(0.0, |b| room(b, self.size).1);
         let title = title.map_or_else(|| self.w.say("chat.callout.title", &[("kind", name.into())]), str::to_owned);
         let mark = text(mark.to_owned())
             .font_size(10.0)
@@ -263,9 +292,10 @@ impl Paper<'_> {
                 col()
                     .align(Align::Stretch)
                     .grow()
-                    .gap(4.0)
+                    .gap(above)
                     .px(16.0)
-                    .py(12.0)
+                    .pt(12.0)
+                    .pb(12.0 + below)
                     .child(
                         row()
                             .gap(8.0)
@@ -572,6 +602,10 @@ impl Paper<'_> {
     fn words(&self, line: &[Inline], size: f32) -> El<Msg> {
         let mut spans = Vec::new();
         self.add(line, size, &|s| s, &mut spans);
+        self.line(spans, size)
+    }
+
+    fn line(&self, spans: Vec<Span>, size: f32) -> El<Msg> {
         rich(spans).font_size(size).selectable(true).on_link(Msg::Link)
     }
 

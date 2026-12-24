@@ -1122,7 +1122,7 @@ impl Paper<'_> {
             }
         };
         let more = (c.other && live && own.is_none()).then(|| {
-            line()
+            style::dashes(line())
                 .role(Role::Button)
                 .label(say("somethingElse"))
                 .hover_fill(hover(t))

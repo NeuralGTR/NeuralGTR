@@ -15,6 +15,11 @@ pub(crate) const fn rgb(hex: u32) -> Color {
 /// How much a dialog blurs what is behind it (`backdrop-blur-[3px]`).
 pub const BEHIND: f64 = 3.0;
 
+/// A line of `border-dashed`, one pixel wide: the pieces and gaps browsers make.
+pub fn dashes(b: El<crate::Msg>) -> El<crate::Msg> {
+    b.dashed(3.0, 2.0)
+}
+
 /// Comes up into its place as it first appears (`animate-fade-up`). At once for people who asked for less motion.
 pub fn rise<M>(e: El<M>) -> El<M> {
     e.motion(Spring::snappy()).enter(Enter::from(0.0, 6.0))

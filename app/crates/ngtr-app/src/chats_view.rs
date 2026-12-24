@@ -572,7 +572,7 @@ impl Look<'_> {
     fn drop_box(&self, place: Onto) -> El<Msg> {
         let t = self.t;
         let lit = self.c.carried.as_ref() == Some(&place);
-        self.drop_on(place)
+        style::dashes(self.drop_on(place))
             .border(1.0, if lit { t.accent.with_alpha(0.6) } else { t.border })
             .color(if lit { t.text } else { t.muted })
     }
@@ -1892,6 +1892,7 @@ impl Look<'_> {
             .align(Align::Stretch)
             .radius(28.0)
             .border(1.0, if self.c.held { t.text } else { t.border })
+            .when(self.c.held, style::dashes)
             .fill(t.background)
             .shadow(1.0, 3.0, Color::BLACK.with_alpha(if t.dark { 0.3 } else { 0.05 }))
             .maybe(chips)

@@ -663,7 +663,7 @@ impl Page<'_> {
     fn yours(&self, l: &Local) -> El<Msg> {
         let t = self.t;
         let list = if l.models.is_empty() {
-            self.boxed()
+            style::dashes(self.boxed())
                 .p(16.0)
                 .child(say(self.word("localModels.installed.empty")).color(t.muted))
         } else {
