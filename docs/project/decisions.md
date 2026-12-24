@@ -4052,6 +4052,9 @@ runtime, which has WebKitGTK. The AppImage, the archive and the Snap can't ask. 
 windows. So they carry a second program without pages and sound, and start always works. On Windows the installer fetches WebView2
 from Microsoft only where it is missing, which is how Microsoft hands it out. Sound brings `cpal` (Apache-2.0) and `alsa` (MIT or Apache-2.0).
 
+GNOME's runtime has no voice, and a Flatpak can't ask for the computer's eSpeak NG. So ours brings eSpeak NG 1.52.0 (GPL-3.0 or later), built from its
+source by SHA-256 with sonic (Apache-2.0) by commit. It is a program of its own that the app starts, not a part of it.
+
 ## 2026-12-24: Echo removal comes with Everglass, video doesn't
 
 Voice mode in the native app has to hear the user while a reply plays. Everglass takes what it plays out of what the microphone hears with

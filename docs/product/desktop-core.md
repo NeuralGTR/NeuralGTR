@@ -850,24 +850,31 @@ node app/packaging/try.mjs start "/path/to/NeuralGTR Native.app/Contents/MacOS/n
 `try.mjs changed` alters one file of a Mac app's host at a time and expects the app to refuse each, and `try.mjs meet` checks that a Flatpak or a Snap
 reaches the folder of [the whole handover](#the-whole-handover).
 
+It also offers the package another host with `--node` and `--app-host`, which must be refused without being run, and prints how long the parts of the
+start and of closing took.
+
 `try.mjs link` has the system open a link to a session in an installed app, first with the app closed and then with it open. It refuses to run where the
 app already has data, so use it on CI's machines.
 
 `.github/workflows/native-builds.yml` builds the packages, starts each one, opens a link to the installed app, and runs an update on macOS, Windows and Linux. It runs by
 hand and on pull requests that change the packaging, never on a release, and reads no secrets.
 
-Sizes in MB, as downloaded, with version 0.1.0 (2026-12-24, commit `d9d0476`). Each run says them in its **Sizes** steps.
+Sizes in MB (millions of bytes), as downloaded: version 0.1.0 (2026-12-24, commit `a5b859f`) beside the Electron app 0.6.1. Each run says them in its
+**Sizes** steps, in MiB.
 
-| Package | x86_64 | aarch64 |
-| --- | --- | --- |
-| macOS `.dmg` | 122 | 117 |
-| Windows installer | 83 | 76 |
-| `.deb` | 100 | 94 |
-| `.rpm` | 101 | 95 |
-| `.tar.xz` | 107 | 97 |
-| AppImage | 150 | 138 |
-| Snap | 138 | |
-| Flatpak, without the runtime it shares with other apps | 92 | |
+| Package | x86_64 | Electron | aarch64 | Electron |
+| --- | --- | --- | --- | --- |
+| macOS `.dmg` | 122 | 245 | 117 | 237 |
+| macOS `.zip`, for updates | 126 | 286 | 122 | 278 |
+| Windows installer | 84 | 323 | 77 | 313 |
+| `.deb` | 101 | 138 | 95 | 130 |
+| `.rpm` | 102 | 156 | 96 | 146 |
+| `.tar.xz`; the Electron app has a `.zip` | 108 | 303 | 98 | 296 |
+| AppImage | 151 | 291 | 139 | 285 |
+| Snap | 139 | 227 | | |
+| Flatpak, without the runtime it shares with other apps | 93, before eSpeak NG was added | 143 | | |
+
+The Electron app 0.6.1 still has the website's prerendered pages, which its next release leaves out.
 
 ### Web pages and sound
 
@@ -883,7 +890,8 @@ browser. The cargo features `pages` and `sound` turn them on, and both are on by
 | Linux: AppImage, archive, Snap | WebKitGTK 4.1, if the computer has it | ALSA, if the computer has it |
 
 On Linux two more things come from programs of the computer, which the `.deb` and `.rpm` recommend and the Arch package names as optional: `hunspell`
-marks misspelled words, and `espeak-ng` reads aloud with a voice of the computer. The app works without them.
+marks misspelled words, and `espeak-ng` reads aloud with a voice of the computer. The app works without them. The Flatpak has both: `hunspell` is in its
+runtime, and it brings eSpeak NG itself. The Snap uses the computer's own; CI checks spelling in both.
 
 - **The last three can't ask for a library,** and WebKitGTK can't be carried along: it starts programs of its own from fixed folders. A
   program linked to it doesn't start at all without it. So they hold the program twice, and `start` runs the one without pages and
@@ -953,7 +961,7 @@ window plays them, with the next one made while one is heard.
 
 - **The voice** is the model picked to speak under Settings → Models → On this computer. Without one, or when it fails, it is the
   computer's own (`desktop/src/app-host/system-voice.ts`): `say` on macOS, the speech engine on Windows, and eSpeak NG on Linux when it
-  is installed. The text goes to them through stdin, and nothing leaves the computer.
+  is installed (the Flatpak brings it). The text goes to them through stdin, and nothing leaves the computer.
 - It stops when its chat is left, Code is shown, another reply is read or the microphone is turned on, which would hear it.
 - Not there: the web app's natural voice (Kokoro), which runs in a page. A speech model on this computer takes its place.
 - On Linux without eSpeak NG and without such a model, the window says how to get either.

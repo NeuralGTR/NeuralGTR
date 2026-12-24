@@ -29,6 +29,29 @@ build-options:
   strip: false
   no-debuginfo: true
 modules:
+  # Reads aloud with a voice of the computer (desktop/src/app-host/system-voice.ts): the runtime has none.
+  - name: espeak-ng
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      # It would fetch this while building, where there is no network.
+      - -DFETCHCONTENT_SOURCE_DIR_SONIC-GIT=/run/build/espeak-ng/sonic
+    sources:
+      - type: archive
+        url: https://github.com/espeak-ng/espeak-ng/archive/refs/tags/1.52.0.tar.gz
+        sha256: bb4338102ff3b49a81423da8a1a158b420124b055b60fa76cfb4b18677130a23
+      - type: git
+        url: https://github.com/waywardgeek/sonic.git
+        commit: fbf75c3d6d846bad3bb3d456cbc5d07d9fd8c104
+        dest: sonic
+    post-install:
+      - install -Dm644 -t /app/share/licenses/com.neuralgtr.native/espeak-ng COPYING*
+    cleanup:
+      - /include
+      - /lib*/pkgconfig
+      - /lib*/*.a
+      - /share/vim
   - name: neuralgtr-native
     buildsystem: simple
     sources:

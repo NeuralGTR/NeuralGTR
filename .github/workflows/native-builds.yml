@@ -234,7 +234,9 @@ jobs:
           node app/packaging/try.mjs meet "$(command -v flatpak)" run --command=/app/lib/neuralgtr-native/resources/bin/node com.neuralgtr.native
           # The marks under misspelled words come from a program the app starts: the runtime's own here.
           echo "^speling" | flatpak run --command=hunspell com.neuralgtr.native -a -i utf-8 -d en_US | grep "spelling"
-          flatpak run --command=sh com.neuralgtr.native -c 'command -v espeak-ng || echo "The runtime has no espeak-ng."'
+          # Reading aloud with a voice of the computer comes with the package, as a WAV file.
+          echo "Hello." | flatpak run --command=espeak-ng com.neuralgtr.native -v en --stdin --stdout > "$RUNNER_TEMP/said.wav"
+          file "$RUNNER_TEMP/said.wav" | grep "WAVE audio"
       - name: Snap
         run: |
           node app/packaging/linux.mjs snap

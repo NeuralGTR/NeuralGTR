@@ -63,8 +63,10 @@ async function run(): Promise<void> {
     if (ending) return;
     ending = true;
     app.emit("before-quit");
+    const begun = performance.now();
+    const stops = (part: string) => () => appendLog(mainLogFile(), "info", `Stop: ${part} after ${((performance.now() - begun) / 1000).toFixed(1)} s`);
     // The chats first keep what they haven't yet.
-    const stopped = Promise.allSettled([chats?.stop(), stopServices()]);
+    const stopped = Promise.allSettled([chats?.stop().finally(stops("chats")), stopServices().finally(stops("services"))]);
     server?.stop();
     // Its processes end with it, also when this comes first (child.ts).
     void stopped.finally(() => setImmediate(() => process.exit(code)));

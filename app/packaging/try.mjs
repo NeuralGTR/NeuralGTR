@@ -1,4 +1,4 @@
-// Tries a packaged app: that it opens its window and reaches its host with nothing but its own files.
+// Tries a packaged app: that it opens its window and reaches its host with nothing but its own files, and takes no other host.
 //   node app/packaging/try.mjs start <program> [words before its options...]
 //   node app/packaging/try.mjs link <program>
 //   node app/packaging/try.mjs changed <program>
@@ -44,7 +44,21 @@ function run(command, args, minutes = 4) {
   });
 }
 
+/**
+ * Whoever starts an installed app with a host of their own would be given what the system's keychain holds for it. The one
+ * offered here would leave a file behind.
+ */
+async function keepsItsHost(command, before) {
+  const dir = path.dirname(data);
+  const [host, ran] = [path.join(dir, "other-host.cjs"), path.join(dir, "other-host-ran")];
+  writeFileSync(host, `require("node:fs").writeFileSync(${JSON.stringify(ran)}, "");`);
+  const { code, said } = await run(command, [...before, "--check", "--data", data, "--node", process.execPath, "--app-host", host]);
+  if (code === 0 || !said.includes("runs only its own host") || existsSync(ran)) throw new Error(`It took another host (${code}):\n${said}`);
+  console.log("Another host is refused.");
+}
+
 async function starts(command = program, before = []) {
+  await keepsItsHost(command, before);
   const begun = Date.now();
   const { code, said } = await run(command, [...before, "--check", "--data", data]);
   const file = path.join(data, "logs", "main.log");
@@ -52,8 +66,8 @@ async function starts(command = program, before = []) {
   if (code !== 0) throw new Error(`It ended with ${code}:\n${said}\n${log}`);
   const wanted = process.env.NGTR_TRY_PAGES === "no" ? "no" : "yes";
   if (!said.split(/\r?\n/).some((l) => l.startsWith(`pages: ${wanted}`))) throw new Error(`Expected "pages: ${wanted}":\n${said}`);
-  console.log(`It opened and reached its host in ${((Date.now() - begun) / 1000).toFixed(1)} s. ${said}`);
-  for (const line of log.split("\n")) if (line.includes("Start: ")) console.log(line);
+  console.log(`It opened, reached its host and closed in ${((Date.now() - begun) / 1000).toFixed(1)} s. ${said}`);
+  for (const line of log.split("\n")) if (/ (Start|Stop): /.test(line)) console.log(line);
 }
 
 async function version() {

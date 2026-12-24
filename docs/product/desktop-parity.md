@@ -117,7 +117,7 @@ No row was checked by a person using the installed app with a real model.
 | One running copy, the lock on its data | Yes | T |
 | Updates | Yes, but no feed is set | I: macOS, Windows, Linux (AppImage) |
 | What's new after an update | **No:** comes with the feed | - |
-| Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes | I: each starts and reaches its host |
+| Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes | I: each starts, reaches its host and shows a page |
 | Homebrew, winget, Linux repositories, stores | **No** | - |
 | The Electron app's data | Code's sessions and projects; everything but sign-ins and keys behind `NEURALGTR_HANDOVER=1` | H |
 | Proxies, corporate certificates, PAC files | Yes | T; I on Windows |

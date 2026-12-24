@@ -245,10 +245,10 @@ fn window(
     runtime.spawn(notice.clone().follow(updates.watch(), to_window.clone()));
 
     let checked = Arc::new(OnceLock::new());
+    let took = Took::from_now();
     if cli.check {
         let (client, to, result) = (client.clone(), to_window.clone(), checked.clone());
         runtime.spawn(async move {
-            let took = Took::from_now();
             opened(&to).await;
             took.say("window");
             let host = answers(&client, &took).await;
@@ -280,8 +280,11 @@ fn window(
 
     let desk = Desk::new(&language, connect);
     let shown = everglass::run(NAME, Windows::new(&language, desk, places::read(&windows), places::keep(windows)));
+    let say = |part| cli.check.then(|| took.say(part));
+    say("window closed");
     // The host ends with the app, and gets a moment to write down what it has.
     let _ = runtime.block_on(async { tokio::time::timeout(Duration::from_secs(6), client.close()).await });
+    say("host closed");
     forward.abort();
     let update = updates
         .take_ready()
@@ -289,6 +292,7 @@ fn window(
         .map(|ready| (ready, notice.wants_restart()));
     // Ends what still runs, and with it lets go of the data folder.
     runtime.shutdown_timeout(Duration::from_secs(2));
+    say("all closed");
     let shown = match checked.get() {
         _ if shown.is_err() => shown,
         Some(Err(why)) => Err(why.clone().into()),
@@ -334,7 +338,8 @@ async fn shows_pages(to: &ToWindow) -> Result<(), String> {
         .unwrap_or_else(|_| Err("the window closed".to_owned()))
 }
 
-/// Says how long after the start each part of it was there: a package that starts slowly shows where.
+/// Says how long after the start each part of it was there, and gone again: a package that is slow shows where.
+#[derive(Clone, Copy)]
 struct Took(std::time::Instant);
 
 impl Took {
