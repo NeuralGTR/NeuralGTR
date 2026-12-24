@@ -813,17 +813,16 @@ app already has data, so use it on CI's machines.
 `.github/workflows/native-builds.yml` builds the packages, starts each one, opens a link to the installed app, and runs an update on macOS, Windows and Linux. It runs by
 hand and on pull requests that change the packaging, never on a release, and reads no secrets.
 
-Sizes in MB, as downloaded, with version 0.1.0 (2026-12-24, commit `35ec4c9`; Windows from the day before, with the website's prerendered pages still
-in it). Each run says them in its **Sizes** steps.
+Sizes in MB, as downloaded, with version 0.1.0 (2026-12-24, commit `d9d0476`). Each run says them in its **Sizes** steps.
 
 | Package | x86_64 | aarch64 |
 | --- | --- | --- |
 | macOS `.dmg` | 122 | 117 |
-| Windows installer | 82 | 75 |
+| Windows installer | 83 | 76 |
 | `.deb` | 100 | 94 |
 | `.rpm` | 101 | 95 |
 | `.tar.xz` | 107 | 97 |
-| AppImage | 149 | 138 |
+| AppImage | 150 | 138 |
 | Snap | 138 | |
 | Flatpak, without the runtime it shares with other apps | 92 | |
 
