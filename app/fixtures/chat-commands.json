@@ -167,6 +167,8 @@
   { "type": "code.phones" },
   { "type": "anywhere" },
   { "type": "voice.choices" },
+  { "type": "voice.ready" },
+  { "type": "voice.transcribe", "audio": "UklGRg==" },
   { "type": "session-link", "id": "s1" },
   { "type": "session-link.share", "id": "s1", "diffs": true },
   { "type": "session-link.new", "link": "cs1" },

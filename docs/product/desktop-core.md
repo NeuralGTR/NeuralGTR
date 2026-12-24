@@ -558,6 +558,13 @@ answers with the shares after it, and what can't be undone is asked about first.
 
 **Voice** has the same settings as the web app, which go with the account. The window itself doesn't listen or speak yet.
 
+#### Dictation
+
+The host already turns a recording into words (`web/src/lib/workspace/voice-commands.ts`), with the transcription model picked in Settings
+or the user's own Whisper server ([web.md](web.md#voice-input)). `voice.ready` is asked before the microphone is turned on, and its error says
+what is missing; `voice.transcribe` takes a WAV file of up to about ten minutes. The recording is in memory only and never leaves the
+computer, unless the Whisper server is set to run elsewhere. The web app's third way, Whisper in the browser, isn't there: it needs a page.
+
 **Knowledge** has the collections, what is in each and where it is kept ([web.md](web.md#knowledge-bases)). The window gives the
 host the paths of the files or the folder picked; the host reads them whole, by the web app's own rules, and never follows a link
 inside a folder. How many are being read and what went wrong are in the state.
@@ -623,7 +630,8 @@ A click on a file's name, in the list or after a turn, shows the [file](code.md#
 its colours, Markdown, pictures, a PDF's first 20 pages, and the text, tables and pictures of Word, Excel and PowerPoint files
 (`office.rs`, read by the web app's own reader in the host, `desktop/src/app-host/office.ts`), read again as the session changes it. The host reads it through the same
 `code:preview-file` as the web app's window (`app:preview`, `desktop/src/app-host/preview.ts`). Pictures and pages are drawn away from
-the window's thread, and a damaged file says that it can't be read. The panel is wider while a file is in it, as in the web app. Nothing in a file runs, and nothing outside it is loaded.
+the window's thread, and a damaged file says that it can't be read. An AVIF picture is read by the page that draws [diagrams](#diagrams), so where
+there is no web view it has no preview. The panel is wider while a file is in it, as in the web app. Nothing in a file runs, and nothing outside it is loaded.
 
 The overview has the project's [permission rules](code.md#permission-rules), with the editor Settings → Code has for the user's own
 (`rules.rs`). The host alone knows what a rule is and keeps them (`app:rules`, `desktop/src/app-host/rules.ts`); a worktree has its
@@ -642,8 +650,7 @@ host reads and cleans the session by the web app's own code and shows the system
 changes, imports, exports and deletes them. The host lists them (`app:skills`, `desktop/src/app-host/skills.ts`) and the model writes
 one through the chats' `skill.draft`. One that is turned off is neither in the `/` menu nor run.
 
-Different from the web app: no **Browser** tab yet; AVIF
-files have no preview, a workbook's row numbers scroll away with its columns, a picture in a Markdown file is shown when it stands on its own, not inside a sentence, and a locked PDF only says that it can't be read;
+Different from the web app: no **Browser** tab yet; a workbook's row numbers scroll away with its columns, a picture in a Markdown file is shown when it stands on its own, not inside a sentence, and a locked PDF only says that it can't be read;
 in the overview no pages of plugins; times older than a day
 are said in days, not as a date; and the panel can't be made wider.
 
@@ -903,7 +910,6 @@ hangs or speaks another version.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **The setup dialog for macOS's permissions,** and screen control hasn't been tried on a real screen yet ([Screen control](#screen-control)).
-- **Formulas** are shown as they are written.
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** the anonymous install
   count. The calls for these (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host: the app has its own windows, asks `ngtr-native` for updates, and its menus take the

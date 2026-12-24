@@ -336,6 +336,9 @@ const changed = (now: Partial<LocalStatus>) => {
 };
 const API_KEY = "ngtr-local-made-up-and-long-enough";
 let api: ApiStatus = { state: { status: "off" }, on: false, port: 11435, key: API_KEY, origins: [], url: "http://127.0.0.1:11435/v1", keychain: true };
+/** What the transcription model was given, and what it writes. */
+let heard: unknown;
+let says = " Buy sun cream. ";
 let importing: ImportView = { status: "idle" };
 const imported = (now: ImportView) => listeners.get("local-models:import")!((importing = now));
 let saved: unknown;
@@ -344,6 +347,11 @@ let downloaded: ((id: string | null) => void) | null = null;
 async function localMain(channel: string, a: { id?: string; on?: boolean; name?: string; query?: string }): Promise<unknown> {
   const set = (m: Partial<LocalModel>) => changed({ models: local.models.map((x) => (x.id === a.id ? { ...x, ...m } : x)) });
   switch (channel.replace("local-models:", "")) {
+    case "transcribe": {
+      const { id, audio, language } = a as { id: string; audio: Uint8Array; language: string };
+      heard = { id, audio: Buffer.from(audio).toString(), language };
+      return says;
+    }
     case "status":
       return local;
     case "install-engine":
@@ -1033,6 +1041,20 @@ describe("chats without a page", () => {
     const v = (await answer({ type: "voice.choices" })) as VoiceChoices;
     expect(v.voices[0]).toEqual({ id: "marin", name: "Marin" });
     expect(v.languages.slice(0, 3).map((l) => l.name)).toEqual(["Auto-detect", "English", "Turkish"]);
+  });
+
+  it("turns a recording into words with the model picked for it, and says what is missing without one", async () => {
+    await expect(w.command({ type: "voice.ready" })).rejects.toThrow("Settings → Models → On this computer");
+    changed({ settings: { ...local.settings, listenWith: "whisper-small" } });
+    expect(await w.command({ type: "voice.ready" })).toBeNull();
+    const wav = Buffer.from("RIFF made-up").toString("base64");
+    expect(await answer({ type: "voice.transcribe", audio: wav })).toBe("Buy sun cream.");
+    expect(heard).toEqual({ id: "whisper-small", audio: "RIFF made-up", language: "auto" });
+    // What a model writes for noise isn't words.
+    says = "[BLANK_AUDIO]";
+    expect(await w.command({ type: "voice.transcribe", audio: wav })).toBe("");
+    await expect(w.command({ type: "voice.transcribe" })).rejects.toThrow("audio");
+    changed({ settings: { ...local.settings, listenWith: null } });
   });
 
   it("makes a Code session's link from its stripped copy, sends it again, replaces and deletes it", async () => {

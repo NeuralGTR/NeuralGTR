@@ -68,6 +68,7 @@
   "errors": {
     "speechServiceDown": "No se puede acceder al servicio de voz de este navegador, así que la entrada de voz ahora se ejecuta en este dispositivo. Vuelve a tocar el micrófono (la primera vez se carga el modelo de voz).",
     "micBlocked": "Se bloqueó el acceso al micrófono.",
+    "noTranscriber": "La entrada de voz necesita un modelo que transcriba. Consigue uno en Ajustes → Modelos → En este equipo y activa allí «Usarlo para la entrada de voz».",
     "voiceInputError": "Error de entrada de voz: {error}"
   },
   "skillHint": "{name, select, summarize {texto, enlace o archivo} translate {el texto, y a qué idioma} proofread {el texto} explainSimply {el tema} brainstorm {para qué} browser {qué hacer y en qué sitio} other {la tarea}}"

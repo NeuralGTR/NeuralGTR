@@ -68,6 +68,7 @@
   "errors": {
     "speechServiceDown": "Le service vocal de ce navigateur est injoignable, la saisie vocale fonctionne donc maintenant sur cet appareil. Touchez de nouveau le micro (la première fois, le modèle vocal se charge).",
     "micBlocked": "L’accès au micro a été bloqué.",
+    "noTranscriber": "La saisie vocale a besoin d’un modèle qui transcrit. Obtenez-en un dans Paramètres → Modèles → Sur cet ordinateur et activez-y « L’utiliser pour la saisie vocale ».",
     "voiceInputError": "Erreur de saisie vocale : {error}"
   },
   "skillHint": "{name, select, summarize {texte, lien ou fichier} translate {le texte, et dans quelle langue} proofread {le texte} explainSimply {le sujet} brainstorm {dans quel but} browser {quoi faire, sur quel site} other {la tâche}}"

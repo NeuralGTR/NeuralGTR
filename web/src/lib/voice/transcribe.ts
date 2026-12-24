@@ -28,10 +28,18 @@ export function recognizerFailed(): void {
 /** Errors of the browser's recognizer that mean it will never work here (not "no speech heard"). */
 export const isRecognizerOutage = (error: string) => error === "network" || error === "service-not-allowed" || error === "language-not-supported";
 
+const canRecord = () => typeof MediaRecorder !== "undefined" || typeof AudioWorkletNode !== "undefined";
+
+/** The engine that needs no browser, which is all the native app has (lib/workspace/voice-commands.ts); null without one. */
+export async function installedEngine(): Promise<"local" | "server" | null> {
+  if ((await localVoice()).listenWith) return "local";
+  return (await whisperAvailable()) ? "server" : null;
+}
+
 /** Which engine to transcribe with (see above). */
 export async function speechEngine(): Promise<SpeechEngine> {
-  if ((await localVoice()).listenWith) return "local";
-  if (await whisperAvailable()) return "server";
+  const installed = await installedEngine();
+  if (installed === "local" || (installed && canRecord())) return installed;
   if (webWhisperSupported() && (!!desktopBridge() || !hasRecognizer() || recognizerBroken)) {
     warmUpWhisper();
     return "device";
@@ -46,14 +54,20 @@ export async function transcribeSamples(
   { engine, language = "auto", prompt = "", signal }: { engine: Exclude<SpeechEngine, "browser">; language?: string; prompt?: string; signal?: AbortSignal },
 ): Promise<Transcript> {
   const audio = await resample16k(samples, rate);
-  if (engine === "server") return transcribe(encodeWav(audio, 16000), { language, prompt, signal });
-  if (engine === "local") {
-    const text = speechText([{ text: await transcribeLocally(encodeWav(audio, 16000), language, prompt) }]);
-    signal?.throwIfAborted();
-    return { text };
-  }
+  if (engine !== "device") return transcribeWav(encodeWav(audio, 16000), { engine, language, prompt, signal });
   // Like the server route: what Whisper writes for noise ("(crickets chirping)", "[BLANK_AUDIO]") is dropped.
   const text = speechText([{ text: await transcribeOnDevice(audio, language) }]);
+  signal?.throwIfAborted();
+  return { text };
+}
+
+/** A 16 kHz mono WAV recording to text, with an engine that needs no browser. */
+export async function transcribeWav(
+  wav: Blob,
+  { engine, language = "auto", prompt = "", signal }: { engine: "local" | "server"; language?: string; prompt?: string; signal?: AbortSignal },
+): Promise<Transcript> {
+  if (engine === "server") return transcribe(wav, { language, prompt, signal });
+  const text = speechText([{ text: await transcribeLocally(wav, language, prompt) }]);
   signal?.throwIfAborted();
   return { text };
 }
@@ -66,7 +80,6 @@ export interface Transcript {
 
 /** Whether the local Whisper server is running. */
 export async function whisperAvailable(): Promise<boolean> {
-  if (typeof MediaRecorder === "undefined" && typeof AudioWorkletNode === "undefined") return false;
   try {
     const res = await fetch("/api/transcribe", { cache: "no-store" });
     return !!((await res.json()) as { available?: boolean }).available;

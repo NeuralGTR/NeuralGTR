@@ -68,6 +68,7 @@
   "errors": {
     "speechServiceDown": "无法连接此浏览器的语音服务，因此语音输入现在改为在此设备上运行。请再点一次麦克风（第一次会加载语音模型）。",
     "micBlocked": "麦克风访问被阻止。",
+    "noTranscriber": "语音输入需要一个能转写的模型。请在“设置 → 模型 → 在这台电脑上”获取一个，并在那里打开“用于语音输入”。",
     "voiceInputError": "语音输入出错：{error}"
   },
   "skillHint": "{name, select, summarize {文本、链接或文件} translate {文本，以及要翻译成什么语言} proofread {要校对的文本} explainSimply {主题} brainstorm {用途} browser {要做什么，在哪个网站} other {任务}}"

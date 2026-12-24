@@ -56,6 +56,7 @@ import { mediaCommands } from "./media-commands";
 import { providerCommands } from "./provider-commands";
 import type { DeviceView, VoiceChoices } from "./protocol";
 import { shortcutCommands } from "./shortcut-commands";
+import { voiceCommands } from "./voice-commands";
 
 export interface Reach {
   /** The app as last rendered. Read again after `settle`. */
@@ -265,6 +266,7 @@ const COMMANDS: Record<string, Command> = {
   ...firstCommands,
   ...providerCommands,
   ...mediaCommands,
+  ...voiceCommands,
   ...shortcutCommands,
   ...localCommands,
   ...connectorCommands,

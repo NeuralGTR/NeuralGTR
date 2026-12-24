@@ -658,6 +658,12 @@ pub enum ChatCommand {
     /// What the Voice settings offer. Answers [`VoiceChoices`](crate::VoiceChoices).
     #[serde(rename = "voice.choices")]
     VoiceChoices,
+    /// Whether what is said can become words here; the error says what is missing.
+    #[serde(rename = "voice.ready")]
+    VoiceReady,
+    /// A 16 kHz WAV file in Base64: answers what was said as a `String`.
+    #[serde(rename = "voice.transcribe")]
+    VoiceTranscribe { audio: String },
     /// A Code session's read-only link. This and every change to it answer an [`SessionLink`](crate::SessionLink), or
     /// nothing without one.
     #[serde(rename = "session-link")]

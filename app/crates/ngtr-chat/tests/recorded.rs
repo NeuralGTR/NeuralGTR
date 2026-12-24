@@ -112,6 +112,7 @@ fn reads_what_commands_answer() {
             "session-link.share" => again::<Option<SessionLink>>(answer),
             "model-shares" => again::<ModelShares>(answer),
             "voice.choices" => again::<VoiceChoices>(answer),
+            "voice.transcribe" => again::<String>(answer),
             "pair" => again::<PairLink>(answer),
             "skills" => again::<Vec<SkillOffer>>(answer),
             "skills.all" => again::<SkillsAll>(answer),
