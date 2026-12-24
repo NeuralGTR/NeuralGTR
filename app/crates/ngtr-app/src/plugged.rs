@@ -139,7 +139,7 @@ impl Desk {
                     how: &self.reading,
                     size: 14.0,
                     bare: false,
-                    canvas: false,
+                    canvas: !self.beside_main,
                     live: false,
                 };
                 all.push(section(t, title.clone(), [paper.blocks(blocks)]));

@@ -472,7 +472,7 @@ isn't there then either.
 - **Tried in a real web view on macOS** (2026-12-24): packages load, requests to other addresses are refused and never leave, and an
   endless loop can be stopped. Windows and Linux weren't tried by hand.
 
-Not there yet: the Canvas button in Code, and HTML inside an SVG illustration. Code colors are our own reading of the common languages, and can differ in detail.
+Not there yet: HTML inside an SVG illustration. Code colors are our own reading of the common languages, and can differ in detail.
 
 ### The message field
 
@@ -597,7 +597,8 @@ can be about lines selected in a diff too (`comment.rs`). `NGTR_SAMPLE_CHATS=sid
 The **canvas** (`canvas.rs`) is a document or code beside the chat, opened from the **+** menu, under a reply, or on a code block. What
 is typed stays until the host has it, so an older text never replaces it; an edit is asked for the selection, or for the whole text
 without one. On a phone it covers the chat. In a window without room for both it takes the chat's place, where the web app
-cuts off the chat's buttons. `NGTR_SAMPLE_CHATS=canvas` (or `canvas-code`) shows it with a made-up document.
+cuts off the chat's buttons. `NGTR_SAMPLE_CHATS=canvas` (or `canvas-code`) shows it with a made-up document. **Canvas** on a block of code in a session opens the same canvas beside the session, as in the
+Electron app; a window of its own for a session has no canvas, and no button for it.
 
 **Pictures and videos the model made** show open on their own card, as in the web app, and **Download** writes the file where the user
 picks. The host keeps them beside the chats (`web/src/lib/workspace/media-commands.ts`), and the window asks for those of the chat that
@@ -676,7 +677,7 @@ are dropped by the window. The sign-in opens in the browser, from the host.
 **About** shows the version and its updates. `ngtr-native` (`notice.rs`) tells the window how the updates are and answers its check and
 restart; neither reaches the host. **Manage devices** opens the account's page on the website.
 
-Not there yet: the Browser section and finding the place by itself. The System theme's picture is split straight, not
+Not there yet: finding the place by itself. The System theme's picture is split straight, not
 at a slant.
 
 ### Signing in
@@ -699,7 +700,10 @@ given to, and nothing is sent while one is read.
 
 The names of attached pictures are marked in the message field and in the sent message.
 
-Different from the web app: AVIF, HEIC and SVG pictures can't be read, and of a long document only the part that fits the message is kept.
+An AVIF picture is read by the page that draws [diagrams](#diagrams), and given to the host as a JPEG like the others; HEIC and SVG
+pictures can't be read, as in the Electron app.
+
+Different from the web app: of a long document only the part that fits the message is kept.
 
 ### The Inspector
 
@@ -753,7 +757,7 @@ wants goes only to `localhost`, `*.localhost`, `127.*` or `[::1]`; downloads, th
 refused; and nothing a page stores is kept, here not even in another tab. A website that is typed isn't loaded: the tab offers to open it
 in the user's own browser. The page can't reach the window, and the window sends it nothing.
 
-Not there yet, since the web view can't do them: websites, with a kept profile, history, downloads and Settings → Browser; the agent's
+Not there yet, since the web view can't do them: websites, with a kept profile, history and downloads; the agent's
 browser tools (the host still refuses them, and `web-proxy.ts`, the [way out](../operations/security.md#websites-in-the-native-app) that websites will be held to, isn't used yet); a file of the project as a page; zoom, finding words, muting and stopping.
 
 Different from the web app: a workbook's row numbers scroll away with its columns;

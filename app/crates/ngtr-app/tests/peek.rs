@@ -2,8 +2,9 @@
 
 use everglass::agent::Session;
 use everglass::prelude::*;
+use ngtr_app::address::Address;
 use ngtr_app::sample::{self, Stage};
-use ngtr_app::{Msg, chats_sample};
+use ngtr_app::{Msg, Out, Tag, chats_sample};
 use serde_json::{Value, json};
 
 const HTML: &str = "<h1>Tides</h1><script>fetch('https://example.test')</script>";
@@ -170,4 +171,58 @@ fn markdown_and_pictures_are_drawn_by_the_window() {
     s.click("button \"Open Dot\"").unwrap();
     s.settle();
     assert!(s.look().contains("image \"Dot\""), "{}", s.look());
+}
+
+#[test]
+fn code_in_a_session_opens_in_the_canvas_beside_it() {
+    let mut view = sample::view();
+    view["sessions"]["s4"]["items"] = json!([{ "kind": "assistant", "id": "a", "calls": [], "at": 1, "text": "```python\nprint(1)\n```" }]);
+    for (size, beside) in [("size 1400x900", true), ("size 800x700", false), ("size 375x812, dark", false)] {
+        let (desk, stage) = sample::desk_with("en", view.clone(), Some(chats_sample::talk()));
+        let mut s = everglass::test(desk);
+        s.set("size 1400x900").unwrap();
+        stage.say(Msg::Address(Address::Session("s4".to_owned())));
+        s.settle();
+        stage.take();
+        s.click("button \"Canvas\"").unwrap();
+        let sent = stage.take().into_iter().find_map(|o| match o {
+            Out::Call(Tag::Chat(_), "chat:command", Some(arg)) if arg["type"] == "canvas" => Some(arg),
+            _ => None,
+        });
+        assert_eq!(
+            sent.expect("the host puts it in the canvas")["doc"],
+            json!({ "content": "print(1)", "language": "python" })
+        );
+        let doc = json!({ "seq": 1, "type": "part", "name": "canvas", "value": chats_sample::canvas(true) });
+        stage.say(Msg::Notice("chat:event".to_owned(), doc));
+        s.set(size).unwrap();
+        s.settle();
+        // Where there is no room beside the session, its own panel is over it.
+        let _ = s.click("#close-panel");
+        s.settle();
+        stage.take();
+        assert!(s.find("#canvas-text").is_ok(), "{size}: {}", s.look());
+        assert_eq!(
+            s.find("#message").is_ok() && s.find("#canvas").unwrap().rect.x0 > 300.0,
+            beside,
+            "{size}"
+        );
+        assert_eq!(s.audit(), [], "{size}");
+        s.click("#canvas-close").unwrap();
+        let shut = |o: Out| matches!(o, Out::Call(_, _, Some(arg)) if arg["type"] == "canvas.show" && arg["on"] == false);
+        assert!(stage.take().into_iter().any(shut), "{size}");
+    }
+}
+
+#[test]
+fn a_window_beside_the_main_one_has_no_canvas() {
+    let mut view = sample::view();
+    view["sessions"]["s4"]["items"] = json!([{ "kind": "assistant", "id": "a", "calls": [], "at": 1, "text": "```python\nprint(1)\n```" }]);
+    let (desk, _) = sample::desk("en", view);
+    let mut s = everglass::test(desk);
+    s.set("size 1400x900").unwrap();
+    s.click("list-item \"New session\"").unwrap();
+    s.settle();
+    assert!(s.look().contains("print(1)"));
+    assert!(s.find("button \"Canvas\"").is_err(), "nothing there could show it");
 }

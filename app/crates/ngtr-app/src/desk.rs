@@ -270,6 +270,8 @@ pub enum Msg {
     PdfPage(u64, usize, Option<everglass::Image>),
     /// A file to preview was drawn, for this question.
     Previewed(u64, crate::preview::Drawn),
+    /// A picture the host asked for, as a JPEG, or none when it can't be read.
+    Fitted(u64, Option<Vec<u8>>),
     /// A picture in the Markdown file shown, for this question, by the address the file gives it.
     Pictured(u64, String, Option<crate::markdown::Drawing>),
     /// An illustration in a reply, by its key.
@@ -1136,6 +1138,11 @@ impl Desk {
                 cx.open(url);
                 self.out(Out::Answer(id, Answer::Done));
             }
+            // Only one the app has no reader for comes here (`link.rs`).
+            Ask::FitPicture { data, side } => {
+                let job = crate::diagrams::Job::Picture(data.base64.into(), side, crate::diagrams::Whose::Host(id));
+                self.diagrams.add(job);
+            }
             Ask::WriteClipboard { text } => {
                 cx.copy(text);
                 self.out(Out::Answer(id, Answer::Done));
@@ -1374,6 +1381,7 @@ impl App for Desk {
             Msg::PdfRows(asked, rows) => self.pdf_seen(asked, rows, cx),
             Msg::PdfPage(asked, at, image) => self.pdf_drawn(asked, at, image),
             Msg::Previewed(asked, drawn) => self.preview_drawn(asked, drawn),
+            Msg::Fitted(id, jpeg) => self.fitted(id, jpeg),
             Msg::Pictured(asked, name, image) => self.pictured(asked, name, image),
             Msg::Diagram(heard) => self.diagram(heard, cx),
             Msg::Illustrated(key, drawn) => self.illustrated(key, drawn),

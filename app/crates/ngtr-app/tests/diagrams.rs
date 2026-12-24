@@ -6,6 +6,7 @@ use everglass::agent::Session;
 use everglass::{WebAsk, WebDo, WebEvent};
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::{Msg, Out, PaneAsk, Tag};
+use ngtr_protocol::Answer;
 use serde_json::{Value, json};
 
 const CHART: &str = "flowchart LR\n  A --> B";
@@ -232,4 +233,54 @@ fn an_avif_picture_that_cant_be_read_says_so() {
     s.page("#diagrams-0", WebEvent::Failed("none here".into())).unwrap();
     s.settle();
     assert!(s.look().contains("This file can't be previewed."), "{}", s.look());
+}
+
+/// The host asks for an attached picture that only the page can read.
+fn attached() -> (Session, Stage) {
+    let (mut s, stage) = open(&[], false);
+    stage.take();
+    let ask = json!({ "what": "picture.fit", "arg": { "data": { "$bytes": avif() }, "side": 1024 } });
+    stage.say(Msg::Asked(7, serde_json::from_value(ask).unwrap()));
+    s.settle();
+    (s, stage)
+}
+
+fn answers(stage: &Stage) -> Vec<Out> {
+    let sent = stage.take().into_iter();
+    sent.filter(|o| matches!(o, Out::Answer(..) | Out::Refuse(..))).collect()
+}
+
+#[test]
+fn an_attached_avif_picture_goes_to_the_host_as_a_jpeg() {
+    let (mut s, stage) = attached();
+    assert!(answers(&stage).is_empty(), "not before the page read it");
+    begin(&mut s, "#diagrams-0");
+    let last = told(&s).pop().unwrap();
+    assert_eq!(last["side"], 1024);
+    let sheet = picture(&mut s);
+    says(&mut s, "#diagrams-0", &json!({ "id": last["id"], "png": sheet["png"] }));
+    let sent = answers(&stage);
+    let [Out::Answer(7, Answer::Jpeg { jpeg })] = &sent[..] else {
+        panic!("{sent:?}");
+    };
+    let jpeg = base64::engine::general_purpose::STANDARD.decode(&jpeg.base64).unwrap();
+    assert!(jpeg.starts_with(b"\xff\xd8\xff"));
+}
+
+#[test]
+fn an_attached_picture_that_cant_be_read_is_refused() {
+    // The page can't, what it gave back is no picture, or there is no page.
+    let broken = base64::engine::general_purpose::STANDARD.encode("no picture");
+    for says_what in [json!({ "error": "EncodingError" }), json!({ "png": broken })] {
+        let (mut s, stage) = attached();
+        begin(&mut s, "#diagrams-0");
+        let mut what = says_what.clone();
+        what["id"] = told(&s).pop().unwrap()["id"].clone();
+        says(&mut s, "#diagrams-0", &what);
+        assert!(matches!(&answers(&stage)[..], [Out::Refuse(7, _)]), "{says_what}");
+    }
+    let (mut s, stage) = attached();
+    s.page("#diagrams-0", WebEvent::Failed("none here".into())).unwrap();
+    s.settle();
+    assert!(matches!(&answers(&stage)[..], [Out::Refuse(7, _)]));
 }

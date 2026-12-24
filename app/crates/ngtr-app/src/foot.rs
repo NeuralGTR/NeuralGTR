@@ -39,7 +39,7 @@ impl Desk {
         } else {
             0.0
         };
-        let peek = self.peek_beside(env).unwrap_or(0.0);
+        let peek = self.panel_beside(env).unwrap_or(0.0);
         (env.size.width as f32 - beside - docked - peek).min(768.0) - 2.0 * side
     }
 

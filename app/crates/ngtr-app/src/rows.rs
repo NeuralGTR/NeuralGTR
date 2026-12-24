@@ -61,13 +61,15 @@ struct Look<'a> {
     session: &'a str,
     /// The project is on another computer.
     away: bool,
+    /// Code can be opened in the canvas, which only the main window has.
+    canvas: bool,
 }
 
 impl Desk {
     pub(crate) fn transcript(&self, env: &Env) -> El<Msg> {
         let (talk, words, open, theme) = (self.talk.clone(), self.words.clone(), self.unfolded.clone(), env.theme);
         let (small, how, secret) = (self.attached.small.clone(), self.reading.clone(), self.secret.clone());
-        let (session, away) = (self.session(), self.away());
+        let (session, away, canvas) = (self.session(), self.away(), !self.beside_main && self.chats.state.is_some());
         let last = session.and_then(|s| s.items.last());
         let asked = session
             .and_then(|s| self.view.running.get(&s.id)?.pending.as_ref())
@@ -104,6 +106,7 @@ impl Desk {
                 session: &session_id,
                 secret: &secret,
                 away,
+                canvas,
             };
             row()
                 .key(line.id())
@@ -276,7 +279,7 @@ impl Look<'_> {
             how: self.how,
             size,
             bare: false,
-            canvas: false,
+            canvas: self.canvas,
             live: false,
         }
     }

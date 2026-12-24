@@ -152,6 +152,12 @@ async fn questions(mut from_host: UnboundedReceiver<FromHost>, open: Open, to: P
                     Err(why) => q.refuse(&why),
                 });
             }
+            // The window has a page that reads AVIF; there is no reader for it here.
+            Ask::FitPicture { data, .. } if crate::diagrams::avif_in(&data.base64) => {
+                if !ask_window(q, &mut last, &open, &to) {
+                    return;
+                }
+            }
             Ask::FitPicture { .. } | Ask::DrawPdf { .. } => {
                 let ask = q.ask.clone();
                 tokio::spawn(async move {
@@ -165,16 +171,21 @@ async fn questions(mut from_host: UnboundedReceiver<FromHost>, open: Open, to: P
             Ask::ResolveProxy { .. } => q.answer(Answer::Proxy {
                 proxy: "DIRECT".to_owned(),
             }),
-            ask => {
-                last += 1;
-                let ask = ask.clone();
-                open.lock().unwrap_or_else(PoisonError::into_inner).insert(last, q);
-                if !to.send(Msg::Asked(last, ask)) {
+            _ => {
+                if !ask_window(q, &mut last, &open, &to) {
                     return;
                 }
             }
         }
     }
+}
+
+/// The window answers with its number. False once there is no window any more.
+fn ask_window(q: Question, last: &mut u64, open: &Open, to: &Proxy<Msg>) -> bool {
+    *last += 1;
+    let ask = q.ask.clone();
+    open.lock().unwrap_or_else(PoisonError::into_inner).insert(*last, q);
+    to.send(Msg::Asked(*last, ask))
 }
 
 fn sealed(ask: &Ask, keychain: Option<&Keychain>) -> Result<Answer, String> {

@@ -25,8 +25,8 @@ impl Desk {
                 .whole(t, self.chats_page(env), [self.screen_dialog(env), self.donate_dialog(env)])
                 .maybe(self.server_form(env));
         }
-        let (wide, narrow) = (self.peek_beside(env), env.size.width < 768.0);
-        let peek = self.peek_panel(env, !phone && self.beside, wide);
+        let (wide, narrow) = (self.panel_beside(env), env.size.width < 768.0);
+        let peek = self.peek_panel(env, !phone && self.beside, wide).or_else(|| self.canvas_panel(env));
         let page = row()
             .w_full()
             .h_full()

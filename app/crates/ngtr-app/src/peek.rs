@@ -136,13 +136,27 @@ impl Desk {
         beside(env.size.width as f32, if self.beside { crate::sidebar::WIDTH } else { 0.0 })
     }
 
+    /// The canvas, as beside a chat; it is the main window's, as the chats are.
+    pub(crate) fn canvas_panel(&self, env: &Env) -> Option<El<Msg>> {
+        self.look(env).filter(|_| !self.beside_main)?.canvas(env)
+    }
+
+    /// How wide the preview or the canvas is beside a session; None where there is neither, or it is in the session's place.
+    pub(crate) fn panel_beside(&self, env: &Env) -> Option<f32> {
+        if self.peeked.is_some() {
+            return self.peek_beside(env);
+        }
+        self.look(env).filter(|_| !self.beside_main)?.panel_beside(env)
+    }
+
     /// Whether the session's own panel has room too.
     pub(crate) fn side_fits(&self, env: &Env) -> bool {
         let left = if self.beside { crate::sidebar::WIDTH } else { 0.0 };
         let taken = left + self.side_wide(env);
-        self.peeked.is_none()
+        let drawn = !self.beside_main && self.chats.state.as_ref().and_then(|s| s.canvas.as_ref()).is_some_and(|c| c.open);
+        (self.peeked.is_none() && !drawn)
             || self
-                .peek_beside(env)
+                .panel_beside(env)
                 .is_some_and(|wide| env.size.width as f32 - taken - wide >= TALK)
     }
 
@@ -227,7 +241,7 @@ impl Desk {
                     how: &self.reading,
                     size: SIZE,
                     bare: false,
-                    canvas: false,
+                    canvas: !self.beside_main,
                     live: false,
                 };
                 col()

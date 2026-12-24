@@ -10,11 +10,11 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use everglass::prelude::*;
 use everglass::{Web, WebDo, WebEvent};
+use ngtr_protocol::{Answer, Bytes};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg, Out, Tag};
-use crate::markdown;
 use crate::preview::{self, Drawn};
 use crate::visuals::Illustration;
 
@@ -33,11 +33,13 @@ pub(crate) enum Job {
     Picture(Arc<str>, u32, Whose),
 }
 
-/// Which picture of a preview: the question it answers, and its name in a Markdown file, or none for the file itself.
+/// Whom a picture is for.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct Whose {
-    pub asked: u64,
-    pub name: Option<String>,
+pub(crate) enum Whose {
+    /// A preview: the question it answers, and its name in a Markdown file, or none for the file itself.
+    Preview(u64, Option<String>),
+    /// The host, which attaches it to a message: its question.
+    Host(u64),
 }
 
 /// Whether a file is an AVIF picture, by its first bytes: a box `ftyp` that names the brand.
@@ -47,6 +49,12 @@ pub(crate) fn avif(data: &[u8]) -> bool {
     };
     let brands = data.get(8..size.clamp(8, 256).min(data.len())).unwrap_or_default();
     data.get(4..8) == Some(b"ftyp") && brands.chunks(4).any(|b| b == b"avif" || b == b"avis")
+}
+
+/// The same of one in base64, by its beginning.
+pub(crate) fn avif_in(base64: &str) -> bool {
+    let start = base64.get(..base64.len().min(400) / 4 * 4);
+    start.and_then(|s| STANDARD.decode(s).ok()).is_some_and(|d| avif(&d))
 }
 
 #[derive(Debug, Clone)]
@@ -243,11 +251,8 @@ impl Desk {
                 });
                 self.next_diagram(cx);
             }
-            (Ok(Says::Picture { id, png }), Does::Draws(Job::Picture(_, _, whose))) if id == mine.step => {
-                cx.spawn(move || {
-                    let png = STANDARD.decode(png).ok();
-                    whose.says(png.and_then(|p| catch_unwind(|| preview::one(&p)).ok().flatten()))
-                });
+            (Ok(Says::Picture { id, png }), Does::Draws(Job::Picture(_, side, whose))) if id == mine.step => {
+                cx.spawn(move || whose.says(STANDARD.decode(png).ok(), side));
                 self.next_diagram(cx);
             }
             (Ok(Says::Wrong { id, error }), Does::Draws(job)) if id == mine.step => {
@@ -285,11 +290,27 @@ impl Desk {
         }
     }
 
+    /// An attached picture for the host, as the JPEG it asked for.
+    pub(crate) fn fitted(&mut self, id: u64, jpeg: Option<Vec<u8>>) {
+        self.out(match jpeg {
+            Some(jpeg) => Out::Answer(
+                id,
+                Answer::Jpeg {
+                    jpeg: Bytes {
+                        base64: STANDARD.encode(jpeg),
+                    },
+                },
+            ),
+            None => Out::Refuse(id, "The file can't be read."),
+        });
+    }
+
     /// `why`: none when there is no page to draw it.
     fn not_drawn(&mut self, job: Job, why: Option<String>) {
         match job {
             Job::Diagram(source) => self.illustrated(format!("mermaid\0{source}"), Err(why.unwrap_or_default())),
-            Job::Picture(_, _, Whose { asked, name: None }) => {
+            Job::Picture(_, _, Whose::Host(id)) => self.fitted(id, None),
+            Job::Picture(_, _, Whose::Preview(asked, None)) => {
                 self.preview_drawn(asked, if why.is_none() { Drawn::Never } else { Drawn::Nothing })
             }
             // One in a Markdown file stays named, as one that isn't there.
@@ -299,10 +320,31 @@ impl Desk {
 }
 
 impl Whose {
-    fn says(self, drawn: Option<markdown::Drawing>) -> Msg {
-        match self.name {
-            Some(name) => Msg::Pictured(self.asked, name, drawn),
-            None => Msg::Previewed(self.asked, drawn.map_or(Drawn::Nothing, Drawn::Picture)),
+    /// With the PNG the page made of it. That is a stranger's too, so breaking its reader ends nothing.
+    fn says(self, png: Option<Vec<u8>>, side: u32) -> Msg {
+        let shown = |png: Option<Vec<u8>>| png.and_then(|p| catch_unwind(|| preview::one(&p)).ok().flatten());
+        match self {
+            Whose::Preview(asked, Some(name)) => Msg::Pictured(asked, name, shown(png)),
+            Whose::Preview(asked, None) => Msg::Previewed(asked, shown(png).map_or(Drawn::Nothing, Drawn::Picture)),
+            Whose::Host(id) => Msg::Fitted(id, png.and_then(|p| catch_unwind(|| ngtr_pictures::fit(&p, side)).ok()?.ok())),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_avif_picture_is_known_by_its_beginning() {
+        let mut data = b"\0\0\0\x1cftypmif1\0\0\0\0mif1avif".to_vec();
+        data.resize(5_000, 7);
+        assert!(avif_in(&STANDARD.encode(&data)));
+        // HEIC has the same box with another brand, and the word alone is nothing.
+        let heic = b"\0\0\0\x18ftypheic\0\0\0\0mif1heic";
+        for other in [&heic[..], b"\x89PNG\r\n\x1a\n", b"avif", b""] {
+            assert!(!avif_in(&STANDARD.encode(other)));
+        }
+        assert!(!avif_in("not base64 at all, but long enough to be looked at"));
     }
 }

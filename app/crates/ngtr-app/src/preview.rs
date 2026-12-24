@@ -217,7 +217,7 @@ impl Desk {
                 let sent = v["data"]["$bytes"].as_str().unwrap_or_default();
                 let data = STANDARD.decode(sent);
                 if !pdf && data.as_ref().is_ok_and(|d| avif(d)) {
-                    let whose = Whose { asked, name: None };
+                    let whose = Whose::Preview(asked, None);
                     return self.diagrams.add(Job::Picture(sent.into(), SIDE, whose));
                 }
                 cx.spawn(move || Msg::Previewed(asked, draw(data.unwrap_or_default(), pdf)));
@@ -236,7 +236,7 @@ impl Desk {
         let sent = v["data"]["$bytes"].as_str().unwrap_or_default();
         let Ok(data) = STANDARD.decode(sent) else { return };
         if avif(&data) {
-            let whose = Whose { asked, name: Some(name) };
+            let whose = Whose::Preview(asked, Some(name));
             return self.diagrams.add(Job::Picture(sent.into(), SIDE, whose));
         }
         // One that can't be read stays only named, as one that isn't there.

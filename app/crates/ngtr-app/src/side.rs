@@ -165,7 +165,7 @@ impl Desk {
             how: look.how,
             size: 16.0,
             bare: false,
-            canvas: false,
+            canvas: !self.beside_main,
             live: false,
         };
         col()
