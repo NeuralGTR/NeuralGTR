@@ -160,7 +160,8 @@ describe("the handover", () => {
     });
     expect(items.filter((i) => i.kind === "files")).toEqual([]);
     const done = await mergeHandover(native(), items);
-    expect(done.added.find((a) => a.kind === "chats")).toEqual({ kind: "chats", count: 1 });
+    expect(done.added).toEqual([{ kind: "chats", count: 1 }]);
+    expect((await mergeHandover(native(), items)).added).toEqual([]);
     await within("chats.db", () => expect(loadConversations().map((c) => c.id)).toEqual(["a", "c"]));
   });
 

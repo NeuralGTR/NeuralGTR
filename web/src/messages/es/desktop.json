@@ -452,7 +452,7 @@
     "done": "Listo",
     "again": "Reintentar",
     "confirm": "Confírmalo en la otra app",
-    "confirmHint": "Abre la otra app de NeuralGTR, ve a Ajustes → Tus datos y permite allí la copia. Se pregunta allí para que ningún otro programa pueda llevarse tus datos.",
+    "confirmHint": "Abre la otra app de NeuralGTR, ve a Ajustes → Tus datos y permite allí la copia. Se pregunta allí para que nada pueda iniciar la copia sin ti.",
     "copying": "{kind, select, chats {Copiando chats} projects {Copiando proyectos} memories {Copiando recuerdos} knowledge {Copiando conocimientos} files {Copiando archivos e imágenes} settings {Copiando ajustes} skills {Copiando skills} servers {Copiando servidores MCP} code {Copiando proyectos y sesiones de Code} other {Copiando}}",
     "part": "{items} de {all}",
     "goOn": "Puedes cerrar esto y seguir usando NeuralGTR.",

@@ -452,7 +452,7 @@
     "done": "Fertig",
     "again": "Erneut versuchen",
     "confirm": "Bestätige es in der anderen App",
-    "confirmHint": "Öffne die andere NeuralGTR-App, gehe zu Einstellungen → Deine Daten und erlaube dort das Kopieren. Gefragt wird dort, damit kein anderes Programm deine Daten nehmen kann.",
+    "confirmHint": "Öffne die andere NeuralGTR-App, gehe zu Einstellungen → Deine Daten und erlaube dort das Kopieren. Gefragt wird dort, damit nichts das Kopieren ohne dich starten kann.",
     "copying": "{kind, select, chats {Chats werden kopiert} projects {Projekte werden kopiert} memories {Erinnerungen werden kopiert} knowledge {Wissen wird kopiert} files {Dateien und Bilder werden kopiert} settings {Einstellungen werden kopiert} skills {Skills werden kopiert} servers {MCP-Server werden kopiert} code {Code-Projekte und -Sitzungen werden kopiert} other {Wird kopiert}}",
     "part": "{items} von {all}",
     "goOn": "Du kannst dies schließen und NeuralGTR weiter benutzen.",

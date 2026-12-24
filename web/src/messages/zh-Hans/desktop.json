@@ -452,7 +452,7 @@
     "done": "完成",
     "again": "重试",
     "confirm": "请在另一个应用中确认",
-    "confirmHint": "打开另一个 NeuralGTR 应用，进入“设置 → 你的数据”，在那里允许复制。之所以在那里询问，是为了不让其他程序拿走你的数据。",
+    "confirmHint": "打开另一个 NeuralGTR 应用，进入“设置 → 你的数据”，在那里允许复制。之所以在那里询问，是为了确保没有你的同意就不会开始复制。",
     "copying": "{kind, select, chats {正在复制对话} projects {正在复制项目} memories {正在复制记忆} knowledge {正在复制知识库} files {正在复制文件和图片} settings {正在复制设置} skills {正在复制技能} servers {正在复制 MCP 服务器} code {正在复制 Code 项目和会话} other {正在复制}}",
     "part": "{items} / {all}",
     "goOn": "你可以关闭此窗口，继续使用 NeuralGTR。",

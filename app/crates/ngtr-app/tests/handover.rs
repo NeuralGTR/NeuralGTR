@@ -4,6 +4,7 @@
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::{ChatAsked, Msg, Out, Tag, chats_sample};
+use ngtr_client::State;
 use serde_json::{Value, json};
 
 const STATE: &str = "handover:state";
@@ -119,6 +120,23 @@ fn it_is_there_while_the_chats_start_again() {
     assert_eq!(asked(&stage), [STATE]);
     tell(&mut s, &stage, result());
     assert!(s.look().contains("Almost everything is here."));
+}
+
+#[test]
+fn it_is_there_while_the_host_starts_again() {
+    let (mut s, stage) = open("en", ready(true));
+    tell(&mut s, &stage, json!({ "status": "adding" }));
+    stage.say(Msg::State(State::Connecting { attempt: 1 }));
+    s.settle();
+    s.find(DIALOG).unwrap();
+    stage.take();
+    stage.say(Msg::State(State::Live { attempt: 1 }));
+    s.settle();
+    // The answer to this is how it ended.
+    assert_eq!(asked(&stage), [STATE]);
+    stage.say(Msg::Reply(Tag::Chat(ChatAsked::Handover), Ok(result())));
+    s.settle();
+    assert!(s.look().contains("4,012 chats"));
 }
 
 #[test]

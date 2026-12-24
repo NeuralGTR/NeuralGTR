@@ -176,22 +176,32 @@ async function add(db: DatabaseSync, items: AsyncIterable<Item> | Iterable<Item>
   }
 
   function takeSetup(s: Partial<Setup>): void {
+    let changed = false;
+    const put = (key: string, value: string) => {
+      if (sql.local.get(key)?.value === value) return;
+      sql.keep.run(key, value);
+      changed = true;
+    };
     if (isObj(s.chat)) {
       const here = saved(SETTINGS_KEY);
-      save(SETTINGS_KEY, mergeSettings(isObj(here) ? here : {}, s.chat));
+      const own = isObj(here) ? here : {};
+      // As the app itself reads them: an older form of the same settings is no change.
+      const next = mergeSettings(own, s.chat);
+      if (!same(next, mergeSettings(own, {}))) put(SETTINGS_KEY, JSON.stringify(next));
     }
     if (isObj(s.shortcuts)) {
       const own = Object.entries(s.shortcuts).filter(([, keys]) => keys === null || (typeof keys === "string" && keys.length <= 100));
       const here = saved(SHORTCUTS_KEY);
-      if (own.length) save(SHORTCUTS_KEY, { ...Object.fromEntries(own), ...(isObj(here) ? here : {}) });
+      const mine = isObj(here) ? here : {};
+      if (own.some(([id]) => !(id in mine))) put(SHORTCUTS_KEY, JSON.stringify({ ...Object.fromEntries(own), ...mine }));
     }
     // Kept as the word itself, not as JSON.
-    if (s.noPlace === true) sql.keep.run(LOCATION_ASK_KEY, "never");
+    if (s.noPlace === true) put(LOCATION_ASK_KEY, "never");
     if (isObj(s.preferences) && !sql.wasTaken.get("settings", "preferences")) {
-      save(PREFERENCES_KEY, s.preferences);
+      put(PREFERENCES_KEY, JSON.stringify(s.preferences));
       sql.take.run("settings", "preferences");
     }
-    count(added, "settings");
+    if (changed) count(added, "settings");
   }
 
   for (const [kind, l] of lists) if (l.grew) save(LISTS[kind].key, l.all);

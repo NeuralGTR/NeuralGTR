@@ -452,7 +452,7 @@
     "done": "完了",
     "again": "もう一度試す",
     "confirm": "もう一つのアプリで確認してください",
-    "confirmHint": "もう一つの NeuralGTR アプリを開き、設定 → あなたのデータ でコピーを許可してください。ほかのプログラムがデータを持ち出せないように、そちらで確認します。",
+    "confirmHint": "もう一つの NeuralGTR アプリを開き、設定 → あなたのデータ でコピーを許可してください。あなたの許可なしにコピーが始まらないように、そちらで確認します。",
     "copying": "{kind, select, chats {チャットをコピー中} projects {プロジェクトをコピー中} memories {メモリーをコピー中} knowledge {ナレッジをコピー中} files {ファイルと画像をコピー中} settings {設定をコピー中} skills {スキルをコピー中} servers {MCP サーバーをコピー中} code {Code のプロジェクトとセッションをコピー中} other {コピー中}}",
     "part": "{all} 件中 {items} 件",
     "goOn": "これを閉じて、NeuralGTR を使い続けられます。",
