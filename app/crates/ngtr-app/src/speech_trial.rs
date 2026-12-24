@@ -77,6 +77,8 @@ enum Trouble {
     Refused,
     Microphone(String),
     Unread,
+    /// What the engine gave is no sound.
+    Unheard,
 }
 
 /// A model that speaks or listens, being tried.
@@ -177,6 +179,8 @@ impl Trying {
             Speech::Record if trial.busy => {}
             Speech::Record => match self.recording.take() {
                 Some(said) => {
+                    // The recording is taken, so `quiet` doesn't know the microphone is on.
+                    cx.stop(KEY);
                     self.quiet(cx);
                     self.send(said, cx);
                 }
@@ -279,7 +283,7 @@ impl Trying {
                 let bytes = wav["$bytes"].as_str().and_then(|b| STANDARD.decode(b).ok());
                 trial.sound = bytes.and_then(|b| Sound::wav(&b));
                 if trial.sound.is_none() {
-                    trial.trouble = Some(Trouble::Said("WAV".to_owned()));
+                    trial.trouble = Some(Trouble::Unheard);
                     return;
                 }
                 // The voices are the engine's to name, once it runs.
@@ -335,6 +339,7 @@ impl Page<'_> {
             Trouble::Said(why) => why.clone(),
             Trouble::Refused => self.word("localModels.try.micBlocked"),
             Trouble::Microphone(why) => w.say("composer.errors.voiceInputError", &[("error", why.into())]),
+            Trouble::Unheard => w.say("chat.messageBubble.readAloudFailed", &[("error", "WAV".into())]),
             Trouble::Unread => self.word("localModels.try.listenKinds"),
         });
         let use_it = if trial.listens {
@@ -495,5 +500,26 @@ impl Page<'_> {
             .on_press(go(press))
             .child(col().fixed().pt(2.0).child(tick))
             .child(about)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::packed;
+
+    #[test]
+    fn a_file_goes_to_the_host_when_the_engine_reads_its_kind() {
+        let folder = std::env::temp_dir().join(format!("ngtr-speech-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = |name: &str, size: u64| {
+            let path = folder.join(name);
+            std::fs::File::create(&path).unwrap().set_len(size).unwrap();
+            packed(&path)
+        };
+        assert_eq!(file("said.FLAC", 3).as_deref(), Some("AAAA"));
+        assert_eq!(file("said.m4a", 3), None);
+        assert_eq!(file("long.wav", super::MOST + 1), None);
+        assert_eq!(packed(&folder.join("gone.wav")), None);
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 }

@@ -3,8 +3,8 @@
 use ngtr_chat::{
     AccountChanged, AccountEvent, AccountPage, Adapter, Added, Anywhere, BrowserLink, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState,
     CodeHooks, CodeServers, CustomDraft, Decision, Device, Donate, Entry, Export, HandedOff, HubFiles, HubModel, KeysGiven, Made, MadeFile,
-    ModelShares, OtherComputer, PairLink, Phones, Plugin, ProviderList, Schedules, Sent, SessionLink, SkillOffer, SkillText, SkillsAll,
-    Tip, VoiceChoices,
+    ModelShares, OtherComputer, PairLink, Phones, Plugin, Policy, ProviderList, Remembered, Schedules, Sent, SessionLink, SkillOffer,
+    SkillText, SkillsAll, Tip, VoiceChoices,
 };
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
@@ -107,13 +107,16 @@ fn reads_what_commands_answer() {
             "code.plugins" => again::<Vec<Plugin>>(answer),
             "code.browser" => again::<BrowserLink>(answer),
             "code.phones" => again::<Phones>(answer),
+            "approvals" | "approvals.forget" => again::<Vec<Remembered>>(answer),
+            "policy" => again::<Option<Policy>>(answer),
             "anywhere" => again::<Anywhere>(answer),
             "computers" => again::<Vec<OtherComputer>>(answer),
             "handoff.start" => again::<Option<HandedOff>>(answer),
             "session-link.share" => again::<Option<SessionLink>>(answer),
             "model-shares" => again::<ModelShares>(answer),
             "voice.choices" => again::<VoiceChoices>(answer),
-            "voice.transcribe" => again::<String>(answer),
+            "local.voices" => again::<Vec<String>>(answer),
+            "voice.transcribe" | "local.transcribe" => again::<String>(answer),
             "pair" => again::<PairLink>(answer),
             "skills" => again::<Vec<SkillOffer>>(answer),
             "skills.all" => again::<SkillsAll>(answer),

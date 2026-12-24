@@ -51,6 +51,7 @@ import { languageLabel, SPEECH_LANGUAGES } from "@/lib/voice/voice";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
 
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
+import { policyLines } from "@/lib/desktop/policy-lines";
 
 import { EditorSetup } from "@/components/code/editor-setup";
 import { RememberedSettings } from "./remembered-settings";
@@ -1009,31 +1010,8 @@ function SyncRow({ sync }: { sync: AccountSync }) {
 function ManagedPolicyRow() {
   const t = useTranslations("settings.page");
   const { policy, path } = useManagedPolicy();
-  const format = useFormatter();
   if (!policy) return null;
-  const lines = policy.error
-    ? [policy.error]
-    : [
-        policy.modes && t("policy.modes", { list: format.list(policy.modes, { type: "unit" }) }),
-        policy.sandbox === "required" && t("policy.sandbox"),
-        policy.commands.deny.length > 0 && t("policy.denied", { list: format.list(policy.commands.deny, { type: "unit" }) }),
-        policy.commands.allow.length > 0 && t("policy.allowed", { list: format.list(policy.commands.allow, { type: "unit" }) }),
-        policy.tools.deny.length > 0 && t("policy.tools", { list: format.list(policy.tools.deny, { type: "unit" }) }),
-        policy.providers.allow &&
-          t("policy.providers", { list: policy.providers.allow.length ? format.list(policy.providers.allow, { type: "unit" }) : t("policy.none") }),
-        policy.providers.endpoints &&
-          t("policy.endpoints", { list: policy.providers.endpoints.length ? format.list(policy.providers.endpoints, { type: "unit" }) : t("policy.none") }),
-        policy.rules.length > 0 && t("policy.rules", { list: policy.rules.join("; ") }),
-      ].filter((l): l is string => !!l);
-  // Team settings from a URL (docs/product/code.md#team-settings-from-a-url): where they come from and how fresh.
-  const remote = policy.remote;
-  if (remote)
-    lines.push(
-      remote.note ??
-        (remote.fetched
-          ? t("policy.fetched", { url: remote.url, when: format.dateTime(new Date(remote.fetched), { dateStyle: "medium", timeStyle: "short" }) })
-          : t("policy.from", { url: remote.url })),
-    );
+  const lines = policyLines(policy);
   return (
     <Group>
       <Row title={t("managedByYourOrganization")} hint={<>{t("theseSettingsComeFrom", { path })}</>} stack>

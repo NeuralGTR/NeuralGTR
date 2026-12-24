@@ -808,6 +808,15 @@ pub enum ChatCommand {
     SideAgain,
     #[serde(rename = "side.close")]
     SideClose,
+    /// What is allowed without asking. Answers a list of [`Remembered`](crate::Remembered).
+    #[serde(rename = "approvals")]
+    Approvals,
+    /// Be asked about this again. Answers what is left.
+    #[serde(rename = "approvals.forget")]
+    ApprovalsForget { kind: String, value: Value },
+    /// Answers the organization's [`Policy`](crate::Policy), or nothing without one.
+    #[serde(rename = "policy")]
+    Policy,
     /// Answers [`Anywhere`](crate::Anywhere).
     #[serde(rename = "anywhere")]
     Anywhere,

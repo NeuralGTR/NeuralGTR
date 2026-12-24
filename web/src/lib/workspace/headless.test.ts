@@ -20,7 +20,7 @@ import { formatter } from "@/lib/i18n/core";
 
 import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
-import { applyChatEvent, type AccountActivityView, type AccountPageView, type ChatEvent, type AnywhereView, type ChatState, type DonateView, type CodeHooks, type CodeServers, type ModelSharesView, type PairView, type PhonesView, type PluginView, type SkillsAll, type VoiceChoices } from "./protocol";
+import { applyChatEvent, type AccountActivityView, type AccountPageView, type ChatEvent, type AnywhereView, type ChatState, type DonateView, type CodeHooks, type CodeServers, type ModelSharesView, type RememberedView, type PairView, type PhonesView, type PluginView, type SkillsAll, type VoiceChoices } from "./protocol";
 import type { VoiceTell } from "./voice-sound";
 import { chatEvents } from "./publish";
 
@@ -254,6 +254,14 @@ async function main(channel: string, arg: unknown): Promise<unknown> {
       if (mute) throw new Error("There is no voice on this computer.");
       spoken.push(arg as (typeof spoken)[number]);
       return new Uint8Array([82, 73, 70, 70]);
+    case "approvals:list":
+      return allowed;
+    case "approvals:forget":
+      forgot = arg;
+      allowed = { ...allowed, commands: [] };
+      return allowed;
+    case "code:managed-policy":
+      return { policy, path: "/made-up/managed-policy.json" };
     case "code:plugins":
       if ((arg as { ask: boolean }).ask) plugins[1].approved = true;
       return { plugins };
@@ -358,6 +366,12 @@ let downloaded: ((id: string | null) => void) | null = null;
 async function localMain(channel: string, a: { id?: string; on?: boolean; name?: string; query?: string }): Promise<unknown> {
   const set = (m: Partial<LocalModel>) => changed({ models: local.models.map((x) => (x.id === a.id ? { ...x, ...m } : x)) });
   switch (channel.replace("local-models:", "")) {
+    case "speak": {
+      const { text, voice } = a as { text: string; voice?: string };
+      return new Uint8Array(Buffer.from(`${text} ${voice}`));
+    }
+    case "voices":
+      return ["bella", "sam"];
     case "transcribe": {
       const { id, audio, language } = a as { id: string; audio: Uint8Array; language: string };
       heard = { id, audio: Buffer.from(audio).toString(), language };
@@ -435,6 +449,16 @@ async function send(text: string, more: object = {}): Promise<Reply> {
   expect(await w.command({ type: "send", text, ...more })).toEqual({ sent: true });
   return next(n);
 }
+
+/** What is allowed without asking, and the organization's policy. */
+let allowed = {
+  commands: [{ command: "npm test", cwd: "/made-up/app", keys: true }],
+  files: ["/made-up/app/notes.md"],
+  folders: ["/made-up/docs"],
+  tools: ["extra:open_url", "mcp:mcp__tracker__search"],
+};
+let policy: unknown = null;
+let forgot: unknown = null;
 
 /** What commands answered, for the Rust types of the answers. */
 const answers: { type: string; answer: unknown }[] = [];
@@ -906,6 +930,12 @@ describe("chats without a page", () => {
     await until(() => w.state().local?.models.some((m) => m.custom));
     record("a model of one's own on it");
     expect(await answer({ type: "local.decide", id: "judge", state: "I was charged twice.", questions: [{ type: "noul", ask: "Refund?", options: [] }] })).toHaveLength(3);
+
+    // One that speaks and one that listens.
+    expect(Buffer.from((await w.command({ type: "local.speak", id: "voice", text: "Hello.", voice: "bella" })) as Uint8Array).toString()).toBe("Hello. bella");
+    expect(await answer({ type: "local.voices", id: "voice" })).toEqual(["bella", "sam"]);
+    expect(await answer({ type: "local.transcribe", id: "ears", audio: Buffer.from("a sound").toString("base64") })).toBe(says);
+    expect(heard).toMatchObject({ id: "ears", audio: "a sound" });
   });
 
   it("imports weights, step by step", async () => {
@@ -1014,6 +1044,33 @@ describe("chats without a page", () => {
     const ways = (await w.command({ type: "donate" })) as DonateView;
     answers.push({ type: "donate", answer: { ...ways, binance: { username: "made-up", email: "made-up@example.test" } } });
     expect(ways).toMatchObject({ network: "BNB Smart Chain (BEP20)", coins: [{ coin: "USDT" }, { coin: "BTC" }, { coin: "SOL" }, { coin: "ETH" }] });
+  });
+
+  it("shows what is allowed without asking, takes one back, and says what an organization's policy fixes", async () => {
+    const all = (await answer({ type: "approvals" })) as RememberedView[];
+    expect(all.map((a) => a.label)).toEqual([
+      "Run npm test in /made-up/app (with your keys)",
+      "Write /made-up/app/notes.md",
+      "Read files in /made-up/docs",
+      "Open links in your browser",
+      "search on tracker",
+    ]);
+    const left = (await w.command({ type: "approvals.forget", kind: all[0].kind, value: all[0].value })) as RememberedView[];
+    expect(left).toHaveLength(4);
+    expect(forgot).toEqual({ kind: "commands", value: { command: "npm test", cwd: "/made-up/app" } });
+    await expect(w.command({ type: "approvals.forget", kind: "everything", value: "/" })).rejects.toThrow("kind");
+
+    expect(await w.command({ type: "policy" })).toBeNull();
+    policy = { commands: { allow: [], deny: ["rm *"] }, modes: ["plan", "ask"], sandbox: "required", tools: { deny: [] }, rules: [], providers: { allow: [], endpoints: null } };
+    expect(await answer({ type: "policy" })).toEqual({
+      path: "/made-up/managed-policy.json",
+      lines: ["Permission modes: plan, ask", "The command sandbox is always on", "Blocked commands: rm *", "Providers: none"],
+      unreadable: false,
+    });
+    // One that can't be read turns everything off, and says why.
+    policy = { commands: "all" };
+    expect(await w.command({ type: "policy" })).toMatchObject({ lines: [expect.stringMatching(/\S/)], unreadable: true });
+    policy = null;
   });
 
   it("tells what connects to this computer: plugins, the browser, phones and Local Anywhere", async () => {

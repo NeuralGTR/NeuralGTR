@@ -92,14 +92,14 @@ No row was checked by a person using the installed app with a real model.
 | --- | --- | --- |
 | General, Appearance, Responses, Tools, Memory, Knowledge, Shortcuts, Data, About | Yes | T |
 | Models: local models, own models, import, local API, Local Anywhere, providers, ChatGPT plan, sharing, presets, setup file | Yes | T |
-| Trying a model that speaks or transcribes | **No** | - |
+| Trying a model that speaks or transcribes | Yes; recordings as WAV, MP3 or FLAC, and not tried with a real model or microphone | T |
 | Connectors, skills, catalogs, Code, hooks, MCP servers, the browser extension, phones | Yes | T |
 | Account: profile, password, passkeys, two-step, devices, usage, export, delete | Yes; a passkey, Google and signing up happen in the browser | T |
 | Finding the user's place | **No:** it is typed | - |
-| Remembered approvals: seeing and removing them | **No,** though **Always** works | - |
-| Screen control's switches | **No** | - |
+| Remembered approvals: seeing and removing them | Yes | T, H |
+| Screen control's switches | Yes | T |
 | The built-in browser's settings | **No** | - |
-| Managed by your organization: what the policy fixes, and why it can't be read | **No,** though the policy holds | - |
+| Managed by your organization: what the policy fixes, and why it can't be read | Yes | T, H |
 | The usage statistics switch | **No:** this app isn't counted yet | - |
 | The Admin label and its link | **No** | - |
 

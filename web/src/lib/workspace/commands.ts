@@ -43,6 +43,7 @@ import { quickInstruction } from "./beside";
 import { bool, list, object, oneOf, optional, text, whole, type Fields } from "./fields";
 import { accountCommands } from "./account-commands";
 import { codeCommands } from "./code-commands";
+import { controlCommands } from "./control-commands";
 import { deviceCommands } from "./device-commands";
 import { connectorCommands } from "./connector-commands";
 import { computerCommands } from "./computers";
@@ -275,6 +276,7 @@ const COMMANDS: Record<string, Command> = {
   ...localCommands,
   ...connectorCommands,
   ...codeCommands,
+  ...controlCommands,
   ...deviceCommands,
   ...skillCommands,
   ...shareCommands,

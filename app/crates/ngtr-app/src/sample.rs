@@ -15,6 +15,7 @@ use crate::account_settings::AccountAsk;
 use crate::attach::Handed;
 use crate::chats::Asked;
 use crate::code_settings::CodingAsk;
+use crate::control_settings::ControlAsk;
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::joins::JoinAsk;
 use crate::mention::Half;
@@ -95,6 +96,9 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                 }
                 Out::Call(tag @ Tag::Chat(Asked::Coding(CodingAsk::Servers | CodingAsk::SignIns)), ..) => {
                     Some((tag.clone(), crate::chats_sample::coded("code.mcp")))
+                }
+                Out::Call(tag @ Tag::Chat(Asked::Control(ControlAsk::Approvals)), ..) => {
+                    Some((tag.clone(), crate::chats_sample::answered("approvals")))
                 }
                 Out::Call(tag @ Tag::Chat(Asked::Voices), ..) => Some((tag.clone(), crate::chats_sample::answered("voice.choices"))),
                 Out::Call(tag @ Tag::Chat(Asked::Join(asked)), ..) => match asked {

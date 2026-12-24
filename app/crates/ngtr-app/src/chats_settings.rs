@@ -13,6 +13,7 @@ use crate::chats::{Act, Asked};
 use crate::code_settings::{Coding, CodingAsk, Codings, tell};
 use crate::computers_settings::Computed;
 use crate::connectors_settings::{Plug, Plugs};
+use crate::control_settings::Controls;
 use crate::desk::{Msg, Out, Tag};
 use crate::joins::{Join, Joins};
 use crate::knowledge_settings::{Books, Shelf};
@@ -117,6 +118,8 @@ pub enum Setting {
     AtLogin(bool),
     /// Whether this copy is counted.
     Counted(bool),
+    /// Be asked again about what has this key.
+    Forget(String),
     /// Asks the program around the window, about its updates.
     Program(&'static str),
 }
@@ -157,6 +160,7 @@ pub(crate) struct Setup {
     pub plugs: Plugs,
     pub skills: Skills,
     pub code: Codings,
+    pub control: Controls,
     pub joins: Joins,
     pub voice: Option<VoiceChoices>,
     pub keys: Recorder,
@@ -292,6 +296,7 @@ impl Setup {
                 Err(()) => {}
             },
             (Asked::Coding(asked), reply) => self.said = self.code.replied(*asked, reply).map(|e| (true, e)),
+            (Asked::Control(asked), reply) => self.control.replied(*asked, reply),
             (Asked::Join(asked), reply) => self.joins.replied(asked, reply, out, cx),
             (Asked::SignedIn(name), reply) => {
                 self.plugs.signed(name, reply);
@@ -366,6 +371,8 @@ impl Setup {
                     self.plugs = Plugs::default();
                     self.skills = Skills::default();
                     self.code = Codings::default();
+                    self.control = Controls::default();
+                    Controls::load(section, out);
                     self.joins.close(out);
                     self.joins = Joins::default();
                     self.joins.load(section, out);
@@ -565,6 +572,7 @@ impl Setup {
                 let was = self.at_login.replace(on);
                 call(Asked::AtLogin(was), "login:set", Some(json!({ "on": on })), out);
             }
+            Setting::Forget(key) => self.control.forget(&key, out),
             Setting::Program(call) => crate::about_settings::program(call, out),
             Setting::Category(id) => self.category = Some(id),
             Setting::For(project) => self.project = project,

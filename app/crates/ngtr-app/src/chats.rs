@@ -170,6 +170,7 @@ pub enum Asked {
     /// A sign-in to this connector, or out of it.
     SignedIn(String),
     Skills(crate::skills_settings::SkillsAsk),
+    Control(crate::control_settings::ControlAsk),
     Coding(crate::code_settings::CodingAsk),
     Join(crate::joins::JoinAsk),
     /// What Settings, Voice offers.
@@ -467,6 +468,7 @@ impl Chats {
                 | Asked::SignedIn(_)
                 | Asked::Skills(_)
                 | Asked::Coding(_)
+                | Asked::Control(_)
                 | Asked::Join(_)
                 | Asked::Voices
                 | Asked::Keys(_)

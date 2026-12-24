@@ -621,8 +621,9 @@ impl Page<'_> {
             Some(self.word("settings.page.putEverySettingExcept")),
             self.button("settings.page.resetToDefaults", Setting::Reset).key("reset"),
         );
-        [self.group(Some("settings.page.groups.look"), false, vec![language, tips])]
+        self.policy()
             .into_iter()
+            .chain([self.group(Some("settings.page.groups.look"), false, vec![language, tips])])
             .chain(computer)
             .chain([
                 self.group(Some("settings.page.groups.context"), false, vec![place]),
@@ -940,6 +941,7 @@ impl Page<'_> {
         if setup.on(self.s, "computerAccess") {
             controls.extend(self.screen_control());
         }
+        controls.push(self.allowed());
         vec![
             self.group(Some("settings.page.groups.web"), false, web),
             self.group(Some("settings.page.groups.answers"), false, answers),

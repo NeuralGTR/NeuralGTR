@@ -3186,3 +3186,104 @@ fn a_model_that_speaks_can_be_tried_and_given_to_the_apps_voice() {
     let found = s.audit_everywhere();
     assert!(found.is_empty(), "{found:?}");
 }
+
+#[test]
+fn a_model_that_listens_is_tried_with_the_microphone_and_with_a_file() {
+    let mut chats = chats_sample::start();
+    for model in chats["local"]["models"].as_array_mut().unwrap() {
+        if model["id"] == "kokoro-82m" {
+            model["jobs"] = json!(["listen"]);
+        }
+    }
+    let (mut s, stage) = open(chats);
+    s.click("#to-settings").unwrap();
+    s.click("tab \"Models\"").unwrap();
+    s.click("#try-kokoro-82m").unwrap();
+    stage.take();
+    let packed = |s: &mut Session| {
+        for _ in 0..400 {
+            s.settle();
+            if let Some(sent) = commands(&stage).pop() {
+                return sent;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(25));
+        }
+        panic!("the recording doesn't reach the host");
+    };
+    let tone = |seconds: usize| everglass::Sound::new(16_000, 1, vec![0.1; 16_000 * seconds]);
+
+    s.click("#try-record").unwrap();
+    s.hear("try-model", &tone(1)).unwrap();
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#try-record").unwrap();
+    assert!(s.hear("try-model", &tone(1)).is_err(), "the microphone is off again");
+    let (asked, command) = packed(&mut s);
+    assert_eq!(
+        (&command["type"], &command["id"]),
+        (&json!("local.transcribe"), &json!("kokoro-82m"))
+    );
+    answer(&mut s, &stage, asked, Ok(json!("A short tone.")));
+    assert!(s.look().contains("A short tone."));
+
+    // Leaving the page turns the microphone off, and a no is explained.
+    s.click("#try-record").unwrap();
+    s.hear("try-model", &tone(1)).unwrap();
+    s.click("tab \"General\"").unwrap();
+    assert!(s.hear("try-model", &tone(1)).is_err());
+    s.click("tab \"Models\"").unwrap();
+    s.microphone(false);
+    s.click("#try-record").unwrap();
+    assert!(s.look().contains("microphone"), "{}", s.look());
+}
+
+#[test]
+fn what_is_allowed_without_asking_is_listed_and_taken_back() {
+    let (mut s, stage) = settings("Tools");
+    let look = s.look();
+    for words in [
+        "Allowed without asking",
+        "Run npm test in /made-up/app (with your keys)",
+        "search on tracker",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("button \"Remove: Write /made-up/app/notes.md\"").unwrap();
+    let (asked, command) = asked_for(&stage);
+    let value = "/made-up/app/notes.md";
+    assert_eq!(command, json!({ "type": "approvals.forget", "kind": "files", "value": value }));
+    assert!(s.look().contains("notes.md"), "it is there until the host took it back");
+    answer(&mut s, &stage, asked, Ok(json!([])));
+    assert!(s.look().contains("Nothing yet."));
+}
+
+#[test]
+fn an_organizations_policy_says_what_it_fixes_or_why_it_cannot_be_read() {
+    let (mut s, stage) = open(chats_sample::start());
+    s.click("#to-settings").unwrap();
+    let (asked, _) = commands(&stage).into_iter().find(|c| c.1["type"] == "policy").unwrap();
+    assert!(!s.look().contains("Managed by your organization"));
+    let policy = |lines: Value, bad: bool| json!({ "path": "/made-up/managed-policy.json", "lines": lines, "unreadable": bad });
+    answer(
+        &mut s,
+        &stage,
+        asked.clone(),
+        Ok(policy(json!(["Permission modes: plan, ask", "Providers: none"]), false)),
+    );
+    let look = s.look();
+    assert!(
+        look.contains("/made-up/managed-policy.json") && look.contains("Permission modes: plan, ask"),
+        "{look}"
+    );
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    answer(
+        &mut s,
+        &stage,
+        asked,
+        Ok(policy(json!(["managed-policy.json is not valid JSON."]), true)),
+    );
+    assert!(s.look().contains("not valid JSON"));
+}

@@ -14,6 +14,7 @@ import type { PluginSource } from "@/lib/agent/plugins";
 import type { Effect } from "@/lib/agent/policy";
 import type { Mode } from "@/lib/agent/tools";
 import type { AvatarBlend } from "@/lib/accounts/avatar";
+import type { RememberedItem } from "@/lib/desktop/remembered";
 import type { TileView } from "@/components/ui/brands";
 import type { Specialist } from "@/lib/models/local-jobs";
 import type { ApiStatus } from "@/lib/models/local-api-status";
@@ -408,6 +409,16 @@ export interface PhonesView {
   listed: boolean;
   account: string | null;
   trust: AccountTrust;
+}
+
+/** Something the user doesn't want to be asked about again; `kind` and `value` go back as they came to be asked again. */
+export type RememberedView = RememberedItem;
+
+/** An organization's managed policy: where its file is, and what it fixes or why it can't be read. */
+export interface PolicyView {
+  path: string;
+  lines: string[];
+  unreadable: boolean;
 }
 
 /** Local Anywhere: this computer's models for the user's other devices, and for people they invited. */

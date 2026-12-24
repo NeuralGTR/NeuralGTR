@@ -24,6 +24,7 @@ mod code_share;
 pub mod comment;
 mod computers_settings;
 mod connectors_settings;
+mod control_settings;
 mod describe;
 mod desk;
 mod devices_settings;
