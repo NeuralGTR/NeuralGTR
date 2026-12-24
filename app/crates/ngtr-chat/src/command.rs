@@ -674,6 +674,33 @@ pub enum ChatCommand {
         #[serde(skip_serializing_if = "Option::is_none")]
         language: Option<String>,
     },
+    /// Voice mode in the open chat; the host tells the window when to listen and what to play.
+    #[serde(rename = "voice.start")]
+    VoiceStart,
+    /// Ends it, with the reply being written.
+    #[serde(rename = "voice.end")]
+    VoiceEnd,
+    /// Stops the reply, and listens again.
+    #[serde(rename = "voice.interrupt")]
+    VoiceInterrupt,
+    /// The microphone is on, or why it isn't.
+    #[serde(rename = "voice.mic")]
+    VoiceMic {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        refused: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
+    /// What it hears: 16 bits, 16000 times a second, in Base64.
+    #[serde(rename = "voice.sound")]
+    VoiceSound { audio: String },
+    /// A piece of the reply is over, or couldn't be played.
+    #[serde(rename = "voice.played")]
+    VoicePlayed {
+        n: u64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        error: Option<String>,
+    },
     /// A Code session's read-only link. This and every change to it answer an [`SessionLink`](crate::SessionLink), or
     /// nothing without one.
     #[serde(rename = "session-link")]

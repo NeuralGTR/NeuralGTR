@@ -32,6 +32,7 @@ export function openChats(o: { door: { origin: string; key: string }; settings: 
     call: async (channel, arg) => {
       if (channel === "computers:read") return keys.read();
       if (channel === "computers:write") return keys.write(arg);
+      if (channel === "voice:tell") return o.notice("chat:voice", arg);
       if (channel === "voice:system") return systemVoice((arg ?? {}) as Record<string, unknown>);
       if (!CALLS.has(channel) || channel === "agent:config") throw new Error("Chats can't do that.");
       return invoke(channel, arg);

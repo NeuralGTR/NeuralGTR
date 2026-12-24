@@ -603,7 +603,8 @@
       "timedOut": "实时语音连接时间过长。请重试。",
       "providerError": "{error, select, none {OpenAI：通话失败} other {OpenAI：{error}}}",
       "failedStatus": "实时语音失败（{status}）。",
-      "couldntConnect": "实时语音无法连接：{error}"
+      "couldntConnect": "实时语音无法连接：{error}",
+      "connecting": "正在连接 OpenAI 的实时语音…"
     }
   },
   "welcomeDialog": {

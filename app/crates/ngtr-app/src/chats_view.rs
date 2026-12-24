@@ -259,6 +259,7 @@ impl Desk {
             .maybe(look.schedules_dialog(size))
             .maybe(look.bases_dialog(env))
             .maybe(look.handoff_dialog(size))
+            .maybe(look.voice_mode())
             .maybe(look.welcome(size))
             .maybe(signing)
     }
@@ -1787,6 +1788,14 @@ impl Look<'_> {
                 .child(pic(Pic::Clock, 15.0))
                 .when(!tight, |r| r.child(say(w.t("composer.queue.queue")).weight(500.0)))
         });
+        // On phones it has the place of a **Send** that has nothing to send.
+        let talk = (!busy && !can && !self.c.dictation.on()).then(|| {
+            let start = Msg::Voice(crate::voice_mode::Do::Start);
+            let button = filled(Some(Pic::Wave), "composer.voice.mode", "composer.voice.modeTitle", start);
+            let button = button.key("voice").fill(t.surface).color(t.text).hover_fill(hover(t));
+            style::off(button, self.s.models.is_empty(), 0.4)
+        });
+        let hidden = tight && talk.is_some();
         let go = if busy {
             filled(None, "composer.stop", "composer.stopTitle", run(ChatCommand::Stop { chat: None })).key("stop")
         } else {
@@ -1797,6 +1806,7 @@ impl Look<'_> {
                 style::off(send.fill(hover(t)).color(t.muted.with_alpha(0.7)), true, 1.0)
             }
         };
+        let go = (!hidden).then_some(go);
 
         let hint = if self.c.held {
             "composer.placeholder.dropping"
@@ -1865,8 +1875,9 @@ impl Look<'_> {
                         self.tipped("mic", self.c.dictation.button(t, w, &self.c.field(), round), Side::Above, true)
                             .fixed(),
                     )
+                    .maybe(talk)
                     .maybe(wait)
-                    .child(go),
+                    .maybe(go),
             )
             .child(row().h(if tight { 10.0 } else { 12.0 }))
     }

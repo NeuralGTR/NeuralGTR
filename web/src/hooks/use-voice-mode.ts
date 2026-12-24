@@ -5,9 +5,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { recognizerClass } from "@/hooks/use-dictation";
 import { track } from "@/lib/analytics/client";
-import { openMic, type Mic } from "@/lib/voice/mic";
-import { isRecognizerOutage, recognizerFailed, speechEngine, transcribeSamples, type SpeechEngine, type Transcript } from "@/lib/voice/transcribe";
-import { createSpeaker, outputLevel, warmUpVoice, type Speaker } from "@/lib/voice/tts";
+import type { Mic } from "@/lib/voice/mic";
+import { PAGE_SOUND, type VoiceSound } from "@/lib/voice/sound";
+import { isRecognizerOutage, recognizerFailed, transcribeSamples, type SpeechEngine, type Transcript } from "@/lib/voice/transcribe";
+import type { Speaker } from "@/lib/voice/tts";
 import { createEchoGate, createEndpointer, createSentenceStream, isNonSpeech, looksUnfinished, whisperPrompt } from "@/lib/voice/voice";
 
 export type VoiceStatus = "off" | "starting" | "listening" | "hearing" | "transcribing" | "thinking" | "speaking";
@@ -33,6 +34,8 @@ export interface VoiceModeOptions {
   model: string;
   /** The chat so far, for Whisper's prompt. */
   history: () => { role: string; content: string }[];
+  /** The page's own unless given; never changes. */
+  sound?: VoiceSound;
 }
 
 let lastWake = 0;
@@ -79,6 +82,7 @@ function recognizeTurn(signal: AbortSignal, lang: string, onSpeech: () => void):
  * it is still being written; talking over it stops it and starts the next turn.
  */
 export function useVoiceMode(options: VoiceModeOptions) {
+  const sound = options.sound ?? PAGE_SOUND;
   const tv = useTranslations("chat.voiceMode.status");
   const [status, setStatusState] = useState<VoiceStatus>("off");
   const [detail, setDetail] = useState<string | null>(null);
@@ -229,7 +233,7 @@ export function useVoiceMode(options: VoiceModeOptions) {
       const stopTalk = () => talk.abort();
       signal.addEventListener("abort", stopTalk);
       let playing = false;
-      const speaker = createSpeaker({
+      const speaker = sound.createSpeaker({
         natural: naturalVoice,
         lang: turn.language ?? (language !== "auto" ? language : undefined),
         signal: talk.signal,
@@ -250,7 +254,7 @@ export function useVoiceMode(options: VoiceModeOptions) {
       const unsubscribe = mic.onFrame((level, t, prob) => {
         if (!playing || talk.signal.aborted || speaker.engine !== "natural") return;
         // Both must agree: louder than the echo of the reply, and a voice (not a cough or a clatter).
-        const gated = gate.push(level, outputLevel());
+        const gated = gate.push(level, sound.outputLevel());
         if (bep.push(prob === undefined || prob >= 0.5 ? gated : 0, t) === "speech") {
           bargeAt = mic.position - Math.round(((BARGE.minSpeechMs + 100) / 1000) * mic.rate);
           talk.abort();
@@ -275,7 +279,7 @@ export function useVoiceMode(options: VoiceModeOptions) {
       }
       return bargeAt;
     },
-    [setStatus],
+    [setStatus, sound],
   );
 
   const start = useCallback(async () => {
@@ -288,18 +292,20 @@ export function useVoiceMode(options: VoiceModeOptions) {
     setDetail(tv("startingMic"));
     track("voice_started");
     const { naturalVoice, model } = opts.current;
-    if (naturalVoice) warmUpVoice();
+    if (naturalVoice) sound.warmUp();
     wake(model);
     let mic: Mic | null = null;
     try {
-      const engineUp = speechEngine();
-      mic = await openMic();
+      const engineUp = sound.engine();
+      // Told below, once the microphone is there.
+      engineUp.catch(() => {});
+      mic = await sound.openMic();
       if (s.signal.aborted) return;
       setDetail(tv("startingRecognition"));
       const engine = await engineUp;
       setDetail(null);
       const m = mic;
-      const unsubscribeLevel = m.onFrame((level) => emitLevel(statusRef.current === "speaking" ? Math.max(level, outputLevel()) : level));
+      const unsubscribeLevel = m.onFrame((level) => emitLevel(statusRef.current === "speaking" ? Math.max(level, sound.outputLevel()) : level));
       s.signal.addEventListener("abort", unsubscribeLevel);
       let bargeAt: number | null = null;
       while (!s.signal.aborted) {
@@ -322,7 +328,7 @@ export function useVoiceMode(options: VoiceModeOptions) {
       setStatus("off");
       emitLevel(0);
     }
-  }, [setStatus, whisperTurn, reply, tv]);
+  }, [setStatus, whisperTurn, reply, tv, sound]);
 
   useEffect(() => () => session.current?.abort(), []);
 

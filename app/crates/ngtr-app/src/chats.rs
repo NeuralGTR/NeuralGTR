@@ -234,6 +234,7 @@ pub(crate) struct Chats {
     /// Of this window, in Code too.
     pub dictation: crate::dictation::Dictation,
     pub aloud: crate::aloud::Aloud,
+    pub talk: crate::voice_mode::Talk,
     /// None until the host has said it: without its chats there is only Code.
     pub state: Option<ChatState>,
     /// What came while the state was on its way.

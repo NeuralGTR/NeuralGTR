@@ -48,7 +48,8 @@ No row was checked by a person using the installed app with a real model.
 | Python in chats | **No:** not offered to the model | - |
 | Dictation | Yes, with a local model or a Whisper server; not tried with a real microphone | T |
 | Read aloud | Yes, with a model that speaks or the computer's own voice; the natural voice (Kokoro) needs a page | T |
-| Voice mode, realtime voice | **No** | H |
+| Voice mode | Yes, without talking over the reply (a tap stops it); not tried with a real microphone | T |
+| Realtime voice | **No** | H |
 | Projects: page, files, instructions, memories, sharing | Yes | T |
 | Scheduled chats, shared chats, links, reports | Yes | T |
 | Continue in Code | Yes | T |

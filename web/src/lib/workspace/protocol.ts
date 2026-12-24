@@ -35,6 +35,7 @@ import type { Schedule } from "@/lib/schedules/schedules";
 import type { Limits, SchedulesState } from "@/lib/schedules/schedules-machine";
 import type { ShortcutId } from "@/lib/shortcuts";
 import type { Theme } from "@/lib/theme";
+import type { VoiceStatus } from "@/hooks/use-voice-mode";
 import type { Attachment, Canvas, ChatMessage, ChatSettings, CodeRun, KnowledgeBase, Memory, Project, SharedInfo } from "@/types/chat";
 
 export const CHAT_PROTOCOL = "chat-protocol/v1";
@@ -113,6 +114,19 @@ export interface HandoffView {
   project: string | null;
   busy: boolean;
   error: string | null;
+}
+
+/** Voice mode (docs/product/web.md#voice-mode), in words. */
+export interface VoiceView {
+  /** "off" once it `failed`: `title` is why. */
+  status: VoiceStatus;
+  title: string;
+  note: string | null;
+  /** What the user said last. */
+  heard: string;
+  failed: boolean;
+  /** Where the recording goes. */
+  place: string;
 }
 
 /** The open panel with a side question about a Code session (docs/product/code.md#side-questions-in-code). */
@@ -559,6 +573,8 @@ export interface ChatParts {
   handoff: HandoffView | null;
   /** Null while it is closed. */
   side: SideView | null;
+  /** Voice mode; null while it is off. */
+  voice: VoiceView | null;
   code: CodeView;
   /** The connectors on offer. They never change while the app runs. */
   connectorDirectory: ConnectorOffer[];

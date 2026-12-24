@@ -7,6 +7,7 @@
  * Each frame also gets a speech probability from Silero VAD (lib/voice/vad.ts) once it has loaded.
  */
 
+import { keepSound } from "@/lib/voice/kept-sound";
 import { loadVad, type Vad } from "@/lib/voice/vad";
 import { rms } from "@/lib/voice/voice";
 
@@ -44,8 +45,6 @@ export interface Mic {
   close(): void;
 }
 
-const KEEP_SECONDS = 120;
-
 /** Opens the microphone. Throws NotAllowedError when the user blocks it. */
 export async function openMic(): Promise<Mic> {
   const stream = await navigator.mediaDevices.getUserMedia({
@@ -72,10 +71,7 @@ export async function openMic(): Promise<Mic> {
   await ctx.resume();
 
   const rate = ctx.sampleRate;
-  const keep = KEEP_SECONDS * rate;
-  let chunks: Float32Array[] = [];
-  let first = 0; // position of chunks[0][0]
-  let position = 0;
+  const kept = keepSound(rate);
   const listeners = new Set<(level: number, t: number, prob?: number) => void>();
   const emit = (level: number, t: number, prob?: number) => {
     for (const cb of listeners) cb(level, t, prob);
@@ -91,9 +87,7 @@ export async function openMic(): Promise<Mic> {
   let queue: Promise<void> = Promise.resolve();
   tap.port.onmessage = (e: MessageEvent<Float32Array>) => {
     const frame = e.data;
-    chunks.push(frame);
-    position += frame.length;
-    while (chunks.length && position - first - chunks[0].length > keep) first += chunks.shift()!.length;
+    kept.push(frame);
     const level = rms(frame);
     const t = performance.now();
     const v = vad;
@@ -109,28 +103,13 @@ export async function openMic(): Promise<Mic> {
   return {
     rate,
     get position() {
-      return position;
+      return kept.position;
     },
     onFrame(cb) {
       listeners.add(cb);
       return () => listeners.delete(cb);
     },
-    slice(from, to = position) {
-      from = Math.max(from, first);
-      const out = new Float32Array(Math.max(0, to - from));
-      let at = first;
-      for (const c of chunks) {
-        const end = at + c.length;
-        if (end > from && at < to) {
-          const s = Math.max(from, at);
-          const e = Math.min(to, end);
-          out.set(c.subarray(s - at, e - at), s - from);
-        }
-        at = end;
-        if (at >= to) break;
-      }
-      return out;
-    },
+    slice: kept.slice,
     close() {
       closed = true;
       vad?.close();
@@ -138,7 +117,7 @@ export async function openMic(): Promise<Mic> {
       tap.port.onmessage = null;
       source.disconnect();
       stream.getTracks().forEach((t) => t.stop());
-      chunks = [];
+      kept.clear();
       void ctx.close();
     },
   };

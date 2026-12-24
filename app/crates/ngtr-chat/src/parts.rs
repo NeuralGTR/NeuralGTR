@@ -537,3 +537,29 @@ impl SharedInfo {
         self.role == "owner"
     }
 }
+
+/// Voice mode, in words.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Voice {
+    /// Off once it `failed`: `title` is why.
+    pub status: VoiceStatus,
+    pub title: String,
+    pub note: Option<String>,
+    /// What the user said last.
+    pub heard: String,
+    pub failed: bool,
+    /// Where the recording goes.
+    pub place: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum VoiceStatus {
+    Off,
+    Starting,
+    Listening,
+    Hearing,
+    Transcribing,
+    Thinking,
+    Speaking,
+}

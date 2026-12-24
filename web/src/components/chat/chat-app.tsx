@@ -42,8 +42,6 @@ import { afterDeleted } from "@/lib/models/model-choice";
 import { closeWindow, isCodeWindow, windowStart } from "@/lib/desktop/app-windows";
 import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { activePreset, pickModel, pickPreset } from "@/lib/models/presets";
-import { externalModelId } from "@/lib/models/providers";
-import { identityBlock } from "@/lib/models/identity";
 import { waitLabel } from "@/lib/models/anywhere";
 import { modelTitle } from "@/lib/models/model-strengths";
 import { schedulesOffered } from "@/lib/schedules/schedules-machine";
@@ -54,14 +52,12 @@ import { markSeen, normalizeSeen, type TipId } from "@/lib/feature-tips";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, shouldAskLocation } from "@/lib/chat/location";
 import { closePreview, usePreview } from "@/lib/visuals/preview";
 import { useWhatsNew } from "@/hooks/use-whats-new";
+import { useChatVoice } from "@/hooks/use-chat-voice";
 import { removeChat, useWorkspace } from "@/hooks/use-workspace";
 import { useIsClient } from "@/hooks/use-is-client";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useMenuShortcuts, useShortcutKeys, useShortcuts } from "@/hooks/use-shortcuts";
 import { useTheme } from "@/hooks/use-theme";
-import { useVoiceMode } from "@/hooks/use-voice-mode";
-import { useRealtimeVoice } from "@/hooks/use-realtime-voice";
-import { REALTIME_MODEL, REALTIME_VOICES, type RealtimeVoice } from "@/lib/voice/realtime-request";
 import type { Project } from "@/types/chat";
 
 import { ActionMenu } from "./action-menu";
@@ -533,49 +529,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
     setCanvas((c) => (c ? { ...c, open: !c.open || !!preview } : { title: t("untitled"), language: "markdown", content: "", versions: [], open: true }));
   };
 
-  // Voice mode speaks the reply while it is still being written (docs/product/web.md#voice-mode).
-  const streamingReply = chat.isStreaming ? chat.active?.messages.findLast((m) => m.role === "assistant") : undefined;
-  const liveId = streamingReply?.id;
-  const liveContent = streamingReply?.content;
-  const live = useMemo(() => (liveId !== undefined ? { id: liveId, content: liveContent ?? "" } : null), [liveId, liveContent]);
-  const activeMessages = chat.active?.messages;
-  const pipelineVoice = useVoiceMode({
-    send,
-    live,
-    stopReply: chat.stop,
-    naturalVoice: chat.settings.naturalVoice,
-    language: chat.settings.voiceLanguage || "auto",
-    model: chat.settings.model,
-    history: () => activeMessages ?? [],
-  });
-  // Realtime voice (docs/product/web.md#realtime-voice): speech to speech on the chat's OpenAI connection when it's on.
-  const voiceModel = chat.models.find((m) => m.id === chat.settings.model);
-  const realtimeOn = chat.settings.realtimeVoice && voiceModel?.provider?.kind === "openai";
-  const realtime = useRealtimeVoice({
-    model: chat.settings.model,
-    voice: (REALTIME_VOICES as readonly string[]).includes(chat.settings.realtimeVoiceName) ? (chat.settings.realtimeVoiceName as RealtimeVoice) : "marin",
-    realtimeModel: chat.settings.realtimeModel ?? "",
-    transcribeModel: chat.settings.realtimeTranscribeModel ?? "",
-    language: chat.settings.voiceLanguage || "auto",
-    instructions: () =>
-      [
-        voiceModel?.provider ? identityBlock({ id: externalModelId(voiceModel.provider.id, chat.settings.realtimeModel || REALTIME_MODEL), provider: voiceModel.provider }, "chat", desktopBridge() ? "desktop" : "web") : "",
-        "The user is talking to you by voice and hears your replies spoken: answer the way you'd talk, briefly, with no Markdown, lists or links read out.",
-        chat.settings.systemPrompt.trim() ? `The user's own instructions:\n${chat.settings.systemPrompt.trim()}` : "",
-        activeMessages?.length
-          ? `The chat so far (most recent last):\n${activeMessages
-              .slice(-20)
-              .map((m) => `${m.role === "user" ? "User" : "You"}: ${m.content.slice(0, 1500)}`)
-              .join("\n")}`
-          : "",
-      ]
-        .filter(Boolean)
-        .join("\n\n"),
-    onTurn: chat.addSpoken,
-  });
-  const voice = realtimeOn
-    ? { ...pipelineVoice, ...realtime, detail: realtime.status === "starting" ? "Connecting to OpenAI's realtime voice…" : null, since: 0, talkOver: true }
-    : pipelineVoice;
+  const voice = useChatVoice(chat, send);
   // First-run tips (docs/product/web.md#tips): seen ones and the on/off switch live in the synced settings.
   const { setSettings } = chat;
   const seeTip = useCallback(
@@ -1112,21 +1066,13 @@ function ChatView({ initialView }: { initialView: AppView }) {
       {(voice.status !== "off" || voice.error) && (
         <VoiceMode
           status={voice.status}
-          detail={voice.detail}
-          error={voice.error}
+          line={voice.line}
           heard={voice.heard}
-          since={voice.since}
-          provider={waitLabel(currentModel)}
-          searching={streamingReply?.search?.status === "searching" || streamingReply?.search?.status === "reading"}
-          answering={!!streamingReply?.content}
-          naturalVoice={!realtimeOn && chat.settings.naturalVoice}
+          tapHint={!voice.error}
           talkOver={voice.talkOver}
           onLevel={voice.onLevel}
           onInterrupt={voice.interrupt}
-          onEnd={() => {
-            voice.stop();
-            chat.stop();
-          }}
+          onEnd={voice.end}
         />
       )}
 

@@ -524,7 +524,7 @@ picks. The host keeps them beside the chats (`web/src/lib/workspace/media-comman
 is open. It has no player: a video shows its name. A file made on another device isn't here, and the card says so.
 `NGTR_SAMPLE_CHATS=media` shows the cards.
 
-Not there yet: playing a made video, voice mode, running a canvas's page, dragging chats, a chat's knowledge bases in the message
+Not there yet: playing a made video, realtime voice, running a canvas's page, dragging chats, a chat's knowledge bases in the message
 field, and adding a model from its menu. Solid lines stand where the web app has dashed ones, and a hint in an empty field or line is
 darker than there, so it can be read.
 
@@ -824,6 +824,26 @@ window plays them, with the next one made while one is heard.
 - It stops when its chat is left, Code is shown, another reply is read or the microphone is turned on, which would hear it.
 - Not there: the web app's natural voice (Kokoro), which runs in a page. A speech model on this computer takes its place.
 - On Linux without eSpeak NG and without such a model, the window says how to get either.
+
+### Voice mode
+
+The wave button beside **Send**, while the message field is empty, starts [voice mode](web.md#voice-mode) with the chat's model. The
+conversation is the web app's own code (`web/src/hooks/use-chat-voice.ts`), run by the host with the window as its microphone and
+loudspeaker (`web/src/lib/workspace/voice-sound.ts`, `voice_mode.rs`):
+
+- `voice.start`, `voice.interrupt` and `voice.end` are the user's. The state's `voice` part says in words how it goes.
+- The host tells the window through the notice `chat:voice` to `listen`, to `play` a piece of the reply, to be `quiet` and to `close` the
+  microphone. The window answers with `voice.mic`, a tenth of a second at a time with `voice.sound`, and `voice.played`.
+- **The recording stays on this computer,** as with [dictation](#dictation), and the screen says so. The words go to the chat's model as a
+  typed message does.
+- The microphone comes on only after the user pressed the button here: the window ignores the host's `listen` otherwise. It is
+  off once voice mode ends, the window is hidden or the host's chats start again.
+- **Echo isn't removed** by the framework's microphone, so what it hears while a reply plays is thrown away, in the window and in the host. A tap on
+  the circle stops the reply; talking over it doesn't.
+- With **Realtime voice** on in Settings, the chat's model still answers this way here: the realtime one isn't in this app yet.
+- Not there: Silero's speech detection, which needs a page. Loudness decides when a turn begins and ends, so a noisy room starts turns
+  more easily than in the web app.
+- Nobody has tried it with a real microphone yet; the tests use made-up sound (`tests/voice_mode.rs`, `headless.test.ts`).
 
 ### Screen control
 

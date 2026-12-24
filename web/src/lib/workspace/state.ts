@@ -39,7 +39,7 @@ import { isLocalModel, isMissing } from "@/lib/models/model-choice";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
 
-import type { AccountView, ChatInfo, ConnectorOffer, ConnectorsView, ChatMeter, ChatState, HandoffView, LocalApiKeys, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, SideView, ThemeView, WelcomeView } from "./protocol";
+import type { AccountView, ChatInfo, ConnectorOffer, ConnectorsView, ChatMeter, ChatState, HandoffView, LocalApiKeys, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, SideView, VoiceView, ThemeView, WelcomeView } from "./protocol";
 import { agoWords } from "./ago";
 import { canvasView, NO_SCHEDULES, schedulesView } from "./beside";
 import { attachmentView, chatInfo, codeSessionView, messageView, projectView } from "./publish";
@@ -67,6 +67,7 @@ export const emptyState = (): ChatState => ({
   serverError: null,
   handoff: null,
   side: null,
+  voice: null,
   projects: [],
   codeSessions: [],
   ago: agoWords("en"),
@@ -262,11 +263,12 @@ export interface LocalPart {
   policy: ManagedPolicy | null;
   handoff: HandoffView | null;
   side: SideView | null;
+  voice: VoiceView | null;
   connectors: Connectors & { apps: Pick<ReturnType<typeof useMcpApps>, "on" | "error"> };
 }
 
 /** `before` keeps the messages' list when none of them changed. */
-export function stateOf(w: Workspace, p: Preferences, { status, setup, welcome, importing, api, connectors, policy, handoff, side }: LocalPart, before: ChatState): ChatState {
+export function stateOf(w: Workspace, p: Preferences, { status, setup, welcome, importing, api, connectors, policy, handoff, side, voice }: LocalPart, before: ChatState): ChatState {
   const { chat } = w;
   const chats: Record<string, ChatInfo> = {};
   for (const c of chat.conversations) chats[c.id] = chatInfo(c);
@@ -288,6 +290,7 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup, welcome, 
     projects: chat.projects.map(projectView),
     handoff,
     side,
+    voice,
     codeSessions: chat.projects.flatMap((x) => projectCodeSessions(x, chat.codeSessions)).map(codeSessionView),
     ago: agoWords(),
     memories: chat.memories,

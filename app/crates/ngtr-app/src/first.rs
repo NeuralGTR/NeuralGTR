@@ -65,6 +65,7 @@ impl Chats {
         !self.shown()
             || s.welcome.is_some()
             || s.handoff.is_some()
+            || s.voice.is_some()
             || self.setup.open.is_some()
             || self.signing.is_some()
             || self.sharing.is_some()

@@ -603,7 +603,8 @@
       "timedOut": "リアルタイム音声の接続に時間がかかりすぎました。もう一度お試しください。",
       "providerError": "{error, select, none {OpenAI：通話に失敗しました} other {OpenAI：{error}}}",
       "failedStatus": "リアルタイム音声に失敗しました（{status}）。",
-      "couldntConnect": "リアルタイム音声に接続できませんでした：{error}"
+      "couldntConnect": "リアルタイム音声に接続できませんでした：{error}",
+      "connecting": "OpenAI のリアルタイム音声に接続しています…"
     }
   },
   "welcomeDialog": {

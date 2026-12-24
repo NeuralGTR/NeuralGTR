@@ -21,6 +21,7 @@ import { formatter } from "@/lib/i18n/core";
 import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
 import { applyChatEvent, type AccountActivityView, type AccountPageView, type ChatEvent, type AnywhereView, type ChatState, type CodeHooks, type CodeServers, type ModelSharesView, type PairView, type PhonesView, type PluginView, type SkillsAll, type VoiceChoices } from "./protocol";
+import type { VoiceTell } from "./voice-sound";
 import { chatEvents } from "./publish";
 
 /**
@@ -247,6 +248,12 @@ async function main(channel: string, arg: unknown): Promise<unknown> {
   if (channel.startsWith("local-api:")) return api;
   if (channel.startsWith("local-models:")) return localMain(channel, (arg ?? {}) as object);
   switch (channel) {
+    case "voice:tell":
+      return void sound.push(arg as VoiceTell);
+    case "voice:system":
+      if (mute) throw new Error("There is no voice on this computer.");
+      spoken.push(arg as (typeof spoken)[number]);
+      return new Uint8Array([82, 73, 70, 70]);
     case "code:plugins":
       if ((arg as { ask: boolean }).ask) plugins[1].approved = true;
       return { plugins };
@@ -339,6 +346,10 @@ let api: ApiStatus = { state: { status: "off" }, on: false, port: 11435, key: AP
 /** What the transcription model was given, and what it writes. */
 let heard: unknown;
 let says = " Buy sun cream. ";
+/** What the window is told to do with sound, and what the computer's own voice said. */
+const sound: VoiceTell[] = [];
+const spoken: { text: string; language?: string }[] = [];
+let mute = false;
 let importing: ImportView = { status: "idle" };
 const imported = (now: ImportView) => listeners.get("local-models:import")!((importing = now));
 let saved: unknown;
@@ -1250,6 +1261,119 @@ describe("chats without a page", () => {
     listeners.get("account:changed")!({ status: "signed-in", server: "https://example.test", user: { id: "u1", email: "sam@example.test", name: "Sam" } });
     await until(() => reloaded === 1);
     expect(crashes).toEqual([]);
+  });
+
+  describe("voice mode", () => {
+    /** So many tenths of a second from the window's microphone, as loud as this. */
+    const hear = async (tenths: number, loud: number) => {
+      const audio = Buffer.from(Int16Array.from({ length: 1600 }, (_, i) => Math.sin(i / 5) * loud * 32767).buffer).toString("base64");
+      for (let i = 0; i < tenths; i++) {
+        clock += 100;
+        await w.command({ type: "voice.sound", audio });
+      }
+    };
+    const voice = () => w.state().voice;
+    const now = (status: string) => until(() => voice()?.status === status);
+    const plays = (n: number) => until(() => sound.filter((s) => s.do === "play").length === n);
+    const start = async () => {
+      sound.length = spoken.length = 0;
+      await w.command({ type: "voice.start" });
+      await until(() => sound.length && voice()?.status === "starting");
+      expect(sound).toEqual([{ do: "listen" }]);
+    };
+    beforeAll(async () => {
+      await idle();
+      await w.command({ type: "new" });
+      changed({ settings: { ...local.settings, listenWith: "whisper-small" } });
+    });
+    afterAll(() => changed({ settings: { ...local.settings, listenWith: null } }));
+
+    it("hears a turn, sends it, and speaks the reply while it is written; what it hears of that is left out", async () => {
+      await start();
+      expect(voice()).toMatchObject({ status: "starting", failed: false, place: "The recording stays on this computer." });
+      await w.command({ type: "voice.mic" });
+      await now("listening");
+      const n = replies.length;
+      says = " When is high tide? ";
+      await hear(5, 0);
+      await hear(6, 0.3);
+      await now("hearing");
+      await hear(10, 0);
+      const r = await next(n);
+      expect(r.body.messages.at(-1)).toMatchObject({ role: "user", content: expect.stringContaining("When is high tide?") });
+      await now("thinking");
+      expect(voice()?.heard).toBe("When is high tide?");
+      r.say("High tide is at noon. It falls");
+      await plays(1);
+      expect(spoken[0].text).toBe("High tide is at noon.");
+      await now("speaking");
+      await until(() => last().content === "High tide is at noon. It falls");
+      record("voice");
+      r.say(" until six in the evening, so go early and take a towel with you.");
+      r.end();
+      await plays(2);
+      // The loudspeaker, which the microphone hears too.
+      await hear(20, 0.5);
+      const all = sound.flatMap((s) => (s.do === "play" ? [s] : []));
+      await w.command({ type: "voice.played", n: all[0].n });
+      expect(voice()?.status).toBe("speaking");
+      await w.command({ type: "voice.played", n: all[1].n });
+      await now("listening");
+      await hear(2, 0.5);
+      await hear(10, 0);
+      expect(voice()?.status).toBe("listening");
+      expect(replies.length).toBe(n + 1);
+
+      // The next turn, whose reply is stopped with a tap.
+      await hear(6, 0.3);
+      await hear(10, 0);
+      const second = await next(n + 1);
+      second.say("The tide is caused by the moon and by the sun. And");
+      await plays(3);
+      await w.command({ type: "voice.interrupt" });
+      await now("listening");
+      expect(sound.at(-1)).toEqual({ do: "quiet" });
+      await idle();
+      await w.command({ type: "voice.end" });
+      await until(() => !voice() && sound.at(-1)!.do === "close");
+      record("voice over");
+    });
+
+    it("says why it can't, and turns the microphone off", async () => {
+      await start();
+      await w.command({ type: "voice.mic", refused: true, error: "no" });
+      await until(() => voice()?.failed);
+      expect(voice()).toMatchObject({ status: "off", title: expect.stringMatching(/microphone.*Settings/i) });
+      await w.command({ type: "voice.end" });
+      await until(() => !voice());
+
+      // Nothing on this computer speaks.
+      mute = true;
+      await start();
+      await w.command({ type: "voice.mic" });
+      const n = replies.length;
+      await now("listening");
+      await hear(6, 0.3);
+      await hear(10, 0);
+      const r = await next(n);
+      r.say("Hello there.");
+      r.end();
+      await until(() => voice()?.failed);
+      expect(voice()?.title).toBe("There is no voice on this computer.");
+      expect(sound.at(-1)).toEqual({ do: "close" });
+      await w.command({ type: "voice.end" });
+      await until(() => !voice());
+      mute = false;
+
+      // Nothing listens: the microphone isn't even asked for.
+      changed({ settings: { ...local.settings, listenWith: null } });
+      sound.length = 0;
+      await w.command({ type: "voice.start" });
+      await until(() => voice()?.failed);
+      expect(voice()?.title).toContain("Settings → Models → On this computer");
+      expect(sound).toEqual([]);
+      await w.command({ type: "voice.end" });
+    });
   });
 
   it("has no command the Rust client doesn't", async () => {

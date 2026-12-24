@@ -6,6 +6,7 @@
 
 import { ago, api, deviceName } from "@/lib/accounts/client";
 import type { AccountDetails } from "@/lib/accounts/types";
+import type { ChatVoice } from "@/hooks/use-chat-voice";
 import { removeChat, type Workspace } from "@/hooks/use-workspace";
 import type { useConnectors, useMcpApps } from "@/hooks/use-connectors";
 import type { useLocalApi } from "@/hooks/use-local-api";
@@ -73,6 +74,8 @@ export interface Reach {
   handoff(): Handoff;
   /** The panel with a side question about a Code session. */
   side(): Side;
+  /** Voice mode. */
+  voice(): ChatVoice;
   /** Renders what was changed, so `now` has it. */
   settle(): void;
 }

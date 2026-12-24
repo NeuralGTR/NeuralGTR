@@ -603,7 +603,8 @@
       "timedOut": "Die Echtzeit-Sprache hat zu lange zum Verbinden gebraucht. Versuch es noch mal.",
       "providerError": "{error, select, none {OpenAI: der Anruf ist fehlgeschlagen} other {OpenAI: {error}}}",
       "failedStatus": "Echtzeit-Sprache fehlgeschlagen ({status}).",
-      "couldntConnect": "Echtzeit-Sprache konnte keine Verbindung herstellen: {error}"
+      "couldntConnect": "Echtzeit-Sprache konnte keine Verbindung herstellen: {error}",
+      "connecting": "Verbindung mit der Echtzeitstimme von OpenAI…"
     }
   },
   "welcomeDialog": {

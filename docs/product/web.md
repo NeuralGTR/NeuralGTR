@@ -1399,8 +1399,8 @@ Electron has no access to the speech service Chrome's recognizer uses, so that r
 
 ## Voice mode
 
-How a turn works, the way large chat apps' voice modes do it (`hooks/use-voice-mode.ts`,
-pure parts in `lib/voice/voice.ts`, tested in `lib/voice/voice.test.ts`):
+How a turn works, the way large chat apps' voice modes do it (`hooks/use-voice-mode.ts`, and `hooks/use-chat-voice.ts`
+for what the screen says, which the native app shares; pure parts in `lib/voice/voice.ts`, tested in `lib/voice/voice.test.ts`):
 
 - **Opening is quick.** The mic, the speech recognizer check, the natural voice and the model
   all start at once: `POST /api/models/wake` sends our GPU server a health request so a
@@ -1858,7 +1858,7 @@ web/src/
                           visuals/ (chart, table, diagram, quiz, callout), ...)
   components/ui/          shared building blocks: icons.tsx, copy-button.tsx, modal.tsx
   hooks/                  use-chat.ts (state + streaming), use-theme.ts, use-speech.ts,
-                          use-dictation.ts, use-recorder.ts, use-voice-mode.ts,
+                          use-dictation.ts, use-recorder.ts, use-voice-mode.ts, use-chat-voice.ts,
                           use-media-query.ts, use-is-client.ts, use-feature-tips.ts
   lib/                    framework-free helpers: api-client.ts, conversation-store.ts,
                           attachments.ts, chat-export.ts, theme.ts,

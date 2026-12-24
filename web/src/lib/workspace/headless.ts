@@ -23,6 +23,7 @@ import { useLocalImport, useLocalModels } from "@/hooks/use-local-models";
 import { usePreferences } from "@/hooks/use-preferences";
 import { useReadAhead, useReadAheadState } from "@/hooks/use-read-ahead";
 import { useSideQuestion } from "@/hooks/use-side-question";
+import { useChatVoice, type ChatVoice } from "@/hooks/use-chat-voice";
 import { useWorkspace, type Workspace } from "@/hooks/use-workspace";
 import { startLocale } from "@/lib/i18n/core";
 import { formats, ignoreTimeZoneFallback } from "@/lib/i18n/formats";
@@ -34,7 +35,7 @@ import { onShortcuts, savedShortcuts } from "@/lib/shortcuts";
 import type { Preferences } from "@/lib/sync/preferences";
 import { messagesFor, type Locale } from "@/messages";
 
-import { runCommand } from "./commands";
+import { runCommand, type Reach } from "./commands";
 import { computersView, onComputersView } from "./computers";
 import { welcomeView, type First } from "./first-commands";
 import { handoffView, type Handoff } from "./handoff-commands";
@@ -42,6 +43,8 @@ import type { ChatEvent, ChatState } from "./protocol";
 import { chatEvents } from "./publish";
 import { sideRequest, sideView, type Side, type SideOf } from "./side-commands";
 import { emptyState, stateOf, type LocalPart } from "./state";
+import { SOUND_COMMANDS, voiceView } from "./voice-commands";
+import { NATIVE_SOUND } from "./voice-sound";
 
 /** Nothing is drawn, so nothing is ever made: React only runs the hooks. */
 let priority: number = NoEventPriority;
@@ -110,7 +113,7 @@ type LocalApi = ReturnType<typeof useLocalApi>;
 type ConnectorsNow = { list: ReturnType<typeof useConnectors>; apps: ReturnType<typeof useMcpApps> };
 
 interface Props {
-  onRender: (w: Workspace, p: Preferences, local: LocalPart, setup: LocalSetup, api: LocalApi, connectors: ConnectorsNow, handoff: Handoff, side: Side, first: First) => void;
+  onRender: (w: Workspace, p: Preferences, local: LocalPart, setup: LocalSetup, api: LocalApi, connectors: ConnectorsNow, handoff: Handoff, side: Side, first: First, voice: ChatVoice) => void;
 }
 
 function Headless({ onRender }: Props) {
@@ -146,10 +149,11 @@ function Headless({ onRender }: Props) {
   const [of, about] = useState<SideOf>({ session: "", model: "" });
   const side = { ...useSideQuestion(useMemo(() => sideRequest(of, models), [of, models]), null), of, about };
   const { policy } = useManagedPolicy();
+  const voice = useChatVoice(chat, chat.send, NATIVE_SOUND);
   // And when a shortcut gets other keys.
   useSyncExternalStore(onShortcuts, savedShortcuts);
   useReadAhead(!chat.isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
-  useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state }, welcome: welcomeView(first), importing, api: api.api, connectors: { ...list, apps }, policy, handoff: handoffView(handoff), side: sideView(side) }, setup, api, { list, apps }, { ...handoff, made }, side, first));
+  useEffect(() => onRender(workspace, preferences, { status, setup: { plan: setup.plan, state: setup.state }, welcome: welcomeView(first), importing, api: api.api, connectors: { ...list, apps }, policy, handoff: handoffView(handoff), side: sideView(side), voice: voiceView(voice) }, setup, api, { list, apps }, { ...handoff, made }, side, first, voice));
   return null;
 }
 
@@ -177,6 +181,7 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
   let handoff: Handoff | null = null;
   let side: Side | null = null;
   let first: First | null = null;
+  let voice: ChatVoice | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   const publish = () => {
@@ -189,8 +194,8 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
     told = { ...next, seq };
     events.forEach(emit);
   };
-  const onRender = (w: Workspace, p: Preferences, l: LocalPart, s: LocalSetup, a: LocalApi, c: ConnectorsNow, h: Handoff, q: Side, f: First) => {
-    [now, preferences, local, setup, api, connectors, handoff, side, first] = [w, p, l, s, a, c, h, q, f];
+  const onRender = (w: Workspace, p: Preferences, l: LocalPart, s: LocalSetup, a: LocalApi, c: ConnectorsNow, h: Handoff, q: Side, f: First, v: ChatVoice) => {
+    [now, preferences, local, setup, api, connectors, handoff, side, first, voice] = [w, p, l, s, a, c, h, q, f, v];
     timer ??= setTimeout(publish, EVERY_MS);
   };
 
@@ -206,6 +211,7 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
     if (!now) throw new Error("The chats aren't running.");
     return now;
   };
+  const reach: Reach = { now: latest, settle, setup: () => setup!, api: () => api!, connectors: () => connectors!, handoff: () => handoff!, side: () => side!, first: () => first!, voice: () => voice! };
   settle();
   publish();
 
@@ -215,10 +221,11 @@ export async function startWorkspace(locale: Locale, emit: (ev: ChatEvent) => vo
       return told;
     },
     async command(cmd) {
+      if (SOUND_COMMANDS.has((cmd as { type?: unknown } | null)?.type)) return (await runCommand(cmd, reach)) ?? null;
       // The one before may still be finishing: what it changed counts for this one.
       if (now) settle();
       try {
-        return await runCommand(cmd, { now: latest, settle, setup: () => setup!, api: () => api!, connectors: () => connectors!, handoff: () => handoff!, side: () => side!, first: () => first! });
+        return await runCommand(cmd, reach);
       } finally {
         if (now) settle();
         // Everything the command changed is told before its answer.

@@ -165,6 +165,7 @@ pub enum Tag {
     /// About what is said into the microphone.
     Dictation(crate::dictation::Asked),
     Aloud(crate::aloud::Asked),
+    Voice,
     /// Of the terminal of this project.
     Terminal(Arc<str>, Does),
     /// What another window than the main one asked, by its key.
@@ -302,6 +303,7 @@ pub enum Msg {
     /// Saying a message instead of typing it.
     Dictate(crate::dictation::Do),
     Aloud(crate::aloud::Do),
+    Voice(crate::voice_mode::Do),
     /// Something the chats do, shown there.
     InChats(Box<Msg>),
     /// An item of Help → Troubleshooting (`desktop/src/troubleshooting.ts`).
@@ -880,6 +882,7 @@ impl Desk {
             | Tag::Screen(_)
             | Tag::Dictation(_)
             | Tag::Aloud(_)
+            | Tag::Voice
             | Tag::Secret(_)
             | Tag::Visual(_)
             | Tag::Rule(_)
@@ -1172,6 +1175,7 @@ impl App for Desk {
                 // The questions of a host that is gone are gone with it.
                 if !state.is_live() {
                     self.asked.clear();
+                    self.silence(cx);
                 }
                 self.state = state;
                 if now_live {
@@ -1191,9 +1195,14 @@ impl App for Desk {
             Msg::Reply(Tag::Read, read) => self.have_read(read, cx),
             Msg::Reply(Tag::Terminal(id, does), reply) => self.shell_replied(&id, does, reply, cx),
             // The other channels belong to parts the window doesn't have yet, or to a newer host.
+            Msg::Notice(channel, data) if channel == "chat:voice" => self.voice_told(&data, cx),
             Msg::Notice(channel, data) if ["chat:", "phone:", "plan:"].iter().any(|p| channel.starts_with(p)) => {
                 with_chats(self, |chats, out| chats.told(&channel, data, out, cx));
                 self.hush_unseen(cx);
+                // The chats started again, and nothing of the conversation is left.
+                if channel == ngtr_chat::RESET {
+                    self.silence(cx);
+                }
                 self.follow_address(cx);
                 // Someone may have signed in, or out.
                 self.look_up_link();
@@ -1212,6 +1221,8 @@ impl App for Desk {
             Msg::Dictate(what) => self.dictate(what, cx),
             Msg::Reply(Tag::Aloud(asked), reply) => self.aloud_replied(asked, reply, cx),
             Msg::Aloud(what) => self.aloud(what, cx),
+            Msg::Reply(Tag::Voice, reply) => self.voice_replied(reply, cx),
+            Msg::Voice(what) => self.voice(what, cx),
             Msg::Notice(channel, data) if channel == "app:work" => {
                 if serde_json::from_value(data).is_ok_and(|work| self.life.works(work)) {
                     cx.quit();

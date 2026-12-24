@@ -32,6 +32,7 @@ const PARTS: Record<PartName, true> = {
   computers: true,
   handoff: true,
   side: true,
+  voice: true,
   code: true,
   connectorDirectory: true,
   makerTiles: true,

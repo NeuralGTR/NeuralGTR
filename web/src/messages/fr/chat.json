@@ -603,7 +603,8 @@
       "timedOut": "La voix en temps réel a mis trop de temps à se connecter. Réessayez.",
       "providerError": "{error, select, none {OpenAI : l’appel a échoué} other {OpenAI : {error}}}",
       "failedStatus": "La voix en temps réel a échoué ({status}).",
-      "couldntConnect": "La voix en temps réel n’a pas pu se connecter : {error}"
+      "couldntConnect": "La voix en temps réel n’a pas pu se connecter : {error}",
+      "connecting": "Connexion à la voix en temps réel d’OpenAI…"
     }
   },
   "welcomeDialog": {

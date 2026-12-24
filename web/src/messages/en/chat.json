@@ -603,7 +603,8 @@
       "timedOut": "Realtime voice took too long to connect. Try again.",
       "providerError": "{error, select, none {OpenAI: the call failed} other {OpenAI: {error}}}",
       "failedStatus": "Realtime voice failed ({status}).",
-      "couldntConnect": "Realtime voice couldn''t connect: {error}"
+      "couldntConnect": "Realtime voice couldn''t connect: {error}",
+      "connecting": "Connecting to OpenAI''s realtime voice…"
     }
   },
   "welcomeDialog": {

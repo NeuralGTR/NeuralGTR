@@ -4,40 +4,53 @@
  * model picked to speak or the computer's own voice. Recordings and sound are in memory only, and stay on the computer.
  */
 
-import { desktopCall } from "@/lib/desktop/desktop-bridge";
+import type { ChatVoice } from "@/hooks/use-chat-voice";
 import { translator } from "@/lib/i18n/core";
-import { localVoice, speechOf } from "@/lib/voice/local-voice";
-import { installedEngine, transcribeWav } from "@/lib/voice/transcribe";
+import { transcribeWav } from "@/lib/voice/transcribe";
 import { sentences, speakableText } from "@/lib/voice/voice";
 
 import type { Command } from "./commands";
-import { text } from "./fields";
+import { bool, optional, text, whole } from "./fields";
+import type { VoiceView } from "./protocol";
+import { heard, micTold, nativeEngine, played, soundOf } from "./voice-sound";
 
 /** Ten minutes of speech as a 16 kHz WAV file with 16 bits, in Base64, and a little more: what one message to the host can hold. */
 const MAX_AUDIO = 27_000_000;
 const MAX_REPLY = 1_000_000;
 const MAX_PIECE = 5000;
 
-async function engine() {
-  const found = await installedEngine();
-  if (!found) throw new Error(translator("composer")("errors.noTranscriber"));
-  return found;
+/** Voice mode as the window shows it; null while it is off. */
+export function voiceView(v: ChatVoice): VoiceView | null {
+  if (v.status === "off" && !v.error) return null;
+  return { status: v.status, title: v.line.title, note: v.line.note, heard: v.heard, failed: !!v.error, place: translator("composer")("voice.staysHere") };
 }
 
-export const voiceCommands: Record<string, Command> = {
+/** What comes many times a second and changes nothing by itself: nothing is rendered for it (headless.ts). */
+export const SOUND_COMMANDS: ReadonlySet<unknown> = new Set(["voice.sound", "voice.played"]);
+/** A second of 16 bits at 16000, in Base64, and a little more. */
+const MAX_SOUND = 48_000;
+
+export const voiceCommands = {
   /** Asked before the microphone is turned on: an error says what is missing. */
-  "voice.ready": async () => void (await engine()),
+  "voice.ready": async () => void (await nativeEngine()),
   /** A WAV recording as text; empty when nothing was said. */
   "voice.transcribe": async (a) => {
     const audio = Buffer.from(text(a.audio, "audio", MAX_AUDIO), "base64");
-    return (await transcribeWav(new Blob([audio], { type: "audio/wav" }), { engine: await engine() })).text;
+    return (await transcribeWav(new Blob([audio], { type: "audio/wav" }), { engine: await nativeEngine() })).text;
   },
   /** A reply in the pieces it is read aloud in (hooks/use-speech.ts). */
   "voice.sentences": async (a) => sentences(speakableText(text(a.text, "text", MAX_REPLY)), 120),
-  /** One of them as a WAV file; a model that fails leaves it to the computer's own voice (lib/voice/tts.ts). */
-  "voice.speak": async (a) => {
-    const said = text(a.text, "text", MAX_PIECE);
-    const system = () => desktopCall<Uint8Array>("voice:system", { text: said, language: a.language });
-    return (await localVoice()).speakWith ? speechOf(said).catch(system) : system();
-  },
-};
+  /** One of them as a WAV file. */
+  "voice.speak": async (a) => soundOf(text(a.text, "text", MAX_PIECE), optional(a.language, (v) => text(v, "language", 20))),
+
+  /** Voice mode in the open chat. The window hears from `chat:voice` when to listen and what to play (voice-sound.ts). */
+  "voice.start": (_a, r) => void r.voice().start(),
+  /** Ends it, with the reply being written. */
+  "voice.end": (_a, r) => r.voice().end(),
+  /** A tap: stops the reply, and listens again. */
+  "voice.interrupt": (_a, r) => r.voice().interrupt(),
+  /** The microphone is on, or why it isn't. */
+  "voice.mic": (a) => micTold(a.error === undefined ? null : { refused: bool(a.refused, "refused"), why: text(a.error, "error", 2000) }),
+  "voice.sound": (a) => heard(Buffer.from(text(a.audio, "audio", MAX_SOUND), "base64")),
+  "voice.played": (a) => played(whole(a.n, "n"), optional(a.error, (v) => text(v, "error", 2000))),
+} satisfies Record<string, Command>;
