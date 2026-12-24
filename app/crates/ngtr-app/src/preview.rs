@@ -13,6 +13,7 @@ use ngtr_text::markdown::{Block, parse};
 use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg};
+use crate::diagrams::{Job, Whose, avif};
 use crate::markdown::{Drawing, Paper, SIZE, pictured};
 use crate::office::{Office, office};
 use crate::panes::{Pane, PaneAsk};
@@ -64,13 +65,15 @@ enum Shown {
 #[derive(Clone)]
 pub enum Drawn {
     Nothing,
+    /// This computer has no reader for it.
+    Never,
     /// Pictures, and whether the file has more.
     Pictures(Vec<Drawing>, bool),
     Office(Arc<Office>),
 }
 
 /// A picture file: an SVG by what it says, any other by its first bytes.
-fn one(bytes: &[u8]) -> Option<Drawing> {
+pub(crate) fn one(bytes: &[u8]) -> Option<Drawing> {
     if let Ok((w, h, pixels)) = ngtr_pictures::small(bytes, SIDE) {
         let (image, wide) = (Image::from_rgba(w, h, pixels)?, Some(w as f32));
         return Some(Drawing { image, wide });
@@ -157,7 +160,12 @@ impl Desk {
             }
             Some(kind) => {
                 let pdf = kind == "pdf";
-                let data = STANDARD.decode(v["data"]["$bytes"].as_str().unwrap_or_default());
+                let sent = v["data"]["$bytes"].as_str().unwrap_or_default();
+                let data = STANDARD.decode(sent);
+                if !pdf && data.as_ref().is_ok_and(|d| avif(d)) {
+                    let whose = Whose { asked, name: None };
+                    return self.diagrams.add(Job::Picture(sent.into(), SIDE, whose));
+                }
                 cx.spawn(move || Msg::Previewed(asked, draw(&data.unwrap_or_default(), pdf)));
                 // What was there stays until the new one is drawn.
                 return;
@@ -171,9 +179,12 @@ impl Desk {
         let (Some(name), Ok(v)) = (shown.and_then(|p| p.named.get(at)).cloned(), answer) else {
             return;
         };
-        let Ok(data) = STANDARD.decode(v["data"]["$bytes"].as_str().unwrap_or_default()) else {
-            return;
-        };
+        let sent = v["data"]["$bytes"].as_str().unwrap_or_default();
+        let Ok(data) = STANDARD.decode(sent) else { return };
+        if avif(&data) {
+            let whose = Whose { asked, name: Some(name) };
+            return self.diagrams.add(Job::Picture(sent.into(), SIDE, whose));
+        }
         // One that can't be read stays only named, as one that isn't there.
         cx.spawn(move || Msg::Pictured(asked, name, catch_unwind(|| one(&data)).ok().flatten()));
     }
@@ -196,6 +207,7 @@ impl Desk {
                 pages: p.path.to_lowercase().ends_with(".pdf"),
                 more,
             },
+            Drawn::Never => Shown::Words(self.words.t("code.filePreview.binary")),
             Drawn::Nothing => Shown::Words(self.words.t("code.filePreview.unreadable")),
         };
     }
@@ -259,7 +271,7 @@ impl Desk {
             Shown::Office(file) => office(t, &self.words, file, p.sheet),
             Shown::Pictures { of, pages: false, .. } => col().grow().center().p(16.0).children(
                 of.iter()
-                    .map(|i| i.show().radius(8.0).border(1.0, t.border).fill(Color::WHITE).label(name.to_owned())),
+                    .map(|i| i.in_line(i.show().radius(8.0).border(1.0, t.border).fill(Color::WHITE).label(name.to_owned()))),
             ),
             Shown::Pictures { of, more, .. } => {
                 let count = of.len();

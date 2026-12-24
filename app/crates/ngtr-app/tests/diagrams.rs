@@ -1,11 +1,11 @@
 //! Mermaid diagrams (docs/product/desktop-core.md#diagrams): what the window tells the page that draws them, and what it
-//! takes from it. The page itself is `desktop/src/app-host/diagrams.ts`.
+//! takes from it. It reads AVIF pictures too. The page itself is `desktop/src/app-host/diagrams.ts`.
 
 use base64::Engine;
 use everglass::agent::Session;
 use everglass::{WebAsk, WebDo, WebEvent};
 use ngtr_app::sample::{self, Stage};
-use ngtr_app::{Out, Tag};
+use ngtr_app::{Msg, Out, PaneAsk, Tag};
 use serde_json::{Value, json};
 
 const CHART: &str = "flowchart LR\n  A --> B";
@@ -175,4 +175,61 @@ fn half_a_diagram_waits() {
     let (mut s, stage) = open(&[CHART], true);
     assert!(s.look().contains("Drawing diagram…"));
     assert!(!stage.take().iter().any(|o| matches!(o, Out::Call(Tag::Visual(_), ..))));
+}
+
+/// The first bytes of an AVIF picture, and enough after them to be told in pieces.
+fn avif() -> String {
+    let mut bytes = b"\0\0\0\x1cftypmif1\0\0\0\0mif1avif".to_vec();
+    bytes.resize(500_000, 7);
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+/// Opens the project's README.md in the Files tab, which the host says is this.
+fn preview(what: Value) -> (Session, Stage) {
+    let (mut s, stage) = open(&[], false);
+    s.click("#side-files").unwrap();
+    s.settle();
+    stage.take();
+    s.click("button \"Preview README.md\"").unwrap();
+    s.settle();
+    let ask = |o| match o {
+        Out::Call(Tag::Pane(ask @ PaneAsk::Preview(_), p), ..) => Some(Tag::Pane(ask, p)),
+        _ => None,
+    };
+    let tag = stage.take().into_iter().find_map(ask).expect("the file is asked for");
+    stage.say(Msg::Reply(tag, Ok(what)));
+    s.settle();
+    (s, stage)
+}
+
+fn file() -> Value {
+    json!({ "state": "file", "kind": "image", "changed": 9, "data": { "$bytes": avif() } })
+}
+
+#[test]
+fn an_avif_picture_is_read_by_the_page() {
+    let (mut s, _stage) = preview(file());
+    begin(&mut s, "#diagrams-0");
+    let all = told(&s);
+    let parts: String = all[3..].iter().filter_map(|m| m["part"].as_str()).collect();
+    assert!(all.len() > 5 && parts == avif(), "all of it, in pieces");
+    let last = all.last().unwrap();
+    assert_eq!(last["side"], 1600);
+    let sheet = picture(&mut s);
+    says(&mut s, "#diagrams-0", &json!({ "id": last["id"], "png": sheet["png"] }));
+    s.find("image \"README.md\"").unwrap();
+    assert!(s.find("#diagrams-0").is_err());
+}
+
+#[test]
+fn an_avif_picture_that_cant_be_read_says_so() {
+    let (mut s, _stage) = preview(file());
+    begin(&mut s, "#diagrams-0");
+    let id = told(&s).pop().unwrap()["id"].clone();
+    says(&mut s, "#diagrams-0", &json!({ "id": id, "error": "EncodingError" }));
+    assert!(s.look().contains("This file can't be read."), "{}", s.look());
+    let (mut s, _stage) = preview(file());
+    s.page("#diagrams-0", WebEvent::Failed("none here".into())).unwrap();
+    s.settle();
+    assert!(s.look().contains("This file can't be previewed."), "{}", s.look());
 }

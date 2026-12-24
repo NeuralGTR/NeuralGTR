@@ -392,14 +392,6 @@ fn kind(language: Option<&str>, source: &str) -> Option<&'static str> {
     known.chain([REPLY]).find(|k| l.eq_ignore_ascii_case(k))
 }
 
-/// `previewLang` in `web/src/lib/visuals/preview.ts`: what can be looked at in the preview.
-pub(crate) fn previewed(language: Option<&str>, source: &str) -> Option<&'static str> {
-    if crate::peek::is_html(language) {
-        return Some("html");
-    }
-    kind(language, source).filter(|k| matches!(*k, "svg" | "mermaid"))
-}
-
 /// The columns a table can be drawn by (`chartableColumns` in `web/src/lib/visuals/visuals.ts`).
 pub(crate) fn columns(names: usize, rows: &[Vec<String>]) -> Vec<usize> {
     let (numbers, words): (Vec<usize>, Vec<usize>) = (0..names).partition(|&i| table::is_numeric(rows, i));
@@ -463,7 +455,7 @@ impl Desk {
         let mine = &mut Rc::make_mut(&mut self.reading).visuals;
         mine.drawn.insert(key.clone(), Drawn::Asked);
         if let Some(source) = key.strip_prefix("mermaid\0") {
-            return self.diagrams.add(source);
+            return self.diagrams.add(crate::diagrams::Job::Diagram(source.to_owned()));
         }
         if key.starts_with("svg\0") {
             return mine.waiting.push((key, None));

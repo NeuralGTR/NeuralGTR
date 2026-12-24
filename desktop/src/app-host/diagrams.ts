@@ -1,7 +1,7 @@
 /**
- * The page that draws Mermaid diagrams for the native app (docs/product/desktop-core.md#diagrams). Mermaid needs a browser to
+ * The page that draws Mermaid diagrams and AVIF pictures for the native app (docs/product/desktop-core.md#diagrams). Mermaid needs a browser to
  * measure its words, so the window opens this page in the system's web view, too small to be seen, and gets each diagram back
- * as a picture. A diagram's text comes from a model: the page reaches no network and has no frames, and the text is never part
+ * as a picture. AVIF is read here too: every web view can, and a damaged file stays in its process. A diagram's text comes from a model: the page reaches no network and has no frames, and the text is never part
  * of the page itself.
  */
 
@@ -66,12 +66,28 @@ function run(nonce: string): void {
     return { width, svg: words, png: sheet.toDataURL("image/png").split(",")[1] };
   }
 
+  /** A picture as a PNG, its longer side at most `side`. The browser turns it upright and refuses one that is too large. */
+  async function png(data: string, side: number) {
+    const image = new Image();
+    image.src = `data:image/avif;base64,${data}`;
+    await image.decode();
+    const by = Math.min(1, side / Math.max(image.naturalWidth, image.naturalHeight));
+    const sheet = document.createElement("canvas");
+    sheet.width = Math.max(1, Math.round(image.naturalWidth * by));
+    sheet.height = Math.max(1, Math.round(image.naturalHeight * by));
+    sheet.getContext("2d")!.drawImage(image, 0, 0, sheet.width, sheet.height);
+    return sheet.toDataURL("image/png").split(",")[1];
+  }
+
   const why = (e: unknown) => String((e as Error)?.message ?? e);
   addEventListener("everglass", (e) => {
-    const m = JSON.parse(String((e as CustomEvent).detail)) as { part?: string; load?: true; id?: number; text?: string };
+    const m = JSON.parse(String((e as CustomEvent).detail)) as { part?: string; load?: true; id?: number; text?: string; side?: number };
     if (typeof m.part === "string") parts.push(m.part);
     else if (m.load) load().catch((e) => say({ failed: why(e) }));
-    else if (typeof m.text === "string") {
+    else if (typeof m.side === "number") {
+      const { id, side } = m;
+      png(parts.splice(0).join(""), side).then((png) => say({ id, png }), (e) => say({ id, error: why(e) }));
+    } else if (typeof m.text === "string") {
       const { id, text } = m;
       (async () => say({ id, light: await picture(text, false), dark: await picture(text, true) }))()
         .catch((e) => say({ id, error: why(e) }))

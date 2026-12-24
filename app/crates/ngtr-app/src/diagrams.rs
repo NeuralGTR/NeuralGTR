@@ -1,8 +1,9 @@
-//! Mermaid diagrams (`docs/product/desktop-core.md#diagrams`). Mermaid needs a browser, so the host's page
+//! Mermaid diagrams and AVIF pictures (`docs/product/desktop-core.md#diagrams`). Mermaid needs a browser, so the host's page
 //! (`desktop/src/app-host/diagrams.ts`) draws them in the system's web view, a point large, and gives each one back as a picture.
-//! The page is there only while there is something to draw.
+//! The page is there only while there is something to draw. It reads AVIF pictures too, which the app has no reader for.
 
 use std::collections::VecDeque;
+use std::panic::catch_unwind;
 use std::sync::Arc;
 
 use base64::Engine;
@@ -13,12 +14,40 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg, Out, Tag};
+use crate::markdown;
+use crate::preview::{self, Drawn};
 use crate::visuals::Illustration;
 
 /// What the host is asked for it under.
 pub(crate) const PAGE: &str = "drawer";
 /// The seconds a page has to begin, and then for each diagram.
 const PATIENCE: f64 = 20.0;
+/// A picture is told in pieces this long.
+const PIECE: usize = 400_000;
+
+/// Something to draw.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Job {
+    Diagram(String),
+    /// A picture in base64, the longer side it may have, and whose it is.
+    Picture(Arc<str>, u32, Whose),
+}
+
+/// Which picture of a preview: the question it answers, and its name in a Markdown file, or none for the file itself.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Whose {
+    pub asked: u64,
+    pub name: Option<String>,
+}
+
+/// Whether a file is an AVIF picture, by its first bytes: a box `ftyp` that names the brand.
+pub(crate) fn avif(data: &[u8]) -> bool {
+    let Some(size) = data.first_chunk::<4>().map(|b| u32::from_be_bytes(*b) as usize) else {
+        return false;
+    };
+    let brands = data.get(8..size.clamp(8, 256).min(data.len())).unwrap_or_default();
+    data.get(4..8) == Some(b"ftyp") && brands.chunks(4).any(|b| b == b"avif" || b == b"avis")
+}
 
 #[derive(Debug, Clone)]
 pub enum Heard {
@@ -50,12 +79,12 @@ struct Sent {
 enum Does {
     Rests,
     Begins,
-    Draws(String),
+    Draws(Job),
 }
 
 #[derive(Debug, Default)]
 pub(crate) struct Diagrams {
-    waiting: VecDeque<String>,
+    waiting: VecDeque<Job>,
     page: Page,
     /// Counts the steps, so that an answer or a clock of one before means nothing.
     step: u64,
@@ -87,6 +116,10 @@ enum Says {
         light: Box<Drawing>,
         dark: Box<Drawing>,
     },
+    Picture {
+        id: u64,
+        png: String,
+    },
     Wrong {
         id: u64,
         error: String,
@@ -104,8 +137,8 @@ enum Says {
 }
 
 impl Diagrams {
-    pub(crate) fn add(&mut self, source: &str) {
-        self.waiting.push_back(source.to_owned());
+    pub(crate) fn add(&mut self, job: Job) {
+        self.waiting.push_back(job);
     }
 
     pub(crate) fn page_came(&mut self, answer: Result<Value, String>) {
@@ -147,8 +180,8 @@ impl Desk {
                 self.step(cx);
             }
             Page::Never => {
-                for source in std::mem::take(&mut mine.waiting) {
-                    self.illustrated(format!("mermaid\0{source}"), Err(String::new()));
+                for job in std::mem::take(&mut mine.waiting) {
+                    self.not_drawn(job, None);
                 }
             }
             _ => {}
@@ -168,15 +201,15 @@ impl Desk {
             Heard::Late(_) => match std::mem::replace(does, Does::Rests) {
                 Does::Rests => return,
                 Does::Begins => return mine.page = Page::Never,
-                Does::Draws(source) => {
+                Does::Draws(job) => {
                     // It hangs, so the next one gets a new page.
                     mine.turn += 1;
-                    return self.illustrated(format!("mermaid\0{source}"), Err("It took too long to draw.".into()));
+                    return self.not_drawn(job, Some("It took too long to draw.".into()));
                 }
             },
             Heard::Page(WebEvent::Failed(_)) => {
-                if let Does::Draws(source) = std::mem::replace(does, Does::Rests) {
-                    mine.waiting.push_front(source);
+                if let Does::Draws(job) = std::mem::replace(does, Does::Rests) {
+                    mine.waiting.push_front(job);
                 }
                 return mine.page = Page::Never;
             }
@@ -195,7 +228,7 @@ impl Desk {
             }
             (Ok(Says::Loaded { loaded: true }), Does::Begins) => self.next_diagram(cx),
             (Ok(Says::Failed { .. }), Does::Begins) => mine.page = Page::Never,
-            (Ok(Says::Drawn { id, light, dark }), Does::Draws(source)) if id == mine.step => {
+            (Ok(Says::Drawn { id, light, dark }), Does::Draws(Job::Diagram(source))) if id == mine.step => {
                 cx.spawn(move || {
                     let sheet = |d: Drawing| {
                         let png = STANDARD.decode(d.png).map_err(|e| e.to_string())?;
@@ -210,9 +243,16 @@ impl Desk {
                 });
                 self.next_diagram(cx);
             }
-            (Ok(Says::Wrong { id, error }), Does::Draws(source)) if id == mine.step => {
+            (Ok(Says::Picture { id, png }), Does::Draws(Job::Picture(_, _, whose))) if id == mine.step => {
+                cx.spawn(move || {
+                    let png = STANDARD.decode(png).ok();
+                    whose.says(png.and_then(|p| catch_unwind(|| preview::one(&p)).ok().flatten()))
+                });
+                self.next_diagram(cx);
+            }
+            (Ok(Says::Wrong { id, error }), Does::Draws(job)) if id == mine.step => {
                 let why = if error.trim().is_empty() { "?".to_owned() } else { error };
-                self.illustrated(format!("mermaid\0{source}"), Err(why));
+                self.not_drawn(job, Some(why));
                 self.next_diagram(cx);
             }
             _ => {}
@@ -222,14 +262,47 @@ impl Desk {
     fn next_diagram(&mut self, cx: &mut Cx<Msg>) {
         let next = self.diagrams.waiting.pop_front();
         let Page::Here(_, does) = &mut self.diagrams.page else { return };
-        let Some(source) = next else {
+        let Some(job) = next else {
             // The page goes, and with it everything it held.
             *does = Does::Rests;
             return;
         };
-        *does = Does::Draws(source.clone());
+        *does = Does::Draws(job.clone());
         self.step(cx);
-        let say = json!({ "id": self.diagrams.step, "text": source }).to_string();
-        cx.web(self.diagrams.key(), WebDo::Say(say));
+        let (id, key) = (self.diagrams.step, self.diagrams.key());
+        let mut say = |what: Value| cx.web(key.clone(), WebDo::Say(what.to_string()));
+        match job {
+            Job::Diagram(source) => say(json!({ "id": id, "text": source })),
+            Job::Picture(data, side, _) => {
+                let mut rest = &*data;
+                while !rest.is_empty() {
+                    let (part, more) = rest.split_at(rest.len().min(PIECE));
+                    say(json!({ "part": part }));
+                    rest = more;
+                }
+                say(json!({ "id": id, "side": side }));
+            }
+        }
+    }
+
+    /// `why`: none when there is no page to draw it.
+    fn not_drawn(&mut self, job: Job, why: Option<String>) {
+        match job {
+            Job::Diagram(source) => self.illustrated(format!("mermaid\0{source}"), Err(why.unwrap_or_default())),
+            Job::Picture(_, _, Whose { asked, name: None }) => {
+                self.preview_drawn(asked, if why.is_none() { Drawn::Never } else { Drawn::Nothing })
+            }
+            // One in a Markdown file stays named, as one that isn't there.
+            Job::Picture(..) => {}
+        }
+    }
+}
+
+impl Whose {
+    fn says(self, drawn: Option<markdown::Drawing>) -> Msg {
+        match self.name {
+            Some(name) => Msg::Pictured(self.asked, name, drawn),
+            None => Msg::Previewed(self.asked, drawn.map_or(Drawn::Nothing, |d| Drawn::Pictures(vec![d], false))),
+        }
     }
 }

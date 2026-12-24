@@ -2207,7 +2207,14 @@ fn an_svg_file_is_a_picture_and_a_missing_one_in_a_page_is_named() {
     s.settle();
     let shown = s.find("image \"README.md\"").unwrap().rect;
     assert!((shown.width() - 40.0).abs() < 3.0, "{shown:?}");
-    say(json!({ "state": "file", "kind": "markdown", "changed": 3, "text": "![A map](gone.png)" }));
+    // One wider than the panel is made smaller, all of it, and not cut off.
+    let wide = data("<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='600'><rect width='1200' height='600'/></svg>");
+    say(json!({ "state": "file", "kind": "image", "changed": 3, "data": wide }));
+    s.settle();
+    let (shown, room) = (s.find("image \"README.md\"").unwrap().rect, s.find("#preview").unwrap().rect);
+    assert!(shown.x0 >= room.x0 && shown.x1 <= room.x1, "{shown:?} in {room:?}");
+    assert!((shown.width() / shown.height() - 2.0).abs() < 0.05, "{shown:?}");
+    say(json!({ "state": "file", "kind": "markdown", "changed": 4, "text": "![A map](gone.png)" }));
     s.settle();
     assert!(s.look().contains("Picture not shown: A map"), "{}", s.look());
     assert!(s.find("image \"A map\"").is_err());

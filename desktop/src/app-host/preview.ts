@@ -3,7 +3,7 @@
  * read, with text as text and sizes in words, by the web app's own rules (web/src/lib/documents/preview.ts).
  */
 
-import { imageType, pictureInProject, previewText, type PreviewAnswer } from "@/lib/documents/preview";
+import { pictureInProject, previewText, type PreviewAnswer } from "@/lib/documents/preview";
 import { formatter, translator } from "@/lib/i18n/core";
 
 import { invoke } from "./electron.js";
@@ -18,9 +18,6 @@ export type NativePreview =
   | { state: "file"; kind: "pdf" | "image"; changed: number; note: null; data: Uint8Array }
   | ({ state: "file"; changed: number; note: null } & Office);
 
-/** What the window has no reader for: it offers to open the file in its own app. */
-const notDrawn = (kind: string, path: string) => kind === "image" && imageType(path) === "image/avif";
-
 export async function previewFile(a: Record<string, unknown>): Promise<NativePreview> {
   // `picture`: one that the Markdown file at `path` names, never one on the web.
   const path = a.picture === undefined ? String(a.path ?? "") : pictureInProject(String(a.path ?? ""), String(a.picture));
@@ -33,7 +30,6 @@ export async function previewFile(a: Record<string, unknown>): Promise<NativePre
     return { state: "none", words: answer.why === "large" ? t("filePreview.large", { size: size(answer.size), limit: size(answer.limit) }) : t("filePreview.binary") };
   const { kind, changed, data } = answer;
   if (!answer.size) return { state: "none", words: t("filePreview.empty") };
-  if (notDrawn(kind, path)) return { state: "none", words: t("filePreview.binary") };
   if (isOffice(kind)) {
     const read = officeOf(kind, data);
     if (typeof read === "string") return { state: "none", words: read === "large" ? t("filePreview.unpacksLarge") : t("filePreview.unreadable") };
