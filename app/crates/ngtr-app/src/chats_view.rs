@@ -473,7 +473,7 @@ impl Look<'_> {
             .on_press(begin(None))
             .child(pic(Pic::Plus, 17.0))
             .child(say(w.t("sidebar.newChat")).weight(500.0).truncate().grow())
-            .child(tiny(t, keys('O')).fixed());
+            .maybe((!self.narrow).then(|| tiny(t, keys('O')).fixed()));
         let tops = col()
             .fixed()
             .align(Align::Stretch)
@@ -485,7 +485,7 @@ impl Look<'_> {
                     t,
                     Pic::Search,
                     w.t("sidebar.searchChats"),
-                    Some(keys('K')),
+                    (!self.narrow).then(|| keys('K')),
                     act(Act::Find(Some(String::new()))),
                 )
                 .key("find-chats"),
@@ -1027,7 +1027,9 @@ impl Look<'_> {
                         None,
                         Msg::Donate(Donating::Open),
                     ))
-            });
+            })
+            // 4 under the head it is in, not under the button.
+            .popup_room(12.0, 0.0);
         let on = private.then(|| {
             let press = run(ChatCommand::Private { on: false });
             round(Pic::Incognito, 16.0, "chat.chatApp.turnOffPrivateChat", press)
