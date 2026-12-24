@@ -588,8 +588,8 @@ the model suggests it, over Code too. The dialog's state is the web app's own, i
 it the message waits in the field. `NGTR_SAMPLE_CHATS=handoff` shows it.
 
 [Side questions](code.md#side-questions-in-code) (`side.rs`, `web/src/lib/workspace/side-commands.ts`) are asked in Code with `/btw`, while the
-agent works too. The chats' part of the host asks the model, with the session as it is then, and nothing is added to it. Lines of a diff
-can't be selected in the window yet, so asking about them isn't there. `NGTR_SAMPLE_CHATS=side` shows the panel.
+agent works too. The chats' part of the host asks the model, with the session as it is then, and nothing is added to it. They
+can be about lines selected in a diff too (`comment.rs`). `NGTR_SAMPLE_CHATS=side` shows the panel.
 
 The **canvas** (`canvas.rs`) is a document or code beside the chat, opened from the **+** menu, under a reply, or on a code block. What
 is typed stays until the host has it, so an older text never replaces it; an edit is asked for the selection, or for the whole text
@@ -601,8 +601,8 @@ picks. The host keeps them beside the chats (`web/src/lib/workspace/media-comman
 is open. It has no player: a video shows its name. A file made on another device isn't here, and the card says so.
 `NGTR_SAMPLE_CHATS=media` shows the cards.
 
-Not there yet: playing a made video. Solid lines stand where the web app has dashed ones, and a hint in an empty field or line is
-darker than there, so it can be read.
+Not there yet: playing a made video. A hint in an empty field or line is darker than in the web app, so it can be read. As there,
+selecting text in a chat opens no toolbar: one got in the way of copying (`selection-toolbar.tsx`).
 
 ### Settings
 

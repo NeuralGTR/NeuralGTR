@@ -55,6 +55,7 @@ No row was checked by a person using the installed app with a real model.
 | Continue in Code | Yes | T |
 | Welcome, one-click local setup, tips, announcement | Yes | T |
 | Donate | Yes | T, P |
+| Looks like the web app: chats, dialogs and settings side by side, computer and phone width, light and dark | Yes, except: hints in empty fields are darker, a field's border doesn't change while typing in it, a message that wraps is as wide as its longest line, the row of tabs on a phone has a scroll bar and doesn't center the chosen one, and lists to choose from have our own arrow | P |
 
 ## Code
 

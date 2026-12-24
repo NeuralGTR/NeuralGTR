@@ -454,7 +454,18 @@ impl Paper<'_> {
         });
         let cells = order
             .iter()
-            .flat_map(|&r| rows[r].iter().enumerate().map(|(i, c)| cell(letters(c), i)));
+            .flat_map(|&r| rows[r].iter().enumerate().map(move |(i, c)| (r, i, c)))
+            .map(|(r, i, c)| {
+                let cell = cell(letters(c), i);
+                if self.bare {
+                    return cell;
+                }
+                // The whole row lights up, so its cells say together that the pointer is there.
+                let lit = self.how.visuals.row.as_ref().is_some_and(|(table, row)| *table == key && *row == r);
+                let table = key.clone();
+                cell.when(lit, |c| c.fill(t.surface))
+                    .on_hover(move |here| Msg::Visual(Visual::Row(table.clone(), r, here)))
+            });
         // The lines between the cells are what is behind them.
         let inside = grid_of(&columns)
             .align(Align::Stretch)

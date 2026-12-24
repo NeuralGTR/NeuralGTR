@@ -310,6 +310,8 @@ pub enum Visual {
     Flip(String),
     /// The pointer came to one of a chart's areas, or left it.
     Over(String, usize, bool),
+    /// The pointer came to a row of a table, or left it.
+    Row(String, usize, bool),
     /// Which rows of a table show.
     Filter(String, String),
     /// A column of a table as a chart, or the table again.
@@ -338,6 +340,8 @@ pub struct Visuals {
     asked: HashMap<String, Value>,
     /// The chart the pointer is over, and which of its areas.
     over: Option<(String, usize)>,
+    /// The table the pointer is over, and which of its rows.
+    pub(crate) row: Option<(String, usize)>,
     as_table: std::collections::HashSet<String>,
     pub(crate) filters: HashMap<String, String>,
     /// The column a table is drawn by.
@@ -546,6 +550,14 @@ impl Desk {
             Visual::Over(key, area, false) => {
                 if mine.over.as_ref().is_some_and(|o| o.0 == key && o.1 == area) {
                     mine.over = None;
+                }
+            }
+            Visual::Row(table, row, here) => {
+                let at = Some((table, row));
+                if here {
+                    mine.row = at;
+                } else if mine.row == at {
+                    mine.row = None;
                 }
             }
             Visual::Flip(key) => {

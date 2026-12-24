@@ -446,3 +446,29 @@ fn a_slice_is_told_apart_wherever_the_pointer_is_in_it() {
     over(&mut s, "image \"Share\"", 100.0, 40.0);
     assert!(!s.look().contains("#chart-tip"), "beside it");
 }
+
+#[test]
+fn the_row_of_a_table_under_the_pointer_lights_up_whole() {
+    let (mut s, _) = open(view(
+        "| Part | Size |\n| --- | --- |\n| Worktop | 3.2 m |\n| Sink | 60 cm |\n",
+        false,
+    ));
+    s.settle();
+    // Beside the words of a row's second cell, and of the one under it.
+    let beside = |s: &mut Session, words: &str| {
+        let r = s.find(&format!("label \"{words}\"")).unwrap().rect;
+        let scale = s.app().env().scale;
+        let picture = s.picture();
+        let at = |v: f64| (v * scale).round() as usize;
+        let i = (at(r.center().y) * usize::from(picture.width) + at(r.x0 - 4.0)) * 4;
+        picture.rgba[i..i + 3].to_vec()
+    };
+    let (row, next) = (beside(&mut s, "3.2 m"), beside(&mut s, "60 cm"));
+    s.step("hover label \"Worktop\"").unwrap();
+    s.settle();
+    assert_ne!(beside(&mut s, "3.2 m"), row, "the cell the pointer isn't on");
+    assert_eq!(beside(&mut s, "60 cm"), next);
+    s.step("hover label \"Sink\"").unwrap();
+    s.settle();
+    assert_eq!(beside(&mut s, "3.2 m"), row, "as it was");
+}
