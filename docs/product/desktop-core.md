@@ -733,7 +733,7 @@ refused; and nothing a page stores is kept, here not even in another tab. A webs
 in the user's own browser. The page can't reach the window, and the window sends it nothing.
 
 Not there yet, since the web view can't do them: websites, with a kept profile, history, downloads and Settings → Browser; the agent's
-browser tools (the host still refuses them); a file of the project as a page; zoom, finding words, muting and stopping.
+browser tools (the host still refuses them, and `web-proxy.ts`, the [way out](../operations/security.md#websites-in-the-native-app) that websites will be held to, isn't used yet); a file of the project as a page; zoom, finding words, muting and stopping.
 
 Different from the web app: a workbook's row numbers scroll away with its columns;
 in the overview no pages of plugins.

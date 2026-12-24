@@ -342,6 +342,20 @@ Known gaps:
 - An extension the user allows on every site can read those pages.
 - Commands an agent runs without the sandbox run as the user, and could read the profile's files like any program.
 
+### Websites in the native app
+
+The [native app](../product/desktop-core.md#the-inspector) shows only the user's own servers so far. A system web view can't ask the app
+about each request, so its websites will have one way out: a proxy in the app's host (`desktop/src/app-host/web-proxy.ts`, built and
+tested, not used yet).
+
+- It refuses this computer and every private address, also for a page the user opens: a proxy can't tell which page asks.
+- It looks a name up once and connects to the address it judged, so a server that changes its answer in between gains nothing. With a
+  company's proxy, that proxy looks the name up, as in the Electron app.
+- It listens on this computer only and asks for a password made at each start. Sandboxed commands may reach this computer's ports with
+  their network off, and this must not be their way to the internet.
+
+What still has to hold before websites open: nothing in the web view goes around the proxy (WebRTC, lookups ahead of time), tested on each system.
+
 ## Reporting a problem
 
 Tell the owner directly rather than opening a public issue. Rotate `NEURALGTR_API_KEY` (Modal
