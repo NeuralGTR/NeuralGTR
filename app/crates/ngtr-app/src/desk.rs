@@ -157,6 +157,8 @@ pub enum Tag {
     /// This subagent was asked to stop.
     SubagentStopped(String),
     Chat(chats::Asked),
+    /// The page of this frame, opened as this one.
+    Frame(String, u64),
     /// About screen control.
     Screen(crate::screen_setup::Asked),
     /// About what is said into the microphone.
@@ -289,6 +291,7 @@ pub enum Msg {
     Panel(bool),
     /// The preview beside the talk.
     Peek(crate::peek::Peek),
+    Frame(crate::frames::Framing),
     Shell(Act),
     Chat(chats::Act),
     /// Screen control's setup and settings.
@@ -375,6 +378,10 @@ pub struct Desk {
     /// What is looked at beside the talk, and how often something was.
     pub(crate) peeked: Option<crate::peek::Peeked>,
     pub(crate) peeks: u64,
+    /// The rows of the session in sight.
+    pub(crate) seen: std::ops::Range<usize>,
+    /// The colours it was last drawn in.
+    pub(crate) painted: std::cell::Cell<Option<Theme>>,
     pub(crate) tab: Panel,
     /// The window has room for the panel beside a session, as last drawn.
     pub(crate) wide: std::cell::Cell<Option<bool>>,
@@ -471,6 +478,8 @@ impl Desk {
             panel: false,
             peeked: None,
             peeks: 0,
+            seen: 0..0,
+            painted: std::cell::Cell::default(),
             tab: Panel::Overview,
             wide: std::cell::Cell::new(None),
             facts: Facts::default(),
@@ -780,7 +789,7 @@ impl Desk {
     }
 
     /// Answers the agent's open question with one of the answers it offered.
-    fn choose(&mut self, text: String, cx: &mut Cx<Msg>) {
+    pub(crate) fn choose(&mut self, text: String, cx: &mut Cx<Msg>) {
         if self.chats.shown() {
             let chat = Some(self.chats.here()).filter(|c| !c.is_empty());
             let attachments = Vec::new();
@@ -854,7 +863,7 @@ impl Desk {
     fn replied(&mut self, tag: Tag, value: Value, cx: &mut Cx<Msg>) {
         match tag {
             // Goes to the chats before it comes here.
-            Tag::Chat(_) | Tag::Pane(..) => {}
+            Tag::Chat(_) | Tag::Pane(..) | Tag::Frame(..) => {}
             // Its window gets what is in it.
             Tag::Of(..) => {}
             // False when it had just ended, which the session shows.
@@ -1180,6 +1189,7 @@ impl App for Desk {
                 // Someone may have signed in, or out.
                 self.look_up_link();
             }
+            Msg::Notice(channel, data) if channel == "app:frame" => self.frame_told(data, cx),
             Msg::Notice(channel, _) if channel == "agent:rules" => self.rules_told(),
             // One window shows it, and the host brings the app forward itself.
             Msg::Notice(channel, data) if channel == "screen:setup" => {
@@ -1215,6 +1225,7 @@ impl App for Desk {
                 }
                 self.look_up_link();
             }
+            Msg::Reply(Tag::Frame(key, turn), reply) => self.frame_opened(&key, turn, reply),
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply, cx),
             Msg::PdfRows(asked, rows) => self.pdf_seen(asked, rows, cx),
             Msg::PdfPage(asked, at, image) => self.pdf_drawn(asked, at, image),
@@ -1493,6 +1504,7 @@ impl App for Desk {
             Msg::GiveSecret => self.give_secret(),
             Msg::Visual(what) => self.visual(what),
             Msg::Peek(what) => self.peek(what, cx),
+            Msg::Frame(what) => self.frame(what, cx),
             Msg::Pane(what) => self.pane(what),
             Msg::Branch(act) => self.branch(act),
             Msg::Auto(what) => self.auto(what, cx),
@@ -1520,6 +1532,7 @@ impl App for Desk {
             Msg::Retry => self.out(Out::Retry),
             Msg::Quiet => self.said = None,
         }
+        self.frame_all();
         self.illustrate(cx);
         self.draw_diagrams(cx);
     }

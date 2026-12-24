@@ -19,6 +19,16 @@ pub struct Plugin {
     pub from: String,
     /// Installed from here, so it can be updated and removed.
     pub source: Option<PluginSource>,
+    /// Its pages for Settings.
+    #[serde(default)]
+    pub panels: Vec<Panel>,
+}
+
+/// A page of a plugin's own.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Panel {
+    pub id: String,
+    pub title: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

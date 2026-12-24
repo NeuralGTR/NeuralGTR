@@ -1,6 +1,6 @@
 //! Settings, Code, Plugins (`web/src/components/chat/plugins-settings.tsx`): installing one from npm or a git repository, and
 //! the user's plugins with where each is from and what it adds. Turning one on, installing, updating and removing are asked
-//! about in the host's own dialogs. A panel that a plugin has for Settings is a web page, which this window can't show.
+//! about in the host's own dialogs. The pages a plugin has for Settings are in frames (`frames.rs`).
 
 use std::collections::HashMap;
 
@@ -11,6 +11,7 @@ use serde_json::{Value, json};
 use crate::chats_settings_view::Page;
 use crate::chats_view::say;
 use crate::desk::{Msg, Out};
+use crate::frames::Who;
 use crate::joins::{Join, JoinAsk, call, go as join, read, tell};
 use crate::local_models_view::small;
 use crate::style::{self, ROUND, hover};
@@ -69,6 +70,10 @@ fn go(what: Plugging) -> Msg {
 }
 
 impl Plugged {
+    /// The pages for Settings.
+    pub fn panels(&self) -> impl Iterator<Item = (&Plugin, &ngtr_chat::Panel)> {
+        self.all.iter().flatten().flat_map(|p| p.panels.iter().map(move |panel| (p, panel)))
+    }
     pub fn load(out: &dyn Fn(Out)) {
         tell(JoinAsk::Plugin(PlugAsk::List), ChatCommand::CodePlugins { ask: false }, out);
     }
@@ -257,6 +262,10 @@ impl Page<'_> {
             .child(facts)
             .maybe(buttons)
             .maybe(self.plug_said(&p.id))
+            .children(p.panels.iter().map(|panel| {
+                let who = Who::of_panel("settings", &p.id, &panel.id, &panel.title, &p.name);
+                crate::frames::frame(t, self.w, self.how, &who)
+            }))
     }
 
     pub(crate) fn plugins(&self) -> El<Msg> {

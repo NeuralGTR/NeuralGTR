@@ -873,6 +873,8 @@
     "failed": "L’app n’a pas pu être affichée. {error}",
     "stopped": "L’app a été arrêtée car elle a fait quelque chose d’interdit.",
     "silent": "L’app n’a pas démarré.",
+    "noPages": "Cet ordinateur ne peut pas afficher l’application dans cette fenêtre.",
+    "tooLarge": "L’application est trop volumineuse pour être affichée dans cette fenêtre.",
     "retry": "Se connecter et réessayer",
     "loading": "Démarrage de l’app…",
     "panelFrom": "{title}, du plugin {plugin}",

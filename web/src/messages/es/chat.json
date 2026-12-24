@@ -873,6 +873,8 @@
     "failed": "No se pudo mostrar la app. {error}",
     "stopped": "La app se detuvo porque hizo algo que no tiene permitido.",
     "silent": "La app no se inició.",
+    "noPages": "Este ordenador no puede mostrar la aplicación en esta ventana.",
+    "tooLarge": "La aplicación es demasiado grande para mostrarse en esta ventana.",
     "retry": "Conectar e intentar de nuevo",
     "loading": "Iniciando la app…",
     "panelFrom": "{title}, del plugin {plugin}",

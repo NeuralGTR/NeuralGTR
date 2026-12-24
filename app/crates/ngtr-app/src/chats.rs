@@ -284,6 +284,8 @@ pub(crate) struct Chats {
     pub beside: (String, Rc<Vec<Block>>),
     /// The end of the chat is out of sight.
     pub above: bool,
+    /// The rows in sight.
+    pub seen: std::ops::Range<usize>,
     /// What a chat is held over.
     pub carried: Option<Onto>,
     /// The dialog that signs in, while it is open.
@@ -679,6 +681,7 @@ impl Chats {
             }
             Act::Seen(rows) => {
                 // The last row is the space under the chat.
+                self.seen.clone_from(&rows);
                 self.above = self.state.as_ref().is_some_and(|s| rows.end <= s.rows.len());
             }
             Act::ToEnd => {

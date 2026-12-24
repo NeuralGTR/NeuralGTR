@@ -40,7 +40,7 @@ No row was checked by a person using the installed app with a real model.
 | The button that shows which local models run, with **Stop** | **No** | - |
 | Charts, tables, choices, quizzes, flashcards, callouts, formulas | Yes | T, P |
 | Mermaid diagrams, HTML previews, running a canvas's page | Yes, not on Wayland | T; diagrams P |
-| Pages of MCP apps | **No** | - |
+| Pages of MCP apps | Yes, not on Wayland | T |
 | Forms from MCP servers | **No:** the host asks the window, which shows nothing, so the tool waits up to 10 minutes | - |
 | Made pictures | Yes | T |
 | Made videos | Saved only, no player | T |
@@ -75,7 +75,8 @@ No row was checked by a person using the installed app with a real model.
 | Folders over SSH and in WSL | **No** | - |
 | Sessions on a cloud computer (behind a flag) | **No** | - |
 | Plugins: installing, buttons, sections | Yes | T |
-| Plugins: their own pages and themes | **No** | - |
+| Plugins: their own pages | Yes, not on Wayland | T |
+| Plugins: themes | **No** | - |
 | Screen control: glow, cursor, bar, Esc | Yes | T |
 | Screen control: the setup of macOS's permissions, the live view | **No** | - |
 | Computer access and its questions | Yes | T |

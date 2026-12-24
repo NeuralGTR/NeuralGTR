@@ -3,6 +3,8 @@
 //! page has no site, no cookies and nothing of the user's. Going elsewhere, downloads, the camera and the microphone are
 //! refused because nothing here allows them; what a page may load is said by its Content-Security-Policy, which comes first.
 
+use std::sync::Arc;
+
 use everglass::Web;
 use everglass::prelude::*;
 
@@ -32,7 +34,25 @@ pub(crate) fn fits(page: &str) -> bool {
 
 /// The page, which has no way to talk to the window.
 pub(crate) fn page(html: String, key: String, label: String) -> El<Msg> {
-    web(Web::html(html)).key(key).label(label)
+    web(Web::html(html).allow(|ask| within(ask, "about:blank#"))).key(key).label(label)
+}
+
+/// A page of the host's making that carries the words of the stranger's page in it, which is in a sandboxed frame
+/// (`frameDocument` in `desktop/src/app-host/frames.ts`).
+pub(crate) fn talking(html: Arc<str>, key: String, label: String) -> El<Msg> {
+    web(Web::html(html).messages().allow(|ask| within(ask, "about:srcdoc#")))
+        .key(key)
+        .label(label)
+}
+
+/// A link to a part of the page that is there: the one address it may go to.
+fn within(ask: &WebAsk, page: &str) -> bool {
+    matches!(ask, WebAsk::Go(url) if url.starts_with(page))
+}
+
+/// Whether a message is of the page the window was given, not of a frame in it or of another address.
+pub(crate) fn own(from: &str) -> bool {
+    from == "about:blank"
 }
 
 #[cfg(test)]

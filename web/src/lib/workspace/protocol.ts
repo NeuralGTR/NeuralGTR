@@ -362,6 +362,8 @@ export interface PluginView {
   from: string;
   /** Installed from npm or a git repository, so it can be updated and removed. */
   source: PluginSource["kind"] | null;
+  /** Its pages for Settings (docs/product/code.md#panels), while it is on. */
+  panels: { id: string; title: string }[];
 }
 
 /** The link to the user's own browser: how it is in one sentence, and the code to type into the extension while it pairs. */

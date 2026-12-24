@@ -8,7 +8,7 @@ import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
 import { panelCall, panelOf, panelStart, type PanelRef } from "@/lib/desktop/plugin-panels";
 import { FIRST, HELLO_MS, createBridge, frameContext, frameHeight, frameTheme, transition, type AppEvent, type AppState, type FrameColours } from "@/lib/tools/mcp-app-bridge";
-import { appDocument, sitesOf, type AppPage, type McpAppRef } from "@/lib/tools/mcp-apps";
+import { APP_SANDBOX, appDocument, sitesOf, type AppPage, type McpAppRef } from "@/lib/tools/mcp-apps";
 
 type Dict = Record<string, unknown>;
 type Call = (channel: string, arg: unknown) => Promise<unknown>;
@@ -30,16 +30,46 @@ const MAX_STARTS = 10;
 const MAX_ASKS = 3;
 
 /**
- * Runs in the page before anything of its own. The page speaks to its parent, as in a frame; here it has none, so it is its
- * own parent, and what it says to it in the protocol goes to the window. It guards nothing: the page may do the same itself.
+ * The page answers for itself after its frame loaded again: a link within it, or an address it was refused, also counts as loading.
+ * Without an answer another page is there. It guards nothing, since the page could answer for that one too.
  */
-const SPEAKS = `<script>(() => {
-  const post = window.postMessage.bind(window);
-  window.postMessage = (m, ...to) => (m && m.jsonrpc === "2.0" ? window.ipc.postMessage(JSON.stringify(m)) : post(m, ...to));
-  addEventListener("everglass", (e) => dispatchEvent(new MessageEvent("message", { data: JSON.parse(e.detail), source: window })));
-})()</script>`;
+const HERE = `<script>addEventListener("message", (e) => e.data === "here?" && parent.postMessage("here", "*"))</script>`;
 
-export const frameDocument = (page: AppPage): string => appDocument({ ...page, html: SPEAKS + page.html });
+/**
+ * The web view's own page: the stranger's page in the same sandboxed frame as in the web app, and nothing else. It only carries
+ * words between that frame and the window, and says when the frame shows another page than it was given. `frame-src 'none'` keeps the
+ * frame from going anywhere (it doesn't concern a page given as text), also on Windows, where the window isn't asked about frames.
+ */
+export function frameDocument(page: AppPage, background: string): string {
+  const given = JSON.stringify(appDocument({ ...page, html: HERE + page.html })).replaceAll("<", "\\u003c");
+  return `<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta charset="utf-8">\
+<meta name="referrer" content="no-referrer"><style>html,body{margin:0;height:100%;overflow:hidden;background:${background}}iframe{display:block;width:100%;height:100%;border:0}</style></head><body><script>
+const frame = document.createElement("iframe");
+frame.setAttribute("sandbox", ${JSON.stringify(APP_SANDBOX)});
+frame.setAttribute("allow", "");
+frame.referrerPolicy = "no-referrer";
+let loads = 0, lost;
+frame.onload = () => {
+  if (++loads < 2) return;
+  clearTimeout(lost);
+  lost = setTimeout(() => window.ipc.postMessage('{"gone":true}'), 1000);
+  frame.contentWindow.postMessage("here?", "*");
+};
+addEventListener("message", (e) => {
+  if (e.source !== frame.contentWindow) return;
+  if (e.data === "here") clearTimeout(lost);
+  if (e.data?.jsonrpc === "2.0") window.ipc.postMessage(JSON.stringify(e.data));
+});
+addEventListener("everglass", (e) => {
+  const said = JSON.parse(e.detail);
+  const theme = said.method === "ui/notifications/host-context-changed" && said.params?.styles?.variables?.["--color-background-primary"];
+  if (theme) document.documentElement.style.background = document.body.style.background = theme;
+  frame.contentWindow.postMessage(said, "*");
+});
+frame.srcdoc = ${given};
+document.body.append(frame);
+</script></body></html>`;
+}
 
 const dict = (v: unknown): Dict => (v && typeof v === "object" && !Array.isArray(v) ? (v as Dict) : {});
 const COLOURS = ["background", "surface", "hover", "text", "muted", "danger", "border"] as const;
@@ -49,6 +79,9 @@ function themeOf(v: unknown): Dict {
   const colour = (name: string) => (typeof t[name] === "string" && /^#[0-9a-f]{6,8}$/i.test(t[name]) ? t[name] : "#808080");
   return frameTheme(t.dark === true, Object.fromEntries(COLOURS.map((c) => [c, colour(c)])) as unknown as FrameColours);
 }
+
+/** The page's own background, a colour `themeOf` checked. */
+const themeColour = (theme: Dict) => String(dict(dict(theme.styles).variables)["--color-background-primary"]);
 
 /** What panels keep, in one file of the app's own. */
 function panelFile(file: () => string) {
@@ -114,7 +147,7 @@ export function openFrames(o: { call: Call; notice: (channel: string, data: unkn
     return {
       load: (retry) => o.call("code:mcp-app", { ...from, start: retry }) as ReturnType<Maker["load"]>,
       args: dict(of.args),
-      ref: () => ({ server: String(of.server ?? ""), ...(of.result === undefined ? {} : { result: dict(of.result) }) }),
+      ref: () => ({ server: String(of.server ?? ""), ...(of.result == null ? {} : { result: dict(of.result) }) }),
       call: (tool, args) =>
         session === null
           ? o.call("chat:mcp-app-call", { name, tool, args })
@@ -211,7 +244,7 @@ export function openFrames(o: { call: Call; notice: (channel: string, data: unkn
     };
     frames.set(id, frame);
     frame.begin();
-    return { id, html: frameDocument(page), reach: sitesOf(page.domains) };
+    return { id, html: frameDocument(page, themeColour(frame.theme)), reach: sitesOf(page.domains) };
   }
 
   /** What the page said. A page that comes back to the screen begins anew, so its greeting starts it over. */
@@ -224,13 +257,16 @@ export function openFrames(o: { call: Call; notice: (channel: string, data: unkn
     } catch {
       return;
     }
+    const end = () => {
+      o.notice("app:frame", { id: Number(a.id), ended: "stopped" });
+      close(Number(a.id));
+    };
+    // The frame shows another page than the one it was given.
+    if (dict(message).gone === true) return end();
     if (dict(message).method === "ui/initialize") {
       const now = Date.now();
       frame.starts = [...frame.starts.filter((t) => now - t < 10_000), now];
-      if (frame.starts.length > MAX_STARTS) {
-        o.notice("app:frame", { id: Number(a.id), ended: "stopped" });
-        return close(Number(a.id));
-      }
+      if (frame.starts.length > MAX_STARTS) return end();
       if (frame.begun) frame.begin();
       frame.begun = true;
     }

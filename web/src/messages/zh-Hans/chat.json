@@ -873,6 +873,8 @@
     "failed": "无法显示该应用。{error}",
     "stopped": "该应用执行了不允许的操作，已被停止。",
     "silent": "该应用没有启动。",
+    "noPages": "这台电脑无法在此窗口中显示该应用。",
+    "tooLarge": "该应用太大，无法在此窗口中显示。",
     "retry": "连接并重试",
     "loading": "正在启动应用…",
     "panelFrom": "{title}，来自插件 {plugin}",

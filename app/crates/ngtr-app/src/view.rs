@@ -18,6 +18,7 @@ impl Desk {
         // Beside the session where there is room for both, over it where there isn't.
         let docked = env.size.width >= 1024.0;
         self.phone.set(phone);
+        self.painted.set(Some(*t));
         self.wide.set(Some(docked));
         if self.chats.shown() {
             return self.whole(t, self.chats_page(env), [self.screen_dialog(env)]);
@@ -83,6 +84,7 @@ impl Desk {
             .fill(t.background)
             .child(page)
             .children(over.into_iter().flatten())
+            .maybe(self.large_frame(t))
             .maybe(self.sure_dialog(t))
             .maybe(self.asked.front().map(|_| self.dialog(t)))
             .maybe(self.said.as_ref().map(|s| ui::toast(t, s.clone())))

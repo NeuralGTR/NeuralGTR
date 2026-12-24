@@ -29,6 +29,7 @@ mod diagrams;
 mod dictation;
 mod first;
 mod foot;
+mod frames;
 mod handoff;
 mod joins;
 mod knowledge_settings;

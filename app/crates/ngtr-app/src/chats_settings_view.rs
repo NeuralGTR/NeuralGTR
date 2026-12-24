@@ -217,6 +217,7 @@ pub(crate) struct Page<'a> {
     pub w: &'a Words,
     pub c: &'a Chats,
     pub s: &'a ChatState,
+    pub how: &'a crate::markdown::Reading,
     pub narrow: bool,
     /// The window's.
     pub size: (f64, f64),

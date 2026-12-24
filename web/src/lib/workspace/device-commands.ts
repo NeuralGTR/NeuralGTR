@@ -51,6 +51,7 @@ export const deviceCommands: Record<string, Command> = {
       adds: pluginAdds(p),
       from: pluginSource(p).text,
       source: p.source?.kind ?? null,
+      panels: (p.approved ? (p.slots ?? []) : []).flatMap((s) => (s.slot === "panel" && s.place === "settings" ? [{ id: s.id, title: s.title }] : [])),
     }));
   },
   /** How the browser link is, after starting (`pair` true) or ending a pairing. Null while it can't be told. */

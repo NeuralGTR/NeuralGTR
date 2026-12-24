@@ -29,6 +29,8 @@ pub struct Reading {
     pub sorted: HashMap<String, (usize, bool)>,
     /// The charts and questions in them.
     pub visuals: Visuals,
+    /// The pages of servers and plugins in it.
+    pub frames: crate::frames::Frames,
     /// How much larger the user has the system's text, which formulas grow with.
     pub scale: Cell<f32>,
     /// The lines selected in a diff.

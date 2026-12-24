@@ -17,6 +17,7 @@ use crate::attach::{chip, pictures};
 use crate::comment::{Piece, bar, let_go, line_height};
 use crate::describe::{command_rule, describe, summary};
 use crate::desk::{Desk, Msg};
+use crate::frames::Who;
 use crate::markdown::{COLUMN, Paper, Reading, SIZE};
 use crate::panes::named;
 use crate::secret::{self, Secret};
@@ -60,6 +61,7 @@ struct Look<'a> {
     /// The message whose rewind menu shows, for the pointer is over it.
     over: Option<&'a str>,
     secret: &'a Secret,
+    session: &'a str,
 }
 
 impl Desk {
@@ -84,6 +86,7 @@ impl Desk {
         let side = if env.size.width < 640.0 { 16.0 } else { 24.0 };
         let column = self.column(env);
         let count = talk.rows.len();
+        let session_id = session.map_or_else(|| "".into(), |s| s.id.clone());
         feed(count, 80.0, move |i| {
             let line = &talk.rows[i];
             let look = Look {
@@ -99,6 +102,7 @@ impl Desk {
                 root: &root,
                 scale,
                 column,
+                session: &session_id,
                 over: if always { Some(line.id()) } else { over.as_deref() },
                 secret: &secret,
             };
@@ -115,6 +119,7 @@ impl Desk {
         .role(Role::Log)
         .grow()
         .stick_to_end()
+        .on_rows(|rows| Msg::Frame(crate::frames::Framing::Seen(rows)))
     }
 }
 
@@ -352,6 +357,11 @@ impl Look<'_> {
                     .maybe((!read.blocks.is_empty()).then(|| self.paper(&a.id, SIZE).blocks(&read.blocks)))
                     .maybe(drafts)
             }
+            Said::Tool(tool) if let Some(who) = Who::of_tool(self.session, tool) => col()
+                .align(Align::Stretch)
+                .gap(8.0)
+                .child(self.card(tool, &read.diffs, tool.status.clone(), false))
+                .child(crate::frames::frame(t, w, self.how, &who)),
             Said::Tool(tool) if tool.name == "ask_user" && tool.status == ToolStatus::Done => self.ask(tool),
             Said::Tool(tool) if tool.extra.contains_key("artifact") => match crate::peek::Shown::of(tool) {
                 Some(shown) => crate::peek::artifact(t, w, shown),

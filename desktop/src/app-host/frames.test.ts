@@ -49,14 +49,32 @@ async function start(of: Dict = APP, more: Dict = {}): Promise<number> {
 }
 
 describe("a page of a server", () => {
-  it("is under its policy before anything of its own runs, and names what it reaches", async () => {
+  /** The page inside the frame, as the browser would read it. */
+  const inside = (html: string) => JSON.parse(/frame\.srcdoc = ("[^\n]*");/.exec(html)![1]) as string;
+
+  it("is in a sandboxed frame under its policy, and names what it reaches", async () => {
     const { html, reach } = await open();
-    expect(html.indexOf("Content-Security-Policy")).toBeLessThan(html.indexOf("<script>"));
-    expect(html).toContain("connect-src https://api.example.com;");
+    expect(html).toContain('frame.setAttribute("sandbox", "allow-scripts allow-forms")');
     expect(html).toContain("frame-src 'none'");
-    expect(html.indexOf("window.ipc")).toBeLessThan(html.indexOf("<h1>Hi</h1>"));
+    expect(html).toContain("background:#111111");
+    expect(inside(html)).toContain("connect-src https://api.example.com;");
+    expect(inside(html).indexOf("Content-Security-Policy")).toBeLessThan(inside(html).indexOf("<h1>Hi</h1>"));
     expect(reach).toEqual(["api.example.com"]);
-    expect(frameDocument({ html: "", domains: { connect: [], resource: [] } })).toContain("connect-src 'none'");
+  });
+
+  it("can't write itself out of the frame", () => {
+    const html = "</script><script>window.ipc.postMessage('x')</script>\u2028<!--";
+    const page = frameDocument({ html, domains: { connect: [], resource: [] } }, "#111111");
+    expect(page.split("<script>")).toHaveLength(2);
+    expect(page.split("</script>")).toHaveLength(2);
+    expect(inside(page)).toContain(html);
+    expect(inside(page)).toContain("connect-src 'none'");
+  });
+
+  it("is ended when the frame went somewhere else", async () => {
+    const id = await start();
+    frames.calls["app:frame-said"]({ id, text: '{"gone":true}' });
+    expect(told.at(-1)).toEqual({ id, ended: "stopped" });
   });
 
   it("is greeted with the theme and the language, then given its call", async () => {
@@ -68,6 +86,16 @@ describe("a page of a server", () => {
     expect(told).toContainEqual({ id, ready: true });
     say(id, { method: "ui/notifications/size-changed", params: { height: 5000 } });
     expect(told).toContainEqual({ id, height: 640 });
+  });
+
+  it("is given no result where there is none, which the window says as null", async () => {
+    await start({ ...APP, result: null });
+    const none = posts().at(-1);
+    told = [];
+    const bare = { kind: APP.kind, name: APP.name, server: APP.server, args: APP.args };
+    await start(bare);
+    expect(none?.params).toEqual(posts().at(-1)?.params);
+    expect(none?.params).not.toEqual({});
   });
 
   it("calls tools the way the app's own window does, in a chat and in a session", async () => {
@@ -165,6 +193,7 @@ describe("a plugin's panel", () => {
   it("has no network, and keeps one value that comes back", async () => {
     const { html } = await open(PANEL);
     expect(html).toContain("connect-src 'none'");
+    expect(html).not.toContain("connect-src https");
     expect(calls[0]).toEqual(["code:plugin-page", { project: "p1", id: "user:list", panel: "main" }]);
     const id = await start(PANEL);
     say(id, { id: 2, method: "tools/call", params: { name: "save_state", arguments: { state: [1, 2] } } });

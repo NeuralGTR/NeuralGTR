@@ -301,6 +301,7 @@ impl Look<'_> {
             w: self.w,
             c: self.c,
             s: self.s,
+            how: self.how,
             narrow: self.narrow,
             size,
         }
@@ -1322,7 +1323,9 @@ impl Look<'_> {
                 .collect();
             let inside = match (&r.tools, &of[..]) {
                 (Some(_), runs) => line.tools(r, runs),
-                (None, [m]) if m.code_run.is_some() => col().align(Align::Stretch).maybe(m.code_run.as_ref().map(|c| line.call(&m.id, c))),
+                (None, [m]) if m.code_run.is_some() => col()
+                    .align(Align::Stretch)
+                    .maybe(m.code_run.as_ref().map(|c| line.shown_call(&m.id, c))),
                 (None, [m]) if m.role == ngtr_chat::Role::User => line.mine(m),
                 (None, [m]) => line.reply(m, r, &turn, last.as_ref() == Some(&m.id)),
                 _ => row(),
@@ -2422,6 +2425,12 @@ where
             )
         });
         col().align(Align::Stretch).gap(4.0).child(head).maybe(inside)
+    }
+
+    /// One call in a row of its own, with the app its server showed.
+    fn shown_call(&self, id: &str, c: &ToolRun) -> El<Msg> {
+        let app = crate::frames::Who::of_call(id, c).map(|who| crate::frames::frame(self.t, self.w, self.how, &who));
+        col().align(Align::Stretch).gap(4.0).child(self.call(id, c)).maybe(app)
     }
 
     /// One call: a line that opens to what it was given and gave.

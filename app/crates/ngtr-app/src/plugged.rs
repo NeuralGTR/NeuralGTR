@@ -1,6 +1,6 @@
 //! What turned-on plugins add to Code (`PluginSections` in `inspector.tsx`, docs/product/code.md#plugins): their text in the
 //! overview, the project's own with whether they are on, and the buttons over the message field. Turning one on is asked
-//! about by the host. A plugin's own pages need a web view, which this window doesn't have.
+//! about by the host. Their own pages are in frames (`frames.rs`).
 
 use everglass::prelude::*;
 use ngtr_text::markdown::{Block, parse};
@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg, Out, Tag};
+use crate::frames::Who;
 use crate::markdown::Paper;
 use crate::overview::{About, body, section, small};
 use crate::style::hover;
@@ -38,6 +39,12 @@ enum Slot {
         #[serde(skip)]
         blocks: Vec<Block>,
     },
+    Panel {
+        id: String,
+        title: String,
+        /// `inspector`, or `settings`.
+        place: String,
+    },
     #[serde(other)]
     Other,
 }
@@ -54,6 +61,21 @@ pub enum Plug {
     /// Asks about each of the project's that isn't on yet.
     Review,
     Off(String),
+}
+
+impl Plugged {
+    /// The pages for the overview, with the plugin and the panel each is of.
+    pub fn panels(&self) -> impl Iterator<Item = (Who, &str, &str)> {
+        let place = self.project.as_deref().unwrap_or_default();
+        self.all.iter().flat_map(move |p| {
+            p.slots.iter().filter_map(move |slot| match slot {
+                Slot::Panel { id, title, place: at } if at == "inspector" => {
+                    Some((Who::of_panel(place, &p.id, id, title, &p.name), &*p.id, &**id))
+                }
+                _ => None,
+            })
+        })
+    }
 }
 
 impl Desk {
@@ -122,6 +144,16 @@ impl Desk {
                 };
                 all.push(section(t, title.clone(), [paper.blocks(blocks)]));
             }
+        }
+        for (who, ..) in self.plugged.panels() {
+            let shown = crate::frames::frame(t, &self.words, &self.reading, &who);
+            all.push(
+                col()
+                    .fixed()
+                    .align(Align::Stretch)
+                    .child(row().px(16.0).py(16.0).child(shown.grow().min_w(0.0)))
+                    .child(ui::divider(t)),
+            );
         }
         let own: Vec<&Plugin> = self.plugged.all.iter().filter(|p| p.scope == "project").collect();
         if own.is_empty() {

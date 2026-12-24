@@ -222,7 +222,7 @@ const TOKEN = "made-up-token";
 let hooks: CodeHook[] = [{ event: "after_tool", tools: ["edit_file"], command: "npx eslint", timeout: 30 }];
 
 const plugins: PluginInfo[] = [
-  { id: "notes", scope: "user", name: "Notes", version: "1.2.0", description: "Keeps notes of a session.", dir: "/made-up/notes", approved: true, source: { kind: "npm", name: "@team/notes", version: "1.2.0", integrity: "sha512-made-up" }, adds: { hooks: ["turnEnd"], themes: [], buttons: [], commands: ["note", "notes"], panels: ["Notes"] } },
+  { id: "notes", scope: "user", name: "Notes", version: "1.2.0", description: "Keeps notes of a session.", dir: "/made-up/notes", approved: true, source: { kind: "npm", name: "@team/notes", version: "1.2.0", integrity: "sha512-made-up" }, adds: { hooks: ["turnEnd"], themes: [], buttons: [], commands: ["note", "notes"], panels: ["Notes"] }, slots: [{ slot: "panel", id: "notes", title: "Notes", file: "notes.html", place: "settings" }, { slot: "panel", id: "side", title: "Beside", file: "side.html", place: "inspector" }] },
   { id: "dusk", scope: "user", name: "Dusk", dir: "/made-up/dusk", approved: false, source: { kind: "git", url: "https://github.com/team/dusk.git", commit: "0123456789abcdef0123456789abcdef01234567", ref: "main" }, adds: { hooks: [], themes: ["Dusk"], buttons: [], commands: [], panels: [] } },
   { id: "broken", scope: "user", name: "broken", dir: "/made-up/broken", approved: false, error: "plugin.json isn't valid JSON." },
 ];
@@ -1003,6 +1003,7 @@ describe("chats without a page", () => {
     const before = (await answer({ type: "code.plugins" })) as PluginView[];
     expect(before.map((p) => [p.on, p.source, p.error])).toEqual([[true, "npm", null], [false, "git", null], [false, null, "plugin.json isn't valid JSON."]]);
     expect(before[0]).toMatchObject({ adds: "Adds: 1 hook (turnEnd), commands /note, /notes, panel Notes", from: "From npm: @team/notes 1.2.0" });
+    expect(before.map((p) => p.panels)).toEqual([[{ id: "notes", title: "Notes" }], [], []]);
     expect(before[1].from).toBe("From Git: github.com/team/dusk at 0123456 (main)");
     expect((await w.command({ type: "code.plugins", ask: true }) as PluginView[])[1].on).toBe(true);
 

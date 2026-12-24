@@ -873,6 +873,8 @@
     "failed": "Die App konnte nicht angezeigt werden. {error}",
     "stopped": "Die App wurde angehalten, weil sie etwas Unerlaubtes getan hat.",
     "silent": "Die App wurde nicht gestartet.",
+    "noPages": "Dieser Computer kann die App in diesem Fenster nicht anzeigen.",
+    "tooLarge": "Die App ist zu groß, um in diesem Fenster angezeigt zu werden.",
     "retry": "Verbinden und erneut versuchen",
     "loading": "App wird gestartet…",
     "panelFrom": "{title}, vom Plugin {plugin}",
