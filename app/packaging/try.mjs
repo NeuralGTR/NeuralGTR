@@ -42,13 +42,13 @@ function run(command, args, minutes = 4) {
 async function starts(command = program, before = []) {
   const begun = Date.now();
   const { code, said } = await run(command, [...before, "--check", "--data", data]);
-  if (code !== 0) {
-    const log = path.join(data, "logs", "main.log");
-    throw new Error(`It ended with ${code}:\n${said}\n${existsSync(log) ? readFileSync(log, "utf8") : "(no log)"}`);
-  }
+  const file = path.join(data, "logs", "main.log");
+  const log = existsSync(file) ? readFileSync(file, "utf8") : "(no log)";
+  if (code !== 0) throw new Error(`It ended with ${code}:\n${said}\n${log}`);
   const wanted = process.env.NGTR_TRY_PAGES === "no" ? "no" : "yes";
   if (!said.split(/\r?\n/).some((l) => l.startsWith(`pages: ${wanted}`))) throw new Error(`Expected "pages: ${wanted}":\n${said}`);
   console.log(`It opened and reached its host in ${((Date.now() - begun) / 1000).toFixed(1)} s. ${said}`);
+  for (const line of log.split("\n")) if (line.includes("Start: ")) console.log(line);
 }
 
 async function version() {

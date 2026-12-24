@@ -17,7 +17,7 @@ import { toLine } from "@/lib/workspace/wire";
 
 import { appLocale, chosenLanguage, followLanguage } from "../app-locale.js";
 import { EVENTS } from "../bridge-calls.js";
-import { logConsole } from "../log-file.js";
+import { appendLog, logConsole } from "../log-file.js";
 import { syncRemotePolicy } from "../managed-policy.js";
 import { useNetwork } from "../network-electron.js";
 import { startServices, stopServices } from "../services.js";
@@ -44,6 +44,9 @@ async function run(): Promise<void> {
   const options = readOptions(process.argv.slice(2));
   configure(options);
   logConsole(mainLogFile());
+  // Where a slow start spends its time, from the start of this process.
+  const reached = (part: string) => appendLog(mainLogFile(), "info", `Start: ${part} after ${(performance.now() / 1000).toFixed(1)} s`);
+  reached("code");
   // Electron logs these and goes on; Node alone would end every session over one.
   process.on("unhandledRejection", (e) => console.error("Nobody waited for this:", e));
 
@@ -112,23 +115,28 @@ async function run(): Promise<void> {
   await followLanguage(() => undefined);
   if (options.electronData) await offerToCarry(options.electronData, options.data);
   await useNetwork({ ...envFileSettings(), ...process.env });
+  reached("network");
   await Promise.race([syncRemotePolicy(), new Promise((r) => setTimeout(r, 5_000))]);
   setInterval(() => void syncRemotePolicy(), 60 * 60 * 1000).unref();
   // Which permissions there are now: macOS applies a new Screen Recording grant only after a restart.
   await refresh().catch((e: unknown) => console.warn(`The app didn't say what it may do: ${e instanceof Error ? e.message : String(e)}`));
+  reached("policy and permissions");
   server = await startWebServer((code) => {
     console.error(`The bundled web app stopped (exit code ${code}).`);
     end(1);
   });
+  reached("web app");
   await startServices(server, {
     showMain: () => tell("window.show", { session: null }),
     showSession: (session) => tell("window.show", { session: session ?? null }),
     onWork: (w) => link.notice("app:work", w),
   });
+  reached("services");
   await invoke("agent:config", settings.get());
   door = await openDoor(server.answer);
   chats = openChats({ door, settings, call, python, notice: link.notice });
   ready();
+  reached("all");
 }
 
 run().catch((e: unknown) => {

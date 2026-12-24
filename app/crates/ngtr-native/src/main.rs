@@ -226,9 +226,14 @@ fn window(
     if cli.check {
         let (client, to, result) = (client.clone(), to_window.clone(), checked.clone());
         runtime.spawn(async move {
-            let host = answers(&client).await;
+            let took = Took::from_now();
+            opened(&to).await;
+            took.say("window");
+            let host = answers(&client, &took).await;
             if host.is_ok() {
-                match shows_pages(&to).await {
+                let shown = shows_pages(&to).await;
+                took.say("page");
+                match shown {
                     Ok(()) => println!("pages: yes"),
                     Err(why) => println!("pages: no ({why})"),
                 }
@@ -307,8 +312,21 @@ async fn shows_pages(to: &ToWindow) -> Result<(), String> {
         .unwrap_or_else(|_| Err("the window closed".to_owned()))
 }
 
+/// Says how long after the start each part of it was there: a package that starts slowly shows where.
+struct Took(std::time::Instant);
+
+impl Took {
+    fn from_now() -> Self {
+        Self(std::time::Instant::now())
+    }
+
+    fn say(&self, part: &str) {
+        println!("{part}: after {:.1} s", self.0.elapsed().as_secs_f32());
+    }
+}
+
 /// Whether the host starts, and answers as the app needs it: with its server, the user's projects and the chats.
-async fn answers(client: &Client) -> Result<(), String> {
+async fn answers(client: &Client, took: &Took) -> Result<(), String> {
     let mut states = client.watch_state();
     let all = async {
         loop {
@@ -321,12 +339,16 @@ async fn answers(client: &Client) -> Result<(), String> {
             }
             states.changed().await.map_err(|_| "The connection ended.".to_owned())?;
         }
+        took.say("host");
         let info = client.call::<Value>("app:info", None).await.map_err(|e| e.to_string())?;
         if info["server"]["origin"].as_str().is_none() {
             return Err(format!("The host has no server: {info}"));
         }
+        took.say("server");
         client.call::<Value>("code:projects", None).await.map_err(|e| e.to_string())?;
+        took.say("projects");
         client.call::<Value>("chat:state", None).await.map_err(|e| e.to_string())?;
+        took.say("chats");
         Ok(())
     };
     match tokio::time::timeout(Duration::from_secs(120), all).await {
