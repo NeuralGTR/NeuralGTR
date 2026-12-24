@@ -463,7 +463,7 @@
     "nothingNew": "Es gab nichts Neues zu kopieren.",
     "already": "Schon hier und unverändert gelassen: {things}",
     "skipped": "Nicht kopiert",
-    "why": "{why, select, tooLarge {zu groß} full {hier ist kein Platz für mehr} other {nicht lesbar}}",
+    "why": "{why, select, tooLarge {zu groß} shared {mit anderen geteilt: ist nach der Anmeldung wieder da} full {hier ist kein Platz für mehr} other {nicht lesbar}}",
     "toDo": "Hier noch einzurichten",
     "toDoItem": "{what, select, account {Melde dich bei deinem Konto an} plan {Verbinde dein Abo} provider {{name}: Schlüssel neu eingeben} search {Suchmaschine: Schlüssel neu eingeben} server {{name}: MCP-Server prüfen und einschalten} other {{name}}}",
     "failed": "Nichts wurde kopiert",

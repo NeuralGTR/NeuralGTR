@@ -152,6 +152,23 @@ fn put_away_it_goes_on_and_says_how_it_ended() {
 }
 
 #[test]
+fn many_that_could_not_come_are_not_a_line_each() {
+    let mut missed = vec![json!({ "kind": "files", "why": "unreadable" }); 40];
+    missed.extend((0..130).map(|i| json!({ "kind": "chats", "name": format!("Chat {i}."), "why": "shared" })));
+    let result = json!({ "added": [], "already": [], "missed": missed, "again": [] });
+    let (mut s, _stage) = open("en", json!({ "status": "done", "result": result }));
+    let look = s.look();
+    for words in [
+        "40 files: couldn't be read",
+        "Chat 99.: shared with others",
+        "30 chats: shared with others",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    assert!(!look.contains("Chat 100."), "{look}");
+}
+
+#[test]
 fn every_way_it_can_fail_is_said_and_can_be_tried_again() {
     let (mut s, stage) = open("en", ready(false));
     let mut said = std::collections::BTreeSet::new();

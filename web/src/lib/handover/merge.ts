@@ -14,7 +14,7 @@ import { MAX_BASES } from "@/lib/knowledge/knowledge";
 import { SHORTCUTS_KEY } from "@/lib/shortcuts";
 import { openTables, packRecord } from "@/lib/workspace/page/storage";
 
-import { checks, FILE_STORES, fileChars, fileOf, ITEM_KINDS, MAX_FILE_CHARS, nameOf, unpackFile, type Item, type ItemKind, type Missed, type Setup } from "./items";
+import { checks, FILE_STORES, fileChars, fileOf, isShared, ITEM_KINDS, MAX_FILE_CHARS, nameOf, unpackFile, type Item, type ItemKind, type Missed, type Setup } from "./items";
 
 /** The look and Code's settings, for the page to take once it runs (preferences.ts). */
 export const PREFERENCES_KEY = "neuralgtr.handover.v1";
@@ -154,6 +154,10 @@ async function add(db: DatabaseSync, items: AsyncIterable<Item> | Iterable<Item>
     }
     if (!Object.hasOwn(LISTS, kind) || !checks[kind](value) || value.id !== id) {
       missed.push({ kind, name: nameOf(value), why: "unreadable" });
+      continue;
+    }
+    if (isShared(kind, value)) {
+      missed.push({ kind, name: nameOf(value), why: "shared" });
       continue;
     }
     const list = listOf(kind);

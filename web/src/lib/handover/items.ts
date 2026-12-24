@@ -22,7 +22,7 @@ export interface Item {
 export interface Missed {
   kind: ItemKind;
   name?: string;
-  why: "unreadable" | "tooLarge" | "full";
+  why: "unreadable" | "tooLarge" | "full" | "shared";
 }
 
 /** The stores of large values: their database, store, and the most characters one may have. */
@@ -57,6 +57,12 @@ export const checks = {
   knowledge: (v: unknown): v is KnowledgeBase =>
     named(v) && Array.isArray((v as Partial<KnowledgeBase>).sources) && (v as KnowledgeBase).sources.every((s) => named(s) && typeof (s as { chars?: unknown }).chars === "number"),
 };
+
+/**
+ * A chat shared with others stays: the user isn't signed in in the native app yet, where what they write in it would be
+ * kept as theirs alone and go to everyone at the next sign-in. The account brings it back.
+ */
+export const isShared = (kind: ItemKind, v: unknown): boolean => kind === "chats" && isObj(v) && !!v.shared;
 
 /** What the user calls it, for naming one that couldn't move. */
 export function nameOf(v: unknown): string | undefined {

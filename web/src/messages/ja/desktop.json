@@ -463,7 +463,7 @@
     "nothingNew": "新しくコピーするものはありませんでした。",
     "already": "すでにあり、そのまま残したもの: {things}",
     "skipped": "コピーされなかったもの",
-    "why": "{why, select, tooLarge {大きすぎます} full {ここにはこれ以上入りません} other {読み取れませんでした}}",
+    "why": "{why, select, tooLarge {大きすぎます} shared {ほかの人と共有中のため、サインインすると戻ります} full {ここにはこれ以上入りません} other {読み取れませんでした}}",
     "toDo": "ここで設定が必要なもの",
     "toDoItem": "{what, select, account {アカウントにサインインする} plan {プランを接続する} provider {{name}: キーをもう一度入力する} search {検索エンジン: キーをもう一度入力する} server {{name}: この MCP サーバーを確認してオンにする} other {{name}}}",
     "failed": "何もコピーされませんでした",

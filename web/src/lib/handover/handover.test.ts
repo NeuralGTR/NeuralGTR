@@ -198,6 +198,20 @@ describe("the handover", () => {
     expect(items.map((i) => i.id)).toEqual(["setup", "a"]);
   });
 
+  it("leaves chats shared with others to the account, and says so", async () => {
+    const shared = { ...chat("s", "Trip"), shared: { id: "x", role: "owner", members: 2, ownerName: "Sam", linkOn: false } };
+    const left: Missed[] = [{ kind: "chats", name: "Trip", why: "shared" }];
+    const missed: Missed[] = [];
+    const { items, plan } = await within("old", async () => {
+      set("neuralgtr.conversations.v1", [shared, chat("a")]);
+      return { items: await all(missed), plan: await planHandover() };
+    });
+    expect(missed).toEqual(left);
+    expect(plan.chats).toBe(1);
+    expect(items.map((i) => i.id)).toEqual(["setup", "a"]);
+    expect((await mergeHandover(native(), [{ kind: "chats", id: "s", value: shared }])).missed).toEqual(left);
+  });
+
   it("takes only what has the right shape, whoever sent it", async () => {
     const bad = [
       { kind: "chats", id: "a", value: { ...chat("other") } },

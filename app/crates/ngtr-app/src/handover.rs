@@ -60,6 +60,7 @@ pub(crate) enum Handover {
 pub(crate) struct Brought {
     added: Vec<Counted>,
     already: Vec<Counted>,
+    #[serde(alias = "missed")]
     skipped: Vec<Skipped>,
     again: Vec<Again>,
 }
@@ -71,7 +72,7 @@ struct Counted {
 }
 
 /// One by its name, or so many of a kind.
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 struct Skipped {
     kind: String,
     name: Option<String>,
@@ -190,6 +191,28 @@ fn going(t: &Theme, words: String, share: Option<f64>, part: Option<String>, mor
         .maybe(more.map(|m| tiny(t, m)))
 }
 
+/// Those with a name one by one, and the rest by how many of a kind there are.
+fn told_apart(all: &[Skipped]) -> Vec<Skipped> {
+    let (mut named, mut rest) = (Vec::new(), Vec::<Skipped>::new());
+    for s in all {
+        if s.name.as_ref().is_some_and(|n| !n.trim().is_empty()) && named.len() < NAMED {
+            named.push(s.clone());
+            continue;
+        }
+        let more = s.count.unwrap_or(1);
+        match rest.iter_mut().find(|r| r.kind == s.kind && r.why == s.why) {
+            Some(r) => r.count = r.count.map(|n| n + more),
+            None => rest.push(Skipped {
+                name: None,
+                count: Some(more),
+                ..s.clone()
+            }),
+        }
+    }
+    named.append(&mut rest);
+    named
+}
+
 impl Brought {
     fn draw(&self, t: &Theme, w: &Words) -> El<Msg> {
         let head = match (self.added.is_empty(), self.skipped.is_empty()) {
@@ -202,11 +225,8 @@ impl Brought {
         let already = all(&self.already).join(" · ");
         let already = (!already.is_empty()).then(|| tiny(t, w.say("desktop.handover.already", &[("things", Arg::from(&already))])));
 
-        let skipped = self.skipped.iter().take(NAMED).map(|s| {
-            let name = match &s.name {
-                Some(name) if !name.trim().is_empty() => name.clone(),
-                _ => counted(w, &s.kind, s.count.unwrap_or(1)),
-            };
+        let skipped = told_apart(&self.skipped).into_iter().map(|s| {
+            let name = s.name.unwrap_or_else(|| counted(w, &s.kind, s.count.unwrap_or(1)));
             let why = w.say("desktop.handover.why", &[("why", s.why.as_str().into())]);
             point(t, Pic::Close, t.muted, format!("{name}: {why}"))
         });

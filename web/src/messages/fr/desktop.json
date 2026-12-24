@@ -463,7 +463,7 @@
     "nothingNew": "Il n’y avait rien de nouveau à copier.",
     "already": "Déjà ici et laissés tels quels : {things}",
     "skipped": "Non copié",
-    "why": "{why, select, tooLarge {trop volumineux} full {plus de place ici} other {illisible}}",
+    "why": "{why, select, tooLarge {trop volumineux} shared {partagé avec d’autres : de retour dès que vous vous connectez} full {plus de place ici} other {illisible}}",
     "toDo": "Reste à configurer ici",
     "toDoItem": "{what, select, account {Connectez-vous à votre compte} plan {Connectez votre abonnement} provider {{name} : saisissez de nouveau sa clé} search {Moteur de recherche : saisissez de nouveau sa clé} server {{name} : vérifiez ce serveur MCP et activez-le} other {{name}}}",
     "failed": "Rien n’a été copié",

@@ -463,7 +463,7 @@
     "nothingNew": "There was nothing new to copy.",
     "already": "Already here and left as they were: {things}",
     "skipped": "Not copied",
-    "why": "{why, select, tooLarge {too large} full {no room for more here} other {couldn''t be read}}",
+    "why": "{why, select, tooLarge {too large} shared {shared with others: it is back once you sign in} full {no room for more here} other {couldn''t be read}}",
     "toDo": "Still to set up here",
     "toDoItem": "{what, select, account {Sign in to your account} plan {Connect your plan} provider {{name}: enter its key again} search {Search engine: enter its key again} server {{name}: check this MCP server and turn it on} other {{name}}}",
     "failed": "Nothing was copied",

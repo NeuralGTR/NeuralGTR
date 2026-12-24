@@ -463,7 +463,7 @@
     "nothingNew": "No había nada nuevo que copiar.",
     "already": "Ya estaban aquí y se dejaron como estaban: {things}",
     "skipped": "No se copió",
-    "why": "{why, select, tooLarge {demasiado grande} full {aquí no cabe más} other {no se pudo leer}}",
+    "why": "{why, select, tooLarge {demasiado grande} shared {compartido con otros: vuelve cuando inicies sesión} full {aquí no cabe más} other {no se pudo leer}}",
     "toDo": "Falta configurar aquí",
     "toDoItem": "{what, select, account {Inicia sesión en tu cuenta} plan {Conecta tu plan} provider {{name}: vuelve a introducir su clave} search {Buscador: vuelve a introducir su clave} server {{name}: revisa este servidor MCP y actívalo} other {{name}}}",
     "failed": "No se copió nada",
