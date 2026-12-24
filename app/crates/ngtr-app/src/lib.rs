@@ -72,6 +72,7 @@ pub mod sample;
 mod schedules;
 mod screen_setup;
 mod secret;
+mod server_form;
 mod share;
 mod share_view;
 mod shares_settings;

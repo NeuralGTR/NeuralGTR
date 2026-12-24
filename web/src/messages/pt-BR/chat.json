@@ -201,7 +201,8 @@
     "decline": "Recusar",
     "send": "Enviar",
     "none": "Nenhum",
-    "pickOne": "Escolha um"
+    "pickOne": "Escolha um",
+    "optional": "{field} (opcional)"
   },
   "modelSwitch": {
     "local": "{name} não conhece este chat e o lê inteiro primeiro (cerca de {tokens, number, compact} tokens). A próxima resposta demora mais para começar.",

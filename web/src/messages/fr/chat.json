@@ -201,7 +201,8 @@
     "decline": "Refuser",
     "send": "Envoyer",
     "none": "Aucun",
-    "pickOne": "Choisissez"
+    "pickOne": "Choisissez",
+    "optional": "{field} (facultatif)"
   },
   "modelSwitch": {
     "local": "{name} ne connaît pas cette conversation et la lit d’abord en entier (environ {tokens, number, compact} tokens). Sa prochaine réponse mettra plus de temps à commencer.",

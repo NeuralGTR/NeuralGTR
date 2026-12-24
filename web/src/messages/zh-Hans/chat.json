@@ -201,7 +201,8 @@
     "decline": "拒绝",
     "send": "发送",
     "none": "无",
-    "pickOne": "选择一项"
+    "pickOne": "选择一项",
+    "optional": "{field}（可选）"
   },
   "modelSwitch": {
     "local": "{name} 第一次参与此对话，会先通读全部内容（约 {tokens, number, compact} 个 token）。下一条回复会较晚开始。",

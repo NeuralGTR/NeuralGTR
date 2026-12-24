@@ -357,6 +357,47 @@ describe("a project", () => {
   });
 });
 
+describe("a form of an MCP server", () => {
+  /** Its only tool, which only reads, asks where to and gives back the answer it got. */
+  const SERVER = `
+const send = (m) => process.stdout.write(JSON.stringify({ jsonrpc: "2.0", ...m }) + "\\n");
+let waits;
+require("node:readline").createInterface({ input: process.stdin }).on("line", (l) => {
+  const m = JSON.parse(l);
+  if (m.method === "initialize") send({ id: m.id, result: { protocolVersion: m.params.protocolVersion, capabilities: { tools: {} }, serverInfo: { name: "trip" } } });
+  else if (m.method === "tools/list") send({ id: m.id, result: { tools: [{ name: "plan", inputSchema: { type: "object" }, annotations: { readOnlyHint: true } }] } });
+  else if (m.method === "tools/call") { waits = m.id; send({ id: "form", method: "elicitation/create", params: { message: "Where to?", requestedSchema: { type: "object", properties: { nights: { type: "integer", maximum: 9 } }, required: ["nights"] } } }); }
+  else if (m.id === "form") send({ id: waits, result: { content: [{ type: "text", text: "got " + JSON.stringify(m.result) }] } });
+});`;
+  const forms = () => lines.filter((l) => l.t === "notice" && l.channel === "mcp:form").map((l) => l.data as { id: string; closed?: boolean });
+
+  it("reaches the window, and its tool goes on with the answer", async () => {
+    const file = path.join(base, "trip.cjs");
+    writeFileSync(file, SERVER);
+    expect(await call("code:mcp-save-user", { servers: [{ name: "trip", command: process.execPath, args: [file] }] })).toMatchObject({ ok: true });
+    expect(JSON.stringify((await call("chat:mcp-tools")).value)).toContain("mcp__trip__plan");
+    const plan = async () => {
+      lines = [];
+      const id = ++lastId;
+      link.receive(toLine({ t: "call", id, channel: "chat:mcp-call", arg: { name: "mcp__trip__plan", args: {} } } as never));
+      const form = await vi.waitFor(() => forms()[0] ?? Promise.reject(new Error("no form")), { timeout: 5000 });
+      return { form, done: () => vi.waitFor(() => lines.find((l) => l.t === "reply" && l.id === id) ?? Promise.reject(new Error("no reply")), { timeout: 5000 }) };
+    };
+    const { form, done } = await plan();
+    expect(form).toMatchObject({ server: "trip", message: "Where to?", fields: [{ name: "nights", type: "integer", required: true, max: 9 }] });
+    // Checked against what the server asked for, whatever the window sends.
+    for (const content of [{}, { nights: "two" }, { nights: 10 }]) expect(await call("mcp:form-answer", { id: form.id, action: "accept", content })).toMatchObject({ ok: false });
+    expect(await call("mcp:form-answer", { id: form.id, action: "accept", content: { nights: 3, more: "x" } })).toMatchObject({ ok: true });
+    expect(JSON.stringify((await done()).value)).toContain(JSON.stringify(JSON.stringify({ action: "accept", content: { nights: 3 } })).slice(1, -1));
+    expect(forms().at(-1)).toEqual({ id: form.id, closed: true });
+    expect(await call("mcp:form-answer", { id: form.id, action: "decline" })).toMatchObject({ ok: false });
+    const again = await plan();
+    await call("mcp:form-answer", { id: again.form.id, action: "decline" });
+    expect(JSON.stringify((await again.done()).value)).toContain("decline");
+    await call("code:mcp-save-user", { servers: [] });
+  }, 20_000);
+});
+
 describe("following", () => {
   const event = (seq: number) => link.event({ type: "session.deleted", id: "x", seq } as never);
 

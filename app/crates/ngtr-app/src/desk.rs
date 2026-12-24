@@ -150,6 +150,8 @@ pub enum Tag {
     Link(u32),
     /// A permission rule of this project was added or taken out.
     Rule(String),
+    /// The answer to this form of an MCP server.
+    ServerForm(String),
     /// What `@` can name in this project.
     Mentionable(Half, String),
     /// This session was taken back to before a message; the answer has its words.
@@ -244,6 +246,7 @@ pub enum Msg {
     Skill(Skilled),
     Browse(crate::browser::Browse),
     Runs(crate::running::Runs),
+    ServerForm(crate::server_form::Answer),
     /// The pages of a PDF in sight, and one of them drawn.
     PdfRows(u64, std::ops::Range<usize>),
     PdfPage(u64, usize, Option<everglass::Image>),
@@ -415,6 +418,7 @@ pub struct Desk {
     pub(crate) skills: Skills,
     pub(crate) browser: crate::browser::Browser,
     pub(crate) runs: crate::running::Running,
+    pub(crate) forms: crate::server_form::Forms,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
     pub(crate) life: Life,
@@ -515,6 +519,7 @@ impl Desk {
             skills: Skills::default(),
             browser: Default::default(),
             runs: Default::default(),
+            forms: Default::default(),
             terminals: Terminals::default(),
             chats: Chats::default(),
             life: Life::new(),
@@ -896,6 +901,7 @@ impl Desk {
             Tag::SubagentStopped(_)
             | Tag::Branch(..)
             | Tag::Link(_)
+            | Tag::ServerForm(_)
             | Tag::Screen(_)
             | Tag::Dictation(_)
             | Tag::Aloud(_)
@@ -1225,6 +1231,7 @@ impl App for Desk {
                 // Someone may have signed in, or out.
                 self.look_up_link();
             }
+            Msg::Notice(channel, data) if channel == "mcp:form" => self.form_told(data, cx),
             Msg::Notice(channel, data) if channel == "app:frame" => self.frame_told(data, cx),
             Msg::Notice(channel, data) if channel == "app:python" => self.python_told(data, cx),
             Msg::Python(what) => self.python(what, cx),
@@ -1274,6 +1281,8 @@ impl App for Desk {
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply, cx),
             Msg::Browse(what) => self.browse(what, cx),
             Msg::Runs(what) => self.runs(what, cx),
+            Msg::ServerForm(what) => self.form_answer(what),
+            Msg::Reply(Tag::ServerForm(id), reply) => self.form_sent(&id, reply),
             Msg::PdfRows(asked, rows) => self.pdf_seen(asked, rows, cx),
             Msg::PdfPage(asked, at, image) => self.pdf_drawn(asked, at, image),
             Msg::Previewed(asked, drawn) => self.preview_drawn(asked, drawn),

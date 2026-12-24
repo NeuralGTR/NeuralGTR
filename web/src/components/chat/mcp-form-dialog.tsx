@@ -73,7 +73,7 @@ export function McpFormDialog() {
 
 function Field({ field: f, value, first, onChange }: { field: McpFormField; value: Values[string] | undefined; first: boolean; onChange: (v: string | boolean) => void }) {
   const t = useTranslations("chat.mcpFormDialog");
-  const label = `${f.title}${f.required ? "" : " (optional)"}`;
+  const label = f.required ? f.title : t("optional", { field: f.title });
   const hint = f.description && <span className="text-xs font-normal text-muted">{f.description}</span>;
   if (f.type === "boolean")
     return (

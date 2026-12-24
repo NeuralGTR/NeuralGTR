@@ -201,7 +201,8 @@
     "decline": "断る",
     "send": "送信",
     "none": "なし",
-    "pickOne": "1 つ選択"
+    "pickOne": "1 つ選択",
+    "optional": "{field}（任意）"
   },
   "modelSwitch": {
     "local": "{name} はこのチャットが初めてなので、最初に全体を読みます (約 {tokens, number, compact} トークン)。次の回答は始まるまでに時間がかかります。",

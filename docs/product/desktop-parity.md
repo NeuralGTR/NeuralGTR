@@ -41,7 +41,7 @@ No row was checked by a person using the installed app with a real model.
 | Charts, tables, choices, quizzes, flashcards, callouts, formulas | Yes | T, P |
 | Mermaid diagrams, HTML previews, running a canvas's page | Yes, not on Wayland | T; diagrams P |
 | Pages of MCP apps | Yes, not on Wayland | T |
-| Forms from MCP servers | **No:** the host asks the window, which shows nothing, so the tool waits up to 10 minutes | - |
+| Forms from MCP servers | Yes | T, H |
 | Made pictures | Yes | T |
 | Made videos | Saved only, no player | T |
 | Canvas | Yes | T |

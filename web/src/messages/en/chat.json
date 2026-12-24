@@ -201,7 +201,8 @@
     "decline": "Decline",
     "send": "Send",
     "none": "None",
-    "pickOne": "Pick one"
+    "pickOne": "Pick one",
+    "optional": "{field} (optional)"
   },
   "modelSwitch": {
     "local": "{name} is new to this chat, so it reads all of it first (about {tokens, number, compact} tokens). Its next reply takes longer to start.",

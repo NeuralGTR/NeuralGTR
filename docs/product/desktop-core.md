@@ -408,6 +408,12 @@ Markdown and pictures in it are drawn by the window. HTML runs in the system's w
 
 Different from the web app: a link in a page opens nothing (the web app opens a tab), and `http` addresses don't load.
 
+##### Forms of servers
+
+What an [MCP server asks for](code.md#input-forms-from-mcp-servers) while its tool runs is a dialog over whatever is on screen, in every window
+(`server_form.rs`); the first answer counts. Closing it is an answer too, as the tool waits. A date is typed as `2026-12-24`, without a
+calendar to pick from.
+
 ##### Pages of servers and plugins
 
 An MCP server's app ([code.md](code.md#mcp-apps)) shows under the call that brought it, in chats and in Code, and a plugin's panel
