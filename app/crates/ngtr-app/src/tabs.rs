@@ -130,7 +130,6 @@ impl Desk {
         let said = status.map(|s| w.say("code.sessionTabs.status", &[("status", s.into())]));
         let name = said.map_or_else(|| title.clone(), |said| format!("{title}, {said}"));
         let key = format!("tab-{id}");
-        let shown = on || env.touch || self.over.as_ref() == Some(&key);
         let close = round(
             t,
             Pic::Close,
@@ -141,7 +140,7 @@ impl Desk {
         .focusable(false)
         .size(24.0, 24.0)
         .radius(6.0)
-        .when(!shown, |b| b.opacity(0.0));
+        .when(!on, El::on_approach);
         let all = self.tabs.tabs.clone();
         let (theme, lines, over, mine) = (*t, self.tab_menu(id), key.clone(), id.clone());
         // Round at the top and open at the bottom: the lower corners are below what is seen.
@@ -178,6 +177,7 @@ impl Desk {
                 .checked(on)
                 .tooltip(s.title.clone())
                 .on_press(Msg::Walk(id.clone()))
+                .group()
                 .on_hover(move |on| Msg::Over(over.clone(), on))
                 .on_key(move |key, mods| {
                     if mods != Mods::default() {

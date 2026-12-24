@@ -3,6 +3,7 @@
  * `/command args` does, worked out by the web app's own code so both apps have the same commands.
  */
 
+import { mainAgents, resolveAgents, type AgentFile } from "@/lib/agent/agents";
 import { builtInSkill, parseCommand, skillMessage, slashCommands, type CommandAction, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 
 import { invoke } from "./electron.js";
@@ -11,6 +12,12 @@ const listFor = async (project: string): Promise<CustomList> => ((await invoke("
 
 /** `off`: the skills the user turned off, which are neither offered nor run. */
 export const commandsOf = async (a: Record<string, unknown>, off: ReadonlySet<string>): Promise<SlashCommand[]> => slashCommands(await listFor(String(a.project ?? "")), { off });
+
+/** The agents a session of a project can run as: the project's own and the user's (docs/product/code.md#custom-agents). */
+export async function agentsOf(a: Record<string, unknown>): Promise<{ name: string; description: string }[]> {
+  const files = (await invoke("code:agents", { project: String(a.project ?? "") })) as AgentFile[];
+  return mainAgents(resolveAgents(files).agents).map(({ name, description }) => ({ name, description }));
+}
 
 /** What the window does: `send` has the whole message, also for a skill or a command of the user's. */
 export type ReadyAction = Exclude<CommandAction, { kind: "skill" | "custom" }> | { kind: "send"; text: string; run?: object };

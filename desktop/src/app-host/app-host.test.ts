@@ -175,6 +175,18 @@ describe("calls", () => {
     await call("code:remove-project", { project });
   });
 
+  it("lists the agents a session can run as, not the subagents or a file without a description", async () => {
+    const { id: project, root } = (await call("code:new-scratch")).value as { id: string; root: string };
+    const own = path.join(root, ".neuralgtr", "agents");
+    mkdirSync(own, { recursive: true });
+    writeFileSync(path.join(own, "reviewer.md"), "---\ndescription: Reads and never edits\nmode: main\n---\nReview.");
+    writeFileSync(path.join(own, "finder.md"), "---\ndescription: Finds things\nmode: subagent\n---\nFind.");
+    writeFileSync(path.join(own, "nameless.md"), "Do things.");
+    const list = (await call("app:agents", { project })).value as { name: string }[];
+    expect(list).toEqual([{ name: "reviewer", description: "Reads and never edits" }]);
+    await call("code:remove-project", { project });
+  });
+
   it("lists every skill with its text, and neither offers nor runs one that is turned off", async () => {
     const project = ((await call("code:new-scratch")).value as { id: string }).id;
     const names = async (channel: string) => ((await call(channel, { project })).value as { name: string }[]).map((s) => s.name);
@@ -354,6 +366,20 @@ describe("a project", () => {
     expect(await call("code:add-project")).toMatchObject({ ok: true, value: { root } });
     expect(await call("code:projects")).toMatchObject({ value: [{ root }] });
     expect(asked).toContain("dialog.open");
+  });
+
+  it("takes folders gathered one by one by the ids it gave, never by a path", async () => {
+    const [one, two] = ["one", "two"].map((name) => path.join(base, name));
+    for (const dir of [one, two]) mkdirSync(dir, { recursive: true });
+    replies = { "dialog.open": { paths: [one] } };
+    const [first] = (await call("code:pick-folder")).value as { id: string; name: string; path: string }[];
+    expect(first).toMatchObject({ name: "one", path: one });
+    const [second] = (await call("code:stage-dropped", { paths: [two] })).value as { id: string }[];
+    expect(await call("code:stage-dropped", { paths: [os.homedir()] })).toMatchObject({ ok: false });
+    expect(await call("code:add-project", { folders: [two] })).toMatchObject({ ok: false });
+    const made = (await call("code:add-project", { folders: [second.id, first.id] })).value as { id: string };
+    expect(made).toMatchObject({ root: two, folders: [one] });
+    await call("code:remove-project", { project: made.id });
   });
 });
 

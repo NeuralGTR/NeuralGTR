@@ -58,8 +58,6 @@ struct Look<'a> {
     scale: f32,
     /// How wide the lines may be.
     column: f32,
-    /// The message whose rewind menu shows, for the pointer is over it.
-    over: Option<&'a str>,
     secret: &'a Secret,
     session: &'a str,
 }
@@ -81,8 +79,7 @@ impl Desk {
         let root = session
             .and_then(|s| self.project_of(s))
             .map_or_else(String::new, |p| display_path(&p.root));
-        let over = if env.touch { None } else { self.over.clone() };
-        let (always, scale) = (env.touch, env.text_scale);
+        let scale = env.text_scale;
         let side = if env.size.width < 640.0 { 16.0 } else { 24.0 };
         let column = self.column(env);
         let count = talk.rows.len();
@@ -103,7 +100,6 @@ impl Desk {
                 scale,
                 column,
                 session: &session_id,
-                over: if always { Some(line.id()) } else { over.as_deref() },
                 secret: &secret,
             };
             row()
@@ -544,23 +540,16 @@ impl Look<'_> {
             .from
             .as_ref()
             .map(|f| under(w.say("code.codeWorkspace.fromTheLeadSession", &[("title", (&f.title).into())])));
-        let id = u.id.clone();
         col()
             .align(Align::End)
             .gap(4.0)
-            .on_hover(move |on| Msg::Over(id.clone(), on))
+            .group()
             .maybe(files)
             .maybe(bubble)
             .maybe(more)
             .maybe(u.steer.then(|| under(w.t("code.codeWorkspace.sentWhileItWorked"))))
             .maybe(from)
-            .maybe((!self.running).then(|| self.rewind(&u.id, checkpoint)))
-    }
-
-    /// **Rewind** under a message.
-    fn rewind(&self, id: &str, checkpoint: bool) -> El<Msg> {
-        let shown = self.over == Some(id);
-        rewind_menu(self.t, self.w, id, checkpoint).opacity(if shown { 1.0 } else { 0.0 })
+            .maybe((!self.running).then(|| rewind_menu(self.t, self.w, &u.id, checkpoint).on_approach()))
     }
 
     /// One quiet line: a picture and a few words, that opens to `inside` when there is more.

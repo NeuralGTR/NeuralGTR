@@ -12,6 +12,7 @@ import { codeCommentBlock } from "./code-comment";
 import { diffLines, diffStats, hunks, newLineNumbers, splitUnifiedDiff, unifiedKinds } from "./diff";
 import { matchCommands, slashCommands, type CustomList } from "./commands";
 import { displayPath, filesByTurn, folderEntries } from "./files";
+import { limitState, type UsageLimits } from "./limits";
 import { contextParts, sessionStats } from "./stats";
 import { subagentNodes, workingCount } from "./subagent-view";
 import { completeMention, mentionAt, mentionOptions } from "./mentions";
@@ -430,6 +431,20 @@ it("records what a session did and what fills its model's window", async () => {
   const cases: AgentItem[][] = [[], work, [...work, ...more], [...work, summary, ...more], [long, long, long, long, long, summary, ...more], [summary, step("a", "x", 9000)], [{ ...summary, status: "running" } as AgentItem, typed("u", "hi")]];
   const rows = cases.map((items) => ({ items, stats: sessionStats(items), parts: contextParts(items) }));
   await expect(lines(rows)).toMatchFileSnapshot(fixture("stats.json"));
+});
+
+it("records what is said when a session comes near a cap", async () => {
+  const step = (id: string, input: number, output: number, cost?: number) => ({ ...said(id, ""), usage: { input, output }, ...(cost === undefined ? {} : { cost }) }) as AgentItem;
+  const sub = tool("t", "task", "done", { prompt: "look" }, { output: "found", sub: [typed("s", "look"), step("b", 500, 100, 0.125)] });
+  const items = [typed("u1", "one"), step("a", 6000, 0), typed("u2", "two"), { ...typed("h", "a hook"), auto: "hook" } as AgentItem, step("c", 700, 100, 4.1), sub];
+  const none = { turnTokens: 0, sessionTokens: 0, sessionCost: 0 };
+  const caps: UsageLimits[] = [none, { ...none, turnTokens: 1750 }, { ...none, turnTokens: 1751 }, { ...none, turnTokens: 1400 }, { ...none, sessionTokens: 9000 }, { ...none, sessionTokens: 9250 }, { ...none, sessionTokens: 9251 }, { ...none, sessionCost: 5 }, { ...none, sessionCost: 4.225 }, { turnTokens: 1500, sessionTokens: 9000, sessionCost: 5 }, { turnTokens: 2000, sessionTokens: 7400, sessionCost: 5 }];
+  const big = [typed("u", "go"), step("a", 1_250_000, 0, 12.5), step("b", 120_499, 1, 0.005)];
+  const bigCaps: UsageLimits[] = [{ ...none, turnTokens: 1_500_000 }, { ...none, sessionTokens: 1_650_000 }, { ...none, sessionCost: 14.5 }];
+  const small = [step("a", 120_500, 0, 1.005)];
+  const smallCaps: UsageLimits[] = [{ ...none, turnTokens: 150_000 }, { ...none, sessionCost: 1.25 }];
+  const rows = ([[items, caps], [big, bigCaps], [small, smallCaps]] as const).flatMap(([items, all]) => all.map((limits) => ({ items, limits, near: limitState(items, limits).near })));
+  await expect(lines(rows)).toMatchFileSnapshot(fixture("limits.json"));
 });
 
 it("records the files each turn changed", async () => {

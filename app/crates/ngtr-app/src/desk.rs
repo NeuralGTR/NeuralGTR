@@ -128,6 +128,8 @@ pub enum Tag {
     Read,
     /// The slash commands of this project.
     Commands(String),
+    /// The custom agents of this project.
+    Agents(String),
     /// What this command, typed in this session, does.
     Slash(Arc<str>, String),
     Compacted,
@@ -152,6 +154,8 @@ pub enum Tag {
     Rule(String),
     /// The answer to this form of an MCP server.
     ServerForm(String),
+    /// The folders picked or saved with this attempt.
+    Folders(u64),
     /// What `@` can name in this project.
     Mentionable(Half, String),
     /// This session was taken back to before a message; the answer has its words.
@@ -247,6 +251,8 @@ pub enum Msg {
     Browse(crate::browser::Browse),
     Runs(crate::running::Runs),
     ServerForm(crate::server_form::Answer),
+    /// The folders of a project, as they are gathered.
+    Gather(crate::folders::Gather),
     /// The pages of a PDF in sight, and one of them drawn.
     PdfRows(u64, std::ops::Range<usize>),
     PdfPage(u64, usize, Option<everglass::Image>),
@@ -269,6 +275,8 @@ pub enum Msg {
     Caret(usize),
     /// How hard the session's model thinks.
     Variant(&'static str),
+    /// The custom agent the session runs as; empty for the default one.
+    Agent(String),
     /// Sends what is typed when the turn that runs has ended.
     Later,
     Model(String),
@@ -355,6 +363,8 @@ pub struct Desk {
     platform: String,
     default_mode: Mode,
     computer: bool,
+    /// The agents a session of this project can run as.
+    pub(crate) agents: (String, Vec<AgentLine>),
     /// The project the user is in, also with none of its sessions open.
     pub(crate) project: Option<String>,
     /// The editors on this computer: id and name.
@@ -419,6 +429,9 @@ pub struct Desk {
     pub(crate) browser: crate::browser::Browser,
     pub(crate) runs: crate::running::Running,
     pub(crate) forms: crate::server_form::Forms,
+    /// The dialog that gathers folders, while it is open, and how often the host was asked for some.
+    pub(crate) folders: Option<crate::folders::Folders>,
+    pub(crate) gathers: u64,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
     pub(crate) life: Life,
@@ -433,6 +446,13 @@ pub struct Desk {
 }
 
 /// A model the host offers.
+/// A custom agent, as the host lists it.
+#[derive(Debug, Clone, serde::Deserialize)]
+pub(crate) struct AgentLine {
+    pub name: String,
+    pub description: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct Model {
     pub id: String,
@@ -475,6 +495,7 @@ impl Desk {
             platform: String::new(),
             default_mode: Mode::Ask,
             computer: true,
+            agents: Default::default(),
             project: None,
             editors: Vec::new(),
             tabs: Tabs::default(),
@@ -520,6 +541,8 @@ impl Desk {
             browser: Default::default(),
             runs: Default::default(),
             forms: Default::default(),
+            folders: None,
+            gathers: 0,
             terminals: Terminals::default(),
             chats: Chats::default(),
             life: Life::new(),
@@ -649,6 +672,7 @@ impl Desk {
         if let Some(s) = self.session() {
             self.project = Some(s.project_id.clone());
         }
+        self.ask_agents();
         self.leave_side();
         self.talk = Rc::default();
         self.unfolded = Rc::default();
@@ -850,14 +874,32 @@ impl Desk {
         cx.reveal("end");
     }
 
+    /// Code's settings as they are now, once the host's chats have said them.
+    pub(crate) fn code_now(&self) -> Option<&ngtr_chat::Code> {
+        self.chats.state.as_ref().map(|s| &*s.code)
+    }
+
+    /// Read again for each session that is opened, since the files may have changed.
+    fn ask_agents(&self) {
+        if let Some(project) = self.session().map(|s| s.project_id.clone()) {
+            let arg = json!({ "project": project });
+            self.out(Out::Call(Tag::Agents(project), "app:agents", Some(arg)));
+        }
+    }
+
     pub(crate) fn start_session(&mut self, project: String, worktree: Option<&Project>, cx: &mut Cx<Msg>) {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(0));
+        // What Settings → Code says now, not what it said when the window opened.
+        let (mode, computer) = self.code_now().map_or_else(
+            || (json!(self.default_mode), self.computer),
+            |code| (json!(code.mode), code.settings.on("computer")),
+        );
         // As `createSession` in web/src/lib/agent/sessions.ts; the title is the host's word for one without a name yet.
         let mut made = json!({
             "id": uuid::Uuid::new_v4().simple().to_string(), "projectId": project, "title": "New session",
-            "createdAt": now, "updatedAt": now, "items": [], "todos": [], "mode": self.default_mode, "computer": self.computer,
+            "createdAt": now, "updatedAt": now, "items": [], "todos": [], "mode": mode, "computer": computer,
         });
         if let Some(wt) = worktree {
             made["workProjectId"] = json!(wt.id);
@@ -889,7 +931,7 @@ impl Desk {
         cx.after(6.0, Msg::Quiet);
     }
 
-    fn replied(&mut self, tag: Tag, value: Value, cx: &mut Cx<Msg>) {
+    pub(crate) fn replied(&mut self, tag: Tag, value: Value, cx: &mut Cx<Msg>) {
         match tag {
             // Goes to the chats before it comes here.
             Tag::Chat(_) | Tag::Pane(..) | Tag::Frame(..) => {}
@@ -902,6 +944,7 @@ impl Desk {
             | Tag::Branch(..)
             | Tag::Link(_)
             | Tag::ServerForm(_)
+            | Tag::Folders(_)
             | Tag::Screen(_)
             | Tag::Dictation(_)
             | Tag::Aloud(_)
@@ -916,6 +959,7 @@ impl Desk {
             | Tag::Skill(..) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Commands(project) => self.have_commands(project, value),
+            Tag::Agents(project) => self.agents = (project, serde_json::from_value(value).unwrap_or_default()),
             Tag::Slash(id, typed) => self.command_answered(&id, typed, Ok(value), cx),
             Tag::Mentionable(half, project) => self.have_mentionable(half, &project, value),
             Tag::Fact(fact, project) => self.have_fact(fact, &project, value, cx),
@@ -1214,6 +1258,7 @@ impl App for Desk {
                     with_chats(self, |chats, out| chats.ask(out));
                     self.offer_python(crate::python::shows_pages());
                     self.forget_shells();
+                    self.ask_agents();
                 }
             }
             Msg::Reply(Tag::Read, read) => self.have_read(read, cx),
@@ -1283,6 +1328,8 @@ impl App for Desk {
             Msg::Runs(what) => self.runs(what, cx),
             Msg::ServerForm(what) => self.form_answer(what),
             Msg::Reply(Tag::ServerForm(id), reply) => self.form_sent(&id, reply),
+            Msg::Gather(what) => self.gather(what, cx),
+            Msg::Reply(Tag::Folders(attempt), reply) => self.gathered(attempt, reply, cx),
             Msg::PdfRows(asked, rows) => self.pdf_seen(asked, rows, cx),
             Msg::PdfPage(asked, at, image) => self.pdf_drawn(asked, at, image),
             Msg::Previewed(asked, drawn) => self.preview_drawn(asked, drawn),
@@ -1306,7 +1353,7 @@ impl App for Desk {
             Msg::Reply(Tag::Slash(id, typed), Err(error)) => self.command_answered(&id, typed, Err(error), cx),
             Msg::Reply(Tag::Fact(fact, project), Err(_)) => self.have_fact(fact, &project, Value::Null, cx),
             // Without the list the menu only has nothing to offer.
-            Msg::Reply(Tag::Commands(_), Err(_)) => {}
+            Msg::Reply(Tag::Commands(_) | Tag::Agents(_), Err(_)) => {}
             Msg::Reply(Tag::Mentionable(half, project), Err(_)) => self.have_mentionable(half, &project, Value::Null),
             // Without the list the menu only has no editors to offer.
             Msg::Reply(Tag::Editors, Err(_)) => {}
@@ -1441,6 +1488,15 @@ impl App for Desk {
                     );
                 }
             }
+            Msg::Agent(agent) => {
+                if let Some(id) = &self.open {
+                    let set = SessionSettings {
+                        agent: Some(agent),
+                        ..Default::default()
+                    };
+                    self.set(id, set);
+                }
+            }
             Msg::Stop => {
                 if let Some(id) = self.open.clone() {
                     self.out(Out::Command(HostCommand::Stop { id }));
@@ -1452,7 +1508,7 @@ impl App for Desk {
             Msg::Picked(p) => self.picked(p, cx),
             Msg::Lines(what) => self.with_lines(what, cx),
             Msg::Unpick(key) => self.unpick_in(&key, cx),
-            Msg::OpenFolder => self.out(Out::Call(Tag::Opened, "code:add-project", None)),
+            Msg::OpenFolder => self.gather(crate::folders::Gather::Open(None), cx),
             Msg::Scratch => self.out(Out::Call(Tag::Opened, "code:new-scratch", None)),
             Msg::Mode(mode) => {
                 if let Some(id) = &self.open {

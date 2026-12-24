@@ -686,6 +686,7 @@ impl Desk {
             Change::Prompt,
         )
         .multiline()
+        .spelled()
         .min_h(112.0);
         let firsts = [
             (First::Nothing, Pic::Sparkle, "nothing", "nothing"),

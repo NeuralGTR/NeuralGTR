@@ -401,6 +401,7 @@ impl Desk {
         let commit = p.repo.then(|| {
             let message = input(p.words.clone())
                 .key("commit-message")
+                .spelled()
                 .placeholder(say("commitMessage"))
                 .label(say("commitMessage"))
                 .on_input(|s| Msg::Pane(Pane::Words(s)))

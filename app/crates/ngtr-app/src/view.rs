@@ -77,6 +77,7 @@ impl Desk {
             ],
         )
         .children(self.chats_over(env))
+        .maybe(self.folders_dialog(env))
         .maybe(self.server_form(env))
     }
 

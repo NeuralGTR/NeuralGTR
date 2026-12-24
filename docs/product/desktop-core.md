@@ -313,6 +313,8 @@ each project's menu; **⌘K** searches titles, messages and changed files. Open 
 Electron app ([code.md](code.md#session-tabs)): drag one to move it, or use the arrow keys, Delete and the menu. The window starts with
 the first project's latest session. Which tabs are open, what a search finds and how a folder's path is shown follow the web app's
 code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). Deleting a session and removing a project are asked about first.
+**Open folders…** and a project's **Add folders…** open the web app's dialog (`folders.rs`): folders are picked or dropped a few at a
+time and put in order, and the host keeps their paths and gives the window ids for them.
 
 Different from the web app: **Ctrl+Tab** doesn't
 change tabs on macOS yet, and the middle mouse button doesn't close one. **Open on another computer** comes with its screen. **Donate** (`donate.rs`), **Settings** and the account are at the foot of the
@@ -473,6 +475,10 @@ answered; if the command can't run, the reason is above them.
 window ranks them itself (`ngtr_text::paths`, checked against what the web app's code answers in `app/fixtures/paths.json`), and
 the host reads what a sent message names.
 
+Misspelled words are marked in the message, a commit's message, an automation's task and what a skill is asked for, with the system's
+dictionary in the app's language; the menu of the other mouse button offers others. Paths, names with `@`, code, commands and addresses
+are never looked up. On Linux it needs hunspell or aspell; Windows has none yet.
+
 The model's name opens the menu the chats have (`code_models` in `chats_view.rs`), with where each runs and what it is good at, a search field,
 and **Add a local model** and **Add an API key** at its foot, which open Settings → Models over Code. Presets are for chats, so they aren't in it.
 Not there yet: typing the id of a model that isn't listed, and the local model the web app offers to download in the list.
@@ -483,8 +489,14 @@ same one in the chats).
 Above it (`bars.rs`) are the goal and where it stands, how many subagents are at work, opening to their tree (what each does, its steps
 and tokens, and **Stop** for one), and after a change of model what the new one has to read first. The overview shows the tree too.
 
-A started session says it runs on this computer (**Local**). Not there yet: custom agents, the choice of a cloud computer before
-the first message, and the line that says a usage limit is near.
+Near a [usage limit](code.md#usage-limits) a line above the field says which one and how much of it is used (`limits.rs`, in the web
+app's words: `app/fixtures/limits.json`). Limits, the mode for new sessions and computer access are those of Settings → Code at that
+moment, without a restart.
+
+Where the project or the user has [custom agents](code.md#custom-agents), the session's is chosen beside the mode. The host lists
+those a session can run as (`app:agents`), read again each time a session is opened, and one whose file is gone is marked as missing.
+
+A started session says it runs on this computer (**Local**). Not there yet: the choice of a cloud computer before the first message.
 
 ### Menus and the tray
 

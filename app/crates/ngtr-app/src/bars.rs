@@ -241,6 +241,22 @@ impl Desk {
         row().align(Align::Start).gap(10.0).child(mark).child(lines).maybe(stop)
     }
 
+    /// A cap on what the agent may use is close, before a turn is stopped by it.
+    pub(crate) fn limit_line(&self, t: &Theme) -> Option<El<Msg>> {
+        let caps = &self.code_now()?.settings.limits;
+        let near = crate::limits::near(&self.words, &self.session()?.items, caps)?;
+        let said = self.words.say("code.codeWorkspace.atTheCapThe", &[("near", (&near).into())]);
+        let line = row()
+            .key("limit-near")
+            .role(Role::Status)
+            .px(12.0)
+            .py(8.0)
+            .radius(12.0)
+            .border(1.0, t.accent.with_alpha(0.4))
+            .fill(style::soft(t).0);
+        Some(line.child(body(said).grow()))
+    }
+
     /// Another model than the one that wrote the last reply reads all of the session first; said until it answers.
     pub(crate) fn switch_note(&self, t: &Theme) -> Option<El<Msg>> {
         if self.running() {

@@ -21,7 +21,7 @@ import { openSessionFile, saveSession } from "./session-files.js";
 import type { codeSettingsIn } from "./settings.js";
 import { skillOf, skillsOf } from "./skills.js";
 import { visualOf } from "./visuals.js";
-import { commandAction, commandsOf } from "./slash.js";
+import { agentsOf, commandAction, commandsOf } from "./slash.js";
 
 /** Commands, the view and the settings have their own way in. */
 const NOT_CALLS = new Set(["agent:command", "agent:snapshot", "agent:config"]);
@@ -55,6 +55,7 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     /** The `/` menu of a project, and what a typed command does. */
     "app:commands": (a) => commandsOf(a, new Set(settings.get().skillsOff)),
     "app:command": (a) => commandAction(a, new Set(settings.get().skillsOff)),
+    "app:agents": agentsOf,
     /** A session as a file, whole or fit to share, and a new session from one. */
     "app:session-save": saveSession,
     "app:session-open": openSessionFile,

@@ -28,7 +28,6 @@ pub enum Do {
     Reveal,
     Editor(String),
     Find(String),
-    AddFolder,
     RemoveFolder(String),
     Network(bool),
     Sandbox(bool),
@@ -107,7 +106,6 @@ impl Desk {
                     if main { json!({}) } else { json!({ "folder": folder }) },
                 );
             }
-            Do::AddFolder => call(Tag::Changed, "code:add-folder", json!({})),
             Do::RemoveFolder(folder) => call(Tag::Changed, "code:remove-folder", json!({ "folder": folder })),
             Do::Network(on) => call(Tag::Changed, "code:set-network", json!({ "network": on })),
             Do::Sandbox(on) => call(Tag::Changed, "code:set-sandbox", json!({ "sandbox": on })),
@@ -387,7 +385,6 @@ impl Desk {
         let t = &env.theme;
         let w = &self.words;
         let key = format!("p-{}", p.id);
-        let shown = phone || env.touch || self.over.as_ref() == Some(&key);
         let name = ("name", (&p.name).into());
         let more = folders(p, "folders").count();
         let title = if more > 0 {
@@ -396,7 +393,7 @@ impl Desk {
             p.name.clone()
         };
         let small = if env.touch { 44.0 } else { 32.0 };
-        let faint = |b: El<Msg>| if shown { b } else { b.opacity(0.0) };
+        let faint = |b: El<Msg>| b.when(!phone, El::on_approach);
         let new = round(
             t,
             Pic::Plus,
@@ -423,7 +420,6 @@ impl Desk {
                 .popup_at_end()
                 .child(pic(Pic::Dots, 15.0))
         };
-        let over = key.clone();
         let gone = missing(p).next().is_some().then(|| {
             row()
                 .min_w(0.0)
@@ -445,7 +441,7 @@ impl Desk {
             .gap(4.0)
             .px(12.0)
             .py(4.0)
-            .on_hover(move |on| Msg::Over(over.clone(), on))
+            .group()
             .child(
                 text(title)
                     .font_size(12.0)
@@ -479,7 +475,8 @@ impl Desk {
             Entry::new(Pic::Folder, words, of(Do::Find(folder.to_owned())))
         }));
         if !is(p, "scratch") {
-            all.push(Entry::new(Pic::Plus, say("addFolders"), of(Do::AddFolder)));
+            let gather = Msg::Gather(crate::folders::Gather::Open(Some(p.id.clone())));
+            all.push(Entry::new(Pic::Plus, say("addFolders"), gather));
         }
         all.extend(folders(p, "folders").map(|folder| {
             let words = w.say("code.codeWorkspace.removeFolder", &[("folder", (&last(folder)).into())]);

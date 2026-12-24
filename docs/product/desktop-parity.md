@@ -64,17 +64,17 @@ No row was checked by a person using the installed app with a real model.
 | Projects, sessions, tabs, search, archive, export, import, read-only link | Yes | T, P |
 | Transcript, approvals, plans, questions, secrets, rewind and redo, goal, compaction | Yes | T, P |
 | Message field: `/`, `@`, files, modes, thinking, steering, queue | Yes | T |
-| Choosing the custom agent a session runs as | **No** | - |
-| The line that says a usage limit is near | **No** | - |
+| Choosing the custom agent a session runs as | Yes | T, H |
+| The line that says a usage limit is near | Yes | T |
 | Subagents: the tree, stopping one | Yes | T |
 | Worktrees: make, merge, remove | Yes | T |
 | Automations | Yes | T |
-| Inspector: Overview, Files, Changes, Terminal, Skills | Yes, at a fixed width | T, P |
+| Inspector: Overview, Files, Changes, Terminal, Skills | Yes | T, P |
 | Inspector: Browser | In part: the user's own servers, no websites, not for the agent | T, P |
 | The built-in browser and the agent's tools for it | **No:** not offered to the agent | - |
 | File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P |
 | Comments on lines, side questions | Yes | T, P |
-| Several folders in a project | Added one at a time; without the dialog that takes and orders several, or dropping them | T |
+| Several folders in a project: picked or dropped one at a time, put in order | Yes | T, H |
 | Folders over SSH and in WSL | **No** | - |
 | Sessions on a cloud computer (behind a flag) | **No** | - |
 | Plugins: installing, buttons, sections | Yes | T |
@@ -108,7 +108,7 @@ No row was checked by a person using the installed app with a real model.
 | Feature | Native | Checked |
 | --- | --- | --- |
 | Menus with the user's own keys | Yes; no page zoom, pasting without style, speech or Look Up | T |
-| Spelling: marks and suggestions while typing | **No** | - |
+| Spelling: marks and suggestions while typing | In every field for prose, in chats and Code; not on Windows | T |
 | Tray, running on without a window | Yes | T |
 | Several windows, and their places at the next start | Yes | T |
 | Links that open the app | Yes; not in the AppImage and the `.tar.xz` | T; opened by the system on CI's macOS and Linux (`.deb`) |

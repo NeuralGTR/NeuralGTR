@@ -669,6 +669,7 @@ impl Form<'_> {
         let ask = style::blank(t, &d.ask, say(name), say(hint))
             .key("skill-ask")
             .multiline()
+            .spelled()
             .radius(12.0)
             .px(12.0)
             .py(8.0)

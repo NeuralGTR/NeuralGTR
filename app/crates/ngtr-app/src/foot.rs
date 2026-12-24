@@ -71,6 +71,7 @@ impl Desk {
                 .maybe(self.subagents_bar(t))
                 .maybe(self.redo_line(t))
                 .maybe(self.tasks(t))
+                .maybe(self.limit_line(t))
                 .maybe(self.switch_note(t))
                 .child(self.with_menu(t, self.field(t, field / env.text_scale), phone))
                 .child(self.under(t)),
@@ -111,6 +112,7 @@ impl Desk {
         let words = input(self.draft())
             .key("message")
             .multiline()
+            .spelled()
             .placeholder(hint.clone())
             .label(hint)
             .whole_words(pictures(files).map(|n| format!("@{n}")))
@@ -194,10 +196,50 @@ impl Desk {
             .key("variant")
             .min_w(64.0)
             .tooltip(hint);
-        [Some(mode), self.runs_here(t, narrow), Some(variant)]
+        [Some(mode), self.runs_here(t, narrow), self.agents_menu(t), Some(variant)]
             .into_iter()
             .flatten()
             .collect()
+    }
+
+    /// The agent the session runs as, where the project or the user has any of their own.
+    fn agents_menu(&self, t: &Theme) -> Option<El<Msg>> {
+        let session = self.session()?;
+        let w = &self.words;
+        let own = session.agent.as_deref().unwrap_or_default();
+        let known = if self.agents.0 == session.project_id {
+            &self.agents.1[..]
+        } else {
+            &[]
+        };
+        let now = known.iter().find(|a| a.name == own);
+        if known.is_empty() && own.is_empty() {
+            return None;
+        }
+        // One whose file is gone is still what the session has.
+        let missing = (!own.is_empty() && now.is_none()).then(|| {
+            (
+                w.say("code.codeWorkspace.missing", &[("agent", own.into())]),
+                Msg::Agent(own.to_owned()),
+            )
+        });
+        let choices: Vec<_> = [(w.t("code.codeWorkspace.defaultAgent"), Msg::Agent(String::new()))]
+            .into_iter()
+            .chain(missing)
+            .chain(known.iter().map(|a| (a.name.clone(), Msg::Agent(a.name.clone()))))
+            .collect();
+        let on = choices
+            .iter()
+            .position(|c| matches!(&c.1, Msg::Agent(name) if name == own))
+            .unwrap_or_default();
+        let hint = now.map_or_else(|| w.t("code.codeWorkspace.theAgentThisSession"), |a| a.description.clone());
+        Some(
+            style::quiet_select(t, w.t("code.codeWorkspace.agent"), choices, on)
+                .key("agent")
+                .min_w(64.0)
+                .max_w(112.0)
+                .tooltip(hint),
+        )
     }
 
     /// Where a started session runs, and why that can't change (`WhereItRuns` in `cloud-session.tsx`). Before its first

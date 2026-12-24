@@ -1696,6 +1696,10 @@ fn the_changes_tab_shows_commits_and_undoes() {
     assert!(!s.look().contains(line));
     // Nothing is committed without a message.
     assert!(s.click("#commit").is_err() || pane_calls(&stage).is_empty());
+    assert_eq!(
+        looked_up(&mut s, "#commit-message", "Discount teh cart"),
+        ["Discount", "teh", "cart"]
+    );
     s.fill("#commit-message", "Discount first").unwrap();
     s.click("#commit").unwrap();
     s.settle();
@@ -1870,7 +1874,6 @@ fn a_projects_menu_asks_the_host() {
         ("Import a session…", "app:session-open", json!({ "project": "p1" })),
         ("Show in Finder", "code:reveal", json!({ "project": "p1" })),
         ("Open in VS Code", "code:open-editor", json!({ "project": "p1", "editor": "code" })),
-        ("Add folders…", "code:add-folder", json!({ "project": "p1" })),
         (
             "Network for commands",
             "code:set-network",
@@ -2227,6 +2230,16 @@ fn an_svg_file_is_a_picture_and_a_missing_one_in_a_page_is_named() {
     let (shown, room) = (s.find("image \"README.md\"").unwrap().rect, s.find("#preview").unwrap().rect);
     assert!(shown.x0 >= room.x0 && shown.x1 <= room.x1, "{shown:?} in {room:?}");
     assert!((shown.width() / shown.height() - 2.0).abs() < 0.05, "{shown:?}");
+    // Red, then blue, for half a second each, over and over.
+    let gif = "R0lGODlhKAAoAJEAAP8AAAAA/wAAAP///yH/C05FVFNDQVBFMi4wAwEAAAAh+QQAMgAAACwAAAAAKAAoAAACJ4SPqcvtD6OctNqLs968+w+G4kiW5omm6sq27gvH8kzX9o3n+s4jBQAh+QQAMgAAACwAAAAAKAAoAAACJ4yPqcvtD6OctNqLs968+w+G4kiW5omm6sq27gvH8kzX9o3n+s4jBQA7";
+    say(json!({ "state": "file", "kind": "image", "changed": 5, "data": { "$bytes": gif } }));
+    s.settle();
+    let first = s.png();
+    s.wait(0.6);
+    let second = s.png();
+    assert!(first != second, "it moves");
+    s.wait(0.5);
+    assert!(s.png() == first, "and starts over");
     say(json!({ "state": "file", "kind": "markdown", "changed": 4, "text": "![A map](gone.png)" }));
     s.settle();
     assert!(s.look().contains("Picture not shown: A map"), "{}", s.look());
@@ -2710,4 +2723,251 @@ fn a_server_that_wants_a_sign_in_is_signed_in_to_from_the_overview() {
         s.settle();
         assert_eq!(s.find("#sign-theirs").is_ok(), trusted);
     }
+}
+
+/// The words of what is typed in a field that a dictionary is asked about.
+fn looked_up(s: &mut Session, field: &str, typed: &str) -> Vec<String> {
+    let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let to = asked.clone();
+    s.dictionary(move |word, language| {
+        assert_eq!(language, "en");
+        to.borrow_mut().push(word.to_owned());
+        (word == "teh").then(|| vec!["the".to_owned()])
+    });
+    s.fill(field, typed).unwrap();
+    s.wait(2.0);
+    asked.take()
+}
+
+#[test]
+fn prose_is_looked_up_in_a_dictionary_and_code_never() {
+    let (mut s, _) = sample();
+    let words = looked_up(&mut s, "#message", "fix teh test in src/cart.ts of @notes.md");
+    assert_eq!(words, ["fix", "teh", "test", "in", "of"]);
+    let (mut s, _) = automations();
+    s.click("#new-automation").unwrap();
+    s.settle();
+    assert_eq!(looked_up(&mut s, "#automation-prompt", "run teh tests"), ["run", "teh", "tests"]);
+    let (mut s, _) = skills();
+    s.click("#new-skill").unwrap();
+    assert_eq!(looked_up(&mut s, "#skill-ask", "plan teh week"), ["plan", "teh", "week"]);
+    assert!(looked_up(&mut s, "#skill-body", "npm run teh").is_empty());
+    let (mut s, _) = sample();
+    s.click("#side-browser").unwrap();
+    s.settle();
+    assert!(looked_up(&mut s, "#browser-address", "teh server").is_empty());
+}
+
+#[test]
+fn a_session_runs_as_a_custom_agent_where_there_is_one() {
+    let (mut s, stage) = sample();
+    s.click("list-item \"Search in notes\"").unwrap();
+    s.settle();
+    let asked = |stage: &Stage| {
+        let sent = stage.take().into_iter();
+        sent.filter(|o| matches!(o, Out::Call(Tag::Agents(p), "app:agents", Some(arg)) if p == "p2" && arg["project"] == "p2"))
+            .count()
+    };
+    assert_eq!(asked(&stage), 1);
+    assert!(s.find("#agent").is_err(), "nothing to choose from");
+    let tell = |s: &mut Session, project: &str, list: Value| {
+        stage.say(Msg::Reply(Tag::Agents(project.to_owned()), Ok(list)));
+        s.settle();
+    };
+    let list = json!([{ "name": "reviewer", "description": "Reads and never edits" }, { "name": "writer", "description": "Writes docs" }]);
+    tell(&mut s, "p3", list.clone());
+    assert!(s.find("#agent").is_err(), "another project's");
+    tell(&mut s, "p2", list);
+    assert_eq!(s.find("#agent").unwrap().name, "Agent: Default agent");
+    s.click("#agent").unwrap();
+    s.click("list-box-option \"reviewer\"").unwrap();
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Set { set, .. }] if set.agent.as_deref() == Some("reviewer")));
+    for size in ["size 1200x800", "size 375x812", "size 375x812, text 1.5"] {
+        s.set(size).unwrap();
+        s.settle();
+        let found = s.audit_everywhere();
+        assert!(found.is_empty(), "{size}: {found:#?}");
+    }
+}
+
+#[test]
+fn an_agent_whose_file_is_gone_is_still_named() {
+    let mut view = sample::view();
+    view["sessions"]["s1"]["agent"] = json!("critic");
+    let (mut s, stage) = open(view);
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    assert_eq!(s.find("#agent").unwrap().name, "Agent: critic (missing)");
+    stage.take();
+    s.click("#agent").unwrap();
+    s.click("list-box-option \"Default agent\"").unwrap();
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Set { set, .. }] if set.agent.as_deref() == Some("")));
+}
+
+#[test]
+fn codes_settings_count_as_soon_as_they_change() {
+    let mut chats = ngtr_app::chats_sample::start();
+    chats["code"] = ngtr_app::chats_sample::code();
+    chats["code"]["mode"] = json!("plan");
+    chats["code"]["settings"]["computer"] = json!(true);
+    chats["code"]["settings"]["limits"] = json!({ "turnTokens": 0, "sessionTokens": 0, "sessionCost": 0 });
+    let mut view = sample::view();
+    let step = json!({ "kind": "assistant", "id": "big", "text": "Read it all.", "calls": [], "at": 9, "usage": { "input": 900_000, "output": 0 } });
+    view["sessions"]["s1"]["items"].as_array_mut().unwrap().push(step);
+    let (desk, stage) = sample::desk_with("en", view, Some(chats.clone()));
+    let mut s = everglass::test(desk);
+    s.click("#to-code").unwrap();
+    s.click("list-item \"Fix the cart total\"").unwrap();
+    s.settle();
+    assert!(s.find("#limit-near").is_err(), "no cap is set");
+    let mut code = chats["code"].clone();
+    code["settings"]["limits"]["sessionTokens"] = json!(1_000_000);
+    let event = json!({ "seq": 1, "type": "part", "name": "code", "value": code });
+    stage.say(Msg::Notice("chat:event".into(), event));
+    s.settle();
+    let said = "of 1M tokens). At the cap the turn stops; raise it in Settings → Code → Usage limits.";
+    assert!(s.look().contains(said), "{}", s.look());
+    stage.take();
+    // The mode for new sessions is the one of Settings → Code now, not the one from when the window opened.
+    s.click("button \"New session in notes\"").unwrap();
+    let made = commands(&stage).into_iter().find_map(|c| match c {
+        HostCommand::Create { session } => Some(session),
+        _ => None,
+    });
+    assert_eq!(made.expect("a new session").mode, Mode::Plan);
+}
+
+#[test]
+fn a_rows_buttons_are_seen_when_the_pointer_or_the_keyboard_comes_near() {
+    let items = json!([{ "kind": "user", "id": "u1", "text": "Make it blue", "at": 1 }]);
+    let (mut s, _) = with_items("s4", "New session", items);
+    s.click("list-item \"Search in notes\"").unwrap();
+    s.click("tab \"New session\"").unwrap();
+    s.step("hover #message").unwrap();
+    s.settle();
+    let close = "button \"Close “Search in notes”\"";
+    for b in ["button \"New session in notes\"", "#options-p2", close] {
+        assert!(s.find(b).unwrap().waits, "{b}");
+    }
+    assert!(s.find("#rewind-u1").unwrap().waits);
+    s.step("hover #rewind-u1").unwrap();
+    s.settle();
+    assert!(!s.find("#rewind-u1").unwrap().waits);
+    // The keyboard on one shows the other too.
+    s.click("#options-p2").unwrap();
+    s.key("escape").unwrap();
+    s.step("hover #message").unwrap();
+    s.key("shift+tab").unwrap();
+    s.settle();
+    let new = s.find("button \"New session in notes\"").unwrap();
+    assert!(new.focused && !new.waits, "{new:?}");
+    assert!(!s.find("#options-p2").unwrap().waits);
+}
+
+/// What the folders dialog asks of the host, with the attempt each answer is to.
+fn gathers(stage: &Stage) -> Vec<(u64, &'static str, Value)> {
+    let of = |o| match o {
+        Out::Call(Tag::Folders(attempt), channel, arg) => Some((attempt, channel, arg.unwrap_or_default())),
+        _ => None,
+    };
+    stage.take().into_iter().filter_map(of).collect()
+}
+
+#[test]
+fn folders_are_gathered_put_in_order_and_opened_as_one_project() {
+    let (mut s, stage) = sample();
+    s.click("button \"Open folders…\"").unwrap();
+    s.settle();
+    assert!(gathers(&stage).is_empty(), "nothing is asked before a press");
+    assert!(
+        s.click("#folders-save").is_err() || gathers(&stage).is_empty(),
+        "nothing to open yet"
+    );
+    let folder = |id: &str| json!({ "id": id, "name": id, "path": format!("/work/{id}") });
+    let tell = |s: &mut Session, attempt: u64, reply: Result<Value, String>| {
+        stage.say(Msg::Reply(Tag::Folders(attempt), reply));
+        s.settle();
+    };
+    s.click("#pick-folder").unwrap();
+    let (first, channel, _) = gathers(&stage).remove(0);
+    assert_eq!(channel, "code:pick-folder");
+    // It can't be closed while the system's file window is open.
+    s.key("escape").unwrap();
+    s.find("#folders").unwrap();
+    tell(&mut s, first, Ok(json!([folder("web")])));
+    // Dropped ones are looked at by the host as well, and one that is there already isn't added again.
+    s.step("drop #folders-drop = /work/api, /work/web").unwrap();
+    let (second, channel, sent) = gathers(&stage).remove(0);
+    assert_eq!(
+        (channel, sent),
+        ("code:stage-dropped", json!({ "paths": ["/work/api", "/work/web"] }))
+    );
+    let mut again = folder("web");
+    again["id"] = json!("web-2");
+    tell(&mut s, second, Ok(json!([folder("api"), again, folder("docs")])));
+    assert!(s.find("#folder-web-2").is_err());
+    let tops = |s: &mut Session| ["web", "api", "docs"].map(|id| s.find(&format!("#folder-{id}")).unwrap().rect.y0);
+    let [web, api, docs] = tops(&mut s);
+    assert!(web < api && api < docs && s.look().contains("Main folder"));
+    for size in ["size 1200x800", "size 375x812, dark", "size 375x700, text 1.5"] {
+        s.set(size).unwrap();
+        s.settle();
+        let found = s.audit_everywhere();
+        assert!(found.is_empty(), "{size}: {found:#?}");
+    }
+    s.set("size 1200x800, no dark, text 1").unwrap();
+    s.click("#first-docs").unwrap();
+    s.settle();
+    let [web, api, docs] = tops(&mut s);
+    assert!(docs < web && web < api, "the others keep their order");
+    s.click("#remove-api").unwrap();
+    s.click("#folders-save").unwrap();
+    let (third, channel, sent) = gathers(&stage).remove(0);
+    assert_eq!((channel, sent), ("code:add-project", json!({ "folders": ["docs", "web"] })));
+    tell(&mut s, third, Err("docs can't be part of a project.".into()));
+    assert!(s.look().contains("docs can't be part of a project."));
+    s.click("#folders-save").unwrap();
+    let (fourth, ..) = gathers(&stage).remove(0);
+    let made = json!({ "id": "p9", "name": "docs", "root": "/work/docs", "network": true, "addedAt": 1, "folders": ["/work/web"] });
+    // An answer to an earlier attempt isn't this one's.
+    tell(&mut s, third, Ok(made.clone()));
+    s.find("#folders").unwrap();
+    tell(&mut s, fourth, Ok(made));
+    assert!(s.find("#folders").is_err());
+    let started = commands(&stage)
+        .into_iter()
+        .any(|c| matches!(c, HostCommand::Create { session } if session.project_id == "p9"));
+    assert!(started, "a session in it is open");
+}
+
+#[test]
+fn folders_are_added_to_a_project() {
+    let (mut s, stage) = sample();
+    s.click("#options-p2").unwrap();
+    s.click("menu-item \"Add folders…\"").unwrap();
+    s.settle();
+    assert!(s.look().contains("Add folders to notes"), "{}", s.look());
+    s.click("#pick-folder").unwrap();
+    let (at, ..) = gathers(&stage).remove(0);
+    let two = json!([{ "id": "a", "name": "a", "path": "/work/a" }, { "id": "b", "name": "b", "path": "/work/b" }]);
+    stage.say(Msg::Reply(Tag::Folders(at), Ok(two)));
+    s.settle();
+    assert!(
+        s.find("#first-b").is_err() && !s.look().contains("Main folder"),
+        "the project has its main folder"
+    );
+    s.click("#folders-save").unwrap();
+    let (at, channel, sent) = gathers(&stage).remove(0);
+    assert_eq!(
+        (channel, sent),
+        ("code:add-folder", json!({ "project": "p2", "folders": ["a", "b"] }))
+    );
+    stage.say(Msg::Reply(Tag::Folders(at), Ok(json!({}))));
+    s.settle();
+    assert!(s.find("#folders").is_err());
+    assert!(
+        stage
+            .take()
+            .iter()
+            .any(|o| matches!(o, Out::Call(Tag::Projects, "code:projects", None)))
+    );
 }

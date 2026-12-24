@@ -44,12 +44,14 @@ pub struct Reading {
 pub struct Drawing {
     pub image: everglass::Image,
     pub wide: Option<f32>,
+    /// All of it, when it moves.
+    pub film: Option<everglass::Film>,
 }
 
 impl Drawing {
     /// As wide as there is room for, and never larger than it is.
     pub(crate) fn show(&self) -> El<Msg> {
-        let i = everglass::image(&self.image);
+        let i = self.film.as_ref().map_or_else(|| everglass::image(&self.image), everglass::film);
         match self.wide {
             Some(w) => i.max_w(w),
             None => i,

@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use everglass::Image;
 use everglass::prelude::*;
+use everglass::{Film, Image};
 use ngtr_pictures::{Document, Shut};
 use ngtr_text::markdown::{Block, parse};
 use serde_json::{Value, json};
@@ -81,11 +81,22 @@ pub enum Drawn {
 pub(crate) fn one(bytes: &[u8]) -> Option<Drawing> {
     if let Ok((w, h, pixels)) = ngtr_pictures::small(bytes, SIDE) {
         let (image, wide) = (Image::from_rgba(w, h, pixels)?, Some(w as f32));
-        return Some(Drawing { image, wide });
+        let film = moves(bytes).then(|| Film::decode(bytes).ok()).flatten();
+        return Some(Drawing { image, wide, film });
     }
     let d = ngtr_pictures::svg(std::str::from_utf8(bytes).ok()?, ROOM, "#000000").ok()?;
     let image = Image::from_rgba(d.width, d.height, d.pixels)?;
-    Some(Drawing { image, wide: d.wide })
+    Some(Drawing {
+        image,
+        wide: d.wide,
+        film: None,
+    })
+}
+
+/// Whether a picture may have more than one frame. The others aren't read a second time.
+fn moves(bytes: &[u8]) -> bool {
+    let start = &bytes[..bytes.len().min(4096)];
+    start.starts_with(b"GIF8") || start.windows(4).any(|w| w == b"ANIM" || w == b"acTL")
 }
 
 /// A PDF. A page is drawn when it comes near what is in sight and let go when it is far, so that a long one fits in memory.
