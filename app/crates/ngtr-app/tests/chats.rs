@@ -3437,3 +3437,13 @@ fn an_administrator_finds_the_console() {
     s.click("#account").unwrap();
     assert!(s.find("#admin-panel").is_err());
 }
+
+#[test]
+fn menus_open_over_the_message_box_and_leave_it_in_sight() {
+    let (mut s, _) = open(chats_sample::talk());
+    s.set("size 1280x900").unwrap();
+    s.settle();
+    let top = s.find("#composer").unwrap().rect.y0;
+    s.click("button \"Attach and tools\"").unwrap();
+    assert!(s.find("menu-item \"Knowledge\"").unwrap().rect.y1 < top);
+}

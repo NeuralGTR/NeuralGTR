@@ -197,12 +197,13 @@ impl Look<'_> {
                     .key("project-cancel")
                     .color(t.text),
             )
-            .child(
+            .child(style::off(
                 style::main_button(t, word(if old.is_some() { "save" } else { "create" }), save)
                     .key("project-save")
-                    .px(20.0)
-                    .disabled(form.name.trim().is_empty()),
-            );
+                    .px(20.0),
+                form.name.trim().is_empty(),
+                0.4,
+            ));
         let foot = col().fixed().align(Align::Stretch).child(ui::divider(t)).child(foot);
         let frame = Frame {
             key: "project-dialog",

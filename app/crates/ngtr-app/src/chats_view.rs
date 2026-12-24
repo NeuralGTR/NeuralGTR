@@ -177,6 +177,7 @@ impl Desk {
             code: &self.view,
             peek: self.peeked.is_some(),
             runs: &self.runs,
+            live: &self.live,
         })
     }
 
@@ -285,6 +286,8 @@ pub(crate) struct Look<'a> {
     pub(crate) peek: bool,
     /// The menu of the models running on this computer.
     pub(crate) runs: &'a crate::running::Running,
+    /// The app a reply uses in the background, live.
+    pub(crate) live: &'a crate::live::Live,
 }
 
 const GROUPS: [&str; 6] = [
@@ -795,7 +798,7 @@ impl Look<'_> {
                 page.child(head).child(self.foot(env)).child(panels)
             }
         } else if empty {
-            let (start, ideas) = (self.start(), self.ideas());
+            let (start, ideas) = (self.start(), self.ideas(env.size.width as f32));
             // On phones the greeting is in the middle and the message box at the bottom, in reach of a thumb.
             if env.class() == SizeClass::Compact {
                 page.child(start.justify(Justify::Center))
@@ -1248,7 +1251,7 @@ impl Look<'_> {
             .child(row().fixed().h(20.0))
     }
 
-    fn ideas(&self) -> El<Msg> {
+    fn ideas(&self, wide: f32) -> El<Msg> {
         let (t, w) = (self.t, self.w);
         const IDEAS: [(&str, Pic); 4] = [
             ("explain", Pic::Bulb),
@@ -1287,14 +1290,15 @@ impl Look<'_> {
             row()
                 .scroll_x()
                 .align(Align::Stretch)
-                .gap(8.0)
-                .children(IDEAS.map(|i| card(i).fixed().w(270.0)))
+                .gap(12.0)
+                .px(12.0)
+                .children(IDEAS.map(|i| card(i).fixed().w(((wide - 24.0) * 0.72).round())))
         } else {
             grid(2).align(Align::Stretch).gap(12.0).children(IDEAS.map(card))
         };
         col()
             .align(Align::Stretch)
-            .child(self.within(cards, if self.narrow { 12.0 } else { 24.0 }))
+            .child(self.within(cards, if self.narrow { 0.0 } else { 24.0 }))
     }
 
     /// How wide the column of the talk is, with its edges.
@@ -1317,6 +1321,7 @@ impl Look<'_> {
         let me = self.s.account.user.as_ref().map(|u| u.id.clone());
         let tip = self.c.tip().filter(|tip| tip.id == "memory").cloned();
         let last = messages.last().map(|m| m.id.clone());
+        let live = self.live.seen().filter(|_| busy);
         let feed = feed(rows.len() + 1, 90.0, move |i| {
             // The space under the chat is a row of its own, so it is known when its end can be seen.
             let Some(r) = rows.get(i) else {
@@ -1383,7 +1388,8 @@ impl Look<'_> {
                             .grow()
                             .max_w(COLUMN)
                             .px(if narrow { 16.0 } else { 24.0 })
-                            .child(inside),
+                            .child(inside)
+                            .maybe(live.as_ref().filter(|_| i + 1 == rows.len()).map(|l| l.view(&theme, &words, wide).margin(12.0, 0.0, 0.0, 0.0))),
                     ),
                 )
         })
@@ -1459,7 +1465,7 @@ impl Look<'_> {
             .fixed()
             .align(Align::Stretch)
             .child(column)
-            .child(row().h(if self.narrow { 8.0 } else { 12.0 }))
+            .child(row().h(if self.narrow || self.s.messages.is_empty() { 8.0 } else { 12.0 }))
     }
 
     /// The message waits until the user has said where they are, or that they won't.
@@ -1779,7 +1785,9 @@ impl Look<'_> {
                         None,
                         act(Act::Bases(true)),
                     ))
-            });
+            })
+            .popup_beside("composer")
+            .popup_room(6.0, 8.0);
 
         let filled = |p: Option<Pic>, name: &str, title: &str, press: Msg| {
             let mark = match p {
@@ -2019,7 +2027,9 @@ impl Look<'_> {
                     all.menu(&theme, &w, menu_name.clone(), true, |id| {
                         run(ChatCommand::Model { id, custom: false })
                     })
-                }),
+                })
+                // Over the whole message box, so what is typed stays in sight.
+                .when(!title, |b| b.popup_beside("composer").popup_room(6.0, 8.0).popup_at_end()),
         )
     }
 }
