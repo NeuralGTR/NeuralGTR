@@ -207,6 +207,8 @@ jobs:
           node app/packaging/linux.mjs flatpak
           flatpak install --user -y app/packaging/build/packages/*.flatpak
           xvfb-run -a dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native
+          # The marks under misspelled words come from a program the app starts: the runtime's own here.
+          echo "^speling" | flatpak run --command=hunspell com.neuralgtr.native -a -i utf-8 -d en_US | grep "spelling"
       - name: Snap
         run: |
           node app/packaging/linux.mjs snap
@@ -216,6 +218,9 @@ jobs:
           NGTR_TRY_PAGES=no xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
           sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64
           xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+          # And the computer's own here.
+          sudo apt-get install -y hunspell hunspell-en-us
+          echo "^speling" | snap run --shell neuralgtr-native -c "hunspell -a -i utf-8 -d en_US" | grep "spelling"
       - name: Sizes
         run: du -m app/packaging/build/packages/*.flatpak app/packaging/build/packages/*.snap
       - uses: actions/upload-artifact@v7
