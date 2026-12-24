@@ -20,6 +20,7 @@ use crate::address::Address;
 use crate::attach::{Attached, Handed};
 use crate::automations::{Auto, Automations, Sent};
 use crate::bars::Bars;
+use crate::canvas::Draw;
 use crate::chats::{self, Chats};
 use crate::chats_settings::{Section, Setting, Typed};
 use crate::code_share::{Link, Linking};
@@ -278,6 +279,8 @@ pub enum Msg {
     Sidebar(bool),
     /// The panel at the right.
     Panel(bool),
+    /// The preview beside the talk.
+    Peek(crate::peek::Peek),
     Shell(Act),
     Chat(chats::Act),
     /// Something the chats do, shown there.
@@ -357,6 +360,9 @@ pub struct Desk {
     /// Whether there is no room for a sidebar beside the session.
     pub(crate) phone: std::cell::Cell<bool>,
     pub(crate) panel: bool,
+    /// What is looked at beside the talk, and how often something was.
+    pub(crate) peeked: Option<crate::peek::Peeked>,
+    pub(crate) peeks: u64,
     pub(crate) tab: Panel,
     /// The window has room for the panel beside a session, as last drawn.
     pub(crate) wide: std::cell::Cell<Option<bool>>,
@@ -451,6 +457,8 @@ impl Desk {
             beside: true,
             phone: std::cell::Cell::new(false),
             panel: false,
+            peeked: None,
+            peeks: 0,
             tab: Panel::Overview,
             wide: std::cell::Cell::new(None),
             facts: Facts::default(),
@@ -1284,6 +1292,14 @@ impl App for Desk {
             },
             Msg::Windows(_) | Msg::TryPage(_) => {}
             Msg::Troubleshoot(what) => self.out(Out::Call(Tag::Done, "app:troubleshoot", Some(json!({ "do": what })))),
+            // The canvas comes in the preview's place, and one that was open under it is seen again.
+            Msg::Chat(chats::Act::Canvas(what @ (Draw::Put { .. } | Draw::Toggle(_)))) if self.peeked.is_some() => {
+                self.peeked = None;
+                let open = self.chats.state.as_ref().and_then(|s| s.canvas.as_ref()).is_some_and(|c| c.open);
+                if !(open && matches!(what, Draw::Toggle(_))) {
+                    self.update(Msg::Chat(chats::Act::Canvas(what)), cx);
+                }
+            }
             Msg::Chat(act) => {
                 let title = self.words.t("composer.attach.label");
                 with_chats(self, |chats, out| chats.act(act, title, out, cx));
@@ -1449,6 +1465,7 @@ impl App for Desk {
             Msg::Secret(typed) => self.secret_typed(typed),
             Msg::GiveSecret => self.give_secret(),
             Msg::Visual(what) => self.visual(what),
+            Msg::Peek(what) => self.peek(what, cx),
             Msg::Pane(what) => self.pane(what),
             Msg::Branch(act) => self.branch(act),
             Msg::Auto(what) => self.auto(what, cx),

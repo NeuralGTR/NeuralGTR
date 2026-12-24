@@ -391,7 +391,24 @@ Different from the web app: the words are part of the drawing, not HTML, so thos
 and a diagram that asks for HTML in its words shows its source. **On Linux** they need X11 and WebKitGTK ([packages](#web-pages-and-sound));
 on Wayland, which has no web view yet, a diagram shows its source.
 
-Not there yet: the Canvas and Preview buttons in Code, HTML inside an SVG illustration, and previews of files and pages. Code colors are our own reading of the common languages, and can differ in detail.
+##### Previews of pages
+
+**Preview** over HTML in a reply, **Run** in the canvas and a file the agent shared (`show_artifact`) open beside the chat or the
+session (`peek.rs`), as in the web app: over everything on a phone, and in the talk's place where there is no room beside it. Drawings,
+Markdown and pictures in it are drawn by the window. HTML runs in the system's web view (`pages.rs`), and is a stranger's whoever wrote it:
+
+- it is HTML the window is given, not an address, so it has no site, no storage and nothing of the user's
+- its first line is our Content-Security-Policy, which one of its own can't loosen: scripts, styles, pictures and requests over
+  `https` only, so nothing on this computer or its network that speaks plain `http`, no frames, no plugins, no forms
+- it may go nowhere, open no window, download nothing, and use neither the camera nor the microphone. A press on a link does nothing
+- it can't talk to the window
+
+**Reload** starts a new page, and closing the preview ends it. Where the system has no web view, and on Windows for a page of more than
+2 MB, the panel says so and offers to save the page.
+
+Different from the web app: a link in a page opens nothing (the web app opens a tab), and `http` addresses don't load.
+
+Not there yet: the Canvas button in Code, and HTML inside an SVG illustration. Code colors are our own reading of the common languages, and can differ in detail.
 
 ### The message field
 

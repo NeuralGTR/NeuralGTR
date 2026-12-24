@@ -220,9 +220,21 @@ impl Look<'_> {
         (!self.narrow && window - side - wide >= CHAT).then_some(wide)
     }
 
+    pub(crate) fn peek_beside(&self, env: &Env) -> Option<f32> {
+        crate::peek::beside(env.size.width as f32, if self.side { 280.0 } else { 0.0 })
+    }
+
+    /// The same of whichever panel is there.
+    pub(crate) fn panel_beside(&self, env: &Env) -> Option<f32> {
+        if self.peek {
+            return self.peek_beside(env);
+        }
+        self.canvas_beside(env).filter(|_| self.s.canvas.as_ref().is_some_and(|c| c.open))
+    }
+
     pub(crate) fn canvas(&self, env: &Env) -> Option<El<Msg>> {
         let (t, w, mine) = (self.t, self.w, &self.c.drawing);
-        let canvas = self.s.canvas.as_ref().filter(|c| c.open)?;
+        let canvas = self.s.canvas.as_ref().filter(|c| c.open && !self.peek)?;
         let (code, busy) = (canvas.language != "markdown", self.s.busy());
         let content = mine.text(self.s);
         let part = mine.part(content).filter(|_| !busy);
@@ -271,6 +283,20 @@ impl Look<'_> {
                 .on_press(go(Draw::Read(!on)))
                 .child(small(t, w.t(name)))
         });
+        let run = crate::visuals::previewed(Some(&canvas.language), content).map(|lang| {
+            row()
+                .key("canvas-run")
+                .fixed()
+                .center()
+                .min_h(24.0)
+                .px(10.0)
+                .radius(style::ROUND)
+                .hover_fill(hover(t))
+                .target()
+                .role(Role::Button)
+                .on_press(crate::peek::open(lang, content))
+                .child(small(t, w.t("chat.canvasPanel.run")))
+        });
         let copied = self.c.copied.as_deref() == Some("canvas");
         let (copy, copy_name) = if copied {
             (Pic::Check, "ui.copyButton.copied")
@@ -282,6 +308,7 @@ impl Look<'_> {
             .gap(2.0)
             .margin(0.0, 0.0, 0.0, 4.0)
             .maybe(reads)
+            .maybe(run)
             .child(
                 button(Pic::Undo, w.t("chat.canvasPanel.undoTheModelS"), Draw::Undo)
                     .key("canvas-undo")

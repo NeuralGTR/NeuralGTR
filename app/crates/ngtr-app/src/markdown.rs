@@ -53,7 +53,21 @@ impl Drawing {
             None => i,
         }
     }
+
+    /// This picture of it in a line of its own when it may not fit beside others: there it shrinks with the room.
+    pub(crate) fn in_line(&self, shown: El<Msg>) -> El<Msg> {
+        match self.wide {
+            Some(w) if w < BADGE => shown,
+            wide => row()
+                .w_full()
+                .justify(Justify::Center)
+                .child(col().align(Align::Stretch).grow().max_w(wide.unwrap_or(f32::MAX)).child(shown)),
+        }
+    }
 }
+
+/// Pictures narrower than this stand side by side, as badges do. The narrowest window has room for it.
+const BADGE: f32 = 280.0;
 
 /// What a reply is drawn with.
 #[derive(Clone, Copy)]
@@ -162,7 +176,7 @@ impl Paper<'_> {
     /// `MarkdownPicture` in `text-preview.tsx`: one that isn't there, or is on the web, is only named.
     fn pictures(&self, all: &[(&str, &str)]) -> El<Msg> {
         let one = |(src, alt): &(&str, &str)| match self.how.pictures.get(*src) {
-            Some(d) => d.show().label((*alt).to_owned()),
+            Some(d) => d.in_line(d.show().label((*alt).to_owned())).justify(Justify::Start),
             None => {
                 let has = if alt.is_empty() { "false" } else { "true" };
                 let words = self
@@ -341,8 +355,12 @@ impl Paper<'_> {
                 put,
             )
         });
-        self.frame(name, None, canvas.into_iter().chain([self.copy(code.to_owned(), true)]), words)
-            .fill(style::code(t))
+        let preview = crate::peek::is_html(language).then(|| {
+            let name = self.w.t("chat.markdown.preview");
+            self.tool(None, Some(name.clone()), name, crate::peek::open("html", code))
+        });
+        let tools = preview.into_iter().chain(canvas).chain([self.copy(code.to_owned(), true)]);
+        self.frame(name, None, tools, words).fill(style::code(t))
     }
 
     fn table(&self, head: &[Vec<Inline>], rows: &[Vec<Vec<Inline>>]) -> El<Msg> {

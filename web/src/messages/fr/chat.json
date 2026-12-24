@@ -325,7 +325,10 @@
     "reloadPreview": "Recharger l’aperçu",
     "reload": "Recharger",
     "closePreview": "Fermer l’aperçu",
-    "close": "Fermer"
+    "close": "Fermer",
+    "noPages": "Cet ordinateur ne peut pas afficher de pages ici. Enregistrez la page et ouvrez-la dans votre navigateur.",
+    "tooLarge": "Cette page est trop volumineuse pour être affichée ici. Enregistrez-la et ouvrez-la dans votre navigateur.",
+    "save": "Enregistrer la page"
   },
   "projectDialog": {
     "newProject": "Nouveau projet",

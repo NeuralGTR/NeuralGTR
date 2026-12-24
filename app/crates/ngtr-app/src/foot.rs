@@ -34,12 +34,13 @@ impl Desk {
     pub(crate) fn column(&self, env: &Env) -> f32 {
         let side = if env.size.width < 640.0 { 16.0 } else { 24.0 };
         let beside = if !self.phone.get() && self.beside { sidebar::WIDTH } else { 0.0 };
-        let docked = if self.panel && self.wide.get() == Some(true) {
+        let docked = if self.panel && self.wide.get() == Some(true) && self.side_fits(env) {
             self.side_wide(env)
         } else {
             0.0
         };
-        (env.size.width as f32 - beside - docked).min(768.0) - 2.0 * side
+        let peek = self.peek_beside(env).unwrap_or(0.0);
+        (env.size.width as f32 - beside - docked - peek).min(768.0) - 2.0 * side
     }
 
     /// How wide the panel beside a session is (`inspector.tsx`).

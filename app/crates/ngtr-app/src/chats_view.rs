@@ -173,6 +173,7 @@ impl Desk {
             narrow: env.size.width < 768.0,
             side: self.sidebar_shown(),
             code: &self.view,
+            peek: self.peeked.is_some(),
         })
     }
 
@@ -218,14 +219,17 @@ impl Desk {
         let Some(look) = self.look(env) else { return row() };
         let size = (env.size.width, env.size.height);
         let canvas = look.canvas(env);
+        let peek = self.peek_panel(env, look.side, look.peek_beside(env));
+        let alone = (canvas.is_some() || peek.is_some()) && look.panel_beside(env).is_none();
         let page = row()
             .w_full()
             .h_full()
             .align(Align::Stretch)
             .when(!look.narrow && look.side, |r| r.child(look.sidebar(env)))
-            .maybe((look.narrow || canvas.is_none() || look.canvas_beside(env).is_some()).then(|| look.main(env)));
+            .maybe((look.narrow || !alone).then(|| look.main(env)));
         // On phones it is over everything; where there is no room beside the chat it is in its place.
-        let (page, canvas) = if look.narrow { (page, canvas) } else { (page.maybe(canvas), None) };
+        let panel = peek.or(canvas);
+        let (page, panel) = if look.narrow { (page, panel) } else { (page.maybe(panel), None) };
         let drawer = (look.narrow && look.side).then(|| {
             row()
                 .key("drawer")
@@ -246,7 +250,7 @@ impl Desk {
             .w_full()
             .h_full()
             .child(page)
-            .maybe(canvas)
+            .maybe(panel)
             .maybe(drawer)
             .maybe(look.finding())
             .maybe(look.settings(env).draw())
@@ -272,6 +276,8 @@ pub(crate) struct Look<'a> {
     pub(crate) side: bool,
     /// Code's sessions, which a project's page lists.
     pub(crate) code: &'a HostView,
+    /// Something is looked at, in the canvas's place.
+    pub(crate) peek: bool,
 }
 
 const GROUPS: [&str; 6] = [
@@ -1260,9 +1266,7 @@ impl Look<'_> {
     /// How wide the column of the talk is, with its edges.
     fn room(&self, env: &Env) -> f32 {
         let side = if self.side && !self.narrow { 280.0 } else { 0.0 };
-        let open = self.s.canvas.as_ref().is_some_and(|c| c.open);
-        let canvas = self.canvas_beside(env).filter(|_| open).unwrap_or(0.0);
-        (env.size.width as f32 - side - canvas).min(COLUMN)
+        (env.size.width as f32 - side - self.panel_beside(env).unwrap_or(0.0)).min(COLUMN)
     }
 
     fn talk(&self, env: &Env) -> El<Msg> {

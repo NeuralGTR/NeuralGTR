@@ -325,7 +325,10 @@
     "reloadPreview": "Recargar la vista previa",
     "reload": "Recargar",
     "closePreview": "Cerrar la vista previa",
-    "close": "Cerrar"
+    "close": "Cerrar",
+    "noPages": "Este ordenador no puede mostrar páginas aquí. Guárdala y ábrela en tu navegador.",
+    "tooLarge": "Esta página es demasiado grande para mostrarla aquí. Guárdala y ábrela en tu navegador.",
+    "save": "Guardar página"
   },
   "projectDialog": {
     "newProject": "Nuevo proyecto",

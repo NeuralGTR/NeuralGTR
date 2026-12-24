@@ -353,6 +353,10 @@ impl Look<'_> {
                     .maybe(drafts)
             }
             Said::Tool(tool) if tool.name == "ask_user" && tool.status == ToolStatus::Done => self.ask(tool),
+            Said::Tool(tool) if tool.extra.contains_key("artifact") => match crate::peek::Shown::of(tool) {
+                Some(shown) => crate::peek::artifact(t, w, shown),
+                None => self.card(tool, &read.diffs, tool.status.clone(), false),
+            },
             Said::Tool(tool) if self.asked == Some(&tool.id) && secret::asks(tool) => secret::card(t, w, tool, self.secret),
             Said::Tool(tool) => {
                 // A call inside a script waits: it is what is asked about, on a card of its own.

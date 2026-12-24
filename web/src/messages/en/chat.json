@@ -325,7 +325,10 @@
     "reloadPreview": "Reload preview",
     "reload": "Reload",
     "closePreview": "Close preview",
-    "close": "Close"
+    "close": "Close",
+    "noPages": "This computer can't show pages here. Save it and open it in your browser.",
+    "tooLarge": "This page is too large to be shown here. Save it and open it in your browser.",
+    "save": "Save page"
   },
   "projectDialog": {
     "newProject": "New project",

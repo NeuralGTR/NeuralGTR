@@ -22,12 +22,15 @@ impl Desk {
         if self.chats.shown() {
             return self.whole(t, self.chats_page(env), [None, None, None]);
         }
+        let (wide, narrow) = (self.peek_beside(env), env.size.width < 768.0);
+        let peek = self.peek_panel(env, !phone && self.beside, wide);
         let page = row()
             .w_full()
             .h_full()
             .align(Align::Stretch)
             .when(!phone && self.beside, |r| r.child(self.sidebar(env, false)))
-            .child(self.main(env, phone, docked));
+            .maybe((narrow || peek.is_none() || wide.is_some()).then(|| self.main(env, phone, docked && self.side_fits(env))));
+        let (page, peek) = if narrow { (page, peek) } else { (page.maybe(peek), None) };
         let over = self.side(env).filter(|_| !docked).map(|p| {
             row()
                 .key("over")
@@ -57,7 +60,7 @@ impl Desk {
                         .on_dismiss(Msg::Sidebar(false)),
                 )
         });
-        self.whole(t, page, [drawer, over, self.automations_dialog(env), self.link_dialog(env)])
+        self.whole(t, page, [drawer, over, peek, self.automations_dialog(env), self.link_dialog(env)])
             .children(self.chats_over(env))
     }
 

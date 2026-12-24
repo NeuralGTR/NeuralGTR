@@ -325,7 +325,10 @@
     "reloadPreview": "重新加载预览",
     "reload": "重新加载",
     "closePreview": "关闭预览",
-    "close": "关闭"
+    "close": "关闭",
+    "noPages": "这台电脑无法在此显示页面。请保存后在浏览器中打开。",
+    "tooLarge": "此页面太大，无法在此显示。请保存后在浏览器中打开。",
+    "save": "保存页面"
   },
   "projectDialog": {
     "newProject": "新建项目",

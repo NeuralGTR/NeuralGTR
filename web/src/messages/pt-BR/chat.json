@@ -325,7 +325,10 @@
     "reloadPreview": "Recarregar a pré-visualização",
     "reload": "Recarregar",
     "closePreview": "Fechar a pré-visualização",
-    "close": "Fechar"
+    "close": "Fechar",
+    "noPages": "Este computador não consegue mostrar páginas aqui. Salve a página e abra-a no navegador.",
+    "tooLarge": "Esta página é grande demais para ser mostrada aqui. Salve-a e abra-a no navegador.",
+    "save": "Salvar página"
   },
   "projectDialog": {
     "newProject": "Novo projeto",
