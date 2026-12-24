@@ -45,7 +45,7 @@ impl Desk {
 
     /// How wide the panel beside a session is (`inspector.tsx`).
     pub(crate) fn side_wide(&self, env: &Env) -> f32 {
-        if self.tab == Panel::Files && self.panes.preview.is_some() {
+        if self.tab == Panel::Browser || (self.tab == Panel::Files && self.panes.preview.is_some()) {
             (env.size.width as f32 - TALK).clamp(SIDE, READING)
         } else {
             SIDE

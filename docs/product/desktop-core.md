@@ -664,7 +664,16 @@ host reads and cleans the session by the web app's own code and shows the system
 changes, imports, exports and deletes them. The host lists them (`app:skills`, `desktop/src/app-host/skills.ts`) and the model writes
 one through the chats' `skill.draft`. One that is turned off is neither in the `/` menu nor run.
 
-Different from the web app: no **Browser** tab yet, and a workbook's row numbers scroll away with its columns;
+**Browser** (`browser.rs`) shows the user's own servers: a port or an address of this computer opens in a tab, and each tab's page goes
+on while another is in sight. It keeps the Electron app's rules for [local tabs](code.md#the-agent-browser): a page, a redirect or a window it
+wants goes only to `localhost`, `*.localhost`, `127.*` or `[::1]`; downloads, the camera, the microphone and every other permission are
+refused; and nothing a page stores is kept, here not even in another tab. A website that is typed isn't loaded: the tab offers to open it
+in the user's own browser. The page can't reach the window, and the window sends it nothing.
+
+Not there yet, since the web view can't do them: websites, with a kept profile, history, downloads and Settings → Browser; the agent's
+browser tools (the host still refuses them); a file of the project as a page; zoom, finding words, muting and stopping.
+
+Different from the web app: a workbook's row numbers scroll away with its columns;
 in the overview no pages of plugins.
 
 ### The terminal
@@ -973,12 +982,12 @@ hangs or speaks another version.
 
 ## What it doesn't do yet
 
-- **The rest of Code:** the Inspector's **Browser** tab, plugins' own pages, and what the
+- **The rest of Code:** websites and the agent in the Inspector's **Browser** tab, and what the
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
-- **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
+- **The built-in browser** beyond the user's own servers ([what is missing](#the-inspector)). The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** the anonymous install
   count. The calls for these (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host: the app has its own windows, asks `ngtr-native` for updates, and its menus take the
   user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.

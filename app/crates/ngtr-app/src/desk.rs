@@ -93,6 +93,7 @@ pub enum Panel {
     Files,
     Changes,
     Terminal,
+    Browser,
     Skills,
 }
 
@@ -236,6 +237,7 @@ pub enum Msg {
     Branch(Branch),
     Auto(Auto),
     Skill(Skilled),
+    Browse(crate::browser::Browse),
     /// The pages of a PDF in sight, and one of them drawn.
     PdfRows(u64, std::ops::Range<usize>),
     PdfPage(u64, usize, Option<everglass::Image>),
@@ -398,6 +400,7 @@ pub struct Desk {
     pub(crate) trees: Trees,
     pub(crate) automations: Automations,
     pub(crate) skills: Skills,
+    pub(crate) browser: crate::browser::Browser,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
     pub(crate) life: Life,
@@ -494,6 +497,7 @@ impl Desk {
             trees: Trees::default(),
             automations: Automations::default(),
             skills: Skills::default(),
+            browser: Default::default(),
             terminals: Terminals::default(),
             chats: Chats::default(),
             life: Life::new(),
@@ -662,6 +666,7 @@ impl Desk {
         self.overview_changed();
         self.panes_changed();
         self.skills_changed();
+        self.browser_changed();
     }
 
     fn refresh(&mut self, cx: &mut Cx<Msg>) {
@@ -1234,6 +1239,7 @@ impl App for Desk {
             }
             Msg::Reply(Tag::Frame(key, turn), reply) => self.frame_opened(&key, turn, reply),
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply, cx),
+            Msg::Browse(what) => self.browse(what, cx),
             Msg::PdfRows(asked, rows) => self.pdf_seen(asked, rows, cx),
             Msg::PdfPage(asked, at, image) => self.pdf_drawn(asked, at, image),
             Msg::Previewed(asked, drawn) => self.preview_drawn(asked, drawn),

@@ -152,6 +152,7 @@ impl Desk {
             Panel::Files => self.files_pane(env),
             Panel::Changes => Some(self.changes_pane(env)),
             Panel::Terminal => self.terminal(t),
+            Panel::Browser => Some(self.browser_pane(env)),
             Panel::Skills => Some(self.skills_pane(env)),
         };
         let w = &self.words;
@@ -160,6 +161,7 @@ impl Desk {
             (Panel::Files, "files", Pic::Folder),
             (Panel::Changes, "changes", Pic::Branch),
             (Panel::Terminal, "terminal", Pic::Terminal),
+            (Panel::Browser, "browser", Pic::Globe),
             (Panel::Skills, "skills", Pic::Sparkle),
         ];
         let tabs = tabs.into_iter().map(|(tab, id, icon)| {
@@ -189,7 +191,13 @@ impl Desk {
             .key("close-panel")
             .size(36.0, 36.0);
         let head = row().fixed().h(TOP).px(12.0).gap(4.0).moves_window().child(tabs).child(close);
-        let inside = col().grow().align(Align::Stretch).child(head).child(ui::divider(t)).maybe(inside);
+        let inside = col()
+            .grow()
+            .align(Align::Stretch)
+            .child(head)
+            .child(ui::divider(t))
+            .maybe(inside)
+            .maybe(self.browser_pages());
         let edge = row().fixed().w(1.0).fill(t.border);
         Some(
             row()

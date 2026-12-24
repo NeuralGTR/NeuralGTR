@@ -68,7 +68,7 @@ No row was checked by a person using the installed app with a real model.
 | Worktrees: make, merge, remove | Yes | T |
 | Automations | Yes | T |
 | Inspector: Overview, Files, Changes, Terminal, Skills | Yes, at a fixed width | T, P |
-| Inspector: Browser | **No** | - |
+| Inspector: Browser | In part: the user's own servers, no websites, not for the agent | T, P |
 | The built-in browser and the agent's tools for it | **No:** not offered to the agent | - |
 | File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P |
 | Comments on lines, side questions | Yes | T, P |

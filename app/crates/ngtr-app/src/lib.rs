@@ -10,6 +10,7 @@ mod anywhere_settings;
 mod attach;
 mod automations;
 mod bars;
+mod browser;
 mod canvas;
 mod chats;
 mod chats_account;

@@ -1156,7 +1156,7 @@ fix, until the last stage. In order:
 - [x] **The Inspector's overview, files and changes in the Code window** (2026-12-22): status, permissions, project, figures,
       checkpoints, the project's files, diffs, committing and undoing
       ([desktop-core.md](../product/desktop-core.md#the-inspector))
-- [ ] **The rest of the Code window:** the Inspector's Browser tab, plugins' own pages, and the small differences listed under
+- [ ] **The rest of the Code window:** websites in the Inspector's Browser tab, and the small differences listed under
       each part ([desktop-core.md](../product/desktop-core.md#the-window)); file previews, and diagrams on Linux except on
       Wayland, are done
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
@@ -1169,8 +1169,10 @@ fix, until the last stage. In order:
   - [x] Settings → Models: your own API keys, the helper model, spending limits and options per model (2026-12-22)
   - [x] Signing in and the account at the foot of the sidebar (2026-12-22; [desktop-core.md](../product/desktop-core.md#signing-in))
   - [ ] The other screens, area by area ([the list](#every-screen-outside-code))
-  - [ ] Python in chats, connected computers' models, and the chats an Electron install already has
-- [ ] **The built-in browser** in the native app: the web view is there on each system except Wayland, but can't yet run a
+  - [x] Python in chats, in a locked-down page of the system's web view
+  - [ ] Connected computers' models, and the chats an Electron install already has
+- [ ] **The built-in browser** in the native app: the user's own servers open in the Inspector's Browser tab (2026-12-24).
+      Websites and the agent's tools are missing: the web view, which is there on each system except Wayland, can't yet run a
       script and give its answer, take a picture, or go through a proxy of ours, which the agent's tools and the rules need
 - [ ] **The system around it:**
   - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;

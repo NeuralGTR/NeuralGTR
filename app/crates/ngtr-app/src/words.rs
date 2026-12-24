@@ -512,6 +512,7 @@ mod tests {
             include_str!("screen_setup.rs"),
             include_str!("dictation.rs"),
             include_str!("aloud.rs"),
+            include_str!("browser.rs"),
         ];
         let keys: Vec<&str> = sources
             .iter()
