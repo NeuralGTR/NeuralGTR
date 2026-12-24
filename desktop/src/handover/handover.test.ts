@@ -199,7 +199,7 @@ describe("the whole way", () => {
     s.close();
     rmSync(path.join(to, "code-sessions", "whole.json"));
     const again = (await handOver())!;
-    expect(again.added).toEqual([{ kind: "settings", count: 1 }]);
+    expect(again.added).toEqual([]);
     expect(local("neuralgtr.conversations.v1")).toEqual([chat("b", { title: "Mine now" })]);
     expect(existsSync(path.join(to, "code-sessions", "whole.json"))).toBe(false);
     expect((read("code-projects.json") as unknown[]).length).toBe(1);
