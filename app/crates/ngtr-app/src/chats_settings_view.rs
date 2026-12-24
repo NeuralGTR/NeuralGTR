@@ -1459,6 +1459,7 @@ impl Page<'_> {
         let mine = self.signed_in().then(|| self.export_account());
         let backups = [export, import].into_iter().chain(mine).collect();
         groups.push(self.group(Some("settings.page.groups.backups"), false, backups));
+        groups.extend(self.handover().map(|row| self.group(None, false, vec![row])));
 
         let delete = if setup.sure {
             let yes = style::main_button(t, self.word("settings.page.deleteAllChats"), set(Setting::DeleteAll));

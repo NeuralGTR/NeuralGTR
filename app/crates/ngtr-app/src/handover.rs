@@ -1,0 +1,362 @@
+//! Bringing what is in the Electron app over (docs/product/desktop-core.md#from-the-electron-app): the offer at the first
+//! start, how far it is, and what came of it. The host does all of it (`handover:state`, and a notice of the same name);
+//! the user says yes in the other app. It is drawn without the chats' state, which is gone while things are added.
+
+use everglass::prelude::*;
+use serde::Deserialize;
+use serde_json::Value;
+
+use crate::chats::{Act, Asked, Chats};
+use crate::chats_settings_view::Page;
+use crate::chats_view::{act, say, tiny};
+use crate::desk::{Msg, Out, Tag};
+use crate::local_models_view::{GREEN_INK, track};
+use crate::project_dialog::Frame;
+use crate::style::{self, Pic, pic};
+use crate::words::{Arg, Words};
+
+/// The call that says how it is, and the notice when that changes.
+pub const STATE: &str = "handover:state";
+
+/// So many of what couldn't come over are named; the rest are counted.
+const NAMED: usize = 100;
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(rename_all = "camelCase", tag = "status")]
+pub(crate) enum Handover {
+    /// There is no other app, or it can't.
+    #[default]
+    Off,
+    /// `offer` until the user answered it once; `before` when something was copied already.
+    Ready {
+        #[serde(default)]
+        offer: bool,
+        #[serde(default)]
+        before: bool,
+    },
+    /// For the yes in the other app.
+    Waiting,
+    Receiving {
+        kind: String,
+        items: f64,
+        of: f64,
+    },
+    /// `waits` for a reply that is being written; only then can it still be stopped.
+    Adding {
+        #[serde(default)]
+        waits: bool,
+    },
+    Done {
+        result: Brought,
+    },
+    /// Nothing changed here.
+    Failed {
+        why: String,
+    },
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
+pub(crate) struct Brought {
+    added: Vec<Counted>,
+    already: Vec<Counted>,
+    skipped: Vec<Skipped>,
+    again: Vec<Again>,
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+struct Counted {
+    kind: String,
+    count: usize,
+}
+
+/// One by its name, or so many of a kind.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+struct Skipped {
+    kind: String,
+    name: Option<String>,
+    count: Option<usize>,
+    why: String,
+}
+
+/// What the user sets up again: an account, a plan, a provider's key, a search engine's or an MCP server.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+struct Again {
+    what: String,
+    name: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hand {
+    /// From Settings.
+    Open,
+    /// Out of sight; what is being done goes on.
+    Hide,
+    Later,
+    Start,
+    Stop,
+    Seen,
+}
+
+#[derive(Default)]
+pub(crate) struct Handing {
+    pub state: Handover,
+    open: bool,
+}
+
+impl Handing {
+    /// Its dialog is in front.
+    pub fn shown(&self) -> bool {
+        self.open
+    }
+
+    pub fn told(&mut self, data: Value) {
+        let was = std::mem::take(&mut self.state);
+        self.state = serde_json::from_value(data).unwrap_or_default();
+        match self.state {
+            Handover::Off => self.open = false,
+            Handover::Ready { offer: true, .. } => self.open = true,
+            // Stopped, or put away.
+            Handover::Ready { .. } if !matches!(was, Handover::Off | Handover::Ready { .. }) => self.open = false,
+            // How it ended is said once, wherever the user is by then.
+            Handover::Done { .. } | Handover::Failed { .. } => self.open = true,
+            _ => {}
+        }
+    }
+
+    /// To the first question, and to what was pressed. A host from before this doesn't know the call.
+    pub fn replied(&mut self, reply: Result<Value, String>) {
+        match reply {
+            Ok(Value::Null) => {}
+            Ok(state) => self.told(state),
+            Err(_) if self.state == Handover::Off => {}
+            Err(_) => self.state = Handover::Failed { why: "other".into() },
+        }
+    }
+
+    pub fn press(&mut self, what: Hand, out: &dyn Fn(Out)) {
+        let call = |channel| out(Out::Call(Tag::Chat(Asked::Handover), channel, None));
+        match what {
+            Hand::Open => self.open = true,
+            Hand::Hide => self.open = false,
+            Hand::Later => {
+                self.open = false;
+                call("handover:later");
+            }
+            Hand::Start => call("handover:start"),
+            Hand::Stop => call("handover:stop"),
+            Hand::Seen => {
+                self.open = false;
+                call("handover:seen");
+            }
+        }
+    }
+}
+
+fn go(what: Hand) -> Msg {
+    act(Act::Handover(what))
+}
+
+/// "12 chats", in the user's language.
+fn counted(w: &Words, kind: &str, count: usize) -> String {
+    w.say("desktop.handover.counted", &[("kind", kind.into()), ("count", count.into())])
+}
+
+/// A picture, and words that wrap beside it.
+fn point(t: &Theme, p: Pic, ink: Color, words: String) -> El<Msg> {
+    row()
+        .align(Align::Start)
+        .gap(8.0)
+        .child(row().fixed().pt(3.0).child(pic(p, 14.0).color(ink)))
+        .child(say(words).grow().color(t.text))
+}
+
+fn heading(words: String) -> El<Msg> {
+    say(words).weight(500.0).role(Role::Heading)
+}
+
+/// How far it is: what is being done, a bar and, once it is known, how many. `more` while the app can be used meanwhile.
+fn going(t: &Theme, words: String, share: Option<f64>, part: Option<String>, more: Option<String>) -> El<Msg> {
+    let line = row()
+        .gap(12.0)
+        .justify(Justify::Between)
+        .child(say(words.clone()).weight(500.0).grow())
+        .maybe(part.map(|p| tiny(t, p).fixed()));
+    col()
+        .align(Align::Stretch)
+        .gap(10.0)
+        .child(line)
+        .child(track(t, share, words, 6.0))
+        .maybe(more.map(|m| tiny(t, m)))
+}
+
+impl Brought {
+    fn draw(&self, t: &Theme, w: &Words) -> El<Msg> {
+        let head = match (self.added.is_empty(), self.skipped.is_empty()) {
+            (true, true) => "desktop.handover.nothingNew",
+            (_, true) => "desktop.handover.copied",
+            _ => "desktop.handover.copiedSome",
+        };
+        let all = |of: &[Counted]| of.iter().map(|c| counted(w, &c.kind, c.count)).collect::<Vec<_>>();
+        let added = all(&self.added).into_iter().map(|words| point(t, Pic::Check, GREEN_INK, words));
+        let already = all(&self.already).join(" · ");
+        let already = (!already.is_empty()).then(|| tiny(t, w.say("desktop.handover.already", &[("things", Arg::from(&already))])));
+
+        let skipped = self.skipped.iter().take(NAMED).map(|s| {
+            let name = match &s.name {
+                Some(name) if !name.trim().is_empty() => name.clone(),
+                _ => counted(w, &s.kind, s.count.unwrap_or(1)),
+            };
+            let why = w.say("desktop.handover.why", &[("why", s.why.as_str().into())]);
+            point(t, Pic::Close, t.muted, format!("{name}: {why}"))
+        });
+        let skipped = part_of(w.t("desktop.handover.skipped"), skipped.collect());
+        let again = self.again.iter().map(|a| {
+            let name = a.name.clone().unwrap_or_default();
+            let args = [("what", a.what.as_str().into()), ("name", Arg::from(&name))];
+            point(t, Pic::Settings, t.muted, w.say("desktop.handover.toDoItem", &args))
+        });
+        let again = part_of(w.t("desktop.handover.toDo"), again.collect());
+        col()
+            .align(Align::Stretch)
+            .gap(16.0)
+            .child(heading(w.t(head)).role(Role::Status))
+            .child(col().align(Align::Stretch).gap(6.0).children(added).maybe(already))
+            .maybe(skipped)
+            .maybe(again)
+    }
+}
+
+fn part_of(title: String, lines: Vec<El<Msg>>) -> Option<El<Msg>> {
+    (!lines.is_empty()).then(|| col().align(Align::Stretch).gap(6.0).child(heading(title)).children(lines))
+}
+
+impl Chats {
+    /// The offer, how far it is, or what came of it, while that is shown.
+    pub(crate) fn handover_dialog(&self, t: &Theme, w: &Words, size: (f64, f64)) -> Option<El<Msg>> {
+        let word = |key: &str| w.t(key);
+        let quiet = |key: &str, what| style::plain_button(t, word(key), go(what)).color(t.text).key("handover-no");
+        let main = |key: &str, what| style::main_button(t, word(key), go(what)).px(20.0).key("handover-yes");
+        if !self.handing.open {
+            return None;
+        }
+        let words = |key: &str| say(word(key)).color(t.muted);
+        let (inside, no, yes, away) = match &self.handing.state {
+            Handover::Off => return None,
+            Handover::Ready { offer, before } => {
+                let later = if *offer { Hand::Later } else { Hand::Hide };
+                let first = if *before {
+                    "desktop.handover.before"
+                } else {
+                    "desktop.handover.intro"
+                };
+                let inside = col()
+                    .align(Align::Stretch)
+                    .gap(12.0)
+                    .child(words(first))
+                    .child(words("desktop.handover.signIns"));
+                (
+                    inside,
+                    Some(quiet("desktop.handover.notNow", later)),
+                    Some(main("desktop.handover.copy", Hand::Start)),
+                    later,
+                )
+            }
+            Handover::Waiting => {
+                let inside = col()
+                    .align(Align::Stretch)
+                    .gap(8.0)
+                    .live()
+                    .child(heading(word("desktop.handover.confirm")))
+                    .child(words("desktop.handover.confirmHint"));
+                (inside, Some(quiet("desktop.handover.stop", Hand::Stop)), None, Hand::Hide)
+            }
+            Handover::Receiving { kind, items, of } => {
+                let doing = w.say("desktop.handover.copying", &[("kind", kind.as_str().into())]);
+                let share = (*of > 0.0).then(|| (items / of).clamp(0.0, 1.0));
+                let part = share.map(|_| w.say("desktop.handover.part", &[("items", whole(w, *items)), ("all", whole(w, *of))]));
+                (
+                    going(t, doing, share, part, Some(word("desktop.handover.goOn"))),
+                    Some(quiet("desktop.handover.stop", Hand::Stop)),
+                    None,
+                    Hand::Hide,
+                )
+            }
+            Handover::Adding { waits } => {
+                let doing = word(if *waits {
+                    "desktop.handover.addingWaits"
+                } else {
+                    "desktop.handover.adding"
+                });
+                let stop = waits.then(|| quiet("desktop.handover.stop", Hand::Stop));
+                (
+                    going(t, doing, None, None, waits.then(|| word("desktop.handover.goOn"))),
+                    stop,
+                    None,
+                    Hand::Hide,
+                )
+            }
+            Handover::Done { result } => (result.draw(t, w), None, Some(main("desktop.handover.done", Hand::Seen)), Hand::Seen),
+            Handover::Failed { why } => {
+                let said = w.say("desktop.handover.failedWhy", &[("why", why.as_str().into())]);
+                let inside = col()
+                    .align(Align::Stretch)
+                    .gap(8.0)
+                    .role(Role::Alert)
+                    .child(heading(word("desktop.handover.failed")))
+                    .child(say(said).color(t.muted));
+                (
+                    inside,
+                    Some(quiet("desktop.handover.close", Hand::Seen)),
+                    Some(main("desktop.handover.again", Hand::Start)),
+                    Hand::Seen,
+                )
+            }
+        };
+        let foot = (no.is_some() || yes.is_some()).then(|| {
+            let buttons = row()
+                .fixed()
+                .wrap()
+                .gap(8.0)
+                .px(24.0)
+                .py(16.0)
+                .justify(Justify::End)
+                .maybe(no)
+                .maybe(yes);
+            col().fixed().align(Align::Stretch).child(ui::divider(t)).child(buttons)
+        });
+        let frame = Frame {
+            key: "handover",
+            title: word("desktop.handover.dialog"),
+            wide: 480.0,
+            close: go(away),
+            size,
+            t,
+            w,
+        };
+        Some(frame.around(inside.px(24.0).pt(12.0).pb(24.0), foot))
+    }
+}
+
+/// A whole number as it is written in the user's language.
+#[expect(clippy::cast_possible_truncation, reason = "a count of things")]
+fn whole(w: &Words, n: f64) -> Arg {
+    Arg::from(&w.number(n as i64))
+}
+
+impl Page<'_> {
+    /// Settings, Your data: the way to it later.
+    pub(crate) fn handover(&self) -> Option<El<Msg>> {
+        let key = match self.c.handing.state {
+            Handover::Off => return None,
+            Handover::Ready { .. } => "desktop.handover.copyMore",
+            _ => "desktop.handover.show",
+        };
+        let open = self.press(self.word(key), go(Hand::Open)).key("handover-open");
+        Some(self.line(
+            self.word("desktop.handover.title"),
+            Some(self.word("desktop.handover.rowHint")),
+            open,
+        ))
+    }
+}

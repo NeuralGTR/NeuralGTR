@@ -1,0 +1,197 @@
+//! Bringing the Electron app's data over (docs/product/desktop-core.md#from-the-electron-app): what the window offers,
+//! asks of the host and shows.
+
+use everglass::agent::Session;
+use ngtr_app::sample::{self, Stage};
+use ngtr_app::{ChatAsked, Msg, Out, Tag, chats_sample};
+use serde_json::{Value, json};
+
+const STATE: &str = "handover:state";
+
+fn open(lang: &str, state: Value) -> (Session, Stage) {
+    let (desk, stage) = sample::desk_with(lang, sample::view(), Some(chats_sample::start()));
+    let mut s = everglass::test(desk);
+    s.settle();
+    stage.take();
+    tell(&mut s, &stage, state);
+    (s, stage)
+}
+
+fn tell(s: &mut Session, stage: &Stage, state: Value) {
+    stage.say(Msg::Notice(STATE.into(), state));
+    s.settle();
+}
+
+fn press(s: &mut Session, what: &str) {
+    s.click(what).unwrap();
+    s.settle();
+}
+
+/// What was asked of the host about it.
+fn asked(stage: &Stage) -> Vec<&'static str> {
+    let of = |o| match o {
+        Out::Call(Tag::Chat(ChatAsked::Handover), channel, None) => Some(channel),
+        _ => None,
+    };
+    stage.take().into_iter().filter_map(of).collect()
+}
+
+fn ready(offer: bool) -> Value {
+    json!({ "status": "ready", "offer": offer, "before": false })
+}
+
+fn result() -> Value {
+    json!({ "status": "done", "result": {
+        "added": [{ "kind": "chats", "count": 4012 }, { "kind": "projects", "count": 1 }, { "kind": "settings", "count": 1 }],
+        "already": [{ "kind": "memories", "count": 3 }],
+        "skipped": [
+            { "kind": "chats", "name": "Trip to Lisbon", "why": "unreadable" },
+            { "kind": "files", "count": 2, "why": "tooLarge" },
+            { "kind": "memories", "name": "Likes tea", "why": "full" },
+        ],
+        "again": [{ "what": "account", "name": null }, { "what": "provider", "name": "Mistral" }, { "what": "server", "name": "notes" }],
+    } })
+}
+
+const DIALOG: &str = "dialog \"Copy your data\"";
+
+#[test]
+fn it_is_offered_once_and_stays_in_settings() {
+    let (mut s, stage) = open("en", ready(true));
+    s.find(DIALOG).unwrap();
+    press(&mut s, "button \"Not now\"");
+    assert_eq!(asked(&stage), ["handover:later"]);
+    assert!(s.find(DIALOG).is_err());
+    // The host says so too, and it isn't asked again.
+    tell(&mut s, &stage, ready(false));
+    assert!(s.find(DIALOG).is_err());
+
+    press(&mut s, "#to-settings");
+    press(&mut s, "tab \"Your data\"");
+    press(&mut s, "button \"Copy…\"");
+    s.find(DIALOG).unwrap();
+    stage.take();
+    press(&mut s, "button \"Copy\"");
+    assert_eq!(asked(&stage), ["handover:start"]);
+}
+
+#[test]
+fn nothing_shows_where_there_is_no_other_app() {
+    let (mut s, stage) = open("en", json!({ "status": "off" }));
+    assert!(s.find(DIALOG).is_err());
+    press(&mut s, "#to-settings");
+    press(&mut s, "tab \"Your data\"");
+    assert!(s.find("#handover-open").is_err());
+    // A state of a newer host reads as none.
+    tell(&mut s, &stage, json!({ "status": "soon" }));
+    assert!(s.find("#handover-open").is_err());
+}
+
+#[test]
+fn it_can_be_stopped_until_things_are_added() {
+    let (mut s, stage) = open("en", json!({ "status": "ready", "offer": true, "before": true }));
+    assert!(s.look().contains("This time only what is new comes over."));
+    tell(&mut s, &stage, json!({ "status": "waiting", "until": 1_800_000_000_000_i64 }));
+    assert!(s.look().contains("Confirm it in the other app"));
+    tell(
+        &mut s,
+        &stage,
+        json!({ "status": "receiving", "kind": "chats", "items": 1200, "of": 4000, "bytes": 1, "ofBytes": 9 }),
+    );
+    let look = s.look();
+    assert!(look.contains("Copying chats") && look.contains("1,200 of 4,000"), "{look}");
+    press(&mut s, "button \"Stop\"");
+    assert_eq!(asked(&stage), ["handover:stop"]);
+
+    tell(&mut s, &stage, json!({ "status": "adding", "waits": true }));
+    s.find("button \"Stop\"").unwrap();
+    tell(&mut s, &stage, json!({ "status": "adding", "waits": false }));
+    assert!(s.find("button \"Stop\"").is_err());
+}
+
+#[test]
+fn it_is_there_while_the_chats_start_again() {
+    let (mut s, stage) = open("en", json!({ "status": "ready", "offer": true }));
+    tell(&mut s, &stage, json!({ "status": "adding" }));
+    stage.say(Msg::Notice(ngtr_chat::RESET.into(), Value::Null));
+    s.settle();
+    s.find(DIALOG).unwrap();
+    assert_eq!(asked(&stage), [STATE]);
+    tell(&mut s, &stage, result());
+    assert!(s.look().contains("Almost everything is here."));
+}
+
+#[test]
+fn put_away_it_goes_on_and_says_how_it_ended() {
+    let (mut s, stage) = open("en", ready(true));
+    let coming = |n| json!({ "status": "receiving", "kind": "files", "items": n, "of": 9 });
+    tell(&mut s, &stage, coming(1));
+    press(&mut s, "button \"Close copy your data\"");
+    assert_eq!(asked(&stage), Vec::<&str>::new());
+    tell(&mut s, &stage, coming(2));
+    assert!(s.find(DIALOG).is_err());
+
+    tell(&mut s, &stage, result());
+    let look = s.look();
+    for words in [
+        "4,012 chats",
+        "1 project",
+        "Already here and left as they were: 3 memories",
+        "Trip to Lisbon: couldn't be read",
+        "2 files: too large",
+        "Likes tea: no room for more here",
+        "Sign in to your account",
+        "Mistral: enter its key again",
+        "notes: check this MCP server and turn it on",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    press(&mut s, "button \"Done\"");
+    assert_eq!(asked(&stage), ["handover:seen"]);
+    assert!(s.find(DIALOG).is_err());
+}
+
+#[test]
+fn every_way_it_can_fail_is_said_and_can_be_tried_again() {
+    let (mut s, stage) = open("en", ready(false));
+    let mut said = std::collections::BTreeSet::new();
+    let whys = ["refused", "expired", "cut", "changed", "version", "full", "closed", "other"];
+    for why in whys {
+        tell(&mut s, &stage, json!({ "status": "failed", "why": why }));
+        let look = s.look();
+        assert!(look.contains("What you have here is as it was"), "{why}: {look}");
+        said.insert(look);
+    }
+    assert_eq!(said.len(), whys.len());
+    press(&mut s, "button \"Try again\"");
+    assert_eq!(asked(&stage), ["handover:start"]);
+    // The host couldn't even be asked.
+    stage.say(Msg::Reply(Tag::Chat(ChatAsked::Handover), Err("gone".into())));
+    s.settle();
+    s.find("button \"Try again\"").unwrap();
+}
+
+#[test]
+fn it_fits_in_every_size_and_language() {
+    let states = [
+        ready(true),
+        json!({ "status": "waiting" }),
+        json!({ "status": "receiving", "kind": "code", "items": 1, "of": 3 }),
+        json!({ "status": "adding", "waits": true }),
+        result(),
+        json!({ "status": "failed", "why": "version" }),
+    ];
+    for lang in ["en", "de", "ja"] {
+        let (mut s, stage) = open(lang, ready(true));
+        for state in &states {
+            tell(&mut s, &stage, state.clone());
+            for size in ["size 1200x800", "size 375x812, dark", "size 375x600, text 1.5"] {
+                s.set(size).unwrap();
+                s.settle();
+                let found = s.audit_everywhere();
+                assert!(found.is_empty(), "{lang} {size} {state}: {found:#?}");
+            }
+            s.set("size 1200x800, no dark, text 1").unwrap();
+        }
+    }
+}

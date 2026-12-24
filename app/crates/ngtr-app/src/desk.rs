@@ -1305,7 +1305,7 @@ impl App for Desk {
             Msg::Reply(Tag::Terminal(id, does), reply) => self.shell_replied(&id, does, reply, cx),
             // The other channels belong to parts the window doesn't have yet, or to a newer host.
             Msg::Notice(channel, data) if channel == "chat:voice" => self.voice_told(&data, cx),
-            Msg::Notice(channel, data) if ["chat:", "phone:", "plan:"].iter().any(|p| channel.starts_with(p)) => {
+            Msg::Notice(channel, data) if ["chat:", "phone:", "plan:", "handover:"].iter().any(|p| channel.starts_with(p)) => {
                 with_chats(self, |chats, out| chats.told(&channel, data, out, cx));
                 self.hush_unseen(cx);
                 self.live_checked();

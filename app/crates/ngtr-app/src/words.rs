@@ -484,6 +484,7 @@ mod tests {
             include_str!("chats_view.rs"),
             include_str!("chats_settings_view.rs"),
             include_str!("chats_account.rs"),
+            include_str!("handover.rs"),
             include_str!("local_models_view.rs"),
             include_str!("own_models.rs"),
             include_str!("local_import.rs"),
