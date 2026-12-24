@@ -101,7 +101,7 @@ import { chatSkills, isSkillTool, loadChatSkill, parseSkillCommand, ranSkillProm
 import { desktopBridge } from "@/lib/desktop/desktop-bridge";
 import { asksForScreen, isScreenTool, screenControlOn, screenUseEnded } from "@/lib/desktop/screen";
 import { answerKeyComment, answerKeyPrompt, unansweredQuestions } from "@/lib/visuals/quiz";
-import { pruneFullTexts, putFullText } from "@/lib/chat/file-store";
+import { keptFiles, pruneFullTexts, putFullText } from "@/lib/chat/file-store";
 import { generateMedia, madeNote } from "@/lib/media/client";
 import { isMediaTool, mediaKindOf, mediaKinds, type MediaKind } from "@/lib/media/media";
 import { isExternalModel, parseExternalId } from "@/lib/models/providers";
@@ -224,14 +224,12 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
   }, [syncPaused]);
   const knowledge = useKnowledge(syncId);
   const setKnowledge = knowledge.setBases;
-  // Once per load: drop the kept full texts of files, and pictures or videos made, that no saved chat or project has (lib/chat/file-store.ts).
+  // Once per load: drop the kept full texts of files, and pictures or videos made, that no saved chat or project has.
   const pruned = useRef(false);
   useEffect(() => {
     if (pruned.current) return;
     pruned.current = true;
-    const keep = new Set([...conversations.flatMap((c) => c.messages), { attachments: projects.flatMap((p) => p.files ?? []) }].flatMap((m) => m.attachments?.map((a) => a.id) ?? []));
-    for (const c of conversations) for (const m of c.messages) if (m.codeRun?.media) keep.add(m.codeRun.media.id);
-    void pruneFullTexts(keep);
+    void pruneFullTexts(keptFiles(conversations, projects));
   }, [conversations, projects]);
   const { models, serverError, setServerError, refreshModels } = useModels(settings.customModels, setSettings);
   // Replies run per chat: one keeps going when you open another chat (or a private one), and

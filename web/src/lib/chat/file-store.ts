@@ -10,6 +10,8 @@
  * have the opening part (and no video). Texts of chats that are gone (deleted, private) are pruned on load.
  */
 
+import type { ChatMessage, Conversation, Project } from "@/types/chat";
+
 const DB = "neuralgtr-files";
 const STORE = "texts";
 
@@ -53,6 +55,20 @@ export async function getFullText(id: string): Promise<string | null> {
   if (typeof text !== "string") return null;
   memory.set(id, text);
   return text;
+}
+
+/** The files saved chats and projects have, the other versions of an edited or regenerated message included. */
+export function keptFiles(chats: Pick<Conversation, "messages">[], projects: Pick<Project, "files">[]): Set<string> {
+  const keep = new Set(projects.flatMap((p) => p.files?.map((f) => f.id) ?? []));
+  const see = (messages: ChatMessage[]): void => {
+    for (const m of messages) {
+      m.attachments?.forEach((a) => keep.add(a.id));
+      if (m.codeRun?.media) keep.add(m.codeRun.media.id);
+      m.branches?.tails.forEach(see);
+    }
+  };
+  for (const c of chats) see(c.messages);
+  return keep;
 }
 
 /** Drops the texts of attachments no longer in any saved chat or project. */
