@@ -16,7 +16,7 @@ use ngtr_app::{Desk, Msg};
 use ngtr_client::Client;
 use ngtr_host::{AppHost, HostProcess};
 use ngtr_keychain::Keychain;
-use ngtr_package::{First, ID, NAME, Once, Package, VERSION, data_folder, electron_data_folder};
+use ngtr_package::{First, ID, NAME, Once, PACKAGED, Package, VERSION, data_folder, electron_data_folder};
 use ngtr_protocol::Ask;
 use ngtr_system::Login;
 use ngtr_update::{By, Config, Found, Ready, Restart, Updater, Updates};
@@ -129,6 +129,7 @@ fn run(cli: Cli, link: &str) -> Ended {
 
 fn parts(cli: &Cli) -> Result<Parts, &'static str> {
     if let (Some(node), Some(host)) = (cli.node.clone(), cli.app_host.clone()) {
+        own_host_allowed(PACKAGED)?;
         return Ok(Parts { node, host, package: None });
     }
     let package = Package::here().ok_or("Some of its files are missing. Install it again.")?;
@@ -137,6 +138,15 @@ fn parts(cli: &Cli) -> Result<Parts, &'static str> {
         host: package.host(),
         package: Some(package),
     })
+}
+
+/// The host has the keychain opened for it. An installed app has the system's trust there, so it runs only the host it came with:
+/// any program of the user's could start it with another one and be given every key.
+fn own_host_allowed(packaged: bool) -> Result<(), &'static str> {
+    if packaged {
+        return Err("An installed app runs only its own host: --node and --app-host are for a build from source.");
+    }
+    Ok(())
 }
 
 fn updater(parts: &Parts, data: &Path) -> Option<Updater> {
@@ -373,6 +383,14 @@ fn downloads(data: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_installed_app_runs_only_its_own_host() {
+        assert!(own_host_allowed(true).is_err());
+        assert_eq!(own_host_allowed(false), Ok(()));
+        let cli = Cli::parse_from([NAME, "--node", "/n", "--app-host", "/h"]);
+        assert_eq!(parts(&cli).is_err(), PACKAGED);
+    }
 
     #[test]
     fn a_link_brings_no_options_with_it() {

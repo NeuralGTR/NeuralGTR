@@ -293,7 +293,9 @@ cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --ap
 | `--language TAG` | The language, instead of the system's |
 | `--electron-data FOLDER` | The Electron app's data, to [offer a copy of it](#from-the-electron-app). With `--data` it isn't looked for |
 
-Its secrets are sealed with a key in the system's keychain, named "NeuralGTR Native".
+Its secrets are sealed with a key in the system's keychain, named "NeuralGTR Native". The host may ask for them, so **a packaged program
+refuses `--node` and `--app-host`**, also when it is copied out of its package: another program could otherwise start the installed app with
+a host of its own and be given every key.
 
 - **Approvals** show all a call would do: the command, the diff, or everything a tool was given. They are answered by
   pressing a button; no key typed for the message field answers one.

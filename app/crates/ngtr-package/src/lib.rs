@@ -20,6 +20,10 @@ pub const VERSION: &str = match option_env!("NGTR_APP_VERSION") {
     None => env!("CARGO_PKG_VERSION"),
 };
 
+/// Whether this program was made for a package (`app/packaging/stage.mjs` gives those their version). Fixed when it is built: a
+/// program copied out of its package is still one.
+pub const PACKAGED: bool = option_env!("NGTR_APP_VERSION").is_some();
+
 /// How this copy was installed, which decides how it can be updated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Install {
