@@ -314,7 +314,7 @@ Electron app ([code.md](code.md#session-tabs)): drag one to move it, or use the 
 the first project's latest session. Which tabs are open, what a search finds and how a folder's path is shown follow the web app's
 code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). Deleting a session and removing a project are asked about first.
 
-Different from the web app: open tabs aren't kept for the next start, a tab can't move to a window of its own, **Ctrl+Tab** doesn't
+Different from the web app: **Ctrl+Tab** doesn't
 change tabs on macOS yet, the middle mouse button doesn't close one, and a project's menu has no **Import a
 session**. **Open on another computer** and **Donate** come with their screens. **Settings** and the account are at the foot of the
 sidebar and open over Code, as in the web app, once the host has the chats. A worktree is named in the header, and opens the same menu as in the web app (`worktree.rs`): how far its branch is, merging it back and
@@ -647,7 +647,7 @@ its colours, Markdown, pictures, a PDF's first 20 pages, and the text, tables an
 (`office.rs`, read by the web app's own reader in the host, `desktop/src/app-host/office.ts`), read again as the session changes it. The host reads it through the same
 `code:preview-file` as the web app's window (`app:preview`, `desktop/src/app-host/preview.ts`). Pictures and pages are drawn away from
 the window's thread, and a damaged file says that it can't be read. An AVIF picture is read by the page that draws [diagrams](#diagrams), so where
-there is no web view it has no preview. The panel is wider while a file is in it, as in the web app. Nothing in a file runs, and nothing outside it is loaded.
+there is no web view it has no preview. A PDF's pages are drawn when they come near and let go when they are far. The panel is wider while a file is in it, as in the web app. Nothing in a file runs, and nothing outside it is loaded.
 
 The overview has the project's [permission rules](code.md#permission-rules), with the editor Settings → Code has for the user's own
 (`rules.rs`). The host alone knows what a rule is and keeps them (`app:rules`, `desktop/src/app-host/rules.ts`); a worktree has its
@@ -666,9 +666,8 @@ host reads and cleans the session by the web app's own code and shows the system
 changes, imports, exports and deletes them. The host lists them (`app:skills`, `desktop/src/app-host/skills.ts`) and the model writes
 one through the chats' `skill.draft`. One that is turned off is neither in the `/` menu nor run.
 
-Different from the web app: no **Browser** tab yet; a workbook's row numbers scroll away with its columns, a picture in a Markdown file is shown when it stands on its own, not inside a sentence, and a locked PDF only says that it can't be read;
-in the overview no pages of plugins; times older than a day
-are said in days, not as a date; and the panel can't be made wider.
+Different from the web app: no **Browser** tab yet, and a workbook's row numbers scroll away with its columns;
+in the overview no pages of plugins.
 
 ### The terminal
 

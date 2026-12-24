@@ -1,7 +1,9 @@
 //! One of the project's files, shown in the Files tab (`file-preview.tsx`). The host reads it (`app:preview`); here it is
 //! only drawn, as an untrusted file: nothing in it runs, and nothing outside it is loaded.
 
-use std::panic::catch_unwind;
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -9,6 +11,7 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use everglass::Image;
 use everglass::prelude::*;
+use ngtr_pictures::{Document, Shut};
 use ngtr_text::markdown::{Block, parse};
 use serde_json::{Value, json};
 
@@ -20,11 +23,14 @@ use crate::panes::{Pane, PaneAsk};
 use crate::rows::{can_open, small_button};
 use crate::style::{self, Pic};
 use crate::view::round;
+use crate::words::Words;
 
 /// Longer files show without colours (`MAX_COLOURED` in text-preview.tsx).
 const COLOURED: usize = 200_000;
-/// Pages of a PDF that are drawn.
-const PAGES: usize = 20;
+/// The most pages of a PDF that are shown (`MAX_PAGES` in pdf-preview.tsx).
+const PAGES: usize = 500;
+/// Pages before and after those in sight that are drawn too.
+const NEAR: usize = 2;
 /// Pictures of a Markdown file that are drawn.
 const PICTURES: usize = 100;
 /// The longer side of a picture or a page, in pixels.
@@ -53,12 +59,8 @@ enum Shown {
     Text(String),
     Markdown(Vec<Block>),
     Office(Arc<Office>),
-    /// Pictures, or a PDF's pages with whether there are more.
-    Pictures {
-        of: Vec<Drawing>,
-        pages: bool,
-        more: bool,
-    },
+    Picture(Drawing),
+    Pdf(Book),
 }
 
 /// What was drawn of a file, away from the window's thread; nothing when it can't be read.
@@ -67,8 +69,11 @@ pub enum Drawn {
     Nothing,
     /// This computer has no reader for it.
     Never,
-    /// Pictures, and whether the file has more.
-    Pictures(Vec<Drawing>, bool),
+    Picture(Drawing),
+    /// A PDF, and how tall each page is for its width.
+    Pdf(Document, Vec<f32>),
+    /// A PDF that wants a password.
+    Locked,
     Office(Arc<Office>),
 }
 
@@ -83,21 +88,59 @@ pub(crate) fn one(bytes: &[u8]) -> Option<Drawing> {
     Some(Drawing { image, wide: d.wide })
 }
 
+/// A PDF. A page is drawn when it comes near what is in sight and let go when it is far, so that a long one fits in memory.
+#[derive(Clone)]
+pub struct Book {
+    file: Document,
+    /// An empty sheet for each page, in its shape.
+    blank: Rc<[Image]>,
+    names: Rc<[String]>,
+    drawn: Rc<HashMap<usize, Image>>,
+    /// Those that were asked for and are near.
+    near: HashSet<usize>,
+    more: bool,
+}
+
+impl Book {
+    fn open(file: Document, shapes: &[f32], words: &Words) -> Self {
+        let count = shapes.len();
+        let blank = |shape: &f32| {
+            let (w, h) = (100, (100.0 * shape).round().max(1.0) as u32);
+            Image::from_rgba(w, h, vec![255; (w * h * 4) as usize])
+        };
+        let name = |i: usize| words.say("code.filePreview.page", &[("number", (i + 1).into()), ("count", count.into())]);
+        Self {
+            file,
+            blank: shapes.iter().take(PAGES).filter_map(blank).collect(),
+            names: (0..count.min(PAGES)).map(name).collect(),
+            drawn: Rc::default(),
+            near: HashSet::new(),
+            more: count > PAGES,
+        }
+    }
+}
+
 /// A damaged file may also stop its reader halfway.
-fn draw(data: &[u8], pdf: bool) -> Drawn {
+fn draw(data: Vec<u8>, pdf: bool) -> Drawn {
     let all = || {
         if !pdf {
-            return Some((vec![one(data)?], false));
+            return one(&data).map_or(Drawn::Nothing, Drawn::Picture);
         }
-        let mut pages = ngtr_pictures::pages(data, PAGES + 1, SIDE).ok()?;
-        let more = pages.len() > PAGES;
-        pages.truncate(PAGES);
-        Some((pages.iter().map(|p| one(p)).collect::<Option<Vec<_>>>()?, more))
+        match Document::open(data) {
+            Ok(file) => {
+                let shapes = file.shapes();
+                // One without a page it can draw is damaged.
+                if file.page(0, 16).is_ok() {
+                    Drawn::Pdf(file, shapes)
+                } else {
+                    Drawn::Nothing
+                }
+            }
+            Err(Shut::Locked) => Drawn::Locked,
+            Err(Shut::Unreadable) => Drawn::Nothing,
+        }
     };
-    catch_unwind(all)
-        .ok()
-        .flatten()
-        .map_or(Drawn::Nothing, |(of, more)| Drawn::Pictures(of, more))
+    catch_unwind(AssertUnwindSafe(all)).unwrap_or(Drawn::Nothing)
 }
 
 impl Desk {
@@ -166,7 +209,7 @@ impl Desk {
                     let whose = Whose { asked, name: None };
                     return self.diagrams.add(Job::Picture(sent.into(), SIDE, whose));
                 }
-                cx.spawn(move || Msg::Previewed(asked, draw(&data.unwrap_or_default(), pdf)));
+                cx.spawn(move || Msg::Previewed(asked, draw(data.unwrap_or_default(), pdf)));
                 // What was there stays until the new one is drawn.
                 return;
             }
@@ -202,14 +245,42 @@ impl Desk {
         };
         p.shown = match drawn {
             Drawn::Office(file) => Shown::Office(file),
-            Drawn::Pictures(of, more) => Shown::Pictures {
-                of,
-                pages: p.path.to_lowercase().ends_with(".pdf"),
-                more,
-            },
+            Drawn::Picture(one) => Shown::Picture(one),
+            Drawn::Pdf(file, shapes) => Shown::Pdf(Book::open(file, &shapes, &self.words)),
+            Drawn::Locked => Shown::Words(self.words.t("code.filePreview.locked")),
             Drawn::Never => Shown::Words(self.words.t("code.filePreview.binary")),
             Drawn::Nothing => Shown::Words(self.words.t("code.filePreview.unreadable")),
         };
+    }
+
+    /// These pages of a PDF are in sight now.
+    pub(crate) fn pdf_seen(&mut self, asked: u64, rows: Range<usize>, cx: &mut Cx<Msg>) {
+        let Some(p) = self.panes.preview.as_mut().filter(|p| p.asked == asked) else {
+            return;
+        };
+        let Shown::Pdf(book) = &mut p.shown else { return };
+        let near = rows.start.saturating_sub(NEAR)..(rows.end + NEAR).min(book.blank.len());
+        book.near.retain(|i| near.contains(i));
+        Rc::make_mut(&mut book.drawn).retain(|i, _| near.contains(i));
+        for at in near {
+            if book.near.insert(at) {
+                let file = book.file.clone();
+                cx.spawn(move || {
+                    let page = catch_unwind(AssertUnwindSafe(|| file.page(at, SIDE))).ok().and_then(Result::ok);
+                    Msg::PdfPage(asked, at, page.and_then(|(w, h, pixels)| Image::from_rgba(w, h, pixels)))
+                });
+            }
+        }
+    }
+
+    /// A page that can't be drawn stays empty, and the others still show.
+    pub(crate) fn pdf_drawn(&mut self, asked: u64, at: usize, image: Option<Image>) {
+        let shown = self.panes.preview.as_mut().filter(|p| p.asked == asked).map(|p| &mut p.shown);
+        if let (Some(Shown::Pdf(book)), Some(image)) = (shown, image)
+            && book.near.contains(&at)
+        {
+            Rc::make_mut(&mut book.drawn).insert(at, image);
+        }
     }
 
     pub(crate) fn preview_pane(&self, t: &Theme, p: &Preview) -> El<Msg> {
@@ -269,25 +340,36 @@ impl Desk {
                 col().align(Align::Stretch).p(16.0).child(paper.blocks(blocks))
             }
             Shown::Office(file) => office(t, &self.words, file, p.sheet),
-            Shown::Pictures { of, pages: false, .. } => col().grow().center().p(16.0).children(
-                of.iter()
-                    .map(|i| i.in_line(i.show().radius(8.0).border(1.0, t.border).fill(Color::WHITE).label(name.to_owned()))),
-            ),
-            Shown::Pictures { of, more, .. } => {
-                let count = of.len();
-                let page = |(i, one): (usize, &Drawing)| {
-                    let args = [("number", (i + 1).into()), ("count", count.into())];
-                    one.show()
-                        .border(1.0, t.border)
-                        .label(self.words.say("code.filePreview.page", &args))
+            Shown::Picture(i) => {
+                let shown = i.show().radius(8.0).border(1.0, t.border).fill(Color::WHITE).label(name.to_owned());
+                col().grow().center().p(16.0).child(i.in_line(shown))
+            }
+            Shown::Pdf(book) => {
+                let (blank, names, drawn) = (book.blank.clone(), book.names.clone(), book.drawn.clone());
+                let (count, edge, asked) = (blank.len(), t.border, p.asked);
+                let note = book.more.then(|| say("filePreview.moreInFile"));
+                let muted = t.muted;
+                let row = move |i: usize| {
+                    let sheet = everglass::image(drawn.get(&i).unwrap_or(&blank[i]))
+                        .fill(Color::WHITE)
+                        .radius(6.0)
+                        .border(1.0, edge)
+                        .label(names[i].clone());
+                    // What is left out is said under the last one.
+                    let note = note.clone().filter(|_| i + 1 == count);
+                    col()
+                        .align(Align::Stretch)
+                        .gap(12.0)
+                        .px(12.0)
+                        .py(6.0)
+                        .child(sheet)
+                        .maybe(note.map(|n| text(n).font_size(14.0).line_height(10.0 / 7.0).color(muted)))
                 };
-                col()
-                    .align(Align::Stretch)
-                    .gap(12.0)
-                    .p(12.0)
+                everglass::feed(count, 500.0, row)
+                    .key("preview-pages")
+                    .grow()
                     .fill(t.surface)
-                    .children(of.iter().enumerate().map(page))
-                    .maybe(more.then(|| small(say("filePreview.moreInFile"))))
+                    .on_rows(move |rows| Msg::PdfRows(asked, rows))
             }
         };
         let name = self.words.say("code.filePreview.previewOf", &[("name", (&p.path).into())]);
@@ -305,9 +387,9 @@ impl Desk {
                     .key(format!("preview-{}", p.path))
                     .grow()
                     .align(Align::Stretch)
-                    // A workbook's rows scroll under its sheets.
+                    // A workbook's rows scroll under its sheets, and a PDF's pages by themselves.
                     .when(
-                        !matches!(&p.shown, Shown::Office(o) if matches!(**o, Office::Excel { .. })),
+                        !matches!(&p.shown, Shown::Office(o) if matches!(**o, Office::Excel { .. })) && !matches!(p.shown, Shown::Pdf(_)),
                         El::scroll,
                     )
                     .child(inside),

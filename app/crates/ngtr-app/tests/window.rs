@@ -2220,6 +2220,68 @@ fn an_svg_file_is_a_picture_and_a_missing_one_in_a_page_is_named() {
     assert!(s.find("image \"A map\"").is_err());
 }
 
+/// `count` pages, 200 by 100, as base64.
+fn pdf(count: usize) -> String {
+    let kids: Vec<String> = (0..count).map(|i| format!("{} 0 R", i + 3)).collect();
+    let mut out = format!(
+        "%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n2 0 obj\n<< /Type /Pages /Kids [{}] /Count {count} >>\nendobj\n",
+        kids.join(" ")
+    );
+    for i in 0..count {
+        out += &format!(
+            "{} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Resources << >> >>\nendobj\n",
+            i + 3
+        );
+    }
+    out += &format!("trailer\n<< /Size {} /Root 1 0 R >>\n%%EOF", count + 3);
+    base64::Engine::encode(&base64::engine::general_purpose::STANDARD, out)
+}
+
+#[test]
+fn a_long_pdf_shows_the_pages_in_sight_and_says_what_it_leaves_out() {
+    let (mut s, stage) = sample();
+    s.click("#side-files").unwrap();
+    s.settle();
+    s.click("button \"Preview README.md\"").unwrap();
+    s.settle();
+    let now = previews(&stage).remove(0).0;
+    let answer = json!({ "state": "file", "kind": "pdf", "changed": 2, "data": { "$bytes": pdf(501) } });
+    stage.say(Msg::Reply(Tag::Pane(now, "p1".into()), Ok(answer)));
+    s.settle();
+    let first = s.find("image \"Page 1 of 501\"").unwrap().rect;
+    assert!((first.width() / first.height() - 2.0).abs() < 0.05, "{first:?}");
+    assert!(s.find("image \"Page 40 of 501\"").is_err(), "only what is near");
+    for _ in 0..4 {
+        s.step("scroll #preview-pages 200000").unwrap();
+        s.settle();
+    }
+    s.find("image \"Page 500 of 501\"").unwrap();
+    assert!(s.find("image \"Page 1 of 501\"").is_err());
+    assert!(s.look().contains("There is more in this file than is shown here."), "{}", s.look());
+}
+
+#[test]
+fn a_picture_in_a_sentence_is_shown_in_it() {
+    let (mut s, stage) = sample();
+    s.click("#side-files").unwrap();
+    s.settle();
+    s.click("button \"Preview README.md\"").unwrap();
+    s.settle();
+    let now = previews(&stage).remove(0).0;
+    let mut tall = |text: &str, changed: u64| {
+        let answer = json!({ "state": "file", "kind": "markdown", "changed": changed, "text": text });
+        stage.say(Msg::Reply(Tag::Pane(now, "p1".into()), Ok(answer)));
+        s.settle();
+        s.wait(0.3);
+        s.settle();
+        // Read out by its name, whether it is there or not.
+        s.find("\"Press the button to go on.\"").unwrap().rect.height()
+    };
+    let named = tall("Press ![the button](gone.png) to go on.", 2);
+    let shown = tall("Press ![the button](docs/logo.svg) to go on.", 3);
+    assert!(shown > named + 4.0, "{shown} and {named}");
+}
+
 #[test]
 fn only_the_file_shown_now_is_drawn_and_a_damaged_one_says_so() {
     let (mut s, stage) = sample();

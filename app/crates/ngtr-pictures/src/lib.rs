@@ -9,7 +9,8 @@ use std::io::Cursor;
 use std::sync::Arc;
 
 use hayro::hayro_interpret::InterpreterSettings;
-use hayro::hayro_syntax::Pdf;
+use hayro::hayro_syntax::page::Page;
+use hayro::hayro_syntax::{DecryptionError, LoadPdfError, Pdf};
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings, render};
 use image::codecs::jpeg::JpegEncoder;
@@ -101,21 +102,62 @@ pub fn pages(data: &[u8], most: usize, side: u32) -> Result<Vec<Vec<u8>>, Unread
         .iter()
         .take(most)
         .map(|page| {
-            let (w, h) = page.render_dimensions();
-            if !(w > 0.0 && h > 0.0) {
-                return Err(Unreadable);
-            }
-            let scale = side as f32 / w.max(h);
-            let settings = PixmapSettings {
-                x_scale: scale,
-                y_scale: scale,
-                bg_color: WHITE,
-            };
-            let drawn = render(page, &cache, &InterpreterSettings::default(), &RenderSettings::default(), &settings);
-            let (w, h) = (u32::from(drawn.width()), u32::from(drawn.height()));
-            // Everything is on white, so nothing is clear.
-            let rgb = drawn.data().iter().flat_map(|p| [p.r, p.g, p.b]).collect();
+            let (w, h, pixels) = drawn(page, &cache, side)?;
+            let rgb = pixels.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
             jpeg(&RgbImage::from_raw(w, h, rgb).ok_or(Unreadable)?)
         })
         .collect()
+}
+
+/// A page on white, so that nothing is clear: its width, height and pixels.
+fn drawn<'a>(page: &'a Page<'a>, cache: &RenderCache<'a>, side: u32) -> Result<(u32, u32, Vec<u8>), Unreadable> {
+    let (w, h) = page.render_dimensions();
+    if !(w > 0.0 && h > 0.0) {
+        return Err(Unreadable);
+    }
+    let scale = side as f32 / w.max(h);
+    let settings = PixmapSettings {
+        x_scale: scale,
+        y_scale: scale,
+        bg_color: WHITE,
+    };
+    let sheet = render(page, cache, &InterpreterSettings::default(), &RenderSettings::default(), &settings);
+    let pixels = sheet.data().iter().flat_map(|p| [p.r, p.g, p.b, 255]).collect();
+    Ok((u32::from(sheet.width()), u32::from(sheet.height()), pixels))
+}
+
+/// Why a PDF isn't shown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shut {
+    /// It wants a password.
+    Locked,
+    Unreadable,
+}
+
+/// A PDF to draw page by page.
+#[derive(Clone)]
+pub struct Document(Arc<Pdf>);
+
+impl Document {
+    pub fn open(data: Vec<u8>) -> Result<Self, Shut> {
+        match Pdf::new(Arc::new(data)) {
+            Ok(pdf) => Ok(Self(Arc::new(pdf))),
+            Err(LoadPdfError::Decryption(DecryptionError::PasswordProtected)) => Err(Shut::Locked),
+            Err(_) => Err(Shut::Unreadable),
+        }
+    }
+
+    /// How tall each page is for its width.
+    pub fn shapes(&self) -> Vec<f32> {
+        let shape = |p: &Page<'_>| {
+            let (w, h) = p.render_dimensions();
+            if w > 0.0 && h > 0.0 { (h / w).clamp(0.1, 10.0) } else { 1.414 }
+        };
+        self.0.pages().iter().map(shape).collect()
+    }
+
+    /// One page, its longer side `side`: width, height, and red, green, blue and alpha.
+    pub fn page(&self, at: usize, side: u32) -> Result<(u32, u32, Vec<u8>), Unreadable> {
+        drawn(self.0.pages().get(at).ok_or(Unreadable)?, &RenderCache::new(), side)
+    }
 }

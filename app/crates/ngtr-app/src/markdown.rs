@@ -526,19 +526,29 @@ fn pictures(line: &[Inline]) -> Option<Vec<(&str, &str)>> {
     (!all.is_empty()).then_some(all)
 }
 
-/// The addresses of every picture that stands on its own in a file.
+/// The addresses of every picture in the lines and lists of a file.
 pub(crate) fn pictured(blocks: &[Block]) -> Vec<String> {
-    let mut all = Vec::new();
-    for b in blocks {
-        match b {
-            Block::Paragraph(line) => all.extend(pictures(line).unwrap_or_default().iter().map(|p| p.0.to_owned())),
-            Block::Quote(inside) | Block::Callout { blocks: inside, .. } | Block::Footnote { blocks: inside, .. } => {
-                all.extend(pictured(inside));
+    fn named(line: &[Inline], all: &mut Vec<String>) {
+        for part in line {
+            match part {
+                Inline::Image { src, .. } if !all.contains(src) => all.push(src.clone()),
+                Inline::Emphasis(i) | Inline::Strong(i) | Inline::Strikethrough(i) | Inline::Link { content: i, .. } => named(i, all),
+                _ => {}
             }
-            Block::List { items, .. } => all.extend(items.iter().flat_map(|i| pictured(&i.blocks))),
-            _ => {}
         }
     }
+    fn within(blocks: &[Block], all: &mut Vec<String>) {
+        for b in blocks {
+            match b {
+                Block::Paragraph(line) => named(line, all),
+                Block::Quote(i) | Block::Callout { blocks: i, .. } | Block::Footnote { blocks: i, .. } => within(i, all),
+                Block::List { items, .. } => items.iter().for_each(|i| within(&i.blocks, all)),
+                _ => {}
+            }
+        }
+    }
+    let mut all = Vec::new();
+    within(blocks, &mut all);
     all
 }
 
@@ -561,6 +571,20 @@ impl Paper<'_> {
         rich(spans).font_size(size).selectable(true).on_link(Msg::Link)
     }
 
+    /// A picture in a sentence stands on its line. One that isn't there is only named.
+    fn picture_in(&self, src: &str, alt: &str, size: f32) -> Span {
+        let name = if alt.is_empty() { src } else { alt };
+        let Some(d) = self.how.pictures.get(src) else {
+            return Span::new(name).italic();
+        };
+        let image = d.image.clone();
+        let (w, h) = (f64::from(image.width()), f64::from(image.height()));
+        // No wider than the narrowest panel has room for.
+        let by = (f64::from(d.wide.unwrap_or(BADGE)) / w).min(f64::from(BADGE) / w);
+        let room = everglass::Size::new(w * by, h * by);
+        Span::drawn(name, room, f64::from(size) * 0.1, move |pen| pen.image(&image, pen.size.to_rect()))
+    }
+
     /// How a part of the text looks inside emphasis and links is up to what is around it.
     fn add(&self, line: &[Inline], size: f32, look: &dyn Fn(Span) -> Span, out: &mut Vec<Span>) {
         for part in line {
@@ -573,7 +597,7 @@ impl Paper<'_> {
                 Inline::Strikethrough(inside) => self.add(inside, size, &|s| look(s.strike()), out),
                 Inline::Link { href, content } if opens(href) => self.add(content, size, &|s| look(s.link(href.clone())), out),
                 Inline::Link { content, .. } => self.add(content, size, look, out),
-                Inline::Image { alt, src } => out.push(look(Span::new(if alt.is_empty() { src.clone() } else { alt.clone() }).italic())),
+                Inline::Image { alt, src } => out.push(look(self.picture_in(src, alt, size))),
                 Inline::FootnoteMark(name) => out.push(look(Span::new(format!("[{name}]")))),
                 Inline::LineBreak => out.push(Span::new("\n")),
             }

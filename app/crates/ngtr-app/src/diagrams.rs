@@ -302,7 +302,7 @@ impl Whose {
     fn says(self, drawn: Option<markdown::Drawing>) -> Msg {
         match self.name {
             Some(name) => Msg::Pictured(self.asked, name, drawn),
-            None => Msg::Previewed(self.asked, drawn.map_or(Drawn::Nothing, |d| Drawn::Pictures(vec![d], false))),
+            None => Msg::Previewed(self.asked, drawn.map_or(Drawn::Nothing, Drawn::Picture)),
         }
     }
 }

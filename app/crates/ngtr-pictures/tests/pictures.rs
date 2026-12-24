@@ -2,7 +2,7 @@ use std::io::Cursor;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
-use ngtr_pictures::{Drawing, Unreadable, fit, pages, png, small, svg};
+use ngtr_pictures::{Document, Drawing, Shut, Unreadable, fit, pages, png, small, svg};
 
 fn write(p: impl Into<DynamicImage>, as_: ImageFormat) -> Vec<u8> {
     let mut out = Cursor::new(Vec::new());
@@ -92,6 +92,16 @@ fn a_scan_gives_its_first_pages_drawn_on_white() {
     let p = read(&drawn[0]);
     assert_eq!(p.dimensions(), (1600, 800));
     assert!(near(*p.get_pixel(400, 400), [0, 0, 0]) && near(*p.get_pixel(1200, 400), [255, 255, 255]));
+}
+
+#[test]
+fn a_document_gives_the_page_asked_for() {
+    let d = Document::open(pdf(3)).unwrap();
+    assert_eq!(d.shapes(), [0.5; 3]);
+    let (w, h, pixels) = d.page(2, 400).unwrap();
+    assert_eq!((w, h, pixels.len()), (400, 200, 400 * 200 * 4));
+    assert_eq!(d.page(3, 400), Err(Unreadable));
+    assert!(matches!(Document::open(b"not a pdf".to_vec()), Err(Shut::Unreadable)));
 }
 
 #[test]

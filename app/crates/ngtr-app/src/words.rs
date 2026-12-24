@@ -269,17 +269,21 @@ impl Words {
         }
     }
 
+    /// A day as the web app's `short` format writes it (`web/src/lib/i18n/formats.ts`), with the name of the month. The time
+    /// has the time zone in it already.
+    pub fn named_date(&self, ms: i64) -> String {
+        let (y, m, d) = day(ms);
+        let month = "Jan. Feb. März Apr. Mai Juni Juli Aug. Sept. Okt. Nov. Dez.";
+        match self.locale {
+            "de" => format!("{d}. {} {y}", month.split(' ').nth(m as usize - 1).unwrap_or_default()),
+            "ja" => format!("{y}年{m}月{d}日"),
+            _ => self.medium_date(ms),
+        }
+    }
+
     /// A day as `dateStyle: "medium"` writes it, of a time in milliseconds that has the time zone in it already.
     pub fn medium_date(&self, ms: i64) -> String {
-        // Days since 0000-03-01 to a date, over eras of 400 years.
-        let days = ms.div_euclid(86_400_000) + 719_468;
-        let (era, of_era) = (days.div_euclid(146_097), days.rem_euclid(146_097));
-        let year = (of_era - of_era / 1_460 + of_era / 36_524 - of_era / 146_096) / 365;
-        let of_year = of_era - (365 * year + year / 4 - year / 100);
-        let from_march = (5 * of_year + 2) / 153;
-        let d = of_year - (153 * from_march + 2) / 5 + 1;
-        let m = if from_march < 10 { from_march + 3 } else { from_march - 9 };
-        let y = year + era * 400 + i64::from(m <= 2);
+        let (y, m, d) = day(ms);
         let named = |names: &'static str| names.split(' ').nth(m as usize - 1).unwrap_or_default();
         match self.locale {
             "de" => format!("{d:02}.{m:02}.{y}"),
@@ -355,8 +359,38 @@ fn cases(text: &str) -> Vec<(String, Vec<char>)> {
     out
 }
 
+/// The year, month and day of a time in milliseconds.
+fn day(ms: i64) -> (i64, i64, i64) {
+    // Days since 0000-03-01 to a date, over eras of 400 years.
+    let days = ms.div_euclid(86_400_000) + 719_468;
+    let (era, of_era) = (days.div_euclid(146_097), days.rem_euclid(146_097));
+    let year = (of_era - of_era / 1_460 + of_era / 36_524 - of_era / 146_096) / 365;
+    let of_year = of_era - (365 * year + year / 4 - year / 100);
+    let from_march = (5 * of_year + 2) / 153;
+    let d = of_year - (153 * from_march + 2) / 5 + 1;
+    let m = if from_march < 10 { from_march + 3 } else { from_march - 9 };
+    (year + era * 400 + i64::from(m <= 2), m, d)
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_day_with_the_name_of_its_month_reads_as_the_browser_writes_it() {
+        // From `Intl` in Node, in the order of `CATALOGS`.
+        let march = [
+            "Mar 5, 2026",
+            "5. März 2026",
+            "5 mars 2026",
+            "5 mar 2026",
+            "5 de mar. de 2026",
+            "2026年3月5日",
+            "2026年3月5日",
+        ];
+        for ((locale, _), said) in super::CATALOGS.iter().zip(march) {
+            assert_eq!(super::Words::new(locale).named_date(1_772_668_800_000), said, "{locale}");
+        }
+    }
+
     use super::*;
 
     #[test]

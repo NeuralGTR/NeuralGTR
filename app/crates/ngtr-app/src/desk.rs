@@ -233,6 +233,9 @@ pub enum Msg {
     Branch(Branch),
     Auto(Auto),
     Skill(Skilled),
+    /// The pages of a PDF in sight, and one of them drawn.
+    PdfRows(u64, std::ops::Range<usize>),
+    PdfPage(u64, usize, Option<everglass::Image>),
     /// A file to preview was drawn, for this question.
     Previewed(u64, crate::preview::Drawn),
     /// A picture in the Markdown file shown, for this question, by the address the file gives it.
@@ -1213,6 +1216,8 @@ impl App for Desk {
                 self.look_up_link();
             }
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply, cx),
+            Msg::PdfRows(asked, rows) => self.pdf_seen(asked, rows, cx),
+            Msg::PdfPage(asked, at, image) => self.pdf_drawn(asked, at, image),
             Msg::Previewed(asked, drawn) => self.preview_drawn(asked, drawn),
             Msg::Pictured(asked, name, image) => self.pictured(asked, name, image),
             Msg::Diagram(heard) => self.diagram(heard, cx),

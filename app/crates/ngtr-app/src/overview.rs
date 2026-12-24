@@ -121,7 +121,7 @@ pub(crate) struct Facts {
 }
 
 impl Desk {
-    fn overview_shown(&self) -> bool {
+    pub(crate) fn overview_shown(&self) -> bool {
         self.panel && self.tab == Panel::Overview
     }
 
@@ -889,14 +889,17 @@ impl Desk {
             .child(row().child(button("overview-delete", Pic::Trash, "deleteSession", Msg::Delete(id.clone())).color(t.danger)))
     }
 
-    /// `ago` in `web/src/lib/agent/stats.ts`, with days in place of a date.
+    /// `ago` in `web/src/lib/agent/stats.ts`.
     fn ago(&self, at: i64) -> String {
         let minutes = usize::try_from((crate::chats::now() - at) / 60_000).unwrap_or_default();
         let (key, count) = match minutes {
             0 => return self.words.t("common.ago.justNow"),
             1..60 => ("minutes", minutes),
             60..1440 => ("hours", (minutes + 30) / 60),
-            _ => ("days", minutes / 1440),
+            _ => {
+                let zone = self.chats.state.as_ref().map_or(0, |s| s.zone);
+                return self.words.named_date(at + zone * 60_000);
+            }
         };
         self.words.say(&format!("common.ago.{key}"), &[("count", count.into())])
     }
