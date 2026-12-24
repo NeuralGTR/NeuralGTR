@@ -231,6 +231,8 @@ type Parsed = (usize, bool, Rc<Vec<Block>>);
 #[derive(Default)]
 pub(crate) struct Chats {
     pub screen: crate::screen_setup::Screen,
+    /// Of this window, in Code too.
+    pub dictation: crate::dictation::Dictation,
     /// None until the host has said it: without its chats there is only Code.
     pub state: Option<ChatState>,
     /// What came while the state was on its way.
@@ -353,6 +355,11 @@ impl Chats {
         self.state.as_ref().and_then(|s| s.open.clone()).unwrap_or_default()
     }
 
+    /// The message field of the open chat.
+    pub fn field(&self) -> crate::dictation::Field {
+        crate::dictation::Field::Chat(self.here())
+    }
+
     pub fn draft(&self) -> Option<&Written> {
         self.drafts.get(&self.here())
     }
@@ -360,7 +367,7 @@ impl Chats {
     pub fn can_send(&self) -> bool {
         let written = self.draft().is_some_and(|d| !d.text.trim().is_empty() || !d.files.is_empty());
         let models = self.state.as_ref().is_some_and(|s| !s.models.is_empty());
-        written && models && self.reading == 0 && !self.going.contains_key(&self.here())
+        written && models && !self.dictation.holds(&self.field()) && self.reading == 0 && !self.going.contains_key(&self.here())
     }
 
     /// Whether the chosen model can be given pictures: it sees, or one that sees describes them to it.

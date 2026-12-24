@@ -88,6 +88,7 @@ impl Chats {
         let set = &s.settings;
         let there = [
             ("attach", true),
+            ("mic", true),
             ("think", set.think),
             ("model", !s.models.is_empty()),
             ("search", set.web_search),

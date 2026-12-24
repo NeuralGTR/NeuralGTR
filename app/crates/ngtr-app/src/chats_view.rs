@@ -1835,6 +1835,12 @@ impl Look<'_> {
             .shadow(1.0, 3.0, Color::BLACK.with_alpha(if t.dark { 0.3 } else { 0.05 }))
             .maybe(chips)
             .child(field)
+            .maybe(
+                self.c
+                    .dictation
+                    .line(t, w, &self.c.field())
+                    .map(|l| col().align(Align::Stretch).px(8.0).pb(4.0).child(l)),
+            )
             .child(
                 row()
                     .gap(4.0)
@@ -1848,6 +1854,10 @@ impl Look<'_> {
                         self.model(false)
                             .filter(|_| !phone)
                             .map(|m| self.tipped("model", m, Side::Above, true)),
+                    )
+                    .child(
+                        self.tipped("mic", self.c.dictation.button(t, w, &self.c.field(), round), Side::Above, true)
+                            .fixed(),
                     )
                     .maybe(wait)
                     .child(go),

@@ -24,6 +24,7 @@ use crate::canvas::Draw;
 use crate::chats::{self, Chats};
 use crate::chats_settings::{Section, Setting, Typed};
 use crate::code_share::{Link, Linking};
+use crate::dictation::Field;
 use crate::joins::JoinAsk;
 use crate::life::Life;
 use crate::markdown::{Reading, opens};
@@ -158,6 +159,8 @@ pub enum Tag {
     Chat(chats::Asked),
     /// About screen control.
     Screen(crate::screen_setup::Asked),
+    /// About what is said into the microphone.
+    Dictation(crate::dictation::Asked),
     /// Of the terminal of this project.
     Terminal(Arc<str>, Does),
     /// What another window than the main one asked, by its key.
@@ -287,6 +290,8 @@ pub enum Msg {
     Chat(chats::Act),
     /// Screen control's setup and settings.
     Screen(crate::screen_setup::Do),
+    /// Saying a message instead of typing it.
+    Dictate(crate::dictation::Do),
     /// Something the chats do, shown there.
     InChats(Box<Msg>),
     /// An item of Help → Troubleshooting (`desktop/src/troubleshooting.ts`).
@@ -677,7 +682,8 @@ impl Desk {
         let here = self.open.as_ref();
         let words = !self.draft().trim().is_empty();
         let more = !self.running() && !self.attached.of(here).is_empty();
-        self.state.is_live() && !self.slash_asked() && (words || more) && (self.running() || self.attached.reading(here) == 0)
+        let said = here.is_some_and(|id| self.chats.dictation.holds(&Field::Session(id.clone())));
+        self.state.is_live() && !said && !self.slash_asked() && (words || more) && (self.running() || self.attached.reading(here) == 0)
     }
 
     /// `later`: when the turn that runs has ended, not before its next step.
@@ -853,6 +859,7 @@ impl Desk {
             | Tag::Branch(..)
             | Tag::Link(_)
             | Tag::Screen(_)
+            | Tag::Dictation(_)
             | Tag::Secret(_)
             | Tag::Visual(_)
             | Tag::Rule(_)
@@ -1179,6 +1186,8 @@ impl App for Desk {
             }
             Msg::Reply(Tag::Screen(asked), reply) => self.screen_replied(asked, reply, cx),
             Msg::Screen(what) => self.screen(what),
+            Msg::Reply(Tag::Dictation(asked), reply) => self.dictation_replied(asked, reply, cx),
+            Msg::Dictate(what) => self.dictate(what, cx),
             Msg::Notice(channel, data) if channel == "app:work" => {
                 if serde_json::from_value(data).is_ok_and(|work| self.life.works(work)) {
                     cx.quit();

@@ -58,7 +58,10 @@
     "stop": "音声入力を停止",
     "inputTitle": "{engine, select, server {音声入力（ローカルの Whisper）} device {音声入力（このデバイス上）} other {音声入力}}",
     "mode": "音声モード",
-    "modeTitle": "音声モード：ハンズフリーで会話"
+    "modeTitle": "音声モード：ハンズフリーで会話",
+    "cancel": "音声入力をキャンセル",
+    "turningOn": "マイクをオンにしています…",
+    "staysHere": "録音はこのコンピューターの外に出ません。"
   },
   "stop": "生成を停止",
   "stopTitle": "停止",
@@ -69,6 +72,7 @@
     "speechServiceDown": "このブラウザの音声サービスに接続できないため、音声入力はこのデバイス上で実行されるようになりました。もう一度マイクをタップしてください（初回は音声モデルを読み込みます）。",
     "micBlocked": "マイクへのアクセスがブロックされました。",
     "noTranscriber": "音声入力には文字起こしをするモデルが必要です。設定 → モデル → このコンピューター で入手し、「音声入力に使う」をオンにしてください。",
+    "micRefused": "NeuralGTR はマイクを使用できません。このコンピューターのプライバシー設定で許可してから、もう一度お試しください。",
     "voiceInputError": "音声入力のエラー：{error}"
   },
   "skillHint": "{name, select, summarize {テキスト、リンク、またはファイル} translate {テキストと翻訳先の言語} proofread {テキスト} explainSimply {トピック} brainstorm {何のためか} browser {どのサイトで何をするか} other {タスク}}"

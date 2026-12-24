@@ -58,7 +58,10 @@
     "stop": "Spracheingabe stoppen",
     "inputTitle": "{engine, select, server {Spracheingabe (lokales Whisper)} device {Spracheingabe (auf diesem Gerät)} other {Spracheingabe}}",
     "mode": "Sprachmodus",
-    "modeTitle": "Sprachmodus: freihändig sprechen"
+    "modeTitle": "Sprachmodus: freihändig sprechen",
+    "cancel": "Spracheingabe abbrechen",
+    "turningOn": "Mikrofon wird eingeschaltet …",
+    "staysHere": "Die Aufnahme bleibt auf diesem Computer."
   },
   "stop": "Generierung stoppen",
   "stopTitle": "Stoppen",
@@ -69,6 +72,7 @@
     "speechServiceDown": "Der Sprachdienst dieses Browsers ist nicht erreichbar, daher läuft die Spracheingabe jetzt auf diesem Gerät. Tippe noch mal aufs Mikrofon (beim ersten Mal wird das Sprachmodell geladen).",
     "micBlocked": "Der Mikrofonzugriff wurde blockiert.",
     "noTranscriber": "Für die Spracheingabe braucht es ein Modell, das transkribiert. Hol dir eines unter Einstellungen → Modelle → Auf diesem Computer und schalte dort „Für die Spracheingabe verwenden“ ein.",
+    "micRefused": "NeuralGTR darf das Mikrofon nicht verwenden. Erlaube es in den Datenschutzeinstellungen dieses Computers und versuch es dann noch mal.",
     "voiceInputError": "Fehler bei der Spracheingabe: {error}"
   },
   "skillHint": "{name, select, summarize {Text, Link oder Datei} translate {Text, und in welche Sprache} proofread {den Text} explainSimply {das Thema} brainstorm {wofür} browser {was zu tun ist, auf welcher Website} other {die Aufgabe}}"

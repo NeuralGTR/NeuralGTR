@@ -131,6 +131,7 @@ impl Desk {
             .key("attach")
             .size(36.0, 36.0)
             .tooltip(attach);
+        let said = self.open.clone().map(crate::dictation::Field::Session);
         let row = row().gap(4.0);
         let row = if narrow {
             row.child(attach)
@@ -141,6 +142,7 @@ impl Desk {
             .child(spacer())
             .maybe(self.session_meter(t, narrow))
             .child(self.models_menu(t))
+            .maybe(said.as_ref().map(|f| self.chats.dictation.button(t, w, f, 36.0)))
             .children(self.buttons(t));
         col()
             .key("composer")
@@ -156,6 +158,7 @@ impl Desk {
             .maybe(self.plugin_prompts(t))
             .maybe(self.chips(t))
             .child(words)
+            .maybe(said.as_ref().and_then(|f| self.chats.dictation.line(t, w, f)))
             .when(narrow, |c| {
                 c.child(
                     everglass::prelude::row()

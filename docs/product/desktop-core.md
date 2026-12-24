@@ -437,8 +437,7 @@ Above it (`bars.rs`) are the goal and where it stands, how many subagents are at
 and tokens, and **Stop** for one), and after a change of model what the new one has to read first. The overview shows the tree too.
 
 A started session says it runs on this computer (**Local**). Not there yet: custom agents, the choice of a cloud computer before
-the first message, the microphone, and the line that says a usage limit is
-near.
+the first message, and the line that says a usage limit is near.
 
 ### Menus and the tray
 
@@ -791,6 +790,21 @@ Electron app has none. What the system has is the setting, with no copy of ours,
 - **The switch isn't there** for a program that isn't in a package, one with a `--data` folder of its own, or one opened from its disk image.
 - `ngtr-native` answers the switch (`login:get`, `login:set`), since the host doesn't know how the app was installed.
 - **Uninstalling** takes the entry away on Windows. On macOS and Linux it stays and starts nothing, so turn it off first.
+
+### Dictation
+
+The microphone beside **Send**, in chats and in Code (`dictation.rs`), writes what is said after what is typed. A second press (a tick by then) ends it, and
+**×** drops it.
+
+- **It stays on this computer.** The words come from the transcription model picked under Settings → Models → On this computer, or a
+  Whisper server that runs here ([web.md](web.md#voice-input)), through `voice.transcribe` in `web/src/lib/workspace/voice-commands.ts`.
+  The recording is in memory only, and the line over the button says where it goes.
+- **The microphone is off until the button is pressed,** and the host has said by then that something can write (`voice.ready`). The
+  system asks the user the first time; after a no, the window says how to allow it. It goes off when the chat or session is left,
+  Settings opens or the window is hidden, and after ten minutes.
+- **Send** waits for the words, which go to the chat or session they were said in, also when another is open by then.
+- Not there: the web app's Whisper that runs in the page, which needs a browser. Without a model or a server, the button says how to get one.
+- The tests use made-up sound (`tests/dictation.rs`); no test turns a microphone on.
 
 ### Screen control
 

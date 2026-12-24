@@ -52,6 +52,10 @@ impl Life {
         self.idle()
     }
 
+    pub fn away(&self) -> bool {
+        self.away
+    }
+
     pub fn window(&mut self, shown: bool) {
         self.away = !shown;
     }

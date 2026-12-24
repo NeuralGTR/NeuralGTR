@@ -58,7 +58,10 @@
     "stop": "Parar a entrada de voz",
     "inputTitle": "{engine, select, server {Entrada de voz (Whisper local)} device {Entrada de voz (neste dispositivo)} other {Entrada de voz}}",
     "mode": "Modo de voz",
-    "modeTitle": "Modo de voz: converse sem usar as mãos"
+    "modeTitle": "Modo de voz: converse sem usar as mãos",
+    "cancel": "Cancelar entrada de voz",
+    "turningOn": "Ativando o microfone…",
+    "staysHere": "A gravação fica neste computador."
   },
   "stop": "Parar de gerar",
   "stopTitle": "Parar",
@@ -69,6 +72,7 @@
     "speechServiceDown": "O serviço de fala deste navegador não pode ser alcançado, então a entrada de voz agora roda neste dispositivo. Toque no microfone de novo (na primeira vez, o modelo de fala é carregado).",
     "micBlocked": "O acesso ao microfone foi bloqueado.",
     "noTranscriber": "A entrada de voz precisa de um modelo que transcreva. Baixe um em Configurações → Modelos → Neste computador e ative ali “Usar para entrada de voz”.",
+    "micRefused": "O NeuralGTR não pode usar o microfone. Permita isso nas configurações de privacidade deste computador e tente de novo.",
     "voiceInputError": "Erro na entrada de voz: {error}"
   },
   "skillHint": "{name, select, summarize {texto, link ou arquivo} translate {o texto, e para qual idioma} proofread {o texto} explainSimply {o assunto} brainstorm {para quê} browser {o que fazer, em qual site} other {a tarefa}}"

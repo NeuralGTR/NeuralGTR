@@ -58,7 +58,10 @@
     "stop": "停止语音输入",
     "inputTitle": "{engine, select, server {语音输入（本地 Whisper）} device {语音输入（在此设备上）} other {语音输入}}",
     "mode": "语音模式",
-    "modeTitle": "语音模式：免提对话"
+    "modeTitle": "语音模式：免提对话",
+    "cancel": "取消语音输入",
+    "turningOn": "正在打开麦克风…",
+    "staysHere": "录音只留在这台电脑上。"
   },
   "stop": "停止生成",
   "stopTitle": "停止",
@@ -69,6 +72,7 @@
     "speechServiceDown": "无法连接此浏览器的语音服务，因此语音输入现在改为在此设备上运行。请再点一次麦克风（第一次会加载语音模型）。",
     "micBlocked": "麦克风访问被阻止。",
     "noTranscriber": "语音输入需要一个能转写的模型。请在“设置 → 模型 → 在这台电脑上”获取一个，并在那里打开“用于语音输入”。",
+    "micRefused": "NeuralGTR 无法使用麦克风。请在这台电脑的隐私设置中允许，然后重试。",
     "voiceInputError": "语音输入出错：{error}"
   },
   "skillHint": "{name, select, summarize {文本、链接或文件} translate {文本，以及要翻译成什么语言} proofread {要校对的文本} explainSimply {主题} brainstorm {用途} browser {要做什么，在哪个网站} other {任务}}"

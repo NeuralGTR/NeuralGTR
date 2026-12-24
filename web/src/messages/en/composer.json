@@ -58,7 +58,10 @@
     "stop": "Stop voice input",
     "inputTitle": "{engine, select, server {Voice input (local Whisper)} device {Voice input (on this device)} other {Voice input}}",
     "mode": "Voice mode",
-    "modeTitle": "Voice mode: talk hands-free"
+    "modeTitle": "Voice mode: talk hands-free",
+    "cancel": "Cancel voice input",
+    "turningOn": "Turning on the microphone…",
+    "staysHere": "The recording stays on this computer."
   },
   "stop": "Stop generating",
   "stopTitle": "Stop",
@@ -69,6 +72,7 @@
     "speechServiceDown": "This browser''s speech service can''t be reached, so voice input now runs on this device. Tap the mic again (the first time loads the speech model).",
     "micBlocked": "Microphone access was blocked.",
     "noTranscriber": "Voice input needs a model that transcribes. Get one in Settings → Models → On this computer, and turn on “Use it for voice input” there.",
+    "micRefused": "NeuralGTR may not use the microphone. Allow it in this computer''s privacy settings, then try again.",
     "voiceInputError": "Voice input error: {error}"
   },
   "skillHint": "{name, select, summarize {text, link or file} translate {text, and into what} proofread {the text} explainSimply {the topic} brainstorm {what for} browser {what to do, on which site} other {the task}}"

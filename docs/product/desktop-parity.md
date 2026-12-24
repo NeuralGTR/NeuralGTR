@@ -46,7 +46,8 @@ No row was checked by a person using the installed app with a real model.
 | Made videos | Saved only, no player | T |
 | Canvas | Yes | T |
 | Python in chats | **No:** not offered to the model | - |
-| Dictation, read aloud, voice mode, realtime voice | **No** (the host can already turn a recording into words) | H |
+| Dictation | Yes, with a local model or a Whisper server; not tried with a real microphone | T |
+| Read aloud, voice mode, realtime voice | **No** | H |
 | Projects: page, files, instructions, memories, sharing | Yes | T |
 | Scheduled chats, shared chats, links, reports | Yes | T |
 | Continue in Code | Yes | T |
