@@ -111,6 +111,11 @@ impl Dictation {
         self.of.as_ref() == Some(field)
     }
 
+    /// The microphone is on, or about to be.
+    pub fn on(&self) -> bool {
+        matches!(self.now, Now::Asking | Now::Opening | Now::Listening(_))
+    }
+
     /// Words for this field are still to come, so its message can't go yet.
     pub fn holds(&self, field: &Field) -> bool {
         self.is_for(field) && !matches!(self.now, Now::Quiet)
@@ -237,6 +242,9 @@ impl Desk {
             Do::Toggle => match std::mem::take(&mut mine.now) {
                 Now::Quiet => {
                     let Some(field) = seen else { return };
+                    // The microphone would hear a reply being read.
+                    self.hush(cx);
+                    let mine = &mut self.chats.dictation;
                     mine.tries += 1;
                     (mine.now, mine.of, mine.trouble) = (Now::Asking, Some(field), None);
                     let asked = Asked::Ready(mine.tries);

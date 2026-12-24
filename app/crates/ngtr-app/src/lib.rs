@@ -5,6 +5,7 @@
 pub mod about_settings;
 mod account_settings;
 pub mod address;
+mod aloud;
 mod anywhere_settings;
 mod attach;
 mod automations;
@@ -86,6 +87,7 @@ pub mod windows;
 pub mod words;
 mod worktree;
 
+pub use aloud::{Asked as AloudAsked, Do as Aloud};
 pub use attach::Handed;
 pub use automations::{Auto, Change, First, Sent};
 pub use canvas::Draw;

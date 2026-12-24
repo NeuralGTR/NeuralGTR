@@ -8,8 +8,9 @@
 
 import { PROTOCOL, type HostCommand, type HostEvent, type HostView } from "@/lib/agent/protocol";
 import { parseClientMessage, type ServerMessage } from "@/lib/agent/wire";
+import { fromLine, toLine } from "@/lib/workspace/wire";
 
-import { answered, type AskMessage } from "./native.js";
+import { answered } from "./native.js";
 
 /** Something the app's window may want to know now: a terminal's output, a download's progress. */
 export interface Notice {
@@ -24,22 +25,6 @@ export interface Behind {
   command(cmd: HostCommand): Promise<unknown>;
   call(channel: string, arg: unknown): Promise<unknown>;
 }
-
-/** Bytes travel as `{ "$bytes": "<base64>" }`, both ways. */
-export function toLine(message: ServerMessage | AskMessage | Notice): string {
-  return JSON.stringify(message, function (this: Record<string, unknown>, key, value: unknown) {
-    // As it was before a Buffer turned itself into JSON.
-    const raw = this[key];
-    if (raw instanceof Uint8Array) return { $bytes: Buffer.from(raw.buffer, raw.byteOffset, raw.byteLength).toString("base64") };
-    return value;
-  });
-}
-
-export const fromLine = (line: string): unknown =>
-  JSON.parse(line, (_key, value: unknown) => {
-    const bytes = value && typeof value === "object" ? (value as { $bytes?: unknown }).$bytes : undefined;
-    return typeof bytes === "string" ? new Uint8Array(Buffer.from(bytes, "base64")) : value;
-  });
 
 export function serveApp(behind: Behind, write: (line: string) => void) {
   const send = (m: ServerMessage | Notice) => write(toLine(m));

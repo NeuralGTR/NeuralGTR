@@ -48,11 +48,22 @@ fn start(s: &mut Session, stage: &Stage) {
     answer(s, stage, all[0].0, Ok(Value::Null));
 }
 
+/// The recording on its way to the host, which another thread makes ready.
+fn packed(s: &mut Session, stage: &Stage) -> (Asked, Value) {
+    for _ in 0..400 {
+        s.settle();
+        if let Some(sent) = asked(stage).pop() {
+            return sent;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    }
+    panic!("the recording doesn't reach the host");
+}
+
 /// Ends it, and gives what the host is asked to write.
 fn end(s: &mut Session, stage: &Stage) -> (Asked, Sound) {
     s.click("#dictate").unwrap();
-    s.settle();
-    let (of, sent) = asked(stage).pop().expect("the recording goes to the host");
+    let (of, sent) = packed(s, stage);
     assert_eq!(sent["type"], "voice.transcribe");
     let wav = STANDARD.decode(sent["audio"].as_str().unwrap()).unwrap();
     (of, Sound::wav(&wav).unwrap())
@@ -176,8 +187,8 @@ fn ten_minutes_end_by_themselves_and_fit_one_message_to_the_host() {
     // In one piece, since a session without a screen draws after each.
     let all = Sound::new(16_000, 1, vec![0.1; 16_000 * 600]);
     stage.say(Msg::Dictate(Dictate::Heard(1, Heard::Sound(all))));
-    s.settle();
-    let (_, sent) = asked(&stage).pop().expect("it ended by itself");
+    // It ends by itself.
+    let (_, sent) = packed(&mut s, &stage);
     // `MAX_AUDIO` in voice-commands.ts.
     assert!(sent["audio"].as_str().unwrap().len() <= 27_000_000);
     assert!(s.hear(MIC, &tone(0.1)).is_err());

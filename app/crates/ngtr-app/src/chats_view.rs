@@ -1276,6 +1276,7 @@ impl Look<'_> {
         let (blocks, small, editing) = (self.c.blocks.clone(), self.c.small.clone(), self.c.editing.clone());
         let made = self.c.made.clone();
         let (over, copied, names) = (self.c.over.clone(), self.c.copied.clone(), self.s.model_names.clone());
+        let (read, listens) = (self.c.aloud.of().map(str::to_owned), self.c.dictation.on());
         let (busy, narrow, others) = (self.s.busy(), self.narrow, self.models());
         let wide = self.room(env) - if narrow { 32.0 } else { 48.0 };
         let role = self.open().and_then(|c| c.shared.as_ref()).map(|s| s.role == "owner");
@@ -1299,6 +1300,8 @@ impl Look<'_> {
                 editing: (*editing).as_ref(),
                 over: over.as_deref() == Some(&r.id),
                 copied: copied.as_deref() == Some(&r.id),
+                read: read.as_deref() == Some(&r.id),
+                listens,
                 name: |id: &str| names.get(id).map(|n| n.title.clone()),
                 busy,
                 narrow,
@@ -2348,6 +2351,10 @@ struct Line<'a, O, B, P, N> {
     /// The pointer is on it.
     over: bool,
     copied: bool,
+    /// It is being read aloud.
+    read: bool,
+    /// The microphone is on.
+    listens: bool,
     busy: bool,
     narrow: bool,
     shared: bool,
@@ -2820,9 +2827,10 @@ where
     fn under(&self, m: &Message, turn: &[&Message], last: bool) -> El<Msg> {
         let (t, w) = (self.t, self.w);
         let copied = words_of(turn);
+        let aloud = copied.clone();
         let first = turn.first().copied().unwrap_or(m);
         let versions = self.versions(first);
-        let seen = last || self.over || self.narrow || versions.is_some();
+        let seen = last || self.over || self.narrow || self.read || versions.is_some();
         let model = m.stats.as_ref().and_then(|s| s.model.as_ref());
         let writer = model.filter(|_| versions.is_some()).and_then(|id| (self.name)(id));
         let again = (last && !self.shared).then(|| {
@@ -2866,6 +2874,23 @@ where
             .maybe((!copied.is_empty()).then(|| {
                 let put = crate::canvas::put(copied, None);
                 action(t, Pic::Canvas, w.t("chat.messageBubble.editInCanvas"), false, put).key(format!("to-canvas-{}", m.id))
+            }))
+            .maybe((!aloud.trim().is_empty()).then(|| {
+                let press = Msg::Aloud(crate::aloud::Do::Toggle(m.id.clone(), aloud));
+                let button = if self.read {
+                    let name = w.t("chat.messageBubble.stopReading");
+                    let plain = row().fixed().center().size(32.0, 32.0).radius(16.0).hover_fill(hover(t)).target();
+                    let square = style::stop(6.0).fill(t.text);
+                    plain
+                        .role(Role::Button)
+                        .label(name.clone())
+                        .tooltip(name)
+                        .on_press(press)
+                        .child(square)
+                } else {
+                    action(t, Pic::Speaker, w.t("chat.messageBubble.readAloud"), self.listens, press)
+                };
+                button.key(format!("aloud-{}", m.id))
             }))
             .children(self.shared_actions(m))
             .maybe(again)

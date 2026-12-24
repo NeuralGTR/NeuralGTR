@@ -433,6 +433,7 @@
   "host": {
     "chatsRestarted": "聊天在回应之前重新启动了。请查看操作是否已完成。",
     "chatsFailed": "聊天和设置无法启动。请重启 NeuralGTR；日志中记录了原因。",
+    "noVoice": "这台电脑上没有语音。请安装 eSpeak NG（软件包 espeak-ng），或在“设置 → 模型 → 在这台电脑上”选择一个能说话的模型。",
     "agentStopped": "智能体主机已停止。请重新发送消息。",
     "pairingKeychain": "配对手机需要系统钥匙串，但它不可用。"
   }

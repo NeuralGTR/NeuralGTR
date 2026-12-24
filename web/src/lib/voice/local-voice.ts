@@ -35,12 +35,14 @@ export function localVoice(): Promise<Picked> {
 /** The same without waiting: nothing until `localVoice` answered once. */
 export const localVoiceNow = (): Picked => picked;
 
-/** Text as sound, in the picked model's voice. */
-export async function speakLocally(text: string): Promise<{ audio: Float32Array; rate: number }> {
+/** Text as a WAV file, in the picked model's voice. */
+export async function speechOf(text: string): Promise<Uint8Array> {
   const { speakWith, speakVoice } = await localVoice();
-  const wav = await desktopCall<Uint8Array>("local-models:speak", { id: speakWith, text, voice: speakVoice });
-  return decodeWav(wav);
+  return desktopCall<Uint8Array>("local-models:speak", { id: speakWith, text, voice: speakVoice });
 }
+
+/** The same, ready to play. */
+export const speakLocally = async (text: string) => decodeWav(await speechOf(text));
 
 /** A 16 kHz recording as text. */
 export async function transcribeLocally(wav: Blob, language: string, prompt: string): Promise<string> {

@@ -433,6 +433,7 @@
   "host": {
     "chatsRestarted": "As conversas reiniciaram antes da resposta. Veja se a ação foi feita.",
     "chatsFailed": "Não foi possível iniciar as conversas e as configurações. Reinicie o NeuralGTR; o log diz o que aconteceu.",
+    "noVoice": "Não há nenhuma voz neste computador. Instale o eSpeak NG (o pacote espeak-ng) ou escolha um modelo que fale em Configurações → Modelos → Neste computador.",
     "agentStopped": "O host do agente parou. Envie a mensagem de novo.",
     "pairingKeychain": "Parear um celular exige o chaveiro do sistema, que não está disponível."
   }

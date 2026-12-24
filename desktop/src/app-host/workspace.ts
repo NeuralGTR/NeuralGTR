@@ -9,6 +9,7 @@ import { chmodSync, closeSync, openSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 
 import type { CodePart, FromWorkspace, ToWorkspace, WorkspaceData } from "@/lib/workspace/worker";
+import { fromLine, toLine } from "@/lib/workspace/wire";
 import { translator } from "@/lib/i18n/core";
 
 export interface WorkspaceHost {
@@ -39,7 +40,7 @@ export function openWorkspace(o: WorkspaceHost) {
   let now: { status: "starting" | "running"; worker: Worker; since: number; listens: Set<string> } | { status: "stopped"; why: string } = { status: "stopped", why: "" };
   let quits = 0;
 
-  const post = (worker: Worker, m: ToWorkspace) => worker.postMessage(JSON.stringify(m));
+  const post = (worker: Worker, m: ToWorkspace) => worker.postMessage(toLine(m));
 
   function start(first: boolean): void {
     const data = o.data();
@@ -52,7 +53,7 @@ export function openWorkspace(o: WorkspaceHost) {
     let again = false;
     worker.on("message", (text: string) => {
       if (now !== mine) return;
-      const m = JSON.parse(text) as FromWorkspace;
+      const m = fromLine(text) as FromWorkspace;
       switch (m.t) {
         case "ready":
           mine.status = "running";

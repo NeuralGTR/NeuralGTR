@@ -245,6 +245,7 @@
     "editInCanvas": "キャンバスで編集",
     "stopReading": "読み上げを停止",
     "readAloud": "読み上げる",
+    "readAloudFailed": "読み上げられませんでした: {error}",
     "regenerateReply": "回答を再生成",
     "regenerate": "再生成",
     "tokens": "{value, number} トークン",

@@ -10,6 +10,7 @@ import { computerKeys } from "./computers.js";
 import { addDocuments } from "./documents.js";
 import { app, invoke } from "./electron.js";
 import type { codeSettingsIn } from "./settings.js";
+import { systemVoice } from "./system-voice.js";
 import { openWorkspace } from "./workspace.js";
 
 type Call = (channel: string, arg: unknown) => Promise<unknown>;
@@ -26,10 +27,12 @@ export function openChats(o: { door: { origin: string; key: string }; settings: 
       language: chosenLanguage(),
       languages: app.getPreferredSystemLanguages(),
     }),
-    // What the app's window may call, but Code's settings, which go through `code`; and the other computers' keys.
+    // What the app's window may call, but Code's settings, which go through `code`; the other computers' keys, and the
+    // computer's own voice.
     call: async (channel, arg) => {
       if (channel === "computers:read") return keys.read();
       if (channel === "computers:write") return keys.write(arg);
+      if (channel === "voice:system") return systemVoice((arg ?? {}) as Record<string, unknown>);
       if (!CALLS.has(channel) || channel === "agent:config") throw new Error("Chats can't do that.");
       return invoke(channel, arg);
     },

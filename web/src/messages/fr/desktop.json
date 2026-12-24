@@ -433,6 +433,7 @@
   "host": {
     "chatsRestarted": "Les discussions ont redémarré avant la réponse. Vérifiez si l’action a été faite.",
     "chatsFailed": "Les discussions et les paramètres n’ont pas pu démarrer. Redémarrez NeuralGTR ; son journal indique ce qui s’est passé.",
+    "noVoice": "Il n’y a pas de voix sur cet ordinateur. Installez eSpeak NG (le paquet espeak-ng) ou choisissez un modèle qui parle dans Paramètres → Modèles → Sur cet ordinateur.",
     "agentStopped": "L’hôte de l’agent s’est arrêté. Envoyez de nouveau le message.",
     "pairingKeychain": "L’association d’un téléphone nécessite le trousseau du système, qui n’est pas disponible."
   }

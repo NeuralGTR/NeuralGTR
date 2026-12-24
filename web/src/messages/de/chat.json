@@ -245,6 +245,7 @@
     "editInCanvas": "Im Canvas bearbeiten",
     "stopReading": "Vorlesen stoppen",
     "readAloud": "Vorlesen",
+    "readAloudFailed": "Das konnte nicht vorgelesen werden: {error}",
     "regenerateReply": "Antwort neu generieren",
     "regenerate": "Neu generieren",
     "tokens": "{value, number} Tokens",

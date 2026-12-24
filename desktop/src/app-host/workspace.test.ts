@@ -14,6 +14,7 @@ import { GET, POST } from "@/app/api/relay/[room]/route";
 import { startHostProcess, type ToHost } from "@/lib/agent/node/host-process";
 import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
 import { localConnectionId } from "@/lib/models/local-label";
+import type { LocalStatus } from "@/lib/models/local-models";
 import { encodeDeviceConnections, externalModelId } from "@/lib/models/providers";
 import { exportKey, offerToFragment, startPairing } from "@/lib/pairing/channel";
 import { connectRelay } from "@/lib/pairing/relay-client";
@@ -37,6 +38,9 @@ const notices: string[] = [];
 const asked: { path: string; body: string }[] = [];
 /** The other computers' keys, as the host keeps them. */
 let computers: unknown = null;
+/** The models picked to listen and to speak, and what they were given. */
+let picked: LocalStatus | null = null;
+const given: { channel: string; arg: Record<string, unknown> }[] = [];
 const inRoom = (req: Request) => (req.method === "POST" ? POST : GET)(req, { params: Promise.resolve({ room: new URL(req.url).pathname.split("/").pop()! }) });
 
 async function answer(req: Request): Promise<Response> {
@@ -62,6 +66,16 @@ const open = () =>
       if (channel === "computers:read") return computers;
       if (channel === "computers:write") return void (computers = arg);
       if (channel === "chat:mcp-tools") return { servers: [] };
+      if (channel === "local-models:status" && picked) return picked;
+      if (channel === "local-models:transcribe") {
+        given.push({ channel, arg: arg as Record<string, unknown> });
+        return "Buy sun cream.";
+      }
+      if (channel === "local-models:speak" || channel === "voice:system") {
+        given.push({ channel, arg: arg as Record<string, unknown> });
+        if ((arg as { id?: string }).id === "broken") throw new Error("It didn't load.");
+        return new Uint8Array([82, 73, 70, 70]);
+      }
       throw new Error("Not in this test.");
     },
     notice: (channel, data) => {
@@ -191,6 +205,46 @@ describe("the chats' worker", () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   }, 30_000);
+
+  it("hands a recording to the model that listens, and gives back what one says, as bytes", async () => {
+    const pick = (listenWith: string, speakWith: string) => {
+      picked = {
+        server: null,
+        hardware: { platform: "linux", arch: "x64", memory: 32e9, cpus: 8, gpu: null, freeDisk: 100e9 },
+        gateway: null,
+        models: [],
+        found: [],
+        mlx: { available: false, installed: false, outdated: false },
+        engines: null,
+        cache: { gb: 0, size: 0 },
+        settings: { idleMinutes: 15, context: 0, speakWith, speakVoice: "bella", listenWith, loadWhen: "message", loadIn: "both" },
+        folder: { path: "/models", custom: false },
+        suggestions: [],
+        better: null,
+        catalogUpdated: "2026-12-20",
+        download: { status: "idle" },
+      };
+      w.event("local-models:changed", picked);
+    };
+    const audio = Buffer.from("RIFF made-up").toString("base64");
+    await expect(w.command({ type: "voice.transcribe", audio })).rejects.toThrow();
+    pick("whisper", "kokoro");
+    await vi.waitFor(async () => expect(await w.command({ type: "voice.transcribe", audio })).toBe("Buy sun cream."));
+    expect(Buffer.from(given.at(-1)!.arg.audio as Uint8Array).toString()).toBe("RIFF made-up");
+
+    // Read aloud, piece by piece.
+    const pieces = (await w.command({ type: "voice.sentences", text: "# Tea\n\n**Boil** the water. `Wait`." })) as string[];
+    expect(pieces).toEqual(["Tea Boil the water. Wait."]);
+    const wav = new Uint8Array([82, 73, 70, 70]);
+    expect(await w.command({ type: "voice.speak", text: pieces[0] })).toEqual(wav);
+    expect(given.at(-1)).toEqual({ channel: "local-models:speak", arg: { id: "kokoro", text: pieces[0], voice: "bella" } });
+    // One that doesn't load leaves it to the computer's own voice.
+    pick("whisper", "broken");
+    await vi.waitFor(async () => {
+      expect(await w.command({ type: "voice.speak", text: "Hallo.", language: "de" })).toEqual(wav);
+      expect(given.at(-1)).toEqual({ channel: "voice:system", arg: { text: "Hallo.", language: "de" } });
+    });
+  });
 
   it("starts again on signing in, with everything kept", async () => {
     const [title] = Object.values(state!.chats).map((c) => c.title);

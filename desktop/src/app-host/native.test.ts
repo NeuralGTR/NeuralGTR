@@ -9,9 +9,10 @@ import path from "node:path";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { fromLine, toLine } from "@/lib/workspace/wire";
+
 import { BrowserWindow, dialog, safeStorage, session, shell } from "./electron";
 import { answered, ask, askThrough, type AskMessage, type Questions } from "./native";
-import { fromLine, toLine } from "./serve";
 
 /** One of each, with an answer the app gives. */
 const EXAMPLES: { [K in keyof Questions]: { arg: Questions[K]; value: unknown } } = {

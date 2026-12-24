@@ -664,6 +664,16 @@ pub enum ChatCommand {
     /// A 16 kHz WAV file in Base64: answers what was said as a `String`.
     #[serde(rename = "voice.transcribe")]
     VoiceTranscribe { audio: String },
+    /// A reply in the pieces it is read aloud in: a `Vec<String>`.
+    #[serde(rename = "voice.sentences")]
+    VoiceSentences { text: String },
+    /// One of them as a WAV file, as bytes. `language`: what it is in, when that is known (ISO 639-1).
+    #[serde(rename = "voice.speak")]
+    VoiceSpeak {
+        text: String,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        language: Option<String>,
+    },
     /// A Code session's read-only link. This and every change to it answer an [`SessionLink`](crate::SessionLink), or
     /// nothing without one.
     #[serde(rename = "session-link")]

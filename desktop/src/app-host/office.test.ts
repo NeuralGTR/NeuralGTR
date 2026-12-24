@@ -8,9 +8,10 @@ import path from "node:path";
 
 import { expect, it } from "vitest";
 
+import { toLine } from "@/lib/workspace/wire";
+
 import { writeZip } from "../code/zip";
 import { officeOf, type Office, type OfficeKind } from "./office";
-import { toLine } from "./serve";
 
 const zip = (files: Record<string, string | Buffer>) => writeZip(Object.entries(files).map(([name, data]) => ({ name, data: Buffer.from(data) })));
 const rels = (...r: [id: string, target: string][]) => `<Relationships>${r.map(([id, to]) => `<Relationship Id="${id}" Target="${to}"/>`).join("")}</Relationships>`;

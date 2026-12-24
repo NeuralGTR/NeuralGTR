@@ -13,6 +13,7 @@ import readline from "node:readline";
 
 import type { HostConfig } from "@/lib/agent/node/host-process";
 import type { HostEvent, HostView } from "@/lib/agent/protocol";
+import { toLine } from "@/lib/workspace/wire";
 
 import { appLocale, chosenLanguage, followLanguage } from "../app-locale.js";
 import { EVENTS } from "../bridge-calls.js";
@@ -31,7 +32,7 @@ import { app, configure, invoke, onWindowMessage } from "./electron.js";
 import { askThrough, tell } from "./native.js";
 import { readOptions } from "./options.js";
 import { refresh } from "./screen-system.js";
-import { serveApp, toLine } from "./serve.js";
+import { serveApp } from "./serve.js";
 import { codeSettingsIn } from "./settings.js";
 
 async function run(): Promise<void> {

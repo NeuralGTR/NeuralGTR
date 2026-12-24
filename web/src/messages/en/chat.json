@@ -245,6 +245,7 @@
     "editInCanvas": "Edit in canvas",
     "stopReading": "Stop reading",
     "readAloud": "Read aloud",
+    "readAloudFailed": "This couldn''t be read aloud: {error}",
     "regenerateReply": "Regenerate reply",
     "regenerate": "Regenerate",
     "tokens": "{value, number} tokens",

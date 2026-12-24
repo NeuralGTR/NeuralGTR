@@ -524,7 +524,7 @@ picks. The host keeps them beside the chats (`web/src/lib/workspace/media-comman
 is open. It has no player: a video shows its name. A file made on another device isn't here, and the card says so.
 `NGTR_SAMPLE_CHATS=media` shows the cards.
 
-Not there yet: playing a made video, reading aloud, voice, running a canvas's page, dragging chats, a chat's knowledge bases in the message
+Not there yet: playing a made video, voice mode, running a canvas's page, dragging chats, a chat's knowledge bases in the message
 field, and adding a model from its menu. Solid lines stand where the web app has dashed ones, and a hint in an empty field or line is
 darker than there, so it can be read.
 
@@ -802,6 +802,19 @@ The microphone beside **Send**, in chats and in Code (`dictation.rs`), writes wh
 - **Send** waits for the words, which go to the chat or session they were said in, also when another is open by then.
 - Not there: the web app's Whisper that runs in the page, which needs a browser. Without a model or a server, the button says how to get one.
 - The tests use made-up sound (`tests/dictation.rs`); no test turns a microphone on.
+
+### Reading aloud
+
+**Read aloud** under a reply (`aloud.rs`) reads all of the turn, and **Stop reading** ends it. The host cuts the text into sentences
+(`voice.sentences`, the web app's own rules for what is said and what is left out) and makes each into a WAV file (`voice.speak`); the
+window plays them, with the next one made while one is heard.
+
+- **The voice** is the model picked to speak under Settings → Models → On this computer. Without one, or when it fails, it is the
+  computer's own (`desktop/src/app-host/system-voice.ts`): `say` on macOS, the speech engine on Windows, and eSpeak NG on Linux when it
+  is installed. The text goes to them through stdin, and nothing leaves the computer.
+- It stops when its chat is left, Code is shown, another reply is read or the microphone is turned on, which would hear it.
+- Not there: the web app's natural voice (Kokoro), which runs in a page. A speech model on this computer takes its place.
+- On Linux without eSpeak NG and without such a model, the window says how to get either.
 
 ### Screen control
 

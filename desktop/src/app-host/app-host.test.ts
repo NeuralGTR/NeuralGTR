@@ -47,7 +47,8 @@ const { startServices, stopServices } = await import("../services");
 const { appCalls } = await import("./calls");
 const { answers, configure, invoke, onWindowMessage } = await import("./electron");
 const { askThrough } = await import("./native");
-const { serveApp, toLine } = await import("./serve");
+const { serveApp } = await import("./serve");
+const { toLine } = await import("@/lib/workspace/wire");
 const { codeSettingsIn } = await import("./settings");
 
 const base = mkdtempSync(path.join(os.tmpdir(), "ngtr-app-host-"));

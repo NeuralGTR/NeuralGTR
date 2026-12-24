@@ -163,6 +163,7 @@ pub enum Tag {
     Screen(crate::screen_setup::Asked),
     /// About what is said into the microphone.
     Dictation(crate::dictation::Asked),
+    Aloud(crate::aloud::Asked),
     /// Of the terminal of this project.
     Terminal(Arc<str>, Does),
     /// What another window than the main one asked, by its key.
@@ -298,6 +299,7 @@ pub enum Msg {
     Screen(crate::screen_setup::Do),
     /// Saying a message instead of typing it.
     Dictate(crate::dictation::Do),
+    Aloud(crate::aloud::Do),
     /// Something the chats do, shown there.
     InChats(Box<Msg>),
     /// An item of Help → Troubleshooting (`desktop/src/troubleshooting.ts`).
@@ -872,6 +874,7 @@ impl Desk {
             | Tag::Link(_)
             | Tag::Screen(_)
             | Tag::Dictation(_)
+            | Tag::Aloud(_)
             | Tag::Secret(_)
             | Tag::Visual(_)
             | Tag::Rule(_)
@@ -1185,6 +1188,7 @@ impl App for Desk {
             // The other channels belong to parts the window doesn't have yet, or to a newer host.
             Msg::Notice(channel, data) if ["chat:", "phone:", "plan:"].iter().any(|p| channel.starts_with(p)) => {
                 with_chats(self, |chats, out| chats.told(&channel, data, out, cx));
+                self.hush_unseen(cx);
                 self.follow_address(cx);
                 // Someone may have signed in, or out.
                 self.look_up_link();
@@ -1201,6 +1205,8 @@ impl App for Desk {
             Msg::Screen(what) => self.screen(what),
             Msg::Reply(Tag::Dictation(asked), reply) => self.dictation_replied(asked, reply, cx),
             Msg::Dictate(what) => self.dictate(what, cx),
+            Msg::Reply(Tag::Aloud(asked), reply) => self.aloud_replied(asked, reply, cx),
+            Msg::Aloud(what) => self.aloud(what, cx),
             Msg::Notice(channel, data) if channel == "app:work" => {
                 if serde_json::from_value(data).is_ok_and(|work| self.life.works(work)) {
                     cx.quit();
@@ -1219,6 +1225,7 @@ impl App for Desk {
                     self.read_plugins(false);
                 }
                 let trouble = with_chats(self, |chats, out| chats.replied(asked, reply, out, cx));
+                self.hush_unseen(cx);
                 self.follow_address(cx);
                 if let Some(error) = trouble {
                     self.tell(error, cx);
@@ -1341,6 +1348,7 @@ impl App for Desk {
             Msg::Chat(act) => {
                 let title = self.words.t("composer.attach.label");
                 with_chats(self, |chats, out| chats.act(act, title, out, cx));
+                self.hush_unseen(cx);
             }
             Msg::Draft(s) => {
                 let before = self.draft().to_owned();

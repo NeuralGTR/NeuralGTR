@@ -14,6 +14,7 @@ import type { HeadlessWorkspace } from "./headless";
 import { throughDoor } from "./page/door";
 import { becomePage } from "./page/page";
 import type { ChatEvent } from "./protocol";
+import { fromLine, toLine } from "./wire";
 
 /** Code's settings are the host's (desktop/src/app-host/settings.ts): sync reads and writes them here. */
 export interface CodePart {
@@ -55,7 +56,7 @@ async function run(): Promise<void> {
   const port = parentPort!;
   const o = workerData as WorkspaceData;
   /** Answers and state may hold what can't be cloned (a function in an unset field): they are JSON on the wire anyway. */
-  const post = (m: FromWorkspace) => port.postMessage(JSON.stringify(m));
+  const post = (m: FromWorkspace) => port.postMessage(toLine(m));
   const waiting = new Map<number, (a: Answer) => void>();
   const listeners = new Map<string, Set<(data: unknown) => void>>();
   let lastCall = 0;
@@ -115,7 +116,7 @@ async function run(): Promise<void> {
   onSkillsOff(codeChanged);
 
   port.on("message", (text: string) => {
-    const m = JSON.parse(text) as ToWorkspace;
+    const m = fromLine(text) as ToWorkspace;
     switch (m.t) {
       case "answer":
         waiting.get(m.id)?.(m);
