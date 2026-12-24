@@ -1087,5 +1087,21 @@
     "pathHint": "If the editor can’t find ngtr, put its full path as the command. In a terminal, which ngtr shows it (on Windows: where ngtr).",
     "copyCommand": "Copy command",
     "copyConfig": "Copy configuration"
+  },
+  "hostErrors": {
+    "appGone": "This app isn''t part of the session any more.",
+    "mcpOff": "MCP servers are turned off in Settings.",
+    "summarizeLater": "The session is working. Summarize it once this turn ends.",
+    "noCheckpoint": "There is no checkpoint before this message (checkpoints were off), so its files can''t be put back.",
+    "busyRewind": "“{title}” is working in this folder. Stop it before rewinding, so its edits aren''t undone too.",
+    "nothingToRedo": "There is nothing to redo: something new happened since the rewind.",
+    "stopToRedo": "Stop the session''s turn before redoing.",
+    "busyRedo": "“{title}” is working in this folder. Stop it before redoing, so its edits aren''t undone.",
+    "automationsElsewhere": "Automations run only in the desktop app.",
+    "automationsFull": "You can have up to {max, number} automations.",
+    "automationNotAllowed": "The automation wasn''t saved: its {kind, select, script {script} other {command}} runs with no one at the computer, so you have to allow it first.",
+    "automationGone": "That automation is gone.",
+    "tooManyApps": "Too many apps are open. Close one first.",
+    "tooLongToDraw": "This is too long to draw."
   }
 }

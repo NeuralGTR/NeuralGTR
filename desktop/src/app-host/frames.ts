@@ -6,6 +6,7 @@
 
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 
+import { translator } from "@/lib/i18n/core";
 import { panelCall, panelOf, panelStart, type PanelRef } from "@/lib/desktop/plugin-panels";
 import { FIRST, HELLO_MS, createBridge, frameContext, frameHeight, frameTheme, transition, type AppEvent, type AppState, type FrameColours } from "@/lib/tools/mcp-app-bridge";
 import { APP_SANDBOX, appDocument, sitesOf, type AppPage, type McpAppRef } from "@/lib/tools/mcp-apps";
@@ -179,7 +180,7 @@ export function openFrames(o: { call: Call; notice: (channel: string, data: unkn
   };
 
   async function open(a: Dict): Promise<{ id: number; html: string; reach: string[] }> {
-    if (frames.size >= MAX_FRAMES) throw new Error("Too many apps are open.");
+    if (frames.size >= MAX_FRAMES) throw new Error(translator("code")("hostErrors.tooManyApps"));
     const of = dict(a.of);
     const maker = of.kind === "plugin" ? plugin(of) : server(of);
     const { tool, ...page } = await maker.load(a.retry === true);

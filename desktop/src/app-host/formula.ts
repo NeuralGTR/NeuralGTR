@@ -16,6 +16,8 @@ import "@mathjax/src/js/input/tex/newcommand/NewcommandConfiguration.js";
 import { mathjax } from "@mathjax/src/js/mathjax.js";
 import { SVG } from "@mathjax/src/js/output/svg.js";
 
+import { translator } from "@/lib/i18n/core";
+
 /** `width`, `height` and how far it reaches below the line (`depth`) are in ems. */
 export type Formula = { svg: string; width: number; height: number; depth: number };
 
@@ -27,7 +29,7 @@ let adaptor: ReturnType<typeof liteAdaptor> | undefined;
 
 /** Throws with what is wrong with it. Each one is read on its own: what a formula defines is gone after it, as in the web app. */
 export function formula(tex: string, display: boolean): Formula {
-  if (tex.length > LONGEST) throw new Error("Too long to draw.");
+  if (tex.length > LONGEST) throw new Error(translator("code")("hostErrors.tooLongToDraw"));
   if (!adaptor) RegisterHTMLHandler((adaptor = liteAdaptor()));
   const wrong = (_: unknown, error: { message: string }) => {
     throw new Error(error.message);

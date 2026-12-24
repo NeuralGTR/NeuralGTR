@@ -34,6 +34,7 @@ import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition,
 import { mentionedFiles } from "./mentions";
 import { agentSystemPrompt, fitInstructions, referenceMentions, subagentSystemPrompt } from "./prompt";
 import { searchSessions, sessionSearchReport, type HitField } from "./session-search";
+import { translator } from "@/lib/i18n/core";
 import { allowedMode, readPolicy } from "@/lib/managed-policy";
 
 import { decide, hiddenBy, policyList, readStatements, refusalText, rulesOwner, teamStatements } from "./policy";
@@ -80,6 +81,8 @@ import { CLOUD_SESSION_TOOLS, COMMAND_TOOLS, SESSION_TOOLS, TEAM_TOOLS, askedEve
 
 /** A picture made in Code is also kept on its card up to this size, like a shared artifact (desktop/src/code/tools.ts). */
 const ARTIFACT_IMAGE_BYTES = 4_000_000;
+/** What the user reads when a call of theirs fails. What the model reads stays in English. */
+const say = translator("code");
 
 export interface HostEnv {
   /** A call to the desktop app's main process (tools, checkpoints, MCP, hooks). */
@@ -460,9 +463,9 @@ export function createHost(env: HostEnv): AgentHost {
   const mcpAppCall = async (id: string, toolId: string, tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>> => {
     const s = sessions.get(id);
     const item = s?.items.find((it) => it.id === toolId);
-    if (!s || item?.kind !== "tool" || !item.app) throw new Error("This app isn't part of the session any more.");
+    if (!s || item?.kind !== "tool" || !item.app) throw new Error(say("hostErrors.appGone"));
     const prefs = env.settings();
-    if (!prefs.mcp) throw new Error("MCP servers are turned off in Settings.");
+    if (!prefs.mcp) throw new Error(say("hostErrors.mcpOff"));
     const call = { project: s.projectId, name: item.name, tool, args };
     const { name, rules } = await env.call<{ name: string; rules: string }>("code:mcp-app-call", { ...call, find: true });
     const policy = readPolicy(await env.call<{ policy: unknown }>("code:managed-policy").then((r) => r?.policy, () => null));
@@ -1177,7 +1180,7 @@ export function createHost(env: HostEnv): AgentHost {
   async function compact(id: string, ctx: RunContext): Promise<boolean> {
     const s = sessions.get(id);
     if (!s) return false;
-    if (runs.has(id)) throw new Error("The session is working. Summarize it once this turn ends.");
+    if (runs.has(id)) throw new Error(say("hostErrors.summarizeLater"));
     if (!canCompact(s.items)) return false;
     const over = limitState(s.items, env.settings().limits).over;
     if (over) throw new Error(over);
@@ -1390,10 +1393,10 @@ export function createHost(env: HostEnv): AgentHost {
     const before = structuredClone(s);
     let snapshot: string | null = null;
     if (restore !== "conversation") {
-      if (!cp) throw new Error("There is no checkpoint before this message (checkpoints were off), so its files can't be put back.");
+      if (!cp) throw new Error(say("hostErrors.noCheckpoint"));
       // A checkpoint is the whole folder: restoring it while another session works there would undo that work too.
       const busy = othersRunning(id, projectId);
-      if (busy.length) throw new Error(`“${busy[0].title}” is working in this folder. Stop it before rewinding, so its edits aren't undone too.`);
+      if (busy.length) throw new Error(say("hostErrors.busyRewind", { title: busy[0].title }));
       // The folder as it is now, so Redo can put the files back too. Without one the rewind still goes ahead.
       snapshot = await env.call<string>("code:checkpoint", { project: projectId, label: "Before a rewind" }).catch(() => null);
       await env.call<string[]>("code:restore", { project: projectId, id: cp.snapshot });
@@ -1411,11 +1414,11 @@ export function createHost(env: HostEnv): AgentHost {
   async function redo(id: string, projectId: string): Promise<boolean> {
     const stack = redoStacks.get(id);
     const last = stack?.at(-1);
-    if (!stack || !last || !sessions.has(id)) throw new Error("There is nothing to redo: something new happened since the rewind.");
-    if (runs.has(id)) throw new Error("Stop the session's turn before redoing.");
+    if (!stack || !last || !sessions.has(id)) throw new Error(say("hostErrors.nothingToRedo"));
+    if (runs.has(id)) throw new Error(say("hostErrors.stopToRedo"));
     if (last.snapshot) {
       const busy = othersRunning(id, projectId);
-      if (busy.length) throw new Error(`“${busy[0].title}” is working in this folder. Stop it before redoing, so its edits aren't undone.`);
+      if (busy.length) throw new Error(say("hostErrors.busyRedo", { title: busy[0].title }));
       await env.call<string[]>("code:restore", { project: projectId, id: last.snapshot });
     }
     stack.pop();
@@ -1746,11 +1749,11 @@ export function createHost(env: HostEnv): AgentHost {
       case "session.compact":
         return compact(cmd.id, cmd.ctx);
       case "automation.save": {
-        if (!env.automations) throw new Error("Automations run only in the desktop app.");
+        if (!env.automations) throw new Error(say("hostErrors.automationsElsewhere"));
         const input = checkInput(cmd.automation);
         const now = Date.now();
         const was = input.id ? automations.find((a) => a.id === input.id) : undefined;
-        if (!was && automations.length >= MAX_AUTOMATIONS) throw new Error(`You can have up to ${MAX_AUTOMATIONS} automations.`);
+        if (!was && automations.length >= MAX_AUTOMATIONS) throw new Error(say("hostErrors.automationsFull", { max: MAX_AUTOMATIONS }));
         const a: Automation = {
           createdAt: now,
           lastRun: null,
@@ -1764,7 +1767,7 @@ export function createHost(env: HostEnv): AgentHost {
         // The user approves the exact command, or the script as it is, now, in the app's native dialog; a run checks that it is still that one.
         if (a.command || a.script) {
           const approved = await env.call<boolean>("code:automation-approve", { project: a.ctx.project.id, automation: a.id, name: a.name, ...(a.script ? { script: a.script } : { command: a.command }) });
-          if (approved !== true) throw new Error(`The automation wasn't saved: its ${a.script ? "script" : "command"} runs with no one at the computer, so you have to allow it first.`);
+          if (approved !== true) throw new Error(say("hostErrors.automationNotAllowed", { kind: a.script ? "script" : "command" }));
         } else if (was?.command || was?.script) void env.call("code:automation-forget", { automation: a.id }).catch(() => undefined);
         pending.delete(a.id);
         // Told again even when nothing about it changed, so a server that couldn't be reached is tried at once.
@@ -1780,7 +1783,7 @@ export function createHost(env: HostEnv): AgentHost {
         return;
       case "automation.run": {
         const a = automations.find((x) => x.id === cmd.id);
-        if (!a) throw new Error("That automation is gone.");
+        if (!a) throw new Error(say("hostErrors.automationGone"));
         return startAutomation(a, Date.now());
       }
       case "workspaces.set": {

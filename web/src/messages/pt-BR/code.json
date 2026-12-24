@@ -1087,5 +1087,21 @@
     "pathHint": "Se o editor não encontrar o ngtr, coloque o caminho completo em command. Em um terminal, which ngtr mostra o caminho (no Windows: where ngtr).",
     "copyCommand": "Copiar comando",
     "copyConfig": "Copiar configuração"
+  },
+  "hostErrors": {
+    "appGone": "Este app não faz mais parte da sessão.",
+    "mcpOff": "Os servidores MCP estão desativados nas configurações.",
+    "summarizeLater": "A sessão está trabalhando. Resuma-a quando este turno terminar.",
+    "noCheckpoint": "Não há ponto de verificação antes desta mensagem (eles estavam desativados), então os arquivos não podem ser restaurados.",
+    "busyRewind": "“{title}” está trabalhando nesta pasta. Pare-a antes de voltar, para não desfazer também as edições dela.",
+    "nothingToRedo": "Não há nada para refazer: algo novo aconteceu desde que você voltou.",
+    "stopToRedo": "Pare o turno da sessão antes de refazer.",
+    "busyRedo": "“{title}” está trabalhando nesta pasta. Pare-a antes de refazer, para não desfazer as edições dela.",
+    "automationsElsewhere": "As automações só são executadas no app para computador.",
+    "automationsFull": "Você pode ter até {max, number} automações.",
+    "automationNotAllowed": "A automação não foi salva: {kind, select, script {o script dela} other {o comando dela}} é executado sem ninguém no computador, então você precisa permitir isso primeiro.",
+    "automationGone": "Essa automação não existe mais.",
+    "tooManyApps": "Há apps demais abertos. Feche um primeiro.",
+    "tooLongToDraw": "Isto é longo demais para desenhar."
   }
 }

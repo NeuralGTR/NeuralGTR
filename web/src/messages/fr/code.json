@@ -1087,5 +1087,21 @@
     "pathHint": "Si l’éditeur ne trouve pas ngtr, mettez son chemin complet dans command. Dans un terminal, which ngtr l’affiche (sous Windows : where ngtr).",
     "copyCommand": "Copier la commande",
     "copyConfig": "Copier la configuration"
+  },
+  "hostErrors": {
+    "appGone": "Cette app ne fait plus partie de la session.",
+    "mcpOff": "Les serveurs MCP sont désactivés dans les réglages.",
+    "summarizeLater": "La session travaille. Résumez-la une fois ce tour terminé.",
+    "noCheckpoint": "Il n''y a pas de point de contrôle avant ce message (ils étaient désactivés), ses fichiers ne peuvent donc pas être rétablis.",
+    "busyRewind": "« {title} » travaille dans ce dossier. Arrêtez-la avant de revenir en arrière, pour ne pas annuler aussi ses modifications.",
+    "nothingToRedo": "Il n''y a rien à rétablir : quelque chose de nouveau s''est passé depuis le retour en arrière.",
+    "stopToRedo": "Arrêtez le tour de la session avant de rétablir.",
+    "busyRedo": "« {title} » travaille dans ce dossier. Arrêtez-la avant de rétablir, pour ne pas annuler ses modifications.",
+    "automationsElsewhere": "Les automatisations ne s''exécutent que dans l''app de bureau.",
+    "automationsFull": "Vous pouvez avoir jusqu''à {max, number} automatisations.",
+    "automationNotAllowed": "L''automatisation n''a pas été enregistrée : {kind, select, script {son script} other {sa commande}} s''exécute sans personne devant l''ordinateur, vous devez donc d''abord l''autoriser.",
+    "automationGone": "Cette automatisation n''existe plus.",
+    "tooManyApps": "Trop d''apps sont ouvertes. Fermez-en une d''abord.",
+    "tooLongToDraw": "C''est trop long à dessiner."
   }
 }

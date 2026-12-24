@@ -3,6 +3,7 @@
  * model wrote, or the column of a table, read by the web app's own code. A chart comes back as shapes, with its numbers already in words.
  */
 
+import { translator } from "@/lib/i18n/core";
 import { chartToDraw, drawChart, type ChartShape, type ChartToDraw } from "@/lib/visuals/chart-drawing";
 import { parseChart } from "@/lib/visuals/chart";
 import { parseChoices, quizQuestionAsChoices, type Choices } from "@/lib/visuals/choices";
@@ -50,7 +51,7 @@ function reply(text: string): string {
 export function visualOf(a: Record<string, unknown>): Visual {
   const source = typeof a.source === "string" ? a.source : "";
   const row = (r: unknown) => (Array.isArray(r) ? r.map(String) : []);
-  if (source.length > LONGEST) throw new Error("Too long to draw.");
+  if (source.length > LONGEST) throw new Error(translator("code")("hostErrors.tooLongToDraw"));
   if (a.kind === "drawer") return drawer();
   if (a.kind === "chart") return chart(source, a.at);
   if (a.kind === "math") {

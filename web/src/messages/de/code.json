@@ -1087,5 +1087,21 @@
     "pathHint": "Findet der Editor ngtr nicht, gib den vollständigen Pfad als command an. Im Terminal zeigt ihn which ngtr (unter Windows: where ngtr).",
     "copyCommand": "Befehl kopieren",
     "copyConfig": "Konfiguration kopieren"
+  },
+  "hostErrors": {
+    "appGone": "Diese App gehört nicht mehr zur Sitzung.",
+    "mcpOff": "MCP-Server sind in den Einstellungen ausgeschaltet.",
+    "summarizeLater": "Die Sitzung arbeitet gerade. Fasse sie zusammen, sobald dieser Durchgang fertig ist.",
+    "noCheckpoint": "Vor dieser Nachricht gibt es keinen Sicherungspunkt (Sicherungspunkte waren aus), daher lassen sich die Dateien nicht zurücksetzen.",
+    "busyRewind": "„{title}“ arbeitet in diesem Ordner. Stoppe die Sitzung vor dem Zurückspulen, damit ihre Änderungen nicht auch rückgängig gemacht werden.",
+    "nothingToRedo": "Es gibt nichts zu wiederholen: Seit dem Zurückspulen ist etwas Neues passiert.",
+    "stopToRedo": "Stoppe den laufenden Durchgang, bevor du wiederholst.",
+    "busyRedo": "„{title}“ arbeitet in diesem Ordner. Stoppe die Sitzung vor dem Wiederholen, damit ihre Änderungen nicht rückgängig gemacht werden.",
+    "automationsElsewhere": "Automatisierungen laufen nur in der Desktop-App.",
+    "automationsFull": "Du kannst bis zu {max, number} Automatisierungen haben.",
+    "automationNotAllowed": "Die Automatisierung wurde nicht gespeichert: {kind, select, script {Ihr Skript} other {Ihr Befehl}} läuft, ohne dass jemand am Computer ist, daher musst du das zuerst erlauben.",
+    "automationGone": "Diese Automatisierung gibt es nicht mehr.",
+    "tooManyApps": "Zu viele Apps sind geöffnet. Schließe zuerst eine.",
+    "tooLongToDraw": "Das ist zu lang zum Zeichnen."
   }
 }

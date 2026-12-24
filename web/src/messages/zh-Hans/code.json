@@ -1087,5 +1087,21 @@
     "pathHint": "如果编辑器找不到 ngtr，请在 command 中填写完整路径。在终端中运行 which ngtr 可查看（Windows 上为 where ngtr）。",
     "copyCommand": "复制命令",
     "copyConfig": "复制配置"
+  },
+  "hostErrors": {
+    "appGone": "此应用已不再属于该会话。",
+    "mcpOff": "MCP 服务器已在设置中关闭。",
+    "summarizeLater": "会话正在工作。请在本轮结束后再总结。",
+    "noCheckpoint": "这条消息之前没有检查点（检查点当时已关闭），因此无法恢复其文件。",
+    "busyRewind": "“{title}”正在此文件夹中工作。请先停止它再回退，以免它的修改也被撤销。",
+    "nothingToRedo": "没有可重做的内容：回退之后已有新的变化。",
+    "stopToRedo": "请先停止会话的本轮，再重做。",
+    "busyRedo": "“{title}”正在此文件夹中工作。请先停止它再重做，以免它的修改被撤销。",
+    "automationsElsewhere": "自动化只能在桌面应用中运行。",
+    "automationsFull": "最多可以有 {max, number} 个自动化。",
+    "automationNotAllowed": "自动化未保存：它的{kind, select, script {脚本} other {命令}}会在电脑前没有人时运行，因此需要你先允许。",
+    "automationGone": "该自动化已不存在。",
+    "tooManyApps": "打开的应用太多了。请先关闭一个。",
+    "tooLongToDraw": "内容太长，无法绘制。"
   }
 }

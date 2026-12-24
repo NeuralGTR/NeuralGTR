@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LimitReached, type StreamHandlers } from "@/lib/chat/api-client";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
+import { setCurrentLocale, startLocale } from "@/lib/i18n/core";
 
 import { DEFAULT_CODE_SETTINGS } from "./code-settings";
 import type { Automation, AutomationSignal } from "./automations";
@@ -815,6 +816,17 @@ describe("agent host", () => {
     expect(t.view().sessions.s1.redo).toBe(1);
     expect(await t.host.handle({ type: "session.redo", id: "s1", project })).toBe(false);
     expect(t.view().sessions.s1.items).toEqual(items);
+  });
+
+  it("tells the user why a call failed in the app's language", async () => {
+    const t = setup([]);
+    await t.host.handle({ type: "session.create", session: session() });
+    await startLocale("de");
+    try {
+      await expect(t.host.handle({ type: "session.redo", id: "s1", project })).rejects.toThrow("Es gibt nichts zu wiederholen: Seit dem Zurückspulen ist etwas Neues passiert.");
+    } finally {
+      setCurrentLocale("en");
+    }
   });
 
   it("starts with nothing to redo: a count from a client or the store isn't trusted", async () => {
