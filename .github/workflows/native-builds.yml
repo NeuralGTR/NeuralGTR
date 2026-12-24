@@ -209,6 +209,7 @@ jobs:
           xvfb-run -a dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native
           # The marks under misspelled words come from a program the app starts: the runtime's own here.
           echo "^speling" | flatpak run --command=hunspell com.neuralgtr.native -a -i utf-8 -d en_US | grep "spelling"
+          flatpak run --command=sh com.neuralgtr.native -c 'command -v espeak-ng || echo "The runtime has no espeak-ng."'
       - name: Snap
         run: |
           node app/packaging/linux.mjs snap

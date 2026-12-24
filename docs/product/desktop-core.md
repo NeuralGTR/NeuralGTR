@@ -840,6 +840,9 @@ browser. The cargo features `pages` and `sound` turn them on, and both are on by
 | Linux: Flatpak | WebKitGTK in GNOME's runtime | PulseAudio's or PipeWire's socket |
 | Linux: AppImage, archive, Snap | WebKitGTK 4.1, if the computer has it | ALSA, if the computer has it |
 
+On Linux two more things come from programs of the computer, which the `.deb` and `.rpm` recommend and the Arch package names as optional: `hunspell`
+marks misspelled words, and `espeak-ng` reads aloud with a voice of the computer. The app works without them.
+
 - **The last three can't ask for a library,** and WebKitGTK can't be carried along: it starts programs of its own from fixed folders. A
   program linked to it doesn't start at all without it. So they hold the program twice, and `start` runs the one without pages and
   sound where the other can't run.
