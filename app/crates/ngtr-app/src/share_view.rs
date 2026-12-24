@@ -222,7 +222,6 @@ impl Look<'_> {
         let line = |words: String| text(words).font_size(14.0).line_height(20.0 / 14.0);
         let you = you.then(|| line(w.t("share.panel.you")).color(t.muted).fixed());
         let shown = row().gap(4.0).child(line(name.to_owned()).weight(500.0).truncate()).maybe(you);
-        let over = self.narrow || self.c.over.as_deref() == Some(id);
         let end = if role == "owner" {
             small(t, w.t("share.panel.owner")).fixed()
         } else if manages {
@@ -231,11 +230,10 @@ impl Look<'_> {
                 .key(format!("uninvite-{id}"))
                 .size(32.0, 32.0)
                 .disabled(mine.busy)
-                .opacity(if over { 1.0 } else { 0.0 })
+                .when(!self.narrow, El::on_approach)
         } else {
             small(t, w.t("share.panel.member")).fixed()
         };
-        let key = id.to_owned();
         row()
             .key(format!("person-{id}"))
             .gap(12.0)
@@ -244,7 +242,7 @@ impl Look<'_> {
             .hover_fill(t.surface)
             .role(Role::ListItem)
             .label(name)
-            .on_hover(move |on| act(Act::Over(key.clone(), on)))
+            .group()
             .child(avatar(t, name, picture, 32.0))
             .child(
                 col()
@@ -437,6 +435,7 @@ impl Look<'_> {
         let details = style::blank(t, &report.details, word("details"), word("anythingTheAdminsShould"))
             .key("report-details")
             .multiline()
+            .spelled()
             .min_h(82.0)
             .max_h(200.0)
             .on_input(|s| go(Share::Details(s)));

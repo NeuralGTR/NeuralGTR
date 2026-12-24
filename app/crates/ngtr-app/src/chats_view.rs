@@ -592,6 +592,7 @@ impl Look<'_> {
             .radius(8.0)
             .hover_fill(hover(t))
             .when(home, |r| r.fill(hover(t)))
+            .group()
             .on_hover(move |on| act(Act::Over(id.clone(), on)))
             .child(
                 row()
@@ -627,7 +628,7 @@ impl Look<'_> {
                 round(t, Pic::Dots, 16.0, options, act(Act::Project(Do::Edit(p.id.clone()))))
                     .key(format!("edit-{}", p.id))
                     .size(32.0, 32.0)
-                    .opacity(if over || self.narrow { 1.0 } else { 0.0 }),
+                    .when(!self.narrow, El::on_approach),
             )
     }
 
@@ -650,12 +651,10 @@ impl Look<'_> {
                 .on_dismiss(act(Act::Naming(None)));
         }
         let open = self.s.open.as_ref() == Some(&c.id);
-        let over = self.c.over.as_ref() == Some(&c.id);
         let shared = c.shared.as_ref().map(|s| {
             let words = w.say("sidebar.chat.shared", &[("members", (s.members as usize).into())]);
             pic(Pic::Users, 14.0).color(t.muted).tooltip(words)
         });
-        let id = c.id.clone();
         row()
             .key(format!("chat-{}", c.id))
             // On a phone its menu moves it.
@@ -670,7 +669,7 @@ impl Look<'_> {
             .hover_fill(hover(t))
             .target()
             .on_press(run(ChatCommand::Open { id: c.id.clone() }))
-            .on_hover(move |on| act(Act::Over(id.clone(), on)))
+            .group()
             .child(
                 row()
                     .grow()
@@ -685,8 +684,7 @@ impl Look<'_> {
                     )
                     .maybe(shared),
             )
-            // Always there for the keyboard and a screen reader, seen when the pointer is on the row.
-            .child(self.chat_menu(c).opacity(if over || self.narrow { 1.0 } else { 0.0 }))
+            .child(self.chat_menu(c).when(!self.narrow, El::on_approach))
     }
 
     fn chat_menu(&self, c: &ChatInfo) -> El<Msg> {
@@ -786,7 +784,9 @@ impl Look<'_> {
             .maybe(self.offline())
             .maybe(self.notice());
         let page = if let Some(p) = home(self.s) {
-            let (head, panels) = (self.project_head(p, env.class() == SizeClass::Compact), self.project_panels(env, p));
+            let head = self.project_head(p, env.class() == SizeClass::Compact);
+            let head = style::rise(head.key(format!("home-{}", p.id)));
+            let panels = self.project_panels(env, p);
             // On phones the message box is at the bottom, in reach of a thumb.
             if env.class() == SizeClass::Compact {
                 page.child(head).child(panels).child(self.foot(env))
@@ -1150,6 +1150,7 @@ impl Look<'_> {
                 .px(16.0)
                 .pt(96.0)
                 .fill(Color::BLACK.with_alpha(if t.dark { 0.6 } else { 0.35 }))
+                .glass(style::BEHIND)
                 .child(card),
         )
     }
@@ -1242,7 +1243,7 @@ impl Look<'_> {
         col()
             .grow()
             .align(Align::Stretch)
-            .child(self.over(words))
+            .child(self.over(style::rise(words.key("greeting"))))
             .child(row().fixed().h(20.0))
     }
 
@@ -1306,7 +1307,7 @@ impl Look<'_> {
         let (rows, messages, how) = (self.s.rows.clone(), self.s.messages.clone(), self.how.clone());
         let (blocks, small, editing) = (self.c.blocks.clone(), self.c.small.clone(), self.c.editing.clone());
         let made = self.c.made.clone();
-        let (over, copied, names) = (self.c.over.clone(), self.c.copied.clone(), self.s.model_names.clone());
+        let (copied, names) = (self.c.copied.clone(), self.s.model_names.clone());
         let (read, listens) = (self.c.aloud.of().map(str::to_owned), self.c.dictation.on());
         let (busy, narrow, others) = (self.s.busy(), self.narrow, self.models());
         let wide = self.room(env) - if narrow { 32.0 } else { 48.0 };
@@ -1329,7 +1330,6 @@ impl Look<'_> {
                 picture: |id: &str| small.get(id).and_then(Option::as_ref),
                 media: &made,
                 editing: (*editing).as_ref(),
-                over: over.as_deref() == Some(&r.id),
                 copied: copied.as_deref() == Some(&r.id),
                 read: read.as_deref() == Some(&r.id),
                 listens,
@@ -1369,12 +1369,11 @@ impl Look<'_> {
                 _ if r.joined => 8.0,
                 _ => 28.0,
             };
-            let hovered = r.id.clone();
             col()
                 .key(format!("row-{}", r.id))
                 .fixed()
                 .align(Align::Stretch)
-                .on_hover(move |on| act(Act::Over(hovered.clone(), on)))
+                .group()
                 .child(row().fixed().h(above))
                 .child(
                     row().justify(Justify::Center).child(
@@ -1850,6 +1849,7 @@ impl Look<'_> {
         let field = input(draft.map_or("", |d| &d.text))
             .key("message")
             .multiline()
+            .spelled()
             .placeholder(w.t(hint))
             .label(w.t("composer.message"))
             .whole_words(pictures(files).map(|n| format!("@{n}")))
@@ -2389,8 +2389,6 @@ struct Line<'a, O, B, P, N> {
     media: &'a std::collections::HashMap<String, Made>,
     name: N,
     editing: Option<&'a (String, String)>,
-    /// The pointer is on it.
-    over: bool,
     copied: bool,
     /// It is being read aloud.
     read: bool,
@@ -2682,6 +2680,7 @@ where
             let field = input(words)
                 .key("edit-message")
                 .multiline()
+                .spelled()
                 .label(w.t("chat.messageBubble.editMessage"))
                 .font_size(16.0)
                 .line_height(1.75)
@@ -2776,7 +2775,7 @@ where
                 .child(pic(if open { Pic::Less } else { Pic::Down }, 12.0))
         });
         let versions = self.versions(m);
-        let seen = self.over || self.narrow || versions.is_some();
+        let seen = self.narrow || versions.is_some();
         let edit = (!self.shared).then(|| {
             let press = act(Act::Editing(Some((m.id.clone(), m.content.clone()))));
             action(t, Pic::Edit, w.t("chat.messageBubble.editMessage"), self.busy, press)
@@ -2792,7 +2791,7 @@ where
             .child(
                 row()
                     .gap(2.0)
-                    .opacity(if seen { 1.0 } else { 0.0 })
+                    .when(!seen, El::on_approach)
                     .maybe(versions)
                     .maybe((!m.content.is_empty()).then(|| self.copy(&m.id, m.content.clone())))
                     .children(self.shared_actions(m))
@@ -2871,7 +2870,7 @@ where
         let aloud = copied.clone();
         let first = turn.first().copied().unwrap_or(m);
         let versions = self.versions(first);
-        let seen = last || self.over || self.narrow || self.read || versions.is_some();
+        let seen = last || self.narrow || self.read || versions.is_some();
         let model = m.stats.as_ref().and_then(|s| s.model.as_ref());
         let writer = model.filter(|_| versions.is_some()).and_then(|id| (self.name)(id));
         let again = (last && !self.shared).then(|| {
@@ -2909,7 +2908,7 @@ where
             .gap(2.0)
             .min_h(32.0)
             .margin(0.0, 0.0, 0.0, -6.0)
-            .opacity(if seen { 1.0 } else { 0.0 })
+            .when(!seen, El::on_approach)
             .maybe(versions)
             .maybe((!copied.is_empty()).then(|| self.copy(&m.id, copied.clone())))
             .maybe((!copied.is_empty()).then(|| {

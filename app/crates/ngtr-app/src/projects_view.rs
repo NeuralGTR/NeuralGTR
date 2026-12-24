@@ -235,7 +235,6 @@ impl Look<'_> {
                 .on_submit(go(Do::Named))
                 .on_dismiss(go(Do::Named));
         }
-        let over = self.c.over.as_deref() == Some(name);
         let shown = if value.is_empty() { text(hint) } else { text(value) };
         let shown = look(shown);
         // The web app fades it further, to less than can be read well.
@@ -251,10 +250,10 @@ impl Look<'_> {
             .role(Role::Button)
             .label(label.clone())
             .tooltip(label)
-            .on_hover(move |on| act(Act::Over(name.to_owned(), on)))
+            .group()
             .on_press(go(put(Some(value.to_owned()))))
             .child(shown.truncate())
-            .child(pic(Pic::Edit, 14.0).color(t.muted).opacity(if over { 1.0 } else { 0.0 }))
+            .child(pic(Pic::Edit, 14.0).color(t.muted).on_approach())
     }
 
     /// `ProjectHeader`
@@ -724,6 +723,7 @@ impl Look<'_> {
         )
         .key("project-instructions")
         .multiline()
+        .spelled()
         .line_height(24.0 / 14.0)
         .px(16.0)
         .py(12.0)
@@ -869,8 +869,6 @@ impl Look<'_> {
             .child(say(self.key("memory.add")).weight(500.0));
         let memories = memories_of(self.s, &p.id);
         let line = |m: &ngtr_chat::Memory| {
-            let over = self.narrow || self.c.over.as_ref() == Some(&m.id);
-            let id = m.id.clone();
             let away = run(ChatCommand::MemoryDelete { id: m.id.clone() });
             row()
                 .key(format!("memory-{}", m.id))
@@ -880,13 +878,13 @@ impl Look<'_> {
                 .py(12.0)
                 .role(Role::ListItem)
                 .label(m.text.clone())
-                .on_hover(move |on| act(Act::Over(id.clone(), on)))
+                .group()
                 .child(row().fixed().pt(4.0).child(pic(Pic::Bulb, 15.0).color(t.muted)))
                 .child(text(m.text.clone()).font_size(14.0).line_height(24.0 / 14.0).grow().min_w(0.0))
                 .child(
                     round(t, Pic::Close, 14.0, self.key("memory.forget"), away)
                         .size(28.0, 28.0)
-                        .opacity(if over { 1.0 } else { 0.0 }),
+                        .when(!self.narrow, El::on_approach),
                 )
         };
         let list = if memories.is_empty() {

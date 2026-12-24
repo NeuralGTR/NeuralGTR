@@ -72,6 +72,7 @@ impl Frame<'_> {
             .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
             .center()
             .fill(Color::BLACK.with_alpha(if t.dark { 0.6 } else { 0.35 }))
+            .glass(style::BEHIND)
             .child(card)
     }
 }
@@ -120,11 +121,13 @@ impl Look<'_> {
             .on_submit(save.clone());
         let about = blank(&form.about, word("description"), word("descriptionPlaceholder"))
             .key("project-about")
+            .spelled()
             .on_input(|s| go(Change::About(s)))
             .on_submit(save.clone());
         let told = blank(&form.instructions, word("instructions"), word("instructionsPlaceholder"))
             .key("project-told")
             .multiline()
+            .spelled()
             .line_height(24.0 / 14.0)
             .min_h(142.0)
             .max_h(320.0)

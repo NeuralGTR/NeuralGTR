@@ -12,6 +12,13 @@ pub(crate) const fn rgb(hex: u32) -> Color {
     Color::from_rgba8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8, 255)
 }
 
+/// How much a dialog blurs what is behind it (`backdrop-blur-[3px]`).
+pub const BEHIND: f64 = 3.0;
+
+/// Comes up into its place as it first appears (`animate-fade-up`). At once for people who asked for less motion.
+pub fn rise<M>(e: El<M>) -> El<M> {
+    e.motion(Spring::snappy()).enter(Enter::from(0.0, 6.0))
+}
 /// The corners of round buttons, also as tall as a finger needs them.
 pub const ROUND: f64 = 22.0;
 

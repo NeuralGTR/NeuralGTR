@@ -116,6 +116,7 @@ impl Desk {
             let field = style::blank(t, typed, word("sideQuestion"), hint)
                 .key("side-question")
                 .multiline()
+                .spelled()
                 .font_size(16.0)
                 .line_height(24.0 / 16.0)
                 .radius(12.0)

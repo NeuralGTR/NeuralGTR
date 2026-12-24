@@ -264,7 +264,8 @@ impl Look<'_> {
                 .center()
                 .gap(24.0)
                 .p(24.0)
-                .fill(t.background)
+                .fill(t.background.with_alpha(0.95))
+                .glass(8.0)
                 .on_dismiss(Msg::Voice(Do::End))
                 // The circle's own room, so nothing moves as it grows.
                 .child(row().fixed().center().size(208.0, 208.0).child(circle))

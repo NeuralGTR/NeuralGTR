@@ -328,6 +328,7 @@ impl Page<'_> {
             Saved::Instructions,
         )
         .multiline()
+        .spelled()
         .min_h(122.0)
         .max_h(320.0);
 

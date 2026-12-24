@@ -424,6 +424,7 @@ impl Page<'_> {
             .blank(&e.system, self.own("system"), self.own("systemPlaceholder"))
             .key("own-system")
             .multiline()
+            .spelled()
             .line_height(24.0 / 14.0)
             .min_h(166.0)
             .max_h(320.0)
@@ -620,6 +621,7 @@ impl Page<'_> {
         let state = field(&trial.state, self.try_word("decideText"), String::new())
             .key("try-state")
             .multiline()
+            .spelled()
             .min_h(78.0)
             .max_h(320.0)
             .on_input(|s| go(Own::State(Typed(s))));

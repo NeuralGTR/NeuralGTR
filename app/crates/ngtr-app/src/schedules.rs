@@ -326,6 +326,7 @@ impl Look<'_> {
         let asked = style::blank(t, &form.ask, ask.clone(), w.t("chat.schedulesDialog.eGTheMain"))
             .key("schedule-ask")
             .multiline()
+            .spelled()
             .min_h(82.0)
             .max_h(200.0)
             .on_input(|s| go(Plan::Ask(s)));

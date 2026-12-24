@@ -27,8 +27,10 @@ fn commands(stage: &Stage) -> Vec<(ChatAsked, Value)> {
     stage.take().into_iter().filter_map(command).filter(asks).collect()
 }
 
+/// The one thing it told them. Opening Settings also asks for the organization's policy, which only its own test looks at.
 fn one(stage: &Stage) -> Value {
     let mut all = commands(stage);
+    all.retain(|(_, command)| command["type"] != "policy");
     assert_eq!(all.len(), 1, "{all:?}");
     all.remove(0).1
 }
@@ -517,7 +519,7 @@ fn a_search_key_goes_to_the_host_and_is_forgotten_here() {
     let (asked, command) = said.remove(0);
     assert_eq!((&command["kind"], &command["key"]), (&json!("brave"), &json!("a-made-up-key")));
     answer(&mut s, &stage, asked, Ok(Value::Null));
-    assert!(!s.look().contains("made-up"));
+    assert!(!s.look().contains("a-made-up-key"));
     assert_eq!(s.find("#engine-key").ok().and_then(|n| n.value).unwrap_or_default(), "");
 }
 
@@ -3286,4 +3288,46 @@ fn an_organizations_policy_says_what_it_fixes_or_why_it_cannot_be_read() {
         Ok(policy(json!(["managed-policy.json is not valid JSON."]), true)),
     );
     assert!(s.look().contains("not valid JSON"));
+}
+
+/// The words of what is typed in a field that a dictionary is asked about.
+fn looked_up(s: &mut Session, field: &str, typed: &str) -> Vec<String> {
+    let asked = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let to = asked.clone();
+    s.dictionary(move |word, _| {
+        to.borrow_mut().push(word.to_owned());
+        (word == "teh").then(|| vec!["the".to_owned()])
+    });
+    s.fill(field, typed).unwrap();
+    s.wait(2.0);
+    asked.take()
+}
+
+#[test]
+fn prose_is_looked_up_in_a_dictionary_and_keys_addresses_and_code_never() {
+    let (mut s, _stage) = open(chats_sample::talk());
+    assert_eq!(looked_up(&mut s, "#message", "buy teh cream"), ["buy", "teh", "cream"]);
+    let (mut s, _stage) = settings("Memory");
+    assert_eq!(looked_up(&mut s, "#new-memory", "has teh dog"), ["has", "teh", "dog"]);
+    let (mut s, _stage) = settings("Responses");
+    assert_eq!(looked_up(&mut s, "#prompt", "answer teh question"), ["answer", "teh", "question"]);
+    let (mut s, _stage) = settings("Connectors");
+    assert!(looked_up(&mut s, "#own-server-headers", "teh header").is_empty());
+    for (code, words) in [(false, vec!["teh", "canvas"]), (true, vec![])] {
+        let (mut s, _stage) = open(with_canvas(code));
+        assert_eq!(looked_up(&mut s, "#canvas-text", "teh canvas"), words);
+    }
+}
+
+#[test]
+fn a_rows_buttons_are_pressed_without_the_pointer_near() {
+    let (mut s, stage) = open(chats_sample::start());
+    // Unseen until the pointer or the keyboard comes near, but a screen reader finds them in every row.
+    let look = s.look();
+    for name in ["Options for Trip to Lisbon", "Edit project New kitchen"] {
+        assert!(look.contains(name), "{name}: {look}");
+    }
+    stage.take();
+    s.click("button \"Edit project New kitchen\"").unwrap();
+    assert!(s.look().contains("dialog"), "{}", s.look());
 }

@@ -222,6 +222,7 @@ pub(crate) fn beside(t: &Theme, w: &Words, tip: Option<&Tip>, control: El<Msg>, 
         .child(text(tip.text.clone()).font_size(SMALL).line_height(20.0 / 13.0).color(t.on_accent))
         .child(row().pt(8.0).gap(4.0).justify(Justify::End).child(skip).child(seen))
         .child(point)
+        .motion(Spring::snappy())
         .enter(Enter::from(0.0, if above { 4.0 } else { -4.0 }));
     // It hangs on the control's edge, whatever its own height is.
     let hook = col()
@@ -330,6 +331,7 @@ impl Look<'_> {
                         .child(pic(p, 17.0)),
                 )
                 .child(inside);
+            let one = style::rise(one);
             if first { one.autofocus() } else { one }
         });
         let inside = col()
@@ -375,6 +377,7 @@ impl Look<'_> {
                 .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .center()
                 .fill(Color::BLACK.with_alpha(if t.dark { 0.6 } else { 0.35 }))
+                .glass(style::BEHIND)
                 .child(card),
         )
     }

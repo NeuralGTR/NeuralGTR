@@ -21,6 +21,7 @@ impl Look<'_> {
         let task = style::blank(t, goal, word("goal"), word("goalPlaceholder"))
             .key("handoff-goal")
             .multiline()
+            .spelled()
             .line_height(20.0 / 14.0)
             .min_h(112.0)
             .max_h(320.0)

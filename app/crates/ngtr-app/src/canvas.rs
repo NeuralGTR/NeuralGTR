@@ -369,7 +369,7 @@ impl Look<'_> {
             let field = if code {
                 field.mono().font_size(13.0).line_height(24.0 / 13.0)
             } else {
-                field.font_size(15.0).line_height(28.0 / 15.0)
+                field.font_size(15.0).line_height(28.0 / 15.0).spelled()
             };
             field.opacity(if busy { 0.8 } else { 1.0 })
         };
@@ -428,6 +428,7 @@ impl Look<'_> {
         let ask = input(&mine.ask)
             .key("canvas-ask")
             .multiline()
+            .spelled()
             .label(w.t("chat.canvasPanel.editInstruction"))
             .placeholder(w.t(hint))
             .font_size(14.0)

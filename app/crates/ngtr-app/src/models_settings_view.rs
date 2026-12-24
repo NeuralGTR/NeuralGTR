@@ -663,7 +663,7 @@ impl Page<'_> {
             .key("clear-options");
         let inside = inside
             .children(lines)
-            .child(prompt.multiline().min_h(82.0).max_h(240.0))
+            .child(prompt.multiline().spelled().min_h(82.0).max_h(240.0))
             .children(extra)
             .child(row().child(clear));
         self.tall(title, Some(hint), inside)

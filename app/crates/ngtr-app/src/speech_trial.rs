@@ -386,6 +386,7 @@ impl Page<'_> {
             .py(8.0)
             .radius(12.0)
             .multiline()
+            .spelled()
             .min_h(78.0)
             .max_h(320.0)
             .on_input(|s| go(Speech::Text(Typed(s))));

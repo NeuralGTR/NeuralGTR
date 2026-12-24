@@ -288,6 +288,7 @@ impl Page<'_> {
                 .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .center()
                 .fill(Color::BLACK.with_alpha(0.4))
+                .glass(style::BEHIND)
                 .child(card)
                 .maybe(self.own_dialog())
                 .maybe(self.local_question())
@@ -835,6 +836,7 @@ impl Page<'_> {
             .field(Field::Prompt, typed, name.clone(), self.word("settings.page.none"))
             .key("prompt")
             .multiline()
+            .spelled()
             .min_h(142.0)
             .max_h(320.0);
         let prompt = self.tall(name, Some(self.word("settings.page.optionalInstructionsSentAt")), field);
@@ -1154,6 +1156,7 @@ impl Page<'_> {
                 self.word("settings.memory.addSomethingToRemember"),
             )
             .key("new-memory")
+            .spelled()
             .grow()
             .on_submit(set(Setting::Remember));
         let category = self
@@ -1242,6 +1245,7 @@ impl Page<'_> {
                 .field(Field::Changed, typed, self.word("settings.memory.editMemory"), String::new())
                 .key("change-memory")
                 .multiline()
+                .spelled()
                 .min_h(62.0)
                 .on_submit(set(Setting::Changed));
             let category = self.categories(m.category.as_deref().unwrap_or("other"), |id| {
