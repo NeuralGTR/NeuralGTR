@@ -496,13 +496,12 @@ impl Page<'_> {
                 .w
                 .say("settings.models.spendingLimit", &[("value", (&label.to_lowercase()).into())]);
             let set = limits[id].as_f64().map(|n| n.to_string()).unwrap_or_default();
-            let typed = self.models_setup().typed(slot).unwrap_or(&set);
             let input = self
-                .slot(slot, typed, name, self.word("settings.models.noLimit"))
+                .blank(&set, name, self.word("settings.models.noLimit"))
                 .key(format!("limit-{id}"))
                 .w(158.0)
                 .ps(24.0)
-                .on_submit(go(Models::Keep(slot)));
+                .on_commit(move |s| go(Models::Keep(slot, Typed(s))));
             let dollars = say("$").color(t.muted).absolute(Some(9.0), None, None, Some(12.0));
             row()
                 .gap(8.0)
@@ -588,9 +587,14 @@ impl Page<'_> {
                 Value::Number(n) => n.to_string(),
                 _ => String::new(),
             };
-            self.slot(slot, m.typed(slot).unwrap_or(&set), self.word(name), hint)
-                .key(format!("option-{id}"))
-                .on_submit(go(Models::Keep(slot)))
+            let text = matches!(slot, Slot::Alias | Slot::Prompt | Slot::Extra);
+            let field = if text {
+                self.slot(slot, m.typed(slot).unwrap_or(&set), self.word(name), hint)
+            } else {
+                let field = self.blank(&set, self.word(name), hint);
+                field.on_commit(move |s| go(Models::Keep(slot, Typed(s))))
+            };
+            field.key(format!("option-{id}"))
         };
         let heat = setup.value(self.s, "temperature").as_f64().unwrap_or_default();
         let longest = setup.value(self.s, "maxTokens").as_u64().unwrap_or_default() as usize;

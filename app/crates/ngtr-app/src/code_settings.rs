@@ -29,9 +29,9 @@ const MODES: [(&str, &str); 4] = [
 #[derive(Debug, Clone)]
 pub enum Coding {
     Set(&'static str, Value),
-    Type(Blank, String),
-    /// Done typing.
-    Keep,
+    Instructions(String),
+    /// Done typing: Enter, or the keyboard went on to something else.
+    Keep(Blank, String),
     Rule(Change),
     Reset,
     Editor(usize),
@@ -145,32 +145,20 @@ impl Codings {
         all.find(|t| t.0 == blank).map(|t| t.1.as_str())
     }
 
-    /// What was typed is saved, as leaving a field on the website does.
-    pub fn keep_typed(&mut self, now: &CodeSettings, out: &dyn Fn(Out)) {
-        let Some((blank, text)) = self.typing.take() else { return };
-        if blank == Blank::Instructions {
-            return;
-        }
-        if let Some((name, value)) = change(blank, &text, now) {
-            self.sent.push((blank, text));
-            send(name, value, out);
-        }
-    }
-
     pub fn act(&mut self, what: Coding, now: &CodeSettings, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
-        let same = matches!((&what, &self.typing), (Coding::Type(b, _), Some((was, _))) if b == was);
-        if !same && !matches!(what, Coding::Reset) {
-            self.keep_typed(now, out);
-        }
         match what {
             Coding::Set(name, value) => send(name, value, out),
-            Coding::Type(Blank::Instructions, text) => {
+            Coding::Instructions(text) => {
                 send("instructions", json!(text), out);
                 self.typing = Some((Blank::Instructions, text));
             }
-            Coding::Type(Blank::Direct, text) => self.typing = Some((Blank::Direct, text)),
-            Coding::Type(blank, text) => self.typing = Some((blank, digits(&text, blank))),
-            Coding::Keep => {}
+            Coding::Keep(blank, text) => {
+                let text = if blank == Blank::Direct { text } else { digits(&text, blank) };
+                if let Some((name, value)) = change(blank, &text, now) {
+                    self.sent.push((blank, text));
+                    send(name, value, out);
+                }
+            }
             Coding::Rule(Change::Remove(rule)) => tell(CodingAsk::Set, ChatCommand::CodeRuleRemove { rule }, out),
             Coding::Rule(what) => {
                 if let Some((effect, target)) = self.rule.change(what) {
@@ -223,10 +211,11 @@ impl Page<'_> {
     #[track_caller]
     fn typing(&self, blank: Blank, value: String, words: &str, hint: String) -> El<Msg> {
         let shown = self.codings().typed(blank).unwrap_or(&value);
-        self.blank(shown, self.code_word(words), hint)
-            .key(format!("code-{blank:?}"))
-            .on_input(move |s| go(Coding::Type(blank, s)))
-            .when(blank != Blank::Instructions, |f| f.on_submit(go(Coding::Keep)))
+        let field = self.blank(shown, self.code_word(words), hint).key(format!("code-{blank:?}"));
+        match blank {
+            Blank::Instructions => field.on_input(move |s| go(Coding::Instructions(s))),
+            _ => field.on_commit(move |s| go(Coding::Keep(blank, s))),
+        }
     }
 
     /// Three numbers beside each other, each under its name; one under the other on a phone.

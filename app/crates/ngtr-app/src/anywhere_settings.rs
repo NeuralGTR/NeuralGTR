@@ -23,8 +23,6 @@ pub enum Reach {
     Days(u32),
     /// A guest's requests a day, as they are typed.
     Limit(String, String),
-    /// Done typing.
-    Keep,
     Remove(String),
     /// Asks first whether to stop sharing with this one.
     Sure(Option<(String, String)>),
@@ -37,7 +35,6 @@ pub(crate) struct Sharing {
     name: String,
     per_day: Option<String>,
     days: Option<u32>,
-    limit: Option<(String, String)>,
     sure: Option<(String, String)>,
     error: Option<String>,
 }
@@ -51,21 +48,7 @@ fn digits(text: &str) -> String {
 }
 
 impl Sharing {
-    pub fn keep_typed(&mut self, out: &dyn Fn(Out)) {
-        if let Some((id, text)) = self.limit.take() {
-            let to: u32 = text.parse().unwrap_or(0);
-            let was = self.all.iter().flat_map(|a| &a.guests).find(|g| g.id == id);
-            if was.is_some_and(|g| g.per_day != to) {
-                call(JoinAsk::Reach, "phone:set", json!({ "id": id, "guest": { "perDay": to } }), out);
-            }
-        }
-    }
-
     pub fn act(&mut self, what: Reach, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
-        let same = matches!((&what, &self.limit), (Reach::Limit(id, _), Some((was, _))) if id == was);
-        if !same {
-            self.keep_typed(out);
-        }
         match what {
             Reach::Set(name, value) => {
                 self.error = None;
@@ -75,8 +58,13 @@ impl Sharing {
             Reach::Name(text) => self.name = text.chars().take(60).collect(),
             Reach::PerDay(text) => self.per_day = Some(digits(&text)),
             Reach::Days(days) => self.days = Some(days),
-            Reach::Limit(id, text) => self.limit = Some((id, digits(&text))),
-            Reach::Keep => {}
+            Reach::Limit(id, text) => {
+                let to: u32 = digits(&text).parse().unwrap_or(0);
+                let was = self.all.iter().flat_map(|a| &a.guests).find(|g| g.id == id);
+                if was.is_some_and(|g| g.per_day != to) {
+                    call(JoinAsk::Reach, "phone:set", json!({ "id": id, "guest": { "perDay": to } }), out);
+                }
+            }
             Reach::Remove(id) => {
                 self.sure = None;
                 call(JoinAsk::Reach, "phone:remove", json!({ "id": id }), out);
@@ -209,7 +197,7 @@ impl Page<'_> {
     }
 
     fn guest(&self, g: &Guest) -> El<Msg> {
-        let (t, now) = (self.t, &self.joins().sharing);
+        let t = self.t;
         let line = small(t, g.line.clone());
         let line = if g.ended { line.color(t.danger) } else { line };
         let who = col()
@@ -219,15 +207,13 @@ impl Page<'_> {
             .child(say(g.name.clone()).truncate())
             .child(line);
         let saved = g.per_day.to_string();
-        let typed = now.limit.as_ref().filter(|l| l.0 == g.id).map_or(&saved, |l| &l.1);
         let id = g.id.clone();
         let limit = self
-            .blank(typed, self.about_guest("limitLabel", &g.name), String::new())
+            .blank(&saved, self.about_guest("limitLabel", &g.name), String::new())
             .key(format!("limit-{}", g.id))
             .w(96.0)
             .fixed()
-            .on_input(move |s| go(Reach::Limit(id.clone(), s)))
-            .on_submit(go(Reach::Keep));
+            .on_commit(move |s| go(Reach::Limit(id.clone(), s)));
         let sure = go(Reach::Sure(Some((g.id.clone(), g.name.clone()))));
         row()
             .gap(12.0)

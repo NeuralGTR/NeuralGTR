@@ -437,6 +437,12 @@ fn what_is_typed_in_settings_is_saved_by_enter_and_by_leaving() {
     s.fill("#length", "many").unwrap();
     s.key("enter").unwrap();
     assert!(commands(&stage).is_empty());
+    // The keyboard going to something else on the same page is leaving too.
+    s.fill("#length", "2048").unwrap();
+    s.key("tab").unwrap();
+    assert_eq!(one(&stage)["change"], json!({ "maxTokens": 2048 }));
+    s.key("tab").unwrap();
+    assert!(commands(&stage).is_empty(), "once");
 }
 
 #[test]

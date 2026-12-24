@@ -36,8 +36,6 @@ pub enum Sharing {
     Create,
     /// A share's requests a day, as they are typed.
     Limit(String, String),
-    /// Done typing.
-    Keep,
     /// Its invite link: a new one, or none.
     Link(String, bool),
     Sure(Option<Ending>),
@@ -53,7 +51,6 @@ pub(crate) struct Shares {
     models: String,
     per_day: Option<String>,
     most: Option<String>,
-    limit: Option<(String, String)>,
     sure: Option<Ending>,
 }
 
@@ -97,27 +94,7 @@ impl Shares {
         !self.name.trim().is_empty() && self.chosen().is_some_and(models)
     }
 
-    pub fn keep_typed(&mut self, out: &dyn Fn(Out)) {
-        if let Some((id, text)) = self.limit.take() {
-            let per_day = text.parse().unwrap_or(0);
-            let was = self.all.iter_mut().flat_map(|a| &mut a.owned).find(|s| s.id == id);
-            if let Some(share) = was.filter(|s| s.per_day != per_day) {
-                share.per_day = per_day;
-                let change = ChatCommand::ChangeShare {
-                    id,
-                    per_day: Some(per_day),
-                    link: None,
-                };
-                self.change(change, out);
-            }
-        }
-    }
-
     pub fn act(&mut self, what: Sharing, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
-        let same = matches!((&what, &self.limit), (Sharing::Limit(id, _), Some((was, _))) if id == was);
-        if !same {
-            self.keep_typed(out);
-        }
         match what {
             Sharing::Connection(id) => self.connection = Some(id),
             Sharing::Name(text) => self.name = text.chars().take(NAME).collect(),
@@ -138,8 +115,19 @@ impl Shares {
                 self.error = None;
                 tell(JoinAsk::Shares(true), command, out);
             }
-            Sharing::Limit(id, text) => self.limit = Some((id, digits(&text))),
-            Sharing::Keep => {}
+            Sharing::Limit(id, text) => {
+                let per_day = digits(&text).parse().unwrap_or(0);
+                let was = self.all.iter_mut().flat_map(|a| &mut a.owned).find(|s| s.id == id);
+                if let Some(share) = was.filter(|s| s.per_day != per_day) {
+                    share.per_day = per_day;
+                    let change = ChatCommand::ChangeShare {
+                        id,
+                        per_day: Some(per_day),
+                        link: None,
+                    };
+                    self.change(change, out);
+                }
+            }
             Sharing::Link(id, on) => {
                 let link = Some(if on { "new" } else { "off" }.to_owned());
                 self.change(ChatCommand::ChangeShare { id, per_day: None, link }, out);
@@ -273,7 +261,7 @@ impl Page<'_> {
     }
 
     fn owned_share(&self, s: &OwnedShare) -> El<Msg> {
-        let (t, now) = (self.t, &self.joins().shares);
+        let t = self.t;
         let bin = |name: String, ending: Ending, key: String| {
             round(t, Pic::Trash, 15.0, name, go(Sharing::Sure(Some(ending))))
                 .key(key)
@@ -292,15 +280,13 @@ impl Page<'_> {
             format!("delete-share-{}", s.id),
         ));
         let saved = s.per_day.to_string();
-        let typed = now.limit.as_ref().filter(|l| l.0 == s.id).map_or(&saved, |l| &l.1);
         let id = s.id.clone();
         let limit = self
-            .blank(typed, self.share_word("perDay"), String::new())
+            .blank(&saved, self.share_word("perDay"), String::new())
             .key(format!("share-limit-{}", s.id))
             .w(112.0)
             .color(t.muted)
-            .on_input(move |v| go(Sharing::Limit(id.clone(), v)))
-            .on_submit(go(Sharing::Keep));
+            .on_commit(move |v| go(Sharing::Limit(id.clone(), v)));
         let limit = row().gap(8.0).child(small(t, self.share_word("perDay"))).child(limit);
         let link = |key: &str, press: Msg| self.press(self.share_word(key), press).key(format!("{key}-{}", s.id));
         let links = match &s.link {

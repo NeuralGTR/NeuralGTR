@@ -76,8 +76,8 @@ pub enum Setting {
     Open(Option<Section>),
     Set(&'static str, Value),
     Type(Field, Typed),
-    /// Done typing.
-    Keep(Field),
+    /// Done typing: Enter, or the keyboard went on to something else.
+    Keep(Field, Typed),
     ClearPlace,
     Tips(bool),
     Reset,
@@ -341,27 +341,14 @@ impl Setup {
         self.models = models;
     }
 
-    /// What was typed is saved, as leaving a field on the website does.
-    fn keep_typed(&mut self, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
-        for field in [Field::Place, Field::Length] {
-            self.act(Setting::Keep(field), state, out, cx);
-        }
-        self.of_models(state, out, |models, was, set| models.keep_typed(was, set));
-        self.books.keep_typed(out);
-        self.code.keep_typed(&state.code.settings, out);
-        self.joins.keep_typed(out);
-    }
-
     pub fn act(&mut self, setting: Setting, state: &ChatState, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         let run = |command| ask(Asked::Done, command, out);
         match setting {
             Setting::Open(None) => {
-                self.keep_typed(state, out, cx);
                 self.joins.close(out);
                 *self = Setup::default();
             }
             Setting::Open(Some(section)) => {
-                self.keep_typed(state, out, cx);
                 let was = self.open.replace(section);
                 if was != Some(section) {
                     (self.sure, self.said, self.added, self.trying) = (false, None, None, None);
@@ -418,7 +405,6 @@ impl Setup {
             Setting::Set(name, value) => self.set(name, value, out),
             Setting::Type(field, Typed(mut text)) => {
                 let most = match field {
-                    Field::Place => PLACE,
                     Field::Fact | Field::Changed => FACT,
                     _ => usize::MAX,
                 };
@@ -440,17 +426,16 @@ impl Setup {
                 self.engine_trouble = None;
                 self.typed.insert(field, Typed(text));
             }
-            Setting::Keep(Field::Place) => {
-                if let Some(Typed(place)) = self.typed.remove(&Field::Place) {
-                    self.set("location", json!(place.trim()), out);
-                }
+            Setting::Keep(Field::Place, Typed(place)) => {
+                let place: String = place.trim().chars().take(PLACE).collect();
+                self.set("location", json!(place), out);
             }
-            Setting::Keep(Field::Length) => {
-                if let Some(n) = self.typed.remove(&Field::Length).and_then(|t| t.0.trim().parse::<f64>().ok()) {
+            Setting::Keep(Field::Length, Typed(length)) => {
+                if let Ok(n) = length.trim().parse::<f64>() {
                     self.set("maxTokens", json!((n.round() as i64).clamp(1, LONGEST)), out);
                 }
             }
-            Setting::Keep(_) => {}
+            Setting::Keep(..) => {}
             // Turned on, they all come again.
             Setting::Tips(on) => {
                 self.set("tips", json!(on), out);
@@ -459,7 +444,6 @@ impl Setup {
                 }
             }
             Setting::ClearPlace => {
-                self.typed.remove(&Field::Place);
                 self.set("location", json!(""), out);
             }
             Setting::Reset => {
@@ -528,7 +512,6 @@ impl Setup {
             }
             Setting::Models(what) => {
                 if let Models::Part(part) = &what {
-                    self.joins.keep_typed(out);
                     if *part == Part::Shared {
                         Shares::load(out);
                     }

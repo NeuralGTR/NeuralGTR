@@ -26,8 +26,6 @@ pub enum Shelf {
     Name(String),
     Link(String),
     Rename(String, String),
-    /// Done typing a base's name.
-    Renamed,
     Create,
     /// Asks for a base someone exported, then what was picked and read, with the file's name.
     Import,
@@ -53,7 +51,6 @@ pub(crate) struct Books {
     link: String,
     /// The base that is unfolded; not chosen yet, it is the only one there is.
     open: Option<Option<String>>,
-    renaming: Option<(String, String)>,
     all: bool,
     sure: bool,
 }
@@ -87,12 +84,6 @@ impl Books {
         (self.all, self.sure) = (false, false);
     }
 
-    pub fn keep_typed(&mut self, out: &dyn Fn(Out)) {
-        if let Some((id, name)) = self.renaming.take().filter(|r| !r.1.trim().is_empty()) {
-            ask(Asked::Done, ChatCommand::KnowledgeRename { id, name }, out);
-        }
-    }
-
     pub fn act(&mut self, what: Shelf, known: &Knowledge, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         let run = |command| ask(Asked::Done, command, out);
         let pick = |what, endings, then: fn(Option<String>, Vec<PathBuf>) -> Shelf, id: Option<String>, cx: &mut Cx<Msg>| {
@@ -107,8 +98,11 @@ impl Books {
         match what {
             Shelf::Name(name) => self.name = cut(name),
             Shelf::Link(link) => self.link = link,
-            Shelf::Rename(id, name) => self.renaming = Some((id, cut(name))),
-            Shelf::Renamed => self.keep_typed(out),
+            Shelf::Rename(id, name) => {
+                if !name.trim().is_empty() {
+                    run(ChatCommand::KnowledgeRename { id, name: cut(name) });
+                }
+            }
             Shelf::Create => {
                 let name = std::mem::take(&mut self.name);
                 if !name.trim().is_empty() {
@@ -128,7 +122,6 @@ impl Books {
                 text: text.unwrap_or_default(),
             }),
             Shelf::Open(id) => {
-                self.keep_typed(out);
                 let shut = self.open(known) == Some(&id);
                 self.unfold((!shut).then_some(id));
             }
@@ -152,7 +145,7 @@ impl Books {
             Shelf::All => self.all = true,
             Shelf::Sure => self.sure = true,
             Shelf::Remove(id) => {
-                (self.renaming, self.sure) = (None, false);
+                self.sure = false;
                 run(ChatCommand::KnowledgeRemove { id });
             }
             Shelf::Export(id) => ask(Asked::Export, ChatCommand::KnowledgeExport { id }, out),
@@ -351,14 +344,12 @@ impl Page<'_> {
                 .maybe(more)
         });
 
-        let typed = books.renaming.as_ref().filter(|r| r.0 == b.id).map_or(&b.name, |r| &r.1);
         let base = id();
         let name = self
-            .blank(typed, self.word("settings.knowledge.name"), String::new())
+            .blank(&b.name, self.word("settings.knowledge.name"), String::new())
             .key("base-name")
             .weight(500.0)
-            .on_input(move |s| go(Shelf::Rename(base.clone(), s)))
-            .on_submit(go(Shelf::Renamed));
+            .on_commit(move |s| go(Shelf::Rename(base.clone(), s)));
         let name = col()
             .align(Align::Stretch)
             .gap(6.0)

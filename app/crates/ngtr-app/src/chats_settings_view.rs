@@ -1,6 +1,7 @@
 //! How Settings look: `web/src/components/chat/settings-page.tsx` and the files of its sections, with their sizes.
 
 use everglass::Color;
+use everglass::kurbo::{Affine, Circle, Rect};
 use everglass::prelude::*;
 use ngtr_chat::{AccountStatus, ChatCommand, ChatState, Kept, Memory};
 use serde_json::{Value, json};
@@ -210,6 +211,29 @@ fn preview(c: Small) -> El<Msg> {
                         .child(row().fixed().size(6.0, 6.0).radius(3.0).fill(c.accent)),
                 ),
         )
+}
+
+/// The dark [`preview`] over the light one, right of a line that leans: from 55% of the way at the top to 35% at the bottom.
+fn dark_half(p: &mut Pen<'_>) {
+    let (w, h) = (p.size.width, p.size.height);
+    let lean = Affine::new([1.0, 0.0, -0.2 * w / h, 1.0, 0.0, 0.0]);
+    let c = DARK;
+    let (left, right) = (w * 0.25 + 8.0, w - 8.0);
+    let inner = right - left;
+    p.moved(lean, |p| {
+        p.clip(Rect::new(w * 0.55, 0.0, w * 1.3, h), 0.0, |p| {
+            p.moved(lean.inverse(), |p| {
+                p.fill(&Rect::new(0.0, 0.0, w, h), c.page);
+                p.fill(&Rect::new(right - inner * 0.4, 8.0, right, 18.0).to_rounded_rect(5.0), c.bubble);
+                for (top, part) in [(24.0, 0.8), (34.0, 0.6)] {
+                    p.fill(&Rect::new(left, top, left + inner * part, top + 4.0).to_rounded_rect(2.0), c.line);
+                }
+                let field = Rect::new(left, h - 20.0, right, h - 8.0);
+                p.stroke(&field.inset(-0.5).to_rounded_rect(5.5), 1.0, c.line);
+                p.fill(&Circle::new((right - 6.0, h - 14.0), 3.0), c.accent);
+            });
+        });
+    });
 }
 
 pub(crate) struct Page<'a> {
@@ -603,13 +627,12 @@ impl Page<'_> {
 
         let place = self.setup().value(self.s, "location");
         let place = place.as_str().unwrap_or_default();
-        let typed = self.setup().typed(Field::Place).unwrap_or(place);
         let name = self.word("settings.page.yourLocation");
         let field = self
-            .field(Field::Place, typed, name.clone(), self.word("settings.page.cityCountry"))
+            .blank(place, name.clone(), self.word("settings.page.cityCountry"))
             .key("place")
             .grow()
-            .on_submit(set(Setting::Keep(Field::Place)));
+            .on_commit(|s| set(Setting::Keep(Field::Place, Typed(s))));
         let clear = (!place.is_empty()).then(|| self.button("settings.page.clear", Setting::ClearPlace));
         let field = row().max_w(448.0).gap(8.0).child(field).maybe(clear);
         let place = self.tall(name, Some(self.word("settings.page.forQuestionsAboutWeather")), field);
@@ -648,7 +671,7 @@ impl Page<'_> {
             .key(format!("theme-{id}"))
             .share(1.0)
             .align(Align::Stretch)
-            .gap(6.0)
+            .gap(if matches!(id, "system" | "light" | "dark") { 8.0 } else { 6.0 })
             .radius(12.0)
             .target()
             .role(Role::RadioButton)
@@ -673,18 +696,14 @@ impl Page<'_> {
         let wide = self.size.0 as f32;
         let panel = if self.narrow { wide } else { (wide - 64.0).min(1024.0) - 225.0 };
         let room = panel.min(COLUMN) - if self.narrow { 66.0 } else { 106.0 };
-        let high = |across: f32| ((room.min(512.0) - 12.0 * (across - 1.0)) / across * 0.625).round();
+        let high = |across: f32| (room.min(512.0) - 12.0 * (across - 1.0)) / across * 0.625;
 
-        // Light at the left, and dark over its right half.
-        let whole = high(3.0) / 0.625;
-        let dark = preview(DARK).w(whole).absolute(Some(0.0), Some(0.0), Some(0.0), None);
-        let both = stack().w_full().h_full().child(preview(LIGHT)).child(
-            row()
-                .absolute(Some(0.0), Some(0.0), Some(0.0), None)
-                .w((whole * 0.55).round())
-                .clip()
-                .child(dark),
-        );
+        let both =
+            stack()
+                .w_full()
+                .h_full()
+                .child(preview(LIGHT))
+                .child(canvas(dark_half).absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0)));
         let plain = [
             ("system", Pic::Monitor, "settings.page.themes.system", both),
             ("light", Pic::Sun, "settings.page.themes.light", preview(LIGHT)),
@@ -748,8 +767,8 @@ impl Page<'_> {
                 .align(Align::Stretch)
                 .max_w(512.0)
                 .gap(8.0)
-                .pt(14.0)
-                .child(tiny(t, title))
+                .pt(20.0)
+                .child(tiny(t, title).line_height(16.0 / 12.0))
                 .child(group)
         });
         let all = col()
@@ -870,12 +889,11 @@ impl Page<'_> {
         let heat = self.line(title, Some(self.word("settings.page.lowerIsMoreFocused")), slider);
 
         let longest = setup.value(self.s, "maxTokens").as_i64().unwrap_or_default().to_string();
-        let typed = setup.typed(Field::Length).unwrap_or(&longest);
         let field = self
-            .field(Field::Length, typed, self.word("settings.page.maxTokens"), String::new())
+            .blank(&longest, self.word("settings.page.maxTokens"), String::new())
             .key("length")
             .w(160.0)
-            .on_submit(set(Setting::Keep(Field::Length)));
+            .on_commit(|s| set(Setting::Keep(Field::Length, Typed(s))));
         let hint = self.word("settings.page.upperLimitOnTokens");
         let longest = self.line(self.word("settings.page.maxReplyLength"), Some(hint), field);
         vec![
@@ -1164,7 +1182,7 @@ impl Page<'_> {
             .key("category");
         let scope = self.scope(setup.project.as_ref(), |p| set(Setting::For(p))).map(|s| s.key("scope"));
         let add = self
-            .button("settings.memory.add", Setting::Remember)
+            .pictured(Pic::Plus, "settings.memory.add", 4.0, set(Setting::Remember))
             .key("remember")
             .disabled(typed.trim().is_empty());
         let choose = row().gap(8.0).wrap().child(category).maybe(scope).child(add);

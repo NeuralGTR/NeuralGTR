@@ -71,8 +71,8 @@ impl Slot {
 pub enum Models {
     Part(Part),
     Type(Slot, Typed),
-    /// Done typing.
-    Keep(Slot),
+    /// Done typing: Enter, or the keyboard went on to something else.
+    Keep(Slot, Typed),
     /// A form for this kind of provider, or for changing a connection.
     Add(ProviderKind),
     Change(Connection),
@@ -220,15 +220,8 @@ impl ModelsSetup {
         }
     }
 
-    /// What was typed and not saved yet, as leaving a field on the website saves it.
-    pub fn keep_typed(&mut self, was: &Was, set: Set) {
-        for b in [Slot::Chat, Slot::Day, Slot::Temperature, Slot::TopP, Slot::Length] {
-            self.keep(b, was, set);
-        }
-    }
-
-    fn keep(&mut self, b: Slot, was: &Was, set: Set) {
-        let Some(Typed(text)) = self.typed.remove(&b) else { return };
+    /// A number that is done being typed.
+    fn keep(&self, b: Slot, text: &str, was: &Was, set: Set) {
         if let Some(name) = b.option() {
             let number = text.trim().parse::<f64>().ok().filter(|n| n.is_finite());
             let whole = b == Slot::Length;
@@ -263,7 +256,6 @@ impl ModelsSetup {
         let options = &was.options;
         match what {
             Models::Part(part) => {
-                self.keep_typed(was, set);
                 self.part = part;
             }
             Models::Type(b, Typed(text)) => {
@@ -278,7 +270,7 @@ impl ModelsSetup {
                 }
                 self.typed.insert(b, Typed(text));
             }
-            Models::Keep(b) => self.keep(b, was, set),
+            Models::Keep(b, Typed(text)) => self.keep(b, &text, was, set),
             Models::Add(kind) => {
                 self.close_form();
                 self.trouble = None;
@@ -350,7 +342,6 @@ impl ModelsSetup {
             Models::Here(what) => self.local.act(what, was.own, out, cx),
             Models::Helper(id) => set("helperModel", json!(id)),
             Models::SetUp(id) => {
-                self.keep_typed(was, set);
                 self.forget_options();
                 let kept = options[&id]["extra"].as_str().unwrap_or_default().to_owned();
                 self.model = id;

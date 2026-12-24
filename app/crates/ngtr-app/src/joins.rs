@@ -212,12 +212,6 @@ impl Joins {
         }
     }
 
-    /// What was typed is saved, as leaving a field on the website does.
-    pub fn keep_typed(&mut self, out: &dyn Fn(Out)) {
-        self.sharing.keep_typed(out);
-        self.shares.keep_typed(out);
-    }
-
     pub fn replied(&mut self, asked: &JoinAsk, reply: Result<Value, String>, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         match asked {
             JoinAsk::Plugin(asked) => self.plugins.replied(asked, reply, out),
