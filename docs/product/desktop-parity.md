@@ -1,0 +1,127 @@
+# Native app parity checklist
+
+Every feature of the [Electron app](desktop.md) and whether the [native app](desktop-core.md) has it. The native app replaces the Electron
+one only when nothing here is missing on macOS, Windows and Linux. Taken from the code on 2026-12-24: the calls and events a window may use
+(`desktop/src/bridge-calls.ts`), the components of the chats and Code, and the words each of them shows, looked for in `app/crates/`.
+
+A change that closes or opens a gap changes its row in the same change.
+
+## Contents
+
+- [How each was checked](#how-each-was-checked)
+- [Chats](#chats)
+- [Code](#code)
+- [Settings](#settings)
+- [The app itself](#the-app-itself)
+- [What nobody has tried](#what-nobody-has-tried)
+
+## How each was checked
+
+| Mark | Means | Where |
+| --- | --- | --- |
+| **T** | The window's own tests press it, without a screen and with a made-up host | CI on macOS, Windows and Linux |
+| **H** | A test runs it through the real host's code | CI on Linux |
+| **P** | A picture of the window with sample sessions was looked at | macOS |
+| **I** | Tried in an installed or packaged app | CI, on the systems named |
+| **-** | Read in the code only | |
+
+No row was checked by a person using the installed app with a real model.
+
+## Chats
+
+| Feature | Native | Checked |
+| --- | --- | --- |
+| Sidebar: search, pinned, projects, days, rename, move, delete, dragging | Yes | T |
+| Messages: streaming, thinking, tool runs, sources, stop, regenerate, continue, edit, versions, quotes, folding | Yes | T, H |
+| Message field: files, pictures, folders, paste, drop, queue, skills, knowledge, private chat | Yes | T |
+| Context meter, cost, spending limit, the note after a change of model | Yes | T |
+| Model menu: search, where each runs, what it is good at, presets | Yes | T, P |
+| Model menu: an id that isn't listed, a local model on offer to download or start, how open a model is (its tags) | **No** | - |
+| The button that shows which local models run, with **Stop** | **No** | - |
+| Charts, tables, choices, quizzes, flashcards, callouts, formulas | Yes | T, P |
+| Mermaid diagrams, HTML previews, running a canvas's page | Yes, not on Wayland | T; diagrams P |
+| Pages of MCP apps | **No** | - |
+| Forms from MCP servers | **No:** the host asks the window, which shows nothing, so the tool waits up to 10 minutes | - |
+| Made pictures | Yes | T |
+| Made videos | Saved only, no player | T |
+| Canvas | Yes | T |
+| Python in chats | **No:** not offered to the model | - |
+| Dictation, read aloud, voice mode, realtime voice | **No** (the host can already turn a recording into words) | H |
+| Projects: page, files, instructions, memories, sharing | Yes | T |
+| Scheduled chats, shared chats, links, reports | Yes | T |
+| Continue in Code | Yes | T |
+| Welcome, one-click local setup, tips, announcement | Yes | T |
+| Offer of an account to a guest, Donate | **No** | - |
+
+## Code
+
+| Feature | Native | Checked |
+| --- | --- | --- |
+| Projects, sessions, tabs, search, archive, export, import, read-only link | Yes | T, P |
+| Transcript, approvals, plans, questions, secrets, rewind and redo, goal, compaction | Yes | T, P |
+| Message field: `/`, `@`, files, modes, thinking, steering, queue | Yes | T |
+| Choosing the custom agent a session runs as | **No** | - |
+| The line that says a usage limit is near | **No** | - |
+| Subagents: the tree, stopping one | Yes | T |
+| Worktrees: make, merge, remove | Yes | T |
+| Automations | Yes | T |
+| Inspector: Overview, Files, Changes, Terminal, Skills | Yes, at a fixed width | T, P |
+| Inspector: Browser | **No** | - |
+| The built-in browser and the agent's tools for it | **No:** not offered to the agent | - |
+| File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P |
+| Comments on lines, side questions | Yes | T, P |
+| Several folders in a project | Added one at a time; without the dialog that takes and orders several, or dropping them | T |
+| Folders over SSH and in WSL | **No** | - |
+| Sessions on a cloud computer (behind a flag) | **No** | - |
+| Plugins: installing, buttons, sections | Yes | T |
+| Plugins: their own pages and themes | **No** | - |
+| Screen control: glow, cursor, bar, Esc | Yes | T |
+| Screen control: the setup of macOS's permissions, the live view | **No** | - |
+| Computer access and its questions | Yes | T |
+| Opening in an editor | Yes | - |
+| Notifications and sound when Code waits or is done | Yes; pressing one doesn't open the session | - |
+
+## Settings
+
+| Feature | Native | Checked |
+| --- | --- | --- |
+| General, Appearance, Responses, Tools, Memory, Knowledge, Shortcuts, Data, About | Yes | T |
+| Models: local models, own models, import, local API, Local Anywhere, providers, ChatGPT plan, sharing, presets, setup file | Yes | T |
+| Trying a model that speaks or transcribes | **No** | - |
+| Connectors, skills, catalogs, Code, hooks, MCP servers, the browser extension, phones | Yes | T |
+| Account: profile, password, passkeys, two-step, devices, usage, export, delete | Yes; a passkey, Google and signing up happen in the browser | T |
+| Finding the user's place | **No:** it is typed | - |
+| Remembered approvals: seeing and removing them | **No,** though **Always** works | - |
+| Screen control's switches | **No** | - |
+| The built-in browser's settings | **No** | - |
+| Managed by your organization: what the policy fixes, and why it can't be read | **No,** though the policy holds | - |
+| The usage statistics switch | **No:** this app isn't counted yet | - |
+| The Admin label and its link | **No** | - |
+
+## The app itself
+
+| Feature | Native | Checked |
+| --- | --- | --- |
+| Menus with the user's own keys | Yes; no page zoom, pasting without style, speech or Look Up | T |
+| Spelling: marks and suggestions while typing | **No** | - |
+| Tray, running on without a window | Yes | T |
+| Several windows, and their places at the next start | Yes | T |
+| Links that open the app | Yes; not in the AppImage and the `.tar.gz` | T |
+| Starting at login (the Electron app has none) | Yes | T |
+| One running copy, the lock on its data | Yes | T |
+| Updates | Yes, but no feed is set | I: macOS, Windows, Linux (AppImage) |
+| What's new after an update | **No:** comes with the feed | - |
+| Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes | I: each starts and reaches its host |
+| Homebrew, winget, Linux repositories, stores | **No** | - |
+| The Electron app's data | Code's sessions and projects only | H |
+| Proxies, corporate certificates, PAC files | Yes | T; I on Windows |
+| Keeping the computer awake, one lock however many ask | Yes | T |
+
+## What nobody has tried
+
+- **A real screen.** Several windows, screen control, the tray, notifications and dialogs have only been tested in parts.
+- **A screen reader,** on any system.
+- **A real sign-in,** a real provider and a long session in the installed app.
+- **Starting at login** by signing in to a computer.
+- **Wayland,** apart from what the tests cover: no web pages there, and the app doesn't end by itself when its last window closes.
+- **An Intel Mac** beyond building for it.

@@ -1178,14 +1178,14 @@ fix, until the last stage. In order:
   - [ ] Carrying an Electron install over: chats, settings, the account and sealed keys
   - [x] Menus, tray, going on without the window, and coming to the front on a second start (2026-12-23;
         [desktop-core.md](../product/desktop-core.md#menus-and-the-tray))
-- [ ] **Parity:** a checklist of every feature, run on macOS, Windows and Linux, then a beta next to the Electron app
+- [ ] **Parity:** every row of [the checklist](../product/desktop-parity.md) on macOS, Windows and Linux, then a beta next to the Electron app
 - [ ] **Before the native app's first public build** (owner only): make its update key, choose the feed's address, connect the
       release workflow's signing secrets to its builds ([desktop-core.md](../product/desktop-core.md#updates))
 - [ ] **Electron removed** once parity holds on all three
 - [x] Sooner, in the Electron app: leave the prerendered website and docs pages (about 290 MB) out of the desktop build
 
 ### Every screen outside Code
-What the current desktop app has, and where the native one is (2026-12-22). **Behind**: the app's host answers it and a typed
+What the current desktop app has, and where the native one is (2026-12-22). What is missing in all of it, Code included, is in [the checklist](../product/desktop-parity.md). **Behind**: the app's host answers it and a typed
 message exists, or it is a call of the main process the window can already make. **Screen**: it is drawn in the native window.
 
 | Area | What it has | Behind | Screen |

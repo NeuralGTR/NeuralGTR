@@ -42,6 +42,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Browser extension](product/browser-extension.md) | NeuralGTR for Chrome: chats, Code and `ngtr` use your own browser, with your OK per site |
 | [NeuralGTR Desktop](product/desktop.md) | The desktop app: Electron shell, startup, updates, signing in, security, builds, what is left |
 | [The native desktop app](product/desktop-core.md) | The Rust app that will replace the Electron one: the protocol client, the host behind it, the keychain, session and text models, the window, `ngtr-follow` |
+| [Native app parity checklist](product/desktop-parity.md) | Every feature of the Electron app, whether the native one has it, and how that was checked |
 | [NeuralGTR Code](product/code.md) | The coding agent in the desktop app and `ngtr`: tools, permissions, the sandbox, sessions, skills, MCP, automations |
 | [Local models](product/local-models.md) | Models on your own computer: finding and downloading them, llama-server and MLX, loading, the speed check, the local API |
 | [VS Code extension](product/vscode.md) | Opens `ngtr` beside your editor with the open file or selection |
