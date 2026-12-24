@@ -72,11 +72,20 @@ begin
     F := ExpandConstant('{tmp}\webview2.exe');
     Check := F;
     StringChangeEx(Check, '''', '''''', True);
-    Check := '-NoProfile -NonInteractive -Command "$s = Get-AuthenticodeSignature -LiteralPath ''' + Check + '''; '
-      + 'if ($s.Status -eq ''Valid'' -and $s.SignerCertificate.Subject -like ''*O=Microsoft Corporation,*'') { exit 0 }; exit 1"';
-    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Check, '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+    { Its own modules only: started from PowerShell 7, it would be given that one's, which it can't load. }
+    Check := '-NoProfile -NonInteractive -Command "$ErrorActionPreference = ''Stop''; $env:PSModulePath = $PSHOME + ''\Modules''; '
+      + '$s = Get-AuthenticodeSignature -LiteralPath ''' + Check + '''; if ($s.Status -ne ''Valid'') { exit 2 }; '
+      + 'if ($s.SignerCertificate.Subject -notlike ''*O=Microsoft Corporation,*'') { exit 3 }; exit 0"';
+    if not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Check, '', SW_HIDE, ewWaitUntilTerminated, Code) then
+      Code := -1;
+    if Code <> 0 then
     begin
-      Log('WebView2 was refused: it is not signed by Microsoft.');
+      case Code of
+        2: Log('WebView2 was refused: its signature is not valid.');
+        3: Log('WebView2 was refused: it is not signed by Microsoft.');
+      else
+        Log(Format('WebView2 was refused: its signature could not be checked (%d).', [Code]));
+      end;
       Exit;
     end;
     Log('WebView2 comes from Microsoft.');
