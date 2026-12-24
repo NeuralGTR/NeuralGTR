@@ -382,6 +382,7 @@ impl Desk {
                     .pe(12.0)
                     .gap(8.0)
                     .child(col().grow().align(Align::Stretch).child(line).maybe(root))
+                    .maybe(self.running_models(env, 56.0))
                     .maybe(panel),
             )
             .child(ui::divider(t))

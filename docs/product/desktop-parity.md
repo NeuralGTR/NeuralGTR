@@ -37,7 +37,7 @@ No row was checked by a person using the installed app with a real model.
 | Context meter, cost, spending limit, the note after a change of model | Yes | T |
 | Model menu: search, where each runs, what it is good at, presets | Yes | T, P |
 | Model menu: an id that isn't listed, a local model on offer to download or start, how open a model is (its tags) | **No** | - |
-| The button that shows which local models run, with **Stop** | **No** | - |
+| The button that shows which local models run, with **Stop** | Yes | T, P |
 | Charts, tables, choices, quizzes, flashcards, callouts, formulas | Yes | T, P |
 | Mermaid diagrams, HTML previews, running a canvas's page | Yes, not on Wayland | T; diagrams P |
 | Pages of MCP apps | Yes, not on Wayland | T |

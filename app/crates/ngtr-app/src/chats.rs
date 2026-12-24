@@ -156,6 +156,8 @@ pub enum Asked {
     SetupFile,
     /// Something of this name about the models on this computer.
     Local(String),
+    /// The model of this id was to stop, from the header.
+    Stopped(String),
     /// Hugging Face's models, by which try; the sizes of this repository; a link's file.
     LocalFound(u32),
     LocalFiles(String),

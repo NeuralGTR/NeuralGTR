@@ -16,7 +16,7 @@ use crate::desk::Msg;
 use crate::local_models::{Here, OnComputer, Question, Search, here};
 use crate::models_settings_view::tile_of;
 use crate::style::{self, Pic, ROUND, hover, pic};
-use crate::words::Arg;
+use crate::words::{Arg, Words};
 
 // Tailwind's emerald and amber, as the web app has them.
 pub(crate) const GREEN: Color = style::rgb(0x00_bc_7d);
@@ -179,25 +179,8 @@ impl Page<'_> {
         tile_of(self.t, "", maker.and_then(|m| self.s.maker_tiles.get(m)), size)
     }
 
-    /// How far something is, of 1; none when it can't be told.
     pub(crate) fn progress(&self, share: Option<f64>, name: String) -> El<Msg> {
-        let t = self.t;
-        let done = share.map_or(0.25, |s| s.max(0.02)) as f32;
-        let bar = row().h(6.0).w_part(done).fixed().radius(3.0).fill(t.accent);
-        let bar = if share.is_none() { bar.pulse(2.0, 0.0) } else { bar };
-        let track = row()
-            .w_full()
-            .h(6.0)
-            .radius(3.0)
-            .clip()
-            .fill(t.surface)
-            .role(Role::ProgressIndicator)
-            .label(name)
-            .child(bar);
-        match share {
-            Some(s) => track.range((s * 100.0).round(), 0.0, 100.0),
-            None => track,
-        }
+        track(self.t, share, name, 6.0)
     }
 
     /// `FitNote`, in its short form.
@@ -715,7 +698,7 @@ impl Page<'_> {
             about.push(word("localModels.installed.inUse"));
         }
         if m.running.is_some() {
-            about.push(self.runs(m));
+            about.push(runs(self.t, self.w, m));
         } else if m.fit.level != FitLevel::Fits {
             about.extend(self.fit(&m.fit));
         }
@@ -895,25 +878,6 @@ impl Page<'_> {
             .py(12.0)
             .child(line)
             .maybe(trial)
-    }
-
-    /// `RunState`
-    fn runs(&self, m: &LocalModel) -> El<Msg> {
-        let ready = m.reading.is_none() && m.running.as_ref().is_some_and(|r| r.ready);
-        let words = match &m.reading {
-            _ if ready => self.word("localModels.installed.running"),
-            Some(ahead) => {
-                let share = self.w.percent(ahead.share.unwrap_or(0.0));
-                self.w.say("localModels.installed.preparing", &[("share", (&share).into())])
-            }
-            None => self.word("localModels.installed.starting"),
-        };
-        let dot = row().fixed().size(6.0, 6.0).radius(3.0).fill(GREEN);
-        row()
-            .fixed()
-            .gap(6.0)
-            .child(if ready { dot } else { dot.pulse(2.0, 0.0) })
-            .child(small(self.t, words).weight(500.0).color(self.t.text.with_alpha(0.8)))
     }
 
     /// Words at the left and a choice at the right, or under them where they take the whole line.
@@ -1491,4 +1455,43 @@ impl Page<'_> {
         let buttons = row().wrap().justify(Justify::End).gap(8.0).child(no).child(yes);
         ui::dialog(t, words, not, buttons).key("local-sure")
     }
+}
+
+/// How far something is, of 1; none when it can't be told.
+pub(crate) fn track(t: &Theme, share: Option<f64>, name: String, thick: f32) -> El<Msg> {
+    let done = share.map_or(0.25, |s| s.max(0.02)) as f32;
+    let bar = row().h(thick).w_part(done).fixed().radius(f64::from(thick) / 2.0).fill(t.accent);
+    let bar = if share.is_none() { bar.pulse(2.0, 0.0) } else { bar };
+    let track = row()
+        .w_full()
+        .h(thick)
+        .radius(f64::from(thick) / 2.0)
+        .clip()
+        .fill(t.surface)
+        .role(Role::ProgressIndicator)
+        .label(name)
+        .child(bar);
+    match share {
+        Some(s) => track.range((s * 100.0).round(), 0.0, 100.0),
+        None => track,
+    }
+}
+
+/// `RunState`
+pub(crate) fn runs(t: &Theme, w: &Words, m: &LocalModel) -> El<Msg> {
+    let ready = m.reading.is_none() && m.running.as_ref().is_some_and(|r| r.ready);
+    let words = match &m.reading {
+        _ if ready => w.t("localModels.installed.running"),
+        Some(ahead) => {
+            let share = w.percent(ahead.share.unwrap_or(0.0));
+            w.say("localModels.installed.preparing", &[("share", (&share).into())])
+        }
+        None => w.t("localModels.installed.starting"),
+    };
+    let dot = row().fixed().size(6.0, 6.0).radius(3.0).fill(GREEN);
+    row()
+        .fixed()
+        .gap(6.0)
+        .child(if ready { dot } else { dot.pulse(2.0, 0.0) })
+        .child(small(t, words).weight(500.0).color(t.text.with_alpha(0.8)))
 }

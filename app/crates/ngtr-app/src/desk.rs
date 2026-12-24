@@ -243,6 +243,7 @@ pub enum Msg {
     Auto(Auto),
     Skill(Skilled),
     Browse(crate::browser::Browse),
+    Runs(crate::running::Runs),
     /// The pages of a PDF in sight, and one of them drawn.
     PdfRows(u64, std::ops::Range<usize>),
     PdfPage(u64, usize, Option<everglass::Image>),
@@ -413,6 +414,7 @@ pub struct Desk {
     pub(crate) automations: Automations,
     pub(crate) skills: Skills,
     pub(crate) browser: crate::browser::Browser,
+    pub(crate) runs: crate::running::Running,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
     pub(crate) life: Life,
@@ -512,6 +514,7 @@ impl Desk {
             automations: Automations::default(),
             skills: Skills::default(),
             browser: Default::default(),
+            runs: Default::default(),
             terminals: Terminals::default(),
             chats: Chats::default(),
             life: Life::new(),
@@ -1254,6 +1257,7 @@ impl App for Desk {
                 }
             }
             Msg::Reply(Tag::Chat(chats::Asked::HandedOff), Ok(answer)) => self.handed_off(answer, cx),
+            Msg::Reply(Tag::Chat(chats::Asked::Stopped(id)), reply) => self.run_stopped(&id, reply),
             Msg::Reply(Tag::Chat(asked), reply) => {
                 if matches!(asked, chats::Asked::Join(JoinAsk::Plugin(PlugAsk::Off | PlugAsk::Done(_)))) {
                     self.read_plugins(false);
@@ -1269,6 +1273,7 @@ impl App for Desk {
             Msg::Reply(Tag::Frame(key, turn), reply) => self.frame_opened(&key, turn, reply),
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply, cx),
             Msg::Browse(what) => self.browse(what, cx),
+            Msg::Runs(what) => self.runs(what, cx),
             Msg::PdfRows(asked, rows) => self.pdf_seen(asked, rows, cx),
             Msg::PdfPage(asked, at, image) => self.pdf_drawn(asked, at, image),
             Msg::Previewed(asked, drawn) => self.preview_drawn(asked, drawn),

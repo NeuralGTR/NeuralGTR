@@ -175,6 +175,7 @@ impl Desk {
             side: self.sidebar_shown(),
             code: &self.view,
             peek: self.peeked.is_some(),
+            runs: &self.runs,
         })
     }
 
@@ -281,6 +282,8 @@ pub(crate) struct Look<'a> {
     pub(crate) code: &'a HostView,
     /// Something is looked at, in the canvas's place.
     pub(crate) peek: bool,
+    /// The menu of the models running on this computer.
+    pub(crate) runs: &'a crate::running::Running,
 }
 
 const GROUPS: [&str; 6] = [
@@ -928,6 +931,9 @@ impl Look<'_> {
         let new = self
             .narrow
             .then(|| round(t, Pic::Edit, 17.0, w.t("chat.chatApp.newChat"), begin()).size(36.0, 36.0));
+        // On a tablet the buttons need the room, and the canvas takes half of the window.
+        let tight = env.size.width < 1024.0 || self.peek || self.s.canvas.as_ref().is_some_and(|c| c.open);
+        let runs = self.runs.button(t, w, self.s, env.size.width as f32, 300.0, tight);
         line.h(TOP)
             .gap(4.0)
             .maybe(beside)
@@ -935,6 +941,7 @@ impl Look<'_> {
             .child(spacer())
             .maybe(share)
             .child(donate)
+            .maybe(runs)
             .maybe(keep)
             .child(on)
             .maybe(new)
@@ -1025,6 +1032,8 @@ impl Look<'_> {
                 .fill(soft(t).0)
                 .color(soft(t).1)
         });
+        let after = if private { 128.0 } else { 88.0 };
+        let runs = self.runs.button(t, w, self.s, env.size.width as f32, after, false);
         top(env, 56.0)
             .px(8.0)
             .child(round(Pic::Sidebar, 18.0, "chat.chatApp.openSidebar", Msg::Sidebar(true)).key("open-sidebar"))
@@ -1034,6 +1043,7 @@ impl Look<'_> {
                     .justify(Justify::Center)
                     .maybe(self.model(true).map(|m| self.tipped("model", m, Side::Below, false))),
             )
+            .maybe(runs)
             .maybe(on)
             .child(more)
             .child(round(

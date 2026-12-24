@@ -318,7 +318,8 @@ Different from the web app: **Ctrl+Tab** doesn't
 change tabs on macOS yet, and the middle mouse button doesn't close one. **Open on another computer** comes with its screen. **Donate** (`donate.rs`), **Settings** and the account are at the foot of the
 sidebar and open over Code, as in the web app, once the host has the chats. A worktree is named in the header, and opens the same menu as in the web app (`worktree.rs`): how far its branch is, merging it back and
 removing it, which is asked about, and again when changes in it would be lost. A session whose worktree is gone is shown with its
-project, and never runs there. Running local models aren't shown there yet.
+project, and never runs there. While [local models](local-models.md) run or download, a button beside the Inspector's says so, in chats
+too, and its menu stops them (`running.rs`).
 
 ### Automations
 
