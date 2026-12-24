@@ -79,6 +79,9 @@ export interface AppPage {
   domains: AppDomains;
 }
 
+/** The sites an app can reach, by name, for the line over it. */
+export const sitesOf = (d: AppDomains): string[] => [...new Set([...d.connect, ...d.resource])].map((x) => x.replace(/^\w+:\/\//, ""));
+
 /** The page of a `resources/read` answer. Throws, in words for the user, when it isn't an app's page. */
 export function appPage(uri: string, parts: readonly { uri: string; mimeType: string; text?: string; blob?: string; meta: Dict }[]): AppPage {
   const part = parts.find((p) => p.uri === uri);

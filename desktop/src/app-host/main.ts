@@ -63,7 +63,7 @@ async function run(): Promise<void> {
   let door: { origin: string; key: string } | null = null;
   const settings = codeSettingsIn(path.join(app.getPath("userData"), "code-settings.json"), (c: HostConfig) => invoke("agent:config", c));
 
-  const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }));
+  const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }), (channel, data) => link.notice(channel, data));
 
   const link = serveApp(
     {

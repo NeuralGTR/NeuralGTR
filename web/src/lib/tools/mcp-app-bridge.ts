@@ -7,7 +7,52 @@ import type { McpAppRef } from "./mcp-apps";
  */
 
 export const APP_PROTOCOL = "2026-01-26";
+/** How long an app may take to say it is ready. */
+export const HELLO_MS = 20_000;
+const MIN_HEIGHT = 80;
+const MAX_HEIGHT = 640;
 type Dict = Record<string, unknown>;
+
+/** How tall a frame is that asked for this height. */
+export const frameHeight = (asked: number): number => Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(asked)));
+
+/** The app's colours, as CSS has them. */
+export interface FrameColours {
+  background: string;
+  surface: string;
+  hover: string;
+  text: string;
+  muted: string;
+  danger: string;
+  border: string;
+}
+
+/** The theme as the extension names it. */
+export const frameTheme = (dark: boolean, c: FrameColours): Dict => ({
+  theme: dark ? "dark" : "light",
+  styles: {
+    variables: {
+      "--color-background-primary": c.background,
+      "--color-background-secondary": c.surface,
+      "--color-background-tertiary": c.hover,
+      "--color-text-primary": c.text,
+      "--color-text-secondary": c.muted,
+      "--color-text-danger": c.danger,
+      "--color-border-primary": c.border,
+      "--font-sans": "ui-sans-serif, system-ui, sans-serif",
+      "--font-mono": "ui-monospace, monospace",
+    },
+  },
+});
+
+/** What a frame is told of where it is, but for the tool. */
+export const frameContext = (theme: Dict, locale: string): Dict => ({
+  ...theme,
+  locale,
+  timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  platform: "desktop",
+  containerDimensions: { maxHeight: MAX_HEIGHT },
+});
 const record = (v: unknown): Dict | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Dict) : null);
 
 // ---------- the lifecycle ----------

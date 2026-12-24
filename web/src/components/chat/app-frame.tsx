@@ -5,13 +5,8 @@ import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { CloseIcon } from "@/components/ui/icons";
 import { desktopBridge } from "@/lib/desktop/desktop-bridge";
-import { FIRST, createBridge, transition } from "@/lib/tools/mcp-app-bridge";
-import { APP_SANDBOX, appDocument, type AppPage, type McpAppRef } from "@/lib/tools/mcp-apps";
-
-/** How long an app may take to say it is ready. */
-const HELLO_MS = 20_000;
-const MIN_HEIGHT = 80;
-const MAX_HEIGHT = 640;
+import { FIRST, HELLO_MS, createBridge, frameContext, frameHeight, frameTheme, transition } from "@/lib/tools/mcp-app-bridge";
+import { APP_SANDBOX, appDocument, sitesOf, type AppPage, type McpAppRef } from "@/lib/tools/mcp-apps";
 
 type Ask = { kind: "link" | "message"; text: string; answer: (yes: boolean) => void };
 
@@ -22,22 +17,15 @@ function hostTheme(): Record<string, unknown> {
   const css = getComputedStyle(document.documentElement);
   const v = (name: string) => css.getPropertyValue(name).trim();
   const [r, g, b] = getComputedStyle(document.body).backgroundColor.match(/\d+/g)?.map(Number) ?? [255, 255, 255];
-  return {
-    theme: r + g + b < 384 ? "dark" : "light",
-    styles: {
-      variables: {
-        "--color-background-primary": v("--background"),
-        "--color-background-secondary": v("--surface"),
-        "--color-background-tertiary": v("--hover"),
-        "--color-text-primary": v("--foreground"),
-        "--color-text-secondary": v("--muted"),
-        "--color-text-danger": v("--danger"),
-        "--color-border-primary": v("--border"),
-        "--font-sans": "ui-sans-serif, system-ui, sans-serif",
-        "--font-mono": "ui-monospace, monospace",
-      },
-    },
-  };
+  return frameTheme(r + g + b < 384, {
+    background: v("--background"),
+    surface: v("--surface"),
+    hover: v("--hover"),
+    text: v("--foreground"),
+    muted: v("--muted"),
+    danger: v("--danger"),
+    border: v("--border"),
+  });
 }
 
 const headerBtn = "flex min-h-9 shrink-0 items-center rounded-full px-3 text-xs text-muted hover:bg-hover hover:text-foreground";
@@ -129,7 +117,7 @@ export function AppFrame(props: AppFrameProps) {
         tool: shown.tool,
         args: latest.current.args,
         ref: latest.current.app,
-        hostContext: { ...hostTheme(), locale, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, platform: "desktop", containerDimensions: { maxHeight: MAX_HEIGHT } },
+        hostContext: frameContext(hostTheme(), locale),
       },
       {
         post: (m) => frame.current?.contentWindow?.postMessage(m, "*"),
@@ -149,7 +137,7 @@ export function AppFrame(props: AppFrameProps) {
           say(text);
           return true;
         },
-        resize: (h) => setHeight(Math.min(MAX_HEIGHT, Math.max(MIN_HEIGHT, Math.ceil(h)))),
+        resize: (h) => setHeight(frameHeight(h)),
         initialized: () => dispatch({ type: "initialized", attempt }),
         stop: () => dispatch({ type: "problem", attempt, problem: "stopped" }),
       },
@@ -179,7 +167,7 @@ export function AppFrame(props: AppFrameProps) {
     return () => window.removeEventListener("keydown", onKey);
   }, [large, close]);
 
-  const reach = page ? [...new Set([...page.page.domains.connect, ...page.page.domains.resource])].map((x) => x.replace(/^\w+:\/\//, "")) : [];
+  const reach = page ? sitesOf(page.page.domains) : [];
   const asked = asks[0];
   const reply = (yes: boolean) => {
     asked.answer(yes);

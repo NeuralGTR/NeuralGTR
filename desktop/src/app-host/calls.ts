@@ -3,6 +3,8 @@
  * (bridge-calls.ts), and a few calls of the host's own. Anything else is refused.
  */
 
+import path from "node:path";
+
 import { automationWords } from "@/lib/agent/automation-words";
 import type { ModelInfo } from "@/lib/chat/api-client";
 
@@ -10,7 +12,8 @@ import { CALLS } from "../bridge-calls.js";
 import { troubleshoot } from "../troubleshooting.js";
 
 import { readFiles, withDescribers } from "./attachments.js";
-import { BrowserWindow, invoke } from "./electron.js";
+import { app, BrowserWindow, invoke } from "./electron.js";
+import { openFrames } from "./frames.js";
 import { previewFile } from "./preview.js";
 import { rulesIn } from "./rules.js";
 import { openSessionFile, saveSession } from "./session-files.js";
@@ -32,7 +35,8 @@ export interface AppInfo {
   locale: string;
 }
 
-export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo) {
+export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void) {
+  const frames = openFrames({ call: invoke, notice, file: () => path.join(app.getPath("userData"), "plugin-panels.json"), locale: () => info().locale });
   const own: Record<string, (a: Record<string, unknown>) => unknown> = {
     "app:info": info,
     /** Whether one of the app's windows is in front: no notification then (docs/product/code.md#attention). */
@@ -62,6 +66,13 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     "app:automations": (a) => automationWords(a),
     /** A chart or a question in a reply, read by the web app's own code and ready to draw. */
     "app:visual": visualOf,
+    /** Pages of MCP servers and plugins, and what they say. */
+    ...frames.calls,
+    "code:plugin-remove": async (a) => {
+      const r = (await invoke("code:plugin-remove", a)) as { removed?: boolean };
+      if (r.removed) frames.forget(String(a.id));
+      return r;
+    },
     /** The models, which a page asks its own server for. */
     "code:models": async () => withDescribers((await invoke("code:models", {})) as ModelInfo[]),
     "code:settings": () => settings.get(),

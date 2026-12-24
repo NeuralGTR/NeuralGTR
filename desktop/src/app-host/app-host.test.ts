@@ -87,7 +87,7 @@ beforeAll(async () => {
     {
       view: async () => (await invoke("agent:snapshot", {})) as HostView,
       command: (cmd: HostCommand) => invoke("agent:command", cmd),
-      call: appCalls(settings, () => ({ server: null, language: null, locale: "en" })),
+      call: appCalls(settings, () => ({ server: null, language: null, locale: "en" }), (channel, d) => link.notice(channel, d)),
     },
     write,
   );
