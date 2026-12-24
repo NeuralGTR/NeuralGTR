@@ -2,7 +2,7 @@
 
 use ngtr_chat::{
     AccountChanged, AccountEvent, AccountPage, Adapter, Added, Anywhere, BrowserLink, Canvas, ChatCommand, ChatEvent, ChatHit, ChatState,
-    CodeHooks, CodeServers, CustomDraft, Decision, Device, Entry, Export, HandedOff, HubFiles, HubModel, KeysGiven, Made, MadeFile,
+    CodeHooks, CodeServers, CustomDraft, Decision, Device, Donate, Entry, Export, HandedOff, HubFiles, HubModel, KeysGiven, Made, MadeFile,
     ModelShares, OtherComputer, PairLink, Phones, Plugin, ProviderList, Schedules, Sent, SessionLink, SkillOffer, SkillText, SkillsAll,
     Tip, VoiceChoices,
 };
@@ -97,6 +97,7 @@ fn reads_what_commands_answer() {
             "account.name" | "account.email" | "account.2fa" | "account.delete" => again::<AccountChanged>(answer),
             "account.export" => again::<Export>(answer),
             "tip.next" => again::<Tip>(answer),
+            "donate" => again::<Donate>(answer),
             "media" => again::<Option<MadeFile>>(answer),
             "local.files" => again::<HubFiles>(answer),
             "local.custom.open" => again::<Option<CustomDraft>>(answer),

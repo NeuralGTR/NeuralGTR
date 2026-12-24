@@ -569,6 +569,28 @@ pub struct Tip {
     pub text: String,
 }
 
+/// The ways to donate.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Donate {
+    pub network: String,
+    pub coins: Vec<Coin>,
+    pub binance: Binance,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Coin {
+    pub coin: String,
+    /// Which token it is on the network.
+    pub token: String,
+    pub address: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Binance {
+    pub username: String,
+    pub email: String,
+}
+
 /// The best setup for this computer, and how far **Set it up** is.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct LocalSetup {

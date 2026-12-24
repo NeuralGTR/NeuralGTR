@@ -18,6 +18,7 @@ use crate::chats_account;
 use crate::chats_settings::{Section, Setting};
 use crate::chats_settings_view::Page;
 use crate::desk::{Desk, Msg};
+use crate::donate::Donating;
 use crate::first::beside;
 use crate::foot::menu_over;
 use crate::markdown::{Paper, Reading, SIZE};
@@ -209,6 +210,7 @@ impl Desk {
                 .align(Align::Stretch)
                 .gap(4.0)
                 .p(12.0)
+                .child(side_row(t, Pic::Heart, w.t("sidebar.donate"), None, Msg::Donate(Donating::Open)).key("donate"))
                 .child(side_row(t, Pic::Settings, w.t("sidebar.settings"), None, settings).key("to-settings"))
                 .maybe(chats_account::row_of(t, w, &state.account, face)),
         )
@@ -900,6 +902,15 @@ impl Look<'_> {
             };
             self.tipped("share", button.px(12.0).key("share-chat"), Side::Below, true).fixed()
         });
+        // Beside a panel there is no room for its word.
+        let give = Msg::Donate(Donating::Open);
+        let donate = if self.panel_beside(env).is_some() {
+            round(t, Pic::Heart, 16.0, w.t("chat.chatApp.donate"), give).size(36.0, 36.0)
+        } else {
+            let words = w.t("chat.chatApp.donate");
+            pill(Pic::Heart, words.clone(), words, give).px(12.0)
+        };
+        let donate = donate.key("donate").tooltip(w.t("chat.chatApp.supportNeuralgtrWithA"));
         let name = if private {
             w.t("chat.chatApp.turnOffPrivateChat")
         } else {
@@ -923,6 +934,7 @@ impl Look<'_> {
             .maybe(project)
             .child(spacer())
             .maybe(share)
+            .child(donate)
             .maybe(keep)
             .child(on)
             .maybe(new)
@@ -995,6 +1007,14 @@ impl Look<'_> {
                         Some(hint("notSavedNoMemory")),
                         Some(private),
                         on,
+                    ))
+                    .child(action_line(
+                        t,
+                        Pic::Heart,
+                        hint("donate"),
+                        Some(hint("keepNeuralgtrFree")),
+                        None,
+                        Msg::Donate(Donating::Open),
                     ))
             });
         let on = private.then(|| {

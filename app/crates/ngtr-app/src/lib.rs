@@ -28,6 +28,7 @@ mod describe;
 mod desk;
 mod devices_settings;
 mod diagrams;
+mod donate;
 mod dictation;
 mod first;
 mod foot;

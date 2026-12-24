@@ -3120,3 +3120,40 @@ fn a_picture_the_model_made_is_shown_and_can_be_saved() {
         json!({ "type": "media.save", "id": "media-m3", "path": "/tmp/sky.mp4" })
     );
 }
+
+#[test]
+fn the_ways_to_donate_are_the_hosts_and_an_address_is_copied_whole() {
+    let ways = json!({ "network": "Made-up Chain", "coins": [
+        { "coin": "ONE", "token": "First token", "address": "0xaaaa0000" }, { "coin": "TWO", "token": "Second token", "address": "0xbbbb0000" }],
+        "binance": { "username": "made-up", "email": "made-up@example.test" } });
+    for size in ["size 1280x860", "size 390x800, dark"] {
+        let (mut s, stage) = open(chats_sample::start());
+        s.set(size).unwrap();
+        if size.contains("390") {
+            s.click("#more").unwrap();
+            s.click("menu-item \"Donate\"").unwrap();
+        } else {
+            s.click("#donate").unwrap();
+        }
+        assert!(
+            stage
+                .take()
+                .iter()
+                .any(|o| matches!(o, Out::Call(Tag::Donate, "chat:command", Some(c)) if c["type"] == "donate"))
+        );
+        stage.say(Msg::Reply(Tag::Donate, Ok(ways.clone())));
+        s.settle();
+        assert!(s.look().contains("0xaaaa0000"), "{}", s.look());
+        s.click("#coin-TWO").unwrap();
+        assert!(s.look().contains("Second token") && !s.look().contains("0xaaaa0000"));
+        assert!(s.audit().is_empty(), "{size}: {:?}", s.audit());
+        if let Ok(to) = std::env::var("DONATE_PNG") {
+            std::fs::write(format!("{to}-{}.png", size.len()), s.png()).unwrap();
+        }
+        s.click("#copy-address").unwrap();
+        s.settle();
+        assert!(s.look().contains("Copied"));
+        s.key("escape").unwrap();
+        assert!(s.find("#donate-dialog").is_err());
+    }
+}

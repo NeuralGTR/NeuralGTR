@@ -315,7 +315,7 @@ the first project's latest session. Which tabs are open, what a search finds and
 code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). Deleting a session and removing a project are asked about first.
 
 Different from the web app: **Ctrl+Tab** doesn't
-change tabs on macOS yet, and the middle mouse button doesn't close one. **Open on another computer** and **Donate** come with their screens. **Settings** and the account are at the foot of the
+change tabs on macOS yet, and the middle mouse button doesn't close one. **Open on another computer** comes with its screen. **Donate** (`donate.rs`), **Settings** and the account are at the foot of the
 sidebar and open over Code, as in the web app, once the host has the chats. A worktree is named in the header, and opens the same menu as in the web app (`worktree.rs`): how far its branch is, merging it back and
 removing it, which is asked about, and again when changes in it would be lost. A session whose worktree is gone is shown with its
 project, and never runs there. Running local models aren't shown there yet.
@@ -1048,7 +1048,7 @@ hangs or speaks another version.
 - **The rest of Code:** websites and the agent in the Inspector's **Browser** tab, and what the
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
-- **In chats:** voice, and models of a connected computer (Local Anywhere).
+- **In chats:** models of a connected computer (Local Anywhere).
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **The built-in browser** beyond the user's own servers ([what is missing](#the-inspector)). The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** the anonymous install

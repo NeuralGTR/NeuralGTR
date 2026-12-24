@@ -1213,7 +1213,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without remembered answers |
 | **Settings: Connectors** | Your connectors, where each is kept, signing in, the directory, a server of your own | Yes | Yes |
 | **Settings: Skills** | Your skills, the built-in ones, the form with the model's help, catalogs | Yes | Yes |
-| **Settings: Code** | Code's settings, permission rules, MCP servers, hooks, plugins, the browser extension, phones, other editors | Yes | Yes, without plugins' panels |
+| **Settings: Code** | Code's settings, permission rules, MCP servers, hooks, plugins, the browser extension, phones, other editors | Yes | Yes |
 | **Settings: Browser** | The built-in browser's profile and what it remembers | No built-in browser | No |
 | **Settings: Memory and Knowledge** | Memories by category and project, pin, where they are kept; bases with files and links, sync, export and import | Yes | Yes |
 | **Settings: Shortcuts** | Every shortcut, with the user's own keys | Yes | Yes |
@@ -1222,7 +1222,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Settings: About** | Version, updates, what's new, devices | Yes | Yes |
 | **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | Yes |
 | **Other computers** | Local Anywhere: their models here, and this one's there | Yes | Yes, in Settings: Models |
-| **First start and notes** | Welcome, one-click local setup, tips, what's new, announcement, donate (the update banner is for browser tabs) | Yes, without what's new | Yes, without what's new (it comes with the update feed) and donate |
+| **First start and notes** | Welcome, one-click local setup, tips, what's new, announcement, donate (the update banner is for browser tabs) | Yes, without what's new | Yes, without what's new (it comes with the update feed) |
 | **System** | Menus with the user's own keys, tray, several windows | Yes | Yes |
 
 ## To check later (not scheduled)

@@ -1,15 +1,16 @@
 /**
- * The first start and its tips, for the native app (commands.ts; docs/product/desktop.md#first-run, docs/product/web.md#tips).
+ * The first start, its tips and the ways to donate, for the native app (commands.ts; docs/product/desktop.md#first-run, docs/product/web.md#tips).
  * The window says which controls are on screen; which tip is due, and when, is decided here as on the page.
  */
 
 import type { useFirstRun, useWelcome } from "@/hooks/use-first-run";
+import { DONATE_ADDRESSES, DONATE_BINANCE, DONATE_NETWORK } from "@/lib/donate";
 import type { FirstRun } from "@/lib/models/local-models";
 import { markSeen, normalizeSeen, pickTip, TIP_IDS, tipText, type TipContext, type TipId } from "@/lib/feature-tips";
 
 import type { Command } from "./commands";
 import { bool, list, oneOf } from "./fields";
-import type { WelcomeView } from "./protocol";
+import type { DonateView, WelcomeView } from "./protocol";
 
 /** The welcome, and setting up a model from it. */
 export type First = ReturnType<typeof useWelcome> & ReturnType<typeof useFirstRun>;
@@ -55,5 +56,7 @@ export const firstCommands: Record<string, Command> = {
     visit.lastClosedAt = Date.now();
     now().chat.setSettings((s) => ({ ...s, tipsSeen: markSeen(normalizeSeen(s.tipsSeen), id) }));
   },
+  /** What the Donate dialog shows. */
+  donate: (): DonateView => ({ network: DONATE_NETWORK, coins: DONATE_ADDRESSES, binance: DONATE_BINANCE }),
   "tip.skip": (_a, { now }) => now().chat.setSettings((s) => ({ ...s, tips: false })),
 };

@@ -21,7 +21,7 @@ impl Desk {
         self.painted.set(Some(*t));
         self.wide.set(Some(docked));
         if self.chats.shown() {
-            return self.whole(t, self.chats_page(env), [self.screen_dialog(env)]);
+            return self.whole(t, self.chats_page(env), [self.screen_dialog(env), self.donate_dialog(env)]);
         }
         let (wide, narrow) = (self.peek_beside(env), env.size.width < 768.0);
         let peek = self.peek_panel(env, !phone && self.beside, wide);
@@ -71,6 +71,7 @@ impl Desk {
                 self.automations_dialog(env),
                 self.link_dialog(env),
                 self.screen_dialog(env),
+                self.donate_dialog(env),
             ],
         )
         .children(self.chats_over(env))

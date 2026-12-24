@@ -5,6 +5,7 @@
  * `applyChatEvent`, and commands (commands.ts). Only the open chat's messages cross, and never a provider's key.
  */
 
+import type { DonateAddress } from "@/lib/donate";
 import type { CodeSettings } from "@/lib/agent/code-settings";
 import type { EditorSetup } from "@/lib/agent/editor-setup";
 import type { HookRow } from "@/lib/agent/hook-rows";
@@ -184,6 +185,13 @@ export interface LookView {
   look: string | null;
   /** The language picked; it takes effect at the next start. */
   language: LanguageChoice;
+}
+
+/** The ways to donate (lib/donate.ts). */
+export interface DonateView {
+  network: string;
+  coins: DonateAddress[];
+  binance: { username: string; email: string };
 }
 
 /** A theme for a client that draws itself: one of our own (lib/built-in-themes.ts) or a plugin's, with its colors by their token as `#rrggbb`. */

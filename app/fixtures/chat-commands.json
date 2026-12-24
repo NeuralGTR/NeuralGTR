@@ -205,5 +205,6 @@
 {"type":"side.ask","question":"And a total?"},
 {"type":"side.stop"},
 {"type":"side.again"},
-{"type":"side.close"}
+{"type":"side.close"},
+{"type":"donate"}
 ]

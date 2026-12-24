@@ -20,7 +20,7 @@ import { formatter } from "@/lib/i18n/core";
 
 import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
-import { applyChatEvent, type AccountActivityView, type AccountPageView, type ChatEvent, type AnywhereView, type ChatState, type CodeHooks, type CodeServers, type ModelSharesView, type PairView, type PhonesView, type PluginView, type SkillsAll, type VoiceChoices } from "./protocol";
+import { applyChatEvent, type AccountActivityView, type AccountPageView, type ChatEvent, type AnywhereView, type ChatState, type DonateView, type CodeHooks, type CodeServers, type ModelSharesView, type PairView, type PhonesView, type PluginView, type SkillsAll, type VoiceChoices } from "./protocol";
 import type { VoiceTell } from "./voice-sound";
 import { chatEvents } from "./publish";
 
@@ -1008,6 +1008,12 @@ describe("chats without a page", () => {
     expect(saved.remote.at(-1)).toMatchObject({ name: "docs", url: "https://docs.example/mcp" });
     expect(saved.rows.find((r) => r.name === "docs")?.secrets, "a value is never given back").toBe("X-Key");
     await expect(w.command({ type: "code.mcp.save", rows: [{ name: "x", type: "ftp" }] })).rejects.toThrow("type");
+  });
+
+  it("says how to donate", async () => {
+    const ways = (await w.command({ type: "donate" })) as DonateView;
+    answers.push({ type: "donate", answer: { ...ways, binance: { username: "made-up", email: "made-up@example.test" } } });
+    expect(ways).toMatchObject({ network: "BNB Smart Chain (BEP20)", coins: [{ coin: "USDT" }, { coin: "BTC" }, { coin: "SOL" }, { coin: "ETH" }] });
   });
 
   it("tells what connects to this computer: plugins, the browser, phones and Local Anywhere", async () => {

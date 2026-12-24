@@ -549,6 +549,9 @@ pub enum ChatCommand {
     TipNext { available: Vec<String>, typing: bool },
     #[serde(rename = "tip.seen")]
     TipSeen { id: String },
+    /// The ways to [`Donate`](crate::Donate).
+    #[serde(rename = "donate")]
+    Donate,
     #[serde(rename = "tip.skip")]
     TipSkip,
     /// **Set it up**: answered at once, then `local_setup` says how it goes.

@@ -54,7 +54,8 @@ No row was checked by a person using the installed app with a real model.
 | Scheduled chats, shared chats, links, reports | Yes | T |
 | Continue in Code | Yes | T |
 | Welcome, one-click local setup, tips, announcement | Yes | T |
-| Offer of an account to a guest, Donate | **No** | - |
+| Donate | Yes | T, P |
+| Offer of an account to a guest | **No** | - |
 
 ## Code
 

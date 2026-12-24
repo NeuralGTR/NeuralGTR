@@ -162,6 +162,8 @@ pub enum Tag {
     Frame(String, u64),
     /// The page that runs Python.
     Python,
+    /// The ways to donate.
+    Donate,
     /// About screen control.
     Screen(crate::screen_setup::Asked),
     /// About what is said into the microphone.
@@ -251,6 +253,7 @@ pub enum Msg {
     /// An illustration in a reply, by its key.
     /// What the page that runs Python did, or didn't in time.
     Python(crate::python::Pythoning),
+    Donate(crate::donate::Donating),
     /// What the page that draws diagrams did, or didn't in time.
     Diagram(crate::diagrams::Heard),
     Illustrated(String, Result<crate::visuals::Illustration, String>),
@@ -400,6 +403,8 @@ pub struct Desk {
     pub(crate) plugged: Plugged,
     /// The dialog of a session's read-only link, and how often one was asked about.
     pub(crate) linked: Option<Link>,
+    /// The Donate dialog, open.
+    pub(crate) giving: Option<crate::donate::Giving>,
     pub(crate) link_asks: u32,
     pub(crate) secret: Rc<Secret>,
     pub(crate) panes: Panes,
@@ -498,6 +503,7 @@ impl Desk {
             facts: Facts::default(),
             plugged: Plugged::default(),
             linked: None,
+            giving: None,
             link_asks: 0,
             secret: Rc::default(),
             panes: Panes::default(),
@@ -882,6 +888,7 @@ impl Desk {
             // Its window gets what is in it.
             Tag::Of(..) => {}
             Tag::Python => self.python_given(&value),
+            Tag::Donate => self.donate_ways(value),
             // False when it had just ended, which the session shows.
             Tag::SubagentStopped(_)
             | Tag::Branch(..)
@@ -1218,6 +1225,7 @@ impl App for Desk {
             Msg::Notice(channel, data) if channel == "app:frame" => self.frame_told(data, cx),
             Msg::Notice(channel, data) if channel == "app:python" => self.python_told(data, cx),
             Msg::Python(what) => self.python(what, cx),
+            Msg::Donate(what) => self.donating(what),
             Msg::Notice(channel, _) if channel == "agent:rules" => self.rules_told(),
             // One window shows it, and the host brings the app forward itself.
             Msg::Notice(channel, data) if channel == "screen:setup" => {
