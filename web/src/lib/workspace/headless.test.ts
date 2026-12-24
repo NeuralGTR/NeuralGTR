@@ -1017,6 +1017,19 @@ describe("chats without a page", () => {
     expect(before.map((p) => p.panels)).toEqual([[{ id: "notes", title: "Notes" }], [], []]);
     expect(before[1].from).toBe("From Git: github.com/team/dusk at 0123456 (main)");
     expect((await w.command({ type: "code.plugins", ask: true }) as PluginView[])[1].on).toBe(true);
+    // Turned on, its theme is on offer and can be worn; turned off, it is gone from both.
+    plugins[1].themes = [{ id: "deep", name: "Deep dusk", base: "dark", colors: { background: "#112233" } }];
+    await w.command({ type: "code.plugins" });
+    expect(w.state().themes.at(-1)).toEqual({ id: "dusk/deep", name: "Deep dusk", base: "dark", colors: { background: "#112233" } });
+    await w.command({ type: "look", look: "dusk/deep" });
+    expect(w.state().look.look).toBe("dusk/deep");
+    record("plugin theme");
+    await expect(w.command({ type: "look", look: "dusk/none" })).rejects.toThrow("look");
+    [plugins[1].approved, plugins[1].themes] = [false, undefined];
+    await w.command({ type: "code.plugins" });
+    expect(w.state().look.look).toBeNull();
+    expect(w.state().themes.some((t) => t.name)).toBe(false);
+    record("plugin off");
 
     expect(await w.command({ type: "code.browser" })).toMatchObject({ code: null, paired: true, failed: false });
     expect(await answer({ type: "code.browser", pair: true })).toMatchObject({ code: "123456", summary: expect.stringContaining("Chrome 150") });

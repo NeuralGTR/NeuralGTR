@@ -37,6 +37,7 @@ import { messagesFor, type Locale } from "@/messages";
 
 import { runCommand, type Reach } from "./commands";
 import { computersView, onComputersView } from "./computers";
+import { onThemes, pluginLook, readThemes, themeViews } from "./plugin-looks";
 import { welcomeView, type First } from "./first-commands";
 import { handoffView, type Handoff } from "./handoff-commands";
 import type { ChatEvent, ChatState } from "./protocol";
@@ -143,6 +144,9 @@ function Headless({ onRender }: Props) {
   useReadAheadState();
   useSyncExternalStore(onCodeSettings, codeSettings);
   useSyncExternalStore(onComputersView, computersView);
+  useSyncExternalStore(onThemes, themeViews);
+  useSyncExternalStore(onThemes, pluginLook);
+  useEffect(() => void readThemes(), []);
   // The window makes the session it answers with (handoff-commands.ts).
   const made = useRef<HandoffStart | null>(null);
   const handoff = useCodeHandoff(true, useCallback((s: HandoffStart) => void (made.current = s), []));

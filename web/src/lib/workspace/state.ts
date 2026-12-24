@@ -6,7 +6,6 @@ import { avatarBlend } from "@/lib/accounts/avatar";
 import { projectCodeSessions } from "@/lib/chat/projects";
 import type { Workspace } from "@/hooks/use-workspace";
 import { ACCOUNT_FEATURES } from "@/lib/accounts/features";
-import { BUILT_IN_THEMES, builtInId } from "@/lib/built-in-themes";
 import { chatWindow, type ModelInfo } from "@/lib/chat/api-client";
 import { estimateTokens } from "@/lib/chat/attachments";
 import { chatUsage, spendState } from "@/lib/chat/chat-usage";
@@ -39,15 +38,15 @@ import { isLocalModel, isMissing } from "@/lib/models/model-choice";
 import type { Preferences } from "@/lib/sync/preferences";
 import type { ChatMessage } from "@/types/chat";
 
-import type { AccountView, ChatInfo, ConnectorOffer, ConnectorsView, ChatMeter, ChatState, HandoffView, LocalApiKeys, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, SideView, VoiceView, ThemeView, WelcomeView } from "./protocol";
+import type { AccountView, ChatInfo, ConnectorOffer, ConnectorsView, ChatMeter, ChatState, HandoffView, LocalApiKeys, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, SideView, VoiceView, WelcomeView } from "./protocol";
 import { agoWords } from "./ago";
 import { canvasView, NO_SCHEDULES, schedulesView } from "./beside";
 import { attachmentView, chatInfo, codeSessionView, messageView, projectView } from "./publish";
 import { codeView } from "./code-commands";
 import { computersView } from "./computers";
+import { pluginLook, themeViews } from "./plugin-looks";
 import { shortcutsView } from "./shortcut-commands";
 
-const THEMES: ThemeView[] = BUILT_IN_THEMES.map((t) => ({ id: builtInId(t)!, base: t.base, colors: t.colors }));
 const CONNECTOR_OFFERS: ConnectorOffer[] = CONNECTORS.map(({ id, name, auth, category, token }) => ({ id, name, auth, category, makeToken: token?.url ?? null, tile: connectorTile(id, marks) }));
 const MAKER_TILES = Object.fromEntries(MAKER_NAMES.map((m) => [m, makerTile(m, marks)]));
 
@@ -61,7 +60,7 @@ export const emptyState = (): ChatState => ({
   settings: DEFAULT_SETTINGS,
   look: { theme: "system", look: null, language: "auto" },
   shortcuts: { mac: false, list: [] },
-  themes: THEMES,
+  themes: themeViews(),
   models: [],
   modelNames: {},
   serverError: null,
@@ -281,9 +280,9 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup, welcome, 
     open: chat.active?.id ?? null,
     messages: messages.length === before.messages.length && messages.every((m, i) => m === before.messages[i]) ? before.messages : messages,
     settings: chat.settings,
-    look: { theme: p.theme, look: p.look ?? null, language: p.language ?? "auto" },
+    look: { theme: p.theme, look: p.look ?? pluginLook(), language: p.language ?? "auto" },
     shortcuts: shortcutsView(),
-    themes: THEMES,
+    themes: themeViews(),
     models: chat.models,
     modelNames: modelNames(chat.models, chat.settings.modelOptions, chat.settings.model),
     serverError: chat.serverError,

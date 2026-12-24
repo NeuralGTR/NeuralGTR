@@ -43,8 +43,9 @@ import { detectLocation } from "@/lib/chat/location";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { MAX_TOOL_ROUNDS, MAX_TOOL_ROUNDS_LIMIT } from "@/lib/tools/chat-tools";
 import { usePlugins } from "@/lib/desktop/plugins-client";
-import { BUILT_IN_THEMES, builtInId } from "@/lib/built-in-themes";
+import { BUILT_IN_THEMES } from "@/lib/built-in-themes";
 import { selectKey } from "@/lib/i18n/core";
+import { currentTheme, themesOf } from "@/lib/desktop/plugin-themes";
 import { applyTheme, type CustomTheme, type Theme } from "@/lib/theme";
 import { languageLabel, SPEECH_LANGUAGES } from "@/lib/voice/voice";
 import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from "@/types/chat";
@@ -145,18 +146,10 @@ const isMac = () => typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(n
 function PluginThemes({ current, onPick }: { current: CustomTheme | null; onPick: (t: CustomTheme | null) => void }) {
   const tr = useTranslations("settings.page");
   const { plugins } = usePlugins();
-  const themes = useMemo(
-    () =>
-      (plugins ?? []).flatMap((p) =>
-        p.approved ? (p.themes ?? []).map((t): CustomTheme => ({ key: `${p.id}/${t.id}`, name: t.name, base: t.base, colors: t.colors })) : [],
-      ),
-    [plugins],
-  );
+  const themes = useMemo(() => themesOf(plugins ?? []), [plugins]);
   useEffect(() => {
-    if (!plugins || !current || builtInId(current)) return;
-    const now = themes.find((t) => t.key === current.key);
-    if (!now) onPick(null);
-    else if (JSON.stringify(now) !== JSON.stringify(current)) onPick(now);
+    const now = plugins && currentTheme(current, themes);
+    if (plugins && now !== current) onPick(now);
   }, [plugins, current, themes, onPick]);
   if (!themes.length) return null;
   return (

@@ -108,10 +108,13 @@ pub struct RowTools {
     pub running: bool,
 }
 
-/// One of our own themes: its colours by their names in `globals.css`, as `#rrggbb`.
+/// One of our own themes or a plugin's: its colours by their names in `globals.css`, as `#rrggbb` or `#rrggbbaa`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Palette {
     pub id: String,
+    /// What its plugin calls it; ours are named in the catalog.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// "light" or "dark".
     pub base: String,
     pub colors: IndexMap<String, String>,

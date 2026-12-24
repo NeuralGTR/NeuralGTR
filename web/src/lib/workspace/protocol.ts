@@ -180,15 +180,17 @@ export interface KnowledgeView {
 /** How the app looks and reads, which follow the account (docs/product/sync.md#what-syncs). */
 export interface LookView {
   theme: Theme;
-  /** One of our own themes on top of light or dark (lib/built-in-themes.ts), by id. */
+  /** A theme on top of light or dark, by its id in `themes`. */
   look: string | null;
   /** The language picked; it takes effect at the next start. */
   language: LanguageChoice;
 }
 
-/** One of our own themes, for a client that draws itself: its id and its colors by their token (lib/built-in-themes.ts). */
+/** A theme for a client that draws itself: one of our own (lib/built-in-themes.ts) or a plugin's, with its colors by their token as `#rrggbb`. */
 export interface ThemeView {
   id: string;
+  /** A plugin's own name for it; ours are named in the catalog. */
+  name?: string;
   base: "light" | "dark";
   colors: Record<string, string>;
 }
@@ -540,7 +542,7 @@ export interface ChatParts {
   settings: ChatSettings;
   look: LookView;
   shortcuts: ShortcutsView;
-  /** The themes on offer. They never change while the app runs. */
+  /** The themes on offer, ours first. */
   themes: ThemeView[];
   models: ModelInfo[];
   /** By a model's id. */

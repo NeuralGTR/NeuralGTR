@@ -18,6 +18,7 @@ import { guestLine, hostOf, phoneLine, type ShownPhone } from "@/lib/pairing/sho
 
 import type { Command } from "./commands";
 import { bool, object, oneOf, optional, text, whole, type Fields } from "./fields";
+import { takeThemes } from "./plugin-looks";
 import type { AnywhereView, BrowserLinkView, PairView, PhonesView, PluginView } from "./protocol";
 
 interface Phones {
@@ -41,6 +42,7 @@ export const deviceCommands: Record<string, Command> = {
   /** The user's own plugins; with `ask`, the app's dialog asks about each one that isn't on yet first. */
   "code.plugins": async (a): Promise<PluginView[]> => {
     const { plugins } = await desktopCall<{ plugins: PluginInfo[] }>("code:plugins", { ask: a.ask === true });
+    takeThemes(plugins);
     return plugins.map((p) => ({
       id: p.id,
       name: p.name,

@@ -84,7 +84,7 @@ thread_local! {
     static CHOSEN: Cell<Option<More>> = const { Cell::new(None) };
 }
 
-/// The window's colours: plain light or dark, or one of our own themes on it.
+/// The window's colours: plain light or dark, or a theme on it.
 pub fn theme(dark: bool, own: Option<&Palette>) -> Theme {
     let plain = plain(dark);
     let Some(own) = own else {
@@ -115,10 +115,15 @@ pub fn theme(dark: bool, own: Option<&Palette>) -> Theme {
     }
 }
 
-/// `#rrggbb`
+/// `#rrggbb` or `#rrggbbaa`
 pub(crate) fn hex(color: Option<&String>) -> Option<Color> {
-    let digits = color?.strip_prefix('#').filter(|d| d.len() == 6)?;
-    u32::from_str_radix(digits, 16).ok().map(rgb)
+    let digits = color?.strip_prefix('#')?;
+    let n = u32::from_str_radix(digits, 16).ok()?;
+    match digits.len() {
+        6 => Some(rgb(n)),
+        8 => Some(rgb(n >> 8).with_alpha((n & 0xff) as f32 / 255.0)),
+        _ => None,
+    }
 }
 
 fn more(t: &Theme) -> More {

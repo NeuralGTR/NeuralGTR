@@ -1208,7 +1208,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Scheduled chats** | List, new, pause, run now, delete | Yes | Yes |
 | **Sharing** | Members, link, invite, leave, report | Yes | Yes |
 | **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without finding the place |
-| **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes, without plugins' themes | The same |
+| **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes | Yes |
 | **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes | Local models (without trying one that speaks or transcribes), Local Anywhere, providers, the ChatGPT plan, shared models, your other computers, presets, helper model, options per model and spending limits |
 | **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without remembered answers |
 | **Settings: Connectors** | Your connectors, where each is kept, signing in, the directory, a server of your own | Yes | Yes |

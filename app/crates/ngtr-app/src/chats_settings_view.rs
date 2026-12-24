@@ -713,7 +713,7 @@ impl Page<'_> {
 
         let across = if self.narrow { 2 } else { 4 };
         let own = ["light", "dark"].map(|base| {
-            let all: Vec<_> = self.s.themes.iter().filter(|p| p.base == base).collect();
+            let all: Vec<_> = self.s.themes.iter().filter(|p| p.name.is_none() && p.base == base).collect();
             let title = self.w.say("settings.page.paletteGroups", &[("base", base.into())]);
             let rows = all.chunks(across).map(|some| {
                 let cells = some.iter().map(|p| {
@@ -754,8 +754,70 @@ impl Page<'_> {
             .align(Align::Stretch)
             .gap(12.0)
             .child(first)
-            .children(own.into_iter().filter(|_| !self.s.themes.is_empty()));
+            .children(own.into_iter().filter(|_| !self.s.themes.is_empty()))
+            .maybe(self.plugin_themes());
         vec![self.group(None, false, vec![self.tall(name, None, all)])]
+    }
+
+    /// Those of the turned-on plugins, under ours.
+    fn plugin_themes(&self) -> Option<El<Msg>> {
+        let t = self.t;
+        let all: Vec<_> = self.s.themes.iter().filter_map(|p| Some((p, p.name.as_ref()?))).collect();
+        if all.is_empty() {
+            return None;
+        }
+        let across = if self.narrow { 2 } else { 3 };
+        let rows = all.chunks(across).map(|some| {
+            let cells = some.iter().map(|(p, name)| {
+                let on = self.s.look.look.as_ref() == Some(&p.id);
+                let (page, accent) = if p.base == "dark" {
+                    (0x21_21_21, 0xec_ec_ec)
+                } else {
+                    (0xff_ff_ff, 0x0d_0d_0d)
+                };
+                let half = |of: &str, otherwise: u32| {
+                    let color = style::hex(p.colors.get(of)).unwrap_or(style::rgb(otherwise));
+                    row().w(14.0).h(14.0).fill(color)
+                };
+                let two = row()
+                    .child(half("background", page))
+                    .child(half("accent", accent))
+                    .radius(7.0)
+                    .clip()
+                    .border(1.0, t.border);
+                let look = ChatCommand::Look {
+                    theme: None,
+                    look: Some(Some(p.id.clone())),
+                    language: None,
+                };
+                let cell = row()
+                    .key(format!("theme-{}", p.id))
+                    .share(1.0)
+                    .gap(8.0)
+                    .px(12.0)
+                    .py(10.0)
+                    .radius(12.0)
+                    .border(1.0, if on { t.text } else { t.border })
+                    .target()
+                    .role(Role::RadioButton)
+                    .label((*name).clone())
+                    .checked(on)
+                    .on_press(set(Setting::Look(look)))
+                    .child(two.fixed())
+                    .child(say((*name).clone()).weight(if on { 500.0 } else { 400.0 }).truncate());
+                cell.when(!on, |c| c.hover_fill(hover(t)))
+            });
+            let rest = (some.len()..across).map(|_| row().share(1.0));
+            row().gap(12.0).children(cells).children(rest)
+        });
+        let group = col()
+            .align(Align::Stretch)
+            .max_w(448.0)
+            .gap(12.0)
+            .role(Role::RadioGroup)
+            .label(self.word("settings.page.pluginThemes"))
+            .children(rows);
+        Some(group)
     }
 
     fn slide(&self, name: &str, value: f64, range: (f64, f64), step: f64, to: impl Fn(f64) -> Msg + Clone + 'static) -> El<Msg> {

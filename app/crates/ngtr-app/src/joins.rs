@@ -140,6 +140,8 @@ impl Joins {
     /// A section is open, or something in it changed on its own.
     pub fn load(&mut self, section: Section, out: &dyn Fn(Out)) {
         match section {
+            // They bring themes, and one may have been turned on or off in Code.
+            Section::Appearance => Plugged::load(out),
             Section::Code => {
                 Plugged::load(out);
                 self.browser.load(out);

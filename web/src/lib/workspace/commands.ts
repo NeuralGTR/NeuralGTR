@@ -56,6 +56,7 @@ import { localCommands } from "./local-commands";
 import { mediaCommands } from "./media-commands";
 import { providerCommands } from "./provider-commands";
 import type { DeviceView, VoiceChoices } from "./protocol";
+import { pluginTheme } from "./plugin-looks";
 import { shortcutCommands } from "./shortcut-commands";
 import { voiceCommands } from "./voice-commands";
 
@@ -229,9 +230,9 @@ const COMMANDS: Record<string, Command> = {
   },
   /** Every setting as it was at first, but the model and the tips already seen. */
   "settings.reset": (_a, { now }) => now().chat.setSettings((s) => ({ ...DEFAULT_SETTINGS, model: s.model, tipsSeen: s.tipsSeen ?? [] })),
-  /** The theme, one of our own on top of it, and the language, which the next start uses. */
+  /** The theme, one of our own or a plugin's on top of it, and the language, which the next start uses. */
   look: async (a) => {
-    const look = optional(a.look, (v) => builtInTheme(text(v, "look", 100)) ?? undefined);
+    const look = optional(a.look, (v) => builtInTheme(text(v, "look", 300)) ?? pluginTheme(v as string) ?? undefined);
     if (a.look && !look) throw new Error("Not a valid command: look");
     if (a.theme !== undefined || a.look !== undefined)
       saveThemes(a.theme === undefined ? loadTheme() : oneOf(a.theme, ["system", "light", "dark"] as const, "theme"), a.look === undefined ? loadCustomTheme() : (look ?? null));

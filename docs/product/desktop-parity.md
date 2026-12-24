@@ -78,7 +78,7 @@ No row was checked by a person using the installed app with a real model.
 | Sessions on a cloud computer (behind a flag) | **No** | - |
 | Plugins: installing, buttons, sections | Yes | T |
 | Plugins: their own pages | Yes, not on Wayland | T |
-| Plugins: themes | **No** | - |
+| Plugins: themes | Yes | T |
 | Screen control: glow, cursor, bar, Esc | Yes | T |
 | Screen control: the setup of macOS's permissions, the live view | **No** | - |
 | Computer access and its questions | Yes | T |

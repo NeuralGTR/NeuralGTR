@@ -465,6 +465,38 @@ fn a_theme_is_picked_and_worn() {
 }
 
 #[test]
+fn a_plugins_theme_is_offered_under_ours_and_worn() {
+    let mut start = chats_sample::start();
+    let colors = json!({ "background": "#112233", "foreground": "#eeeeee", "accent": "#ffaa00", "hover": "#ffffff1a" });
+    let theme = json!({ "id": "dusk/deep", "name": "Deep dusk", "base": "dark", "colors": colors });
+    start["themes"].as_array_mut().unwrap().push(theme);
+    let (mut s, stage) = open(start);
+    s.set("size 1280x860").unwrap();
+    s.click("#to-settings").unwrap();
+    commands(&stage);
+    s.click("tab \"Appearance\"").unwrap();
+    // What the plugins are now is read again, since a theme goes with its plugin.
+    assert_eq!(one(&stage), json!({ "type": "code.plugins", "ask": false }));
+    let group = s.find("radio-group \"Plugin themes\"");
+    assert!(group.is_ok(), "{}", s.look());
+    assert_eq!(s.look().matches("Deep dusk").count(), 1, "only there, not with ours");
+    s.click("#theme-dusk/deep").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "look", "look": "dusk/deep" }));
+    let worn = json!({ "theme": "system", "look": "dusk/deep", "language": "auto" });
+    event(&mut s, &stage, json!({ "seq": 1, "type": "part", "name": "look", "value": worn }));
+    assert_eq!(s.find("#theme-dusk/deep").unwrap().checked, Some(true));
+    let p = s.picture();
+    assert!(
+        p.rgba.chunks(4).filter(|c| c[..3] == [0x11, 0x22, 0x33]).count() > p.rgba.len() / 16,
+        "the window wears it"
+    );
+    assert!(s.audit().is_empty(), "{:?}", s.audit());
+    if let Ok(to) = std::env::var("THEMES_PNG") {
+        std::fs::write(to, s.png()).unwrap();
+    }
+}
+
+#[test]
 fn everything_is_deleted_only_after_a_second_press() {
     let (mut s, stage) = settings("Your data");
     s.click("#delete-all").unwrap();

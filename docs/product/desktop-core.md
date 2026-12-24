@@ -578,7 +578,8 @@ computer, your own API keys and how models are used), Responses, Tools (with the
 every setting; a change shows at once and goes back, with the reason, when the host refuses it. A provider's or search key goes to the host and is
 dropped by the window; a list says only how a key ends. The model setup file is written and read by the
 host at the place picked in the window, so keys the user wants in it never come to the window, and only the user can read that file. The providers' logos come from the host too (`brands.ts` in `web/src/components/ui`). The built-in themes' colors come from the host (`themes` in `ChatState`), so they exist once, in
-`web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one.
+`web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one. Those of
+turned-on plugins are under them (`plugin-looks.ts`): their colours come as hex, and one in use follows its plugin and goes with it.
 
 **The first start** (`first.rs`) asks where chats run ([desktop.md](desktop.md#first-run)), with the same one click for a model on this
 computer; `welcome` in `ChatState` says how far that is. Then come the [tips](web.md#tips): the window tells the host which of their controls
@@ -635,8 +636,8 @@ are dropped by the window. The sign-in opens in the browser, from the host.
 restart; neither reaches the host. **Manage devices** opens the account's page on the website.
 
 Not there yet: in Models, Try it for models that speak or transcribe (it needs sound), a model's raw request fields and the
-setup file; plugins' panels in Code; the Browser section, tips, keeping
-awake, finding the place by itself, plugins' themes and the usage statistics switch. The System theme's picture is split straight, not
+setup file; the Browser section, tips, keeping
+awake, finding the place by itself and the usage statistics switch. The System theme's picture is split straight, not
 at a slant.
 
 ### Signing in
