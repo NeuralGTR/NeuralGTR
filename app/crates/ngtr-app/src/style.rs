@@ -12,8 +12,8 @@ pub(crate) const fn rgb(hex: u32) -> Color {
     Color::from_rgba8((hex >> 16) as u8, (hex >> 8) as u8, hex as u8, 255)
 }
 
-/// How much a dialog blurs what is behind it (`backdrop-blur-[3px]`).
-pub const BEHIND: f64 = 3.0;
+/// How much a dialog blurs what is behind it (`backdrop-blur-[3px]`). Glass takes twice the number CSS does.
+pub const BEHIND: f64 = 6.0;
 
 /// A line of `border-dashed`, one pixel wide: the pieces and gaps browsers make.
 pub fn dashes(b: El<crate::Msg>) -> El<crate::Msg> {
