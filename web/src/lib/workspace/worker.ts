@@ -147,6 +147,9 @@ async function run(): Promise<void> {
   const { setPythonPlace } = await import("@/lib/chat/python-runner");
   const { windowPython } = await import("./python");
   setPythonPlace(windowPython());
+  // What came from the Electron app and has its home outside the chats' file; Code's settings go on to the host.
+  const { takePreferences } = await import("@/lib/handover/preferences");
+  takePreferences();
   const { startWorkspace } = await import("./headless");
   workspace = await startWorkspace(
     o.locale,

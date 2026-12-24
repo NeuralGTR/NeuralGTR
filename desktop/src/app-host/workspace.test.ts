@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "@/app/api/relay/[room]/route";
 import { startHostProcess, type ToHost } from "@/lib/agent/node/host-process";
 import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
+import { mergeHandover } from "@/lib/handover/merge";
 import { localConnectionId } from "@/lib/models/local-label";
 import type { LocalStatus } from "@/lib/models/local-models";
 import { encodeDeviceConnections, externalModelId } from "@/lib/models/providers";
@@ -264,5 +265,23 @@ describe("the chats' worker", () => {
     w = open();
     await load();
     expect(Object.values(state!.chats).map((c) => c.title)).toContain("Kept at the end");
+  });
+
+  it("starts with what came from the Electron app, and gives Code its settings", async () => {
+    await load();
+    const mine = Object.keys(state!.chats).length;
+    await w.stop();
+    const preferences = { theme: "dark", look: null, language: "auto", code: { ...DEFAULT_CODE_SETTINGS, instructions: "Use tabs." }, skillsOff: ["ship"] };
+    await mergeHandover(file, [
+      { kind: "settings", id: "setup", value: { chat: { temperature: 0.3 }, preferences, shortcuts: {}, noPlace: false } },
+      { kind: "chats", id: "old", value: { id: "old", title: "From before", updatedAt: 1, messages: [{ id: "m", role: "user", content: "Hello" }] } },
+    ]);
+    w = open();
+    await load();
+    expect(Object.values(state!.chats).map((c) => c.title)).toContain("From before");
+    expect(Object.keys(state!.chats)).toHaveLength(mine + 1);
+    await until(() => code.settings.instructions === "Use tabs.");
+    // Turned off in either app stays off.
+    expect(code.skillsOff).toEqual(expect.arrayContaining(["ship"]));
   });
 });
