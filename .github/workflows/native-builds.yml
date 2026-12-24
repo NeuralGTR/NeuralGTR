@@ -151,6 +151,8 @@ jobs:
           sudo apt-get install -y xdg-utils desktop-file-utils && sudo update-desktop-database
           xvfb-run -a dbus-run-session node app/packaging/try.mjs link /usr/lib/neuralgtr-native/neuralgtr-native
 
+      - name: Sizes
+        run: du -m app/packaging/build/packages/* | sort -n
       - uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.script }}-${{ matrix.arches == 'arm64 x64' && 'all' || runner.arch }}
@@ -199,7 +201,7 @@ jobs:
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           sudo snap install snapcraft --classic
           mkdir -p app/packaging/build/linux/root
-          tar -xzf app/packaging/build/packages/*.tar.gz --strip-components=1 -C app/packaging/build/linux/root
+          tar -xJf app/packaging/build/packages/*.tar.xz --strip-components=1 -C app/packaging/build/linux/root
       - name: Flatpak
         run: |
           node app/packaging/linux.mjs flatpak
@@ -214,6 +216,8 @@ jobs:
           NGTR_TRY_PAGES=no xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
           sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64
           xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+      - name: Sizes
+        run: du -m app/packaging/build/packages/*.flatpak app/packaging/build/packages/*.snap
       - uses: actions/upload-artifact@v7
         with:
           name: native-linux-stores

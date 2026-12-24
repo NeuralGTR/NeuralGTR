@@ -698,7 +698,7 @@ separate app beside the Electron one, with a name, id, data folder, keychain ent
 ```bash
 node app/packaging/mac.mjs arm64 x64     # .dmg to download, .zip for updates
 node app/packaging/windows.mjs x64       # the installer; arm64 too
-node app/packaging/linux.mjs             # .deb, .rpm, AppImage and .tar.gz for this processor
+node app/packaging/linux.mjs             # .deb, .rpm, AppImage and .tar.xz for this processor
 node app/packaging/linux.mjs flatpak     # from the same files; snap and aur too
 ```
 
@@ -840,7 +840,7 @@ Any web page can hold such a link, so it can only show things (`address.rs` in `
   `--node`. The program refuses to start with a link and anything beside it.
 - **From a second copy** at most 512 bytes are read, and checked again by the first.
 
-The packages register the address with the system, apart from the AppImage and the `.tar.gz`, which install nothing. The app doesn't show or copy
+The packages register the address with the system, apart from the AppImage and the `.tar.xz`, which install nothing. The app doesn't show or copy
 these addresses anywhere yet.
 
 ## From the Electron app
@@ -877,7 +877,7 @@ separated by commas). Neither can be changed later by a setting, a file or the e
 | The Mac app | Unpacked beside the old one, checked, then swapped by renaming |
 | Windows | The new installer runs without a window once the app has closed |
 | AppImage | The file is replaced in one step |
-| `.deb`, `.rpm`, Flatpak, Snap, Arch, `.tar.gz` | By what installed it; the app only says that a new version is out |
+| `.deb`, `.rpm`, Flatpak, Snap, Arch, `.tar.xz` | By what installed it; the app only says that a new version is out |
 
 `release.mjs` makes the feed's answer, signed with the private key in `NGTR_UPDATE_SIGNING_KEY`, and `release.mjs key FILE` makes a pair of
 keys. A release reaches everyone over some days (seven by default); a check the user asks for doesn't wait.

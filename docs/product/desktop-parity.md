@@ -106,7 +106,7 @@ No row was checked by a person using the installed app with a real model.
 | Spelling: marks and suggestions while typing | **No** | - |
 | Tray, running on without a window | Yes | T |
 | Several windows, and their places at the next start | Yes | T |
-| Links that open the app | Yes; not in the AppImage and the `.tar.gz` | T |
+| Links that open the app | Yes; not in the AppImage and the `.tar.xz` | T |
 | Starting at login (the Electron app has none) | Yes | T |
 | One running copy, the lock on its data | Yes | T |
 | Updates | Yes, but no feed is set | I: macOS, Windows, Linux (AppImage) |

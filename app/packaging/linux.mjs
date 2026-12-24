@@ -1,5 +1,5 @@
 // The Linux packages for this computer's processor: `node app/packaging/linux.mjs` makes the .deb, .rpm, AppImage and
-// .tar.gz. Then `linux.mjs flatpak`, `linux.mjs snap` and `linux.mjs aur` make those from the same files. Needs Debian
+// .tar.xz. Then `linux.mjs flatpak`, `linux.mjs snap` and `linux.mjs aur` make those from the same files. Needs Debian
 // or Ubuntu with rpmbuild, mksquashfs, patchelf, libatomic1 and libgomp1; those three flatpak-builder, snapcraft and makepkg. The .rpm is signed with the key named by
 // NEURALGTR_LINUX_REPO_KEY when that is set. Building needs libwebkit2gtk-4.1-dev and libasound2-dev.
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
@@ -69,7 +69,8 @@ function onlyWhole(usr) {
 }
 
 function tar() {
-  run("tar", ["-czf", path.join(packages, packageName(arch, "tar.gz")), "--owner=0", "--group=0", `--transform=s,^\\.,${PROGRAM}-${version},S`, "-C", root, "."]);
+  // xz: gzip looks back only 32 KB and misses what repeats across such large files.
+  run("tar", ["-cJf", path.join(packages, packageName(arch, "tar.xz")), "--owner=0", "--group=0", `--transform=s,^\\.,${PROGRAM}-${version},S`, "-C", root, "."]);
 }
 
 function deb() {
@@ -124,6 +125,8 @@ Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal
 %global __os_install_post %{nil}
 %global debug_package %{nil}
 %global _build_id_links none
+# Debian's rpmbuild takes gzip when nothing is said. Whatever has a glibc new enough for the app reads zstd.
+%global _binary_payload w19.zstdio
 
 %description
 ${ABOUT}
@@ -205,7 +208,7 @@ function aur() {
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   filled("PKGBUILD", path.join(dir, "PKGBUILD"));
-  copyFileSync(path.join(packages, packageName(arch, "tar.gz")), path.join(dir, packageName(arch, "tar.gz")));
+  copyFileSync(path.join(packages, packageName(arch, "tar.xz")), path.join(dir, packageName(arch, "tar.xz")));
   console.log(dir);
 }
 

@@ -14,7 +14,7 @@ optdepends=('bubblewrap: the command sandbox'
 provides=('neuralgtr-native')
 conflicts=('neuralgtr-native')
 options=('!strip' '!debug')
-source=("NeuralGTR-Native-${pkgver}-linux-${CARCH}.tar.gz")
+source=("NeuralGTR-Native-${pkgver}-linux-${CARCH}.tar.xz")
 sha256sums=('SKIP')
 
 package() {
