@@ -917,7 +917,6 @@ client attaches to, and reach into editors. In rough order; each works with any 
      attach to, with a typed client generated from the protocol.
    - Editor clients through ACP (Zed, JetBrains).
    - Coding agent in GitHub and GitLab (`ngtr github install`).
-   - Projects over SSH and in WSL.
    - Code's UI and `ngtr` onto the message catalogs ([i18n.md](../product/i18n.md#migrated-areas)).
    - Deeper tests: a test for every rule the loop and tools keep.
    - Cloud coding (needs a sandbox provider and a GitHub App).
@@ -1162,7 +1161,7 @@ fix, until the last stage. In order:
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
   - [x] **What's behind chats, settings and the account** (2026-12-22): the web app's own code runs in a thread for the app's
         host, with typed messages for the window ([desktop-core.md](../product/desktop-core.md#chats-settings-and-accounts))
-  - [ ] Open that thread in the host's `main.ts` and bundle it
+  - [x] That thread is opened by the host and bundled with it
   - [x] The chat screen (2026-12-22), shown once the host opens the chats ([desktop-core.md](../product/desktop-core.md#the-chats))
   - [x] Settings: General, Appearance, Responses, Tools, Memory and Your data (2026-12-22;
         [desktop-core.md](../product/desktop-core.md#settings))

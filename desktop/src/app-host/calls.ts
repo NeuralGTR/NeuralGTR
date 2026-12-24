@@ -13,6 +13,7 @@ import { troubleshoot } from "../troubleshooting.js";
 
 import { readFiles, withDescribers } from "./attachments.js";
 import { app, BrowserWindow, invoke } from "./electron.js";
+import { goesThere, inPlace, type openElsewhere } from "./elsewhere.js";
 import { openFrames } from "./frames.js";
 import { previewFile } from "./preview.js";
 import type { openPython } from "./python.js";
@@ -36,8 +37,8 @@ export interface AppInfo {
   locale: string;
 }
 
-export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>) {
-  const frames = openFrames({ call: invoke, notice, file: () => path.join(app.getPath("userData"), "plugin-panels.json"), locale: () => info().locale });
+export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>, elsewhere?: ReturnType<typeof openElsewhere>) {
+  const frames = openFrames({ call: inPlace, notice, file: () => path.join(app.getPath("userData"), "plugin-panels.json"), locale: () => info().locale });
   const own: Record<string, (a: Record<string, unknown>) => unknown> = {
     "app:info": info,
     /** Whether one of the app's windows is in front: no notification then (docs/product/code.md#attention). */
@@ -72,6 +73,8 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     ...frames.calls,
     /** Whether the window can run Python for chats, and what came of it. */
     ...python.calls,
+    /** Another computer that Code works on. */
+    ...elsewhere?.calls,
     "code:plugin-remove": async (a) => {
       const r = (await invoke("code:plugin-remove", a)) as { removed?: boolean };
       if (r.removed) frames.forget(String(a.id));
@@ -83,6 +86,7 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     "code:set-settings": (a) => settings.change(a),
   };
   return async (channel: string, arg: unknown): Promise<unknown> => {
+    if (goesThere(channel, arg)) return inPlace(channel, arg);
     if (Object.hasOwn(own, channel)) return own[channel](arg && typeof arg === "object" ? (arg as Record<string, unknown>) : {});
     if (!ALSO.has(channel) && (!CALLS.has(channel) || NOT_CALLS.has(channel))) throw new Error("This app can't do that.");
     return invoke(channel, arg);

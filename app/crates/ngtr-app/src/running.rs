@@ -65,7 +65,8 @@ impl Desk {
     }
 
     pub(crate) fn running_models(&self, env: &Env, after: f32) -> Option<El<Msg>> {
-        let state = self.chats.state.as_ref()?;
+        // The models of another computer aren't these.
+        let state = self.chats.state.as_ref().filter(|_| !self.away())?;
         self.runs
             .button(&env.theme, &self.words, state, env.size.width as f32, after, false)
     }

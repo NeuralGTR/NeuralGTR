@@ -1,9 +1,11 @@
 //! The window, used without a screen and without a host (`sample.rs` plays it).
 
+use std::sync::Arc;
+
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::words::Words;
-use ngtr_app::{Branch, Does, Fact, Handed, Msg, Out, PaneAsk, Sent, SkillAsk, Tag};
+use ngtr_app::{AwayAsk, Branch, Does, Fact, Handed, Msg, Out, PaneAsk, Sent, SkillAsk, Tag};
 use ngtr_client::State;
 use ngtr_protocol::{Answer, Approval, Ask, HostCommand, HostView, Mode};
 use serde_json::{Value, json};
@@ -2970,4 +2972,266 @@ fn folders_are_added_to_a_project() {
             .iter()
             .any(|o| matches!(o, Out::Call(Tag::Projects, "code:projects", None)))
     );
+}
+
+/// What working on another computer asks of the host.
+fn away_asks(stage: &Stage) -> Vec<(AwayAsk, &'static str, Value)> {
+    let of = |o| match o {
+        Out::Call(Tag::Away(ask), channel, arg) => Some((ask, channel, arg.unwrap_or_default())),
+        _ => None,
+    };
+    stage.take().into_iter().filter_map(of).collect()
+}
+
+/// The host tells how the connection to a computer is.
+fn place(s: &mut Session, stage: &Stage, target: Value, on: bool, link: Value) {
+    let name = target["host"].as_str().or(target["distro"].as_str()).unwrap_or_default();
+    let name = name.rsplit('@').next().unwrap_or_default().to_owned();
+    let place = json!({ "target": target, "name": name, "link": link, "on": on });
+    stage.say(Msg::Notice("app:elsewhere".into(), place));
+    s.settle();
+}
+
+fn fits(s: &mut Session, what: &str) {
+    for size in ["size 1200x800", "size 375x812, dark", "size 375x700, text 1.5"] {
+        s.set(size).unwrap();
+        s.settle();
+        let found = s.audit_everywhere();
+        assert!(found.is_empty(), "{what}, {size}: {found:#?}");
+    }
+    s.set("size 1200x800, no dark, text 1").unwrap();
+    s.settle();
+}
+
+/// Up to the folders of `me@devbox`, with what was asked taken.
+fn on_devbox(s: &mut Session, stage: &Stage) -> Value {
+    let box_ = json!({ "kind": "ssh", "host": "me@devbox" });
+    s.click("#elsewhere").unwrap();
+    place(s, stage, box_.clone(), true, json!({ "status": "live", "attempt": 0 }));
+    box_
+}
+
+#[test]
+fn another_computer_is_typed_or_chosen_and_remembered_ones_can_go() {
+    let (mut s, stage) = sample();
+    stage.take();
+    s.click("#elsewhere").unwrap();
+    s.settle();
+    assert!(s.find("#away-address").unwrap().focused);
+    let asked = away_asks(&stage);
+    assert_eq!(asked.last().unwrap().0, AwayAsk::Choices);
+    let recent = json!({ "kind": "ssh", "host": "me@old", "port": 2222 });
+    let choices = json!({ "recent": [recent], "ssh": ["devbox", "build"], "wsl": ["Ubuntu"] });
+    stage.say(Msg::Reply(Tag::Away(AwayAsk::Choices), Ok(choices)));
+    s.settle();
+    fits(&mut s, "choosing");
+    let look = s.look();
+    for words in [
+        "Recent",
+        "me@old:2222",
+        "WSL on this PC",
+        "Ubuntu",
+        "From your SSH config",
+        "devbox",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    // An address that ssh could read as something else goes nowhere.
+    s.fill("#away-address", "-oProxyCommand=evil").unwrap();
+    s.click("#away-connect").unwrap();
+    s.settle();
+    assert!(s.look().contains("Enter a name from your SSH config"));
+    assert!(away_asks(&stage).is_empty());
+    s.fill("#away-address", "me@box:2200").unwrap();
+    s.settle();
+    assert!(!s.look().contains("Enter a name from your SSH config"));
+    s.key("enter").unwrap();
+    let to = |host: Value| json!({ "target": host });
+    let typed = to(json!({ "kind": "ssh", "host": "me@box", "port": 2200 }));
+    assert_eq!(away_asks(&stage), [(AwayAsk::Told, "elsewhere:connect", typed)]);
+    s.click("#computer-Ubuntu").unwrap();
+    let wsl = to(json!({ "kind": "wsl", "distro": "Ubuntu" }));
+    assert_eq!(away_asks(&stage), [(AwayAsk::Told, "elsewhere:connect", wsl)]);
+    s.click("button \"Remove old from this list\"").unwrap();
+    assert_eq!(away_asks(&stage), [(AwayAsk::Forgot, "elsewhere:forget", to(recent))]);
+    stage.say(Msg::Reply(Tag::Away(AwayAsk::Forgot), Ok(Value::Null)));
+    s.settle();
+    assert_eq!(away_asks(&stage)[0].1, "elsewhere:choices");
+}
+
+#[test]
+fn connecting_asks_before_it_installs_and_says_why_it_failed() {
+    let (mut s, stage) = sample();
+    s.click("#elsewhere").unwrap();
+    let devbox = json!({ "kind": "ssh", "host": "me@devbox", "port": 2200 });
+    let plan = json!({ "node": "24.1.0", "dir": "/home/me/.neuralgtr/agent", "size": 9_400_000, "version": "0.1.0" });
+    place(
+        &mut s,
+        &stage,
+        devbox.clone(),
+        false,
+        json!({ "status": "asking", "attempt": 0, "plan": plan }),
+    );
+    fits(&mut s, "asking");
+    let look = s.look();
+    for words in [
+        "devbox needs one file first",
+        "ngtr 0.1.0, about 9 MB",
+        "/home/me/.neuralgtr/agent",
+        "Node.js 24.1.0, already there",
+    ] {
+        assert!(look.contains(words), "{words}: {look}");
+    }
+    stage.take();
+    s.click("#away-install").unwrap();
+    assert_eq!(away_asks(&stage), [(AwayAsk::Told, "elsewhere:install", json!({}))]);
+    let sent = json!({ "status": "installing", "attempt": 0, "plan": plan, "sent": 4_700_000 });
+    place(&mut s, &stage, devbox.clone(), false, sent);
+    fits(&mut s, "installing");
+    assert!(s.look().contains("Installing on devbox…"));
+    let failed = json!({ "status": "failed", "attempt": 0, "trouble": "host-key", "detail": "Host key verification failed." });
+    place(&mut s, &stage, devbox.clone(), false, failed);
+    fits(&mut s, "failed");
+    let look = s.look();
+    assert!(
+        look.contains("ssh -p 2200 me@devbox") && look.contains("Host key verification failed."),
+        "{look}"
+    );
+    stage.take();
+    s.click("#away-again").unwrap();
+    assert_eq!(
+        away_asks(&stage),
+        [(AwayAsk::Told, "elsewhere:connect", json!({ "target": devbox }))]
+    );
+    // A key that changed is not for a command to wave through.
+    let changed = json!({ "status": "failed", "attempt": 0, "trouble": "host-key-changed", "detail": "" });
+    place(&mut s, &stage, devbox, false, changed);
+    assert!(s.look().contains("answers with another key than before") && s.find("#away-copy").is_err());
+    // Closing it stops the attempt.
+    s.key("escape").unwrap();
+    s.settle();
+    assert!(s.find("#elsewhere-dialog").is_err());
+    assert_eq!(away_asks(&stage), [(AwayAsk::Told, "elsewhere:close", json!({}))]);
+}
+
+#[test]
+fn a_folder_there_is_found_and_opened() {
+    let (mut s, stage) = sample();
+    on_devbox(&mut s, &stage);
+    let folder = |asked: &[(AwayAsk, &'static str, Value)]| {
+        let of = |a: &&(AwayAsk, &'static str, Value)| matches!(a.0, AwayAsk::Folder(_));
+        asked.iter().find(of).cloned().unwrap()
+    };
+    let asked = away_asks(&stage);
+    let (first, channel, sent) = folder(&asked);
+    assert_eq!((channel, sent), ("elsewhere:look", json!({ "path": "~" })));
+    let listing = |path: &str, folders: &[&str]| {
+        let up = (path != "/").then_some("/home");
+        json!({ "path": path, "home": "/home/me", "parent": up, "folders": folders, "more": false })
+    };
+    let say = |s: &mut Session, ask: AwayAsk, reply: Result<Value, String>| {
+        stage.say(Msg::Reply(Tag::Away(ask), reply));
+        s.settle();
+    };
+    say(&mut s, first, Ok(listing("/home/me", &["shop", "notes"])));
+    say(&mut s, AwayAsk::Models, Ok(json!([])));
+    say(&mut s, AwayAsk::Command, Ok(json!("ssh -t me@devbox ngtr keys add PROVIDER")));
+    fits(&mut s, "folders");
+    assert!(s.look().contains("devbox has no models yet") && s.look().contains("ngtr keys add PROVIDER"));
+    // The home folder itself isn't a project.
+    assert!(s.click("#away-open").is_err() || away_asks(&stage).is_empty());
+    s.click("#away-folder-shop").unwrap();
+    let (second, _, sent) = folder(&away_asks(&stage));
+    assert_eq!(sent, json!({ "path": "/home/me/shop" }));
+    // An answer about the folder before doesn't take its place.
+    say(&mut s, first, Ok(listing("/home/me", &["shop"])));
+    assert!(s.find("#away-folder-shop").is_err());
+    say(&mut s, second, Err("No such folder.".into()));
+    assert!(s.look().contains("No such folder."));
+    s.fill("#away-path", "/home/me/shop").unwrap();
+    s.click("#away-go").unwrap();
+    let (third, ..) = folder(&away_asks(&stage));
+    say(&mut s, third, Ok(listing("/home/me/shop", &[])));
+    assert!(s.look().contains("No folders in here.") && s.look().contains("Open shop…"));
+    s.click("#away-open").unwrap();
+    let (open, channel, sent) = away_asks(&stage).remove(0);
+    assert_eq!((channel, sent), ("elsewhere:open-folder", json!({ "path": "/home/me/shop" })));
+    // No in the system's question leaves the dialog as it is.
+    say(&mut s, open, Ok(Value::Null));
+    s.click("#away-open").unwrap();
+    let (open, ..) = away_asks(&stage).remove(0);
+    let made = json!({ "id": "far", "name": "shop", "root": "/home/me/shop", "network": true, "addedAt": 1 });
+    say(&mut s, open, Ok(made));
+    assert!(s.find("#elsewhere-dialog").is_err());
+    let started = commands(&stage)
+        .into_iter()
+        .any(|c| matches!(c, HostCommand::Create { session } if session.project_id == "far"));
+    assert!(started, "a session in it is open");
+}
+
+#[test]
+fn there_only_what_that_computer_can_do_is_offered_and_back_brings_this_one() {
+    let (mut s, stage) = sample();
+    let tabs = |s: &mut Session| -> Vec<String> {
+        let of = |n: &&everglass::NodeInfo| {
+            n.key
+                .as_ref()
+                .is_some_and(|k| k.starts_with("tab-") && !k.contains("options") && !k.contains("away"))
+        };
+        s.nodes().iter().filter(of).filter_map(|n| n.key.clone()).collect()
+    };
+    let mine = tabs(&mut s);
+    assert!(!mine.is_empty());
+    let devbox = on_devbox(&mut s, &stage);
+    s.key("escape").unwrap();
+    s.settle();
+    assert!(tabs(&mut s).is_empty(), "this computer's sessions aren't there");
+    // Its projects and sessions are read, as its own.
+    let asked = stage.take();
+    assert!(asked.iter().any(|o| matches!(o, Out::Call(Tag::Projects, "code:projects", None))));
+    assert!(
+        !asked.iter().any(|o| matches!(o, Out::Call(_, "elsewhere:close", _))),
+        "closing the dialog leaves the connection"
+    );
+    let project = json!([{ "id": "p1", "name": "far", "root": "/home/me/far", "network": true, "addedAt": 1 }]);
+    stage.say(Msg::Reply(Tag::Projects, Ok(project)));
+    let view: HostView = serde_json::from_value(sample::view()).unwrap();
+    stage.say(Msg::View(Arc::new(view)));
+    s.settle();
+    assert_eq!(tabs(&mut s).len(), 1, "the latest session there is open");
+    let look = s.look();
+    assert!(
+        look.contains("devbox")
+            && look.contains("Connected")
+            && !look.contains("Open folders…")
+            && !look.contains("Start without a folder"),
+        "{look}"
+    );
+    assert!(s.find("#side-terminal").is_err() && s.find("#side-browser").is_err() && s.find("#side-files").is_ok());
+    assert!(!look.contains("Show in Finder"), "{look}");
+    s.click("#options-p1").unwrap();
+    s.settle();
+    s.find("menu-item \"Import a session…\"").unwrap();
+    for gone in ["Remove project", "Network for commands", "Add folders…", "Show in Finder"] {
+        assert!(s.find(&format!("menu-item \"{gone}\"")).is_err(), "{gone}");
+    }
+    s.key("escape").unwrap();
+    fits(&mut s, "there");
+    let lost = json!({ "status": "reconnecting", "attempt": 1 });
+    place(&mut s, &stage, devbox.clone(), true, lost);
+    assert!(s.look().contains("Connection lost. Reconnecting…"));
+    stage.take();
+    s.click("#elsewhere-back").unwrap();
+    assert_eq!(away_asks(&stage), [(AwayAsk::Told, "elsewhere:close", json!({}))]);
+    place(&mut s, &stage, Value::Null, false, Value::Null);
+    let view: HostView = serde_json::from_value(sample::view()).unwrap();
+    stage.say(Msg::View(Arc::new(view)));
+    s.settle();
+    assert_eq!(tabs(&mut s), mine);
+    s.find("#elsewhere").unwrap();
+    // One that broke for good says why, back on this computer.
+    place(&mut s, &stage, devbox.clone(), true, json!({ "status": "live", "attempt": 0 }));
+    let gone = json!({ "status": "failed", "attempt": 6, "trouble": "unreachable", "detail": "" });
+    place(&mut s, &stage, devbox, false, gone);
+    assert!(s.look().contains("Couldn’t open devbox") && s.look().contains("didn’t answer"));
 }

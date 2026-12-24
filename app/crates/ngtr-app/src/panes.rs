@@ -198,6 +198,8 @@ impl Desk {
         match what {
             Pane::Reload => self.read_pane(),
             Pane::Filter(s) => p.filter = s,
+            // A file is read here, and that one is on another computer.
+            Pane::Show(_) if self.elsewhere.on() => {}
             Pane::Show(path) => {
                 (self.panel, self.tab) = (true, Panel::Files);
                 self.panel_changed();
@@ -291,7 +293,7 @@ impl Desk {
             .py(12.0)
             .child(pic(Pic::Folder, 18.0).color(t.muted))
             .child(folder)
-            .child(show);
+            .maybe((!self.away()).then_some(show));
         let filter = input(p.filter.clone())
             .key("files-filter")
             .placeholder(say("filterFiles"))
@@ -325,13 +327,13 @@ impl Desk {
             _ => None,
         };
         let list = files.map(|f| {
-            let (t, open, finder, flat) = (*t, say("open"), say("showInFinder"), !query.is_empty());
+            let (t, open, finder, flat, away) = (*t, say("open"), say("showInFinder"), !query.is_empty(), self.away());
             let names: Vec<String> = shown
                 .iter()
                 .map(|&i| w.say("code.filesPanel.previewFile", &[("name", (&f.paths[i]).into())]))
                 .collect();
             list(shown.len(), if env.touch { 44.0 } else { 36.0 }, move |row| {
-                file(&t, &f, shown[row], flat, &open, &finder, &names[row])
+                file(&t, &f, shown[row], flat, &open, &finder, (!away).then_some(&names[row]))
             })
             .key("files-list")
             .role(Role::List)
@@ -502,7 +504,7 @@ fn listed(output: &str) -> Listed {
     Listed { paths, looks }
 }
 
-fn file(t: &Theme, all: &Listed, i: usize, flat: bool, open: &str, finder: &str, preview: &str) -> El<Msg> {
+fn file(t: &Theme, all: &Listed, i: usize, flat: bool, open: &str, finder: &str, preview: Option<&String>) -> El<Msg> {
     let path = &all.paths[i];
     let (depth, folder, _) = all.looks[i];
     let name = if flat { path } else { path.rsplit('/').next().unwrap_or(path) };
@@ -520,18 +522,23 @@ fn file(t: &Theme, all: &Listed, i: usize, flat: bool, open: &str, finder: &str,
         .child(if folder {
             text(name.to_owned()).mono().font_size(13.0).truncate().tooltip(path.clone()).grow()
         } else {
-            named(path, name, preview.to_owned())
+            named(path, name, preview.cloned())
         })
-        .when(!folder && can_open(path), |r| {
+        .when(!folder && preview.is_some() && can_open(path), |r| {
             r.child(small_button(t, open.to_owned(), Msg::OpenFile(path.clone())))
         })
-        .when(!folder, |r| {
+        .when(!folder && preview.is_some(), |r| {
             r.child(small_button(t, finder.to_owned(), Msg::Reveal(Some(path.clone()))).key(format!("finder-{path}")))
         })
 }
 
 /// A file's name, which shows the file (`FileName` in files-panel.tsx).
-pub(crate) fn named(path: &str, name: &str, preview: String) -> El<Msg> {
+pub(crate) fn named(path: &str, name: &str, preview: Option<String>) -> El<Msg> {
+    let words = text(name.to_owned()).mono().font_size(13.0).truncate().grow();
+    // On another computer it can't be shown.
+    let Some(preview) = preview else {
+        return words.tooltip(path.to_owned());
+    };
     row()
         .key(format!("show-{path}"))
         .grow()
@@ -541,7 +548,7 @@ pub(crate) fn named(path: &str, name: &str, preview: String) -> El<Msg> {
         .label(preview)
         .tooltip(path.to_owned())
         .on_press(Msg::Pane(Pane::Show(path.to_owned())))
-        .child(text(name.to_owned()).mono().font_size(13.0).truncate().grow())
+        .child(words)
 }
 
 fn body(s: String) -> El<Msg> {

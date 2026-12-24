@@ -306,6 +306,21 @@ Its secrets are sealed with a key in the system's keychain, named "NeuralGTR Nat
 cd app && cargo run -p ngtr-app --example sample -- --look
 ```
 
+### Another computer
+
+**Open on another computer** (`elsewhere.rs`) opens the web app's dialog: choose a computer or type an SSH address, agree to what is
+installed there, choose a folder ([remote.md](remote.md#projects-over-ssh-and-in-wsl)). The host holds the connection with the main
+process's own code, and once it is up `app-host/elsewhere.ts` answers the window's view and commands from the agent there. A call goes
+there only if it is one a paired device may make (`REMOTE_CALLS`). Any other that names a project is refused, since a project here could
+have the same id.
+
+While Code works there, the window leaves out what is only for this computer: opening folders, the project menu's entries for a folder,
+the **Terminal** and **Browser** tabs, file previews, **Show in Finder**, the permission rules and the button for running models. This
+computer's tabs wait, and are the ones kept for the next start. **Back to this computer** brings them back. If a connection breaks for
+good, the dialog says why.
+
+Different from the web app: sessions there have tabs too, which aren't kept, and opening a folder there starts a session in it, as it does here.
+
 ### Sessions and tabs
 
 The sidebar has the open projects with their sessions, what each is doing and what waits for you, archived ones folded away, and
@@ -317,7 +332,7 @@ code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). D
 time and put in order, and the host keeps their paths and gives the window ids for them.
 
 Different from the web app: **Ctrl+Tab** doesn't
-change tabs on macOS yet, and the middle mouse button doesn't close one. **Open on another computer** comes with its screen. **Donate** (`donate.rs`), **Settings** and the account are at the foot of the
+change tabs on macOS yet, and the middle mouse button doesn't close one. **Donate** (`donate.rs`), **Settings** and the account are at the foot of the
 sidebar and open over Code, as in the web app, once the host has the chats. A worktree is named in the header, and opens the same menu as in the web app (`worktree.rs`): how far its branch is, merging it back and
 removing it, which is asked about, and again when changes in it would be lost. A session whose worktree is gone is shown with its
 project, and never runs there. While [local models](local-models.md) run or download, a button beside the Inspector's says so, in chats

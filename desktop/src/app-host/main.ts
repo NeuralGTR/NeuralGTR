@@ -29,6 +29,7 @@ import { offerToCarry } from "./carry.js";
 import { openChats } from "./chats.js";
 import { openDoor } from "./door.js";
 import { app, configure, invoke, onWindowMessage } from "./electron.js";
+import { inPlace, openElsewhere } from "./elsewhere.js";
 import { askThrough, tell } from "./native.js";
 import { readOptions } from "./options.js";
 import { openPython } from "./python.js";
@@ -67,17 +68,18 @@ async function run(): Promise<void> {
 
   const notice = (channel: string, data: unknown) => link.notice(channel, data);
   const python = openPython(notice, (is) => chats?.event("python:able", is));
-  const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }), notice, python);
+  const elsewhere = openElsewhere({ notice, event: (ev) => link.event(ev), restarted: () => link.restarted() });
+  const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }), notice, python, elsewhere);
 
   const link = serveApp(
     {
       view: async () => {
         await started;
-        return (await invoke("agent:snapshot", {})) as HostView;
+        return (await inPlace("agent:snapshot", {})) as HostView;
       },
       command: async (cmd) => {
         await started;
-        return invoke("agent:command", cmd);
+        return inPlace("agent:command", cmd);
       },
       call: async (channel, arg) => {
         await started;
@@ -88,9 +90,11 @@ async function run(): Promise<void> {
   );
   askThrough((m) => write(`${toLine(m)}\n`));
   onWindowMessage((channel, data) => {
+    if (elsewhere.told(channel, data)) return;
     chats?.event(channel, data);
-    if (channel === "agent:event") return link.event(data as HostEvent);
-    if (channel === "agent:reset") return link.restarted();
+    // The sessions here go on, but aren't the ones in sight while Code works on another computer.
+    if (channel === "agent:event") return elsewhere.on() ? undefined : link.event(data as HostEvent);
+    if (channel === "agent:reset") return elsewhere.on() ? undefined : link.restarted();
     if (channel === "agent:rules") {
       const r = data as { projectId: string; rules: string[] };
       settings.keepRules(r.projectId, r.rules);

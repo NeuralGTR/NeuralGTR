@@ -133,8 +133,8 @@ impl One {
             at: self.is.and_then(|p| p.at).map(|p| (p.x, p.y)),
             size: self.is.map(|p| (p.size.width, p.size.height)),
             maximized: self.is.is_some_and(|p| p.maximized),
-            tabs: self.desk.started.then(|| self.desk.tabs.tabs.clone()),
-            active: self.desk.tabs.active.clone(),
+            tabs: self.desk.own_tabs().map(|t| t.tabs.clone()),
+            active: self.desk.own_tabs().and_then(|t| t.active.clone()),
         }
     }
 

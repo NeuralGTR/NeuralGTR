@@ -293,11 +293,12 @@ impl Desk {
             )
             .child(
                 group()
-                    .child(
+                    .maybe((!self.away()).then(|| {
                         entry(Pic::Folder, w.t("code.codeWorkspace.openFolder"), Msg::OpenFolder)
-                            .tooltip(w.t("code.codeWorkspace.openFoldersHint")),
-                    )
-                    .child(entry(Pic::Plus, w.t("code.codeWorkspace.startWithoutAFolder"), Msg::Scratch)),
+                            .tooltip(w.t("code.codeWorkspace.openFoldersHint"))
+                    }))
+                    .maybe((!self.away()).then(|| entry(Pic::Plus, w.t("code.codeWorkspace.startWithoutAFolder"), Msg::Scratch)))
+                    .child(self.away_nav(t, entry)),
             )
             .maybe(search)
             .child(self.projects_list(env, phone))
@@ -464,8 +465,12 @@ impl Desk {
         let mut all = vec![
             Entry::new(Pic::Branch, say("newSessionInA"), of(Do::Worktree)),
             Entry::new(Pic::Upload, say("importASession"), of(Do::Import)),
-            Entry::new(Pic::Folder, say("showInFinder"), of(Do::Reveal)),
         ];
+        // The rest is for a folder on this computer.
+        if self.away() {
+            return all;
+        }
+        all.push(Entry::new(Pic::Folder, say("showInFinder"), of(Do::Reveal)));
         all.extend(self.editors.iter().take(3).map(|(id, name)| {
             let words = w.say("code.codeWorkspace.openInEditor", &[("editor", name.into())]);
             Entry::new(Pic::Code, words, of(Do::Editor(id.clone())))

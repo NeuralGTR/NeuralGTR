@@ -60,13 +60,15 @@ struct Look<'a> {
     column: f32,
     secret: &'a Secret,
     session: &'a str,
+    /// The project is on another computer.
+    away: bool,
 }
 
 impl Desk {
     pub(crate) fn transcript(&self, env: &Env) -> El<Msg> {
         let (talk, words, open, theme) = (self.talk.clone(), self.words.clone(), self.unfolded.clone(), env.theme);
         let (small, how, secret) = (self.attached.small.clone(), self.reading.clone(), self.secret.clone());
-        let session = self.session();
+        let (session, away) = (self.session(), self.away());
         let last = session.and_then(|s| s.items.last());
         let asked = session
             .and_then(|s| self.view.running.get(&s.id)?.pending.as_ref())
@@ -101,6 +103,7 @@ impl Desk {
                 column,
                 session: &session_id,
                 secret: &secret,
+                away,
             };
             row()
                 .key(line.id())
@@ -1030,13 +1033,15 @@ impl Look<'_> {
                     .child(named(
                         &f.path,
                         &f.path,
-                        w.say("code.filesPanel.previewFile", &[("name", (&f.path).into())]),
+                        (!self.away).then(|| w.say("code.filesPanel.previewFile", &[("name", (&f.path).into())])),
                     ))
                     .child(small(say(if f.created { "new" } else { "changed2" })).color(t.muted).fixed())
-                    .when(can_open(&f.path), |r| {
+                    .when(can_open(&f.path) && !self.away, |r| {
                         r.child(small_button(t, say("open"), Msg::OpenFile(f.path.clone())))
                     })
-                    .child(small_button(t, say("showInFinder"), Msg::Reveal(Some(f.path.clone()))))
+                    .when(!self.away, |r| {
+                        r.child(small_button(t, say("showInFinder"), Msg::Reveal(Some(f.path.clone()))))
+                    })
             }))
         };
         let frame = col().align(Align::Stretch).p(1.0).radius(12.0).border(1.0, t.border).clip();
@@ -1056,7 +1061,7 @@ impl Look<'_> {
                     .truncate()
                     .grow(),
                 )
-                .child(small_button(t, say("showFolder"), Msg::Reveal(None)));
+                .when(!self.away, |r| r.child(small_button(t, say("showFolder"), Msg::Reveal(None))));
             return frame.child(head).child(ui::divider(t)).child(list());
         }
         let key = format!("files-{end}");

@@ -346,5 +346,6 @@ A server offers remote Code wherever it runs the relay: `NEURALGTR_PHONE_RELAY=o
 | Its page: pairing, connection, workspace | `web/src/lib/pairing/serve-protocol.ts`, `serve-client.ts`, `serve-machine.ts`, `serve-token.ts`, `web/src/components/pairing/serve-gate.tsx`, `web/src/components/code/serve-code.tsx` |
 | What a full-control client gets of a host | `web/src/lib/pairing/full-access.ts` |
 | SSH and WSL: targets, lifecycle, the page's side | `web/src/lib/elsewhere/` (`target.ts`, `machine.ts`, `protocol.ts`, `link.ts`), `web/src/components/code/elsewhere.tsx`, `elsewhere-dialog.tsx` |
+| SSH and WSL: the native app's side ([desktop-core.md](desktop-core.md#another-computer)) | `desktop/src/app-host/elsewhere.ts`, `app/crates/ngtr-app/src/elsewhere.rs` |
 | SSH and WSL: the connection, the first script there, the app's questions | `desktop/src/code/elsewhere.ts`, `elsewhere-script.ts`, `elsewhere-hosts.ts`, `elsewhere-ipc.ts` |
 | SSH and WSL: `ngtr ssh` and the host on the other computer | `desktop/cli/elsewhere.ts`, `elsewhere-host.ts` |

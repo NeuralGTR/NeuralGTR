@@ -74,13 +74,14 @@ No row was checked by a person using the installed app with a real model.
 | File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P |
 | Comments on lines, side questions | Yes | T, P |
 | Several folders in a project: picked or dropped one at a time, put in order | Yes | T, H |
-| Folders over SSH and in WSL | **No** | - |
+| Folders over SSH and in WSL | Yes | T, P |
 | Sessions on a cloud computer (behind a flag) | **No** | - |
 | Plugins: installing, buttons, sections | Yes | T |
 | Plugins: their own pages | Yes, not on Wayland | T |
 | Plugins: themes | Yes | T |
 | Screen control: glow, cursor, bar, Esc | Yes | T |
-| Screen control: the setup of macOS's permissions, the live view | **No** | - |
+| Screen control: the setup of macOS's permissions | Yes | T |
+| Screen control and background apps: the live view | **No** | - |
 | Computer access and its questions | Yes | T |
 | Opening in an editor | Yes | - |
 | Notifications and sound when Code waits or is done | Yes; pressing one doesn't open the session | - |

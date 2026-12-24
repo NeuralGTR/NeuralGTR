@@ -156,6 +156,8 @@ pub enum Tag {
     ServerForm(String),
     /// The folders picked or saved with this attempt.
     Folders(u64),
+    /// About another computer to work on.
+    Away(crate::elsewhere::AwayAsk),
     /// What `@` can name in this project.
     Mentionable(Half, String),
     /// This session was taken back to before a message; the answer has its words.
@@ -253,6 +255,8 @@ pub enum Msg {
     ServerForm(crate::server_form::Answer),
     /// The folders of a project, as they are gathered.
     Gather(crate::folders::Gather),
+    /// Working on another computer.
+    Elsewhere(crate::elsewhere::Away),
     /// The pages of a PDF in sight, and one of them drawn.
     PdfRows(u64, std::ops::Range<usize>),
     PdfPage(u64, usize, Option<everglass::Image>),
@@ -431,6 +435,8 @@ pub struct Desk {
     pub(crate) forms: crate::server_form::Forms,
     /// The dialog that gathers folders, while it is open, and how often the host was asked for some.
     pub(crate) folders: Option<crate::folders::Folders>,
+    /// The other computer that Code works on, and the dialog to choose one.
+    pub(crate) elsewhere: crate::elsewhere::Elsewhere,
     pub(crate) gathers: u64,
     pub(crate) terminals: Terminals,
     pub(crate) chats: Chats,
@@ -542,6 +548,7 @@ impl Desk {
             runs: Default::default(),
             forms: Default::default(),
             folders: None,
+            elsewhere: Default::default(),
             gathers: 0,
             terminals: Terminals::default(),
             chats: Chats::default(),
@@ -913,6 +920,19 @@ impl Desk {
         self.show(id, cx);
     }
 
+    /// What the window knows of the computer Code works on.
+    pub(crate) fn read_again(&self) {
+        for (tag, channel) in [
+            (Tag::Info, "code:info"),
+            (Tag::Projects, "code:projects"),
+            (Tag::Models, "code:models"),
+            (Tag::Settings, "code:settings"),
+            (Tag::Editors, "code:editors"),
+        ] {
+            self.out(Out::Call(tag, channel, None));
+        }
+    }
+
     pub(crate) fn sidebar_shown(&self) -> bool {
         if self.phone.get() { self.drawer } else { self.beside }
     }
@@ -945,6 +965,7 @@ impl Desk {
             | Tag::Link(_)
             | Tag::ServerForm(_)
             | Tag::Folders(_)
+            | Tag::Away(_)
             | Tag::Screen(_)
             | Tag::Dictation(_)
             | Tag::Aloud(_)
@@ -1246,15 +1267,8 @@ impl App for Desk {
                 }
                 self.state = state;
                 if now_live {
-                    for (tag, channel) in [
-                        (Tag::Info, "code:info"),
-                        (Tag::Projects, "code:projects"),
-                        (Tag::Models, "code:models"),
-                        (Tag::Settings, "code:settings"),
-                        (Tag::Editors, "code:editors"),
-                    ] {
-                        self.out(Out::Call(tag, channel, None));
-                    }
+                    self.read_again();
+                    self.ask_place();
                     with_chats(self, |chats, out| chats.ask(out));
                     self.offer_python(crate::python::shows_pages());
                     self.forget_shells();
@@ -1276,6 +1290,9 @@ impl App for Desk {
                 // Someone may have signed in, or out.
                 self.look_up_link();
             }
+            Msg::Notice(channel, data) if channel == "app:elsewhere" => self.away_told(data, cx),
+            Msg::Elsewhere(what) => self.elsewhere(what, cx),
+            Msg::Reply(Tag::Away(ask), reply) => self.away_replied(ask, reply, cx),
             Msg::Notice(channel, data) if channel == "mcp:form" => self.form_told(data, cx),
             Msg::Notice(channel, data) if channel == "app:frame" => self.frame_told(data, cx),
             Msg::Notice(channel, data) if channel == "app:python" => self.python_told(data, cx),
@@ -1606,6 +1623,8 @@ impl App for Desk {
                 self.panel |= self.wide.get() == Some(true);
                 self.panel_changed();
             }
+            // They are this computer's own.
+            Msg::Tabbed(tab) if self.away() && crate::elsewhere::only_here(tab) => {}
             Msg::Tabbed(tab) => {
                 (self.panel, self.tab) = (true, tab);
                 self.panel_changed();

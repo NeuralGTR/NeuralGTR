@@ -320,7 +320,7 @@ impl Desk {
             Some(self.figures(t)),
             self.tasks_section(t),
             Some(self.checkpoints(t)),
-            Some(self.project_rules(t)),
+            (!self.away()).then(|| self.project_rules(t)),
         ];
         let inside = col()
             .align(Align::Stretch)
@@ -508,23 +508,31 @@ impl Desk {
             .py(8.0)
             .radius(12.0)
             .border(1.0, t.border)
-            .hover_fill(hover(t))
-            .target()
-            .role(Role::Button)
-            .label(format!("{}: {}", say("showInFinder"), display_path(&p.root)))
-            .on_press(to(Do::Reveal))
             .child(pic(Pic::Folder, 16.0).color(t.muted))
             .child(mono(display_path(&p.root)).grow())
-            .child(small(say("showInFinder")).color(t.muted).fixed());
+            .when(!self.away(), |r| {
+                r.hover_fill(hover(t))
+                    .target()
+                    .role(Role::Button)
+                    .label(format!("{}: {}", say("showInFinder"), display_path(&p.root)))
+                    .on_press(to(Do::Reveal))
+                    .child(small(say("showInFinder")).color(t.muted).fixed())
+            });
         let boxed = self.sandboxed(p);
         let sandbox = if self.sandbox {
             let words = if boxed { "onCommandsWriteOnly" } else { "offCommandsRunAs" };
-            switch(words, boxed, "sandboxForCommands", to(Do::Sandbox(!boxed)), true)
+            switch(words, boxed, "sandboxForCommands", to(Do::Sandbox(!boxed)), !self.away())
         } else {
             body(say("notOnThisSystem")).color(t.muted)
         };
         let words = if p.network { "commandsCanReachThe" } else { "offForCommands" };
-        let network = switch(words, p.network, "networkForCommands", to(Do::Network(!p.network)), boxed);
+        let network = switch(
+            words,
+            p.network,
+            "networkForCommands",
+            to(Do::Network(!p.network)),
+            boxed && !self.away(),
+        );
         let session = self.session();
         let computer = session.is_none_or(|s| s.computer != Some(false));
         let words = if computer { "onTerminalAndFiles" } else { "offOnlyThisFolder" };
@@ -543,12 +551,16 @@ impl Desk {
                 fact(t, say("sandbox"), sandbox),
                 fact(t, say("network"), network),
                 fact(t, say("computer"), computer),
-                fact(t, say("otherDevices"), devices),
+            ]
+            .into_iter()
+            // Changed only at the computer the session is on.
+            .chain((!self.away()).then(|| fact(t, say("otherDevices"), devices)))
+            .chain([
                 fact(t, say("agentsMd"), instructions),
                 fact(t, say("git"), git),
                 fact(t, say("hooks"), self.hooks(t)),
                 fact(t, say("mcpServers"), self.servers(t)),
-            ],
+            ]),
         )
     }
 

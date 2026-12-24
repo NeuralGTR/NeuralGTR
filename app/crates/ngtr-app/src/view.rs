@@ -78,6 +78,7 @@ impl Desk {
         )
         .children(self.chats_over(env))
         .maybe(self.folders_dialog(env))
+        .maybe(self.elsewhere_dialog(env))
         .maybe(self.server_form(env))
     }
 
@@ -169,7 +170,8 @@ impl Desk {
             (Panel::Browser, "browser", Pic::Globe),
             (Panel::Skills, "skills", Pic::Sparkle),
         ];
-        let tabs = tabs.into_iter().map(|(tab, id, icon)| {
+        let there = |tab: &(Panel, &str, Pic)| !self.away() || !crate::elsewhere::only_here(tab.0);
+        let tabs = tabs.into_iter().filter(there).map(|(tab, id, icon)| {
             let name = w.say("code.inspector.tabs", &[("tab", id.into())]);
             let on = self.tab == tab;
             row()
@@ -309,11 +311,13 @@ impl Desk {
                 .align_self(Align::Start)
                 .gap(4.0)
                 .color(t.muted)
-                .role(Role::Button)
-                .label(format!("{}: {path}", say("showInFinder")))
-                .tooltip(say("showInFinder"))
-                .on_press(Msg::Project(p.id.clone(), Do::Reveal))
-                .allow(everglass::Rule::SmallTarget, "a line of text, also in the project's menu")
+                .when(!self.away(), |r| {
+                    r.role(Role::Button)
+                        .label(format!("{}: {path}", say("showInFinder")))
+                        .tooltip(say("showInFinder"))
+                        .on_press(Msg::Project(p.id.clone(), Do::Reveal))
+                        .allow(everglass::Rule::SmallTarget, "a line of text, also in the project's menu")
+                })
                 .child(pic(Pic::Folder, 12.0))
                 .child(text(path).mono().font_size(12.0).line_height(16.0 / 12.0).truncate())
                 .when(!phone, |r| {
@@ -367,7 +371,7 @@ impl Desk {
                     .border(1.0, style::WAITS.with_alpha(0.4))
                     .fill(style::WAITS.with_alpha(0.1))
                     .child(text(words).font_size(14.0).grow())
-                    .child(find);
+                    .maybe((!self.away()).then_some(find));
                 row()
                     .fixed()
                     .justify(Justify::Center)
@@ -420,7 +424,7 @@ impl Desk {
         let page = || col().grow().center().gap(16.0).px(24.0);
         let project = self.project.as_ref().and_then(|id| self.projects.iter().find(|p| p.id == *id));
         if let Some(p) = project {
-            let reopen = (!self.tabs.closed.is_empty()).then(|| {
+            let reopen = (!self.tabs.closed.is_empty() && !self.away()).then(|| {
                 let keys = self.keys_of("reopenTab", "primary+shift+t");
                 let words = w.say("code.codeWorkspace.reopenTab", &[("keys", (&keys).into())]);
                 tall(style::plain_button(t, words, Msg::Tab(TabsEvent::Reopen)))
@@ -459,12 +463,16 @@ impl Desk {
                     .wrap()
                     .justify(Justify::Center)
                     .gap(8.0)
-                    .child(tall(style::main_button(t, say("startWithoutAFolder"), Msg::Scratch)).tooltip(say("startWithoutAFolderHint")))
-                    .child(
+                    // Working on another computer: only its own way to open a folder there.
+                    .maybe((!self.away()).then(|| {
+                        tall(style::main_button(t, say("startWithoutAFolder"), Msg::Scratch)).tooltip(say("startWithoutAFolderHint"))
+                    }))
+                    .maybe((!self.away()).then(|| {
                         tall(style::button(t, say("openFolder"), Msg::OpenFolder))
                             .key("open-folder")
-                            .tooltip(say("openFoldersHint")),
-                    ),
+                            .tooltip(say("openFoldersHint"))
+                    }))
+                    .child(tall(self.away_button(t))),
             )
     }
 
@@ -513,12 +521,14 @@ impl Desk {
                 .min_h(36.0)
                 .radius(18.0)
                 .border(1.0, t.border)
-                .hover_fill(hover(t))
-                .target()
-                .role(Role::Button)
-                .label(format!("{}: {path}", say("showInFinder")))
-                .tooltip(say("showInFinder"))
-                .on_press(Msg::Project(p.id.clone(), Do::Reveal))
+                .when(!self.away(), |r| {
+                    r.hover_fill(hover(t))
+                        .target()
+                        .role(Role::Button)
+                        .label(format!("{}: {path}", say("showInFinder")))
+                        .tooltip(say("showInFinder"))
+                        .on_press(Msg::Project(p.id.clone(), Do::Reveal))
+                })
                 .child(pic(Pic::Folder, 15.0).color(t.muted))
                 .child(text(path).mono().font_size(13.0).truncate())
         });

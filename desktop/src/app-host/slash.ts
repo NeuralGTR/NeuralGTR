@@ -6,16 +6,16 @@
 import { mainAgents, resolveAgents, type AgentFile } from "@/lib/agent/agents";
 import { builtInSkill, parseCommand, skillMessage, slashCommands, type CommandAction, type CustomList, type SlashCommand } from "@/lib/agent/commands";
 
-import { invoke } from "./electron.js";
+import { inPlace } from "./elsewhere.js";
 
-const listFor = async (project: string): Promise<CustomList> => ((await invoke("code:custom", { project }).catch(() => null)) as CustomList | null) ?? { skills: [], commands: [] };
+const listFor = async (project: string): Promise<CustomList> => ((await inPlace("code:custom", { project }).catch(() => null)) as CustomList | null) ?? { skills: [], commands: [] };
 
 /** `off`: the skills the user turned off, which are neither offered nor run. */
 export const commandsOf = async (a: Record<string, unknown>, off: ReadonlySet<string>): Promise<SlashCommand[]> => slashCommands(await listFor(String(a.project ?? "")), { off });
 
 /** The agents a session of a project can run as: the project's own and the user's (docs/product/code.md#custom-agents). */
 export async function agentsOf(a: Record<string, unknown>): Promise<{ name: string; description: string }[]> {
-  const files = (await invoke("code:agents", { project: String(a.project ?? "") })) as AgentFile[];
+  const files = (await inPlace("code:agents", { project: String(a.project ?? "") })) as AgentFile[];
   return mainAgents(resolveAgents(files).agents).map(({ name, description }) => ({ name, description }));
 }
 
@@ -29,11 +29,11 @@ export async function commandAction(a: Record<string, unknown>, off: ReadonlySet
   const action = parseCommand(String(a.text ?? ""), custom, off);
   if (action?.kind === "skill") {
     const { name, args } = action;
-    const own = builtInSkill(name, custom)?.body ?? ((await invoke("code:tool", { project, name: "skill", args: { name } })) as { output: string }).output;
+    const own = builtInSkill(name, custom)?.body ?? ((await inPlace("code:tool", { project, name: "skill", args: { name } })) as { output: string }).output;
     return { kind: "send", text: skillMessage(name, own, args) };
   }
   if (action?.kind === "custom") {
-    const { prompt, ...run } = (await invoke("code:command-run", { project, name: action.name, args: action.args })) as { prompt: string };
+    const { prompt, ...run } = (await inPlace("code:command-run", { project, name: action.name, args: action.args })) as { prompt: string };
     return { kind: "send", text: prompt, run };
   }
   return action;
