@@ -962,5 +962,16 @@
     "clearHint": "Meldet dich hier von allen Websites ab und löscht Cookies, gespeicherte Websitedaten, den Verlauf und alles, was du dem Agenten und Websites erlaubt hast.",
     "clear": "Daten löschen…",
     "cleared": "Gelöscht."
+  },
+  "handover": {
+    "group": "Native App",
+    "title": "In die native App kopieren",
+    "hint": "Kopiert deine Chats, Projekte, Dateien, Erinnerungen, Wissensdatenbanken, Einstellungen und Code-Sitzungen in die native NeuralGTR-App. Hier ändert sich nichts.",
+    "start": "Kopieren…",
+    "stop": "Stoppen",
+    "open": "Öffne jetzt die native App und wähle dort, deine Daten zu übernehmen. Sie hat 5 Minuten Zeit.",
+    "giving": "{items, plural, one {# Element gesendet} other {# Elemente gesendet}}. Lass beide Apps geöffnet.",
+    "done": "Alles wurde gesendet. Die native App zeigt, was sie hinzugefügt hat.",
+    "failed": "{why, select, expired {Die native App hat die Daten nicht abgeholt. Nichts wurde kopiert. Versuche es noch einmal.} full {Der Speicherplatz ist voll. Nichts wurde kopiert.} version {Die Versionen der beiden Apps passen nicht zusammen. Aktualisiere beide und versuche es noch einmal.} other {Das Kopieren wurde unterbrochen, also wurde nichts kopiert. Versuche es noch einmal.}}"
   }
 }

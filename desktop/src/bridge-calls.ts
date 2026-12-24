@@ -199,6 +199,13 @@ export const CALLS: ReadonlySet<string> = new Set([
   "elsewhere:retry",
   "elsewhere:close",
   "elsewhere:command",
+  // Only with NEURALGTR_HANDOVER=1 is anyone there to answer these.
+  "give:state",
+  "give:start",
+  "give:stop",
+  "give:plan",
+  "give:item",
+  "give:read",
 ]);
 
 export const EVENTS: ReadonlySet<string> = new Set([
@@ -224,4 +231,6 @@ export const EVENTS: ReadonlySet<string> = new Set([
   "windows:open-session",
   "elsewhere:state",
   "elsewhere:message",
+  "give:changed",
+  "give:read",
 ]);

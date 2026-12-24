@@ -40,6 +40,7 @@ import { isAccountSection, type AccountSection, type GoogleResult } from "@/lib/
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { detectLocation } from "@/lib/chat/location";
+import { startHandover, stopHandover, useHandover } from "@/lib/desktop/handover";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { MAX_TOOL_ROUNDS, MAX_TOOL_ROUNDS_LIMIT } from "@/lib/tools/chat-tools";
 import { usePlugins } from "@/lib/desktop/plugins-client";
@@ -772,6 +773,7 @@ function SettingsBody(props: SettingsPageProps) {
                   </Group>
                 )}
                 <PrivacyGroup desktop={desktop} onChange={(on) => set("analytics", on)} />
+                {desktop && <HandoverGroup />}
                 <Group title={tr("groups.backups")}>
                   <Row title={tr("exportChats")} hint={tr("downloadAllSavedChats", { length: saved.length })}>
                     <button
@@ -917,6 +919,33 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
  * Settings → Your data → Privacy: the analytics switch for this browser (docs/product/analytics.md#turning-it-off). The
  * choice is saved in the synced settings too, so turning it off here turns it off on the person's other devices.
  */
+/** Bringing everything to the native app. Shown only where the main process offers it. */
+function HandoverGroup() {
+  const tr = useTranslations("settings");
+  const state = useHandover();
+  if (!state) return null;
+  const going = state.status === "open" || state.status === "giving";
+  const hint =
+    state.status === "open"
+      ? tr("handover.open")
+      : state.status === "giving"
+        ? tr("handover.giving", { items: state.items })
+        : state.status === "done"
+          ? tr("handover.done")
+          : state.status === "failed"
+            ? tr("handover.failed", { why: state.why })
+            : tr("handover.hint");
+  return (
+    <Group title={tr("handover.group")}>
+      <Row title={tr("handover.title")} hint={<span role="status">{hint}</span>}>
+        <button type="button" disabled={state.status === "asking"} onClick={() => void (going ? stopHandover() : startHandover())} className={`${secondaryBtn} disabled:opacity-40`}>
+          {going ? tr("handover.stop") : tr("handover.start")}
+        </button>
+      </Row>
+    </Group>
+  );
+}
+
 function PrivacyGroup({ desktop, onChange }: { desktop: boolean; onChange: (on: boolean) => void }) {
   const tr = useTranslations("settings.page");
   const choice = useAnalyticsChoice(onChange);

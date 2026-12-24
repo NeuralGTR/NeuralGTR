@@ -28,6 +28,7 @@ macOS, Windows and Linux.
 - [First run](#first-run)
 - [Local models](local-models.md)
 - [Hosted models](#hosted-models)
+- [Moving to the native app](#moving-to-the-native-app)
 - [Privacy](#privacy)
 - [Distribution](#distribution)
 - [Phases](#phases)
@@ -783,6 +784,12 @@ service.
 
 Same picker and rules as the web app: the app always shows which provider a task goes to, and
 external models follow their providers' rules.
+
+## Moving to the native app
+
+Behind `NEURALGTR_HANDOVER=1`, off by default, **Settings → Your data** has **Copy to the native app**. A native dialog asks first; then this app
+gives its chats, settings and Code sessions to the native one and keeps all of them. Without the variable neither the row nor its calls exist
+([desktop-core.md](desktop-core.md#the-whole-handover) has what is copied, how, and who could take part).
 
 ## Privacy
 

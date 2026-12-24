@@ -4081,3 +4081,17 @@ minute; servers on the web don't hand one out.
 It sends the same daily report to the same address, from the same code, with nothing that says which of the two apps it is: telling them apart would
 send more than the Privacy Policy describes, and that is the owner's to decide. So the totals are of both. Whoever turned it off in the
 Electron app is not counted in the native one either. Only a release that was built with the address counts ([desktop-core.md](../product/desktop-core.md#updates)).
+
+## 2026-12-24: The Electron app hands its data over, without keys
+
+The owner decided that the native app takes over everything a user has in the Electron app. The Electron app gives it after a yes in its own
+dialog, since only it can read its window's storage, and nothing is released until the owner says so: both sides are off without
+`NEURALGTR_HANDOVER=1` ([desktop-core.md](../product/desktop-core.md#the-whole-handover)).
+
+- **A socket with a word in the user's folder,** not a file with everything in it: nothing is left lying about, it can be stopped, and it works in
+  every package. It keeps other users out, not other programs of the same user, so no secret goes through it.
+- **The account signs in again.** Its session changes with use, so a shared one would sign one of the two apps out. A ChatGPT plan and MCP sign-ins
+  renew the same way.
+- **Typed keys are typed again.** Only macOS lets two apps of one team share a secret that other programs can't get. Whether to build that for the
+  Mac alone is the owner's to decide.
+- **The Terms and the Privacy Policy stay as they are:** nothing leaves the computer, and nothing new is collected.

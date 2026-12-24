@@ -12,20 +12,16 @@ import { cp, lstat, mkdir, readFile, readdir, rename, rm, writeFile } from "node
 import path from "node:path";
 
 import type { Automation } from "@/lib/agent/automations";
-import { replayLog } from "@/lib/agent/node/session-log";
-import type { CodeSession } from "@/lib/agent/protocol";
 
 import { appLocale } from "../app-locale.js";
 import { CODE_PROJECTS_FILE } from "../code/rules.js";
+import { AUTOMATIONS, SESSIONS, SNAPSHOT, SNAPSHOTS, readSession, sessionFiles, turnedOff } from "../handover/code-data.js";
 import { translator } from "../i18n.js";
 
 import { dialog } from "./electron.js";
 
 const say = translator("desktop.dialogs", appLocale);
 
-const SESSIONS = "code-sessions";
-const AUTOMATIONS = "code-automations.json";
-const SNAPSHOTS = "snapshots";
 /** The user's answer, or what was copied. While it is missing the app may ask. */
 const ANSWERED = "carried-over.json";
 
@@ -77,30 +73,18 @@ export async function carry(from: string, to: string): Promise<Carried> {
   if (done.failed.length) throw new Error(`${CODE_PROJECTS_FILE} can't be read.`);
 
   await mkdir(path.join(to, SESSIONS), { recursive: true });
-  // A session kept as a log is the log's, also when its older file is still there.
-  const files = (await names(SESSIONS)).filter((n) => /^[\w-]{1,64}\.(json|log)$/.test(n)).sort((a, b) => Number(b.endsWith(".log")) - Number(a.endsWith(".log")));
-  const seen = new Set<string>();
-  for (const name of files) {
-    const id = path.parse(name).name;
-    if (seen.has(id)) continue;
-    let session: CodeSession;
+  for (const { id, name } of sessionFiles(await names(SESSIONS))) {
     try {
-      const text = await readFile(path.join(from, SESSIONS, name), "utf8");
-      const s = name.endsWith(".log") ? replayLog(text) : (JSON.parse(text) as CodeSession | null);
-      if (s?.id !== id || !Array.isArray(s.items)) throw new Error("not a session");
-      // The Electron app may still be in this turn, or continues it itself after a crash.
-      session = { ...s, claim: undefined, redo: undefined };
-    } catch {
+      await write(path.join(to, SESSIONS, `${id}.json`), await readSession(path.join(from, SESSIONS, name)));
+      done.sessions++;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ENOSPC") throw e;
       done.failed.push(`${SESSIONS}/${name}`);
-      continue;
     }
-    await write(path.join(to, SESSIONS, `${id}.json`), session);
-    seen.add(id);
   }
-  done.sessions = seen.size;
 
   // What a rewind goes back to: git folders of the app's own.
-  for (const name of (await names(SNAPSHOTS)).filter((n) => /^[0-9a-f]{24}\.git$/.test(n))) {
+  for (const name of (await names(SNAPSHOTS)).filter((n) => SNAPSHOT.test(n))) {
     const [old, made] = [path.join(from, SNAPSHOTS, name), path.join(to, SNAPSHOTS, name)];
     if (existsSync(made)) continue;
     const half = `${made}.tmp`;
@@ -118,7 +102,7 @@ export async function carry(from: string, to: string): Promise<Carried> {
   }
 
   const automations = await list<Automation>(AUTOMATIONS);
-  if (automations.length) await write(path.join(to, AUTOMATIONS), automations.map((a) => ({ ...a, enabled: false, nextAt: null })));
+  if (automations.length) await write(path.join(to, AUTOMATIONS), automations.map(turnedOff));
   done.automations = automations.length;
 
   // Last: with these the app has begun, and is never asked about again.

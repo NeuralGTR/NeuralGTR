@@ -192,6 +192,12 @@
     "unusable": "无法使用网络设置：{error}",
     "fallback": "{message}\n\nNeuralGTR 将继续使用系统的网络设置。请修正 ~/.neuralgtr/network.json 或 NEURALGTR_* 变量，然后重启。"
   },
+  "giveOver": {
+    "message": "将你的数据复制到 NeuralGTR 原生应用？",
+    "detail": "会复制：对话及其项目、附件、画布和生成的图片、记忆、知识库、设置和快捷键，以及 NeuralGTR Code 的项目、会话、检查点和自动化（处于关闭状态）。\n\n不会复制：你的账户登录、密钥、其他登录、批准记录，以及已配对的手机和浏览器。你需要在那里重新设置。\n\n这里的内容不会被更改或删除。接下来 5 分钟内，原生应用可以来取数据；你的其他程序也可以，因为它们现在就能读取这些文件。",
+    "copy": "复制",
+    "cancel": "取消"
+  },
   "dialogs": {
     "allow": "允许",
     "dontAllow": "不允许",

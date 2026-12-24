@@ -1037,12 +1037,64 @@ data folder (`desktop/src/app-host/carry.ts`). It only reads there, also while t
 
 - **Not copied on purpose:** remembered approvals, trusted hooks, screen control's permission, paired phones and browsers, and the
   computer's id. The app asks again.
-- **Not copied yet:** chats, settings, memories and knowledge bases, which the Electron window keeps in Chromium's own storage, and the
-  account and keys, which are sealed so that only the Electron app opens them. A backup made there (Settings → Data) can be imported here.
+- **Not copied by this offer:** chats, settings, memories and knowledge bases, which the Electron window keeps in Chromium's own storage. The
+  [handover](#the-whole-handover) brings them; until it is on, a backup made there (Settings → Your data) can be imported here.
 - **What can't be read** is left out, the user is told how many items, and the log names them. If the projects can't be read or the disk
   is full, the app says so and asks again at the next start.
 - **A session's worktree is shared:** it is a folder in `~/NeuralGTR Code`, not in either app's data, so removing it in one app removes it for
   the other.
+
+### The whole handover
+
+Everything else needs the Electron app's help, so there the Electron app gives its data and the native app takes it. **Both parts are off** unless
+the app was started with `NEURALGTR_HANDOVER=1`: without it the Electron app has no button and answers no call for it, and the native app
+makes the offer above instead. With it, this takes that offer's place.
+
+1. The user starts it in the native app, which waits for up to 5 minutes.
+2. In the Electron app they choose **Settings → Your data → Copy to the native app** and say yes in a native dialog that names what is copied and
+   what isn't. Nothing else starts it: no other page, model, link or paired device.
+3. The data is streamed. Both apps show how far it is and can stop it.
+4. When all of it is there and no turn or reply is running, the native app starts its host again, which adds it before anything else reads the
+   data. Then the window says what was added, what was there already, what couldn't be copied, and what to set up again.
+
+| Copied | How |
+| --- | --- |
+| Chats, projects, memories, knowledge bases, attachments, canvases, made pictures and videos | Read by the Electron app's own window (`web/src/lib/handover/read.ts`), one item at a time |
+| Settings, shortcuts, presets, skills, theme and language | Taken only where the native app still has the default |
+| Code's projects, sessions, checkpoints and automations | As in the table above |
+| MCP servers with a plain web address | Without headers. One with a header, a query in its address or a command is named, to be set up again |
+
+- **Signed in to or typed again:** the account, a ChatGPT plan, connectors, provider keys and search keys. The result names them; no key is in
+  what is sent.
+- **Left in the account:** chats shared with others. They are back once the user signs in, and the result names them.
+- **Asked anew:** permission modes, rules, remembered approvals, trusted hooks, screen control, paired phones and browsers.
+- **The Electron app only reads its data.** Both apps go on side by side, and what is deleted later in one stays in the other.
+- **Nothing here is replaced, and a second time adds only what is new.** What was brought over once and deleted here doesn't come back.
+- **An interruption leaves nothing half done.** What arrives waits in `handover/` in the native app's data folder, and counts only once its last line, with
+  the number of items and their SHA-256, matches. Adding it is one transaction for the chats and a rename for each file; when the app is closed
+  meanwhile, the next start does it again.
+- **On every system and in every package.** The two meet in `~/.neuralgtr/handover/`, which the Flatpaks reach too. A Flatpak doesn't see whether
+  the other app is installed, so there it is always offered.
+
+#### Who can take part
+
+The Electron app opens a Unix socket (Windows: a named pipe with a random name) after the user's yes, for 5 minutes and one connection, and
+leaves its address and a random 256-bit word in that folder, which only the user can open. Whoever connects must say the word first; a wrong one
+closes the door.
+
+| Who | What stops them |
+| --- | --- |
+| Another user of the computer | The folder's permissions, and the word |
+| A web page, a model's reply, a link, a paired device | The calls answer only the app's own window, and the dialog is the main process's |
+| Something that pretends to be the Electron app | What arrives is treated as a backup of unknown origin: checked, never over what is there, no path from it is used, and nothing in it can run (no hooks, automations off, no MCP server that is a command) |
+| **Another program of the same user** | **Nothing.** It can read the word. It could already read the same data from the Electron app's folder, except where a package keeps that folder from it (Flatpak), and there only in the minutes after a yes |
+
+The last row is why no key goes this way. A program can't soundly prove which app it is to another one of the same user on Windows (DPAPI opens
+for every program of the user) or Linux (nor does the keyring tell programs apart). On macOS it can, between two apps signed by
+the same team, with a keychain group both are in; that isn't built ([decision](../project/decisions.md#2026-12-24-the-electron-app-hands-its-data-over-without-keys)).
+
+The code is in `desktop/src/handover/` (the channel, the format and both ends), `desktop/src/app-host/handover.ts` (the native app's state and
+calls) and `web/src/lib/handover/` (what the window has, and adding it to the chats' file).
 
 ## Updates
 

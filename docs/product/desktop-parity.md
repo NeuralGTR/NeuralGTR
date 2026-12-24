@@ -119,7 +119,7 @@ No row was checked by a person using the installed app with a real model.
 | What's new after an update | **No:** comes with the feed | - |
 | Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes | I: each starts and reaches its host |
 | Homebrew, winget, Linux repositories, stores | **No** | - |
-| The Electron app's data | Code's sessions and projects only | H |
+| The Electron app's data | Code's sessions and projects; everything but sign-ins and keys behind `NEURALGTR_HANDOVER=1` | H |
 | Proxies, corporate certificates, PAC files | Yes | T; I on Windows |
 | Keeping the computer awake, one lock however many ask | Yes | T |
 

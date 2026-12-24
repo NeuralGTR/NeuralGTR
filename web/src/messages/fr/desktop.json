@@ -192,6 +192,12 @@
     "unusable": "Les paramètres réseau n’ont pas pu être utilisés : {error}",
     "fallback": "{message}\n\nNeuralGTR continue avec les paramètres réseau du système. Corrigez ~/.neuralgtr/network.json ou les variables NEURALGTR_* et redémarrez."
   },
+  "giveOver": {
+    "message": "Copier vos données vers l’app native NeuralGTR ?",
+    "detail": "Sont copiés : les discussions et leurs projets, les pièces jointes, les canevas et les images créées, les souvenirs, les bases de connaissances, les réglages et raccourcis, ainsi que les projets, sessions, points de contrôle et automatisations (désactivées) de NeuralGTR Code.\n\nNe sont pas copiés : la connexion à votre compte, les clés, les autres connexions, les autorisations, ni les téléphones et navigateurs associés. Vous les configurez à nouveau là-bas.\n\nRien n’est modifié ni supprimé ici. Pendant les 5 prochaines minutes, l’app native peut venir chercher les données ; vos autres programmes le pourraient aussi, car ils peuvent déjà lire ces fichiers.",
+    "copy": "Copier",
+    "cancel": "Annuler"
+  },
   "dialogs": {
     "allow": "Autoriser",
     "dontAllow": "Ne pas autoriser",

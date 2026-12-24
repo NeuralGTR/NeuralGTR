@@ -18,6 +18,7 @@ import { keychainAvailable, readSealed, writeSealed } from "../keychain.js";
 
 import { attentionWatcher } from "@/lib/agent/attention";
 import type { RunView } from "@/lib/agent/protocol";
+import { decodeDeviceConnections } from "@/lib/models/providers";
 import { LISTED_BEAT_MS } from "@/lib/pairing/computers";
 import {
   ACCESS_LEVELS as ACCESS,
@@ -80,6 +81,12 @@ const providersFile = () => path.join(app.getPath("userData"), "code-providers.b
 async function loadDeviceKeys(): Promise<DeviceKeys> {
   const text = await readSealed(providersFile());
   return text === null ? deviceKeysFrom(null) : parseDeviceKeys(text);
+}
+
+/** Which keys typed for this device there are, by their providers' names: never a key, nor an address, which may have one in it. */
+export async function deviceKeyNames(): Promise<{ providers: string[]; search: boolean }> {
+  const keys = await loadDeviceKeys();
+  return { providers: decodeDeviceConnections(keys.providers).map((c) => c.label), search: !!keys.search };
 }
 
 function saveDeviceKeys(keys: DeviceKeys): void {

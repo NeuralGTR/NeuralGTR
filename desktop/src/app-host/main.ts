@@ -8,15 +8,18 @@
  * and the dialogs. Nothing else can reach it: stdio has one other end, and the loopback address wants this launch's key.
  */
 
+import { homedir } from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 
 import type { HostConfig } from "@/lib/agent/node/host-process";
 import type { HostEvent, HostView } from "@/lib/agent/protocol";
+import type { ChatState } from "@/lib/workspace/protocol";
 import { toLine } from "@/lib/workspace/wire";
 
 import { appLocale, chosenLanguage, followLanguage } from "../app-locale.js";
 import { EVENTS } from "../bridge-calls.js";
+import { handoverOn } from "../handover/door.js";
 import { installCounting } from "../install-count.js";
 import { appendLog, logConsole } from "../log-file.js";
 import { syncRemotePolicy } from "../managed-policy.js";
@@ -32,6 +35,7 @@ import { openChats } from "./chats.js";
 import { openDoor } from "./door.js";
 import { app, configure, invoke, onWindowMessage } from "./electron.js";
 import { inPlace, openElsewhere } from "./elsewhere.js";
+import { addHandedOver, openHandover } from "./handover.js";
 import { askThrough, tell } from "./native.js";
 import { readOptions } from "./options.js";
 import { openPython } from "./python.js";
@@ -68,13 +72,13 @@ async function run(): Promise<void> {
 
   let ready: () => void = () => undefined;
   const started = new Promise<void>((resolve) => (ready = resolve));
+  let working = 0;
   let door: { origin: string; key: string } | null = null;
   const settings = codeSettingsIn(path.join(app.getPath("userData"), "code-settings.json"), (c: HostConfig) => invoke("agent:config", c));
 
   const notice = (channel: string, data: unknown) => link.notice(channel, data);
   const python = openPython(notice, (is) => chats?.event("python:able", is));
   const elsewhere = openElsewhere({ notice, event: (ev) => link.event(ev), restarted: () => link.restarted() });
-  const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }), notice, python, elsewhere);
 
   const link = serveApp(
     {
@@ -88,7 +92,8 @@ async function run(): Promise<void> {
       },
       call: async (channel, arg) => {
         await started;
-        return chats ? chats.call(channel, arg) : call(channel, arg);
+        if (!chats) throw new Error("The app is still starting.");
+        return chats.call(channel, arg);
       },
     },
     (line) => write(`${line}\n`),
@@ -115,7 +120,25 @@ async function run(): Promise<void> {
 
   // The order is the Electron app's (src/main.ts).
   await followLanguage(() => undefined);
-  if (options.electronData) await offerToCarry(options.electronData, options.data);
+  // Before anything has these files open, and after the hello, which the app waits for only so long: gigabytes take a while.
+  const failed = await addHandedOver(options.data);
+  const handover = openHandover({
+    data: options.data,
+    electronData: options.electronData,
+    home: homedir(),
+    failed,
+    notice,
+    busy: async () => {
+      if (working) return true;
+      const { replying, streaming } = ((await chats?.call("chat:state", {})) ?? { replying: [], streaming: [] }) as Pick<ChatState, "replying" | "streaming">;
+      return replying.length + streaming.length > 0;
+    },
+    restart: () => end(0),
+  });
+  const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }), notice, python, elsewhere, handover);
+  reached("handed over data");
+  // The whole handover takes the place of this one, once it is on.
+  if (options.electronData && !handoverOn()) await offerToCarry(options.electronData, options.data);
   await useNetwork({ ...envFileSettings(), ...process.env });
   reached("network");
   await Promise.race([syncRemotePolicy(), new Promise((r) => setTimeout(r, 5_000))]);
@@ -131,7 +154,10 @@ async function run(): Promise<void> {
   await startServices(server, {
     showMain: () => tell("window.show", { session: null }),
     showSession: (session) => tell("window.show", { session: session ?? null }),
-    onWork: (w) => link.notice("app:work", w),
+    onWork: (w) => {
+      working = w.running;
+      link.notice("app:work", w);
+    },
   });
   installCounting(updateFeedUrl(options.countFeed, process.platform, process.arch, options.version)?.count ?? null, options.electronData);
   reached("services");

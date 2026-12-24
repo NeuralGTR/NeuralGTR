@@ -1,0 +1,224 @@
+/**
+ * Adds what came over to the native app's data, while its host starts and nothing else has these files open. It is treated as a
+ * backup of unknown origin: checked, and never over what is there. Stopped halfway it is done again at the next start, which
+ * adds only what is still missing.
+ */
+
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+import type { Automation } from "@/lib/agent/automations";
+import type { CodeSession } from "@/lib/agent/protocol";
+import { ITEM_KINDS, type Item, type ItemKind } from "@/lib/handover/items";
+import { mergeHandover } from "@/lib/handover/merge";
+
+import { parseServer, type McpServer } from "../code/mcp.js";
+import { CODE_PROJECTS_FILE } from "../code/rules.js";
+
+import { AUTOMATIONS, SESSIONS, SESSION_ID, SNAPSHOT, SNAPSHOTS, turnedOff } from "./code-data.js";
+import type { Again, Kind, Missed } from "./format.js";
+import { dropStaged, staged, stagedBytes, stagedPath, type Staged } from "./staging.js";
+
+export const HANDED_OVER = "handed-over.json";
+export interface Result {
+  added: { kind: Kind; count: number }[];
+  /** Here before, or brought over earlier: left as they are. */
+  already: { kind: Kind; count: number }[];
+  missed: Missed[];
+  again: Again[];
+}
+export interface HandedOver {
+  /** What of Code was ever brought over, so what the user deleted here doesn't come back. The chats' file has its own list. */
+  ids: string[];
+  result: Result;
+  seen: boolean;
+}
+
+export function handedOver(data: string): HandedOver | null {
+  try {
+    return JSON.parse(readFileSync(path.join(data, HANDED_OVER), "utf8")) as HandedOver;
+  } catch {
+    return null;
+  }
+}
+
+function write(file: string, text: string): void {
+  writeFileSync(`${file}.handover`, text, { mode: 0o600, flush: true });
+  renameSync(`${file}.handover`, file);
+}
+export const keepHandedOver = (data: string, h: HandedOver): void => write(path.join(data, HANDED_OVER), JSON.stringify(h));
+
+type Fields = Record<string, unknown>;
+const isFields = (v: unknown): v is Fields => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** A file of ours as it is; null when there is none. One that can't be read stops the merge: it isn't ours to replace. */
+function own<T>(file: string, is: (v: unknown) => v is T): T | null {
+  if (!existsSync(file)) return null;
+  const v: unknown = JSON.parse(readFileSync(file, "utf8"));
+  if (!is(v)) throw new Error(`${path.basename(file)} isn't what it should be.`);
+  return v;
+}
+
+/** Adds what is staged, if anything is. Gives what it did. */
+export async function mergeStaged(data: string): Promise<Result | null> {
+  const all = staged(data);
+  if (!all) return null;
+  const ids = new Set(handedOver(data)?.ids);
+  const counts = { added: new Map<Kind, number>(), already: new Map<Kind, number>() };
+  const missed: Missed[] = all.missed.map(({ kind, name, why }) => ({ kind, name, why }));
+  const value = (file: string): unknown => {
+    try {
+      return JSON.parse(stagedBytes(data, file).toString("utf8")) as unknown;
+    } catch {
+      return undefined;
+    }
+  };
+  const run: Run = {
+    data,
+    all,
+    value,
+    known: (kind, id) => ids.has(`${kind}/${id}`),
+    count(kind, id, was, counted = true) {
+      ids.add(`${kind}/${id}`);
+      if (counted) counts[was].set(kind, (counts[was].get(kind) ?? 0) + 1);
+    },
+    leave: (kind, name) => missed.push({ kind, name: name.slice(0, 120), why: "unreadable" }),
+  };
+  addCode(run);
+  addServers(run);
+  const ofWindow = all.items.filter((i): i is typeof i & { kind: ItemKind } => (ITEM_KINDS as readonly string[]).includes(i.kind));
+  const list = (m: Map<Kind, number>) => [...m].map(([kind, count]) => ({ kind, count }));
+  const result: Result = { added: list(counts.added), already: list(counts.already), missed, again: all.again };
+  if (ofWindow.length) {
+    const file = path.join(data, "chats.db");
+    // Chats are the user's alone, whatever the folder allows.
+    closeSync(openSync(file, "a", 0o600));
+    // One at a time: a video is read only when its turn comes.
+    const items = function* (): Generator<Item> {
+      for (const i of ofWindow) yield { kind: i.kind, id: i.id, value: value(i.file) };
+    };
+    const done = await mergeHandover(file, items());
+    result.added.unshift(...done.added);
+    result.already.unshift(...done.already);
+    result.missed.push(...done.missed);
+  }
+  keepHandedOver(data, { ids: [...ids], result, seen: false });
+  dropStaged(data);
+  return result;
+}
+
+interface Run {
+  data: string;
+  all: Staged;
+  value(file: string): unknown;
+  known(kind: Kind, id: string): boolean;
+  /** `counted`: false for a part of something the user counts as one. */
+  count(kind: Kind, id: string, was: "added" | "already", counted?: boolean): void;
+  leave(kind: Kind, name: string): void;
+}
+
+/** Projects come last: a session without its project is only not shown. */
+function addCode(r: Run): void {
+  const { data } = r;
+  const code = r.all.items.filter((i) => i.kind === "code");
+  const inFolder = (start: string) => code.filter((i) => i.id.startsWith(start)).map((i) => ({ ...i, name: i.id.slice(start.length) }));
+
+  for (const s of inFolder("session/")) {
+    const v = r.value(s.file) as CodeSession | null;
+    if (!SESSION_ID.test(s.name) || !isFields(v) || v.id !== s.name || !Array.isArray(v.items) || typeof v.projectId !== "string") {
+      r.leave("code", typeof v?.title === "string" ? v.title : s.name);
+      continue;
+    }
+    const folder = path.join(data, SESSIONS);
+    const here = [".json", ".log"].some((end) => existsSync(path.join(folder, s.name + end)));
+    if (here || r.known("code", s.id)) {
+      r.count("code", s.id, "already");
+      continue;
+    }
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    write(path.join(folder, `${s.name}.json`), JSON.stringify({ ...v, claim: undefined, redo: undefined }));
+    r.count("code", s.id, "added");
+  }
+
+  // What a rewind goes back to: git folders of the app's own, each whole or not at all.
+  const snapshots = Map.groupBy(inFolder("snapshot/"), (i) => i.name.split("/")[0]);
+  const broken = new Set(r.all.missed.filter((s) => s.id.startsWith("snapshot/")).map((s) => s.id.split("/")[1]));
+  for (const [name, files] of snapshots) {
+    const made = path.join(data, SNAPSHOTS, name);
+    if (!SNAPSHOT.test(name) || broken.has(name)) {
+      if (!broken.has(name)) r.leave("code", name);
+      continue;
+    }
+    if (existsSync(made) || r.known("code", `snapshot/${name}`)) continue;
+    const half = `${made}.tmp`;
+    rmSync(half, { recursive: true, force: true });
+    for (const empty of ["objects", "refs"]) mkdirSync(path.join(half, empty), { recursive: true, mode: 0o700 });
+    let whole = true;
+    for (const f of files) {
+      const parts = f.name.split("/").slice(1);
+      // Names git gives its own files; a hook would be a program.
+      if (!parts.length || parts[0] === "hooks" || parts.some((p) => !/^[\w@{}+=%~-][\w.@{}+=%~-]*$/.test(p) || p.endsWith("."))) whole = false;
+      else {
+        const to = path.join(half, ...parts);
+        mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
+        copyFileSync(stagedPath(data, f.file), to);
+      }
+    }
+    if (whole) {
+      renameSync(half, made);
+      r.count("code", `snapshot/${name}`, "added", false);
+    } else {
+      rmSync(half, { recursive: true, force: true });
+      r.leave("code", name);
+    }
+  }
+
+  const list = (file: string, start: string, make: (v: Fields) => Fields | null) => {
+    const isList = (v: unknown): v is Fields[] => Array.isArray(v);
+    const at = path.join(data, file);
+    const mine = own(at, isList) ?? [];
+    const had = new Set(mine.map((x) => x.id));
+    const fresh: Fields[] = [];
+    for (const i of inFolder(start)) {
+      const v = r.value(i.file);
+      const made = isFields(v) && v.id === i.name ? make(v) : null;
+      if (!made) r.leave("code", isFields(v) && typeof v.name === "string" ? v.name : i.name);
+      else if (had.has(i.name) || r.known("code", i.id)) r.count("code", i.id, "already");
+      else {
+        fresh.push(made);
+        r.count("code", i.id, "added");
+      }
+    }
+    if (fresh.length) write(at, JSON.stringify([...mine, ...fresh]));
+  };
+  list(AUTOMATIONS, "automation/", (v) => (typeof v.name === "string" && isFields(v.ctx) && isFields(v.schedule) ? (turnedOff(v as unknown as Automation) as unknown as Fields) : null));
+  list(CODE_PROJECTS_FILE, "project/", (v) => (typeof v.name === "string" && typeof v.root === "string" && path.isAbsolute(v.root) ? v : null));
+}
+
+const MOST_SERVERS = 20;
+
+/** Remote servers only, by name, without headers: one that is a program is typed again (`again`), as it would run here. */
+function addServers(r: Run): void {
+  const items = r.all.items.filter((i) => i.kind === "servers");
+  if (!items.length) return;
+  const file = path.join(r.data, "mcp-servers.json");
+  const mine = own(file, (v): v is { mcpServers: Fields } => isFields(v) && isFields(v.mcpServers)) ?? { mcpServers: {} };
+  let changed = false;
+  for (const i of items) {
+    let server: McpServer | null;
+    try {
+      server = parseServer(i.id, r.value(i.file));
+    } catch {
+      server = null;
+    }
+    if (server?.type !== "http" || Object.keys(server.headers).length) r.leave("servers", i.id);
+    else if (Object.hasOwn(mine.mcpServers, i.id) || r.known("servers", i.id)) r.count("servers", i.id, "already");
+    else if (Object.keys(mine.mcpServers).length >= MOST_SERVERS) r.leave("servers", i.id);
+    else {
+      mine.mcpServers[i.id] = server;
+      changed = true;
+      r.count("servers", i.id, "added");
+    }
+  }
+  if (changed) write(file, `${JSON.stringify(mine, null, 2)}\n`);
+}

@@ -16,6 +16,7 @@ import { app, BrowserWindow, invoke } from "./electron.js";
 import { goesThere, inPlace, type openElsewhere } from "./elsewhere.js";
 import { openFrames } from "./frames.js";
 import { previewFile } from "./preview.js";
+import type { openHandover } from "./handover.js";
 import type { openPython } from "./python.js";
 import { rulesIn } from "./rules.js";
 import { openSessionFile, saveSession } from "./session-files.js";
@@ -37,7 +38,7 @@ export interface AppInfo {
   locale: string;
 }
 
-export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>, elsewhere?: ReturnType<typeof openElsewhere>) {
+export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>, elsewhere?: ReturnType<typeof openElsewhere>, handover?: ReturnType<typeof openHandover>) {
   const frames = openFrames({ call: inPlace, notice, file: () => path.join(app.getPath("userData"), "plugin-panels.json"), locale: () => info().locale });
   const own: Record<string, (a: Record<string, unknown>) => unknown> = {
     "app:info": info,
@@ -75,6 +76,8 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     ...python.calls,
     /** Another computer that Code works on. */
     ...elsewhere?.calls,
+    /** Bringing the Electron app's data over. */
+    ...handover?.calls,
     "code:plugin-remove": async (a) => {
       const r = (await invoke("code:plugin-remove", a)) as { removed?: boolean };
       if (r.removed) frames.forget(String(a.id));

@@ -17,7 +17,11 @@ import { fileURLToPath } from "node:url";
 
 import { BrowserWindow, Menu, Tray, app, dialog, nativeImage, nativeTheme, protocol, screen, session, shell } from "electron";
 
+import { signedInService } from "./account.js";
 import { appLocale, followLanguage } from "./app-locale.js";
+import { planConnection } from "./chatgpt-plan.js";
+import { deviceKeyNames } from "./code/agent-host.js";
+import { installHandover } from "./handover/install.js";
 import { translator } from "./i18n.js";
 import { offerMoveToApplications } from "./install-place.js";
 import { dockBadge, startLife, trayShows, transition, type Life, type LifeEvent } from "./lifecycle.js";
@@ -242,6 +246,15 @@ async function start(): Promise<void> {
     onWork: (w) => lifeEvent({ type: "work", ...w }),
   });
   installUpdates();
+  installHandover(async () => {
+    const typed = await deviceKeyNames();
+    return [
+      ...(signedInService() ? [{ what: "account" as const, name: "" }] : []),
+      ...(planConnection() ? [{ what: "plan" as const, name: "" }] : []),
+      ...typed.providers.map((name) => ({ what: "provider" as const, name })),
+      ...(typed.search ? [{ what: "search" as const, name: "" }] : []),
+    ];
+  });
   markReady();
   app.on("activate", () => appWins.restore());
 }

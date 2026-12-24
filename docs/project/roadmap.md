@@ -1180,7 +1180,9 @@ fix, until the last stage. In order:
   - [ ] The update key and a served feed, signed and notarized packages, the Linux repositories, Homebrew, winget and the stores
   - [x] Carrying an Electron install over: Code's projects, sessions, checkpoints and automations (2026-12-23;
         [desktop-core.md](../product/desktop-core.md#from-the-electron-app))
-  - [ ] Carrying an Electron install over: chats, settings, the account and sealed keys
+  - [ ] Carrying an Electron install over: chats, projects, memories, knowledge bases and settings. Built behind `NEURALGTR_HANDOVER=1`
+        ([desktop-core.md](../product/desktop-core.md#the-whole-handover)); to be tried in the packaged apps on each system, then turned on
+  - [ ] Keys typed in the Electron app: typed again, or moved between the two signed Mac apps (owner)
   - [x] Menus, tray, going on without the window, and coming to the front on a second start (2026-12-23;
         [desktop-core.md](../product/desktop-core.md#menus-and-the-tray))
 - [ ] **Parity:** every row of [the checklist](../product/desktop-parity.md) on macOS, Windows and Linux, then a beta next to the Electron app

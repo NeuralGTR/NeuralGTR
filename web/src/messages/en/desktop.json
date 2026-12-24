@@ -192,6 +192,12 @@
     "unusable": "The network settings couldn't be used: {error}",
     "fallback": "{message}\n\nNeuralGTR goes on with the system's network settings. Fix ~/.neuralgtr/network.json or the NEURALGTR_* variables and restart."
   },
+  "giveOver": {
+    "message": "Copy your data to the native NeuralGTR app?",
+    "detail": "These are copied: chats and their projects, attachments, canvases and made pictures, memories, knowledge bases, settings and shortcuts, and NeuralGTR Code's projects, sessions, checkpoints and automations (turned off).\n\nThese aren't: your account sign-in, keys, other sign-ins, approvals, and paired phones and browsers. You set them up again there.\n\nNothing here is changed or deleted. For the next 5 minutes the native app can come for the data; other programs of yours could too, as they can already read these files.",
+    "copy": "Copy",
+    "cancel": "Cancel"
+  },
   "dialogs": {
     "allow": "Allow",
     "dontAllow": "Don't allow",

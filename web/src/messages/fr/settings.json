@@ -962,5 +962,16 @@
     "clearHint": "Vous déconnecte de tous les sites ici et supprime les cookies, les données de sites, l’historique et ce que vous avez autorisé à l’agent et aux sites.",
     "clear": "Effacer les données…",
     "cleared": "Données effacées."
+  },
+  "handover": {
+    "group": "App native",
+    "title": "Copier vers l’app native",
+    "hint": "Copie vos discussions, projets, fichiers, souvenirs, bases de connaissances, réglages et sessions Code dans l’app native NeuralGTR. Rien ne change ici.",
+    "start": "Copier…",
+    "stop": "Arrêter",
+    "open": "Ouvrez maintenant l’app native et choisissez d’y apporter vos données. Elle a 5 minutes.",
+    "giving": "{items, plural, one {# élément envoyé} other {# éléments envoyés}}. Gardez les deux apps ouvertes.",
+    "done": "Tout a été envoyé. L’app native montre ce qu’elle a ajouté.",
+    "failed": "{why, select, expired {L’app native n’est pas venue chercher les données. Rien n’a été copié. Réessayez.} full {Le disque est plein. Rien n’a été copié.} version {Les versions des deux apps ne sont pas compatibles. Mettez-les à jour, puis réessayez.} other {La copie a été interrompue, donc rien n’a été copié. Réessayez.}}"
   }
 }

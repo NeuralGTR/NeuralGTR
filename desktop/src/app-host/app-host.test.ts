@@ -120,6 +120,12 @@ describe("calls", () => {
     // Windows and menus are the native app's own; the rest is listed in docs/product/desktop-core.md#what-it-doesnt-do-yet.
     expect([...CALLS].filter((c) => !answers(c)).sort()).toMatchInlineSnapshot(`
       [
+        "give:item",
+        "give:plan",
+        "give:read",
+        "give:start",
+        "give:state",
+        "give:stop",
         "shortcuts:set",
         "updates:check",
         "updates:restart",

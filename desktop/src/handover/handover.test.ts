@@ -1,0 +1,396 @@
+import { createHash } from "node:crypto";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { fileStore } from "@/lib/agent/node/file-store";
+import type { CodeSession } from "@/lib/agent/protocol";
+import { readHandover } from "@/lib/handover/read";
+import { openStorage } from "@/lib/workspace/page/storage";
+
+vi.mock("electron", () => import("../app-host/electron"));
+
+const { openDoor, enter } = await import("./door");
+const { feed } = await import("./feed");
+const { filesData } = await import("./files-data");
+const { HandoverError, linesFrom, jsonItem, PART_BYTES } = await import("./format");
+const { give } = await import("./give");
+const { handedOver, mergeStaged } = await import("./merge");
+const { stage, staged } = await import("./staging");
+const { take } = await import("./take");
+
+const KEY = "sk-made-up-and-never-to-be-seen";
+const GIT = `${"ab".repeat(12)}.git`;
+const never = new AbortController().signal;
+let base: string, from: string, to: string, folder: string;
+
+const chat = (id: string, more: object = {}) => ({ id, title: `Chat ${id}`, updatedAt: 5, messages: [{ id: `${id}-1`, role: "user", content: `Hello from ${id} 🙂` }], ...more });
+const session = (id: string, more: object = {}) => ({ id, projectId: "p1", title: id, items: [{ kind: "user", id: "u1", text: "hi" }], todos: [], createdAt: 1, updatedAt: 1, mode: "ask", model: "m", ...more }) as unknown as CodeSession;
+
+/** The Electron window's storage, made up, read by the web app's own reader. */
+async function window(local: Record<string, unknown>, stores: Record<string, Record<string, Record<string, unknown>>> = {}) {
+  const kept = openStorage(path.join(base, `window-${++windows}.db`));
+  for (const [k, v] of Object.entries(local)) kept.local.setItem(k, typeof v === "string" ? v : JSON.stringify(v));
+  for (const [db, all] of Object.entries(stores)) {
+    const opened = kept.indexedDB.open(db, 1);
+    opened.onupgradeneeded = () => Object.keys(all).forEach((s) => opened.result.createObjectStore(s));
+    await new Promise((r) => (opened.onsuccess = r));
+    for (const [s, values] of Object.entries(all))
+      for (const [k, v] of Object.entries(values)) await new Promise((r) => (opened.result.transaction(s, "readwrite").objectStore(s).put(v, k).onsuccess = r));
+  }
+  vi.stubGlobal("window", { localStorage: kept.local });
+  vi.stubGlobal("localStorage", kept.local);
+  vi.stubGlobal("document", { cookie: "" });
+  vi.stubGlobal("indexedDB", kept.indexedDB);
+  return kept;
+}
+let windows = 0;
+
+const electron = () => ({
+  "neuralgtr.conversations.v1": [chat("a", { projectId: "w1", canvas: { title: "Plan", content: "x" } }), chat("b")],
+  "neuralgtr.projects.v1": [{ id: "w1", name: "Work", instructions: "Be short", files: [], createdAt: 1 }],
+  "neuralgtr.memory.v1": [{ id: "m1", text: "Likes tea", createdAt: 1 }],
+  "neuralgtr.knowledge.v1": [{ id: "k1", name: "Papers", createdAt: 1, sources: [{ id: "s1", name: "One", kind: "file", chars: 4, addedAt: 1 }] }],
+  "neuralgtr.settings.v1": { temperature: 0.2, systemPrompt: "Be kind", tips: true, defaults: 2 },
+  "neuralgtr.shortcuts": { "new-chat": "mod+j", search: "mod+l" },
+  "neuralgtr.theme": "dark",
+  "neuralgtr.code.settings": { defaults: 2, maxSteps: 99, defaultMode: "full-auto", rules: ["allow run *"], instructions: "Use tabs" },
+  "neuralgtr.code.skills.off": ["deploy"],
+  // None of these may come.
+  "neuralgtr.providers.v1": [{ id: "x", key: KEY }],
+  "neuralgtr.search-backend.v1": { kind: "brave", key: KEY },
+  "neuralgtr.serve.token": KEY,
+  "neuralgtr.code.rules.p1": ["allow run rm"],
+  "neuralgtr.something-new": "unknown",
+});
+const big = `${"long 🙂 text ".repeat(400_000)}end`;
+const stores = () => ({
+  "neuralgtr-files": { texts: { f1: big } },
+  "neuralgtr-knowledge": { texts: { s1: { value: "text", at: 1 } }, vectors: { s1: { value: Float32Array.from([0.1, -2, 3e-9]), at: 1 } } },
+  "neuralgtr-outputs": { outputs: { o1: { text: "whole output", at: 7 } } },
+  "neuralgtr-phone": { keys: { me: KEY } },
+});
+
+const all = (dir: string): string[] =>
+  readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .sort()
+    .map((f) => {
+      const s = statSync(path.join(dir, f));
+      return `${f} ${s.mtimeMs} ${s.isFile() ? createHash("sha256").update(readFileSync(path.join(dir, f))).digest("hex") : ""}`;
+    });
+const put = (name: string, v: unknown, root = from) => {
+  mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+  writeFileSync(path.join(root, name), typeof v === "string" ? v : JSON.stringify(v));
+};
+const read = (name: string) => JSON.parse(readFileSync(path.join(to, name), "utf8")) as never;
+function local(key: string): never {
+  const s = openStorage(path.join(to, "chats.db"));
+  const text = s.local.getItem(key);
+  s.close();
+  return JSON.parse(text ?? "null") as never;
+}
+async function kept(db: string, store: string, key: string): Promise<unknown> {
+  const s = openStorage(path.join(to, "chats.db"));
+  const opened = s.indexedDB.open(db, 1);
+  opened.onupgradeneeded = () => void opened.result.createObjectStore(store);
+  await new Promise((r) => (opened.onsuccess = r));
+  const got = opened.result.transaction(store).objectStore(store).get(key);
+  await new Promise((r) => (got.onsuccess = r));
+  s.close();
+  return got.result;
+}
+
+/** What install.ts puts together: the window's items one by one, then the files. */
+async function source() {
+  const files = await filesData(from);
+  const f = feed();
+  void (async () => {
+    for await (const i of readHandover((m) => files.missed.push(m))) if (!(await f.push({ kind: i.kind, id: i.id, bytes: () => [Buffer.from(JSON.stringify(i.value))] }))) return;
+    f.end();
+  })().catch((e: Error) => f.end(e));
+  return { ...files, items: (async function* () { yield* f.items; yield* files.items; })() };
+}
+/** The whole way, through the real door. */
+async function handOver(made = window(electron(), stores())) {
+  const w = await made;
+  const door = await openDoor(folder);
+  const taking = take(folder, to, never, () => undefined);
+  const { socket, lines } = await door.opened;
+  await give(socket, lines, await source(), never);
+  w.close();
+  await taking;
+  return mergeStaged(to);
+}
+afterEach(() => vi.unstubAllGlobals());
+const why = (p: Promise<unknown>) => p.then(() => "nothing went wrong", (e: unknown) => (e instanceof HandoverError ? e.why : e));
+
+beforeEach(async () => {
+  base = mkdtempSync(path.join(os.tmpdir(), "ngtr-ho-"));
+  [from, to, folder] = [path.join(base, "electron"), path.join(base, "native"), path.join(base, "home", ".neuralgtr", "handover")];
+  mkdirSync(to);
+  put("code-projects.json", [{ id: "p1", name: "One", root: path.join(base, "one"), sandbox: true, addedAt: 1 }]);
+  await fileStore(path.join(from, "code-sessions")).put(session("whole"));
+  await fileStore(path.join(from, "code-sessions"), { log: true }).put(session("logged", { claim: { attempts: 0 }, redo: 2 }));
+  put("code-automations.json", [{ id: "a1", name: "Nightly", prompt: "Test", ctx: { project: { id: "p1" }, model: "m" }, mode: "ask", schedule: { type: "daily", time: "03:00" }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } }]);
+  put(`snapshots/${GIT}/HEAD`, "ref: refs/heads/main");
+  put(`snapshots/${GIT}/objects/ab/cdef`, "an object");
+  put(`snapshots/${GIT}/index.lock`, "");
+  put(`snapshots/${GIT}/hooks/post-checkout`, "a program");
+  put("mcp-servers.json", { mcpServers: { docs: { type: "http", url: "https://docs.example/mcp" }, keyed: { type: "http", url: `https://a.example/mcp?key=${KEY}` }, headed: { type: "http", url: "https://b.example/mcp", headers: { Authorization: `enc:${KEY}` } }, local: { command: "npx", args: ["--key", KEY], env: { TOKEN: KEY } } } });
+  for (const f of ["account.bin", "code-providers.bin", "phone-pairings.bin", "remembered-approvals.json", "code-hooks-trust.json", "screen-control.json", "local-api.json", "mcp-auth.json"]) put(f, KEY);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  rmSync(base, { recursive: true, force: true });
+});
+
+describe("the whole way", () => {
+  it("brings chats, settings and Code's data, and names what is left for the user", async () => {
+    const before = all(from);
+    const done = (await handOver())!;
+    expect(done.added).toEqual(expect.arrayContaining([{ kind: "chats", count: 2 }, { kind: "projects", count: 1 }, { kind: "memories", count: 1 }, { kind: "knowledge", count: 1 }, { kind: "files", count: 4 }, { kind: "settings", count: 1 }, { kind: "servers", count: 1 }, { kind: "code", count: 4 }]));
+    expect(done.already).toEqual([]);
+    expect(done.missed).toEqual([]);
+    expect(done.again.map((a) => a.name).sort()).toEqual(["headed", "keyed", "local"]);
+    expect((local("neuralgtr.conversations.v1") as { id: string }[]).map((c) => c.id)).toEqual(["a", "b"]);
+    expect(local("neuralgtr.conversations.v1")[0]).toEqual(electron()["neuralgtr.conversations.v1"][0]);
+    expect(await kept("neuralgtr-files", "texts", "f1")).toBe(big);
+    expect(await kept("neuralgtr-knowledge", "vectors", "s1")).toMatchObject({ value: Float32Array.from([0.1, -2, 3e-9]) });
+    expect(await kept("neuralgtr-outputs", "outputs", "o1")).toEqual({ text: "whole output", at: 7 });
+    expect(local("neuralgtr.settings.v1")).toMatchObject({ temperature: 0.2, systemPrompt: "Be kind" });
+    expect(read("code-sessions/logged.json")).toEqual({ ...session("logged") });
+    expect(read("code-automations.json")).toMatchObject([{ id: "a1", enabled: false, nextAt: null }]);
+    expect(readdirSync(path.join(to, "snapshots", GIT)).sort()).toEqual(["HEAD", "objects", "refs"]);
+    // The Electron app's own files are as they were.
+    expect(all(from)).toEqual(before);
+  });
+
+  it("never takes what the user allowed over: the mode, rules and approvals are chosen anew", async () => {
+    await handOver();
+    // For the page to take when it runs next.
+    const { code, skillsOff } = local("neuralgtr.handover.v1") as { code: Record<string, unknown>; skillsOff: string[] };
+    expect(code).toMatchObject({ maxSteps: 99, instructions: "Use tabs" });
+    for (const f of ["defaultMode", "rules", "computer"]) expect(code).not.toHaveProperty(f);
+    expect(skillsOff).toEqual(["deploy"]);
+    for (const f of ["remembered-approvals.json", "code-hooks-trust.json", "screen-control.json", "phone-pairings.bin"]) expect(existsSync(path.join(to, f))).toBe(false);
+  });
+
+  it("has no key in it anywhere", async () => {
+    let said = "";
+    const w = await window(electron(), stores());
+    for await (const line of linesFrom(await source())) {
+      const l = JSON.parse(line) as { t: string; data?: string };
+      said += l.t === "part" ? Buffer.from(l.data!, "base64").toString("latin1") : line;
+    }
+    expect(said).toContain("Hello from a");
+    expect(said).not.toContain(KEY);
+    w.close();
+    await handOver();
+    for (const f of readdirSync(to, { recursive: true, encoding: "utf8" })) if (statSync(path.join(to, f)).isFile()) expect(readFileSync(path.join(to, f)).includes(KEY), f).toBe(false);
+  });
+
+  it("doubles nothing the second time, and what was deleted here stays deleted", async () => {
+    await handOver();
+    const s = openStorage(path.join(to, "chats.db"));
+    s.local.setItem("neuralgtr.conversations.v1", JSON.stringify([chat("b", { title: "Mine now" })]));
+    s.close();
+    rmSync(path.join(to, "code-sessions", "whole.json"));
+    const again = (await handOver())!;
+    expect(again.added).toEqual([{ kind: "settings", count: 1 }]);
+    expect(local("neuralgtr.conversations.v1")).toEqual([chat("b", { title: "Mine now" })]);
+    expect(existsSync(path.join(to, "code-sessions", "whole.json"))).toBe(false);
+    expect((read("code-projects.json") as unknown[]).length).toBe(1);
+  });
+
+  it("changes nothing that is already in the native app", async () => {
+    const s = openStorage(path.join(to, "chats.db"));
+    s.local.setItem("neuralgtr.conversations.v1", JSON.stringify([chat("a", { title: "Edited here" }), chat("own")]));
+    s.local.setItem("neuralgtr.shortcuts", JSON.stringify({ search: "mod+f" }));
+    s.local.setItem("neuralgtr.settings.v1", JSON.stringify({ temperature: 0.9, defaults: 2 }));
+    s.close();
+    put("code-projects.json", [{ id: "p1", name: "Renamed here", root: path.join(base, "x"), addedAt: 1 }], to);
+    put("mcp-servers.json", { mcpServers: { docs: { type: "http", url: "https://mine.example/mcp" } } }, to);
+    await handOver();
+    expect((local("neuralgtr.conversations.v1") as { title: string }[]).map((c) => c.title)).toEqual(["Edited here", "Chat own", "Chat b"]);
+    expect(local("neuralgtr.shortcuts")).toEqual({ search: "mod+f", "new-chat": "mod+j" });
+    expect(local("neuralgtr.settings.v1")).toMatchObject({ temperature: 0.9, systemPrompt: "Be kind" });
+    expect(read("code-projects.json")).toMatchObject([{ name: "Renamed here" }]);
+    expect(read("mcp-servers.json")).toEqual({ mcpServers: { docs: { type: "http", url: "https://mine.example/mcp" } } });
+  });
+
+  it("names what can't be read, and brings the rest", async () => {
+    put("code-sessions/broken.json", "{");
+    const local = { ...electron(), "neuralgtr.memory.v1": "not a list" };
+    const done = (await handOver(window(local, stores())))!;
+    expect(done.missed).toEqual(expect.arrayContaining([{ kind: "code", name: "broken.json", why: "unreadable" }, { kind: "memories", why: "unreadable" }]));
+    expect(done.added).toContainEqual({ kind: "chats", count: 2 });
+  });
+
+  it("is finished at the next start when the merge was interrupted", async () => {
+    const w = await window(electron(), stores());
+    await stage(to, linesFrom(await source()), () => undefined);
+    w.close();
+    // Its place is taken: this merge fails halfway, after Code's files.
+    mkdirSync(path.join(to, "chats.db"));
+    await expect(mergeStaged(to)).rejects.toThrow();
+    expect(handedOver(to)).toBeNull();
+    rmSync(path.join(to, "chats.db"), { recursive: true });
+    await mergeStaged(to);
+    expect((local("neuralgtr.conversations.v1") as unknown[]).length).toBe(2);
+    expect(staged(to)).toBeNull();
+  });
+});
+
+describe("the door", () => {
+  const closed = () => expect(readdirSync(folder)).toEqual([]);
+
+  it("gives nothing to who hasn't the word, and closes after one try", async () => {
+    const door = await openDoor(folder);
+    const { address } = JSON.parse(readFileSync(path.join(folder, "door.json"), "utf8")) as { address: string };
+    const heard: Buffer[] = [];
+    const thief = net.connect(address, () => thief.write(`${"0".repeat(64)}\n`));
+    thief.on("data", (d) => heard.push(d));
+    const gone = new Promise((r) => thief.on("close", r));
+    expect(await why(door.opened)).toBe("refused");
+    await gone;
+    expect(heard).toEqual([]);
+    closed();
+  });
+
+  it("doesn't wait for one that says nothing, or never ends its word", async () => {
+    const door = await openDoor(folder);
+    const { address } = JSON.parse(readFileSync(path.join(folder, "door.json"), "utf8")) as { address: string };
+    const loud = net.connect(address, () => loud.write("x".repeat(5000)));
+    loud.on("error", () => undefined);
+    expect(await why(door.opened)).toBe("refused");
+    closed();
+  });
+
+  it("closes by itself, and when the user stops it", async () => {
+    expect(await why((await openDoor(folder, 20)).opened)).toBe("expired");
+    closed();
+    const door = await openDoor(folder);
+    door.close();
+    expect(await why(door.opened)).toBe("cut");
+    closed();
+  });
+
+  it("lets one in, and nobody after it", async () => {
+    const door = await openDoor(folder);
+    const note = JSON.parse(readFileSync(path.join(folder, "door.json"), "utf8")) as { address: string };
+    const first = await enter(folder, never);
+    const { socket } = await door.opened;
+    closed();
+    expect(await new Promise((r) => net.connect(note.address).once("error", (e: NodeJS.ErrnoException) => r(e.code)).once("connect", () => r("in")))).not.toBe("in");
+    first.destroy();
+    socket.destroy();
+  });
+
+  it("is waited for, and the wait can end", async () => {
+    expect(await why(enter(folder, never, 30, 5))).toBe("expired");
+    const stop = new AbortController();
+    const waiting = why(enter(folder, stop.signal));
+    stop.abort();
+    expect(await waiting).toBe("cut");
+  });
+
+  it.skipIf(process.platform === "win32")("isn't opened, or gone through, in a folder others can read or that is a link", async () => {
+    mkdirSync(folder, { recursive: true, mode: 0o755 });
+    chmodSync(folder, 0o755);
+    await expect(openDoor(folder)).rejects.toThrow("only yours");
+    writeFileSync(path.join(folder, "door.json"), JSON.stringify({ v: 1, address: path.join(folder, "door"), word: "x" }));
+    expect(await why(enter(folder, never, 20, 5))).toBe("expired");
+    rmSync(folder, { recursive: true });
+    const elsewhere = path.join(base, "elsewhere");
+    mkdirSync(elsewhere, { mode: 0o700 });
+    symlinkSync(elsewhere, folder);
+    await expect(openDoor(folder)).rejects.toThrow("only yours");
+  });
+
+  it("leads nowhere but to its own folder's door", async () => {
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    writeFileSync(path.join(folder, "door.json"), JSON.stringify({ v: 1, address: path.join(base, "other"), word: "x" }));
+    expect(await why(enter(folder, never, 20, 5))).toBe("expired");
+  });
+});
+
+describe("what comes in", () => {
+  const good = async () => {
+    const out: string[] = [];
+    for await (const l of linesFrom({ count: 1, missed: [], again: [], items: (async function* () { yield jsonItem("chats", "a", chat("a")); yield { kind: "files" as const, id: "files/f", bytes: () => [Buffer.alloc(PART_BYTES * 2 + 5, 65)] }; })() })) out.push(l);
+    return out;
+  };
+  const staging = (lines: string[]) => why(stage(to, (async function* () { yield* lines; })(), () => undefined));
+  const nothing = () => expect(readdirSync(to)).toEqual([]);
+
+  it("is kept only when it is whole", async () => {
+    const lines = await good();
+    expect(await staging(lines)).toBe("nothing went wrong");
+    expect(staged(to)?.items).toHaveLength(2);
+    rmSync(path.join(to, "handover"), { recursive: true });
+    for (let n = 0; n < lines.length; n++) {
+      expect(await staging(lines.slice(0, n)), `cut after ${n}`).toBe("cut");
+      nothing();
+    }
+  });
+
+  it("is refused when anything was changed, left out, said twice or is no line of ours", async () => {
+    const lines = await good();
+    const part = lines.findIndex((l) => l.includes('"files"'));
+    const cases: Record<string, string[]> = {
+      changed: lines.map((l, i) => (i === part ? l.replace("QUFB", "QkJC") : l)),
+      "left out": lines.filter((_, i) => i !== part),
+      twice: [...lines.slice(0, 3), lines[2], ...lines.slice(3)],
+      "no hello": lines.slice(1),
+      "two hellos": [lines[0], ...lines],
+      "not JSON": [lines[0], "{", ...lines.slice(1)],
+      "another kind": [lines[0], JSON.stringify({ t: "part", kind: "keys", id: "x", last: true, data: "" }), ...lines.slice(1)],
+    };
+    for (const [name, c] of Object.entries(cases)) {
+      expect(await staging(c), name).toBe("changed");
+      nothing();
+    }
+    expect(await staging([JSON.stringify({ t: "hello", v: 2 })])).toBe("version");
+    nothing();
+  });
+
+  it("stops when the user stops it, on either side", async () => {
+    for (const side of ["giver", "taker"] as const) {
+      const [stopGive, stopTake] = [new AbortController(), new AbortController()];
+      const door = await openDoor(folder);
+      const taking = why(take(folder, to, stopTake.signal, () => undefined));
+      const { socket, lines } = await door.opened;
+      const endless = { count: 9, missed: [], again: [], items: (async function* () { for (let n = 0; ; n++) { if (n === 20) (side === "giver" ? stopGive : stopTake).abort(); yield jsonItem("chats", String(n), chat(String(n))); await new Promise((r) => setImmediate(r)); } })() };
+      expect(await why(give(socket, lines, endless, stopGive.signal)), side).toBe("cut");
+      expect(await taking, side).toBe("cut");
+      nothing();
+    }
+  });
+
+  it("can't write outside its places, bring a program, or pass for something else", async () => {
+    const items = [
+      jsonItem("code", `snapshot/${GIT}/../../../evil`, 1),
+      jsonItem("code", `snapshot/${"cd".repeat(12)}.git/hooks/post-checkout`, 1),
+      jsonItem("code", "session/../evil", session("../evil")),
+      jsonItem("code", "project/p9", { id: "p9", name: "x", root: "relative" }),
+      jsonItem("servers", "prog", { command: "sh", args: [] }),
+      jsonItem("servers", "headed", { url: "https://x.example", headers: { A: "b" } }),
+      jsonItem("chats", "z", { ...chat("z"), messages: "none" }),
+      jsonItem("chats", "y", chat("other")),
+      jsonItem("settings", "neuralgtr.providers.v1", { text: "planted" }),
+      jsonItem("settings", "neuralgtr.sync.v1", { text: "planted" }),
+    ];
+    const lines: string[] = [];
+    for await (const l of linesFrom({ count: 1, missed: [], again: [], items: (async function* () { yield* items; })() })) lines.push(l);
+    expect(await staging(lines)).toBe("nothing went wrong");
+    const done = (await mergeStaged(to))!;
+    expect(done.added).toEqual([]);
+    expect(done.missed).toHaveLength(10);
+    expect(readdirSync(base).sort()).toEqual(["electron", "native"]);
+    expect(readdirSync(to, { recursive: true, encoding: "utf8" }).filter((f) => /evil|hooks|mcp-servers|code-projects|\.tmp/.test(f))).toEqual([]);
+    expect(local("neuralgtr.providers.v1")).toBeNull();
+  });
+});

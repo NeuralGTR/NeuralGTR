@@ -309,6 +309,13 @@ hash or the commit is checked in memory, and a native question shows what it add
 ([code.md](../product/code.md#installing-plugins)). What an MCP server sends with an event never reaches a command,
 and a skill it offers makes every later command in that session ask ([code.md](../product/code.md#skills-from-mcp-servers)).
 
+### Handing data to the native app
+
+The Electron app can give its data to the native app on the same computer, after a yes in the main process's dialog, and only when it was
+started with `NEURALGTR_HANDOVER=1`. Another program of the same user can't be kept out of that channel, so nothing secret goes through it, and
+what arrives is treated as untrusted. The threat model is in [desktop-core.md](../product/desktop-core.md#who-can-take-part); the refusals are tested in
+`desktop/src/handover/` and `desktop/src/app-host/handover.test.ts`.
+
 ## The built-in browser
 
 The desktop app's browser ([code.md](../product/code.md#the-agent-browser)) opens websites the user is signed in to, and an agent

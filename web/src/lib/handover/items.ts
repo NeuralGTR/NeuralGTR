@@ -18,11 +18,13 @@ export interface Item {
   value: unknown;
 }
 
+export const WHYS = ["unreadable", "tooLarge", "full", "shared"] as const;
+export type Why = (typeof WHYS)[number];
 /** Something that couldn't be read or added. `name` is the user's own name for it, when it has one. */
 export interface Missed {
   kind: ItemKind;
   name?: string;
-  why: "unreadable" | "tooLarge" | "full" | "shared";
+  why: Why;
 }
 
 /** The stores of large values: their database, store, and the most characters one may have. */

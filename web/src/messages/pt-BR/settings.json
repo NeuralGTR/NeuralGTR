@@ -962,5 +962,16 @@
     "clearHint": "Desconecta você de todos os sites aqui e apaga cookies, dados de sites, histórico e o que você permitiu ao agente e aos sites.",
     "clear": "Limpar dados…",
     "cleared": "Dados limpos."
+  },
+  "handover": {
+    "group": "App nativo",
+    "title": "Copiar para o app nativo",
+    "hint": "Copia suas conversas, projetos, arquivos, memórias, bases de conhecimento, configurações e sessões do Code para o app nativo do NeuralGTR. Nada muda aqui.",
+    "start": "Copiar…",
+    "stop": "Parar",
+    "open": "Agora abra o app nativo e escolha trazer seus dados. Ele tem 5 minutos.",
+    "giving": "{items, plural, one {# item enviado} other {# itens enviados}}. Mantenha os dois apps abertos.",
+    "done": "Tudo foi enviado. O app nativo mostra o que adicionou.",
+    "failed": "{why, select, expired {O app nativo não veio buscar os dados. Nada foi copiado. Tente de novo.} full {O disco está cheio. Nada foi copiado.} version {As versões dos dois apps não são compatíveis. Atualize os dois e tente de novo.} other {Houve uma interrupção, então nada foi copiado. Tente de novo.}}"
   }
 }

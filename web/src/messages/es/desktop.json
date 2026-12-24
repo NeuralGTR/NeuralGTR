@@ -192,6 +192,12 @@
     "unusable": "No se pudieron usar los ajustes de red: {error}",
     "fallback": "{message}\n\nNeuralGTR continúa con los ajustes de red del sistema. Corrige ~/.neuralgtr/network.json o las variables NEURALGTR_* y reinicia."
   },
+  "giveOver": {
+    "message": "¿Copiar tus datos a la app nativa de NeuralGTR?",
+    "detail": "Se copian: los chats y sus proyectos, archivos adjuntos, lienzos e imágenes creadas, recuerdos, bases de conocimiento, ajustes y atajos, y los proyectos, sesiones, puntos de control y automatizaciones (desactivadas) de NeuralGTR Code.\n\nNo se copian: el inicio de sesión de tu cuenta, las claves, otros inicios de sesión, las aprobaciones ni los teléfonos y navegadores vinculados. Allí los configuras de nuevo.\n\nAquí no se cambia ni se borra nada. Durante los próximos 5 minutos la app nativa puede recoger los datos; otros programas tuyos también podrían, ya que ahora mismo pueden leer estos archivos.",
+    "copy": "Copiar",
+    "cancel": "Cancelar"
+  },
   "dialogs": {
     "allow": "Permitir",
     "dontAllow": "No permitir",

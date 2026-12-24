@@ -192,6 +192,12 @@
     "unusable": "Não foi possível usar as configurações de rede: {error}",
     "fallback": "{message}\n\nO NeuralGTR continua com as configurações de rede do sistema. Corrija ~/.neuralgtr/network.json ou as variáveis NEURALGTR_* e reinicie."
   },
+  "giveOver": {
+    "message": "Copiar seus dados para o app nativo do NeuralGTR?",
+    "detail": "São copiados: as conversas e seus projetos, anexos, telas e imagens criadas, memórias, bases de conhecimento, configurações e atalhos, e os projetos, sessões, pontos de verificação e automações (desativadas) do NeuralGTR Code.\n\nNão são copiados: o login da sua conta, chaves, outros logins, aprovações e celulares e navegadores pareados. Você configura tudo isso de novo lá.\n\nNada aqui é alterado nem apagado. Nos próximos 5 minutos, o app nativo pode vir buscar os dados; outros programas seus também poderiam, já que hoje eles conseguem ler esses arquivos.",
+    "copy": "Copiar",
+    "cancel": "Cancelar"
+  },
   "dialogs": {
     "allow": "Permitir",
     "dontAllow": "Não permitir",
