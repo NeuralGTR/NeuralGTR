@@ -5,6 +5,8 @@ import { cpSync, existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { withoutSite } from "./without-site.mjs";
+
 const here = path.dirname(fileURLToPath(import.meta.url));
 const web = path.resolve(here, "..", "..", "web");
 const out = path.resolve(here, "..", "build", "web");
@@ -24,6 +26,7 @@ cpSync(standalone, out, { recursive: true, dereference: true });
 // The standalone output leaves out static assets and public/; the server expects them next to it.
 cpSync(path.join(web, ".next", "static"), path.join(out, ".next", "static"), { recursive: true });
 cpSync(path.join(web, "public"), path.join(out, "public"), { recursive: true });
+withoutSite(out);
 // sharp is native code for this machine's processor only, and unused with images unoptimized: without it the same
 // files serve the x64 and arm64 apps.
 rmSync(path.join(out, "node_modules", "@img"), { recursive: true, force: true });

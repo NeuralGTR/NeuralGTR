@@ -1182,7 +1182,7 @@ fix, until the last stage. In order:
 - [ ] **Before the native app's first public build** (owner only): make its update key, choose the feed's address, connect the
       release workflow's signing secrets to its builds ([desktop-core.md](../product/desktop-core.md#updates))
 - [ ] **Electron removed** once parity holds on all three
-- [ ] Sooner, in the Electron app: leave the prerendered website and docs pages (about 290 MB) out of the desktop build
+- [x] Sooner, in the Electron app: leave the prerendered website and docs pages (about 290 MB) out of the desktop build
 
 ### Every screen outside Code
 What the current desktop app has, and where the native one is (2026-12-22). **Behind**: the app's host answers it and a typed

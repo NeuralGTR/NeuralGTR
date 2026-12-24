@@ -85,7 +85,7 @@ Discord, Notion, Figma) ship Electron and add native code where it pays. Record 
 ```
 desktop/src/          main process: main.ts, web-server.ts, services.ts, bridge-calls.ts, app-host/, menu.ts, policy.ts, preload.cts, updates.ts,
                       local-models.ts + local-rules.ts, code/ (the agent's tools, sandbox, checkpoints)
-desktop/scripts/      build-main.mjs (the main process bundle), build-web.mjs, build-info.mjs (update feed fixed at build time), release-assets.mjs (a release's files, [Publishing a release](#publishing-a-release))
+desktop/scripts/      build-main.mjs (the main process bundle), build-web.mjs, without-site.mjs (leaves the website's pages out of it), build-info.mjs (update feed fixed at build time), release-assets.mjs (a release's files, [Publishing a release](#publishing-a-release))
 web/src/lib/agent/    agent loop, tools' schemas and permissions, system prompt, sessions, diffs (tested)
 web/src/components/code/   the Code workspace: sessions, tool cards, diffs, Inspector (overview, files, changes)
 desktop/native/       Rust helpers: the terminal service, screen control's input, the Windows sandbox
@@ -353,6 +353,9 @@ new versions.
 - **One web build for every processor:** the bundled web app is built with images unoptimized
   (`NEXT_IMAGES_UNOPTIMIZED=1` in `desktop/scripts/build-web.mjs`) and without `sharp`, the only native module it
   had, so the same files serve the x64 and arm64 apps.
+- **No website in it:** the bundled server answers the website's and the docs site's addresses with the chat, so the pages Next
+  prerendered for them in every language are left out (`desktop/scripts/without-site.mjs`): 114 MB instead of 418 on 2026-12-24. The
+  native app's packages take the same files.
 
 #### Nothing is written into the app
 

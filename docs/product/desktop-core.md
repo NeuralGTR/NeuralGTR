@@ -935,5 +935,5 @@ hangs or speaks another version.
 - **What belongs to the app's own window and package:** the anonymous install
   count. The calls for these (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host: the app has its own windows, asks `ngtr-native` for updates, and its menus take the
   user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
-- **Around the package:** a served update feed, package repositories, Homebrew and winget. The packages still carry the website's prerendered pages (about 290 MB), as the Electron app's do.
+- **Around the package:** a served update feed, package repositories, Homebrew and winget.
 - **The rest of the Electron app's data:** chats, settings, the account and keys ([why](#from-the-electron-app)).

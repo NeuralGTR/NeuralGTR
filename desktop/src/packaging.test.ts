@@ -1,7 +1,7 @@
 // The Linux packages made outside Forge (packaging/: Flatpak, Snap, AUR; docs/product/desktop.md#builds) describe the
 // same app: one version, one app id, and every file they install is in the repository.
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -102,5 +102,28 @@ describe("the Homebrew tap", () => {
     expect(cask).not.toContain("universal");
     expect(readFileSync(path.join(dir, "tap", "Formula", "ngtr.rb"), "utf8")).toContain(`sha256 "${c}"`);
     rmSync(dir, { recursive: true, force: true });
+  });
+});
+
+describe("the bundled web server", () => {
+  it("goes without the website's prerendered pages, and keeps the app's", async () => {
+    const { withoutSite } = (await import("../scripts/without-site.mjs")) as { withoutSite: (out: string) => number };
+    const out = mkdtempSync(path.join(os.tmpdir(), "ngtr-web-"));
+    const app = path.join(out, ".next/server/app");
+    const write = (f: string) => {
+      mkdirSync(path.dirname(path.join(app, f)), { recursive: true });
+      writeFileSync(path.join(app, f), "");
+    };
+    try {
+      expect(() => withoutSite(out)).toThrow();
+      const kept = ["[locale]/docs/page.js", "de/app.html", "de/login.rsc", "de/pair/models.html", "en/app.segments/_tree.segment.rsc", "sitemap.xml.body"];
+      const site = ["de.html", "pt-BR.segments/_tree.segment.rsc", "de/docs.html", "de/docs/install.html", "en/changelog/v0.1.0.rsc", "en/privacy-policy.meta"];
+      [...kept, ...site].forEach(write);
+      withoutSite(out);
+      expect(kept.filter((f) => !existsSync(path.join(app, f)))).toEqual([]);
+      expect(site.filter((f) => existsSync(path.join(app, f)))).toEqual([]);
+    } finally {
+      rmSync(out, { recursive: true, force: true });
+    }
   });
 });
