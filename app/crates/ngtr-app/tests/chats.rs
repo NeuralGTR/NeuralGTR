@@ -155,6 +155,22 @@ fn an_event_nobody_can_read_asks_for_the_whole_again() {
     );
 }
 
+/// The window reads the system's setting for less motion into `Env::reduced_motion`; the app adds nothing of its own to it.
+#[test]
+fn things_stand_in_their_place_at_once_for_who_asked_for_less_motion() {
+    for (asked, moves) in [("no still", true), ("still", false)] {
+        let (mut s, stage) = open(chats_sample::start());
+        s.set("size 375x812").unwrap();
+        s.set(asked).unwrap();
+        stage.say(Msg::Sidebar(true));
+        s.wait(0.05);
+        let first = s.png();
+        s.wait(2.0);
+        s.find("list-item \"Trip to Lisbon\"").expect("the drawer is open");
+        assert_eq!(first != s.png(), moves, "{asked}");
+    }
+}
+
 #[test]
 fn chats_are_found_by_what_was_said() {
     let (mut s, stage) = open(chats_sample::start());

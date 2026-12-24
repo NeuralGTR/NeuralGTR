@@ -337,7 +337,7 @@ dependencies = [
  "percent-encoding",
  "windows-sys 0.61.2",
  "wl-clipboard-rs",
- "x11rb",
+ "x11rb 0.13.2",
 ]
 
 [[package]]
@@ -1304,7 +1304,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d045de693cb712d0b22c6a64be5b953f67b3ce00ab5ad3dd5d8b441886ab8e1a"
 dependencies = [
  "quote",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -1481,7 +1481,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.59.0",
+ "windows-sys 0.101.0",
 ]
 
 [[package]]
@@ -1696,7 +1696,7 @@ dependencies = [
 [[package]]
 name = "everglass"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=2708404a2f167a578be3909d4e8d38f6bb57eda9#2708404a2f167a578be3909d4e8d38f6bb57eda9"
+source = "git+https://github.com/NeuralGTR/everglass?rev=7613427d037aa0f285bfc873a7aaf39bbb5c61f9#7613427d037aa0f285bfc873a7aaf39bbb5c61f9"
 dependencies = [
  "everglass-agent",
  "everglass-core",
@@ -1706,7 +1706,7 @@ dependencies = [
 [[package]]
 name = "everglass-agent"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=2708404a2f167a578be3909d4e8d38f6bb57eda9#2708404a2f167a578be3909d4e8d38f6bb57eda9"
+source = "git+https://github.com/NeuralGTR/everglass?rev=7613427d037aa0f285bfc873a7aaf39bbb5c61f9#7613427d037aa0f285bfc873a7aaf39bbb5c61f9"
 dependencies = [
  "base64",
  "everglass-core",
@@ -1718,7 +1718,7 @@ dependencies = [
 [[package]]
 name = "everglass-core"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=2708404a2f167a578be3909d4e8d38f6bb57eda9#2708404a2f167a578be3909d4e8d38f6bb57eda9"
+source = "git+https://github.com/NeuralGTR/everglass?rev=7613427d037aa0f285bfc873a7aaf39bbb5c61f9#7613427d037aa0f285bfc873a7aaf39bbb5c61f9"
 dependencies = [
  "accesskit",
  "epaint_default_fonts",
@@ -1736,7 +1736,7 @@ dependencies = [
 [[package]]
 name = "everglass-macos"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=2708404a2f167a578be3909d4e8d38f6bb57eda9#2708404a2f167a578be3909d4e8d38f6bb57eda9"
+source = "git+https://github.com/NeuralGTR/everglass?rev=7613427d037aa0f285bfc873a7aaf39bbb5c61f9#7613427d037aa0f285bfc873a7aaf39bbb5c61f9"
 dependencies = [
  "block2 0.6.2",
  "objc2 0.6.5",
@@ -1750,7 +1750,7 @@ dependencies = [
 [[package]]
 name = "everglass-paint"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=2708404a2f167a578be3909d4e8d38f6bb57eda9#2708404a2f167a578be3909d4e8d38f6bb57eda9"
+source = "git+https://github.com/NeuralGTR/everglass?rev=7613427d037aa0f285bfc873a7aaf39bbb5c61f9#7613427d037aa0f285bfc873a7aaf39bbb5c61f9"
 dependencies = [
  "everglass-core",
  "glifo 0.6.0",
@@ -1763,7 +1763,7 @@ dependencies = [
 [[package]]
 name = "everglass-window"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=2708404a2f167a578be3909d4e8d38f6bb57eda9#2708404a2f167a578be3909d4e8d38f6bb57eda9"
+source = "git+https://github.com/NeuralGTR/everglass?rev=7613427d037aa0f285bfc873a7aaf39bbb5c61f9#7613427d037aa0f285bfc873a7aaf39bbb5c61f9"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -1771,6 +1771,7 @@ dependencies = [
  "everglass-core",
  "everglass-macos",
  "everglass-paint",
+ "gdkx11",
  "global-hotkey",
  "gtk",
  "kurbo",
@@ -1778,14 +1779,20 @@ dependencies = [
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
+ "objc2-ui-kit 0.3.2",
  "pollster",
  "rfd",
+ "sonora",
+ "spellkit",
  "sys-locale",
  "tray-icon",
  "url",
  "wgpu",
+ "windows",
  "winit",
  "wry",
+ "x11rb 0.14.0",
+ "zbus 6.8.0",
 ]
 
 [[package]]
@@ -2263,7 +2270,7 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 9.0.1",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2369,7 +2376,7 @@ dependencies = [
  "once_cell",
  "thiserror 2.0.23",
  "windows-sys 0.59.0",
- "x11rb",
+ "x11rb 0.13.2",
  "xkeysym",
 ]
 
@@ -3924,8 +3931,8 @@ dependencies = [
  "block2 0.5.1",
  "libc",
  "objc2 0.5.3",
- "objc2-core-data",
- "objc2-core-image",
+ "objc2-core-data 0.2.2",
+ "objc2-core-image 0.2.2",
  "objc2-foundation 0.2.2",
  "objc2-quartz-core 0.2.2",
 ]
@@ -3938,10 +3945,17 @@ checksum = "d49e936b501e5c5bf01fda3a9452ff86dc3ea98ad5f283e1455153142d97518c"
 dependencies = [
  "bitflags 2.13.2",
  "block2 0.6.2",
+ "libc",
  "objc2 0.6.5",
+ "objc2-cloud-kit 0.3.2",
+ "objc2-core-data 0.3.2",
  "objc2-core-foundation",
  "objc2-core-graphics",
+ "objc2-core-image 0.3.2",
+ "objc2-core-text",
+ "objc2-core-video",
  "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
  "objc2-uniform-type-identifiers 0.3.2",
 ]
 
@@ -3997,6 +4011,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-cloud-kit"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "73ad74d880bb43877038da939b7427bba67e9dd42004a18b809ba7d87cee241c"
+dependencies = [
+ "bitflags 2.13.2",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+]
+
+[[package]]
 name = "objc2-contacts"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4043,6 +4068,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-core-data"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0b402a653efbb5e82ce4df10683b6b28027616a2715e90009947d50b8dd298fa"
+dependencies = [
+ "bitflags 2.13.2",
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+]
+
+[[package]]
 name = "objc2-core-foundation"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4081,6 +4117,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-core-image"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e5d563b38d2b97209f8e861173de434bd0214cf020e3423a52624cd1d989f006"
+dependencies = [
+ "objc2 0.6.5",
+ "objc2-foundation 0.3.2",
+]
+
+[[package]]
 name = "objc2-core-location"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4111,7 +4157,22 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0cde0dfb48d25d2b4862161a4d5fcc0e3c24367869ad306b0c9ec0073bfed92d"
 dependencies = [
  "bitflags 2.13.2",
+ "objc2 0.6.5",
  "objc2-core-foundation",
+ "objc2-core-graphics",
+]
+
+[[package]]
+name = "objc2-core-video"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d425caf1df73233f29fd8a5c3e5edbc30d2d4307870f802d18f00d83dc5141a6"
+dependencies = [
+ "bitflags 2.13.2",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-io-surface",
 ]
 
 [[package]]
@@ -4274,9 +4335,9 @@ dependencies = [
  "bitflags 2.13.2",
  "block2 0.5.1",
  "objc2 0.5.3",
- "objc2-cloud-kit",
- "objc2-core-data",
- "objc2-core-image",
+ "objc2-cloud-kit 0.2.2",
+ "objc2-core-data 0.2.2",
+ "objc2-core-image 0.2.2",
  "objc2-core-location",
  "objc2-foundation 0.2.2",
  "objc2-link-presentation",
@@ -5633,6 +5694,82 @@ dependencies = [
 ]
 
 [[package]]
+name = "sonora"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d461e6c9ad112f8728919387a4bc5639fd28631f2070171efad38676e907edd8"
+dependencies = [
+ "sonora-aec3",
+ "sonora-agc2",
+ "sonora-common-audio",
+ "sonora-ns",
+ "sonora-simd",
+ "tracing",
+]
+
+[[package]]
+name = "sonora-aec3"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f2809c3fda13f71deac22d0ddb6c02c493f254d3da2afe59a7e256a8f15bcffe"
+dependencies = [
+ "sonora-common-audio",
+ "sonora-fft",
+ "sonora-simd",
+]
+
+[[package]]
+name = "sonora-agc2"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "501b5dd3f8bdc8c983dc64a131cef22a429f3ff879d6f0007b8bfe46ec7b96aa"
+dependencies = [
+ "bytemuck",
+ "derive_more",
+ "sonora-common-audio",
+ "sonora-fft",
+ "sonora-simd",
+ "tracing",
+]
+
+[[package]]
+name = "sonora-common-audio"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2c05dfa300c14dc8498751ce2c5b87aad2acf1892d4f9d66b92ae2f372a83410"
+dependencies = [
+ "derive_more",
+ "sonora-simd",
+]
+
+[[package]]
+name = "sonora-fft"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ec3529f2cf748f1acc85d9403ffa08a3fe69dec6bf22383910b3bd21aca2fd26"
+dependencies = [
+ "sonora-simd",
+]
+
+[[package]]
+name = "sonora-ns"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "31c0a62e78419a174dbf9c9c01943c1ecd8c298a68d15c4fb4906cb19f0428b9"
+dependencies = [
+ "sonora-fft",
+]
+
+[[package]]
+name = "sonora-simd"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f939d8e63a2a0baa7555294d7b09c5e3d382f28358755b920e13ad527658c8fa"
+dependencies = [
+ "cpufeatures 0.3.2",
+]
+
+[[package]]
 name = "soup3"
 version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5656,6 +5793,20 @@ dependencies = [
  "gobject-sys",
  "libc",
  "system-deps 7.0.8",
+]
+
+[[package]]
+name = "spellkit"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9f97ed766830658f2855a0dff0ff3bfa89348617452b40d61121398b80753556"
+dependencies = [
+ "cfg-if",
+ "objc2 0.6.5",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "pkg-config",
+ "windows",
 ]
 
 [[package]]
@@ -7482,7 +7633,7 @@ dependencies = [
  "web-time",
  "windows-sys 0.52.0",
  "x11-dl",
- "x11rb",
+ "x11rb 0.13.2",
  "xkbcommon-dl",
 ]
 
@@ -7605,7 +7756,18 @@ dependencies = [
  "libloading",
  "once_cell",
  "rustix 1.1.7",
- "x11rb-protocol",
+ "x11rb-protocol 0.13.2",
+]
+
+[[package]]
+name = "x11rb"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5a8885a854a8bfdf87a301e53e41b17c5f8f33639903131338b997b1eb614f44"
+dependencies = [
+ "gethostname",
+ "rustix 1.1.7",
+ "x11rb-protocol 0.14.0",
 ]
 
 [[package]]
@@ -7613,6 +7775,12 @@ name = "x11rb-protocol"
 version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ea6fc2961e4ef194dcbfe56bb845534d0dc8098940c7e5c012a258bfec6701bd"
+
+[[package]]
+name = "x11rb-protocol"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "acf4d1bc32aa46eec18caa634ec3cf4c05bfa151f12b93b510b15190f69a1ca8"
 
 [[package]]
 name = "xcursor"

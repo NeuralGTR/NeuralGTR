@@ -609,8 +609,7 @@ impl Form<'_> {
         .multiline()
         .mono()
         .font_size(13.0)
-        .line_height(20.0 / 13.0)
-        .min_h(236.0);
+        .line_height(20.0 / 13.0);
         let scopes = [
             (Whose::Project, "thisProjectNeuralgtrSkills"),
             (Whose::User, "allMyProjectsNeuralgtr"),

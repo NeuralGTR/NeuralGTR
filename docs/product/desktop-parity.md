@@ -108,7 +108,7 @@ No row was checked by a person using the installed app with a real model.
 | Feature | Native | Checked |
 | --- | --- | --- |
 | Menus with the user's own keys | Yes; no page zoom, pasting without style, speech or Look Up | T |
-| Spelling: marks and suggestions while typing | In every field for prose, in chats and Code; not on Windows | T |
+| Spelling: marks and suggestions while typing | In every field for prose, in chats and Code | T |
 | Tray, running on without a window | Yes | T |
 | Several windows, and their places at the next start | Yes | T |
 | Links that open the app | Yes; not in the AppImage and the `.tar.xz` | T; opened by the system on CI's macOS, Windows and Linux (`.deb`) |

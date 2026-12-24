@@ -4051,3 +4051,12 @@ runtime, which has WebKitGTK. The AppImage, the archive and the Snap can't ask. 
 100 MB, its paths have to be patched in the binary, and an old copy beside a newer system's graphics drivers is a known source of blank
 windows. So they carry a second program without pages and sound, and start always works. On Windows the installer fetches WebView2
 from Microsoft only where it is missing, which is how Microsoft hands it out. Sound brings `cpal` (Apache-2.0) and `alsa` (MIT or Apache-2.0).
+
+## 2026-12-24: Echo removal comes with Everglass, video doesn't
+
+Voice mode in the native app has to hear the user while a reply plays. Everglass takes what it plays out of what the microphone hears with
+`sonora` (BSD-3-Clause), WebRTC's echo canceller written in Rust, so no C++ library has to be built for each system. The same version of
+Everglass finds misspelled words on Windows (`spellkit`, MIT or Apache-2.0) and follows the system's setting for less motion.
+
+Its `video` feature stays off: it brings H.264 and AAC decoders, and both formats are covered by patents in some countries. Whether to
+ship them is the owner's decision, so a made video still shows its name only.

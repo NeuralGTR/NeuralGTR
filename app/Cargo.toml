@@ -27,7 +27,7 @@ arboard = { version = "3.7.0", default-features = false, features = ["wayland-da
 aws-lc-rs = "1.20.0"
 base64 = "0.23.1"
 chacha20poly1305 = { version = "0.11.0", features = ["getrandom"] }
-everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "2708404a2f167a578be3909d4e8d38f6bb57eda9", default-features = false }
+everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "7613427d037aa0f285bfc873a7aaf39bbb5c61f9", default-features = false }
 clap = { version = "4.6.10", features = ["derive"] }
 comrak = { version = "1.4.0", default-features = false }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }

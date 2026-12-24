@@ -492,7 +492,8 @@ the host reads what a sent message names.
 
 Misspelled words are marked in the message, a commit's message, an automation's task and what a skill is asked for, with the system's
 dictionary in the app's language; the menu of the other mouse button offers others. Paths, names with `@`, code, commands and addresses
-are never looked up. On Linux it needs hunspell or aspell; Windows has none yet.
+are never looked up. On Linux it needs hunspell or aspell; Windows has the dictionaries
+of the languages installed there.
 
 The model's name opens the menu the chats have (`code_models` in `chats_view.rs`), with where each runs and what it is good at, a search field,
 and **Add a local model** and **Add an API key** at its foot, which open Settings → Models over Code. Presets are for chats, so they aren't in it.
