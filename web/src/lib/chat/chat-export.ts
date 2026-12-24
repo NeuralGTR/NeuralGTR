@@ -49,7 +49,7 @@ export function backupJson(conversations: Conversation[]): string {
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-function isConversation(v: unknown): v is Conversation {
+export function isConversation(v: unknown): v is Conversation {
   return (
     isObj(v) &&
     typeof v.id === "string" &&

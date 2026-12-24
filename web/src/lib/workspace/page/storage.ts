@@ -11,7 +11,8 @@ const { DatabaseSync: Database } = process.getBuiltinModule("node:sqlite");
 /** A chat being written is saved many times a second: the file hears of it this often at most. */
 const FLUSH_MS = 300;
 
-export function openStorage(file: string) {
+/** The file's tables, made when they aren't there. */
+export function openTables(file: string): DatabaseSync {
   const db: DatabaseSync = new Database(file);
   db.exec(`
     PRAGMA journal_mode = WAL;
@@ -20,6 +21,14 @@ export function openStorage(file: string) {
     CREATE TABLE IF NOT EXISTS stores (db TEXT NOT NULL, store TEXT NOT NULL, key_path TEXT, PRIMARY KEY (db, store)) STRICT, WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS records (db TEXT NOT NULL, store TEXT NOT NULL, key TEXT NOT NULL, value BLOB NOT NULL, PRIMARY KEY (db, store, key)) STRICT;
   `);
+  return db;
+}
+
+/** A record as its store reads it. */
+export const packRecord = (value: unknown): Uint8Array => serialize(value);
+
+export function openStorage(file: string) {
+  const db = openTables(file);
   const local = keptLocally(db);
   return {
     local: local.storage,
@@ -137,7 +146,7 @@ function indexedIn(db: DatabaseSync): IDBFactory {
           request(() => {
             const at = path === null ? key : (value as Record<string, unknown>)[path];
             if (typeof at !== "string") throw new DOMException("Not a key", "DataError");
-            sql.put.run(name, store, at, serialize(value));
+            sql.put.run(name, store, at, packRecord(value));
             return at;
           }, done),
         delete: (key: string) => request(() => void sql.delete.run(name, store, key), done),
