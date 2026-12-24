@@ -281,11 +281,12 @@ pub enum Pic {
     ArrowDown,
     User,
     Wave,
+    Expand,
 }
 
 pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
     static ALL: OnceLock<Vec<Icon>> = OnceLock::new();
-    const PATHS: [(&str, f64); 74] = [
+    const PATHS: [(&str, f64); 75] = [
         ("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", 1.8),
         ("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5", 1.8),
         (
@@ -447,6 +448,7 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
         ("M12 5v14M19 12l-7 7-7-7", 1.8),
         ("M8 8a4 4 0 1 0 8 0a4 4 0 1 0-8 0M4.5 20.5a7.5 7.5 0 0 1 15 0", 1.8),
         ("M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4", 1.8),
+        ("M20 4l-6 6M20 4h-4.5M20 4v4.5M4 20l6-6M4 20h4.5M4 20v-4.5", 1.8),
     ];
     let all = ALL.get_or_init(|| {
         PATHS

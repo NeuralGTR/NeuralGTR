@@ -85,6 +85,7 @@ impl Desk {
         let side = if env.size.width < 640.0 { 16.0 } else { 24.0 };
         let column = self.column(env);
         let count = talk.rows.len();
+        let live = self.live.seen().filter(|_| self.running());
         let session_id = session.map_or_else(|| "".into(), |s| s.id.clone());
         feed(count, 80.0, move |i| {
             let line = &talk.rows[i];
@@ -112,7 +113,23 @@ impl Desk {
                 .px(side)
                 .pt(if i == 0 { 24.0 } else { 6.0 })
                 .pb(if i + 1 == count { 24.0 } else { 6.0 })
-                .child(col().align(Align::Stretch).grow().max_w(COLUMN).child(look.line(line)))
+                .child({
+                    // Before the line that says the agent works, and after anything else.
+                    let live = live.as_ref().filter(|_| i + 1 == count).map(|l| l.view(&theme, &words, column));
+                    let (above, below) = if matches!(line, Line::Working) {
+                        (live, None)
+                    } else {
+                        (None, live)
+                    };
+                    col()
+                        .align(Align::Stretch)
+                        .grow()
+                        .max_w(COLUMN)
+                        .gap(12.0)
+                        .maybe(above)
+                        .child(look.line(line))
+                        .maybe(below)
+                })
         })
         .key("transcript")
         .role(Role::Log)

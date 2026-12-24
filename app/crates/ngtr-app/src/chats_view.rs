@@ -1389,7 +1389,11 @@ impl Look<'_> {
                             .max_w(COLUMN)
                             .px(if narrow { 16.0 } else { 24.0 })
                             .child(inside)
-                            .maybe(live.as_ref().filter(|_| i + 1 == rows.len()).map(|l| l.view(&theme, &words, wide).margin(12.0, 0.0, 0.0, 0.0))),
+                            .maybe(
+                                live.as_ref()
+                                    .filter(|_| i + 1 == rows.len())
+                                    .map(|l| l.view(&theme, &words, wide).margin(12.0, 0.0, 0.0, 0.0)),
+                            ),
                     ),
                 )
         })

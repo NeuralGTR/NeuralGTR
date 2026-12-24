@@ -939,7 +939,7 @@ loudspeaker (`web/src/lib/workspace/voice-sound.ts`, `voice_mode.rs`):
 ### Screen control
 
 [Screen control](code.md#screen-control) has the same rules as in the Electron app, since the same code decides
-(`desktop/src/code/screen.ts`). The window has only its settings and the setup below. The host starts `ngtr-input --screen` (`desktop/native/input/src/screen/`), a second
+(`desktop/src/code/screen.ts`). The window has its settings, the setup and the live view below. The host starts `ngtr-input --screen` (`desktop/native/input/src/screen/`), a second
 copy of the program that sends the input, and it does what Electron did: it knows the screens and macOS's permissions, takes
 the pictures, draws the glow, the cursor and the Pause/Stop bar, and hears Esc.
 
@@ -954,6 +954,8 @@ the pictures, draws the glow, the cursor and the Pause/Stop bar, and hears Esc.
   app's setup: both permissions with **Open Settings** for each, looked at again every 1.5 seconds while it is open, and a restart
   once Screen Recording needs one. macOS's own questions are never triggered. **Settings → Tools** has the same setup, turns screen
   control on and off, and sets whether to ask before each app.
+- **The live view** (`live.rs`): while a reply uses an app in the background, its window is shown under the reply, in Code and in chats,
+  as in the web app ([code.md](code.md#the-live-view)). Pictures that come while nothing runs aren't shown, and each is let go with the next.
 - **All of it or nothing.** If the glow, the cursor or the bar can't be shown, none is and screen control ends. It also ends when the
   program stops or doesn't answer in time.
 - **NeuralGTR's own windows** are those of the app, the host and this program, so the agent can't press the bar's buttons. On X11 the

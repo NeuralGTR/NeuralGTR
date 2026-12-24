@@ -156,6 +156,8 @@ pub enum Tag {
     ServerForm(String),
     /// The folders picked or saved with this attempt.
     Folders(u64),
+    /// Show window, under a reply that uses an app.
+    Live,
     /// About another computer to work on.
     Away(crate::elsewhere::AwayAsk),
     /// What `@` can name in this project.
@@ -255,6 +257,8 @@ pub enum Msg {
     ServerForm(crate::server_form::Answer),
     /// The folders of a project, as they are gathered.
     Gather(crate::folders::Gather),
+    /// The app a reply uses in the background, as it is seen.
+    Live(crate::live::Living),
     /// Working on another computer.
     Elsewhere(crate::elsewhere::Away),
     /// The pages of a PDF in sight, and one of them drawn.
@@ -435,6 +439,7 @@ pub struct Desk {
     pub(crate) forms: crate::server_form::Forms,
     /// The dialog that gathers folders, while it is open, and how often the host was asked for some.
     pub(crate) folders: Option<crate::folders::Folders>,
+    pub(crate) live: crate::live::Live,
     /// The other computer that Code works on, and the dialog to choose one.
     pub(crate) elsewhere: crate::elsewhere::Elsewhere,
     pub(crate) gathers: u64,
@@ -548,6 +553,7 @@ impl Desk {
             runs: Default::default(),
             forms: Default::default(),
             folders: None,
+            live: Default::default(),
             elsewhere: Default::default(),
             gathers: 0,
             terminals: Terminals::default(),
@@ -966,6 +972,7 @@ impl Desk {
             | Tag::ServerForm(_)
             | Tag::Folders(_)
             | Tag::Away(_)
+            | Tag::Live
             | Tag::Screen(_)
             | Tag::Dictation(_)
             | Tag::Aloud(_)
@@ -1254,6 +1261,7 @@ impl App for Desk {
                 self.begin(cx);
                 self.follow_address(cx);
                 self.automations_in_words();
+                self.live_checked();
                 if self.open.is_some() {
                     self.refresh(cx);
                 }
@@ -1282,6 +1290,7 @@ impl App for Desk {
             Msg::Notice(channel, data) if ["chat:", "phone:", "plan:"].iter().any(|p| channel.starts_with(p)) => {
                 with_chats(self, |chats, out| chats.told(&channel, data, out, cx));
                 self.hush_unseen(cx);
+                self.live_checked();
                 // The chats started again, and nothing of the conversation is left.
                 if channel == ngtr_chat::RESET {
                     self.silence(cx);
@@ -1292,6 +1301,9 @@ impl App for Desk {
             }
             Msg::Notice(channel, data) if channel == "app:elsewhere" => self.away_told(data, cx),
             Msg::Elsewhere(what) => self.elsewhere(what, cx),
+            Msg::Notice(channel, data) if channel == "screen:live" => self.live_told(data, cx),
+            Msg::Live(what) => self.living(what),
+            Msg::Reply(Tag::Live, reply) => self.live_shown(&reply),
             Msg::Reply(Tag::Away(ask), reply) => self.away_replied(ask, reply, cx),
             Msg::Notice(channel, data) if channel == "mcp:form" => self.form_told(data, cx),
             Msg::Notice(channel, data) if channel == "app:frame" => self.frame_told(data, cx),

@@ -81,7 +81,7 @@ No row was checked by a person using the installed app with a real model.
 | Plugins: themes | Yes | T |
 | Screen control: glow, cursor, bar, Esc | Yes | T |
 | Screen control: the setup of macOS's permissions | Yes | T |
-| Screen control and background apps: the live view | **No** | - |
+| Screen control and background apps: the live view | Yes | T |
 | Computer access and its questions | Yes | T |
 | Opening in an editor | Yes | - |
 | Notifications and sound when Code waits or is done | Yes; pressing one doesn't open the session | - |
