@@ -795,7 +795,7 @@ Electron app has none. What the system has is the setting, with no copy of ours,
 ### Screen control
 
 [Screen control](code.md#screen-control) has the same rules as in the Electron app, since the same code decides
-(`desktop/src/code/screen.ts`). The window has no part in it. The host starts `ngtr-input --screen` (`desktop/native/input/src/screen/`), a second
+(`desktop/src/code/screen.ts`). The window has only its settings and the setup below. The host starts `ngtr-input --screen` (`desktop/native/input/src/screen/`), a second
 copy of the program that sends the input, and it does what Electron did: it knows the screens and macOS's permissions, takes
 the pictures, draws the glow, the cursor and the Pause/Stop bar, and hears Esc.
 
@@ -806,6 +806,10 @@ the pictures, draws the glow, the cursor and the Pause/Stop bar, and hears Esc.
 | A picture of a window that others cover | `screencapture` | `PrintWindow` | The compositor's own; none without one | Not available |
 | Esc from anywhere | Yes | Yes | Yes | Only **Stop** on the bar: no program hears keys meant for another |
 
+- **Setting it up on macOS** (`screen_setup.rs`): when a tool finds that macOS doesn't allow it yet, the main window opens the web
+  app's setup: both permissions with **Open Settings** for each, looked at again every 1.5 seconds while it is open, and a restart
+  once Screen Recording needs one. macOS's own questions are never triggered. **Settings → Tools** has the same setup, turns screen
+  control on and off, and sets whether to ask before each app.
 - **All of it or nothing.** If the glow, the cursor or the bar can't be shown, none is and screen control ends. It also ends when the
   program stops or doesn't answer in time.
 - **NeuralGTR's own windows** are those of the app, the host and this program, so the agent can't press the bar's buttons. On X11 the
@@ -950,7 +954,7 @@ hangs or speaks another version.
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings))**.** What is behind most of it is written and tested; it isn't drawn.
 - **In chats:** Python, voice, and models of a connected computer (Local Anywhere).
-- **The setup dialog for macOS's permissions,** and screen control hasn't been tried on a real screen yet ([Screen control](#screen-control)).
+- **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **The built-in browser.** It needs a web view. The agent isn't offered the browser tools.
 - **What belongs to the app's own window and package:** the anonymous install
   count. The calls for these (`windows:*`, `shortcuts:set`, `updates:*`, `counting:*`) are refused by the host: the app has its own windows, asks `ngtr-native` for updates, and its menus take the

@@ -403,6 +403,7 @@ impl Setup {
                 }
                 if section == Section::Tools {
                     ask(Asked::Engines, ChatCommand::SearchEngine, out);
+                    crate::screen_setup::Screen::load(out);
                 }
             }
             Setting::Set(name, value) => self.set(name, value, out),

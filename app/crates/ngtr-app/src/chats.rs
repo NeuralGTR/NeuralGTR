@@ -230,6 +230,7 @@ type Parsed = (usize, bool, Rc<Vec<Block>>);
 
 #[derive(Default)]
 pub(crate) struct Chats {
+    pub screen: crate::screen_setup::Screen,
     /// None until the host has said it: without its chats there is only Code.
     pub state: Option<ChatState>,
     /// What came while the state was on its way.

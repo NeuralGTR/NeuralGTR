@@ -475,6 +475,7 @@ mod tests {
             include_str!("skills_settings.rs"),
             include_str!("schedules.rs"),
             include_str!("canvas.rs"),
+            include_str!("screen_setup.rs"),
         ];
         let keys: Vec<&str> = sources
             .iter()

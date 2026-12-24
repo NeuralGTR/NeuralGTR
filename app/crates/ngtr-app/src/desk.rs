@@ -156,6 +156,8 @@ pub enum Tag {
     /// This subagent was asked to stop.
     SubagentStopped(String),
     Chat(chats::Asked),
+    /// About screen control.
+    Screen(crate::screen_setup::Asked),
     /// Of the terminal of this project.
     Terminal(Arc<str>, Does),
     /// What another window than the main one asked, by its key.
@@ -283,6 +285,8 @@ pub enum Msg {
     Peek(crate::peek::Peek),
     Shell(Act),
     Chat(chats::Act),
+    /// Screen control's setup and settings.
+    Screen(crate::screen_setup::Do),
     /// Something the chats do, shown there.
     InChats(Box<Msg>),
     /// An item of Help → Troubleshooting (`desktop/src/troubleshooting.ts`).
@@ -848,6 +852,7 @@ impl Desk {
             Tag::SubagentStopped(_)
             | Tag::Branch(..)
             | Tag::Link(_)
+            | Tag::Screen(_)
             | Tag::Secret(_)
             | Tag::Visual(_)
             | Tag::Rule(_)
@@ -1166,6 +1171,14 @@ impl App for Desk {
                 self.look_up_link();
             }
             Msg::Notice(channel, _) if channel == "agent:rules" => self.rules_told(),
+            // One window shows it, and the host brings the app forward itself.
+            Msg::Notice(channel, data) if channel == "screen:setup" => {
+                if !self.beside_main {
+                    self.screen_told(data);
+                }
+            }
+            Msg::Reply(Tag::Screen(asked), reply) => self.screen_replied(asked, reply, cx),
+            Msg::Screen(what) => self.screen(what),
             Msg::Notice(channel, data) if channel == "app:work" => {
                 if serde_json::from_value(data).is_ok_and(|work| self.life.works(work)) {
                     cx.quit();

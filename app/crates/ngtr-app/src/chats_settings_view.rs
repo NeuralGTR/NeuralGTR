@@ -870,10 +870,14 @@ impl Page<'_> {
             "settings.page.computerAccess",
             "computerAccess",
         );
+        let mut controls = vec![computer];
+        if setup.on(self.s, "computerAccess") {
+            controls.extend(self.screen_control());
+        }
         vec![
             self.group(Some("settings.page.groups.web"), false, web),
             self.group(Some("settings.page.groups.answers"), false, answers),
-            self.group(Some("settings.page.groups.computer"), false, vec![computer]),
+            self.group(Some("settings.page.groups.computer"), false, controls),
         ]
     }
 

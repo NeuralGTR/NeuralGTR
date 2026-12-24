@@ -1132,9 +1132,9 @@ fix, until the last stage. In order:
 - [x] **A host program for the app** (2026-12-22): the main process's own code without Electron: projects, models, settings,
       tools and the server behind one process, which asks the Rust app for native dialogs, the keychain and the screen
       ([desktop-core.md](../product/desktop-core.md#the-app-host))
-- [ ] **The app's answers:** trying screen control on a real screen on each system, and its setup dialog for macOS's permissions
-      in the native window (dialogs, notifications, links, the keychain, staying awake, opening files, reading the clipboard,
-      screen pictures and the glow are written)
+- [ ] **The app's answers:** trying screen control on a real screen on each system (dialogs, notifications, links,
+      the keychain, staying awake, opening files, reading the clipboard, screen pictures, the glow and the setup for macOS's
+      permissions are written)
 - [x] **Our own Node runtime** (2026-12-22) in every package, pinned by version and SHA-256, and part of the weekly update check
       ([desktop-core.md](../product/desktop-core.md#packages))
 - [x] **A first Code window** (2026-12-22): sessions, transcript, composer, approvals, plans and diffs, on the real host
@@ -1205,7 +1205,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Settings: General** | Language, tips, keep awake, location, model server, reset | Yes | Yes, without finding the place |
 | **Settings: Appearance** | Theme, built-in themes, plugins' themes | Yes, without plugins' themes | The same |
 | **Settings: Models** | Local models (search, recommended, download, import, own models, load, try, local API, launch tools), providers, ChatGPT plan, shared models, presets, helper model, options per model, setup file | Yes | Local models (without trying one that speaks or transcribes), Local Anywhere, providers, the ChatGPT plan, shared models, your other computers, presets, helper model, options per model and spending limits |
-| **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without screen control and remembered answers |
+| **Settings: Replies and Tools** | Instructions, send key, temperature, reply length, web search, search engine, citations, visuals, Python, tool rounds, computer access, screen control, remembered answers | Yes | Yes, without remembered answers |
 | **Settings: Connectors** | Your connectors, where each is kept, signing in, the directory, a server of your own | Yes | Yes |
 | **Settings: Skills** | Your skills, the built-in ones, the form with the model's help, catalogs | Yes | Yes |
 | **Settings: Code** | Code's settings, permission rules, MCP servers, hooks, plugins, the browser extension, phones, other editors | Yes | Yes, without plugins' panels |
