@@ -61,6 +61,8 @@ wrap_app! {
                 ("proxy-server", &format!("http://{}", self.proxy.address)),
                 // This computer's own addresses go through it too.
                 ("proxy-bypass-list", "<-loopback>"),
+                // The project's files never leave this computer, so their pages may use what browsers keep for safe addresses.
+                ("unsafely-treat-insecure-origin-as-secure", &format!("*{}", rules::FILES)),
             ] {
                 line.append_switch_with_value(Some(&name.into()), Some(&value.into()));
             }

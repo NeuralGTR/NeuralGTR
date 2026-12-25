@@ -255,7 +255,7 @@ describe("the way out for websites", () => {
 });
 
 describe("the way out for the user's own pages", () => {
-  const files = (host: string, at: string) => (host === "p-1.localhost" ? Promise.resolve(at === "/a.html" ? { kind: "text/html", size: 5, bytes: Readable.from([Buffer.from("words")]) as unknown as ReadStream } : null) : undefined);
+  const files = (host: string, at: string) => (host === "p-1.project.invalid" ? Promise.resolve(at === "/a.html" ? { kind: "text/html", size: 5, bytes: Readable.from([Buffer.from("words")]) as unknown as ReadStream } : null) : undefined);
 
   it("reaches this computer's servers, asking nobody where that is", async () => {
     const heard: string[] = [];
@@ -274,14 +274,14 @@ describe("the way out for the user's own pages", () => {
 
   it("gives out the project's files for the page they are for, to be kept and used by nobody else", async () => {
     const p = await start({ own: files });
-    const got = await get(p, "http://p-1.localhost/a.html");
+    const got = await get(p, "http://p-1.project.invalid/a.html");
     expect(code(got)).toBe(200);
     for (const line of ["words", "Cache-Control: no-store", "Cross-Origin-Resource-Policy: same-origin", "X-Content-Type-Options: nosniff"]) expect(got).toContain(line);
-    expect(code(await get(p, "http://p-1.localhost/b.html"))).toBe(404);
-    expect(code(await say(p, `POST http://p-1.localhost/a.html HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n${pass(p)}\r\n`))).toBe(405);
-    expect(code(await get(p, "http://p-1.localhost/a.html", ""))).toBe(407);
+    expect(code(await get(p, "http://p-1.project.invalid/b.html"))).toBe(404);
+    expect(code(await say(p, `POST http://p-1.project.invalid/a.html HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n${pass(p)}\r\n`))).toBe(405);
+    expect(code(await get(p, "http://p-1.project.invalid/a.html", ""))).toBe(407);
     // Websites' has no such files, and doesn't reach the name either.
-    expect(code(await get(await start(), "http://p-1.localhost/a.html"))).toBe(403);
+    expect(code(await get(await start({ lookup: async () => [] }), "http://p-1.project.invalid/a.html"))).toBe(502);
   });
 
   it("says why a server couldn't be reached, until it can", async () => {

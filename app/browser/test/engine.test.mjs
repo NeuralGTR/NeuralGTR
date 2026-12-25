@@ -286,6 +286,20 @@ test("what a page stores is on no disk", async () => {
   assert.equal(statSync(path.join(e.folder, "chrome_debug.log"), { throwIfNoEntry: false })?.size ?? 0, 0, "Chromium's log is empty");
 });
 
+test("a window that is sent to a blank page and written in is said to be there, not where it was", async () => {
+  const page = await e.open("http://site.localhost/ask");
+  await e.js(page, "todo = () => { window.other = open('/red'); }, 1");
+  await e.press(page, 50, 50);
+  const { page: other } = await until("the window", () => e.said.find((s) => s.said === "opened" && s.by === page));
+  const arrived = () => e.said.filter((s) => s.page === other && s.said === "arrived").at(-1)?.url;
+  await until("its page", () => arrived() === "http://site.localhost/red");
+  await e.js(page, "other.location = 'about:blank', 1");
+  await until("the blank page", () => arrived() === "about:blank");
+  await until("words of who opened it", () => e.js(page, "other.document.body ? (other.document.write('made up'), true) : false"));
+  assert.equal(await e.run(other, "document.body.innerText"), "made up");
+  assert.equal(arrived(), "about:blank");
+});
+
 test("a window opens only when somebody pressed, and is one more page", async () => {
   const page = await e.open(at("/ask"));
   assert.equal(await e.js(page, "open('/red') === null"), true);

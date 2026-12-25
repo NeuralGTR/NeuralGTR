@@ -32,6 +32,8 @@ before(async () => {
   writeFileSync(path.join(base, "secret.html"), "hidden words");
   server = http.createServer((q, s) => {
     asked.push(`${q.method} ${q.url}`);
+    // As Vite's dev server answers by default.
+    if (/^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(q.headers.origin ?? "")) s.setHeader("access-control-allow-origin", q.headers.origin);
     if (q.url === "/data.json") return s.writeHead(200, { "content-type": "application/json" }).end('{"n":1}');
     if (q.url === "/broken") return s.writeHead(502, { "content-type": "text/html" }).end("<title>Bad gateway</title>from the server itself");
     if (q.url === "/away") return s.writeHead(302, { location: "https://example.com/" }).end();
@@ -105,6 +107,23 @@ test("a project's page has its files and no others, under its own address", asyn
   assert.equal((await view({ op: "state" })).title, "Two");
   await assert.rejects(tool("browser_open", { url: "nothing.html" }));
   await assert.rejects(tool("browser_open", { url: "../secret.html" }));
+});
+
+test("a project's page can't read what dev servers have, and may use what files may", async () => {
+  writeFileSync(
+    path.join(root, "reads.html"),
+    `<script>const say = (w) => (v) => console.log(w + v), url = "localhost:${port}/data.json";
+    fetch("http://" + url).then((r) => r.text()).then(say("read "), () => say("kept ")("back"));
+    say("safe ")(isSecureContext); crypto.subtle.digest("SHA-256", new Uint8Array(1)).then((d) => say("digest ")(d.byteLength));</script>`,
+  );
+  await tool("browser_open", { url: "reads.html" });
+  const out = await until("its words", async () => {
+    const o = await tool("browser_console");
+    return /read |kept /.test(o) && /digest /.test(o) && o;
+  });
+  assert.match(out, /kept back/);
+  assert.match(out, /safe true/);
+  assert.match(out, /digest 32/);
 });
 
 test("back and on, places on the same page, and a window that becomes the tab", async () => {

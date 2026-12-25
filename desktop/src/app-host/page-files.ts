@@ -9,6 +9,9 @@ import { constants, type ReadStream } from "node:fs";
 import { open, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 
+/** On macOS, a link anywhere on the way stops it, not only at its end. Node has no name for it. */
+const NO_LINKS = process.platform === "darwin" ? 0x2000_0000 : (constants.O_NOFOLLOW ?? 0);
+
 const LARGE = 200 * 1024 * 1024;
 
 /** What pages are made of. */
@@ -70,8 +73,14 @@ export async function pageFile(folder: string, first: string, wanted: string): P
 export async function readPageFile(folder: string, first: string, wanted: string): Promise<{ kind: string; size: number; bytes: ReadStream } | null> {
   const found = await pageFile(folder, first, wanted);
   if (!found) return null;
-  // It was judged as what it is, so a link that has come in its place since isn't followed.
-  const at = await open(found.file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0)).catch(() => null);
+  // It was judged as what it is, so a link that has come in its place since, or in that of a folder it is in, isn't followed.
+  const at = await open(found.file, constants.O_RDONLY | NO_LINKS).catch(() => null);
   if (!at) return null;
+  // Elsewhere what was opened is looked at once more. Linux says where that is; Windows says it of the path only.
+  const there = process.platform === "darwin" ? found.file : await realpath(process.platform === "linux" ? `/proc/self/fd/${at.fd}` : found.file).catch(() => null);
+  if (there !== found.file) {
+    await at.close();
+    return null;
+  }
   return { kind: found.kind, size: found.size, bytes: at.createReadStream({ end: Math.max(0, found.size - 1) }) };
 }

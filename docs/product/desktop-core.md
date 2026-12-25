@@ -844,11 +844,12 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
   may reach this computer. A page of the user's own, and any page inside it, goes to this computer's addresses only.
 - **Every page goes out through the proxy,** this computer's own servers too. What Chromium asks its maker for by itself is switched off, and a
   test fails when it asks anyone for anything before a website is opened.
-- **The developer tools do what is on a list** (`Pages::tool`): scripts only in a world apart from the page's (`neuralgtr`), pictures, the left mouse
+- **The developer tools do what is on a list** (`Pages::tool`): scripts, for which the host makes a world apart from the page's (`neuralgtr`), pictures, the left mouse
   button, text and Enter. Requests, profiles and memory are for the user's own pages only. Nothing else gets through, whoever asks.
 - **Refused in the engine itself,** and said to the app: downloads, choosing files, camera and microphone, every permission, passwords that a website
   asks for in the browser's own dialog, addresses that aren't web pages, and windows that open without a press. `alert`, `confirm` and `prompt` show
-  nothing and answer no. Passkeys and printing are switched off, as Chromium would ask in a window of its own.
+  nothing and answer no. Passkeys and printing are switched off, as Chromium would ask in a window of its own;
+  a website that asks for a passkey all the same waits until its own time is up.
 - **What pages keep is in memory** and goes with the engine. Chromium writes no log.
 - **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC. `h264` in `chromium.json` says so, and a test holds the build to it.
 
@@ -859,8 +860,9 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 - The app's window is to start the engine, with an empty environment, as Chromium reads some of its options from there. It carries the messages: the
   notice `app:engine` has an engine to start, an order for it, or which page is which tab's. The call `app:engine-said` brings back what it said, or that it ended.
 - **The user's own pages have a proxy of their own** (`own` in `web-proxy.ts`). It reaches what they reach in the Electron app, and gives out the
-  project's files under a site made up for each page (`http://p-<random>.localhost/`), by the rules of `page-files.ts`: what pages are made of, and
-  nothing hidden. That name is replaced by the file's address in all that is said about the page.
+  project's files under a site made up for each page (`http://p-<random>.project.invalid/`), by the rules of `page-files.ts`: what pages are made of, and
+  nothing hidden. The site isn't under `localhost`, as many dev servers let any page there read what they have; the engine still counts it as safe, so such
+  a page may use what browsers keep for `https`. That name is replaced by the file's address in all that is said about the page.
 - When an engine ends, its tabs say so, and the next address one goes to starts another.
 
 `test/engine.test.mjs` tries the engine, `test/host.test.mjs` the app's browser tools on it through the host, with the window played by the test, and

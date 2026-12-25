@@ -40,6 +40,12 @@ const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const siteOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : "");
 const blank = (url: string) => !url || url === "about:blank";
 
+/**
+ * Where the sites of projects' files are. It isn't under `localhost`, whose names many dev servers trust with what they have. The
+ * engine knows it too (`rules.rs`), and lets its pages use what browsers keep for safe addresses, as they do for files.
+ */
+const FILES = ".project.invalid";
+
 /** An engine's life: nothing of it, asked for and not there yet, or there. */
 export type Life = { is: "off" } | { is: "starting"; held: readonly object[] } | { is: "on" };
 export type Step = { type: "tell"; order: object } | { type: "ready" } | { type: "ended" };
@@ -65,6 +71,8 @@ interface Page {
   going?: string;
   /** It has been sent somewhere at all: the blank page before that is nobody's news. */
   begun: boolean;
+  /** The app opened it, and nothing but the engine's own blank page has been there. */
+  fresh: boolean;
   /** Where it is, as the engine says it. */
   url: string;
   /** The page that is there is Chromium's own, which says that there is none. */
@@ -97,8 +105,10 @@ export function openEngine(notice: (o: EngineNotice) => void) {
 
   /** A file of the project for the page whose site this is. */
   const files = (host: string, at: string) => {
+    if (!host.endsWith(FILES)) return undefined;
     const page = sites.get(host);
-    if (!page?.files) return undefined;
+    // One that is gone is nobody else's to answer for.
+    if (!page?.files) return Promise.resolve(null);
     const name = pathOf(at);
     return name === null ? Promise.resolve(null) : readPageFile(page.root, page.files.first, name);
   };
@@ -154,6 +164,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   const made = (p: Page) => {
     const ask = ++count;
     asks.set(ask, p);
+    p.fresh = true;
     tell(p.kind, { open: { ask, size: UNSEEN } });
   };
   const known = (p: Page, number: number) => {
@@ -177,7 +188,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     const name = pathOf(`/${rest.split(/[?#]/)[0]}`) ?? "";
     if (!p.files || !(await pageFile(p.root, p.files.first, name))) {
       if (p.files) sites.delete(p.files.host);
-      p.files = { host: `p-${randomBytes(16).toString("hex")}.localhost`, first: name };
+      p.files = { host: `p-${randomBytes(16).toString("hex")}${FILES}`, first: name };
       sites.set(p.files.host, p);
     }
     return `${siteFor(p)}/${rest}`;
@@ -238,7 +249,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
 
   function open(o: Extract<{ id: string } & WebOrder, { do: "open" | "opened" }>) {
     const kind = o.do === "open" ? o.kind : (pages.get(o.of)?.kind ?? "local");
-    const p: Page = { id: o.id, kind, root: o.root, held: [], closed: false, begun: false, url: "", failed: false, lost: "", came: false, loading: false, back: false, forward: false, words: "" };
+    const p: Page = { id: o.id, kind, root: o.root, held: [], closed: false, begun: false, fresh: false, url: "", failed: false, lost: "", came: false, loading: false, back: false, forward: false, words: "" };
     pages.set(p.id, p);
     if (o.do === "opened") {
       p.begun = true;
@@ -334,8 +345,9 @@ export function openEngine(notice: (o: EngineNotice) => void) {
 
   function happened(p: Page, m: Said): void {
     const url = text(m.url);
-    // What the blank page before the first address does.
-    const before = blank(url) && (!p.begun || !blank(p.going ?? p.url));
+    // What the blank page before the first address does. Once a page has been there, a blank one is a page like any other: whoever
+    // opened a window can send it there and write in it, and that mustn't stand under the address it had.
+    const before = blank(url) && p.fresh && (!p.begun || !blank(p.going ?? ""));
     const late = url === p.lost && p.going !== undefined && p.going !== url;
     switch (m.said) {
       case "at":
@@ -352,7 +364,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
       case "arrived": {
         if (before || late || p.failed) return;
         const [sent, loading, other] = [p.going, p.loading, url !== p.url];
-        [p.going, p.url, p.lost, p.came] = [undefined, url, "", loading];
+        [p.going, p.url, p.lost, p.came, p.fresh] = [undefined, url, "", loading, false];
         // What is before the first page is the blank one, where nobody goes back to.
         if (p.alone === undefined) void ask(p, "Page.resetNavigationHistory").catch(() => undefined);
         if (other || p.alone === undefined) p.alone = p.alone === undefined;

@@ -74,7 +74,7 @@ describe("pages in the engine", () => {
   it("have a project's files under a site nobody can guess, which is said nowhere", async () => {
     const wc = await at("file:///project/a%20b.html");
     const { url } = last("go")!;
-    expect(url).toMatch(/^http:\/\/p-[0-9a-f]{32}\.localhost\/a%20b\.html$/);
+    expect(url).toMatch(/^http:\/\/p-[0-9a-f]{32}\.project\.invalid\/a%20b\.html$/);
     expect(wc.getURL()).toBe("file:///project/a%20b.html");
     const heard: string[] = [];
     wc.on("console-message", (e: { message: string; sourceId: string }) => heard.push(e.message, e.sourceId));
@@ -105,6 +105,56 @@ describe("pages in the engine", () => {
     says(1, { said: "at", url: "http://localhost:3000/a", loading: true, back: false, forward: false });
     says(1, { said: "arrived", url: "http://localhost:3000/b" });
     expect(said.mock.calls.map(([s]) => [s.is, s.url]).at(-1)).toEqual(["arrived", "http://localhost:3000/b"]);
+  });
+
+  it("are at a blank page when they are sent to one, whatever was there", async () => {
+    const wc = await at("http://localhost:3000/bank");
+    says(1, { said: "at", url: "http://localhost:3000/bank", loading: true, back: true, forward: false });
+    says(1, { said: "arrived", url: "about:blank" });
+    says(1, { said: "loaded", url: "about:blank", status: 0 });
+    says(1, { said: "at", url: "about:blank", loading: false, back: true, forward: false });
+    expect(wc.getURL()).toBe("about:blank");
+    // The same while the user is on the way to another address.
+    const other = await at("http://localhost:3001/bank", 2);
+    void other.loadURL("http://localhost:3001/slow").catch(() => undefined);
+    await vi.waitFor(() => expect(last("go")!.url).toBe("http://localhost:3001/slow"));
+    says(2, { said: "arrived", url: "about:blank" });
+    says(2, { said: "at", url: "about:blank", loading: false, back: true, forward: false });
+    expect(other.getURL()).toBe("about:blank");
+  });
+
+  // As the engine says it of a window that a website opened, sent to a blank page and wrote in (engine.test.mjs).
+  it.each([
+    ["a site", [{ said: "arrived", url: "http://localhost:3000/bank" }, { said: "loaded", url: "http://localhost:3000/bank", status: 200 }]],
+    ["a site that can't be reached", [{ said: "unreachable", url: "http://localhost:3000/bank", code: -324, words: "ERR_EMPTY_RESPONSE" }, { said: "loaded", url: "http://localhost:3000/bank", status: 0 }]],
+  ])("lose the address of %s when who opened them sends them to a blank page", async (_name, first) => {
+    const by = await at("http://localhost:3001/");
+    let wc: InstanceType<typeof WebContents> | undefined;
+    by.setWindowOpenHandler(() => ({ action: "allow", createWindow: ({ webContents }: { webContents: typeof by }) => void open.push((wc = webContents)) }) as never);
+    says(2, { said: "opened", ask: null, by: 1, url: "http://localhost:3000/bank" });
+    says(2, { said: "at", url: "", loading: true, back: false, forward: false });
+    for (const s of first) says(2, s);
+    says(2, { said: "at", url: "http://localhost:3000/bank", loading: false, back: false, forward: false });
+    says(2, { said: "at", url: "http://localhost:3000/bank", loading: true, back: false, forward: false });
+    says(2, { said: "arrived", url: "about:blank" });
+    says(2, { said: "loaded", url: "about:blank", status: 0 });
+    says(2, { said: "at", url: "about:blank", loading: false, back: true, forward: false });
+    says(2, { said: "title", title: "Bank" });
+    expect(wc!.getURL()).toBe("about:blank");
+  });
+
+  it("don't say that they are at the blank page they begin with", async () => {
+    const wc = page();
+    const said = vi.spyOn(wc, "said");
+    void wc.loadURL("http://localhost:3000/").catch(() => undefined);
+    await started();
+    says(0, { said: "ready" });
+    says(1, { said: "opened", ask: last("open")!.ask, by: null, url: "" });
+    says(1, { said: "arrived", url: "about:blank" });
+    says(1, { said: "loaded", url: "about:blank", status: 0 });
+    says(1, { said: "at", url: "about:blank", loading: false, back: false, forward: false });
+    expect(said).not.toHaveBeenCalled();
+    expect(wc.getURL()).toBe("http://localhost:3000/");
   });
 
   it("are pressed and written in only on the site it was decided for", async () => {

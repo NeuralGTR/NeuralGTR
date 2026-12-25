@@ -1,11 +1,19 @@
 // @vitest-environment node
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import type * as Files from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
-import { pageFile, readPageFile } from "./page-files";
+/** What another program does between the look at a file and its opening. The file system itself is the real one. */
+const meanwhile = vi.hoisted(() => ({ does: () => undefined as void }));
+vi.mock("node:fs/promises", async (real) => {
+  const fs = await real<typeof Files>();
+  return { ...fs, open: (...a: Parameters<typeof fs.open>) => (meanwhile.does(), fs.open(...a)) };
+});
+
+const { pageFile, readPageFile } = await import("./page-files");
 
 const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-page-files-")));
 const root = path.join(base, "site");
@@ -66,4 +74,22 @@ it("gives what is in it", async () => {
   const f = (await readPageFile(root, "index.html", "app.js"))!;
   expect([f.kind, f.size, Buffer.concat(await f.bytes.toArray()).toString()]).toEqual(["text/javascript", 5, "words"]);
   expect(await readPageFile(root, "index.html", ".env")).toBeNull();
+});
+
+it.skipIf(process.platform === "win32")("doesn't follow a link that comes in the place of a file or its folder meanwhile", async () => {
+  const [outside, folder] = [path.join(base, "site-2"), path.join(root, "moving")];
+  mkdirSync(folder);
+  writeFileSync(path.join(folder, "secret.html"), "words");
+  for (const swapped of [folder, path.join(folder, "secret.html")]) {
+    meanwhile.does = () => {
+      renameSync(swapped, `${swapped}.old`);
+      symlinkSync(swapped === folder ? outside : path.join(outside, "secret.html"), swapped);
+    };
+    expect(await readPageFile(root, "index.html", "moving/secret.html"), swapped).toBeNull();
+    meanwhile.does = () => undefined;
+    rmSync(swapped);
+    renameSync(`${swapped}.old`, swapped);
+  }
+  const f = await readPageFile(root, "index.html", "moving/secret.html");
+  expect(Buffer.concat(await f!.bytes.toArray()).toString()).toBe("words");
 });

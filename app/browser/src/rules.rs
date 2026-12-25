@@ -6,6 +6,10 @@ use url::{Host, Url};
 /// The world the app's scripts run in, apart from the page's own.
 pub const WORLD: &str = "neuralgtr";
 
+/// Where the sites of the project's files are, which only the app's proxy has (`engine-pages.ts` in the host). Not under
+/// `localhost`, whose names many dev servers trust.
+pub const FILES: &str = ".project.invalid";
+
 /// The number of what the engine asks a page's developer tools by itself. The app's are below it.
 pub const OURS: u64 = 1 << 30;
 
@@ -21,7 +25,7 @@ pub enum Pages {
 
 fn here(url: &Url) -> bool {
     match url.host() {
-        Some(Host::Domain(name)) => name == "localhost" || name.ends_with(".localhost"),
+        Some(Host::Domain(name)) => name == "localhost" || name.ends_with(".localhost") || name.ends_with(FILES),
         Some(Host::Ipv4(ip)) => ip.is_loopback(),
         Some(Host::Ipv6(ip)) => ip.is_loopback(),
         None => false,
@@ -111,7 +115,9 @@ mod tests {
             ("http://127.8.0.1/", [true, true, true, true]),
             ("http://2130706433/", [true, true, true, true]),
             ("https://[::1]:8443/", [true, true, true, true]),
-            ("http://p-12ab.localhost/index.html", [true, true, true, true]),
+            ("http://p-12ab.project.invalid/index.html", [true, true, true, true]),
+            ("http://project.invalid.example.com/", [false, false, true, true]),
+            ("http://other.invalid/", [false, false, true, true]),
             ("https://example.com/", [false, false, true, true]),
             ("http://localhost.example.com/", [false, false, true, true]),
             ("http://192.168.1.1/", [false, false, true, true]),
