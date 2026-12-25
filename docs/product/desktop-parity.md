@@ -63,6 +63,7 @@ No row was checked by a person using the installed app with a real model.
 | Feature | Native | Checked |
 | --- | --- | --- |
 | Projects, sessions, tabs, search, archive, export, import, read-only link | Yes | T, P |
+| The line while a reply hasn't started, as in chats: starting the GPU, loading or reading on this computer, trying again | Yes | T, H |
 | Transcript, approvals, plans, questions, secrets, rewind and redo, goal, compaction | Yes | T, P |
 | Message field: `/`, `@`, files, modes, thinking, steering, queue | Yes | T |
 | Choosing the custom agent a session runs as | Yes | T, H |
@@ -86,7 +87,20 @@ No row was checked by a person using the installed app with a real model.
 | Screen control and background apps: the live view | Yes | T |
 | Computer access and its questions | Yes | T |
 | Opening in an editor | Yes | - |
-| Notifications and sound when Code waits or is done | Yes; pressing one doesn't open the session | - |
+| Notifications when Code waits or is done; pressing one opens its session | Yes; whether they sound is up to the system | T |
+
+### How close Code looks
+
+Measured on 2026-12-25 on macOS: the place, size, weight, line height and color of every text, and the edges and corners of every box, in
+ten sample sessions with the Inspector's **Overview**, at 1280 x 1000 in light and dark, next to the web app's computed values. Colors are the
+same, and texts and boxes are at most 3 pixels apart. What still differs:
+
+| Difference | Why |
+| --- | --- |
+| Inline code at the start of a line has no room on its left | Everglass gives that room to the letter before it |
+| The title of an empty session is about 20 pixels wider | Everglass has no letter spacing for a whole text yet |
+| The columns of a table are shared out up to 15 pixels differently | A browser's own rule for the widths of a table |
+| A card that asks for approval is always open | What is asked about is never hidden |
 
 ## Settings
 

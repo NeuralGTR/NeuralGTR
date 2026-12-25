@@ -188,10 +188,15 @@ pub enum Tag {
     Terminal(Arc<str>, Does),
     /// What another window than the main one asked, by its key.
     Of(Arc<str>, Box<Tag>),
+    /// What is said while a reply hasn't started, by which question.
+    Waits(u32),
 }
 
 /// Starts the connection. What comes from the host goes to the [`Proxy`]; what the window asks goes to what it returns.
 pub type Connect = Box<dyn FnOnce(Proxy<Msg>) -> Box<dyn Fn(Out)>>;
+
+/// How many notifications may wait to be pressed.
+const NOTICES: usize = 50;
 
 #[derive(Clone)]
 pub enum Msg {
@@ -323,6 +328,10 @@ pub enum Msg {
     /// Back to before this message.
     Rewind(String, RewindRestore),
     Redo,
+    /// The notification the host asked for with this number was pressed.
+    Noticed(u64),
+    /// More is to be said of the open session's reply that hasn't started.
+    Waited,
     /// An answer the agent offered.
     Choose(String),
     Sidebar(bool),
@@ -449,6 +458,9 @@ pub struct Desk {
     pub(crate) folders: Option<crate::folders::Folders>,
     pub(crate) live: crate::live::Live,
     pub(crate) cloud: crate::cloud::Cloud,
+    pub(crate) waiting: crate::waiting::CodeWait,
+    /// The host's questions behind the notifications that may still be pressed.
+    notices: VecDeque<u64>,
     /// The other computer that Code works on, and the dialog to choose one.
     pub(crate) elsewhere: crate::elsewhere::Elsewhere,
     pub(crate) gathers: u64,
@@ -564,6 +576,8 @@ impl Desk {
             folders: None,
             live: Default::default(),
             cloud: Default::default(),
+            waiting: Default::default(),
+            notices: Default::default(),
             elsewhere: Default::default(),
             gathers: 0,
             terminals: Terminals::default(),
@@ -997,6 +1011,7 @@ impl Desk {
             | Tag::Automation(_)
             | Tag::AutomationWords(_)
             | Tag::AutomationServers(_)
+            | Tag::Waits(_)
             | Tag::Skill(..) => {}
             Tag::Command | Tag::Done | Tag::Read | Tag::Terminal(..) => {}
             Tag::Commands(project) => self.have_commands(project, value),
@@ -1151,8 +1166,15 @@ impl Desk {
                 self.out(Out::Answer(id, Answer::Done));
             }
             Ask::Notify { title, body, .. } => {
-                cx.notify(title, body);
-                self.out(Out::Answer(id, Answer::Clicked { clicked: false }));
+                // The host waits for the press, and then says which session to show. The system doesn't tell when one is gone,
+                // so the oldest counts as gone when there are many.
+                cx.notify_then(title, body, Msg::Noticed(id));
+                self.notices.push_back(id);
+                if self.notices.len() > NOTICES
+                    && let Some(id) = self.notices.pop_front()
+                {
+                    self.out(Out::Answer(id, Answer::Clicked { clicked: false }));
+                }
             }
             _ => self.out(Out::Refuse(id, "The native app can't do that yet.")),
         }
@@ -1289,6 +1311,7 @@ impl App for Desk {
                 // The questions of a host that is gone are gone with it.
                 if !state.is_live() {
                     self.asked.clear();
+                    self.notices.clear();
                     self.silence(cx);
                 }
                 self.state = state;
@@ -1299,6 +1322,15 @@ impl App for Desk {
                     self.offer_python(crate::python::shows_pages());
                     self.forget_shells();
                     self.ask_agents();
+                }
+            }
+            // Without an answer the dots are all that is said.
+            Msg::Reply(Tag::Waits(ask), reply) => self.wait_answered(ask, reply.unwrap_or_default(), cx),
+            Msg::Waited => self.waited(cx),
+            Msg::Noticed(id) => {
+                if let Some(at) = self.notices.iter().position(|n| *n == id) {
+                    self.notices.remove(at);
+                    self.out(Out::Answer(id, Answer::Clicked { clicked: true }));
                 }
             }
             Msg::Reply(Tag::Read, read) => self.have_read(read, cx),
@@ -1705,6 +1737,7 @@ impl App for Desk {
         self.illustrate(cx);
         self.draw_diagrams(cx);
         self.quiet_unseen_trial(cx);
+        self.follow_wait(cx);
     }
 
     fn key(&self, key: &Key, mods: Mods) -> Option<Msg> {

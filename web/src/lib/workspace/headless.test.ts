@@ -16,7 +16,7 @@ import type { SharedSessionContent } from "@/lib/agent/session-share";
 import type { JoinedModelShare, OwnedModelShare } from "@/lib/sharing/model-shares";
 import type { SharedCodeSession } from "@/lib/sharing/types";
 import { putFullText } from "@/lib/chat/file-store";
-import type { WaitStep } from "@/lib/chat/wait-status";
+import { markModelActive, type WaitStep } from "@/lib/chat/wait-status";
 import { formatter } from "@/lib/i18n/core";
 import { setLocalStates } from "@/lib/models/local-label";
 
@@ -1604,6 +1604,11 @@ describe("chats without a page", () => {
     setLocalStates({ [provider]: true });
     expect(await said({ provider })).toContain("2500 Working on it…");
     expect(await said({ files: true, warm: true })).toEqual(["2500 Reading your files…", "45000 Taking longer than usual…"]);
+    // A model of ours that a chat had an answer from a moment ago is on.
+    markModelActive(0);
+    expect(await said({})).toContain("7000 Starting the GPU…");
+    markModelActive();
+    expect(await said({})).toEqual(["2500 Working on it…", "45000 Taking longer than usual…"]);
     await expect(w.command({ type: "wait.steps", reading: { done: 1, total: 0 } })).rejects.toThrow();
   });
 

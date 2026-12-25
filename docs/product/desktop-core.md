@@ -356,7 +356,7 @@ code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). D
 **Open folders…** and a project's **Add folders…** open the web app's dialog (`folders.rs`): folders are picked or dropped a few at a
 time and put in order, and the host keeps their paths and gives the window ids for them.
 
-Different from the web app: the middle mouse button doesn't close a tab yet. **Donate** (`donate.rs`), **Settings** and the account are at the foot of the
+**Donate** (`donate.rs`), **Settings** and the account are at the foot of the
 sidebar and open over Code, as in the web app, once the host has the chats. A worktree is named in the header, and opens the same menu as in the web app (`worktree.rs`): how far its branch is, merging it back and
 removing it, which is asked about, and again when changes in it would be lost. A session whose worktree is gone is shown with its
 project, and never runs there. While [local models](local-models.md) run or download, a button beside the Inspector's says so, in chats
@@ -618,7 +618,8 @@ it the message waits in the field. `NGTR_SAMPLE_CHATS=handoff` shows it.
 While a reply hasn't started, a line says what is going on ([Waiting](web.md#waiting); `waiting.rs`, the same in chats and Code). The
 host gives the stages of this wait with the moment each begins, from the web app's own `waitSteps`: the state's `wait` for the open chat,
 the command `wait.steps` for a session. The window only follows its clock, which starts with the wait and goes on when its stages change
-(a local model reading on).
+(a local model reading on). In a session the window says whether the model on this computer answered there a moment ago; for our own models the
+host knows it from the chats.
 
 [Side questions](code.md#side-questions-in-code) (`side.rs`, `web/src/lib/workspace/side-commands.ts`) are asked in Code with `/btw`, while the
 agent works too. The chats' part of the host asks the model, with the session as it is then, and nothing is added to it. They
@@ -792,8 +793,7 @@ in the user's own browser. The page can't reach the window, and the window sends
 Not there yet, since the web view can't do them: websites, with a kept profile, history and downloads; the agent's
 browser tools (the host still refuses them, and `web-proxy.ts`, the [way out](../operations/security.md#websites-in-the-native-app) that websites will be held to, isn't used yet); a file of the project as a page; zoom, finding words, muting and stopping.
 
-Different from the web app: a workbook's row numbers scroll away with its columns;
-in the overview no pages of plugins.
+Different from the web app: in the overview no pages of plugins.
 
 ### The terminal
 

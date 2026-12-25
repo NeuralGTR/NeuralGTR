@@ -178,6 +178,7 @@ impl Desk {
                 .checked(on)
                 .tooltip(s.title.clone())
                 .on_press(Msg::Walk(id.clone()))
+                .on_middle_press(Msg::Tab(TabsEvent::Close(id.clone())))
                 .group()
                 .on_hover(move |on| Msg::Over(over.clone(), on))
                 .on_key(move |key, mods| {

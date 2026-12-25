@@ -54,6 +54,8 @@ struct Look<'a> {
     plan: Option<&'a str>,
     /// The question that can be answered by a press.
     question: Option<&'a str>,
+    /// What is said of a reply that hasn't started.
+    waits: Option<&'a ngtr_chat::WaitStep>,
     running: bool,
     /// The project's folder, as it is shown.
     root: &'a str,
@@ -91,6 +93,7 @@ impl Desk {
         let column = self.column(env);
         let count = talk.rows.len();
         let live = self.live.seen().filter(|_| self.running());
+        let waits = self.waiting.step().cloned();
         let session_id = session.map_or_else(|| "".into(), |s| s.id.clone());
         feed(count, 80.0, move |i| {
             let line = &talk.rows[i];
@@ -103,6 +106,7 @@ impl Desk {
                 asked: asked.as_deref(),
                 plan: plan.as_deref(),
                 question: question.as_deref(),
+                waits: waits.as_ref(),
                 running,
                 root: &root,
                 scale,
@@ -359,7 +363,7 @@ impl Look<'_> {
                     let words = text(r.to_owned()).selectable(true);
                     self.note(&a.id, Pic::Bulb, say("thinking"), first, Some(words))
                 });
-                let waits = (first && thought.is_none()).then(|| self.wait(a.retry.as_deref()));
+                let waits = (first && thought.is_none()).then(|| crate::waiting::line(t, w, self.waits, a.retry.as_deref()));
                 let drafts = a.drafting.as_ref().filter(|_| writes).map(|d| {
                     let (words, letters) = drafting(w, d);
                     row()
@@ -455,26 +459,6 @@ impl Look<'_> {
                 .child(plain(e.text.clone()).color(t.danger).selectable(true).grow()),
             Said::Checkpoint(_) | Said::Other(_) => row(),
         }
-    }
-
-    /// Before a reply's first words.
-    fn wait(&self, retry: Option<&str>) -> El<Msg> {
-        let t = self.t;
-        let dot = |i: u8| {
-            row()
-                .fixed()
-                .size(7.0, 7.0)
-                .radius(3.5)
-                .fill(t.muted)
-                .pulse(1.2, f64::from(i) * 0.15)
-        };
-        row()
-            .min_h(28.0)
-            .gap(12.0)
-            .role(Role::Status)
-            .label(retry.map_or_else(|| self.w.t("chat.messageBubble.writing"), str::to_owned))
-            .child(row().gap(6.0).children((0..3).map(dot)))
-            .maybe(retry.map(|r| plain(r.to_owned()).color(t.muted)))
     }
 
     /// A message of the user's, with its files above it.

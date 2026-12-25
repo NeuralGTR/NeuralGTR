@@ -3387,3 +3387,120 @@ fn a_cards_line_takes_no_room_twice() {
     assert_eq!((line.rect.x0 - card.rect.x0, line.rect.y0 - card.rect.y0), (1.0, 1.0));
     assert_eq!(card.rect.x1 - line.rect.x1, 1.0);
 }
+
+/// The steps are the host's; only when to ask for them, and for which reply, is the window's.
+#[test]
+fn a_reply_in_code_that_has_not_started_says_why() {
+    let view = |last: Value, answered: i64| {
+        let mut view = sample::view();
+        view["sessions"]["s1"]["items"] = json!([
+            { "kind": "user", "id": "u1", "text": "Hello", "at": 1 },
+            { "kind": "assistant", "id": "a1", "text": "Hi.", "calls": [], "at": answered },
+            { "kind": "user", "id": "u2", "text": "Fix it", "at": 1_000_000 },
+            last,
+        ]);
+        view["running"] = json!({ "s1": { "queue": [] } });
+        view
+    };
+    let last = |more: Value| {
+        let mut item = json!({ "kind": "assistant", "id": "a2", "text": "", "calls": [], "streaming": true, "at": 1_000_000 });
+        item.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        item
+    };
+    let now = |stage: &Stage, view: Value| stage.say(Msg::View(Arc::new(serde_json::from_value(view).unwrap())));
+    let asks = |stage: &Stage| -> Vec<(Tag, Value)> {
+        let ours = |o| match o {
+            Out::Call(tag @ Tag::Waits(_), _, Some(command)) => Some((tag, command)),
+            _ => None,
+        };
+        stage.take().into_iter().filter_map(ours).collect()
+    };
+    let (desk, stage) = sample::desk_with("en", view(last(json!({})), 1), Some(ngtr_app::chats_sample::start()));
+    let mut s = everglass::test(desk);
+    stage.say(Msg::Address(ngtr_app::address::Address::Session("s1".to_owned())));
+    s.settle();
+    let first = asks(&stage).pop().expect("the host is asked what to say");
+    assert_eq!(
+        first.1,
+        json!({ "type": "wait.steps" }),
+        "one of our own models, which nothing is known of"
+    );
+    let steps =
+        |a: &str, b: &str| json!([{ "after": 2500, "title": a }, { "after": 7000, "title": b, "detail": "It takes up to a minute." }]);
+    stage.say(Msg::Reply(
+        first.0.clone(),
+        Ok(steps("Connecting to the model…", "Starting the GPU…")),
+    ));
+    s.settle();
+    s.find("status \"Writing\"").unwrap();
+    s.wait(3.0);
+    s.find("status \"Connecting to the model…\"").unwrap();
+    s.wait(4.5);
+    s.find("status \"Starting the GPU…\"").unwrap();
+    assert!(s.look().contains("It takes up to a minute."), "{}", s.look());
+    assert!(asks(&stage).is_empty(), "it is asked once");
+    // How far a model on this computer has read says something new, on the same clock; an old answer nothing any more.
+    now(&stage, view(last(json!({ "reading": { "done": 40.0, "total": 4000.0 } })), 1));
+    s.settle();
+    let second = asks(&stage).pop().unwrap();
+    assert_eq!(second.1["reading"], json!({ "done": 40.0, "total": 4000.0 }));
+    stage.say(Msg::Reply(first.0, Ok(steps("Old", "Old"))));
+    stage.say(Msg::Reply(
+        second.0,
+        Ok(json!([{ "after": 2500, "title": "Getting ready to answer… 1%" }])),
+    ));
+    s.settle();
+    s.find("status \"Getting ready to answer… 1%\"").unwrap();
+    // Waiting to try again is said instead.
+    now(&stage, view(last(json!({ "retry": "Trying again in 5 s…" })), 1));
+    s.settle();
+    s.find("status \"Trying again in 5 s…\"").unwrap();
+    // Its first words end it.
+    now(&stage, view(last(json!({ "text": "It is fixed" })), 1));
+    s.settle();
+    assert!(!s.look().contains("status \""), "{}", s.look());
+}
+
+#[test]
+fn the_middle_mouse_button_closes_a_tab() {
+    let (mut s, _) = sample();
+    assert!(s.find("#tab-s2").is_ok() && s.find("#tab-s1").is_ok());
+    s.step("middle-click #tab-s2").unwrap();
+    s.settle();
+    assert!(s.find("#tab-s2").is_err() && s.find("#tab-s1").is_ok(), "{}", s.look());
+}
+
+/// The host then says which session to show (`window.show`), as it does for the Electron app.
+#[test]
+fn pressing_a_notification_tells_the_host() {
+    let (mut s, stage) = sample();
+    let answers = |stage: &Stage| -> Vec<(u64, bool)> {
+        let of = |o| match o {
+            Out::Answer(id, Answer::Clicked { clicked }) => Some((id, clicked)),
+            _ => None,
+        };
+        stage.take().into_iter().filter_map(of).collect()
+    };
+    let notice = |s: &mut Session, id: u64| {
+        let title = format!("Done {id}");
+        ask(
+            s,
+            &stage,
+            id,
+            "notify",
+            json!({ "title": title, "body": "3 files changed", "silent": false }),
+        );
+    };
+    notice(&mut s, 1000);
+    notice(&mut s, 1001);
+    assert!(answers(&stage).is_empty(), "nobody pressed one yet");
+    s.press_notice("Done 1000").unwrap();
+    assert_eq!(answers(&stage), [(1000, true)]);
+    s.press_notice("Done 1000").unwrap();
+    assert!(answers(&stage).is_empty(), "it is answered once");
+    // Of many that nobody presses, the oldest counts as gone.
+    for id in 1002..1052 {
+        notice(&mut s, id);
+    }
+    assert_eq!(answers(&stage), [(1001, false)]);
+}

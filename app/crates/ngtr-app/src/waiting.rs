@@ -3,10 +3,18 @@
 //! window only follows its clock. Chats and Code show the same line.
 
 use everglass::*;
-use ngtr_chat::WaitStep;
+use ngtr_chat::{COMMAND, ChatCommand, Reading, WaitStep};
+use ngtr_protocol::Item as Said;
+use serde_json::{Value, json};
 
+use crate::desk::{Desk, Msg, Out, Tag};
 use crate::style;
 use crate::words::Words;
+
+/// The timer of the open session's [`Waiting`].
+const CODE: &str = "waiting for a session's reply";
+/// How long a model on this computer stays loaded after an answer (`LOCAL_WARM_MS`).
+const WARM: i64 = 5 * 60_000 - 10_000;
 
 /// The clock of one reply that hasn't started. Nothing waits by default.
 #[derive(Default)]
@@ -79,4 +87,82 @@ pub(crate) fn line<M: 'static>(t: &Theme, w: &Words, step: Option<&WaitStep>, re
                 .child(small(title, 14.0, 20.0))
                 .maybe(detail.map(|d| small(d, 12.0, 16.0)))
         }))
+}
+
+/// The reply of the open session that hasn't started. The host is asked what is said of it (`wait.steps`).
+#[derive(Default)]
+pub(crate) struct CodeWait {
+    clock: Waiting,
+    asked: Option<(String, ChatCommand)>,
+    /// Counts the questions: an answer to an older one says nothing any more.
+    asks: u32,
+}
+
+impl CodeWait {
+    pub fn step(&self) -> Option<&WaitStep> {
+        self.clock.step()
+    }
+}
+
+impl Desk {
+    /// Which reply waits, and what is known of it.
+    fn waits(&self) -> Option<(String, ChatCommand)> {
+        let session = self.session().filter(|_| self.running())?;
+        let Said::Assistant(a) = &**session.items.last()? else {
+            return None;
+        };
+        if !a.is_streaming() || !a.text.is_empty() || a.drafting.is_some() || a.reasoning.as_ref().is_some_and(|r| !r.is_empty()) {
+            return None;
+        }
+        let provider = self.model().and_then(|m| m.place()).map(str::to_owned);
+        // The session's last answer says whether a model here was in use a moment ago; it keeps its own record.
+        let answered = session.items.iter().rev().find_map(|i| match &**i {
+            Said::Assistant(a) if !a.is_streaming() => Some(a.at),
+            _ => None,
+        });
+        let here = provider.as_deref().is_some_and(crate::foot::is_here);
+        let ask = ChatCommand::WaitSteps {
+            provider,
+            warm: here && answered.is_some_and(|then| a.at - then < WARM),
+            files: false,
+            reading: a.reading.map(|r| Reading {
+                done: r.done,
+                total: r.total,
+            }),
+        };
+        Some((format!("{} {}", session.id, a.id), ask))
+    }
+
+    /// After anything that may have changed: starts, goes on with or ends the wait.
+    pub(crate) fn follow_wait(&mut self, cx: &mut Cx<Msg>) {
+        // Its host answers once the chats are there. A session's own window has none, and the main one's host is up.
+        let now = self.waits().filter(|_| self.beside_main || self.chats.state.is_some());
+        if now == self.waiting.asked {
+            return;
+        }
+        let same = |(key, _): &(String, ChatCommand)| self.waiting.asked.as_ref().is_some_and(|(k, _)| k == key);
+        match &now {
+            None => self.waiting.clock.follow(None, CODE, cx, Msg::Waited),
+            Some(it) => {
+                if !same(it) {
+                    self.waiting.clock.follow(Some((&it.0, &[])), CODE, cx, Msg::Waited);
+                }
+                self.waiting.asks += 1;
+                self.out(Out::Call(Tag::Waits(self.waiting.asks), COMMAND, Some(json!(it.1))));
+            }
+        }
+        self.waiting.asked = now;
+    }
+
+    pub(crate) fn wait_answered(&mut self, ask: u32, steps: Value, cx: &mut Cx<Msg>) {
+        if let (Some((key, _)), Ok(steps)) = (&self.waiting.asked, serde_json::from_value::<Vec<WaitStep>>(steps))
+            && ask == self.waiting.asks
+        {
+            self.waiting.clock.follow(Some((key, &steps)), CODE, cx, Msg::Waited);
+        }
+    }
+
+    pub(crate) fn waited(&mut self, cx: &mut Cx<Msg>) {
+        self.waiting.clock.tick(CODE, cx, Msg::Waited);
+    }
 }

@@ -326,11 +326,18 @@ fn cells(t: &Theme, sheet: &Arc<Sheet>) -> El<Msg> {
             .key(format!("column-{}", letters(i)))
             .role(Role::ColumnHeader)
     });
-    let head = line(row().child(boxed(first, row())).children(heads)).fill(t.surface);
+    let head = line(
+        row()
+            .child(boxed(first, row()).key("corner").fill(t.surface).stays_at_start())
+            .children(heads),
+    )
+    .fill(t.surface);
     let (of, tracks) = (sheet.clone(), wide.clone());
     let body = feed(sheet.rows.len(), ROW, move |i| {
         let r = &of.rows[i];
-        let number = boxed(first, row().grow().justify(Justify::End).child(small(r.n.to_string()))).fill(t.surface);
+        let number = boxed(first, row().grow().justify(Justify::End).child(small(r.n.to_string())))
+            .fill(t.surface)
+            .stays_at_start();
         let each = tracks.iter().enumerate().map(|(c, &w)| {
             let said = r.cells.get(c).cloned().unwrap_or_default();
             // It may be cut off, as in the web app.
