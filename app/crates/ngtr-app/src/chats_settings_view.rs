@@ -11,6 +11,7 @@ use crate::chats::{Act, Chats};
 use crate::chats_settings::{Field, Section, Setting, Setup, Typed};
 use crate::chats_view::{say, tiny};
 use crate::desk::Msg;
+use crate::locating::For;
 use crate::style::{self, Pic, hover, pic};
 use crate::view::round;
 use crate::words::Words;
@@ -649,8 +650,34 @@ impl Page<'_> {
             .grow()
             .on_commit(|s| set(Setting::Keep(Field::Place, Typed(s))));
         let clear = (!place.is_empty()).then(|| self.button("settings.page.clear", Setting::ClearPlace));
-        let field = row().max_w(448.0).gap(8.0).child(field).maybe(clear);
-        let place = self.tall(name, Some(self.word("settings.page.forQuestionsAboutWeather")), field);
+        let busy = self.setup().locating.busy;
+        let detect = self.word(if busy { "settings.page.detecting" } else { "settings.page.detect" });
+        let detect = style::outline(self.t, detect, Msg::Chat(Act::Locate(For::Setting)))
+            .key("detect")
+            .disabled(busy);
+        let field = row().gap(8.0).child(field).child(detect).maybe(clear);
+        let credit = self.word("settings.page.detectLooksUpThe");
+        let credit = credit.split("<link>").flat_map(|part| match part.split_once("</link>") {
+            Some((link, after)) => vec![
+                Span::new(link)
+                    .link("https://www.openstreetmap.org/copyright".to_owned())
+                    .underline(),
+                Span::new(after),
+            ],
+            None => vec![Span::new(part)],
+        });
+        let credit = rich(credit.collect())
+            .font_size(12.0)
+            .line_height(16.0 / 12.0)
+            .color(self.t.muted)
+            .on_link(Msg::Link);
+        let field = col().max_w(448.0).align(Align::Stretch).gap(6.0).child(field).child(credit);
+        let about = self.word("settings.page.forQuestionsAboutWeather");
+        let about = match self.setup().locating.trouble(self.w) {
+            Some(trouble) => format!("{about} {trouble}"),
+            None => about,
+        };
+        let place = self.tall(name, Some(about), field);
 
         let state = self.s.server_error.clone().unwrap_or_else(|| self.word("settings.page.connected"));
         let again = self.press(self.word("settings.page.reconnect"), run(ChatCommand::ModelsRefresh));

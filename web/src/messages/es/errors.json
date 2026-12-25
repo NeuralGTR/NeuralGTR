@@ -79,6 +79,8 @@
   },
   "geo": {
     "busy": "Ocupado, vuelve a intentarlo en unos segundos.",
+    "declined": "Se rechazó el acceso a la ubicación. Puedes escribirla.",
+    "failed": "No se pudo obtener la ubicación.",
     "noName": "No se pudo poner nombre a ese lugar.",
     "off": "La detección de ubicación está desactivada en este servidor.",
     "unreachable": "No se pudo conectar con el servicio de ubicación."

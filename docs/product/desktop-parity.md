@@ -111,7 +111,7 @@ same, and texts and boxes are at most 3 pixels apart. What still differs:
 | Trying a model that speaks or transcribes | Yes; recordings as WAV, MP3 or FLAC, and not tried with a real model or microphone | T |
 | Connectors, skills, catalogs, Code, hooks, MCP servers, the browser extension, phones | Yes | T |
 | Account: profile, password, passkeys, two-step, devices, usage, export, delete | Yes; a passkey, Google and signing up happen in the browser | T |
-| Finding the user's place | **No:** it is typed | - |
+| Finding the user's place | Yes; not tried on a real screen | T |
 | Remembered approvals: seeing and removing them | Yes | T, H |
 | Screen control's switches | Yes | T |
 | The built-in browser's settings | In part, hidden until websites open: no importing sign-ins, no extensions | T, H |

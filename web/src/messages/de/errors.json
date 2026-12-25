@@ -79,6 +79,8 @@
   },
   "geo": {
     "busy": "Ausgelastet, versuch es in ein paar Sekunden noch mal.",
+    "declined": "Der Zugriff auf den Standort wurde abgelehnt. Du kannst ihn stattdessen eintippen.",
+    "failed": "Der Standort konnte nicht ermittelt werden.",
     "noName": "Dieser Ort konnte nicht benannt werden.",
     "off": "Die Standorterkennung ist auf diesem Server ausgeschaltet.",
     "unreachable": "Der Standortdienst war nicht erreichbar."

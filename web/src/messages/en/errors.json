@@ -79,6 +79,8 @@
   },
   "geo": {
     "busy": "Busy, try again in a few seconds.",
+    "declined": "Location access was declined. You can type it instead.",
+    "failed": "Couldn't get the location.",
     "noName": "Couldn't name that place.",
     "off": "Location detection is turned off on this server.",
     "unreachable": "Couldn't reach the location service."

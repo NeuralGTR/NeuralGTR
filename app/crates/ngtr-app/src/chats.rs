@@ -68,6 +68,11 @@ pub enum Act {
     Copy(String, String),
     Copied,
     Where(String),
+    /// Asks the system where the user is, and what it said.
+    Locate(crate::locating::For),
+    Located(crate::locating::For, Located),
+    /// The place is typed instead.
+    TypePlace,
     /// The message that waits for the place goes out.
     Placed(Option<Place>),
     Drawn(String, Option<Image>),
@@ -154,6 +159,8 @@ pub enum Asked {
     Found(String),
     /// A setting that was changed, by its name.
     Set(&'static str),
+    /// The town where the user is.
+    Town(crate::locating::For),
     /// The search engines there are.
     Engines,
     EngineSaved,
@@ -272,6 +279,9 @@ pub(crate) struct Chats {
     /// The chat whose message waits for a place.
     pub asks_place: Option<String>,
     pub place: String,
+    /// The card has its field, and how the search for the place goes.
+    pub(crate) types_place: bool,
+    pub(crate) locating: crate::locating::Locating,
     pub reading: usize,
     pub held: bool,
     pub trouble: Option<String>,
@@ -513,6 +523,10 @@ impl Chats {
             self.handing.replied(reply);
             return None;
         }
+        if let Asked::Town(what) = asked {
+            self.town(what, reply, out, cx);
+            return None;
+        }
         if asked == Asked::SignIn {
             self.signing_answered(reply.err());
             return None;
@@ -571,6 +585,8 @@ impl Chats {
                     Some(s) if s.ask.as_deref() == Some("place") => {
                         self.asks_place = Some(chat);
                         self.place.clear();
+                        self.types_place = false;
+                        self.locate_no_more(crate::locating::For::Message, cx);
                     }
                     Some(s) if s.sent => {
                         self.going.remove(&chat);
@@ -782,7 +798,11 @@ impl Chats {
                 }
             }
             Act::Where(place) => self.place = place,
+            Act::Locate(what) => self.locate(what, cx),
+            Act::Located(what, place) => self.located(what, place, out, cx),
+            Act::TypePlace => self.type_place(cx),
             Act::Placed(place) => {
+                self.locate_no_more(crate::locating::For::Message, cx);
                 let Some(chat) = self.asks_place.take() else { return };
                 match (place, self.going.get(&chat)) {
                     (Some(place), Some(written)) => self.send(&chat, written, Some(place), out),

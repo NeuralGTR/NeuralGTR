@@ -79,6 +79,8 @@
   },
   "geo": {
     "busy": "Occupé, réessayez dans quelques secondes.",
+    "declined": "L’accès à la position a été refusé. Vous pouvez la saisir à la place.",
+    "failed": "Impossible d’obtenir la position.",
     "noName": "Impossible de nommer ce lieu.",
     "off": "La détection de la position est désactivée sur ce serveur.",
     "unreachable": "Impossible de joindre le service de localisation."

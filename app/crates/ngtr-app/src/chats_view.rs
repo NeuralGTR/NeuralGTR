@@ -22,6 +22,7 @@ use crate::donate::Donating;
 use crate::first::beside;
 use crate::foot::menu_over;
 use crate::local_offer::Offering;
+use crate::locating::For;
 use crate::markdown::{Paper, Reading, SIZE};
 use crate::meter::meter;
 use crate::presets_settings::Choice;
@@ -1509,18 +1510,41 @@ impl Look<'_> {
         let typed = self.c.place.trim().to_owned();
         let place = act(Act::Placed(Some(Place::Location(typed.clone()))));
         let skip = |how: &str| act(Act::Placed(Some(Place::Skip(how.to_owned()))));
-        let field = input(&self.c.place)
+        let field = self.c.types_place.then(|| {
+            let field = style::blank(
+                t,
+                &self.c.place,
+                w.t("chat.locationPrompt.yourLocation"),
+                w.t("chat.locationPrompt.cityCountry"),
+            )
             .key("place")
-            .placeholder(w.t("chat.locationPrompt.cityCountry"))
-            .label(w.t("chat.locationPrompt.yourLocation"))
-            .font_size(SMALL)
             .grow()
-            .min_h(38.0)
-            .px(14.0)
-            .radius(19.0)
-            .border(1.0, t.border)
             .on_input(|s| act(Act::Where(s)))
             .when(!typed.is_empty(), |i| i.on_submit(place.clone()));
+            let give = style::main_button(t, w.t("chat.locationPrompt.use"), place.clone()).min_h(36.0);
+            row()
+                .max_w(448.0)
+                .gap(8.0)
+                .child(field)
+                .child(style::off(give, typed.is_empty(), 0.5))
+        });
+        let busy = self.c.locating.busy;
+        let share = if busy {
+            "chat.locationPrompt.findingYou"
+        } else {
+            "chat.locationPrompt.shareLocation"
+        };
+        let share = style::main_button(t, w.t(share), act(Act::Locate(For::Message))).key("share-place");
+        let instead =
+            (!self.c.types_place).then(|| style::outline(t, w.t("chat.locationPrompt.typeAPlace"), act(Act::TypePlace)).key("type-place"));
+        let mut about = vec![Span::new(w.t("chat.locationPrompt.thisDependsOnWhere"))];
+        if let Some(trouble) = self.c.locating.trouble(w) {
+            about.push(Span::new(format!(" {trouble}")).color(t.text));
+        }
+        let quoted = say(format!("“{message}”"))
+            .color(t.text.with_alpha(0.8))
+            .truncate()
+            .tooltip(message);
         Some(
             col()
                 .align(Align::Stretch)
@@ -1532,21 +1556,34 @@ impl Look<'_> {
                 .fill(t.background)
                 .role(Role::Group)
                 .label(w.t("chat.locationPrompt.shareYourLocation"))
-                .child(say(w.t("chat.locationPrompt.shareYourLocationFor")).weight(500.0))
-                .child(say(format!("“{message}”")).truncate())
-                .child(say(w.t("chat.locationPrompt.thisDependsOnWhere")).color(t.muted))
                 .child(
-                    row()
-                        .gap(8.0)
-                        .child(field)
-                        .child(style::main_button(t, w.t("chat.locationPrompt.use"), place).disabled(typed.is_empty())),
+                    col()
+                        .align(Align::Stretch)
+                        .child(say(w.t("chat.locationPrompt.shareYourLocationFor")).weight(500.0))
+                        .child(row().py(4.0).child(quoted))
+                        .child(rich(about).font_size(SMALL).line_height(LINE).color(t.muted)),
                 )
+                .maybe(field)
                 .child(
                     row()
                         .wrap()
                         .gap(8.0)
-                        .child(style::plain_button(t, w.t("chat.locationPrompt.sendWithout"), skip("once")).key("without-place"))
-                        .child(style::plain_button(t, w.t("chat.locationPrompt.donTAskAgain"), skip("never"))),
+                        .child(style::off(share, busy, 0.6))
+                        .maybe(instead)
+                        .child(
+                            style::plain_button(t, w.t("chat.locationPrompt.sendWithout"), skip("once"))
+                                .px(12.0)
+                                .key("without-place"),
+                        )
+                        .child(row().grow())
+                        .child(
+                            row()
+                                .target()
+                                .px(4.0)
+                                .py(8.0)
+                                .on_press(skip("never"))
+                                .child(tiny(t, w.t("chat.locationPrompt.donTAskAgain"))),
+                        ),
                 ),
         )
     }

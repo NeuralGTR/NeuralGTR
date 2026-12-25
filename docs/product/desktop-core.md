@@ -654,8 +654,9 @@ turned-on plugins are under them (`plugin-looks.ts`): their colours come as hex,
 
 **The first start** (`first.rs`) asks where chats run ([desktop.md](desktop.md#first-run)), with the same one click for a model on this
 computer; `welcome` in `ChatState` says how far that is. Then come the [tips](web.md#tips): the window tells the host which of their controls
-are on screen once nothing has changed for a moment, and the host picks the one that is due. **Show tips** is in General. **Detect** for the
-user's place isn't there: it needs each system's own location service, so the place is typed.
+are on screen once nothing has changed for a moment, and the host picks the one that is due. **Show tips** is in General. **Detect** there and
+**Share location** over a message that needs the user's place (`locating.rs`) ask the system, only once they are pressed; the host looks up the
+town's name with the place rounded to about a kilometer, and only the name is kept.
 
 **The account's sections** ([accounts.md](accounts.md#in-settings)) make the same requests as the web app's (`web/src/lib/workspace/account-commands.ts`),
 so the service keeps every check, and a refusal is said under the form it belongs to. A password is masked, goes to the host once, and is
@@ -728,7 +729,7 @@ An administrator has a link to the admin console there.
 Files are attached as in the web app ([code.md](code.md)): with the **+** button, by dropping them on the session, or by pasting files or a
 copied picture. The host reads them with the web app's own code (`readAttachments`), so limits, types and refusals are the
 same; only drawing is Rust's (`ngtr-pictures`). A picture is named in the text where the caret is (`@shot.png`), Backspace after
-the name takes both away, and pressing the picture names it again. Files are read one lot at a time, for the session they were
+the name takes both away, and pressing the picture names it again. A folder dropped on a chat gives its files, up to 200; in Code the project has them. Files are read one lot at a time, for the session they were
 given to, and nothing is sent while one is read.
 
 The names of attached pictures are marked in the message field and in the sent message.
@@ -896,7 +897,8 @@ browser. The cargo features `pages` and `sound` turn them on, and both are on by
 
 Finding the user's place goes through the system too. macOS asks the user first and shows the reason from `permissions.location`, kept like the
 microphone's; Windows and Linux need nothing from the package. The cargo feature `location`
-turns it on, also in the program without pages and sound.
+turns it on, also in the program without pages and sound. The window asks once the user presses the button for it
+([Settings](#settings)).
 
 On Linux two more things come from programs of the computer, which the `.deb` and `.rpm` recommend and the Arch package names as optional: `hunspell`
 marks misspelled words, and `espeak-ng` reads aloud with a voice of the computer. The app works without them. The Flatpak has both: `hunspell` is in its

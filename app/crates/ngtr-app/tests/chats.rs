@@ -1,5 +1,6 @@
 //! The chats' screen, used without a screen and without a host (`sample.rs` and `chats_sample.rs` play it).
 
+use everglass::Located;
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::words::Words;
@@ -100,6 +101,62 @@ fn a_message_that_needs_a_place_waits_for_the_users_word() {
         (&again["text"], &again["place"]),
         (&json!("Will it rain today?"), &json!({ "skip": "once" }))
     );
+}
+
+#[test]
+fn the_system_is_asked_where_the_user_is_only_once_they_press_it() {
+    let (mut s, stage) = open(chats_sample::start());
+    s.fill("#message", "Will it rain today?").unwrap();
+    s.key("enter").unwrap();
+    let (asked, _) = commands(&stage).remove(0);
+    answer(&mut s, &stage, asked, Ok(json!({ "sent": false, "ask": "place" })));
+    assert!(s.locate(Located::Refused).is_err(), "nothing was asked yet");
+    assert!(s.find("#place").is_err());
+    s.click("#share-place").unwrap();
+    assert!(s.look().contains("Finding you…"), "{}", s.look());
+    s.locate(Located::Refused).unwrap();
+    assert!(
+        s.look().contains("Location access was declined. You can type it instead."),
+        "{}",
+        s.look()
+    );
+    assert!(s.find("#place").is_ok(), "{}", s.look());
+    // Allowed the second time, the message goes with the town's name.
+    s.click("#share-place").unwrap();
+    let here = Located::Found {
+        latitude: 52.52,
+        longitude: 13.39,
+    };
+    s.locate(here).unwrap();
+    let (asked, command) = commands(&stage).remove(0);
+    assert_eq!(command, json!({ "type": "place.name", "latitude": 52.52, "longitude": 13.39 }));
+    answer(&mut s, &stage, asked, Ok(json!("Berlin, Germany")));
+    let again = one(&stage);
+    assert_eq!(again["place"], json!({ "location": "Berlin, Germany" }));
+}
+
+#[test]
+fn settings_find_the_place_or_say_why_not() {
+    let (mut s, stage) = open(chats_sample::start());
+    go_to(&mut s, &stage, "General");
+    s.click("#detect").unwrap();
+    s.locate(Located::Found {
+        latitude: 0.0,
+        longitude: 0.0,
+    })
+    .unwrap();
+    let (asked, _) = commands(&stage).remove(0);
+    answer(&mut s, &stage, asked, Err("Couldn't name that place.".to_owned()));
+    assert!(s.look().contains("Couldn't name that place."), "{}", s.look());
+    s.click("#detect").unwrap();
+    s.locate(Located::Found {
+        latitude: 1.0,
+        longitude: 1.0,
+    })
+    .unwrap();
+    let (asked, _) = commands(&stage).remove(0);
+    answer(&mut s, &stage, asked, Ok(json!("Berlin, Germany")));
+    assert_eq!(one(&stage)["change"], json!({ "location": "Berlin, Germany" }));
 }
 
 #[test]

@@ -75,12 +75,13 @@ export async function placeAt(latitude: number, longitude: number): Promise<stri
 
 /** The browser asks the user for their position, and only the name of the place is kept. Rejects with a sentence to show. */
 export function detectLocation(): Promise<string> {
+  const errorText = translator("errors");
   return new Promise((resolve, reject) => {
-    if (typeof navigator === "undefined" || !navigator.geolocation) return reject(new Error("This browser can't share a location."));
+    if (typeof navigator === "undefined" || !navigator.geolocation) return reject(new Error(errorText("geo.failed")));
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => placeAt(coords.latitude, coords.longitude).then(resolve, reject),
       (e) =>
-        reject(new Error(e.code === e.PERMISSION_DENIED ? "Location access was declined. You can type it instead." : "Couldn't get the location.")),
+        reject(new Error(e.code === e.PERMISSION_DENIED ? errorText("geo.declined") : errorText("geo.failed"))),
       { enableHighAccuracy: false, timeout: 10_000, maximumAge: 3_600_000 },
     );
   });

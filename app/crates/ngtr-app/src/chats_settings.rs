@@ -150,6 +150,7 @@ pub(crate) struct Setup {
     pub sure: bool,
     /// How the import went, or what couldn't be saved; whether it is bad news.
     pub said: Option<(bool, String)>,
+    pub(crate) locating: crate::locating::Locating,
     pub added: Option<Added>,
     pub engines: Option<Engines>,
     pub engine: Option<String>,
