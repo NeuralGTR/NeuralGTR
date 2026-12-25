@@ -19,8 +19,18 @@ const PAGES = {
   "/keys": `<title>Keys</title><body style='margin:0;height:3000px'><textarea id=t style='width:200px;height:60px'></textarea><p>one two one</p><script>
     const all = []; for (const n of ["keydown", "keypress", "keyup"]) addEventListener(n, (e) => all.push([n, e.key, e.code, e.keyCode, e.shiftKey, e.metaKey, e.repeat].join(" ")));
     for (const n of ["mousedown", "dblclick", "contextmenu", "wheel"]) addEventListener(n, (e) => all.push([n, e.button, e.clientX, e.clientY].join(" ")));</script>`,
-  "/busy": `<script>let n = 0; setInterval(() => { for (let i = 0; i < 200; i++) (document.title = ++n), console.log(n); }, 0)</script>`,
-  "/flood": `<script>let n = 0; setInterval(() => { for (let i = 0; i < 500; i++) document.title = ++n + "y".repeat(5000); }, 0)</script>`,
+  "/busy": `<script>let n = 0; setInterval(() => { for (let i = 0; i < 50; i++) (document.title = ++n), console.log(n); }, 5)</script>`,
+  ...Object.fromEntries(
+    Object.entries({
+      titles: `document.title = ++n + "y".repeat(5000)`,
+      "short-titles": `document.title = ++n % 10`,
+      lines: `console.log(++n)`,
+      icons: `icon.href = "data:," + ++n + "y".repeat(5000)`,
+    }).map(([name, what]) => [
+      `/flood/${name}`,
+      `<link rel=icon id=icon><script>let n = 0; const f = () => { for (const end = performance.now() + 40; performance.now() < end; ) ${what}; setTimeout(f, 0); }; setTimeout(f, 100)</script>`,
+    ]),
+  ),
   "/talk": `<body><script>console.warn("careful"); console.error("bad"); alert("stuck?"); onbeforeunload = (e) => e.preventDefault();</script>`,
   "/frames": `<body><iframe src="file:///etc/passwd"></iframe><iframe src="/red"></iframe>`,
   "/ask": `<body style='margin:0;height:100vh' onclick='todo()'>press<input type=file id=f hidden><script>function todo(){}</script>`,
@@ -156,20 +166,22 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   const other = await e.open(at("/red"));
   const of = (page, what) => e.said.filter((s) => s.page === page && s.said === what);
   const memory = () => Number(execFileSync("ps", ["-o", "rss=", "-p", String(e.child.pid)]).toString()) / 1024;
-  const before = memory();
   const busy = await e.open(at("/busy"));
   await wait(2000);
   // Its lines and its title are said in short, and it goes on.
   assert.ok(of(busy, "title").length < 100, `${of(busy, "title").length} titles`);
   assert.ok(of(busy, "console").some((s) => /left out/.test(s.text)));
   assert.equal(await e.run(busy, "1"), 1);
-  // One that would fill Chromium's own memory is stopped, and can be loaded again.
+  // One that says more than Chromium can take is stopped before that fills the memory, and can be loaded again.
   const flood = await e.open();
-  e.tell({ go: { page: flood, url: at("/flood") } });
-  await e.heard("crashed", flood);
-  assert.ok(of(flood, "console").some((s) => /its title without end/.test(s.text)));
-  assert.equal(await e.run(other, "1"), 1);
-  assert.ok(memory() - before < 500, `${before} MB, then ${memory()} MB`);
+  const floods = Object.keys(PAGES).filter((p) => p.startsWith("/flood/"));
+  for (const [i, what] of floods.entries()) {
+    e.tell({ go: { page: flood, url: at(what) } });
+    await until(`the end of ${what}`, () => of(flood, "crashed").length > i);
+    assert.equal(await e.run(other, "1"), 1, what);
+  }
+  assert.ok(of(flood, "console").filter((s) => /never stopped saying things/.test(s.text)).length >= floods.length);
+  assert.ok(memory() < 1500, `${memory()} MB`);
   e.tell({ go: { page: flood, url: at("/red") } });
   await until("the page again", () => of(flood, "loaded").some((s) => s.url === at("/red")));
 });

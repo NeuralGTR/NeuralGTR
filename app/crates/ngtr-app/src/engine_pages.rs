@@ -108,10 +108,13 @@ struct Running {
 }
 
 impl Running {
-    fn forgotten(&self, window: &ToWindow) {
+    fn forgotten(self, window: &ToWindow, ending: &Mutex<Vec<Arc<Engine>>>) {
         self.old.store(true, Ordering::Relaxed);
         gone(&self.pages, window);
         self.engine.stop();
+        let mut ending = held(ending);
+        ending.retain(|e| !e.gone());
+        ending.push(self.engine);
     }
 }
 
@@ -126,6 +129,8 @@ pub struct Engines(Arc<Inner>);
 struct Inner {
     program: PathBuf,
     running: Mutex<HashMap<String, Running>>,
+    /// Those that were told to end, for `close` to wait for.
+    ending: Mutex<Vec<Arc<Engine>>>,
 }
 
 impl Engines {
@@ -134,6 +139,7 @@ impl Engines {
         Engines(Arc::new(Inner {
             program,
             running: Mutex::default(),
+            ending: Mutex::default(),
         }))
     }
 
@@ -210,7 +216,7 @@ impl Engines {
                 // The host is another one, or was told that this one ended.
                 let before = held(&self.0.running).insert(kind, now);
                 if let Some(before) = before {
-                    before.forgotten(window);
+                    before.forgotten(window, &self.0.ending);
                 }
             }
             Err(_) => {
@@ -224,16 +230,17 @@ impl Engines {
     pub fn stop(&self, window: &ToWindow) {
         let all: Vec<Running> = held(&self.0.running).drain().map(|(_, r)| r).collect();
         for r in all {
-            r.forgotten(window);
+            r.forgotten(window, &self.0.ending);
         }
     }
 
-    /// Ends them all, and waits until they are gone.
+    /// Ends them all, and waits until they are gone, also those that were told to end before.
     pub fn close(&self) {
-        let all: Vec<Running> = held(&self.0.running).drain().map(|(_, r)| r).collect();
+        let mut all: Vec<Arc<Engine>> = held(&self.0.running).drain().map(|(_, r)| r.engine).collect();
+        all.append(&mut held(&self.0.ending));
         std::thread::scope(|s| {
-            for r in &all {
-                s.spawn(|| r.engine.close());
+            for engine in &all {
+                s.spawn(|| engine.close());
             }
         });
     }

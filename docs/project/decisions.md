@@ -4142,6 +4142,7 @@ the app's window, which draws it. This replaces the system's web view in the ent
 - **The bare engine (CEF, BSD), with our own program on top** (the owner, over Electron's Chromium run without a window). Its official builds come
   without H.264 and AAC, so MP4 videos don't play until we build Chromium ourselves, which is not decided: it needs strong build machines and a
   rebuild for each security update. The `cef` crate (Apache-2.0 or MIT) calls it, and that needs `unsafe`, in the engine's program only.
+  `memory-stats` (MIT or Apache-2.0) tells it how much memory it uses.
 - **Everglass may use `unsafe` to show the picture,** on macOS, Windows and Linux (the owner's yes). Plain pixels, which need none, come first.
 - **Until it is there, the system's web view stays** for the user's own servers and the project's pages. Work on what only it needs has stopped.
 - **Websites stay off** on every system until the proof and a security review pass there with Chromium, and the owner says yes. Where Chromium is

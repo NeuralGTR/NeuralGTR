@@ -15,7 +15,10 @@ use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
     os::raw::c_int,
-    sync::{LazyLock, OnceLock},
+    sync::{
+        LazyLock, OnceLock,
+        atomic::{AtomicBool, AtomicU32, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -26,9 +29,19 @@ pub static PAGES_ARE: OnceLock<Pages> = OnceLock::new();
 const LONG: usize = 100_000;
 const TITLE: usize = 1000;
 const LINE: usize = 4000;
-/// So many letters of titles in a second are no page's honest work. They come faster than Chromium takes them, fill its memory by
-/// the gigabyte and hold up every other page of this engine. Of all that a page can say without end, only titles did.
-const TITLES: usize = 4_000_000;
+/// How often the engine looks at itself, and what is too much: memory, of which it has about 150 MB without a page, and the time
+/// its main thread is behind, which does what all pages need.
+const LOOK: Duration = Duration::from_millis(250);
+const ROOM: usize = 600 << 20;
+const BEHIND: Duration = Duration::from_secs(1);
+/// More letters than an honest page says between two looks, where each thing said counts as `EACH` more.
+const MUCH: usize = 200_000;
+const EACH: usize = 100;
+/// There is too much to do or to keep.
+static FULL: AtomicBool = AtomicBool::new(false);
+/// The main thread has come to the last thing it was given.
+static THERE: AtomicBool = AtomicBool::new(true);
+static LOOKS: AtomicU32 = AtomicU32::new(0);
 
 /// Nothing opens before it is known what may.
 fn may_open(url: &str, main: bool) -> bool {
@@ -50,9 +63,12 @@ struct Open {
     browser: Browser,
     size: Size,
     picture: Picture,
+    /// How much it said since that look at the memory.
+    said: usize,
+    look: u32,
+    /// When its process was told to end. What it said before still comes for a moment.
+    stopped: Option<Instant>,
     /// Its developer tools are heard as long as this is kept.
-    /// How many letters of titles there were, and since when.
-    titles: (Option<Instant>, usize),
     _tools: Option<Registration>,
 }
 
@@ -119,7 +135,9 @@ fn refuse(browser: Option<&mut Browser>, what: &str) {
     refuse_at(browser, what, "");
 }
 fn refuse_at(browser: Option<&mut Browser>, what: &str, url: &str) {
-    OUT.say(number(browser), &Said::Refused { what, url });
+    let page = number(browser);
+    OUT.say(page, &Said::Refused { what, url });
+    counted(page, url.len());
 }
 
 /// Everything of Chromium's has to be let go of before it is shut down.
@@ -510,30 +528,66 @@ fn shape(of: CursorType) -> &'static str {
     }
 }
 
-/// True once for a page that sets its title without end.
-fn too_many_titles(page: i32, long: usize) -> bool {
-    PAGES.with_borrow_mut(|p| {
-        let Some(open) = p.get_mut(&page) else { return false };
-        let (since, letters) = &mut open.titles;
-        if since.is_none_or(|s| s.elapsed() >= Duration::from_secs(1)) {
-            (*since, *letters) = (Some(Instant::now()), 0);
+wrap_task! {
+    struct Here;
+    impl Task {
+        fn execute(&self) {
+            THERE.store(true, Ordering::Relaxed);
         }
-        let before = *letters;
-        *letters += long;
-        before <= TITLES && *letters > TITLES
-    })
+    }
+}
+
+/// Looks at the engine from a thread of its own, as the main one is behind when it is needed most.
+pub fn watch() {
+    std::thread::spawn(|| {
+        let mut since = Instant::now();
+        loop {
+            if THERE.swap(false, Ordering::Relaxed) {
+                since = Instant::now();
+                post_task(ThreadId::UI, Some(&mut Here::new()));
+            }
+            std::thread::sleep(LOOK);
+            // Memory alone says nothing: Chromium keeps some of what it once needed.
+            let behind = !THERE.load(Ordering::Relaxed);
+            let much = || memory_stats::memory_stats().is_some_and(|m| m.physical_mem > ROOM);
+            FULL.store(behind && (since.elapsed() > BEHIND || much()), Ordering::Relaxed);
+            LOOKS.fetch_add(1, Ordering::Relaxed);
+        }
+    });
+}
+
+/// Counts what a page made Chromium say. When it is too much, a page that says much is stopped: what it says comes faster than
+/// Chromium takes it, and all of it waits in the memory, before what the other pages need.
+fn counted(page: i32, letters: usize) {
+    let look = LOOKS.load(Ordering::Relaxed);
+    let too_much = PAGES.with_borrow_mut(|p| {
+        let Some(open) = p.get_mut(&page) else { return false };
+        if open.look != look {
+            (open.look, open.said) = (look, 0);
+        }
+        open.said += letters + EACH;
+        let ending = open.stopped.is_some_and(|at| at.elapsed() < BEHIND);
+        let too_much = !ending && open.said > MUCH && FULL.load(Ordering::Relaxed);
+        if too_much {
+            open.stopped = Some(Instant::now());
+        }
+        too_much
+    });
+    if too_much {
+        stop(page);
+    }
 }
 
 /// Ends the page's process and leaves the page, which can be loaded again.
 fn stop(page: i32) {
-    let text = "This page was stopped: it changed its title without end.";
+    let text = "This page was stopped: it never stopped saying things and held up the browser.";
     let why = Said::Console {
         level: "error",
         text,
         source: "",
         line: 0,
     };
-    OUT.say(page, &why);
+    OUT.insist(page, &why);
     if let Some(h) = host(page) {
         h.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"Page.crash","params":{{}}}}"#).as_bytes()));
     }
@@ -552,21 +606,27 @@ wrap_display_handler! {
             }
         }
         fn on_title_change(&self, browser: Option<&mut Browser>, title: Option<&CefString>) {
-            let title = cut(title, usize::MAX);
             let page = number(browser);
+            let title = cut(title, usize::MAX);
             OUT.say(page, &Said::Title { title: &title[..title.floor_char_boundary(TITLE)] });
-            if too_many_titles(page, title.len()) {
-                stop(page);
-            }
+            counted(page, title.len());
+        }
+        fn on_favicon_urlchange(&self, browser: Option<&mut Browser>, icon_urls: Option<&mut CefStringList>) {
+            let letters = icon_urls.map_or(0, |all| all.clone().into_iter().map(|u| u.len()).sum());
+            counted(number(browser), letters);
         }
         fn on_console_message(&self, browser: Option<&mut Browser>, level: LogSeverity, message: Option<&CefString>, source: Option<&CefString>, line: c_int) -> c_int {
+            let page = number(browser);
             let level = match level {
                 LogSeverity::ERROR | LogSeverity::FATAL => "error",
                 LogSeverity::WARNING => "warning",
                 LogSeverity::VERBOSE => "debug",
                 _ => "info",
             };
-            OUT.say(number(browser), &Said::Console { level, text: &cut(message, LINE), source: &cut(source, LINE), line });
+            let text = cut(message, usize::MAX);
+            let short = &text[..text.floor_char_boundary(LINE)];
+            OUT.say(page, &Said::Console { level, text: short, source: &cut(source, LINE), line });
+            counted(page, text.len());
             1
         }
     }
@@ -674,7 +734,7 @@ wrap_life_span_handler! {
             // Passkeys ask in a window of Chromium's own, which nobody could tell from the app's. With keys that are only played,
             // of which there are none, it shows nothing and gives nothing.
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
-            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), titles: (None, 0), _tools: tools }));
+            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, stopped: None, _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {

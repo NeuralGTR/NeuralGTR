@@ -99,6 +99,11 @@ impl Engine {
         }
     }
 
+    /// Whether it has ended, and everything of it was heard.
+    pub fn gone(&self) -> bool {
+        held(&self.reading).as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
     /// Ends it, and waits until it is gone.
     pub fn close(&self) {
         self.stop();

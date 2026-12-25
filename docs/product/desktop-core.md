@@ -853,8 +853,9 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 - **What pages keep is in memory** and goes with the engine. Chromium writes no log.
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
   of them are of pages that count as seen. The window hides them.
-- **A page that floods its title is stopped:** one that sets more than 4 million letters of titles in a second fills Chromium's own memory and holds up the
-  other pages. Its process is ended, the console says why, and it can be loaded again.
+- **A page that never stops saying things is stopped.** Titles, icons, console lines and refused addresses can come faster than Chromium takes them. They wait
+  in its memory and hold up the other pages. The engine looks at itself four times a second (`watch` in `engine.rs`): when its main thread is a second
+  behind, or behind at all with more than 600 MB in use, the page that says much just then has its process ended. The console says why, and it can be loaded again.
 - **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC. `h264` in `chromium.json` says so, and a test holds the build to it.
 
 **The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that was started with `--engine` sets it for its host, and it drops one from the user's environment.
@@ -879,7 +880,7 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
   Everglass shows (`Live`) and a way to tell the page what a person does; `engine_input.rs` puts that in the engine's words. The browser's own keys,
   such as **⌘L**, are the app's before they are the page's.
 - A page is in one window at most, the one that shows it. The others are hidden and have the size the host gave them, so the agent goes on in them as before.
-- The engines end with the host, and with the app.
+- The engines end with the host, and with the app, which waits for them before an update may change its files.
 - Pictures come as plain pixels, so far. Memory shared with the graphics card comes later.
 
 To try it, after building the engine and the host:

@@ -3,6 +3,7 @@
 //! in `app/browser/test/window.test.mjs`.
 
 use std::io::{BufRead, Write, stdin, stdout};
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -29,10 +30,14 @@ fn frame(kind: u8, page: i32, body: &[u8]) {
 
 fn played() {
     let say = |page: i32, said: Value| frame(b's', page, said.to_string().as_bytes());
-    let mut pages = 0;
+    let (mut pages, mut lingers) = (0, false);
     for line in stdin().lock().lines().skip(1) {
         let order: Value = serde_json::from_str(&line.unwrap()).unwrap();
         say(0, json!({ "said": "told", "order": order }));
+        if order == "linger" {
+            lingers = true;
+            say(0, json!({ "said": "lingers", "folder": std::env::current_dir().unwrap() }));
+        }
         if let Some(open) = order.get("open") {
             pages += 1;
             say(pages, json!({ "said": "opened", "ask": open["ask"] }));
@@ -56,6 +61,9 @@ fn played() {
         if let Some(close) = order.get("close") {
             say(close["page"].as_i64().unwrap() as i32, json!({ "said": "closed" }));
         }
+    }
+    if lingers {
+        std::thread::sleep(Duration::from_millis(500));
     }
 }
 
@@ -372,6 +380,23 @@ fn a_page_or_an_engine_that_is_gone_is_gone_from_the_window() {
     assert!(t.s.find("#engine-page-v1").is_err());
 }
 
+fn the_app_waits_for_an_engine_that_was_told_to_end_before() {
+    let mut t = Trial::new();
+    t.tell(json!("linger"));
+    t.until("it takes its time", |t| t.heard.iter().any(|h| h["said"]["said"] == "lingers"));
+    let folder = t
+        .heard
+        .iter()
+        .find_map(|h| h["said"]["folder"].as_str())
+        .map(PathBuf::from)
+        .unwrap();
+    // The host is gone first, as when the app closes.
+    t.engines.stop(&t.window);
+    assert!(folder.exists());
+    t.engines.close();
+    assert!(!folder.exists());
+}
+
 fn an_engine_that_is_not_there_has_ended() {
     let mut t = Trial::new();
     t.engines = Engines::new("/nothing/here".into());
@@ -388,7 +413,8 @@ fn main() {
         s.spawn(a_page_is_in_one_window_only);
         s.spawn(what_a_person_does_reaches_the_page);
         s.spawn(a_page_or_an_engine_that_is_gone_is_gone_from_the_window);
+        s.spawn(the_app_waits_for_an_engine_that_was_told_to_end_before);
         s.spawn(an_engine_that_is_not_there_has_ended);
     });
-    println!("The browser engine's pages in the window: 5 tests passed");
+    println!("The browser engine's pages in the window: 6 tests passed");
 }

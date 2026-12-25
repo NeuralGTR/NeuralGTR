@@ -16,6 +16,7 @@ use orders::{Order, Proxy, Start};
 use std::{
     fs::File,
     io::{BufRead, BufReader},
+    path::Path,
     time::Duration,
 };
 
@@ -106,10 +107,19 @@ wrap_task! {
     }
 }
 
-fn quit(proxy: &Proxy) {
+/// The app removes its folder too, unless it was killed. Only one that was made for this.
+fn leave(folder: &Path) {
+    if folder.file_name().is_some_and(|n| n.to_string_lossy().starts_with("ngtr-browser-")) {
+        let _ = std::fs::remove_dir_all(folder);
+    }
+}
+
+fn quit(proxy: &Proxy, folder: &Path) {
     post_task(ThreadId::UI, Some(&mut Todo::new(r#""quit""#.into(), proxy.clone())));
-    std::thread::spawn(|| {
+    let folder = folder.to_owned();
+    std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(5));
+        leave(&folder);
         std::process::exit(1);
     });
 }
@@ -184,27 +194,26 @@ fn main() -> std::process::ExitCode {
         return failed("Chromium didn't start.");
     }
     let writer = std::thread::spawn({
-        let proxy = proxy.clone();
+        let (proxy, folder) = (proxy.clone(), folder.clone());
         move || {
             if OUT.write(out).is_err() {
-                quit(&proxy);
+                quit(&proxy, &folder);
             }
         }
     });
+    engine::watch();
+    let its = folder.clone();
     std::thread::spawn(move || {
         for line in orders.lines().map_while(Result::ok) {
             post_task(ThreadId::UI, Some(&mut Todo::new(line, proxy.clone())));
         }
         // The app is gone, or says no more.
-        quit(&proxy);
+        quit(&proxy, &its);
     });
     run_message_loop();
     shutdown();
     OUT.end();
     let _ = writer.join();
-    // The app does it too, unless it was killed. Only a folder that was made for this.
-    if folder.file_name().is_some_and(|n| n.to_string_lossy().starts_with("ngtr-browser-")) {
-        let _ = std::fs::remove_dir_all(&folder);
-    }
+    leave(&folder);
     std::process::ExitCode::SUCCESS
 }

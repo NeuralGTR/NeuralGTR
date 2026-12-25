@@ -190,6 +190,15 @@ impl Out {
         self.waiting.lock().unwrap_or_else(|e| e.into_inner())
     }
 
+    /// Also of a page that has said more lines than it may.
+    pub fn insist(&self, page: i32, said: &Said) {
+        let mut w = self.waiting();
+        if !w.ended {
+            w.push(said_by(page, said));
+            self.more.notify_one();
+        }
+    }
+
     pub fn say(&self, page: i32, said: &Said) {
         let mut w = self.waiting();
         if w.ended {
