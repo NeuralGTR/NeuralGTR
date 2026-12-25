@@ -90,6 +90,19 @@ const dialect = (): Dialect => shellDialect(platform);
  */
 const nameMatches = (s: Statement, name: string) => commandOf(s.target) === null && wildcard(s.target, name);
 
+/** What a tool can do too: a rule that denies the other denies it as well. A script in a page clicks and types. */
+const DOES_TOO: Readonly<Record<string, readonly string[]>> = { browser_eval: ["browser_click", "browser_type"] };
+
+/** The place of the last tool-name rule that applies to a tool, or -1: its own, or a later deny on what it can do too. */
+const lastByName = (rules: readonly PlacedStatement[], name: string): number =>
+  Math.max(
+    rules.findLastIndex((s) => nameMatches(s, name)),
+    ...(DOES_TOO[name] ?? []).map((other) => {
+      const at = rules.findLastIndex((s) => nameMatches(s, other));
+      return at >= 0 && rules[at].effect === "deny" ? at : -1;
+    }),
+  );
+
 export interface Decision extends PlacedStatement {
   /** Why the command couldn't be read for sure, when that is why a deny rule refuses it. */
   unreadable?: string;
@@ -103,7 +116,7 @@ export interface Decision extends PlacedStatement {
  * tool-name rule and the command judgement, the later rule in the list wins.
  */
 export function decide(rules: readonly PlacedStatement[], name: string, args: Record<string, unknown>): Decision | null {
-  const byName = rules.findLastIndex((s) => nameMatches(s, name));
+  const byName = lastByName(rules, name);
   if (!COMMAND_TOOLS.has(name)) return byName >= 0 ? rules[byName] : null;
   const commandRules = rules.flatMap((s, index) => {
     const rule = commandOf(s.target);
@@ -121,7 +134,7 @@ export function decide(rules: readonly PlacedStatement[], name: string, args: Re
  * A later `command(...)` allow for a command tool keeps the tool offered (that rule decides per call).
  */
 export function hiddenBy(rules: readonly PlacedStatement[], name: string): PlacedStatement | null {
-  const last = rules.findLast((s) => (commandOf(s.target) === null ? wildcard(s.target, name) : COMMAND_TOOLS.has(name)));
+  const last = COMMAND_TOOLS.has(name) ? rules.findLast((s) => commandOf(s.target) !== null || nameMatches(s, name)) : rules[lastByName(rules, name)];
   return last?.effect === "deny" && commandOf(last.target) === null ? last : null;
 }
 

@@ -253,6 +253,11 @@ test("the developer tools do what is on the list, on the site it was meant for",
   // What one world of scripts keeps, the page's own never sees, and it is there for the next.
   await e.run(page, "globalThis.kept = 5");
   assert.deepEqual([await e.run(page, "kept"), await e.js(page, "typeof kept")], [5, "undefined"]);
+  // The page's own world has a number too, and the engine takes it from nobody.
+  for (let contextId = 1; contextId <= 12; contextId++) {
+    const r = await e.tools(page, "Runtime.evaluate", { contextId, expression: "typeof kept" }).catch((x) => x);
+    if (!(r instanceof Error)) assert.equal(r.result.value, "number", `world ${contextId} is the one that was made`);
+  }
   const [mine, other] = [900_001, 900_002];
   for (const [id, site] of [[mine, "http://site.test"], [other, "http://site.test:81"]]) e.tell({ tools: { page, site, message: { id, method: "Page.getFrameTree" } } });
   const answer = (id) => until("an answer", () => e.events.find((m) => m.id === id));

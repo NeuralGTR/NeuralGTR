@@ -45,6 +45,22 @@ describe("permission rules", () => {
     expect(d ? `${d.effect} ${d.layer}` : null).toBe(want);
   });
 
+  // A script in a page clicks and types: who turned those off has turned it off too. Nothing else follows from another tool's rule.
+  it.each([
+    [["deny browser_click"], [], true],
+    [["deny browser_type"], [], true],
+    [["deny browser_c*"], [], true],
+    [["allow browser_eval", "deny browser_click"], [], true],
+    [["allow browser_*"], ["deny browser_type"], true],
+    [["deny browser_click", "allow browser_eval"], [], false],
+    [["deny browser_click", "allow browser_*"], [], false],
+    [["allow browser_click"], [], false],
+    [["deny browser_open", "deny browser_read"], [], false],
+  ])("%j, then the team's %j: browser_eval denied %s", (user, team, denied) => {
+    const rules = policyList({ project: [], user: readStatements(user), team: readStatements(team) });
+    expect([decide(rules, "browser_eval", { script: "1" })?.effect === "deny", !!hiddenBy(rules, "browser_eval")]).toEqual([denied, denied]);
+  });
+
   it.each([
     ["git push origin main", true],
     ["npm test && git push", true],

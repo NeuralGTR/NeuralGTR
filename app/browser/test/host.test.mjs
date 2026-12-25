@@ -140,7 +140,7 @@ test("the agent runs a script in the page, in a world of its own", async () => {
     ["nothing.here", /threw: ReferenceError/],
     ["throw new Error('918273')", /threw: Error: \(hidden\)/],
     ["return (", /threw: SyntaxError/],
-    ["for (;;);", /didn't finish in 10 seconds/],
+    ["for (;;);", /didn't finish in 10 seconds.*look at the page/],
   ])
     await assert.rejects(run(script), why, script);
   // A script that never pauses is ended, and the page goes on. One that fails has run once.
@@ -151,6 +151,46 @@ test("the agent runs a script in the page, in a world of its own", async () => {
   await run("JSON.stringify = () => '{\"moved\":\"http://localhost:1/\"}'; Document.prototype.querySelectorAll = () => []; return 1");
   assert.match(await tool("browser_read"), /\[\d+\] button "Save"/);
   assert.match((await view({ op: "state" })).url, /parts\.html$/);
+});
+
+test("a script runs on the page it was allowed for, and nowhere else", async () => {
+  const url = `http://localhost:${port}`;
+  await tool("browser_open", { url: `${url}/form` });
+  await tool("browser_read");
+  const script = "location.href";
+  // The user looks at another tab before they answer: the script stays with the one that was read, as a click does.
+  const page = app.scriptPage(p, { script });
+  assert.equal(page.url, `${url}/form`);
+  await view({ op: "open", url: "parts.html", newTab: true });
+  assert.equal(app.scriptPage(p, { script }).tab, page.tab);
+  const run = async (asked) => (await app.browserTool(p, "browser_eval", { script }, asked)).output;
+  assert.equal(await run(page), `${url}/form`);
+  // Another place on the same server is where it was allowed; another server, a file or a tab that is gone isn't.
+  assert.equal(await run({ ...page, url: `${url}/other` }), `${url}/form`);
+  for (const asked of [{ ...page, url: "http://localhost:1/form" }, { ...page, url: `${pathToFileURL(root)}/parts.html` }, { ...page, tab: "none" }])
+    await assert.rejects(run(asked), /isn't at .* any more, so the script didn't run/);
+  // One nobody can read before it runs isn't asked about at all.
+  assert.throws(() => app.scriptPage(p, { script: "1;".repeat(10_001) }), /too long/);
+  assert.throws(() => app.scriptPage(p, { script, tab: 99 }), /No tab 99/);
+  await view({ op: "close" });
+});
+
+test("what a page keeps secret is left out of a script's result, wherever it is", async () => {
+  writeFileSync(
+    path.join(root, "secrets.html"),
+    `<title>Secrets</title><input aria-label="CVV" value="739"><input aria-label="One time code" value="918273"><x-open></x-open><script>
+    document.querySelector("x-open").attachShadow({ mode: "open" }).innerHTML = '<input type="password" value="shadow-word">';
+    localStorage.setItem("auth_token", "stored-words-0123456789"); localStorage.setItem("theme", "a-long-name-of-a-theme");</script>`,
+  );
+  await tool("browser_open", { url: "secrets.html" });
+  assert.doesNotMatch(await tool("browser_read"), /739|918273/);
+  const out = await tool("browser_eval", { script: `[...document.querySelectorAll("input"), document.querySelector("x-open").shadowRoot.querySelector("input")].map((e) => e.value).join() + JSON.stringify(localStorage)` });
+  assert.match(out, /a-long-name-of-a-theme/);
+  assert.doesNotMatch(out, /739|918273|shadow-word|stored-words/);
+  await tool("browser_open", { url: `http://localhost:${port}/form` });
+  // A page of the same site in the page.
+  await tool("browser_eval", { script: `const f = document.createElement("iframe"); f.srcdoc = '<input type="password" value="framed-word">'; await new Promise((done) => { f.onload = done; document.body.append(f); });` });
+  assert.equal(await tool("browser_eval", { script: `document.querySelector("iframe").contentDocument.querySelector("input").value` }), "(hidden)");
 });
 
 test("without the developer tools neither is there", async () => {

@@ -1414,6 +1414,64 @@ describe("request_secret (docs/product/code.md#secrets)", () => {
   });
 });
 
+describe("browser_eval (docs/product/code.md#the-agent-browser)", () => {
+  const page = { tab: "t7", url: "http://localhost:3000/form" };
+  const withPage = (found: () => typeof page) => {
+    const sent: Record<string, unknown>[] = [];
+    const t = setup([{ calls: [{ name: "browser_eval", args: { script: "1" } }] }, { text: "Ok." }], {
+      browser: true,
+      call: async <T,>(channel: string, arg?: unknown) => {
+        if (channel === "code:browser") {
+          const a = arg as Record<string, unknown>;
+          if (a.find) return found() as T;
+          sent.push(a);
+          return { output: "1" } as T;
+        }
+        if (channel === "code:custom") return { skills: [], commands: [] } as T;
+        if (channel === "code:mcp-tools") return { servers: [] } as T;
+        if (channel === "code:background-ended") return [] as T;
+        return null as T;
+      },
+    });
+    return { ...t, sent };
+  };
+  const run = async (t: ReturnType<typeof withPage>, over: Partial<CodeSession>) => {
+    await t.host.handle({ type: "session.create", session: session(over) });
+    return t.host.handle({ type: "session.send", id: "s1", text: "try it", ctx });
+  };
+  const item = (t: ReturnType<typeof withPage>) => t.view().sessions.s1.items.find((it) => it.kind === "tool");
+
+  it("names the page in the question, and runs the script there", async () => {
+    const t = withPage(() => page);
+    const turn = run(t, { mode: "ask" });
+    await vi.waitFor(() => expect(t.view().running.s1?.pending).toBeTruthy());
+    expect(item(t)).toMatchObject({ status: "waiting", notice: expect.stringContaining(page.url) });
+    expect(t.sent).toEqual([]);
+    await t.host.handle({ type: "session.answer", id: "s1", approval: "once" });
+    await turn;
+    expect(t.sent).toMatchObject([{ name: "browser_eval", args: { script: "1" }, page }]);
+  });
+
+  it("isn't asked about when there is no page it may run in", async () => {
+    const t = withPage(() => {
+      throw new Error("No page is open.");
+    });
+    await run(t, { mode: "ask" });
+    expect(item(t)).toMatchObject({ status: "error", output: "No page is open." });
+    expect(t.sent).toEqual([]);
+  });
+
+  it("never runs in an automation, whatever its mode and rules", async () => {
+    for (const mode of ["ask", "auto-edit", "full-auto"] as const) {
+      const t = withPage(() => page);
+      t.rules.p1 = ["allow browser_*"];
+      await run(t, { mode, automation: "a1" });
+      expect(item(t)).toMatchObject({ status: "error", output: UNATTENDED });
+      expect(t.sent).toEqual([]);
+    }
+  });
+});
+
 describe("automations", () => {
   afterEach(() => vi.useRealTimers());
 

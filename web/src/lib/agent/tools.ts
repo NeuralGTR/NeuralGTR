@@ -358,7 +358,7 @@ export const TOOL_DEFS: ToolDef[] = [
     kind: "exec",
     description:
       "Run JavaScript in the page open in your browser and get the result as JSON: an expression (document.title) or statements with return and await, at most 10 seconds. For values the other tools don't show (a computed style, localStorage, an element's size) or a step they can't do. It sees the page's elements and storage, not the variables of the page's own scripts. The user may be asked first and sees the script, so keep it short and readable; never read passwords, cookies or tokens with it.",
-    parameters: obj({ script: str("The JavaScript"), tab: int("The tab's number from browser_tabs (default: the shown tab)") }, ["script"]),
+    parameters: obj({ script: str("The JavaScript"), tab: int("The tab's number from browser_tabs (default: the tab you read last)") }, ["script"]),
   },
   {
     name: "browser_click",

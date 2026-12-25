@@ -7,7 +7,7 @@ use crate::{
     orders::{Button, Edit, Mouse, Move, Order, Proxy, Size},
     out::{Out, Said},
     picture::{Layer, Picture},
-    rules::{self, Pages},
+    rules::{self, Pages, Worlds},
 };
 use cef::*;
 use rules::OURS;
@@ -58,6 +58,10 @@ static SINCE: AtomicU32 = AtomicU32::new(0);
 fn may_open(url: &str, main: bool) -> bool {
     PAGES_ARE.get().is_some_and(|p| p.open(url, main))
 }
+/// No world of a page outlives it.
+fn left(page: i32) {
+    WORLDS.with_borrow_mut(|w| w.entry(page).or_default().left());
+}
 fn words(text: Option<&CefString>) -> String {
     cut(text, LONG)
 }
@@ -94,6 +98,8 @@ thread_local! {
     static GOES: RefCell<String> = const { RefCell::new(String::new()) };
     /// The look in which a page was last stopped.
     static STOPPED: Cell<Option<u32>> = const { Cell::new(None) };
+    /// The worlds that were made in each page.
+    static WORLDS: RefCell<BTreeMap<i32, Worlds>> = const { RefCell::new(BTreeMap::new()) };
     static QUITTING: Cell<bool> = const { Cell::new(false) };
     /// Where all pages keep what they store: in memory. Chromium's own first one writes to the disk, so no page opens in it.
     static MEMORY: RefCell<Option<RequestContext>> = const { RefCell::new(None) };
@@ -250,6 +256,9 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
             let Some(h) = host(page) else { return no("The page is closed.") };
             if main_frame(page, site.as_deref()).is_none() {
                 return no("The page went to another site meanwhile.");
+            }
+            if let Err(why) = WORLDS.with_borrow_mut(|w| w.entry(page).or_default().sent(&message)) {
+                return no(why);
             }
             h.send_dev_tools_message(Some(message.to_string().as_bytes()));
         }
@@ -450,6 +459,7 @@ wrap_dev_tools_message_observer! {
             let message = message.unwrap_or_default();
             // The answer to what the engine itself asked.
             if !message.starts_with(format!("{{\"id\":{OURS},").as_bytes()) {
+                WORLDS.with_borrow_mut(|w| w.entry(self.page).or_default().answered(message));
                 OUT.tools(self.page, message);
             }
             1
@@ -677,6 +687,12 @@ wrap_load_handler! {
             let url = address(browser.as_ref().and_then(|b| b.main_frame()).as_ref());
             OUT.say(number(browser), &Said::At { url: &url, loading: is_loading != 0, back: can_go_back != 0, forward: can_go_forward != 0 });
         }
+        /// The page is another one now.
+        fn on_load_start(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _transition_type: TransitionType) {
+            if frame.is_some_and(|f| f.is_main() != 0) {
+                left(number(browser));
+            }
+        }
         fn on_load_end(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, http_status_code: c_int) {
             if let Some(f) = frame.filter(|f| f.is_main() != 0) {
                 OUT.say(number(browser), &Said::Loaded { url: &address(Some(f)), status: http_status_code });
@@ -784,6 +800,7 @@ wrap_life_span_handler! {
             // Let go of outside the borrow, as Chromium may ask something back.
             let was = PAGES.with_borrow_mut(|p| p.remove(&page));
             drop(was);
+            WORLDS.with_borrow_mut(|w| w.remove(&page));
             OUT.forget(page);
             OUT.say(page, &Said::Closed);
             if QUITTING.get() && PAGES.with_borrow(BTreeMap::is_empty) {
@@ -820,7 +837,9 @@ wrap_request_handler! {
             let main = frame.is_none_or(|f| f.is_main() != 0);
             let url = request.map(|r| words(Some(&CefString::from(&r.url())))).unwrap_or_default();
             if may_open(&url, main) {
-                if !main {
+                if main {
+                    left(number(browser));
+                } else {
                     counted(number(browser), url.len() + FRAME);
                 }
                 return 0;

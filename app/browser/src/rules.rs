@@ -1,6 +1,7 @@
 //! What a page may be, and what its developer tools may do. The app has rules of its own; these hold whatever it says.
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::BTreeSet;
 use url::{Host, Url};
 
 /// The world the app's scripts run in, apart from the page's own.
@@ -102,6 +103,47 @@ impl Pages {
             _ => false,
         };
         if fine { Ok(()) } else { Err(NO) }
+    }
+}
+
+/// The worlds that were made in a page, by the numbers its developer tools gave them. Its own world has a number like theirs, so
+/// a script runs only in one of these. They go with the page: the next one may give the same number to its own world.
+#[derive(Default)]
+pub struct Worlds {
+    asked: BTreeSet<u64>,
+    made: BTreeSet<u64>,
+}
+
+impl Worlds {
+    /// Whether an allowed message may go, which is then noted.
+    pub fn sent(&mut self, message: &Value) -> Result<(), &'static str> {
+        match message["method"].as_str() {
+            Some("Page.createIsolatedWorld") => {
+                self.asked.extend(message["id"].as_u64());
+                Ok(())
+            }
+            Some("Runtime.evaluate") if !message["params"]["contextId"].as_u64().is_some_and(|n| self.made.contains(&n)) => {
+                // As Chromium says it of a world that is gone, so the app makes a new one.
+                Err("Cannot find context with specified id")
+            }
+            _ => Ok(()),
+        }
+    }
+    pub fn answered(&mut self, answer: &[u8]) {
+        // The answer about a world is short.
+        if self.asked.is_empty() || answer.len() > 1000 {
+            return;
+        }
+        let Ok(answer) = serde_json::from_slice::<Value>(answer) else {
+            return;
+        };
+        if answer["id"].as_u64().is_some_and(|id| self.asked.remove(&id)) {
+            self.made.extend(answer["result"]["executionContextId"].as_u64());
+        }
+    }
+    /// The page goes somewhere else, or has.
+    pub fn left(&mut self) {
+        *self = Self::default();
     }
 }
 
@@ -250,6 +292,32 @@ mod tests {
         );
         assert!(Local.tool(&json!({ "method": "Page.captureScreenshot" })).is_err());
         assert!(Local.tool(&json!({ "id": OURS, "method": "Page.captureScreenshot" })).is_err());
+    }
+
+    #[test]
+    fn a_script_runs_only_in_a_world_that_was_made_for_the_page_that_is_there() {
+        let run = |n: u64| json!({ "id": 9, "method": "Runtime.evaluate", "params": { "contextId": n } });
+        let make = json!({ "id": 5, "method": "Page.createIsolatedWorld" });
+        let mut worlds = Worlds::default();
+        assert!(worlds.sent(&run(2)).is_err(), "the page's own");
+        worlds.sent(&make).unwrap();
+        // Another answer, news, one that failed.
+        for other in [
+            r#"{"id":6,"result":{"executionContextId":2}}"#,
+            r#"{"method":"x","params":{"executionContextId":2}}"#,
+            "{",
+        ] {
+            worlds.answered(other.as_bytes());
+        }
+        assert!(worlds.sent(&run(2)).is_err());
+        worlds.answered(br#"{"id":5,"result":{"executionContextId":3}}"#);
+        assert_eq!([2, 3, 4].map(|n| worlds.sent(&run(n)).is_ok()), [false, true, false]);
+        worlds.answered(br#"{"id":5,"result":{"executionContextId":2}}"#);
+        assert!(worlds.sent(&run(2)).is_err(), "one answer for each");
+        worlds.sent(&make).unwrap();
+        worlds.left();
+        worlds.answered(br#"{"id":5,"result":{"executionContextId":2}}"#);
+        assert_eq!([2, 3].map(|n| worlds.sent(&run(n)).is_ok()), [false, false], "gone with the page");
     }
 
     #[test]

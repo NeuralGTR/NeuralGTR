@@ -1088,6 +1088,7 @@
     "copyConfig": "复制配置"
   },
   "hostErrors": {
+    "scriptPage": "所在页面：{url}",
     "appGone": "此应用已不再属于该会话。",
     "mcpOff": "MCP 服务器已在设置中关闭。",
     "summarizeLater": "会话正在工作。请在本轮结束后再总结。",

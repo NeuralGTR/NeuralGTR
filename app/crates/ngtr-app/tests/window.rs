@@ -2706,15 +2706,23 @@ fn asking(id: &str) -> Value {
 
 #[test]
 fn a_script_for_a_page_is_seen_whole_before_it_is_allowed() {
-    let script = "const all = document.querySelectorAll('input');\nfor (const e of all) e.value = '';\nreturn all.length;";
+    // Longer than what is drawn of an output.
+    let more = "1;\n".repeat(600);
+    let script = format!("const all = document.querySelectorAll('input');\nfor (const e of all) e.value = '';\n{more}return all.length;");
     let mut view = asking("w1");
     let item = &mut view["sessions"]["s2"]["items"][0];
     item["name"] = json!("browser_eval");
     item["args"] = json!({ "script": script });
+    item["notice"] = json!("In the page http://localhost:3000/form");
     let (mut s, stage) = open(view);
     s.click("list-item \"Update the packages\"").unwrap();
     let seen = s.look();
-    for words in ["Run this script in the page?", "e.value = ''", "return all.length;"] {
+    for words in [
+        "Run this script in the page?",
+        "http://localhost:3000/form",
+        "e.value = ''",
+        "return all.length;",
+    ] {
         assert!(seen.contains(words), "{words}: {seen}");
     }
     assert!(s.find("#always").is_err(), "each one is a question of its own");

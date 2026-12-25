@@ -27,7 +27,7 @@ import { BaseWindow, WebContentsView, session, type BrowserWindow, type Certific
 
 import { DEVTOOLS_BROWSER_TOOLS } from "@/lib/browser/agent-browser";
 import { formatTree, type AXNode } from "@/lib/browser/snapshot";
-import type { BrowserSettingsInfo, BrowserState, BrowserSuggestions, BrowserTab } from "@/lib/browser/state";
+import type { BrowserSettingsInfo, BrowserState, BrowserSuggestions, BrowserTab, ScriptPage } from "@/lib/browser/state";
 
 import { allowedSites, forgetApprovals, requireAction, requireSite, siteAllowed, siteRefusal, type Asking } from "./browser-approvals.js";
 import {
@@ -120,6 +120,8 @@ const MAX_PROFILE_SECONDS = 30;
 /** How long `browser_eval` waits for a script, and how much of its result the model gets. */
 const SCRIPT_MS = 10_000;
 const SCRIPT_CHARS = 20_000;
+/** The longest script: the user is to read it before it runs. */
+const LONGEST_SCRIPT = 20_000;
 /** The world its scripts run in: neither the page's own nor the one the app looks and covers secrets from. */
 const AGENT_WORLD = "neuralgtr-agent";
 
@@ -621,10 +623,35 @@ function isExpression(script: string): boolean {
   }
 }
 
+/** The page a script is for: the one the user allowed it for, else the tab the model names, else the one it read last, as for a click. */
+function scriptTab(p: Owner, a: Record<string, unknown>, asked?: ScriptPage): Tab {
+  if (!can.devtools) throw new ToolError("browser_eval isn't there on this system.");
+  if (typeof a.script !== "string" || !a.script.trim()) throw new ToolError("Give the JavaScript to run, as `script`.");
+  if (a.script.length > LONGEST_SCRIPT) throw new ToolError(`That script is too long: at most ${LONGEST_SCRIPT} characters.`);
+  const tab = asked ? askedTab(p, asked) : (a.tab === undefined && tabs.get(lastRead.get(p.id) ?? "")) || tabFor(p, a);
+  localOnly(need(tab), "browser_eval");
+  return tab;
+}
+const localOnly = (tab: Tab, name: string) => {
+  if (tab.kind === "web")
+    throw new ToolError(`${name} works on this computer's servers and the project's pages only: on a website it would reach the user's sign-in. Use browser_read or browser_screenshot.`);
+};
+/** What the question about a script names. Another page of the same server is the same place, another file isn't. */
+export const scriptPage = (p: Owner, a: Record<string, unknown>): ScriptPage => {
+  const tab = scriptTab(p, a);
+  return { tab: tab.id, url: tab.wc.getURL() };
+};
+const placeOf = (url: string) => (url.startsWith("file:") ? url.split(/[?#]/)[0] : URL.canParse(url) ? new URL(url).origin : url);
+/** The tab the user allowed the script for, if it is still where it was. */
+function askedTab(p: Owner, asked: ScriptPage): Tab {
+  const tab = tabs.get(asked.tab);
+  if (!tab || tab.project !== p.id || placeOf(tab.wc.getURL()) !== placeOf(asked.url)) throw new ToolError(`The page isn't at ${asked.url} any more, so the script didn't run. Read it again (browser_read).`);
+  return tab;
+}
+
 /** browser_eval: a script of the agent's in the page, in a world of its own and without what only a person's press allows. */
-async function evalTool(tab: Tab, a: Record<string, unknown>): Promise<string> {
-  const script = typeof a.script === "string" ? a.script.trim() : "";
-  if (!script) throw new ToolError("Give the JavaScript to run, as `script`.");
+async function evalTool(tab: Tab, a: Record<string, unknown>, there: () => void): Promise<string> {
+  const script = String(a.script).trim();
   const secrets = await inPage<string[]>(tab, SECRETS_SCRIPT);
   const { frameTree } = await cdp<{ frameTree: { frame: { id: string } } }>(tab, "Page.getFrameTree");
   const { executionContextId: contextId } = await cdp<{ executionContextId: number }>(tab, "Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: AGENT_WORLD });
@@ -635,7 +662,9 @@ const s = typeof v === "string" ? v : v instanceof Node ? (v.outerHTML ?? v.text
 return s.slice(0, ${SCRIPT_CHARS + 5_000});
 })()`;
   go();
-  const slow = `The script didn't finish in ${SCRIPT_MS / 1000} seconds.`;
+  // The world is this page's alone and goes with it, so what is checked now is where the script runs.
+  there();
+  const slow = `The script didn't finish in ${SCRIPT_MS / 1000} seconds. If it waits for something, it may still go on in the page: look at the page (browser_read) before you run it again.`;
   const r = await Promise.race([
     // `timeout` ends one that never pauses; one that waits for something is only left behind.
     cdp<{ result?: { value?: unknown }; exceptionDetails?: { text?: string; exception?: { description?: string } } }>(tab, "Runtime.evaluate", { contextId, expression, awaitPromise: true, returnByValue: true, timeout: SCRIPT_MS }),
@@ -899,12 +928,12 @@ function listTabs(p: Owner): string {
 }
 
 /** Runs one browser tool for the project's agent. */
-export async function browserTool(p: Owner, name: string, a: Record<string, unknown>): Promise<ToolResult> {
+export async function browserTool(p: Owner, name: string, a: Record<string, unknown>, asked?: ScriptPage): Promise<ToolResult> {
   if (!BROWSER_TOOLS.has(name)) throw new ToolError(`Unknown tool ${name}.`);
-  return asAgent(p.id, () => runTool(p, name, a));
+  return asAgent(p.id, () => runTool(p, name, a, asked));
 }
 
-async function runTool(p: Owner, name: string, a: Record<string, unknown>): Promise<ToolResult> {
+async function runTool(p: Owner, name: string, a: Record<string, unknown>, asked?: ScriptPage): Promise<ToolResult> {
   if (name === "browser_open") {
     const to = await meaning(p, String(a.url ?? ""), false);
     // Asked before the page is even requested: opening an address can already tell a site something.
@@ -938,11 +967,15 @@ async function runTool(p: Owner, name: string, a: Record<string, unknown>): Prom
     sign(read);
     return read.kind === "web" ? pressOnSite(p, read, name, a) : pressLocal(p, read, name, a);
   }
+  if (name === "browser_eval") {
+    const tab = scriptTab(p, a, asked);
+    sign(tab);
+    return { output: await evalTool(tab, a, () => void (asked && askedTab(p, asked))) };
+  }
   if (!can.devtools && DEVTOOLS.has(name)) throw new ToolError(`${name} isn't there on this system.`);
   const tab = tabFor(p, a);
   const wc = tab.wc;
-  if (tab.kind === "web" && name !== "browser_read" && name !== "browser_screenshot")
-    throw new ToolError(`${name} works on this computer's servers and the project's pages only: on a website it would reach the user's sign-in. Use browser_read or browser_screenshot.`);
+  if (name !== "browser_read" && name !== "browser_screenshot") localOnly(tab, name);
   switch (name) {
     case "browser_read":
       return { output: await readPage(p, tab) };
@@ -959,8 +992,6 @@ async function runTool(p: Owner, name: string, a: Record<string, unknown>): Prom
     }
     case "browser_snapshot":
       return { output: await snapshotTool(p, tab, a) };
-    case "browser_eval":
-      return { output: await evalTool(tab, a) };
     case "browser_console": {
       const lines = tab.console.slice(-Math.min(300, Math.max(1, Number(a.lines) || 100)));
       return { output: lines.length ? lines.join("\n") : "Nothing in the console." };

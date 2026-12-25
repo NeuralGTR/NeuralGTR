@@ -101,6 +101,14 @@ describe("managed policy file", () => {
     else expect(why).toMatch(want);
   });
 
+  it("a team that turns clicking or typing off has turned scripts in a page off too", () => {
+    for (const tool of ["browser_click", "browser_type"]) {
+      const team = parsePolicy(JSON.stringify({ tools: { deny: [tool] } }));
+      expect(policyRefusal(team, "browser_eval", { script: "1" })).toMatch(/your organization's policy turns off browser_eval/);
+      expect(policyRefusal(team, "browser_read", {})).toBeNull();
+    }
+  });
+
   it("the locked policy (a broken file) refuses every tool and command", () => {
     const locked = { ...LOCKED, error: "broken" };
     expect(policyRefusal(locked, "read_file", {})).toBe("broken");

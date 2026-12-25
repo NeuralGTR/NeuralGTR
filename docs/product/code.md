@@ -1430,7 +1430,7 @@ many dev servers print too) and its own name don't open as a website either: use
 | `browser_click` | Clicks an element by ref, CSS selector or visible text, with real mouse events | both | In **Ask first**; [risky clicks](#the-agent-on-websites) always |
 | `browser_type` | Types into a field (replacing what is there unless `clear` is false), Enter after with `submit` | both | In **Ask first**; Enter on a website is always asked, except in a search field |
 | `browser_snapshot` | The page as an accessibility tree: headings, text and controls with their states, the controls with `browser_read`'s refs; `interactive` for controls only | local | No |
-| `browser_eval` | Runs a script in the page, an expression or statements, and returns the result as JSON | local | In **Ask first**, with the whole script shown |
+| `browser_eval` | Runs a script in the page, an expression or statements, and returns the result as JSON | local | In **Ask first**, with the whole script and the page's address shown; never in an [automation](#automations) |
 | `browser_console` | The console: errors, warnings, logs, failed loads, blocked pages | local | No |
 | `browser_network` | The page's requests, filtered by URL or failures; with an `id`, one request's headers and body | local | No |
 | `browser_performance` | Reloads the page (or waits a few seconds) while recording a CPU profile, then load timing, main-thread time by kind and the slowest functions | local | No |
@@ -1454,9 +1454,13 @@ local page only; summaries in `desktop/src/code/browser-devtools.ts`):
   same code as the browser extension's (`web/src/lib/browser/snapshot.ts`).
 - **Scripts:** they run in a world of their own (`neuralgtr-agent`): they see the page's elements and storage, not the variables of its own scripts, and can't
   change what the app itself reads or covers there. They get neither the console's helpers nor what only a person's press allows. One has 10 seconds; one that
-  never pauses is ended, one that still waits is left behind. The result is cut at 20,000 characters, and what is typed into
-  secret fields and cookies of 16 characters or more show as `(hidden)`. That guards against accidents, not against a script that means to get them out:
-  it can do what the page can. A script acts in the page, so plan mode doesn't have it, and a rule for `browser_*` covers it like a click.
+  never pauses is ended, one that still waits may go on in the page, and the agent is told so. A script has at most 20,000 characters.
+  It runs in the tab the agent names, else in the one it read last, whichever you look at. The question names that page, and when
+  the tab is on another server or file by the time you answer, the script doesn't run. The result is cut at 20,000 characters, and these
+  show as `(hidden)`: what is typed into secret fields (also in open web components and in embedded pages of the same site), cookies of 16
+  characters or more, and stored values of that length under a name such as `token` or `password`. That guards against accidents, not against a script that means to get them out:
+  it can do what the page can. A script acts in the page, so plan mode and automations don't have it, a rule for `browser_*` covers it like a click, and
+  a rule that denies `browser_click` or `browser_type` denies it too.
 - **Network:** recorded from the moment the page opens (the last 500 requests). Values of sign-in headers (`Cookie`,
   `Set-Cookie`, `Authorization`, API-key and CSRF headers) are shown as `(hidden)`; bodies are cut at 20,000
   characters and binary ones aren't shown.
@@ -2806,7 +2810,7 @@ restarts with the new setting. In `ngtr`, pass `--sandbox`.
 Commands get the trimmed environment either way (no app or provider keys), and MCP servers keep their own
 sandbox. With the sandbox off, **Auto-edit** and **Full auto** run any command without asking, so a prompt
 injection in a file or web page could run one as you; pick **Ask first** or turn the sandbox on for code you
-don't trust. Automations never run commands in a project with the sandbox off, since no one is watching.
+don't trust. Automations never run commands in a project with the sandbox off, and never a script in a page of the agent browser, since no one is watching.
 
 ## The sandbox on Linux
 
@@ -2903,6 +2907,9 @@ A rule is `allow` or `deny`, then a target:
 | A command | Commands the agent runs (`run_command`, `start_background`, and `run_terminal` for deny rules) | `npm test`, `git push *` |
 | `command(…)` | The same, written out; use it for a program named like a tool | `command(grep -r TODO)` |
 | A tool name, `*` wildcards | Any tool: Code's own, MCP tools (`mcp__server__tool`), the browser, computer access, web tools | `delete_file`, `mcp__github__*`, `browser_*` |
+
+A deny on `browser_click` or `browser_type` covers `browser_eval` too, as a script in a page can click and type; a later allow that
+names `browser_eval` gives it back.
 
 A command rule without `*` matches as a word prefix (`npm test` covers `npm test -- -u`, not `npm testing`); `*`
 matches any text, and a trailing ` *` also matches nothing (`git status *` covers `git status` and `git status -s`).

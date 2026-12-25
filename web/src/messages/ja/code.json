@@ -1088,6 +1088,7 @@
     "copyConfig": "設定をコピー"
   },
   "hostErrors": {
+    "scriptPage": "対象のページ: {url}",
     "appGone": "このアプリはもうセッションに含まれていません。",
     "mcpOff": "MCP サーバーは設定でオフになっています。",
     "summarizeLater": "セッションは作業中です。このターンが終わってから要約してください。",

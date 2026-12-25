@@ -196,6 +196,7 @@ function SessionView({
           <div className="rounded-2xl border border-border p-4">
             <p className="text-sm font-medium">{tr("theAgentAsksTo")}</p>
             <p className="mt-1 text-sm break-words text-muted">{describeCall(pending.name, pending.args)}</p>
+            {pending.notice && <p className="mt-1 text-sm break-words whitespace-pre-wrap text-muted">{pending.notice}</p>}
             {pending.name === "request_secret" && <p className="mt-2 text-sm">{tr("secretAtComputer")}</p>}
             <div className="mt-3 grid grid-cols-3 gap-2">
               <button

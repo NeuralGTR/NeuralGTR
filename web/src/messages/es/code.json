@@ -1088,6 +1088,7 @@
     "copyConfig": "Copiar configuración"
   },
   "hostErrors": {
+    "scriptPage": "En la página {url}",
     "appGone": "Esta app ya no forma parte de la sesión.",
     "mcpOff": "Los servidores MCP están desactivados en los ajustes.",
     "summarizeLater": "La sesión está trabajando. Resúmela cuando termine este turno.",

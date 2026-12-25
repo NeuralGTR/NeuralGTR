@@ -5,6 +5,7 @@
  * model, settings, rules, storage) comes in through `HostEnv`; nothing here touches the window, React or storage.
  */
 
+import type { ScriptPage } from "@/lib/browser/state";
 import { readWorkspaces, workspaceInstructions, type WorkspaceContext } from "@/lib/chat/projects";
 import { generateMedia, madeNote } from "@/lib/media/client";
 import { isMediaTool, mediaPath } from "@/lib/media/media";
@@ -689,6 +690,8 @@ export function createHost(env: HostEnv): AgentHost {
         items.push(...freshAgentErrors.map((e): AgentItem => ({ kind: "error", id: newId(), text: e })));
         patch(id, { items });
       }
+      /** The page each script was allowed for, by the call's arguments. */
+      const askedPages = new WeakMap<object, ScriptPage>();
       // The running agent's rules come after the user's own and before the team's; a project's agent file only denies.
       const rulesList = () =>
         policyList({ project: readStatements(env.rules.read(rulesId)), user: [...readStatements(prefs.rules), ...agentStatements(mainAgent)], team: teamStatements(policy) });
@@ -902,12 +905,12 @@ export function createHost(env: HostEnv): AgentHost {
         hidden: (name) => !!policy?.error || !!hiddenBy(rulesList(), name) || (!!cloud && !CLOUD_SESSION_TOOLS.has(name)),
         // A deny rule that decides a call refuses it, whatever the mode.
         // An automation run has no one to ask: a call that would need asking is refused, and the agent is told why.
-        // Nor does it run commands outside the sandbox, whatever its mode: no one is watching what they do.
+        // Nor does it run commands outside the sandbox or scripts in a page, whatever its mode: no one is watching what they do.
         blocked: (name, args) => {
           if (policy?.error) return policy.error;
           const rule = decide(rulesList(), name, args);
           if (rule?.effect === "deny") return refusalText(rule, name);
-          return s0.automation && ((!ctx.sandbox && COMMAND_TOOLS.has(name)) || needsApproval(name, args, mode(), { allowed: rule?.effect === "allow", mcp: mcp.tools, mcpSkill: mcpSkill() }))
+          return s0.automation && ((!ctx.sandbox && COMMAND_TOOLS.has(name)) || name === "browser_eval" || needsApproval(name, args, mode(), { allowed: rule?.effect === "allow", mcp: mcp.tools, mcpSkill: mcpSkill() }))
             ? UNATTENDED
             : null;
         },
@@ -1030,7 +1033,7 @@ export function createHost(env: HostEnv): AgentHost {
             if (!r.ok) throw new Error(r.output);
             return { output: r.output, ...(r.image ? { image: r.image } : {}) };
           }
-          if (isBrowserTool(name)) return env.call<ToolRunResult>("code:browser", { project: ctx.project.id, name, args });
+          if (isBrowserTool(name)) return env.call<ToolRunResult>("code:browser", { project: ctx.project.id, name, args, page: askedPages.get(args) });
           // An automation run has no one to fill in a server's form: it is declined (desktop/src/code/mcp-host.ts).
           if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, present: !s0.automation, session: id });
           const r = await env.call<ToolRunResult>("code:tool", { project, session: id, name, args, callId, hooks: prefs.hooks, format: prefs.format, diagnostics: prefs.diagnostics });
@@ -1054,14 +1057,28 @@ export function createHost(env: HostEnv): AgentHost {
         update: (next) => patch(id, { items: next }),
         signal: abort.signal,
       };
+      // A script is allowed for one page, which the question names. The app holds it to that page.
+      options.permission = async (name, args) => {
+        if (name !== "browser_eval") return null;
+        try {
+          const page = await env.call<ScriptPage>("code:browser", { project: ctx.project.id, name, args, find: true });
+          askedPages.set(args, page);
+          return { note: say("hostErrors.scriptPage", { url: page.url }) };
+        } catch (e) {
+          return { deny: e instanceof Error ? e.message : String(e) };
+        }
+      };
       const requestErrors = new Map<string, string>();
       // Plugins' permission (before you are asked) and modelRequest (each model call) points (docs/product/code.md#plugins).
       if (plugins.any) {
+        const permission = options.permission;
         options.permission = async (name, args) => {
+          const own = await permission(name, args);
+          if (own?.deny) return own;
           const said = await plugins.run("permission", { tool: name, args, mode: mode() }, abort.signal);
           const deny = said.find((o) => "value" in o && o.value.deny);
           if (deny && "value" in deny) return { deny: `The plugin ${deny.plugin} refused this call: ${deny.value.deny}` };
-          const notes = said.map((o) => ("value" in o ? (o.value.note ? `${o.plugin}: ${o.value.note}` : "") : `Plugin ${o.plugin}: ${o.error}`)).filter(Boolean);
+          const notes = [own?.note ?? "", ...said.map((o) => ("value" in o ? (o.value.note ? `${o.plugin}: ${o.value.note}` : "") : `Plugin ${o.plugin}: ${o.error}`))].filter(Boolean);
           return notes.length ? { note: notes.join("\n") } : null;
         };
         options.requestFields = async (step) => {

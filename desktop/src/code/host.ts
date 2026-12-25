@@ -50,7 +50,7 @@ import { projectMap } from "./project-map.js";
 import { approvalDetail, referencesForPrompt, setReferenceApproval } from "./references.js";
 import { approveFile, forget, isTrusted, trust } from "./trust.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
-import { browserSettings, browserTool, browserView, closeBrowser, setBrowserEmitter } from "./browser.js";
+import { browserSettings, browserTool, browserView, closeBrowser, scriptPage, setBrowserEmitter } from "./browser.js";
 import { parseViewOp } from "./browser-rules.js";
 import { appCall, callChatTool, callTool as callMcpTool, chatProject, chatToolReadOnly, chatTools, closeConnections, connectedSkills, listServers, mcpSkill, openApp, projectTools, readForApp, saveUserServers, setFormAsker, setServerPlace, signInServer, untrustProject, watchServer, watchServersInAccount } from "./mcp-host.js";
 import { keepFramesInPlace, mcpAppsOn, setMcpApps } from "./mcp-apps.js";
@@ -1245,7 +1245,9 @@ export function installCodeHost(): void {
     const p = project(a.project);
     const args = (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args;
     checkPolicy(String(a.name ?? ""), args);
-    return browserTool(p, String(a.name ?? ""), args);
+    if (a.find === true) return scriptPage(p, args);
+    const asked = a.page as { tab?: unknown; url?: unknown } | undefined;
+    return browserTool(p, String(a.name ?? ""), args, asked ? { tab: String(asked.tab), url: String(asked.url) } : undefined);
   });
   // The Inspector's Browser panel: docks the page over the panel, and the user's own back, forward, reload, address
   // and close. From an app window only (not the agent host, not a paired device).

@@ -218,7 +218,7 @@ export function untrusted(url: string, text: string, mark: string): string {
 export const siteLabel = (url: string): string => (URL.canParse(url) ? new URL(url).host : url);
 
 /** Fields whose values the agent never sees or types: passwords, one-time codes, payment and identity numbers. */
-const SECRET_FIELD_JS = `(el) => {
+export const SECRET_FIELD_JS = `(el) => {
     if (!el || !el.getAttribute) return false;
     const type = (el.getAttribute("type") || "").toLowerCase();
     if (type === "password") return true;
@@ -341,13 +341,28 @@ export const UNMASK_SCRIPT = `(() => {
   return JSON.stringify(true);
 })()`;
 
-/** Runs in the page: what the user typed into secret fields, and its longer cookies, which are left out of a script's result. */
+/**
+ * Runs in the page: what the user typed into secret fields, also in open web components and in embedded pages of the same
+ * site, its longer cookies, and what it stores under the name of a secret. They are left out of a script's result.
+ */
 export const SECRETS_SCRIPT = `(() => {
   const secret = ${SECRET_FIELD_JS};
-  const typed = [...document.querySelectorAll("input, textarea")].filter(secret).map((el) => el.value).filter((v) => v.length >= 4);
-  let kept = [];
-  try { kept = document.cookie.split("; ").map((c) => c.slice(c.indexOf("=") + 1)).filter((v) => v.length >= 16); } catch {}
-  return JSON.stringify([...typed, ...kept]);
+  const out = new Set();
+  const attempt = (f) => { try { f(); } catch {} };
+  const roots = [document];
+  // Grows while it is gone through.
+  for (const root of roots) {
+    for (const el of root.querySelectorAll("*")) {
+      if (el.shadowRoot) roots.push(el.shadowRoot);
+      if (/^i?frame$/i.test(el.tagName)) attempt(() => el.contentDocument && roots.push(el.contentDocument));
+      if (/^(input|textarea)$/i.test(el.tagName) && secret(el) && el.value.length >= 3) out.add(el.value);
+    }
+  }
+  attempt(() => { for (const c of document.cookie.split("; ")) { const v = c.slice(c.indexOf("=") + 1); if (v.length >= 16) out.add(v); } });
+  for (const kind of ["localStorage", "sessionStorage"]) attempt(() => {
+    for (const [k, v] of Object.entries(globalThis[kind])) if (v.length >= 16 && /token|secret|passw|session|auth|jwt|credential|api.?key/i.test(k)) out.add(v);
+  });
+  return JSON.stringify([...out]);
 })()`;
 /** Text without the secrets, the longest first, as one may be a part of another. */
 export const hideSecrets = (text: string, secrets: readonly string[]): string =>

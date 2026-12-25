@@ -847,7 +847,7 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
   test fails when it asks anyone for anything before a website is opened.
 - **The developer tools do what is on a list** (`Pages::tool`): scripts, for which the host makes a world apart from the page's (`neuralgtr`), pictures, the left mouse
   button, text and Enter. Requests, profiles, memory, the accessibility tree and a second world for the agent's own scripts (`neuralgtr-agent`) are for the user's own
-  pages only. Nothing else gets through, whoever asks.
+  pages only. A script runs only in a world that was made for the page that is there; the page's own is refused. Nothing else gets through, whoever asks.
 - **Refused in the engine itself,** and said to the app: downloads, choosing files, camera and microphone, every permission, passwords that a website
   asks for in the browser's own dialog, addresses that aren't web pages, and windows that open without a press. `alert`, `confirm` and `prompt` show
   nothing and answer no. Passkeys and printing are switched off, as Chromium would ask in a window of its own;

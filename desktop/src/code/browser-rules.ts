@@ -11,7 +11,7 @@
 import path from "node:path";
 
 import { isBrowserId, type BrowserId } from "./browser-import-rules.js";
-import { isSearchEngine, type SearchEngine } from "./browser-web-rules.js";
+import { SECRET_FIELD_JS, isSearchEngine, type SearchEngine } from "./browser-web-rules.js";
 
 const LOOPBACK = /^(localhost|127(?:\.\d{1,3}){3}|\[::1\]|[a-z0-9-]+\.localhost)$/i;
 
@@ -50,6 +50,7 @@ export function normalizeAddress(raw: string): string {
  * use. Returns JSON.
  */
 export const READ_SCRIPT = `(() => {
+  const secret = ${SECRET_FIELD_JS};
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
@@ -64,7 +65,7 @@ export const READ_SCRIPT = `(() => {
     const ref = String(++n);
     el.setAttribute("data-ngtr-ref", ref);
     const tag = el.tagName.toLowerCase();
-    const label = (el.getAttribute("aria-label") || el.innerText || (el.type === "password" ? "" : el.value) || el.getAttribute("placeholder") || el.getAttribute("title") || el.getAttribute("name") || "").replace(/\\s+/g, " ").trim().slice(0, 80);
+    const label = (el.getAttribute("aria-label") || (secret(el) ? "" : el.innerText || el.value) || el.getAttribute("placeholder") || el.getAttribute("title") || el.getAttribute("name") || "").replace(/\\s+/g, " ").trim().slice(0, 80);
     const type = tag === "input" ? (el.getAttribute("type") || "text") : el.getAttribute("role") || tag;
     items.push("[" + ref + "] " + type + (label ? " " + JSON.stringify(label) : "") + (tag === "a" ? " -> " + el.getAttribute("href") : ""));
     if (items.length >= 200) break;

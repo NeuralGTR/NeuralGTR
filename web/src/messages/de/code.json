@@ -1088,6 +1088,7 @@
     "copyConfig": "Konfiguration kopieren"
   },
   "hostErrors": {
+    "scriptPage": "Auf der Seite {url}",
     "appGone": "Diese App gehört nicht mehr zur Sitzung.",
     "mcpOff": "MCP-Server sind in den Einstellungen ausgeschaltet.",
     "summarizeLater": "Die Sitzung arbeitet gerade. Fasse sie zusammen, sobald dieser Durchgang fertig ist.",

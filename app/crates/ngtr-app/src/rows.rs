@@ -184,6 +184,10 @@ pub(crate) fn wide(line: &str) -> usize {
 fn printed(words: &str) -> El<Msg> {
     padded(machine(cut(words)).selectable(true))
 }
+/// The same with nothing left out: what the user is asked to allow.
+fn whole(words: &str) -> El<Msg> {
+    padded(machine(words.trim_end().to_owned()).selectable(true))
+}
 
 fn padded(inside: El<Msg>) -> El<Msg> {
     col().align(Align::Stretch).px(12.0).py(8.0).child(inside)
@@ -836,13 +840,13 @@ impl Look<'_> {
             parts.push(match (tool.name.as_str(), arg("old_string"), arg("content")) {
                 ("edit_file", Some(before), _) => self.changes(place(0, ""), &diff(before, arg("new_string").unwrap_or_default(), CONTEXT)),
                 ("write_file", _, Some(after)) => self.changes(place(0, arg("path").unwrap_or_default()), &diff("", after, CONTEXT)),
-                ("apply_patch", ..) => printed(arg("patch").unwrap_or_default()),
+                ("apply_patch", ..) => whole(arg("patch").unwrap_or_default()),
                 ("task", ..) => padded(plain(arg("prompt").unwrap_or_default().to_owned())),
                 // The whole of a command: its line above may be cut.
-                ("run_command" | "start_background" | "run_terminal", ..) => printed(arg("command").unwrap_or_default()),
-                ("browser_eval", ..) => printed(arg("script").unwrap_or_default()),
+                ("run_command" | "start_background" | "run_terminal", ..) => whole(arg("command").unwrap_or_default()),
+                ("browser_eval", ..) => whole(arg("script").unwrap_or_default()),
                 // Everything it was given: what isn't known here must be seen before it is allowed.
-                _ => printed(&serde_json::to_string_pretty(&tool.args).unwrap_or_default()),
+                _ => whole(&serde_json::to_string_pretty(&tool.args).unwrap_or_default()),
             });
         } else if matches!(tool.name.as_str(), "run_script" | "browser_eval") {
             let script = printed(arg("script").unwrap_or_default());

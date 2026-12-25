@@ -108,3 +108,9 @@ export type ImportLook =
   | { status: "refused" }
   | { status: "blocked"; reason: ImportBlock };
 export type ImportResult = { status: "done"; imported: number; skipped: number } | { status: "refused" } | { status: "blocked"; reason: ImportBlock };
+
+/** The page a script of the agent's is for: its tab, and the address the user saw when they were asked. */
+export interface ScriptPage {
+  tab: string;
+  url: string;
+}
