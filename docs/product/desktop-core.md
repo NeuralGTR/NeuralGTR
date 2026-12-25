@@ -1227,6 +1227,9 @@ a stop and a second start.
 The window's tests (`ngtr-app/tests/window.rs`, and `chats.rs` for the chats) press and type in it without a screen or a host, and audit every session at
 several sizes, in both themes and in every language.
 
+`desktop/src/app-host/texts.test.ts` looks for every text of the app's catalogs in the window's source and in what the host's bundles hold. One
+that neither has is listed in `unused-texts.ts` with the reason; the test fails for a text that isn't, and for a reason that no longer holds.
+
 The other tests in `desktop/src/app-host/` write the lines the app writes to the real services, and check the refusals. The
 rest run the client against a WebSocket server on loopback, and `HostProcess` against a stand-in host that crashes,
 hangs or speaks another version.
