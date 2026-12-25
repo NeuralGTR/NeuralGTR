@@ -287,6 +287,8 @@ async function handsOver() {
     const chats = start(program, []);
     await tap(NATIVE, "Copy", "Copy your data");
     await sees(NATIVE, "Confirm it in the other app");
+    // Its first start asks this, over everything else.
+    await tap(ELECTRON, "Close where should your chats run?");
     await tap(ELECTRON, "Settings");
     await tap(ELECTRON, "Your data");
     const ask = "Copy your data to the native NeuralGTR app?";
