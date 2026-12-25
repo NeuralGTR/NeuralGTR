@@ -360,6 +360,7 @@ impl Desk {
             let words = if self.panel { "closeInspector" } else { "openInspector" };
             round(t, Pic::Panel, 18.0, say(words), Msg::Panel(!self.panel))
                 .key("toggle-panel")
+                .tooltip(say("inspector"))
                 .size(36.0, 36.0)
                 .when(self.panel, |b| b.fill(hover(t)).color(t.text))
         });

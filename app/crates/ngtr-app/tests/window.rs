@@ -3507,3 +3507,39 @@ fn pressing_a_notification_tells_the_host() {
     }
     assert_eq!(answers(&stage), [(1001, false)]);
 }
+
+#[test]
+fn a_picture_a_step_looked_at_is_in_its_card_while_it_is_open() {
+    let mut view = sample::view();
+    let picture = view["sessions"]["s1"]["items"][0]["attachments"][0]["dataUrl"].clone();
+    assert!(picture.is_string());
+    view["sessions"]["s1"]["items"] = json!([
+        { "kind": "user", "id": "u1", "text": "Look", "at": 1 },
+        { "kind": "tool", "id": "t9", "callId": "t9", "name": "screen_control", "args": { "action": "screenshot" }, "status": "done", "output": "", "image": picture },
+    ]);
+    let (mut s, _) = open(view);
+    let shown = "image \"The picture this step looked at\"";
+    assert!(s.find(shown).is_err());
+    s.click("#fold-card-t9").unwrap();
+    s.wait(0.5);
+    s.settle();
+    let at = s.find(shown).unwrap().rect;
+    assert!(
+        at.width() > 380.0 && (at.height() - (at.width() * 0.8).min(320.0)).abs() < 1.0,
+        "{at:?}"
+    );
+    s.click("#fold-card-t9").unwrap();
+    s.settle();
+    assert!(s.find(shown).is_err());
+}
+
+#[test]
+fn the_choice_of_what_may_be_done_says_what_it_means() {
+    let (mut s, _) = sample();
+    let hint = |s: &mut Session, key: &str| s.find(key).unwrap().hint;
+    assert_eq!(
+        hint(&mut s, "#mode").as_deref(),
+        Some("Reads freely, asks before edits and commands")
+    );
+    assert_eq!(hint(&mut s, "#toggle-panel").as_deref(), Some("Inspector"));
+}

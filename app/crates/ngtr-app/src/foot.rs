@@ -190,9 +190,20 @@ impl Desk {
             "" => w.t("code.codeWorkspace.theModelSOwn"),
             id => w.say("code.codeWorkspace.variant.hint", &[("id", id.into())]),
         };
+        let may = match mode {
+            Mode::Ask => Some("askHint"),
+            Mode::AutoEdit => Some("autoEditHint"),
+            Mode::FullAuto => Some("fullAutoHint"),
+            Mode::Plan => Some("planHint"),
+            _ => None,
+        };
         let mode = style::quiet_select(t, w.t("code.codeWorkspace.permissions"), modes, on)
             .key("mode")
             .min_w(64.0);
+        let mode = match may {
+            Some(hint) => mode.tooltip(w.t(&format!("code.modes.{hint}"))),
+            None => mode,
+        };
         let variant = style::quiet_select(t, w.t("code.codeWorkspace.modelVariant"), variants, hard)
             .key("variant")
             .min_w(64.0)

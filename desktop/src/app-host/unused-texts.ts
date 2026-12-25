@@ -55,9 +55,12 @@ export const UNUSED: { why: string; keys: string }[] = [
     keys: "code.cloudComputer.* code.cloudSession.startError",
   },
   {
-    why: "Not built yet: small texts of Code's window.",
-    keys: `code.modes.askHint code.modes.autoEditHint code.modes.fullAutoHint code.modes.planHint code.codeWorkspace.inspector code.inspector.confirmDelete
-      code.toolCard.picture code.toolCard.sharedDiffCut chat.diagramBlock.expand chat.diagramBlock.openLargeInThe`,
+    why: "Not built yet: a diagram opened large.",
+    keys: "chat.diagramBlock.expand chat.diagramBlock.openLargeInThe",
+  },
+  {
+    why: "Only on the website's page of a shared session, whose changes are cut there.",
+    keys: "code.toolCard.sharedDiffCut",
   },
   {
     why: "Not built yet: the microphone's button naming what listens.",
@@ -78,7 +81,7 @@ export const UNUSED: { why: string; keys: string }[] = [
   },
   {
     why: "The same is said by another text, or by what is on the screen.",
-    keys: `chat.quizBlock.writing2 chat.markdown.quiz chat.markdown.flashcards chat.modelPicker.rankedFor chat.modelPicker.models localModels.try.listenUnreadable account.allowanceMeters.used2 settings.searchBackend.enterSearxngAddress
+    keys: `code.inspector.confirmDelete chat.quizBlock.writing2 chat.markdown.quiz chat.markdown.flashcards chat.modelPicker.rankedFor chat.modelPicker.models localModels.try.listenUnreadable account.allowanceMeters.used2 settings.searchBackend.enterSearxngAddress
       settings.searchBackend.pasteYourKey share.shareDialog.privateChatsCanT share.shareDialog.sharingNeedsAccountsWhich common.actions.notNow chat.chatApp.closeSidebar ui.icons.neuralgtr`,
   },
 ];

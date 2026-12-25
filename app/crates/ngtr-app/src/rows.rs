@@ -149,6 +149,11 @@ impl Desk {
     }
 }
 
+/// The name of a call's card, for whether it is open.
+pub(crate) fn card(tool: &str) -> String {
+    format!("card-{tool}")
+}
+
 /// Small words: a count, a state, a hint.
 fn small(words: String) -> El<Msg> {
     text(words).font_size(12.0).line_height(4.0 / 3.0)
@@ -657,7 +662,7 @@ impl Look<'_> {
         let command = matches!(tool.name.as_str(), "run_command" | "run_terminal");
         let starts_open = !diffs.is_empty() || waits;
         // The card of a lone lookup is inside the line that has its id.
-        let key = format!("card-{}", tool.id);
+        let key = card(&tool.id);
         // Nothing hides what is asked about.
         let open = asked || self.is_turned(&key) != starts_open;
         let what = describe(w, &tool.name, &tool.args);
@@ -844,6 +849,13 @@ impl Look<'_> {
         }
         if !tool.sub.is_empty() || tool.subagent.is_some() {
             parts.push(self.steps(steps));
+        }
+        if let Some(p) = self.small.get(&tool.id).and_then(Option::as_ref) {
+            // As wide as the card, unless it would be too tall.
+            #[expect(clippy::cast_precision_loss, reason = "a screen's pixels")]
+            let tall = (self.column - 2.0) * p.height() as f32 / p.width() as f32;
+            let words = self.w.t("code.toolCard.picture");
+            parts.push(image(p).fit(Fit::Contain).h(tall.min(320.0)).role(Role::Image).label(words));
         }
         for (i, (path, d)) in diffs.iter().enumerate() {
             if i > 0 {

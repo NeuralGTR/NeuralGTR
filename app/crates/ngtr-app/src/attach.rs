@@ -27,6 +27,8 @@ pub enum Handed {
 
 /// How many pixels a small picture has on its longer side: enough for 80 points on a sharp screen.
 const SMALL: u32 = 320;
+/// How many pixels a picture that a step looked at has on its longer side: a card's width on a sharp screen.
+const LOOKED_AT: u32 = 1280;
 
 #[derive(Default)]
 pub(crate) struct Attached {
@@ -212,6 +214,28 @@ impl Desk {
             if let Said::User(u) = &**item {
                 self.draw(&u.attachments, cx);
             }
+        }
+        self.draw_looked_at(session, cx);
+    }
+
+    /// The pictures that steps looked at, which are as large as a screen: only those of the cards that are open.
+    pub(crate) fn draw_looked_at(&mut self, session: &Session, cx: &mut Cx<Msg>) {
+        for item in &session.items {
+            let Said::Tool(tool) = &**item else { continue };
+            let Some(url) = &tool.image else { continue };
+            let open = self.unfolded.contains(&crate::rows::card(&tool.id));
+            let there = self.attached.small.contains_key(&tool.id);
+            if open == there {
+                continue;
+            }
+            let all = Rc::make_mut(&mut self.attached.small);
+            if there {
+                all.remove(&tool.id);
+                continue;
+            }
+            all.insert(tool.id.clone(), None);
+            let (id, url) = (tool.id.clone(), url.clone());
+            cx.spawn(move || Msg::Drawn(id, picture(&url, LOOKED_AT)));
         }
     }
 

@@ -1635,6 +1635,9 @@ impl App for Desk {
                 if !all.remove(&id) {
                     all.insert(id);
                 }
+                if let Some(session) = self.session().cloned() {
+                    self.draw_looked_at(&session, cx);
+                }
             }
             Msg::Copy(words) => {
                 cx.copy(words.clone());
