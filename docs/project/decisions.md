@@ -4153,3 +4153,17 @@ The system's web view can only be put into a window of X11, and without it a Way
 built-in browser. So the app asks Everglass for X11 (`App::prefers_x11`) wherever there is XWayland. The price is that many desktops draw such a
 window a little blurred on a screen with a scale such as 125%. The program without pages asks for nothing, as it would only pay that price. It wasn't tried on a real
 Wayland desktop yet; Everglass's CI tries pages through XWayland under Weston.
+
+## 2026-12-25: The native app's CI builds without incremental files and full debug information
+
+On GitHub's Windows machines the native app's job took 28:34 and 29:53, and once it was cut off at its limit of 30 minutes with every test so
+far passed. A machine there builds once and is thrown away, so incremental files only cost time. So this job alone sets `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=line-tables-only`. No check,
+test or time limit changed.
+
+| Windows, one run each | Whole job | Lint | Tests |
+| --- | --- | --- | --- |
+| Before | 28:34 | 3:52 | 18:15 |
+| `line-tables-only` | 15:14 | 3:02 | 8:07 |
+| No debug information (`0`) | 15:51 | 3:27 | 7:40 |
+
+The two are as good as equal, and `line-tables-only` keeps the line numbers in a backtrace. Only Windows was measured.
