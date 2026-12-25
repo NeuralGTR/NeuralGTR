@@ -1,38 +1,49 @@
-# Only on a side branch: whether Ubuntu's rule on user namespaces is why the AppImage and the zip don't start.
+# Only on a side branch: what is inside the packages of a Desktop builds run.
 name: Native app handover
 on:
   workflow_dispatch:
     inputs:
-      run: { description: unused, required: false }
+      run: { description: the Desktop builds run, required: true }
 permissions: { contents: read, actions: read }
 jobs:
-  start:
-    name: ${{ matrix.version }} on ${{ matrix.os }}
+  inside:
+    name: Inside ${{ matrix.from }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, ubuntu-22.04]
-        version: [fixed, "0.6.1"]
-    env: { GH_TOKEN: "${{ github.token }}" }
+        include:
+          - { from: Linux, os: ubuntu-22.04 }
+          - { from: Windows, os: windows-latest }
+          - { from: macOS, os: macos-latest }
+    defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with: { node-version: lts/* }
-      - run: sudo apt-get update && sudo apt-get install -y xvfb dbus-x11 && mkdir made
-      - if: matrix.version == 'fixed'
-        run: |
-          gh run download 51773522571 -n neuralgtr-Linux -D all
-          cp all/AppImage/x64/*.AppImage all/zip/linux/x64/*.zip made/
-      - if: matrix.version != 'fixed'
-        run: |
-          gh release view v0.6.1 --json assets -q '.assets[].name' | grep -iE "linux|AppImage"
-          gh release download v0.6.1 -D made --pattern "*x64*.AppImage" --pattern "*linux-x64*.zip" || gh release download v0.6.1 -D made --pattern "*.AppImage"
-          rm -f made/*arm64* made/*aarch64*
+      - uses: actions/download-artifact@v8
+        with: { name: "neuralgtr-${{ matrix.from }}", path: made, run-id: "${{ inputs.run }}", github-token: "${{ github.token }}" }
+      - run: npm i --no-save --prefix inside @electron/asar >/dev/null
       - run: |
-          chmod +x made/*.AppImage; mkdir z; unzip -q made/*.zip -d z || true
-          try() { xvfb-run -a dbus-run-session node desktop/scripts/start-package.mjs "$1" > said.txt 2>&1 && r=STARTS || r=FAILS; echo "RESULT $2, rule $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo none): $r"; grep -E "FATAL|not after" said.txt | cut -c1-200 || true; }
-          both() { try "$(realpath made/*.AppImage)" AppImage; try "$(find "$PWD/z" -name NeuralGTR -type f | head -1)" zip; }
-          both
-          if sysctl kernel.apparmor_restrict_unprivileged_userns 2>/dev/null; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; both; fi
+          for z in $(find made/zip -name '*.zip'); do d="z/$(basename "$z" .zip)"; mkdir -p "$d"; if [ "$RUNNER_OS" = macOS ]; then ditto -x -k "$z" "$d"; elif [ "$RUNNER_OS" = Windows ]; then 7z x -bd -o"$d" "$z" >/dev/null; else unzip -q "$z" -d "$d"; fi; done
+          node inside/inside.mjs files z/*
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update >/dev/null; sudo apt-get install -y xvfb dbus-x11 ./made/deb/x64/*.deb >/dev/null
+          dpkg -L neuralgtr | grep -iE "native|app-host" || echo "DEB: no such file"
+          xvfb-run -a dbus-run-session node inside/inside.mjs calls /usr/bin/neuralgtr
+      - if: runner.os == 'Windows'
+        run: node inside/inside.mjs calls "$(cygpath -w "$(find "$PWD/z" -path '*x64*' -name NeuralGTR.exe | head -1)")"
+      - if: runner.os == 'macOS'
+        run: node inside/inside.mjs calls "$(find "$PWD/z" -path '*arm64*' -path '*MacOS/NeuralGTR' | head -1)"
+  snap:
+    name: Inside the Snap
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: lts/* }
+      - uses: actions/download-artifact@v8
+        with: { name: neuralgtr-snap, path: made, run-id: "${{ inputs.run }}", github-token: "${{ github.token }}" }
+      - run: npm i --no-save --prefix inside @electron/asar >/dev/null && unsquashfs -q -n -d snap made/*.snap && node inside/inside.mjs files snap
