@@ -295,7 +295,7 @@ pub(crate) fn offers(t: &Theme, w: &Words, all: &[&Command], at: usize, phone: b
         option(t, "slash", i, i == at, spoken.trim_end().to_owned())
             .on_hover(move |over| says(if over { Move::To(i) } else { Move::By(0) }))
             .on_press(says(Move::Pick(i)))
-            .child(text(format!("/{}", c.name)).mono().font_size(13.0).line_height(1.5).fixed())
+            .child(text(format!("/{}", c.name)).mono().font_size(13.0).line_height(10.0 / 7.0).fixed())
             .maybe(c.hint.clone().filter(|_| !phone).map(|h| small(h).fixed()))
             .child(
                 row()
@@ -372,7 +372,7 @@ pub(crate) fn pill(t: &Theme, s: String) -> El<Msg> {
         .px(8.0)
         .radius(10.0)
         .border(1.0, t.border)
-        .child(text(s).font_size(11.0).line_height(1.5).color(t.muted).truncate())
+        .child(text(s).font_size(11.0).line_height(10.0 / 7.0).color(t.muted).truncate())
 }
 
 #[cfg(test)]

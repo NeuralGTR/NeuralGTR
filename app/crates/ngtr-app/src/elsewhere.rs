@@ -520,7 +520,8 @@ impl There<'_> {
         let mark = if i < now {
             mark.child(pic(Pic::Check, 11.0))
         } else {
-            mark.child(text((i + 1).to_string()).font_size(10.4).line_height(1.0))
+            let weight = if i == now { 500.0 } else { 400.0 };
+            mark.child(text((i + 1).to_string()).font_size(10.4).line_height(4.0 / 3.0).weight(weight))
         };
         row()
             .fixed()

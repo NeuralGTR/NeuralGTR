@@ -90,6 +90,7 @@ pub(crate) fn editor(t: &Theme, w: &Words, rules: &[CodeRule], draft: &Draft, em
         .line_height(1.5)
         .px(12.0)
         .py(8.0)
+        .focus_border(t.text.with_alpha(0.4))
         .when(draft.error.is_some(), |f| f.border(1.0, t.danger))
         .on_input(move |s| go(Change::Type(s)))
         .on_submit(go(Change::Add));

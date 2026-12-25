@@ -91,15 +91,18 @@ No row was checked by a person using the installed app with a real model.
 
 ### How close Code looks
 
-Measured on 2026-12-25 on macOS: the place, size, weight, line height and color of every text, and the edges and corners of every box, in
-ten sample sessions with the Inspector's **Overview**, at 1280 x 1000 in light and dark, next to the web app's computed values. Colors are the
-same, and texts and boxes are at most 3 pixels apart. What still differs:
+Measured on 2026-12-25 on macOS: the place, size, weight, line height and color of every text, and the edges and corners of every box, next
+to the web app's computed values. That covers ten sample sessions with the Inspector's **Overview** at 1280 x 1000 in light and dark, the
+Inspector's other tabs but the browser, the menus of a project, a tab, `/` and `@`, **Automations**, **Open on another computer**, the Paper
+theme, and a window 390 pixels wide. Colors are the same, and texts and boxes are at most 3 pixels apart. What still differs:
 
 | Difference | Why |
 | --- | --- |
 | Inline code at the start of a line has no room on its left | Everglass gives that room to the letter before it |
 | The title of an empty session is about 20 pixels wider | Everglass has no letter spacing for a whole text yet |
 | The columns of a table are shared out up to 15 pixels differently | A browser's own rule for the widths of a table |
+| Muted words and icons don't turn dark under the pointer; what is behind them does change | Everglass can't change the color of words there yet |
+| Buttons are taller where the screen is touched | A finger needs the room |
 | A card that asks for approval is always open | What is asked about is never hidden |
 
 ### How close chats and settings look

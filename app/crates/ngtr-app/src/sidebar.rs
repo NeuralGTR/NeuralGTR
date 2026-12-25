@@ -280,6 +280,7 @@ impl Desk {
                     .px(12.0)
                     .radius(8.0)
                     .border(1.0, t.border)
+                    .focus_border(t.muted)
                     .fill(style::sidebar(t))
                     .target()
                     .on_key(|key, _| matches!(key, Key::Escape).then_some(Msg::Search(None)))

@@ -403,6 +403,7 @@ impl Desk {
                     .h(32.0)
                     .radius(style::ROUND)
                     .border(1.0, t.border)
+                    .focus_border(t.text.with_alpha(0.4))
                     .fill(t.surface)
                     .child(sign)
                     .child(address),

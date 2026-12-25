@@ -3586,3 +3586,21 @@ fn what_can_t_be_done_in_a_tab_s_menu_is_as_pale_as_in_the_web_app() {
     let pale = ink(&mut s);
     assert!((150..175).contains(&pale), "{pale}");
 }
+
+#[test]
+fn the_edge_of_a_field_shows_that_it_is_typed_in() {
+    let (mut s, _) = sample();
+    s.set("size 1280x1000").unwrap();
+    s.click("tab \"Skills\"").unwrap();
+    s.click("button \"New skill\"").unwrap();
+    s.settle();
+    let edge = |s: &mut Session, key: &str| {
+        let at = s.find(key).unwrap().rect;
+        seen_at(s, (at.x0 + at.x1) / 2.0, at.y0)
+    };
+    s.click("#skill-description").unwrap();
+    s.settle();
+    let (typed, other) = (edge(&mut s, "#skill-description"), edge(&mut s, "#skill-name"));
+    assert!(typed[0] < 0x40, "{typed:?}");
+    assert!(other[0] > 0xc0, "{other:?}");
+}

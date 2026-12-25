@@ -394,7 +394,14 @@ impl Desk {
                 .expanded(open)
                 .label(f.path.clone())
                 .on_press(Msg::Pane(Pane::Turn(f.path.clone())))
-                .child(text(f.path.clone()).mono().font_size(13.0).line_height(1.5).truncate().grow())
+                .child(
+                    text(f.path.clone())
+                        .mono()
+                        .font_size(13.0)
+                        .line_height(10.0 / 7.0)
+                        .truncate()
+                        .grow(),
+                )
                 .child(counts(t, f.added, f.removed));
             let diff = open.then(|| self.raw(t, f, env));
             col().align(Align::Stretch).child(line).maybe(diff).child(ui::divider(t))
@@ -413,7 +420,8 @@ impl Desk {
                 .h(44.0)
                 .px(16.0)
                 .radius(22.0)
-                .border(1.0, t.border);
+                .border(1.0, t.border)
+                .focus_border(t.text.with_alpha(0.4));
             let go = style::main_button(t, say("commitAll"), Msg::Pane(Pane::Commit))
                 .key("commit")
                 .min_h(44.0)

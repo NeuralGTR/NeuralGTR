@@ -695,7 +695,7 @@ impl Look<'_> {
             text(what.lines().next().unwrap_or_default().to_owned())
                 .mono()
                 .font_size(13.0)
-                .line_height(1.5)
+                .line_height(10.0 / 7.0)
                 .allow(everglass::Rule::CutText, "the whole command shows when the card is open")
         } else {
             plain(what.clone())

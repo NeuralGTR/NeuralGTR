@@ -705,6 +705,7 @@ impl Desk {
             .py(8.0)
             .radius(8.0)
             .border(1.0, t.border)
+            .focus_border(t.text.with_alpha(0.4))
             .target();
         let count = |key: &str, n: usize| fact(t, say(key), body(n.to_string()));
         let more = |n: usize, rest: Option<(String, Color)>| {

@@ -576,6 +576,7 @@ impl Form<'_> {
                 .radius(12.0)
                 .px(12.0)
                 .py(8.0)
+                .focus_border(t.accent)
                 .on_input(move |s| act(Skilled::Change(part, s)))
         };
         let named = |name: &str, field: El<Msg>| col().fixed().align(Align::Stretch).gap(4.0).child(small(t, say(name))).child(field);
@@ -672,6 +673,7 @@ impl Form<'_> {
             .radius(12.0)
             .px(12.0)
             .py(8.0)
+            .focus_border(t.accent)
             .min_h(58.0)
             .disabled(d.writing)
             .on_key(move |key, mods| (*key == Key::Enter && mods.primary()).then(|| act(Skilled::Write)))

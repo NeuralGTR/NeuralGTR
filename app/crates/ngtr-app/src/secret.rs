@@ -147,6 +147,7 @@ pub(crate) fn card(t: &Theme, w: &Words, tool: &ToolItem, mine: &Secret) -> El<M
         .py(11.0)
         .radius(12.0)
         .border(1.0, t.border)
+        .focus_border(t.accent)
         .fill(t.background)
         .target()
         .on_input(|s| Msg::Secret(Typed(s)))
