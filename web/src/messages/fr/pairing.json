@@ -15,7 +15,7 @@
     "allow": "Autoriser",
     "always": "Toujours",
     "deny": "Refuser",
-    "steerTellTheAgent": "Orienter : dites quelque chose à l’agent",
+    "steerTellTheAgent": "Orienter : parlez à l’agent",
     "steerTheRunningTurn": "Orienter le tour en cours",
     "send": "Envoyer",
     "sendWhenThisTurn": "Envoyer à la fin de ce tour",

@@ -302,6 +302,10 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
           {item.status === "waiting" && item.name === "task" && (
             <p className="px-3 py-2 text-sm whitespace-pre-wrap">{String(item.args.prompt ?? "")}</p>
           )}
+          {/* A command is cut to one line above; what is asked about is seen whole. */}
+          {item.status === "waiting" && typeof item.args.command === "string" && (
+            <pre className="max-h-60 overflow-auto px-3 py-2 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">{item.args.command}</pre>
+          )}
           {/* A script for the page is seen whole before it is allowed. */}
           {(item.name === "browser_eval" || (item.name === "run_script" && item.status !== "waiting")) && (
             <pre className="max-h-60 overflow-auto border-b border-border px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap">{String(item.args.script ?? "")}</pre>
@@ -337,22 +341,23 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
         <p className="border-t border-border px-3 py-2 text-sm whitespace-pre-wrap text-muted">{item.notice}</p>
       )}
       {item.status === "waiting" && onAnswer && (
-        <div className="flex flex-wrap items-center gap-2 border-t border-border px-3 py-2.5">
-          <span className="mr-auto text-sm">{words.approvalQuestion(item.name, isCommand)}</span>
-          <button type="button" onClick={() => onAnswer("deny")} className="min-h-9 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-3 py-2.5">
+          {/* On a phone the question has its own line, so its answers stay together. */}
+          <span className="w-full text-sm sm:mr-auto sm:w-auto">{words.approvalQuestion(item.name, isCommand)}</span>
+          <button type="button" onClick={() => onAnswer("deny")} className="min-h-11 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground sm:min-h-9">
             {t("decline")}
           </button>
           {((!isCommand && item.kind === "tool" && ["edit_file", "write_file", "multi_edit", "move_file"].includes(item.name)) || rule) && (
             <button
               type="button"
               onClick={() => onAnswer("always")}
-              className="min-h-9 rounded-full border border-border px-3 text-sm hover:bg-hover"
+              className="min-h-11 rounded-full border border-border px-3 text-sm hover:bg-hover sm:min-h-9"
               title={isCommand ? t("donTAskAgain", { rule: rule ?? "" }) : t("switchThisSessionTo")}
             >
               {isCommand ? t("alwaysAllow", { rule: rule ?? "" }) : t("allowAllEdits")}
             </button>
           )}
-          <button type="button" onClick={() => onAnswer("once")} className="min-h-9 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground">
+          <button type="button" onClick={() => onAnswer("once")} className="min-h-11 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground sm:min-h-9">
             {isCommand || item.name === "start_background" || item.name === "browser_eval" ? t("run") : t("allow")}
           </button>
         </div>
