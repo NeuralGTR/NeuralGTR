@@ -4139,8 +4139,9 @@ the app's window, which draws it. This replaces the system's web view in the ent
 
 - **Tried on macOS only** (Apple M4): 60 pictures a second in a real window, the developer tools over the program's own pipe with no open port, the
   sandbox on for pages, graphics and network, and the proof that a website reaches nothing on the computer or its network passes behind our proxy.
-- **Which build of Chromium is open.** The bare engine (CEF, BSD) comes without H.264 and AAC, so MP4 videos don't play unless we build it ourselves.
-  Electron's (MIT), run as an engine without a window, plays them, and is what the shipped app already carries. Both passed the same proof.
+- **The bare engine (CEF, BSD), with our own program on top** (the owner, over Electron's Chromium run without a window). Its official builds come
+  without H.264 and AAC, so MP4 videos don't play until we build Chromium ourselves, which is not decided: it needs strong build machines and a
+  rebuild for each security update. The `cef` crate (Apache-2.0 or MIT) calls it, and that needs `unsafe`, in the engine's program only.
 - **Everglass may use `unsafe` to show the picture,** on macOS, Windows and Linux (the owner's yes). Plain pixels, which need none, come first.
 - **Until it is there, the system's web view stays** for the user's own servers and the project's pages. Work on what only it needs has stopped.
 - **Websites stay off** on every system until the proof and a security review pass there with Chromium, and the owner says yes. Where Chromium is

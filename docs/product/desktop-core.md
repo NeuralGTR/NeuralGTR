@@ -815,8 +815,8 @@ tab offers to open it in the user's own browser.
 be stored, the app says so once, as sign-ins then go with their tab. They open for everyone on
 a system once the proof that they reach nothing on the computer or its network passes there, and the whole has had a security review.
 
-**Coming:** Chromium in place of the system's web view ([why](../project/decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium)). What
-follows is about the web view, which is what the app has today.
+**Coming:** Chromium in place of the system's web view ([why](../project/decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium)). Its
+[engine](#the-browser-engine) is built, and the app doesn't use it yet. What follows is about the web view, which is what the app has today.
 
 Not there yet, or not on every system:
 
@@ -826,6 +826,32 @@ Not there yet, or not on every system:
 - The agent's `browser_network`, `browser_performance` and `browser_heap` need a browser's developer tools and aren't offered.
 - macOS: muting a page, and how many places finding has found. Before macOS 14 no website can open, as the web view takes no proxy.
 - Wayland without XWayland: no page shows ([Web pages and sound](#web-pages-and-sound)).
+
+### The browser engine
+
+`app/browser/` is Chromium without a window, in a program of its own: the CEF project's own build, pinned in `chromium.json` by its SHA-256, with
+`ngtr-browser` on top. **The app doesn't start it yet and no package has it;** so far it is built for macOS on Apple silicon only. It is apart from
+the app's workspace, as it needs Chromium to build and has the `unsafe` for calling it.
+
+The app starts it and speaks with it over its own pipes. It opens no port, takes no options from its command line, and writes no log.
+
+| Way | What |
+| --- | --- |
+| Standard input, one line of JSON each (`orders.rs`) | First the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `size`, `focus`, `hide`, `compose` and `write` (input methods), `tools` (any message of the developer tools: addresses, mouse, keys, console, network, profiles), `close`, `quit` |
+| Standard output (`out.rs`) | What happened to a page, the developer tools' answers, and pictures. A slow app gets fewer pictures, only the newest of each page |
+
+- **Every page goes out through the proxy,** this computer's own servers too. What Chromium asks its maker for by itself is switched off, and a
+  test fails when it asks anyone for anything before a website is opened.
+- **Refused in the engine itself,** and said to the app: downloads, choosing files, camera and microphone, every permission, passwords that a website
+  asks for in the browser's own dialog, and windows that open without a press.
+- **What pages keep is in memory** and goes with the engine.
+- **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC.
+- `test/engine.test.mjs` tries all of this on the built engine but the videos, and `test/proof.mjs` runs
+  [the proof for websites](../operations/security.md#websites-in-the-native-app) on it. CI does both.
+
+```bash
+cd app/browser && node scripts/build.mjs && node --test test/engine.test.mjs   # needs cmake and ninja; fetches Chromium once (141 MB)
+```
 
 ### The terminal
 

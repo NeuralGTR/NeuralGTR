@@ -1,0 +1,110 @@
+// Starts the built engine as the app does, and speaks with it: for engine.test.mjs.
+import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import http from "node:http";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+
+export const program = path.resolve(import.meta.dirname, "../build/ngtr-browser.app/Contents/MacOS/ngtr-browser");
+export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+/** Waits until `ask` gives something, and says what was missing when it never does. */
+export async function until(what, ask, ms = 10_000) {
+  for (const end = Date.now() + ms; Date.now() < end; await wait(30)) {
+    const got = await ask();
+    if (got) return got;
+  }
+  throw new Error(`Never came: ${what}`);
+}
+
+/** A way out that asks for a password and knows one website, `site.test`, also as `site.localhost`, which counts as
+ *  safe enough to ask for a camera. It notes everything anyone asks it for. */
+export async function startProxy(site) {
+  const asked = [];
+  const password = "p4ss-" + Math.random().toString(36).slice(2);
+  const right = "Basic " + Buffer.from(`app:${password}`).toString("base64");
+  const server = http.createServer((q, s) => {
+    if (q.headers["proxy-authorization"] !== right) return s.writeHead(407, { "proxy-authenticate": 'Basic realm="ngtr"' }).end();
+    asked.push(q.url);
+    const url = new URL(q.url);
+    if (!["site.test", "site.localhost"].includes(url.hostname)) return s.writeHead(403).end("refused");
+    site(url, s, q);
+  });
+  server.on("connect", (q, socket) => (asked.push(q.url), socket.end("HTTP/1.1 403 Forbidden\r\n\r\n")));
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  return { address: `127.0.0.1:${server.address().port}`, user: "app", password, asked, stop: () => (server.closeAllConnections(), server.close()) };
+}
+
+/** A server on this computer that nobody may reach. */
+export async function startTrap() {
+  const reached = [];
+  const server = net.createServer((s) => (reached.push(1), s.on("error", () => undefined), s.destroy()));
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  return { port: server.address().port, reached, stop: () => server.close() };
+}
+
+export function start(proxy, { first, args = [] } = {}) {
+  const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
+  const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], env: { HOME: os.homedir(), PATH: "/usr/bin:/bin", TMPDIR: os.tmpdir() } });
+  const said = [], pictures = new Map(), answers = new Map(), events = [];
+  let rest = Buffer.alloc(0), errors = "", id = 0;
+  child.stderr.on("data", (d) => (errors += d));
+  child.stdin.on("error", () => undefined);
+  child.stdout.on("data", (d) => {
+    rest = Buffer.concat([rest, d]);
+    while (rest.length >= 9 && rest.length >= 9 + rest.readUInt32LE(5)) {
+      const [kind, page, body] = [String.fromCharCode(rest[0]), rest.readInt32LE(1), rest.subarray(9, 9 + rest.readUInt32LE(5))];
+      rest = rest.subarray(9 + body.length);
+      if (kind === "p") pictures.set(page, { width: body.readUInt32LE(0), height: body.readUInt32LE(4), rows: Buffer.from(body.subarray(8)), count: (pictures.get(page)?.count ?? 0) + 1 });
+      else if (kind === "s") said.push({ page, ...JSON.parse(body) });
+      else {
+        const m = JSON.parse(body);
+        if (m.id) answers.get(m.id)?.(m);
+        else events.push({ page, ...m });
+      }
+    }
+  });
+  const ended = new Promise((done) => child.on("exit", (code) => (rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
+  const tell = (order) => child.stdin.write(`${JSON.stringify(order)}\n`);
+  tell(first ?? { proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder });
+  const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)));
+
+  const tools = (page, method, params = {}) =>
+    Promise.race([
+      new Promise((done, fail) => {
+        const mine = ++id;
+        answers.set(mine, (m) => (m.error ? fail(new Error(`${method}: ${m.error.message}`)) : done(m.result)));
+        tell({ tools: { page, message: { id: mine, method, params } } });
+      }),
+      wait(10_000).then(() => Promise.reject(new Error(`${method} never answered`))),
+    ]);
+  const js = async (page, expression) => {
+    const r = await tools(page, "Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+    return r.result.value;
+  };
+  let asks = 0;
+  async function open(url, size = { width: 400, height: 300, scale: 1 }) {
+    const ask = ++asks;
+    tell({ open: { ask, size } });
+    const { page } = await until("the page", () => said.find((s) => s.said === "opened" && s.ask === ask));
+    if (url) {
+      await tools(page, "Page.navigate", { url });
+      await until(url, () => js(page, `location.href === ${JSON.stringify(url)} && document.readyState === "complete"`).catch(() => false));
+      // Chromium passes over presses on a page that nobody has seen yet.
+      await js(page, "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => 1)");
+    }
+    return page;
+  }
+  const press = async (page, x, y) => {
+    for (const type of ["mousePressed", "mouseReleased"]) await tools(page, "Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  };
+  /** The color at a pixel, as red, green, blue. */
+  const color = (page, x, y) => {
+    const p = pictures.get(page);
+    if (!p || x >= p.width || y >= p.height) return undefined;
+    const at = (y * p.width + x) * 4;
+    return [p.rows[at + 2], p.rows[at + 1], p.rows[at]].join();
+  };
+  return { child, folder, said, pictures, events, tell, heard, tools, js, open, press, color, ended, errors: () => errors };
+}

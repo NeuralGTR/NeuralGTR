@@ -1,0 +1,8 @@
+{
+  "$comment": "The Chromium the built-in browser runs on: the CEF project's own stable build, checked against its SHA-256 (docs/product/desktop-core.md#the-browser-engine). The version has to be the one the cef crate in Cargo.toml is made for. Bump both with the weekly update check.",
+  "release": "158.0.7+g8900448+chromium-158.0.8127.108",
+  "from": "https://cef-builds.spotifycdn.com/",
+  "archives": {
+    "darwin-arm64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosarm64_minimal.tar.bz2", "sha256": "45a375d112040bd5b1aa38df1dedb6152b5bc44fd5cf5ee5fca85a3050aa7647" }
+  }
+}

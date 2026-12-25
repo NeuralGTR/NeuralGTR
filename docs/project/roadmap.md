@@ -1181,6 +1181,9 @@ fix, until the last stage. In order:
   - [x] Importing sign-ins (2026-12-25)
   - [ ] Chromium instead of the system's web view, in a program of its own that is fetched on first use, on macOS, then Windows and Linux
         ([decisions.md](decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium))
+    - [x] The engine on macOS with Apple silicon, its refusals and the proof for websites (2026-12-25;
+          [desktop-core.md](../product/desktop-core.md#the-browser-engine))
+    - [ ] The app's pages drawn by it, the user's own servers and the project's pages first
   - [ ] The agent's console, network and performance tools, with Chromium
   - [ ] Extensions, with Chromium: the background of one must not get past the proxy
   - [ ] Downloads and permissions of websites, with Chromium

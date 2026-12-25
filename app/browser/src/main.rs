@@ -1,0 +1,193 @@
+//! The native app's browser engine: Chromium without a window. The app starts it, tells it what to do on its standard input
+//! (`orders.rs`), and gets pictures and answers on its standard output (`out.rs`). It opens no port, takes no options from its
+//! command line, and every page goes out through the proxy that the app named (docs/product/desktop-core.md#the-browser-engine).
+mod engine;
+#[cfg(target_os = "macos")]
+mod mac;
+mod orders;
+mod out;
+mod picture;
+
+use cef::{args::Args, *};
+use engine::OUT;
+use orders::{Order, Proxy, Start};
+use std::{
+    fs::File,
+    io::{BufRead, BufReader},
+    time::Duration,
+};
+
+/// What Chromium does by itself for itself, and would ask its maker's servers for. `disable-features` is added to CEF's own list.
+const OFF: &str = "NetworkTimeServiceQuerying,PreconnectToSearch,SearchEnginePreconnectV2,SearchEnginePreconnect2,\
+AimEnabled,AimServerEligibilityEnabled,AimServerRequestOnStartupEnabled,AimEligibilityServiceStartup,AimServerRequestOnIdentityChangeEnabled";
+/// A page asks before it reaches this computer's own servers, and nobody is there to answer. The proxy decides that.
+const ASKS: &str = "LocalNetworkAccessChecks";
+const SWITCHES: [&str; 6] = [
+    "no-pings",
+    "no-startup-window",
+    "disable-background-networking",
+    "disable-component-update",
+    // Goes around the proxy.
+    "disable-quic",
+    // Asks for the proxy's password in a window of its own instead of asking us.
+    "disable-chrome-login-prompt",
+];
+
+wrap_app! {
+    struct Engine { proxy: Proxy }
+    impl App {
+        fn on_before_command_line_processing(&self, process_type: Option<&CefStringUtf16>, command_line: Option<&mut CommandLine>) {
+            let Some(line) = command_line else { return };
+            if process_type.is_some_and(|p| !p.to_string().is_empty()) {
+                return;
+            }
+            for s in SWITCHES {
+                line.append_switch(Some(&s.into()));
+            }
+            // Nothing is kept yet that would need the system's keychain, so it isn't asked for.
+            line.append_switch(Some(&"use-mock-keychain".into()));
+            let had = CefString::from(&line.switch_value(Some(&"disable-features".into()))).to_string();
+            let off = [had.as_str(), OFF, ASKS].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(",");
+            line.remove_switch(Some(&"disable-features".into()));
+            for (name, value) in [
+                ("disable-features", off.as_str()),
+                ("webrtc-ip-handling-policy", "disable_non_proxied_udp"),
+                ("proxy-server", &format!("http://{}", self.proxy.address)),
+                // This computer's own addresses go through it too.
+                ("proxy-bypass-list", "<-loopback>"),
+            ] {
+                line.append_switch_with_value(Some(&name.into()), Some(&value.into()));
+            }
+        }
+        fn browser_process_handler(&self) -> Option<BrowserProcessHandler> {
+            Some(Process::new())
+        }
+    }
+}
+
+wrap_browser_process_handler! {
+    struct Process;
+    impl BrowserProcessHandler {
+        fn on_context_initialized(&self) {
+            engine::begin(|| {
+                let v = sys::CHROME_VERSION_MAJOR;
+                let chromium = format!("{v}.{}.{}.{}", sys::CHROME_VERSION_MINOR, sys::CHROME_VERSION_BUILD, sys::CHROME_VERSION_PATCH);
+                OUT.say(0, &out::Said::Ready { chromium: &chromium });
+            });
+        }
+        /// A second one on the same folder: Chromium would open a window here for it.
+        fn on_already_running_app_relaunch(&self, _command_line: Option<&mut CommandLine>, _current_directory: Option<&CefString>) -> std::os::raw::c_int {
+            1
+        }
+    }
+}
+
+wrap_task! {
+    struct Todo { line: String, proxy: Proxy }
+    impl Task {
+        fn execute(&self) {
+            match serde_json::from_str::<Order>(&self.line) {
+                Ok(order) => engine::carry_out(order, &self.proxy),
+                // Never the line: it may hold what the user typed.
+                Err(_) => eprintln!("An order wasn't understood."),
+            }
+        }
+    }
+}
+
+fn quit(proxy: &Proxy) {
+    post_task(ThreadId::UI, Some(&mut Todo::new(r#""quit""#.into(), proxy.clone())));
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_secs(5));
+        std::process::exit(1);
+    });
+}
+
+/// The pipes to the app, taken away from their usual places: Chromium's other processes get those, and must not read orders or
+/// write pictures.
+fn pipes() -> std::io::Result<(File, File)> {
+    use rustix::{io::fcntl_dupfd_cloexec, stdio};
+    let orders = fcntl_dupfd_cloexec(stdio::stdin(), 3)?;
+    let out = fcntl_dupfd_cloexec(stdio::stdout(), 3)?;
+    let nothing = File::options().read(true).write(true).open("/dev/null")?;
+    stdio::dup2_stdin(&nothing)?;
+    stdio::dup2_stdout(&nothing)?;
+    Ok((orders.into(), out.into()))
+}
+
+fn main() -> std::process::ExitCode {
+    let failed = |why: &str| {
+        eprintln!("{why}");
+        std::process::ExitCode::from(2)
+    };
+    let Ok((orders, out)) = pipes() else {
+        return failed("The pipes to the app aren't there.");
+    };
+    let mut orders = BufReader::new(orders);
+    let mut first = String::new();
+    let start = orders
+        .read_line(&mut first)
+        .map_err(|_| "Nothing said how to start.")
+        .and_then(|_| Start::read(&first));
+    drop(first);
+    let Start { proxy, folder } = match start {
+        Ok(s) => s,
+        Err(why) => return failed(why),
+    };
+
+    let args = Args::new();
+    #[cfg(target_os = "macos")]
+    {
+        let Ok(here) = std::env::current_exe() else {
+            return failed("The program's own path isn't known.");
+        };
+        let loader = library_loader::LibraryLoader::new(&here, false);
+        if !loader.load() {
+            return failed("Chromium isn't where it belongs.");
+        }
+        // It would unload Chromium when it goes.
+        std::mem::forget(loader);
+    }
+    let _ = api_hash(sys::CEF_API_VERSION_LAST, 0);
+    #[cfg(target_os = "macos")]
+    mac::application();
+
+    let settings = Settings {
+        windowless_rendering_enabled: 1,
+        // Nobody who starts this program can switch anything of Chromium's on or off.
+        command_line_args_disabled: 1,
+        root_cache_path: folder.to_string_lossy().as_ref().into(),
+        // Addresses would be in a log.
+        log_severity: LogSeverity::DISABLE,
+        ..Default::default()
+    };
+    if initialize(
+        Some(args.as_main_args()),
+        Some(&settings),
+        Some(&mut Engine::new(proxy.clone())),
+        std::ptr::null_mut(),
+    ) != 1
+    {
+        return failed("Chromium didn't start.");
+    }
+    let writer = std::thread::spawn({
+        let proxy = proxy.clone();
+        move || {
+            if OUT.write(out).is_err() {
+                quit(&proxy);
+            }
+        }
+    });
+    std::thread::spawn(move || {
+        for line in orders.lines().map_while(Result::ok) {
+            post_task(ThreadId::UI, Some(&mut Todo::new(line, proxy.clone())));
+        }
+        // The app is gone, or says no more.
+        quit(&proxy);
+    });
+    run_message_loop();
+    shutdown();
+    OUT.end();
+    let _ = writer.join();
+    std::process::ExitCode::SUCCESS
+}

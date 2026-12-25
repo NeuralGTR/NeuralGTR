@@ -31,7 +31,9 @@ What each part does is in [docs/product/desktop-core.md](../docs/product/desktop
 - **An update that isn't provably ours is refused** (`ngtr-update`, [Updates](../docs/product/desktop-core.md#updates)): signature, app, version, size and
   SHA-256, with the feed and keys fixed at build time. Never add a way around a check, and test each refusal.
 - The serve key never goes into an error, a log or an address.
-- `unsafe` is forbidden in the workspace. Dependency versions are declared once, in `Cargo.toml`; note a new one's license in
+- **The browser engine (`browser/`) refuses by itself** what a page may not have, and never opens a port, a log or a way out but the app's proxy
+  ([The browser engine](../docs/product/desktop-core.md#the-browser-engine)). Never loosen one without its test and a security review.
+- `unsafe` is forbidden in the workspace; `browser/`, which isn't in it, has some, only to call Chromium. Dependency versions are declared once, in `Cargo.toml`; note a new one's license in
   the decision log.
 
 ## Layout
@@ -41,6 +43,9 @@ Cargo.toml            the workspace: versions of every dependency, lints
 fixtures/             recorded host conversations, views, transcripts, activities, calls in words, turns' files, folders, sessions' figures and subagents, lists, diffs, code colors, tables, session tabs and search, named pictures, comments on code and the terminal's rules (JSON, one row a line)
 packaging/            stage.mjs (what every package has), mac.mjs, windows.mjs + windows.iss, linux.mjs + linux/ (start.sh picks the program where the system may lack WebKitGTK), pins.json (Node and the tools, by SHA-256),
                       release.mjs (the signed feed), host-files.mjs (the list of a Mac app's host files, by SHA-256), try.mjs (starts, alters or updates a package, or hands the Electron app's data to it), press/ (presses a button by its name, for that); build/ is output, gitignored
+browser/              ngtr-browser, Chromium without a window, not used by the app yet: src/main.rs (start, switches, pipes), orders.rs and out.rs (what goes in and out),
+                      engine.rs (pages and refusals), picture.rs, mac.rs, bin/helper.rs (Chromium's other processes); chromium.json (the pinned CEF build), scripts/build.mjs,
+                      test/ (engine.test.mjs on the real engine, proof.mjs for websites.mjs); build/ is output, gitignored
 crates/
   ngtr-protocol/      agent-protocol/v1 as types: item.rs, session.rs, view.rs (HostView, apply), wire.rs, command.rs, native.rs (what the app's own host asks, and the answers), terminal.rs (a project's terminal)
   ngtr-client/        the client: core.rs (no I/O), state.rs (its lifecycle), driver.rs, client.rs (the handle), serve.rs (`ngtr serve`), link.rs, own.rs (questions and notices of the app's own host), error.rs

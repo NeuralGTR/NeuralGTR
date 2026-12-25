@@ -1,0 +1,37 @@
+[package]
+name = "ngtr-browser"
+version = "0.1.0"
+edition = "2024"
+description = "The native app's browser engine: Chromium without a window, in a program of its own (docs/product/desktop-core.md#the-browser-engine)"
+license = "AGPL-3.0-only"
+publish = false
+
+# Apart from the app's workspace: it needs Chromium to build, and is the one place that calls it.
+[workspace]
+
+[[bin]]
+name = "ngtr-browser"
+path = "src/main.rs"
+
+[[bin]]
+name = "ngtr-browser-helper"
+path = "src/bin/helper.rs"
+
+[dependencies]
+cef = { version = "=158.1.1", default-features = false, features = ["sandbox"] }
+rustix = { version = "1.1", features = ["fs", "stdio"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.3"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSEvent", "NSRunningApplication"] }
+objc2-foundation = "0.3.2"
+
+[profile.dev]
+debug = false
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

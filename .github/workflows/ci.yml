@@ -40,6 +40,7 @@ jobs:
       input: ${{ steps.areas.outputs.input }}
       sandbox: ${{ steps.areas.outputs.sandbox }}
       app: ${{ steps.areas.outputs.app }}
+      browser: ${{ steps.areas.outputs.browser }}
       models-image: ${{ steps.areas.outputs.models-image }}
     steps:
       - uses: actions/checkout@v7
@@ -67,13 +68,13 @@ jobs:
             files="EVERYTHING"; echo "Checking everything ($EVENT)"
           fi
           python=false web=false desktop=false extension=false vscode=false sdk=false terminal=false input=false sandbox=false
-          app=false image=false
+          app=false browser=false image=false
           while IFS= read -r f; do
             [ -z "$f" ] && continue
             case "$f" in
               EVERYTHING|.github/workflows/ci.yml)
                 python=true web=true desktop=true extension=true vscode=true sdk=true terminal=true input=true sandbox=true
-                app=true image=true ;;
+                app=true browser=true image=true ;;
             esac
             # Python: the package and its scripts, ruff on every .py file, and the web and desktop code its tests and
             # the prompt bridge read (scripts/app-prompts, neuralgtr/synthetic/codeagent.py).
@@ -94,15 +95,18 @@ jobs:
             case "$f" in desktop/native/input/* | app/crates/ngtr-app/fonts/*) input=true ;; esac
             case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
             # The native app reads its words from the web app's catalogs; the rest it takes from web/src reaches it as app/fixtures.
-            case "$f" in app/*|web/src/messages/*) app=true ;; esac
-            # Its websites are tried in a real window with the host's proxy and address rules (examples/websites.mjs), and with the
+            # The browser engine is apart from the app's workspace.
+            case "$f" in app/browser/*) ;; app/*|web/src/messages/*) app=true ;; esac
+            # Its proof starts the host's proxy, which reads the Electron app's address rules.
+            case "$f" in app/browser/*|app/crates/ngtr-app/examples/websites.mjs|desktop/src/app-host/web-*.ts|desktop/src/code/browser*.ts|desktop/scripts/pinned-archive.mjs) browser=true ;; esac
+            # The app's websites are tried in a real window with the host's proxy and address rules (examples/websites.mjs), and with the
             # whole host (websites_host.mjs).
             case "$f" in desktop/src/app-host/web-*.ts|desktop/src/code/browser*.ts) app=true ;; esac
             # The local-models image: its files, what it pins and the server's own code.
             case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/pinned-archive.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
           done <<< "$files"
           printf '%s\n' "python=$python" "web=$web" "desktop=$desktop" "extension=$extension" "vscode=$vscode" "sdk=$sdk" \
-            "terminal=$terminal" "input=$input" "sandbox=$sandbox" "app=$app" "models-image=$image" | tee -a "$GITHUB_OUTPUT"
+            "terminal=$terminal" "input=$input" "sandbox=$sandbox" "app=$app" "browser=$browser" "models-image=$image" | tee -a "$GITHUB_OUTPUT"
 
   python:
     name: Python (lint, format, tests)
@@ -448,13 +452,47 @@ jobs:
           docker inspect models --format 'exit code {{.State.ExitCode}}, {{.State.Error}}' || true
           docker logs models 2>&1 | tail -50 || true
 
+  browser-engine:
+    name: Browser engine (macOS)
+    needs: changes
+    if: needs.changes.outputs.browser == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: app/browser
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Format
+        run: cargo fmt --check
+      # Chromium as pinned in chromium.json, checked against its SHA-256. Its wrapper is built with cmake and ninja.
+      - name: Chromium
+        run: |
+          for tool in cmake ninja; do command -v $tool || brew install $tool; done
+          node scripts/build.mjs --fetch
+      - name: Lint and tests
+        run: |
+          export CEF_PATH="$PWD/build/chromium"
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+      - name: Build
+        run: node scripts/build.mjs
+      # The real engine: what it shows, and that it refuses what a page may not have.
+      - name: The engine
+        run: node --test test/engine.test.mjs
+      - name: A website reaches nothing on the computer or its network
+        run: node ../crates/ngtr-app/examples/websites.mjs "$PWD/test/proof.mjs"
+
   # The one required check: passes when every job above passed or was skipped because its area didn't change.
   # Anything else fails it, including results other than failure and cancelled (a job that never got a runner
   # comes back "abandoned").
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, python, web, desktop, extension, vscode, sdk, terminal-service, native-app, screen-input, windows-sandbox, models-image]
+    needs: [changes, python, web, desktop, extension, vscode, sdk, terminal-service, native-app, browser-engine, screen-input, windows-sandbox, models-image]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
