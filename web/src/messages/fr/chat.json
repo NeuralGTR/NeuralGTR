@@ -238,6 +238,7 @@
     "scheduled": "Planifié",
     "edit": "Modifier",
     "memoryUpdated": "Mémoire mise à jour",
+    "memoryChange": "{kind, select, added {Enregistré} updated {Mis à jour} other {Oublié}} :",
     "manageInSettingsMemory": "Gérer dans Paramètres → Mémoire.",
     "youStoppedThisReply": "Vous avez arrêté cette réponse avant qu’elle commence.",
     "theModelSentAn": "Le modèle a envoyé une réponse vide. Régénérez pour réessayer.",

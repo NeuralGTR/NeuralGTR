@@ -238,6 +238,7 @@
     "scheduled": "Programado",
     "edit": "Editar",
     "memoryUpdated": "Memoria actualizada",
+    "memoryChange": "{kind, select, added {Guardado} updated {Actualizado} other {Olvidado}}:",
     "manageInSettingsMemory": "Gestiónala en Ajustes → Memoria.",
     "youStoppedThisReply": "Detuviste esta respuesta antes de que empezara.",
     "theModelSentAn": "El modelo envió una respuesta vacía. Regenera para intentarlo de nuevo.",

@@ -238,6 +238,7 @@
     "scheduled": "Scheduled",
     "edit": "Edit",
     "memoryUpdated": "Memory updated",
+    "memoryChange": "{kind, select, added {Saved} updated {Updated} other {Forgot}}:",
     "manageInSettingsMemory": "Manage in Settings → Memory.",
     "youStoppedThisReply": "You stopped this reply before it started.",
     "theModelSentAn": "The model sent an empty reply. Regenerate to try again.",

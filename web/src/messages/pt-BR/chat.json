@@ -238,6 +238,7 @@
     "scheduled": "Agendada",
     "edit": "Editar",
     "memoryUpdated": "Memória atualizada",
+    "memoryChange": "{kind, select, added {Salvo} updated {Atualizado} other {Esquecido}}:",
     "manageInSettingsMemory": "Gerencie em Configurações → Memória.",
     "youStoppedThisReply": "Você parou esta resposta antes de ela começar.",
     "theModelSentAn": "O modelo enviou uma resposta vazia. Gere de novo para tentar outra vez.",

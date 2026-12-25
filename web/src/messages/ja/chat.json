@@ -238,6 +238,7 @@
     "scheduled": "スケジュール",
     "edit": "編集",
     "memoryUpdated": "メモリーを更新しました",
+    "memoryChange": "{kind, select, added {保存} updated {更新} other {削除}}：",
     "manageInSettingsMemory": "設定 → メモリーで管理できます。",
     "youStoppedThisReply": "この回答は始まる前に停止しました。",
     "theModelSentAn": "モデルが空の回答を返しました。もう一度試すには再生成してください。",

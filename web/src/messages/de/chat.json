@@ -238,6 +238,7 @@
     "scheduled": "Geplant",
     "edit": "Bearbeiten",
     "memoryUpdated": "Gedächtnis aktualisiert",
+    "memoryChange": "{kind, select, added {Gespeichert} updated {Aktualisiert} other {Vergessen}}:",
     "manageInSettingsMemory": "Verwalten unter Einstellungen → Gedächtnis.",
     "youStoppedThisReply": "Du hast diese Antwort gestoppt, bevor sie begann.",
     "theModelSentAn": "Das Modell hat eine leere Antwort gesendet. Lass sie neu generieren, um es noch mal zu versuchen.",

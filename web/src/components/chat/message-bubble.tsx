@@ -458,7 +458,6 @@ function KnowledgeNote({ documents }: { documents: string[] }) {
 /** "Memory updated" under a reply: what GTR saved, changed or forgot (Settings -> Memory to manage). */
 function MemoryNote({ changes }: { changes: MemoryChange[] }) {
   const t = useTranslations("chat.messageBubble");
-  const verb = { added: "Saved", updated: "Updated", forgot: "Forgot" } as const;
   return (
     <details className="group/mem mt-1 text-xs text-muted">
       <summary data-tip="memory" className="inline-flex cursor-pointer list-none items-center gap-1 select-none hover:text-foreground">
@@ -468,7 +467,7 @@ function MemoryNote({ changes }: { changes: MemoryChange[] }) {
       <ul className="mt-1.5 flex flex-col gap-1 border-l border-border pl-3">
         {changes.map((c, i) => (
           <li key={i}>
-            <span className="font-medium text-foreground/80">{verb[c.kind]}:</span>{" "}
+            <span className="font-medium text-foreground/80">{t("memoryChange", { kind: c.kind })}</span>{" "}
             <span className={c.kind === "forgot" ? "line-through" : ""}>{c.text}</span>
           </li>
         ))}

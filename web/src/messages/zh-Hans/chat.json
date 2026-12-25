@@ -238,6 +238,7 @@
     "scheduled": "定时",
     "edit": "编辑",
     "memoryUpdated": "记忆已更新",
+    "memoryChange": "{kind, select, added {已保存} updated {已更新} other {已忘记}}：",
     "manageInSettingsMemory": "在设置 → 记忆中管理。",
     "youStoppedThisReply": "你在此回复开始之前停止了它。",
     "theModelSentAn": "模型返回了空回复。请重新生成以重试。",
