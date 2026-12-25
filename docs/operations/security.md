@@ -428,7 +428,8 @@ and send them away.
 - Known gap, on Windows: a program that swaps a folder of the project for a link while a page asks for a file in it could get a file from outside given out.
 - Such a page can still read the project's pages and scripts, as above, and send them away.
 - The app takes the engine for a stranger: it checks the size of each message and picture before it makes room for it, and ends an engine that sends what can't be or
-  doesn't read. The engine gets no environment, and its folder is the user's alone. The proxy's password goes to it through its own pipe and is written nowhere.
+  doesn't read. The engine gets nothing of the user's environment, and its folder is the user's alone. The proxy's password goes to it through its own pipe and is written nowhere.
+- The engine doesn't start without Chromium's sandbox, on Linux and Windows too (made, not tried there yet), and on Linux it has no connection to the screen.
 - The engine does only the developer tools on its list, so neither a page nor an agent can get at files, downloads or the browser as a whole through them.
 - The agent may run a script in the user's own pages (`browser_eval`, also in the Electron app; asked like a click, for the page the question
   names, and never in an automation). It can do there what the page can and no

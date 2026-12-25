@@ -6,7 +6,11 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
-export const program = path.resolve(import.meta.dirname, "../build/ngtr-browser.app/Contents/MacOS/ngtr-browser");
+const built = { darwin: "ngtr-browser.app/Contents/MacOS/ngtr-browser", linux: "ngtr-browser/ngtr-browser", win32: "ngtr-browser/ngtr-browser.exe" };
+export const program = path.resolve(import.meta.dirname, "../build", built[process.platform]);
+/** What the app gives it (crates/ngtr-engine). */
+const environment = (folder) =>
+  ({ linux: { HOME: folder }, win32: { TEMP: folder, TMP: folder, SystemRoot: process.env.SystemRoot } })[process.platform] ?? {};
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 /** Waits until `ask` gives something, and says what was missing when it never does. */
 export async function until(what, ask, ms = 10_000) {
@@ -45,7 +49,7 @@ export async function startTrap() {
 
 export function start(proxy, { first, args = [], pages = "web", heard: carry = () => undefined } = {}) {
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
-  const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], env: { HOME: os.homedir(), PATH: "/usr/bin:/bin", TMPDIR: os.tmpdir() } });
+  const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], cwd: folder, env: environment(folder) });
   const said = [], pictures = new Map(), answers = new Map(), events = [];
   let rest = Buffer.alloc(0), errors = "", id = 0, left;
   child.stderr.on("data", (d) => (errors += d));

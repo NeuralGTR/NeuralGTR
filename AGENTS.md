@@ -239,6 +239,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
 .github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test, the extensions, the SDK; deploy.yml (the web app to Heroku after CI passes on main);
                       desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget);
                       native-builds.yml (the native app's packages, started and updated; by hand and on pull requests);
+                      browser-engine.yml (its browser engine on Linux and Windows, not in CI yet; by hand and on pull requests)
                       native-closing.yml (what an earlier run's Windows packages wait for while they close; by hand)
                       native-handover.yml (the handover between the two packaged desktop apps, with made-up data; by hand)
 .github/ISSUE_TEMPLATE/, DISCUSSION_TEMPLATE/, pull_request_template.md   issue forms, Discussions forms (Q&A, Ideas) and the PR checklist
@@ -322,7 +323,7 @@ cd desktop && npm run llama                          # the bundled llama-server 
 cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked   # the native app
 cd app && cargo run -p ngtr-app --example sample                    # its window with made-up sessions (-- --look or --picture FILE without a screen)
 cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data <folder>   # its window on the real host (docs/product/desktop-core.md#the-window)
-cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # the native app's browser engine (macOS on Apple silicon, needs cmake and ninja, and `cargo build -p ngtr-native --example engine_host` in app/; docs/product/desktop-core.md#the-browser-engine)
+cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # the native app's browser engine (tried on macOS on Apple silicon only, needs cmake and ninja, and `cargo build -p ngtr-native --example engine_host` in app/; docs/product/desktop-core.md#the-browser-engine)
 node app/packaging/mac.mjs arm64                     # the native app's packages (windows.mjs, linux.mjs; docs/product/desktop-core.md#packages)
 node app/packaging/try.mjs start <program>           # that a packaged app opens and reaches its host, with a data folder of its own
 cd web && npx vitest run src/lib/agent/app-fixtures.test.ts -u   # record app/fixtures again after a protocol or host change, then run app's tests
@@ -656,6 +657,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   shows (`desktop/scripts/start-package.mjs`, docs/product/desktop.md#builds); it runs by hand, on pull requests that change the packaging, and on a
   version tag, where it signs everything and drafts the release. `.github/workflows/release-channels.yml` runs when a
   release is published (npm, Homebrew, winget; each only with its secret).
+- `.github/workflows/browser-engine.yml` builds and tries the browser engine on Linux and Windows, x64 and ARM; by hand and on pull requests that
+  change it. It hasn't passed yet; a system that does joins the macOS job in `ci.yml` (docs/product/desktop-core.md#the-engine-on-linux-and-windows).
 - `.github/workflows/native-builds.yml` builds the native app's packages, starts each and tries an update; by hand and on pull requests that
   change them, never on a release, without secrets (docs/product/desktop-core.md#packages). `native-closing.yml` tries an earlier
   run's Windows packages again, by hand, to see what they wait for while they close. `native-handover.yml` tries the handover from the

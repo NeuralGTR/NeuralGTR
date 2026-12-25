@@ -226,6 +226,8 @@ pub enum Order {
 mod tests {
     use super::*;
 
+    const FOLDER: &str = if cfg!(windows) { "C:/x" } else { "/tmp/x" };
+
     fn start(address: &str, password: &str, folder: &str) -> Result<Start, &'static str> {
         Start::read(&format!(
             r#"{{"pages":"local","proxy":{{"address":"{address}","user":"u","password":"{password}"}},"folder":"{folder}"}}"#
@@ -234,11 +236,11 @@ mod tests {
 
     #[test]
     fn it_starts_only_with_a_proxy_on_this_computer_that_asks_for_a_password() {
-        assert!(start("127.0.0.1:4000", "p", "/tmp/x").is_ok());
-        assert!(start("[::1]:4000", "p", "/tmp/x").is_ok());
-        assert!(start("192.168.1.4:4000", "p", "/tmp/x").is_err());
-        assert!(start("0.0.0.0:4000", "p", "/tmp/x").is_err());
-        assert!(start("127.0.0.1:4000", "", "/tmp/x").is_err());
+        assert!(start("127.0.0.1:4000", "p", FOLDER).is_ok());
+        assert!(start("[::1]:4000", "p", FOLDER).is_ok());
+        assert!(start("192.168.1.4:4000", "p", FOLDER).is_err());
+        assert!(start("0.0.0.0:4000", "p", FOLDER).is_err());
+        assert!(start("127.0.0.1:4000", "", FOLDER).is_err());
         assert!(start("127.0.0.1:4000", "p", "x").is_err());
         assert!(Start::read(r#"{"folder":"/tmp/x"}"#).is_err());
         assert!(Start::read("").is_err());
@@ -246,7 +248,7 @@ mod tests {
 
     #[test]
     fn a_wrong_start_never_repeats_the_password() {
-        let why = start("nowhere", "hunter2", "/tmp/x").err().unwrap();
+        let why = start("nowhere", "hunter2", FOLDER).err().unwrap();
         assert!(!why.contains("hunter2"));
     }
 

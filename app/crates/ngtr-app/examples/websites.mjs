@@ -209,7 +209,9 @@ const way = await startWebProxy({ lookup, upstream: () => new URL(`http://127.0.
 
 // ── The trial ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const child = spawn(program, ["http://site.test/", ...(profile ? [profile, ...(extensions ? folders : [])] : [])], { stdio: ["pipe", "pipe", "inherit"] });
+// The engine's is a script, which Windows doesn't start by itself.
+const run = program.endsWith(".mjs") ? [process.execPath, program] : [program];
+const child = spawn(run[0], [...run.slice(1), "http://site.test/", ...(profile ? [profile, ...(extensions ? folders : [])] : [])], { stdio: ["pipe", "pipe", "inherit"] });
 let said = "";
 child.stdout.on("data", (d) => (said += d));
 child.stdin.end(`${way.host} ${way.port} ${way.user} ${way.password}\n`);

@@ -831,7 +831,8 @@ Not there yet, or not on every system:
 ### The browser engine
 
 `app/browser/` is Chromium without a window, in a program of its own: the CEF project's own build, pinned in `chromium.json` by its SHA-256, with
-`ngtr-browser` on top. **No package has it;** an app built from source starts it with `--engine`. So far it is built for macOS on Apple silicon only. It is apart from
+`ngtr-browser` on top. **No package has it;** an app built from source starts it with `--engine`. It is made for macOS on Apple silicon, Linux and Windows, but
+only macOS has been tried: [on Linux and Windows](#the-engine-on-linux-and-windows) it has never been linked or started. It is apart from
 the app's workspace, as it needs Chromium to build and has the `unsafe` for calling it.
 
 The app starts it and speaks with it over its own pipes. It opens no port, takes no options from its command line, and writes no log.
@@ -876,7 +877,7 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 
 **In the window:**
 
-- `ngtr-engine` starts the engine with an empty environment, as Chromium reads some of its options from there, and with a folder of its own that only the
+- `ngtr-engine` starts the engine without the user's environment, as Chromium reads some of its options from there, and with a folder of its own that only the
   user may read and that goes with it. It checks what comes back, as strangers' pages run in there: a message or picture of a size that can't be ends the
   engine, and so does not reading its orders.
 - `engine_pages.rs` in `ngtr-app` carries the messages beside the window, so a slow engine never holds the window up. At most 16 of an engine's messages wait for the
@@ -902,6 +903,27 @@ last one also when another failed.
 (cd desktop && npm run build) && (cd app && cargo build -p ngtr-native --example engine_host)   # for window.test.mjs; needs `npm ci` in desktop/ and web/
 cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # needs cmake and ninja; fetches Chromium once (141 MB)
 ```
+
+#### The engine on Linux and Windows
+
+**Not tried yet:** no engine for Linux or Windows has been linked, started or tested. On a Mac the Rust code was only type-checked for both, on x64, against the `cef` crate's
+declarations, and the four archives' SHA-256 were taken from downloads that matched the SHA-1 in the CEF project's own list. The workflow
+**Browser engine on Linux and Windows** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on pull requests that change the
+engine. It hasn't run yet. A system joins the engine's job in `ci.yml` once it passes there.
+
+`scripts/build.mjs` makes the folder `build/ngtr-browser/`, with Chromium's files beside the program.
+
+| | Linux | Windows |
+| --- | --- | --- |
+| Program | `ngtr-browser`, which finds `libcef.so` beside itself, and `ngtr-browser-helper` for Chromium's other processes | `ngtr-browser.exe` is Chromium's own starter (`bootstrap.exe`). It loads the engine, `ngtr-browser.dll`, and gives it the sandbox. The other processes are the same program |
+| Sandbox | User namespaces, set up by Chromium. Where the system doesn't allow them the engine says so and doesn't start (`linux.rs`). Ubuntu since 24.04 allows them only to programs with an AppArmor profile, so a package has to install one. The administrator's `chrome-sandbox` isn't used | The starter's. Without it the engine doesn't start (`windows.rs`) |
+| Pipes | Taken away from the usual places before Chromium starts, so its other processes have none of them, as on macOS | The same. The first handles stay open, as Chromium noted their numbers when it was loaded |
+| Environment | `HOME` is the engine's own folder. Without one Chromium would take `/tmp`, and trust certificates that anyone on the computer puts there | `TEMP` and `TMP` are the engine's own folder, and `SystemRoot` the system's |
+| Screen | None: `--ozone-platform=headless`, so it can't see or type in other programs through X11 | It opens no window; a test looks for one |
+| Keys | X11's numbers | As in Windows' messages |
+
+- **Certificates that the user added to their own store on Linux** (`~/.pki/nssdb`) don't count in the engine, as it has a home of its own.
+- **Before a package has it on Windows:** the starter has a check of its own for the DLL's certificate. How that goes with our signature has to be tried.
 
 ### The terminal
 

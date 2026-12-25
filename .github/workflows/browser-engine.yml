@@ -1,0 +1,89 @@
+# The native app's browser engine (docs/product/desktop-core.md#the-browser-engine) on Linux and Windows: built, tried, and shown to
+# keep a website away from the computer. By hand from the Actions tab, and on pull requests that change it. Once it passes on a
+# system, that system joins the macOS job in ci.yml, whose result decides whether the website is deployed.
+name: Browser engine on Linux and Windows
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - app/browser/**
+      - app/crates/ngtr-engine/**
+      - .github/workflows/browser-engine.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  # A run by hand never ends another one.
+  group: browser-engine-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  engine:
+    name: Browser engine (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
+    defaults:
+      run:
+        shell: bash
+        working-directory: app/browser
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      # What builds Chromium's wrapper, what Chromium runs with, and what the app's window needs.
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y cmake ninja-build lsof libnss3 libatk-bridge2.0-0 libcups2 libgbm1 libxcomposite1 libxdamage1 libxrandr2 \
+            libpango-1.0-0 libcairo2 libwebkit2gtk-4.1-dev libasound2-dev libxkbcommon-x11-0 mesa-vulkan-drivers
+      - name: Windows tools
+        if: runner.os == 'Windows'
+        run: for tool in cmake ninja; do command -v $tool || choco install -y --no-progress $tool; done
+      - name: Chromium
+        run: node scripts/build.mjs --fetch
+      - name: Lint and tests
+        run: |
+          export CEF_PATH="$PWD/build/chromium"
+          cargo clippy --all-targets --locked -- -D warnings
+          cargo test --locked
+      - name: Build
+        id: engine
+        run: node scripts/build.mjs
+      # Ubuntu gives a program what the sandbox is made of only with an AppArmor profile, which a package installs. Until there is
+      # one, the engine has to refuse, and is then tried with the rule off.
+      - name: Without a sandbox it doesn't start
+        if: runner.os == 'Linux'
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          code=0; said=$(build/ngtr-browser/ngtr-browser < /dev/null 2>&1) || code=$?
+          echo "$said"
+          test "$code" = 2 && grep "lock its pages in" <<< "$said"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: The engine
+        run: node --test --test-force-exit test/engine.test.mjs
+      - name: The app's browser tools on the engine
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          (cd ../../web && npm ci --ignore-scripts)
+          (cd ../../desktop && npm ci --ignore-scripts)
+          node --test --test-force-exit test/host.test.mjs
+      - name: The engine's pages in the app's window
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          (cd ../../desktop && npm run build)
+          (cd .. && cargo build --locked -p ngtr-native --example engine_host)
+          node --test --test-force-exit test/window.test.mjs
+      - name: A website reaches nothing on the computer or its network
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: node ../crates/ngtr-app/examples/websites.mjs test/proof.mjs

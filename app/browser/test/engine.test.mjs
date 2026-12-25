@@ -1,12 +1,12 @@
 // The built engine as the app uses it: what it shows, what it answers, and what it refuses. `node --test test/`, after
 // `node scripts/build.mjs`.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { after, afterEach, before, test } from "node:test";
 
 import { start, startProxy, startTrap, until, wait } from "./engine.mjs";
+import { lockedIn, ports, processes, shown } from "./system.mjs";
 
 const { h264 } = JSON.parse(readFileSync(new URL("../chromium.json", import.meta.url), "utf8"));
 /** Three seconds of green with a tone: H.264 and AAC. */
@@ -46,9 +46,6 @@ const site = (url, s) => {
   s.writeHead(200, { "content-type": "text/html" }).end(PAGES[url.pathname] ?? "");
 };
 const at = (path) => `http://site.test${path}`;
-
-/** The engine's processes: number, parent's number, and the command line in words. */
-const processes = (e) => execFileSync("ps", ["-axo", "pid=,ppid=,command="]).toString().split("\n").map((l) => l.trim().split(/\s+/)).filter(([pid, parent]) => [pid, parent].includes(String(e.child.pid)));
 
 let proxy, trap, e;
 before(async () => {
@@ -131,7 +128,7 @@ test("a person's keys and mouse are what a page gets from a keyboard and a mouse
   assert.equal(await e.js(page, "t.value"), "A日b");
 });
 
-test("a Mac's shortcuts for text are the page's first", async () => {
+test("a Mac's shortcuts for text are the page's first", { skip: process.platform !== "darwin" }, async () => {
   const page = await e.open(at("/keys"));
   e.tell({ focus: { page, on: true } });
   await e.press(page, 50, 20);
@@ -169,7 +166,7 @@ test("a Mac's shortcuts for text are the page's first", async () => {
 test("a page that says things without end doesn't fill the engine or stop the other pages", async () => {
   const other = await e.open(at("/red"));
   const of = (page, what) => e.said.filter((s) => s.page === page && s.said === what);
-  const memory = () => Number(execFileSync("ps", ["-o", "rss=", "-p", String(e.child.pid)]).toString()) / 1024;
+  const memory = () => processes(e.child.pid)[0].memory;
   const busy = await e.open(at("/busy"));
   await wait(2000);
   // Its lines and its title are said in short, and it goes on.
@@ -373,8 +370,7 @@ test("no page brings up a window of Chromium's own, or gets a yes that nobody ga
   for (const what of ["down", "up"]) e.tell({ mouse: { page, what, x: 60, y: 60, button: "right", clicks: 1 } });
   await wait(1500);
   assert.equal(await e.js(page, "1 + 1"), 2);
-  const windows = `ObjC.import("CoreGraphics"); JSON.stringify(ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(0, 0))).filter((w) => ${JSON.stringify(processes(e).map(([pid]) => Number(pid)))}.includes(w.kCGWindowOwnerPID)))`;
-  assert.deepEqual(JSON.parse(execFileSync("osascript", ["-l", "JavaScript", "-e", windows]).toString()), []);
+  assert.deepEqual(shown(processes(e.child.pid)), []);
 });
 
 test("what a page stores is on no disk", async () => {
@@ -431,7 +427,7 @@ test("a window opens only when somebody pressed, and is one more page", async ()
 
 test("a page whose process ends says so, and can be loaded again", async () => {
   const page = await e.open(at("/type"));
-  for (const [pid] of processes(e).filter((l) => l.includes("--type=renderer"))) process.kill(Number(pid), "SIGKILL");
+  for (const p of processes(e.child.pid).filter((p) => p.command.includes("--type=renderer"))) process.kill(p.pid, "SIGKILL");
   await e.heard("crashed", page);
   e.tell({ go: { page, url: at("/red") } });
   await until("the page again", () => e.color(page, 5, 5) === "255,0,0");
@@ -446,18 +442,12 @@ test("an order that makes no sense changes nothing, and isn't repeated", async (
 });
 
 test("it opens no port, whatever its command line says, and its pages are in a sandbox", () => {
-  const all = processes(e);
+  const all = processes(e.child.pid);
   assert.ok(all.length > 3, "its processes were found");
-  let ports = "";
-  try {
-    ports = execFileSync("lsof", ["-nP", "-a", "-p", all.map(([pid]) => pid).join(), "-iTCP", "-sTCP:LISTEN"]).toString();
-  } catch {
-    // lsof fails when there is none.
-  }
-  assert.equal(ports, "");
-  const pages = all.filter((l) => l.includes("--type=renderer"));
+  assert.deepEqual(ports(all), []);
+  const pages = all.filter((p) => p.command.includes("--type=renderer"));
   assert.ok(pages.length);
-  for (const l of pages) assert.ok(!l.includes("--no-sandbox"), l.join(" "));
+  for (const p of pages) assert.ok(lockedIn(p), p.command);
 });
 
 test("it ends when the app is gone", async () => {

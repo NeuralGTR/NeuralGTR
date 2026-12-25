@@ -1187,6 +1187,8 @@ fix, until the last stage. In order:
           [desktop-core.md](../product/desktop-core.md#the-browser-engine))
     - [x] Its rules, a person's mouse and keys in it, and the host's side of its pages, switched off (2026-12-25)
     - [x] Its pages in the app's window with plain pixels, for apps from source (`--engine`; 2026-12-26)
+    - [ ] The engine on Linux and Windows. Its code, pins, sandbox and CI workflow are made, and nothing of it was built or tried there yet
+          ([desktop-core.md](../product/desktop-core.md#the-engine-on-linux-and-windows))
     - [ ] Memory shared with the graphics card for them
     - [ ] Before a package has it: what macOS lets the engine do in the app's name (microphone, screen, accessibility), and a sandbox for its main process
   - [ ] The agent's console, network and performance tools, with Chromium

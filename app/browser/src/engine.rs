@@ -166,6 +166,12 @@ fn end() {
     quit_message_loop();
 }
 
+/// The system's own name for a pointer's picture. The engine only says which kind it is.
+#[cfg(target_os = "macos")]
+type Pointer = *mut u8;
+#[cfg(not(target_os = "macos"))]
+type Pointer = sys::cef_cursor_handle_t;
+
 fn windowless() -> WindowInfo {
     WindowInfo {
         windowless_rendering_enabled: 1,
@@ -402,17 +408,17 @@ fn press(host: &BrowserHost, code: &str, down: bool, again: bool, text: &str, mo
     let first = DOWN.with_borrow_mut(|all| {
         if down {
             let letter = text.encode_utf16().next().unwrap_or(k.sign);
-            all.insert(k.mac, letter);
+            all.insert(k.native, letter);
             letter
         } else {
-            all.remove(&k.mac).unwrap_or(k.sign)
+            all.remove(&k.native).unwrap_or(k.sign)
         }
     });
     let event = |type_, letter: u16, windows| KeyEvent {
         type_,
         modifiers: k.flags,
         windows_key_code: windows,
-        native_key_code: k.mac,
+        native_key_code: k.native,
         character: letter,
         unmodified_character: letter,
         ..Default::default()
@@ -446,7 +452,7 @@ fn shortcut(host: &BrowserHost, code: &str, again: bool, letter: &str, mods: Mod
     let name = if letter.is_empty() { code } else { letter };
     let held = u8::from(mods.alt) | u8::from(mods.ctrl) << 1 | u8::from(mods.meta) << 2 | u8::from(mods.shift) << 3;
     let message = serde_json::json!({ "id": OURS, "method": "Input.dispatchKeyEvent", "params": {
-        "type": "rawKeyDown", "key": name, "code": code, "windowsVirtualKeyCode": k.windows, "nativeVirtualKeyCode": k.mac,
+        "type": "rawKeyDown", "key": name, "code": code, "windowsVirtualKeyCode": k.windows, "nativeVirtualKeyCode": k.native,
         "modifiers": held, "autoRepeat": again, "commands": [command],
     } });
     host.send_dev_tools_message(Some(message.to_string().as_bytes()));
@@ -644,7 +650,7 @@ fn stop(page: i32) {
 wrap_display_handler! {
     struct Display;
     impl DisplayHandler {
-        fn on_cursor_change(&self, browser: Option<&mut Browser>, _cursor: *mut u8, type_: CursorType, _custom_cursor_info: Option<&CursorInfo>) -> c_int {
+        fn on_cursor_change(&self, browser: Option<&mut Browser>, _cursor: Pointer, type_: CursorType, _custom_cursor_info: Option<&CursorInfo>) -> c_int {
             OUT.say(number(browser), &Said::Pointer { shape: shape(type_) });
             1
         }

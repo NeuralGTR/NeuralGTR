@@ -13,7 +13,7 @@ import { pathToFileURL } from "node:url";
 import { program as engine } from "./engine.mjs";
 
 const desktop = path.resolve(import.meta.dirname, "../../../desktop");
-const window = path.resolve(import.meta.dirname, "../../target/debug/examples/engine_host");
+const window = path.resolve(import.meta.dirname, `../../target/debug/examples/engine_host${process.platform === "win32" ? ".exe" : ""}`);
 
 const PAGE = `<!doctype html><title>Shop</title><style>
   body { margin: 0; height: 3000px; background: rgb(230 160 30) } button, input { position: absolute; left: 10px; width: 180px; height: 40px; border: 0; padding: 0 }

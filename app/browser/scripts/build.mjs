@@ -1,8 +1,9 @@
-// Builds the browser engine into build/ngtr-browser.app: Chromium as pinned in chromium.json, fetched once and checked, with
-// our two programs. `node scripts/build.mjs [--release]`; `--fetch` stops after Chromium, for cargo's own checks:
+// Builds the browser engine into build/ngtr-browser.app, or on Linux and Windows into the folder build/ngtr-browser: Chromium as
+// pinned in chromium.json, fetched once and checked, with our programs. `node scripts/build.mjs [--release]`; `--fetch` stops after
+// Chromium, for cargo's own checks:
 //   CEF_PATH="$PWD/build/chromium" cargo clippy --all-targets --locked -- -D warnings
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { pinnedArchive } from "../../../desktop/scripts/pinned-archive.mjs";
@@ -18,10 +19,16 @@ if (!existsSync(path.join(chromium, "archive.json")) || JSON.parse(readFileSync(
   const file = await pinnedArchive(pin.from + encodeURIComponent(entry.file), entry);
   mkdirSync(build, { recursive: true });
   const fresh = mkdtempSync(path.join(build, "fetch-"));
-  execFileSync("tar", ["-xf", file, "-C", fresh]);
+  // Windows' own, as the one that comes with Git takes the drive's letter for another computer.
+  const tar = process.platform === "win32" ? path.join(process.env.SystemRoot, "System32", "tar.exe") : "tar";
+  execFileSync(tar, ["-xf", file, "-C", fresh]);
   const all = path.join(fresh, readdirSync(fresh)[0]);
   // The cef crate looks for the parts at the top, and for this file, which says that they fit it.
-  for (const name of readdirSync(path.join(all, "Release"))) renameSync(path.join(all, "Release", name), path.join(all, name));
+  for (const part of ["Release", "Resources"].map((n) => path.join(all, n)).filter(existsSync)) {
+    for (const name of readdirSync(part)) renameSync(path.join(part, name), path.join(all, name));
+  }
+  // It comes with 1.2 GB of names for debugging.
+  if (process.platform === "linux") execFileSync("strip", ["--strip-unneeded", path.join(all, "libcef.so")]);
   writeFileSync(path.join(all, "archive.json"), JSON.stringify({ type: "minimal", name: entry.file, sha1: "" }));
   rmSync(chromium, { recursive: true, force: true });
   renameSync(all, chromium);
@@ -29,9 +36,27 @@ if (!existsSync(path.join(chromium, "archive.json")) || JSON.parse(readFileSync(
 }
 if (process.argv.includes("--fetch")) process.exit(0);
 
+const windows = process.platform === "win32";
 const release = process.argv.includes("--release");
-execFileSync("cargo", ["build", "--locked", ...(release ? ["--release"] : [])], { cwd: root, stdio: "inherit", env: { ...process.env, CEF_PATH: chromium } });
+// On Windows Chromium's starter loads the engine as a DLL (src/windows.rs).
+const what = windows ? ["rustc", "--lib", "--crate-type", "cdylib"] : ["build"];
+execFileSync("cargo", [...what, "--locked", ...(release ? ["--release"] : [])], { cwd: root, stdio: "inherit", env: { ...process.env, CEF_PATH: chromium } });
 const target = path.join(process.env.CARGO_TARGET_DIR ?? path.join(root, "target"), release ? "release" : "debug");
+
+if (process.platform !== "darwin") {
+  const app = path.join(build, "ngtr-browser");
+  rmSync(app, { recursive: true, force: true });
+  mkdirSync(app);
+  const add = (from, name = path.basename(from)) => cpSync(from, path.join(app, name), { recursive: true, mode: constants.COPYFILE_FICLONE });
+  // What Chromium runs with: not what it is built with, nor `chrome-sandbox`, which only works when the administrator owns it.
+  for (const name of readdirSync(chromium)) if (name === "locales" || (/\.(dll|so|so\.\d+|bin|pak|dat|json)$/.test(name) && name !== "archive.json")) add(path.join(chromium, name));
+  if (windows) {
+    add(path.join(chromium, "bootstrap.exe"), "ngtr-browser.exe");
+    add(path.join(target, "ngtr_browser.dll"), "ngtr-browser.dll");
+  } else for (const name of ["ngtr-browser", "ngtr-browser-helper"]) add(path.join(target, name));
+  console.log(path.relative(process.cwd(), app));
+  process.exit(0);
+}
 
 const list = (name, id) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

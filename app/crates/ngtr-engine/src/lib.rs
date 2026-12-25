@@ -1,6 +1,7 @@
 //! The browser engine, a program of its own (`app/browser/`): this starts it, tells it what to do and reads what it says and
 //! draws. It isn't trusted, as strangers' pages run in it: what it sends is checked, and one that hangs is ended.
 
+use std::ffi::OsString;
 use std::io::{self, Read, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -60,6 +61,7 @@ impl Engine {
         command
             // Chromium reads some of its options from there.
             .env_clear()
+            .envs(environment(std::env::consts::OS, folder.path(), std::env::var_os("SystemRoot")))
             .current_dir(folder.path())
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -130,6 +132,20 @@ fn folder() -> io::Result<TempDir> {
         how.permissions(std::fs::Permissions::from_mode(0o700));
     }
     how.tempdir()
+}
+
+/// All that it learns of the environment. A Mac needs nothing. Without a home folder Chromium on Linux would take `/tmp` for
+/// one, and trust the certificates that anyone on this computer puts there. Nothing starts on Windows without its own folder.
+fn environment(system: &str, folder: &Path, windows: Option<OsString>) -> Vec<(&'static str, OsString)> {
+    let ours = || folder.as_os_str().to_owned();
+    match system {
+        "linux" => vec![("HOME", ours())],
+        "windows" => [("TEMP", ours()), ("TMP", ours())]
+            .into_iter()
+            .chain(windows.map(|w| ("SystemRoot", w)))
+            .collect(),
+        _ => vec![],
+    }
 }
 
 /// Writing waits while the engine doesn't read, so it has a thread of its own.
@@ -264,6 +280,19 @@ mod tests {
         assert_eq!(next(&mut from, &mut rows).unwrap(), Some(Heard::Picture(3, drawn)));
         assert_eq!(next(&mut from, &mut rows).unwrap(), Some(Heard::Tools(3, json!({ "id": 1 }))));
         assert_eq!(next(&mut from, &mut rows).unwrap(), None);
+    }
+
+    #[test]
+    fn it_learns_no_more_of_the_environment_than_it_needs() {
+        let names = |system| {
+            environment(system, Path::new("/own"), Some("C:/Windows".into()))
+                .into_iter()
+                .map(|(name, value)| format!("{name}={}", value.display()))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names("macos"), [""; 0]);
+        assert_eq!(names("linux"), ["HOME=/own"]);
+        assert_eq!(names("windows"), ["TEMP=/own", "TMP=/own", "SystemRoot=C:/Windows"]);
     }
 
     #[test]

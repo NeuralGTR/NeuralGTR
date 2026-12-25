@@ -4163,6 +4163,17 @@ the app's window, which draws it. This replaces the system's web view in the ent
 - **Chromium doesn't keep a page whole for going back to it** (`BackForwardCache` is off): one that came back that way couldn't be zoomed any more.
 - **`url`** (MIT or Apache-2.0), which the app has already, reads addresses in the engine as browsers do.
 
+## 2026-12-26: The browser engine on Linux and Windows
+
+- **On Windows the engine is a DLL that Chromium's own starter loads.** The CEF project gives the sandbox on Windows only that way. The price: the
+  program people see in the task manager is the starter under our name, and a package has to sign both.
+- **On Linux there is no engine without a sandbox.** Switching it off, or shipping the helper that runs as administrator, would make every website more
+  dangerous for a few systems. Packages will install an AppArmor profile where one is needed; elsewhere the engine says why it doesn't start.
+- **On Linux the engine has no connection to the screen.** It needs none for plain pictures. Memory shared with the graphics card may need one later, which is
+  then a decision of its own.
+- **Its jobs are a workflow of their own until they pass.** They can't be tried without a push, and a red CI on `main` stops the website's deployment.
+- **`filedescriptor`** (MIT; brings `winapi`, MIT or Apache-2.0) takes the app's pipes away from their usual places on Windows, so that needs no `unsafe` of ours.
+
 ## 2026-12-25: On Wayland the native app runs through XWayland
 
 The system's web view can only be put into a window of X11, and without it a Wayland desktop had no diagrams, previews, Python, made videos or
