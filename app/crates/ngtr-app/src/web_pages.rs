@@ -626,6 +626,23 @@ impl Desk {
         self.page_said(id, "answer", more);
     }
 
+    /// The page of the browser engine that is seen here. The others need no view: they go on in the engine.
+    fn engine_view(&self) -> Option<El<Msg>> {
+        let id = self.engine_here.as_ref().filter(|id| self.browser_shows() == Some(&***id))?;
+        let page = self.engine_pages.get(id)?.clone();
+        let label = self.browser.title().unwrap_or_default().to_owned();
+        let view = live_view(&page.live)
+            .key(crate::engine_pages::key(id))
+            .label(label)
+            .grow()
+            .min_h(0.0);
+        // The pages lie beside the rest of the browser, so its keys are asked for here too.
+        Some(view.on_key(crate::browser_view::shortcut).on_live(move |e| {
+            page.hears(&e);
+            None
+        }))
+    }
+
     /// Every page this window has, each in its own view: those out of sight have no room, and go on.
     pub(crate) fn page_views(&self) -> Option<El<Msg>> {
         let on = self.browser_shows();
@@ -645,7 +662,7 @@ impl Desk {
                 view.fixed().size(0.0, 0.0)
             }
         });
-        let views: Vec<_> = views.collect();
+        let views: Vec<_> = views.chain(self.engine_view()).collect();
         if views.is_empty() {
             return None;
         }

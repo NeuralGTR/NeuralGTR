@@ -193,6 +193,9 @@ pub enum Order {
         text: String,
         #[serde(default)]
         mods: Mods,
+        /// What it does to text on a Mac when the page has no use for it. `text` is then the letter on the key.
+        #[serde(default)]
+        does: Option<Edit>,
     },
     /// With `site`, only while the page is on that one.
     Edit {

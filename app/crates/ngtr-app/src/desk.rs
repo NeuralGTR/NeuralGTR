@@ -276,6 +276,8 @@ pub enum Msg {
     Browse(crate::browser::Browse),
     /// Something of a page of the built-in browser, with how often it was given a new view.
     Page(Arc<str>, u32, WebEvent),
+    /// A page of the browser engine, by the host's name for it, or none any more.
+    EnginePage(Arc<str>, Option<crate::engine_pages::EnginePage>),
     /// The picture of a page, for the question with this number.
     PageShot(Arc<str>, u64, Result<Value, String>),
     Runs(crate::running::Runs),
@@ -470,6 +472,9 @@ pub struct Desk {
     pub(crate) browser: crate::browser::Browser,
     /// Every page of the built-in browser, of all projects, also those another window has.
     pub(crate) pages: Vec<crate::web_pages::Page>,
+    /// The pages of the browser engine, and the one that is seen in this window.
+    pub(crate) engine_pages: HashMap<Arc<str>, crate::engine_pages::EnginePage>,
+    pub(crate) engine_here: Option<Arc<str>>,
     pub(crate) runs: crate::running::Running,
     pub(crate) forms: crate::server_form::Forms,
     /// The dialog that gathers folders, while it is open, and how often the host was asked for some.
@@ -590,6 +595,8 @@ impl Desk {
             skills: Skills::default(),
             browser: Default::default(),
             pages: Vec::new(),
+            engine_pages: HashMap::new(),
+            engine_here: None,
             runs: Default::default(),
             forms: Default::default(),
             folders: None,
@@ -1440,6 +1447,12 @@ impl App for Desk {
             // The host said no more about it than that there is no such page.
             Msg::Reply(Tag::Page, _) => {}
             Msg::Page(id, turn, event) => self.page_event(&id, turn, event, cx),
+            Msg::EnginePage(id, page) => {
+                match page {
+                    Some(page) => self.engine_pages.insert(id, page),
+                    None => self.engine_pages.remove(&id),
+                };
+            }
             Msg::PageShot(id, n, picture) => self.page_shot(&id, n, picture),
             Msg::Runs(what) => self.runs(what, cx),
             Msg::ServerForm(what) => self.form_answer(what),

@@ -1,0 +1,19 @@
+[package]
+name = "ngtr-engine"
+description = "Starts the browser engine (app/browser) and speaks with it (docs/product/desktop-core.md#the-browser-engine)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+# It is also the engine that it starts, which a test's own main can't be.
+[[test]]
+name = "process"
+harness = false
+
+[dependencies]
+serde_json.workspace = true
+tempfile.workspace = true

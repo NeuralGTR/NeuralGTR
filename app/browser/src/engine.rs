@@ -279,9 +279,13 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
             again,
             text,
             mods,
+            does,
         } => {
             if let Some(h) = host(page) {
-                press(&h, &code, down, again, &text, mods);
+                match does.map(command).or_else(|| keys::moves(&code, mods)).filter(|_| down) {
+                    Some(command) => shortcut(&h, &code, again, &text, mods, command),
+                    None => press(&h, &code, down, again, &text, mods),
+                }
             }
         }
         Order::Edit { page, what, site } => {
@@ -369,6 +373,31 @@ fn press(host: &BrowserHost, code: &str, down: bool, again: bool, text: &str, mo
             host.send_key_event(Some(&event(KeyEventType::CHAR, letter, letter.into())));
         }
     }
+}
+
+/// By the names that Chromium has for them.
+fn command(does: Edit) -> &'static str {
+    match does {
+        Edit::Undo => "undo",
+        Edit::Redo => "redo",
+        Edit::Cut => "cut",
+        Edit::Copy => "copy",
+        Edit::Paste => "paste",
+        Edit::SelectAll => "selectAll",
+    }
+}
+
+/// A key that does something to text. The page gets it first, and what it keeps for itself isn't done: an editor with an undo of
+/// its own would do it twice.
+fn shortcut(host: &BrowserHost, code: &str, again: bool, letter: &str, mods: Mods, command: &str) {
+    let Some(k) = keys::key(code, mods, again) else { return };
+    let name = if letter.is_empty() { code } else { letter };
+    let held = u8::from(mods.alt) | u8::from(mods.ctrl) << 1 | u8::from(mods.meta) << 2 | u8::from(mods.shift) << 3;
+    let message = serde_json::json!({ "id": OURS, "method": "Input.dispatchKeyEvent", "params": {
+        "type": "rawKeyDown", "key": name, "code": code, "windowsVirtualKeyCode": k.windows, "nativeVirtualKeyCode": k.mac,
+        "modifiers": held, "autoRepeat": again, "commands": [command],
+    } });
+    host.send_dev_tools_message(Some(message.to_string().as_bytes()));
 }
 
 wrap_dev_tools_message_observer! {

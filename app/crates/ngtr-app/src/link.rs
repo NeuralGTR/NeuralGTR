@@ -15,20 +15,31 @@ use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::attach::Handed;
 use crate::desk::{Connect, Msg, Out, Tag};
+use crate::engine_pages::{Engines, ToHost, ToWindow};
 
 type Open = Arc<Mutex<HashMap<u64, Question>>>;
 
-/// `keychain`: none keeps no secrets, as on a computer without one.
-pub fn connect(client: Client, from_host: UnboundedReceiver<FromHost>, keychain: Option<Keychain>, on: Handle) -> Connect {
+/// `keychain`: none keeps no secrets, as on a computer without one. `engines`: none leaves the browser to the system's web view.
+pub fn connect(
+    client: Client,
+    from_host: UnboundedReceiver<FromHost>,
+    keychain: Option<Keychain>,
+    engines: Option<Engines>,
+    on: Handle,
+) -> Connect {
     Box::new(move |to| {
         let mut views = client.watch_view();
         let mut states = client.watch_state();
-        let (app, now) = (to.clone(), client.clone());
+        let (app, now, its) = (to.clone(), client.clone(), engines.clone());
+        let window = to_window(&to);
         on.spawn(async move {
             // In this order, so the window never thinks it is live with an old view.
             loop {
                 if !(app.send(Msg::View(now.view())) && app.send(Msg::State(now.state()))) {
                     return;
+                }
+                if let Some(engines) = its.as_ref().filter(|_| !now.state().is_live()) {
+                    engines.stop(&window);
                 }
                 let gone = tokio::select! {
                     changed = views.changed() => changed.is_err(),
@@ -42,7 +53,13 @@ pub fn connect(client: Client, from_host: UnboundedReceiver<FromHost>, keychain:
             }
         });
         let open = Open::default();
-        on.spawn(questions(from_host, open.clone(), to.clone(), keychain.map(Arc::new)));
+        on.spawn(questions(
+            from_host,
+            open.clone(),
+            to.clone(),
+            keychain.map(Arc::new),
+            to_engines(engines, &client, &to),
+        ));
         let (orders, answers, runs) = (client.clone(), to.clone(), on.clone());
         let order = move |tag, cmd| {
             let (reply, to) = (orders.command::<Value>(cmd), answers.clone());
@@ -136,12 +153,40 @@ fn drawn(ask: &Ask) -> Option<Answer> {
     })
 }
 
+fn to_window(to: &Proxy<Msg>) -> ToWindow {
+    let to = to.clone();
+    Arc::new(move |msg| {
+        to.send(msg);
+    })
+}
+
+/// Takes what the host says of its browser engines there, and brings back what they say.
+fn to_engines(engines: Option<Engines>, client: &Client, to: &Proxy<Msg>) -> impl Fn(Value) + Send + 'static {
+    let (client, window) = (client.clone(), to_window(to));
+    let host: ToHost = Arc::new(move |said| drop(client.call::<Value>("app:engine-said", Some(said))));
+    move |notice| {
+        if let Some(engines) = &engines {
+            engines.told(notice, &host, &window);
+        }
+    }
+}
+
 /// Answers the keychain's questions and draws pictures here, and gives the window the others.
-async fn questions(mut from_host: UnboundedReceiver<FromHost>, open: Open, to: Proxy<Msg>, keychain: Option<Arc<Keychain>>) {
+async fn questions(
+    mut from_host: UnboundedReceiver<FromHost>,
+    open: Open,
+    to: Proxy<Msg>,
+    keychain: Option<Arc<Keychain>>,
+    to_engines: impl Fn(Value),
+) {
     let mut last = 0;
     while let Some(message) = from_host.recv().await {
         let q = match message {
             FromHost::Question(q) => q,
+            FromHost::Notice { channel, data } if channel == "app:engine" => {
+                to_engines(data);
+                continue;
+            }
             FromHost::Notice { channel, data } => {
                 if !to.send(Msg::Notice(channel, data)) {
                     return;

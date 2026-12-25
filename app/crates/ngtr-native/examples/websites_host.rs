@@ -164,7 +164,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
     });
-    let connect = link::connect(client.clone(), to_window, None, runtime.handle().clone());
+    let connect = link::connect(client.clone(), to_window, None, None, runtime.handle().clone());
     runtime.spawn(async move {
         let done = tokio::time::timeout(Duration::from_secs(100), trial.run()).await;
         let code = match done {

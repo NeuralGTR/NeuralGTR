@@ -29,7 +29,7 @@ import { setWebOrders, takesExtensions, webSaid, whenUnkept } from "./web-view.j
 import { tellUnkept } from "../code/browser-dialogs.js";
 import { limitBrowser } from "../code/browser.js";
 
-/** Pages are the browser engine's (docs/product/desktop-core.md#the-browser-engine). The app says so when it can show them, which it can't yet. */
+/** Pages are the browser engine's (docs/product/desktop-core.md#the-browser-engine). The app says so when it starts one. */
 const ENGINE = process.env.NEURALGTR_BROWSER_ENGINE === "on";
 
 /** Commands, the view and the settings have their own way in. */

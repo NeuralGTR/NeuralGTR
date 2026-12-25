@@ -1,0 +1,394 @@
+//! The browser engine's pages in the window, with a stand-in for the engine: this program again, which is started without an
+//! environment. It paints a page in one colour and says back what it is told. The host is played too. The real engine is tried
+//! in `app/browser/test/window.test.mjs`.
+
+use std::io::{BufRead, Write, stdin, stdout};
+use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+use everglass::Input;
+use everglass::agent::Session;
+use everglass::prelude::*;
+use ngtr_app::address::Address;
+use ngtr_app::engine_pages::{Engines, ToHost, ToWindow};
+use ngtr_app::sample::{self, Stage};
+use ngtr_app::windows::{Saved, Windows};
+use ngtr_app::{Msg, Out};
+use serde_json::{Value, json};
+
+/// Blue, green, red, as the engine sends it.
+const PAINT: [u8; 4] = [30, 160, 230, 0];
+
+fn frame(kind: u8, page: i32, body: &[u8]) {
+    let mut out = stdout().lock();
+    let head = [&[kind][..], &page.to_le_bytes(), &(body.len() as u32).to_le_bytes()].concat();
+    out.write_all(&[&head, body].concat()).unwrap();
+    out.flush().unwrap();
+}
+
+fn played() {
+    let say = |page: i32, said: Value| frame(b's', page, said.to_string().as_bytes());
+    let mut pages = 0;
+    for line in stdin().lock().lines().skip(1) {
+        let order: Value = serde_json::from_str(&line.unwrap()).unwrap();
+        say(0, json!({ "said": "told", "order": order }));
+        if let Some(open) = order.get("open") {
+            pages += 1;
+            say(pages, json!({ "said": "opened", "ask": open["ask"] }));
+        }
+        if let Some(size) = order.get("size") {
+            let side = |name: &str| (size["size"][name].as_f64().unwrap() * size["size"]["scale"].as_f64().unwrap()).round() as u32;
+            let (w, h) = (side("width"), side("height"));
+            let body = [&w.to_le_bytes()[..], &h.to_le_bytes(), &PAINT.repeat((w * h) as usize)].concat();
+            frame(b'p', size["page"].as_i64().unwrap() as i32, &body);
+        }
+        // What a page would do for a press at the left: there is a field.
+        if order["mouse"]["what"] == "down" {
+            let page = order["mouse"]["page"].as_i64().unwrap() as i32;
+            say(page, json!({ "said": "pointer", "shape": "text" }));
+            say(page, json!({ "said": "writes", "on": true }));
+        }
+        if order["compose"]["text"] == "に" {
+            let page = order["compose"]["page"].as_i64().unwrap() as i32;
+            say(page, json!({ "said": "caret", "x": 70, "y": 50, "width": 1, "height": 18 }));
+        }
+        if let Some(close) = order.get("close") {
+            say(close["page"].as_i64().unwrap() as i32, json!({ "said": "closed" }));
+        }
+    }
+}
+
+struct Trial {
+    s: Session,
+    stage: Stage,
+    project: String,
+    engines: Engines,
+    host: ToHost,
+    window: ToWindow,
+    /// What the engine says to the host, and to the window.
+    to_host: Receiver<Value>,
+    to_window: Receiver<Msg>,
+    heard: Vec<Value>,
+    told: Vec<Value>,
+    marks: u32,
+}
+
+impl Trial {
+    fn new() -> Trial {
+        let (desk, stage) = sample::desk("en", sample::view());
+        let mut s = everglass::test(Windows::new("en", desk, Saved::default(), Box::new(|_| {})));
+        s.settle();
+        stage.take();
+        s.click("#side-browser").unwrap();
+        s.settle();
+        let project = stage.take().into_iter().find_map(|o| match o {
+            Out::Call(_, "code:browser-view", Some(arg)) => arg["project"].as_str().map(str::to_owned),
+            _ => None,
+        });
+        let ((said, to_host), (msg, to_window)) = (channel(), channel());
+        let (said, msg) = (Mutex::new(said), Mutex::new(msg));
+        let mut t = Trial {
+            s,
+            stage,
+            project: project.expect("it asks how the browser is"),
+            engines: Engines::new(std::env::current_exe().unwrap()),
+            host: Arc::new(move |v| drop(said.lock().unwrap().send(v))),
+            window: Arc::new(move |m| drop(msg.lock().unwrap().send(m))),
+            to_host,
+            to_window,
+            heard: Vec::new(),
+            told: Vec::new(),
+            marks: 0,
+        };
+        t.start();
+        t
+    }
+
+    fn start(&mut self) {
+        let proxy = json!({ "address": "127.0.0.1:9", "user": "u", "password": "p" });
+        self.notice(json!({ "kind": "local", "start": { "pages": "local", "proxy": proxy } }));
+    }
+
+    fn notice(&mut self, notice: Value) {
+        self.engines.told(notice, &self.host, &self.window);
+    }
+
+    fn tell(&mut self, order: Value) {
+        self.notice(json!({ "kind": "local", "tell": order }));
+    }
+
+    /// Carries what came to where it goes.
+    fn pump(&mut self) {
+        while let Ok(msg) = self.to_window.try_recv() {
+            self.stage.say(msg);
+        }
+        while let Ok(mut said) = self.to_host.try_recv() {
+            assert_eq!(said["kind"], "local");
+            match said.pointer_mut("/said/order").map(Value::take) {
+                None => self.heard.push(said),
+                Some(order) => self.told.push(order),
+            }
+        }
+        self.s.wait(0.01);
+    }
+
+    fn until(&mut self, what: &str, there: impl Fn(&mut Trial) -> bool) {
+        let since = Instant::now();
+        loop {
+            self.pump();
+            if there(self) {
+                return;
+            }
+            assert!(
+                since.elapsed() < Duration::from_secs(20),
+                "it never came: {what}\n{:?}\n{}",
+                self.told,
+                self.s.look()
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Everything so far has been told, and what comes now is new.
+    fn calm(&mut self) {
+        self.marks += 1;
+        let mark = json!({ "mark": self.marks });
+        self.tell(mark.clone());
+        self.until("the mark", |t| t.told.contains(&mark));
+        self.told.clear();
+    }
+
+    /// The engine was told this, since the last time.
+    fn was_told(&mut self, order: Value) {
+        let what = order.to_string();
+        self.until(&what, |t| t.told.contains(&order));
+        self.told.clear();
+    }
+
+    /// A page of the engine, which the host knows by this name.
+    fn page(&mut self, page: i32, view: &str) {
+        self.tell(json!({ "open": { "ask": page, "size": { "width": 1280, "height": 860, "scale": 1 } } }));
+        self.until("the page", |t| {
+            t.heard.iter().any(|h| h["page"] == page && h["said"]["said"] == "opened")
+        });
+        self.notice(json!({ "kind": "local", "page": page, "view": view }));
+        self.was_told(json!({ "hide": { "page": page, "on": true } }));
+    }
+
+    /// How the browser is: with one tab in it, or none.
+    fn shows(&mut self, view: Option<&str>) {
+        let tab = json!({ "id": "t1", "kind": "local", "title": "My shop", "url": "http://localhost:3000/", "loading": false, "audible": false, "muted": false });
+        let state = json!({
+            "project": self.project, "open": view.is_some(), "url": "http://localhost:3000/", "title": "My shop", "loading": false,
+            "canGoBack": false, "canGoForward": false, "tabs": if view.is_some() { json!([tab]) } else { json!([]) },
+            "active": view.map(|_| "t1"), "kind": view.map(|_| "local"), "view": view, "zoom": 100, "downloads": [], "held": false,
+        });
+        self.stage.say(Msg::Notice("code:browser-state".into(), state));
+        self.s.settle();
+    }
+
+    /// Whether the middle of the page has the engine's colour.
+    fn painted(&mut self) -> bool {
+        let seen = ["v1", "v2", "v3"].map(|v| self.s.find(&format!("#engine-page-{v}")).ok());
+        let Some(page) = seen.into_iter().flatten().next() else {
+            return false;
+        };
+        let (scale, at) = (self.s.app().env().scale, page.rect.center());
+        let picture = self.s.picture();
+        let (width, rgba) = (picture.width, picture.rgba);
+        let first = ((at.y * scale) as usize * width as usize + (at.x * scale) as usize) * 4;
+        let [b, g, r, _] = PAINT;
+        rgba[first..first + 3].iter().zip([r, g, b]).all(|(is, was)| is.abs_diff(was) < 4)
+    }
+
+    fn shown(&mut self) {
+        self.page(1, "v1");
+        self.shows(Some("v1"));
+        self.until("its picture", Trial::painted);
+        self.calm();
+    }
+}
+
+fn a_page_is_drawn_where_it_is_seen_and_hidden_where_not() {
+    for size in ["size 1280x860", "size 1100x720, dark", "size 375x812"] {
+        let mut t = Trial::new();
+        t.s.set(size).unwrap();
+        t.page(1, "v1");
+        t.page(2, "v2");
+        t.shows(Some("v1"));
+        t.until("its size", |t| t.told.iter().any(|o| o["size"]["page"] == 1));
+        t.until("its picture", Trial::painted);
+        assert!(
+            t.told.contains(&json!({ "hide": { "page": 1, "on": false } })),
+            "{size}: {:?}",
+            t.told
+        );
+        let rect = t.s.find("#engine-page-v1").unwrap().rect;
+        let scale = t.s.app().env().scale;
+        let its = json!({ "size": { "page": 1, "size": { "width": rect.width(), "height": rect.height(), "scale": scale } } });
+        let sizes = t.told.iter().filter(|o| o["size"]["page"] == 1).cloned().collect::<Vec<_>>();
+        let number = |v: &Value, name: &str| v["size"]["size"][name].as_f64().unwrap();
+        for name in ["width", "height", "scale"] {
+            assert!(
+                (number(sizes.last().unwrap(), name) - number(&its, name)).abs() < 1.0,
+                "{size}: {sizes:?} for {its}"
+            );
+        }
+        assert_eq!(t.s.audit(), [], "{size}");
+        // The other tab, then none.
+        t.calm();
+        t.shows(Some("v2"));
+        t.until("the change", |t| t.told.contains(&json!({ "hide": { "page": 2, "on": false } })));
+        t.until("the other's size", |t| t.told.iter().any(|o| o["size"]["page"] == 2));
+        t.was_told(json!({ "hide": { "page": 1, "on": true } }));
+        // Back again it is as large as its place, and not as it was while nobody saw it.
+        t.shows(Some("v1"));
+        t.until("its size again", |t| {
+            t.told
+                .iter()
+                .rev()
+                .find(|o| o["size"]["page"] == 1)
+                .is_some_and(|o| (number(o, "width") - rect.width()).abs() < 1.0)
+        });
+        t.shows(Some("v2"));
+        t.calm();
+        t.shows(None);
+        t.was_told(json!({ "hide": { "page": 2, "on": true } }));
+        assert!(["v1", "v2"].iter().all(|v| t.s.find(&format!("#engine-page-{v}")).is_err()));
+    }
+}
+
+fn a_page_is_in_one_window_only() {
+    let mut t = Trial::new();
+    t.shown();
+    for id in ["s1", "s2"] {
+        t.stage.say(Msg::Address(Address::Session(id.to_owned())));
+        t.s.settle();
+    }
+    // The other window gets a browser panel of the same project too.
+    let step = |t: &mut Trial, step: &str| {
+        t.s.step(step).unwrap_or_else(|e| panic!("{step}: {e}\n{}", t.s.look()));
+        t.s.settle();
+    };
+    step(&mut t, "click #tab-away");
+    step(&mut t, "window main");
+    if t.s.find("#side-browser").is_err() {
+        step(&mut t, "click #toggle-panel");
+    }
+    step(&mut t, "click #side-browser");
+    t.shows(Some("v1"));
+    step(&mut t, "window code-1");
+    if t.s.find("#side-browser").is_err() {
+        step(&mut t, "click #toggle-panel");
+    }
+    step(&mut t, "click #side-browser");
+    t.shows(Some("v1"));
+    let has = |t: &mut Trial, window: &str| {
+        step(t, &format!("window {window}"));
+        t.s.find("#engine-page-v1").is_ok()
+    };
+    assert_eq!((has(&mut t, "main"), has(&mut t, "code-1")), (true, false), "it stays where it is");
+    // The main window shows something else: the page goes to the other one, and isn't hidden.
+    t.calm();
+    step(&mut t, "window main");
+    step(&mut t, "click #side-files");
+    assert_eq!((has(&mut t, "main"), has(&mut t, "code-1")), (false, true));
+    t.until("its size there", |t| t.told.iter().any(|o| o["size"]["page"] == 1));
+    assert!(!t.told.iter().any(|o| o["hide"].is_object()), "{:?}", t.told);
+    step(&mut t, "choose File > Close Window");
+    t.was_told(json!({ "hide": { "page": 1, "on": true } }));
+}
+
+fn what_a_person_does_reaches_the_page() {
+    let mut t = Trial::new();
+    t.shown();
+    t.s.step("click-at #engine-page-v1 60 90").unwrap();
+    t.until("the press", |t| t.told.iter().any(|o| o["mouse"]["what"] == "up"));
+    let down = t.told.iter().find(|o| o["mouse"]["what"] == "down").unwrap()["mouse"].clone();
+    assert_eq!(
+        (&down["page"], &down["x"], &down["y"], &down["button"]),
+        (&json!(1), &json!(60), &json!(90), &json!("left"))
+    );
+    assert!(t.told.contains(&json!({ "focus": { "page": 1, "on": true } })), "{:?}", t.told);
+    // Now it writes there, so an input method may begin.
+    t.until("a place to write", |t| t.s.app().caret().is_some());
+    t.until("its pointer", |t| t.s.app().pointer() == Pointer::Text);
+    t.calm();
+    t.s.app().handle(Input::Preedit {
+        text: "に".into(),
+        selected: None,
+    });
+    t.until("what is composed", |t| t.told.iter().any(|o| o["compose"]["text"] == "に"));
+    let page = t.s.find("#engine-page-v1").unwrap().rect;
+    t.until("the place of it", |t| {
+        t.s.app()
+            .caret()
+            .is_some_and(|c| (c.x0 - page.x0 - 70.0).abs() < 1.0 && (c.y0 - page.y0 - 50.0).abs() < 1.0)
+    });
+    t.s.app().handle(Input::Text("日本".into()));
+    t.was_told(json!({ "write": { "page": 1, "text": "日本" } }));
+    t.s.key("enter").unwrap();
+    t.until("Enter", |t| {
+        t.told.iter().any(|o| o["key"]["code"] == "Enter" && o["key"]["text"] == "\r")
+    });
+    // The app's own shortcut stays the app's: the page is left, for the address.
+    t.calm();
+    t.s.key(if cfg!(target_os = "macos") { "cmd+l" } else { "ctrl+l" }).unwrap();
+    t.was_told(json!({ "focus": { "page": 1, "on": false } }));
+    t.s.type_text("3000").unwrap();
+    t.s.settle();
+    assert!(!t.told.iter().any(|o| o["write"].is_object()), "{:?}", t.told);
+}
+
+fn a_page_or_an_engine_that_is_gone_is_gone_from_the_window() {
+    let mut t = Trial::new();
+    t.shown();
+    t.tell(json!({ "close": { "page": 1 } }));
+    t.until("it closed", |t| t.s.find("#engine-page-v1").is_err());
+    let closed = json!({ "kind": "local", "page": 1, "said": { "said": "closed" } });
+    t.until("the host hears of it", |t| t.heard.contains(&closed));
+    // What only the window needs isn't said to the host.
+    assert!(
+        !t.heard
+            .iter()
+            .any(|h| ["pointer", "writes", "caret"].contains(&h["said"]["said"].as_str().unwrap_or_default()))
+    );
+
+    t.page(2, "v2");
+    t.shows(Some("v2"));
+    t.until("its picture", Trial::painted);
+    // The host is gone: a new one mustn't hear of the engine of the one before.
+    t.engines.stop(&t.window);
+    t.until("nothing to see", |t| t.s.find("#engine-page-v1").is_err());
+    t.heard.clear();
+    t.start();
+    t.page(1, "v3");
+    t.shows(Some("v3"));
+    t.until("the new one's picture", Trial::painted);
+    assert!(!t.heard.iter().any(|h| h["ended"] == true), "{:?}", t.heard);
+    t.engines.close();
+    t.until("the end", |t| t.heard.contains(&json!({ "kind": "local", "ended": true })));
+    assert!(t.s.find("#engine-page-v1").is_err());
+}
+
+fn an_engine_that_is_not_there_has_ended() {
+    let mut t = Trial::new();
+    t.engines = Engines::new("/nothing/here".into());
+    t.start();
+    t.until("the end", |t| t.heard.contains(&json!({ "kind": "local", "ended": true })));
+}
+
+fn main() {
+    if std::env::var_os("PATH").is_none() {
+        return played();
+    }
+    std::thread::scope(|s| {
+        s.spawn(a_page_is_drawn_where_it_is_seen_and_hidden_where_not);
+        s.spawn(a_page_is_in_one_window_only);
+        s.spawn(what_a_person_does_reaches_the_page);
+        s.spawn(a_page_or_an_engine_that_is_gone_is_gone_from_the_window);
+        s.spawn(an_engine_that_is_not_there_has_ended);
+    });
+    println!("The browser engine's pages in the window: 5 tests passed");
+}

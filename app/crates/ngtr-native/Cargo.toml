@@ -37,4 +37,5 @@ sys-locale.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 
 [dev-dependencies]
+everglass = { workspace = true, features = ["agent"] }
 tempfile.workspace = true

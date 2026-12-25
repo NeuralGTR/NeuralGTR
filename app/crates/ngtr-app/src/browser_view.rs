@@ -61,6 +61,15 @@ fn tiny(words: impl Into<String>) -> El<Msg> {
     text(words).font_size(11.0).line_height(1.5)
 }
 
+/// The browser's own keys, wherever in it the keyboard is.
+pub(crate) fn shortcut(k: &Key, mods: Mods) -> Option<Msg> {
+    match k {
+        Key::Char('l') if mods.primary() && !mods.alt && !mods.shift => Some(act(Browse::Address)),
+        Key::Char('f') if mods.primary() && !mods.alt && !mods.shift => Some(act(Browse::Find)),
+        _ => None,
+    }
+}
+
 fn act(what: Browse) -> Msg {
     Msg::Browse(what)
 }
@@ -1245,7 +1254,7 @@ impl Desk {
         let instead = match b.sheet {
             Some(Sheet::Downloads) => Some(look.downloads(s)),
             Some(Sheet::History) => Some(look.history()),
-            None if !crate::python::shows_pages() => {
+            None if !crate::python::shows_pages() && self.engine_here.is_none() => {
                 Some(empty(t, pic(Pic::Alert, 20.0), self.words.t("chat.previewPanel.noPages"), None).role(Role::Status))
             }
             None => match (&b.elsewhere, &s.problem) {
@@ -1264,11 +1273,7 @@ impl Desk {
             },
         };
         let pane = pane
-            .on_key(|k, mods| match k {
-                Key::Char('l') if mods.primary() && !mods.alt && !mods.shift => Some(act(Browse::Address)),
-                Key::Char('f') if mods.primary() && !mods.alt && !mods.shift => Some(act(Browse::Find)),
-                _ => None,
-            })
+            .on_key(shortcut)
             .child(look.tabs(s))
             .child(look.bar(s, connection, on_page))
             .maybe(look.agent(s))

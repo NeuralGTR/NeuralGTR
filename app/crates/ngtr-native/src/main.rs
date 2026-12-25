@@ -3,6 +3,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 use std::error::Error;
+use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::sync::{Arc, OnceLock};
@@ -11,6 +12,7 @@ use std::time::Duration;
 use clap::Parser;
 use everglass::Proxy;
 use ngtr_app::address::Address;
+use ngtr_app::engine_pages::Engines;
 use ngtr_app::windows::Windows;
 use ngtr_app::{Desk, Msg};
 use ngtr_client::Client;
@@ -48,6 +50,9 @@ struct Cli {
     /// The app's host, by the full path of its app-host.js, for a program that isn't in a package
     #[arg(long, value_name = "FILE", requires = "node")]
     app_host: Option<PathBuf>,
+    /// The browser engine, `ngtr-browser` by its full path, in place of the system's web view, to try it. No package has it
+    #[arg(long, value_name = "PROGRAM", requires = "app_host")]
+    engine: Option<PathBuf>,
     /// Open the window, wait until the host answers, and close it: 0 when it did. No secret is read or kept
     #[arg(long)]
     check: bool,
@@ -60,6 +65,7 @@ struct Cli {
 struct Parts {
     node: PathBuf,
     host: PathBuf,
+    engine: Option<PathBuf>,
     package: Option<Package>,
 }
 
@@ -130,12 +136,19 @@ fn run(cli: Cli, link: &str) -> Ended {
 fn parts(cli: &Cli) -> Result<Parts, &'static str> {
     if let (Some(node), Some(host)) = (cli.node.clone(), cli.app_host.clone()) {
         own_host_allowed(PACKAGED)?;
-        return Ok(Parts { node, host, package: None });
+        let engine = cli.engine.clone();
+        return Ok(Parts {
+            node,
+            host,
+            engine,
+            package: None,
+        });
     }
     let package = Package::here().ok_or("Some of its files are missing. Install it again.")?;
     Ok(Parts {
         node: package.node(),
         host: package.host(),
+        engine: None,
         package: Some(package),
     })
 }
@@ -230,7 +243,12 @@ fn window(
             team: TEAM.map(str::to_owned),
         }),
     };
-    let (client, from_host) = Client::start_own(host.process(std::env::vars_os()), HostProcess::retry(), runtime.handle());
+    let engines = parts.engine.map(Engines::new);
+    let (client, from_host) = Client::start_own(
+        host.process(environment(std::env::vars_os(), engines.is_some())),
+        HostProcess::retry(),
+        runtime.handle(),
+    );
     let from_host = system::answering(&client, from_host, runtime.handle());
     let updates = {
         let _in = runtime.enter();
@@ -239,7 +257,7 @@ fn window(
     let to_window = Arc::new(OnceLock::new());
     let notice = Notice::new(&language);
     let connect = {
-        let inner = ngtr_app::link::connect(client.clone(), from_host, keychain, runtime.handle().clone());
+        let inner = ngtr_app::link::connect(client.clone(), from_host, keychain, engines.clone(), runtime.handle().clone());
         login::connect(notice.connect(inner, to_window.clone(), updates.clone()), at_login)
     };
     runtime.spawn(notice.clone().follow(updates.watch(), to_window.clone()));
@@ -285,6 +303,9 @@ fn window(
     // The host ends with the app, and gets a moment to write down what it has.
     let _ = runtime.block_on(async { tokio::time::timeout(Duration::from_secs(6), client.close()).await });
     say("host closed");
+    if let Some(engines) = engines {
+        engines.close();
+    }
     forward.abort();
     let update = updates
         .take_ready()
@@ -300,6 +321,14 @@ fn window(
         _ => shown,
     };
     (update, shown)
+}
+
+/// What the host gets of the app's environment. It gives its browser's pages to an engine only when the app starts one, whatever
+/// the user's own environment says.
+fn environment(all: impl Iterator<Item = (OsString, OsString)>, engine: bool) -> impl Iterator<Item = (OsString, OsString)> {
+    const SWITCH: &str = "NEURALGTR_BROWSER_ENGINE";
+    let on = engine.then(|| (SWITCH.into(), "on".into()));
+    all.filter(|(name, _)| !name.eq_ignore_ascii_case(SWITCH)).chain(on)
 }
 
 /// The number of a question that comes from here and not from the host. The window's answer to it goes nowhere.
@@ -397,8 +426,23 @@ mod tests {
     fn an_installed_app_runs_only_its_own_host() {
         assert!(own_host_allowed(true).is_err());
         assert_eq!(own_host_allowed(false), Ok(()));
-        let cli = Cli::parse_from([NAME, "--node", "/n", "--app-host", "/h"]);
+        assert!(Cli::try_parse_from([NAME, "--engine", "/e"]).is_err());
+        let cli = Cli::parse_from([NAME, "--node", "/n", "--app-host", "/h", "--engine", "/e"]);
         assert_eq!(parts(&cli).is_err(), PACKAGED);
+    }
+
+    #[test]
+    fn only_an_app_with_an_engine_says_so_to_its_host() {
+        let user = || {
+            [("PATH", "/bin"), ("NEURALGTR_BROWSER_ENGINE", "on")]
+                .map(|(a, b)| (a.into(), b.into()))
+                .into_iter()
+        };
+        for (engine, count) in [(false, 1), (true, 2)] {
+            let all: Vec<(OsString, OsString)> = environment(user(), engine).collect();
+            assert_eq!(all.len(), count);
+            assert_eq!(all.iter().any(|(n, v)| n == "NEURALGTR_BROWSER_ENGINE" && v == "on"), engine);
+        }
     }
 
     #[test]

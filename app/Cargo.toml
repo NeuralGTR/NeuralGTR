@@ -13,6 +13,7 @@ ngtr-app = { path = "crates/ngtr-app", default-features = false }
 ngtr-chat = { path = "crates/ngtr-chat" }
 ngtr-client = { path = "crates/ngtr-client" }
 ngtr-keychain = { path = "crates/ngtr-keychain" }
+ngtr-engine = { path = "crates/ngtr-engine" }
 ngtr-host = { path = "crates/ngtr-host" }
 ngtr-package = { path = "crates/ngtr-package" }
 ngtr-pictures = { path = "crates/ngtr-pictures" }

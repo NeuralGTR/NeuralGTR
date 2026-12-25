@@ -283,7 +283,7 @@ impl Windows {
         let by_user = cx.window().is_some();
         match msg {
             // What the host says is for all of them.
-            Msg::View(_) | Msg::State(_) | Msg::Notice(..) => self.all_told(&msg, cx),
+            Msg::View(_) | Msg::State(_) | Msg::Notice(..) | Msg::EnginePage(..) => self.all_told(&msg, cx),
             Msg::Reply(Tag::Of(of, tag), reply) => self.happened(&of, Msg::Reply(*tag, reply), cx),
             // What one of them read again is news to the others.
             Msg::Reply(Tag::Projects | Tag::Models | Tag::Settings | Tag::Editors, _) => self.all_told(&msg, cx),
@@ -361,10 +361,11 @@ impl Windows {
         let main = &self.all[0].desk;
         // The chats' state at once, so that it has the user's own keys from the start.
         let (view, state, chats) = (main.view.clone(), main.state.clone(), main.chats.state.clone());
-        let pages = main.pages_elsewhere();
+        let (pages, engine_pages) = (main.pages_elsewhere(), main.engine_pages.clone());
         let desk = &mut self.all[i].desk;
         desk.chats.state = chats;
         desk.pages = pages;
+        desk.engine_pages = engine_pages;
         desk.link = Some(Box::new(move |out| link(out.of(&of))));
         self.tell(key, Msg::View(view), cx);
         self.tell(key, Msg::State(state), cx);
@@ -466,6 +467,28 @@ impl Windows {
         }
     }
 
+    /// Each page of the browser engine is seen in one window at most: the one that has it, else the first that shows it. The rest
+    /// are hidden, as Chromium keeps the pictures of few.
+    fn see_engine_pages(&mut self) {
+        let from = usize::from(self.away);
+        let shows = |w: &One, id: &Arc<str>| w.desk.browser_shows() == Some(&**id);
+        let had: Vec<_> = self.all.iter().map(|w| w.desk.engine_here.clone()).collect();
+        let place = |id: &Arc<str>| had.iter().position(|h| h.as_ref() == Some(id));
+        let mut has = vec![None; had.len()];
+        for (id, page) in &self.all[0].desk.engine_pages {
+            let was = place(id);
+            let stays = was.filter(|i| *i >= from && shows(&self.all[*i], id));
+            let to = stays.or_else(|| (from..self.all.len()).find(|i| shows(&self.all[*i], id)));
+            page.seen(to.is_some());
+            if let Some(i) = to {
+                has[i] = Some(id.clone());
+            }
+        }
+        for (w, id) in self.all.iter_mut().zip(has) {
+            w.desk.engine_here = id;
+        }
+    }
+
     /// Tells the host whose browser is in sight: only a page the user sees may ask for something.
     fn browsers_seen(&mut self, away: bool) {
         let mut now: Vec<String> = Vec::new();
@@ -497,6 +520,7 @@ impl Windows {
     /// After everything that happened: what the windows know of each other, and what is kept for the next start.
     fn settle(&mut self, cx: Going) {
         self.share_pages();
+        self.see_engine_pages();
         let away = self.away && self.all.len() == 1;
         self.all[0].desk.life.window(!away);
         self.browsers_seen(self.away);

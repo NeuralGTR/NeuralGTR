@@ -3595,6 +3595,7 @@ dependencies = [
  "everglass",
  "ngtr-chat",
  "ngtr-client",
+ "ngtr-engine",
  "ngtr-keychain",
  "ngtr-pictures",
  "ngtr-protocol",
@@ -3632,6 +3633,14 @@ dependencies = [
  "thiserror 2.0.23",
  "tokio",
  "tokio-tungstenite",
+]
+
+[[package]]
+name = "ngtr-engine"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

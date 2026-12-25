@@ -18,12 +18,18 @@ sound = ["everglass/sound"]
 # Asks the system where the user is, only when they press for it. It needs no library that may be missing.
 location = ["everglass/location"]
 
+# It is also the engine that it starts, which a test's own main can't be.
+[[test]]
+name = "engine"
+harness = false
+
 [dependencies]
 # Without its `agent` part: what ships must not let a program press an approval's buttons (docs/product/desktop-core.md#what-the-host-asks).
 everglass = { workspace = true, features = ["window"] }
 base64.workspace = true
 ngtr-chat.workspace = true
 ngtr-client.workspace = true
+ngtr-engine.workspace = true
 ngtr-keychain.workspace = true
 ngtr-pictures.workspace = true
 ngtr-protocol.workspace = true

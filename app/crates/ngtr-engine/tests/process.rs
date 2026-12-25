@@ -1,0 +1,122 @@
+//! The engine's process, with a stand-in for it: this program again. What starts it gives it no environment, which tells the two
+//! apart. The real engine is tried in `app/browser/test`.
+
+use std::io::{BufRead, Write, stdin, stdout};
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
+
+use ngtr_engine::{Engine, Heard};
+use serde_json::{Value, json};
+
+fn say(said: &Value) {
+    let body = said.to_string();
+    let mut out = stdout().lock();
+    out.write_all(&[&b"s\0\0\0\0"[..], &(body.len() as u32).to_le_bytes(), body.as_bytes()].concat())
+        .unwrap();
+    out.flush().unwrap();
+}
+
+/// Does what the first line says its pages are.
+fn played() {
+    let mut lines = stdin().lock().lines().map(|l| serde_json::from_str::<Value>(&l.unwrap()).unwrap());
+    let start = lines.next().unwrap();
+    std::fs::write("left", "there").unwrap();
+    match start["pages"].as_str().unwrap() {
+        "repeats" => {
+            let here = std::env::current_dir().unwrap();
+            say(&json!({ "start": start, "here": here, "environment": std::env::vars_os().count() }));
+            lines.for_each(|order| say(&order));
+        }
+        "nonsense" => {
+            stdout().write_all(b"Chromium says hello").unwrap();
+            stdout().flush().unwrap();
+            std::thread::sleep(Duration::from_secs(60));
+        }
+        "deaf" => {
+            say(&json!({}));
+            std::thread::sleep(Duration::from_secs(60));
+        }
+        _ => {}
+    }
+}
+
+fn start(pages: &str) -> (Engine, Receiver<Heard>) {
+    let (heard, all) = channel();
+    let program = std::env::current_exe().unwrap();
+    let engine = Engine::start(&program, json!({ "pages": pages }), move |h| heard.send(h).unwrap());
+    (engine.unwrap(), all)
+}
+
+fn next(all: &Receiver<Heard>) -> Heard {
+    all.recv_timeout(Duration::from_secs(20)).unwrap()
+}
+
+fn it_gets_its_orders_and_nothing_else_and_leaves_nothing() {
+    let (engine, all) = start("repeats");
+    let Heard::Said(0, first) = next(&all) else { panic!() };
+    let folder = PathBuf::from(first["start"]["folder"].as_str().unwrap());
+    assert!(folder.is_absolute());
+    assert_eq!(
+        Path::new(first["here"].as_str().unwrap()).canonicalize().unwrap(),
+        folder.canonicalize().unwrap()
+    );
+    // macOS puts one of its own there.
+    assert!(first["environment"].as_u64().unwrap() <= 1, "{first}");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            folder.metadata().unwrap().permissions().mode() & 0o777,
+            0o700,
+            "nobody else may look there"
+        );
+    }
+    for n in 0..100 {
+        engine.tell(&json!({ "n": n }));
+    }
+    for n in 0..100 {
+        assert_eq!(next(&all), Heard::Said(0, json!({ "n": n })));
+    }
+    engine.close();
+    assert_eq!(next(&all), Heard::Ended);
+    assert!(!folder.exists());
+    // Too late, and no harm.
+    engine.tell(&json!({}));
+    engine.close();
+    assert!(all.recv().is_err());
+}
+
+fn one_that_ends_is_said_to_have_ended() {
+    let (_engine, all) = start("nothing");
+    assert_eq!(next(&all), Heard::Ended);
+}
+
+fn one_that_talks_nonsense_or_does_not_listen_is_ended() {
+    let since = Instant::now();
+    let (_engine, all) = start("nonsense");
+    assert_eq!(next(&all), Heard::Ended);
+    let (engine, all) = start("deaf");
+    assert_eq!(next(&all), Heard::Said(0, json!({})));
+    let long = "x".repeat(1000);
+    for _ in 0..11_000 {
+        engine.tell(&json!(long));
+    }
+    assert_eq!(next(&all), Heard::Ended);
+    assert!(since.elapsed() < Duration::from_secs(5), "it doesn't wait for them");
+}
+
+fn one_that_is_not_there_is_an_error() {
+    assert!(Engine::start(Path::new("/nothing/here"), json!({}), |_| ()).is_err());
+}
+
+fn main() {
+    if std::env::var_os("PATH").is_none() {
+        return played();
+    }
+    it_gets_its_orders_and_nothing_else_and_leaves_nothing();
+    one_that_ends_is_said_to_have_ended();
+    one_that_talks_nonsense_or_does_not_listen_is_ended();
+    one_that_is_not_there_is_an_error();
+    println!("The engine's process: 4 tests passed");
+}

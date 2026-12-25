@@ -816,7 +816,7 @@ be stored, the app says so once, as sign-ins then go with their tab. They open f
 a system once the proof that they reach nothing on the computer or its network passes there, and the whole has had a security review.
 
 **Coming:** Chromium in place of the system's web view ([why](../project/decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium)). Its
-[engine](#the-browser-engine) is built, and the app doesn't use it yet. What follows is about the web view, which is what the app has today.
+[engine](#the-browser-engine) is built, and so is its place in the window, but no package has it yet. What follows is about the web view, which is what the app has today.
 
 Not there yet, or not on every system:
 
@@ -830,14 +830,14 @@ Not there yet, or not on every system:
 ### The browser engine
 
 `app/browser/` is Chromium without a window, in a program of its own: the CEF project's own build, pinned in `chromium.json` by its SHA-256, with
-`ngtr-browser` on top. **The app doesn't start it yet and no package has it;** so far it is built for macOS on Apple silicon only. It is apart from
+`ngtr-browser` on top. **No package has it;** an app built from source starts it with `--engine`. So far it is built for macOS on Apple silicon only. It is apart from
 the app's workspace, as it needs Chromium to build and has the `unsafe` for calling it.
 
 The app starts it and speaks with it over its own pipes. It opens no port, takes no options from its command line, and writes no log.
 
 | Way | What |
 | --- | --- |
-| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` and `edit`, `compose` and `write` (input methods), `tools` (the developer tools), `quit` |
+| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `tools` (the developer tools), `quit` |
 | Standard output (`out.rs`) | Where a page is and whether it loads, its title, console and pointer, what was found and what was refused, the developer tools' answers, and pictures. A slow app gets fewer pictures, only the newest of each page |
 
 - **One engine has one kind of page** (`rules.rs`): the user's own, or websites. Each has its own proxy, so a website never shares one with a page that
@@ -852,26 +852,46 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
   a website that asks for a passkey all the same waits until its own time is up.
 - **What pages keep is in memory** and goes with the engine. Chromium writes no log.
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
-  of them are of pages that count as seen. Hiding them is the window's to do.
+  of them are of pages that count as seen. The window hides them.
 - **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC. `h264` in `chromium.json` says so, and a test holds the build to it.
 
-**The host's side is built, and off:** `NEURALGTR_BROWSER_ENGINE=on` gives it the pages, which only an app that starts the engine may set, and none does yet.
+**The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that was started with `--engine` sets it for its host, and it drops one from the user's environment.
 
 - `code/browser.ts` and `web-view.ts` stay as they are for the system's web view. `engine-pages.ts` turns their orders into the engine's, and
   what the engine says into what a web view would have said. The agent gets its console, network, performance and memory tools with it.
-- The app's window is to start the engine, with an empty environment, as Chromium reads some of its options from there. It carries the messages: the
-  notice `app:engine` has an engine to start, an order for it, or which page is which tab's. The call `app:engine-said` brings back what it said, or that it ended.
+- The app carries the messages: the notice `app:engine` has an engine to start, an order for it, or which page is which tab's. The call `app:engine-said`
+  brings back what it said, or that it ended.
 - **The user's own pages have a proxy of their own** (`own` in `web-proxy.ts`). It reaches what they reach in the Electron app, and gives out the
   project's files under a site made up for each page (`http://p-<random>.project.invalid/`), by the rules of `page-files.ts`: what pages are made of, and
   nothing hidden. The site isn't under `localhost`, as many dev servers let any page there read what they have; the engine still counts it as safe, so such
   a page may use what browsers keep for `https`. That name is replaced by the file's address in all that is said about the page.
 - When an engine ends, its tabs say so, and the next address one goes to starts another.
 
-`test/engine.test.mjs` tries the engine, `test/host.test.mjs` the app's browser tools on it through the host, with the window played by the test, and
-`test/proof.mjs` runs [the proof for websites](../operations/security.md#websites-in-the-native-app) on it. CI does all three.
+**In the window:**
+
+- `ngtr-engine` starts the engine with an empty environment, as Chromium reads some of its options from there, and with a folder of its own that only the
+  user may read and that goes with it. It checks what comes back, as strangers' pages run in there: a message or picture of a size that can't be ends the
+  engine, and so does not reading its orders.
+- `engine_pages.rs` in `ngtr-app` carries the messages beside the window, so a slow engine never holds the window up. The window gets a picture that
+  Everglass shows (`Live`) and a way to tell the page what a person does; `engine_input.rs` puts that in the engine's words. The browser's own keys,
+  such as **⌘L**, are the app's before they are the page's.
+- A page is in one window at most, the one that shows it. The others are hidden and have the size the host gave them, so the agent goes on in them as before.
+- The engines end with the host, and with the app.
+- Pictures come as plain pixels, so far. Memory shared with the graphics card comes later.
+
+To try it, after building the engine and the host:
 
 ```bash
-cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # needs cmake and ninja, and `npm ci` in desktop/ and web/; fetches Chromium once (141 MB)
+cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data <folder> --engine "$PWD/browser/build/ngtr-browser.app/Contents/MacOS/ngtr-browser"
+```
+
+`test/engine.test.mjs` tries the engine, `test/host.test.mjs` the app's browser tools on it through the host, with the window played by the test, and
+`test/window.test.mjs` a person's steps on a page in the app's window, with the real host, which crashes in the middle.
+`test/proof.mjs` runs [the proof for websites](../operations/security.md#websites-in-the-native-app) on the engine. CI does all four.
+
+```bash
+(cd desktop && npm run build) && (cd app && cargo build -p ngtr-native --example engine_host)   # for window.test.mjs; needs `npm ci` in desktop/ and web/
+cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # needs cmake and ninja; fetches Chromium once (141 MB)
 ```
 
 ### The terminal

@@ -1184,8 +1184,8 @@ fix, until the last stage. In order:
     - [x] The engine on macOS with Apple silicon, its refusals and the proof for websites (2026-12-25;
           [desktop-core.md](../product/desktop-core.md#the-browser-engine))
     - [x] Its rules, a person's mouse and keys in it, and the host's side of its pages, switched off (2026-12-25)
-    - [ ] Its pages in the app's window, the user's own servers and the project's pages first: plain pixels, then memory shared with the
-          graphics card
+    - [x] Its pages in the app's window with plain pixels, for apps from source (`--engine`; 2026-12-26)
+    - [ ] Memory shared with the graphics card for them
   - [ ] The agent's console, network and performance tools, with Chromium
   - [ ] Extensions, with Chromium: the background of one must not get past the proxy
   - [ ] Downloads and permissions of websites, with Chromium

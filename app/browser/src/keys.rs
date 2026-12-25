@@ -131,6 +131,25 @@ pub fn key(code: &str, mods: Mods, again: bool) -> Option<Key> {
     Some(Key { windows, mac, sign, flags })
 }
 
+/// What a Mac does with these in a text, by Chromium's name for it. The system tells Chrome, and nobody tells an engine without a window.
+pub fn moves(code: &str, mods: Mods) -> Option<&'static str> {
+    if !cfg!(target_os = "macos") || !mods.meta || mods.ctrl || mods.alt {
+        return None;
+    }
+    Some(match (code, mods.shift) {
+        ("ArrowLeft", false) => "moveToLeftEndOfLine",
+        ("ArrowLeft", true) => "moveToLeftEndOfLineAndModifySelection",
+        ("ArrowRight", false) => "moveToRightEndOfLine",
+        ("ArrowRight", true) => "moveToRightEndOfLineAndModifySelection",
+        ("ArrowUp", false) => "moveToBeginningOfDocument",
+        ("ArrowUp", true) => "moveToBeginningOfDocumentAndModifySelection",
+        ("ArrowDown", false) => "moveToEndOfDocument",
+        ("ArrowDown", true) => "moveToEndOfDocumentAndModifySelection",
+        ("Backspace", false) => "deleteToBeginningOfLine",
+        _ => return None,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

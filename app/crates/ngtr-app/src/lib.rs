@@ -36,6 +36,8 @@ mod diagrams;
 mod dictation;
 mod donate;
 mod elsewhere;
+mod engine_input;
+pub mod engine_pages;
 mod first;
 mod folders;
 mod foot;

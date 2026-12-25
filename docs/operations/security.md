@@ -418,7 +418,7 @@ only what pages are made of (HTML, CSS, scripts, pictures, fonts, sound, films, 
 the file the user opened. Data such as JSON opens only when the user opens it. What remains: such a page can read the project's other pages and scripts
 and send them away.
 
-**In the browser engine** ([desktop-core.md](../product/desktop-core.md#the-browser-engine); built, not started by the app yet):
+**In the browser engine** ([desktop-core.md](../product/desktop-core.md#the-browser-engine); built, and started only by an app from source with `--engine`):
 
 - Every page has a proxy, the user's own pages too. Chromium's own check of requests to a local network is off, because it would ask in a dialog that
   nobody sees. So the proxy alone decides, and websites and the user's own pages never share an engine or a proxy.
@@ -427,6 +427,8 @@ and send them away.
   servers let every page there read their answers, and one from a stranger's repository could then have sent them away.
 - Known gap, on Windows: a program that swaps a folder of the project for a link while a page asks for a file in it could get a file from outside given out.
 - Such a page can still read the project's pages and scripts, as above, and send them away.
+- The app takes the engine for a stranger: it checks the size of each message and picture before it makes room for it, and ends an engine that sends what can't be or
+  doesn't read. The engine gets no environment, and its folder is the user's alone. The proxy's password goes to it through its own pipe and is written nowhere.
 - The engine does only the developer tools on its list, so neither a page nor an agent can get at files, downloads or the browser as a whole through them.
 - A first review of the engine (2026-12-25) found that a passkey request opened Chromium's own window and that `confirm()` answered yes. Both are closed, and
   a test looks for any window that belongs to the engine. A second one found that a window kept its site's address after the page that opened it had sent it

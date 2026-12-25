@@ -115,6 +115,41 @@ test("a person's keys and mouse are what a page gets from a keyboard and a mouse
   assert.equal(await e.js(page, "t.value"), "A日b");
 });
 
+test("a Mac's shortcuts for text are the page's first", async () => {
+  const page = await e.open(at("/keys"));
+  e.tell({ focus: { page, on: true } });
+  await e.press(page, 50, 20);
+  const press = (code, text, does, mods) => [true, false].forEach((down) => e.tell({ key: { page, code, down, text, mods: { meta: true, ...mods }, ...(does ? { does } : {}) } }));
+  const has = (what, want, ask = "t.value") => until(what, async () => (await e.js(page, ask)) === want);
+  for (const letter of ["a", "b"]) for (const down of [true, false]) e.tell({ key: { page, code: `Key${letter.toUpperCase()}`, down, text: down ? letter : "" } });
+  await has("what was typed", "ab");
+  press("KeyA", "a", "select-all");
+  await has("all of it chosen", 2, "t.selectionEnd - t.selectionStart");
+  press("KeyZ", "z", "undo");
+  await has("nothing", "");
+  press("KeyZ", "z", "redo", { shift: true });
+  await has("it back", "ab");
+  const all = await e.js(page, "all");
+  assert.ok(all.some((l) => l.startsWith("keydown z KeyZ 90 true true")), all.join("; "));
+  // By words and to the ends of a line.
+  await e.js(page, "(t.value = 'one two', t.setSelectionRange(7, 7))");
+  const move = async (code, mods, want) => {
+    for (const down of [true, false]) e.tell({ key: { page, code, down, mods } });
+    await has(`${code} ${JSON.stringify(mods)}`, want, "[t.value, t.selectionStart, t.selectionEnd].join()");
+  };
+  await move("ArrowLeft", { alt: true }, "one two,4,4");
+  await move("ArrowLeft", { meta: true }, "one two,0,0");
+  await move("ArrowRight", { meta: true, shift: true }, "one two,0,7");
+  await move("ArrowDown", { meta: true }, "one two,7,7");
+  await move("ArrowLeft", { alt: true }, "one two,4,4");
+  await move("Backspace", { meta: true }, "two,0,0");
+  // The clipboard isn't tried here: it is that of whoever runs this.
+  await e.js(page, "addEventListener('keydown', (e) => e.metaKey && e.preventDefault())");
+  press("KeyZ", "z", "undo");
+  await e.js(page, "new Promise((done) => setTimeout(done, 200))");
+  assert.equal(await e.js(page, "t.value"), "two");
+});
+
 test("where a page is, what it is called and what it says come back, and it goes back, on and larger", async () => {
   const page = await e.open(at("/keys"));
   const last = (what) => e.said.findLast((s) => s.page === page && s.said === what);

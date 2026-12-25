@@ -455,6 +455,8 @@ impl Desk {
     fn focus_page(&self, cx: &mut Cx<Msg>) {
         if let Some(page) = self.browser_shows().and_then(|id| self.pages.iter().find(|p| &*p.id == id)) {
             cx.focus(page.key());
+        } else if let Some(id) = &self.engine_here {
+            cx.focus(crate::engine_pages::key(id));
         }
     }
 

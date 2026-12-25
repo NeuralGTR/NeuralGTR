@@ -98,7 +98,7 @@ jobs:
             # The browser engine is apart from the app's workspace.
             case "$f" in app/browser/*) ;; app/*|web/src/messages/*) app=true ;; esac
             # Its proof starts the host's proxy, which reads the Electron app's address rules.
-            case "$f" in app/browser/*|app/crates/ngtr-app/examples/websites.mjs|desktop/src/app-host/web-*.ts|desktop/src/app-host/engine-pages.ts|desktop/src/app-host/page-files.ts|desktop/scripts/native-host.mjs|desktop/src/code/browser*.ts|desktop/scripts/pinned-archive.mjs) browser=true ;; esac
+            case "$f" in app/browser/*|app/crates/ngtr-engine/*|app/crates/ngtr-app/src/engine_*.rs|app/crates/ngtr-app/src/link.rs|app/crates/ngtr-native/examples/engine_host.rs|app/crates/ngtr-app/examples/websites.mjs|desktop/src/app-host/web-*.ts|desktop/src/app-host/engine-pages.ts|desktop/src/app-host/page-files.ts|desktop/scripts/native-host.mjs|desktop/src/code/browser*.ts|desktop/scripts/pinned-archive.mjs) browser=true ;; esac
             # The app's websites are tried in a real window with the host's proxy and address rules (examples/websites.mjs), and with the
             # whole host (websites_host.mjs).
             case "$f" in desktop/src/app-host/web-*.ts|desktop/src/code/browser*.ts) app=true ;; esac
@@ -461,7 +461,10 @@ jobs:
     needs: changes
     if: needs.changes.outputs.browser == 'true'
     runs-on: macos-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
     defaults:
       run:
         working-directory: app/browser
@@ -493,6 +496,12 @@ jobs:
           (cd ../../web && npm ci --ignore-scripts)
           (cd ../../desktop && npm ci --ignore-scripts)
           node --test --test-force-exit test/host.test.mjs
+      # A person's steps on its pages, in the app's window with the real host.
+      - name: The engine's pages in the app's window
+        run: |
+          (cd ../../desktop && npm run build)
+          (cd .. && cargo build --locked -p ngtr-native --example engine_host)
+          node --test --test-force-exit test/window.test.mjs
       - name: A website reaches nothing on the computer or its network
         run: node ../crates/ngtr-app/examples/websites.mjs "$PWD/test/proof.mjs"
 
