@@ -45,8 +45,10 @@ modules:
         url: https://github.com/waywardgeek/sonic.git
         commit: fbf75c3d6d846bad3bb3d456cbc5d07d9fd8c104
         dest: sonic
+    # From the folder it is built in, inside its sources.
     post-install:
-      - install -Dm644 -t /app/share/licenses/com.neuralgtr.native/espeak-ng COPYING*
+      - install -Dm644 -t /app/share/licenses/com.neuralgtr.native/espeak-ng ../COPYING*
+      - install -Dm644 ../sonic/LICENSE /app/share/licenses/com.neuralgtr.native/espeak-ng/sonic-LICENSE
     cleanup:
       - /include
       - /lib*/pkgconfig

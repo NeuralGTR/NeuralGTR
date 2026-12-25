@@ -865,18 +865,23 @@ app already has data, so use it on CI's machines.
 `.github/workflows/native-builds.yml` builds the packages, starts each one, opens a link to the installed app, and runs an update on macOS, Windows and Linux. It runs by
 hand and on pull requests that change the packaging, never on a release, and reads no secrets.
 
-Sizes in MB (millions of bytes), as downloaded: version 0.1.0 (2026-12-24, commit `a5b859f`) beside the Electron app 0.6.1. Each run says them in its
-**Sizes** steps, in MiB.
+On CI's Windows machines the window takes 8 s (x64) to 30 s (arm64) to end after it is told to close, and under half a second on the
+other systems (2026-12-25). The host and its services end at once, so the time goes to the window itself; why isn't known yet.
+`.github/workflows/native-closing.yml` looks into it: by hand, with the number of an earlier run, it starts that run's Windows packages
+and prints every two seconds what each thread is doing.
+
+Sizes in MB (millions of bytes), as downloaded: version 0.1.0 (2026-12-25, commit `83abca7`; the Snap and the Flatpak 2026-12-24, `a5b859f`) beside the
+Electron app 0.6.1. Each run says them in its **Sizes** steps, in MiB.
 
 | Package | x86_64 | Electron | aarch64 | Electron |
 | --- | --- | --- | --- | --- |
-| macOS `.dmg` | 122 | 245 | 117 | 237 |
-| macOS `.zip`, for updates | 126 | 286 | 122 | 278 |
+| macOS `.dmg` | 123 | 245 | 118 | 237 |
+| macOS `.zip`, for updates | 127 | 286 | 122 | 278 |
 | Windows installer | 84 | 323 | 77 | 313 |
-| `.deb` | 101 | 138 | 95 | 130 |
+| `.deb` | 101 | 138 | 96 | 130 |
 | `.rpm` | 102 | 156 | 96 | 146 |
-| `.tar.xz`; the Electron app has a `.zip` | 108 | 303 | 98 | 296 |
-| AppImage | 151 | 291 | 139 | 285 |
+| `.tar.xz`; the Electron app has a `.zip` | 108 | 303 | 99 | 296 |
+| AppImage | 152 | 291 | 140 | 285 |
 | Snap | 139 | 227 | | |
 | Flatpak, without the runtime it shares with other apps | 93, before eSpeak NG was added | 143 | | |
 

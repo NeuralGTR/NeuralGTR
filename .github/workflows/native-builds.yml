@@ -237,6 +237,7 @@ jobs:
           # Reading aloud with a voice of the computer comes with the package, as a WAV file.
           echo "Hello." | flatpak run --command=espeak-ng com.neuralgtr.native -v en --stdin --stdout > "$RUNNER_TEMP/said.wav"
           file "$RUNNER_TEMP/said.wav" | grep "WAVE audio"
+          flatpak run --command=ls com.neuralgtr.native /app/share/licenses/com.neuralgtr.native/espeak-ng | grep -x -e COPYING -e sonic-LICENSE | wc -l | grep -x 2
       - name: Snap
         run: |
           node app/packaging/linux.mjs snap

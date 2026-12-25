@@ -238,7 +238,8 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
                       deploys it in Cloud Shell (docs/operations/hosting.md#google-cloud-billing-shut-off)
 .github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test, the extensions, the SDK; deploy.yml (the web app to Heroku after CI passes on main);
                       desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget);
-                      native-builds.yml (the native app's packages, started and updated; by hand and on pull requests)
+                      native-builds.yml (the native app's packages, started and updated; by hand and on pull requests);
+                      native-closing.yml (what an earlier run's Windows packages wait for while they close; by hand)
 .github/ISSUE_TEMPLATE/, DISCUSSION_TEMPLATE/, pull_request_template.md   issue forms, Discussions forms (Q&A, Ideas) and the PR checklist
 CONTRIBUTING.md, CLA.md, TRADEMARKS.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
@@ -650,7 +651,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   version tag, where it signs everything and drafts the release. `.github/workflows/release-channels.yml` runs when a
   release is published (npm, Homebrew, winget; each only with its secret).
 - `.github/workflows/native-builds.yml` builds the native app's packages, starts each and tries an update; by hand and on pull requests that
-  change them, never on a release, without secrets (docs/product/desktop-core.md#packages).
+  change them, never on a release, without secrets (docs/product/desktop-core.md#packages). `native-closing.yml` tries an earlier
+  run's Windows packages again, by hand, to see what they wait for while they close.
 - `main` is branch-protected: **CI passed** (the last CI job: every job passed or was skipped because its area didn't
   change) and **cla** are the required checks for pull requests,
   and force-pushes and branch deletion are blocked. The owner (admin) can still

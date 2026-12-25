@@ -1,0 +1,63 @@
+# What the native app waits for on Windows while it closes (docs/product/desktop-core.md#packages): takes the packages an earlier
+# "Native app builds" run made, so it needs minutes, starts the app as that run did, and prints what each thread does until it ends.
+# By hand from the Actions tab. It builds, signs and releases nothing, and reads no secret.
+name: Native app closing
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the "Native app builds" run whose packages to try
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    name: Windows (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: X64, os: windows-latest }
+          - { arch: ARM64, os: windows-11-arm }
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-windows-${{ matrix.arch }}
+          path: package
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Install it
+        shell: pwsh
+        run: |
+          $p = Start-Process (Get-Item package/*.exe) -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+      - name: Start it, and look at its threads every two seconds
+        shell: pwsh
+        run: |
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\${{ matrix.arch == 'X64' && 'x64' || 'arm64' }}\cdb.exe"
+          if (-not (Test-Path $cdb)) { Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers" -ErrorAction SilentlyContinue; throw "no debugger here" }
+          $dumps = New-Item -ItemType Directory "$env:RUNNER_TEMP\dumps"
+          $begun = Get-Date
+          $app = Start-Process "$env:LOCALAPPDATA\Programs\NeuralGTR Native\NeuralGTR Native.exe" -ArgumentList --check, --data, "$env:RUNNER_TEMP\data" -RedirectStandardOutput "$env:RUNNER_TEMP\said.txt" -PassThru
+          $handle = $app.Handle
+          for ($i = 0; $i -lt 40 -and -not $app.HasExited; $i++) {
+            Start-Sleep 2
+            if ($app.HasExited) { break }
+            $at = [int]((Get-Date) - $begun).TotalSeconds
+            # Beside it, without stopping it for longer than the picture takes.
+            & $cdb -pv -p $app.Id -c ".dump /m $dumps\$('{0:d3}' -f $at).dmp; q" | Out-Null
+          }
+          if (-not $app.HasExited) { $app.Kill(); Write-Host "It had to be ended." }
+          Get-Content "$env:RUNNER_TEMP\said.txt"
+          $env:_NT_SYMBOL_PATH = "srv*$env:RUNNER_TEMP\symbols*https://msdl.microsoft.com/download/symbols"
+          foreach ($d in Get-ChildItem $dumps\*.dmp) {
+            Write-Host "== after $($d.BaseName) s"
+            # The window's own thread whole; of the others, which take the most time.
+            & $cdb -z $d.FullName -c "~0kc 40; !runaway; ~*kc 12; q" | Select-String -NotMatch "^\s*$|^\*|Symbol|NatVis"
+          }
