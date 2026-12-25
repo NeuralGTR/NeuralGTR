@@ -258,16 +258,7 @@
     "pluginInstallAllow": "{action, select, update {Mettre à jour} other {Installer et activer}}",
     "pluginRemoveMessage": "Supprimer le plugin {name} ?",
     "pluginRemoveDetail": "Son dossier est supprimé, avec les modifications que vous y avez faites :\n{dir}",
-    "pluginRemoveAllow": "Supprimer",
-    "carryMessage": "Copier vos projets et sessions Code depuis l’autre app NeuralGTR ?",
-    "carryDetail": "Vos projets, leurs sessions et points de contrôle, et vos automatisations sont copiés. Rien ne change dans l’autre app. Les automatisations arrivent désactivées pour ne pas s’exécuter deux fois. Les conversations, les réglages, votre compte et vos clés ne sont pas encore copiés.",
-    "carryCopy": "Copier",
-    "carryNot": "Ne pas copier",
-    "carryFailed": "Rien n’a pu être copié.",
-    "carryFailedDetail": "Les données de l’autre app sont intactes. Vérifiez qu’il reste assez d’espace sur le disque. La question vous sera reposée au prochain démarrage.",
-    "carrySome": "{count, plural, one {# élément n’a pas pu être lu et n’a pas été copié.} other {# éléments n’ont pas pu être lus et n’ont pas été copiés.}}",
-    "carrySomeDetail": "Tout le reste est ici. L’autre app a toujours tout. Le journal indique ce qui manque.",
-    "carryOk": "OK"
+    "pluginRemoveAllow": "Supprimer"
   },
   "computer": {
     "runMessage": "Exécuter cette commande sur votre ordinateur ?",
@@ -447,6 +438,7 @@
     "dialog": "Copier vos données",
     "title": "Copier depuis l’autre app NeuralGTR",
     "intro": "Vos conversations, projets, souvenirs, connaissances, paramètres et sessions Code peuvent venir de l’app NeuralGTR que vous utilisiez jusqu’ici. Rien n’y change, et rien de ce que vous avez ici n’est remplacé.",
+    "introCode": "Vos projets, leurs sessions et points de contrôle, et vos automatisations sont copiés. Rien ne change dans l’autre app. Les automatisations arrivent désactivées pour ne pas s’exécuter deux fois. Les conversations, les réglages, votre compte et vos clés ne sont pas encore copiés.",
     "before": "Vous avez déjà copié depuis cette app. Cette fois, seul ce qui est nouveau arrive.",
     "signIns": "Votre compte et les clés de vos fournisseurs ne sont pas copiés. Vous les configurez de nouveau ici.",
     "copy": "Copier",
@@ -475,6 +467,6 @@
     "failed": "Rien n’a été copié",
     "failedWhy": "{why, select, refused {La copie n’a pas été autorisée dans l’autre app.} expired {La copie n’a pas été confirmée à temps dans l’autre app.} cut {L’autre app a été fermée ou ne répond plus.} changed {Ce qui est arrivé n’était pas complet.} version {Les versions des deux apps sont trop éloignées. Mettez les deux à jour, puis réessayez.} full {Le disque est plein. Libérez de l’espace, puis réessayez.} closed {NeuralGTR a été fermé avant que tout soit ici.} other {Une erreur est survenue.}} Ce que vous avez ici est resté tel quel, tout comme l’autre app.",
     "rowHint": "Fait venir ce que vous avez dans l’app NeuralGTR que vous utilisiez avant.",
-    "counted": "{kind, select, chats {{count, plural, one {# conversation} other {# conversations}}} projects {{count, plural, one {# projet} other {# projets}}} memories {{count, plural, one {# souvenir} other {# souvenirs}}} knowledge {{count, plural, one {# base de connaissances} other {# bases de connaissances}}} files {{count, plural, one {# fichier} other {# fichiers}}} settings {Paramètres} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# serveur MCP} other {# serveurs MCP}}} code {{count, plural, one {# session Code} other {# sessions Code}}} other {{count, plural, one {# élément} other {# éléments}}}}"
+    "counted": "{kind, select, chats {{count, plural, one {# conversation} other {# conversations}}} projects {{count, plural, one {# projet} other {# projets}}} memories {{count, plural, one {# souvenir} other {# souvenirs}}} knowledge {{count, plural, one {# base de connaissances} other {# bases de connaissances}}} files {{count, plural, one {# fichier} other {# fichiers}}} settings {Paramètres} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# serveur MCP} other {# serveurs MCP}}} code {{count, plural, one {NeuralGTR Code : # élément} other {NeuralGTR Code : # éléments}}} other {{count, plural, one {# élément} other {# éléments}}}}"
   }
 }

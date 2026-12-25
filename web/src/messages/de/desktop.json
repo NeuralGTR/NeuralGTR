@@ -258,16 +258,7 @@
     "pluginInstallAllow": "{action, select, update {Aktualisieren} other {Installieren und einschalten}}",
     "pluginRemoveMessage": "Plugin {name} entfernen?",
     "pluginRemoveDetail": "Sein Ordner wird gelöscht, samt deinen Änderungen darin:\n{dir}",
-    "pluginRemoveAllow": "Entfernen",
-    "carryMessage": "Code-Projekte und -Sitzungen aus der anderen NeuralGTR-App kopieren?",
-    "carryDetail": "Deine Projekte, ihre Sitzungen und Prüfpunkte und deine Automatisierungen werden kopiert. In der anderen App ändert sich nichts. Automatisierungen sind hier zuerst ausgeschaltet, damit sie nicht doppelt laufen. Chats, Einstellungen, dein Konto und deine Schlüssel werden noch nicht kopiert.",
-    "carryCopy": "Kopieren",
-    "carryNot": "Nicht kopieren",
-    "carryFailed": "Es konnte nichts kopiert werden.",
-    "carryFailedDetail": "Die Daten der anderen App sind unverändert. Prüfe, ob auf der Festplatte genug Platz frei ist. Beim nächsten Start wirst du wieder gefragt.",
-    "carrySome": "{count, plural, one {# Element konnte nicht gelesen werden und wurde nicht kopiert.} other {# Elemente konnten nicht gelesen werden und wurden nicht kopiert.}}",
-    "carrySomeDetail": "Alles andere ist hier. Die andere App hat weiterhin alles. Im Protokoll steht, was fehlt.",
-    "carryOk": "OK"
+    "pluginRemoveAllow": "Entfernen"
   },
   "computer": {
     "runMessage": "Diesen Befehl auf deinem Computer ausführen?",
@@ -447,6 +438,7 @@
     "dialog": "Deine Daten kopieren",
     "title": "Aus der anderen NeuralGTR-App kopieren",
     "intro": "Deine Chats, Projekte, Erinnerungen, dein Wissen, deine Einstellungen und Code-Sitzungen können aus der NeuralGTR-App herüberkommen, die du bisher benutzt hast. Dort ändert sich nichts, und hier wird nichts ersetzt.",
+    "introCode": "Deine Projekte, ihre Sitzungen und Prüfpunkte und deine Automatisierungen werden kopiert. In der anderen App ändert sich nichts. Automatisierungen sind hier zuerst ausgeschaltet, damit sie nicht doppelt laufen. Chats, Einstellungen, dein Konto und deine Schlüssel werden noch nicht kopiert.",
     "before": "Du hast schon einmal daraus kopiert. Diesmal kommt nur, was neu ist.",
     "signIns": "Dein Konto und die Schlüssel deiner Anbieter werden nicht kopiert. Du richtest sie hier neu ein.",
     "copy": "Kopieren",
@@ -475,6 +467,6 @@
     "failed": "Nichts wurde kopiert",
     "failedWhy": "{why, select, refused {Das Kopieren wurde in der anderen App nicht erlaubt.} expired {Es wurde in der anderen App nicht rechtzeitig bestätigt.} cut {Die andere App wurde geschlossen oder antwortet nicht mehr.} changed {Was ankam, war nicht vollständig.} version {Die Versionen der beiden Apps liegen zu weit auseinander. Aktualisiere beide und versuche es erneut.} full {Der Speicher ist voll. Schaffe etwas Platz und versuche es erneut.} closed {NeuralGTR wurde geschlossen, bevor alles hier war.} other {Etwas ist schiefgegangen.}} Hier ist alles, wie es war, und in der anderen App auch.",
     "rowHint": "Holt herüber, was du in der NeuralGTR-App hast, die du vorher benutzt hast.",
-    "counted": "{kind, select, chats {{count, plural, one {# Chat} other {# Chats}}} projects {{count, plural, one {# Projekt} other {# Projekte}}} memories {{count, plural, one {# Erinnerung} other {# Erinnerungen}}} knowledge {{count, plural, one {# Wissensbasis} other {# Wissensbasen}}} files {{count, plural, one {# Datei} other {# Dateien}}} settings {Einstellungen} skills {{count, plural, one {# Skill} other {# Skills}}} servers {{count, plural, one {# MCP-Server} other {# MCP-Server}}} code {{count, plural, one {# Code-Sitzung} other {# Code-Sitzungen}}} other {{count, plural, one {# Element} other {# Elemente}}}}"
+    "counted": "{kind, select, chats {{count, plural, one {# Chat} other {# Chats}}} projects {{count, plural, one {# Projekt} other {# Projekte}}} memories {{count, plural, one {# Erinnerung} other {# Erinnerungen}}} knowledge {{count, plural, one {# Wissensbasis} other {# Wissensbasen}}} files {{count, plural, one {# Datei} other {# Dateien}}} settings {Einstellungen} skills {{count, plural, one {# Skill} other {# Skills}}} servers {{count, plural, one {# MCP-Server} other {# MCP-Server}}} code {{count, plural, one {NeuralGTR Code: # Element} other {NeuralGTR Code: # Elemente}}} other {{count, plural, one {# Element} other {# Elemente}}}}"
   }
 }

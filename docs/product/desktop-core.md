@@ -1064,8 +1064,11 @@ these addresses anywhere yet.
 
 ## From the Electron app
 
-On its first start, before there are any projects, the native app offers to copy what NeuralGTR Code keeps as files in the Electron app's
-data folder (`desktop/src/app-host/carry.ts`). It only reads there, also while the Electron app runs, and both can be used side by side.
+Until there are projects here or the user answers, the native app's window offers to copy what NeuralGTR Code keeps as files in the Electron
+app's data folder (`desktop/src/app-host/handover.ts`). **Nothing waits for the answer:** chats, models and settings work meanwhile. After
+**Not now** it stays in Settings → Your data, and a second time adds only what is new. It only reads there, also while the Electron app runs,
+and both can be used side by side. The copy shows how far it is and can be stopped. It is added like the [whole handover](#the-whole-handover):
+once all of it is there and no turn or reply is running, the app starts its host again, which adds it first.
 
 | Copied | How |
 | --- | --- |
@@ -1078,8 +1081,8 @@ data folder (`desktop/src/app-host/carry.ts`). It only reads there, also while t
   computer's id. The app asks again.
 - **Not copied by this offer:** chats, settings, memories and knowledge bases, which the Electron window keeps in Chromium's own storage. The
   [handover](#the-whole-handover) brings them; until it is on, a backup made there (Settings → Your data) can be imported here.
-- **What can't be read** is left out, the user is told how many items, and the log names them. If the projects can't be read or the disk
-  is full, the app says so and asks again at the next start.
+- **What can't be read** is left out and named in the window. If the projects can't be read or the disk is full, nothing is copied, the app
+  says so and the user can try again.
 - **A session's worktree is shared:** it is a folder in `~/NeuralGTR Code`, not in either app's data, so removing it in one app removes it for
   the other.
 
@@ -1087,7 +1090,7 @@ data folder (`desktop/src/app-host/carry.ts`). It only reads there, also while t
 
 Everything else needs the Electron app's help, so there the Electron app gives its data and the native app takes it. **Both parts are off** unless
 the app was started with `NEURALGTR_HANDOVER=1`: without it the Electron app has no button and answers no call for it, and the native app
-makes the offer above instead. With it, this takes that offer's place.
+copies only Code's files, as above. With it, this takes that offer's place.
 
 1. The user starts it in the native app, which waits for up to 5 minutes.
 2. In the Electron app they choose **Settings → Your data → Copy to the native app** and say yes in a native dialog that names what is copied and
@@ -1233,4 +1236,5 @@ hangs or speaks another version.
 - **Calls of the Electron app's window and package** (`windows:*`, `shortcuts:set`, `updates:*`) are refused by the host: the app has its own windows, asks
   `ngtr-native` for updates, and its menus take the user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
 - **Around the package:** a served update feed, package repositories, Homebrew and winget.
-- **The rest of the Electron app's data:** chats, settings, the account and keys ([why](#from-the-electron-app)).
+- **The rest of the Electron app's data:** chats and settings come over only with `NEURALGTR_HANDOVER=1` ([the whole handover](#the-whole-handover)), the
+  account and keys never: the user signs in and types them again.

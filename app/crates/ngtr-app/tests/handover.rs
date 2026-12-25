@@ -77,6 +77,20 @@ fn it_is_offered_once_and_stays_in_settings() {
 }
 
 #[test]
+fn code_alone_says_what_it_copies() {
+    for before in [false, true] {
+        let (mut s, _) = open("en", json!({ "status": "ready", "offer": true, "before": before, "code": true }));
+        let look = s.look();
+        assert!(
+            look.contains("Automations arrive turned off") && look.contains("aren't copied yet"),
+            "{look}"
+        );
+        assert!(!look.contains("Your chats, projects, memories"), "{look}");
+        assert_eq!(look.contains("only what is new"), before, "{look}");
+    }
+}
+
+#[test]
 fn nothing_shows_where_there_is_no_other_app() {
     let (mut s, stage) = open("en", json!({ "status": "off" }));
     assert!(s.find(DIALOG).is_err());

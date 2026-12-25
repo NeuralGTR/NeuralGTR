@@ -1,10 +1,14 @@
 /** The native app's side as its window calls it; the Electron app's end is the real one, with a made-up source. */
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { automationStore, fileStore } from "@/lib/agent/node/file-store";
+import type { CodeSession } from "@/lib/agent/protocol";
 
 import { doorFolder, openDoor } from "../handover/door";
 import { jsonItem, type Source } from "../handover/format";
@@ -41,7 +45,7 @@ const electronGives = async () => {
 
 it("brings the data over, waits for what is running, and shows the result until it was read", async () => {
   const app = open();
-  expect(app["handover:state"]()).toEqual({ status: "ready", offer: true, before: false });
+  expect(app["handover:state"]()).toEqual({ status: "ready", offer: true, before: false, code: false });
   busy = true;
   expect(app["handover:start"]()).toMatchObject({ status: "waiting" });
   await electronGives();
@@ -56,14 +60,14 @@ it("brings the data over, waits for what is running, and shows the result until 
   expect(await addHandedOver(data)).toBeNull();
   const next = open();
   expect(next["handover:state"]()).toEqual({ status: "done", result: { added: [{ kind: "code", count: 1 }], already: [], skipped: [], again: [{ what: "account", name: "" }] } });
-  expect(next["handover:seen"]()).toEqual({ status: "ready", offer: false, before: true });
-  expect(open()["handover:state"]()).toEqual({ status: "ready", offer: false, before: true });
+  expect(next["handover:seen"]()).toEqual({ status: "ready", offer: false, before: true, code: false });
+  expect(open()["handover:state"]()).toEqual({ status: "ready", offer: false, before: true, code: false });
 });
 
 it("goes back to where it was when the user stops it", async () => {
   const app = open();
   app["handover:start"]();
-  expect(app["handover:stop"]()).toEqual({ status: "ready", offer: false, before: false });
+  expect(app["handover:stop"]()).toEqual({ status: "ready", offer: false, before: false, code: false });
   await new Promise((r) => setTimeout(r, 50));
   expect(told.map((s) => s.status)).toEqual(["waiting", "ready"]);
 });
@@ -81,12 +85,8 @@ it("can be stopped while a reply is written, and leaves nothing", async () => {
 
 it("is offered by itself until the user answers it", () => {
   const app = open();
-  expect(app["handover:later"]()).toEqual({ status: "ready", offer: false, before: false });
-  expect(open()["handover:state"]()).toEqual({ status: "ready", offer: false, before: false });
-});
-
-it("isn't there without the flag", () => {
-  expect(open({ on: undefined })["handover:start"]()).toEqual({ status: "off" });
+  expect(app["handover:later"]()).toEqual({ status: "ready", offer: false, before: false, code: false });
+  expect(open()["handover:state"]()).toEqual({ status: "ready", offer: false, before: false, code: false });
 });
 
 it("says when the app was closed before everything was here", async () => {
@@ -118,4 +118,104 @@ it("keeps what came when it can't be added, says so, and adds it at the next sta
   rmSync(projects, { recursive: true });
   expect(await addHandedOver(data)).toBeNull();
   expect(JSON.parse(readFileSync(projects, "utf8"))).toMatchObject([{ id: "p1" }]);
+});
+
+describe("without the flag, NeuralGTR Code's files", () => {
+  const code = (more: Parameters<typeof open>[0] = {}) => open({ on: undefined, ...more });
+  const put = (name: string, v: unknown) => {
+    mkdirSync(path.dirname(path.join(electronData, name)), { recursive: true });
+    writeFileSync(path.join(electronData, name), typeof v === "string" ? v : JSON.stringify(v));
+  };
+  const session = (id: string, more: object = {}) => ({ id, projectId: "p1", title: id, items: [{ kind: "user", id: "u1", text: "hi" }], todos: [], createdAt: 1, updatedAt: 1, mode: "ask", model: "m", ...more }) as unknown as CodeSession;
+  const ctx = { project: { id: "p1" }, model: "m" };
+  const GIT = `${"ab".repeat(12)}.git`;
+  /** Every file with its content and time: what must stay as it is. */
+  const all = (dir: string): string[] =>
+    readdirSync(dir, { recursive: true, encoding: "utf8" })
+      .sort()
+      .map((f) => {
+        const s = statSync(path.join(dir, f));
+        return `${f} ${s.mtimeMs} ${s.isFile() ? createHash("sha256").update(readFileSync(path.join(dir, f))).digest("hex") : ""}`;
+      });
+  const copied = async () => {
+    const n = restarts;
+    code()["handover:start"]();
+    await vi.waitFor(() => expect(restarts).toBe(n + 1), 3000);
+    expect(await addHandedOver(data)).toBeNull();
+    return code()["handover:state"]() as Extract<HandoverState, { status: "done" }>;
+  };
+
+  beforeEach(async () => {
+    put("code-projects.json", [{ id: "p1", name: "One", root: "/work/one", network: true, sandbox: true, addedAt: 1 }]);
+    await fileStore(path.join(electronData, "code-sessions")).put(session("whole"));
+    await fileStore(path.join(electronData, "code-sessions"), { log: true }).put(session("logged", { claim: { ctx, attempts: 0 }, redo: 2 }));
+    put("code-sessions/logged.json", session("logged", { title: "older" }));
+    put("code-automations.json", [{ id: "a1", name: "Nightly", prompt: "Test it", ctx, mode: "ask", schedule: { type: "daily", time: "03:00" }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } }]);
+    put(`snapshots/${GIT}/HEAD`, "ref: refs/heads/main");
+    put(`snapshots/${GIT}/index.lock`, "");
+    for (const secret of ["account.bin", "code-providers.bin", "mcp-auth.json", "mcp-servers.json", "remembered-approvals.json", "code-hooks-trust.json", "computer-id.txt"]) put(secret, "{}");
+  });
+
+  it("are read without changing them, run nothing twice, and bring no secret or permission", async () => {
+    const before = all(electronData);
+    expect(code()["handover:state"]()).toEqual({ status: "ready", offer: true, before: false, code: true });
+    const done = await copied();
+    // A project, two sessions and an automation; checkpoints belong to their session.
+    expect(done.result).toEqual({ added: [{ kind: "code", count: 4 }], already: [], skipped: [], again: [] });
+    const sessions = await fileStore(path.join(data, "code-sessions")).loadAll();
+    expect(sessions.map((s) => s.title).sort()).toEqual(["logged", "whole"]);
+    for (const s of sessions) expect([s.claim, s.redo, s.items.length]).toEqual([undefined, undefined, 1]);
+    expect((await automationStore(path.join(data, "code-automations.json")).load()).map((a) => [a.id, a.enabled, a.nextAt])).toEqual([["a1", false, null]]);
+    expect(readdirSync(path.join(data, "snapshots", GIT))).not.toContain("index.lock");
+    expect(readFileSync(path.join(data, "snapshots", GIT, "HEAD"), "utf8")).toBe("ref: refs/heads/main");
+    expect(readdirSync(data).filter((f) => !f.startsWith("handover") && !f.startsWith("handed")).sort()).toEqual(["code-automations.json", "code-projects.json", "code-sessions", "snapshots"]);
+    expect(all(electronData)).toEqual(before);
+
+    expect(code()["handover:seen"]()).toEqual({ status: "ready", offer: false, before: true, code: true });
+    expect((await copied()).result.added).toEqual([]);
+  });
+
+  it("are named when they can't be read, and the rest is copied", async () => {
+    put("code-sessions/broken.json", "{");
+    const { result } = await copied();
+    expect(JSON.stringify(result.skipped)).toContain("broken.json");
+    expect((await fileStore(path.join(data, "code-sessions")).loadAll()).length).toBe(2);
+  });
+
+  it("stay there when the projects can't be read, which is said", async () => {
+    put("code-projects.json", "{");
+    const app = code();
+    app["handover:start"]();
+    await vi.waitFor(() => expect(app["handover:state"]()).toEqual({ status: "failed", why: "other" }));
+    expect([restarts, staged(data), existsSync(path.join(data, "code-projects.json"))]).toEqual([0, null, false]);
+  });
+
+  it("are offered once, and not to who has projects here or answered the question of before", () => {
+    code()["handover:later"]();
+    expect(code()["handover:state"]()).toMatchObject({ status: "ready", offer: false });
+    rmSync(data, { recursive: true });
+    mkdirSync(data);
+    writeFileSync(path.join(data, "carried-over.json"), JSON.stringify({ at: 1, copied: true }));
+    expect(code()["handover:state"]()).toEqual({ status: "ready", offer: false, before: true, code: true });
+    rmSync(path.join(data, "carried-over.json"));
+    writeFileSync(path.join(data, "code-projects.json"), "[]");
+    expect(code()["handover:state"]()).toEqual({ status: "ready", offer: false, before: false, code: true });
+  });
+
+  it("aren't offered where there are none, or from the app's own folder", () => {
+    expect(code({ electronData: null })["handover:start"]()).toEqual({ status: "off" });
+    expect(code({ data: electronData })["handover:start"]()).toEqual({ status: "off" });
+    rmSync(path.join(electronData, "code-projects.json"));
+    expect(code()["handover:start"]()).toEqual({ status: "off" });
+    expect(told).toEqual([]);
+  });
+
+  it("can be stopped and started again at once", async () => {
+    const app = code();
+    app["handover:start"]();
+    expect(app["handover:stop"]()).toMatchObject({ status: "ready", offer: false });
+    app["handover:start"]();
+    await vi.waitFor(() => expect(restarts).toBe(1), 3000);
+    expect(staged(data)).not.toBeNull();
+  });
 });

@@ -48,7 +48,7 @@ function usedBefore(): boolean {
 }
 
 /**
- * A no said in the Electron app holds in the native one too, whether or not its data is copied (app-host/carry.ts). Its
+ * A no said in the Electron app holds in the native one too, whether or not its data is copied (app-host/handover.ts). Its
  * folder is only read, and only until something was chosen here.
  */
 function keepTheNo(folder: string): void {

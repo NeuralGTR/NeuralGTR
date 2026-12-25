@@ -1,4 +1,4 @@
-/** What the Electron app keeps as files, for the handover: NeuralGTR Code's data and your remote MCP servers. Only read. */
+/** What the Electron app keeps as files, for the native one: NeuralGTR Code's data and your remote MCP servers. Only read. */
 
 import { createReadStream } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
@@ -16,7 +16,7 @@ const PLAIN_PATHS = /^\/(mcp\/?|sse\/?)?$/;
 
 const missing = (e: unknown): boolean => (e as NodeJS.ErrnoException).code === "ENOENT";
 
-export async function filesData(from: string): Promise<Source> {
+export async function filesData(from: string, only?: "code"): Promise<Source> {
   const missed: Source["missed"] = [];
   const again: Again[] = [];
   const items: Item[] = [];
@@ -64,7 +64,7 @@ export async function filesData(from: string): Promise<Source> {
   await list<Automation>(AUTOMATIONS, "automation", turnedOff);
   await list<{ id: string }>(CODE_PROJECTS_FILE, "project", (p) => p);
 
-  const servers = ((await json("mcp-servers.json", "servers")) as { mcpServers?: Record<string, { url?: unknown; headers?: object } | null> } | null)?.mcpServers ?? {};
+  const servers = only ? {} : ((await json("mcp-servers.json", "servers")) as { mcpServers?: Record<string, { url?: unknown; headers?: object } | null> } | null)?.mcpServers ?? {};
   for (const [name, s] of Object.entries(servers)) {
     const url = typeof s?.url === "string" && URL.canParse(s.url) ? new URL(s.url) : null;
     // Any part of an address after its host may be a key, and a server without its headers isn't the same one: those are typed again.

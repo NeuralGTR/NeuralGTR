@@ -3979,6 +3979,9 @@ Owner's decision. It replaces [2026-11-25](#2026-11-25-neuralgtr-desktop-on-elec
 - **Nothing may run twice.** A session's `claim` makes a host continue its turn, and an automation runs in every app that has it on. The
   first is left out and the second is turned off.
 - **Permissions aren't copied.** They were given to another program, and asking again costs little.
+- **2026-12-25: the window asks, and nothing waits for the answer.** The question was a native dialog that the host waited for before its network,
+  models and chats, so an unanswered one kept the whole app from starting. It is now the handover's own offer, with its progress, stop and
+  checks, and one way of adding instead of two.
 
 ## 2026-12-23: The native app's glow is drawn by ngtr-input
 

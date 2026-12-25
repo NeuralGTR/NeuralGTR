@@ -33,6 +33,9 @@ pub(crate) enum Handover {
         offer: bool,
         #[serde(default)]
         before: bool,
+        /// Only NeuralGTR Code's files, which this app reads itself.
+        #[serde(default)]
+        code: bool,
     },
     /// For the yes in the other app.
     Waiting,
@@ -263,10 +266,12 @@ impl Chats {
         let words = |key: &str| say(word(key)).color(t.muted);
         let (inside, no, yes, away) = match &self.handing.state {
             Handover::Off => return None,
-            Handover::Ready { offer, before } => {
+            Handover::Ready { offer, before, code } => {
                 let later = if *offer { Hand::Later } else { Hand::Hide };
                 let first = if *before {
                     "desktop.handover.before"
+                } else if *code {
+                    "desktop.handover.introCode"
                 } else {
                     "desktop.handover.intro"
                 };
@@ -274,7 +279,8 @@ impl Chats {
                     .align(Align::Stretch)
                     .gap(12.0)
                     .child(words(first))
-                    .child(words("desktop.handover.signIns"));
+                    .maybe((!*code).then(|| words("desktop.handover.signIns")))
+                    .maybe((*code && *before).then(|| words("desktop.handover.introCode")));
                 (
                     inside,
                     Some(quiet("desktop.handover.notNow", later)),

@@ -258,16 +258,7 @@
     "pluginInstallAllow": "{action, select, update {Update} other {Install and turn on}}",
     "pluginRemoveMessage": "Remove the plugin {name}?",
     "pluginRemoveDetail": "Its folder is deleted, with any changes you made in it:\n{dir}",
-    "pluginRemoveAllow": "Remove",
-    "carryMessage": "Copy your Code projects and sessions from the other NeuralGTR app?",
-    "carryDetail": "Your projects, their sessions and checkpoints, and your automations are copied. Nothing changes in the other app. Automations arrive turned off, so they don't run twice. Chats, settings, your account and your keys aren't copied yet.",
-    "carryCopy": "Copy",
-    "carryNot": "Don't Copy",
-    "carryFailed": "Nothing could be copied.",
-    "carryFailedDetail": "The other app's data is as it was. Check that there is enough free space on the disk. You'll be asked again at the next start.",
-    "carrySome": "{count, plural, one {# item couldn't be read and wasn't copied.} other {# items couldn't be read and weren't copied.}}",
-    "carrySomeDetail": "Everything else is here. The other app still has it all. The log names what is missing.",
-    "carryOk": "OK"
+    "pluginRemoveAllow": "Remove"
   },
   "computer": {
     "runMessage": "Run this command on your computer?",
@@ -447,6 +438,7 @@
     "dialog": "Copy your data",
     "title": "Copy from the other NeuralGTR app",
     "intro": "Your chats, projects, memories, knowledge, settings and Code sessions can come over from the NeuralGTR app you have used so far. Nothing changes there, and nothing you have here is replaced.",
+    "introCode": "Your projects, their sessions and checkpoints, and your automations are copied. Nothing changes in the other app. Automations arrive turned off, so they don't run twice. Chats, settings, your account and your keys aren't copied yet.",
     "before": "You copied from it before. This time only what is new comes over.",
     "signIns": "Your account and the keys of your providers aren't copied. You set them up here again.",
     "copy": "Copy",
@@ -475,6 +467,6 @@
     "failed": "Nothing was copied",
     "failedWhy": "{why, select, refused {The copy wasn''t allowed in the other app.} expired {It wasn''t confirmed in the other app in time.} cut {The other app was closed or stopped answering.} changed {What arrived wasn''t complete.} version {The two apps are too far apart in version. Update both, then try again.} full {The disk is full. Free up some space, then try again.} closed {NeuralGTR was closed before everything was here.} other {Something went wrong.}} What you have here is as it was, and so is the other app.",
     "rowHint": "Brings over what you have in the NeuralGTR app you used before.",
-    "counted": "{kind, select, chats {{count, plural, one {# chat} other {# chats}}} projects {{count, plural, one {# project} other {# projects}}} memories {{count, plural, one {# memory} other {# memories}}} knowledge {{count, plural, one {# knowledge base} other {# knowledge bases}}} files {{count, plural, one {# file} other {# files}}} settings {Settings} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# MCP server} other {# MCP servers}}} code {{count, plural, one {# Code session} other {# Code sessions}}} other {{count, plural, one {# item} other {# items}}}}"
+    "counted": "{kind, select, chats {{count, plural, one {# chat} other {# chats}}} projects {{count, plural, one {# project} other {# projects}}} memories {{count, plural, one {# memory} other {# memories}}} knowledge {{count, plural, one {# knowledge base} other {# knowledge bases}}} files {{count, plural, one {# file} other {# files}}} settings {Settings} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# MCP server} other {# MCP servers}}} code {{count, plural, one {NeuralGTR Code: # item} other {NeuralGTR Code: # items}}} other {{count, plural, one {# item} other {# items}}}}"
   }
 }

@@ -258,16 +258,7 @@
     "pluginInstallAllow": "{action, select, update {Atualizar} other {Instalar e ativar}}",
     "pluginRemoveMessage": "Remover o plugin {name}?",
     "pluginRemoveDetail": "A pasta dele é excluída, com as mudanças que você fez nela:\n{dir}",
-    "pluginRemoveAllow": "Remover",
-    "carryMessage": "Copiar seus projetos e sessões do Code do outro app NeuralGTR?",
-    "carryDetail": "Seus projetos, as sessões e os pontos de verificação deles e suas automações são copiados. Nada muda no outro app. As automações chegam desativadas para não serem executadas duas vezes. Conversas, configurações, sua conta e suas chaves ainda não são copiadas.",
-    "carryCopy": "Copiar",
-    "carryNot": "Não copiar",
-    "carryFailed": "Não foi possível copiar nada.",
-    "carryFailedDetail": "Os dados do outro app continuam como estavam. Verifique se há espaço livre suficiente no disco. Você verá esta pergunta de novo na próxima vez que abrir o app.",
-    "carrySome": "{count, plural, one {# item não pôde ser lido e não foi copiado.} other {# itens não puderam ser lidos e não foram copiados.}}",
-    "carrySomeDetail": "Todo o resto está aqui. O outro app ainda tem tudo. O registro diz o que falta.",
-    "carryOk": "OK"
+    "pluginRemoveAllow": "Remover"
   },
   "computer": {
     "runMessage": "Executar este comando no seu computador?",
@@ -447,6 +438,7 @@
     "dialog": "Copiar seus dados",
     "title": "Copiar do outro app NeuralGTR",
     "intro": "Seus chats, projetos, memórias, conhecimento, configurações e sessões do Code podem vir do app NeuralGTR que você usou até agora. Nada muda lá, e nada do que você tem aqui é substituído.",
+    "introCode": "Seus projetos, as sessões e os pontos de verificação deles e suas automações são copiados. Nada muda no outro app. As automações chegam desativadas para não serem executadas duas vezes. Conversas, configurações, sua conta e suas chaves ainda não são copiadas.",
     "before": "Você já copiou dele antes. Desta vez vem só o que é novo.",
     "signIns": "Sua conta e as chaves dos seus provedores não são copiadas. Você as configura aqui de novo.",
     "copy": "Copiar",
@@ -475,6 +467,6 @@
     "failed": "Nada foi copiado",
     "failedWhy": "{why, select, refused {A cópia não foi permitida no outro app.} expired {Não foi confirmada a tempo no outro app.} cut {O outro app foi fechado ou parou de responder.} changed {O que chegou não estava completo.} version {As versões dos dois apps são diferentes demais. Atualize os dois e tente de novo.} full {O disco está cheio. Libere espaço e tente de novo.} closed {O NeuralGTR foi fechado antes que tudo estivesse aqui.} other {Algo deu errado.}} O que você tem aqui está como estava, e o outro app também.",
     "rowHint": "Traz o que você tem no app NeuralGTR que usava antes.",
-    "counted": "{kind, select, chats {{count, plural, one {# chat} other {# chats}}} projects {{count, plural, one {# projeto} other {# projetos}}} memories {{count, plural, one {# memória} other {# memórias}}} knowledge {{count, plural, one {# base de conhecimento} other {# bases de conhecimento}}} files {{count, plural, one {# arquivo} other {# arquivos}}} settings {Configurações} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# servidor MCP} other {# servidores MCP}}} code {{count, plural, one {# sessão do Code} other {# sessões do Code}}} other {{count, plural, one {# item} other {# itens}}}}"
+    "counted": "{kind, select, chats {{count, plural, one {# chat} other {# chats}}} projects {{count, plural, one {# projeto} other {# projetos}}} memories {{count, plural, one {# memória} other {# memórias}}} knowledge {{count, plural, one {# base de conhecimento} other {# bases de conhecimento}}} files {{count, plural, one {# arquivo} other {# arquivos}}} settings {Configurações} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# servidor MCP} other {# servidores MCP}}} code {{count, plural, one {NeuralGTR Code: # item} other {NeuralGTR Code: # itens}}} other {{count, plural, one {# item} other {# itens}}}}"
   }
 }

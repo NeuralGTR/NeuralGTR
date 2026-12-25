@@ -1,6 +1,5 @@
 /**
- * NeuralGTR Code's files in the Electron app's folder, read for another app (app-host/carry.ts copies them, source.ts hands
- * them over). Both apps may go on side by side, so nothing may run twice: a session has no turn to continue, automations are off.
+ * NeuralGTR Code's files in the Electron app's folder, read for the native one (files-data.ts). Both apps may go on side by side, so nothing may run twice: a session has no turn to continue, automations are off.
  */
 
 import { readFile } from "node:fs/promises";

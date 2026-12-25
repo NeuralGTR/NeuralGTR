@@ -258,16 +258,7 @@
     "pluginInstallAllow": "{action, select, update {更新} other {安装并启用}}",
     "pluginRemoveMessage": "移除插件 {name}？",
     "pluginRemoveDetail": "其文件夹将被删除，包括你在其中所做的更改：\n{dir}",
-    "pluginRemoveAllow": "移除",
-    "carryMessage": "要从另一个 NeuralGTR 应用复制 Code 项目和会话吗？",
-    "carryDetail": "将复制你的项目及其会话和检查点，以及你的自动化。另一个应用不会有任何改变。自动化复制后处于关闭状态，以免运行两次。聊天、设置、你的账户和密钥暂时不会复制。",
-    "carryCopy": "复制",
-    "carryNot": "不复制",
-    "carryFailed": "未能复制任何内容。",
-    "carryFailedDetail": "另一个应用的数据保持原样。请检查磁盘是否有足够的可用空间。下次启动时会再次询问你。",
-    "carrySome": "{count, plural, other {有 # 项无法读取，未复制。}}",
-    "carrySomeDetail": "其他内容都在这里。另一个应用仍保留全部内容。日志中写明了缺少什么。",
-    "carryOk": "好"
+    "pluginRemoveAllow": "移除"
   },
   "computer": {
     "runMessage": "在你的电脑上运行此命令吗？",
@@ -447,6 +438,7 @@
     "dialog": "复制你的数据",
     "title": "从另一个 NeuralGTR 应用复制",
     "intro": "你可以把一直在用的 NeuralGTR 应用里的对话、项目、记忆、知识库、设置和 Code 会话带过来。那边不会有任何变化，这里已有的内容也不会被替换。",
+    "introCode": "将复制你的项目及其会话和检查点，以及你的自动化。另一个应用不会有任何改变。自动化复制后处于关闭状态，以免运行两次。聊天、设置、你的账户和密钥暂时不会复制。",
     "before": "你之前从它复制过。这次只会带来新的内容。",
     "signIns": "你的账号和各提供商的密钥不会被复制，需要在这里重新设置。",
     "copy": "复制",
@@ -475,6 +467,6 @@
     "failed": "没有复制任何内容",
     "failedWhy": "{why, select, refused {另一个应用没有允许复制。} expired {没有在规定时间内在另一个应用中确认。} cut {另一个应用已关闭或停止响应。} changed {收到的内容不完整。} version {两个应用的版本相差太大。请更新两者后重试。} full {磁盘已满。请腾出一些空间后重试。} closed {NeuralGTR 在全部内容到达之前被关闭。} other {出了点问题。}} 这里的内容和另一个应用都保持原样。",
     "rowHint": "把你之前使用的 NeuralGTR 应用里的内容带过来。",
-    "counted": "{kind, select, chats {{count, plural, other {# 个对话}}} projects {{count, plural, other {# 个项目}}} memories {{count, plural, other {# 条记忆}}} knowledge {{count, plural, other {# 个知识库}}} files {{count, plural, other {# 个文件}}} settings {设置} skills {{count, plural, other {# 个技能}}} servers {{count, plural, other {# 个 MCP 服务器}}} code {{count, plural, other {# 个 Code 会话}}} other {{count, plural, other {# 项}}}}"
+    "counted": "{kind, select, chats {{count, plural, other {# 个对话}}} projects {{count, plural, other {# 个项目}}} memories {{count, plural, other {# 条记忆}}} knowledge {{count, plural, other {# 个知识库}}} files {{count, plural, other {# 个文件}}} settings {设置} skills {{count, plural, other {# 个技能}}} servers {{count, plural, other {# 个 MCP 服务器}}} code {{count, plural, other {NeuralGTR Code：# 项}}} other {{count, plural, other {# 项}}}}"
   }
 }

@@ -12,7 +12,7 @@ export interface Options {
   /** The packaged app's resources (the web app, the agent host, the bundled programs); null when run from this repository. */
   resources: string | null;
   version: string;
-  /** The Electron app's data folder, to offer a copy of it (carry.ts); null without one. */
+  /** The Electron app's data folder, to offer a copy of it (handover.ts); null without one. */
   electronData: string | null;
   /** The Apple team whose Node this is; the processes the host starts have to be the same (electron.ts). */
   nodeTeam: string | null;

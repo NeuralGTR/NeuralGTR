@@ -258,16 +258,7 @@
     "pluginInstallAllow": "{action, select, update {更新} other {インストールしてオンにする}}",
     "pluginRemoveMessage": "プラグイン {name} を削除しますか？",
     "pluginRemoveDetail": "フォルダーは、その中で行った変更も含めて削除されます:\n{dir}",
-    "pluginRemoveAllow": "削除",
-    "carryMessage": "もう一つの NeuralGTR アプリから Code のプロジェクトとセッションをコピーしますか？",
-    "carryDetail": "プロジェクト、そのセッションとチェックポイント、オートメーションをコピーします。もう一つのアプリは何も変わりません。オートメーションは二重に実行されないよう、オフの状態で入ります。チャット、設定、アカウント、キーはまだコピーされません。",
-    "carryCopy": "コピー",
-    "carryNot": "コピーしない",
-    "carryFailed": "何もコピーできませんでした。",
-    "carryFailedDetail": "もう一つのアプリのデータは元のままです。ディスクに十分な空き容量があるか確認してください。次回の起動時にもう一度確認します。",
-    "carrySome": "{count, plural, other {# 件を読み取れず、コピーしませんでした。}}",
-    "carrySomeDetail": "ほかはすべてここにあります。もう一つのアプリにはすべて残っています。足りないものはログに書かれています。",
-    "carryOk": "OK"
+    "pluginRemoveAllow": "削除"
   },
   "computer": {
     "runMessage": "このコマンドをコンピューターで実行しますか？",
@@ -447,6 +438,7 @@
     "dialog": "データをコピー",
     "title": "もう一つの NeuralGTR アプリからコピー",
     "intro": "これまで使っていた NeuralGTR アプリから、チャット、プロジェクト、メモリー、ナレッジ、設定、Code のセッションを持ってこられます。元のアプリでは何も変わらず、ここにあるものが置き換えられることもありません。",
+    "introCode": "プロジェクト、そのセッションとチェックポイント、オートメーションをコピーします。もう一つのアプリは何も変わりません。オートメーションは二重に実行されないよう、オフの状態で入ります。チャット、設定、アカウント、キーはまだコピーされません。",
     "before": "以前にもコピーしています。今回は新しいものだけがコピーされます。",
     "signIns": "アカウントとプロバイダーのキーはコピーされません。ここで設定し直してください。",
     "copy": "コピー",
@@ -475,6 +467,6 @@
     "failed": "何もコピーされませんでした",
     "failedWhy": "{why, select, refused {もう一つのアプリでコピーが許可されませんでした。} expired {時間内にもう一つのアプリで確認されませんでした。} cut {もう一つのアプリが閉じられたか、応答しなくなりました。} changed {届いたデータが完全ではありませんでした。} version {2 つのアプリのバージョンが離れすぎています。両方を更新してから、もう一度お試しください。} full {ディスクがいっぱいです。空き容量を増やしてから、もう一度お試しください。} closed {すべてが届く前に NeuralGTR が閉じられました。} other {問題が発生しました。}} ここにあるものも、もう一つのアプリも元のままです。",
     "rowHint": "以前使っていた NeuralGTR アプリにあるものを持ってきます。",
-    "counted": "{kind, select, chats {{count, plural, other {チャット # 件}}} projects {{count, plural, other {プロジェクト # 件}}} memories {{count, plural, other {メモリー # 件}}} knowledge {{count, plural, other {ナレッジベース # 件}}} files {{count, plural, other {ファイル # 件}}} settings {設定} skills {{count, plural, other {スキル # 件}}} servers {{count, plural, other {MCP サーバー # 件}}} code {{count, plural, other {Code のセッション # 件}}} other {{count, plural, other {# 件}}}}"
+    "counted": "{kind, select, chats {{count, plural, other {チャット # 件}}} projects {{count, plural, other {プロジェクト # 件}}} memories {{count, plural, other {メモリー # 件}}} knowledge {{count, plural, other {ナレッジベース # 件}}} files {{count, plural, other {ファイル # 件}}} settings {設定} skills {{count, plural, other {スキル # 件}}} servers {{count, plural, other {MCP サーバー # 件}}} code {{count, plural, other {NeuralGTR Code: # 件}}} other {{count, plural, other {# 件}}}}"
   }
 }

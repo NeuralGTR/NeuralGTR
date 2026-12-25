@@ -19,7 +19,7 @@ import { toLine } from "@/lib/workspace/wire";
 
 import { appLocale, chosenLanguage, followLanguage } from "../app-locale.js";
 import { EVENTS } from "../bridge-calls.js";
-import { doorFolder, handoverOn, sweepDoor } from "../handover/door.js";
+import { doorFolder, sweepDoor } from "../handover/door.js";
 import { installCounting } from "../install-count.js";
 import { appendLog, logConsole } from "../log-file.js";
 import { syncRemotePolicy } from "../managed-policy.js";
@@ -30,7 +30,6 @@ import { mainLogFile } from "../troubleshooting.js";
 import { envFileSettings, startWebServer, type WebServer } from "../web-server.js";
 
 import { appCalls } from "./calls.js";
-import { offerToCarry } from "./carry.js";
 import { openChats } from "./chats.js";
 import { openDoor } from "./door.js";
 import { app, configure, invoke, onWindowMessage } from "./electron.js";
@@ -140,8 +139,6 @@ async function run(): Promise<void> {
   });
   const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }), notice, python, elsewhere, handover);
   reached("handed over data");
-  // The whole handover takes the place of this one, once it is on.
-  if (options.electronData && !handoverOn()) await offerToCarry(options.electronData, options.data);
   await useNetwork({ ...envFileSettings(), ...process.env });
   reached("network");
   await Promise.race([syncRemotePolicy(), new Promise((r) => setTimeout(r, 5_000))]);
