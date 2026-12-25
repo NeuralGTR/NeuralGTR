@@ -1,6 +1,8 @@
 //! One website in a real window, opened as the app opens it. `websites.mjs` starts it, gives the way out on standard input
 //! as `host port user password`, and reads what happens here.
 
+use std::path::PathBuf;
+
 use everglass::Through;
 use everglass::prelude::*;
 use ngtr_app::websites;
@@ -9,8 +11,8 @@ struct Trial {
     first: String,
     way: Through,
     profile: Option<String>,
-    /// The folder of an extension for that profile.
-    extension: Option<String>,
+    /// The folders of extensions for that profile.
+    extensions: Vec<PathBuf>,
     /// The windows it opened.
     windows: Vec<u64>,
     /// How often it was pressed: each time it opens another window.
@@ -70,6 +72,15 @@ impl App for Trial {
                     cx.web("page", WebDo::Go(format!("http://site.test/step-{}", at + 1)));
                 }
             }
+            Msg::Page(WebEvent::Extensions(all)) => {
+                for (folder, became) in self.extensions.iter().zip(all) {
+                    let name = folder.file_name().unwrap_or_default().display();
+                    match became {
+                        Ok(_) => println!("extension {name} loaded"),
+                        Err(why) => println!("extension {name} refused: {why}"),
+                    }
+                }
+            }
             Msg::Page(WebEvent::Refused(ask)) => println!("refused {ask:?}"),
             Msg::Page(e) => println!("  {e:?}"),
         }
@@ -80,8 +91,8 @@ impl App for Trial {
         if let Some(name) = &self.profile {
             page = page.profile(name.clone());
         }
-        if let Some(folder) = &self.extension {
-            page = page.extensions([Extension::new(folder)]);
+        if !self.extensions.is_empty() {
+            page = page.extensions(self.extensions.iter().map(Extension::new));
         }
         let page = web(page).key("page").label("Page").size(0.0, 0.0).on_web(Msg::Page);
         let windows = self.windows.iter().map(|&id| {
@@ -114,7 +125,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             first,
             way,
             profile: std::env::args().nth(2),
-            extension: std::env::args().nth(3),
+            extensions: std::env::args().skip(3).map(PathBuf::from).collect(),
             windows: Vec::new(),
             pressed: 0,
         },

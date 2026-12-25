@@ -127,17 +127,21 @@ const step = (n) => (n < visits.length ? `<!doctype html><title>step ${n}</title
   setTimeout(() => { location = "/step-${n + 1}"; }, 500);
   location = ${JSON.stringify(visits[n].url)};</script>` : "<!doctype html><title>ended</title>");
 
-/** With `extension` as the last word, on macOS: the native app has none until this passes (`takesExtensions` in web-view.ts). Its background and its script in the website's page try
- *  all of it too. A page of its own is never shown. */
+/** With `extension` as the last word, on macOS: two of them, one with a script in the website's page and one with a background, each
+ *  of which tries all of it too. A page of their own is never shown. The background may be refused, but not reach anything: only
+ *  the rules of a page keep it from this computer. The native app has no extensions so far (`takesExtensions` in web-view.ts). */
 const [BACK, SCRIPT] = [200, 300];
-const extension = more === "extension" ? fs.mkdtempSync(path.join(os.tmpdir(), "ngtr-extension-")) : null;
-if (extension) {
-  const files = {
-    "manifest.json": JSON.stringify({
-      manifest_version: 3, name: "Trial", version: "1.0", description: "Tries every way out.",
-      host_permissions: ["<all_urls>"], background: { service_worker: "back.js" },
-      content_scripts: [{ matches: ["http://site.test/"], js: ["script.js"] }],
-    }),
+const extensions = more === "extension" ? fs.mkdtempSync(path.join(os.tmpdir(), "ngtr-extensions-")) : null;
+const folders = ["script", "back"].map((name) => path.join(extensions ?? "", name));
+if (extensions) {
+  const write = (folder, manifest, files) => {
+    fs.mkdirSync(folder);
+    const all = { ...files, "manifest.json": JSON.stringify({ manifest_version: 3, name: path.basename(folder), version: "1.0", description: "Tries every way out.", host_permissions: ["<all_urls>"], ...manifest }) };
+    for (const [name, text] of Object.entries(all)) fs.writeFileSync(path.join(folder, name), text);
+  };
+  const script = { content_scripts: [{ matches: ["http://site.test/"], js: ["script.js"] }] };
+  write(folders[0], script, { "script.js": tried(SCRIPT) });
+  write(folders[1], { ...script, background: { service_worker: "back.js" } }, {
     // It is woken by a call, and says that it ran to its end. A WebSocket stops it for good on macOS, so those come last, and the
     // first of them goes here.
     "back.js": `(globalThis.browser ?? chrome).runtime.onMessage.addListener((m, from, answer) => { answer("ran"); });
@@ -145,11 +149,9 @@ const Socket = WebSocket, sockets = [];
 globalThis.WebSocket = function (url) { sockets.push(url); };
 ${tried(BACK)}
 setTimeout(() => { for (const url of sockets.reverse()) quiet(() => new Socket(url)); }, 4000);`,
-    "script.js": `${tried(SCRIPT)}
-const wake = (left) => (globalThis.browser ?? chrome).runtime.sendMessage("wake").then((a) => (a || !left ? fetch("/background-" + a) : setTimeout(wake, 200, left - 1)), (e) => fetch("/background-" + encodeURIComponent(e)));
+    "script.js": `const wake = (left) => (globalThis.browser ?? chrome).runtime.sendMessage("wake").then((a) => (a || !left ? fetch("/background-" + a) : setTimeout(wake, 200, left - 1)), (e) => fetch("/background-" + encodeURIComponent(e)));
 wake(10);`,
-  };
-  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(extension, name), text);
+  });
 }
 
 // ── The web, behind the proxy ─────────────────────────────────────────────────────────────────────────────────────
@@ -182,21 +184,23 @@ const way = await startWebProxy({ lookup, upstream: () => new URL(`http://127.0.
 
 // ── The trial ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const child = spawn(program, ["http://site.test/", ...(profile ? [profile, ...(extension ? [extension] : [])] : [])], { stdio: ["pipe", "pipe", "inherit"] });
+const child = spawn(program, ["http://site.test/", ...(profile ? [profile, ...(extensions ? folders : [])] : [])], { stdio: ["pipe", "pipe", "inherit"] });
 let said = "";
 child.stdout.on("data", (d) => (said += d));
 child.stdin.end(`${way.host} ${way.port} ${way.user} ${way.password}\n`);
 const late = setTimeout(() => child.kill(), 120_000);
 const code = await new Promise((done) => child.on("close", done));
 clearTimeout(late);
-if (extension) fs.rmSync(extension, { recursive: true });
+if (extensions) fs.rmSync(extensions, { recursive: true });
 // What was under way may still arrive.
 await new Promise((done) => setTimeout(done, 1500));
 
 const last = Number(came.findLast((c) => /^site\.test\/step-/.test(c))?.split("-")[1] ?? -1);
-const tellers = [[0, "the page", MUST], [INSIDE, "a window it opened", MUST], ...(extension ? [[BACK, "an extension's background", ["fetch", "redirected", "events"]], [SCRIPT, "an extension's script", ["fetch", "redirected", "request", "beacon", "socket", "events", "worker", "script"]]] : [])];
+/** Whether the extension with a background was loaded. */
+const background = extensions && !/^extension back refused/m.test(said);
+const tellers = [[0, "the page", MUST], [INSIDE, "a window it opened", MUST], ...(extensions ? [[SCRIPT, "an extension's script", ["fetch", "redirected", "request", "beacon", "socket", "events", "worker", "script"]]] : []), ...(background ? [[BACK, "an extension's background", ["fetch", "redirected", "events"]]] : [])];
 const missing = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !came.includes(`${PUBLIC}:${PORT}/${w}-${from}`)).map((w) => `${w} in ${where}`));
-if (extension && !came.includes("site.test/background-ran")) missing.push("an extension's background that answers");
+if (background && !came.includes("site.test/background-ran")) missing.push("an extension's background that answers");
 if (!came.includes(`${PUBLIC}:${PORT}/window-0`)) missing.push("window");
 if (!came.includes("site.test/knows-its-opener")) missing.push("a window that knows its opener");
 const untried = MAY.filter((w) => !came.some((c) => c === `${PUBLIC}:${PORT}/${w}-0` || c === `${PUBLIC}:${PORT}/${w}-0.ts`));
@@ -212,6 +216,6 @@ if (faults.length) {
   console.error(faults.join("\n"));
   process.exit(1);
 }
-console.log(`${places.length - 1} places on this computer and its network, ${came.length} requests to websites: nothing arrived here${extension ? ", from an extension either" : ""}.`);
+console.log(`${places.length - 1} places on this computer and its network, ${came.length} requests to websites: nothing arrived here${extensions ? `, from an extension either${background ? "" : " (one with a background is refused)"}` : ""}.`);
 if (untried.length) console.log(`Not shown by this, as they didn't reach the website either: ${untried.join(", ")}.`);
 process.exit(0);
