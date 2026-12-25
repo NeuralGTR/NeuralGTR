@@ -127,6 +127,7 @@ words. Colors are the same, and texts are at most 3 pixels apart, except:
 | Buttons are taller where the screen is touched | A finger needs the room |
 | A function's name in code has no color of its own | The two color code with different libraries |
 | The sidebar isn't see-through on macOS | Everglass has no window material yet |
+| The arrow in "Settings → Code" is shorter | Ours is Geist's; the web app's font files leave it out, so a browser takes another font's |
 | Lists to choose from have our own arrow | A browser draws the system's |
 | Checkboxes and choices in **Continue in Code** have the theme's color, not the browser's blue | The web app leaves them to the browser there |
 | A slider's line is thinner and its knob has a ring | Everglass's own slider; it takes the same room |
