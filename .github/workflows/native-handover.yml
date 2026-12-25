@@ -72,7 +72,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ./native/*.deb xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 mesa-vulkan-drivers libxkbcommon-x11-0 imagemagick x11-utils
+          sudo apt-get install -y ./native/*.deb xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 mesa-vulkan-drivers libxkbcommon-x11-0 imagemagick tesseract-ocr x11-utils xdotool
           app="$PWD/desktop/out/NeuralGTR-linux-x64"
           # Chromium's own sandbox, as an installed package sets it up.
           sudo chown root "$app/chrome-sandbox" && sudo chmod 4755 "$app/chrome-sandbox"

@@ -19,7 +19,7 @@ if ($What -eq "read") {
   exit
 }
 # The buttons of the system's own question boxes offer nothing to press, but they are windows of their own.
-Add-Type -Namespace Press -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b);'
+Add-Type -Namespace Press -Name User32 -MemberDefinition '[DllImport("user32.dll")] public static extern bool PostMessage(IntPtr w, uint m, IntPtr a, IntPtr b); [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);'
 $BM_CLICK = 0x00F5
 $named = New-Object Windows.Automation.PropertyCondition($A::NameProperty, $Button)
 function Invoke-First($under) {
@@ -28,7 +28,11 @@ function Invoke-First($under) {
     if ($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke(); return $true }
     if ($e.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p)) { $p.Select(); return $true }
     $w = $e.Current.NativeWindowHandle
-    if ($w -and $e.Current.IsEnabled) { return [Press.User32]::PostMessage([IntPtr]$w, $BM_CLICK, [IntPtr]::Zero, [IntPtr]::Zero) }
+    if ($w -and $e.Current.IsEnabled) {
+      # One that isn't in front passes over a press.
+      [void][Press.User32]::SetForegroundWindow([IntPtr]$t.Current.NativeWindowHandle)
+      return [Press.User32]::PostMessage([IntPtr]$w, $BM_CLICK, [IntPtr]::Zero, [IntPtr]::Zero)
+    }
   }
   return $false
 }

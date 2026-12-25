@@ -249,6 +249,12 @@ async function handsOver() {
     return until(`${app}: "${button}"`, async () => (await once()).code === 0, () => shows(app));
   };
 
+  /** Answers the system's own question box, and sees it go. */
+  const answer = async (button, question) => {
+    await tap(ELECTRON, button, question);
+    await until(`"${question}" goes after "${button}"`, async () => !(await shows(ELECTRON)).includes(question), () => shows(ELECTRON), 20);
+  };
+
   const children = [];
   const start = (command, args) => {
     const child = spawn(command, args, { env: { ...env, NEURALGTR_HANDOVER: "1" }, stdio: "inherit", detached: process.platform !== "win32" });
@@ -297,7 +303,7 @@ async function handsOver() {
     await tap(ELECTRON, "Copy\u2026", "Copy to the native app");
     await sees(ELECTRON, ask);
     if (before || existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way was open before the yes.");
-    await tap(ELECTRON, "Cancel", ask);
+    await answer("Cancel", ask);
     await wait(5000);
     if (existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way is open after a no.");
     if (holds(native, ["Made-up chat 1"]).size) throw new Error("Something came over after a no.");
@@ -305,8 +311,8 @@ async function handsOver() {
     console.log("After a no nothing is sent.");
 
     await tap(ELECTRON, "Copy\u2026", "Copy to the native app");
-    await tap(ELECTRON, "Copy", ask);
-    await until("The end of the copy", async () => /Everything is here\.|Almost everything is here\.|Nothing was copied/.test(await shows(NATIVE)), () => shows(NATIVE), 120);
+    await answer("Copy", ask);
+    await until("The end of the copy", async () => /Everything is here\.|Almost everything is here\.|Nothing was copied/.test(await shows(NATIVE)), async () => `${await shows(NATIVE)}\n${await shows(ELECTRON)}\n${existsSync(meeting) ? readdirSync(meeting, { recursive: true }).join("\n") : "(they never met)"}`, 120);
     const said = await shows(NATIVE);
     console.log(said);
     if (said.includes("Nothing was copied")) throw new Error("The copy failed.");
