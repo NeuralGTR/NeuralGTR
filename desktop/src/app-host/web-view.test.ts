@@ -20,7 +20,8 @@ vi.mock("electron", () => import("./electron"));
 const { browserTool, browserView, closeBrowser, limitBrowser, setBrowserEmitter } = await import("../code/browser");
 const { BrowserWindow, configure } = await import("./electron");
 const { askThrough } = await import("./native");
-const { fromPartition, webSaid, setWebOrders, WebContents } = await import("./web-view");
+const { fromPartition, webSaid, setWebOrders, WebContents, whenUnkept } = await import("./web-view");
+const { tellUnkept } = await import("../code/browser-dialogs");
 const { companyProxy } = await import("./web-view");
 const { browserSettings } = await import("../code/browser");
 const { webSession } = await import("../code/browser-profile");
@@ -96,6 +97,7 @@ beforeAll(() => {
   configure({ data: path.join(base, "data"), logs: base, downloads: base, resources: base, version: "1.0.0", languages: ["en-US"], electronData: null, countFeed: null });
   setBrowserEmitter((s) => states.push(s));
   setWebOrders(system);
+  whenUnkept(tellUnkept);
   // The user's answer in the app's dialog.
   askThrough(() => undefined);
 });
@@ -350,6 +352,15 @@ describe("what a website wants", () => {
     ]);
     expect(orders.filter((o) => o.do === "keep")).toHaveLength(1);
     expect(orders.at(-1)).toMatchObject({ do: "close" });
+  });
+
+  it("says once that websites' data can't be kept, and shows the page all the same", async () => {
+    await open("https://example.com/");
+    const { id } = orders[0];
+    for (const words of ["The disk is full.\u202e", "again"]) say(id, "unkept", { words });
+    await vi.waitFor(() => expect(asked).toHaveLength(1));
+    expect(asked[0]).toMatchObject({ message: "Websites can’t stay signed in", detail: expect.stringMatching(/tab closes\.\n\nThe disk is full\.$/) as string });
+    expect(states.at(-1)?.problem).toBeUndefined();
   });
 
   it("has the extensions that loaded, on every page, and no others", async () => {

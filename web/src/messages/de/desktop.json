@@ -378,6 +378,8 @@
     "askClipboard": "Darf {site} lesen, was du kopiert hast?",
     "askMail": "Darf {site} dein Mailprogramm öffnen?",
     "downloadTitle": "Download von {site} sichern",
+    "unkeptTitle": "Websites können nicht angemeldet bleiben",
+    "unkeptDetail": "NeuralGTR konnte den Ordner nicht öffnen, in dem sein Browser Cookies und Websitedaten speichert. Bis das behoben ist, vergessen Websites deine Anmeldung, sobald ihr Tab geschlossen wird.\n\n{error}",
     "clearTitle": "Browserdaten löschen?",
     "clearDetail": "Du wirst im Browser von NeuralGTR von allen Websites abgemeldet. Cookies, gespeicherte Websitedaten, Cache, Verlauf und alles, was du dem Agenten und Websites erlaubt hast, werden gelöscht. Tabs mit Websites werden geschlossen. Deine Erweiterungen, heruntergeladenen Dateien und anderen Browser bleiben unverändert. Das lässt sich nicht rückgängig machen.",
     "clear": "Daten löschen",

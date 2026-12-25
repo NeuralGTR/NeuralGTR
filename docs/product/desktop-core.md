@@ -811,7 +811,8 @@ The Inspector's **Browser** tab has the web app's tabs, address field, menu, fin
 give nothing, nor do hidden files and data ([why](../operations/security.md#websites-in-the-native-app)). Downloads, the camera, the microphone and every other permission are refused, and nothing a page stores is kept. A website that is typed isn't loaded: the
 tab offers to open it in the user's own browser.
 
-**Built, and off:** websites and the agent's browser tools. `NEURALGTR_NATIVE_WEBSITES=on` turns them on for trying them. They open for everyone on
+**Built, and off:** websites and the agent's browser tools. `NEURALGTR_NATIVE_WEBSITES=on` turns them on for trying them. When what websites keep can't
+be stored, the app says so once, as sign-ins then go with their tab. They open for everyone on
 a system once the proof that they reach nothing on the computer or its network passes there, and the whole has had a security review.
 
 Not there yet, or not on every system:

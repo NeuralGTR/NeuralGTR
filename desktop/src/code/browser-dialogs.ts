@@ -6,7 +6,11 @@
 
 import { BrowserWindow, dialog, type BaseWindow } from "electron";
 
+import { appLocale } from "../app-locale.js";
+import { translator } from "../i18n.js";
 import { isAppUrl } from "../policy.js";
+
+const t = translator("desktop.browser", appLocale);
 
 /** Someone else's words, fit for a native dialog: no control, invisible or direction characters, one line, cut. */
 export const plain = (s: string, max = 120): string => {
@@ -42,3 +46,7 @@ export function askNative(o: { message: string; detail: string; buttons: string[
     return response >= 0 && response < o.buttons.length ? response : no;
   });
 }
+
+/** What websites keep can't be stored, so sign-ins go with their tab (only the native app's web view says so). */
+export const tellUnkept = (why: string): void =>
+  void inTurn(() => dialog.showMessageBox({ type: "warning", message: t("unkeptTitle"), detail: t("unkeptDetail", { error: plain(why, 300) }) })).catch(() => undefined);

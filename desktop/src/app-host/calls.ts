@@ -24,7 +24,8 @@ import type { codeSettingsIn } from "./settings.js";
 import { skillOf, skillsOf } from "./skills.js";
 import { visualOf } from "./visuals.js";
 import { agentsOf, commandAction, commandsOf } from "./slash.js";
-import { setWebOrders, takesExtensions, webSaid } from "./web-view.js";
+import { setWebOrders, takesExtensions, webSaid, whenUnkept } from "./web-view.js";
+import { tellUnkept } from "../code/browser-dialogs.js";
 import { limitBrowser } from "../code/browser.js";
 
 /** Commands, the view and the settings have their own way in. */
@@ -43,6 +44,7 @@ export interface AppInfo {
 export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>, elsewhere?: ReturnType<typeof openElsewhere>, handover?: ReturnType<typeof openHandover>) {
   // Websites open once nothing gets past their proxy on any system (docs/operations/security.md#websites-in-the-native-app).
   limitBrowser({ websites: process.env.NEURALGTR_NATIVE_WEBSITES === "on", devtools: false, extensions: takesExtensions() });
+  whenUnkept(tellUnkept);
   setWebOrders((order) => notice("app:web", order));
   const frames = openFrames({ call: inPlace, notice, file: () => path.join(app.getPath("userData"), "plugin-panels.json"), locale: () => info().locale });
   const own: Record<string, (a: Record<string, unknown>) => unknown> = {

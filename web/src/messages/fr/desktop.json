@@ -378,6 +378,8 @@
     "askClipboard": "Autoriser {site} à lire ce que vous avez copié ?",
     "askMail": "Autoriser {site} à ouvrir votre application de messagerie ?",
     "downloadTitle": "Enregistrer le téléchargement de {site}",
+    "unkeptTitle": "Les sites web ne peuvent pas garder votre session ouverte",
+    "unkeptDetail": "NeuralGTR n’a pas pu ouvrir le dossier où son navigateur conserve les cookies et les données des sites. Tant que ce problème persiste, les sites web oublient votre connexion à la fermeture de leur onglet.\n\n{error}",
     "clearTitle": "Effacer les données du navigateur ?",
     "clearDetail": "Vous serez déconnecté de tous les sites web dans le navigateur de NeuralGTR. Ses cookies, les données de sites enregistrées, le cache, l’historique et ce que vous avez autorisé à l’agent et aux sites seront supprimés. Les onglets de sites web se fermeront. Vos extensions, vos fichiers téléchargés et vos autres navigateurs restent inchangés. Cette action est irréversible.",
     "clear": "Effacer les données",

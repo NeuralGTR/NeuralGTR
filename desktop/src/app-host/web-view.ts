@@ -338,6 +338,8 @@ export class WebContents extends EventEmitter {
       case "gone":
         this.emit("render-process-gone", {}, { reason: "the page's process ended" });
         return this.#end();
+      case "unkept":
+        return this.#session.unkept(text(e.words, 500));
       case "failed":
         return this.#failed(-2, text(e.words, 300), this.#next || this.#here);
       case "key":
@@ -586,6 +588,7 @@ export class Session {
   #downloader: Downloader | null = null;
   #keeper: Keeper | null = null;
   #extensions: string[] = [];
+  #told = false;
   constructor(readonly kind: "local" | "web") {}
 
   /** Websites' one way out, which goes on through the company's proxy where there is one. */
@@ -615,6 +618,12 @@ export class Session {
       if (!(await new Promise<boolean>((done) => this.#ask!(wc, permission, done, details)))) return false;
     }
     return true;
+  }
+  /** What websites keep would be lost with each tab, which the user has to know. Said once, as every tab finds it. */
+  unkept(why: string): void {
+    if (this.#told) return;
+    this.#told = true;
+    unkept(why);
   }
   downloads(item: DownloadItem, wc: WebContents): void {
     if (this.#downloader) this.#downloader({ preventDefault: () => item.cancel() }, item, wc);
@@ -703,6 +712,9 @@ export const takesExtensions = (): boolean => process.env.NEURALGTR_NATIVE_EXTEN
 let folder: () => string = () => {
   throw new Error("Nowhere to keep websites' data.");
 };
+let unkept: (why: string) => void = () => undefined;
+/** Tells the user that the profile can't be kept, and why. */
+export const whenUnkept = (fn: typeof unkept): void => void (unkept = fn);
 /** Where the websites' profile is kept. */
 export const setProfileFolder = (fn: typeof folder): void => void (folder = fn);
 let openMail: (url: string) => Promise<void> = async () => undefined;

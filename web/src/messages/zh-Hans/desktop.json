@@ -378,6 +378,8 @@
     "askClipboard": "允许 {site} 读取你复制的内容吗？",
     "askMail": "允许 {site} 打开你的邮件应用吗？",
     "downloadTitle": "保存来自 {site} 的下载",
+    "unkeptTitle": "网站无法保持登录状态",
+    "unkeptDetail": "NeuralGTR 无法打开其浏览器用来保存 Cookie 和网站数据的文件夹。在问题解决之前，关闭标签页后网站会忘记你的登录状态。\n\n{error}",
     "clearTitle": "清除浏览器数据吗？",
     "clearDetail": "这会让你在 NeuralGTR 浏览器中退出所有网站，并删除 Cookie、已保存的网站数据、缓存、历史记录，以及你授予智能体和网站的权限。网站标签页会关闭。你的扩展程序、已下载的文件和其他浏览器不受影响。此操作无法撤销。",
     "clear": "清除数据",

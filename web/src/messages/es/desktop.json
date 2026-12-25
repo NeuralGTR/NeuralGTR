@@ -378,6 +378,8 @@
     "askClipboard": "¿Permitir que {site} lea lo que has copiado?",
     "askMail": "¿Permitir que {site} abra tu aplicación de correo?",
     "downloadTitle": "Guardar la descarga de {site}",
+    "unkeptTitle": "Los sitios web no pueden mantener la sesión iniciada",
+    "unkeptDetail": "NeuralGTR no pudo abrir la carpeta donde su navegador guarda las cookies y los datos de los sitios. Hasta que se solucione, los sitios web olvidarán tu sesión al cerrar su pestaña.\n\n{error}",
     "clearTitle": "¿Borrar los datos del navegador?",
     "clearDetail": "Se cerrará tu sesión en todos los sitios web del navegador de NeuralGTR y se eliminarán sus cookies, los datos guardados de los sitios, la caché, el historial y lo que permitiste al agente y a los sitios. Las pestañas con sitios web se cerrarán. Tus extensiones, los archivos descargados y tus otros navegadores no cambian. No se puede deshacer.",
     "clear": "Borrar datos",

@@ -378,6 +378,8 @@
     "askClipboard": "Permitir que {site} leia o que você copiou?",
     "askMail": "Permitir que {site} abra seu app de e-mail?",
     "downloadTitle": "Salvar o download de {site}",
+    "unkeptTitle": "Os sites não conseguem manter sua sessão",
+    "unkeptDetail": "O NeuralGTR não conseguiu abrir a pasta onde o navegador dele guarda cookies e dados dos sites. Até isso ser resolvido, os sites esquecem seu login quando a aba deles é fechada.\n\n{error}",
     "clearTitle": "Limpar os dados do navegador?",
     "clearDetail": "Isto encerra sua sessão em todos os sites no navegador do NeuralGTR e exclui os cookies, os dados salvos dos sites, o cache, o histórico e o que você permitiu ao agente e aos sites. As abas de sites se fecham. Suas extensões, os arquivos baixados e seus outros navegadores não mudam. Não é possível desfazer.",
     "clear": "Limpar dados",
