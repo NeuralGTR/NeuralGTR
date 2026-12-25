@@ -1,6 +1,6 @@
 // Side branch only: what is inside every built package, and whether the handover answers without its flag.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, lstatSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { listPackage, extractFile } from "@electron/asar";
@@ -10,7 +10,7 @@ const NAMES = /app-host|ngtr-native|neuralgtr-native|native-host|own-files|everg
 const TEXTS = ["com.neuralgtr.native", "neuralgtr-native", "ngtr-native", "NeuralGTR Native", "app-host", "NEURALGTR_HANDOVER"];
 if (what === "files") {
   for (const root of args) {
-    const all = readdirSync(root, { recursive: true }).filter((f) => statSync(path.join(root, f)).isFile());
+    const all = readdirSync(root, { recursive: true }).filter((f) => lstatSync(path.join(root, f)).isFile());
     const asar = all.find((f) => f.endsWith("app.asar"));
     const at = path.join(root, asar);
     const inside = listPackage(at, { isPack: false }).map((f) => f.replaceAll("\\", "/"));
