@@ -9,10 +9,10 @@ use crate::chats::{Act, Asked};
 use crate::chats_settings::{Section, Setting};
 use crate::chats_view::say;
 use crate::desk::{Desk, Msg, Out, Tag};
-use crate::local_models_view::{GREEN, downloading as named, runs, track};
+use crate::local_models_view::{downloading as named, runs, track};
 use crate::models_settings::{Models, Part, go};
 use crate::models_settings_view::tile_of;
-use crate::style::{self, hover};
+use crate::style::{self, GREEN, hover};
 use crate::words::Words;
 
 #[derive(Debug, Clone)]

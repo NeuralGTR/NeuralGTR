@@ -10,8 +10,8 @@ use crate::chats_settings_view::Page;
 use crate::chats_view::say;
 use crate::desk::{Msg, Out};
 use crate::joins::{Join, JoinAsk, go as join, read, tell};
-use crate::local_models_view::{GREEN, small, title};
-use crate::style::{Pic, pic};
+use crate::local_models_view::{small, title};
+use crate::style::{GREEN, Pic, pic};
 use crate::view::round;
 
 #[derive(Debug, Clone)]

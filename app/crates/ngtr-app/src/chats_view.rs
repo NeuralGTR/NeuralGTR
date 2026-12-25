@@ -57,10 +57,10 @@ pub(crate) fn say(words: impl Into<String>) -> El<Msg> {
     text(words).font_size(SMALL).line_height(LINE)
 }
 pub(crate) fn tiny(t: &Theme, words: impl Into<String>) -> El<Msg> {
-    text(words).font_size(12.0).line_height(20.0 / 12.0).color(t.muted)
+    text(words).font_size(12.0).line_height(16.0 / 12.0).color(t.muted)
 }
 /// `.label`
-fn label(t: &Theme, words: impl Into<String>) -> El<Msg> {
+pub(crate) fn label(t: &Theme, words: impl Into<String>) -> El<Msg> {
     text(words).font_size(12.5).line_height(1.4).color(t.muted)
 }
 
@@ -271,7 +271,7 @@ impl Desk {
             .child(page)
             .maybe(panel)
             .maybe(drawer)
-            .maybe(look.finding())
+            .maybe(look.finding(env.size.height as f32))
             .maybe(look.settings(env).draw())
             .maybe(look.project_dialog(size))
             .maybe(look.share_dialog(size))
@@ -398,7 +398,7 @@ impl Look<'_> {
             );
         let dragging = self.c.carried.is_some();
         if self.s.projects.is_empty() && !dragging {
-            list = list.child(tiny(t, w.t("sidebar.projects.empty")).px(12.0).fixed());
+            list = list.child(tiny(t, w.t("sidebar.projects.empty")).line_height(20.0 / 12.0).px(12.0).fixed());
         }
         for p in self.s.projects.iter() {
             let inside: Vec<&ChatInfo> = started
@@ -462,7 +462,7 @@ impl Look<'_> {
             list = list.child(part.child(head(w.t("sidebar.chats"))).child(line));
         }
         if loose.is_empty() && !dragging {
-            list = list.child(tiny(t, w.t("sidebar.empty")).px(12.0).py(12.0).fixed());
+            list = list.child(tiny(t, w.t("sidebar.empty")).line_height(20.0 / 12.0).px(12.0).py(12.0).fixed());
         }
         for (g, name) in GROUPS.iter().enumerate() {
             let mut of = loose.iter().filter(|c| self.group(c) == g).peekable();
@@ -824,7 +824,9 @@ impl Look<'_> {
                     .child(ideas.fixed())
                     .child(self.foot(env))
             } else {
-                page.child(start.justify(Justify::End)).child(self.foot(env)).child(ideas.grow())
+                // The room under the ideas is a little less than the room over the greeting.
+                let page = page.child(start.justify(Justify::End)).child(self.foot(env)).child(ideas.grow());
+                page.child(row().fixed().h(4.0))
             }
         } else {
             page.child(self.talk(env)).child(self.foot(env))
@@ -1086,7 +1088,7 @@ impl Look<'_> {
     }
 
     /// Looking for a chat by its name or what was said in it (`SearchDialog`).
-    fn finding(&self) -> Option<El<Msg>> {
+    fn finding(&self, height: f32) -> Option<El<Msg>> {
         let (t, w) = (self.t, self.w);
         let find = self.c.find.as_ref()?;
         let open = |h: &ChatHit| run(ChatCommand::Open { id: h.id.clone() });
@@ -1179,7 +1181,7 @@ impl Look<'_> {
                 .align(Align::Start)
                 .justify(Justify::Center)
                 .px(16.0)
-                .pt(96.0)
+                .pt(0.12 * height)
                 .fill(Color::BLACK.with_alpha(if t.dark { 0.6 } else { 0.35 }))
                 .glass(style::BEHIND)
                 .child(card),
@@ -1275,7 +1277,7 @@ impl Look<'_> {
             .grow()
             .align(Align::Stretch)
             .child(self.over(style::rise(words.key("greeting"))))
-            .child(row().fixed().h(20.0))
+            .child(row().fixed().h(if self.narrow { 12.0 } else { 20.0 }))
     }
 
     fn ideas(&self, wide: f32) -> El<Msg> {
@@ -1316,6 +1318,7 @@ impl Look<'_> {
         let cards = if self.narrow {
             row()
                 .scroll_x()
+                .no_bar()
                 .align(Align::Stretch)
                 .gap(12.0)
                 .px(12.0)
@@ -1607,7 +1610,13 @@ impl Look<'_> {
             ("cost", (&cost).into()),
         ];
         let said = self.w.say(&format!("chat.modelSwitch.{key}"), &args);
-        Some(row().key("switched").px(8.0).role(Role::Status).child(tiny(self.t, said).grow()))
+        Some(
+            row()
+                .key("switched")
+                .px(8.0)
+                .role(Role::Status)
+                .child(tiny(self.t, said).line_height(20.0 / 12.0).grow()),
+        )
     }
 
     fn skills_menu(&self, env: &Env) -> Option<El<Msg>> {
@@ -2099,7 +2108,7 @@ impl Look<'_> {
             _ => None,
         });
         let via = known.and_then(|n| n.provider.as_ref());
-        let place = text(place).font_size(11.0).line_height(1.4).truncate().max_w(112.0);
+        let place = text(place).font_size(12.5).line_height(1.4).truncate().max_w(112.0);
         let name = w.say("chat.modelPicker.model", &[("label", (&words).into())]);
         let all = Models {
             adds: true,
@@ -2700,6 +2709,34 @@ where
         )
     }
 
+    /// A line of the reply itself that opens to more, no taller than its words: what it searched, read or kept.
+    fn quiet(&self, id: String, p: Pic, words: String, how: Quiet) -> El<Msg> {
+        let open = (self.open)(&id);
+        let (size, icon, arrow, gap) = if how.small {
+            (12.0, 13.0, 12.0, 4.0)
+        } else {
+            (SMALL, 15.0, 14.0, 6.0)
+        };
+        let line = if how.small { 16.0 / 12.0 } else { LINE };
+        let said = text(words.clone()).font_size(size).line_height(line).truncate();
+        let head = row()
+            .key(format!("fold-{id}"))
+            .min_w(0.0)
+            .gap(gap)
+            .color(if how.failed { self.t.danger } else { self.t.muted })
+            .label(words)
+            .child(pic(p, icon))
+            .child(if how.running { said.pulse(1.6, 0.0) } else { said });
+        if !how.opens {
+            return head;
+        }
+        head.target()
+            .role(Role::Button)
+            .checked(open)
+            .on_press(act(Act::Fold(id)))
+            .child(pic(if open { Pic::Less } else { Pic::Down }, arrow))
+    }
+
     /// What a fold opens to, beside a line.
     fn beside(&self, inside: El<Msg>) -> El<Msg> {
         let edge = row().fixed().w(1.0).fill(self.t.border);
@@ -3297,9 +3334,15 @@ where
             self.beside(col().align(Align::Stretch).gap(4.0).children(all))
         });
         (count > 0).then(|| {
+            let how = Quiet {
+                opens: true,
+                ..Quiet::default()
+            };
             col()
                 .align(Align::Stretch)
-                .child(self.fold(key, Pic::Book, words, None, false))
+                .gap(6.0)
+                .pb(4.0)
+                .child(row().child(self.quiet(key, Pic::Book, words, how)))
                 .maybe(inside)
         })
     }
@@ -3310,25 +3353,28 @@ where
         let inside = (self.open)(&key).then(|| {
             let line = |c: &ngtr_chat::MemoryChange| {
                 let span = Span::new(c.text.clone());
-                rich(vec![if c.kind == "forgot" { span.strike() } else { span }])
+                let how = w.say("chat.messageBubble.memoryChange", &[("kind", (&c.kind).into())]);
+                let how = Span::new(format!("{how} ")).color(t.text.with_alpha(0.8));
+                rich(vec![how, if c.kind == "forgot" { span.strike() } else { span }])
                     .font_size(12.0)
+                    .line_height(16.0 / 12.0)
                     .color(t.muted)
             };
             let all = col().align(Align::Stretch).gap(4.0).children(m.memory.iter().map(line));
-            self.beside(all.child(tiny(t, w.t("chat.messageBubble.manageInSettingsMemory"))))
+            self.beside(all.child(tiny(t, w.t("chat.messageBubble.manageInSettingsMemory")).color(t.muted.with_alpha(0.8))))
         });
         let words = w.t("chat.messageBubble.memoryUpdated");
         (!m.memory.is_empty()).then(|| {
+            let how = Quiet {
+                opens: true,
+                small: true,
+                ..Quiet::default()
+            };
             col()
                 .align(Align::Stretch)
-                .child(row().child(beside(
-                    t,
-                    w,
-                    self.tip,
-                    self.fold(key, Pic::Bulb, words, None, false),
-                    Side::Above,
-                    false,
-                )))
+                .gap(6.0)
+                .pt(4.0)
+                .child(row().child(beside(t, w, self.tip, self.quiet(key, Pic::Bulb, words, how), Side::Above, false)))
                 .maybe(inside)
         })
     }
@@ -3477,15 +3523,24 @@ where
             let all = col().align(Align::Stretch).gap(6.0).maybe(looked).maybe(service);
             self.beside(all.children(s.sources.iter().map(line)))
         });
-        let head = self.fold(
-            fold,
-            if s.status == "failed" { Pic::Alert } else { Pic::Globe },
-            words,
-            None,
+        let how = Quiet {
+            opens: count > 0 && !running,
             running,
-        );
-        col().align(Align::Stretch).child(head).maybe(inside)
+            failed: s.status == "failed",
+            small: false,
+        };
+        let head = row().child(self.quiet(fold, Pic::Globe, words, how));
+        col().align(Align::Stretch).gap(8.0).pb(4.0).child(head).maybe(inside)
     }
+}
+
+/// How a [`Line::quiet`] line looks and whether there is more under it.
+#[derive(Clone, Copy, Default)]
+struct Quiet {
+    opens: bool,
+    running: bool,
+    failed: bool,
+    small: bool,
 }
 
 /// A page's site, without its "www.".

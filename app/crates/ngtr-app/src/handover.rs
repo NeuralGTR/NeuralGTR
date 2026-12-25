@@ -10,9 +10,9 @@ use crate::chats::{Act, Asked, Chats};
 use crate::chats_settings_view::Page;
 use crate::chats_view::{act, say, tiny};
 use crate::desk::{Msg, Out, Tag};
-use crate::local_models_view::{GREEN_INK, track};
+use crate::local_models_view::track;
 use crate::project_dialog::Frame;
-use crate::style::{self, Pic, pic};
+use crate::style::{self, GREEN_INK, Pic, pic};
 use crate::words::{Arg, Words};
 
 /// The call that says how it is, and the notice when that changes.

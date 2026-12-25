@@ -9,8 +9,8 @@ use crate::chats_settings_view::Page;
 use crate::chats_view::say;
 use crate::desk::{Msg, Out};
 use crate::local_models::{Ask, Here, Question, ask, here};
-use crate::local_models_view::{GREEN_INK, lines, small, title};
-use crate::style::{Pic, pic};
+use crate::local_models_view::{lines, small, title};
+use crate::style::{GREEN_INK, Pic, pic};
 
 const UV: &str = "https://docs.astral.sh/uv/getting-started/installation/";
 

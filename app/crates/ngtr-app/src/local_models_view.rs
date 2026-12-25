@@ -15,14 +15,8 @@ use crate::chats_view::{say, tiny};
 use crate::desk::Msg;
 use crate::local_models::{Here, OnComputer, Question, Search, here};
 use crate::models_settings_view::tile_of;
-use crate::style::{self, Pic, ROUND, hover, pic};
+use crate::style::{self, AMBER, AMBER_INK, GREEN, GREEN_INK, Pic, ROUND, hover, pic};
 use crate::words::{Arg, Words};
-
-// Tailwind's emerald and amber, as the web app has them.
-pub(crate) const GREEN: Color = style::rgb(0x00_bc_7d);
-pub(crate) const GREEN_INK: Color = style::rgb(0x00_99_66);
-const AMBER: Color = style::rgb(0xfe_9a_00);
-const AMBER_INK: Color = style::rgb(0xe1_71_00);
 
 /// Gigabytes as Hugging Face shows them, with a tenth under 10 (`gbOf`).
 fn gb(bytes: f64) -> f64 {
@@ -1274,9 +1268,11 @@ impl Page<'_> {
             .px(16.0)
             .radius(ROUND)
             .border(1.0, t.border)
+            .focus_border(t.text.with_alpha(0.4))
             .child(pic(picture, 15.0).fixed().color(t.muted))
             .child(
                 field
+                    .placeholder_color(t.text.with_alpha(0.5))
                     .grow()
                     .font_size(14.0)
                     .line_height(20.0 / 14.0)

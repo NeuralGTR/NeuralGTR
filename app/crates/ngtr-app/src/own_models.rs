@@ -12,9 +12,9 @@ use crate::chats_settings_view::Page;
 use crate::chats_view::say;
 use crate::desk::{Msg, Out};
 use crate::local_models::{Ask, Here, ask, here};
-use crate::local_models_view::{GREEN_INK, lines, small};
+use crate::local_models_view::{lines, small};
 use crate::project_dialog::Frame;
-use crate::style::{self, Pic, hover, pic};
+use crate::style::{self, GREEN_INK, Pic, hover, pic};
 use crate::view::round;
 
 /// The model being made or changed.

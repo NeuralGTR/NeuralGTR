@@ -431,6 +431,7 @@ impl Look<'_> {
             .spelled()
             .label(w.t("chat.canvasPanel.editInstruction"))
             .placeholder(w.t(hint))
+            .placeholder_color(t.text.with_alpha(0.5))
             .font_size(14.0)
             .line_height(20.0 / 14.0)
             .grow()
@@ -485,6 +486,7 @@ impl Look<'_> {
                     .ps(16.0)
                     .radius(24.0)
                     .border(1.0, t.border)
+                    .focus_border(t.muted)
                     .child(ask)
                     .child(send),
             );

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use crate::account_settings::of_account;
 use crate::chats::{Act, Chats};
 use crate::chats_settings::{Field, Section, Setting, Setup, Typed};
-use crate::chats_view::{say, tiny};
+use crate::chats_view::{label, say, tiny};
 use crate::desk::Msg;
 use crate::locating::For;
 use crate::style::{self, Pic, hover, pic};
@@ -364,7 +364,7 @@ impl Page<'_> {
     }
 
     fn tabs(&self, on: Section) -> El<Msg> {
-        let row = row().key("sections").gap(4.0).px(12.0).pb(8.0).scroll_x();
+        let row = row().key("sections").gap(4.0).px(12.0).pb(8.0).scroll_x().no_bar();
         let row = row
             .fixed()
             .role(Role::Navigation)
@@ -655,7 +655,7 @@ impl Page<'_> {
         let detect = style::outline(self.t, detect, Msg::Chat(Act::Locate(For::Setting)))
             .key("detect")
             .disabled(busy);
-        let field = row().gap(8.0).child(field).child(detect).maybe(clear);
+        let field = row().align(Align::Stretch).gap(8.0).child(field).child(detect).maybe(clear);
         let credit = self.word("settings.page.detectLooksUpThe");
         let credit = credit.split("<link>").flat_map(|part| match part.split_once("</link>") {
             Some((link, after)) => vec![
@@ -810,7 +810,7 @@ impl Page<'_> {
                 .max_w(512.0)
                 .gap(8.0)
                 .pt(20.0)
-                .child(tiny(t, title).line_height(16.0 / 12.0))
+                .child(tiny(t, title))
                 .child(group)
         });
         let all = col()
@@ -1098,14 +1098,18 @@ impl Page<'_> {
         let field = field
             .map(|f| if changed { f.on_submit(set(Setting::SaveEngine)) } else { f })
             .map(El::grow);
-        let save = self
-            .button("settings.searchBackend.save", Setting::SaveEngine)
-            .key("save-engine")
-            .disabled(!changed);
+        let save = self.button("settings.searchBackend.save", Setting::SaveEngine).key("save-engine");
+        let save = style::off(save, !changed, 0.4);
         let form = if self.narrow {
             col().align(Align::Stretch).gap(8.0).child(select.w_full()).maybe(field).child(save)
         } else {
-            row().gap(8.0).child(select.fixed().w(192.0)).maybe(field.map(El::grow)).child(save)
+            // As tall as a field to type in, which some of these services need.
+            row()
+                .align(Align::Stretch)
+                .gap(8.0)
+                .child(select.fixed().w(192.0).min_h(42.0))
+                .maybe(field.map(El::grow))
+                .child(save)
         };
 
         let keep = (account && choice.is_some()).then(|| {
@@ -1142,7 +1146,7 @@ impl Page<'_> {
         let trouble = setup
             .engine_trouble
             .as_ref()
-            .map(|e| say(e.clone()).color(t.danger).role(Role::Alert));
+            .map(|e| say(e.clone()).color(style::red(t)).role(Role::Alert));
         let inside = col()
             .align(Align::Stretch)
             .gap(12.0)
@@ -1225,8 +1229,8 @@ impl Page<'_> {
         let scope = self.scope(setup.project.as_ref(), |p| set(Setting::For(p))).map(|s| s.key("scope"));
         let add = self
             .pictured(Pic::Plus, "settings.memory.add", 4.0, set(Setting::Remember))
-            .key("remember")
-            .disabled(typed.trim().is_empty());
+            .key("remember");
+        let add = style::off(add, typed.trim().is_empty(), 0.4);
         let choose = row().gap(8.0).wrap().child(category).maybe(scope).child(add);
         let form = if self.narrow {
             col().align(Align::Stretch).gap(8.0).child(field).child(choose)
@@ -1280,7 +1284,7 @@ impl Page<'_> {
                 col()
                     .align(Align::Stretch)
                     .gap(6.0)
-                    .child(tiny(t, name).role(Role::Heading))
+                    .child(label(t, name).role(Role::Heading))
                     .child(list.children(rows))
             })
         };
@@ -1298,7 +1302,7 @@ impl Page<'_> {
                 project,
             })
         };
-        let small = |p, name: String, press| round(t, p, 15.0, name, press).size(28.0, 28.0).radius(6.0);
+        let small = |p, name: String, press| round(t, p, 15.0, name, press).size(27.0, 27.0).radius(6.0);
         if self.setup().changing.as_ref() == Some(&m.id) {
             let typed = self.setup().typed(Field::Changed).unwrap_or_default();
             let field = self
@@ -1542,7 +1546,7 @@ impl Page<'_> {
                         .grow()
                         .align(Align::Stretch)
                         .child(say(name.clone()))
-                        .child(tiny(self.t, hint)),
+                        .child(tiny(self.t, hint).line_height(20.0 / 12.0)),
                 )
                 .child(self.switch(on, name, press).key(format!("feature-{id}")))
         });
@@ -1582,7 +1586,7 @@ impl Page<'_> {
         let args = [("state", state.as_str().into()), ("tooBig", (sync.too_big as usize).into())];
         let hint = w.say("settings.page.yourChatsProjectsMemories", &args);
         let now = self.press(self.word("settings.page.syncNow"), run(ChatCommand::SyncNow));
-        let now = now.key("sync-now").disabled(sync.status == "syncing");
+        let now = style::off(now.key("sync-now"), sync.status == "syncing", 0.4);
         self.line(self.word("settings.page.accountSync"), Some(hint), now)
     }
 

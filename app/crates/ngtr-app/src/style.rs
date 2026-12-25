@@ -162,6 +162,16 @@ pub fn soft(t: &Theme) -> (Color, Color) {
 
 /// The dot, and the line, of what waits for the user.
 pub const WAITS: Color = rgb(0xd9_77_06);
+// Tailwind's emerald and amber: what runs or fits, and what is tight.
+pub const GREEN: Color = rgb(0x00_bc_7d);
+pub const GREEN_INK: Color = rgb(0x00_99_66);
+pub const AMBER: Color = rgb(0xfe_9a_00);
+pub const AMBER_INK: Color = rgb(0xe1_71_00);
+
+/// The red of a line that says what went wrong, where the web app has Tailwind's instead of the theme's `danger`.
+pub fn red(t: &Theme) -> Color {
+    if t.dark { rgb(0xff_64_67) } else { rgb(0xe7_00_0b) }
+}
 
 /// What a session is doing, as a dot before its name.
 pub fn dot(t: &Theme, waits: bool, running: bool, unread: bool) -> Option<El<crate::Msg>> {
@@ -559,12 +569,15 @@ pub fn blank(t: &Theme, value: &str, name: String, hint: String) -> El<crate::Ms
     input(value)
         .label(name)
         .placeholder(hint)
+        // A page's own colour for it: half of the text's.
+        .placeholder_color(t.text.with_alpha(0.5))
         .font_size(14.0)
         .line_height(20.0 / 14.0)
         .px(14.0)
         .py(10.0)
         .radius(8.0)
         .border(1.0, t.border)
+        .focus_border(t.muted)
         .fill(t.background)
         .target()
 }

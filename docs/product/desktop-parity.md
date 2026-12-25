@@ -56,7 +56,7 @@ No row was checked by a person using the installed app with a real model.
 | Continue in Code | Yes | T |
 | Welcome, one-click local setup, tips, announcement | Yes | T |
 | Donate | Yes | T, P |
-| Looks like the web app: chats, dialogs and settings side by side, computer and phone width, light and dark | Yes, except: hints in empty fields are darker, a field's border doesn't change while typing in it, a message that wraps is as wide as its longest line, the row of tabs on a phone has a scroll bar and doesn't center the chosen one, and lists to choose from have our own arrow | P |
+| Looks like the web app: chats, dialogs and settings side by side, computer and phone width, light and dark | Yes; [what still differs](#how-close-chats-and-settings-look) | P |
 
 ## Code
 
@@ -101,6 +101,24 @@ same, and texts and boxes are at most 3 pixels apart. What still differs:
 | The title of an empty session is about 20 pixels wider | Everglass has no letter spacing for a whole text yet |
 | The columns of a table are shared out up to 15 pixels differently | A browser's own rule for the widths of a table |
 | A card that asks for approval is always open | What is asked about is never hidden |
+
+### How close chats and settings look
+
+Measured on 2026-12-25 on macOS: the place, size, weight, line height and color of every text on the start screen, in a chat with every kind of
+answer, in the model menu, in the dialogs for searching chats, projects and scheduled chats, and in the settings pages, at 1280 x 1000 in light and
+dark and at 375 x 812 in light, next to the web app's computed values with the same sample data. Colors are the same, and texts are at most 3 pixels
+apart, except:
+
+| Difference | Why |
+| --- | --- |
+| Headings are up to 15 pixels wider | Everglass has no letter spacing for a whole text yet |
+| The model's name at the top of a phone-sized window is about 20 pixels left of the middle | Everglass can't say which part of a row gives way first, and a cut name would be worse |
+| A question that wraps is as wide as its longest line, not as the most it may be | Everglass sizes a box by its text |
+| The verb in a line under **Memory updated** isn't bolder than the rest | Everglass has no weight for a part of a text yet |
+| The chosen settings page on a phone is scrolled into sight, not to the middle | Everglass scrolls no further than it must |
+| A function's name in code has no color of its own | The two color code with different libraries |
+| The sidebar isn't see-through on macOS | Everglass has no window material yet |
+| Lists to choose from have our own arrow | A browser draws the system's |
 
 ## Settings
 

@@ -103,7 +103,10 @@ impl Look<'_> {
             return None;
         }
         let phone = size.0 < 640.0;
-        let blank = |value: &str, name: String, hint: String| style::blank(t, value, name, hint).radius(12.0);
+        let blank = |value: &str, name: String, hint: String| {
+            let field = style::blank(t, value, name, hint).radius(12.0);
+            field.placeholder_color(t.muted.with_alpha(0.7))
+        };
         let named = |name: &str, end: Option<String>, field: El<Msg>| {
             let name = say(word(name)).weight(500.0);
             // Beside a long hint the name keeps its room.

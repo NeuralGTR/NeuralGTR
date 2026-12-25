@@ -167,7 +167,7 @@ impl Page<'_> {
                 Some(row().child(self.press(word(key), pair(true)).key("pair-browser")))
             }
         };
-        let error = now.error.clone().map(|e| say(e).color(t.danger).role(Role::Alert));
+        let error = now.error.clone().map(|e| say(e).color(style::red(t)).role(Role::Alert));
         let inside = col()
             .align(Align::Stretch)
             .gap(8.0)
@@ -222,7 +222,7 @@ impl Page<'_> {
             .child(field)
             .child(col().align(Align::Stretch).gap(6.0).child(pick).child(hint))
             .child(row().child(pair))
-            .maybe(now.error.clone().map(|e| say(e).color(t.danger).role(Role::Alert)));
+            .maybe(now.error.clone().map(|e| say(e).color(style::red(t)).role(Role::Alert)));
         let title = self.phone_word("phonesAndBrowsers");
         let mut rows = vec![self.tall(title, Some(self.phone_word("followCodeFromYour")), inside)];
 

@@ -12,7 +12,7 @@ use crate::chats_settings::{Setting, ask};
 use crate::chats_settings_view::Page;
 use crate::chats_view::say;
 use crate::desk::{Msg, Out, Tag};
-use crate::style::{Pic, hover, pic};
+use crate::style::{self, Pic, hover, pic};
 use crate::view::round;
 
 /// Of a base's name.
@@ -173,8 +173,8 @@ impl Page<'_> {
             .on_submit(go(Shelf::Create));
         let create = self
             .pictured(Pic::Plus, "settings.knowledge.create", 4.0, go(Shelf::Create))
-            .key("create-base")
-            .disabled(books.name.trim().is_empty());
+            .key("create-base");
+        let create = style::off(create, books.name.trim().is_empty(), 0.4);
         let import = self
             .press(self.word("settings.knowledge.import"), go(Shelf::Import))
             .key("import-base")
@@ -296,8 +296,8 @@ impl Page<'_> {
             .on_submit(go(Shelf::AddLink(id())));
         let add = self
             .press(self.word("settings.knowledge.addLink"), go(Shelf::AddLink(id())))
-            .key("add-link-now")
-            .disabled(books.link.trim().is_empty());
+            .key("add-link-now");
+        let add = style::off(add, books.link.trim().is_empty(), 0.4);
         let picks = row().gap(8.0).child(files).child(folder);
         let link = row().align(Align::Stretch).gap(8.0).child(link).child(add);
         let adding = if self.narrow {
@@ -375,8 +375,8 @@ impl Page<'_> {
         let export = self
             .pictured(Pic::Download, "settings.knowledge.export", 6.0, go(Shelf::Export(id())))
             .key("export-base")
-            .tooltip(self.word("settings.knowledge.exportHint"))
-            .disabled(b.sources.is_empty());
+            .tooltip(self.word("settings.knowledge.exportHint"));
+        let export = style::off(export, b.sources.is_empty(), 0.4);
         let (delete, press) = if books.sure {
             ("settings.knowledge.confirmDelete", Shelf::Remove(id()))
         } else {

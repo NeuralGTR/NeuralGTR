@@ -167,7 +167,7 @@ impl Page<'_> {
             let list = self.group(None, false, items).role(Role::List).label(word(key));
             col().align(Align::Stretch).gap(8.0).child(head).child(list)
         };
-        let error = mine.error.as_ref().map(|e| say(e.clone()).color(t.danger).role(Role::Alert));
+        let error = mine.error.as_ref().map(|e| say(e.clone()).color(style::red(t)).role(Role::Alert));
         let on = info.engines.iter().position(|e| e.id == info.engine).unwrap_or(info.engines.len());
         let engines = info
             .engines

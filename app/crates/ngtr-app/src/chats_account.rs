@@ -272,12 +272,14 @@ pub(crate) fn dialog(t: &Theme, w: &Words, a: &Account, s: &Signing, size: (f64,
             .key("server")
             .label(name.clone())
             .placeholder(word("account.desktopSignIn.https"))
+            .placeholder_color(t.text.with_alpha(0.5))
             .font_size(14.0)
             .line_height(20.0 / 14.0)
             .px(14.0)
             .py(10.0)
             .radius(8.0)
             .border(1.0, t.border)
+            .focus_border(t.muted)
             .fill(t.background)
             .on_input(|s| go(SignIn::Server(Some(s))));
         let field = if ready { field.on_submit(go(SignIn::Go)) } else { field };

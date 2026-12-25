@@ -120,6 +120,7 @@ impl Desk {
                 .font_size(16.0)
                 .line_height(24.0 / 16.0)
                 .radius(12.0)
+                .focus_border(t.text.with_alpha(0.4))
                 .px(12.0)
                 .py(8.0)
                 .min_h(90.0)
@@ -177,7 +178,7 @@ impl Desk {
             .maybe(waits.then(|| say(word("thinkingAboutIt")).color(t.muted)))
             .maybe((!side.answer.is_empty()).then(|| paper.blocks(&self.chats.beside.1)))
             .maybe(side.stopped.then(|| small(t, word("stopped"))))
-            .maybe(side.error.clone().map(|e| say(e).color(t.danger)))
+            .maybe(side.error.clone().map(|e| say(e).color(style::red(t))))
     }
 
     fn side_buttons(&self, look: &crate::chats_view::Look, side: &SideQuestion) -> El<Msg> {
