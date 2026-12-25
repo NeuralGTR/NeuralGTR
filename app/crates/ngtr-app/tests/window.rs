@@ -1971,6 +1971,54 @@ fn a_projects_menu_asks_the_host() {
 }
 
 #[test]
+fn a_projects_menu_says_more_about_what_isnt_plain() {
+    let (mut s, _) = sample();
+    s.click("#options-p1").unwrap();
+    for (item, more) in [
+        ("New session in a worktree", "The session gets its own git worktree and branch"),
+        ("Import a session…", "A session someone exported as a .json file"),
+        ("Add folders…", "More folders this project works in."),
+        ("Sandbox for commands", "On: commands run in a sandbox limited to this project"),
+    ] {
+        assert!(!s.look().contains(more), "{more} before the pointer is there");
+        s.step(&format!("hover menu-item \"{item}\"")).unwrap();
+        s.wait(1.0);
+        assert!(s.look().contains(more), "{more}: {}", s.look());
+    }
+}
+
+#[test]
+fn a_call_the_host_asks_about_in_a_dialog_says_so() {
+    let call = |id: &str, name: &str| {
+        json!({ "kind": "tool", "id": id, "callId": id, "name": name, "status": "running",
+            "args": { "command": "ls", "title": "Hi" }, "output": "" })
+    };
+    let (mut s, _) = with_items("s3", "Search in notes", json!([call("a", "run_terminal")]));
+    let says = |s: &mut Session| s.nodes().iter().any(|n| n.name == "Asking you in a dialog…");
+    assert!(says(&mut s), "{}", s.look());
+    // One in the project is not: its question is in the window.
+    let (mut s, _) = with_items("s3", "Search in notes", json!([call("a", "run_command")]));
+    s.click("#fold-a").unwrap();
+    assert!(!says(&mut s));
+}
+
+#[test]
+fn an_output_that_was_left_out_of_an_export_is_named() {
+    let call = |output: &str| {
+        json!([{ "kind": "tool", "id": "a", "callId": "a", "name": "run_command", "status": "done", "exitCode": 0,
+            "args": { "command": "ls" }, "output": output }])
+    };
+    for (output, left_out) in [("[removed]", true), ("notes.md", false)] {
+        let (mut s, _) = with_items("s3", "Search in notes", call(output));
+        s.click("#fold-a").unwrap();
+        s.click("#fold-card-a").unwrap();
+        let seen = s.look();
+        assert_eq!(seen.contains("The output isn't shared."), left_out, "{seen}");
+        assert!(!seen.contains("[removed]"), "{seen}");
+    }
+}
+
+#[test]
 fn a_session_in_a_worktree_works_there() {
     let (mut s, stage) = sample();
     s.click("#options-p1").unwrap();
@@ -3310,4 +3358,32 @@ fn there_only_what_that_computer_can_do_is_offered_and_back_brings_this_one() {
     let gone = json!({ "status": "failed", "attempt": 6, "trouble": "unreachable", "detail": "" });
     place(&mut s, &stage, devbox, false, gone);
     assert!(s.look().contains("Couldn’t open devbox") && s.look().contains("didn’t answer"));
+}
+
+#[test]
+fn what_the_message_field_offers_is_read_in_full() {
+    let (mut s, _) = sample();
+    s.set("size 1280x900").unwrap();
+    s.settle();
+    // How wide the words are in our letters, 14 pixels tall.
+    for (choice, words, needs) in [("mode", "Ask first", 53.0), ("variant", "Normal", 45.0)] {
+        let of = s.find(&format!("#{choice}")).unwrap();
+        let all = s.nodes();
+        let said = all.iter().find(|n| n.parent == Some(of.id) && n.name == words).unwrap();
+        assert!(said.rect.width() > needs, "{words} has {} and needs {needs}", said.rect.width());
+        assert!(of.rect.x1 >= said.rect.x1 + 16.0, "its arrow is beside it");
+    }
+}
+
+#[test]
+fn a_cards_line_takes_no_room_twice() {
+    let (mut s, _) = sample();
+    let line = s
+        .nodes()
+        .into_iter()
+        .find(|n| n.key.as_deref().is_some_and(|k| k.starts_with("fold-card-")))
+        .unwrap();
+    let card = s.nodes().into_iter().find(|n| Some(n.id) == line.parent).unwrap();
+    assert_eq!((line.rect.x0 - card.rect.x0, line.rect.y0 - card.rect.y0), (1.0, 1.0));
+    assert_eq!(card.rect.x1 - line.rect.x1, 1.0);
 }

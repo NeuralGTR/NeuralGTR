@@ -24,6 +24,7 @@ import { searchSessions } from "./session-search";
 import { transition, type SessionTabs, type TabsEvent } from "./session-tabs";
 import { cleanTerminalText, pushHistory, shortCwd, terminalKeyBytes, trimOutput } from "./terminal";
 import { teamOrder } from "./team";
+import { isComputerTool } from "@/lib/desktop/computer";
 import { commandRule, describeCall } from "./tools";
 import { lookupsState, lookupsSummary, transcriptEntries } from "./transcript";
 import { cellNumber, isNumericColumn, quoteBareCallouts, sortRows, tableCsv, tableTsv } from "@/lib/visuals/visuals";
@@ -299,7 +300,7 @@ it("records the line of every tool call, and of a run of them", async () => {
   ] as [string, Record<string, unknown>][][];
   const cases = runs.map((run) => {
     const all = run.map(([name, args], i) => tool(`t${i}`, name, "done", args) as Extract<AgentItem, { kind: "tool" }>);
-    return { calls: all, each: all.map((t) => describeCall(t.name, t.args)), summary: lookupsSummary(all), rule: typeof run[0][1].command === "string" ? commandRule(run[0][1].command) : null };
+    return { calls: all, each: all.map((t) => describeCall(t.name, t.args)), dialogs: all.map((t) => isComputerTool(t.name)), summary: lookupsSummary(all), rule: typeof run[0][1].command === "string" ? commandRule(run[0][1].command) : null };
   });
   await expect(lines(cases)).toMatchFileSnapshot(fixture("calls.json"));
 });

@@ -329,12 +329,12 @@ impl Desk {
     }
 
     /// In the sidebar: the way there, or which computer this is, how the connection is, and back.
-    pub(crate) fn away_nav(&self, t: &Theme, entry: impl Fn(Pic, String, Msg) -> El<Msg>) -> El<Msg> {
+    pub(crate) fn away_nav(&self, t: &Theme, entry: impl Fn(Pic, String, f32, Msg) -> El<Msg>) -> El<Msg> {
         let w = &self.words;
         let word = |key: &str| w.t(&format!("code.elsewhere.{key}"));
         let place = &self.elsewhere.place;
         if !place.on {
-            return entry(Pic::Monitor, word("open"), go(Away::Show)).key("elsewhere");
+            return entry(Pic::Monitor, word("open"), 500.0, go(Away::Show)).key("elsewhere");
         }
         let live = place.link.as_ref().is_some_and(|l| l.status == "live");
         let kind = word(if place.target["kind"] == "wsl" { "wsl" } else { "ssh" });
@@ -351,7 +351,7 @@ impl Desk {
                 .label(words.clone())
                 .on_press(press)
                 .maybe(icon.map(|p| pic(p, 16.0)))
-                .child(text(words).font_size(14.0).truncate())
+                .child(text(words).font_size(14.0).line_height(10.0 / 7.0).truncate())
         };
         let head = row()
             .gap(8.0)
@@ -361,6 +361,7 @@ impl Desk {
             .child(
                 text(place.name.clone())
                     .font_size(14.0)
+                    .line_height(10.0 / 7.0)
                     .weight(500.0)
                     .truncate()
                     .tooltip(place.name.clone())
@@ -421,7 +422,7 @@ impl Desk {
             .label(words.clone())
             .on_press(go(Away::Show))
             .child(pic(Pic::Monitor, 16.0))
-            .child(text(words).font_size(14.0).weight(500.0).truncate())
+            .child(text(words).font_size(14.0).line_height(10.0 / 7.0).weight(500.0).truncate())
     }
 
     fn away_words(&self) -> String {
@@ -529,7 +530,12 @@ impl There<'_> {
             .checked(i == now)
             .color(if i == now { self.t.text } else { self.t.muted })
             .child(mark)
-            .child(text(words).font_size(12.0).weight(if i == now { 500.0 } else { 400.0 }))
+            .child(
+                text(words)
+                    .font_size(12.0)
+                    .line_height(4.0 / 3.0)
+                    .weight(if i == now { 500.0 } else { 400.0 }),
+            )
     }
 
     fn sure(&self, key: &str, words: String, press: Msg) -> El<Msg> {
@@ -563,7 +569,13 @@ impl There<'_> {
         };
         let mut all = vec![body(self.word("intro")).color(t.muted), form];
         if e.bad {
-            all.push(text(self.word("badAddress")).font_size(14.0).color(t.danger).role(Role::Alert));
+            all.push(
+                text(self.word("badAddress"))
+                    .font_size(14.0)
+                    .line_height(10.0 / 7.0)
+                    .color(t.danger)
+                    .role(Role::Alert),
+            );
         }
         let Some(c) = &e.choices else {
             all.push(body(self.word("looking")).color(t.muted).role(Role::Status));
@@ -617,7 +629,7 @@ impl There<'_> {
             .label(format!("{listed}, {kind}"))
             .on_press(go(Away::To(target)))
             .child(pic(Pic::Monitor, 16.0))
-            .child(text(listed).font_size(14.0).weight(500.0).truncate().grow())
+            .child(text(listed).font_size(14.0).line_height(10.0 / 7.0).weight(500.0).truncate().grow())
             .child(small(t, kind).fixed());
         row().child(to).maybe(forget)
     }
@@ -625,7 +637,7 @@ impl There<'_> {
     fn connecting(&self, link: &Link) -> Parts {
         let t = self.t;
         let cancel = || self.other("away-other", self.word("cancel"), go(Away::Other));
-        let title = |words: String| text(words).font_size(16.0).weight(500.0).role(Role::Heading);
+        let title = |words: String| text(words).font_size(16.0).line_height(1.5).weight(500.0).role(Role::Heading);
         match (link.status.as_str(), &link.plan) {
             ("failed", _) => self.failed(link),
             ("asking", Some(plan)) => {
@@ -636,7 +648,14 @@ impl There<'_> {
                     row()
                         .align(Align::Start)
                         .gap(16.0)
-                        .child(text(self.word(key)).font_size(14.0).color(t.muted).w(96.0).fixed())
+                        .child(
+                            text(self.word(key))
+                                .font_size(14.0)
+                                .line_height(10.0 / 7.0)
+                                .color(t.muted)
+                                .w(96.0)
+                                .fixed(),
+                        )
                         .child(value.grow())
                 };
                 let facts = col()
@@ -652,7 +671,9 @@ impl There<'_> {
                     ))
                     .child(line(
                         "runsWith",
-                        text(self.w.say("code.elsewhere.runsWithValue", &runs)).font_size(14.0),
+                        text(self.w.say("code.elsewhere.runsWithValue", &runs))
+                            .font_size(14.0)
+                            .line_height(10.0 / 7.0),
                     ));
                 let inside = vec![title(self.of("installTitle")), body(self.of("installBody")).color(t.muted), facts];
                 (
@@ -713,7 +734,13 @@ impl There<'_> {
             .align(Align::Stretch)
             .gap(8.0)
             .role(Role::Alert)
-            .child(text(self.of("failedTitle")).font_size(16.0).weight(500.0).role(Role::Heading))
+            .child(
+                text(self.of("failedTitle"))
+                    .font_size(16.0)
+                    .line_height(1.5)
+                    .weight(500.0)
+                    .role(Role::Heading),
+            )
             .child(body(why).color(t.muted))
             .maybe(detail);
         let again = self.sure("away-again", self.word("tryAgain"), go(Away::To(target.clone())));
@@ -732,7 +759,14 @@ impl There<'_> {
             .radius(12.0)
             .border(1.0, t.border)
             .fill(t.surface)
-            .child(text(command.clone()).mono().font_size(12.0).selectable(true).grow())
+            .child(
+                text(command.clone())
+                    .mono()
+                    .font_size(12.0)
+                    .line_height(4.0 / 3.0)
+                    .selectable(true)
+                    .grow(),
+            )
             .child(
                 round(t, Pic::Copy, 16.0, self.word("copy"), Msg::Copy(command))
                     .key("away-copy")
@@ -746,6 +780,7 @@ impl There<'_> {
             .key("away-path")
             .mono()
             .font_size(12.0)
+            .line_height(4.0 / 3.0)
             .min_h(44.0)
             .grow()
             .on_input(|s| go(Away::Path(s)))
@@ -768,9 +803,9 @@ impl There<'_> {
                 .label(words.clone())
                 .on_press(go(Away::Go(to)))
                 .child(pic(p, 16.0))
-                .child(text(words).font_size(14.0).truncate())
+                .child(text(words).font_size(14.0).line_height(10.0 / 7.0).truncate())
         };
-        let quiet = |words: String| text(words).font_size(14.0).color(t.muted).px(12.0).py(8.0);
+        let quiet = |words: String| text(words).font_size(14.0).line_height(10.0 / 7.0).color(t.muted).px(12.0).py(8.0);
         let list = col()
             .key("away-folders")
             .align(Align::Stretch)
@@ -788,7 +823,7 @@ impl There<'_> {
                         .gap(8.0)
                         .p(12.0)
                         .align(Align::Start)
-                        .child(text(error.clone()).font_size(14.0).role(Role::Alert))
+                        .child(text(error.clone()).font_size(14.0).line_height(10.0 / 7.0).role(Role::Alert))
                         .child(home),
                 )
             }
@@ -805,7 +840,10 @@ impl There<'_> {
                 list.maybe(up)
                     .children(folders)
                     .maybe(at.folders.is_empty().then(|| quiet(self.word("noFolders"))))
-                    .maybe(at.more.then(|| quiet(self.word("moreFolders")).font_size(12.0)))
+                    .maybe(
+                        at.more
+                            .then(|| quiet(self.word("moreFolders")).font_size(12.0).line_height(4.0 / 3.0)),
+                    )
             }
         };
         let models = e.no_models.then(|| {
@@ -829,10 +867,13 @@ impl There<'_> {
         );
         let open = self.sure("away-open", open, go(Away::Open));
         let later = self.other("away-later", self.word("notNow"), go(Away::Close));
-        let error = e
-            .error
-            .as_ref()
-            .map(|e| text(e.clone()).font_size(14.0).color(t.danger).role(Role::Alert));
+        let error = e.error.as_ref().map(|e| {
+            text(e.clone())
+                .font_size(14.0)
+                .line_height(10.0 / 7.0)
+                .color(t.danger)
+                .role(Role::Alert)
+        });
         let inside = [form, list].into_iter().chain(models).chain(error).collect();
         (inside, Some(vec![later, style::off(open, at.is_none() || e.opening, 0.5)]))
     }

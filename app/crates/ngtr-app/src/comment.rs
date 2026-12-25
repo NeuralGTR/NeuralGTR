@@ -143,7 +143,14 @@ pub(crate) fn bar(t: &Theme, w: &Words, on: Option<&Picked>, key: &str, before: 
             .label(say(key))
             .on_press(Msg::Lines(what))
             .child(pic(icon, 15.0))
-            .child(text(say(key)).font_size(14.0).weight(500.0).no_wrap().fixed())
+            .child(
+                text(say(key))
+                    .font_size(14.0)
+                    .line_height(10.0 / 7.0)
+                    .weight(500.0)
+                    .no_wrap()
+                    .fixed(),
+            )
     };
     Some(
         row()

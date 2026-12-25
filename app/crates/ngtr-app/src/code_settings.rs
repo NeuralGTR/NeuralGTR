@@ -392,7 +392,14 @@ impl Page<'_> {
             "zed" => word("zedStep"),
             _ => self.w.say("code.editorSetup.jetbrainsStep", &[("file", (&editor.file).into())]),
         };
-        let code_of = |words: &str| text(words.to_owned()).mono().font_size(12.0).selectable(true).fixed();
+        let code_of = |words: &str| {
+            text(words.to_owned())
+                .mono()
+                .font_size(12.0)
+                .line_height(4.0 / 3.0)
+                .selectable(true)
+                .fixed()
+        };
         let button = |id: &str, words: &str, label: &str| {
             let done = self.on().api.copied.as_deref() == Some(id);
             let (p, name) = if done {

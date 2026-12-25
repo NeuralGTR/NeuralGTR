@@ -231,6 +231,7 @@ impl Desk {
         let words = (reading > 0).then(|| {
             text(self.words.say("code.codeWorkspace.reading", &[("reading", reading.into())]))
                 .font_size(12.0)
+                .line_height(4.0 / 3.0)
                 .color(t.muted)
                 .role(Role::Status)
         });

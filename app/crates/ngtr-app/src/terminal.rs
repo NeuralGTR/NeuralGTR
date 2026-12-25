@@ -255,7 +255,7 @@ impl Desk {
                 .role(Role::Button)
                 .label(words.clone())
                 .on_press(Msg::Shell(act))
-                .child(text(words).font_size(12.0).color(t.muted))
+                .child(text(words).font_size(12.0).line_height(4.0 / 3.0).color(t.muted))
         };
         let bar =
             row()
@@ -267,6 +267,7 @@ impl Desk {
                     text(short_cwd(&now.cwd, &project.root).to_owned())
                         .mono()
                         .font_size(12.0)
+                        .line_height(4.0 / 3.0)
                         .color(t.muted)
                         .truncate()
                         .tooltip(now.cwd.clone())
@@ -313,10 +314,15 @@ impl Desk {
         if let Some(screen) = now.screen.as_ref().filter(|_| now.alive) {
             return Some(panel.child(self.full_screen(t, screen)));
         }
-        let error = shell
-            .error
-            .as_ref()
-            .map(|e| text(e.clone()).font_size(12.0).color(t.danger).px(16.0).py(4.0).role(Role::Alert));
+        let error = shell.error.as_ref().map(|e| {
+            text(e.clone())
+                .font_size(12.0)
+                .line_height(4.0 / 3.0)
+                .color(t.danger)
+                .px(16.0)
+                .py(4.0)
+                .role(Role::Alert)
+        });
         Some(
             panel
                 .child(self.output(t, shell, project))
@@ -371,6 +377,7 @@ impl Desk {
             .placeholder(hint)
             .mono()
             .font_size(14.0)
+            .line_height(10.0 / 7.0)
             .grow()
             .min_h(36.0)
             .target()
@@ -393,7 +400,14 @@ impl Desk {
             .gap(8.0)
             .px(16.0)
             .py(10.0)
-            .child(text(if now.busy { "›" } else { "$" }).mono().fixed().font_size(14.0).color(t.muted))
+            .child(
+                text(if now.busy { "›" } else { "$" })
+                    .mono()
+                    .fixed()
+                    .font_size(14.0)
+                    .line_height(10.0 / 7.0)
+                    .color(t.muted),
+            )
             .child(field)
     }
 

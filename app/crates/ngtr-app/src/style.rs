@@ -494,6 +494,15 @@ pub fn ink(t: &Theme, kind: ngtr_text::highlight::Kind) -> Option<Color> {
     Some(rgb(if t.dark { dark } else { light }))
 }
 
+/// Words of another size on a line, as a share of the line's own: a chip nobody sees.
+pub(crate) fn smaller(size: f32) -> everglass::Chip {
+    everglass::Chip {
+        pad: (0.0, 0.0),
+        size,
+        ..everglass::Chip::new(Color::TRANSPARENT)
+    }
+}
+
 /// Code in its colours, remarks in italics.
 pub fn coloured(t: &Theme, language: Option<&str>, code: &str) -> El<crate::Msg> {
     use ngtr_text::highlight::{Kind, highlight};
@@ -628,7 +637,8 @@ pub fn plain_button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Ms
 pub fn quiet_select(t: &Theme, name: String, choices: Vec<(String, crate::Msg)>, on: usize) -> El<crate::Msg> {
     ui::select(t, name, choices, on)
         .radius(ROUND)
-        .px(10.0)
+        .ps(12.0)
+        .pe(0.0)
         .gap(4.0)
         .border(0.0, t.border)
         .fill(t.background)

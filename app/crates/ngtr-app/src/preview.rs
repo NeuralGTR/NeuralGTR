@@ -312,6 +312,7 @@ impl Desk {
                 text(name.to_owned())
                     .mono()
                     .font_size(13.0)
+                    .line_height(1.5)
                     .truncate()
                     .tooltip(p.path.clone())
                     .grow(),

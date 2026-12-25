@@ -16,6 +16,35 @@ fn words_of(args: &Extra, key: &str) -> String {
     }
 }
 
+/// Whether a tool acts on the computer outside the project, which the host asks about in a dialog of its own
+/// (`isComputerTool` in `web/src/lib/desktop/computer.ts`).
+pub(crate) fn asks_in_a_dialog(name: &str) -> bool {
+    matches!(
+        name,
+        "run_terminal"
+            | "read_computer_file"
+            | "list_computer_dir"
+            | "write_computer_file"
+            | "open_url"
+            | "read_clipboard"
+            | "write_clipboard"
+            | "take_screenshot"
+            | "notify"
+            | "app_list"
+            | "app_open"
+            | "app_screenshot"
+            | "app_click"
+            | "app_scroll"
+            | "app_type"
+            | "app_key"
+            | "screen_screenshot"
+            | "screen_click"
+            | "screen_scroll"
+            | "screen_type"
+            | "screen_key"
+    )
+}
+
 /// Whether JavaScript takes the argument for a yes.
 fn given(args: &Extra, key: &str) -> bool {
     match args.get(key) {
@@ -369,6 +398,7 @@ mod tests {
         struct Case {
             calls: Vec<ToolItem>,
             each: Vec<String>,
+            dialogs: Vec<bool>,
             summary: String,
             rule: Option<String>,
         }
@@ -378,6 +408,8 @@ mod tests {
         for case in cases {
             let each: Vec<_> = case.calls.iter().map(|t| describe(&w, &t.name, &t.args)).collect();
             pretty_assertions::assert_eq!(each, case.each);
+            let dialogs: Vec<_> = case.calls.iter().map(|t| asks_in_a_dialog(&t.name)).collect();
+            assert_eq!(dialogs, case.dialogs, "{each:?}");
             let all: Vec<_> = case.calls.iter().collect();
             pretty_assertions::assert_eq!(summary(&w, &all), case.summary);
             let command = all[0].args.get("command").and_then(Value::as_str);

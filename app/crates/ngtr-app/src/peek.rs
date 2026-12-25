@@ -317,5 +317,11 @@ pub(crate) fn artifact(t: &Theme, w: &crate::words::Words, shown: Shown) -> El<M
                 .child(title.font_size(14.0).line_height(20.0 / 14.0).weight(500.0))
                 .child(path.mono().font_size(12.0).line_height(16.0 / 12.0).color(t.muted)),
         )
-        .child(line(&w.t("code.toolCard.open")).font_size(14.0).color(t.muted).fixed())
+        .child(
+            line(&w.t("code.toolCard.open"))
+                .font_size(14.0)
+                .line_height(10.0 / 7.0)
+                .color(t.muted)
+                .fixed(),
+        )
 }

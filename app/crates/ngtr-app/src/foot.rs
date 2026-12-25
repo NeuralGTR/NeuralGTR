@@ -246,7 +246,11 @@ impl Desk {
     fn models_menu(&self, t: &Theme) -> El<Msg> {
         let w = &self.words;
         if self.models.is_empty() {
-            return text(w.t("code.codeWorkspace.noModel")).font_size(14.0).color(t.muted).truncate();
+            return text(w.t("code.codeWorkspace.noModel"))
+                .font_size(14.0)
+                .line_height(10.0 / 7.0)
+                .color(t.muted)
+                .truncate();
         }
         self.code_models(t)
     }
@@ -357,7 +361,7 @@ impl Desk {
             .disabled(self.running())
             .on_press(Msg::Redo)
             .child(pic(Pic::Redo, 13.0))
-            .child(text(name).font_size(14.0).weight(500.0));
+            .child(text(name).font_size(14.0).line_height(10.0 / 7.0).weight(500.0));
         let said = self.words.say("code.rewindMenu.redoLine", &[("count", count.into())]);
         Some(
             row()

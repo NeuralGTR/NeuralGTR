@@ -191,14 +191,22 @@ impl Desk {
                 .when(on, |r| r.px(12.0).fill(hover(t)))
                 .when(!on, |r| r.fixed().color(t.muted).hover_fill(hover(t)))
                 .child(pic(icon, 16.0))
-                .maybe(on.then(|| text(name).font_size(14.0).weight(500.0).truncate()))
+                .maybe(on.then(|| text(name).font_size(14.0).line_height(10.0 / 7.0).weight(500.0).truncate()))
         });
         let name = w.t("code.inspector.inspector");
         let tabs = row().grow().gap(2.0).role(Role::TabList).label(name.clone()).children(tabs);
         let close = round(t, Pic::Close, 17.0, w.t("code.inspector.closeInspector"), Msg::Panel(false))
             .key("close-panel")
             .size(36.0, 36.0);
-        let head = row().fixed().h(TOP).px(12.0).gap(4.0).moves_window().child(tabs).child(close);
+        let head = row()
+            .fixed()
+            .h(TOP)
+            .ps(16.0)
+            .pe(12.0)
+            .gap(4.0)
+            .moves_window()
+            .child(tabs)
+            .child(close);
         let inside = col()
             .grow()
             .align(Align::Stretch)
@@ -239,7 +247,7 @@ impl Desk {
         // Beside a preview or the canvas there can be as little room as on a phone.
         let tight = self.column(env) < 400.0;
         let pill = |words: String| {
-            let words = text(words).font_size(12.0).color(t.muted).truncate();
+            let words = text(words).font_size(12.0).line_height(4.0 / 3.0).color(t.muted).truncate();
             row().px(8.0).py(2.0).radius(10.0).fill(hover(t)).child(words)
         };
         let lead = session.lead.as_deref().and_then(|id| self.view.sessions.get(id)).map(|lead| {
@@ -298,6 +306,7 @@ impl Desk {
                 .child(
                     text(say(key))
                         .font_size(12.0)
+                        .line_height(4.0 / 3.0)
                         .color(ink)
                         .allow(everglass::Rule::Contrast, "the web app's colours for this pill"),
                 )
@@ -373,7 +382,7 @@ impl Desk {
                     .radius(12.0)
                     .border(1.0, style::WAITS.with_alpha(0.4))
                     .fill(style::WAITS.with_alpha(0.1))
-                    .child(text(words).font_size(14.0).grow())
+                    .child(text(words).font_size(14.0).line_height(10.0 / 7.0).grow())
                     .maybe((!self.away()).then_some(find));
                 row()
                     .fixed()
@@ -533,7 +542,7 @@ impl Desk {
                         .on_press(Msg::Project(p.id.clone(), Do::Reveal))
                 })
                 .child(pic(Pic::Folder, 15.0).color(t.muted))
-                .child(text(path).mono().font_size(13.0).truncate())
+                .child(text(path).mono().font_size(13.0).line_height(1.5).truncate())
         });
         let facts = grid(if phone { 1 } else { 3 })
             .align(Align::Stretch)
@@ -580,7 +589,7 @@ const TOP: f32 = 51.0;
 
 /// The buttons of a page with nothing else on it.
 fn tall(button: El<Msg>) -> El<Msg> {
-    button.min_h(44.0).px(20.0).font_size(14.0).weight(500.0)
+    button.min_h(44.0).px(20.0).font_size(14.0).line_height(10.0 / 7.0).weight(500.0)
 }
 
 /// The top edge at the window's start, clear of the window's own buttons.

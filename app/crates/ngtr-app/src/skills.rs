@@ -430,6 +430,7 @@ impl Desk {
         let to = style::quiet_select(t, say("saveTo"), choices, usize::from(s.scope == Whose::User))
             .key("skills-scope")
             .font_size(12.0)
+            .line_height(4.0 / 3.0)
             .min_h(32.0)
             .color(t.text);
         let to = row().gap(4.0).child(small(t, say("saveTo"))).child(to);

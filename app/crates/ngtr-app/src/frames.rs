@@ -603,7 +603,6 @@ fn boxed(t: &Theme, w: &Words, who: &Who, f: Option<&Frame>, large: bool) -> El<
         .role(Role::Group)
         .label(title)
         .align(Align::Stretch)
-        .p(1.0)
         .radius(12.0)
         .border(1.0, t.border)
         .fill(t.background)

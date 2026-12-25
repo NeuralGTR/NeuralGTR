@@ -161,6 +161,7 @@ pub fn office(t: &Theme, w: &Words, file: &Office, open: usize) -> El<Msg> {
                     .child(
                         text(s.name.clone())
                             .font_size(14.0)
+                            .line_height(10.0 / 7.0)
                             .weight(if on { 500.0 } else { 400.0 })
                             .color(if on { t.text } else { t.muted })
                             .no_wrap(),

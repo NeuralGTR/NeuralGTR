@@ -87,6 +87,7 @@ pub(crate) fn editor(t: &Theme, w: &Words, rules: &[CodeRule], draft: &Draft, em
         .key("rule-to-add")
         .mono()
         .font_size(13.0)
+        .line_height(1.5)
         .px(12.0)
         .py(8.0)
         .when(draft.error.is_some(), |f| f.border(1.0, t.danger))

@@ -228,7 +228,7 @@ impl Desk {
     pub(crate) fn sidebar(&self, env: &Env, phone: bool) -> El<Msg> {
         let t = &env.theme;
         let w = &self.words;
-        let entry = |p: Pic, words: String, press: Msg| {
+        let entry = |p: Pic, words: String, weight: f32, press: Msg| {
             row()
                 .fixed()
                 .gap(12.0)
@@ -241,7 +241,7 @@ impl Desk {
                 .hover_fill(hover(t))
                 .on_press(press)
                 .child(pic(p, 17.0))
-                .child(text(words).font_size(14.0).weight(500.0).truncate().grow())
+                .child(text(words).font_size(14.0).line_height(10.0 / 7.0).weight(weight).truncate().grow())
         };
         let close = round(t, Pic::Sidebar, 18.0, w.t("sidebar.closeSidebar"), Msg::Sidebar(false))
             .key("close-sidebar")
@@ -254,7 +254,14 @@ impl Desk {
             .radius(8.0)
             .fill(hover(t))
             .child(pic(Pic::Code, 17.0))
-            .child(text(w.t("sidebar.code")).font_size(14.0).weight(500.0).truncate().grow());
+            .child(
+                text(w.t("sidebar.code"))
+                    .font_size(14.0)
+                    .line_height(10.0 / 7.0)
+                    .weight(500.0)
+                    .truncate()
+                    .grow(),
+            );
         let chats = if self.beside_main {
             "code.sessionTabs.mainWindow"
         } else {
@@ -268,6 +275,7 @@ impl Desk {
                     .placeholder(w.t("code.codeWorkspace.searchSessions"))
                     .label(w.t("code.codeWorkspace.searchSessions"))
                     .font_size(14.0)
+                    .line_height(10.0 / 7.0)
                     .min_h(38.0)
                     .px(12.0)
                     .radius(8.0)
@@ -285,7 +293,7 @@ impl Desk {
             .child(
                 group()
                     .maybe(self.chats.state.is_some().then(|| {
-                        entry(Pic::Back, w.t(chats), Msg::Chat(crate::chats::Act::Show(true)))
+                        entry(Pic::Back, w.t(chats), 400.0, Msg::Chat(crate::chats::Act::Show(true)))
                             .key("to-chats")
                             .color(t.muted)
                     }))
@@ -294,10 +302,10 @@ impl Desk {
             .child(
                 group()
                     .maybe((!self.away()).then(|| {
-                        entry(Pic::Folder, w.t("code.codeWorkspace.openFolder"), Msg::OpenFolder)
+                        entry(Pic::Folder, w.t("code.codeWorkspace.openFolder"), 500.0, Msg::OpenFolder)
                             .tooltip(w.t("code.codeWorkspace.openFoldersHint"))
                     }))
-                    .maybe((!self.away()).then(|| entry(Pic::Plus, w.t("code.codeWorkspace.startWithoutAFolder"), Msg::Scratch)))
+                    .maybe((!self.away()).then(|| entry(Pic::Plus, w.t("code.codeWorkspace.startWithoutAFolder"), 500.0, Msg::Scratch)))
                     .child(self.away_nav(t, entry)),
             )
             .maybe(search)
@@ -367,7 +375,7 @@ impl Desk {
                         .expanded(open)
                         .on_press(Msg::Archived(p.id.clone()))
                         .child(pic(if open { Pic::Less } else { Pic::Down }, 12.0))
-                        .child(text(words).font_size(12.0).truncate()),
+                        .child(text(words).font_size(12.0).line_height(4.0 / 3.0).truncate()),
                 );
                 if open {
                     list = list.children(archived.iter().map(|s| self.listed(env, s, None, phone)));
@@ -375,7 +383,10 @@ impl Desk {
             }
         }
         if !any && !wanted.is_empty() {
-            let none = text(w.t("code.codeWorkspace.noSessionsMatch")).font_size(14.0).color(t.muted);
+            let none = text(w.t("code.codeWorkspace.noSessionsMatch"))
+                .font_size(14.0)
+                .line_height(10.0 / 7.0)
+                .color(t.muted);
             list = list.child(row().fixed().px(12.0).py(8.0).child(none));
         }
         list
@@ -446,6 +457,7 @@ impl Desk {
             .child(
                 text(title)
                     .font_size(12.0)
+                    .line_height(4.0 / 3.0)
                     .weight(500.0)
                     .color(t.muted)
                     .truncate()
@@ -463,8 +475,8 @@ impl Desk {
         let say = |key: &str| w.t(&format!("code.codeWorkspace.{key}"));
         let of = |what: Do| Msg::Project(p.id.clone(), what);
         let mut all = vec![
-            Entry::new(Pic::Branch, say("newSessionInA"), of(Do::Worktree)),
-            Entry::new(Pic::Upload, say("importASession"), of(Do::Import)),
+            Entry::new(Pic::Branch, say("newSessionInA"), of(Do::Worktree)).hint(say("theSessionGetsIts")),
+            Entry::new(Pic::Upload, say("importASession"), of(Do::Import)).hint(say("aSessionSomeoneExported")),
         ];
         // The rest is for a folder on this computer.
         if self.away() {
@@ -481,7 +493,7 @@ impl Desk {
         }));
         if !is(p, "scratch") {
             let gather = Msg::Gather(crate::folders::Gather::Open(Some(p.id.clone())));
-            all.push(Entry::new(Pic::Plus, say("addFolders"), gather));
+            all.push(Entry::new(Pic::Plus, say("addFolders"), gather).hint(say("addFoldersHint")));
         }
         all.extend(folders(p, "folders").map(|folder| {
             let words = w.say("code.codeWorkspace.removeFolder", &[("folder", (&last(folder)).into())]);
@@ -490,7 +502,8 @@ impl Desk {
         all.push(Entry::new(Pic::Globe, say("networkForCommands"), of(Do::Network(!p.network))).on(p.network));
         if self.sandbox {
             let on = is(p, "sandbox");
-            all.push(Entry::new(Pic::Shield, say("sandboxForCommands"), of(Do::Sandbox(!on))).on(on));
+            let boxed = Entry::new(Pic::Shield, say("sandboxForCommands"), of(Do::Sandbox(!on)));
+            all.push(boxed.on(on).hint(say("onCommandsRunIn")));
         }
         let automations = Msg::Auto(Auto::Open(Some(p.id.clone())));
         all.push(Entry::new(Pic::Clock, say("automations"), automations));
@@ -629,6 +642,8 @@ pub(crate) struct Entry {
     pub keys: Option<String>,
     /// A hairline above it.
     pub line: bool,
+    /// More about it, while the pointer rests on it.
+    pub hint: Option<String>,
 }
 
 impl Entry {
@@ -642,7 +657,13 @@ impl Entry {
             danger: false,
             keys: None,
             line: false,
+            hint: None,
         }
+    }
+
+    pub fn hint(mut self, words: String) -> Entry {
+        self.hint = Some(words);
+        self
     }
 
     pub fn on(mut self, on: bool) -> Entry {
@@ -673,14 +694,18 @@ pub(crate) fn menu(t: &Theme, width: f32, lines: &[Entry]) -> El<Msg> {
             .hover_fill(hover(t))
             .on_press(e.press.clone())
             .child(e.pic.map_or_else(|| row().fixed().w(15.0), |p| pic(p, 15.0)))
-            .child(text(e.words.clone()).font_size(14.0).truncate().grow())
+            .child(text(e.words.clone()).font_size(14.0).line_height(10.0 / 7.0).truncate().grow())
             .maybe(
                 e.keys
                     .clone()
                     .filter(|k| k != "none")
-                    .map(|k| text(k).font_size(12.0).color(t.muted)),
+                    .map(|k| text(k).font_size(12.0).line_height(4.0 / 3.0).color(t.muted)),
             )
             .maybe(e.on.then(|| pic(Pic::Check, 15.0)));
+        let entry = match &e.hint {
+            Some(words) => entry.tooltip(words.clone()),
+            None => entry,
+        };
         col().fixed().align(Align::Stretch).maybe(line).child(entry)
     });
     ui::menu(t).p(4.0).w(width).radius(12.0).fill(t.background).children(each)

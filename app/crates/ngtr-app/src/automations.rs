@@ -730,7 +730,8 @@ impl Desk {
             let example = say(&format!("{key}Example"));
             let line = field(&format!("automation-{key}"), value, say(key), example, to)
                 .mono()
-                .font_size(13.0);
+                .font_size(13.0)
+                .line_height(1.5);
             col().align(Align::Stretch).gap(4.0).child(line).child(small(t, hint))
         };
         let first = match d.first {
@@ -918,7 +919,10 @@ impl Desk {
                     .align(Align::Stretch)
                     .gap(4.0)
                     .child(beside(
-                        named(say("cronExpression"), part("expression", "cronExpression").mono().font_size(13.0)),
+                        named(
+                            say("cronExpression"),
+                            part("expression", "cronExpression").mono().font_size(13.0).line_height(1.5),
+                        ),
                         named(say("timeZone"), listed("timeZone", "timeZone", &self.automations.said.zones)),
                     ))
                     .child(small(t, say("cronHint"))),
@@ -935,7 +939,12 @@ impl Desk {
                     (say(name), change(Change::Schedule(new)))
                 });
                 let what = style::pick(t, say("whatChanges"), choices.collect(), at).key("schedule-on");
-                let uri = (at == 0).then(|| named(say("resourceAddress"), part("uri", "resourceAddress").mono().font_size(13.0)));
+                let uri = (at == 0).then(|| {
+                    named(
+                        say("resourceAddress"),
+                        part("uri", "resourceAddress").mono().font_size(13.0).line_height(1.5),
+                    )
+                });
                 Some(
                     col()
                         .align(Align::Stretch)

@@ -378,6 +378,7 @@ impl Desk {
             .on_submit(act(Browse::Go))
             .on_key(|k, _| (*k == Key::Escape).then_some(Msg::Browse(Browse::Leave)))
             .font_size(12.0)
+            .line_height(4.0 / 3.0)
             .grow()
             .h(30.0)
             .px(8.0);
@@ -481,7 +482,14 @@ impl Desk {
             .px(24.0)
             .py(32.0)
             .child(row().fixed().color(t.muted).child(pic(p, 20.0)))
-            .child(text(title).font_size(16.0).weight(600.0).text_center().role(Role::Status))
+            .child(
+                text(title)
+                    .font_size(16.0)
+                    .line_height(1.5)
+                    .weight(600.0)
+                    .text_center()
+                    .role(Role::Status),
+            )
             .maybe(hint)
             .maybe(does)
     }
@@ -499,7 +507,7 @@ impl Desk {
                 .gap(6.0)
                 .px(6.0)
                 .maybe(select.map(|_| pic(Pic::Monitor, 13.0)))
-                .child(text(name.clone()).font_size(12.0).truncate())
+                .child(text(name.clone()).font_size(12.0).line_height(4.0 / 3.0).truncate())
                 .role(Role::Button)
                 .label(name.clone())
                 .checked(on);

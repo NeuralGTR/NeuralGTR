@@ -284,7 +284,7 @@ impl Desk {
             .hover_fill(style::hover(t))
             .on_press(Msg::Reveal(None))
             .target()
-            .child(text(say("showInFinder")).font_size(14.0))
+            .child(text(say("showInFinder")).font_size(14.0).line_height(10.0 / 7.0))
             .fixed();
         let head = row()
             .fixed()
@@ -300,6 +300,7 @@ impl Desk {
             .label(say("filterFiles"))
             .on_input(|s| Msg::Pane(Pane::Filter(s)))
             .font_size(14.0)
+            .line_height(10.0 / 7.0)
             .h(32.0)
             .border(0.0, t.border)
             .px(0.0)
@@ -393,7 +394,7 @@ impl Desk {
                 .expanded(open)
                 .label(f.path.clone())
                 .on_press(Msg::Pane(Pane::Turn(f.path.clone())))
-                .child(text(f.path.clone()).mono().font_size(13.0).truncate().grow())
+                .child(text(f.path.clone()).mono().font_size(13.0).line_height(1.5).truncate().grow())
                 .child(counts(t, f.added, f.removed));
             let diff = open.then(|| self.raw(t, f, env));
             col().align(Align::Stretch).child(line).maybe(diff).child(ui::divider(t))
@@ -408,6 +409,7 @@ impl Desk {
                 .label(say("commitMessage"))
                 .on_input(|s| Msg::Pane(Pane::Words(s)))
                 .font_size(14.0)
+                .line_height(10.0 / 7.0)
                 .h(44.0)
                 .px(16.0)
                 .radius(22.0)
@@ -417,7 +419,8 @@ impl Desk {
                 .min_h(44.0)
                 .px(20.0)
                 .radius(22.0)
-                .font_size(14.0);
+                .font_size(14.0)
+                .line_height(10.0 / 7.0);
             let go = style::off(go, p.busy || p.words.trim().is_empty(), 0.4);
             // One under the other on a phone.
             if env.size.width < 640.0 {
@@ -434,6 +437,7 @@ impl Desk {
                 .px(16.0)
                 .radius(22.0)
                 .font_size(14.0)
+                .line_height(10.0 / 7.0)
                 .color(t.danger)
                 .disabled(p.busy)
         });
@@ -520,7 +524,13 @@ fn file(t: &Theme, all: &Listed, i: usize, flat: bool, open: &str, finder: &str,
         .label(path.clone())
         .child(pic(if folder { Pic::Folder } else { Pic::File }, 14.0).color(t.muted))
         .child(if folder {
-            text(name.to_owned()).mono().font_size(13.0).truncate().tooltip(path.clone()).grow()
+            text(name.to_owned())
+                .mono()
+                .font_size(13.0)
+                .line_height(1.5)
+                .truncate()
+                .tooltip(path.clone())
+                .grow()
         } else {
             named(path, name, preview.cloned())
         })
@@ -534,7 +544,7 @@ fn file(t: &Theme, all: &Listed, i: usize, flat: bool, open: &str, finder: &str,
 
 /// A file's name, which shows the file (`FileName` in files-panel.tsx).
 pub(crate) fn named(path: &str, name: &str, preview: Option<String>) -> El<Msg> {
-    let words = text(name.to_owned()).mono().font_size(13.0).truncate().grow();
+    let words = text(name.to_owned()).mono().font_size(13.0).line_height(1.5).truncate().grow();
     // On another computer it can't be shown.
     let Some(preview) = preview else {
         return words.tooltip(path.to_owned());

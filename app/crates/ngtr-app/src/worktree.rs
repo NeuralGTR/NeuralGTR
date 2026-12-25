@@ -167,7 +167,7 @@ impl Desk {
             .tooltip(said)
             .on_press(Msg::Branch(Branch::Status))
             .child(pic(Pic::Branch, 12.0))
-            .child(text(branch.clone()).mono().font_size(12.0).truncate())
+            .child(text(branch.clone()).mono().font_size(12.0).line_height(4.0 / 3.0).truncate())
             .popup(Side::Below, move || menu(&t, &words, &tree, running, &branch, &base).w(wide))
     }
 }

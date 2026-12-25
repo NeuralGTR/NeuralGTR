@@ -319,8 +319,6 @@ impl Paper<'_> {
         });
         col()
             .align(Align::Stretch)
-            // Inside its edge, which a filled cell would cover.
-            .p(1.0)
             .radius(16.0)
             .border(1.0, t.border)
             .clip()

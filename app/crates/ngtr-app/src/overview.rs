@@ -509,7 +509,7 @@ impl Desk {
             .radius(12.0)
             .border(1.0, t.border)
             .child(pic(Pic::Folder, 16.0).color(t.muted))
-            .child(mono(display_path(&p.root)).grow())
+            .child(mono(display_path(&p.root)).line_height(1.5).grow())
             .when(!self.away(), |r| {
                 r.hover_fill(hover(t))
                     .target()

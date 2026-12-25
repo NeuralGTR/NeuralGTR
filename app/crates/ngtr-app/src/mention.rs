@@ -169,7 +169,7 @@ impl Desk {
             let spoken = ["@", name, " ", kind.as_deref().unwrap_or_default()].concat();
             let place = text(place).mono().font_size(12.0).line_height(4.0 / 3.0).color(t.muted).truncate();
             option(t, "mention", i, i == at, spoken.trim_end().to_owned())
-                .child(text(format!("@{short}")).mono().font_size(13.0).truncate())
+                .child(text(format!("@{short}")).mono().font_size(13.0).line_height(1.5).truncate())
                 .child(row().grow().when(phone, |r| r.justify(Justify::End)).child(place))
                 .maybe(kind.map(|k| pill(t, k)))
         });

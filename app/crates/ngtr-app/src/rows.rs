@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use crate::attach::{chip, pictures};
 use crate::comment::{Piece, bar, let_go, line_height};
-use crate::describe::{command_rule, describe, summary};
+use crate::describe::{asks_in_a_dialog, command_rule, describe, summary};
 use crate::desk::{Desk, Msg};
 use crate::frames::Who;
 use crate::markdown::{COLUMN, Paper, Reading, SIZE};
@@ -26,6 +26,10 @@ use crate::words::Words;
 
 /// The most lines of a diff or an output that are drawn; the rest is named, never dropped without a word.
 const MOST: usize = 400;
+/// What stands for an output in a session exported fit to share (`REMOVED` in `web/src/lib/agent/session-export.ts`).
+const REMOVED: &str = "[removed]";
+/// The corners of what fills a card to its edge: the card's 12, less its line, which a square corner would cover.
+const WITHIN: f64 = 11.0;
 /// How wide one of a machine's letters is at 12 pixels.
 pub(crate) const LETTER: f32 = 7.25;
 /// The size of the user's own words.
@@ -205,7 +209,7 @@ pub(crate) fn small_button(t: &Theme, words: String, press: Msg) -> El<Msg> {
 /// The lines a change adds and takes away, as numbers.
 pub(crate) fn counts(t: &Theme, added: usize, removed: usize) -> El<Msg> {
     let (green, red) = change(t);
-    let number = |s: String| text(s).mono().font_size(12.0).fixed();
+    let number = |s: String| text(s).mono().font_size(12.0).line_height(4.0 / 3.0).fixed();
     row()
         .fixed()
         .gap(7.0)
@@ -325,7 +329,7 @@ impl Look<'_> {
                     let words = u.text.strip_prefix(APP_NOTE).map_or(&*u.text, str::trim_start);
                     let inside = |mono: bool| {
                         let it = text(words.to_owned()).selectable(true);
-                        if mono { it.mono().font_size(13.0) } else { it }
+                        if mono { it.mono().font_size(13.0).line_height(1.5) } else { it }
                     };
                     match (kind.as_str(), &u.from) {
                         ("team", Some(from)) => {
@@ -432,7 +436,7 @@ impl Look<'_> {
                             .margin(0.0, 0.0, 8.0, 0.0),
                     )
                     .child(self.paper(&p.id, SIZE).blocks(&read.blocks))
-                    .maybe(end.map(|e| e.margin(12.0, 0.0, 0.0, 0.0)))
+                    .maybe(end.map(|e| e.margin(if p.status == PlanStatus::Approved { 8.0 } else { 12.0 }, 0.0, 0.0, 0.0)))
             }
             Said::Compaction(c) if c.status == "running" => self.note(&c.id, Pic::Collapse, say("summarizingEarlierWorkTo"), true, None),
             Said::Compaction(c) => {
@@ -685,6 +689,7 @@ impl Look<'_> {
                 _ => "stopped",
             })),
             (None, ToolStatus::Waiting) => Some(state("waiting")),
+            (None, ToolStatus::Running) if asks_in_a_dialog(&tool.name) => Some(w.t("code.toolCard.askingYouInA")),
             (None, ToolStatus::Running) => Some(state("running")),
             (None, ToolStatus::Error) => Some(state("failed")),
             (None, ToolStatus::Denied) => Some(state("declined")),
@@ -701,10 +706,14 @@ impl Look<'_> {
             text(what.lines().next().unwrap_or_default().to_owned())
                 .mono()
                 .font_size(13.0)
+                .line_height(1.5)
                 .allow(everglass::Rule::CutText, "the whole command shows when the card is open")
         } else {
             plain(what.clone())
         };
+        let notice = tool.notice.as_ref().filter(|_| waits);
+        let last = notice.is_none() && !asked;
+        let under = if last && !open { WITHIN } else { 0.0 };
         let line = row()
             .key(format!("fold-{key}"))
             .gap(10.0)
@@ -715,6 +724,7 @@ impl Look<'_> {
             .role(Role::Button)
             .label(what)
             .expanded(open)
+            .corners(WITHIN, WITHIN, under, under)
             .hover_fill(hover(t))
             .on_press(Msg::Toggle(key))
             .child(pic(kind(&tool.name), 15.0))
@@ -727,8 +737,9 @@ impl Look<'_> {
             }))
             .maybe(state.map(|s| small(s).color(if failed { t.danger } else { t.muted }).fixed()))
             .child(pic(if open { Pic::Less } else { Pic::Down }, 14.0).color(t.muted));
-        let inside = open.then(|| self.inside(tool, diffs, &steps, waits));
-        let notice = tool.notice.as_ref().filter(|_| waits).map(|n| {
+        let under = if last { WITHIN } else { 0.0 };
+        let inside = open.then(|| self.inside(tool, diffs, &steps, waits).corners(0.0, 0.0, under, under).clip());
+        let notice = notice.map(|n| {
             col()
                 .align(Align::Stretch)
                 .child(ui::divider(t))
@@ -736,7 +747,6 @@ impl Look<'_> {
         });
         let card = col()
             .align(Align::Stretch)
-            .p(1.0)
             .radius(12.0)
             .border(1.0, if waits { t.accent } else { t.border })
             .clip()
@@ -857,12 +867,23 @@ impl Look<'_> {
             }
             // One file is named in the line above already.
             if diffs.len() > 1 {
-                parts.push(text(path.clone()).mono().font_size(12.0).color(t.muted).px(12.0).pt(8.0));
+                parts.push(
+                    text(path.clone())
+                        .mono()
+                        .font_size(12.0)
+                        .line_height(4.0 / 3.0)
+                        .color(t.muted)
+                        .px(12.0)
+                        .pt(8.0),
+                );
             }
             parts.push(self.changes(place(i, path), d));
         }
         let output = tool.background.as_ref().and_then(|b| b.report.as_deref()).unwrap_or(&tool.output);
-        if diffs.is_empty() && !waits && !output.trim().is_empty() {
+        if diffs.is_empty() && !waits && tool.output == REMOVED {
+            // A session that was exported fit to share, and imported here.
+            parts.push(padded(small(self.w.t("code.toolCard.outputNotShared")).color(t.muted)));
+        } else if diffs.is_empty() && !waits && !output.trim().is_empty() {
             let report = tool.name != "run_script" && !tool.sub.is_empty() && tool.status == ToolStatus::Done;
             parts.push(if report {
                 let blocks: Vec<Block> = ngtr_text::markdown::parse(output);
@@ -1062,20 +1083,22 @@ impl Look<'_> {
                     })
             }))
         };
-        let frame = col().align(Align::Stretch).p(1.0).radius(12.0).border(1.0, t.border).clip();
+        let frame = col().align(Align::Stretch).radius(12.0).border(1.0, t.border).clip();
         if !folded {
             let head = row()
                 .gap(8.0)
                 .px(12.0)
                 .py(8.0)
+                .corners(WITHIN, WITHIN, 0.0, 0.0)
                 .fill(t.surface)
                 .child(pic(Pic::Folder, 15.0).color(t.muted))
                 .child(
                     rich(vec![
                         Span::new(w.say("code.filesPanel.filesSavedIn", &count) + " "),
-                        Span::new(self.root.to_owned()).mono(),
+                        Span::new(self.root.to_owned()).mono().chip_like(style::smaller(13.0 / 14.0)),
                     ])
                     .font_size(14.0)
+                    .line_height(10.0 / 7.0)
                     .truncate()
                     .grow(),
                 )
@@ -1101,6 +1124,7 @@ impl Look<'_> {
             .child(
                 rich(vec![Span::new(words.clone() + " "), Span::new(names.join(", ")).mono()])
                     .font_size(14.0)
+                    .line_height(10.0 / 7.0)
                     .truncate()
                     .grow(),
             )

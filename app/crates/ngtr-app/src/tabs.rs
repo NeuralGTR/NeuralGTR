@@ -158,6 +158,7 @@ impl Desk {
             .child(
                 text(title)
                     .font_size(13.0)
+                    .line_height(1.5)
                     .weight(if on || unread { 500.0 } else { 400.0 })
                     .truncate()
                     .grow(),

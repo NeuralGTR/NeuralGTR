@@ -187,7 +187,7 @@ impl Seen {
             .size(36.0, 36.0)
             .radius(8.0)
             .expanded(!self.folded);
-        let app = text(f.app.clone()).font_size(14.0).weight(500.0).truncate();
+        let app = text(f.app.clone()).font_size(14.0).line_height(10.0 / 7.0).weight(500.0).truncate();
         let head = row()
             .min_h(44.0)
             .gap(8.0)
