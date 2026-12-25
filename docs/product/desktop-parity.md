@@ -109,7 +109,7 @@ theme, and a window 390 pixels wide. Colors are the same, and texts and boxes ar
 
 Measured on 2026-12-25 on macOS: the place, size, weight, line height and color of every text on the start screen, in a chat with every kind of
 answer, in the model menu, in the dialogs for searching chats, projects and scheduled chats, and in the settings pages, at 1280 x 1000 in light and
-dark and at 375 x 812 in light, next to the web app's computed values with the same sample data. Colors are the same, and texts are at most 3 pixels
+dark and at 375 x 812 in light, and three of them in the Ember theme, next to the web app's computed values with the same sample data. Colors are the same, and texts are at most 3 pixels
 apart, except:
 
 | Difference | Why |
