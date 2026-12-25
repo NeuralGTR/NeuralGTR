@@ -387,7 +387,7 @@ impl Paper<'_> {
             let (edge, fill) = match (now.checked, is, on) {
                 (true, true, _) => edge(green, 0.1),
                 (true, false, true) => edge(t.danger, 0.1),
-                (false, _, true) => edge(t.accent, 0.08),
+                (false, _, true) => (crate::style::soft(t).1, crate::style::soft(t).0),
                 _ => (t.border, Color::TRANSPARENT),
             };
             let line = line.border(1.0, edge).fill(fill);

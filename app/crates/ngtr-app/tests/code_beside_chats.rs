@@ -169,6 +169,16 @@ fn a_session_gets_a_read_only_link_which_is_updated_replaced_and_deleted() {
     assert!(s.look().contains("The service is away."), "{}", s.look());
     assert!(s.look().contains("/share/one"), "the link is still there: {}", s.look());
 
+    // In a narrow window what ends the link is one over the other, as in the web app.
+    s.set("size 375x812").unwrap();
+    s.settle();
+    assert!(
+        s.find("#delete-link").unwrap().rect.y1 < s.find("#new-link").unwrap().rect.y0,
+        "{}",
+        s.look()
+    );
+    s.set("size 1280x860").unwrap();
+    s.settle();
     s.click("#new-link").unwrap();
     let (at, ask) = asked(&stage);
     assert_eq!(ask, json!({ "type": "session-link.new", "link": "cs1" }));

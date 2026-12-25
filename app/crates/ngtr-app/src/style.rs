@@ -632,6 +632,12 @@ pub fn blank(t: &Theme, value: &str, name: String, hint: String) -> El<crate::Ms
         .target()
 }
 
+/// How wide a dialog is in a window this wide: the web app's rule, and what a browser leaves free beside any dialog.
+/// Always even: in two columns of half a pixel, a line that just fits can be measured on one line and drawn on two.
+pub fn dialog_width(window: f64, most: f64) -> f32 {
+    (((window - 38.0) / 2.0).floor() * 2.0).min(most) as f32
+}
+
 /// `secondaryBtn`, beside it.
 pub fn outline(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
     row()

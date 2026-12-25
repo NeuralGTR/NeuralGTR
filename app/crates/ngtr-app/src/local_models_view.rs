@@ -1430,6 +1430,7 @@ impl Page<'_> {
                     .key("model-link")
                     .label(self.word("localModels.more.linkLabel"))
                     .placeholder(self.word("localModels.more.linkPlaceholder"))
+                    .placeholder_color(self.t.text.with_alpha(0.5))
                     .on_input(|s| here(Here::Link(Typed(s))))
                     .on_submit(here(Here::GetLink)),
             );

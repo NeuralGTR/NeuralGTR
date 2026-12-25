@@ -364,7 +364,7 @@ impl Look<'_> {
             .role(Role::Dialog)
             .label(title)
             .fixed()
-            .w((size.0 - 32.0).min(480.0) as f32)
+            .w(style::dialog_width(size.0, 480.0))
             .align(Align::Stretch)
             .radius(16.0)
             .border(1.0, t.border)

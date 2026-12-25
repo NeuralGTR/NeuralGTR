@@ -1151,6 +1151,7 @@ impl Paper<'_> {
                 .key("own-answer")
                 .label(say("yourOwnAnswer"))
                 .placeholder(say("typeYourAnswer"))
+                .placeholder_color(t.text.with_alpha(0.5))
                 .font_size(14.0)
                 .grow()
                 .py(6.0)

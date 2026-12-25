@@ -278,7 +278,7 @@ impl Desk {
             .maybe(look.schedules_dialog(size))
             .maybe(look.bases_dialog(env))
             .maybe(look.handoff_dialog(size))
-            .maybe(look.voice_mode())
+            .maybe(look.voice_mode(env))
             .maybe(if handover.is_some() { handover } else { look.welcome(size) })
             .maybe(signing)
     }
@@ -751,7 +751,7 @@ impl Look<'_> {
                                 .color(t.muted)
                                 .stays_open(),
                         )
-                        .child(ui::divider(t))
+                        .child(col().align(Align::Stretch).py(4.0).child(ui::divider(t)))
                         .children(others.map(|p| menu_line(t, Pic::Folder, p.1.clone(), to(Some(p.0.clone())))))
                         .maybe(none)
                         .maybe(out)
@@ -767,6 +767,7 @@ impl Look<'_> {
                     menu_line(t, Pic::Trash, words, run(ChatCommand::Delete { id: id() }))
                         .weight(500.0)
                         .fill(t.danger.with_alpha(0.12))
+                        .hover_fill(t.danger.with_alpha(0.2))
                 } else {
                     line(Pic::Trash, "common.actions.delete", act(Act::Sure(true))).stays_open()
                 };
@@ -793,6 +794,7 @@ impl Look<'_> {
                     )
                     .child(delete.color(t.danger))
             })
+            .popup_at_end()
     }
 
     fn main(&self, env: &Env) -> El<Msg> {
@@ -833,7 +835,17 @@ impl Look<'_> {
         };
         // On a project's page under its files they are for the project.
         let files = home(self.s).is_some() && self.c.projects.tab == Tab::Files;
-        page.fill(t.background)
+        // `frame-private`: a dashed line around a chat that isn't kept.
+        let frame = self.private().then(|| {
+            let inside = Some(4.5);
+            row()
+                .key("private-frame")
+                .absolute(inside, inside, inside, inside)
+                .border(1.5, t.muted)
+                .dashed(4.5, 3.0)
+        });
+        page.maybe(frame)
+            .fill(t.background)
             .on_drop(move |paths| {
                 act(if files {
                     Act::Project(Do::Handed(paths))
@@ -907,7 +919,7 @@ impl Look<'_> {
                 .tooltip(name)
                 .on_press(press)
                 .child(pic(p, 16.0))
-                .child(say(words))
+                .child(say(words).truncate())
         };
         let keep = (private && !self.s.messages.is_empty()).then(|| {
             pill(
@@ -932,16 +944,15 @@ impl Look<'_> {
                     share_chat(c),
                 ),
             };
-            self.tipped("share", button.px(12.0).key("share-chat"), Side::Below, true).fixed()
+            self.tipped("share", button.px(12.0).shrink(1.0).key("share-chat"), Side::Below, true)
+                .min_w(60.0)
         });
-        // Beside a panel there is no room for its word.
-        let give = Msg::Donate(Donating::Open);
-        let donate = if self.panel_beside(env).is_some() {
-            round(t, Pic::Heart, 16.0, w.t("chat.chatApp.donate"), give).size(36.0, 36.0)
-        } else {
-            let words = w.t("chat.chatApp.donate");
-            pill(Pic::Heart, words.clone(), words, give).px(12.0)
-        };
+        // Beside a panel this word and Share's give way, with large text or in a language of long words.
+        let words = w.t("chat.chatApp.donate");
+        let donate = pill(Pic::Heart, words.clone(), words, Msg::Donate(Donating::Open))
+            .px(12.0)
+            .shrink(1.0)
+            .min_w(60.0);
         let donate = donate.key("donate").tooltip(w.t("chat.chatApp.supportNeuralgtrWithA"));
         let (name, about) = if private {
             (w.t("chat.chatApp.turnOffPrivateChat"), "chat.chatApp.leavePrivateChatP")
@@ -3414,7 +3425,7 @@ where
         let key = format!("sources {}", m.id);
         let open = (self.open)(&key);
         let words = w.t("chat.searchSources.sources");
-        let sites = (self.wide >= 448.0).then(|| small(format!("· {}", under.sites)).truncate());
+        let sites = small(format!("· {}", under.sites)).truncate();
         let button = row()
             .key(key.clone())
             .gap(6.0)
@@ -3432,7 +3443,7 @@ where
             .on_press(act(Act::Fold(key)))
             .child(pic(Pic::Globe, 13.0))
             .child(small(words).fixed())
-            .maybe(sites)
+            .child(sites)
             .child(pic(if open { Pic::Less } else { Pic::Down }, 12.0));
         let all = m.search.as_ref().map_or(&[][..], |s| &s.sources[..]);
         let line = |l: &ngtr_chat::Listed| {

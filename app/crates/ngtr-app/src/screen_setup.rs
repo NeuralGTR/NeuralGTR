@@ -342,7 +342,7 @@ fn step(t: &Theme, w: &Words, n: usize, name: &str, place: Place, is: Option<Per
         .gap(12.0)
         .p(16.0)
         .radius(12.0)
-        .border(1.0, t.border)
+        .border(1.0, if done { t.border.with_alpha(0.6) } else { t.border })
         .child(mark)
         .child(words)
         .maybe(button)

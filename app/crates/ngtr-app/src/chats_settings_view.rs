@@ -890,8 +890,10 @@ impl Page<'_> {
     }
 
     fn slide(&self, name: &str, value: f64, range: (f64, f64), step: f64, to: impl Fn(f64) -> Msg + Clone + 'static) -> El<Msg> {
-        let slider = ui::slider(self.t, self.word(name), value, range, step, to).h(24.0);
-        if self.narrow { slider.grow() } else { slider.w(256.0) }
+        let slider = ui::slider(self.t, self.word(name), value, range, step, to);
+        // As high as a browser's (16), with the room a hand needs around it.
+        let slider = slider.h(32.0).margin(-8.0, 0.0, -8.0, 0.0);
+        if self.narrow { slider } else { slider.w(256.0) }
     }
 
     fn responses(&self) -> Vec<El<Msg>> {
@@ -940,7 +942,7 @@ impl Page<'_> {
         let field = self
             .blank(&longest, self.word("settings.page.maxTokens"), String::new())
             .key("length")
-            .w(160.0)
+            .when(!self.narrow, |f| f.w(160.0))
             .on_commit(|s| set(Setting::Keep(Field::Length, Typed(s))));
         let hint = self.word("settings.page.upperLimitOnTokens");
         let longest = self.line(self.word("settings.page.maxReplyLength"), Some(hint), field);
@@ -1072,6 +1074,9 @@ impl Page<'_> {
         let select = self
             .select(self.word("settings.searchBackend.searchBackend"), choices, on)
             .key("engine")
+            // Of the fields' size, as this one is where they are.
+            .min_h(42.0)
+            .px(18.0)
             .w(192.0);
 
         let changed = setup.engine_changed(account) && !setup.saving;

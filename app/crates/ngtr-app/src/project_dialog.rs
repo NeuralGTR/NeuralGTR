@@ -57,7 +57,7 @@ impl Frame<'_> {
             .role(Role::Dialog)
             .label(self.title)
             .fixed()
-            .w((self.size.0 - 32.0).min(self.wide) as f32)
+            .w(style::dialog_width(self.size.0, self.wide))
             .align(Align::Stretch)
             .radius(16.0)
             .border(1.0, t.border)

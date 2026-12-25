@@ -228,6 +228,7 @@ impl Look<'_> {
                 .key(name)
                 .label(label)
                 .placeholder(hint)
+                .placeholder_color(t.text.with_alpha(0.5))
                 .grow()
                 .px(8.0)
                 .radius(8.0)

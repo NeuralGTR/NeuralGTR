@@ -127,7 +127,7 @@ impl Desk {
                 .max_h(240.0)
                 .on_input(|s| act(Act::Beside(s)))
                 .on_submit(ask.clone());
-            let button = style::ink_button(t, word("ask"), ask).key("side-ask").min_h(40.0);
+            let button = pill(word("ask"), ask).key("side-ask").fill(t.text).color(t.background);
             page.child(field)
                 .child(row().justify(Justify::End).child(style::off(button, typed.trim().is_empty(), 0.4)))
         } else {
@@ -135,7 +135,7 @@ impl Desk {
                 col()
                     .align(Align::Stretch)
                     .radius(16.0)
-                    .fill(t.surface)
+                    .fill(style::soft(t).0)
                     .px(16.0)
                     .py(8.0)
                     .child(say(side.question.clone()).font_size(15.0).line_height(24.0 / 15.0)),
@@ -186,8 +186,8 @@ impl Desk {
         let word = |key: &str| w.t(&format!("chat.sideQuestionPanel.{key}"));
         let buttons = row().wrap().justify(Justify::End).gap(8.0);
         if side.status == SideStatus::Asking {
-            let stop = style::outline(t, word("stop"), run(ChatCommand::SideStop));
-            return buttons.child(stop.key("side-stop").min_h(40.0));
+            let stop = edged(t, word("stop"), run(ChatCommand::SideStop));
+            return buttons.child(stop.key("side-stop"));
         }
         let copied = self.chats.copied.as_deref() == Some("side");
         let name = w.t(if copied { "ui.copyButton.copied" } else { "ui.copyButton.copy" });
@@ -205,18 +205,31 @@ impl Desk {
         let hint = w.say("chat.sideQuestionPanel.putTheQuestionIn", &[("subject", "session".into())]);
         buttons
             .maybe(copy)
+            .child(edged(t, word("askTheAgent"), Msg::SideToAgent).key("side-to-agent").tooltip(hint))
             .child(
-                style::outline(t, word("askTheAgent"), Msg::SideToAgent)
-                    .key("side-to-agent")
-                    .min_h(40.0)
-                    .tooltip(hint),
-            )
-            .child(
-                style::ink_button(t, word("askAnother"), run(ChatCommand::SideAgain))
+                pill(word("askAnother"), run(ChatCommand::SideAgain))
                     .key("side-again")
-                    .min_h(40.0),
+                    .fill(t.text)
+                    .color(t.background),
             )
     }
+}
+
+/// The panel's buttons, with the small words of the web app's `label`.
+fn pill(words: String, press: Msg) -> El<Msg> {
+    row()
+        .fixed()
+        .center()
+        .min_h(40.0)
+        .px(16.0)
+        .radius(style::ROUND)
+        .target()
+        .on_press(press)
+        .child(text(words).font_size(12.5).line_height(1.4).truncate())
+}
+
+fn edged(t: &Theme, words: String, press: Msg) -> El<Msg> {
+    pill(words, press).border(1.0, t.border).hover_fill(style::hover(t))
 }
 
 /// The answer as it is read so far.

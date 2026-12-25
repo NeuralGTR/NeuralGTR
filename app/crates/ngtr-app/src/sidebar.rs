@@ -273,6 +273,7 @@ impl Desk {
                 input(words)
                     .key("search")
                     .placeholder(w.t("code.codeWorkspace.searchSessions"))
+                    .placeholder_color(t.text.with_alpha(0.5))
                     .label(w.t("code.codeWorkspace.searchSessions"))
                     .font_size(14.0)
                     .line_height(10.0 / 7.0)

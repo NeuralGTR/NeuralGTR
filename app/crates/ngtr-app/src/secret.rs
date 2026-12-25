@@ -138,6 +138,7 @@ pub(crate) fn card(t: &Theme, w: &Words, tool: &ToolItem, mine: &Secret) -> El<M
         .key("secret")
         .label(name)
         .placeholder(word("secretPlaceholder"))
+        .placeholder_color(t.text.with_alpha(0.5))
         .secret()
         .mono()
         .font_size(14.0)

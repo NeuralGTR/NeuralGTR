@@ -90,6 +90,7 @@ impl Page<'_> {
                     .key("import-repo")
                     .label(self.import_word("label"))
                     .placeholder(self.import_word("placeholder"))
+                    .placeholder_color(t.text.with_alpha(0.5))
                     .on_input(|s| go(Weights::Repo(Typed(s))))
                     .on_submit(go(Weights::Check)),
             );

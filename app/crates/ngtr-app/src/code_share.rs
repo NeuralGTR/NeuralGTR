@@ -262,7 +262,7 @@ impl Desk {
             col()
                 .align(Align::Stretch)
                 .gap(8.0)
-                .child(heading(t, &word("link")))
+                .child(heading(t, &word("link")).px(8.0))
                 .child(line)
                 .maybe(stale.then(|| small(t, word("stale")).px(8.0)))
         });
@@ -282,9 +282,10 @@ impl Desk {
     fn link_foot(&self, t: &Theme, mine: &Link, busy: bool, removed: bool) -> El<Msg> {
         let word = |key: &str| self.words.t(&format!("share.codeShare.{key}"));
         let low = |key: &'static str, words: &str, what| quiet(t, word(words), Msg::Linking(what)).key(key).min_h(40.0);
+        let phone = self.phone.get();
         let ends = (mine.link.is_some() && !removed).then(|| {
-            row()
-                .gap(8.0)
+            let ends = if phone { col().align(Align::Stretch) } else { row() };
+            ends.gap(8.0)
                 .child(low("delete-link", "deleteLink", Linking::Delete).color(t.danger).disabled(busy))
                 .child(low("new-link", "newLink", Linking::New).disabled(busy))
         });
@@ -315,7 +316,6 @@ impl Desk {
             .role(Role::Button)
             .on_press(Msg::Linking(Linking::Close))
             .child(say(word("done")));
-        let phone = self.phone.get();
         let last = row().gap(8.0);
         let last = if phone {
             last.maybe(send.map(|b| b.grow().min_h(40.0))).child(done.grow().min_h(40.0))

@@ -459,7 +459,7 @@ impl Desk {
             );
         let ready = self.automation_context().is_some();
         let about = self.auto_say("theAgentRunsThese", &[("maxRunsPerDay", RUNS_A_DAY.into())]);
-        let wide = (env.size.width as f32 - 32.0).min(576.0);
+        let wide = style::dialog_width(env.size.width, 576.0);
         let inside = col()
             .key("automations-body")
             .align(Align::Stretch)

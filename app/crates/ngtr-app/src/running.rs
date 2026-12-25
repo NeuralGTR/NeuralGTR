@@ -206,7 +206,7 @@ impl Running {
         let manage = quiet(w.t("localModels.running.manage"), Msg::Runs(Runs::Manage))
             .key("manage-local")
             .color(t.muted);
-        let foot = row().px(4.0).pt(8.0).child(manage).child(spacer()).maybe(all);
+        let foot = row().px(4.0).pt(7.0).child(manage).child(spacer()).maybe(all);
         col()
             .align(Align::Stretch)
             .p(8.0)
@@ -220,7 +220,7 @@ impl Running {
             .children(rows)
             .maybe(load)
             .maybe(trouble)
-            .child(ui::divider(t))
+            .child(ui::divider(t).margin(4.0, 0.0, 0.0, 0.0))
             .child(foot)
     }
 }

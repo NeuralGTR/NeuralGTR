@@ -95,7 +95,9 @@ Measured on 2026-12-25 on macOS: the place, size, weight, line height and color 
 to the web app's computed values. That covers ten sample sessions with the Inspector's **Overview** at 1280 x 1000 in light and dark, the
 Inspector's other tabs but the browser, the menus of a project, a tab, `/` and `@`, **Automations** and its form, **Open on another computer**,
 **Open folders**, the notice before a cloud session, **Rewind** and **Redo**, a goal, subagents, a worktree's menu, permission rules, the bar over
-selected lines, the Paper and Ember themes, and a window 390 pixels wide. Colors are the same, and texts and boxes are at most 3 pixels apart. What still differs:
+selected lines, a question with its choices, a key the agent asks for, a side question, sharing a session, the models that run, the browser's empty
+page and one that can't be opened, screen control's setup, the Paper and Ember themes, and windows 375 and 390 pixels wide. Colors are the same, and
+texts and boxes are at most 3 pixels apart. Not measured: a website in the browser, which is still off, and a session on another computer. What still differs:
 
 | Difference | Why |
 | --- | --- |
@@ -106,15 +108,18 @@ selected lines, the Paper and Ember themes, and a window 390 pixels wide. Colors
 | A card that asks for approval is always open | What is asked about is never hidden |
 | Menus open 2 pixels further from their button | Everglass has one distance for all of them |
 | In a narrow window **Rewind** and a worktree's menu open at their button, not across the window | They are next to what they are about |
+| The box for a key has words of 14 pixels in a narrow window too, not 16 | The web app's are larger there so that a phone's browser doesn't zoom in |
 | In a narrow window **Rewind** shows when the pointer or the keyboard is near, as in a wide one | A window this narrow still has a mouse |
 
 ### How close chats and settings look
 
-Measured on 2026-12-25 on macOS: the place, size, weight, line height and color of every text on the start screen, in a chat with every kind of
-answer, in the model and **+** menus, in the dialogs for searching chats, projects and scheduled chats, and in the settings pages, at 1280 x 1000 in light and
-dark and at 375 x 812 in light, and three of them in the Ember theme, next to the web app's computed values with the same sample data. The same goes for
-the account's menu and pages, sharing a chat, a chat shared by someone else and reporting one, in light, dark and Ember; the dialogs of sharing were not
-measured at phone width. Colors are the same, and texts are at most 3 pixels apart, except:
+Measured on 2026-12-25 on macOS: the place, size, weight, line height and color of every text, next to the web app's computed values with the
+same sample data, at 1280 x 1000 in light, dark and the Ember theme and at 375 x 812 in light. That covers the first start and signing in, the start
+screen, a chat with every kind of answer, a private chat, the canvas, voice mode before it listens, the model, **+** and chat menus, the dialogs for searching chats, projects, moving
+and deleting, **Continue in Code** and scheduled chats, a project's page with its five tabs and its settings, the account's menu and pages, and sharing
+a chat or a project, a chat shared by someone else and reporting one. The settings pages were measured from top to bottom, in windows 4,096 pixels
+high. Not measured: the browser's page, as websites are still off, and voice mode while it listens and speaks, which has the same layout with other
+words. Colors are the same, and texts are at most 3 pixels apart, except:
 
 | Difference | Why |
 | --- | --- |
@@ -123,6 +128,14 @@ measured at phone width. Colors are the same, and texts are at most 3 pixels apa
 | A function's name in code has no color of its own | The two color code with different libraries |
 | The sidebar isn't see-through on macOS | Everglass has no window material yet |
 | Lists to choose from have our own arrow | A browser draws the system's |
+| Checkboxes and choices in **Continue in Code** have the theme's color, not the browser's blue | The web app leaves them to the browser there |
+| A slider's line is thinner and its knob has a ring | Everglass's own slider; it takes the same room |
+| Columns of figures are up to 7 pixels off | The web app's figures are all equally wide, which Everglass can't ask of a font yet |
+| On a phone the canvas leaves out the word "document", and its title is whole | The web app cuts the title |
+| On a phone a project's tabs start 28 pixels higher when it can't be shared | The web app keeps a gap for a card that isn't there |
+| A project's description and the choice of its icon are taller, the latter with 6 in a line on a phone, not 8 | A finger needs the room |
+| What isn't set yet on a project's page has the usual grey, not a paler one | The web app's is hard to read: 3.3 to 1, and 4.5 is what text needs |
+| Voice mode says at the bottom where the recording goes | Only the native app says it there |
 
 ## Settings
 

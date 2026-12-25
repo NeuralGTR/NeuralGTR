@@ -9,9 +9,9 @@ use everglass::{Heard, Sound};
 use ngtr_chat::{COMMAND, ChatCommand, Voice, VoiceStatus};
 use serde_json::{Value, json};
 
-use crate::chats_view::{Look, tiny};
+use crate::chats_view::{Look, say, tiny};
 use crate::desk::{Desk, Msg, Out, Tag};
-use crate::style::{self, Pic, pic};
+use crate::style::{self, Pic, hover, pic};
 
 /// What the sound has in the window; every window has its own.
 const MIC: &str = "voice-mic";
@@ -191,7 +191,7 @@ impl Desk {
 
 impl Look<'_> {
     /// The screen of it, over the chats.
-    pub(crate) fn voice_mode(&self) -> Option<El<Msg>> {
+    pub(crate) fn voice_mode(&self, env: &Env) -> Option<El<Msg>> {
         let (t, w, mine) = (self.t, self.w, &self.c.talk);
         let voice: &Voice = self.s.voice.as_deref().filter(|_| mine.wanted)?;
         let replies = matches!(voice.status, VoiceStatus::Thinking | VoiceStatus::Speaking);
@@ -202,7 +202,8 @@ impl Look<'_> {
         let hears = matches!(voice.status, VoiceStatus::Listening | VoiceStatus::Hearing);
         // As the web app's circle follows the loudness.
         let grown = if hears { 1.0 + (mine.loud * 12.0).min(1.0) * 0.35 } else { 1.0 };
-        let side = 152.0 * grown;
+        let least = if env.class() == SizeClass::Compact { 144.0 } else { 160.0 };
+        let side = least * grown;
         let circle = row()
             .key("voice-circle")
             .fixed()
@@ -211,7 +212,7 @@ impl Look<'_> {
             .radius(f64::from(side) / 2.0)
             .fill(t.accent)
             .color(t.on_accent)
-            .child(pic(Pic::Wave, 56.0))
+            .child(pic(Pic::Wave, 56.0 * grown))
             .when(waits, |c| c.pulse(2.0, 0.0));
         let circle = if replies {
             circle
@@ -221,7 +222,16 @@ impl Look<'_> {
         } else {
             circle
         };
-        let middle = |words: String| tiny(t, words).text_center();
+        // A pale ring lies around it, 14 pixels wide.
+        let around = side + 28.0 * grown;
+        let circle = row()
+            .fixed()
+            .center()
+            .size(around, around)
+            .radius(f64::from(around) / 2.0)
+            .fill(style::soft(t).0)
+            .child(circle);
+        let middle = |words: String| say(words).color(t.muted).text_center();
         let title = text(voice.title.clone())
             .font_size(18.0)
             .line_height(28.0 / 18.0)
@@ -238,16 +248,33 @@ impl Look<'_> {
         let words = col()
             .gap(8.0)
             .align(Align::Center)
-            .min_h(112.0)
-            .max_w(560.0)
+            .min_h(96.0)
+            .max_w(576.0)
             .child(title)
             .maybe(tap)
-            .maybe(voice.note.clone().map(middle))
+            .maybe(voice.note.clone().map(|n| middle(n).max_w(384.0)))
             .maybe(heard.map(|h| middle(format!("“{}”", short(h)))));
-        let end = style::outline(t, w.t("chat.voiceMode.endVoiceMode"), Msg::Voice(Do::End))
+        let end = row()
             .key("voice-end")
-            .min_h(44.0);
-        let place = (!voice.failed).then(|| middle(voice.place.clone()).key("voice-place"));
+            .fixed()
+            .gap(8.0)
+            .px(20.0)
+            .min_h(44.0)
+            .radius(style::ROUND)
+            .border(1.0, t.border)
+            .hover_fill(hover(t))
+            .target()
+            .role(Role::Button)
+            .label(w.t("chat.voiceMode.endVoiceMode"))
+            .on_press(Msg::Voice(Do::End))
+            .child(pic(Pic::Close, 16.0))
+            .child(say(w.t("chat.voiceMode.endVoiceMode")));
+        let place = (!voice.failed).then(|| {
+            row()
+                .absolute(None, Some(24.0), Some(24.0), Some(24.0))
+                .center()
+                .child(tiny(t, voice.place.clone()).key("voice-place").text_center())
+        });
         Some(
             col()
                 .key("voice-mode")
@@ -256,15 +283,16 @@ impl Look<'_> {
                 .role(Role::Dialog)
                 .label(w.t("chat.voiceMode.voiceMode"))
                 .center()
-                .gap(24.0)
-                .p(24.0)
+                .gap(18.0)
+                .px(24.0)
+                // The ring above takes no part in what is in the middle.
+                .pb(38.0)
                 .fill(t.background.with_alpha(0.95))
                 .glass(16.0)
                 .on_dismiss(Msg::Voice(Do::End))
                 // The circle's own room, so nothing moves as it grows.
-                .child(row().fixed().center().size(208.0, 208.0).child(circle))
-                .child(words)
-                .child(end)
+                .child(row().fixed().center().size(least + 28.0, least + 28.0).child(circle))
+                .child(col().align(Align::Center).gap(32.0).child(words).child(end))
                 .maybe(place),
         )
     }

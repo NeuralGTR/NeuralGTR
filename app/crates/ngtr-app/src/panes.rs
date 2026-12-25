@@ -413,6 +413,7 @@ impl Desk {
                 .key("commit-message")
                 .spelled()
                 .placeholder(say("commitMessage"))
+                .placeholder_color(t.text.with_alpha(0.5))
                 .label(say("commitMessage"))
                 .on_input(|s| Msg::Pane(Pane::Words(s)))
                 .font_size(14.0)

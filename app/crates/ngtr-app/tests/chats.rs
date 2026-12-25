@@ -373,6 +373,29 @@ fn a_chat_is_deleted_only_with_a_second_press() {
 }
 
 #[test]
+fn a_chats_menu_ends_where_its_button_ends() {
+    let (mut s, _stage) = open(chats_sample::start());
+    let button = s.find("#options-c5").unwrap().rect;
+    s.click("#options-c5").unwrap();
+    s.settle();
+    let menu = s.find("menu").unwrap().rect;
+    assert!((menu.x1 - button.x1).abs() < 1.0, "{menu:?} {button:?}");
+}
+
+#[test]
+fn a_private_chat_has_a_line_around_it_that_takes_no_press() {
+    let mut chats = chats_sample::talk();
+    let (mut s, _stage) = open(chats.clone());
+    assert!(s.nodes().iter().all(|n| n.key.as_deref() != Some("private-frame")));
+    let id = chats["open"].as_str().unwrap().to_owned();
+    chats["chats"][&id]["private"] = json!(true);
+    let (mut s, stage) = open(chats);
+    assert!(s.nodes().iter().any(|n| n.key.as_deref() == Some("private-frame")));
+    s.click("#private").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "private", "on": false }));
+}
+
+#[test]
 fn the_sidebar_closes_and_leaves_its_buttons_in_the_header() {
     let (mut s, stage) = open(chats_sample::talk());
     s.click("#close-sidebar").unwrap();
@@ -3764,4 +3787,34 @@ fn a_task_says_whether_it_is_done_and_a_callout_keeps_its_room() {
     // The title, the line and the room above and under it, as globals.css gives them.
     let tip = s.find("note \"Tip\"").unwrap().rect;
     assert!((tip.height() - 101.2).abs() < 1.0, "{tip:?}");
+}
+
+#[test]
+fn a_phones_settings_give_a_slider_a_browsers_room_and_fields_the_whole_line() {
+    let (mut s, _) = open(chats_sample::talk());
+    s.set("size 375x4000").unwrap();
+    s.settle();
+    s.click("button \"Open sidebar\"").unwrap();
+    s.click("#to-settings").unwrap();
+    s.click("tab \"Responses\"").unwrap();
+    s.settle();
+    let mut at = |what: &str| s.find(what).unwrap().rect;
+    let (hint, slider) = (at("label \"Lower is more focused, higher is more creative.\""), at("#temperature"));
+    let next = at("label \"Max reply length\"");
+    // 12 and 16 above it, 16 of it, and 16, a line and 16 below: the hand's room of 32 takes none of that.
+    assert!((slider.height() - 32.0).abs() < 1.0, "{slider:?}");
+    assert!((next.y0 - hint.y1 - 61.0).abs() < 2.0, "{hint:?} {next:?}");
+    assert!((at("#length").width() - slider.width()).abs() < 1.0);
+}
+
+#[test]
+fn a_dialog_on_a_phone_is_as_wide_as_in_a_browser() {
+    let (mut s, _) = open(chats_sample::talk());
+    s.set("size 375x812").unwrap();
+    s.settle();
+    s.click("button \"Open sidebar\"").unwrap();
+    s.click("#new-project").unwrap();
+    s.settle();
+    let dialog = s.find("dialog \"New project\"").unwrap().rect;
+    assert!((dialog.width() - 337.0).abs() < 1.5, "{dialog:?}");
 }

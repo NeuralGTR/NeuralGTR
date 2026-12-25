@@ -118,12 +118,12 @@ impl Words {
         let mut i = 0;
         while i < m.len() {
             match m[i] {
-                // '' is an apostrophe; '{...' is text up to the next one.
+                // '' is an apostrophe; '{...' and '<...' are text up to the next one.
                 '\'' if m.get(i + 1) == Some(&'\'') => {
                     out.push('\'');
                     i += 1;
                 }
-                '\'' if matches!(m.get(i + 1), Some('{' | '}')) || (count.is_some() && m.get(i + 1) == Some(&'#')) => {
+                '\'' if matches!(m.get(i + 1), Some('{' | '}' | '<' | '>')) || (count.is_some() && m.get(i + 1) == Some(&'#')) => {
                     i += 1;
                     while i < m.len() && m[i] != '\'' {
                         out.push(m[i]);
@@ -356,7 +356,7 @@ fn closing(m: &[char], from: usize) -> usize {
     let mut i = from;
     while i < m.len() {
         match m[i] {
-            '\'' if matches!(m.get(i + 1), Some('{' | '}')) => {
+            '\'' if matches!(m.get(i + 1), Some('{' | '}' | '<' | '>')) => {
                 i += 1;
                 while i < m.len() && m[i] != '\'' {
                     i += 1;
@@ -423,6 +423,15 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn quoted_braces_and_tags_read_without_their_quotes() {
+        let said = Words::new("en").t("share.codeShare.notes.removed");
+        assert!(said.contains("becomes <project>, home") && said.contains("computer's"), "{said}");
+        let args = [("n", Arg::from(2usize))];
+        let said = Words::new("en").format("{n, plural, one {'<a>'} other {'<b}>' it''s}} don't", &args);
+        assert_eq!(said, "<b}> it's don't");
+    }
 
     #[test]
     fn times_and_sizes_read_as_the_browser_writes_them() {

@@ -356,7 +356,7 @@ impl Page<'_> {
             .select(name, choices.into(), at)
             .key(format!("place-{}", c.name))
             .font_size(12.0)
-            .px(8.0)
+            .px(12.0)
             .min_h(36.0)
             .disabled(working || placing.is_some());
         row()
@@ -409,7 +409,7 @@ impl Page<'_> {
         let category = self
             .select(self.plug("category"), choices.into(), plugs.category)
             .key("connector-category")
-            .px(10.0);
+            .px(14.0);
         let filters = if self.narrow {
             col().align(Align::Stretch).gap(8.0).child(find).child(category)
         } else {
