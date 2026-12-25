@@ -556,6 +556,27 @@ impl SharedInfo {
     }
 }
 
+/// A reply of the open chat that hasn't started.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Wait {
+    /// Another wait, whose clock starts anew, has another one.
+    pub key: String,
+    /// Said instead of a step: it tries again soon.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub retry: Option<String>,
+    /// In order; before the first, and while a search shows how it goes, nothing is said.
+    pub steps: Vec<WaitStep>,
+}
+
+/// What is said from this many milliseconds into the wait.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaitStep {
+    pub after: u32,
+    pub title: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
 /// Voice mode, in words.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Voice {

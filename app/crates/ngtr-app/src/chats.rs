@@ -38,6 +38,8 @@ pub enum Act {
     /// Between chats and Code.
     Show(bool),
     Do(ChatCommand),
+    /// More is to be said of the reply that hasn't started.
+    Waited,
     Draft(String),
     Send,
     /// One of the start page's.
@@ -214,6 +216,9 @@ pub enum Asked {
 /// How many pixels a made picture has on its longer side: the width of the chat on a sharp screen.
 const MADE: u32 = 1536;
 
+/// The timer of the open chat's [`Waiting`](crate::waiting::Waiting).
+const WAITING: &str = "waiting for a chat's reply";
+
 /// A message on its way.
 #[derive(Clone, Default)]
 pub(crate) struct Written {
@@ -253,6 +258,8 @@ pub(crate) struct Chats {
     pub dictation: crate::dictation::Dictation,
     pub aloud: crate::aloud::Aloud,
     pub talk: crate::voice_mode::Talk,
+    /// The reply of the open chat that hasn't started.
+    pub waiting: crate::waiting::Waiting,
     /// None until the host has said it: without its chats there is only Code.
     pub state: Option<ChatState>,
     /// What came while the state was on its way.
@@ -926,6 +933,7 @@ impl Chats {
                 cx.after(1.5, Msg::Chat(Act::Copied));
             }
             Act::Copied => self.copied = None,
+            Act::Waited => self.waiting.tick(WAITING, cx, Msg::Chat(Act::Waited)),
             Act::Save(to, text) => {
                 self.trouble = to.first().and_then(|p| std::fs::write(p, text).err()).map(|e| e.to_string());
             }
@@ -997,6 +1005,8 @@ impl Chats {
     fn changed(&mut self, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         self.look_for_tip(cx);
         let Some(state) = &self.state else { return };
+        let waits = state.wait.as_ref().map(|w| (&*w.key, &*w.steps));
+        self.waiting.follow(waits, WAITING, cx, Msg::Chat(Act::Waited));
         self.projects.follow(state, out);
         self.drawing.follow(state);
         self.beside.1 = crate::side::read(state.side.as_deref());

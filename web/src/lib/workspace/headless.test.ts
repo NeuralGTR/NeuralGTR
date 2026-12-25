@@ -16,7 +16,9 @@ import type { SharedSessionContent } from "@/lib/agent/session-share";
 import type { JoinedModelShare, OwnedModelShare } from "@/lib/sharing/model-shares";
 import type { SharedCodeSession } from "@/lib/sharing/types";
 import { putFullText } from "@/lib/chat/file-store";
+import type { WaitStep } from "@/lib/chat/wait-status";
 import { formatter } from "@/lib/i18n/core";
+import { setLocalStates } from "@/lib/models/local-label";
 
 import type { HeadlessWorkspace } from "./headless";
 import { becomePage } from "./page/page";
@@ -549,10 +551,16 @@ describe("chats without a page", () => {
   });
 
   it("streams a reply with its thinking, then names the chat", async () => {
+    expect(w.state().wait).toBeNull();
     const r = await send("Plan a day at the sea");
     expect(r.body.messages.at(-1)).toMatchObject({ role: "user" });
+    await until(() => w.state().wait);
+    // Our own servers, asleep until now.
+    expect(w.state().wait!.steps.map((s) => s.title)).toEqual(["Connecting to the model…", "Starting the GPU…", "Loading the model…", "Still starting…"]);
+    record("waiting");
     r.think("Weather first.");
     await until(() => last().reasoning === "Weather first.");
+    expect(w.state().wait).toBeNull();
     record("thinking");
     r.say("Start **early**");
     await until(() => last().content === "Start **early**");
@@ -586,6 +594,9 @@ describe("chats without a page", () => {
 
   it("queues a message while a reply is written, and stops one", async () => {
     const r = await send("Tell me about tides");
+    // It answered a moment ago: nothing has to start.
+    await until(() => w.state().wait);
+    expect(w.state().wait!.steps.map((s) => s.title)).toEqual(["Working on it…", "Taking longer than usual…"]);
     r.say("Tides are");
     await until(() => last().content === "Tides are");
     await w.command({ type: "send", text: "And about waves" });
@@ -1580,6 +1591,20 @@ describe("chats without a page", () => {
       expect(sound).toEqual([]);
       await w.command({ type: "voice.end" });
     });
+  });
+
+  it("says what a reply in Code waits for", async () => {
+    const provider = "This Mac: Tiny";
+    const said = async (more: object) => ((await answer({ type: "wait.steps", ...more })) as WaitStep[]).map((s) => `${s.after} ${s.title}`);
+    expect(await said({ provider, reading: { done: 40, total: 4000 } })).toEqual(["2500 Getting ready to answer… 1%"]);
+    expect(await said({ provider, warm: true })).toEqual(["2500 Working on it…", "60000 Your computer is taking a while…"]);
+    // Whether it is loaded comes from the app, whatever the session thinks.
+    setLocalStates({ [provider]: false });
+    expect(await said({ provider, warm: true })).toContain("2500 Loading the model on your computer…");
+    setLocalStates({ [provider]: true });
+    expect(await said({ provider })).toContain("2500 Working on it…");
+    expect(await said({ files: true, warm: true })).toEqual(["2500 Reading your files…", "45000 Taking longer than usual…"]);
+    await expect(w.command({ type: "wait.steps", reading: { done: 1, total: 0 } })).rejects.toThrow();
   });
 
   it("has no command the Rust client doesn't", async () => {

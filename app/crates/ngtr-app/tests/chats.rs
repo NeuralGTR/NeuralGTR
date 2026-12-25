@@ -142,6 +142,77 @@ fn a_reply_is_read_as_it_is_written_and_stopped() {
     assert_eq!(one(&stage)["type"], "stop");
 }
 
+/// The steps are the host's, as `chats.json` has them recorded: when each begins is kept to on the window's clock.
+#[test]
+fn a_reply_that_has_not_started_says_why_as_time_passes() {
+    let recorded: Value = serde_json::from_str(include_str!("../../../fixtures/chats.json")).unwrap();
+    let steps = |did: &str| {
+        let row = recorded.as_array().unwrap().iter().find(|r| r["did"] == did);
+        row.unwrap()["state"]["wait"]["steps"].clone()
+    };
+    let ours = steps("waiting");
+    let mut chats = chats_sample::talk();
+    let at = chats["messages"].as_array().unwrap().len();
+    let wait = |key: &str, more: Value| {
+        let mut wait = json!({ "key": key, "steps": ours });
+        wait.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        wait
+    };
+    chats["messages"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "id": "m9", "role": "assistant", "content": "" }));
+    chats["rows"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "id": "m9", "at": [at], "joined": false, "goesOn": false }));
+    chats["streaming"] = json!([chats["open"]]);
+    chats["wait"] = wait("m9 model", json!({}));
+    let (mut s, stage) = open(chats);
+    let said = |s: &mut Session, title: &str, detail: Option<&str>| {
+        let look = s.look();
+        assert!(s.find(&format!("status \"{title}\"")).is_ok(), "{title}: {look}");
+        assert!(detail.is_none_or(|d| look.contains(d)), "{look}");
+    };
+    said(&mut s, "Writing", None);
+    s.wait(2.0);
+    said(&mut s, "Writing", None);
+    s.wait(0.6);
+    said(&mut s, "Connecting to the model…", None);
+    s.wait(4.5);
+    said(&mut s, "Starting the GPU…", Some("it takes up to a minute"));
+    s.wait(23.0);
+    said(&mut s, "Loading the model…", Some("Almost ready."));
+    // Nothing else that changes starts the clock again.
+    part(&mut s, &stage, 1, "zone", json!(60));
+    s.wait(45.0);
+    said(&mut s, "Still starting…", Some("You can stop and try again."));
+    // Other steps of the same wait go on from where the clock is.
+    let slow = json!([{ "after": 2500, "title": "Working on it…" }, { "after": 90_000, "title": "Taking longer than usual…" }]);
+    part(&mut s, &stage, 2, "wait", wait("m9 model", json!({ "steps": slow })));
+    said(&mut s, "Working on it…", None);
+    s.wait(15.5);
+    said(&mut s, "Taking longer than usual…", None);
+    // Another wait starts anew, and says nothing at first.
+    part(&mut s, &stage, 3, "wait", wait("m9 search", json!({ "steps": [] })));
+    said(&mut s, "Writing", None);
+    // What is said while it waits to try again comes with the message, at once.
+    let retry = "Hit a rate limit. Trying again in 30 s…";
+    event(
+        &mut s,
+        &stage,
+        json!({ "seq": 4, "type": "message", "at": at, "message": { "id": "m9", "role": "assistant", "content": "", "retry": retry } }),
+    );
+    said(&mut s, retry, None);
+    event(
+        &mut s,
+        &stage,
+        json!({ "seq": 5, "type": "text", "at": at, "field": "content", "add": "Here it is." }),
+    );
+    part(&mut s, &stage, 6, "wait", Value::Null);
+    assert!(s.find(&format!("status \"{retry}\"")).is_err());
+}
+
 #[test]
 fn an_event_nobody_can_read_asks_for_the_whole_again() {
     let (mut s, stage) = open(chats_sample::talk());

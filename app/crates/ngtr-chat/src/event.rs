@@ -8,7 +8,7 @@ use serde_json::Value;
 use crate::{
     Account, Canvas, ChatInfo, Code, CodeSession, Computers, ConnectorOffer, Connectors, Download, Extra, Handoff, Import, Knowledge,
     Local, LocalApi, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette, Project, Queued, Row, Schedules, Settings,
-    Shortcuts, SideQuestion, Tiles, Voice, Welcome,
+    Shortcuts, SideQuestion, Tiles, Voice, Wait, Welcome,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -84,6 +84,7 @@ pub enum Part {
     Handoff(Option<Arc<Handoff>>),
     Side(Option<Arc<SideQuestion>>),
     Voice(Option<Arc<Voice>>),
+    Wait(Option<Arc<Wait>>),
     Code(Arc<Code>),
     ConnectorDirectory(Arc<Vec<ConnectorOffer>>),
     MakerTiles(Arc<Tiles>),
@@ -191,6 +192,7 @@ fn part<E: Error>(name: &str, ev: &mut Extra) -> Result<Part, E> {
         "handoff" => Part::Handoff(take(ev, "value")?),
         "side" => Part::Side(take(ev, "value")?),
         "voice" => Part::Voice(take(ev, "value")?),
+        "wait" => Part::Wait(take(ev, "value")?),
         "code" => Part::Code(take(ev, "value")?),
         "connectorDirectory" => Part::ConnectorDirectory(take(ev, "value")?),
         "makerTiles" => Part::MakerTiles(take(ev, "value")?),

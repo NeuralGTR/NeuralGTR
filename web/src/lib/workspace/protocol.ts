@@ -30,6 +30,7 @@ import type { ModelInfo } from "@/lib/chat/api-client";
 import type { ChatUsage } from "@/lib/chat/chat-usage";
 import type { ContextUsage } from "@/lib/chat/context-usage";
 import type { ModelSwitch } from "@/lib/chat/model-switch";
+import type { WaitStep } from "@/lib/chat/wait-status";
 import type { LanguageChoice } from "@/lib/i18n/language-choice";
 import type { Access, AccountTrust, ModelsTrust } from "@/lib/pairing/pairing";
 import type { Reach } from "@/lib/pairing/anywhere-client";
@@ -116,6 +117,16 @@ export interface HandoffView {
   project: string | null;
   busy: boolean;
   error: string | null;
+}
+
+/** A reply that hasn't started: what to say, and from when (docs/product/web.md#waiting). */
+export interface WaitView {
+  /** Another wait, whose clock starts anew, has another one. */
+  key: string;
+  /** Said instead of a step: it tries again soon. */
+  retry?: string;
+  /** In order. Before the first, and while a search shows how it goes, nothing is said. */
+  steps: WaitStep[];
 }
 
 /** Voice mode (docs/product/web.md#voice-mode), in words. */
@@ -603,6 +614,8 @@ export interface ChatParts {
   side: SideView | null;
   /** Voice mode; null while it is off. */
   voice: VoiceView | null;
+  /** The open chat's reply that hasn't started. */
+  wait: WaitView | null;
   code: CodeView;
   /** The connectors on offer. They never change while the app runs. */
   connectorDirectory: ConnectorOffer[];

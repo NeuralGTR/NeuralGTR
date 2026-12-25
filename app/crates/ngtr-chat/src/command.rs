@@ -8,7 +8,7 @@ use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::{Access, ConnectorPlace, CustomSave, Effect, Extra, HookRow, Invite, McpRow, Question, TwoStep, is_false};
+use crate::{Access, ConnectorPlace, CustomSave, Effect, Extra, HookRow, Invite, McpRow, Question, Reading, TwoStep, is_false};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type")]
@@ -811,6 +811,22 @@ pub enum ChatCommand {
     SideAgain,
     #[serde(rename = "side.close")]
     SideClose,
+    /// What to say while a reply in Code hasn't started. Answers a list of [`WaitStep`](crate::WaitStep). Asked again when
+    /// one of these changes.
+    #[serde(rename = "wait.steps")]
+    WaitSteps {
+        /// The model's label; none for our own servers.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        provider: Option<String>,
+        /// The model answered a moment ago, as far as the session knows.
+        #[serde(default, skip_serializing_if = "is_false")]
+        warm: bool,
+        /// The message has files.
+        #[serde(default, skip_serializing_if = "is_false")]
+        files: bool,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        reading: Option<Reading>,
+    },
     /// What is allowed without asking. Answers a list of [`Remembered`](crate::Remembered).
     #[serde(rename = "approvals")]
     Approvals,

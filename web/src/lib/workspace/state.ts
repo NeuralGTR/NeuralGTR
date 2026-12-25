@@ -48,6 +48,7 @@ import { codeView } from "./code-commands";
 import { computersView } from "./computers";
 import { pluginLook, themeViews } from "./plugin-looks";
 import { shortcutsView } from "./shortcut-commands";
+import { waitView } from "./wait-commands";
 
 const CONNECTOR_OFFERS: ConnectorOffer[] = CONNECTORS.map(({ id, name, auth, category, token }) => ({ id, name, auth, category, makeToken: token?.url ?? null, tile: connectorTile(id, marks) }));
 const MAKER_TILES = Object.fromEntries(MAKER_NAMES.map((m) => [m, makerTile(m, marks)]));
@@ -69,6 +70,7 @@ export const emptyState = (): ChatState => ({
   handoff: null,
   side: null,
   voice: null,
+  wait: null,
   projects: [],
   codeSessions: [],
   ago: agoWords("en"),
@@ -302,6 +304,7 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup, welcome, 
     handoff,
     side,
     voice,
+    wait: waitView(w),
     codeSessions: chat.projects.flatMap((x) => projectCodeSessions(x, chat.codeSessions)).map(codeSessionView),
     ago: agoWords(),
     memories: chat.memories,

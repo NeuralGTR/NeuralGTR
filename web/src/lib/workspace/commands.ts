@@ -60,6 +60,7 @@ import type { DeviceView, VoiceChoices } from "./protocol";
 import { pluginTheme } from "./plugin-looks";
 import { shortcutCommands } from "./shortcut-commands";
 import { voiceCommands } from "./voice-commands";
+import { waitCommands } from "./wait-commands";
 
 export interface Reach {
   /** The app as last rendered. Read again after `settle`. */
@@ -285,6 +286,7 @@ const COMMANDS: Record<string, Command> = {
   ...handoffCommands,
   ...sessionLinkCommands,
   ...sideCommands,
+  ...waitCommands,
   ...computerCommands,
 
   // ---- Canvas

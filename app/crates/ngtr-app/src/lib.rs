@@ -100,6 +100,7 @@ mod view;
 mod visuals;
 mod voice_mode;
 mod voice_settings;
+mod waiting;
 pub mod windows;
 pub mod words;
 mod worktree;

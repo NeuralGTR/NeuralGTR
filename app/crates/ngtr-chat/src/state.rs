@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     Account, Canvas, ChatEvent, Code, CodeSession, Computers, ConnectorOffer, Connectors, Download, Extra, Handoff, Import, Knowledge,
     Local, LocalApi, LocalSetup, Look, Memory, Message, Meter, Model, ModelName, Palette, Part, Project, Queued, Row, Schedules, Settings,
-    Shortcuts, SideQuestion, Tiles, Voice, Welcome,
+    Shortcuts, SideQuestion, Tiles, Voice, Wait, Welcome,
 };
 use crate::{TextField, is_false};
 
@@ -69,6 +69,9 @@ pub struct ChatState {
     /// Voice mode, while it is on.
     #[serde(default)]
     pub voice: Option<Arc<Voice>>,
+    /// The reply that hasn't started.
+    #[serde(default)]
+    pub wait: Option<Arc<Wait>>,
     /// Settings for Code.
     #[serde(default)]
     pub code: Arc<Code>,
@@ -194,6 +197,7 @@ impl ChatState {
             Part::Handoff(v) => self.handoff = v,
             Part::Side(v) => self.side = v,
             Part::Voice(v) => self.voice = v,
+            Part::Wait(v) => self.wait = v,
             Part::Code(v) => self.code = v,
             Part::ConnectorDirectory(v) => self.connector_directory = v,
             Part::MakerTiles(v) => self.maker_tiles = v,

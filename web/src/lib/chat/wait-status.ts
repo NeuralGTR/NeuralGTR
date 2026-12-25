@@ -64,34 +64,47 @@ export interface WaitContext {
   reading?: ReadProgress;
 }
 
-export function waitStage(elapsedMs: number, { provider, warm, files, reading }: WaitContext = {}): WaitStage | null {
+/** A stage, and how many milliseconds into the wait it begins. */
+export interface WaitStep extends WaitStage {
+  after: number;
+}
+
+/** Every stage of a wait like this one, in order; before the first, the dots are enough. */
+export function waitSteps({ provider, warm, files, reading }: WaitContext = {}): WaitStep[] {
   const t = translator("chat");
-  if (elapsedMs < QUIET_MS) return null;
+  const working = { after: QUIET_MS, title: t("waitStatus.working") };
   // A model on this computer has no servers to be busy. It loads when it wasn't in use, then reads what is new in the
   // prompt, which takes seconds to minutes on a laptop: how far it is comes from the engine itself.
   if (provider && isLocalLabel(provider)) {
     if (reading) {
       const share = Math.min(1, reading.done / reading.total);
       const long = reading.total > 3000 ? { detail: t("waitStatus.localReadingDetail") } : {};
-      return share < 1 ? { title: t("waitStatus.localReading", { share }), ...long } : { title: t("waitStatus.working") };
+      return [share < 1 ? { after: QUIET_MS, title: t("waitStatus.localReading", { share }), ...long } : working];
     }
-    if (elapsedMs >= 60_000) return { title: t("waitStatus.localSlow"), detail: t("waitStatus.localSlowDetail") };
-    return warm ? { title: t("waitStatus.working") } : { title: t("waitStatus.localLoading"), detail: t("waitStatus.localLoadingDetail") };
+    return [
+      warm ? working : { after: QUIET_MS, title: t("waitStatus.localLoading"), detail: t("waitStatus.localLoadingDetail") },
+      { after: 60_000, title: t("waitStatus.localSlow"), detail: t("waitStatus.localSlowDetail") },
+    ];
   }
   // A provider's model is often still at work after 20 s (writing a long tool call, reading pictures, thinking it doesn't
   // stream), so only a much longer wait suggests its servers are busy.
-  if (provider) {
-    if (elapsedMs < 20_000) return { title: t("waitStatus.waitingFor", { provider }) };
-    if (elapsedMs < 90_000) return { title: t("waitStatus.providerWorking", { provider }), detail: t("waitStatus.providerWorkingDetail") };
-    return { title: t("waitStatus.providerSlow", { provider }), detail: t("waitStatus.providerSlowDetail") };
-  }
-  if (warm) {
-    if (elapsedMs < 45_000)
-      return files ? { title: t("waitStatus.readingFiles"), detail: t("waitStatus.readingFilesDetail") } : { title: t("waitStatus.working") };
-    return { title: t("waitStatus.slow"), detail: t("waitStatus.slowDetail") };
-  }
-  if (elapsedMs < 7_000) return files ? { title: t("waitStatus.readingFiles") } : { title: t("waitStatus.connecting") };
-  if (elapsedMs < 30_000) return { title: t("waitStatus.startingGpu"), detail: t("waitStatus.startingGpuDetail") };
-  if (elapsedMs < 75_000) return { title: t("waitStatus.loading"), detail: t("waitStatus.loadingDetail") };
-  return { title: t("waitStatus.stillStarting"), detail: t("waitStatus.stillStartingDetail") };
+  if (provider)
+    return [
+      { after: QUIET_MS, title: t("waitStatus.waitingFor", { provider }) },
+      { after: 20_000, title: t("waitStatus.providerWorking", { provider }), detail: t("waitStatus.providerWorkingDetail") },
+      { after: 90_000, title: t("waitStatus.providerSlow", { provider }), detail: t("waitStatus.providerSlowDetail") },
+    ];
+  if (warm)
+    return [
+      files ? { after: QUIET_MS, title: t("waitStatus.readingFiles"), detail: t("waitStatus.readingFilesDetail") } : working,
+      { after: 45_000, title: t("waitStatus.slow"), detail: t("waitStatus.slowDetail") },
+    ];
+  return [
+    { after: QUIET_MS, title: files ? t("waitStatus.readingFiles") : t("waitStatus.connecting") },
+    { after: 7_000, title: t("waitStatus.startingGpu"), detail: t("waitStatus.startingGpuDetail") },
+    { after: 30_000, title: t("waitStatus.loading"), detail: t("waitStatus.loadingDetail") },
+    { after: 75_000, title: t("waitStatus.stillStarting"), detail: t("waitStatus.stillStartingDetail") },
+  ];
 }
+
+export const waitStage = (elapsedMs: number, context?: WaitContext): WaitStage | null => waitSteps(context).findLast((s) => elapsedMs >= s.after) ?? null;

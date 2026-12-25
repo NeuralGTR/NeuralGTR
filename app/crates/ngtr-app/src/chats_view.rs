@@ -1330,6 +1330,7 @@ impl Look<'_> {
         let tip = self.c.tip().filter(|tip| tip.id == "memory").cloned();
         let last = messages.last().map(|m| m.id.clone());
         let live = self.live.seen().filter(|_| busy);
+        let waits = self.c.waiting.step().cloned();
         let feed = feed(rows.len() + 1, 90.0, move |i| {
             // The space under the chat is a row of its own, so it is known when its end can be seen.
             let Some(r) = rows.get(i) else {
@@ -1349,6 +1350,7 @@ impl Look<'_> {
                 listens,
                 name: |id: &str| names.get(id).map(|n| n.title.clone()),
                 busy,
+                waits: waits.as_ref(),
                 narrow,
                 shared,
                 owner,
@@ -2490,6 +2492,8 @@ struct Line<'a, O, B, P, N> {
     /// The microphone is on.
     listens: bool,
     busy: bool,
+    /// What is said of the reply that hasn't started.
+    waits: Option<&'a ngtr_chat::WaitStep>,
     narrow: bool,
     shared: bool,
     /// The shared chat is the user's, and who the user is in it.
@@ -2919,25 +2923,7 @@ where
             Some(paper.blocks(&said))
         } else if writing && m.reasoning.is_none() {
             // Until its first words.
-            let dot = |i: u8| {
-                row()
-                    .fixed()
-                    .size(7.0, 7.0)
-                    .radius(3.5)
-                    .fill(t.muted)
-                    .pulse(1.2, f64::from(i) * 0.15)
-            };
-            let why = m.retry.as_ref().map(|r| say(r.clone()).color(t.muted));
-            let name = m.retry.clone().unwrap_or_else(|| w.t("chat.messageBubble.writing"));
-            Some(
-                row()
-                    .gap(6.0)
-                    .min_h(28.0)
-                    .role(Role::Status)
-                    .label(name)
-                    .children((0..3).map(dot))
-                    .maybe(why),
-            )
+            Some(crate::waiting::line(t, w, self.waits, m.retry.as_deref()))
         } else if writing || !m.tool_calls.is_empty() {
             None
         } else if m.finish.as_deref() == Some("stopped") {

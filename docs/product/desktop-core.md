@@ -615,6 +615,11 @@ the model suggests it, over Code too. The dialog's state is the web app's own, i
 **Start in Code** answers with the project and the first message, and the window makes the session and sends it. Without a model to run
 it the message waits in the field. `NGTR_SAMPLE_CHATS=handoff` shows it.
 
+While a reply hasn't started, a line says what is going on ([Waiting](web.md#waiting); `waiting.rs`, the same in chats and Code). The
+host gives the stages of this wait with the moment each begins, from the web app's own `waitSteps`: the state's `wait` for the open chat,
+the command `wait.steps` for a session. The window only follows its clock, which starts with the wait and goes on when its stages change
+(a local model reading on).
+
 [Side questions](code.md#side-questions-in-code) (`side.rs`, `web/src/lib/workspace/side-commands.ts`) are asked in Code with `/btw`, while the
 agent works too. The chats' part of the host asks the model, with the session as it is then, and nothing is added to it. They
 can be about lines selected in a diff too (`comment.rs`). `NGTR_SAMPLE_CHATS=side` shows the panel.

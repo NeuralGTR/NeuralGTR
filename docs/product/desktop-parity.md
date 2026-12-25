@@ -33,6 +33,7 @@ No row was checked by a person using the installed app with a real model.
 | --- | --- | --- |
 | Sidebar: search, pinned, projects, days, rename, move, delete, dragging | Yes | T |
 | Messages: streaming, thinking, tool runs, sources, stop, regenerate, continue, edit, versions, quotes, folding | Yes | T, H |
+| The line while a reply hasn't started: what it waits for, trying again. Without the light that moves over it, and the dots fade without rising | Yes | T, H, P |
 | Message field: files, pictures, folders, paste, drop, queue, skills, knowledge, private chat | Yes | T |
 | Context meter, cost, spending limit, the note after a change of model | Yes | T |
 | Model menu: search, where each runs, what it is good at, presets | Yes | T, P |
