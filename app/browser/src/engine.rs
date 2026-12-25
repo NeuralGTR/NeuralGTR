@@ -34,7 +34,7 @@ const LINE: usize = 4000;
 const LOOK: Duration = Duration::from_millis(250);
 const ROOM: usize = 600 << 20;
 const BEHIND: Duration = Duration::from_millis(500);
-/// More letters than an honest page says between two looks, where each thing said counts as `EACH` more.
+/// More letters than honest pages say between two looks, where each thing said counts as `EACH` more.
 const MUCH: usize = 200_000;
 const EACH: usize = 100;
 /// A frame that goes somewhere is far more work than its address: 80 between two looks are too many.
@@ -70,8 +70,6 @@ struct Open {
     /// How much it said since that look at the memory.
     said: usize,
     look: u32,
-    /// When its process was told to end. What it said before still comes for a moment.
-    stopped: Option<Instant>,
     /// Its developer tools are heard as long as this is kept.
     _tools: Option<Registration>,
 }
@@ -84,6 +82,8 @@ thread_local! {
     static DOWN: RefCell<BTreeMap<i32, u16>> = RefCell::default();
     /// Where the window that is being made goes.
     static GOES: RefCell<String> = const { RefCell::new(String::new()) };
+    /// When a page was last stopped.
+    static STOPPED: Cell<Option<Instant>> = const { Cell::new(None) };
     static QUITTING: Cell<bool> = const { Cell::new(false) };
     /// Where all pages keep what they store: in memory. Chromium's own first one writes to the disk, so no page opens in it.
     static MEMORY: RefCell<Option<RequestContext>> = const { RefCell::new(None) };
@@ -560,25 +560,26 @@ pub fn watch() {
     });
 }
 
-/// Counts what a page made Chromium say. When it is too much, a page that says much is stopped: what it says comes faster than
-/// Chromium takes it, and all of it waits in the memory, before what the other pages need.
+/// Counts what a page made Chromium say. When it is too much, and all pages together say much, the one that says the most is
+/// stopped: what they say comes faster than Chromium takes it, and all of it waits in the memory, before what the others need.
 fn counted(page: i32, letters: usize) {
     let look = LOOKS.load(Ordering::Relaxed);
-    let too_much = PAGES.with_borrow_mut(|p| {
-        let Some(open) = p.get_mut(&page) else { return false };
+    let most = PAGES.with_borrow_mut(|p| {
+        let open = p.get_mut(&page)?;
         if open.look != look {
             (open.look, open.said) = (look, 0);
         }
         open.said += letters + EACH;
-        let ending = open.stopped.is_some_and(|at| at.elapsed() < ENDING);
-        let too_much = !ending && open.said > MUCH && FULL.load(Ordering::Relaxed);
-        if too_much {
-            open.stopped = Some(Instant::now());
+        if !FULL.load(Ordering::Relaxed) || STOPPED.get().is_some_and(|at| at.elapsed() < ENDING) {
+            return None;
         }
-        too_much
+        let now = || p.iter().filter(|(_, o)| o.look == look);
+        let all: usize = now().map(|(_, o)| o.said).sum();
+        now().max_by_key(|(_, o)| o.said).filter(|_| all > MUCH).map(|(page, _)| *page)
     });
-    if too_much {
-        stop(page);
+    if let Some(most) = most {
+        STOPPED.set(Some(Instant::now()));
+        stop(most);
     }
 }
 
@@ -738,7 +739,7 @@ wrap_life_span_handler! {
             // Passkeys ask in a window of Chromium's own, which nobody could tell from the app's. With keys that are only played,
             // of which there are none, it shows nothing and gives nothing.
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
-            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, stopped: None, _tools: tools }));
+            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {

@@ -435,10 +435,11 @@ and send them away.
   to a blank page and written in it, and that a project's page could read dev servers. Both are closed too, with tests. Another review is due before websites may use it.
 - A review of its pages in the app's window (2026-12-26) found that a page that set its title without end made the user's own commands wait for seconds and
   filled the engine's memory. Closed, with tests: a page is said in short, the app reads an engine only as fast as the host answers, and a page that says more
-  than Chromium can take, in titles, icons, console lines, frames or refused addresses, is stopped. Left as it is: a page that makes requests without end
-  takes the engine to about 1.1 GB, while the others go on. It also found that a package let `NEURALGTR_NATIVE_WEBSITES` through from the user's environment,
-  which it now drops; that a taken-over engine could make the app keep much memory with large pictures, which now share one buffer; and that the engine's
-  folder stayed when the app was killed, which the engine now removes. It stays only when the engine is killed too, or doesn't end by itself.
+  than Chromium can take, in titles, icons, console lines, frames or refused addresses, is stopped, also when it takes several pages together. Left as it is:
+  a page that makes requests without end takes the engine to about 1.1 GB, while the others go on. It also found that a package let
+  `NEURALGTR_NATIVE_WEBSITES` through from the user's environment, which it now drops; that a taken-over engine could make the app keep much memory with large
+  pictures, which now share one buffer; and that the engine's folder stayed when the app was killed, which the engine now removes. It stays only when the
+  engine is killed too, or doesn't end by itself.
 - To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
   screen, accessibility), and the engine's main process has no sandbox.
 

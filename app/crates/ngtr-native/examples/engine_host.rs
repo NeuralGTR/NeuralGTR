@@ -42,13 +42,29 @@ impl Trial {
 
     /// Opens an address as a person does, and waits until its page is seen.
     fn open(&mut self, url: &str) {
-        self.s.fill("#browser-address", url).unwrap();
+        self.fill(url);
         self.step("key Enter");
         self.until("the page", |s| titled(s, "Shop") && is(colour(s, 300.0, 400.0), PAPER));
     }
 
     fn step(&mut self, step: &str) {
-        self.s.step(step).unwrap_or_else(|e| panic!("{step}: {e}\n{}", self.s.look()));
+        self.patiently(step, |s| s.step(step).map(drop).map_err(|e| e.to_string()));
+    }
+
+    fn fill(&mut self, address: &str) {
+        self.patiently("the address", |s| {
+            s.fill("#browser-address", address).map(drop).map_err(|e| e.to_string())
+        });
+    }
+
+    /// Tries again for a moment, as a person does: what comes from the host may move things just then.
+    fn patiently(&mut self, what: &str, step: impl Fn(&mut Session) -> Result<(), String>) {
+        let since = Instant::now();
+        while let Err(e) = step(&mut self.s) {
+            assert!(since.elapsed() < Duration::from_secs(5), "{what}: {e}\n{}", self.s.look());
+            self.s.wait(0.05);
+            std::thread::sleep(Duration::from_millis(20));
+        }
         self.s.wait(0.05);
     }
 }
@@ -180,7 +196,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     // A page that never stops saying things doesn't hold up what the user asks of the host.
     let busy = format!("{url}/busy");
-    t.s.fill("#browser-address", &busy)?;
+    t.fill(&busy);
     t.step("key Enter");
     t.until("the busy page", |s| {
         page(s).and_then(|p| s.find(&p).ok()).is_some_and(|p| p.name.starts_with("Busy"))

@@ -853,9 +853,10 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 - **What pages keep is in memory** and goes with the engine. Chromium writes no log.
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
   of them are of pages that count as seen. The window hides them.
-- **A page that never stops saying things is stopped.** Titles, icons, console lines, frames and refused addresses can come faster than Chromium takes them. They wait
+- **Pages that never stop saying things are stopped.** Titles, icons, console lines, frames and refused addresses can come faster than Chromium takes them. They wait
   in its memory and hold up the other pages. The engine looks at itself four times a second (`watch` in `engine.rs`): when its main thread is half a second
-  behind, or behind at all with more than 600 MB in use, the page that says much just then has its process ended. The console says why, and it can be loaded again.
+  behind, or behind at all with more than 600 MB in use, and all pages together say much, the one that says the most has its process ended,
+  then the next if that wasn't enough. The console says why, and it can be loaded again.
 - **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC. `h264` in `chromium.json` says so, and a test holds the build to it.
 
 **The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that was started with `--engine` sets it for its host, and it drops one from the user's environment.
