@@ -1438,6 +1438,10 @@ many dev servers print too) and its own name don't open as a website either: use
 **Settings → Code → Agent browser** turns the tools off. The looking tools are offered in plan mode too; none are
 offered to subagents, in `ngtr` (it has no window) or to a [paired browser](remote.md).
 
+Clicks and typing work whether or not you are looking at the page. Chromium drops input until a page has drawn for the
+first time, which a page nobody sees doesn't do by itself, so the app has it draw first (`drawn` in
+`desktop/src/code/browser.ts`). When a page gives no sign of a click, the agent is told so instead of "Clicked".
+
 ### Developer tools in the agent browser
 
 The last four tools read the page through the Chrome DevTools Protocol (`webContents.debugger`, attached to the

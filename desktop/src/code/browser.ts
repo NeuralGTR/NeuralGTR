@@ -921,24 +921,60 @@ function targetOf(name: string, a: Record<string, unknown>) {
   return target;
 }
 
-/** Real mouse and key events, as a person's click and typing would send. */
-function click(wc: WebContents, at: { x: number; y: number }, count = 1) {
+/**
+ * Chromium throws away clicks and keys until a page has drawn for the first time, and a page nobody sees (no panel shows
+ * it, or the window is hidden or behind others) draws nothing by itself. Asking for a picture makes it draw. A page with
+ * nothing to draw never says that it did, but takes input a second after it was asked to, so the wait ends by itself.
+ */
+async function drawn(tab: Tab): Promise<void> {
+  // A system's web view (the native app's) takes its input another way.
+  if (!can.devtools) return;
+  for (let i = 0; i < 40 && !(await inPage<boolean>(tab, DRAWN)); i++) {
+    await tab.wc.capturePage({ x: 0, y: 0, width: 1, height: 1 }, { stayHidden: true }).catch(() => undefined);
+    await settle(50);
+  }
+  await inPage(tab, "globalThis.ngtrDrawn = true");
+}
+const DRAWN = `JSON.stringify(!!globalThis.ngtrDrawn || performance.getEntriesByType("paint").length > 0)`;
+
+/** In the page: notes the next press. Asked later, a page that has gone elsewhere since knows nothing of it (null). */
+const LISTEN = `(() => { globalThis.ngtrPressed = false; addEventListener("pointerdown", () => { globalThis.ngtrPressed = true; }, { capture: true, once: true }); return "true"; })()`;
+const PRESSED = `JSON.stringify(globalThis.ngtrPressed ?? null)`;
+
+/** Real mouse and key events, as a person's click and typing would send. False when the page gave no sign of the click. */
+async function click(tab: Tab, at: { x: number; y: number; tag?: string }, count = 1): Promise<boolean> {
+  const wc = tab.wc;
+  // A press in an embedded page is that page's, and isn't heard here.
+  const listens = can.devtools && at.tag !== "iframe";
+  if (listens) await inPage(tab, LISTEN);
   go();
   // The page's coordinates are in its own pixels, the event's in the view's.
   const z = wc.getZoomFactor();
   const point = { x: Math.round(at.x * z), y: Math.round(at.y * z) };
   wc.sendInputEvent({ type: "mouseDown", ...point, button: "left", clickCount: count });
   wc.sendInputEvent({ type: "mouseUp", ...point, button: "left", clickCount: count });
+  for (let i = 0; listens && i < 40; i++) {
+    // The click may close the page or open a dialog that holds it: then it arrived.
+    if (wc.isDestroyed()) return true;
+    if ((await Promise.race([inPage<boolean | null>(tab, PRESSED).catch(() => null), settle(1000).then(() => null)])) !== false) return true;
+    await settle(25);
+  }
+  return !listens;
 }
-async function type(tab: Tab, at: { x: number; y: number }, a: Record<string, unknown>) {
+/** The same for typing: false when it gave none of the click that puts the cursor in the field. */
+async function type(tab: Tab, at: { x: number; y: number }, a: Record<string, unknown>): Promise<boolean> {
   const wc = tab.wc;
-  click(wc, at, a.clear === false ? 1 : 3);
+  const arrived = await click(tab, at, a.clear === false ? 1 : 3);
   // The click is on its way to the page still: text sent before a field has the cursor goes nowhere.
   for (let i = 0; i < 20 && !(await inPage<boolean>(tab, FIELD_FOCUSED)); i++) await settle(25);
   go();
   if (a.clear !== false) wc.selectAll();
   await wc.insertText(String(a.value ?? ""));
+  return arrived;
 }
+/** What was done, in the tool's answer. */
+const did = (name: string, arrived: boolean) =>
+  !arrived ? "The page gave no sign of getting the click: it may be busy, or something embedded may cover that place. Check below whether anything changed before you try again" : name === "browser_click" ? "Clicked" : "Typed";
 /** Whether a field has the cursor (inside a web component too). */
 const FIELD_FOCUSED = `(() => { let e = document.activeElement; while (e?.shadowRoot?.activeElement) e = e.shadowRoot.activeElement; return JSON.stringify(!!e && (e.isContentEditable || /^(input|textarea|iframe)$/i.test(e.tagName))); })()`;
 function enter(wc: WebContents) {
@@ -952,16 +988,14 @@ async function pressLocal(p: Owner, tab: Tab, name: string, a: Record<string, un
   const wc = need(tab).wc;
   const target = targetOf(name, a);
   const from = tab.console.length;
-  const at = await inPage<{ x: number; y: number; error?: string }>(tab, findScript(target, name === "browser_type"));
+  await drawn(tab);
+  const at = await inPage<{ x: number; y: number; tag?: string; error?: string }>(tab, findScript(target, name === "browser_type"));
   if (at.error) throw new ToolError(at.error);
-  if (name === "browser_click") click(wc, at);
-  else {
-    await type(tab, at, a);
-    if (a.submit === true) enter(wc);
-  }
+  const arrived = name === "browser_click" ? await click(tab, at) : await type(tab, at, a);
+  if (name === "browser_type" && a.submit === true) enter(wc);
   await settle(400);
   await loaded(tab);
-  return { output: `${name === "browser_click" ? "Clicked" : "Typed"}. The page now:\n\n${await readPage(p, tab)}${errorsSince(tab, from)}` };
+  return { output: `${did(name, arrived)}. The page now:\n\n${await readPage(p, tab)}${errorsSince(tab, from)}` };
 }
 
 /**
@@ -972,8 +1006,10 @@ async function pressLocal(p: Owner, tab: Tab, name: string, a: Record<string, un
 async function pressOnSite(p: Owner, tab: Tab, name: string, a: Record<string, unknown>): Promise<ToolResult> {
   const wc = need(tab).wc;
   const target = targetOf(name, a);
-  await onSite(p, tab, "act", async () => {
+  const arrived = await onSite(p, tab, "act", async () => {
     const look = async () => {
+      // Before looking, so nothing comes between what was found and the press.
+      await drawn(tab);
       const t = await inPage<Target>(tab, targetScript(target));
       if (t.error) throw new ToolError(t.error);
       return t;
@@ -990,20 +1026,21 @@ async function pressOnSite(p: Owner, tab: Tab, name: string, a: Record<string, u
     if (at.secret) throw new ToolError("That field is for a password, a code or payment details. You never fill those in: ask the user to type it in the tab themselves.");
     if (name === "browser_click") {
       if (clickNeedsAsk(at)) at = await asked(at, "click");
-      return click(wc, at);
+      return click(tab, at);
     }
     if (!at.editable) throw new ToolError("That isn't a field to type into.");
     // Asked before the first letter: many pages send or save what is typed as it is typed.
     if (a.submit === true && submitNeedsAsk(at)) at = await asked(at, "enter", String(a.value ?? ""));
-    await type(tab, at, a);
+    const typed = await type(tab, at, a);
     if (a.submit === true) enter(wc);
+    return typed;
   });
   await settle(400);
   await loaded(tab);
   // A pop-up it opened is the shown tab now, and what there is to see next.
   const next = shownTab(p.id) ?? tab;
   if (!tabs.has(next.id)) return { output: "Done. The page closed itself." };
-  return { output: `${name === "browser_click" ? "Clicked" : "Typed"}. The page now:\n\n${await readPage(p, next)}` };
+  return { output: `${did(name, arrived)}. The page now:\n\n${await readPage(p, next)}` };
 }
 
 /** What Enter would do with the words in the address field, and pages from the history that match them. */
