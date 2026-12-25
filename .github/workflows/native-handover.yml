@@ -51,7 +51,7 @@ jobs:
       # Not in bash on Windows, whose own tar takes the C: of a path for a computer's name.
       - name: Package the Electron app
         working-directory: desktop
-        shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
+        shell: ${{ matrix.os == 'windows-latest' && 'pwsh' || 'bash' }}
         run: |
           node scripts/build-sandbox.mjs && node scripts/build-terminal.mjs && node scripts/build-input.mjs && node scripts/fetch-llama.mjs && node scripts/fetch-ripgrep.mjs && npm run package
       - name: Try it on macOS
