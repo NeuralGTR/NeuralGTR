@@ -1418,7 +1418,8 @@ It has two kinds of tabs, which never mix:
 | **Website** | any other `http` or `https` address | cookies, site data and history, in a [profile](#the-browser-profile) on this computer | asks for each site ([below](#the-agent-on-websites)) |
 
 A page that leads from one kind to the other opens in the other kind of tab, so your work is never tested with your
-sign-ins, and a website never reaches your dev server.
+sign-ins, and a website never reaches your dev server. Your computer's own network address (the `http://192.168.…` that
+many dev servers print too) and its own name don't open as a website either: use `localhost`.
 
 | Tool | What it does | Tabs | Asked? |
 | --- | --- | --- | --- |

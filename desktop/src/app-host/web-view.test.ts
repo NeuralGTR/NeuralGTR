@@ -214,6 +214,19 @@ describe("websites", () => {
     expect((await open("https://sly.example/")).problem?.kind).toBe("blocked");
   });
 
+  it("aren't this computer by its own address: the agent is told how to open its server, and nobody is asked", async () => {
+    vi.spyOn(os, "networkInterfaces").mockReturnValue({ en0: [{ address: "192.168.7.20", cidr: "192.168.7.20/24", family: "IPv4", internal: false, mac: "", netmask: "255.255.255.0" }] });
+    vi.spyOn(os, "hostname").mockReturnValue("my-laptop.local");
+    onTestFinished(() => vi.restoreAllMocks());
+    answer = 0;
+    for (const host of ["192.168.7.20", "my-laptop.local"]) await expect(tool("browser_open", { url: `http://${host}:3000/x` }), host).rejects.toThrow("Open its server as http://localhost:3000.");
+    expect(asked).toEqual([]);
+    expect(orders).toEqual([]);
+    // Another device on the network is asked about as before.
+    await tool("browser_open", { url: "http://192.168.7.30/" });
+    expect(asked).toHaveLength(1);
+  });
+
   it("are read by the agent only after a yes, and never as another site than the one asked about", async () => {
     await open("https://bank.example/");
     await expect(tool("browser_read")).rejects.toThrow("didn't allow you");

@@ -57,6 +57,7 @@ import {
   showDownload,
   webSession,
 } from "./browser-profile.js";
+import { reachOfName } from "./browser-reach.js";
 import { READ_SCRIPT, dockRect, findScript, normalizeAddress, pageAllowed, type Rect, type ViewOp } from "./browser-rules.js";
 import { addVisit, clearHistory, findVisits, flushHistory, searchEngine, setSearchEngine } from "./browser-store.js";
 import {
@@ -804,7 +805,12 @@ async function runTool(p: Owner, name: string, a: Record<string, unknown>): Prom
     const to = await meaning(p, String(a.url ?? ""), false);
     // Asked before the page is even requested: opening an address can already tell a site something.
     if (to.kind === "web" && !can.websites) throw new ToolError("This version of the app opens only this computer's servers and the project's pages.");
-    if (to.kind === "web") await requireSite(p, to.url, "look");
+    if (to.kind === "web") {
+      // Nobody is asked about an address that opens for no one.
+      const { hostname, port } = new URL(to.url);
+      if (reachOfName(hostname) === "loopback") throw new ToolError(`That is this computer's own address, which doesn't open as a website. Open its server as http://localhost${port && `:${port}`}.`);
+      await requireSite(p, to.url, "look");
+    }
     const shown = shownTab(p.id);
     const reuse = [shown, ...tabsOf(p.id)].find((t) => t?.kind === to.kind && (to.kind === "local" || t.agents));
     const from = reuse?.console.length ?? 0;
