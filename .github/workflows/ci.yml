@@ -98,7 +98,7 @@ jobs:
             # The browser engine is apart from the app's workspace.
             case "$f" in app/browser/*) ;; app/*|web/src/messages/*) app=true ;; esac
             # Its proof starts the host's proxy, which reads the Electron app's address rules.
-            case "$f" in app/browser/*|app/crates/ngtr-app/examples/websites.mjs|desktop/src/app-host/web-*.ts|desktop/src/code/browser*.ts|desktop/scripts/pinned-archive.mjs) browser=true ;; esac
+            case "$f" in app/browser/*|app/crates/ngtr-app/examples/websites.mjs|desktop/src/app-host/web-*.ts|desktop/src/app-host/engine-pages.ts|desktop/src/app-host/page-files.ts|desktop/scripts/native-host.mjs|desktop/src/code/browser*.ts|desktop/scripts/pinned-archive.mjs) browser=true ;; esac
             # The app's websites are tried in a real window with the host's proxy and address rules (examples/websites.mjs), and with the
             # whole host (websites_host.mjs).
             case "$f" in desktop/src/app-host/web-*.ts|desktop/src/code/browser*.ts) app=true ;; esac
@@ -487,6 +487,12 @@ jobs:
       # The real engine: what it shows, and that it refuses what a page may not have.
       - name: The engine
         run: node --test test/engine.test.mjs
+      # The host's browser code on it, bundled with the desktop app's own tools.
+      - name: The app's browser tools on the engine
+        run: |
+          (cd ../../web && npm ci --ignore-scripts)
+          (cd ../../desktop && npm ci --ignore-scripts)
+          node --test --test-force-exit test/host.test.mjs
       - name: A website reaches nothing on the computer or its network
         run: node ../crates/ngtr-app/examples/websites.mjs "$PWD/test/proof.mjs"
 

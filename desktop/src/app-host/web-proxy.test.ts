@@ -1,8 +1,10 @@
 // @vitest-environment node
 import type dns from "node:dns";
+import type { ReadStream } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import os from "node:os";
+import { Readable } from "node:stream";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -249,5 +251,54 @@ describe("the way out for websites", () => {
     s.on("error", () => undefined);
     await p.close();
     await gone;
+  });
+});
+
+describe("the way out for the user's own pages", () => {
+  const files = (host: string, at: string) => (host === "p-1.localhost" ? Promise.resolve(at === "/a.html" ? { kind: "text/html", size: 5, bytes: Readable.from([Buffer.from("words")]) as unknown as ReadStream } : null) : undefined);
+
+  it("reaches this computer's servers, asking nobody where that is", async () => {
+    const heard: string[] = [];
+    const port = await listen(http.createServer((q, s) => (heard.push(`${q.headers.host} ${q.url}`), expect(q.headers["proxy-authorization"]).toBeUndefined(), s.end("mine"))));
+    const there = await company();
+    const looked: string[] = [];
+    const p = await start({ own: files, lookup: async (h) => (looked.push(h), []), upstream: () => there.url });
+    for (const host of ["127.0.0.1", "localhost", "app.localhost"]) expect(await get(p, `http://${host}:${port}/x`), host).toContain("mine");
+    const socket = await listen(net.createServer((c) => c.end("through")));
+    expect(await connect(p, `localhost:${socket}`)).toContain("through");
+    expect(heard).toHaveLength(3);
+    // Nor is the company's proxy, which couldn't reach it.
+    expect([looked, there.asked]).toEqual([[], []]);
+    expect(code(await get(p, `http://localhost:${port}/x`, ""))).toBe(407);
+  });
+
+  it("gives out the project's files for the page they are for, to be kept and used by nobody else", async () => {
+    const p = await start({ own: files });
+    const got = await get(p, "http://p-1.localhost/a.html");
+    expect(code(got)).toBe(200);
+    for (const line of ["words", "Cache-Control: no-store", "Cross-Origin-Resource-Policy: same-origin", "X-Content-Type-Options: nosniff"]) expect(got).toContain(line);
+    expect(code(await get(p, "http://p-1.localhost/b.html"))).toBe(404);
+    expect(code(await say(p, `POST http://p-1.localhost/a.html HTTP/1.1\r\nHost: x\r\nContent-Length: 0\r\n${pass(p)}\r\n`))).toBe(405);
+    expect(code(await get(p, "http://p-1.localhost/a.html", ""))).toBe(407);
+    // Websites' has no such files, and doesn't reach the name either.
+    expect(code(await get(await start(), "http://p-1.localhost/a.html"))).toBe(403);
+  });
+
+  it("says why a server couldn't be reached, until it can", async () => {
+    const server = http.createServer((_q, s) => s.writeHead(502).end("its own words"));
+    const port = await listen(server);
+    await new Promise((done) => server.close(done));
+    const p = await start({ own: files, lookup: async () => [] });
+    const url = `http://127.0.0.1:${port}/`;
+    expect(code(await get(p, url))).toBe(502);
+    expect(code(await get(p, "http://nobody.example/"))).toBe(502);
+    expect([p.failed(url), p.failed("http://nobody.example/x"), p.failed("http://other.example/"), p.failed("nonsense")]).toEqual(["refused", "name", null, null]);
+    await new Promise<void>((done) => server.listen(port, "127.0.0.1", done));
+    ends.push(() => new Promise((done) => server.close(done)));
+    expect(await get(p, url)).toContain("its own words");
+    expect(p.failed(url)).toBeNull();
+    const web = await start();
+    await get(web, url);
+    expect(web.failed(url)).toBe("near");
   });
 });

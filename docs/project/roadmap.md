@@ -1183,7 +1183,9 @@ fix, until the last stage. In order:
         ([decisions.md](decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium))
     - [x] The engine on macOS with Apple silicon, its refusals and the proof for websites (2026-12-25;
           [desktop-core.md](../product/desktop-core.md#the-browser-engine))
-    - [ ] The app's pages drawn by it, the user's own servers and the project's pages first
+    - [x] Its rules, a person's mouse and keys in it, and the host's side of its pages, switched off (2026-12-25)
+    - [ ] Its pages in the app's window, the user's own servers and the project's pages first: plain pixels, then memory shared with the
+          graphics card
   - [ ] The agent's console, network and performance tools, with Chromium
   - [ ] Extensions, with Chromium: the background of one must not get past the proxy
   - [ ] Downloads and permissions of websites, with Chromium

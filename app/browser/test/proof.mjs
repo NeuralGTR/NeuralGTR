@@ -12,17 +12,16 @@ const [host, port, user, password] = line.split(" ");
 const e = start({ address: `${host}:${port}`, user, password });
 await e.heard("ready");
 const page = await e.open();
-await e.tools(page, "Page.enable");
-const go = (url) => void e.tools(page, "Page.navigate", { url }).catch(() => undefined);
+const go = (url) => e.tell({ go: { page, url } });
 
-let stuck;
+let stuck, last;
 let read = 0;
 go(first);
 for (let done = false, begun = false; !done; await wait(20)) {
-  for (; read < e.events.length; read++) {
-    const m = e.events[read];
-    if (m.page !== page || m.method !== "Page.frameNavigated" || m.params.frame.parentId) continue;
-    const url = m.params.frame.unreachableUrl ?? m.params.frame.url;
+  for (; read < e.said.length; read++) {
+    const { page: of, said, url } = e.said[read];
+    if (of !== page || !(said === "arrived" || (said === "unreachable" && url !== last))) continue;
+    last = url;
     console.log("at", url);
     if (url === first && !begun) {
       begun = true;
@@ -33,7 +32,7 @@ for (let done = false, begun = false; !done; await wait(20)) {
     clearTimeout(stuck);
     const n = /(?:visit|leave|step)-(\d+)/.exec(url)?.[1];
     if (n) stuck = setTimeout(() => go(`http://site.test/step-${Number(n) + 1}`), url.includes("step-") ? 1500 : 500);
-    if (url.includes("step-")) done = (await e.js(page, "document.title").catch(() => "")) === "ended";
+    if (url.includes("step-")) done = (await e.run(page, "document.title").catch(() => "")) === "ended";
   }
 }
 clearTimeout(stuck);

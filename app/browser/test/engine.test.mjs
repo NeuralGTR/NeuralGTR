@@ -12,6 +12,11 @@ const PAGES = {
   "/red": "<body style='margin:0;background:rgb(255,0,0)'>",
   "/type": "<body style='margin:0'><input id=t style='width:200px;height:40px'><a href=/red style='position:absolute;left:0;top:100px;width:100px;height:50px;display:block'>go</a>",
   "/menu": "<body style='margin:0;background:rgb(0,0,255)'><select style='width:100px;height:30px'><option>1<option>2<option>3<option>4<option>5<option>6</select>",
+  "/keys": `<title>Keys</title><body style='margin:0;height:3000px'><textarea id=t style='width:200px;height:60px'></textarea><p>one two one</p><script>
+    const all = []; for (const n of ["keydown", "keypress", "keyup"]) addEventListener(n, (e) => all.push([n, e.key, e.code, e.keyCode, e.shiftKey, e.metaKey, e.repeat].join(" ")));
+    for (const n of ["mousedown", "dblclick", "contextmenu", "wheel"]) addEventListener(n, (e) => all.push([n, e.button, e.clientX, e.clientY].join(" ")));</script>`,
+  "/talk": `<body><script>console.warn("careful"); console.error("bad"); alert("stuck?"); onbeforeunload = (e) => e.preventDefault();</script>`,
+  "/frames": `<body><iframe src="file:///etc/passwd"></iframe><iframe src="/red"></iframe>`,
   "/ask": `<body style='margin:0;height:100vh' onclick='todo()'>press<input type=file id=f hidden><script>function todo(){}</script>`,
 };
 const site = (url, s) => {
@@ -20,6 +25,9 @@ const site = (url, s) => {
   s.writeHead(200, { "content-type": "text/html" }).end(PAGES[url.pathname] ?? "");
 };
 const at = (path) => `http://site.test${path}`;
+
+/** The engine's processes: number, parent's number, and the command line in words. */
+const processes = (e) => execFileSync("ps", ["-axo", "pid=,ppid=,command="]).toString().split("\n").map((l) => l.trim().split(/\s+/)).filter(([pid, parent]) => [pid, parent].includes(String(e.child.pid)));
 
 let proxy, trap, e;
 before(async () => {
@@ -66,13 +74,120 @@ test("clicks and letters reach the page, and the pointer's shape comes back", as
   await until("the hand", () => e.said.some((s) => s.page === page && s.shape === "pointer"));
 });
 
+test("a person's keys and mouse are what a page gets from a keyboard and a mouse", async () => {
+  const page = await e.open(at("/keys"));
+  e.tell({ focus: { page, on: true } });
+  const mouse = (what, more) => e.tell({ mouse: { page, what, x: 50, y: 20, button: "left", clicks: 1, ...more } });
+  const key = (code, text = "", mods = {}, more = {}) => [true, false].forEach((down) => e.tell({ key: { page, code, down, text: down ? text : "", mods, ...more } }));
+  for (const clicks of [1, 2]) (mouse("down", { clicks }), mouse("up", { clicks }));
+  key("KeyA", "A", { shift: true });
+  key("Digit7", "日");
+  key("Enter", "\r");
+  key("KeyB", "b");
+  key("ArrowLeft");
+  key("Backspace");
+  // A shortcut writes nothing, and a place that no keyboard has is nothing.
+  key("KeyS", "s", { meta: true });
+  key("Nonsense", "x");
+  await until("what was typed", async () => (await e.js(page, "t.value")) === "A日b");
+  mouse("down", { button: "right" });
+  mouse("up", { button: "right" });
+  e.tell({ wheel: { page, x: 50, y: 200, across: 0, down: -120, smooth: true } });
+  await until("the page further down", () => e.js(page, "scrollY > 0"));
+  const all = await e.js(page, "all");
+  for (const want of ["keydown A KeyA 65 true false false", "keypress A KeyA 65 true false false", "keyup A KeyA 65 true false false", "keydown ArrowLeft ArrowLeft 37 false false false", "dblclick 0 50 20", "mousedown 2 50 20"])
+    assert.ok(all.includes(want), `${want} in ${all.join("; ")}`);
+  assert.ok(all.some((l) => l.startsWith("keydown s KeyS 83 false true")) && !all.some((l) => l.startsWith("keypress s")));
+  e.tell({ edit: { page, what: "select-all" } });
+  await until("all of it chosen", async () => (await e.js(page, "t.selectionEnd - t.selectionStart")) === 3);
+  // Meant for a site that the page isn't on any more.
+  e.tell({ edit: { page, what: "cut", site: "http://other.test" } });
+  assert.equal(await e.js(page, "t.value"), "A日b");
+});
+
+test("where a page is, what it is called and what it says come back, and it goes back, on and larger", async () => {
+  const page = await e.open(at("/keys"));
+  const last = (what) => e.said.findLast((s) => s.page === page && s.said === what);
+  await until("its title", () => last("title")?.title === "Keys");
+  assert.deepEqual([last("arrived").url, last("loaded").status], [at("/keys"), 200]);
+  e.tell({ go: { page, url: at("/red") } });
+  await until("the second page", () => last("loaded").url === at("/red") && last("at").back);
+  e.tell({ move: { page, to: "back" } });
+  await until("the first again", () => last("arrived").url === at("/keys") && last("at").forward && !last("at").loading);
+  e.tell({ find: { page, text: "one", back: false, next: false } });
+  await until("both places", () => last("found")?.matches === 2);
+  e.tell({ "find-stop": { page } });
+  e.tell({ zoom: { page, to: 2 } });
+  await until("half as many points", async () => (await e.js(page, "innerWidth")) === 200);
+  e.tell({ zoom: { page, to: 1 } });
+  // One that shows a box of its own, and asks to stay when it is left.
+  e.tell({ go: { page, url: at("/talk") } });
+  await until("its words", () => ["warning careful", "error bad"].every((w) => e.said.some((s) => s.page === page && s.said === "console" && `${s.level} ${s.text}` === w)));
+  await until("it loaded", () => last("loaded").url === at("/talk"));
+  e.tell({ go: { page, url: at("/red") } });
+  await until("the next page", () => last("loaded").url === at("/red"));
+});
+
+test("an address that pages may not go to is refused, however they get there", async () => {
+  const page = await e.open(at("/red"));
+  const refused = (what, url) => until(`the refusal of ${url}`, () => e.said.some((s) => s.page === page && s.said === "refused" && s.what === what && s.url.startsWith(url)));
+  for (const url of ["file:///etc/passwd", "chrome://version/", "javascript:alert(1)", "http://me:pw@site.test/"]) {
+    e.tell({ go: { page, url } });
+    await refused("address", url);
+  }
+  await e.js(page, "location = 'data:text/html,x', 1").catch(() => undefined);
+  await e.js(page, "location = 'mailto:a@site.test', 1").catch(() => undefined);
+  await refused("address", "mailto:");
+  assert.equal(await e.js(page, "location.href"), at("/red"));
+  await e.open(at("/frames"));
+  await wait(300);
+  assert.ok(!e.said.some((s) => ["arrived", "loaded"].includes(s.said) && /^(file|chrome|data|mailto):/.test(s.url)));
+});
+
+test("the developer tools do what is on the list, on the site it was meant for", async () => {
+  const page = await e.open(at("/red"));
+  const no = (method, params) => assert.rejects(e.tools(page, method, params), /The browser doesn't do that/, method);
+  await no("Runtime.evaluate", { expression: "1" });
+  await no("Network.enable");
+  await no("Page.navigate", { url: at("/type") });
+  await no("Storage.getCookies");
+  // What one world of scripts keeps, the page's own never sees, and it is there for the next.
+  await e.run(page, "globalThis.kept = 5");
+  assert.deepEqual([await e.run(page, "kept"), await e.js(page, "typeof kept")], [5, "undefined"]);
+  const [mine, other] = [900_001, 900_002];
+  for (const [id, site] of [[mine, "http://site.test"], [other, "http://site.test:81"]]) e.tell({ tools: { page, site, message: { id, method: "Page.getFrameTree" } } });
+  const answer = (id) => until("an answer", () => e.events.find((m) => m.id === id));
+  assert.ok((await answer(mine)).result);
+  assert.match((await answer(other)).error.message, /another site/);
+});
+
+test("a local page stays on this computer, and shows what it asks for and does", async () => {
+  const mine = start(proxy, { pages: "local" });
+  await mine.heard("ready");
+  const page = await mine.open("http://site.localhost/red");
+  for (const url of [at("/red"), "http://192.168.1.1/"]) {
+    mine.tell({ go: { page, url } });
+    await until(`the refusal of ${url}`, () => mine.said.some((s) => s.said === "refused" && s.what === "address" && s.url === url));
+  }
+  await mine.js(page, `location = ${JSON.stringify(at("/red"))}, 1`);
+  await until("the refusal of its own try", () => mine.said.filter((s) => s.said === "refused" && s.url === at("/red")).length === 2);
+  await mine.tools(page, "Network.enable");
+  await mine.js(page, "fetch('/type').then((r) => r.text())");
+  const got = await until("the request", () => mine.events.find((m) => m.method === "Network.responseReceived" && m.params.response.url.endsWith("/type")));
+  await until("all of it", () => mine.events.some((m) => m.method === "Network.loadingFinished" && m.params.requestId === got.params.requestId));
+  assert.match((await mine.tools(page, "Network.getResponseBody", { requestId: got.params.requestId })).body, /input id=t/);
+  assert.ok((await mine.tools(page, "Runtime.getHeapUsage")).usedSize > 0);
+  mine.tell("quit");
+  await mine.ended;
+});
+
 test("an open menu of a page is in its picture until it closes", async () => {
   const page = await e.open(at("/menu"));
   await until("the page", () => e.color(page, 50, 100) === "0,0,255");
   e.tell({ focus: { page, on: true } });
   await e.press(page, 50, 15);
   await until("the menu", () => e.color(page, 50, 100) !== "0,0,255");
-  for (const type of ["keyDown", "keyUp"]) await e.tools(page, "Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+  for (const down of [true, false]) e.tell({ key: { page, code: "Escape", down } });
   await until("the page without it", () => e.color(page, 50, 100) === "0,0,255");
 });
 
@@ -101,6 +216,30 @@ test("downloads, files, devices, permissions, and a website's password are refus
   await refused("password");
   await e.js(page, "location = '/file.zip', 1");
   await refused("download");
+});
+
+test("no page brings up a window of Chromium's own, or gets a yes that nobody gave", async () => {
+  const page = await e.open("http://site.localhost/ask");
+  const press = async (code) => {
+    await e.js(page, `todo = () => { window.got = undefined; ${code} }, 1`);
+    await e.press(page, 50, 50);
+  };
+  const got = (what) => until(what, () => e.js(page, "window.got"));
+  await press("got = [confirm('Delete everything?'), prompt('Name?'), alert('Look')]");
+  assert.deepEqual(await got("the boxes' answers"), [false, null, null]);
+  assert.equal(e.said.filter((s) => s.page === page && s.said === "refused" && s.what === "dialog").length, 3);
+  // A passkey: the page waits for one, and nobody is asked. One that wants it at once gets its refusal.
+  await press("navigator.credentials.get({ publicKey: { challenge: new Uint8Array(16), timeout: 1000 } }).then(() => got = 'given', (e) => got = e.name)");
+  await wait(1500);
+  assert.notEqual(await e.js(page, "String(window.got)"), "given");
+  assert.equal(await e.js(page, "typeof PublicKeyCredential"), "undefined");
+  await press("print(); got = 'went on'");
+  assert.equal(await got("the end of printing"), "went on");
+  for (const what of ["down", "up"]) e.tell({ mouse: { page, what, x: 60, y: 60, button: "right", clicks: 1 } });
+  await wait(1500);
+  assert.equal(await e.js(page, "1 + 1"), 2);
+  const windows = `ObjC.import("CoreGraphics"); JSON.stringify(ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo(0, 0))).filter((w) => ${JSON.stringify(processes(e).map(([pid]) => Number(pid)))}.includes(w.kCGWindowOwnerPID)))`;
+  assert.deepEqual(JSON.parse(execFileSync("osascript", ["-l", "JavaScript", "-e", windows]).toString()), []);
 });
 
 test("what a page stores is on no disk", async () => {
@@ -143,9 +282,9 @@ test("a window opens only when somebody pressed, and is one more page", async ()
 
 test("a page whose process ends says so, and can be loaded again", async () => {
   const page = await e.open(at("/type"));
-  e.tools(page, "Page.crash").catch(() => undefined);
+  for (const [pid] of processes(e).filter((l) => l.includes("--type=renderer"))) process.kill(Number(pid), "SIGKILL");
   await e.heard("crashed", page);
-  await e.tools(page, "Page.navigate", { url: at("/red") });
+  e.tell({ go: { page, url: at("/red") } });
   await until("the page again", () => e.color(page, 5, 5) === "255,0,0");
 });
 
@@ -158,7 +297,7 @@ test("an order that makes no sense changes nothing, and isn't repeated", async (
 });
 
 test("it opens no port, whatever its command line says, and its pages are in a sandbox", () => {
-  const all = execFileSync("ps", ["-axo", "pid=,ppid=,command="]).toString().split("\n").map((l) => l.trim().split(/\s+/)).filter(([pid, parent]) => [pid, parent].includes(String(e.child.pid)));
+  const all = processes(e);
   assert.ok(all.length > 3, "its processes were found");
   let ports = "";
   try {
@@ -181,7 +320,7 @@ test("it ends when the app is gone", async () => {
 });
 
 test("it doesn't start without a proxy on this computer", async () => {
-  for (const first of [{ folder: "/tmp" }, { proxy: { address: "203.0.113.1:80", user: "a", password: "hunter2" }, folder: "/tmp" }, "nonsense hunter2"]) {
+  for (const first of [{ pages: "web", folder: "/tmp" }, { pages: "web", proxy: { address: "203.0.113.1:80", user: "a", password: "hunter2" }, folder: "/tmp" }, "nonsense hunter2"]) {
     const other = start(proxy, { first });
     assert.equal(await other.ended, 2);
     assert.doesNotMatch(other.errors(), /hunter2/);

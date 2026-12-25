@@ -66,24 +66,30 @@ export type WebOrder =
   | { do: "enter"; site: string }
   | { do: "find"; words: string; back: boolean }
   | { do: "zoom"; to: number }
-  | { do: "mute"; on: boolean };
+  | { do: "mute"; on: boolean }
+  // Only where there are developer tools (engine-pages.ts).
+  | { do: "tools"; n: number; method: string; params: object };
 
 /** Why a page can't be reached, with the code Chromium has for it (`loadProblem`). */
-const CODES: Record<string, number> = { name: -105, refused: -102, late: -118, certificate: -200, offline: -106 };
+const CODES: Record<string, number> = { name: -105, refused: -102, late: -118, certificate: -200, offline: -106, missing: -6 };
 const BLOCKED = -20;
 /** How long a script or a picture may take. */
 const ANSWER_MS = 20_000;
+/** A picture of everything in the page's memory takes longer. */
+const TOOLS_MS = 90_000;
 
 let send: (order: { id: string } & WebOrder) => void = () => {
   throw new Error("The app shows no pages.");
 };
+/** The browser engine, when the pages are its own (engine-pages.ts): it has developer tools, and a site for each page's files. */
+let engine: { site: (id: string) => string } | null = null;
 /** Where the orders go. */
-export const setWebOrders = (fn: typeof send): void => void (send = fn);
+export const setWebOrders = (fn: typeof send, by: typeof engine = null): void => void ([send, engine] = [fn, by]);
 
 const pages = new Map<string, { said: (e: Record<string, unknown>) => void }>();
 
 /** The project's folder as the app serves it to a page (`Web::served`), and back. */
-const OWN = "app://page/";
+export const OWN = "app://page/";
 const toApp = (url: string, root: string) => {
   if (!url.startsWith("file:")) return url;
   const u = new URL(url);
@@ -144,6 +150,8 @@ export class WebContents extends EventEmitter {
   #sheets = new Map<string, string>();
   #ended: NodeJS.Timeout | undefined;
   #downloads = new Map<number, DownloadItem>();
+  #tools = new EventEmitter();
+  #attached = false;
 
   constructor(s: Session) {
     super();
@@ -192,8 +200,14 @@ export class WebContents extends EventEmitter {
   }
 
   loadURL(url: string): Promise<void> {
-    // The blank page a tab starts on, which a view has by itself.
-    if (url === "about:blank") return Promise.resolve();
+    // The blank page a tab starts on, which a view has by itself. The engine's has to be there for its developer tools.
+    if (url === "about:blank") {
+      if (engine && !this.#opened && this.#session.kind === "local") {
+        this.#tell({ do: "open", kind: "local", url, root: this.root, way: null });
+        this.#opened = true;
+      }
+      return Promise.resolve();
+    }
     const kind = this.#session.kind;
     const way = this.#session.ground();
     if (kind === "web" && !way) return Promise.reject(new Error("Websites have no way out."));
@@ -280,7 +294,7 @@ export class WebContents extends EventEmitter {
         return this.#settle();
       case "unreachable": {
         const why = text(e.why, 20);
-        const code = this.#session.refused(url) ? BLOCKED : (CODES[why] ?? -2);
+        const code = this.#session.refused(url) ? BLOCKED : (CODES[why] ?? (number(e.code) || -2));
         this.#failed(code, code === BLOCKED ? "ERR_BLOCKED_BY_CLIENT" : text(e.words, 300) || why, url);
         return;
       }
@@ -288,7 +302,8 @@ export class WebContents extends EventEmitter {
         if (this.#session.kind === "web" && /^mailto:/i.test(url)) return void this.#mail(url);
         // The app has stopped it already; browser.ts says so where the user sees it.
         this.emit("will-navigate", { preventDefault: () => undefined }, url);
-        return this.#here ? undefined : this.#failed(BLOCKED, "ERR_BLOCKED_BY_CLIENT", url);
+        // Who sent it there hears of it. For a link that was pressed, the page stays as it is.
+        return this.#here && !this.#waits.length ? undefined : this.#failed(BLOCKED, "ERR_BLOCKED_BY_CLIENT", url);
       case "title":
         this.#title = text(e.title, 500);
         return void this.emit("page-title-updated", {}, this.#title);
@@ -304,13 +319,14 @@ export class WebContents extends EventEmitter {
         return void page.loadURL(url).catch(() => undefined);
       }
       case "console":
-        return void this.emit("console-message", { level: text(e.level, 10), message: text(e.text, 2000), sourceId: "", lineNumber: 0 });
+        return void this.emit("console-message", { level: text(e.level, 10), message: text(e.text, 2000), sourceId: text(e.source, 1000), lineNumber: number(e.line) });
       case "found": {
         // -1: they are there, and this system doesn't count them.
         const matches = e.any !== true ? 0 : typeof e.matches === "number" ? e.matches : -1;
         const f = this.#found;
-        // The system says how many there are, not which one it shows.
-        if (matches > 0) f.at = f.next ? ((f.at - 1 + (f.back ? -1 : 1) + matches) % matches) + 1 : 1;
+        // A system says how many there are, not which one it shows.
+        if (typeof e.at === "number") f.at = e.at;
+        else if (matches > 0) f.at = f.next ? ((f.at - 1 + (f.back ? -1 : 1) + matches) % matches) + 1 : 1;
         return void this.emit("found-in-page", {}, { matches, activeMatchOrdinal: f.at });
       }
       case "answer": {
@@ -335,6 +351,8 @@ export class WebContents extends EventEmitter {
         return this.#downloads.get(number(e.n))?.moved(number(e.got), number(e.of));
       case "downloaded":
         return this.#downloads.get(number(e.n))?.end(e.worked === true ? "completed" : "interrupted");
+      case "tools":
+        return void this.#tools.emit("message", {}, text(e.method, 200), e.params);
       case "gone":
         this.emit("render-process-gone", {}, { reason: "the page's process ended" });
         return this.#end();
@@ -379,10 +397,10 @@ export class WebContents extends EventEmitter {
   /** Calls between pages are off in every page that has a proxy. */
   setWebRTCIPHandlingPolicy = (): void => undefined;
 
-  #ask(order: (n: number) => WebOrder): Promise<Said> {
+  #ask(order: (n: number) => WebOrder, ms = ANSWER_MS): Promise<Said> {
     const n = ++this.#count;
     return new Promise<Said>((done, fail) => {
-      const late = setTimeout(() => fail(new Error("The page didn't answer.")), ANSWER_MS);
+      const late = setTimeout(() => fail(new Error("The page didn't answer.")), ms);
       this.#answers.set(n, { done, fail });
       const end = () => {
         clearTimeout(late);
@@ -399,7 +417,8 @@ export class WebContents extends EventEmitter {
   /** Runs `code`, an expression, in a world apart from the page's, only while the page is on the site `getURL` names. */
   async executeJavaScriptInIsolatedWorld(_world: number, [{ code }]: { code: string }[]): Promise<unknown> {
     const site = this.#site();
-    const there = site === siteOf(OWN) && process.platform === "win32" ? "http://app.page" : site;
+    const files = engine ? engine.site(this.id) : process.platform === "win32" ? "http://app.page" : site;
+    const there = site === siteOf(OWN) ? files : site;
     const script = `if (location.protocol + "//" + location.host !== ${JSON.stringify(there)}) return JSON.stringify({ moved: location.href });\nconst out = await (${code});\nreturn JSON.stringify({ out });`;
     const { text: raw } = await this.#ask((n) => ({ do: "run", n, script }));
     const answer = JSON.parse(String(raw)) as { out?: unknown; moved?: string };
@@ -439,16 +458,23 @@ export class WebContents extends EventEmitter {
   selectAll = (): void => this.#tell({ do: "select-all" });
   insertText = async (words: string): Promise<void> => this.#tell({ do: "type", site: this.#site(), text: words });
 
-  /** The system's web views have no developer tools to ask (`limitBrowser`). */
+  /** The page's developer tools. A system's web views have none (`limitBrowser`), and what the engine's may do is on a list there. */
   debugger = {
     attach: (): void => {
-      throw new Error("No developer tools here.");
+      if (!engine || this.#attached) throw new Error("No developer tools here.");
+      this.#attached = true;
     },
-    isAttached: (): boolean => false,
-    detach: (): void => undefined,
-    on: (): void => undefined,
-    removeListener: (): void => undefined,
-    sendCommand: (): Promise<never> => Promise.reject(new Error("No developer tools here.")),
+    isAttached: (): boolean => this.#attached,
+    detach: (): void => {
+      this.#attached = false;
+      this.#tools.removeAllListeners();
+    },
+    on: (what: "message", fn: (e: object, method: string, params: unknown) => void): void => void this.#tools.on(what, fn),
+    removeListener: (what: "message", fn: (e: object, method: string, params: unknown) => void): void => void this.#tools.removeListener(what, fn),
+    sendCommand: async (method: string, params: object = {}): Promise<unknown> => {
+      if (!this.#attached) throw new Error("No developer tools here.");
+      return (await this.#ask((n) => ({ do: "tools", n, method, params }), TOOLS_MS)).result;
+    },
   };
 }
 

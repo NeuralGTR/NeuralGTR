@@ -413,6 +413,17 @@ only what pages are made of (HTML, CSS, scripts, pictures, fonts, sound, films, 
 the file the user opened. Data such as JSON opens only when the user opens it. What remains: such a page can read the project's other pages and scripts
 and send them away.
 
+**In the browser engine** ([desktop-core.md](../product/desktop-core.md#the-browser-engine); built, not started by the app yet):
+
+- Every page has a proxy, the user's own pages too. Chromium's own check of requests to a local network is off, because it would ask in a dialog that
+  nobody sees. So the proxy alone decides, and websites and the user's own pages never share an engine or a proxy.
+- The proxy for the user's own pages reaches this computer and its network, as such pages do in the Electron app, but asks for its password too. A project's files are
+  given out under a random site for each page, so another page can't ask for them by a name it knows.
+- Such a page can still read the project's pages and scripts, as above, and send them away.
+- The engine does only the developer tools on its list, so neither a page nor an agent can get at files, downloads or the browser as a whole through them.
+- A first review of the engine (2026-12-25) found that a passkey request opened Chromium's own window and that `confirm()` answered yes. Both are closed, and
+  a test looks for any window that belongs to the engine. Another review is due before websites may use it.
+
 **The security review** (2026-12-25) read the proxy and its address rules, the app's side of each page, the agent's tools and questions, the import of
 sign-ins, and how the web view gets the proxy's password on each system: only the proxy is given it, never a website that asks for one.
 The proof had passed on macOS, Windows and Linux. What the review found:

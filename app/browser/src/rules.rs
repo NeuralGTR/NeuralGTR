@@ -1,0 +1,229 @@
+//! What a page may be, and what its developer tools may do. The app has rules of its own; these hold whatever it says.
+use serde::Deserialize;
+use serde_json::{Value, json};
+use url::{Host, Url};
+
+/// The world the app's scripts run in, apart from the page's own.
+pub const WORLD: &str = "neuralgtr";
+
+/// The number of what the engine asks a page's developer tools by itself. The app's are below it.
+pub const OURS: u64 = 1 << 30;
+
+/// What this engine's pages are. One engine has one kind, as each kind has its own way out: a website never shares one with a
+/// page that may reach this computer.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Pages {
+    /// The user's own servers on this computer, and their project's files, which the proxy gives out.
+    Local,
+    Web,
+}
+
+fn here(url: &Url) -> bool {
+    match url.host() {
+        Some(Host::Domain(name)) => name == "localhost" || name.ends_with(".localhost"),
+        Some(Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(Host::Ipv6(ip)) => ip.is_loopback(),
+        None => false,
+    }
+}
+
+impl Pages {
+    /// Whether a page (`main`), or a frame in one, may go to an address. Where a website may not go on this computer and its
+    /// network is the proxy's to say, for pages and for everything else they ask for.
+    pub fn open(self, address: &str, main: bool) -> bool {
+        let Ok(url) = Url::parse(address) else { return false };
+        match url.scheme() {
+            "http" | "https" => (self == Self::Web || here(&url)) && (!main || (url.username().is_empty() && url.password().is_none())),
+            "about" => !main || matches!(address, "about:blank" | "about:blank#blocked"),
+            "blob" | "data" => !main,
+            _ => false,
+        }
+    }
+
+    /// Whether a message may go to a page's developer tools, or why not.
+    pub fn tool(self, message: &Value) -> Result<(), &'static str> {
+        const NO: &str = "The browser doesn't do that.";
+        let none = json!({});
+        let (method, params) = (
+            message["method"].as_str().unwrap_or_default(),
+            message.get("params").unwrap_or(&none),
+        );
+        // Only the page itself, no worker or frame with a session of its own.
+        if message.get("sessionId").is_some() || message["id"].as_u64().is_none_or(|id| id >= OURS) {
+            return Err(NO);
+        }
+        let without = |names: &[&str]| {
+            names
+                .iter()
+                .all(|n| matches!(params.get(n), None | Some(Value::Null | Value::Bool(false))))
+        };
+        let fine = match method {
+            "Page.getFrameTree" | "Page.resetNavigationHistory" | "Page.captureScreenshot" | "Input.insertText" => true,
+            "Page.createIsolatedWorld" => params["worldName"] == WORLD && without(&["grantUniveralAccess", "grantUniversalAccess"]),
+            // Never in the page's own world, and never with what only a person's press gives a page.
+            "Runtime.evaluate" => {
+                params["contextId"].is_u64() && without(&["userGesture", "includeCommandLineAPI", "allowUnsafeEvalBlockedByCSP"])
+            }
+            // The middle button pastes on Linux.
+            "Input.dispatchMouseEvent" => {
+                params.get("button").is_none_or(|b| b == "left" || b == "none") && params.get("buttons").is_none_or(|b| b == 0 || b == 1)
+            }
+            // The one key the agent presses: others are shortcuts, which reach the clipboard.
+            "Input.dispatchKeyEvent" => {
+                params["key"] == "Enter" && params.get("modifiers").is_none_or(|m| m == 0) && params.get("commands").is_none()
+            }
+            // What the agent sees of the user's own pages. On a website it would show their sign-ins.
+            "Network.enable"
+            | "Network.getResponseBody"
+            | "Performance.enable"
+            | "Performance.getMetrics"
+            | "Profiler.enable"
+            | "Profiler.setSamplingInterval"
+            | "Profiler.start"
+            | "Profiler.stop"
+            | "HeapProfiler.enable"
+            | "HeapProfiler.disable"
+            | "HeapProfiler.collectGarbage"
+            | "HeapProfiler.takeHeapSnapshot"
+            | "Runtime.getHeapUsage" => self == Self::Local,
+            _ => false,
+        };
+        if fine { Ok(()) } else { Err(NO) }
+    }
+}
+
+/// `http://localhost:3000`, to tell whether a page is still on the site that something was meant for.
+pub fn site(address: &str) -> String {
+    Url::parse(address).map(|u| u.origin().ascii_serialization()).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Pages::{Local, Web};
+
+    #[test]
+    fn where_pages_and_frames_go() {
+        // The address, then: a local page, a frame in one, a website, a frame in one.
+        for (address, may) in [
+            ("http://localhost:3000/a", [true, true, true, true]),
+            ("http://127.8.0.1/", [true, true, true, true]),
+            ("http://2130706433/", [true, true, true, true]),
+            ("https://[::1]:8443/", [true, true, true, true]),
+            ("http://p-12ab.localhost/index.html", [true, true, true, true]),
+            ("https://example.com/", [false, false, true, true]),
+            ("http://localhost.example.com/", [false, false, true, true]),
+            ("http://192.168.1.1/", [false, false, true, true]),
+            ("http://me:pw@localhost/", [false, true, false, true]),
+            ("about:blank", [true, true, true, true]),
+            ("about:srcdoc", [false, true, false, true]),
+            ("data:text/html,x", [false, true, false, true]),
+            ("blob:http://localhost/1", [false, true, false, true]),
+            ("file:///etc/passwd", [false; 4]),
+            ("chrome://version/", [false; 4]),
+            ("chrome-extension://abc/x.html", [false; 4]),
+            ("devtools://devtools/x", [false; 4]),
+            ("view-source:http://localhost/", [false; 4]),
+            ("javascript:alert(1)", [false; 4]),
+            ("mailto:a@example.com", [false; 4]),
+            ("", [false; 4]),
+        ] {
+            let got = [
+                Local.open(address, true),
+                Local.open(address, false),
+                Web.open(address, true),
+                Web.open(address, false),
+            ];
+            assert_eq!(got, may, "{address}");
+        }
+    }
+
+    #[test]
+    fn what_the_developer_tools_do() {
+        // The method and its details, then: on a local page, on a website.
+        for (method, params, may) in [
+            ("Page.captureScreenshot", json!({ "format": "jpeg" }), [true, true]),
+            ("Page.resetNavigationHistory", json!({}), [true, true]),
+            (
+                "Page.createIsolatedWorld",
+                json!({ "frameId": "f", "worldName": WORLD }),
+                [true, true],
+            ),
+            ("Page.createIsolatedWorld", json!({ "frameId": "f" }), [false; 2]),
+            (
+                "Page.createIsolatedWorld",
+                json!({ "worldName": WORLD, "grantUniveralAccess": true }),
+                [false; 2],
+            ),
+            ("Runtime.evaluate", json!({ "contextId": 3, "expression": "1" }), [true, true]),
+            ("Runtime.evaluate", json!({ "expression": "1" }), [false; 2]),
+            ("Runtime.evaluate", json!({ "contextId": 3, "userGesture": true }), [false; 2]),
+            (
+                "Runtime.evaluate",
+                json!({ "contextId": 3, "includeCommandLineAPI": true }),
+                [false; 2],
+            ),
+            (
+                "Input.dispatchMouseEvent",
+                json!({ "type": "mousePressed", "button": "left" }),
+                [true, true],
+            ),
+            (
+                "Input.dispatchMouseEvent",
+                json!({ "type": "mousePressed", "button": "middle" }),
+                [false; 2],
+            ),
+            (
+                "Input.dispatchMouseEvent",
+                json!({ "type": "mouseMoved", "buttons": 4 }),
+                [false; 2],
+            ),
+            ("Input.dispatchKeyEvent", json!({ "type": "keyDown", "key": "Enter" }), [true, true]),
+            (
+                "Input.dispatchKeyEvent",
+                json!({ "type": "keyDown", "key": "v", "modifiers": 4 }),
+                [false; 2],
+            ),
+            (
+                "Input.dispatchKeyEvent",
+                json!({ "type": "keyDown", "key": "Enter", "commands": ["paste"] }),
+                [false; 2],
+            ),
+            ("Network.enable", json!({}), [true, false]),
+            ("Network.getResponseBody", json!({ "requestId": "1" }), [true, false]),
+            ("Network.getAllCookies", json!({}), [false; 2]),
+            ("Network.setExtraHTTPHeaders", json!({}), [false; 2]),
+            ("HeapProfiler.takeHeapSnapshot", json!({}), [true, false]),
+            ("Profiler.start", json!({}), [true, false]),
+            ("Page.navigate", json!({ "url": "http://localhost/" }), [false; 2]),
+            ("Page.setDownloadBehavior", json!({ "behavior": "allow" }), [false; 2]),
+            ("Browser.grantPermissions", json!({}), [false; 2]),
+            ("WebAuthn.disable", json!({}), [false; 2]),
+            ("Target.createTarget", json!({}), [false; 2]),
+            ("Target.setAutoAttach", json!({}), [false; 2]),
+            ("Fetch.enable", json!({}), [false; 2]),
+            ("Storage.getCookies", json!({}), [false; 2]),
+            ("DOM.setFileInputFiles", json!({}), [false; 2]),
+            ("Security.setIgnoreCertificateErrors", json!({ "ignore": true }), [false; 2]),
+            ("", json!({}), [false; 2]),
+        ] {
+            let m = json!({ "id": 1, "method": method, "params": params });
+            assert_eq!([Local.tool(&m).is_ok(), Web.tool(&m).is_ok()], may, "{m}");
+        }
+        assert!(
+            Local
+                .tool(&json!({ "id": 1, "method": "Page.captureScreenshot", "sessionId": "s" }))
+                .is_err()
+        );
+        assert!(Local.tool(&json!({ "method": "Page.captureScreenshot" })).is_err());
+        assert!(Local.tool(&json!({ "id": OURS, "method": "Page.captureScreenshot" })).is_err());
+    }
+
+    #[test]
+    fn a_site_is_the_whole_origin() {
+        assert_eq!(site("http://localhost:3000/a?b#c"), "http://localhost:3000");
+        assert_ne!(site("http://localhost:3000/"), site("http://localhost:3001/"));
+        assert_ne!(site("http://a.example/"), site("https://a.example/"));
+    }
+}

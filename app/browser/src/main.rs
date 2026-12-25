@@ -2,11 +2,13 @@
 //! (`orders.rs`), and gets pictures and answers on its standard output (`out.rs`). It opens no port, takes no options from its
 //! command line, and every page goes out through the proxy that the app named (docs/product/desktop-core.md#the-browser-engine).
 mod engine;
+mod keys;
 #[cfg(target_os = "macos")]
 mod mac;
 mod orders;
 mod out;
 mod picture;
+mod rules;
 
 use cef::{args::Args, *};
 use engine::OUT;
@@ -22,6 +24,8 @@ const OFF: &str = "NetworkTimeServiceQuerying,PreconnectToSearch,SearchEnginePre
 AimEnabled,AimServerEligibilityEnabled,AimServerRequestOnStartupEnabled,AimEligibilityServiceStartup,AimServerRequestOnIdentityChangeEnabled";
 /// A page asks before it reaches this computer's own servers, and nobody is there to answer. The proxy decides that.
 const ASKS: &str = "LocalNetworkAccessChecks";
+/// A page that is kept whole when it is left, for going back to it. One that comes back so can't be zoomed any more.
+const KEPT: &str = "BackForwardCache";
 const SWITCHES: [&str; 6] = [
     "no-pings",
     "no-startup-window",
@@ -47,10 +51,12 @@ wrap_app! {
             // Nothing is kept yet that would need the system's keychain, so it isn't asked for.
             line.append_switch(Some(&"use-mock-keychain".into()));
             let had = CefString::from(&line.switch_value(Some(&"disable-features".into()))).to_string();
-            let off = [had.as_str(), OFF, ASKS].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(",");
+            let off = [had.as_str(), OFF, ASKS, KEPT].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(",");
             line.remove_switch(Some(&"disable-features".into()));
             for (name, value) in [
                 ("disable-features", off.as_str()),
+                // Passkeys aren't there (`on_after_created`), so a page shouldn't offer them.
+                ("disable-blink-features", "WebAuth"),
                 ("webrtc-ip-handling-policy", "disable_non_proxied_udp"),
                 ("proxy-server", &format!("http://{}", self.proxy.address)),
                 // This computer's own addresses go through it too.
@@ -130,10 +136,11 @@ fn main() -> std::process::ExitCode {
         .map_err(|_| "Nothing said how to start.")
         .and_then(|_| Start::read(&first));
     drop(first);
-    let Start { proxy, folder } = match start {
+    let Start { pages, proxy, folder } = match start {
         Ok(s) => s,
         Err(why) => return failed(why),
     };
+    engine::PAGES_ARE.get_or_init(|| pages);
 
     let args = Args::new();
     #[cfg(target_os = "macos")]

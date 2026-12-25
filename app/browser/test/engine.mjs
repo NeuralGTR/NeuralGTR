@@ -43,7 +43,7 @@ export async function startTrap() {
   return { port: server.address().port, reached, stop: () => server.close() };
 }
 
-export function start(proxy, { first, args = [] } = {}) {
+export function start(proxy, { first, args = [], pages = "web", heard: carry = () => undefined } = {}) {
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
   const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], env: { HOME: os.homedir(), PATH: "/usr/bin:/bin", TMPDIR: os.tmpdir() } });
   const said = [], pictures = new Map(), answers = new Map(), events = [];
@@ -56,17 +56,21 @@ export function start(proxy, { first, args = [] } = {}) {
       const [kind, page, body] = [String.fromCharCode(rest[0]), rest.readInt32LE(1), rest.subarray(9, 9 + rest.readUInt32LE(5))];
       rest = rest.subarray(9 + body.length);
       if (kind === "p") pictures.set(page, { width: body.readUInt32LE(0), height: body.readUInt32LE(4), rows: Buffer.from(body.subarray(8)), count: (pictures.get(page)?.count ?? 0) + 1 });
-      else if (kind === "s") said.push({ page, ...JSON.parse(body) });
-      else {
+      else if (kind === "s") {
         const m = JSON.parse(body);
-        if (m.id) answers.get(m.id)?.(m);
+        said.push({ page, ...m });
+        carry({ page, said: m });
+      } else {
+        const m = JSON.parse(body);
+        carry({ page, tools: m });
+        if (answers.has(m.id)) answers.get(m.id)(m);
         else events.push({ page, ...m });
       }
     }
   });
   const ended = new Promise((done) => child.on("exit", (code) => (rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
   const tell = (order) => child.stdin.write(`${JSON.stringify(order)}\n`);
-  tell(first ?? { proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder });
+  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder });
   const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)));
 
   const tools = (page, method, params = {}) =>
@@ -78,10 +82,29 @@ export function start(proxy, { first, args = [] } = {}) {
       }),
       wait(10_000).then(() => Promise.reject(new Error(`${method} never answered`))),
     ]);
-  const js = async (page, expression) => {
-    const r = await tools(page, "Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+  /** Runs beside the page's own scripts, as the app's do. */
+  const run = async (page, expression) => {
+    const { frameTree } = await tools(page, "Page.getFrameTree");
+    const { executionContextId: contextId } = await tools(page, "Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: "neuralgtr" });
+    const r = await tools(page, "Runtime.evaluate", { contextId, expression, awaitPromise: true, returnByValue: true });
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
     return r.result.value;
+  };
+  /** Runs as one of the page's own scripts: the engine lets nobody do that, so it is put in the page. */
+  const js = async (page, expression) => {
+    const script = `{ const me = document.currentScript, end = (k, v) => (me.dataset[k] = JSON.stringify(v) ?? "null");
+      Promise.resolve().then(() => (${expression})).then((v) => end("ok", v), (e) => end("no", String(e))); }`;
+    const { ok, no } = await run(
+      page,
+      `new Promise((done) => {
+        const s = document.createElement("script");
+        new MutationObserver(() => done({ ...s.dataset })).observe(s, { attributes: true });
+        s.textContent = ${JSON.stringify(script)};
+        document.documentElement.append(s);
+      })`,
+    );
+    if (no) throw new Error(no);
+    return JSON.parse(ok);
   };
   let asks = 0;
   async function open(url, size = { width: 400, height: 300, scale: 1 }) {
@@ -89,7 +112,7 @@ export function start(proxy, { first, args = [] } = {}) {
     tell({ open: { ask, size } });
     const { page } = await until("the page", () => said.find((s) => s.said === "opened" && s.ask === ask));
     if (url) {
-      await tools(page, "Page.navigate", { url });
+      tell({ go: { page, url } });
       await until(url, () => js(page, `location.href === ${JSON.stringify(url)} && document.readyState === "complete"`).catch(() => false));
       // Chromium passes over presses on a page that nobody has seen yet.
       await js(page, "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => 1)");
@@ -106,5 +129,5 @@ export function start(proxy, { first, args = [] } = {}) {
     const at = (y * p.width + x) * 4;
     return [p.rows[at + 2], p.rows[at + 1], p.rows[at]].join();
   };
-  return { child, folder, said, pictures, events, tell, heard, tools, js, open, press, color, ended, errors: () => errors };
+  return { child, folder, said, pictures, events, tell, heard, tools, run, js, open, press, color, ended, errors: () => errors };
 }

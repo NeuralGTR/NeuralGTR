@@ -9,11 +9,15 @@
  *   answer in between (DNS rebinding) gains nothing.
  * - It asks for a password made at each start. Commands in the sandbox may reach this computer's own ports with the
  *   network off (`seatbeltProfile`), and without one this would be their way to the internet.
+ * - The user's own pages in the browser engine have one of their own (`own`, docs/product/desktop-core.md#the-browser-engine), as
+ *   the engine has no other way out: it reaches what they reach in Electron, which is everything, and gives out the project's files.
+ *   Websites never get that one.
  * - It reads and keeps nothing: encrypted pages pass through as they are, and no address is logged.
  */
 
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import dns from "node:dns/promises";
+import type { ReadStream } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import type { Duplex } from "node:stream";
@@ -29,11 +33,18 @@ export interface WebProxy {
   password: string;
   /** It refused this host a moment ago, for being on this computer or its network. */
   refused: (host: string) => boolean;
+  /** Why it couldn't reach the server of this address a moment ago, or null when it did. */
+  failed: (url: string) => Why | null;
   /** Ends every connection too. */
   close: () => Promise<void>;
 }
 
+/** `near`: on this computer or its network, where websites don't go. The rest are `CODES` in web-view.ts. */
+export type Why = "near" | "name" | "refused" | "late";
+
 interface Options {
+  /** For the user's own pages. Gives a file of the project for a host that is made up for it, or undefined for any other host. */
+  own?: (host: string, path: string) => Promise<{ kind: string; size: number; bytes: ReadStream } | null> | undefined;
   /** Every address of a name; the system's own lookup when left out. */
   lookup?: (host: string) => Promise<string[]>;
   /** The company's proxy for a host (docs/operations/corporate-networks.md), or null to go straight there. */
@@ -45,9 +56,12 @@ interface Options {
 /** A refusal, with the status the web view is told. */
 class Refused extends Error {
   readonly status: 403 | 502 | 504;
-  constructor(status: 403 | 502 | 504) {
+  readonly why: Why;
+  constructor(why: Why) {
+    const status = why === "near" ? 403 : why === "late" ? 504 : 502;
     super(http.STATUS_CODES[status]);
     this.status = status;
+    this.why = why;
   }
 }
 
@@ -107,7 +121,7 @@ function target(raw: string | undefined): { host: string; port: number } | null 
   return named(host) ? { host, port } : null;
 }
 
-export async function startWebProxy({ lookup = everyAddress, upstream = () => null, timeoutMs = 30_000 }: Options = {}): Promise<WebProxy> {
+export async function startWebProxy({ own, lookup = everyAddress, upstream = () => null, timeoutMs = 30_000 }: Options = {}): Promise<WebProxy> {
   const user = "neuralgtr";
   const password = randomBytes(32).toString("base64url");
   const expected = Buffer.from(`Basic ${Buffer.from(`${user}:${password}`).toString("base64")}`);
@@ -122,13 +136,18 @@ export async function startWebProxy({ lookup = everyAddress, upstream = () => nu
     near.delete(host);
     near.add(host);
     if (near.size > 200) near.delete(near.values().next().value!);
-    return new Refused(403);
+    return new Refused("near");
   };
 
   const find = lookups(lookup);
   /** Where a connection for `host` may go: its addresses, all of which are on the internet. None when nobody knows the name. */
   async function place(host: string): Promise<string[]> {
     const byName = reachOfName(host);
+    if (own) {
+      if (net.isIP(host)) return [host];
+      // Never asked of anyone: this name is this computer's, whatever a resolver says.
+      return /(^|\.)localhost\.?$/i.test(host) ? ["127.0.0.1", "::1"] : find(host);
+    }
     if (byName && byName !== "public") throw refuse(host);
     if (byName) return [host];
     const all = await find(host);
@@ -148,24 +167,41 @@ export async function startWebProxy({ lookup = everyAddress, upstream = () => nu
   const made = (s: net.Socket, event: "connect" | "secureConnect") =>
     new Promise<net.Socket>((done, fail) => {
       keep(s);
-      const failed = (status: 502 | 504) => {
+      const failed = (why: Why) => {
         s.destroy();
-        fail(new Refused(status));
+        fail(new Refused(why));
       };
-      s.setTimeout(timeoutMs, () => failed(504));
-      s.once("error", () => failed(502));
+      s.setTimeout(timeoutMs, () => failed("late"));
+      s.once("error", () => failed("refused"));
       s.once(event, () => {
         s.setTimeout(0);
         done(s);
       });
     });
 
-  /** A connection to `host`, straight or through the company's proxy. */
+  /** The servers that couldn't be reached last, and why. */
+  const missed = new Map<string, Why>();
+  const serverAt = (host: string, port: number) => `${bare(host).toLowerCase()}:${port}`;
+  /** A connection to `host`, and what became of it, for a word to the user. */
   async function reach(host: string, port: number): Promise<net.Socket> {
+    const at = serverAt(host, port);
+    missed.delete(at);
+    try {
+      return await connected(host, port);
+    } catch (e) {
+      missed.set(at, e instanceof Refused ? e.why : "refused");
+      if (missed.size > 200) missed.delete(missed.keys().next().value!);
+      throw e;
+    }
+  }
+
+  /** Straight or through the company's proxy. */
+  async function connected(host: string, port: number): Promise<net.Socket> {
     const all = await place(host);
-    const via = await upstream(host);
+    // Only the user's own pages come here with a host of this computer.
+    const via = nearest(all.map(reachOfAddress)) === "loopback" ? null : await upstream(host);
     if (!via) {
-      if (!all.length) throw new Refused(502);
+      if (!all.length) throw new Refused("name");
       // The addresses that were judged and no others, one after the other where the first doesn't answer.
       const judged = all.map((address) => ({ address, family: net.isIPv6(address) ? 6 : 4 }));
       return made(net.connect({ host: "judged.invalid", port, autoSelectFamily: true, lookup: (_host, _options, done) => done(null, judged) }), "connect");
@@ -178,18 +214,18 @@ export async function startWebProxy({ lookup = everyAddress, upstream = () => nu
     const pass = via.username ? { "Proxy-Authorization": `Basic ${Buffer.from(`${decodeURIComponent(via.username)}:${decodeURIComponent(via.password)}`).toString("base64")}` } : {};
     return new Promise((done, fail) => {
       const asked = http.request({ method: "CONNECT", path: authority, headers: { Host: authority, ...pass }, createConnection: () => socket, timeout: timeoutMs });
-      const failed = (status: 502 | 504) => {
+      const failed = (why: Why) => {
         socket.destroy();
-        fail(new Refused(status));
+        fail(new Refused(why));
       };
       asked.once("connect", (res, s, head) => {
-        if (res.statusCode !== 200) return failed(502);
+        if (res.statusCode !== 200) return failed("refused");
         if (head.length) s.unshift(head);
         done(s as net.Socket);
       });
-      asked.once("response", () => failed(502));
-      asked.once("timeout", () => failed(504));
-      asked.once("error", () => failed(502));
+      asked.once("response", () => failed("refused"));
+      asked.once("timeout", () => failed("late"));
+      asked.once("error", () => failed("refused"));
       asked.end();
     });
   }
@@ -203,6 +239,18 @@ export async function startWebProxy({ lookup = everyAddress, upstream = () => nu
     if (!known(req)) return no(407, { "Proxy-Authenticate": 'Basic realm="NeuralGTR"' });
     const url = URL.canParse(req.url ?? "") ? new URL(req.url!) : null;
     if (url?.protocol !== "http:" || url.username || url.password || !named(bare(url.hostname))) return no(400);
+    const file = own?.(url.hostname, url.pathname);
+    if (file) {
+      if (req.method !== "GET" && req.method !== "HEAD") return no(405);
+      const f = await file.catch(() => null);
+      if (!f) return no(404);
+      f.bytes.once("error", () => res.destroy());
+      res.once("close", () => f.bytes.destroy());
+      // Another site's page can't have it, and nothing is kept of it or taken for something else.
+      res.writeHead(200, { "Content-Type": f.kind, "Content-Length": f.size, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin", "Referrer-Policy": "same-origin" });
+      if (req.method === "HEAD" || !f.size) return void (f.bytes.destroy(), res.end());
+      return void f.bytes.pipe(res);
+    }
     let socket: net.Socket;
     try {
       socket = await reach(bare(url.hostname), Number(url.port) || 80);
@@ -261,6 +309,11 @@ export async function startWebProxy({ lookup = everyAddress, upstream = () => nu
     user,
     password,
     refused: (host) => near.has(bare(host)),
+    failed: (raw) => {
+      if (!URL.canParse(raw)) return null;
+      const url = new URL(raw);
+      return missed.get(serverAt(url.hostname, Number(url.port) || (url.protocol === "https:" ? 443 : 80))) ?? null;
+    },
     close: () =>
       new Promise((done) => {
         server.close(() => done());

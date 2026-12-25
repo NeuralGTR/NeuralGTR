@@ -1,12 +1,14 @@
 //! What the app tells the engine: one line of JSON each, on standard input. The first one is `Start`.
+use crate::{keys::Mods, rules::Pages};
 use serde::Deserialize;
-use serde_json::value::RawValue;
+use serde_json::Value;
 use std::{net::SocketAddr, path::PathBuf};
 
 /// Without a proxy there is no engine: it is the one way out for every page, so nothing opens before it is known.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Start {
+    pub pages: Pages,
     pub proxy: Proxy,
     /// Chromium keeps its own files here while it runs. What pages store stays in memory.
     pub folder: PathBuf,
@@ -63,7 +65,46 @@ impl Size {
     }
 }
 
-/// `{"close":{"page":1}}`: named from outside, as serde can't hand a message on as it is from within a tagged one.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Move {
+    Back,
+    Forward,
+    Reload,
+    Stop,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Mouse {
+    Moved,
+    /// It isn't over the page any more.
+    Left,
+    Down,
+    Up,
+}
+
+#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum Button {
+    Left,
+    Middle,
+    Right,
+}
+
+/// What a Mac's menu does to text, which there are no keys for in the page itself.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Edit {
+    Undo,
+    Redo,
+    Cut,
+    Copy,
+    Paste,
+    SelectAll,
+}
+
+/// `{"close":{"page":1}}`
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Order {
@@ -85,10 +126,80 @@ pub enum Order {
         page: i32,
         on: bool,
     },
-    /// A message for the page's developer tools, as it is: addresses, input, and everything the agent's tools do.
+    Go {
+        page: i32,
+        url: String,
+    },
+    Move {
+        page: i32,
+        to: Move,
+    },
+    /// A message for the page's developer tools, if `Pages::tool` lets it. With `site`, only while the page is on that one.
     Tools {
         page: i32,
-        message: Box<RawValue>,
+        message: Value,
+        site: Option<String>,
+    },
+    Find {
+        page: i32,
+        text: String,
+        back: bool,
+        /// The next place of the same words.
+        next: bool,
+    },
+    FindStop {
+        page: i32,
+    },
+    Zoom {
+        page: i32,
+        to: f64,
+    },
+    Mute {
+        page: i32,
+        on: bool,
+    },
+    /// A person's mouse, in points of the page. `button` is the one that is meant, or that is held while it moves.
+    Mouse {
+        page: i32,
+        what: Mouse,
+        x: i32,
+        y: i32,
+        #[serde(default)]
+        button: Option<Button>,
+        #[serde(default)]
+        clicks: i32,
+        #[serde(default)]
+        mods: Mods,
+    },
+    Wheel {
+        page: i32,
+        x: i32,
+        y: i32,
+        across: i32,
+        down: i32,
+        /// A trackpad's.
+        smooth: bool,
+        #[serde(default)]
+        mods: Mods,
+    },
+    /// A person's key, by its place, with what it writes when it goes down.
+    Key {
+        page: i32,
+        code: String,
+        down: bool,
+        #[serde(default)]
+        again: bool,
+        #[serde(default)]
+        text: String,
+        #[serde(default)]
+        mods: Mods,
+    },
+    /// With `site`, only while the page is on that one.
+    Edit {
+        page: i32,
+        what: Edit,
+        #[serde(default)]
+        site: Option<String>,
     },
     /// What an input method is putting together, with the part of it that is chosen, in UTF-16 units. Nothing ends it.
     Compose {
@@ -114,7 +225,7 @@ mod tests {
 
     fn start(address: &str, password: &str, folder: &str) -> Result<Start, &'static str> {
         Start::read(&format!(
-            r#"{{"proxy":{{"address":"{address}","user":"u","password":"{password}"}},"folder":"{folder}"}}"#
+            r#"{{"pages":"local","proxy":{{"address":"{address}","user":"u","password":"{password}"}},"folder":"{folder}"}}"#
         ))
     }
 
@@ -145,11 +256,8 @@ mod tests {
     }
 
     #[test]
-    fn a_message_for_the_developer_tools_goes_on_as_it_is() {
-        let line = r#"{"tools":{"page":3,"message":{"id":1,"method":"Page.enable","params":{"n":1e400}}}}"#;
-        let Ok(Order::Tools { page: 3, message }) = serde_json::from_str(line) else {
-            panic!("not read")
-        };
-        assert_eq!(message.get(), r#"{"id":1,"method":"Page.enable","params":{"n":1e400}}"#);
+    fn it_has_to_be_told_what_its_pages_are() {
+        assert!(Start::read(r#"{"proxy":{"address":"127.0.0.1:1","user":"u","password":"p"},"folder":"/tmp/x"}"#).is_err());
+        assert!(Start::read(r#"{"pages":"any","proxy":{"address":"127.0.0.1:1","user":"u","password":"p"},"folder":"/tmp/x"}"#).is_err());
     }
 }

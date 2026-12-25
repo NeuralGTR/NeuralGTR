@@ -837,20 +837,37 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 
 | Way | What |
 | --- | --- |
-| Standard input, one line of JSON each (`orders.rs`) | First the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `size`, `focus`, `hide`, `compose` and `write` (input methods), `tools` (any message of the developer tools: addresses, mouse, keys, console, network, profiles), `close`, `quit` |
-| Standard output (`out.rs`) | What happened to a page, the developer tools' answers, and pictures. A slow app gets fewer pictures, only the newest of each page |
+| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` and `edit`, `compose` and `write` (input methods), `tools` (the developer tools), `quit` |
+| Standard output (`out.rs`) | Where a page is and whether it loads, its title, console and pointer, what was found and what was refused, the developer tools' answers, and pictures. A slow app gets fewer pictures, only the newest of each page |
 
+- **One engine has one kind of page** (`rules.rs`): the user's own, or websites. Each has its own proxy, so a website never shares one with a page that
+  may reach this computer. A page of the user's own, and any page inside it, goes to this computer's addresses only.
 - **Every page goes out through the proxy,** this computer's own servers too. What Chromium asks its maker for by itself is switched off, and a
   test fails when it asks anyone for anything before a website is opened.
+- **The developer tools do what is on a list** (`Pages::tool`): scripts only in a world apart from the page's (`neuralgtr`), pictures, the left mouse
+  button, text and Enter. Requests, profiles and memory are for the user's own pages only. Nothing else gets through, whoever asks.
 - **Refused in the engine itself,** and said to the app: downloads, choosing files, camera and microphone, every permission, passwords that a website
-  asks for in the browser's own dialog, and windows that open without a press.
+  asks for in the browser's own dialog, addresses that aren't web pages, and windows that open without a press. `alert`, `confirm` and `prompt` show
+  nothing and answer no. Passkeys and printing are switched off, as Chromium would ask in a window of its own.
 - **What pages keep is in memory** and goes with the engine.
 - **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC.
-- `test/engine.test.mjs` tries all of this on the built engine but the videos, and `test/proof.mjs` runs
-  [the proof for websites](../operations/security.md#websites-in-the-native-app) on it. CI does both.
+
+**The host's side is built, and off:** `NEURALGTR_BROWSER_ENGINE=on` gives it the pages, which only an app that starts the engine may set, and none does yet.
+
+- `code/browser.ts` and `web-view.ts` stay as they are for the system's web view. `engine-pages.ts` turns their orders into the engine's, and
+  what the engine says into what a web view would have said. The agent gets its console, network, performance and memory tools with it.
+- The app's window is to start the engine, with an empty environment, as Chromium reads some of its options from there. It carries the messages: the
+  notice `app:engine` has an engine to start, an order for it, or which page is which tab's. The call `app:engine-said` brings back what it said, or that it ended.
+- **The user's own pages have a proxy of their own** (`own` in `web-proxy.ts`). It reaches what they reach in the Electron app, and gives out the
+  project's files under a site made up for each page (`http://p-<random>.localhost/`), by the rules of `page-files.ts`: what pages are made of, and
+  nothing hidden. That name is replaced by the file's address in all that is said about the page.
+- When an engine ends, its tabs say so, and the next address one goes to starts another.
+
+`test/engine.test.mjs` tries the engine, `test/host.test.mjs` the app's browser tools on it through the host, with the window played by the test, and
+`test/proof.mjs` runs [the proof for websites](../operations/security.md#websites-in-the-native-app) on it. CI does all three.
 
 ```bash
-cd app/browser && node scripts/build.mjs && node --test test/engine.test.mjs   # needs cmake and ninja; fetches Chromium once (141 MB)
+cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # needs cmake and ninja, and `npm ci` in desktop/ and web/; fetches Chromium once (141 MB)
 ```
 
 ### The terminal

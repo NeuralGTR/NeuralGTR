@@ -22,11 +22,15 @@ import { rulesIn } from "./rules.js";
 import { openSessionFile, saveSession } from "./session-files.js";
 import type { codeSettingsIn } from "./settings.js";
 import { skillOf, skillsOf } from "./skills.js";
+import { openEngine } from "./engine-pages.js";
 import { visualOf } from "./visuals.js";
 import { agentsOf, commandAction, commandsOf } from "./slash.js";
 import { setWebOrders, takesExtensions, webSaid, whenUnkept } from "./web-view.js";
 import { tellUnkept } from "../code/browser-dialogs.js";
 import { limitBrowser } from "../code/browser.js";
+
+/** Pages are the browser engine's (docs/product/desktop-core.md#the-browser-engine). The app says so when it can show them, which it can't yet. */
+const ENGINE = process.env.NEURALGTR_BROWSER_ENGINE === "on";
 
 /** Commands, the view and the settings have their own way in. */
 const NOT_CALLS = new Set(["agent:command", "agent:snapshot", "agent:config"]);
@@ -43,9 +47,10 @@ export interface AppInfo {
 
 export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>, elsewhere?: ReturnType<typeof openElsewhere>, handover?: ReturnType<typeof openHandover>) {
   // Websites open once nothing gets past their proxy on any system (docs/operations/security.md#websites-in-the-native-app).
-  limitBrowser({ websites: process.env.NEURALGTR_NATIVE_WEBSITES === "on", devtools: false, extensions: takesExtensions() });
+  limitBrowser({ websites: process.env.NEURALGTR_NATIVE_WEBSITES === "on", devtools: ENGINE, extensions: takesExtensions() && !ENGINE });
   whenUnkept(tellUnkept);
-  setWebOrders((order) => notice("app:web", order));
+  const engine = ENGINE ? openEngine((o) => notice("app:engine", o)) : null;
+  setWebOrders(engine ? engine.ordered : (order) => notice("app:web", order), engine);
   const frames = openFrames({ call: inPlace, notice, file: () => path.join(app.getPath("userData"), "plugin-panels.json"), locale: () => info().locale });
   const own: Record<string, (a: Record<string, unknown>) => unknown> = {
     "app:info": info,
@@ -79,6 +84,8 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     "app:visual": visualOf,
     /** What happened in a page of the built-in browser. */
     "app:web-said": webSaid,
+    /** What the browser engine that the window started says. */
+    ...(engine ? { "app:engine-said": engine.said } : {}),
     /** Pages of MCP servers and plugins, and what they say. */
     ...frames.calls,
     /** Whether the window can run Python for chats, and what came of it. */

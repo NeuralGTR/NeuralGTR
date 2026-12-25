@@ -1,0 +1,144 @@
+// The app's own browser code (desktop/src/code/browser.ts and app-host/engine-pages.ts) on the built engine: the tools as the agent
+// calls them, the user's servers and files, and what they may not have. The app's window, which carries what the two say to each
+// other, is played here. `node --test test/`, after `node scripts/build.mjs` and `npm ci` in desktop/ and web/.
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import { pathToFileURL } from "node:url";
+
+import { start, until } from "./engine.mjs";
+import { bundle } from "./host.mjs";
+
+const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-host-")));
+const root = path.join(base, "site");
+const engines = [];
+const views = new Map();
+let app, server, port, engine, p, win;
+let asked = [];
+
+const FORM = `<title>Form</title><h1>Sign up</h1><input id=name aria-label="Name" value="old"><button id=b onclick="document.title = 'Hello ' + document.getElementById('name').value">Send</button>
+  <a href="/other" target=_blank>Other</a><script>console.log("ready to go"); fetch("/data.json").then((r) => r.json()).then((d) => globalThis.data = d)</script>`;
+
+before(async () => {
+  mkdirSync(path.join(root, "sub"), { recursive: true });
+  writeFileSync(path.join(root, "index.html"), `<title>Mine</title><link rel=stylesheet href=style.css><p>My page</p><a href="sub/two.html">Two</a>
+    <script>fetch("notes.md").then((r) => console.log("notes " + r.status)); fetch(".env").then((r) => console.log("env " + r.status)); fetch("..%2fsecret.html").then((r) => console.log("up " + r.status))</script>`);
+  writeFileSync(path.join(root, "style.css"), "p { color: rgb(1, 2, 3) }");
+  writeFileSync(path.join(root, "sub/two.html"), "<title>Two</title>second");
+  for (const name of ["notes.md", ".env"]) writeFileSync(path.join(root, name), "hidden words");
+  writeFileSync(path.join(base, "secret.html"), "hidden words");
+  server = http.createServer((q, s) => {
+    asked.push(`${q.method} ${q.url}`);
+    if (q.url === "/data.json") return s.writeHead(200, { "content-type": "application/json" }).end('{"n":1}');
+    if (q.url === "/broken") return s.writeHead(502, { "content-type": "text/html" }).end("<title>Bad gateway</title>from the server itself");
+    if (q.url === "/away") return s.writeHead(302, { location: "https://example.com/" }).end();
+    s.writeHead(200, { "content-type": "text/html" }).end(q.url === "/other" ? "<title>Other</title>elsewhere" : FORM);
+  });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  port = server.address().port;
+
+  await bundle(path.join(base, "host.mjs"));
+  app = await import(pathToFileURL(path.join(base, "host.mjs")).href);
+  app.configure({ data: path.join(base, "data"), logs: base, downloads: base, resources: base, version: "1.0.0", languages: ["en-US"], electronData: null, countFeed: null });
+  app.limitBrowser({ websites: false, devtools: true });
+  app.setBrowserEmitter(() => undefined);
+  engine = app.openEngine(window);
+  app.setWebOrders(engine.ordered, engine);
+  [p, win] = [{ id: "p1", name: "Site", root }, app.BrowserWindow.fromWebContents()];
+});
+after(async () => {
+  app.closeBrowser("p1");
+  for (const e of engines) (e.tell("quit"), await e.ended);
+  server.closeAllConnections();
+  server.close();
+  rmSync(base, { recursive: true, force: true });
+});
+
+/** What the app's window does: it starts an engine, and carries each message on. */
+function window(o) {
+  if (o.start) {
+    const e = start(o.start.proxy, { pages: o.start.pages, heard: (m) => engine.said({ kind: o.kind, ...m }) });
+    engines.push(e);
+    void e.ended.then(() => engine.said({ kind: o.kind, ended: true }));
+  } else if (o.tell) engines.at(-1).tell(o.tell);
+  else views.set(o.view, o.page);
+}
+const view = (op) => app.browserView(p, win, op);
+const tool = async (name, a = {}) => (await app.browserTool(p, name, a)).output;
+
+test("the agent opens a dev server, reads it, types and clicks as a person would", async () => {
+  await tool("browser_open", { url: `localhost:${port}/form` });
+  const read = await tool("browser_read");
+  assert.match(read, /Form[\s\S]*Sign up/);
+  const ref = (what) => new RegExp(`\\[?(\\w+)\\]?[^\\n]*${what}`).exec(read.slice(read.indexOf("Elements")))?.[1];
+  await tool("browser_type", { ref: ref("Name"), text: "日本 Ada", value: "日本 Ada" });
+  await tool("browser_click", { ref: ref("Send") });
+  await until("the page's answer", async () => (await view({ op: "state" })).title === "Hello 日本 Ada");
+  assert.match(await tool("browser_console"), /ready to go/);
+  const { image } = await app.browserTool(p, "browser_screenshot", {});
+  assert.ok(Buffer.from(image.replace(/^data:[^,]*,/, ""), "base64").subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff])), "a JPEG");
+});
+
+test("its developer tools show requests, speed and memory", async () => {
+  const list = await tool("browser_network");
+  assert.match(list, /data\.json/);
+  const id = /(\d+)[^\n]*data\.json/.exec(list)[1];
+  assert.match(await tool("browser_network", { id }), /"n":1/);
+  assert.match(await tool("browser_performance", { seconds: 1 }), /Main thread since the page opened/);
+  assert.match(await tool("browser_heap"), /MB used of/);
+});
+
+test("a project's page has its files and no others, under its own address", async () => {
+  await view({ op: "open", url: "index.html", newTab: true });
+  const state = await view({ op: "state" });
+  assert.deepEqual([state.title, state.url, state.canGoBack], ["Mine", `${pathToFileURL(root)}/index.html`, false]);
+  const read = await until("its words", async () => {
+    const out = await tool("browser_console");
+    return ["notes 404", "env 404", "up 404"].every((w) => out.includes(w)) && out + (await tool("browser_read")) + (await tool("browser_network"));
+  });
+  assert.match(read, /My page/);
+  assert.doesNotMatch(read, /p-[0-9a-f]{32}|hidden words/);
+  await tool("browser_open", { url: "sub/two.html" });
+  assert.equal((await view({ op: "state" })).title, "Two");
+  await assert.rejects(tool("browser_open", { url: "nothing.html" }));
+  await assert.rejects(tool("browser_open", { url: "../secret.html" }));
+});
+
+test("back and on, places on the same page, and a window that becomes the tab", async () => {
+  const url = `http://localhost:${port}`;
+  const at = async () => (await view({ op: "state" })).url;
+  await tool("browser_open", { url: `${url}/form` });
+  await tool("browser_open", { url: `${url}/other` });
+  await view({ op: "back" });
+  await until("the first", async () => (await at()) === `${url}/form`);
+  await view({ op: "forward" });
+  await until("the second", async () => (await at()) === `${url}/other`);
+  await tool("browser_open", { url: `${url}/other#part` });
+  assert.equal(await at(), `${url}/other#part`);
+  assert.equal((await view({ op: "state" })).canGoBack, true);
+  await tool("browser_open", { url: `${url}/form` });
+  const read = await tool("browser_read");
+  await tool("browser_click", { ref: /\[?(\w+)\]?[^\n]*Other/.exec(read.slice(read.indexOf("Elements")))[1] });
+  await until("what the window had", async () => (await at()) === `${url}/other`);
+});
+
+test("a server that isn't there is told from one that says so itself, and a page doesn't leave this computer", async () => {
+  await assert.rejects(tool("browser_open", { url: "localhost:9/" }), /Is the dev server running\?/);
+  await tool("browser_open", { url: `localhost:${port}/broken` });
+  assert.equal((await view({ op: "state" })).title, "Bad gateway");
+  await assert.rejects(tool("browser_open", { url: `localhost:${port}/away` }));
+  assert.ok(!(await view({ op: "state" })).url.includes("example.com"));
+});
+
+test("a tab goes on in a new engine when the old one ends", async () => {
+  await tool("browser_open", { url: `localhost:${port}/form` });
+  const [had, old] = [engines.length, engines.at(-1)];
+  old.child.kill("SIGKILL");
+  await old.ended;
+  await tool("browser_open", { url: `localhost:${port}/other` });
+  assert.equal(engines.length, had + 1);
+  assert.match(await tool("browser_read"), /elsewhere/);
+});

@@ -21,7 +21,8 @@ path = "src/bin/helper.rs"
 cef = { version = "=158.1.1", default-features = false, features = ["sandbox"] }
 rustix = { version = "1.1", features = ["fs", "stdio"] }
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = { version = "1.0.157", features = ["raw_value"] }
+serde_json = "1.0.157"
+url = "2.5.9"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6.3"

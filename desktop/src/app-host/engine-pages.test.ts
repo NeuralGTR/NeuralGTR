@@ -1,0 +1,167 @@
+// @vitest-environment node
+/**
+ * What the browser engine is told and what is made of what it says, with the window played here. The same on the real engine is
+ * app/browser/test/host.test.mjs.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("electron", () => import("./electron"));
+
+const { openEngine, transition } = await import("./engine-pages");
+const { fromPartition, setWebOrders, WebContents } = await import("./web-view");
+type Notice = Parameters<Parameters<typeof openEngine>[0]>[0];
+type Life = Parameters<typeof transition>[0];
+
+let told: Notice[] = [];
+let engine: ReturnType<typeof openEngine>;
+const open: InstanceType<typeof WebContents>[] = [];
+const page = () => {
+  const wc = new WebContents(fromPartition("agent-browser"));
+  wc.root = "/project";
+  open.push(wc);
+  return wc;
+};
+const orders = () => told.flatMap((o) => ("tell" in o ? [o.tell] : []));
+const last = (what: string) => orders().findLast((o) => what in o)?.[what] as Record<string, never> | undefined;
+const says = (number: number, said: object) => engine.said({ kind: "local", page: number, said });
+const started = () => vi.waitFor(() => expect(told.some((o) => "start" in o)).toBe(true));
+/** A page that is there, at an address. */
+async function at(url: string, number = 1) {
+  const wc = page();
+  const there = wc.loadURL(url);
+  await started();
+  says(0, { said: "ready" });
+  says(number, { said: "opened", ask: last("open")!.ask, by: null, url: "" });
+  await vi.waitFor(() => expect(last("go")).toBeDefined());
+  arrive(number, last("go")!.url);
+  await there;
+  return wc;
+}
+const arrive = (number: number, url: string) => {
+  says(number, { said: "at", url: "about:blank", loading: true, back: false, forward: false });
+  says(number, { said: "arrived", url });
+  says(number, { said: "loaded", url, status: 200 });
+  says(number, { said: "at", url, loading: false, back: false, forward: false });
+};
+
+beforeEach(() => {
+  told = [];
+  engine = openEngine((o) => told.push(o));
+  setWebOrders(engine.ordered, engine);
+});
+afterEach(() => {
+  for (const wc of open.splice(0)) wc.close();
+});
+
+it.each<[string, Life, Parameters<typeof transition>[1], ReturnType<typeof transition>]>([
+  ["the first order starts it, and waits", { is: "off" }, { type: "tell", order: { a: 1 } }, { life: { is: "starting", held: [{ a: 1 }] }, start: true, tell: [] }],
+  ["the next waits too", { is: "starting", held: [{ a: 1 }] }, { type: "tell", order: { b: 1 } }, { life: { is: "starting", held: [{ a: 1 }, { b: 1 }] }, tell: [] }],
+  ["ready, it gets all of them in turn", { is: "starting", held: [{ a: 1 }, { b: 1 }] }, { type: "ready" }, { life: { is: "on" }, tell: [{ a: 1 }, { b: 1 }] }],
+  ["then each at once", { is: "on" }, { type: "tell", order: { c: 1 } }, { life: { is: "on" }, tell: [{ c: 1 }] }],
+  ["ready again means nothing", { is: "on" }, { type: "ready" }, { life: { is: "on" }, tell: [] }],
+  ["nor when nobody asked", { is: "off" }, { type: "ready" }, { life: { is: "off" }, tell: [] }],
+  ["its end is the end of it", { is: "on" }, { type: "ended" }, { life: { is: "off" }, tell: [] }],
+  ["also before it was there", { is: "starting", held: [{ a: 1 }] }, { type: "ended" }, { life: { is: "off" }, tell: [] }],
+])("an engine: %s", (_name, life, step, want) => expect(transition(life, step)).toEqual(want));
+
+describe("pages in the engine", () => {
+  it("start one for the user's own pages, with a proxy that asks for a password", async () => {
+    await at("http://localhost:3000/");
+    expect(told.filter((o) => "start" in o)).toEqual([{ kind: "local", start: { pages: "local", proxy: { address: expect.stringMatching(/^127\.0\.0\.1:\d+$/) as string, user: "neuralgtr", password: expect.stringMatching(/^.{40,}$/) as string } } }]);
+    expect(told).toContainEqual({ kind: "local", page: 1, view: open[0].id });
+  });
+
+  it("have a project's files under a site nobody can guess, which is said nowhere", async () => {
+    const wc = await at("file:///project/a%20b.html");
+    const { url } = last("go")!;
+    expect(url).toMatch(/^http:\/\/p-[0-9a-f]{32}\.localhost\/a%20b\.html$/);
+    expect(wc.getURL()).toBe("file:///project/a%20b.html");
+    const heard: string[] = [];
+    wc.on("console-message", (e: { message: string; sourceId: string }) => heard.push(e.message, e.sourceId));
+    says(1, { said: "console", level: "error", text: `at ${url}:3`, source: url, line: 3 });
+    expect(heard).toEqual(["at file:///project/a%20b.html:3", "file:///project/a%20b.html"]);
+  });
+
+  it("aren't said to be anywhere by what the page before still says", async () => {
+    const wc = await at("http://localhost:3000/a");
+    const there = wc.loadURL("http://localhost:3000/b");
+    const failed = vi.fn();
+    there.catch(failed);
+    await vi.waitFor(() => expect(last("go")!.url).toBe("http://localhost:3000/b"));
+    says(1, { said: "loaded", url: "http://localhost:3000/a", status: 200 });
+    says(1, { said: "unreachable", url: "http://localhost:3000/a", code: -3, words: "ERR_ABORTED" });
+    expect([wc.getURL(), wc.isLoading()]).toEqual(["http://localhost:3000/a", true]);
+    arrive(1, "http://localhost:3000/b");
+    await there;
+    expect(wc.getURL()).toBe("http://localhost:3000/b");
+    expect(failed).not.toHaveBeenCalled();
+  });
+
+  it("are pressed and written in only on the site it was decided for", async () => {
+    const wc = await at("file:///project/a.html");
+    const site = new URL(last("go")!.url).origin;
+    wc.sendInputEvent({ type: "mouseUp", x: 1, y: 2, clickCount: 1 });
+    await wc.insertText("words");
+    wc.selectAll();
+    const tools = orders().flatMap((o) => (o.tools ? [o.tools as { site?: string; message: { method: string } }] : [])).filter((t) => t.message.method.startsWith("Input."));
+    expect(tools.map((t) => [t.message.method, t.site])).toEqual([...Array(3).fill(["Input.dispatchMouseEvent", site]), ["Input.insertText", site]]);
+    expect(last("edit")).toEqual({ page: 1, what: "select-all", site });
+  });
+
+  it("answer only for themselves, and a refusal is an error", async () => {
+    const [a, b] = [await at("http://localhost:3000/", 1), await at("http://localhost:3001/", 2)];
+    a.debugger.attach();
+    expect(() => a.debugger.attach()).toThrow();
+    const asked = a.debugger.sendCommand("Network.enable");
+    await vi.waitFor(() => expect(last("tools")).toMatchObject({ page: 1, message: { method: "Network.enable" } }));
+    const { id } = last("tools")!.message as { id: number };
+    const heard = vi.fn();
+    a.debugger.on("message", heard);
+    engine.said({ kind: "local", page: 2, tools: { id, result: { from: "another page" } } });
+    engine.said({ kind: "web", page: 1, tools: { id, result: { from: "another engine" } } });
+    engine.said({ kind: "local", page: 1, tools: { method: "Network.loadingFinished", params: { requestId: "1" } } });
+    engine.said({ kind: "local", page: 1, tools: { id, error: { message: "The browser doesn't do that." } } });
+    await expect(asked).rejects.toThrow("doesn't do that");
+    expect(heard.mock.calls.map((c) => c[1] as string)).toEqual(["Network.loadingFinished"]);
+    await expect(b.debugger.sendCommand("Network.enable")).rejects.toThrow("No developer tools");
+  });
+
+  it("that were closed before they were there are closed when they are, and so is a window nobody wanted", async () => {
+    const wc = page();
+    void wc.loadURL("http://localhost:3000/").catch(() => undefined);
+    await started();
+    says(0, { said: "ready" });
+    const { ask } = last("open")!;
+    wc.close();
+    says(5, { said: "opened", ask, by: null, url: "" });
+    expect(last("close")).toEqual({ page: 5 });
+    const other = await at("http://localhost:3001/", 6);
+    const wanted = vi.fn(() => ({ action: "deny" }));
+    other.setWindowOpenHandler(wanted);
+    says(7, { said: "opened", ask: null, by: 6, url: "http://localhost:3001/x" });
+    expect(wanted).toHaveBeenCalledWith(expect.objectContaining({ url: "http://localhost:3001/x" }));
+    expect(last("close")).toEqual({ page: 7 });
+  });
+
+  it("wait for nothing any more when their engine ends, and go on in another", async () => {
+    const wc = await at("http://localhost:3000/");
+    const gone = vi.fn();
+    wc.on("render-process-gone", gone);
+    const read = wc.executeJavaScriptInIsolatedWorld(0, [{ code: "1" }]);
+    engine.said({ kind: "local", ended: true });
+    await expect(read).rejects.toThrow("process ended");
+    expect(gone).toHaveBeenCalledOnce();
+    wc.reload();
+    await vi.waitFor(() => expect(told.filter((o) => "start" in o)).toHaveLength(2));
+    says(0, { said: "ready" });
+    says(1, { said: "opened", ask: last("open")!.ask, by: null, url: "" });
+    await vi.waitFor(() => expect(orders().at(-1)).toEqual({ go: { page: 1, url: "http://localhost:3000/" } }));
+  });
+
+  it.each([null, {}, { kind: "local" }, { kind: "local", page: 1, said: "x" }, { kind: "local", page: 99, said: { said: "loaded" } }, { kind: "local", page: 99, tools: { id: 1 } }, { kind: "local", page: "1", tools: 7 }])("make nothing of %j", async (what) => {
+    const wc = await at("http://localhost:3000/");
+    const before = told.length;
+    engine.said((what ?? {}) as Record<string, unknown>);
+    expect([told.length, wc.getURL()]).toEqual([before, "http://localhost:3000/"]);
+  });
+});

@@ -4147,6 +4147,19 @@ the app's window, which draws it. This replaces the system's web view in the ent
 - **Websites stay off** on every system until the proof and a security review pass there with Chromium, and the owner says yes. Where Chromium is
   fetched from is the owner's decision too, and the Privacy Policy has to name that download before it ships.
 
+## 2026-12-25: How the browser engine is joined to the app
+
+- **The app's window starts the engine, not the host.** Its pictures go straight into the window, and memory shared with the graphics card can later be
+  handed over only between a program and the one that started it. The host says what is to happen, through the window.
+- **One engine for each kind of page.** Chromium's proxy is set once for a whole program, and the user's own pages have to reach this computer while a
+  website must not. Two programs keep that apart better than a check on each request would.
+- **The user's own pages go through a proxy too,** as the engine has no other way out. That proxy also serves the project's files, so the engine
+  never reads a file of the user.
+- **The developer tools are a list of what is allowed, in the engine.** The host has no way to ask for more, even if a page or an agent got it to try. A
+  website's requests aren't shown to the agent, as they hold the user's sign-in.
+- **Chromium doesn't keep a page whole for going back to it** (`BackForwardCache` is off): one that came back that way couldn't be zoomed any more.
+- **`url`** (MIT or Apache-2.0), which the app has already, reads addresses in the engine as browsers do.
+
 ## 2026-12-25: On Wayland the native app runs through XWayland
 
 The system's web view can only be put into a window of X11, and without it a Wayland desktop had no diagrams, previews, Python, made videos or

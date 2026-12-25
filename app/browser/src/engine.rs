@@ -3,19 +3,39 @@
 //! What a page may not have is refused here, whatever the app or the proxy would say: downloads, devices and permissions, files
 //! of the user, windows that nobody pressed for, other programs, passwords of websites and pages with a bad certificate.
 use crate::{
-    orders::{Order, Proxy, Size},
+    keys::{self, Mods},
+    orders::{Button, Edit, Mouse, Move, Order, Proxy, Size},
     out::{Out, Said},
     picture::{Layer, Picture},
+    rules::{self, Pages},
 };
 use cef::*;
+use rules::OURS;
 use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
     os::raw::c_int,
-    sync::LazyLock,
+    sync::{LazyLock, OnceLock},
 };
 
 pub static OUT: LazyLock<Out> = LazyLock::new(Out::default);
+/// Said once, before Chromium starts.
+pub static PAGES_ARE: OnceLock<Pages> = OnceLock::new();
+/// The longest address, title or line that is passed on. A page may say anything.
+const LONG: usize = 100_000;
+
+/// Nothing opens before it is known what may.
+fn may_open(url: &str, main: bool) -> bool {
+    PAGES_ARE.get().is_some_and(|p| p.open(url, main))
+}
+fn words(text: Option<&CefString>) -> String {
+    let mut all = text.map(ToString::to_string).unwrap_or_default();
+    all.truncate(all.floor_char_boundary(LONG));
+    all
+}
+fn address(frame: Option<&Frame>) -> String {
+    frame.map(|f| words(Some(&CefString::from(&f.url())))).unwrap_or_default()
+}
 
 struct Open {
     browser: Browser,
@@ -29,6 +49,10 @@ thread_local! {
     static PAGES: RefCell<BTreeMap<i32, Open>> = const { RefCell::new(BTreeMap::new()) };
     /// The page that is being made: who asked, and how large it is.
     static NEXT: Cell<(Option<u32>, Size)> = const { Cell::new((None, Size { width: 1000, height: 700, scale: 1.0 })) };
+    /// The letter of each key that is down, by its number.
+    static DOWN: RefCell<BTreeMap<i32, u16>> = RefCell::default();
+    /// Where the window that is being made goes.
+    static GOES: RefCell<String> = const { RefCell::new(String::new()) };
     static QUITTING: Cell<bool> = const { Cell::new(false) };
     /// Where all pages keep what they store: in memory. Chromium's own first one writes to the disk, so no page opens in it.
     static MEMORY: RefCell<Option<RequestContext>> = const { RefCell::new(None) };
@@ -37,8 +61,20 @@ thread_local! {
 wrap_request_context_handler! {
     struct Memory { ready: fn() }
     impl RequestContextHandler {
-        fn on_request_context_initialized(&self, _request_context: Option<&mut RequestContext>) {
-            (self.ready)();
+        fn on_request_context_initialized(&self, request_context: Option<&mut RequestContext>) {
+            // Its dialog has no window to be in, and the page would wait for it for ever.
+            let no = value_create().filter(|v| v.set_bool(0) != 0);
+            // Nothing is set without a place for the error's words.
+            let mut why = CefString::from("");
+            let off = request_context
+                .zip(no)
+                .is_some_and(|(c, mut no)| c.set_preference(Some(&"printing.enabled".into()), Some(&mut no), Some(&mut why)) != 0);
+            if off {
+                (self.ready)();
+            } else {
+                eprintln!("Chromium doesn't take a setting that its pages need.");
+                quit_message_loop();
+            }
         }
     }
 }
@@ -52,8 +88,15 @@ pub fn begin(ready: fn()) {
 
 /// Chromium answers many calls by asking something back, so nothing of `PAGES` may be held while it is called.
 fn host(page: i32) -> Option<BrowserHost> {
-    let browser = PAGES.with_borrow(|p| p.get(&page).map(|o| o.browser.clone()));
-    browser?.host()
+    browser(page)?.host()
+}
+fn browser(page: i32) -> Option<Browser> {
+    PAGES.with_borrow(|p| p.get(&page).map(|o| o.browser.clone()))
+}
+/// The page itself, and only while it is on `site` where one is named: it may have gone on when an order arrives.
+fn main_frame(page: i32, site: Option<&str>) -> Option<Frame> {
+    let frame = browser(page)?.main_frame()?;
+    site.is_none_or(|s| s == rules::site(&address(Some(&frame)))).then_some(frame)
 }
 fn number(browser: Option<&mut Browser>) -> i32 {
     browser.map_or(0, |b| b.identifier())
@@ -62,7 +105,10 @@ fn size(page: i32) -> Size {
     PAGES.with_borrow(|p| p.get(&page).map(|o| o.size)).unwrap_or(NEXT.get().1)
 }
 fn refuse(browser: Option<&mut Browser>, what: &str) {
-    OUT.say(number(browser), &Said::Refused { what });
+    refuse_at(browser, what, "");
+}
+fn refuse_at(browser: Option<&mut Browser>, what: &str, url: &str) {
+    OUT.say(number(browser), &Said::Refused { what, url });
 }
 
 /// Everything of Chromium's has to be let go of before it is shut down.
@@ -105,7 +151,7 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                 )
             });
             if made.is_none() {
-                OUT.say(0, &Said::Refused { what: "page" });
+                refuse(None, "page");
             }
         }
         Order::Size { page, size } => {
@@ -127,9 +173,128 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                 h.was_hidden(on.into());
             }
         }
-        Order::Tools { page, message } => {
+        Order::Go { page, url } => {
+            if !may_open(&url, true) {
+                return OUT.say(
+                    page,
+                    &Said::Refused {
+                        what: "address",
+                        url: &url,
+                    },
+                );
+            }
+            if let Some(f) = main_frame(page, None) {
+                f.load_url(Some(&url.as_str().into()));
+            }
+        }
+        Order::Move { page, to } => {
+            let Some(b) = browser(page) else { return };
+            match to {
+                Move::Back => b.go_back(),
+                Move::Forward => b.go_forward(),
+                Move::Reload => b.reload(),
+                Move::Stop => b.stop_load(),
+            }
+        }
+        Order::Tools { page, message, site } => {
+            let no = |why: &str| {
+                let answer = serde_json::json!({ "id": message["id"], "error": { "code": -32000, "message": why } });
+                OUT.tools(page, answer.to_string().as_bytes());
+            };
+            if let Err(why) = PAGES_ARE.get().ok_or("").and_then(|p| p.tool(&message)) {
+                return no(why);
+            }
+            let Some(h) = host(page) else { return no("The page is closed.") };
+            if main_frame(page, site.as_deref()).is_none() {
+                return no("The page went to another site meanwhile.");
+            }
+            h.send_dev_tools_message(Some(message.to_string().as_bytes()));
+        }
+        Order::Find { page, text, back, next } => {
             if let Some(h) = host(page) {
-                h.send_dev_tools_message(Some(message.get().as_bytes()));
+                h.find(Some(&text.as_str().into()), (!back).into(), 0, next.into());
+            }
+        }
+        Order::FindStop { page } => {
+            if let Some(h) = host(page) {
+                h.stop_finding(0);
+            }
+        }
+        Order::Zoom { page, to } => {
+            // Chromium counts in steps, each a fifth larger than the one before.
+            if let Some(h) = host(page) {
+                h.set_zoom_level(to.clamp(0.25, 5.0).log(1.2));
+            }
+        }
+        Order::Mute { page, on } => {
+            if let Some(h) = host(page) {
+                h.set_audio_muted(on.into());
+            }
+        }
+        Order::Mouse {
+            page,
+            what,
+            x,
+            y,
+            button,
+            clicks,
+            mods,
+        } => {
+            let Some(h) = host(page) else { return };
+            let (kind, held) = match button {
+                Some(Button::Middle) => (MouseButtonType::MIDDLE, keys::MIDDLE),
+                Some(Button::Right) => (MouseButtonType::RIGHT, keys::RIGHT),
+                _ => (MouseButtonType::LEFT, keys::LEFT),
+            };
+            let up = matches!(what, Mouse::Up);
+            let held = if button.is_some() && !up { held } else { 0 };
+            let at = Some(&MouseEvent {
+                x,
+                y,
+                modifiers: mods.flags() | held,
+            });
+            match what {
+                Mouse::Moved | Mouse::Left => h.send_mouse_move_event(at, matches!(what, Mouse::Left).into()),
+                Mouse::Down | Mouse::Up => h.send_mouse_click_event(at, kind, up.into(), clicks.clamp(1, 3)),
+            }
+        }
+        Order::Wheel {
+            page,
+            x,
+            y,
+            across,
+            down,
+            smooth,
+            mods,
+        } => {
+            let modifiers = mods.flags() | if smooth { keys::SMOOTH } else { 0 };
+            if let Some(h) = host(page) {
+                h.send_mouse_wheel_event(Some(&MouseEvent { x, y, modifiers }), across, down);
+            }
+        }
+        Order::Key {
+            page,
+            code,
+            down,
+            again,
+            text,
+            mods,
+        } => {
+            if let Some(h) = host(page) {
+                press(&h, &code, down, again, &text, mods);
+            }
+        }
+        Order::Edit { page, what, site } => {
+            let Some(f) = main_frame(page, site.as_deref()) else { return };
+            // Where the cursor is may be a page inside this one.
+            let f = browser(page).and_then(|b| b.focused_frame()).unwrap_or(f);
+            match what {
+                Edit::Undo => f.undo(),
+                Edit::Redo => f.redo(),
+                Edit::Cut => f.cut(),
+                Edit::Copy => f.copy(),
+                Edit::Paste => f.paste(),
+                Edit::SelectAll => f.select_all(),
             }
         }
         Order::Compose { page, text, from, to } => {
@@ -174,11 +339,47 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
     }
 }
 
+/// The key itself, and then each letter it writes, as a keyboard gives them.
+fn press(host: &BrowserHost, code: &str, down: bool, again: bool, text: &str, mods: Mods) {
+    let Some(k) = keys::key(code, mods, again) else { return };
+    // It comes up as what it went down as.
+    let first = DOWN.with_borrow_mut(|all| {
+        if down {
+            let letter = text.encode_utf16().next().unwrap_or(k.sign);
+            all.insert(k.mac, letter);
+            letter
+        } else {
+            all.remove(&k.mac).unwrap_or(k.sign)
+        }
+    });
+    let event = |type_, letter: u16, windows| KeyEvent {
+        type_,
+        modifiers: k.flags,
+        windows_key_code: windows,
+        native_key_code: k.mac,
+        character: letter,
+        unmodified_character: letter,
+        ..Default::default()
+    };
+    let kind = if down { KeyEventType::RAWKEYDOWN } else { KeyEventType::KEYUP };
+    host.send_key_event(Some(&event(kind, first, k.windows)));
+    // With one of these held it is a shortcut, which writes nothing.
+    if down && !mods.meta && !(mods.ctrl && !mods.alt) {
+        for letter in text.encode_utf16() {
+            host.send_key_event(Some(&event(KeyEventType::CHAR, letter, letter.into())));
+        }
+    }
+}
+
 wrap_dev_tools_message_observer! {
     struct Tools { page: i32 }
     impl DevToolsMessageObserver {
         fn on_dev_tools_message(&self, _browser: Option<&mut Browser>, message: Option<&[u8]>) -> c_int {
-            OUT.tools(self.page, message.unwrap_or_default());
+            let message = message.unwrap_or_default();
+            // The answer to what the engine itself asked.
+            if !message.starts_with(format!("{{\"id\":{OURS},").as_bytes()) {
+                OUT.tools(self.page, message);
+            }
             1
         }
     }
@@ -276,6 +477,84 @@ wrap_display_handler! {
             OUT.say(number(browser), &Said::Pointer { shape: shape(type_) });
             1
         }
+        fn on_address_change(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, url: Option<&CefString>) {
+            if frame.is_some_and(|f| f.is_main() != 0) {
+                OUT.say(number(browser), &Said::Arrived { url: &words(url) });
+            }
+        }
+        fn on_title_change(&self, browser: Option<&mut Browser>, title: Option<&CefString>) {
+            OUT.say(number(browser), &Said::Title { title: &words(title) });
+        }
+        fn on_console_message(&self, browser: Option<&mut Browser>, level: LogSeverity, message: Option<&CefString>, source: Option<&CefString>, line: c_int) -> c_int {
+            let level = match level {
+                LogSeverity::ERROR | LogSeverity::FATAL => "error",
+                LogSeverity::WARNING => "warning",
+                LogSeverity::VERBOSE => "debug",
+                _ => "info",
+            };
+            OUT.say(number(browser), &Said::Console { level, text: &words(message), source: &words(source), line });
+            1
+        }
+    }
+}
+
+wrap_load_handler! {
+    struct Loads;
+    impl LoadHandler {
+        fn on_loading_state_change(&self, browser: Option<&mut Browser>, is_loading: c_int, can_go_back: c_int, can_go_forward: c_int) {
+            let url = address(browser.as_ref().and_then(|b| b.main_frame()).as_ref());
+            OUT.say(number(browser), &Said::At { url: &url, loading: is_loading != 0, back: can_go_back != 0, forward: can_go_forward != 0 });
+        }
+        fn on_load_end(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, http_status_code: c_int) {
+            if let Some(f) = frame.filter(|f| f.is_main() != 0) {
+                OUT.say(number(browser), &Said::Loaded { url: &address(Some(f)), status: http_status_code });
+            }
+        }
+        fn on_load_error(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, error_code: Errorcode, error_text: Option<&CefString>, failed_url: Option<&CefString>) {
+            if frame.is_some_and(|f| f.is_main() != 0) {
+                OUT.say(number(browser), &Said::Unreachable { url: &words(failed_url), code: error_code.get_raw(), words: &words(error_text) });
+            }
+        }
+    }
+}
+
+wrap_find_handler! {
+    struct Finds;
+    impl FindHandler {
+        fn on_find_result(&self, browser: Option<&mut Browser>, _identifier: c_int, count: c_int, _selection_rect: Option<&Rect>, active_match_ordinal: c_int, final_update: c_int) {
+            if final_update != 0 {
+                OUT.say(number(browser), &Said::Found { matches: count, at: active_match_ordinal });
+            }
+        }
+    }
+}
+
+// A page's own boxes would hold it until somebody answers, and nobody sees them. None is shown, and none can keep a page open.
+wrap_jsdialog_handler! {
+    struct Boxes;
+    impl JsdialogHandler {
+        fn on_jsdialog(
+            &self,
+            browser: Option<&mut Browser>,
+            _origin_url: Option<&CefString>,
+            _dialog_type: JsdialogType,
+            _message_text: Option<&CefString>,
+            _default_prompt_text: Option<&CefString>,
+            _callback: Option<&mut JsdialogCallback>,
+            suppress_message: Option<&mut c_int>,
+        ) -> c_int {
+            refuse(browser, "dialog");
+            if let Some(s) = suppress_message {
+                *s = 1;
+            }
+            0
+        }
+        fn on_before_unload_dialog(&self, _browser: Option<&mut Browser>, _message_text: Option<&CefString>, _is_reload: c_int, callback: Option<&mut JsdialogCallback>) -> c_int {
+            if let Some(c) = callback {
+                c.cont(1, None);
+            }
+            1
+        }
     }
 }
 
@@ -287,7 +566,7 @@ wrap_life_span_handler! {
             browser: Option<&mut Browser>,
             _frame: Option<&mut Frame>,
             _popup_id: c_int,
-            _target_url: Option<&CefString>,
+            target_url: Option<&CefString>,
             _target_frame_name: Option<&CefString>,
             _target_disposition: WindowOpenDisposition,
             user_gesture: c_int,
@@ -299,12 +578,16 @@ wrap_life_span_handler! {
             _no_javascript_access: Option<&mut c_int>,
         ) -> c_int {
             let page = browser.as_ref().map_or(0, |b| b.identifier());
+            let url = words(target_url);
+            // A window without an address is a blank page that its opener writes in.
+            let fine = user_gesture != 0 && (url.is_empty() || may_open(&url, true));
             // Without all three it would be a window of Chromium's own.
-            let (Some(info), Some(to), Some(how), true) = (window_info, new_client, new_settings, user_gesture != 0) else {
-                refuse(browser, "window");
+            let (Some(info), Some(to), Some(how), true) = (window_info, new_client, new_settings, fine) else {
+                refuse_at(browser, "window", &url);
                 return 1;
             };
             NEXT.set((None, size(page)));
+            GOES.set(url);
             (*info, *to, *how) = (windowless(), Some(client(&self.proxy)), settings());
             0
         }
@@ -314,8 +597,12 @@ wrap_life_span_handler! {
             let by = Some(host.opener_identifier()).filter(|by| *by != 0);
             let (ask, size) = NEXT.get();
             let tools = host.add_dev_tools_message_observer(Some(&mut Tools::new(page)));
+            // Passkeys ask in a window of Chromium's own, which nobody could tell from the app's. With keys that are only played,
+            // of which there are none, it shows nothing and gives nothing.
+            host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
             PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), _tools: tools }));
-            OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by });
+            let url = GOES.take();
+            OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {
                 host.close_browser(1);
             }
@@ -354,6 +641,21 @@ wrap_request_handler! {
                 return 0;
             };
             callback.cont(Some(&self.proxy.user.as_str().into()), Some(&self.proxy.password.as_str().into()));
+            1
+        }
+        /// Every page and frame that is gone to, by an order, a link, a script or an answer that leads elsewhere.
+        fn on_before_browse(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, request: Option<&mut Request>, _user_gesture: c_int, _is_redirect: c_int) -> c_int {
+            let main = frame.is_none_or(|f| f.is_main() != 0);
+            let url = request.map(|r| words(Some(&CefString::from(&r.url())))).unwrap_or_default();
+            if may_open(&url, main) {
+                return 0;
+            }
+            refuse_at(browser, if main { "address" } else { "frame" }, &url);
+            1
+        }
+        /// A link pressed with a key held, or with the middle button. Chromium would open a window of its own.
+        fn on_open_urlfrom_tab(&self, browser: Option<&mut Browser>, _frame: Option<&mut Frame>, target_url: Option<&CefString>, _target_disposition: WindowOpenDisposition, _user_gesture: c_int) -> c_int {
+            refuse_at(browser, "window", &words(target_url));
             1
         }
         fn on_render_process_terminated(&self, browser: Option<&mut Browser>, _status: TerminationStatus, _error_code: c_int, _error_string: Option<&CefString>) {
@@ -437,6 +739,15 @@ wrap_client! {
         }
         fn display_handler(&self) -> Option<DisplayHandler> {
             Some(Display::new())
+        }
+        fn load_handler(&self) -> Option<LoadHandler> {
+            Some(Loads::new())
+        }
+        fn find_handler(&self) -> Option<FindHandler> {
+            Some(Finds::new())
+        }
+        fn jsdialog_handler(&self) -> Option<JsdialogHandler> {
+            Some(Boxes::new())
         }
         fn life_span_handler(&self) -> Option<LifeSpanHandler> {
             Some(Life::new(self.proxy.clone()))

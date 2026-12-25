@@ -25,6 +25,43 @@ pub enum Said<'a> {
     Opened {
         ask: Option<u32>,
         by: Option<i32>,
+        /// Where a window goes.
+        url: &'a str,
+    },
+    /// Whether it loads, and whether there is somewhere to go back or on to.
+    At {
+        url: &'a str,
+        loading: bool,
+        back: bool,
+        forward: bool,
+    },
+    /// The page that is there now, or a new address of the same one.
+    Arrived {
+        url: &'a str,
+    },
+    /// All of it is there, with the answer's number.
+    Loaded {
+        url: &'a str,
+        status: i32,
+    },
+    /// Chromium's number and words for why not.
+    Unreachable {
+        url: &'a str,
+        code: i32,
+        words: &'a str,
+    },
+    Title {
+        title: &'a str,
+    },
+    Console {
+        level: &'a str,
+        text: &'a str,
+        source: &'a str,
+        line: i32,
+    },
+    Found {
+        matches: i32,
+        at: i32,
     },
     Closed,
     /// Its process ended by itself. The page is still there and can be loaded again.
@@ -46,6 +83,8 @@ pub enum Said<'a> {
     /// Something the page asked for and didn't get.
     Refused {
         what: &'a str,
+        #[serde(skip_serializing_if = "str::is_empty")]
+        url: &'a str,
     },
 }
 
