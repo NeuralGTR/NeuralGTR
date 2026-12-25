@@ -285,9 +285,9 @@ pub fn connectors() -> Value {
 /// Two other computers whose models are used here, one of them someone else's.
 pub fn computers() -> Value {
     json!({ "list": [
-        { "id": "anywhere0000abcd", "account": null, "name": "Studio", "reach": "live", "line": "On now", "about": ["3 models"] },
+        { "id": "anywhere0000abcd", "account": null, "name": "Studio", "reach": "live", "line": "On now", "about": [{ "words": "3 models" }] },
         { "id": "anywhere0000abce", "account": null, "name": "Robin's computer", "reach": "away", "line": "Not reachable now",
-            "about": ["1 model", "Shared with you by its owner", "12 of 50 requests left today"] },
+            "about": [{ "words": "1 model" }, { "words": "Shared with you by its owner" }, { "words": "12 of 50 requests left today" }] },
     ], "join": { "status": "idle" } })
 }
 

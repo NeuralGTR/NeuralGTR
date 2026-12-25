@@ -1,11 +1,13 @@
 /** From one state to the next as the fewest events (protocol.ts), told by identity: what didn't change is the same object. */
 
 import { isLongMessage, quoteParts } from "@/lib/chat/side-question";
-import type { Attachment, ChatMessage, Conversation, Project } from "@/types/chat";
+import { linkCitations, sourcesForReply, stripCitations } from "@/lib/search/citations";
+import { sourceNotes, sourceSites } from "@/lib/search/source-notes";
+import type { Attachment, ChatMessage, Conversation, Project, SearchSource } from "@/types/chat";
 
 import type { SyncedCodeSession } from "@/lib/sync/code-sessions";
 
-import type { AttachmentView, CodeSessionView, ChatEventBody, ChatInfo, ChatState, MessageView, PartEvent, PartName, ProjectView } from "./protocol";
+import type { AttachmentView, CodeSessionView, ChatEventBody, ChatInfo, ChatState, MessageView, PartEvent, PartName, ProjectView, SourcesView } from "./protocol";
 
 const PARTS: Record<PartName, true> = {
   settings: true,
@@ -63,18 +65,44 @@ export const attachmentView = once((a: Attachment): AttachmentView => {
   return { ...rest, chars: text.length };
 });
 
-export const messageView = once((m: ChatMessage): MessageView => {
+/** How replies that searched the web are shown: with their [n] numbers (Settings → Tools → Citation numbers), and whether this one is still written. */
+export interface Shown {
+  citations: boolean;
+  writing: boolean;
+}
+
+/** The sources under a finished reply, and what to check it against, as `SourceList` shows them (components/chat/search-sources.tsx). */
+function sourcesUnder(m: ChatMessage, sources: SearchSource[], checks: boolean): SourcesView {
+  const list = sourcesForReply(m.content, sources);
+  return { list: list.map(({ n, cited }) => ({ n, cited })), sites: sourceSites(list), ...(checks ? sourceNotes(m.content, sources) : {}) };
+}
+
+const viewWith = ({ citations, writing }: Shown) => once((m: ChatMessage): MessageView => {
   const { attachments, branches, ...rest } = m;
+  const sources = (m.role === "assistant" && m.content && m.search?.sources) || [];
+  const linked = citations && sources.length ? linkCitations(m.content, sources) : m.content;
   const mine = m.role === "user" && !m.codeRun;
   const parts = mine && m.content.includes(">") ? quoteParts(m.content) : [];
   return {
     ...rest,
+    ...(sources.length && !citations ? { content: stripCitations(m.content, sources) } : {}),
+    ...(linked === m.content ? {} : { shown: linked }),
+    ...(sources.length && !writing ? { under: sourcesUnder(m, sources, citations) } : {}),
     ...(parts.some((p) => p.quote) ? { quoted: parts } : {}),
     ...(mine && isLongMessage(m.content) ? { long: true as const } : {}),
     ...(attachments ? { attachments: attachments.map(attachmentView) } : {}),
     ...(branches ? { versions: { index: branches.index, count: branches.tails.length } } : {}),
   };
 });
+
+const views = new Map<string, (m: ChatMessage) => MessageView>();
+/** A message as shown. */
+export function messageView(m: ChatMessage, shown: Shown): MessageView {
+  const key = `${shown.citations} ${shown.writing}`;
+  let view = views.get(key);
+  if (!view) views.set(key, (view = viewWith(shown)));
+  return view(m);
+}
 
 export const codeSessionView = once((s: SyncedCodeSession): CodeSessionView => ({
   id: s.id,

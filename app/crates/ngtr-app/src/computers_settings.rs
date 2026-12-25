@@ -150,7 +150,13 @@ impl Page<'_> {
         };
         let dot = row().fixed().size(6.0, 6.0).radius(3.0).fill(dot);
         let how = row().gap(6.0).child(dot).child(small(t, c.line.clone()));
-        let about = c.about.iter().map(|words| small(t, words.clone()));
+        let about = c.about.iter().map(|a| {
+            let words = small(t, a.words.clone());
+            match a.note.as_ref().filter(|n| !n.is_empty()) {
+                Some(note) => words.tooltip(note.clone()),
+                None => words,
+            }
+        });
         let about = row().wrap().gap(8.0).role(Role::Status).child(how).children(about);
         let words = col()
             .align(Align::Stretch)

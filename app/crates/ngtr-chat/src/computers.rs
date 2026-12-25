@@ -19,7 +19,15 @@ pub struct Computer {
     /// How it is, in words.
     pub line: String,
     /// Its models, and what a guest was given.
-    pub about: Vec<String>,
+    pub about: Vec<Told>,
+}
+
+/// A few words, and what is said when the pointer rests on them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Told {
+    pub words: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
 }
 
 /// Whether a computer answered lately.

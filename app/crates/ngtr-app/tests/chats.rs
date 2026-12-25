@@ -213,6 +213,28 @@ fn a_reply_that_has_not_started_says_why_as_time_passes() {
     assert!(s.find(&format!("status \"{retry}\"")).is_err());
 }
 
+/// As the host shows it with **Citation numbers** off and on (`chats.json`).
+#[test]
+fn a_reply_that_searched_lists_its_sources_under_it() {
+    let recorded: Value = serde_json::from_str(include_str!("../../../fixtures/chats.json")).unwrap();
+    let state = |did: &str| recorded.as_array().unwrap().iter().find(|r| r["did"] == did).unwrap()["state"].clone();
+    let (mut s, _) = open(state("sources"));
+    let look = s.look();
+    assert!(look.contains("High tide comes every 12.4 hours. The Moon"), "{look}");
+    assert!(look.contains("example.com, moon.example.org"), "{look}");
+    assert!(s.find("link \"Tides\"").is_err());
+    s.click("button \"Sources · example.com, moon.example.org\"").unwrap();
+    let look = s.look();
+    assert!(look.contains("example.com · 2025-11-02"), "{look}");
+    s.click("link \"Tides\"").unwrap();
+    assert_eq!(s.opened(), ["https://www.example.com/tides"]);
+    // With the numbers it also says what isn't in the sources.
+    let (mut s, _) = open(state("citations"));
+    let look = s.look();
+    assert!(look.contains("12.4 hours [1]"), "{look}");
+    assert!(look.contains("Not found in the cited sources: 999.9 [2]"), "{look}");
+}
+
 #[test]
 fn an_event_nobody_can_read_asks_for_the_whole_again() {
     let (mut s, stage) = open(chats_sample::talk());
@@ -467,6 +489,68 @@ fn files_and_pictures_are_pasted_into_a_chat() {
             .any(|o| matches!(o, Out::Read { files, to: Tag::Chat(ChatAsked::Read(chat)), .. } if files.len() == 1 && chat == "c3")),
         "{asked:?}"
     );
+}
+
+/// A single pixel.
+const DOT: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
+
+#[test]
+fn a_tool_that_runs_says_if_it_waits_for_the_user() {
+    let run = |tool: &str, code: &str| {
+        let run = json!({ "id": "t9", "role": "user", "content": "", "codeRun": { "tool": tool, "code": code, "output": "", "ok": true, "running": true } });
+        let mut chats = chats_sample::talk();
+        chats["messages"] = json!([{ "id": "t1", "role": "user", "content": "Go on" }, run]);
+        chats
+    };
+    for (tool, words) in [
+        ("run_terminal", "Asking you…"),
+        ("fetch_url", "Working…"),
+        ("remember", "Working…"),
+        ("notify", "Working…"),
+    ] {
+        let (mut s, _) = open(run(tool, "what it does"));
+        let look = s.look();
+        assert!(look.contains(words), "{tool}: {look}");
+    }
+    let mut chats = run("take_screenshot", "Take a screenshot");
+    let done = &mut chats["messages"][1]["codeRun"];
+    done["running"] = json!(false);
+    done["output"] = json!("The screen, 1 display.");
+    done["image"] = json!(DOT);
+    let (mut s, _) = open(chats);
+    assert!(!s.look().contains("Asking you…"));
+    s.click("button \"Take a screenshot\"").unwrap();
+    s.settle();
+    s.find("image \"Screenshot\"").unwrap();
+    assert!(s.look().contains("The screen, 1 display."));
+}
+
+#[test]
+fn files_longer_than_the_model_reads_say_so() {
+    let mut chats = chats_sample::talk();
+    chats["meter"]["contextLength"] = json!(1000);
+    let (mut s, stage) = open(chats);
+    s.click("#message").unwrap();
+    for (long, said) in [(3000, false), (2000, true)] {
+        s.step("paste-files /tmp/notes.txt").unwrap();
+        let read = stage.take().into_iter().find_map(|o| match o {
+            Out::Read { to: Tag::Chat(to), .. } => Some(to),
+            _ => None,
+        });
+        let file = json!({ "id": format!("f{long}"), "name": "notes.txt", "size": long, "kind": "text", "text": "a".repeat(long), "truncated": false });
+        answer(
+            &mut s,
+            &stage,
+            read.unwrap(),
+            Ok(json!({ "attachments": [file], "mention": [], "error": null })),
+        );
+        assert_eq!(
+            s.look().contains("more than this model reads at once (1,000)"),
+            said,
+            "{}",
+            s.look()
+        );
+    }
 }
 
 #[test]

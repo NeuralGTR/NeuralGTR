@@ -179,7 +179,7 @@ describe("the chats' worker", () => {
     const studio = await sharingComputer();
     await w.command({ type: "computers.join", link: studio.link });
     await until(() => state!.computers.join.status === "connected");
-    expect(state!.computers.list).toMatchObject([{ name: "Studio", reach: "live", about: ["1 model"] }]);
+    expect(state!.computers.list).toMatchObject([{ name: "Studio", reach: "live", about: [{ words: "1 model" }] }]);
     const model = await vi.waitFor(() => {
       const m = state!.models.find((x) => x.provider?.label === "Studio");
       expect(m).toBeTruthy();

@@ -215,10 +215,18 @@ impl Page<'_> {
                     .grow()
                     .align(Align::Stretch)
                     .child(name)
+                    .maybe(
+                        c.refused
+                            .as_ref()
+                            .map(|why| text(why.clone()).font_size(12.0).line_height(16.0 / 12.0).color(t.danger)),
+                    )
                     .child(text(about).font_size(12.0).line_height(16.0 / 12.0).color(t.muted).truncate()),
             )
-            .child(tool(Pic::Edit, "settings.models.edit", Models::Change(c.clone())))
-            .child(tool(Pic::Trash, "settings.models.remove", Models::Remove(c.id.clone(), c.place)))
+            .child(tool(Pic::Edit, "settings.models.edit", Models::Change(c.clone())).tooltip(self.word("settings.models.edit2")))
+            .child(
+                tool(Pic::Trash, "settings.models.remove", Models::Remove(c.id.clone(), c.place))
+                    .tooltip(self.word("settings.models.remove2")),
+            )
     }
 
     fn offers(&self, kinds: &[ProviderKind], first: bool) -> El<Msg> {

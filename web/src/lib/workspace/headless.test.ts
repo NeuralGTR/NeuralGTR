@@ -1095,6 +1095,21 @@ describe("chats without a page", () => {
     policy = null;
   });
 
+  it("offers only the providers an organization allows, and says which connection isn't used", async () => {
+    await w.command({ type: "provider.save", kind: "openai", label: "Mine", baseUrl: "https://api.openai.com/v1", key: KEY, models: "", headers: "", where: "device" });
+    const list = async () => {
+      const { kinds, connections } = (await w.command({ type: "providers" })) as { kinds: { kind: string }[]; connections: { id: string; label: string; refused?: string }[] };
+      return { kinds: kinds.map((k) => k.kind), mine: connections.find((c) => c.label === "Mine")! };
+    };
+    expect((await list()).mine).not.toHaveProperty("refused");
+    policy = { commands: { allow: [], deny: [] }, modes: null, sandbox: null, tools: { deny: [] }, rules: [], providers: { allow: ["anthropic"], endpoints: null } };
+    const { kinds, mine } = await list();
+    expect(kinds).toEqual(["anthropic"]);
+    expect(mine.refused).toBe("Your organization's policy doesn't allow Mine. It isn't used.");
+    policy = null;
+    await w.command({ type: "provider.remove", id: mine.id, where: "device" });
+  });
+
   it("tells what connects to this computer: plugins, the browser, phones and Local Anywhere", async () => {
     const before = (await answer({ type: "code.plugins" })) as PluginView[];
     expect(before.map((p) => [p.on, p.source, p.error])).toEqual([[true, "npm", null], [false, "git", null], [false, null, "plugin.json isn't valid JSON."]]);
@@ -1349,7 +1364,7 @@ describe("chats without a page", () => {
     const studio = { id: "anywhere0000abcd", name: "Studio", platform: "darwin", models: [{ id: "qwen3.8-9b" }], room, key: await importKey(room + room.slice(1), true), relay: "https://example.test", pairedAt: 1 };
     await keepComputer({ ...studio, guest: { perDay: 50, left: 12 } });
     await until(() => w.state().computers.list.length === 1);
-    expect(w.state().computers.list).toEqual([{ id: studio.id, account: null, name: "Studio", reach: "idle", line: "Ready", about: ["1 model", "Shared with you by its owner", "12 of 50 requests left today"] }]);
+    expect(w.state().computers.list).toEqual([{ id: studio.id, account: null, name: "Studio", reach: "idle", line: "Ready", about: [{ words: "1 model", note: expect.stringMatching(/\S/) }, { words: "Shared with you by its owner", note: expect.stringContaining("someone else") }, { words: "12 of 50 requests left today" }] }]);
     await until(() => w.state().models.some((m) => m.provider?.label === "Studio"));
     await w.command({ type: "computers.join", link: "https://example.test/pair/models#nothing" });
     await until(() => w.state().computers.join.status === "failed");
@@ -1610,6 +1625,33 @@ describe("chats without a page", () => {
     markModelActive();
     expect(await said({})).toEqual(["2500 Working on it…", "45000 Taking longer than usual…"]);
     await expect(w.command({ type: "wait.steps", reading: { done: 1, total: 0 } })).rejects.toThrow();
+  });
+
+  it("shows a reply that searched without its numbers, or with them and what to check", async () => {
+    const sources = [
+      { n: 1, title: "Tides", url: "https://www.example.com/tides", snippet: "", published: "2025-11-02", figures: ["12.4"], names: ["tides"] },
+      { n: 2, title: "Moon", url: "https://moon.example.org/", snippet: "", figures: ["384400"], names: ["moon"] },
+    ];
+    const content = "High tide comes every 12.4 hours [1]. The Moon is 999.9 km away [2].";
+    const messages = [
+      { id: "s1", role: "user", content: "How often is high tide?" },
+      { id: "s2", role: "assistant", content, search: { status: "done", queries: ["high tide"], sources } },
+    ];
+    await w.command({ type: "backup.add", text: JSON.stringify([{ id: "searched", title: "Tides", updatedAt: clock, messages }]) });
+    await w.command({ type: "open", id: "searched" });
+    const plain = "High tide comes every 12.4 hours. The Moon is 999.9 km away.";
+    expect(last()).toMatchObject({ content: plain, under: { list: [{ n: 1, cited: true }, { n: 2, cited: true }], sites: "example.com, moon.example.org" } });
+    expect(last()).not.toHaveProperty("shown");
+    expect(last().under).not.toHaveProperty("unverified");
+    record("sources");
+    await w.command({ type: "settings", change: { citations: true } });
+    expect(last().content).toBe(content);
+    expect(last().shown).toContain("[[1]](https://www.example.com/tides)");
+    expect(last().under!.unverified).toContain("999.9 [2]");
+    record("citations");
+    await w.command({ type: "settings", change: { citations: false } });
+    await w.command({ type: "new" });
+    await w.command({ type: "delete", id: "searched" });
   });
 
   it("has no command the Rust client doesn't", async () => {

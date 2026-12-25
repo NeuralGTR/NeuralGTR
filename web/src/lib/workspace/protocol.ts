@@ -35,6 +35,7 @@ import type { LanguageChoice } from "@/lib/i18n/language-choice";
 import type { Access, AccountTrust, ModelsTrust } from "@/lib/pairing/pairing";
 import type { Reach } from "@/lib/pairing/anywhere-client";
 import type { Schedule } from "@/lib/schedules/schedules";
+import type { SourceNotes } from "@/lib/search/source-notes";
 import type { Limits, SchedulesState } from "@/lib/schedules/schedules-machine";
 import type { ShortcutId } from "@/lib/shortcuts";
 import type { Theme } from "@/lib/theme";
@@ -71,7 +72,19 @@ export type MessageView = Omit<ChatMessage, "attachments" | "branches"> & {
   quoted?: { quote: boolean; text: string }[];
   /** The user's own message, when it is long enough to show only its beginning. */
   long?: true;
+  /** A reply's text with its [n] as links to the sources, where that differs from `content`, which is what is copied. */
+  shown?: string;
+  /** Under a finished reply that searched the web. */
+  under?: SourcesView;
 };
+
+/** The **Sources** button under a reply, and what to check the reply against. */
+export interface SourcesView extends SourceNotes {
+  /** The ones it cites first; the numbers are of `search.sources`. */
+  list: { n: number; cited: boolean }[];
+  /** The first few sites, for the button. */
+  sites: string;
+}
 
 export type ProjectView = Omit<Project, "files"> & { files: AttachmentView[] };
 
@@ -180,7 +193,7 @@ export interface AccountView {
   sharedProjects: boolean;
   /** Provider connections can be shared with other accounts: signed in, and not kept out of the account. */
   sharedModels: boolean;
-  sync: { status: "off" | "idle" | "syncing" | "error"; at: number | null; error: string | null; tooBig: number; usage: { items: number; bytes: number } | null };
+  sync: { status: "off" | "idle" | "syncing" | "error"; at: number | null; error: string | null; tooBig: number; usage: { items: number; bytes: number; size: string } | null };
 }
 
 export interface KnowledgeView {
@@ -641,9 +654,15 @@ export interface ChatParts {
  * The other computers whose models are used here (docs/product/local-anywhere.md#on-the-other-device), in words. No key,
  * room or link is in it.
  */
+/** A few words, and what is said when the pointer rests on them. */
+export interface Told {
+  words: string;
+  note?: string;
+}
+
 export interface ComputersView {
   /** `account`: its id in the account, when it was asked through it. */
-  list: { id: string; account: string | null; name: string; reach: Reach; line: string; about: string[] }[];
+  list: { id: string; account: string | null; name: string; reach: Reach; line: string; about: Told[] }[];
   /** Connecting one: `account` is its id there when it was asked through the account, `code` the digits its question shows. */
   join: { status: "idle" } | { status: "asking"; account: string | null; code: string | null } | { status: "connected"; line: string } | { status: "failed"; error: string };
 }

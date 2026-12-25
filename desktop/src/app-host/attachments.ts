@@ -4,13 +4,13 @@
  */
 
 import { openAsBlob } from "node:fs";
-import { stat } from "node:fs/promises";
+import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
 
 import { withPdf } from "@/lib/agent/node/pdf";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { MAX_IMAGE_SIDE } from "@/lib/chat/attachment-content";
-import { errorSummary, MAX_FULL_CHARS, MAX_SCANNED_PAGES, readAttachments, SCANNED_PAGE_SIDE, type FileReading } from "@/lib/chat/attachments";
+import { errorSummary, folderFiles, MAX_FOLDER_FILES, MAX_FULL_CHARS, MAX_SCANNED_PAGES, readAttachments, SCANNED_PAGE_SIDE, SKIP_DIRS, type FileReading } from "@/lib/chat/attachments";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import { MAX_MENTIONED, namePictures } from "@/lib/chat/image-mentions";
 import { pdfPages } from "@/lib/documents/pdf-text";
@@ -72,6 +72,27 @@ export async function fileAt(at: string): Promise<File> {
   return new File([await openAsBlob(at, { type })], name, { type });
 }
 
+/** The files of a folder, up to `most`, each with its path from the folder on, as a browser gives a picked folder's. */
+export async function filesIn(folder: string, most: number): Promise<File[]> {
+  const out: File[] = [];
+  const walk = async (at: string, shown: string): Promise<void> => {
+    if (SKIP_DIRS.test(`${shown}/`)) return;
+    const entries = await readdir(at, { withFileTypes: true }).catch(() => []);
+    for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
+      if (out.length >= most) return;
+      const next = path.join(at, e.name);
+      // A link is not followed: it could lead out of the folder, or round in it.
+      if (e.isDirectory()) await walk(next, `${shown}/${e.name}`);
+      else if (e.isFile()) {
+        const file = await fileAt(next).catch(() => null);
+        if (file) out.push(Object.defineProperty(file, "webkitRelativePath", { value: `${shown}/${e.name}` }));
+      }
+    }
+  };
+  await walk(folder, path.basename(folder));
+  return out;
+}
+
 export interface ReadFiles {
   attachments: Attachment[];
   /** The pictures to name in the message, as the composer writes them where the cursor is. */
@@ -80,28 +101,39 @@ export interface ReadFiles {
   error: string | null;
 }
 
-/** `files`: full paths, or a picture that was copied, with its bytes. `taken`: the names pictures already have. */
+/**
+ * `files`: full paths, or a picture that was copied, with its bytes. `taken`: the names pictures already have.
+ * `folders`: a folder is read too (chats), its text, code and PDF files, as the composer reads one dropped on it.
+ */
 export async function readFiles(a: Record<string, unknown>): Promise<ReadFiles> {
   const errors: string[] = [];
-  const picked: File[] = [];
+  let picked: File[] = [];
+  let folder = false;
   for (const f of Array.isArray(a.files) ? (a.files as unknown[]) : []) {
     if (f instanceof Uint8Array) {
       // The name a browser gives one.
       picked.push(new File([new Uint8Array(f)], "image.png", { type: "image/png" }));
     } else if (typeof f === "string" && path.isAbsolute(f)) {
       try {
-        picked.push(await fileAt(f));
+        if (a.folders === true && (await stat(f)).isDirectory()) {
+          folder = true;
+          picked.push(...(await filesIn(f, MAX_FOLDER_FILES * 4)));
+        } else picked.push(await fileAt(f));
       } catch {
         errors.push(`${path.basename(f)} could not be read.`);
       }
     }
+  }
+  if (folder) {
+    picked = folderFiles(picked);
+    if (!picked.length) return { attachments: [], mention: [], error: translator("composer")("attach.emptyFolder") };
   }
   const files = namePictures(picked, Array.isArray(a.taken) ? a.taken.filter((n): n is string => typeof n === "string") : []);
   const attachments: Attachment[] = [];
   errors.push(...(await readAttachments(files, { images: a.images === true, reading, onRead: (x) => attachments.push(x) })));
   const read = new Set(attachments.filter((x) => x.kind === "image").map((x) => x.name));
   const mention = files.filter((f) => read.has(f.name)).map((f) => f.name);
-  return { attachments, mention: mention.length > MAX_MENTIONED ? [] : mention, error: errorSummary(errors) };
+  return { attachments, mention: mention.length > MAX_MENTIONED ? [] : mention, error: folder && picked.length === MAX_FOLDER_FILES ? translator("composer")("attach.folderCapped", { count: MAX_FOLDER_FILES }) : errorSummary(errors) };
 }
 
 /** The models, each with its name and the one of ours that describes pictures for it, when it can't see them itself. */

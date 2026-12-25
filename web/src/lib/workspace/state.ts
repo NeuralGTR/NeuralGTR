@@ -38,6 +38,7 @@ import { bestFor, isFast, MAKER_NAMES, makerFromName, modelCard, modelTitle, STR
 import { modelFacts, tagLines } from "@/lib/models/model-tags";
 import { isLocalModel, isMissing } from "@/lib/models/model-choice";
 import type { Preferences } from "@/lib/sync/preferences";
+import { syncedSize } from "@/lib/sync/size";
 import type { ChatMessage } from "@/types/chat";
 
 import type { AccountView, ChatInfo, ConnectorOffer, ConnectorsView, ChatMeter, ChatState, HandoffView, LocalApiKeys, LocalApiView, LocalSetupView, LocalView, Made, MessageView, ModelNameView, RowView, SideView, VoiceView, WelcomeView } from "./protocol";
@@ -139,7 +140,7 @@ function accountView({ account, features, sharingOn, sharedProjectsOn, chat }: W
     sharing: sharingOn,
     sharedProjects: sharedProjectsOn,
     sharedModels: !!info?.user && info.mode !== "off" && info.sharedModels === true && !features.off("providers"),
-    sync: { status: s.status, at: s.lastSyncedAt, error: s.error, tooBig: s.tooBig, usage: s.usage },
+    sync: { status: s.status, at: s.lastSyncedAt, error: s.error, tooBig: s.tooBig, usage: s.usage && { ...s.usage, size: syncedSize(s.usage.bytes) } },
   };
 }
 
@@ -184,7 +185,7 @@ function modelNames(models: ModelInfo[], options: Record<string, ModelOptions>, 
         best: best.get(m.id) ?? [],
         ranks: Object.fromEntries(ranks),
         fast: isFast(m),
-        facts: modelFacts(m, true),
+        facts: modelFacts(m, true).map(({ label, note }) => ({ label, note })),
         tags: tagLines(m),
         efforts: effortChoices(m.id),
       };
@@ -286,7 +287,7 @@ export function stateOf(w: Workspace, p: Preferences, { status, setup, welcome, 
   const chats: Record<string, ChatInfo> = {};
   for (const c of chat.conversations) chats[c.id] = chatInfo(c);
   if (chat.active?.private) chats[chat.active.id] = chatInfo(chat.active);
-  const messages: MessageView[] = (chat.active?.messages ?? []).map(messageView);
+  const messages: MessageView[] = (chat.active?.messages ?? []).map((m, i, all) => messageView(m, { citations: !!chat.settings.citations, writing: chat.isStreaming && i === all.length - 1 }));
   const { bases, reading, error, missing, syncError } = chat.knowledge;
   return {
     seq: before.seq,

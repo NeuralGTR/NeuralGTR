@@ -7,6 +7,7 @@ import { chmod, readFile, stat, writeFile } from "node:fs/promises";
 
 import { providerTile } from "@/components/ui/brands";
 import type { Workspace } from "@/hooks/use-workspace";
+import { providerRefusal, type ManagedPolicy } from "@/lib/managed-policy";
 import { deviceConnections } from "@/lib/models/device-providers";
 import { importSetup, removeConnection, saveConnection, tryConnection, withoutConnection, type ConnectionDraft } from "@/lib/models/edit-connection";
 import { listAccountConnections } from "@/lib/models/provider-api";
@@ -18,6 +19,7 @@ import { normalizeSearchBackend, SEARCH_BACKENDS } from "@/lib/search/backends";
 import { deviceSearchBackend, setDeviceSearchBackend } from "@/lib/search/device-search";
 
 import type { Command } from "./commands";
+import { managedPolicy } from "./control-commands";
 import { bool, oneOf, place, text, type Fields } from "./fields";
 import { translator } from "@/lib/i18n/core";
 
@@ -31,11 +33,13 @@ const MAX_SETUP_FILE = 4_000_000;
 const providersInAccount = ({ user, features }: Workspace) => !!user && !features.off("providers");
 
 /** A saved connection without its secrets. */
-function view(c: AccountConnection | DeviceConnection, where: (typeof KEPT)[number]) {
+function view(c: AccountConnection | DeviceConnection, where: (typeof KEPT)[number], policy: ManagedPolicy | null) {
   const { id, kind, label, baseUrl, models } = c;
   const hint = "key" in c ? keyHint(c.key) : c.keyHint;
   const headers = "headerNames" in c ? c.headerNames : Object.keys(("headers" in c && c.headers) || {});
-  return { id, kind, label, baseUrl, models, where, keyHint: hint, headerNames: headers ?? [] };
+  const why = providerRefusal(policy, c);
+  const refused = why && translator("settings")("models.itIsnTUsed", { providerRefusal: why });
+  return { id, kind, label, baseUrl, models, where, keyHint: hint, headerNames: headers ?? [], ...(refused ? { refused } : {}) };
 }
 
 const draft = (a: Fields): ConnectionDraft => ({
@@ -51,7 +55,7 @@ const draft = (a: Fields): ConnectionDraft => ({
 });
 
 export const providerCommands: Record<string, Command> = {
-  /** What can be connected, and what is. The account's list can fail while this computer's still shows. */
+  /** What can be connected, and what is, by the organization's policy too. The account's list can fail while this computer's still shows. */
   providers: async (_a, { now }) => {
     let account: AccountConnection[] = [];
     let error: string | null = null;
@@ -62,9 +66,12 @@ export const providerCommands: Record<string, Command> = {
         error = e instanceof Error ? e.message : String(e);
       }
     }
+    // The server refuses what it forbids either way.
+    const policy = await managedPolicy().then((p) => p.policy, () => null);
+    const allowed = PROVIDER_KINDS.filter((k) => !policy?.providers.allow || policy.providers.allow.includes(k));
     return {
-      kinds: await Promise.all(PROVIDER_KINDS.map(async (kind) => ({ kind, ...PROVIDERS[kind], tile: await providerTile(kind) }))),
-      connections: [...account.map((c) => view(c, "account")), ...deviceConnections().map((c) => view(c, "device"))],
+      kinds: await Promise.all(allowed.map(async (kind) => ({ kind, ...PROVIDERS[kind], tile: await providerTile(kind) }))),
+      connections: [...account.map((c) => view(c, "account", policy)), ...deviceConnections().map((c) => view(c, "device", policy))],
       error,
     };
   },

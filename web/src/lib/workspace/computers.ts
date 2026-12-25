@@ -13,7 +13,7 @@ import { keptComputers, onComputers, type KeptComputer } from "@/lib/pairing/any
 
 import type { Command } from "./commands";
 import { optional, text } from "./fields";
-import type { ComputersView, OtherComputer } from "./protocol";
+import type { ComputersView, OtherComputer, Told } from "./protocol";
 
 let kept: KeptComputer[] = [];
 let join: JoinState = idleJoin;
@@ -21,13 +21,13 @@ let view: ComputersView = { list: [], join: { status: "idle" } };
 const watching = new Set<() => void>();
 
 /** What a guest was given, in the words beside the models. */
-function terms({ guest }: AnywhereComputer): string[] {
+function terms({ guest }: AnywhereComputer): Told[] {
   if (!guest) return [];
   const t = translator("anywhere");
   return [
-    t("computers.guestOf"),
-    ...(guest.left === undefined ? [] : [t("computers.guestLeft", { left: guest.left, perDay: guest.perDay })]),
-    ...(guest.until ? [t("computers.guestUntil", { when: new Date(guest.until) })] : []),
+    { words: t("computers.guestOf"), note: t("computers.guestNote") },
+    ...(guest.left === undefined ? [] : [{ words: t("computers.guestLeft", { left: guest.left, perDay: guest.perDay }) }]),
+    ...(guest.until ? [{ words: t("computers.guestUntil", { when: new Date(guest.until) }) }] : []),
   ];
 }
 
@@ -49,7 +49,7 @@ function changed(): void {
   const next: ComputersView = {
     list: kept.map((c) => {
       const reach = reachOf(c.id);
-      return { id: c.id, account: c.account ?? null, name: c.name, reach, line: t("computers.reach", { status: reach }), about: [t("computers.models", { count: c.models.length }), ...terms(c)] };
+      return { id: c.id, account: c.account ?? null, name: c.name, reach, line: t("computers.reach", { status: reach }), about: [{ words: t("computers.models", { count: c.models.length }), note: c.models.map((m) => m.id).join("\n") }, ...terms(c)] };
     }),
     join: joinView(),
   };

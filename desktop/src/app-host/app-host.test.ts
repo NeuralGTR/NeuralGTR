@@ -508,6 +508,24 @@ describe("files for a message", () => {
     expect(got.error).toBe("gone.txt could not be read. (and 2 more files skipped)");
   });
 
+  it("reads a folder for a chat, without what isn't worth reading", async () => {
+    const folder = path.join(base, "notes folder");
+    mkdirSync(path.join(folder, "node_modules"), { recursive: true });
+    mkdirSync(path.join(folder, "sub"));
+    writeFileSync(path.join(folder, "node_modules", "x.js"), "1");
+    writeFileSync(path.join(folder, ".env"), "KEY=1");
+    expect(await read([folder], { folders: true })).toEqual({ attachments: [], mention: [], error: "No text, code, PDF or zip files in that folder." });
+    writeFileSync(path.join(folder, "a.md"), "A");
+    writeFileSync(path.join(folder, "sub", "b.ts"), "B");
+    const got = await read([folder], { folders: true });
+    expect(got.attachments).toMatchObject([{ name: "a.md", path: "notes folder/a.md" }, { name: "b.ts", path: "notes folder/sub/b.ts" }]);
+    expect(got.error).toBeNull();
+    for (let i = 0; i < 200; i++) writeFileSync(path.join(folder, `n${i}.txt`), "n");
+    expect((await read([folder], { folders: true })).error).toMatch(/^Read the first \d+ files/);
+    // Code has the project itself: a folder is refused there by its name.
+    expect((await read([folder])).attachments).toEqual([]);
+  });
+
   it("names a copied picture, past the names already there", async () => {
     replies = { "picture.fit": { jpeg } };
     const got = await read([new Uint8Array([9]), new Uint8Array([9])], { taken: ["pasted-image-1.png"] });

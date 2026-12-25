@@ -462,10 +462,12 @@ impl Default for Sync {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SyncUsage {
     pub items: u64,
     pub bytes: u64,
+    /// "3.4 MB".
+    pub size: String,
 }
 
 /// A message waiting for the reply being written.

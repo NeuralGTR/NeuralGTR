@@ -1,20 +1,12 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 
 import { AlertIcon, ChevronDownIcon, GlobeIcon } from "@/components/ui/icons";
 import { sourcesForReply } from "@/lib/search/citations";
-import { repeatedItems, unverifiedFigures, unverifiedNames, type UnverifiedFigure } from "@/lib/search/verify";
+import { siteOf, sourceNotes, sourceSites } from "@/lib/search/source-notes";
 import type { SearchInfo } from "@/types/chat";
-
-const host = (url: string) => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return url;
-  }
-};
 
 /** Web search status line above a reply, with the sources it used. */
 export function SearchSources({ search }: { search: SearchInfo }) {
@@ -75,7 +67,7 @@ export function SearchSources({ search }: { search: SearchInfo }) {
                 <span className="text-xs text-muted tabular-nums">[{s.n}]</span>
                 <span className="min-w-0">
                   <span className="block truncate group-hover:underline">{s.title}</span>
-                  <span className="block truncate text-xs text-muted">{host(s.url)}{s.published ? ` · ${s.published}` : ""}</span>
+                  <span className="block truncate text-xs text-muted">{siteOf(s.url)}{s.published ? ` · ${s.published}` : ""}</span>
                 </span>
               </a>
             </li>
@@ -94,17 +86,14 @@ export function SearchSources({ search }: { search: SearchInfo }) {
 /** `checks`: the warnings about figures not found in the cited sources and repeated items (Settings → Tools → Citation numbers). */
 export function SourceList({ content, search, checks = false }: { content: string; search: SearchInfo; checks?: boolean }) {
   const t = useTranslations("chat.searchSources");
-  const format = useFormatter();
   const [open, setOpen] = useState(false);
   const list = sourcesForReply(content, search.sources ?? []);
   if (!list.length) return null;
-  const hosts = [...new Set(list.map((s) => host(s.url)))].slice(0, 3);
-  const unverified = checks ? [...unverifiedFigures(content, search.sources ?? []), ...unverifiedNames(content, search.sources ?? [])] : [];
-  const repeated = checks ? repeatedItems(content) : [];
+  const { unverified, repeated } = checks ? sourceNotes(content, search.sources ?? []) : {};
   return (
     <div className="mt-1 text-sm">
-      {unverified.length > 0 && <FigureCheck items={unverified} />}
-      {repeated.length > 0 && <RepeatCheck items={repeated} />}
+      {unverified && <Note className="text-danger">{unverified}</Note>}
+      {repeated && <Note className="text-muted">{repeated}</Note>}
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
@@ -114,7 +103,7 @@ export function SourceList({ content, search, checks = false }: { content: strin
       >
         <GlobeIcon size={13} />
         <span>{t("sources")}</span>
-        <span className="truncate @max-md:hidden">· {format.list(hosts, "unit")}{list.length > hosts.length ? ` +${list.length - hosts.length}` : ""}</span>
+        <span className="truncate @max-md:hidden">· {sourceSites(list)}</span>
         <ChevronDownIcon size={12} className={open ? "rotate-180" : ""} />
       </button>
       {open && (
@@ -127,7 +116,7 @@ export function SourceList({ content, search, checks = false }: { content: strin
                   <span className="group-hover:underline">{s.title}</span>
                   <span className="text-xs text-muted">
                     {" "}
-                    · {host(s.url)}
+                    · {siteOf(s.url)}
                     {s.published ? ` · ${s.published}` : ""}
                   </span>
                 </span>
@@ -140,41 +129,12 @@ export function SourceList({ content, search, checks = false }: { content: strin
   );
 }
 
-/** "3.92 and Sam Walton [3]; 18th [5]": figures and names grouped by the sources their sentence cites. */
-function describe(items: UnverifiedFigure[], and: (xs: string[]) => string): string {
-  const groups = new Map<string, string[]>();
-  for (const { figure, cited } of items) {
-    const key = cited.map((n) => `[${n}]`).join("");
-    groups.set(key, [...(groups.get(key) ?? []), figure]);
-  }
-  return [...groups].map(([cites, figs]) => `${and(figs)} ${cites}`).join("; ");
-}
-
-/**
- * A warning under a search reply when some of its figures or names are not in the sources it
- * cites (lib/search/verify.ts): the model may have mixed up sources or made them up.
- */
-function FigureCheck({ items }: { items: UnverifiedFigure[] }) {
-  const t = useTranslations("chat.searchSources");
-  const format = useFormatter();
+/** Something to check in a search reply (lib/search/source-notes.ts). */
+function Note({ className, children }: { className: string; children: string }) {
   return (
-    <p role="note" className="mb-1.5 flex items-start gap-1.5 text-xs text-danger">
+    <p role="note" className={`mb-1.5 flex items-start gap-1.5 text-xs ${className}`}>
       <AlertIcon size={13} className="mt-px shrink-0" />
-      <span>
-        {t("notFoundInThe", { describe: describe(items, (xs) => format.list(xs, "and")) })}
-      </span>
-    </p>
-  );
-}
-
-/** A note under a search reply whose list names the same item more than once. */
-function RepeatCheck({ items }: { items: string[] }) {
-  const t = useTranslations("chat.searchSources");
-  const format = useFormatter();
-  return (
-    <p role="note" className="mb-1.5 flex items-start gap-1.5 text-xs text-muted">
-      <AlertIcon size={13} className="mt-px shrink-0" />
-      <span>{t("listedMoreThanOnce", { and: format.list(items, "and") })}</span>
+      <span>{children}</span>
     </p>
   );
 }

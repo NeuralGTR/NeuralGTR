@@ -1182,6 +1182,9 @@ pub struct Connection {
     /// How its key ends.
     pub key_hint: String,
     pub header_names: Vec<String>,
+    /// Why the organization's policy keeps it from being used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

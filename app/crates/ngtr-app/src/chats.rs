@@ -403,7 +403,7 @@ impl Chats {
     }
 
     /// Whether the chosen model can be given pictures: it sees, or one that sees describes them to it.
-    fn sees(&self) -> bool {
+    pub(crate) fn sees(&self) -> bool {
         let models = self
             .state
             .iter()
@@ -1028,8 +1028,9 @@ impl Chats {
             .filter(|m| m.role == ngtr_chat::Role::Assistant && !m.content.is_empty())
         {
             let open = writing && last.as_ref() == Some(&m.id);
-            let known = self.blocks.get(&m.id).filter(|b| b.0 == m.content.len() && b.1 == open);
-            let read = || (m.content.len(), open, Rc::new(crate::quiz::read(&m.content, open)));
+            let words = m.shown.as_ref().unwrap_or(&m.content);
+            let known = self.blocks.get(&m.id).filter(|b| b.0 == words.len() && b.1 == open);
+            let read = || (words.len(), open, Rc::new(crate::quiz::read(words, open)));
             next.insert(m.id.clone(), known.cloned().unwrap_or_else(read));
         }
         self.blocks = Rc::new(next);
@@ -1062,6 +1063,15 @@ impl Chats {
         }
         self.made = Rc::new(made);
         let files: Vec<Attachment> = state.messages.iter().flat_map(|m| &m.attachments).filter_map(file).collect();
+        for m in &state.messages {
+            let seen = m.code_run.as_ref().and_then(|c| c.extra.get("image")?.as_str());
+            let id = crate::chats_view::seen_id(&m.id);
+            if let Some(url) = seen.filter(|_| !self.small.contains_key(&id)).map(str::to_owned) {
+                Rc::make_mut(&mut self.small).insert(id.clone(), None);
+                // Twice the height it is shown at, for a sharp screen.
+                cx.spawn(move || Msg::Chat(Act::Drawn(id, picture(&url, 1600))));
+            }
+        }
         self.draw(files.iter(), cx);
     }
 

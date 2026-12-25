@@ -349,7 +349,11 @@ impl Page<'_> {
             .h(56.0)
             .px(12.0)
             .gap(8.0)
-            .child(back.key("close-settings").size(36.0, 36.0))
+            .child(
+                back.key("close-settings")
+                    .tooltip(self.word("settings.page.backToChatEsc"))
+                    .size(36.0, 36.0),
+            )
             .child(
                 text(self.word("settings.page.settings"))
                     .font_size(18.0)
@@ -484,6 +488,7 @@ impl Page<'_> {
         let close = (!self.narrow).then(|| {
             round(t, Pic::Close, 18.0, self.word("settings.page.backToChat"), set(Setting::Open(None)))
                 .key("close-settings")
+                .tooltip(self.word("settings.page.backToChatEsc"))
                 .size(36.0, 36.0)
                 .fill(t.background)
                 .absolute(Some(12.0), Some(12.0), None, None)
@@ -1343,18 +1348,29 @@ impl Page<'_> {
                     .child(
                         small(Pic::Pin, pin, change(None, None, Some(!m.pinned), None))
                             .color(ink)
-                            .checked(m.pinned),
+                            .checked(m.pinned)
+                            .tooltip(self.word(if m.pinned {
+                                "settings.memory.unpin2"
+                            } else {
+                                "settings.memory.pinAlwaysUsedNever"
+                            })),
                     )
-                    .child(small(
-                        Pic::Edit,
-                        named("settings.memory.edit"),
-                        set(Setting::Change(Some((m.id.clone(), m.text.clone())))),
-                    ))
-                    .child(small(
-                        Pic::Trash,
-                        named("settings.memory.forget"),
-                        run(ChatCommand::MemoryDelete { id: m.id.clone() }),
-                    )),
+                    .child(
+                        small(
+                            Pic::Edit,
+                            named("settings.memory.edit"),
+                            set(Setting::Change(Some((m.id.clone(), m.text.clone())))),
+                        )
+                        .tooltip(self.word("settings.memory.edit2")),
+                    )
+                    .child(
+                        small(
+                            Pic::Trash,
+                            named("settings.memory.forget"),
+                            run(ChatCommand::MemoryDelete { id: m.id.clone() }),
+                        )
+                        .tooltip(self.word("settings.memory.forget2")),
+                    ),
             )
     }
 
@@ -1521,7 +1537,20 @@ impl Page<'_> {
                 w.say("settings.page.sync.failed", &[("error", (&error).into())])
             }
             (_, None) => self.word("settings.page.sync.never"),
-            (_, Some(at)) => w.say("settings.page.sync.synced", &[("ago", self.ago(at).as_str().into())]),
+            (_, Some(at)) => {
+                let ago = self.ago(at);
+                match &sync.usage {
+                    Some(u) => {
+                        let args = [
+                            ("ago", (&ago).into()),
+                            ("items", (u.items as usize).into()),
+                            ("size", (&u.size).into()),
+                        ];
+                        w.say("settings.page.sync.syncedWithSize", &args)
+                    }
+                    None => w.say("settings.page.sync.synced", &[("ago", (&ago).into())]),
+                }
+            }
         };
         let args = [("state", state.as_str().into()), ("tooBig", (sync.too_big as usize).into())];
         let hint = w.say("settings.page.yourChatsProjectsMemories", &args);

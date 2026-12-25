@@ -3,38 +3,17 @@
  * web app's own rules (web/src/lib/chat/attachments.ts), and handed to the chats' thread, which keeps their texts.
  */
 
-import { readdir, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 
-import { folderFiles, readAttachments, SKIP_DIRS } from "@/lib/chat/attachments";
+import { folderFiles, readAttachments } from "@/lib/chat/attachments";
 import { translator } from "@/lib/i18n/core";
 import { MAX_SOURCES } from "@/lib/knowledge/knowledge";
 import type { Attachment } from "@/types/chat";
 
-import { fileAt, reading } from "./attachments.js";
+import { fileAt, filesIn, reading } from "./attachments.js";
 
 type Command = (command: Record<string, unknown>) => Promise<unknown>;
-
-/** The files of a folder, each with its path from the folder on, as a browser gives a picked folder's. */
-async function inside(folder: string): Promise<File[]> {
-  const out: File[] = [];
-  const walk = async (at: string, shown: string): Promise<void> => {
-    if (SKIP_DIRS.test(`${shown}/`)) return;
-    const entries = await readdir(at, { withFileTypes: true }).catch(() => []);
-    for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-      if (out.length >= MAX_SOURCES * 4) return;
-      const next = path.join(at, e.name);
-      // A link is not followed: it could lead out of the folder, or round in it.
-      if (e.isDirectory()) await walk(next, `${shown}/${e.name}`);
-      else if (e.isFile()) {
-        const file = await fileAt(next).catch(() => null);
-        if (file) out.push(Object.defineProperty(file, "webkitRelativePath", { value: `${shown}/${e.name}` }));
-      }
-    }
-  };
-  await walk(folder, path.basename(folder));
-  return folderFiles(out, MAX_SOURCES);
-}
 
 /** `paths`: full paths of files, or of a folder. What went wrong is in the state's `knowledge.error`. */
 export async function addDocuments(a: Record<string, unknown>, command: Command): Promise<void> {
@@ -56,7 +35,7 @@ export async function addDocuments(a: Record<string, unknown>, command: Command)
       try {
         if (!(await stat(p)).isDirectory()) files.push(await fileAt(p));
         else {
-          const found = await inside(p);
+          const found = folderFiles(await filesIn(p, MAX_SOURCES * 4), MAX_SOURCES);
           files.push(...found);
           if (!found.length) errors.push(translator("settings")("knowledge.emptyFolder"));
         }

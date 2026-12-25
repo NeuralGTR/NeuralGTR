@@ -67,8 +67,37 @@ pub struct Message {
     /// The user's own, when it is long enough to show only its beginning.
     #[serde(default, skip_serializing_if = "is_false")]
     pub long: bool,
+    /// A reply with its [n] as links to the sources, where that differs from `content`, which is what is copied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shown: Option<String>,
+    /// Under a finished reply that searched the web.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub under: Option<Sources>,
     #[serde(flatten)]
     pub extra: Extra,
+}
+
+/// The **Sources** button under a reply, and what to check the reply against.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Sources {
+    /// The ones it cites first.
+    pub list: Vec<Listed>,
+    /// The first few sites, for the button.
+    pub sites: String,
+    /// Figures or names that aren't in the sources it cites.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unverified: Option<String>,
+    /// What its list names more than once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repeated: Option<String>,
+}
+
+/// One of the search's sources, by its number.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Listed {
+    pub n: u32,
+    #[serde(default)]
+    pub cited: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

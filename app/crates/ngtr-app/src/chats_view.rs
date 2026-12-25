@@ -67,13 +67,15 @@ fn share_chat(c: &ChatInfo) -> Msg {
     act(Act::Share(Share::Open(What::Chat(c.id.clone()))))
 }
 
-/// A key with the system's modifier, as the sidebar shows it.
-fn keys(letter: char) -> String {
-    if cfg!(target_os = "macos") {
-        format!("⌘{letter}")
-    } else {
-        format!("Ctrl+{letter}")
-    }
+/// The keys of an action, as `useShortcuts().text` writes them; none when the user took them off.
+fn keys(s: &ChatState, action: &str) -> Option<String> {
+    let shown = &s.shortcuts.list.iter().find(|k| k.id == action)?.shown;
+    (!shown.is_empty()).then(|| shown.join(if s.shortcuts.mac { "" } else { "+" }))
+}
+
+/// Words that name the action's keys, or do without ("none").
+fn with_keys(w: &Words, s: &ChatState, words: &str, arg: &str, action: &str) -> String {
+    w.say(words, &[(arg, keys(s, action).as_deref().unwrap_or("none").into())])
 }
 
 /// The box of the chat's menus.
@@ -160,6 +162,11 @@ fn side_row(t: &Theme, p: Pic, words: String, end: Option<String>, press: Msg) -
 }
 
 /// Under or over a message, `actionBtn`.
+/// The name a call's picture of the screen is kept under.
+pub(crate) fn seen_id(message: &str) -> String {
+    format!("seen {message}")
+}
+
 fn action(t: &Theme, p: Pic, name: String, off: bool, press: Msg) -> El<Msg> {
     round(t, p, 15.0, name, press).size(32.0, 32.0).disabled(off)
 }
@@ -479,7 +486,8 @@ impl Look<'_> {
             .on_press(begin(None))
             .child(pic(Pic::Plus, 17.0))
             .child(say(w.t("sidebar.newChat")).weight(500.0).truncate().grow())
-            .maybe((!self.narrow).then(|| tiny(t, keys('O')).fixed()));
+            .tooltip(with_keys(w, self.s, "sidebar.newChatTitle", "shortcut", "newChat"))
+            .maybe(keys(self.s, "newChat").filter(|_| !self.narrow).map(|k| tiny(t, k).fixed()));
         let tops = col()
             .fixed()
             .align(Align::Stretch)
@@ -491,7 +499,7 @@ impl Look<'_> {
                     t,
                     Pic::Search,
                     w.t("sidebar.searchChats"),
-                    (!self.narrow).then(|| keys('K')),
+                    keys(self.s, "searchChats").filter(|_| !self.narrow),
                     act(Act::Find(Some(String::new()))),
                 )
                 .key("find-chats"),
@@ -663,7 +671,11 @@ impl Look<'_> {
         let open = self.s.open.as_ref() == Some(&c.id);
         let shared = c.shared.as_ref().map(|s| {
             let words = w.say("sidebar.chat.shared", &[("members", (s.members as usize).into())]);
-            pic(Pic::Users, 14.0).color(t.muted).tooltip(words)
+            pic(Pic::Users, 14.0)
+                .color(t.muted)
+                .role(Role::Image)
+                .label(w.t("sidebar.chat.sharedLabel"))
+                .tooltip(words)
         });
         row()
             .key(format!("chat-{}", c.id))
@@ -845,7 +857,10 @@ impl Look<'_> {
         let begin = || run(ChatCommand::New { project: None });
         let line = if self.narrow || !self.side {
             let menu = round(t, Pic::Sidebar, 18.0, w.t("chat.chatApp.openSidebar"), Msg::Sidebar(true));
-            top(env, TOP).px(16.0).child(menu.key("open-sidebar").size(36.0, 36.0))
+            let about = with_keys(w, self.s, "chat.chatApp.openSidebarB", "keys", "sidebar");
+            top(env, TOP)
+                .px(16.0)
+                .child(menu.key("open-sidebar").size(36.0, 36.0).tooltip(about))
         } else {
             row().fixed().px(16.0).moves_window()
         };
@@ -853,6 +868,7 @@ impl Look<'_> {
             round(t, Pic::Edit, 17.0, w.t("chat.chatApp.newChat"), begin())
                 .key("new-here")
                 .size(36.0, 36.0)
+                .tooltip(with_keys(w, self.s, "chat.chatApp.newChatO", "keys", "newChat"))
         });
         let project = self.open().filter(|c| !c.empty).and_then(|c| c.project_id.as_ref());
         let project = project.and_then(|id| self.s.projects.iter().find(|p| p.id == *id)).map(|p| {
@@ -924,14 +940,16 @@ impl Look<'_> {
             pill(Pic::Heart, words.clone(), words, give).px(12.0)
         };
         let donate = donate.key("donate").tooltip(w.t("chat.chatApp.supportNeuralgtrWithA"));
-        let name = if private {
-            w.t("chat.chatApp.turnOffPrivateChat")
+        let (name, about) = if private {
+            (w.t("chat.chatApp.turnOffPrivateChat"), "chat.chatApp.leavePrivateChatP")
         } else {
-            w.say("chat.chatApp.privateChatNotSaved", &[("keys", "none".into())])
+            (w.t("chat.chatApp.privateChat"), "chat.chatApp.privateChatNotSaved")
         };
+        let about = with_keys(w, self.s, about, "keys", "privateChat");
         let press = run(ChatCommand::Private { on: !private });
         let on = pill(Pic::Incognito, w.t("chat.chatApp.private"), name, press)
             .key("private")
+            .tooltip(about)
             .checked(private);
         let on = if private {
             on.fill(soft(t).0).color(soft(t).1).weight(500.0)
@@ -1469,6 +1487,7 @@ impl Look<'_> {
             .maybe(self.switched())
             .child(menu_over(self.skills_menu(env), self.composer(env)))
             .maybe(trouble)
+            .maybe(self.too_long())
             .maybe(under);
         let column = if home(self.s).is_some() && !self.narrow {
             self.broad(column).pb(8.0)
@@ -1601,11 +1620,33 @@ impl Look<'_> {
         Some(frame.around(page, None))
     }
 
+    /// That the attached files are more than the model reads at once (`tooLong` in composer.tsx).
+    fn too_long(&self) -> Option<El<Msg>> {
+        let context = self.s.meter.context_length?;
+        let draft = self.c.draft().filter(|d| !d.files.is_empty())?;
+        let read = draft.files.iter().filter(|f| f.kind != "image" && f.kind != "video");
+        // About four characters a token, as `estimateTokens` has it.
+        let long = draft.text.len() + read.map(|f| f.text.len()).sum::<usize>();
+        let tokens = long.div_ceil(4);
+        (tokens as u64 > context).then(|| {
+            let args = [("tokens", tokens.into()), ("context", (context as usize).into())];
+            tiny(self.t, self.w.say("composer.tooLong", &args))
+                .line_height(16.0 / 12.0)
+                .px(8.0)
+                .text_center()
+        })
+    }
+
     fn queue(&self) -> Option<El<Msg>> {
         let (t, w) = (self.t, self.w);
+        let streaming = if self.s.busy() { "true" } else { "false" };
         let line = |(i, q): (usize, &ngtr_chat::Queued)| {
             let names = q.attachments.iter().map(|a| a.name.as_str()).collect::<Vec<_>>().join(", ");
             let words = if q.text.is_empty() { names } else { q.text.clone() };
+            let files = (!q.text.is_empty() && !q.attachments.is_empty()).then(|| {
+                let files = w.say("composer.queue.files", &[("count", q.attachments.len().into())]);
+                say(format!(" · {files}")).color(t.muted).fixed()
+            });
             let place = if i == 0 {
                 w.t("composer.queue.next")
             } else {
@@ -1621,9 +1662,13 @@ impl Look<'_> {
                 .fill(t.background)
                 .role(Role::ListItem)
                 .child(pic(Pic::Clock, 15.0).color(t.muted))
-                .child(say(words).truncate().grow())
+                .child(row().grow().child(say(words).truncate()).maybe(files))
                 .maybe((!self.narrow).then(|| tiny(t, place).fixed()))
-                .child(style::button(t, w.t("composer.queue.sendNow"), run(ChatCommand::QueueNow { id: q.id.clone() })).font_size(12.0))
+                .child(
+                    style::button(t, w.t("composer.queue.sendNow"), run(ChatCommand::QueueNow { id: q.id.clone() }))
+                        .font_size(12.0)
+                        .tooltip(w.say("composer.queue.sendNowTitle", &[("streaming", streaming.into())])),
+                )
                 .child(
                     round(t, Pic::Close, 14.0, w.t("composer.queue.remove"), act(Act::Unqueue(q.id.clone())))
                         .size(28.0, 28.0)
@@ -1685,6 +1730,7 @@ impl Look<'_> {
                 "composer.tools.search",
                 "composer.tools.searchHint",
                 "composer.chips.search",
+                "composer.chips.searchTitle",
             ),
             (
                 set.research,
@@ -1693,6 +1739,7 @@ impl Look<'_> {
                 "composer.tools.research",
                 "composer.tools.researchHint",
                 "composer.chips.research",
+                "composer.chips.researchTitle",
             ),
             (
                 set.think,
@@ -1701,9 +1748,10 @@ impl Look<'_> {
                 "composer.tools.think",
                 "composer.tools.thinkHint",
                 "composer.chips.think",
+                "composer.chips.thinkTitle",
             ),
         ];
-        let on = tools.iter().filter(|x| x.0).map(|(_, id, p, name, _, words)| {
+        let on = tools.iter().filter(|x| x.0).map(|(_, id, p, name, _, words, title)| {
             row()
                 .key(format!("tool-{id}"))
                 .fixed()
@@ -1715,9 +1763,9 @@ impl Look<'_> {
                 .color(soft(t).1)
                 .target()
                 .role(Role::Button)
-                .label(w.t(name))
+                .label(w.t(if *id == "think" { "composer.chips.thinkLabel" } else { name }))
                 .checked(true)
-                .tooltip(w.t(name))
+                .tooltip(w.say(title, &[("on", "true".into())]))
                 .on_press(act(Act::Tool(id)))
                 .child(pic(*p, 17.0))
                 .when(!tight, |r| r.child(say(w.t(words)).weight(500.0)))
@@ -1750,7 +1798,7 @@ impl Look<'_> {
                 .child(pic(Pic::Book, 17.0))
                 .when(!tight, |r| r.child(say(words).weight(500.0).truncate().max_w(160.0)))
         });
-        let (theme, words) = (*t, self.w.clone());
+        let (theme, words, sees) = (*t, self.w.clone(), self.c.sees());
         let (paper, paper_on) = self.canvas_line();
         let plus = row()
             .key("tools")
@@ -1763,25 +1811,29 @@ impl Look<'_> {
             .target()
             .role(Role::Button)
             .label(w.t("composer.attach.menu"))
-            .tooltip(w.t("composer.attach.menu"))
+            .tooltip(w.say(
+                "composer.attach.menuTitle",
+                &[("images", if sees { "true" } else { "false" }.into())],
+            ))
             .child(pic(Pic::Plus, if tight { 21.0 } else { 20.0 }))
             .on_press(act(Act::Attaches))
             .popup(Side::Above, move || {
                 let t = &theme;
                 let line = |p, name: &str, hint: &str, on, press| action_line(t, p, words.t(name), Some(words.t(hint)), on, press);
-                let attach = line(
-                    Pic::Clip,
-                    "composer.attach.label",
-                    "composer.attach.dragFolder",
-                    None,
-                    act(Act::Attach),
-                );
+                // A narrow box says what can be attached; a wide one, that a folder can be dragged in.
+                let files = if tight {
+                    words.say("composer.attach.hint", &[("media", if sees { "images" } else { "none" }.into())])
+                } else {
+                    words.t("composer.attach.dragFolder")
+                };
+                let name = words.t("composer.attach.label");
+                let attach = action_line(t, Pic::Clip, name, Some(files), None, act(Act::Attach));
                 action_menu(t, words.t("composer.attach.menu"))
                     .child(attach)
                     .children(
                         tools
                             .iter()
-                            .map(|(on, id, p, name, hint, _)| line(*p, name, hint, Some(*on), act(Act::Tool(id)))),
+                            .map(|(on, id, p, name, hint, ..)| line(*p, name, hint, Some(*on), act(Act::Tool(id)))),
                     )
                     .child(action_line(
                         t,
@@ -2003,6 +2055,13 @@ impl Look<'_> {
             Some((_, Some(p))) => p.clone(),
             _ => w.t("chat.modelPicker.hosted"),
         };
+        // Whose rules what is sent there falls under.
+        let goes = known.and_then(|n| match (n.place.as_str(), &n.provider) {
+            ("anywhere", _) => Some(w.t("chat.modelPicker.anywhereTitle")),
+            ("provider", Some(p)) => Some(w.say("chat.modelPicker.sentWithYourKey", &[("label", p.into())])),
+            _ => None,
+        });
+        let via = known.and_then(|n| n.provider.as_ref());
         let place = text(place).font_size(11.0).line_height(1.4).truncate().max_w(112.0);
         let name = w.say("chat.modelPicker.model", &[("label", (&words).into())]);
         let all = Models {
@@ -2010,7 +2069,16 @@ impl Look<'_> {
             ..self.models()
         };
         let (theme, w, menu_name) = (*t, self.w.clone(), name.clone());
+        let through = via.map(|p| {
+            self.w
+                .say("chat.modelPicker.modelVia", &[("label", (&words).into()), ("label2", p.into())])
+        });
         let words = say(words).font_size(size).truncate();
+        let chip = row().fixed().px(6.0).radius(9.0).border(1.0, t.border).color(t.muted).child(place);
+        let chip = match goes {
+            Some(about) => chip.tooltip(about),
+            None => chip,
+        };
         Some(
             row()
                 .key("model")
@@ -2027,7 +2095,11 @@ impl Look<'_> {
                 } else {
                     name.clone()
                 })
-                .tooltip(if missing { w.t("chat.modelPicker.unreachableHint") } else { name })
+                .tooltip(if missing {
+                    w.t("chat.modelPicker.unreachableHint")
+                } else {
+                    through.unwrap_or(name)
+                })
                 .on_press(act(Act::Rank(None)))
                 .maybe(missing.then(|| row().fixed().size(8.0, 8.0).radius(4.0).fill(t.danger)))
                 .child(if title {
@@ -2036,7 +2108,7 @@ impl Look<'_> {
                     // Its beginning stays readable beside the chips.
                     words.color(t.muted).max_w(128.0).min_w(32.0)
                 })
-                .child(row().fixed().px(6.0).radius(9.0).border(1.0, t.border).color(t.muted).child(place))
+                .child(chip)
                 .child(pic(Pic::Down, 14.0).color(if title { t.text } else { t.muted }))
                 .popup(if title { Side::Below } else { Side::Above }, move || {
                     all.menu(&theme, &w, menu_name.clone(), true, |id| {
@@ -2270,7 +2342,7 @@ impl Models {
             ranked.sort_by(|a, b| rank(b).total_cmp(&rank(a)));
             let words = w.say("chat.modelPicker.bestFor2", &[("focus", focus.into())]);
             list = list
-                .child(head(words, w.t("chat.modelPicker.bestFirst")))
+                .child(head(words, w.t("chat.modelPicker.bestFirst")).tooltip(w.t("chat.modelPicker.rankedFromEachMaker")))
                 .maybe((ranked.is_empty() && typed.is_empty()).then(nothing))
                 .children(ranked.iter().map(line));
         } else {
@@ -2285,7 +2357,10 @@ impl Models {
             let more = self.more.as_ref().filter(|_| self.adds);
             if !here.is_empty() || more.is_some() {
                 list = list
-                    .child(head(w.t("chat.modelPicker.onThisComputer"), w.t("chat.modelPicker.privateOffline")))
+                    .child(
+                        head(w.t("chat.modelPicker.onThisComputer"), w.t("chat.modelPicker.privateOffline"))
+                            .tooltip(w.t("chat.modelPicker.runningInNeuralgtrDesktop")),
+                    )
                     .children(here)
                     .maybe(more.map(|m| m.view(t, w, &typed)));
             }
@@ -2304,9 +2379,15 @@ impl Models {
                 ("provider", "chat.modelPicker.yourOwnModels", "chat.modelPicker.withYourKeys"),
                 ("hosted", "chat.modelPicker.hostedOpenModels", "chat.modelPicker.onOurServers"),
             ] {
+                let about = (place == "hosted").then(|| w.t("chat.modelPicker.openModelsMadeBy"));
                 let mut of = shown.iter().filter(|m| m.name.place == place).peekable();
                 if of.peek().is_some() {
-                    list = list.child(head(w.t(words), w.t(more))).children(of.map(line));
+                    let head = head(w.t(words), w.t(more));
+                    let head = match about {
+                        Some(about) => head.tooltip(about),
+                        None => head,
+                    };
+                    list = list.child(head).children(of.map(line));
                 }
             }
         }
@@ -2422,7 +2503,14 @@ impl Models {
                 .line_height(16.0 / 10.5)
                 .weight(500.0)
                 .color(t.background);
-            row().fixed().px(8.0).py(1.0).radius(9.0).fill(t.text).child(words)
+            row()
+                .fixed()
+                .px(8.0)
+                .py(1.0)
+                .radius(9.0)
+                .fill(t.text)
+                .tooltip(w.t("chat.modelPicker.ranksHighestOfThe"))
+                .child(words)
         });
         let via = |key: &str, args: &[_]| w.say(key, args);
         let about = match (&n.blurb, &n.provider) {
@@ -2433,20 +2521,41 @@ impl Models {
         };
         let quiet = |s: String| text(s).font_size(11.0).line_height(16.0 / 11.0);
         let can = [
-            (m.sees, Pic::Image, "chat.modelPicker.images"),
-            (m.watches, Pic::Video, "chat.modelPicker.video"),
-            (n.fast, Pic::Bolt, "chat.modelPicker.fast"),
+            (
+                m.sees,
+                Pic::Image,
+                "chat.modelPicker.images",
+                "chat.modelPicker.readsImagesYouAttach",
+            ),
+            (
+                m.watches,
+                Pic::Video,
+                "chat.modelPicker.video",
+                "chat.modelPicker.watchesVideosYouAttach",
+            ),
+            (n.fast, Pic::Bolt, "chat.modelPicker.fast", "chat.modelPicker.aMixtureOfExperts"),
         ];
-        let can = can.into_iter().filter(|c| c.0).map(|(_, p, key)| {
+        let can = can.into_iter().filter(|c| c.0).map(|(_, p, key, note)| {
             row()
+                .tooltip(w.t(note))
                 .fixed()
                 .gap(4.0)
                 .color(t.text.with_alpha(0.7))
                 .child(pic(p, 12.0))
                 .child(quiet(w.t(key)))
         });
-        let facts = n.facts.iter().map(|f| f.label.as_str()).collect::<Vec<_>>().join(" · ");
-        let facts = (!facts.is_empty()).then(|| faint(quiet(facts).color(t.muted.with_alpha(0.8))));
+        let pale = t.muted.with_alpha(0.8);
+        let fact = |(i, f): (usize, &ngtr_chat::Fact)| {
+            let dot = (i > 0).then(|| row().fixed().size(2.0, 2.0).radius(1.0).fill(pale));
+            row()
+                .fixed()
+                .gap(6.0)
+                .tooltip(f.note.clone())
+                .maybe(dot)
+                .child(faint(quiet(f.label.clone()).color(pale)))
+        };
+        // They wrap as one, with dots only between them.
+        let facts = (!n.facts.is_empty()).then(|| row().fixed().gap(6.0).children(n.facts.iter().enumerate().map(fact)));
         row()
             .key(format!("pick-{}", m.id))
             .fixed()
@@ -2460,16 +2569,27 @@ impl Models {
             .checked(on)
             .when(on, |r| r.fill(hover(t)))
             .hover_fill(hover(t))
-            .when(!n.tags.is_empty(), |r| r.tooltip(n.tags.clone()))
             .on_press(pick(m.id.clone()))
             .child(
                 col()
                     .grow()
                     .align(Align::Stretch)
                     .gap(2.0)
-                    .child(row().gap(8.0).child(say(n.title.clone()).weight(500.0).truncate()).maybe(best))
+                    .child(
+                        row()
+                            .gap(8.0)
+                            .child(say(n.title.clone()).weight(500.0).truncate().tooltip(m.id.clone()))
+                            .maybe(best),
+                    )
                     .maybe(about.map(|s| text(s).font_size(12.0).line_height(16.0 / 12.0).color(t.muted).truncate()))
-                    .child(row().wrap().gap(10.0).children(can).maybe(facts)),
+                    .child(
+                        row()
+                            .wrap()
+                            .gap(10.0)
+                            .when(!n.tags.is_empty(), |r| r.tooltip(n.tags.clone()))
+                            .children(can)
+                            .maybe(facts),
+                    ),
             )
             .child(if on { pic(Pic::Check, 16.0) } else { row().fixed().w(16.0) })
     }
@@ -2578,58 +2698,113 @@ where
         col().align(Align::Stretch).gap(4.0).child(self.call(id, c)).maybe(app)
     }
 
+    /// The quiet line of one call, with how it goes at its end (`ComputerRunCard`, `CodeRunCard` in message-bubble.tsx).
+    fn call_line(&self, key: String, c: &ToolRun, open: bool) -> El<Msg> {
+        let (t, w) = (self.t, self.w);
+        let line = |words: &str| {
+            row()
+                .key(format!("fold-{key}"))
+                .gap(8.0)
+                .min_h(32.0)
+                .py(4.0)
+                .color(t.muted)
+                .target()
+                .role(Role::Button)
+                .label(words)
+                .checked(open)
+                .on_press(act(Act::Fold(key.clone())))
+                .child(pic(kind(c), 14.0).fixed())
+        };
+        let Some(tool) = c.tool.as_deref() else {
+            let words = w.t(match (c.running, c.ok) {
+                (true, _) => "chat.messageBubble.runningPython",
+                (_, true) => "chat.messageBubble.ranPython",
+                _ => "chat.messageBubble.pythonFailed",
+            });
+            let said = say(words.clone()).truncate();
+            return line(&words).child(match (c.running, c.ok) {
+                (true, _) => said.pulse(2.0, 0.0),
+                (_, true) => said,
+                _ => said.color(t.danger),
+            });
+        };
+        let words = say(c.code.clone());
+        let words = if tool == "run_terminal" {
+            words.mono().font_size(13.0)
+        } else {
+            words
+        };
+        // Only what may reach the computer waits for the user's yes.
+        let itself = !matches!(kind(c), Pic::Terminal) || tool == "notify";
+        let state = match (c.running, c.ok) {
+            (true, _) if itself => Some("chat.messageBubble.working"),
+            (true, _) => Some("chat.messageBubble.askingYou"),
+            (_, false) => Some("chat.messageBubble.failed2"),
+            _ => None,
+        };
+        let state = state.map(|state| w.t(state));
+        let name = [Some(c.code.clone()), state.clone()]
+            .into_iter()
+            .flatten()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let state = state.map(|state| {
+            let state = text(state)
+                .key(format!("state-{key}"))
+                .font_size(12.0)
+                .line_height(16.0 / 12.0)
+                .fixed();
+            if c.running { state.pulse(2.0, 0.0) } else { state.color(t.danger) }
+        });
+        line(&name).child(words.truncate().grow()).maybe(state)
+    }
+
     /// One call: a line that opens to what it was given and gave.
     fn call(&self, id: &str, c: &ToolRun) -> El<Msg> {
         let (t, w) = (self.t, self.w);
-        let python = c.tool.is_none();
-        let words = match (python, c.running, c.ok) {
-            (false, ..) => c.code.clone(),
-            (_, true, _) => w.t("chat.messageBubble.runningPython"),
-            (_, _, true) => w.t("chat.messageBubble.ranPython"),
-            _ => w.t("chat.messageBubble.pythonFailed"),
-        };
         let key = format!("call {id}");
-        let failed = (!python && !c.running && !c.ok).then(|| w.t("chat.messageBubble.failed2"));
         // A picture or video shows open, since it is the answer: pressing its line closes it.
         let open = (self.open)(&key) != c.media.is_some();
         let mono = |s: String| text(s).mono().font_size(12.0).line_height(20.0 / 12.0).selectable(true);
-        let inside = open.then(|| {
+        let rule = || row().fixed().h(1.0).fill(t.border);
+        let out = (!c.running).then(|| {
             let out = if c.output.is_empty() {
                 w.t("chat.messageBubble.noOutput")
             } else {
                 c.output.clone()
             };
-            let out = (!c.running).then(|| mono(out).color(if c.ok { t.text } else { t.danger }));
-            col()
-                .align(Align::Stretch)
-                .gap(8.0)
-                .px(16.0)
-                .py(12.0)
-                .radius(12.0)
-                .border(1.0, t.border)
-                .max_h(320.0)
-                .scroll()
-                .maybe(python.then(|| mono(c.code.clone())))
-                .maybe(out)
+            mono(out).color(if c.ok { t.text } else { t.danger })
         });
+        let line = self.call_line(key, c, open);
+        let card = || col().align(Align::Stretch).radius(12.0).border(1.0, t.border);
+        if c.tool.is_none() {
+            let inside = open.then(|| {
+                let out = out.map(|out| col().align(Align::Stretch).gap(8.0).child(rule()).child(out));
+                card().gap(8.0).px(16.0).py(12.0).child(mono(c.code.clone())).maybe(out)
+            });
+            return col().align(Align::Stretch).child(line).maybe(inside);
+        }
+        let out = out.map(|out| col().align(Align::Stretch).max_h(320.0).scroll().px(16.0).py(12.0).child(out));
         if let Some(media) = &c.media {
-            let line = || row().fixed().h(1.0).fill(t.border);
-            let head = self.header(key, kind(c), words.clone(), failed, c.running, open);
             return col()
                 .align(Align::Stretch)
                 .radius(16.0)
                 .border(1.0, t.border)
-                .child(row().px(12.0).child(head.grow()))
-                .maybe(open.then(line))
-                .maybe(open.then(|| self.made(media, words)))
-                .maybe(inside.is_some().then(line))
-                .maybe(inside.map(|i| i.border(0.0, t.border)));
+                .child(line.px(16.0))
+                .maybe(open.then(rule))
+                .maybe(open.then(|| self.made(media, c.code.clone())))
+                .maybe((open && out.is_some()).then(rule))
+                .maybe(out.filter(|_| open));
         }
-        col()
-            .align(Align::Stretch)
-            .gap(4.0)
-            .child(self.fold(key, kind(c), words, failed, c.running))
-            .maybe(inside)
+        // What it saw of the screen.
+        let seen = (self.picture)(&seen_id(id)).filter(|_| !c.running).map(|p| {
+            let high = (self.wide * p.height() as f32 / p.width() as f32).min(320.0);
+            let words = w.t("chat.messageBubble.screenshot");
+            let shown = image(p).fit(Fit::Contain).w_full().h(high).role(Role::Image).label(words);
+            col().align(Align::Stretch).child(row().w_full().h(high).child(shown)).child(rule())
+        });
+        let inside = out.filter(|_| open).map(|out| card().clip().maybe(seen).child(out));
+        col().align(Align::Stretch).child(line).maybe(inside)
     }
 
     /// What the model made (`MadeMedia` in message-bubble.tsx). A video that can't be played here is named, and can be saved.
@@ -2736,7 +2911,9 @@ where
         }
         let report = (!self.own(m)).then(|| {
             let press = act(Act::Share(Share::ReportMessage(m.id.clone())));
-            action(t, Pic::Flag, w.t("chat.messageBubble.reportMessage"), false, press).key(format!("report-{}", m.id))
+            action(t, Pic::Flag, w.t("chat.messageBubble.reportMessage"), false, press)
+                .key(format!("report-{}", m.id))
+                .tooltip(w.t("chat.messageBubble.report"))
         });
         let remove = (self.owner || self.own(m)).then(|| {
             let name = w.t("chat.messageBubble.removeMessageForEveryone");
@@ -2751,8 +2928,8 @@ where
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::Button)
-                .label(name.clone())
-                .tooltip(name)
+                .label(name)
+                .tooltip(w.t("chat.messageBubble.removeForEveryone"))
                 .child(pic(Pic::Trash, 15.0))
                 .popup(Side::Above, move || {
                     let press = run(ChatCommand::MessageRemove {
@@ -2884,7 +3061,7 @@ where
         let seen = self.narrow || versions.is_some();
         let edit = (!self.shared).then(|| {
             let press = act(Act::Editing(Some((m.id.clone(), m.content.clone()))));
-            action(t, Pic::Edit, w.t("chat.messageBubble.editMessage"), self.busy, press)
+            action(t, Pic::Edit, w.t("chat.messageBubble.editMessage"), self.busy, press).tooltip(w.t("chat.messageBubble.edit"))
         });
         col()
             .align(Align::End)
@@ -2946,6 +3123,7 @@ where
             .maybe(self.knowledge(m))
             .maybe(self.thinking(m, writing && m.content.is_empty()))
             .maybe(words)
+            .maybe(m.under.as_ref().filter(|_| !writing).map(|u| self.sources(m, u)))
             .maybe(self.memory(m).filter(|_| !writing))
             .maybe(more)
             .maybe((!writing && !r.goes_on).then(|| self.under(m, turn, last)))
@@ -2963,7 +3141,9 @@ where
         let writer = model.filter(|_| versions.is_some()).and_then(|id| (self.name)(id));
         let again = (last && !self.shared).then(|| {
             let press = run(ChatCommand::Regenerate { chat: None, model: None });
-            action(t, Pic::Refresh, w.t("chat.messageBubble.regenerateReply"), self.busy, press).key("regenerate")
+            action(t, Pic::Refresh, w.t("chat.messageBubble.regenerateReply"), self.busy, press)
+                .key("regenerate")
+                .tooltip(w.t("chat.messageBubble.regenerate"))
         });
         let took = m.stats.as_ref().filter(|s| s.tokens > 0.0).map(|s| {
             let speed = if s.ms > 0.0 { s.tokens / s.ms * 1000.0 } else { 0.0 };
@@ -3114,6 +3294,81 @@ where
                 )))
                 .maybe(inside)
         })
+    }
+
+    /// Under a finished reply that searched (`SourceList`): what to check, and a button that opens to every source.
+    fn sources(&self, m: &Message, under: &ngtr_chat::Sources) -> El<Msg> {
+        let (t, w) = (self.t, self.w);
+        let small = |words: String| text(words).font_size(12.0).line_height(16.0 / 12.0);
+        let note = |words: &String, color: Color| {
+            row()
+                .align(Align::Start)
+                .gap(6.0)
+                .pb(6.0)
+                .color(color)
+                .role(Role::Note)
+                .child(row().fixed().pt(1.0).child(pic(Pic::Alert, 13.0)))
+                .child(small(words.clone()).grow())
+        };
+        let key = format!("sources {}", m.id);
+        let open = (self.open)(&key);
+        let words = w.t("chat.searchSources.sources");
+        let sites = (self.wide >= 448.0).then(|| small(format!("· {}", under.sites)).truncate());
+        let button = row()
+            .key(key.clone())
+            .gap(6.0)
+            .px(10.0)
+            .py(4.0)
+            .radius(13.0)
+            .border(1.0, t.border)
+            .color(t.muted)
+            .hover_fill(hover(t))
+            .target()
+            .role(Role::Button)
+            .label(format!("{words} · {}", under.sites))
+            .checked(open)
+            .tooltip(w.t("chat.searchSources.showThePagesThis"))
+            .on_press(act(Act::Fold(key)))
+            .child(pic(Pic::Globe, 13.0))
+            .child(small(words).fixed())
+            .maybe(sites)
+            .child(pic(if open { Pic::Less } else { Pic::Down }, 12.0));
+        let all = m.search.as_ref().map_or(&[][..], |s| &s.sources[..]);
+        let line = |l: &ngtr_chat::Listed| {
+            let p = all.iter().find(|p| p.n == l.n)?;
+            let title = Span::new(if p.title.is_empty() { p.url.clone() } else { p.title.clone() });
+            let when = p.extra.get("published").and_then(|d| d.as_str());
+            let place = format!(" · {}{}", host(&p.url), when.map(|d| format!(" · {d}")).unwrap_or_default());
+            Some(
+                row()
+                    .gap(8.0)
+                    .opacity(if l.cited { 1.0 } else { 0.7 })
+                    .child(tiny(t, format!("[{}]", p.n)).fixed())
+                    .child(
+                        row()
+                            .grow()
+                            .child(
+                                rich(vec![title.link(p.url.clone())])
+                                    .font_size(SMALL)
+                                    .line_height(LINE)
+                                    .truncate()
+                                    .on_link(Msg::Link),
+                            )
+                            .child(tiny(t, place).fixed()),
+                    ),
+            )
+        };
+        let list = open.then(|| {
+            let all = col().align(Align::Stretch).gap(4.0).children(under.list.iter().filter_map(line));
+            col().align(Align::Stretch).pt(8.0).child(self.beside(all))
+        });
+        col()
+            .align(Align::Stretch)
+            .pt(4.0)
+            .maybe(under.unverified.as_ref().map(|n| note(n, t.danger)))
+            .maybe(under.repeated.as_ref().map(|n| note(n, t.muted)))
+            .child(row().child(button))
+            .maybe(list)
     }
 
     /// The web search behind a reply (`SearchSources`), which opens to its pages.

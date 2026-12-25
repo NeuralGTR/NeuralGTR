@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { REALTIME_MODEL, REALTIME_VOICES, TRANSCRIBE_MODEL } from "@/lib/voice/realtime-request";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -53,6 +53,7 @@ import type { ChatSettings, Conversation, Memory, MemoryCategory, Project } from
 
 import { useManagedPolicy } from "@/lib/desktop/managed-policy-client";
 import { policyLines } from "@/lib/desktop/policy-lines";
+import { syncedSize } from "@/lib/sync/size";
 
 import { EditorSetup } from "@/components/code/editor-setup";
 import { RememberedSettings } from "./remembered-settings";
@@ -1013,9 +1014,7 @@ function AccountFeaturesRow({ features, onProviders }: { features: AccountFeatur
 /** Settings → Your data: where account sync stands, and a button to sync now. */
 function SyncRow({ sync }: { sync: AccountSync }) {
   const t = useTranslations("settings.page");
-  const format = useFormatter();
-  const bytes = sync.usage?.bytes ?? 0;
-  const mb = sync.usage ? (bytes < 1024 * 1024 ? format.number(Math.max(1, Math.round(bytes / 1024)), { style: "unit", unit: "kilobyte" }) : format.number(bytes / 1024 / 1024, { style: "unit", unit: "megabyte", maximumFractionDigits: 1 })) : null;
+  const mb = sync.usage && syncedSize(sync.usage.bytes);
   const state =
     sync.status === "syncing"
       ? t("sync.syncing")
