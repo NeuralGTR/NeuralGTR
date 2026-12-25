@@ -150,7 +150,7 @@ describe("the user's own servers and files", () => {
 
   it("have no tools that a system's web view can't answer", async () => {
     await open("3000");
-    for (const name of ["browser_network", "browser_performance", "browser_heap"]) await expect(tool(name)).rejects.toThrow("isn't there on this system");
+    for (const name of ["browser_snapshot", "browser_eval", "browser_network", "browser_performance", "browser_heap"]) await expect(tool(name)).rejects.toThrow("isn't there on this system");
     say(orders[0].id, "console", { level: "error", text: "it broke" });
     expect((await tool("browser_console")).output).toBe("[error] it broke");
   });
@@ -230,6 +230,15 @@ describe("websites", () => {
     // Another device on the network is asked about as before.
     await tool("browser_open", { url: "http://192.168.7.30/" });
     expect(asked).toHaveLength(1);
+  });
+
+  it("have no developer tools for the agent, also where the user's own pages have them, and nobody is asked", async () => {
+    await open("https://bank.example/");
+    limitBrowser({ devtools: true });
+    orders.length = 0;
+    const tools = ["browser_snapshot", "browser_eval", "browser_console", "browser_network", "browser_performance", "browser_heap", "browser_audit"];
+    for (const name of tools) await expect(tool(name, { script: "1" }), name).rejects.toThrow("on a website it would reach the user's sign-in");
+    expect([asked, orders]).toEqual([[], []]);
   });
 
   it("are read by the agent only after a yes, and never as another site than the one asked about", async () => {

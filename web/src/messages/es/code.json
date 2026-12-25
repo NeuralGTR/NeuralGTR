@@ -661,6 +661,7 @@
     "stepCount": "{count, plural, one {# paso} other {# pasos}}",
     "ask": {
       "command": "¿Ejecutar este comando?",
+      "script": "¿Ejecutar este script en la página?",
       "writeFile": "¿Escribir este archivo?",
       "deleteFile": "¿Eliminar esto?",
       "moveFile": "¿Mover esto?",

@@ -1429,6 +1429,8 @@ many dev servers print too) and its own name don't open as a website either: use
 | `browser_screenshot` | A screenshot for the model, in page pixels with the longest side at most 1,568, as JPEG | both | new websites |
 | `browser_click` | Clicks an element by ref, CSS selector or visible text, with real mouse events | both | In **Ask first**; [risky clicks](#the-agent-on-websites) always |
 | `browser_type` | Types into a field (replacing what is there unless `clear` is false), Enter after with `submit` | both | In **Ask first**; Enter on a website is always asked, except in a search field |
+| `browser_snapshot` | The page as an accessibility tree: headings, text and controls with their states, the controls with `browser_read`'s refs; `interactive` for controls only | local | No |
+| `browser_eval` | Runs a script in the page, an expression or statements, and returns the result as JSON | local | In **Ask first**, with the whole script shown |
 | `browser_console` | The console: errors, warnings, logs, failed loads, blocked pages | local | No |
 | `browser_network` | The page's requests, filtered by URL or failures; with an `id`, one request's headers and body | local | No |
 | `browser_performance` | Reloads the page (or waits a few seconds) while recording a CPU profile, then load timing, main-thread time by kind and the slowest functions | local | No |
@@ -1444,9 +1446,17 @@ first time, which a page nobody sees doesn't do by itself, so the app has it dra
 
 ### Developer tools in the agent browser
 
-The last four tools read the page through the Chrome DevTools Protocol (`webContents.debugger`, attached to the
+`browser_snapshot`, `browser_eval` and the last four tools reach the page through the Chrome DevTools Protocol (`webContents.debugger`, attached to the
 local page only; summaries in `desktop/src/code/browser-devtools.ts`):
 
+- **Snapshot:** what a screen reader gets of the page itself, cut at 24,000 characters. Pages embedded in it aren't read. What a field for a password, a code
+  or a card holds is left out, and so is what any field inside a web component holds, as the app can't tell there. The text is made by the
+  same code as the browser extension's (`web/src/lib/browser/snapshot.ts`).
+- **Scripts:** they run in a world of their own (`neuralgtr-agent`): they see the page's elements and storage, not the variables of its own scripts, and can't
+  change what the app itself reads or covers there. They get neither the console's helpers nor what only a person's press allows. One has 10 seconds; one that
+  never pauses is ended, one that still waits is left behind. The result is cut at 20,000 characters, and what is typed into
+  secret fields and cookies of 16 characters or more show as `(hidden)`. That guards against accidents, not against a script that means to get them out:
+  it can do what the page can. A script acts in the page, so plan mode doesn't have it, and a rule for `browser_*` covers it like a click.
 - **Network:** recorded from the moment the page opens (the last 500 requests). Values of sign-in headers (`Cookie`,
   `Set-Cookie`, `Authorization`, API-key and CSRF headers) are shown as `(hidden)`; bodies are cut at 20,000
   characters and binary ones aren't shown.

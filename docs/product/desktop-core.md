@@ -824,7 +824,7 @@ Not there yet, or not on every system:
 - Websites: downloads and permissions, which are all refused. The host has its half, and a page can wait for an answer (`Web::later` in Everglass); the window doesn't use that yet.
 - Extensions: built and off, as the background of one gets past the proxy ([why](../operations/security.md#websites-in-the-native-app)); only on macOS 15.4 and newer. The web views of Windows and Linux take none on a page that has a proxy, and a website never opens without
   one.
-- The agent's `browser_network`, `browser_performance` and `browser_heap` need a browser's developer tools and aren't offered.
+- The agent's `browser_snapshot`, `browser_eval`, `browser_network`, `browser_performance` and `browser_heap` need a browser's developer tools and aren't offered.
 - macOS: muting a page, and how many places finding has found. Before macOS 14 no website can open, as the web view takes no proxy.
 - Wayland without XWayland: no page shows ([Web pages and sound](#web-pages-and-sound)).
 
@@ -846,7 +846,8 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 - **Every page goes out through the proxy,** this computer's own servers too. What Chromium asks its maker for by itself is switched off, and a
   test fails when it asks anyone for anything before a website is opened.
 - **The developer tools do what is on a list** (`Pages::tool`): scripts, for which the host makes a world apart from the page's (`neuralgtr`), pictures, the left mouse
-  button, text and Enter. Requests, profiles and memory are for the user's own pages only. Nothing else gets through, whoever asks.
+  button, text and Enter. Requests, profiles, memory, the accessibility tree and a second world for the agent's own scripts (`neuralgtr-agent`) are for the user's own
+  pages only. Nothing else gets through, whoever asks.
 - **Refused in the engine itself,** and said to the app: downloads, choosing files, camera and microphone, every permission, passwords that a website
   asks for in the browser's own dialog, addresses that aren't web pages, and windows that open without a press. `alert`, `confirm` and `prompt` show
   nothing and answer no. Passkeys and printing are switched off, as Chromium would ask in a window of its own;
@@ -864,7 +865,7 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 **The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that was started with `--engine` sets it for its host, and it drops one from the user's environment.
 
 - `code/browser.ts` and `web-view.ts` stay as they are for the system's web view. `engine-pages.ts` turns their orders into the engine's, and
-  what the engine says into what a web view would have said. The agent gets its console, network, performance and memory tools with it.
+  what the engine says into what a web view would have said. The agent gets its snapshot, script, console, network, performance and memory tools with it.
 - The app carries the messages: the notice `app:engine` has an engine to start, an order for it, or which page is which tab's. The call `app:engine-said`
   brings back what it said, or that it ended.
 - **The user's own pages have a proxy of their own** (`own` in `web-proxy.ts`). It reaches what they reach in the Electron app, and gives out the

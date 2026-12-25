@@ -64,3 +64,15 @@ describe("findNodes", () => {
     expect(findNodes(PAGE, refs, "checkout")).toMatch(/Nothing on the page matches/);
   });
 });
+
+it("leaves out what a secret field holds, also as the text inside it, and gives a ref only where there is one", () => {
+  const page = [
+    n("1", "RootWebArea", "Sign in", { childIds: ["2", "3"] }),
+    n("2", "textbox", "Code", { parentId: "1", backendDOMNodeId: 7, value: { value: "918273" }, childIds: ["2a"] }),
+    n("2a", "generic", "", { parentId: "2", childIds: ["2b"] }),
+    n("2b", "StaticText", "918273", { parentId: "2a" }),
+    n("3", "button", "Go", { parentId: "1", backendDOMNodeId: 8 }),
+  ];
+  const seen = formatTree(page, { ref: (id) => (id === 8 ? "4" : undefined) }, { title: "Sign in", url: "http://localhost/" }, { secret: (id) => id === 7 });
+  expect(seen).toBe('Page: Sign in · http://localhost/\n- textbox "Code" (secret: only the user types here)\n- button "Go" [4]');
+});

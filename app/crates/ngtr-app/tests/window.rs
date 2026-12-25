@@ -2705,6 +2705,25 @@ fn asking(id: &str) -> Value {
 }
 
 #[test]
+fn a_script_for_a_page_is_seen_whole_before_it_is_allowed() {
+    let script = "const all = document.querySelectorAll('input');\nfor (const e of all) e.value = '';\nreturn all.length;";
+    let mut view = asking("w1");
+    let item = &mut view["sessions"]["s2"]["items"][0];
+    item["name"] = json!("browser_eval");
+    item["args"] = json!({ "script": script });
+    let (mut s, stage) = open(view);
+    s.click("list-item \"Update the packages\"").unwrap();
+    let seen = s.look();
+    for words in ["Run this script in the page?", "e.value = ''", "return all.length;"] {
+        assert!(seen.contains(words), "{words}: {seen}");
+    }
+    assert!(s.find("#always").is_err(), "each one is a question of its own");
+    stage.take();
+    s.click("#allow").unwrap();
+    assert!(!stage.take().is_empty());
+}
+
+#[test]
 fn a_secret_goes_to_the_commands_alone_and_only_for_the_call_that_asked() {
     const VALUE: &str = "npm_made-up-token";
     let (mut s, stage) = open(asking("w1"));

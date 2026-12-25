@@ -21,10 +21,12 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
+import { Script } from "node:vm";
 
 import { BaseWindow, WebContentsView, session, type BrowserWindow, type Certificate, type NativeImage, type Session, type WebContents } from "electron";
 
 import { DEVTOOLS_BROWSER_TOOLS } from "@/lib/browser/agent-browser";
+import { formatTree, type AXNode } from "@/lib/browser/snapshot";
 import type { BrowserSettingsInfo, BrowserState, BrowserSuggestions, BrowserTab } from "@/lib/browser/state";
 
 import { allowedSites, forgetApprovals, requireAction, requireSite, siteAllowed, siteRefusal, type Asking } from "./browser-approvals.js";
@@ -65,9 +67,11 @@ import {
   MASK_SCRIPT,
   MAX_TABS,
   SEARCH_ENGINES,
+  SECRETS_SCRIPT,
   UNMASK_SCRIPT,
   WEB_READ_SCRIPT,
   clickNeedsAsk,
+  hideSecrets,
   hideTokens,
   loadProblem,
   popupAllowed,
@@ -97,6 +101,8 @@ export const BROWSER_TOOLS = new Set([
   "browser_screenshot",
   "browser_click",
   "browser_type",
+  "browser_snapshot",
+  "browser_eval",
   "browser_console",
   "browser_network",
   "browser_performance",
@@ -111,6 +117,11 @@ const DEVTOOLS = new Set<string>(DEVTOOLS_BROWSER_TOOLS);
 const MAX_HEAP_SNAPSHOT_CHARS = 300_000_000;
 /** The longest CPU profile `browser_performance` records. */
 const MAX_PROFILE_SECONDS = 30;
+/** How long `browser_eval` waits for a script, and how much of its result the model gets. */
+const SCRIPT_MS = 10_000;
+const SCRIPT_CHARS = 20_000;
+/** The world its scripts run in: neither the page's own nor the one the app looks and covers secrets from. */
+const AGENT_WORLD = "neuralgtr-agent";
 
 type Kind = BrowserTab["kind"];
 
@@ -551,6 +562,99 @@ async function networkTool(tab: Tab, a: Record<string, unknown>): Promise<string
   return networkDetail(e, body);
 }
 
+/** The parts of a DevTools node that say which control it is. */
+interface DomNode {
+  backendNodeId: number;
+  nodeName: string;
+  attributes?: string[];
+  children?: DomNode[];
+  shadowRoots?: DomNode[];
+}
+
+/** browser_snapshot: the accessibility tree, its controls with the refs browser_read gives them. */
+async function snapshotTool(p: Owner, tab: Tab, a: Record<string, unknown>): Promise<string> {
+  const page = await inPage<PageRead>(tab, READ_SCRIPT);
+  const { nodes } = await cdp<{ nodes: AXNode[] }>(tab, "Accessibility.getFullAXTree");
+  const refs = new Map<number, string>();
+  const secrets = new Set<number>();
+  const top = nodes.find((n) => !n.parentId)?.backendDOMNodeId;
+  if (top !== undefined) {
+    await inPage(tab, MASK_SCRIPT);
+    let all: DomNode[];
+    try {
+      all = [(await cdp<{ node: DomNode }>(tab, "DOM.describeNode", { backendNodeId: top, depth: -1, pierce: true })).node];
+    } finally {
+      await run.exit(() => inPage(tab, UNMASK_SCRIPT)).catch(() => undefined);
+    }
+    // `inside`: in a web component, where the app's scripts don't look, so what a field there holds isn't known to be harmless.
+    const inside = new Set<DomNode>();
+    for (let n = all.pop(); n; n = all.pop()) {
+      const has = (name: string) => n!.attributes?.findIndex((x, i) => i % 2 === 0 && x === name) ?? -1;
+      const [ref, own] = [has("data-ngtr-ref"), has("data-ngtr-secret") >= 0];
+      if (ref >= 0) refs.set(n.backendNodeId, n.attributes![ref + 1]);
+      if (own || (inside.has(n) && /^(input|textarea)$/i.test(n.nodeName))) secrets.add(n.backendNodeId);
+      for (const c of n.children ?? []) {
+        if (inside.has(n)) inside.add(c);
+        all.push(c);
+      }
+      for (const c of n.shadowRoots ?? []) {
+        inside.add(c);
+        all.push(c);
+      }
+    }
+  }
+  lastRead.set(p.id, tab.id);
+  return formatTree(nodes, { ref: (id) => refs.get(id) }, { title: page.title, url: tab.wc.getURL() }, {
+    interactive: a.interactive === true,
+    secret: (id) => secrets.has(id),
+    hints: { long: "use browser_snapshot with interactive true, or browser_eval for one part", empty: "Try again in a moment" },
+  });
+}
+
+/** Whether the script is one expression. Only compiled here, never run. */
+function isExpression(script: string): boolean {
+  try {
+    new Script(`(async () => (\n${script}\n))`);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** browser_eval: a script of the agent's in the page, in a world of its own and without what only a person's press allows. */
+async function evalTool(tab: Tab, a: Record<string, unknown>): Promise<string> {
+  const script = typeof a.script === "string" ? a.script.trim() : "";
+  if (!script) throw new ToolError("Give the JavaScript to run, as `script`.");
+  const secrets = await inPage<string[]>(tab, SECRETS_SCRIPT);
+  const { frameTree } = await cdp<{ frameTree: { frame: { id: string } } }>(tab, "Page.getFrameTree");
+  const { executionContextId: contextId } = await cdp<{ executionContextId: number }>(tab, "Page.createIsolatedWorld", { frameId: frameTree.frame.id, worldName: AGENT_WORLD });
+  // Cut in the page already, so a huge result never leaves it. With room for a secret at the end, hidden before the real cut.
+  const expression = `(async () => {
+const v = await (async () => ${isExpression(script) ? `(\n${script}\n)` : `{\n${script}\n}`})();
+const s = typeof v === "string" ? v : v instanceof Node ? (v.outerHTML ?? v.textContent ?? "") : (JSON.stringify(v, null, 2) ?? String(v));
+return s.slice(0, ${SCRIPT_CHARS + 5_000});
+})()`;
+  go();
+  const slow = `The script didn't finish in ${SCRIPT_MS / 1000} seconds.`;
+  const r = await Promise.race([
+    // `timeout` ends one that never pauses; one that waits for something is only left behind.
+    cdp<{ result?: { value?: unknown }; exceptionDetails?: { text?: string; exception?: { description?: string } } }>(tab, "Runtime.evaluate", { contextId, expression, awaitPromise: true, returnByValue: true, timeout: SCRIPT_MS }),
+    settle(SCRIPT_MS + 1_000).then(() => null),
+  ]).catch((e: Error) => {
+    // What Chromium says of one it ended.
+    if (/terminated|internal error/i.test(e.message)) return null;
+    if (/context|navigated|destroyed/i.test(e.message)) throw new ToolError("The page went to another one while the script ran, so there is no result. Read it again (browser_read).");
+    throw e;
+  });
+  go();
+  if (!r) throw new ToolError(slow);
+  const cut = (s: string) => (s.length > SCRIPT_CHARS ? `${s.slice(0, SCRIPT_CHARS)}\n… (cut)` : s);
+  // What it changed may be a secret now too.
+  const now = [...secrets, ...(await inPage<string[]>(tab, SECRETS_SCRIPT).catch(() => []))];
+  if (r.exceptionDetails) throw new ToolError(cut(hideSecrets(`The script threw: ${r.exceptionDetails.exception?.description ?? r.exceptionDetails.text ?? "an error"}`, now)));
+  return cut(hideSecrets(String(r.result?.value ?? ""), now)) || "(an empty text)";
+}
+
 /** browser_performance: a CPU profile while the page reloads (or for a few seconds), with the page's own metrics. */
 async function performanceTool(tab: Tab, a: Record<string, unknown>): Promise<string> {
   const seconds = Math.min(MAX_PROFILE_SECONDS, Math.max(1, Number(a.seconds) || 5));
@@ -838,7 +942,7 @@ async function runTool(p: Owner, name: string, a: Record<string, unknown>): Prom
   const tab = tabFor(p, a);
   const wc = tab.wc;
   if (tab.kind === "web" && name !== "browser_read" && name !== "browser_screenshot")
-    throw new ToolError(`${name} works on this computer's servers and the project's pages only: on a website it would show the user's sign-in. Use browser_read or browser_screenshot.`);
+    throw new ToolError(`${name} works on this computer's servers and the project's pages only: on a website it would reach the user's sign-in. Use browser_read or browser_screenshot.`);
   switch (name) {
     case "browser_read":
       return { output: await readPage(p, tab) };
@@ -853,6 +957,10 @@ async function runTool(p: Owner, name: string, a: Record<string, unknown>): Prom
       const shot = img.resize({ width: Math.round(size.width * fit), height: Math.round(size.height * fit), quality: "good" });
       return { output: `Screenshot of ${tab.kind === "web" ? hideTokens(wc.getURL()) : wc.getURL()} (${size.width}×${size.height})`, image: `data:image/jpeg;base64,${shot.toJPEG(80).toString("base64")}` };
     }
+    case "browser_snapshot":
+      return { output: await snapshotTool(p, tab, a) };
+    case "browser_eval":
+      return { output: await evalTool(tab, a) };
     case "browser_console": {
       const lines = tab.console.slice(-Math.min(300, Math.max(1, Number(a.lines) || 100)));
       return { output: lines.length ? lines.join("\n") : "Nothing in the console." };

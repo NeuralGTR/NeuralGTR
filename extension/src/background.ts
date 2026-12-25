@@ -21,7 +21,7 @@ import { GLIDE_MS, type OverlayCommand, overlayExpression } from "./overlay";
 import { loadPreferences, onPreferences, type Preferences, useLanguage } from "./preferences";
 import { needsAsk, refusal, siteOf, type SiteAnswer, type Use } from "./policy";
 import { shotClip, type Viewport } from "./shot";
-import { type AXNode, findNodes, formatTree, Refs } from "./snapshot";
+import { type AXNode, findNodes, formatTree, Refs } from "@/lib/browser/snapshot";
 import { translator } from "@/lib/i18n/core";
 
 const say = translator("extension");

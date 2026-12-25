@@ -341,6 +341,18 @@ export const UNMASK_SCRIPT = `(() => {
   return JSON.stringify(true);
 })()`;
 
+/** Runs in the page: what the user typed into secret fields, and its longer cookies, which are left out of a script's result. */
+export const SECRETS_SCRIPT = `(() => {
+  const secret = ${SECRET_FIELD_JS};
+  const typed = [...document.querySelectorAll("input, textarea")].filter(secret).map((el) => el.value).filter((v) => v.length >= 4);
+  let kept = [];
+  try { kept = document.cookie.split("; ").map((c) => c.slice(c.indexOf("=") + 1)).filter((v) => v.length >= 16); } catch {}
+  return JSON.stringify([...typed, ...kept]);
+})()`;
+/** Text without the secrets, the longest first, as one may be a part of another. */
+export const hideSecrets = (text: string, secrets: readonly string[]): string =>
+  [...secrets].sort((a, b) => b.length - a.length).reduce((t, s) => t.replaceAll(s, "(hidden)").replaceAll(JSON.stringify(s).slice(1, -1), "(hidden)"), text);
+
 // ---------- what the agent does ----------
 
 /**

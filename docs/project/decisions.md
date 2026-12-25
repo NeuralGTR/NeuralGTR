@@ -4158,6 +4158,8 @@ the app's window, which draws it. This replaces the system's web view in the ent
   never reads a file of the user.
 - **The developer tools are a list of what is allowed, in the engine.** The host has no way to ask for more, even if a page or an agent got it to try. A
   website's requests aren't shown to the agent, as they hold the user's sign-in.
+- **The agent's scripts run in a second world of their own** (2026-12-26), not in the page's, so a page can't fool them by changing what scripts are given, and not
+  in the app's, where one could change what the app reads next. The price: they don't see the variables of the page's own scripts.
 - **Chromium doesn't keep a page whole for going back to it** (`BackForwardCache` is off): one that came back that way couldn't be zoomed any more.
 - **`url`** (MIT or Apache-2.0), which the app has already, reads addresses in the engine as browsers do.
 

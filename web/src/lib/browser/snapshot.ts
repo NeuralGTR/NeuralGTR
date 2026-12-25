@@ -1,7 +1,7 @@
 /**
  * A page's accessibility tree (CDP `Accessibility.getFullAXTree`) as the text the model reads: one line per meaningful
  * node, indented by depth, controls tagged with a ref (`[e12]`) that the other tools act on. Pure, so it is tested
- * without a browser (snapshot.test.ts).
+ * without a browser (snapshot.test.ts). Shared by the browser extension and the desktop app's built-in browser.
  */
 
 /** The parts of a CDP AXNode this reads. */
@@ -73,11 +73,26 @@ export interface SnapshotOptions {
   interactive?: boolean;
   /** Stop after this many characters (the rest is summed up in a line). */
   maxChars?: number;
+  /** A node whose value and content are left out: what a field for a secret holds. */
+  secret?: (backendId: number) => boolean;
+  /** What to do about a page that is too long, or that has nothing yet, in the names of the tools at hand. */
+  hints?: { long: string; empty: string };
 }
 
+/** Gives a control its ref, or none when the tools can't act on it. */
+export interface RefGiver {
+  ref(backendId: number): string | undefined;
+}
+
+const HINTS = {
+  long: "use user_browser_find, or user_browser_snapshot with interactive true",
+  empty: "Try user_browser_wait, then a new snapshot",
+};
+
 /** The tree as text, refs added to `refs`; the first line is the page's title and address. */
-export function formatTree(nodes: readonly AXNode[], refs: Refs, page: { title: string; url: string }, o: SnapshotOptions = {}): string {
+export function formatTree(nodes: readonly AXNode[], refs: RefGiver, page: { title: string; url: string }, o: SnapshotOptions = {}): string {
   const max = o.maxChars ?? 24_000;
+  const hints = o.hints ?? HINTS;
   const byId = new Map(nodes.map((n) => [n.nodeId, n]));
   const root = nodes.find((n) => !n.parentId || !byId.has(n.parentId)) ?? nodes[0];
   const lines: string[] = [`Page: ${cut(page.title || "(no title)", 200)} · ${page.url}`];
@@ -108,7 +123,9 @@ export function formatTree(nodes: readonly AXNode[], refs: Refs, page: { title: 
     }
     let line = `- ${role || "node"}`;
     if (name) line += ` "${cut(name, 200)}"`;
-    const value = text(n.value);
+    const secret = n.backendDOMNodeId !== undefined && !!o.secret?.(n.backendDOMNodeId);
+    const value = secret ? "" : text(n.value);
+    if (secret) line += " (secret: only the user types here)";
     if (value && value !== name) line += ` value="${cut(value, 200)}"`;
     for (const p of n.properties ?? []) {
       if (!SHOWN_PROPS.includes(p.name)) continue;
@@ -116,8 +133,11 @@ export function formatTree(nodes: readonly AXNode[], refs: Refs, page: { title: 
       if (v === false || v === undefined || v === "false") continue;
       line += v === true || v === "true" ? ` ${p.name}` : ` ${p.name}=${String(v)}`;
     }
-    if (control && n.backendDOMNodeId !== undefined) line += ` [${refs.ref(n.backendDOMNodeId)}]`;
+    const ref = control && n.backendDOMNodeId !== undefined ? refs.ref(n.backendDOMNodeId) : undefined;
+    if (ref) line += ` [${ref}]`;
     push(depth, line);
+    // What was typed into a field is also the text inside it.
+    if (secret) return;
     // A named node's text is its name already (a button's label, a heading): don't repeat it as text below.
     for (const c of n.childIds ?? []) {
       const k = byId.get(c);
@@ -144,8 +164,8 @@ export function formatTree(nodes: readonly AXNode[], refs: Refs, page: { title: 
   }
 
   walk(root, 0, new Set());
-  if (dropped) lines.push(`… ${dropped} more lines not shown (the page is long): use user_browser_find, or user_browser_snapshot with interactive true.`);
-  if (lines.length === 1) lines.push("(The page has nothing to show yet: it may still be loading. Try user_browser_wait, then a new snapshot.)");
+  if (dropped) lines.push(`… ${dropped} more lines not shown (the page is long): ${hints.long}.`);
+  if (lines.length === 1) lines.push(`(The page has nothing to show yet: it may still be loading. ${hints.empty}.)`);
   return lines.join("\n");
 }
 

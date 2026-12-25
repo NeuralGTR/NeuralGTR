@@ -197,6 +197,8 @@ pub fn describe(w: &Words, name: &str, args: &Extra) -> String {
         "browser_tabs" => "Listed the browser's tabs".to_owned(),
         "browser_read" => "Read the page".to_owned(),
         "browser_screenshot" => "Took a screenshot of the page".to_owned(),
+        "browser_snapshot" => "Took a snapshot of the page".to_owned(),
+        "browser_eval" => format!("Ran in the page: {}", s("script")),
         "browser_console" => "Read the page's console".to_owned(),
         "browser_network" if args.contains_key("id") => format!("Read request {}", s("id")),
         "browser_network" => "Read the page's network requests".to_owned(),

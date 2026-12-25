@@ -1024,6 +1024,8 @@ listed above are left out). Roughly in order of value for the effort.
         worktree and one another session is in
 - [x] **More in the agent browser:** network requests and responses, performance traces, heap inspection and
       Lighthouse-style audits, next to today's console (e675644)
+  - [x] A page snapshot (the accessibility tree) and running a script in the page, on local pages (2026-12-26,
+        [code.md](../product/code.md#developer-tools-in-the-agent-browser))
 - [x] **Skill catalogs** (c5eeb51, 2026-11-28): a URL with a versioned `index.json` that a team publishes skills from, downloaded into
       the skills folder and refreshed when the version changes (approval-gated like other files that run)
 - [x] **Team settings from a URL** (8a92cb9, 2026-11-28): managed policy fetched from the organization's `.well-known` address, the

@@ -44,6 +44,7 @@ const ICON: Record<string, typeof FileIcon> = {
   git_commit: TerminalIcon,
   git_branch: TerminalIcon,
   start_background: TerminalIcon,
+  browser_eval: TerminalIcon,
   read_background: TerminalIcon,
   read_terminal: TerminalIcon,
   stop_background: TerminalIcon,
@@ -57,6 +58,7 @@ function useToolWords() {
   const t = useTranslations("code.toolCard");
   const approvalQuestion = (name: string, isCommand: boolean): string => {
     if (isCommand || name === "start_background") return t("ask.command");
+    if (name === "browser_eval") return t("ask.script");
     if (name === "write_file") return t("ask.writeFile");
     if (name === "delete_file") return t("ask.deleteFile");
     if (name === "move_file") return t("ask.moveFile");
@@ -300,7 +302,8 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
           {item.status === "waiting" && item.name === "task" && (
             <p className="px-3 py-2 text-sm whitespace-pre-wrap">{String(item.args.prompt ?? "")}</p>
           )}
-          {item.status !== "waiting" && item.name === "run_script" && (
+          {/* A script for the page is seen whole before it is allowed. */}
+          {(item.name === "browser_eval" || (item.name === "run_script" && item.status !== "waiting")) && (
             <pre className="max-h-60 overflow-auto border-b border-border px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap">{String(item.args.script ?? "")}</pre>
           )}
           {item.sub && <SubagentSteps steps={steps} />}
@@ -350,7 +353,7 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
             </button>
           )}
           <button type="button" onClick={() => onAnswer("once")} className="min-h-9 rounded-full bg-accent px-4 text-sm font-medium text-accent-foreground">
-            {isCommand || item.name === "start_background" ? t("run") : t("allow")}
+            {isCommand || item.name === "start_background" || item.name === "browser_eval" ? t("run") : t("allow")}
           </button>
         </div>
       )}

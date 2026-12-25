@@ -840,10 +840,11 @@ impl Look<'_> {
                 ("task", ..) => padded(plain(arg("prompt").unwrap_or_default().to_owned())),
                 // The whole of a command: its line above may be cut.
                 ("run_command" | "start_background" | "run_terminal", ..) => printed(arg("command").unwrap_or_default()),
+                ("browser_eval", ..) => printed(arg("script").unwrap_or_default()),
                 // Everything it was given: what isn't known here must be seen before it is allowed.
                 _ => printed(&serde_json::to_string_pretty(&tool.args).unwrap_or_default()),
             });
-        } else if tool.name == "run_script" {
+        } else if matches!(tool.name.as_str(), "run_script" | "browser_eval") {
             let script = printed(arg("script").unwrap_or_default());
             parts.push(script);
             parts.push(ui::divider(t));
@@ -958,6 +959,7 @@ impl Look<'_> {
         let say = |key: &str| w.t(&format!("code.toolCard.{key}"));
         let ask = match tool.name.as_str() {
             "run_command" | "run_terminal" | "start_background" => "ask.command",
+            "browser_eval" => "ask.script",
             "write_file" => "ask.writeFile",
             "delete_file" => "ask.deleteFile",
             "move_file" => "ask.moveFile",
@@ -983,7 +985,7 @@ impl Look<'_> {
             None => None,
         };
         let small = |b: El<Msg>| b.min_h(36.0).radius(18.0);
-        let run = if command || tool.name == "start_background" {
+        let run = if command || matches!(tool.name.as_str(), "start_background" | "browser_eval") {
             "run"
         } else {
             "allow"

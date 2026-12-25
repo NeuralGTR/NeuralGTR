@@ -430,6 +430,9 @@ and send them away.
 - The app takes the engine for a stranger: it checks the size of each message and picture before it makes room for it, and ends an engine that sends what can't be or
   doesn't read. The engine gets no environment, and its folder is the user's alone. The proxy's password goes to it through its own pipe and is written nowhere.
 - The engine does only the developer tools on its list, so neither a page nor an agent can get at files, downloads or the browser as a whole through them.
+- The agent may run a script in the user's own pages (`browser_eval`, also in the Electron app; asked like a click). It can do there what the page can and no
+  more: its requests go out as the page's do. It runs apart from the app's own scripts, whose answers and covered secrets it can't
+  change. The engine refuses the world for it, the accessibility tree and the page's nodes on a website, whatever the host asks.
 - A first review of the engine (2026-12-25) found that a passkey request opened Chromium's own window and that `confirm()` answered yes. Both are closed, and
   a test looks for any window that belongs to the engine. A second one found that a window kept its site's address after the page that opened it had sent it
   to a blank page and written in it, and that a project's page could read dev servers. Both are closed too, with tests. Another review is due before websites may use it.

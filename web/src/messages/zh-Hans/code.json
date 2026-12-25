@@ -661,6 +661,7 @@
     "stepCount": "{count, plural, other {# 步}}",
     "ask": {
       "command": "运行这条命令吗？",
+      "script": "在页面中运行这段脚本吗？",
       "writeFile": "写入此文件吗？",
       "deleteFile": "删除它吗？",
       "moveFile": "移动它吗？",

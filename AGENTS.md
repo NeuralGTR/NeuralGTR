@@ -213,8 +213,8 @@ extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/prod
                       src/preferences.ts its own settings (language, theme, the side-panel chat's options; docs/product/browser-extension.md#settings), models.ts and chats.ts the models offered and the chats kept, for the panel and the settings page;
                       src/computers.ts how it reaches a Local Anywhere relay (computers added in Settings, their models in the panel); src/pages/ settings page, approval window and panel.ts the side-panel chat (the toolbar button opens it) (docs/product/browser-extension.md#the-side-panel-chat),
                       icons.ts; pure, tested parts: panel-machine.ts (the chat and account state machines), connection.ts (servers found in open tabs, the connection check), markdown.ts (replies as a
-                      safe tree), snapshot.ts (accessibility tree as text with refs), keys.ts, policy.ts (what it refuses and asks, from web/src/lib/browser/policy.ts);
-                      shares web/src/lib/browser/tools.ts (the user_browser_* tools), link.ts (the handshake), lib/chat/sse.ts and
+                      safe tree), keys.ts, policy.ts (what it refuses and asks, from web/src/lib/browser/policy.ts);
+                      shares web/src/lib/browser/tools.ts (the user_browser_* tools), snapshot.ts (a page's accessibility tree as text with refs), link.ts (the handshake), lib/chat/sse.ts and
                       identity, model choice and tool repair; scripts/build.mjs builds dist/ (load unpacked; --zip for the store;
                       NEURALGTR_EXTENSION_SERVER sets the default server)
 vscode/               NeuralGTR for VS Code (TypeScript, esbuild; docs/product/vscode.md): src/extension.ts opens `ngtr` in a terminal beside

@@ -317,7 +317,8 @@ navigates. The extension's tools are named `user_browser_*` so they never clash 
   after 90 seconds without one.
 - **A Manifest V3 service worker** (`extension/src/background.ts`) holds the connections, the approvals and the
   calls. The bridge, the side panel and the settings page add nothing of their own: every check is in the worker.
-- **Pure parts are tested without a browser:** the snapshot formatter (`snapshot.ts`), key parsing (`keys.ts`) and the
+- **Pure parts are tested without a browser:** the snapshot formatter (`web/src/lib/browser/snapshot.ts`, shared with the
+  desktop app's built-in browser), key parsing (`keys.ts`) and the
   policy (`policy.ts`). The link is tested over a real loopback WebSocket, refusals included
   (`browser-link.test.ts`).
 - **Permissions:** `debugger`, `tabs`, `tabGroups`, `storage`, `scripting`, `alarms`, `identity` (the

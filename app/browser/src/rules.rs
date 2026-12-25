@@ -5,6 +5,8 @@ use url::{Host, Url};
 
 /// The world the app's scripts run in, apart from the page's own.
 pub const WORLD: &str = "neuralgtr";
+/// The world of the agent's own scripts, apart from the app's too: none of them changes what the app sees or covers.
+pub const AGENT_WORLD: &str = "neuralgtr-agent";
 
 /// Where the sites of the project's files are, which only the app's proxy has (`engine-pages.ts` in the host). Not under
 /// `localhost`, whose names many dev servers trust.
@@ -64,7 +66,10 @@ impl Pages {
         };
         let fine = match method {
             "Page.getFrameTree" | "Page.resetNavigationHistory" | "Page.captureScreenshot" | "Input.insertText" => true,
-            "Page.createIsolatedWorld" => params["worldName"] == WORLD && without(&["grantUniveralAccess", "grantUniversalAccess"]),
+            "Page.createIsolatedWorld" => {
+                (params["worldName"] == WORLD || self == Self::Local && params["worldName"] == AGENT_WORLD)
+                    && without(&["grantUniveralAccess", "grantUniversalAccess"])
+            }
             // Never in the page's own world, and never with what only a person's press gives a page.
             "Runtime.evaluate" => {
                 params["contextId"].is_u64() && without(&["userGesture", "includeCommandLineAPI", "allowUnsafeEvalBlockedByCSP"])
@@ -90,7 +95,10 @@ impl Pages {
             | "HeapProfiler.disable"
             | "HeapProfiler.collectGarbage"
             | "HeapProfiler.takeHeapSnapshot"
-            | "Runtime.getHeapUsage" => self == Self::Local,
+            | "Runtime.getHeapUsage"
+            // Both only look, and leave nothing switched on in the page.
+            | "Accessibility.getFullAXTree"
+            | "DOM.describeNode" => self == Self::Local,
             _ => false,
         };
         if fine { Ok(()) } else { Err(NO) }
@@ -157,6 +165,24 @@ mod tests {
                 [true, true],
             ),
             ("Page.createIsolatedWorld", json!({ "frameId": "f" }), [false; 2]),
+            (
+                "Page.createIsolatedWorld",
+                json!({ "frameId": "f", "worldName": AGENT_WORLD }),
+                [true, false],
+            ),
+            (
+                "Page.createIsolatedWorld",
+                json!({ "worldName": AGENT_WORLD, "grantUniveralAccess": true }),
+                [false; 2],
+            ),
+            ("Page.createIsolatedWorld", json!({ "worldName": "other" }), [false; 2]),
+            ("Accessibility.getFullAXTree", json!({}), [true, false]),
+            ("DOM.describeNode", json!({ "backendNodeId": 1, "depth": -1 }), [true, false]),
+            ("DOM.enable", json!({}), [false; 2]),
+            ("DOM.resolveNode", json!({ "backendNodeId": 1 }), [false; 2]),
+            ("DOM.setAttributeValue", json!({}), [false; 2]),
+            ("Runtime.callFunctionOn", json!({ "objectId": "1" }), [false; 2]),
+            ("Page.addScriptToEvaluateOnNewDocument", json!({ "source": "1" }), [false; 2]),
             (
                 "Page.createIsolatedWorld",
                 json!({ "worldName": WORLD, "grantUniveralAccess": true }),

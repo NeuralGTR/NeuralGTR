@@ -28,6 +28,8 @@ export type EngineNotice =
   | { kind: Kind; page: number; view: string };
 
 const WORLD = "neuralgtr";
+/** The developer tools whose answers may hold the address of a project's page. */
+const NAMES_IT = /^(Network|Accessibility|DOM)\.|^Runtime\.evaluate$/;
 /** The size of a page that nobody sees (`HIDDEN` in code/browser.ts). The window gives it another while it shows it. */
 const UNSEEN = { width: 1280, height: 860, scale: 1 };
 /** The longest side of a picture, as `browser_screenshot` gives it to a model. */
@@ -304,7 +306,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
       case "picture":
         return answer(p, o.n, picture(p));
       case "tools":
-        return answer(p, o.n, ask(p, o.method, o.params).then((result) => ({ result: o.method.startsWith("Network.") ? tidied(p, result) : result })));
+        return answer(p, o.n, ask(p, o.method, o.params).then((result) => ({ result: NAMES_IT.test(o.method) ? tidied(p, result) : result })));
       case "press": {
         focus(p);
         const at = { x: o.x, y: o.y };

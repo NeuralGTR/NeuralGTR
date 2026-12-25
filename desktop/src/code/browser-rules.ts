@@ -58,6 +58,7 @@ export const READ_SCRIPT = `(() => {
   const sel = 'a[href], button, input, select, textarea, summary, [role="button"], [role="link"], [role="checkbox"], [role="tab"], [role="menuitem"], [contenteditable="true"], [onclick]';
   const items = [];
   let n = 0;
+  for (const el of document.querySelectorAll("[data-ngtr-ref]")) el.removeAttribute("data-ngtr-ref");
   for (const el of document.querySelectorAll(sel)) {
     if (!visible(el) || el.disabled) continue;
     const ref = String(++n);

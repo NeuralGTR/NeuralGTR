@@ -305,6 +305,13 @@ export const TOOL_DEFS: ToolDef[] = [
   // for local pages and acting on a page.
   ...AGENT_BROWSER_TOOLS,
   {
+    name: "browser_snapshot",
+    kind: "read",
+    description:
+      "The page open in your browser as an accessibility tree: headings, text, links, buttons and fields with their states (checked, expanded, disabled, invalid), the way a screen reader gets it. Controls have the refs browser_click and browser_type take. Use it when browser_read doesn't show how the page is built or what state it is in; it is cheaper and more exact than a screenshot.",
+    parameters: obj({ tab: int("The tab's number from browser_tabs (default: the shown tab)"), interactive: { type: "boolean", description: "Only the controls (buttons, links, fields), for a long page" } }, []),
+  },
+  {
     name: "browser_console",
     kind: "read",
     description: "Read the console of the page open in your browser (errors, warnings, logs, failed loads, newest last).",
@@ -345,6 +352,13 @@ export const TOOL_DEFS: ToolDef[] = [
     description:
       "Audit the page open in your browser like Lighthouse: performance (paint timing, layout shift, blocking, page weight, compression, image sizes), accessibility (alt text, labels, names, contrast, language, headings), best practices (console errors, failed requests) and SEO (title, description, viewport). Returns a score per category and each failed check with examples.",
     parameters: obj({ categories: { type: "array", items: { type: "string", enum: ["performance", "accessibility", "best-practices", "seo"] }, description: "Only these categories (default all)" } }, []),
+  },
+  {
+    name: "browser_eval",
+    kind: "exec",
+    description:
+      "Run JavaScript in the page open in your browser and get the result as JSON: an expression (document.title) or statements with return and await, at most 10 seconds. For values the other tools don't show (a computed style, localStorage, an element's size) or a step they can't do. It sees the page's elements and storage, not the variables of the page's own scripts. The user may be asked first and sees the script, so keep it short and readable; never read passwords, cookies or tokens with it.",
+    parameters: obj({ script: str("The JavaScript"), tab: int("The tab's number from browser_tabs (default: the shown tab)") }, ["script"]),
   },
   {
     name: "browser_click",
@@ -912,6 +926,10 @@ export function describeCall(name: string, args: Record<string, unknown>): strin
       return "Read the page";
     case "browser_screenshot":
       return "Took a screenshot of the page";
+    case "browser_snapshot":
+      return "Took a snapshot of the page";
+    case "browser_eval":
+      return `Ran in the page: ${s("script")}`;
     case "browser_console":
       return "Read the page's console";
     case "browser_network":

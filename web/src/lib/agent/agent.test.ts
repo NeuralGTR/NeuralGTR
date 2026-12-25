@@ -965,11 +965,14 @@ describe("subagents", () => {
   it("offers the agent's browser only where the app runs it: looking in every mode, clicking and typing asked in Ask mode", () => {
     const names = (mode: Parameters<typeof toolsFor>[0], browser?: boolean) => toolsFor(mode, { browser }).map((t) => t.function.name).filter((n) => n.startsWith("browser_"));
     expect(names("ask")).toEqual([]);
-    expect(names("ask", true)).toEqual(["browser_open", "browser_tabs", "browser_read", "browser_screenshot", "browser_console", "browser_network", "browser_performance", "browser_heap", "browser_audit", "browser_click", "browser_type"]);
-    expect(names("plan", true)).toEqual(["browser_open", "browser_tabs", "browser_read", "browser_screenshot", "browser_console", "browser_network", "browser_performance", "browser_heap", "browser_audit"]);
+    expect(names("ask", true)).toEqual(["browser_open", "browser_tabs", "browser_read", "browser_screenshot", "browser_snapshot", "browser_console", "browser_network", "browser_performance", "browser_heap", "browser_audit", "browser_eval", "browser_click", "browser_type"]);
+    expect(names("plan", true)).toEqual(["browser_open", "browser_tabs", "browser_read", "browser_screenshot", "browser_snapshot", "browser_console", "browser_network", "browser_performance", "browser_heap", "browser_audit"]);
     expect(subagentTools().some((t) => t.function.name.startsWith("browser_"))).toBe(false);
     expect(editingSubagentTools().some((t) => t.function.name.startsWith("browser_"))).toBe(false);
     const rules = {};
+    // A script acts in the page: like a click, never in plan mode, and the user is asked in Ask mode.
+    for (const [mode, asks] of [["ask", true], ["auto-edit", false], ["full-auto", false]] as const) expect(needsApproval("browser_eval", { script: "1" }, mode, rules)).toBe(asks);
+    expect(needsApproval("browser_snapshot", {}, "ask", rules)).toBe(false);
     expect(needsApproval("browser_open", { url: "3000" }, "ask", rules)).toBe(false);
     expect(needsApproval("browser_click", { ref: "1" }, "ask", rules)).toBe(true);
     expect(needsApproval("browser_type", { ref: "1", value: "x" }, "auto-edit", rules)).toBe(false);

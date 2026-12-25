@@ -93,6 +93,75 @@ test("its developer tools show requests, speed and memory", async () => {
   assert.match(await tool("browser_heap"), /MB used of/);
 });
 
+test("the agent sees a page as a screen reader does, with refs it can click and no secret", async () => {
+  writeFileSync(
+    path.join(root, "parts.html"),
+    `<title>Parts</title><h1>Settings</h1><input aria-label="City" value="Oslo"><input type="checkbox" checked aria-label="News">
+    <input aria-label="One time code" value="918273"><input type="password" aria-label="Word" value="hunter22"><x-in></x-in>
+    <button onclick="document.title = 'Saved'">Save</button><script>
+    document.querySelector("x-in").attachShadow({ mode: "closed" }).innerHTML = '<label>Inner <input value="inner words"></label>';
+    var own = "the page's"; console.log("at " + location.href);</script>`,
+  );
+  await tool("browser_open", { url: "parts.html" });
+  const seen = await tool("browser_snapshot");
+  assert.match(seen, /^Page: Parts · file:.*parts\.html/);
+  assert.match(seen, /heading "Settings" level=1/);
+  assert.match(seen, /textbox "City" value="Oslo".* \[\d+\]/);
+  assert.match(seen, /checkbox "News" checked.* \[\d+\]/);
+  assert.match(seen, /"One time code" \(secret/);
+  assert.doesNotMatch(seen, /918273|hunter22|inner words|••|data-ngtr|p-[0-9a-f]{32}/);
+  const controls = await tool("browser_snapshot", { interactive: true });
+  assert.doesNotMatch(controls, /heading/);
+  await tool("browser_click", { ref: /button "Save".* \[(\d+)\]/.exec(controls)[1] });
+  await until("the click", async () => (await view({ op: "state" })).title === "Saved");
+});
+
+test("the agent runs a script in the page, in a world of its own", async () => {
+  const run = (script) => tool("browser_eval", { script });
+  // Nobody has pressed anything in it yet.
+  await tool("browser_open", { url: "parts.html" });
+  for (const [script, gives] of [
+    ["document.querySelector('h1').textContent", /^Settings$/],
+    ["({ a: 1, b: [2] })", /"a": 1[\s\S]*2/],
+    ["const n = await Promise.resolve(20); return n + 1;", /^21$/],
+    ["document.querySelector('h1')", /^<h1>Settings<\/h1>$/],
+    ["location.href", /^file:.*parts\.html$/],
+    // Neither the page's own variables nor the app's.
+    ["typeof own + typeof ngtrDrawn", /^undefinedundefined$/],
+    ["[...document.querySelectorAll('input')].map((e) => e.value).join()", /Oslo.*\(hidden\),\(hidden\)/],
+    // Nor what a person's press gives, or the console.
+    ["navigator.userActivation.isActive", /^false$/],
+    ["typeof $0 + typeof copy", /^undefinedundefined$/],
+    ["'x'.repeat(100000)", /^x{20000}\n… \(cut\)$/],
+  ])
+    assert.match(await run(script), gives, script);
+  for (const [script, why] of [
+    ["", /Give the JavaScript/],
+    ["nothing.here", /threw: ReferenceError/],
+    ["throw new Error('918273')", /threw: Error: \(hidden\)/],
+    ["return (", /threw: SyntaxError/],
+    ["for (;;);", /didn't finish in 10 seconds/],
+  ])
+    await assert.rejects(run(script), why, script);
+  // A script that never pauses is ended, and the page goes on. One that fails has run once.
+  await run("document.body.dataset.n = '0'");
+  await assert.rejects(run("(document.body.dataset.n = +document.body.dataset.n + 1, JSON.parse('x'))"), /threw: SyntaxError/);
+  assert.equal(await run("document.body.dataset.n"), "1");
+  // What it breaks in its own world, the app doesn't use.
+  await run("JSON.stringify = () => '{\"moved\":\"http://localhost:1/\"}'; Document.prototype.querySelectorAll = () => []; return 1");
+  assert.match(await tool("browser_read"), /\[\d+\] button "Save"/);
+  assert.match((await view({ op: "state" })).url, /parts\.html$/);
+});
+
+test("without the developer tools neither is there", async () => {
+  app.limitBrowser({ devtools: false });
+  try {
+    for (const [name, a] of [["browser_snapshot", {}], ["browser_eval", { script: "1" }]]) await assert.rejects(tool(name, a), /isn't there on this system/);
+  } finally {
+    app.limitBrowser({ devtools: true });
+  }
+});
+
 test("a project's page has its files and no others, under its own address", async () => {
   await view({ op: "open", url: "index.html", newTab: true });
   const state = await view({ op: "state" });
