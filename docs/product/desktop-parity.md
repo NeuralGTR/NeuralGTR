@@ -33,7 +33,7 @@ No row was checked by a person using the installed app with a real model.
 | --- | --- | --- |
 | Sidebar: search, pinned, projects, days, rename, move, delete, dragging | Yes | T |
 | Messages: streaming, thinking, tool runs, sources, stop, regenerate, continue, edit, versions, quotes, folding | Yes | T, H |
-| The line while a reply hasn't started: what it waits for, trying again. Without the light that moves over it, and the dots fade without rising | Yes | T, H, P |
+| The line while a reply hasn't started: what it waits for, trying again. The dots fade without rising | Yes | T, H, P |
 | Message field: files, pictures, folders, videos, paste, drop, queue, skills, knowledge, private chat | Yes, but a video that doesn't say how long it is, such as one a browser recorded, can't be attached | T, H |
 | Context meter, cost, spending limit, the note after a change of model | Yes | T |
 | Model menu: search, where each runs, what it is good at, presets | Yes | T, P |
@@ -116,7 +116,6 @@ apart, except:
 | --- | --- |
 | Headings are up to 15 pixels wider | Everglass has no letter spacing for a whole text yet |
 | The model's name at the top of a phone-sized window is about 20 pixels left of the middle | Everglass can't say which part of a row gives way first, and a cut name would be worse |
-| A question that wraps is as wide as its longest line, not as the most it may be | Everglass sizes a box by its text |
 | The verb in a line under **Memory updated** isn't bolder than the rest, and the button named in the sign-in dialog is bolder than it should be | Everglass has no weight for a part of a text yet |
 | The chosen settings page on a phone is scrolled into sight, not to the middle | Everglass scrolls no further than it must |
 | A function's name in code has no color of its own | The two color code with different libraries |

@@ -175,7 +175,7 @@ impl Desk {
             .align(Align::Stretch)
             .gap(4.0)
             .min_h(28.0)
-            .maybe(waits.then(|| say(word("thinkingAboutIt")).color(t.muted)))
+            .maybe(waits.then(|| style::shimmer(t, say(word("thinkingAboutIt")))))
             .maybe((!side.answer.is_empty()).then(|| paper.blocks(&self.chats.beside.1)))
             .maybe(side.stopped.then(|| small(t, word("stopped"))))
             .maybe(side.error.clone().map(|e| say(e).color(style::red(t))))

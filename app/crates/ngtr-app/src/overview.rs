@@ -435,7 +435,7 @@ impl Desk {
                 .allow(everglass::Rule::SmallTarget, "three lines of text, also in the sidebar")
                 .on_press(Msg::Open(s.id.clone()))
                 .child(body(title).truncate())
-                .child(small(doing).truncate().pulse(2.2, 0.0))
+                .child(style::shimmer(t, small(doing).truncate()))
                 .child(note("helperSession"));
             line(Pic::Bubble, inside).key(format!("helper-{}", s.id))
         });

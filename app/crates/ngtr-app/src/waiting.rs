@@ -84,7 +84,7 @@ pub(crate) fn line<M: 'static>(t: &Theme, w: &Words, step: Option<&WaitStep>, re
         .maybe(said.map(|(title, detail)| {
             // Each thing said comes up anew.
             style::rise(col().grow().key(title.to_owned()))
-                .child(small(title, 14.0, 20.0))
+                .child(style::shimmer(t, small(title, 14.0, 20.0)))
                 .maybe(detail.map(|d| small(d, 12.0, 16.0)))
         }))
 }

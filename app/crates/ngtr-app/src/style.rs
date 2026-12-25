@@ -173,6 +173,11 @@ pub fn menu<M>(t: &Theme) -> El<M> {
     ui::menu(t).shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.55 } else { 0.1 }))
 }
 
+/// Words that say what is being done or waited for, with a light that sweeps over them (`.shimmer-text`).
+pub fn shimmer<M>(t: &Theme, words: El<M>) -> El<M> {
+    words.color(t.muted).shimmer(t.text, 2.2)
+}
+
 /// The red of a line that says what went wrong, where the web app has Tailwind's instead of the theme's `danger`.
 pub fn red(t: &Theme) -> Color {
     if t.dark { rgb(0xff_64_67) } else { rgb(0xe7_00_0b) }
@@ -303,11 +308,14 @@ pub enum Pic {
     Wave,
     Expand,
     Cloud,
+    SpeakerOff,
+    ZoomIn,
+    ZoomOut,
 }
 
 pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
     static ALL: OnceLock<Vec<Icon>> = OnceLock::new();
-    const PATHS: [(&str, f64); 76] = [
+    const PATHS: [(&str, f64); 79] = [
         ("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", 1.8),
         ("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5", 1.8),
         (
@@ -474,6 +482,9 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
             "M7 18.5a4.5 4.5 0 0 1-.4-8.98 5.75 5.75 0 0 1 11.1 1.2A3.95 3.95 0 0 1 17.5 18.5H7Z",
             1.8,
         ),
+        ("M11 5 6 9H3v6h3l5 4ZM16 9.5l5 5M21 9.5l-5 5", 1.8),
+        ("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5M8 11h6M11 8v6", 1.8),
+        ("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5M8 11h6", 1.8),
     ];
     let all = ALL.get_or_init(|| {
         PATHS

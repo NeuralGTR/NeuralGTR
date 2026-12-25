@@ -313,13 +313,13 @@ impl Look<'_> {
                     .align(Align::End)
                     .gap(4.0)
                     .child(
-                        col()
+                        style::dashes(col())
                             .max_w(self.column * 0.85)
                             .px(16.0)
                             .py(10.0)
                             .radius(24.0)
                             .border(1.0, t.border)
-                            .child(text(words.clone()).font_size(OWN).line_height(1.5).color(t.muted)),
+                            .child(text(words.clone()).font_size(OWN).line_height(1.5).wrap_wide().color(t.muted)),
                     )
                     .child(small(w.t(&format!("code.codeWorkspace.{under}"))).color(t.muted))
             }
@@ -577,7 +577,7 @@ impl Look<'_> {
             .color(t.muted)
             .child(row().fixed().size(14.0, 14.0).center().child(pic(what, 14.0)))
             .child(if now {
-                plain(words.clone()).pulse(2.2, 0.0)
+                style::shimmer(t, plain(words.clone()))
             } else {
                 plain(words.clone())
             });
@@ -641,7 +641,7 @@ impl Look<'_> {
             .expanded(open)
             .on_press(Msg::Toggle(id.to_owned()))
             .child(pic(if commands { Pic::Terminal } else { Pic::Search }, 14.0))
-            .child(if runs { said.pulse(2.2, 0.0) } else { said })
+            .child(if runs { style::shimmer(t, said) } else { said })
             .maybe(failed)
             .child(pic(if open { Pic::Less } else { Pic::Down }, 12.0));
         let cards = open.then(|| {
@@ -1046,7 +1046,13 @@ impl Look<'_> {
             .p(16.0)
             .radius(16.0)
             .border(1.0, t.border)
-            .child(text(question.to_owned()).font_size(OWN).line_height(28.0 / 15.0).selectable(true))
+            .child(
+                text(question.to_owned())
+                    .font_size(OWN)
+                    .line_height(28.0 / 15.0)
+                    .wrap_wide()
+                    .selectable(true),
+            )
             .maybe(choices)
             .maybe(hint)
     }

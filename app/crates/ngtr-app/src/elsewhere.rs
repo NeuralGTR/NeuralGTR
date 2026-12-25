@@ -574,12 +574,12 @@ impl There<'_> {
                 text(self.word("badAddress"))
                     .font_size(14.0)
                     .line_height(10.0 / 7.0)
-                    .color(t.danger)
+                    .color(style::red(t))
                     .role(Role::Alert),
             );
         }
         let Some(c) = &e.choices else {
-            all.push(body(self.word("looking")).color(t.muted).role(Role::Status));
+            all.push(style::shimmer(t, body(self.word("looking"))).role(Role::Status));
             return all;
         };
         let fresh = |target: &Value| !c.recent.contains(target);
@@ -691,7 +691,7 @@ impl There<'_> {
                 let share = plan.as_ref().filter(|_| status == "installing");
                 let share = share.map(|p| (link.sent / p.size.max(1.0)).clamp(0.0, 1.0));
                 let bar = share.map(|s| ui::progress(t, self.of("installing"), s));
-                let words = title(self.of(words)).role(Role::Status);
+                let words = style::shimmer(t, title(self.of(words))).role(Role::Status);
                 (std::iter::once(words).chain(bar).collect(), Some(vec![cancel()]))
             }
         }
@@ -816,7 +816,7 @@ impl There<'_> {
             .radius(12.0)
             .border(1.0, t.border);
         let list = match &e.folder {
-            None => list.child(quiet(self.word("loadingFolders")).role(Role::Status)),
+            None => list.child(style::shimmer(t, quiet(self.word("loadingFolders"))).role(Role::Status)),
             Some(Err(error)) => {
                 let home = style::outline(t, self.word("homeFolder"), go(Away::Go("~".into())));
                 list.child(
@@ -872,7 +872,7 @@ impl There<'_> {
             text(e.clone())
                 .font_size(14.0)
                 .line_height(10.0 / 7.0)
-                .color(t.danger)
+                .color(style::red(t))
                 .role(Role::Alert)
         });
         let inside = [form, list].into_iter().chain(models).chain(error).collect();

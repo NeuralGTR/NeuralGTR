@@ -228,7 +228,7 @@ impl Desk {
             .on_press(of(Gather::Pick))
             .child(pic(Pic::Plus, 15.0))
             .child(body(add));
-        let list = col()
+        let list = style::dashes(col())
             .key("folders-drop")
             .align(Align::Stretch)
             .gap(4.0)

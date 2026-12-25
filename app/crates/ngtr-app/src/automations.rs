@@ -522,7 +522,7 @@ impl Desk {
                 .color(t.muted)
                 .max_w(384.0);
             Some(
-                col()
+                style::dashes(col())
                     .align(Align::Center)
                     .gap(8.0)
                     .px(24.0)

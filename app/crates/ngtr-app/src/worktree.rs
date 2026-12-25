@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::sidebar::{Question, Sure};
-use crate::style::{Pic, hover, pic};
+use crate::style::{self, Pic, hover, pic};
 use crate::words::Words;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,7 +196,7 @@ fn menu(t: &Theme, w: &Words, tree: &Tree, running: bool, branch: &str, base: &s
         .stays_open();
     let stands = match &tree.info {
         Some(info) => body(summary(w, info)).color(t.text),
-        None if tree.busy.is_some() => body(say("checking")).pulse(2.2, 0.0),
+        None if tree.busy.is_some() => style::shimmer(t, body(say("checking"))),
         None => body(String::new()),
     };
     let button = |key: &str, words: String, act: Branch, ink: Color| {

@@ -10,6 +10,7 @@ use crate::chats_view::say;
 use crate::desk::{Msg, Out};
 use crate::local_models::{Ask, Here, Question, ask, here};
 use crate::local_models_view::{lines, small, title};
+use crate::style;
 use crate::style::{GREEN_INK, Pic, pic};
 
 const UV: &str = "https://docs.astral.sh/uv/getting-started/installation/";
@@ -158,9 +159,9 @@ impl Page<'_> {
 
     fn checking(&self, source: &str) -> El<Msg> {
         let words = self.w.say("localModels.import.checking", &[("source", source.into())]);
-        let words = say(words).color(self.t.muted).truncate().role(Role::Status);
+        let words = style::shimmer(self.t, say(words)).truncate().role(Role::Status);
         self.import_box()
-            .child(row().gap(12.0).child(words.pulse(1.6, 0.0).grow()).child(self.import_cancel()))
+            .child(row().gap(12.0).child(words.grow()).child(self.import_cancel()))
     }
 
     fn no_uv(&self, size: f32) -> El<Msg> {

@@ -86,9 +86,6 @@ fn badge(words: String, ink: Color, behind: Color, picture: Option<Pic>) -> El<M
             "a badge in the web app's own colours, with a tooltip that says it at length",
         ))
 }
-fn paint(words: El<Msg>) -> El<Msg> {
-    words.pulse(1.6, 0.0)
-}
 
 /// Bytes as gigabytes, for a message.
 pub(crate) fn gigabytes(w: &Words, bytes: f64) -> Arg {
@@ -553,7 +550,7 @@ impl Page<'_> {
                     "start" => w.say("localModels.setup.steps.start", &name),
                     _ => self.word("localModels.setup.steps.speed"),
                 };
-                Some(paint(small(t, words)).role(Role::Status))
+                Some(style::shimmer(t, small(t, words)).role(Role::Status))
             }
             SetupState::Failed { error, .. } => {
                 let words = w.say("localModels.setup.failed", &[("error", error.into())]);
@@ -1289,7 +1286,7 @@ impl Page<'_> {
         let found = match &on.search {
             Search::Idle => return None,
             Search::Searching => {
-                return note(paint(tiny(t, self.word("localModels.search.searching"))).role(Role::Status));
+                return note(style::shimmer(t, tiny(t, self.word("localModels.search.searching"))).role(Role::Status));
             }
             Search::Failed(error) => {
                 let words = w.say("localModels.search.failed", &[("error", error.into())]);

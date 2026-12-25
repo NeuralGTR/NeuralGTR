@@ -291,7 +291,7 @@ impl Offering {
             match &*self.search {
                 Search::Idle => {}
                 Search::Searching => all.push(note(
-                    tiny(t, w.t("localModels.search.searching")).pulse(1.6, 0.0).role(Role::Status),
+                    style::shimmer(t, tiny(t, w.t("localModels.search.searching"))).role(Role::Status),
                 )),
                 Search::Failed(error) => {
                     let words = w.say("localModels.search.failed", &[("error", error.into())]);

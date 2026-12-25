@@ -112,7 +112,7 @@ impl Desk {
             .expanded(open)
             .on_press(Msg::Subagents(!open))
             .child(pic(Pic::Users, 14.0).color(style::soft(t).1))
-            .child(body(said).truncate().pulse(2.2, 0.0).grow())
+            .child(style::shimmer(t, body(said).truncate()).grow())
             .child(pic(if open { Pic::Fold } else { Pic::Down }, 14.0).color(t.muted));
         let tree = open.then(|| {
             let tree = self.tree(t, &nodes, 0);
@@ -187,7 +187,7 @@ impl Desk {
         };
         let doing = small(doing).truncate();
         let doing = match n.state {
-            SubagentState::Working => doing.pulse(2.2, 0.0),
+            SubagentState::Working => style::shimmer(t, doing),
             SubagentState::Failed => doing.color(t.danger),
             _ => doing.color(t.muted),
         };

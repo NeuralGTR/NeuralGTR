@@ -212,7 +212,7 @@ impl Look<'_> {
             .fill(t.accent)
             .color(t.on_accent)
             .child(pic(Pic::Wave, 56.0))
-            .when(waits, |c| c.pulse(1.6, 0.0));
+            .when(waits, |c| c.pulse(2.0, 0.0));
         let circle = if replies {
             circle
                 .role(Role::Button)

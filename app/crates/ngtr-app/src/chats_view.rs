@@ -2087,12 +2087,15 @@ impl Look<'_> {
         let (t, w) = (self.t, self.w);
         let size = if title { 15.0 } else { SMALL };
         if self.s.models.is_empty() {
-            let words = if self.s.server_error.is_some() {
-                "chat.modelPicker.modelServerIsOffline"
+            let dot = row().fixed().size(8.0, 8.0).radius(4.0);
+            let words = |key: &str| say(w.t(key)).font_size(size).color(t.muted).truncate();
+            let (dot, words) = if self.s.server_error.is_some() {
+                (dot.fill(t.danger), words("chat.modelPicker.modelServerIsOffline"))
             } else {
-                "chat.modelPicker.loadingModels"
+                let words = words("chat.modelPicker.loadingModels");
+                (dot.fill(t.muted).pulse(2.0, 0.0), style::shimmer(t, words))
             };
-            return Some(say(w.t(words)).font_size(size).color(t.muted).truncate().px(10.0));
+            return Some(row().min_w(0.0).gap(6.0).px(10.0).child(dot).child(words));
         }
         let id = &self.s.settings.model;
         let known = self.s.model_names.get(id);
@@ -2709,7 +2712,7 @@ where
                 .checked(open)
                 .on_press(act(Act::Fold(id)))
                 .child(pic(p, 14.0))
-                .child(if running { said.pulse(1.6, 0.0) } else { said })
+                .child(if running { style::shimmer(self.t, said) } else { said })
                 .maybe(failed.map(|f| say(f).color(t.danger).fixed()))
                 .child(pic(if open { Pic::Less } else { Pic::Down }, 12.0)),
         )
@@ -2731,8 +2734,8 @@ where
             .gap(gap)
             .color(if how.failed { self.t.danger } else { self.t.muted })
             .label(words)
-            .child(pic(p, icon))
-            .child(if how.running { said.pulse(1.6, 0.0) } else { said });
+            .child(if how.running { pic(p, icon).pulse(2.0, 0.0) } else { pic(p, icon) })
+            .child(said);
         if !how.opens {
             return head;
         }
@@ -3088,7 +3091,7 @@ where
         let open = !m.long || (self.open)(&fold);
         let bubble = (!m.content.is_empty()).then(|| {
             let words = |s: &str| {
-                let words = text(s.to_owned()).font_size(16.0).line_height(1.75).selectable(true);
+                let words = text(s.to_owned()).font_size(16.0).line_height(1.75).wrap_wide().selectable(true);
                 words.when(!open, |w| w.allow(Rule::Spills, "the rest shows with Show more"))
             };
             let part = |p: &Quoted| {
@@ -3313,7 +3316,7 @@ where
             .checked(open)
             .on_press(act(Act::Fold(key)))
             .child(pic(Pic::Bulb, 15.0))
-            .child(if now { said.pulse(1.6, 0.0) } else { said })
+            .child(if now { said.pulse(2.0, 0.0) } else { said })
             .child(pic(if open { Pic::Less } else { Pic::Down }, 14.0));
         let inside = open.then(|| {
             let words = text(thought.trim().to_owned())
