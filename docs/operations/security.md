@@ -437,10 +437,11 @@ and send them away.
   filled the engine's memory. Closed, with tests: a page is said in short, the app reads an engine only as fast as the host answers, and a page that says more
   than Chromium can take, in titles, icons, console lines, frames or refused addresses, is stopped, also when it takes several pages together. Left as it is:
   a page that makes requests without end takes the engine to about 1.1 GB, while the others go on, and several pages that say too much hold up the others
-  until they are stopped: 3 to 11 seconds for two to four, 8 for eight that make frames. Eight that set their titles without end can get past it: they aren't
-  always stopped, and the others get no answer until they are closed. It also found that a package let `NEURALGTR_NATIVE_WEBSITES` through from the user's
-  environment, which it now drops; that a taken-over engine could make the app keep much memory with large pictures, which now share one buffer; and that the
-  engine's folder stayed when the app was killed, which the engine now removes. It stays only when the engine is killed too, or doesn't end by itself.
+  until they are stopped: 3 to 11 seconds for two to four, 8 for eight that make frames. Eight that set their titles without end are all stopped too, but the
+  others wait for 10 to 20 seconds, with up to 2.4 GB in use: Chromium goes through what one page said before it comes to the next. It also found that a
+  package let `NEURALGTR_NATIVE_WEBSITES` through from the user's environment, which it now drops; that a taken-over engine could make the app keep much
+  memory with large pictures, which now share one buffer; and that the engine's folder stayed when the app was killed, which the engine now removes. It stays
+  only when the engine is killed too, or doesn't end by itself.
 - To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
   screen, accessibility), and the engine's main process has no sandbox.
 
