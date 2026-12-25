@@ -303,10 +303,13 @@ async function handsOver() {
     await tap(ELECTRON, "Copy\u2026", "Copy to the native app");
     await answer("Copy", ask);
     await until("The end of the copy", async () => /Everything is here\.|Almost everything is here\.|Nothing was copied/.test(await shows(NATIVE)), async () => `${await shows(NATIVE)}\n${await shows(ELECTRON)}\n${existsSync(meeting) ? readdirSync(meeting, { recursive: true }).join("\n") : "(they never met)"}`, 120);
-    const said = await shows(NATIVE);
+    // The window still changes then, and a screen reader may get only the first part of it: what is missing is looked for again.
+    let said = "";
+    const lacks = () => ["200 chats", "Anthropic", "Search engine"].filter((words) => !said.includes(words));
+    const whole = async () => ((said = await shows(NATIVE)), said.includes("Nothing was copied") || !lacks().length);
+    await until("The whole result", whole, () => `It doesn't say ${lacks().join(", ")}.\n${said}`, 20);
     console.log(said);
     if (said.includes("Nothing was copied")) throw new Error("The copy failed.");
-    for (const words of ["200 chats", "Anthropic", "Search engine"]) if (!said.includes(words)) throw new Error(`The result doesn't say "${words}".`);
     await tap(NATIVE, "Done");
     await sees(NATIVE, "Made-up chat 199");
     await stop(chats);
