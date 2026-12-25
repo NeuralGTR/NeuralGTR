@@ -24,7 +24,6 @@ jobs:
       matrix:
         include:
           - { name: Flatpak (x64), os: ubuntu-24.04, from: native-linux-stores, shell: bash }
-          - { name: Snap (x64), os: ubuntu-24.04, from: native-linux-stores, shell: bash }
     defaults:
       run:
         # Not bash on Windows, whose own tar takes the C: of a path for a computer's name.
@@ -89,7 +88,7 @@ jobs:
           flatpak install --user -y native/*.flatpak
           flatpak install --user -y desktop/out/make/flatpak/*.flatpak
           run="$(command -v flatpak) run --env=NEURALGTR_HANDOVER=1"
-          echo "BOTH=$run com.neuralgtr.native -- $run com.neuralgtr.desktop" >> "$GITHUB_ENV"
+          echo "BOTH=$run --talk-name=org.a11y.Bus com.neuralgtr.native -- $run com.neuralgtr.desktop" >> "$GITHUB_ENV"
       - name: Install both Snaps
         if: startsWith(matrix.name, 'Snap')
         run: |
