@@ -420,6 +420,7 @@ and send them away.
 - The proxy for the user's own pages reaches this computer and its network, as such pages do in the Electron app, but asks for its password too. A project's files are
   given out under a random site for each page, so another page can't ask for them by a name it knows. That site isn't under `localhost`: many dev
   servers let every page there read their answers, and one from a stranger's repository could then have sent them away.
+- Known gap, on Windows: a program that swaps a folder of the project for a link while a page asks for a file in it could get a file from outside given out.
 - Such a page can still read the project's pages and scripts, as above, and send them away.
 - The engine does only the developer tools on its list, so neither a page nor an agent can get at files, downloads or the browser as a whole through them.
 - A first review of the engine (2026-12-25) found that a passkey request opened Chromium's own window and that `confirm()` answered yes. Both are closed, and

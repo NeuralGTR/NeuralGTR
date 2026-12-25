@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { after, before, test } from "node:test";
+import { after, afterEach, before, test } from "node:test";
 
 import { start, startProxy, startTrap, until, wait } from "./engine.mjs";
 
@@ -39,6 +39,11 @@ before(async () => {
   [proxy, trap] = [await startProxy(site), await startTrap()];
   e = start(proxy, { args: ["--remote-debugging-port=0", "--no-proxy-server", "--no-sandbox"] });
   await e.heard("ready");
+});
+// Chromium keeps the pictures of about ten pages, and a menu that finds no room among them isn't drawn.
+afterEach(() => {
+  const gone = new Set(e.said.filter((s) => s.said === "closed").map((s) => s.page));
+  for (const { page } of e.said.filter((s) => s.said === "opened" && !gone.has(s.page))) e.tell({ close: { page } });
 });
 after(async () => {
   e.tell("quit");
@@ -176,6 +181,10 @@ test("a local page stays on this computer, and shows what it asks for and does",
   }
   await mine.js(page, `location = ${JSON.stringify(at("/red"))}, 1`);
   await until("the refusal of its own try", () => mine.said.filter((s) => s.said === "refused" && s.url === at("/red")).length === 2);
+  // Only the project's files, and only where they are, count as safe without https.
+  for (const [engine, name, safe] of [[mine, "p-1.project.invalid", true], [e, "p-1.project.invalid", false], [e, "xproject.invalid", false]]) {
+    assert.equal(await engine.js(await engine.open(`http://${name}/red`), "isSecureContext"), safe, `${name} ${safe}`);
+  }
   await mine.tools(page, "Network.enable");
   await mine.js(page, "fetch('/type').then((r) => r.text())");
   const got = await until("the request", () => mine.events.find((m) => m.method === "Network.responseReceived" && m.params.response.url.endsWith("/type")));
@@ -194,6 +203,18 @@ test("an open menu of a page is in its picture until it closes", async () => {
   await until("the menu", () => e.color(page, 50, 100) !== "0,0,255");
   for (const down of [true, false]) e.tell({ key: { page, code: "Escape", down } });
   await until("the page without it", () => e.color(page, 50, 100) === "0,0,255");
+});
+
+test("menus open however many pages there are, while those that nobody sees are hidden", async () => {
+  for (let n = 1; n <= 12; n++) {
+    const page = await e.open(at("/menu"));
+    await until("the page", () => e.color(page, 50, 100) === "0,0,255");
+    if (n === 12) {
+      e.tell({ focus: { page, on: true } });
+      await e.press(page, 50, 15);
+      await until("the menu", () => e.color(page, 50, 100) !== "0,0,255");
+    } else e.tell({ hide: { page, on: true } });
+  }
 });
 
 test("this computer's own servers are asked for through the proxy only", async () => {

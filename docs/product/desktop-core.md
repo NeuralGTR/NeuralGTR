@@ -851,6 +851,8 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
   nothing and answer no. Passkeys and printing are switched off, as Chromium would ask in a window of its own;
   a website that asks for a passkey all the same waits until its own time is up.
 - **What pages keep is in memory** and goes with the engine. Chromium writes no log.
+- **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
+  of them are of pages that count as seen. Hiding them is the window's to do.
 - **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC. `h264` in `chromium.json` says so, and a test holds the build to it.
 
 **The host's side is built, and off:** `NEURALGTR_BROWSER_ENGINE=on` gives it the pages, which only an app that starts the engine may set, and none does yet.
