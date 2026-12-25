@@ -40,7 +40,7 @@ import { accountRequest, accountService, browserLinkKey, signedInService, watchA
 import { appendLog } from "../log-file.js";
 import { withGateway } from "../local-models.js";
 import { networkChildEnv } from "../network-electron.js";
-import { isAppUrl } from "../policy.js";
+import { isAppUrl, systemEnv } from "../policy.js";
 import { deviceKeysFrom, parseDeviceKeys, serializeDeviceKeys, type DeviceKeys } from "./device-keys.js";
 import { mainLogFile, useDiagnostics } from "../troubleshooting.js";
 import { computerId, computerName } from "./this-computer.js";
@@ -83,9 +83,11 @@ async function loadDeviceKeys(): Promise<DeviceKeys> {
   return text === null ? deviceKeysFrom(null) : parseDeviceKeys(text);
 }
 
+/** The window's This-device keys: the kept ones at launch, then what the window says. */
+let keys: DeviceKeys = deviceKeysFrom(null);
+
 /** Which keys typed for this device there are, by their providers' names: never a key, nor an address, which may have one in it. */
-export async function deviceKeyNames(): Promise<{ providers: string[]; search: boolean }> {
-  const keys = await loadDeviceKeys();
+export function deviceKeyNames(): { providers: string[]; search: boolean } {
   return { providers: decodeDeviceConnections(keys.providers).map((c) => (URL.canParse(c.label) ? new URL(c.label).host : c.label)), search: !!keys.search };
 }
 
@@ -263,7 +265,7 @@ export async function installAgentHost(server: { origin: string; token: string }
   };
   let stopping = false;
   let nextId = 0;
-  let keys = savedKeys;
+  keys = savedKeys;
   const waiting = new Map<number, (r: Result) => void>();
   let phones = savedPhones;
   // Pairing through the account: the host keeps an offer open on the signed-in service; it is listed there under this
@@ -334,8 +336,9 @@ export async function installAgentHost(server: { origin: string; token: string }
     if (child) return child;
     const script = hostScript();
     if (!existsSync(script)) throw new Error(`The agent host isn't built (${script}). Run \`npm run build\` in desktop/.`);
-    // Its environment starts empty, like the web server's: it needs nothing from the app's but the network settings.
-    const proc = utilityProcess.fork(script, [], { env: networkChildEnv(), serviceName: "NeuralGTR agent host", stdio: "pipe" });
+    // Its environment starts empty, like the web server's: it needs nothing from the app's but the network settings
+    // and what Windows needs to run a program.
+    const proc = utilityProcess.fork(script, [], { env: { ...systemEnv(process.env), ...networkChildEnv() }, serviceName: "NeuralGTR agent host", stdio: "pipe" });
     proc.stdout?.on("data", (d: Buffer) => process.stdout.write(`[agent] ${d}`));
     proc.stderr?.on("data", (d: Buffer) => {
       process.stderr.write(`[agent] ${d}`);

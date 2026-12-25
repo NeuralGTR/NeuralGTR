@@ -61,6 +61,22 @@ export function permissionAllowed(
 }
 
 /**
+ * What a program needs from the system before anything else works: nothing, but on Windows where the system, the user's
+ * folders and temp are. Without `SystemRoot` it can't even open a port. Windows' names are case-insensitive (the search
+ * path is usually `Path`), so they are looked up that way.
+ */
+export function systemEnv(inherited: Record<string, string | undefined>, platform: NodeJS.Platform = process.platform): Record<string, string> {
+  if (platform !== "win32") return {};
+  const env: Record<string, string> = {};
+  const lower = new Map(Object.entries(inherited).map(([k, v]) => [k.toLowerCase(), v]));
+  for (const k of ["PATH", "SystemRoot", "SystemDrive", "windir", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "TEMP", "TMP"]) {
+    const v = lower.get(k.toLowerCase());
+    if (v !== undefined) env[k] = v;
+  }
+  return env;
+}
+
+/**
  * The environment of the bundled web server. It starts from nothing (not the app's own environment,
  * which may hold unrelated secrets), then adds the desktop settings and any `NEURALGTR_*` values the
  * user launched the app with (for example `NEURALGTR_API_URLS` for their own model server).
@@ -78,8 +94,9 @@ export function serverEnv(opts: {
   managedPolicy: string;
   /** The main process's loopback relay to the account's providers (src/account.ts startRelay). */
   relay: { url: string; secret: string };
+  platform?: NodeJS.Platform;
 }): Record<string, string> {
-  const env: Record<string, string> = {};
+  const env = systemEnv(opts.inherited, opts.platform);
   for (const [k, v] of Object.entries(opts.inherited)) {
     if (k.startsWith("NEURALGTR_") && v !== undefined) env[k] = v;
   }

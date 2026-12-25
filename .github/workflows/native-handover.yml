@@ -81,3 +81,23 @@ jobs:
             gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>"
             gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status ScreenReaderEnabled "<true>"
             node app/packaging/try.mjs handover /usr/bin/neuralgtr-native "$0/NeuralGTR"' "$app"
+  released:
+    name: The released app on Windows
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh release download v0.6.1 --repo $env:GITHUB_REPOSITORY --pattern NeuralGTR-win32-x64-0.6.1.zip
+          Expand-Archive NeuralGTR-win32-x64-0.6.1.zip app
+          $data = "$env:APPDATA\NeuralGTR"; New-Item -ItemType Directory $data | Out-Null
+          Set-Content "$data\install-count.json" '{"last":null,"off":true,"used":false}'
+          $exe = (Get-ChildItem app -Recurse -Filter NeuralGTR.exe | Sort-Object Length -Descending | Select-Object -First 1).FullName
+          $p = Start-Process $exe -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Start-Sleep 60
+          Get-Content out.txt, err.txt
+          Get-Content "$data\logs\main.log" -ErrorAction SilentlyContinue
+          Get-NetTCPConnection -State Listen | Where-Object { (Get-Process -Id $_.OwningProcess).Name -eq "NeuralGTR" } | Format-Table LocalAddress, LocalPort, OwningProcess
+          taskkill /F /T /PID $p.Id
+          exit 0

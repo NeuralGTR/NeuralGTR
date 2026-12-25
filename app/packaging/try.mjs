@@ -236,7 +236,8 @@ async function handsOver() {
   const native = usualData();
   const [other, meeting] = [path.join(path.dirname(native), "NeuralGTR"), path.join(os.homedir(), ".neuralgtr")];
   for (const f of [native, other, meeting]) if (existsSync(f)) throw new Error(`${f} is there already. This is for a computer that never had either app.`);
-  const [NATIVE, ELECTRON] = ["NeuralGTR Native", "NeuralGTR"];
+  // Screen readers get the program's own name on Linux.
+  const [NATIVE, ELECTRON] = [process.platform === "linux" ? path.basename(program) : "NeuralGTR Native", "NeuralGTR"];
   const presses = path.join(here, "press");
   const helper = { darwin: [path.join(path.dirname(data), "press")], win32: ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(presses, "windows.ps1")] }[process.platform] ?? ["python3", path.join(presses, "linux.py")];
   if (process.platform === "darwin") execFileSync("swiftc", ["-O", path.join(presses, "mac.swift"), "-o", helper[0]], { stdio: "inherit" });
@@ -284,7 +285,7 @@ async function handsOver() {
 
     start(electron, ["--force-renderer-accessibility"]);
     const chats = start(program, []);
-    await tap(NATIVE, "Copy", "Copy from the other NeuralGTR app");
+    await tap(NATIVE, "Copy", "Copy your data");
     await sees(NATIVE, "Confirm it in the other app");
     await tap(ELECTRON, "Settings");
     await tap(ELECTRON, "Your data");

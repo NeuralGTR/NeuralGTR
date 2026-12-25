@@ -133,7 +133,8 @@ function for every app, `modelTitle` in `lib/models/model-strengths.ts`. Only El
 
 - `src/main.ts`: opens the windows ([Windows](#windows)), then starts what is behind them. `src/web-server.ts` picks a free
   loopback port, starts the web app's standalone server (`build/web/server.js`, made by `npm run web`) in a utility process
-  and waits for it; `src/services.ts` starts the rest. The server's environment starts empty and gets only `PATH`, `HOME`, `TMPDIR`, `LANG`, any
+  and waits for it; `src/services.ts` starts the rest. The server's environment starts empty and gets only `PATH`, `HOME`, `TMPDIR`, `LANG`, on Windows
+  where the system, the user's folders and temp are (`systemEnv`; without `SystemRoot` it can't open a port), any
   `NEURALGTR_*` values the app was launched with, and the desktop settings (`src/policy.ts`):
   `NEURALGTR_SURFACE=desktop`, `NEURALGTR_LOCAL_PROVIDERS=1`, `NEURALGTR_ACCOUNTS=off`, the database
   under the app's data folder, and `NEURALGTR_DESKTOP_TOKEN`.
