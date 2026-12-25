@@ -23,7 +23,7 @@ impl Desk {
         if self.chats.shown() {
             return self
                 .whole(
-                    t,
+                    env,
                     self.chats_page(env),
                     [self.side_host(env, None), self.screen_dialog(env), self.donate_dialog(env)],
                 )
@@ -55,34 +55,39 @@ impl Desk {
                         .on_dismiss(Msg::Sidebar(false)),
                 )
         });
-        self.whole(
-            t,
-            page,
-            [
-                self.side_host(env, side),
-                drawer,
-                peek,
-                self.automations_dialog(env),
-                self.link_dialog(env),
-                self.screen_dialog(env),
-                self.donate_dialog(env),
-            ],
-        )
-        .children(self.chats_over(env))
-        .maybe(self.folders_dialog(env))
-        .maybe(self.elsewhere_dialog(env))
-        .maybe(self.cloud_dialog(env))
-        .maybe(self.server_form(env))
+        let over = [
+            self.side_host(env, side),
+            drawer,
+            peek,
+            self.automations_dialog(env),
+            self.link_dialog(env),
+            self.screen_dialog(env),
+            self.donate_dialog(env),
+        ];
+        self.whole(env, page, over.into_iter().chain(self.chats_over(env).into_iter().map(Some)))
+            .maybe(self.folders_dialog(env))
+            .maybe(self.elsewhere_dialog(env))
+            .maybe(self.cloud_dialog(env))
+            .maybe(self.server_form(env))
     }
 
-    /// The page with what lies over it, whichever page it is.
-    fn whole(&self, t: &Theme, page: El<Msg>, over: impl IntoIterator<Item = Option<El<Msg>>>) -> El<Msg> {
+    /// The page with what lies over it, whichever page it is. The offer to bring the Electron app's data over comes before the
+    /// chats do, which then take Code's place: it is drawn here for both, or a press on its button would be on one that is gone.
+    fn whole(&self, env: &Env, page: El<Msg>, over: impl IntoIterator<Item = Option<El<Msg>>>) -> El<Msg> {
+        let t = &env.theme;
+        let size = (env.size.width, env.size.height);
+        let handover = if self.beside_main {
+            None
+        } else {
+            self.chats.handover_dialog(t, &self.words, size)
+        };
         stack()
             .w_full()
             .h_full()
             .fill(t.background)
             .child(page)
             .children(over.into_iter().flatten())
+            .maybe(handover)
             .maybe(self.large_frame(t))
             .maybe(self.sure_dialog(t))
             .maybe(self.asked.front().map(|_| self.dialog(t)))

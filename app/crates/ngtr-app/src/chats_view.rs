@@ -196,9 +196,8 @@ impl Desk {
             return self.side_panel(env).into_iter().collect();
         }
         let size = (env.size.width, env.size.height);
-        let handover = self.chats.handover_dialog(&env.theme, &self.words, size);
         let Some(look) = self.look(env) else {
-            return handover.into_iter().collect();
+            return Vec::new();
         };
         let signing = self.chats.signing.as_ref();
         let signing = signing.and_then(|s| chats_account::dialog(look.t, look.w, &look.s.account, s, size));
@@ -207,7 +206,7 @@ impl Desk {
             .into_iter()
             .chain(signing)
             .chain(look.handoff_dialog(size))
-            .chain(if handover.is_some() { handover } else { look.welcome(size) })
+            .chain(if self.chats.handing.shown() { None } else { look.welcome(size) })
             .chain(self.side_panel(env))
             .collect()
     }
@@ -233,9 +232,8 @@ impl Desk {
     pub(crate) fn chats_page(&self, env: &Env) -> El<Msg> {
         let t = &env.theme;
         let size = (env.size.width, env.size.height);
-        let handover = self.chats.handover_dialog(t, &self.words, size);
         let Some(look) = self.look(env) else {
-            return stack().w_full().h_full().maybe(handover);
+            return stack().w_full().h_full();
         };
         let canvas = look.canvas(env);
         let peek = self.peek_panel(env, look.side, look.peek_beside(env));
@@ -279,7 +277,7 @@ impl Desk {
             .maybe(look.bases_dialog(env))
             .maybe(look.handoff_dialog(size))
             .maybe(look.voice_mode(env))
-            .maybe(if handover.is_some() { handover } else { look.welcome(size) })
+            .maybe(if self.chats.handing.shown() { None } else { look.welcome(size) })
             .maybe(signing)
     }
 }

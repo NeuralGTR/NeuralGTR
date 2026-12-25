@@ -1,6 +1,7 @@
 //! Bringing the Electron app's data over (docs/product/desktop-core.md#from-the-electron-app): what the window offers,
 //! asks of the host and shows.
 
+use everglass::accesskit::{Action, ActionRequest, NodeId, TreeId};
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::{ChatAsked, Msg, Out, Tag, chats_sample};
@@ -73,6 +74,28 @@ fn it_is_offered_once_and_stays_in_settings() {
     s.find(DIALOG).unwrap();
     stage.take();
     press(&mut s, "button \"Copy\"");
+    assert_eq!(asked(&stage), ["handover:start"]);
+}
+
+/// What a screen reader found on the first screen is still there to press once the chats have come.
+#[test]
+fn a_press_reaches_it_when_the_chats_come_after_it() {
+    let (desk, stage) = sample::desk_with("en", sample::view(), None);
+    let mut s = everglass::test(desk);
+    s.settle();
+    tell(&mut s, &stage, ready(true));
+    let copy = s.find("#handover-yes").unwrap().id;
+    stage.say(Msg::Reply(Tag::Chat(ChatAsked::State), Ok(chats_sample::start())));
+    s.settle();
+    s.find("list \"Chat history\"").unwrap();
+    stage.take();
+    s.app().access(ActionRequest {
+        action: Action::Click,
+        target_tree: TreeId::ROOT,
+        target_node: NodeId(copy),
+        data: None,
+    });
+    s.settle();
     assert_eq!(asked(&stage), ["handover:start"]);
 }
 
