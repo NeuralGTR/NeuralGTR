@@ -168,7 +168,7 @@ same handlers, and these:
 | --- | --- |
 | `app:info` | The address and key for the app's own requests, and the language |
 | `app:focused { on }` | Says whether one of the app's windows is in front, so no notification is needed |
-| `app:read-files { files, images, taken }` | Reads files for a message: paths, or a pasted picture's bytes. Gives `attachments`, the names to `mention` and an `error` in words |
+| `app:read-files { files, images, taken, videos?, folders?, keep? }` | Reads files for a message: paths, or a pasted picture's bytes. `videos`: the model watches them. `folders`: a folder's files are read too. `keep`: the chats' thread keeps whole what a message has no room for, a long document's text or a video. Gives `attachments`, the names to `mention` and an `error` in words |
 | `app:add-documents { base, paths }` | Reads files, or a folder, into a knowledge base |
 | `app:automations { list, draft }` | Automations in words: each one's schedule, next run and past runs, and what the schedule in the form means or what is wrong with it |
 | `app:skills { project }`, `app:skill { project, name, source }` | Every skill of a project with the built-in ones, also those turned off; and one with its instructions |
@@ -737,7 +737,8 @@ The names of attached pictures are marked in the message field and in the sent m
 An AVIF picture is read by the page that draws [diagrams](#diagrams), and given to the host as a JPEG like the others; HEIC and SVG
 pictures can't be read, as in the Electron app.
 
-Different from the web app: of a long document only the part that fits the message is kept.
+A chat's thread keeps the whole of a long document, and a video, whose length is read from its header (`video-length.ts`); one that
+doesn't say its length, such as a recording a browser made, can't be attached. In Code only the part of a long document that fits the message is kept.
 
 ### The Inspector
 

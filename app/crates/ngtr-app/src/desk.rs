@@ -57,6 +57,7 @@ pub enum Out {
     Read {
         files: Vec<Handed>,
         images: bool,
+        videos: bool,
         taken: Vec<String>,
         to: Tag,
     },
@@ -75,9 +76,16 @@ impl Out {
             Out::Order(tag, command) => Out::Order(of(tag), command),
             Out::Call(tag, channel, arg) => Out::Call(of(tag), channel, arg),
             Out::Offer(tag, offer) => Out::Offer(of(tag), offer),
-            Out::Read { files, images, taken, to } => Out::Read {
+            Out::Read {
                 files,
                 images,
+                videos,
+                taken,
+                to,
+            } => Out::Read {
+                files,
+                images,
+                videos,
                 taken,
                 to: of(to),
             },

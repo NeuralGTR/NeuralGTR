@@ -129,6 +129,7 @@ impl Desk {
         self.out(Out::Read {
             files: all.clone(),
             images: self.model_of(session).is_some_and(|m| m.sees()),
+            videos: false,
             taken,
             to: crate::desk::Tag::Read,
         });
@@ -365,7 +366,12 @@ pub(crate) fn chip(t: &Theme, w: &Words, a: &Attachment, small: Option<&Image>, 
             .maybe(away);
     }
     let ending = a.name.rsplit('.').next().unwrap_or_default().to_uppercase();
-    let kind = if a.kind == "pdf" {
+    let video = a.kind == "video";
+    let kind = if video {
+        let length = a.extra.get("duration").and_then(Value::as_u64).filter(|s| *s > 0);
+        let length = length.map_or("none".to_owned(), |s| format!("{}:{:02}", s / 60, s % 60));
+        w.say("chat.attachmentChip.video", &[("length", (&length).into())])
+    } else if a.kind == "pdf" {
         "PDF".to_owned()
     } else {
         ending.chars().take(4).collect()
@@ -375,7 +381,11 @@ pub(crate) fn chip(t: &Theme, w: &Words, a: &Attachment, small: Option<&Image>, 
     } else {
         String::new()
     };
-    let (behind, ink) = if a.kind == "pdf" { style::soft(t) } else { (t.surface, t.muted) };
+    let (behind, ink) = if video || a.kind == "pdf" {
+        style::soft(t)
+    } else {
+        (t.surface, t.muted)
+    };
     row()
         .max_w(256.0)
         .p(6.0)
@@ -390,7 +400,7 @@ pub(crate) fn chip(t: &Theme, w: &Words, a: &Attachment, small: Option<&Image>, 
                 .radius(12.0)
                 .fill(behind)
                 .color(ink)
-                .child(pic(Pic::File, 16.0)),
+                .child(pic(if video { Pic::Video } else { Pic::File }, 16.0)),
         )
         .child(row().fixed().w(10.0))
         .child(

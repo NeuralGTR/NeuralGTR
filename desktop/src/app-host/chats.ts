@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { appLocale, chosenLanguage } from "../app-locale.js";
 import { CALLS } from "../bridge-calls.js";
 
+import { readFiles } from "./attachments.js";
 import { computerKeys } from "./computers.js";
 import { addDocuments } from "./documents.js";
 import { app, invoke } from "./electron.js";
@@ -50,6 +51,9 @@ export function openChats(o: { door: { origin: string; key: string }; settings: 
       if (channel === "chat:command") return workspace.command(arg);
       // Files or a folder for a knowledge base, by their paths.
       if (channel === "app:add-documents") return addDocuments((arg ?? {}) as Record<string, unknown>, workspace.command);
+      // Files for a chat or a project: the chats' thread keeps the whole of a long document, and a video.
+      if (channel === "app:read-files" && (arg as Record<string, unknown> | undefined)?.keep === true)
+        return readFiles(arg as Record<string, unknown>, async (id, text) => void (await workspace.command({ type: "attachment.keep", id, text })));
       const answer = await o.call(channel, arg);
       if (channel === "code:set-settings") workspace.codeChanged();
       return answer;

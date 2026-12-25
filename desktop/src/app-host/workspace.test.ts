@@ -24,6 +24,7 @@ import type { CodePart } from "@/lib/workspace/worker";
 
 import { workspaceBundle } from "../../scripts/workspace-bundle.mjs";
 
+import { readFiles } from "./attachments";
 import { addDocuments } from "./documents";
 import { openDoor } from "./door";
 import { openWorkspace } from "./workspace";
@@ -49,7 +50,7 @@ async function answer(req: Request): Promise<Response> {
   if (url.pathname.startsWith("/api/relay/")) return inRoom(req);
   asked.push({ path: url.pathname, body: await req.text() });
   if (url.pathname === "/api/auth/session") return Response.json({ mode: "optional", user: null, announcement: "" });
-  if (url.pathname === "/api/models") return Response.json({ data: [{ id: "small-model", context_length: 32_000 }] });
+  if (url.pathname === "/api/models") return Response.json({ data: [{ id: "small-model", context_length: 32_000, video: true }] });
   if (url.pathname === "/api/chat") {
     const chunk = (delta: object, finish_reason: string | null) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`;
     return new Response(`${chunk({ content: "Hello " }, null)}${chunk({ content: "there" }, null)}${chunk({}, "stop")}data: [DONE]\n\n`, { headers: { "Content-Type": "text/event-stream" } });
@@ -172,6 +173,36 @@ describe("the chats' worker", () => {
     mkdirSync(path.join(dir, "Nothing"));
     await addDocuments({ base: id, paths: [path.join(dir, "Nothing")] }, w.command);
     expect(((await w.state()) as ChatState).knowledge).toMatchObject({ error: expect.stringContaining("Nothing in that folder"), reading: { [id]: 0 } });
+  });
+
+  it("sends an attached video and the whole of a long document, which the chat itself doesn't hold", async () => {
+    const [clip, long] = [path.join(dir, "clip.mp4"), path.join(dir, "log.txt")];
+    // An MP4's index alone: two and a half seconds.
+    const mvhd = Buffer.alloc(108);
+    mvhd.writeUInt32BE(108, 0);
+    mvhd.write("mvhd", 4);
+    mvhd.writeUInt32BE(600, 20);
+    mvhd.writeUInt32BE(1500, 24);
+    writeFileSync(clip, Buffer.concat([Buffer.from([0, 0, 0, 116]), Buffer.from("moov"), mvhd]));
+    writeFileSync(long, `${"The pump ran all day.\n".repeat(9_000)}The code word is heron.\n`);
+    const keep = async (id: string, text: string) => void (await w.command({ type: "attachment.keep", id, text }));
+    const read = await readFiles({ files: [clip, long], videos: true }, keep);
+    expect(read).toMatchObject({ error: null, attachments: [{ name: "clip.mp4", kind: "video", duration: 3, text: "" }, { name: "log.txt", truncated: true, full: true }] });
+
+    await w.command({ type: "new" });
+    const before = asked.length;
+    await w.command({ type: "send", text: "What is the code word heron?", attachments: read.attachments });
+    await until(() => state!.messages.at(-1)?.content === "Hello there");
+    const sent = asked.slice(before).find((a) => a.path === "/api/chat")!.body;
+    expect(sent).toContain(`data:video/mp4;base64,${readFileSync(clip).toString("base64")}`);
+    expect(sent).toContain("The code word is heron.");
+    expect(JSON.stringify(state)).not.toContain("data:video");
+
+    // One that doesn't watch videos, one that isn't a video, and Code, which takes none.
+    expect((await readFiles({ files: [clip], videos: false }, keep)).error).toMatch(/can't watch videos/);
+    writeFileSync(clip, "words");
+    expect((await readFiles({ files: [clip], videos: true }, keep)).error).toMatch(/clip\.mp4/);
+    expect((await readFiles({ files: [clip] })).error).toMatch(/chats only/);
   });
 
   it("uses another computer's models by its link, and keeps its key only where the host does", async () => {

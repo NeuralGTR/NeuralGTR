@@ -47,10 +47,6 @@ export const UNUSED: { why: string; keys: string }[] = [
     keys: "updates.* settings.about.getItNow settings.about.details.*",
   },
   {
-    why: "Not built yet: attaching a video to a chat.",
-    keys: "chat.attachmentChip.video",
-  },
-  {
     why: "Not built yet: a Code session that works in the cloud.",
     keys: "code.cloudComputer.* code.cloudSession.startError",
   },

@@ -20,7 +20,7 @@ import { backupJson, conversationToMarkdown, fileSlug, parseBackup } from "@/lib
 import { chatEntries, sameTurn, toolRunsState, toolRunsSummary } from "@/lib/chat/tool-runs";
 import { draftSkill } from "@/lib/chat/api-client";
 import { cleanSettings, createId, DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
-import { getFullText } from "@/lib/chat/file-store";
+import { getFullText, putFullText } from "@/lib/chat/file-store";
 import { LOCATION_ASK_KEY, LOCATION_SKIP_KEY, placeAt, shouldAskLocation } from "@/lib/chat/location";
 import { withQuestion } from "@/lib/chat/side-question";
 import { searchChats } from "@/lib/chat/search-chats";
@@ -91,6 +91,8 @@ export type Command = (a: Fields, r: Reach) => unknown;
 const id = (a: Fields, name = "id") => text(a[name], name, 200);
 const CATEGORIES = ["identity", "preference", "work", "project", "relationship", "other"] as const satisfies readonly MemoryCategory[];
 const MAX_TEXT = 4_000_000;
+/** Room for the largest video (MAX_VIDEO_BYTES) as a data URL. */
+const MAX_KEPT = 30_000_000;
 
 const attachments = (v: unknown, most = 50): Attachment[] =>
   list(v ?? [], "attachments", most).map((x) => {
@@ -209,6 +211,8 @@ const COMMANDS: Record<string, Command> = {
     const found = [...(active?.messages ?? []), ...queue].flatMap((m) => m.attachments ?? []).concat(projects.flatMap((p) => p.files)).find((x) => x.id === wanted);
     return (await getFullText(wanted)) ?? found?.text ?? null;
   },
+  /** From the host (desktop/src/app-host/chats.ts): what an attached file's message has no room for, a long document's text or a video. */
+  "attachment.keep": (a) => putFullText(id(a), text(a.text, "text", MAX_KEPT)),
   output: (a) => runOutputTool({ id: id(a), ...(a.offset === undefined ? {} : { offset: whole(a.offset, "offset") }) }),
   "notice.seen": (_a, { now }) => now().chat.sync.dismissNotice(),
   "message.remove": (a, r) => r.now().chat.sync.removeMessage(openChat(a, r).activeId!, id(a)),

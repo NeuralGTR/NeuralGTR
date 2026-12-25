@@ -1844,7 +1844,7 @@ impl Look<'_> {
                 .child(pic(Pic::Book, 17.0))
                 .when(!tight, |r| r.child(say(words).weight(500.0).truncate().max_w(160.0)))
         });
-        let (theme, words, sees) = (*t, self.w.clone(), self.c.sees());
+        let (theme, words, sees, watches) = (*t, self.w.clone(), self.c.sees(), self.c.watches());
         let (paper, paper_on) = self.canvas_line();
         let plus = row()
             .key("tools")
@@ -1868,7 +1868,13 @@ impl Look<'_> {
                 let line = |p, name: &str, hint: &str, on, press| action_line(t, p, words.t(name), Some(words.t(hint)), on, press);
                 // A narrow box says what can be attached; a wide one, that a folder can be dragged in.
                 let files = if tight {
-                    words.say("composer.attach.hint", &[("media", if sees { "images" } else { "none" }.into())])
+                    let media = match (sees, watches) {
+                        (true, true) => "imagesVideos",
+                        (true, false) => "images",
+                        (false, true) => "videos",
+                        (false, false) => "none",
+                    };
+                    words.say("composer.attach.hint", &[("media", media.into())])
                 } else {
                     words.t("composer.attach.dragFolder")
                 };

@@ -17,8 +17,10 @@ import { pdfPages } from "@/lib/documents/pdf-text";
 import { modelTitle } from "@/lib/models/model-strengths";
 import type { Attachment } from "@/types/chat";
 
-import { ask } from "./native.js";
 import { translator } from "@/lib/i18n/core";
+
+import { ask } from "./native.js";
+import { videoLength } from "./video-length.js";
 
 /** What a browser says a file is, by its ending: `readAttachments` goes by it. */
 const TYPES: Record<string, string> = {
@@ -40,8 +42,13 @@ const typeOf = (name: string) => TYPES[path.extname(name).slice(1).toLowerCase()
 
 const jpegUrl = (jpeg: Uint8Array) => `data:image/jpeg;base64,${Buffer.from(jpeg).toString("base64")}`;
 
-/** No `keep`: nothing here looks a document's whole text up again, so a long one says that it was cut. */
+/** No `keep`: only the chats' thread can look a whole text up again (chats.ts); without it a long document says that it was cut. */
 export const reading: FileReading = {
+  async video(file) {
+    const seconds = await videoLength(file).catch(() => null);
+    if (seconds === null) throw new Error(translator("desktop")("host.videoLength", { name: file.name }));
+    return { seconds, url: async () => `data:${file.type};base64,${Buffer.from(await file.arrayBuffer()).toString("base64")}` };
+  },
   async picture(file) {
     try {
       return jpegUrl((await ask("picture.fit", { data: Buffer.from(await file.arrayBuffer()), side: MAX_IMAGE_SIDE })).jpeg);
@@ -104,8 +111,9 @@ export interface ReadFiles {
 /**
  * `files`: full paths, or a picture that was copied, with its bytes. `taken`: the names pictures already have.
  * `folders`: a folder is read too (chats), its text, code and PDF files, as the composer reads one dropped on it.
+ * `videos`: whether the model watches them; left out where they aren't taken. They need `keep`, which holds what a message can't.
  */
-export async function readFiles(a: Record<string, unknown>): Promise<ReadFiles> {
+export async function readFiles(a: Record<string, unknown>, keep?: FileReading["keep"]): Promise<ReadFiles> {
   const errors: string[] = [];
   let picked: File[] = [];
   let folder = false;
@@ -130,7 +138,12 @@ export async function readFiles(a: Record<string, unknown>): Promise<ReadFiles> 
   }
   const files = namePictures(picked, Array.isArray(a.taken) ? a.taken.filter((n): n is string => typeof n === "string") : []);
   const attachments: Attachment[] = [];
-  errors.push(...(await readAttachments(files, { images: a.images === true, reading, onRead: (x) => attachments.push(x) })));
+  errors.push(...(await readAttachments(files, {
+      images: a.images === true,
+      ...(typeof a.videos === "boolean" ? { video: a.videos } : {}),
+      reading: keep ? { ...reading, keep } : reading,
+      onRead: (x) => attachments.push(x),
+    })));
   const read = new Set(attachments.filter((x) => x.kind === "image").map((x) => x.name));
   const mention = files.filter((f) => read.has(f.name)).map((f) => f.name);
   return { attachments, mention: mention.length > MAX_MENTIONED ? [] : mention, error: folder && picked.length === MAX_FOLDER_FILES ? translator("composer")("attach.folderCapped", { count: MAX_FOLDER_FILES }) : errorSummary(errors) };

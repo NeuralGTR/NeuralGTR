@@ -352,7 +352,7 @@ impl Chats {
                 if !paths.is_empty() {
                     mine.reading += 1;
                     mine.trouble = None;
-                    let arg = json!({ "files": paths, "images": true, "taken": [] });
+                    let arg = json!({ "files": paths, "images": true, "taken": [], "keep": true });
                     out(Out::Call(Tag::Chat(Asked::Project(Ask::Files(id))), "app:read-files", Some(arg)));
                 }
             }

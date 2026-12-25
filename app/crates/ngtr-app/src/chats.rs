@@ -421,6 +421,12 @@ impl Chats {
         models.into_iter().any(|(m, chosen)| m.vision && (chosen || m.provider.is_none()))
     }
 
+    /// Whether the chosen model watches videos.
+    pub(crate) fn watches(&self) -> bool {
+        let state = self.state.as_ref();
+        state.is_some_and(|s| s.models.iter().any(|m| m.video && m.id == s.settings.model))
+    }
+
     /// The minutes of the user's day, and the start of today, both by the user's clock.
     pub fn day(&self) -> (i64, i64) {
         const DAY: i64 = 86_400_000;
@@ -837,6 +843,7 @@ impl Chats {
                 out(Out::Read {
                     files,
                     images,
+                    videos: self.watches(),
                     taken,
                     to: Tag::Chat(Asked::Read(chat)),
                 });

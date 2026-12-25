@@ -221,7 +221,9 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                     Tag::Worktree(p.clone()),
                     json!({ "id": "w9", "name": "shop", "root": "/home/sam/NeuralGTR Code/.worktrees/shop-1", "network": true, "addedAt": 3, "worktreeOf": p, "branch": "ngtr/session-1" }),
                 )),
-                Out::Read { files, images, taken, to } => read(files, *images, taken).map(|v| (to.clone(), v)),
+                Out::Read {
+                    files, images, taken, to, ..
+                } => read(files, *images, taken).map(|v| (to.clone(), v)),
                 Out::Call(Tag::Terminal(project, does), channel, arg) => {
                     shell(&to, project, channel, arg.as_ref()).map(|v| (Tag::Terminal(project.clone(), *does), v))
                 }

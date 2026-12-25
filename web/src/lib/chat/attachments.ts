@@ -61,7 +61,9 @@ export interface FileReading {
   /** A picture as a JPEG data URL, at most MAX_IMAGE_SIDE on its longer side, on white. */
   picture(file: File): Promise<string>;
   pdf(file: File, images: boolean): Promise<PdfRead>;
-  /** Keeps a long document's whole text; left out where nothing can look it up again. */
+  /** A video as a data URL, with its length in seconds; throws a user-facing Error for one that can't be read. */
+  video(file: File): Promise<{ url: () => Promise<string>; seconds: number }>;
+  /** Keeps a long document's whole text, or a video's data URL; left out where nothing can look it up again. */
   keep?(id: string, text: string): Promise<void>;
 }
 
@@ -69,6 +71,7 @@ export interface FileReading {
 const inPage: FileReading = {
   picture: async (file) => (await import("@/lib/chat/attachment-drawing")).pictureUrl(file),
   pdf: async (file, images) => (await import("@/lib/chat/attachment-drawing")).readPdf(file, images),
+  video: async (file) => ({ seconds: await videoDuration(file), url: () => dataUrl(file) }),
   keep: putFullText,
 };
 
@@ -272,7 +275,7 @@ async function readFile(
   opts: { images?: boolean; video?: boolean; reading?: FileReading } = {},
 ): Promise<{ attachments: Attachment[]; notice?: string }> {
   const reading = opts.reading ?? inPage;
-  if (file.type.startsWith("video/")) return { attachments: [await readVideo(file, opts.video)] };
+  if (file.type.startsWith("video/")) return { attachments: [await readVideo(file, opts.video, reading)] };
   if (file.size > MAX_FILE_BYTES) throw new Error(translator("chat")("attachmentChip.tooLarge", { name: file.name, max: MAX_FILE_BYTES / 1024 / 1024 }));
   const isPdf = file.type === "application/pdf" || extension(file.name) === "pdf";
   const path = file.webkitRelativePath || undefined;
@@ -333,15 +336,15 @@ async function readFile(
   };
 }
 
-async function readVideo(file: File, allowed: boolean | undefined): Promise<Attachment> {
-  if (allowed === undefined) throw new Error(translator("chat")("attachmentChip.videosInChats", { name: file.name }));
+async function readVideo(file: File, allowed: boolean | undefined, reading: FileReading): Promise<Attachment> {
+  if (allowed === undefined || !reading.keep) throw new Error(translator("chat")("attachmentChip.videosInChats", { name: file.name }));
   if (!allowed) throw new Error(translator("chat")("attachmentChip.noVideos", { name: file.name }));
   if (file.size > MAX_VIDEO_BYTES) throw new Error(translator("chat")("attachmentChip.videoTooLarge", { name: file.name, max: MAX_VIDEO_BYTES / 1024 / 1024 }));
-  const duration = await videoDuration(file);
+  const { seconds: duration, url } = await reading.video(file);
   if (duration > MAX_VIDEO_SECONDS) throw new Error(translator("chat")("attachmentChip.videoTooLong", { name: file.name, seconds: Math.round(duration), minutes: MAX_VIDEO_SECONDS / 60 }));
   const id = createId();
   // The clip stays in this browser; the saved chat keeps only its name, size and length.
-  await putFullText(id, await dataUrl(file));
+  await reading.keep(id, await url());
   return { id, name: file.name, size: file.size, kind: "video", text: "", truncated: false, duration: Math.round(duration) };
 }
 

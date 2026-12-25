@@ -432,6 +432,7 @@
     "location": "NeuralGTR busca tu ciudad cuando se lo pides, para respuestas que dependen de dónde estás."
   },
   "host": {
+    "videoLength": "{name}: este video no indica cuánto dura. Prueba con un archivo MP4 o WebM.",
     "chatsRestarted": "Los chats se reiniciaron antes de responder a esto. Comprueba si se hizo.",
     "chatsFailed": "No se pudieron iniciar los chats ni los ajustes. Reinicia NeuralGTR; su registro dice qué pasó.",
     "noVoice": "No hay ninguna voz en este equipo. Instala eSpeak NG (el paquete espeak-ng) o elige un modelo que hable en Ajustes → Modelos → En este equipo.",

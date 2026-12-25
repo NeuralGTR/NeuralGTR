@@ -432,6 +432,7 @@
     "location": "当你要求时，NeuralGTR 会查找你所在的城市，用于与你所在位置有关的回答。"
   },
   "host": {
+    "videoLength": "{name}：该视频没有标明时长。请尝试 MP4 或 WebM 文件。",
     "chatsRestarted": "聊天在回应之前重新启动了。请查看操作是否已完成。",
     "chatsFailed": "聊天和设置无法启动。请重启 NeuralGTR；日志中记录了原因。",
     "noVoice": "这台电脑上没有语音。请安装 eSpeak NG（软件包 espeak-ng），或在“设置 → 模型 → 在这台电脑上”选择一个能说话的模型。",

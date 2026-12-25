@@ -63,6 +63,7 @@ pub fn connect(client: Client, from_host: UnboundedReceiver<FromHost>, keychain:
             Out::Read {
                 files,
                 images,
+                videos,
                 taken,
                 to: tag,
             } => {
@@ -71,7 +72,10 @@ pub fn connect(client: Client, from_host: UnboundedReceiver<FromHost>, keychain:
                     let files = tokio::task::spawn_blocking(move || files.into_iter().map(handed).collect::<Vec<Value>>()).await;
                     // A chat takes a folder's files; Code has the project.
                     let folders = matches!(tag, Tag::Chat(_));
-                    let arg = json!({ "files": files.unwrap_or_default(), "images": images, "taken": taken, "folders": folders });
+                    let mut arg = json!({ "files": files.unwrap_or_default(), "images": images, "taken": taken, "folders": folders, "keep": folders });
+                    if folders {
+                        arg["videos"] = json!(videos);
+                    }
                     let read = client.call::<Value>("app:read-files", Some(arg)).await;
                     to.send(Msg::Reply(tag, read.map_err(|e| e.to_string())))
                 });

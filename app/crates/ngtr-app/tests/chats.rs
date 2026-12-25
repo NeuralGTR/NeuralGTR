@@ -549,6 +549,38 @@ fn files_and_pictures_are_pasted_into_a_chat() {
     );
 }
 
+#[test]
+fn a_video_is_read_for_a_model_that_watches_them() {
+    for watches in [false, true] {
+        let mut chats = chats_sample::talk();
+        let chosen = chats["settings"]["model"].clone();
+        for m in chats["models"].as_array_mut().unwrap() {
+            m["video"] = json!(watches && m["id"] == chosen);
+        }
+        let (mut s, stage) = open(chats);
+        s.click("#message").unwrap();
+        s.step("paste-files /tmp/waves.mp4").unwrap();
+        let read = stage.take().into_iter().find_map(|o| match o {
+            Out::Read {
+                to: Tag::Chat(to), videos, ..
+            } => Some((to, videos)),
+            _ => None,
+        });
+        let (to, videos) = read.unwrap();
+        assert_eq!(videos, watches);
+        let clip =
+            json!({ "id": "v1", "name": "waves.mp4", "size": 2_400_000, "kind": "video", "text": "", "truncated": false, "duration": 75 });
+        answer(
+            &mut s,
+            &stage,
+            to,
+            Ok(json!({ "attachments": [clip], "mention": [], "error": null })),
+        );
+        let look = s.look();
+        assert!(look.contains("waves.mp4") && look.contains("Video · 1:15 · "), "{look}");
+    }
+}
+
 /// A single pixel.
 const DOT: &str = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
 

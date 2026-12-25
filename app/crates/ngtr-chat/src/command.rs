@@ -118,6 +118,9 @@ pub enum ChatCommand {
     /// Answers `Option<String>`.
     #[serde(rename = "attachment.text")]
     AttachmentText { id: String },
+    /// What a message has no room for, a long document's text or a video: the app's host's, when it reads files.
+    #[serde(rename = "attachment.keep")]
+    AttachmentKeep { id: String, text: String },
     /// A picture or video the model made: answers `Option<`[`MadeFile`]`>`, none when it isn't kept here.
     #[serde(rename = "media")]
     Media { id: String },
