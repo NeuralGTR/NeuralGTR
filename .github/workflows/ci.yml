@@ -95,8 +95,9 @@ jobs:
             case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
             # The native app reads its words from the web app's catalogs; the rest it takes from web/src reaches it as app/fixtures.
             case "$f" in app/*|web/src/messages/*) app=true ;; esac
-            # Its websites are tried in a real window with the host's proxy and address rules (examples/websites.mjs).
-            case "$f" in desktop/src/app-host/web-proxy.ts|desktop/src/code/browser-web-rules.ts|desktop/src/code/browser-reach.ts) app=true ;; esac
+            # Its websites are tried in a real window with the host's proxy and address rules (examples/websites.mjs), and with the
+            # whole host (websites_host.mjs).
+            case "$f" in desktop/src/app-host/web-*.ts|desktop/src/code/browser*.ts) app=true ;; esac
             # The local-models image: its files, what it pins and the server's own code.
             case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/pinned-archive.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
           done <<< "$files"
@@ -344,6 +345,17 @@ jobs:
           else
             node crates/ngtr-app/examples/websites.mjs "$trial" trial
           fi
+      # The window's code with the real host, which is killed in the middle and started again.
+      - name: Websites with the whole host
+        shell: bash
+        run: |
+          (cd ../web && npm ci --ignore-scripts)
+          (cd ../desktop && npm ci --ignore-scripts && npm run build)
+          cargo build --locked -p ngtr-app --example websites_again
+          cargo build --locked -p ngtr-native --example websites_host
+          run=""; if [ "$RUNNER_OS" = Linux ]; then run="xvfb-run -a"; fi
+          $run node crates/ngtr-app/examples/websites_again.mjs target/debug/examples/websites_again
+          $run node crates/ngtr-native/examples/websites_host.mjs target/debug/examples/websites_host
       # Sets this machine's own proxy file for a moment, so it isn't among the tests above.
       - name: Windows follows an automatic proxy file
         if: runner.os == 'Windows'

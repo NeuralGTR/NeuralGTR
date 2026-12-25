@@ -372,8 +372,8 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
   reason as in the Electron app (above).
 - It listens on this computer only and asks for a password made at each start. Sandboxed commands may reach this computer's ports with
   their network off, and this must not be their way to the internet.
-- When the host starts again the proxy has a new port, but on Windows the web view keeps the one it was started with. No website loads then until the
-  app is opened again.
+- When the host starts again the proxy has a new port and password. The pages of the old one are closed first, and those opened after that go through the new
+  one, on every system.
 - The app judges by itself where a page, a frame or a window goes (`websites.rs`). It refuses every permission and download: the web view asks
   before its app can wait for an answer.
 - A window opens only after a press in the page. It becomes a tab with its opener's way out, its rules and its storage, and only the host decides that.
@@ -395,6 +395,10 @@ there wait for it: one arrival is a failure. The same ways must work for a websi
 doesn't have, or didn't try, are named at the end, as nothing is shown of them. A computer without a public IPv6 address is given one for the trial.
 Service workers need `https`, which the trial's website doesn't have. On macOS, where the web view's rules and not the proxy keep this computer out, they
 were tried apart (2026-12-25): a worker was stopped as its page was, and reached this computer only without the rules.
+
+Two more trials, also in CI, are about what must work. `app/crates/ngtr-native/examples/websites_host.mjs` runs the window's code with the real host: a name of the
+local network gets nothing, a window knows the page that opened it, the host is killed and started again and the website still has its cookie, and
+clearing leaves none. `app/crates/ngtr-app/examples/websites_again.mjs` opens the same profile through one new proxy after the other.
 
 **A project's own page** can come from a stranger's repository and has no proxy, and the system's web view takes the whole project as one site. So it gets
 only what pages are made of (HTML, CSS, scripts, pictures, fonts, sound, films, WebAssembly, PDF) and nothing hidden, such as `.env` or `.git`, but beside
