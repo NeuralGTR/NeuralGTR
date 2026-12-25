@@ -14,13 +14,13 @@ if (identity && !team) throw new Error("APPLE_SIGN_IDENTITY must be the certific
 const { APPLE_API_KEY: key, APPLE_API_KEY_ID: keyId, APPLE_API_ISSUER: issuer, APPLE_KEYCHAIN_PROFILE: profile } = process.env;
 const login = key && keyId && issuer ? ["--key", key, "--key-id", keyId, "--issuer", issuer] : profile ? ["--keychain-profile", profile] : null;
 
-/** Why the app listens, in the user's language: macOS shows it when it asks. English is for all others. */
+/** Why the app listens and why it wants to know the place, in the user's language: macOS shows it when it asks. English is for all others. */
 const messages = path.join(app, "..", "web", "src", "messages");
-function microphone(locale) {
-  const [file, ...key] = "desktop.permissions.microphone".split(".");
-  return key.reduce((at, k) => at[k], JSON.parse(readFileSync(path.join(messages, locale, `${file}.json`), "utf8")));
+function reasons(locale) {
+  const { microphone, location } = JSON.parse(readFileSync(path.join(messages, locale, "desktop.json"), "utf8")).permissions;
+  if (!microphone || !location) throw new Error(`desktop.permissions lacks a text in ${locale}.`);
+  return { NSMicrophoneUsageDescription: microphone, NSLocationUsageDescription: location, NSLocationWhenInUseUsageDescription: location };
 }
-
 
 const plist = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -39,7 +39,7 @@ ${Object.entries({
   LSApplicationCategoryType: "public.app-category.productivity",
   // The bundled Node's own.
   LSMinimumSystemVersion: "13.5",
-  NSMicrophoneUsageDescription: microphone("en"),
+  ...reasons("en"),
 })
   .map(([k, v]) => `  <key>${k}</key>\n  <string>${v}</string>`)
   .join("\n")}
@@ -73,7 +73,8 @@ function languages(resources) {
   for (const locale of readdirSync(messages, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)) {
     const dir = path.join(resources, `${locale}.lproj`);
     mkdirSync(dir);
-    writeFileSync(path.join(dir, "InfoPlist.strings"), `"NSMicrophoneUsageDescription" = ${JSON.stringify(microphone(locale))};\n`);
+    const lines = Object.entries(reasons(locale)).map(([k, v]) => `"${k}" = ${JSON.stringify(v)};\n`);
+    writeFileSync(path.join(dir, "InfoPlist.strings"), lines.join(""));
   }
 }
 

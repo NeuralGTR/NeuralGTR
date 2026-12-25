@@ -425,7 +425,8 @@
     "noService": "Aucun service NeuralGTR n’est défini dans cette app. Connectez-vous à un service pour utiliser les modèles hébergés de NeuralGTR."
   },
   "permissions": {
-    "microphone": "NeuralGTR écoute quand vous lui parlez : saisie vocale et mode vocal."
+    "microphone": "NeuralGTR écoute quand vous lui parlez : saisie vocale et mode vocal.",
+    "location": "NeuralGTR trouve votre ville quand vous le demandez, pour les réponses qui dépendent de l’endroit où vous êtes."
   },
   "host": {
     "chatsRestarted": "Les discussions ont redémarré avant la réponse. Vérifiez si l’action a été faite.",

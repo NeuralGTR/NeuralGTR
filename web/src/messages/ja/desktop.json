@@ -425,7 +425,8 @@
     "noService": "このアプリには NeuralGTR のサービスが設定されていません。NeuralGTR のホスト型モデルを使うには、サービスにサインインしてください。"
   },
   "permissions": {
-    "microphone": "話しかけたときに NeuralGTR がマイクを使います（音声入力と音声モード）。"
+    "microphone": "話しかけたときに NeuralGTR がマイクを使います（音声入力と音声モード）。",
+    "location": "現在地によって変わる回答のために、求められたときだけ NeuralGTR があなたの都市を調べます。"
   },
   "host": {
     "chatsRestarted": "応答の前にチャットが再起動しました。実行されたかどうか確認してください。",

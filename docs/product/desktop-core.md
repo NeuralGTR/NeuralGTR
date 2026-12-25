@@ -894,6 +894,9 @@ browser. The cargo features `pages` and `sound` turn them on, and both are on by
 | Linux: Flatpak | WebKitGTK in GNOME's runtime | PulseAudio's or PipeWire's socket |
 | Linux: AppImage, archive, Snap | WebKitGTK 4.1, if the computer has it | ALSA, if the computer has it |
 
+Finding the user's place goes through the system too. macOS asks the user first and shows the reason from `permissions.location`, kept like the
+microphone's; Windows and Linux need nothing from the package. The window doesn't ask for it yet ([Settings](#settings)).
+
 On Linux two more things come from programs of the computer, which the `.deb` and `.rpm` recommend and the Arch package names as optional: `hunspell`
 marks misspelled words, and `espeak-ng` reads aloud with a voice of the computer. The app works without them. The Flatpak has both: `hunspell` is in its
 runtime, and it brings eSpeak NG itself. The Snap uses the computer's own; CI checks spelling in both.

@@ -425,7 +425,8 @@
     "noService": "This app has no NeuralGTR service set. Sign in to one to use NeuralGTR's hosted models."
   },
   "permissions": {
-    "microphone": "NeuralGTR listens when you talk to it: voice input and voice mode."
+    "microphone": "NeuralGTR listens when you talk to it: voice input and voice mode.",
+    "location": "NeuralGTR finds your city when you ask it to, for answers that depend on where you are."
   },
   "host": {
     "chatsRestarted": "The chats started again before this was answered. Look whether it was done.",
