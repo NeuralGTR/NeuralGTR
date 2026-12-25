@@ -424,6 +424,9 @@
     "signInProviders": "Sign in to use your account's providers in this app.",
     "noService": "This app has no NeuralGTR service set. Sign in to one to use NeuralGTR's hosted models."
   },
+  "location": {
+    "declined": "Location access was declined. Allow it in this computer''s privacy settings, or type the place instead."
+  },
   "permissions": {
     "microphone": "NeuralGTR listens when you talk to it: voice input and voice mode.",
     "location": "NeuralGTR finds your city when you ask it to, for answers that depend on where you are."

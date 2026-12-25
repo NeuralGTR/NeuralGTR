@@ -424,6 +424,9 @@
     "signInProviders": "Entre para usar os provedores da sua conta neste app.",
     "noService": "Este app não tem um serviço do NeuralGTR definido. Entre em um para usar os modelos hospedados do NeuralGTR."
   },
+  "location": {
+    "declined": "O acesso à localização foi recusado. Permita-o nas configurações de privacidade do sistema ou digite o lugar."
+  },
   "permissions": {
     "microphone": "O NeuralGTR ouve quando você fala com ele: entrada de voz e modo de voz.",
     "location": "O NeuralGTR encontra sua cidade quando você pede, para respostas que dependem de onde você está."

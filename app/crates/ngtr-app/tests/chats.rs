@@ -116,7 +116,8 @@ fn the_system_is_asked_where_the_user_is_only_once_they_press_it() {
     assert!(s.look().contains("Finding you…"), "{}", s.look());
     s.locate(Located::Refused).unwrap();
     assert!(
-        s.look().contains("Location access was declined. You can type it instead."),
+        s.look()
+            .contains("Location access was declined. Allow it in this computer's privacy settings"),
         "{}",
         s.look()
     );

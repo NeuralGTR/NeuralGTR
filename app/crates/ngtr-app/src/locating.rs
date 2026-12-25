@@ -44,7 +44,7 @@ impl Locating {
     /// What went wrong, in words.
     pub fn trouble(&self, w: &Words) -> Option<String> {
         self.trouble.as_ref().map(|t| match t {
-            Trouble::Declined => w.t("errors.geo.declined"),
+            Trouble::Declined => w.t("desktop.location.declined"),
             Trouble::Failed => w.t("errors.geo.failed"),
             Trouble::Said(words) => words.clone(),
         })

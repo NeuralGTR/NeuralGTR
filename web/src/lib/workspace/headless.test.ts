@@ -505,6 +505,13 @@ beforeAll(async () => {
   vi.spyOn(Date, "now").mockImplementation(() => clock);
   vi.spyOn(performance, "now").mockImplementation(() => clock);
   vi.spyOn(crypto, "randomUUID").mockImplementation(() => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}`);
+  // A provider's id is made of these, and it is in what is recorded.
+  let drawn = 0;
+  vi.spyOn(crypto, "getRandomValues").mockImplementation((into) => {
+    if (into instanceof Uint8Array) into.forEach((_, i) => (into[i] = (drawn * 7 + i) % 256));
+    drawn++;
+    return into;
+  });
   const page = becomePage({
     file: ":memory:",
     languages: ["en"],

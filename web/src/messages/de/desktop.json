@@ -424,6 +424,9 @@
     "signInProviders": "Melde dich an, um die Anbieter deines Kontos in dieser App zu nutzen.",
     "noService": "In dieser App ist kein NeuralGTR-Dienst eingestellt. Melde dich bei einem an, um die gehosteten Modelle von NeuralGTR zu nutzen."
   },
+  "location": {
+    "declined": "Der Zugriff auf den Standort wurde abgelehnt. Erlaube ihn in den Datenschutzeinstellungen deines Systems oder tippe den Ort ein."
+  },
   "permissions": {
     "microphone": "NeuralGTR hört zu, wenn du mit ihm sprichst: Spracheingabe und Sprachmodus.",
     "location": "NeuralGTR ermittelt deine Stadt, wenn du es möchtest, für Antworten, die von deinem Standort abhängen."
