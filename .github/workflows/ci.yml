@@ -486,6 +486,7 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
       - name: Build
+        id: engine
         run: node scripts/build.mjs
       # The real engine: what it shows, and that it refuses what a page may not have.
       - name: The engine
@@ -502,7 +503,9 @@ jobs:
           (cd ../../desktop && npm run build)
           (cd .. && cargo build --locked -p ngtr-native --example engine_host)
           node --test --test-force-exit test/window.test.mjs
+      # Also when a test before it failed: the job fails all the same, and this is always seen once there is an engine.
       - name: A website reaches nothing on the computer or its network
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: node ../crates/ngtr-app/examples/websites.mjs "$PWD/test/proof.mjs"
 
   # The one required check: passes when every job above passed or was skipped because its area didn't change.

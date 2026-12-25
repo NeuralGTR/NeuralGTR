@@ -47,24 +47,22 @@ impl Trial {
         self.until("the page", |s| titled(s, "Shop") && is(colour(s, 300.0, 400.0), PAPER));
     }
 
+    /// Presses what is there, or comes once the host has said something.
+    fn press(&mut self, what: &str) {
+        self.until(what, |s| s.find(what).is_ok());
+        self.step(&format!("click {what}"));
+    }
+
     fn step(&mut self, step: &str) {
-        self.patiently(step, |s| s.step(step).map(drop).map_err(|e| e.to_string()));
+        self.s.step(step).unwrap_or_else(|e| panic!("{step}: {e}\n{}", self.s.look()));
+        self.s.wait(0.05);
     }
 
     fn fill(&mut self, address: &str) {
-        self.patiently("the address", |s| {
-            s.fill("#browser-address", address).map(drop).map_err(|e| e.to_string())
-        });
-    }
-
-    /// Tries again for a moment, as a person does: what comes from the host may move things just then.
-    fn patiently(&mut self, what: &str, step: impl Fn(&mut Session) -> Result<(), String>) {
-        let since = Instant::now();
-        while let Err(e) = step(&mut self.s) {
-            assert!(since.elapsed() < Duration::from_secs(5), "{what}: {e}\n{}", self.s.look());
-            self.s.wait(0.05);
-            std::thread::sleep(Duration::from_millis(20));
-        }
+        self.until("the address", |s| s.find("#browser-address").is_ok());
+        self.s
+            .fill("#browser-address", address)
+            .unwrap_or_else(|e| panic!("the address: {e}\n{}", self.s.look()));
         self.s.wait(0.05);
     }
 }
@@ -150,18 +148,20 @@ fn main() -> Result<(), Box<dyn Error>> {
     // The app begins with the chats, once they are read.
     t.until("the chats", |s| s.find("#to-code").is_ok());
     t.until("the welcome", |s| s.find("#welcome").is_ok());
+    // It closes when the host says so.
     t.step("key Escape");
-    t.step("click #to-code");
-    t.step("click #open-folder");
-    t.step("click #pick-folder");
+    t.until("the welcome gone", |s| s.find("#welcome").is_err());
+    t.press("#to-code");
+    t.press("#open-folder");
+    t.press("#pick-folder");
     t.until("the folder", |s| s.step("click #folders-save").is_ok());
     t.until("the session", |s| {
         s.find("#toggle-panel").is_ok() || s.find("#side-browser").is_ok()
     });
     if t.s.find("#side-browser").is_err() {
-        t.step("click #toggle-panel");
+        t.press("#toggle-panel");
     }
-    t.step("click #side-browser");
+    t.press("#side-browser");
     t.open(&url);
 
     let its = page(&mut t.s).ok_or("There is no page.")?;
@@ -213,12 +213,18 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
 
-    // The host crashes, and its pages are gone with it. The next one has a new engine.
+    // The host crashes, and its pages are gone with it. The next one has a new engine. What is half typed stays.
+    t.fill("half an addr");
     std::fs::write(stop, "")?;
     t.until("the host gone", |_| !client.state().is_live());
     t.until("its page gone", |s| page(s).is_none());
     std::fs::remove_file(stop)?;
-    t.until("the host again", |s| client.state().is_live() && s.find("#browser-address").is_ok());
+    t.until("the host again", |_| client.state().is_live());
+    t.s.type_text("ess")?;
+    t.until("what was typed before", |s| {
+        s.find("#browser-address")
+            .is_ok_and(|a| a.value.as_deref() == Some("half an address"))
+    });
     t.open(&url);
     runtime.block_on(client.close());
     engines.close();

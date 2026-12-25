@@ -7,6 +7,7 @@ use everglass::{Across, Cookie};
 use ngtr_app::Msg;
 use ngtr_app::Out;
 use ngtr_app::sample::{self, Stage};
+use ngtr_client::State;
 use serde_json::{Value, json};
 
 struct Played {
@@ -636,4 +637,35 @@ fn the_keyboard_goes_from_the_address_to_the_page() {
     p.stage.say(Msg::Reply(tag.unwrap(), Ok(state)));
     p.s.settle();
     assert_eq!(on(&mut p).as_deref(), Some("web-page-v1-0"));
+}
+
+#[test]
+fn what_is_typed_outlives_the_host() {
+    let mut p = Played::new(SIZES[0]);
+    p.page("local", "http://localhost:3000/", json!({}));
+    let field = |p: &mut Played| {
+        let all = p.s.nodes();
+        let its = all.into_iter().find(|n| n.key.as_deref() == Some("browser-address"));
+        its.map(|n| (n.value.unwrap_or_default(), n.focused))
+    };
+    p.s.fill("#browser-address", "3000/car").unwrap();
+    p.stage.say(Msg::State(State::Connecting { attempt: 1 }));
+    p.s.settle();
+    p.s.type_text("t").unwrap();
+    // Nobody is there to open it.
+    p.s.step("key Enter").unwrap();
+    p.s.settle();
+    assert_eq!(field(&mut p), Some(("3000/cart".into(), true)));
+    assert!(!p.asked().iter().any(|a| a["op"] == "open"));
+
+    p.stage.say(Msg::State(State::Live { attempt: 0 }));
+    p.s.settle();
+    assert_eq!(field(&mut p), Some(("3000/cart".into(), true)));
+    assert!(p.s.find("#web-page-v1").is_err(), "its pages went with the host");
+    assert_eq!(p.asked(), [json!({ "op": "state" })]);
+    p.is(json!({}));
+    assert_eq!(field(&mut p), Some(("3000/cart".into(), true)));
+    p.s.step("key Enter").unwrap();
+    p.s.settle();
+    assert!(p.asked().contains(&json!({ "op": "open", "url": "3000/cart", "newTab": false })));
 }

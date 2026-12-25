@@ -796,6 +796,7 @@ Different from the web app: in the overview no pages of plugins.
 The Inspector's **Browser** tab has the web app's tabs, address field, menu, find bar, history, downloads and site information
 ([code.md](code.md#the-agent-browser)). What a tab is, what the agent may do in it and what the user is asked are the main process's own
 `desktop/src/code/browser.ts`; only the page itself is another one.
+When the host starts again its tabs are gone, but what is typed in the address field stays; Enter waits until there is a host to open it.
 
 | Part | Where |
 | --- | --- |
@@ -892,7 +893,7 @@ cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --ap
 
 `test/engine.test.mjs` tries the engine, `test/host.test.mjs` the app's browser tools on it through the host, with the window played by the test, and
 `test/window.test.mjs` a person's steps on a page in the app's window, with the real host, which crashes in the middle.
-`test/proof.mjs` runs [the proof for websites](../operations/security.md#websites-in-the-native-app) on the engine. CI does all four.
+`test/proof.mjs` runs [the proof for websites](../operations/security.md#websites-in-the-native-app) on the engine. CI does all four, the last one also when another failed.
 
 ```bash
 (cd desktop && npm run build) && (cd app && cargo build -p ngtr-native --example engine_host)   # for window.test.mjs; needs `npm ci` in desktop/ and web/

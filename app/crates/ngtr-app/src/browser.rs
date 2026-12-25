@@ -107,6 +107,35 @@ pub(crate) struct State {
     command: Option<String>,
 }
 
+impl State {
+    /// How it is in a host that has just started, until that says so itself.
+    fn without_tabs(self) -> State {
+        State {
+            project: self.project,
+            local_only: self.local_only,
+            zoom: 100,
+            open: false,
+            url: String::new(),
+            loading: false,
+            can_go_back: false,
+            can_go_forward: false,
+            opened: false,
+            tabs: Vec::new(),
+            active: None,
+            view: None,
+            kind: None,
+            problem: None,
+            notice: None,
+            find: None,
+            downloads: Vec::new(),
+            agent: None,
+            held: false,
+            elsewhere: None,
+            command: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Deserialize)]
 pub(crate) struct Visit {
     pub url: String,
@@ -324,10 +353,19 @@ impl Desk {
         }
     }
 
-    /// The host started again, with no tabs.
+    /// The host started again, with no tabs. The address stays with what is typed in it, and keeps the keyboard.
     pub(crate) fn browser_again(&mut self) {
         self.pages_gone();
-        self.browser = Browser::default();
+        let b = std::mem::take(&mut self.browser);
+        self.browser = Browser {
+            project: b.project,
+            state: b.state.map(State::without_tabs),
+            typed: b.typed,
+            row: -1,
+            // Answers of the one before are for nobody.
+            count: b.count + 1,
+            ..Browser::default()
+        };
         self.browser_changed();
     }
 
@@ -474,6 +512,10 @@ impl Desk {
     }
 
     fn open_address(&mut self, address: &str) {
+        // What is typed stays until there is a host to open it.
+        if !self.state.is_live() {
+            return;
+        }
         let new = self.browser.fresh;
         self.browser.show_page();
         self.browser.entered = true;
