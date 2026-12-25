@@ -26,8 +26,8 @@ import { forgetApprovals } from "./browser-approvals.js";
 import { appWindow, askNative, inTurn, plain } from "./browser-dialogs.js";
 import { loadExtensions } from "./browser-extensions.js";
 import { clearHistory } from "./browser-store.js";
-import { reachOfAddress, reachOfName } from "./browser-reach.js";
-import { nearest, permissionFor, requestAllowed, siteLabel, type AskedPermission, type Reach } from "./browser-web-rules.js";
+import { reachOfNamed } from "./browser-reach.js";
+import { permissionFor, requestAllowed, siteLabel, type AskedPermission, type Reach } from "./browser-web-rules.js";
 
 const t = translator("desktop.browser", appLocale);
 
@@ -91,17 +91,12 @@ async function setUp(): Promise<Session> {
 const RESOLVED_MS = 30_000;
 const resolved = new Map<string, { at: number; reach: Promise<Reach> }>();
 
-/** Where a host leads, looked up in the session's own resolver. A name nobody answers for goes to the proxy or fails. */
+/** Where a host leads, looked up in the session's own resolver. */
 function reachOf(s: Session, hostname: string): Promise<Reach> {
-  const known = reachOfName(hostname);
-  if (known) return Promise.resolve(known);
   const old = resolved.get(hostname);
   if (old && Date.now() - old.at < RESOLVED_MS) return old.reach;
   if (resolved.size > 2000) resolved.clear();
-  const reach = s.resolveHost(hostname).then(
-    (r) => nearest(r.endpoints.map((e) => reachOfAddress(e.address))),
-    () => "public" as const,
-  );
+  const reach = reachOfNamed(hostname, async (h) => (await s.resolveHost(h)).endpoints.map((e) => e.address));
   resolved.set(hostname, { at: Date.now(), reach });
   return reach;
 }

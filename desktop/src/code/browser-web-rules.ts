@@ -78,14 +78,19 @@ export function reachOfIp(raw: string): Reach {
   return LOOPBACK.check(ip, "ipv4") ? "loopback" : PRIVATE.check(ip, "ipv4") ? "private" : "public";
 }
 
-/** Where a URL's host leads by its name alone, or null when only looking the name up tells. */
+/** Endings that nobody on the internet has: the ones set apart for local networks, and those that companies and routers use. */
+const INTERNAL = /\.(local|internal|home\.arpa|lan|home|corp|intranet|private|localdomain)$/;
+
+/**
+ * Where a URL's host leads by its name alone, or null when only looking the name up tells. A name of one word is always a
+ * near one. "private" says that it isn't on the internet; it can still be this computer's own (`reachOfNamed`).
+ */
 export function reachOfHost(hostname: string): Reach | null {
   const h = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
   if (!h) return "loopback";
   if (isIP(h)) return reachOfIp(h);
   if (h === "localhost" || h.endsWith(".localhost") || h === "localhost.localdomain") return "loopback";
-  if (h.endsWith(".local") || h.endsWith(".internal") || h.endsWith(".home.arpa")) return "private";
-  return null;
+  return !h.includes(".") || INTERNAL.test(h) ? "private" : null;
 }
 
 const NEAR: Record<Reach, number> = { public: 0, private: 1, loopback: 2 };
