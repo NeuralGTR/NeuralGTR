@@ -20,6 +20,7 @@ import { APP_ORIGIN } from "../policy.js";
 
 import { ask, tell, type FileFilter } from "./native.js";
 import type { Options } from "./options.js";
+import { BaseWindow, fromPartition, setProxyFinder, WebContentsView } from "./web-view.js";
 
 // Bundled, so this is dist/.
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -76,6 +77,8 @@ export function onWindowMessage(fn: (channel: string, data: unknown) => void): v
 class WebContents extends EventEmitter {
   readonly id = 1;
   getURL = (): string => `${APP_ORIGIN}/app`;
+  getZoomFactor = (): number => 1;
+  focus = (): void => undefined;
   isDestroyed = (): boolean => false;
   send = (channel: string, data?: unknown): void => deliver(channel, data);
 }
@@ -95,6 +98,11 @@ export class BrowserWindow {
   restore = (): void => undefined;
   show = (): void => tell("window.show", { session: null });
   focus = (): void => undefined;
+  // A page is put where the app draws the panel, so its place in the window means nothing here.
+  isVisible = (): boolean => true;
+  once = (): void => undefined;
+  getContentBounds = (): { width: number; height: number } => ({ width: 100_000, height: 100_000 });
+  contentView = { addChildView: (): void => undefined, removeChildView: (): void => undefined };
 }
 const theWindow = new BrowserWindow();
 
@@ -203,6 +211,11 @@ export class Notification extends EventEmitter {
 }
 
 let lastBlocker = 0;
+export const systemPreferences = {
+  /** macOS asks by itself when a page is let use it. */
+  askForMediaAccess: async (): Promise<boolean> => true,
+};
+
 export const powerSaveBlocker = {
   start(type: "prevent-app-suspension" | "prevent-display-sleep"): number {
     const id = ++lastBlocker;
@@ -231,7 +244,11 @@ export const session = {
         () => "DIRECT",
       ),
   },
+  /** The built-in browser's (web-view.ts). */
+  fromPartition,
 };
+setProxyFinder(session.defaultSession.resolveProxy);
+export { BaseWindow, WebContentsView };
 
 /** Updates are the native app's own (docs/project/roadmap.md); src/updates.ts is only asked whether they are on. */
 export const autoUpdater = new EventEmitter();

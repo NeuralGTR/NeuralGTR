@@ -640,7 +640,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   - **Screen control input** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/input` (key parsing, keycode tables, and the check that input only reaches the approved app).
   - **Native app** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in `app/`, its window
-    without a screen too, that no agent mode is in what ships, and the core against the messages and views the web tests recorded in `app/fixtures/` (a change there runs the web and desktop jobs too).
+    without a screen too, that a hostile website in a real window reaches nothing on the machine, that no agent mode is in what ships, and the core against the messages and views the web tests recorded in `app/fixtures/` (a change there runs the web and desktop jobs too).
   - **Terminal service** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/terminal`, including a real shell in the service; the desktop job builds it before its tests.
 - `.github/workflows/deploy.yml` deploys the web app to Heroku once CI passes on a push to `main` (secret

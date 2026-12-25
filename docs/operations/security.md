@@ -325,7 +325,7 @@ of its own.
 | Threat | What stops it |
 | --- | --- |
 | A hostile page tries to reach the app | No bridge exists in the page. Requests to the app's own `neuralgtr:` and other schemes are refused, and the bundled server also needs its per-launch secret header |
-| A website reaches this computer or the local network | Requests to loopback addresses are refused. Private addresses are allowed only from pages that are themselves on the local network. Names are resolved first and judged by their nearest address (`requestAllowed`); a failed check blocks the request |
+| A website reaches this computer or the local network | Requests to loopback addresses are refused. Private addresses, and any on a network this computer is on (with IPv6 those are public), are allowed only from pages that are themselves on the local network. Names are resolved first and judged by their nearest address (`requestAllowed`); a failed check blocks the request |
 | Prompt injection: a page's text tells the agent what to do | The text is marked as untrusted. That can fail, so the real limits don't depend on the model: each site is asked about natively, and steps that may buy, send, delete or agree are asked every time |
 | A page swaps the button while the question is open | The element is found and compared again after the answer; a change means nothing is pressed |
 | A page fakes or rewrites a question | Questions are native dialogs, one at a time, and a site's words are stripped of control and direction characters and cut |
@@ -351,17 +351,36 @@ Known gaps:
 
 ### Websites in the native app
 
-The [native app](../product/desktop-core.md#the-inspector) shows only the user's own servers so far. A system web view can't ask the app
-about each request, so its websites will have one way out: a proxy in the app's host (`desktop/src/app-host/web-proxy.ts`, built and
-tested, not used yet).
+The [native app](../product/desktop-core.md#the-built-in-browser) shows only the user's own servers and the project's pages so far; websites are off
+without `NEURALGTR_NATIVE_WEBSITES=on`. A system web view can't ask the app about each request, so its websites have one way out: a proxy
+in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where the web view can't take one, no website loads.
 
 - It refuses this computer and every private address, also for a page the user opens: a proxy can't tell which page asks.
-- It looks a name up once and connects to the address it judged, so a server that changes its answer in between gains nothing. With a
-  company's proxy, that proxy looks the name up, as in the Electron app.
+- It refuses the networks this computer is on, whatever their addresses. With IPv6 the computer and its neighbours have public ones, which a
+  site learns from the visit, and the router's firewall doesn't stop a request from inside.
+- It looks a name up once and connects only to the addresses it judged, so a server that changes its answer in between gains nothing. Few names are
+  looked up at once and none for long, so a page can't hold up the app's own requests.
+- Known gap: where the system or the user has set a proxy, that one looks the name up again, as in the Electron app. If it runs on this computer, a name
+  that changes its answer could lead back to this computer.
 - It listens on this computer only and asks for a password made at each start. Sandboxed commands may reach this computer's ports with
   their network off, and this must not be their way to the internet.
+- The app judges by itself where a page or a frame goes (`websites.rs`) and refuses every permission and download.
+- The agent's scripts run in a world apart from the page's and give nothing once the page is on another site, which also gets no press and no words
+  that were meant for the one before. A picture is refused when what is secret on
+  the page can't be covered.
 
-What still has to hold before websites open: nothing in the web view goes around the proxy (WebRTC, lookups ahead of time), tested on each system.
+**The proof** (`app/crates/ngtr-app/examples/websites.mjs`, run by CI on macOS, Windows and Linux): a hostile page in a real window, with the app's
+rules and the real proxy, tries every way it has to ask for something (frames, redirects, pictures, films, forms, scripts, workers, WebSockets, beacons, calls,
+prefetching, downloads, windows and whole pages) at every name and number of the computer, names that lead there and one that changes its answer. Servers
+there wait for it: one arrival is a failure. The same ways must work for a website, so a page that tried nothing fails too; those a system
+doesn't have, or didn't try, are named at the end, as nothing is shown of them. A computer without a public IPv6 address is given one for the trial.
+
+**A project's own page** can come from a stranger's repository and has no proxy, and the system's web view takes the whole project as one site. So it gets
+only what pages are made of (HTML, CSS, scripts, pictures, fonts, sound, films, WebAssembly, PDF) and nothing hidden, such as `.env` or `.git`, but beside
+the file the user opened. Data such as JSON opens only when the user opens it. What remains: such a page can read the project's other pages and scripts
+and send them away.
+
+Websites open on a system once the proof passes there and the whole has had a security review.
 
 ## Reporting a problem
 

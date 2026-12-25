@@ -22,33 +22,25 @@ impl Desk {
         self.wide.set(Some(docked));
         if self.chats.shown() {
             return self
-                .whole(t, self.chats_page(env), [self.screen_dialog(env), self.donate_dialog(env)])
+                .whole(
+                    t,
+                    self.chats_page(env),
+                    [self.side_host(env, None), self.screen_dialog(env), self.donate_dialog(env)],
+                )
                 .maybe(self.server_form(env));
         }
         let (wide, narrow) = (self.panel_beside(env), env.size.width < 768.0);
         let peek = self.peek_panel(env, !phone && self.beside, wide).or_else(|| self.canvas_panel(env));
+        let talks = narrow || peek.is_none() || wide.is_some();
+        let beside = docked && self.side_fits(env);
         let page = row()
             .w_full()
             .h_full()
             .align(Align::Stretch)
             .when(!phone && self.beside, |r| r.child(self.sidebar(env, false)))
-            .maybe((narrow || peek.is_none() || wide.is_some()).then(|| self.main(env, phone, docked && self.side_fits(env))));
+            .maybe(talks.then(|| self.main(env, phone, beside)));
         let (page, peek) = if narrow { (page, peek) } else { (page.maybe(peek), None) };
-        let over = self.side(env).filter(|_| !docked).map(|p| {
-            row()
-                .key("over")
-                .layer()
-                .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
-                .align(Align::Stretch)
-                .justify(Justify::End)
-                .fill(everglass::Color::BLACK.with_alpha(0.4))
-                .child(
-                    p.w((env.size.width as f32).min(448.0))
-                        .motion(Spring::smooth())
-                        .enter(Enter::from(448.0, 0.0))
-                        .on_dismiss(Msg::Panel(false)),
-                )
-        });
+        let side = if docked { (talks && beside).then_some(true) } else { Some(false) };
         let drawer = (phone && self.drawer).then(|| {
             row()
                 .key("drawer")
@@ -67,8 +59,8 @@ impl Desk {
             t,
             page,
             [
+                self.side_host(env, side),
                 drawer,
-                over,
                 peek,
                 self.automations_dialog(env),
                 self.link_dialog(env),
@@ -145,13 +137,66 @@ impl Desk {
             .child(self.foot(env, phone))
             .on_drop(Msg::Handed)
             .on_files_over(Msg::Held);
-        let side = self.side(env).filter(|_| docked).map(|p| p.w(self.side_wide(env)));
+        // The panel's room. The panel itself lies over it (`side_host`).
+        let side = (docked && self.panel).then(|| row().fixed().w(self.side_wide(env)));
         page.child(self.strip(env, phone))
             .child(row().grow().align(Align::Stretch).child(talk).maybe(side))
     }
 
-    /// The panel at the right (`inspector.tsx`), with the tabs this window has so far.
-    fn side(&self, env: &Env) -> Option<El<Msg>> {
+    /// The panel at the right with the pages of the built-in browser in it: beside the session (`Some(true)`), over it, or not
+    /// in sight. It has the same place in the window's tree wherever it is drawn, also when it is closed and while chats are
+    /// shown, since a page is gone as soon as its element is another one.
+    fn side_host(&self, env: &Env, beside: Option<bool>) -> Option<El<Msg>> {
+        let t = &env.theme;
+        let side = beside.and_then(|_| self.side(env));
+        let pages = self.page_views();
+        if side.is_none() && pages.is_none() {
+            return None;
+        }
+        let shown = side.is_some();
+        let edge = row().fixed().w(1.0).fill(t.border);
+        let inside = col()
+            .key("panel-inside")
+            .grow()
+            .align(Align::Stretch)
+            .children(side.into_iter().flatten())
+            .maybe(pages);
+        let panel = row().key("panel").fixed().align(Align::Stretch).child(edge).child(inside);
+        let host = row().key("side-host").align(Align::Stretch);
+        Some(match beside.filter(|_| shown) {
+            None => host
+                .absolute(Some(0.0), Some(0.0), None, None)
+                .size(0.0, 0.0)
+                .child(panel.size(0.0, 0.0)),
+            Some(beside) => {
+                let panel = panel
+                    .fill(t.background)
+                    .role(Role::Complementary)
+                    .label(self.words.t("code.inspector.inspector"));
+                if beside {
+                    let end = Some(self.panel_beside(env).unwrap_or(0.0));
+                    let (right, left) = if env.right_to_left { (None, end) } else { (end, None) };
+                    host.absolute(Some(crate::tabs::STRIP), right, Some(0.0), left)
+                        .child(panel.w(self.side_wide(env)))
+                } else {
+                    host.layer()
+                        .absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                        .justify(Justify::End)
+                        .fill(everglass::Color::BLACK.with_alpha(0.4))
+                        .child(
+                            panel
+                                .w((env.size.width as f32).min(448.0))
+                                .motion(Spring::smooth())
+                                .enter(Enter::from(448.0, 0.0))
+                                .on_dismiss(Msg::Panel(false)),
+                        )
+                }
+            }
+        })
+    }
+
+    /// What is in the panel (`inspector.tsx`), with the tabs this window has so far.
+    fn side(&self, env: &Env) -> Option<Vec<El<Msg>>> {
         let t = &env.theme;
         self.session().filter(|_| self.panel)?;
         let inside = match self.tab {
@@ -194,7 +239,7 @@ impl Desk {
                 .maybe(on.then(|| text(name).font_size(14.0).line_height(10.0 / 7.0).weight(500.0).truncate()))
         });
         let name = w.t("code.inspector.inspector");
-        let tabs = row().grow().gap(2.0).role(Role::TabList).label(name.clone()).children(tabs);
+        let tabs = row().grow().gap(2.0).role(Role::TabList).label(name).children(tabs);
         let close = round(t, Pic::Close, 17.0, w.t("code.inspector.closeInspector"), Msg::Panel(false))
             .key("close-panel")
             .size(36.0, 36.0);
@@ -207,25 +252,7 @@ impl Desk {
             .moves_window()
             .child(tabs)
             .child(close);
-        let inside = col()
-            .grow()
-            .align(Align::Stretch)
-            .child(head)
-            .child(ui::divider(t))
-            .maybe(inside)
-            .maybe(self.browser_pages());
-        let edge = row().fixed().w(1.0).fill(t.border);
-        Some(
-            row()
-                .key("panel")
-                .fixed()
-                .align(Align::Stretch)
-                .fill(t.background)
-                .role(Role::Complementary)
-                .label(name)
-                .child(edge)
-                .child(inside),
-        )
+        Some([head, ui::divider(t)].into_iter().chain(inside).collect())
     }
 
     /// The top edge with no tabs under it.
@@ -318,9 +345,9 @@ impl Desk {
                 _ => "noSandbox",
             };
             let path = display_path(&p.root);
-            row()
+            let folder = row()
                 .key("reveal")
-                .align_self(Align::Start)
+                .min_w(0.0)
                 .gap(4.0)
                 .color(t.muted)
                 .when(!self.away(), |r| {
@@ -331,7 +358,7 @@ impl Desk {
                         .allow(everglass::Rule::SmallTarget, "a line of text, also in the project's menu")
                 })
                 .child(pic(Pic::Folder, 12.0))
-                .child(text(path).mono().font_size(12.0).line_height(16.0 / 12.0).truncate())
+                .child(text(path).mono().font_size(12.0).line_height(16.0 / 12.0).truncate().min_w(0.0))
                 .when(!phone && !tight, |r| {
                     r.child(
                         text(say(how).trim_start().to_owned())
@@ -339,7 +366,8 @@ impl Desk {
                             .line_height(16.0 / 12.0)
                             .fixed(),
                     )
-                })
+                });
+            row().min_w(0.0).child(folder)
         });
         let line = row()
             .gap(8.0)
@@ -402,7 +430,7 @@ impl Desk {
                     .ps(16.0)
                     .pe(12.0)
                     .gap(8.0)
-                    .child(col().grow().align(Align::Stretch).child(line).maybe(root))
+                    .child(col().min_w(0.0).grow().align(Align::Stretch).child(line).maybe(root))
                     .maybe(self.running_models(env, 56.0 + self.panel_beside(env).unwrap_or(0.0), tight))
                     .maybe(panel),
             )
@@ -528,7 +556,7 @@ impl Desk {
             let path = display_path(&p.root);
             row()
                 .key("first-folder")
-                .margin(12.0, 0.0, 0.0, 0.0)
+                .min_w(0.0)
                 .gap(8.0)
                 .px(13.0)
                 .min_h(36.0)
@@ -543,7 +571,7 @@ impl Desk {
                         .on_press(Msg::Project(p.id.clone(), Do::Reveal))
                 })
                 .child(pic(Pic::Folder, 15.0).color(t.muted))
-                .child(text(path).mono().font_size(13.0).line_height(1.5).truncate())
+                .child(text(path).mono().font_size(13.0).line_height(1.5).truncate().min_w(0.0))
         });
         let facts = grid(if phone { 1 } else { 3 })
             .align(Align::Stretch)
@@ -561,7 +589,7 @@ impl Desk {
             .py(72.0)
             .child(heading(title))
             .child(line(say(what)).color(t.muted).text_center().margin(8.0, 0.0, 0.0, 0.0))
-            .maybe(folder)
+            .maybe(folder.map(|f| centred(f, 12.0)))
             .child(centred(facts, 32.0))
             .child(
                 small(say("attachFilesOrImages"))

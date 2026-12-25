@@ -8,7 +8,7 @@
  * `subagentSystemPrompt` is the prompt of the read-only subagents the `task` tool starts.
  */
 
-import { AGENT_BROWSER_HOW } from "@/lib/browser/agent-browser";
+import { agentBrowserHow } from "@/lib/browser/agent-browser";
 import { BROWSER_HOW } from "@/lib/browser/tools";
 import { SCREEN_PROMPT } from "@/lib/desktop/screen";
 import { subagentLines, type AgentDef } from "./agents";
@@ -43,7 +43,7 @@ export interface PromptContext {
   /** Screen control on (docs/product/code.md#screen-control): the app_* and screen_* tools are offered too. */
   screen?: boolean;
   /** The app's built-in browser is on: the browser_* tools are offered (docs/product/code.md#the-agent-browser). */
-  browser?: boolean;
+  browser?: boolean | "pages";
   /** The user's own browser is paired through the extension: the user_browser_* tools are offered (docs/product/browser-extension.md). */
   userBrowser?: boolean;
   /** Skills the agent can load with the skill tool. */
@@ -161,7 +161,7 @@ export function agentSystemPrompt(o: PromptContext): string {
     "- Use task only when the user asks for subagents or parallel work: each runs a subagent with its own context that returns a report, and several task calls in one reply run at the same time. Otherwise do the work yourself. A subagent only reads, unless you set edit: then it works in its own git worktree and its changes come back as a branch (the user approves each one). Review a branch with git diff and merge it with git merge in run_command, or tell the user it's there. Set background when you have other work to do meanwhile: the call returns at once and its report comes as a note when it ends, so don't wait or poll for it. To give a subagent more work with what it already knows, call task with resume set to the id its report ended with.",
     ...(o.subagents ? subagentLines(o.agents ?? []).slice(1).map((l) => (l.startsWith("- ") ? `  ${l}` : `- ${l}`)) : []),
     ...teamLines(o.team),
-    ...(o.browser ? [`- ${AGENT_BROWSER_HOW}`] : []),
+    ...(o.browser ? [`- ${agentBrowserHow(o.browser)}`] : []),
     ...(o.userBrowser
       ? [`- The user's own browser (their Chrome or Edge, signed in as them) is connected through the NeuralGTR extension: the user_browser_* tools. They are not the built-in browser (browser_open, the app's own): use them when the user asks for something on a website in their browser, or a task needs a page behind their sign-in. ${BROWSER_HOW}`]
       : []),

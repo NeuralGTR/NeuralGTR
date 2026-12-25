@@ -35,8 +35,16 @@ export const UNUSED: { why: string; keys: string }[] = [
     keys: "desktop.menu.* desktop.install.* desktop.app.*",
   },
   {
-    why: "Not built yet: the built-in browser's toolbar, sign-ins, extensions and permissions (docs/product/desktop-parity.md).",
-    keys: "code.browserPanel.* settings.browser.* desktop.browser.*",
+    why: "Settings has the Browser section only once what it shows is known, so it never waits there.",
+    keys: "settings.browser.loading settings.browser.cantLoad",
+  },
+  {
+    why: "Not built yet: bringing sign-ins over from another browser, and extensions (docs/product/desktop-parity.md).",
+    keys: `code.browserPanel.bringYourSignIns code.browserPanel.bringYourSignInsHint settings.browser.signIns settings.browser.signInsHint
+      settings.browser.chooseSites settings.browser.importFrom settings.browser.noBrowsers settings.browser.pickSites settings.browser.profile
+      settings.browser.filterSites settings.browser.noSitesFound settings.browser.cookies settings.browser.importSites settings.browser.atMost
+      settings.browser.imported settings.browser.skipped settings.browser.blocked.* settings.browser.extensions settings.browser.extensionsHint
+      settings.browser.addExtension settings.browser.extensionLimits settings.browser.extensionFailed settings.browser.version settings.browser.cancel`,
   },
   {
     why: "Said by macOS when it asks the user: the package carries them (app/packaging/mac.mjs).",

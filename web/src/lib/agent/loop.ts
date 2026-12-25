@@ -391,7 +391,7 @@ export interface RunOptions {
   /** Code mode (Settings → Code, docs/product/code.md#code-mode): runs a script of tool calls. Only the agent host has the engine. */
   runScript?: RunScript;
   /** The agent's browser tools (docs/product/code.md#the-agent-browser): only where the desktop app runs them. */
-  browser?: boolean;
+  browser?: boolean | "pages";
   /** Read at each step: the user's own browser is paired (the extension, docs/product/browser-extension.md), so its tools are offered. */
   userBrowser?: () => boolean;
   /** The team tools (docs/product/code.md#sessions-that-work-together): a session's full set, or a helper's. */

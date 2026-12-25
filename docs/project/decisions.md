@@ -4112,3 +4112,16 @@ Through Everglass's `location` feature: Core Location on macOS, Geolocator on Wi
 user presses **Detect** or shares their place for a message, never at the start and never by a model or a page. The position leaves the
 computer rounded to about a kilometre, as in the web app, and only the town's name is kept. The one new package is objc2-core-location 0.3 on
 macOS (Zlib, Apache-2.0 or MIT).
+
+## 2026-12-25: The native app's browser is the Electron app's, with other pages
+
+The host runs `desktop/src/code/browser.ts` as it is, and `web-view.ts` stands where Electron's web pages stood, so the rules, the questions and the
+agent's tools can't drift apart between the two apps. What a system's web view can't do is refused with a reason.
+
+- **The proxy refuses the networks this computer is on,** not only private ranges: with IPv6 their addresses are public. It costs a site on the
+  same network, which the user's own browser still opens. The Electron app counts them as the local network too (`browser-reach.ts`).
+- **A project's page gets no data files and nothing hidden,** as the web view lets it read what it is given and send it on. It costs a page that
+  fetches its own JSON from disk, which needs a local server, as in the Electron app and in browsers.
+- **`percent-encoding`** (MIT or Apache-2.0), already in the build through `url`, reads the path in a page's address.
+- **CI proves the refusals in a real window on each system,** because a setting that a web view ignores can't be seen in a test of our own code.
+- **The agent gets no tool that needs a browser's developer tools,** as macOS and Linux have none to ask.

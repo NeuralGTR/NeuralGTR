@@ -95,6 +95,8 @@ jobs:
             case "$f" in desktop/native/sandbox-win/*) sandbox=true ;; esac
             # The native app reads its words from the web app's catalogs; the rest it takes from web/src reaches it as app/fixtures.
             case "$f" in app/*|web/src/messages/*) app=true ;; esac
+            # Its websites are tried in a real window with the host's proxy and address rules (examples/websites.mjs).
+            case "$f" in desktop/src/app-host/web-proxy.ts|desktop/src/code/browser-web-rules.ts|desktop/src/code/browser-reach.ts) app=true ;; esac
             # The local-models image: its files, what it pins and the server's own code.
             case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/pinned-archive.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
           done <<< "$files"
@@ -318,7 +320,10 @@ jobs:
       # Web pages and sound (docs/product/desktop-core.md#web-pages-and-sound).
       - name: Linux libraries
         if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev
+        run: sudo apt-get update -qq && sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev libxkbcommon-x11-0 mesa-vulkan-drivers xvfb
+      - uses: actions/setup-node@v7  # runs the host's proxy for the websites' trial
+        with:
+          node-version: lts/*
       - name: Format
         run: cargo fmt --check
       - name: Lint
@@ -327,6 +332,18 @@ jobs:
       # and uses the window without a screen.
       - name: Tests
         run: cargo test --locked
+      # A hostile page in a real window tries every way to this computer and its network (docs/operations/security.md#websites-in-the-native-app).
+      # Websites stay off on a system until this passes there.
+      - name: Websites reach nothing here
+        shell: bash
+        run: |
+          cargo build --locked -p ngtr-app --example websites
+          trial="target/debug/examples/websites"
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a node crates/ngtr-app/examples/websites.mjs "$trial" trial
+          else
+            node crates/ngtr-app/examples/websites.mjs "$trial" trial
+          fi
       # Sets this machine's own proxy file for a moment, so it isn't among the tests above.
       - name: Windows follows an automatic proxy file
         if: runner.os == 'Windows'

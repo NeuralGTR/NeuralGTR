@@ -24,6 +24,8 @@ import type { codeSettingsIn } from "./settings.js";
 import { skillOf, skillsOf } from "./skills.js";
 import { visualOf } from "./visuals.js";
 import { agentsOf, commandAction, commandsOf } from "./slash.js";
+import { setWebOrders, webSaid } from "./web-view.js";
+import { limitBrowser } from "../code/browser.js";
 
 /** Commands, the view and the settings have their own way in. */
 const NOT_CALLS = new Set(["agent:command", "agent:snapshot", "agent:config"]);
@@ -39,6 +41,9 @@ export interface AppInfo {
 }
 
 export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>, elsewhere?: ReturnType<typeof openElsewhere>, handover?: ReturnType<typeof openHandover>) {
+  // Websites open once nothing gets past their proxy on any system (docs/operations/security.md#websites-in-the-native-app).
+  limitBrowser({ websites: process.env.NEURALGTR_NATIVE_WEBSITES === "on", devtools: false });
+  setWebOrders((order) => notice("app:web", order));
   const frames = openFrames({ call: inPlace, notice, file: () => path.join(app.getPath("userData"), "plugin-panels.json"), locale: () => info().locale });
   const own: Record<string, (a: Record<string, unknown>) => unknown> = {
     "app:info": info,
@@ -70,6 +75,8 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     "app:automations": (a) => automationWords(a),
     /** A chart or a question in a reply, read by the web app's own code and ready to draw. */
     "app:visual": visualOf,
+    /** What happened in a page of the built-in browser. */
+    "app:web-said": webSaid,
     /** Pages of MCP servers and plugins, and what they say. */
     ...frames.calls,
     /** Whether the window can run Python for chats, and what came of it. */

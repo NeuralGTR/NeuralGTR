@@ -1171,9 +1171,13 @@ fix, until the last stage. In order:
   - [x] Python in chats, in a locked-down page of the system's web view
   - [x] Connected computers' models (Local Anywhere)
   - [ ] The chats an Electron install already has
-- [ ] **The built-in browser** in the native app: the user's own servers open in the Inspector's Browser tab (2026-12-24).
-      Websites and the agent's tools are missing: the web view, which is there on each system except Wayland, can't yet run a
-      script and give its answer, take a picture, or go through a proxy of ours, which the agent's tools and the rules need
+- [ ] **The built-in browser** in the native app ([desktop-core.md](../product/desktop-core.md#the-built-in-browser))
+  - [x] The user's own servers and the project's pages, in the web app's panel (2026-12-25)
+  - [x] Websites and the agent's tools, built and off (2026-12-25)
+  - [ ] Websites turned on, system by system: the proof that they reach nothing on the computer or its network, then a security review
+        ([security.md](../operations/security.md#websites-in-the-native-app))
+  - [ ] Downloads, permissions and sign-in windows of websites, and clearing what they keep
+  - [ ] Importing sign-ins, and extensions where the system has them
 - [ ] **The system around it:**
   - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;
         [desktop-core.md](../product/desktop-core.md#packages))

@@ -45,7 +45,7 @@ import { deviceKeysFrom, parseDeviceKeys, serializeDeviceKeys, type DeviceKeys }
 import { mainLogFile, useDiagnostics } from "../troubleshooting.js";
 import { computerId, computerName } from "./this-computer.js";
 import { anywhereFrom, approveModels, awakeKeeper, connectedNotice, loadAnywhere, saveAnywhere } from "./local-anywhere.js";
-import { BROWSER } from "./browser.js";
+import { browserTools } from "./browser.js";
 import { callFromHost, callFromRemote, fromApp } from "./host.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
@@ -437,7 +437,7 @@ export async function installAgentHost(server: { origin: string; token: string }
       }
     });
     // Session logs (docs/product/agent-host.md#session-logs) stay behind NEURALGTR_SESSION_LOG until they are the default.
-    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers: withGateway(keys.providers), search: keys.search, phones: served(), computer: { name: computerName(), platform: process.platform }, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1", browser: BROWSER });
+    proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers: withGateway(keys.providers), search: keys.search, phones: served(), computer: { name: computerName(), platform: process.platform }, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1", browser: browserTools() });
     proc.postMessage({ t: "lobby", relay: lobbyRelay() });
     proc.postMessage({ t: "browser-account", key: browserKey });
     child = proc;

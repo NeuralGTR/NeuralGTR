@@ -1,146 +1,552 @@
-//! The panel's Browser tab: the user's own servers, and that a page there gets nowhere else.
+//! The panel's Browser tab, with the host played: it says how the browser is (`code:browser-state`) and what its pages do
+//! (`app:web`), as `desktop/src/code/browser.ts` and `desktop/src/app-host/web-view.ts` do.
 
 use everglass::agent::Session;
 use everglass::prelude::*;
+use ngtr_app::Msg;
+use ngtr_app::Out;
 use ngtr_app::sample::{self, Stage};
+use serde_json::{Value, json};
 
-fn open(size: &str) -> (Session, Stage) {
-    let (desk, stage) = sample::desk("en", sample::view());
-    let mut s = everglass::test(desk);
-    s.set(size).unwrap();
-    s.settle();
-    press(&mut s, "#side-browser");
-    (s, stage)
+struct Played {
+    s: Session,
+    stage: Stage,
+    /// The project whose browser it is.
+    project: String,
 }
 
-fn press(s: &mut Session, what: &str) {
-    s.click(what).unwrap();
-    s.settle();
+const SIZES: [&str; 3] = ["size 1280x860", "size 1100x720, dark", "size 375x812"];
+
+fn tab(id: &str, kind: &str, title: &str, url: &str) -> Value {
+    json!({ "id": id, "kind": kind, "title": title, "url": url, "loading": false, "audible": false, "muted": false })
 }
 
-fn go(s: &mut Session, address: &str) {
-    s.fill("#browser-address", address).unwrap();
-    s.step("key Enter").unwrap();
-    s.settle();
-}
-
-fn at(url: &str, loading: bool) -> WebEvent {
-    WebEvent::At(everglass::WebAt {
-        url: url.into(),
-        loading,
-        ..Default::default()
-    })
-}
-
-/// The page is there.
-fn arrives(s: &mut Session, page: &str, url: &str, title: &str) {
-    for event in [at(url, true), at(url, false), WebEvent::Loaded, WebEvent::Title(title.into())] {
-        s.page(page, event).unwrap();
-    }
-}
-
-#[test]
-fn a_port_opens_the_users_own_server_in_a_tab() {
-    for size in ["size 1280x860", "size 1100x720, dark", "size 375x812"] {
-        let (mut s, _) = open(size);
-        assert!(s.look().contains("localhost:3000 or just 3000"), "{size}: {}", s.look());
-        assert_eq!(s.audit(), [], "{size}");
-        go(&mut s, "3000");
-        arrives(&mut s, "#browser-page-1", "http://localhost:3000/", "My shop");
-        let page = s.find("#browser-page-1").unwrap().rect;
-        assert!(page.width() > 300.0 && page.height() > 300.0, "{size}: {page:?}");
-        assert!(s.look().contains("My shop"));
-        s.fill("#browser-address", "half an add").unwrap();
-        s.step("key Escape").unwrap();
+impl Played {
+    fn new(size: &str) -> Self {
+        let (desk, stage) = sample::desk("en", sample::view());
+        let mut s = everglass::test(desk);
+        s.set(size).unwrap();
         s.settle();
-        assert_eq!(s.find("#browser-address").unwrap().value.as_deref(), Some("http://localhost:3000"));
-        assert_eq!(s.audit(), [], "{size}");
+        stage.take();
+        s.click("#side-browser").unwrap();
+        s.settle();
+        let project = stage
+            .take()
+            .into_iter()
+            .find_map(|o| match o {
+                Out::Call(_, "code:browser-view", Some(arg)) if arg["op"] == "state" => arg["project"].as_str().map(str::to_owned),
+                _ => None,
+            })
+            .expect("it asks how the browser is");
+        Played { s, stage, project }
+    }
+
+    fn say(&mut self, channel: &str, data: Value) {
+        self.stage.say(Msg::Notice(channel.into(), data));
+        self.s.settle();
+    }
+
+    /// Says how the browser is: nothing open, but for what `more` has.
+    fn is(&mut self, more: Value) {
+        let mut state = json!({
+            "project": self.project, "open": false, "url": "", "title": "", "loading": false, "canGoBack": false, "canGoForward": false,
+            "tabs": [], "active": null, "kind": null, "zoom": 100, "downloads": [], "held": false,
+        });
+        state.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        self.say("code:browser-state", state);
+    }
+
+    /// One tab with this page in it, which there is a view for.
+    fn page(&mut self, kind: &str, url: &str, more: Value) {
+        let way = (kind == "web").then(|| json!({ "host": "127.0.0.1", "port": 9, "user": "u", "password": "the-ways-password" }));
+        self.say(
+            "app:web",
+            json!({ "id": "v1", "do": "open", "kind": kind, "url": url, "root": "/tmp", "way": way }),
+        );
+        let mut state =
+            json!({ "open": true, "url": url, "tabs": [tab("t1", kind, "My shop", url)], "active": "t1", "view": "v1", "kind": kind });
+        state.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        self.is(state);
+    }
+
+    fn press(&mut self, what: &str) {
+        self.s.click(what).unwrap_or_else(|e| panic!("{what}: {e:?}\n{}", self.s.look()));
+        self.s.settle();
+    }
+
+    /// What the panel asked of the host since the last time, without the project.
+    fn asked(&self) -> Vec<Value> {
+        self.calls("code:browser-view", "project")
+    }
+
+    /// What it said about its pages.
+    fn said(&self) -> Vec<Value> {
+        self.calls("app:web-said", "")
+    }
+
+    fn calls(&self, named: &str, without: &str) -> Vec<Value> {
+        let all = self.stage.take().into_iter().filter_map(|o| match o {
+            Out::Call(_, channel, Some(mut arg)) if channel == named => {
+                arg.as_object_mut().unwrap().remove(without);
+                Some(arg)
+            }
+            _ => None,
+        });
+        all.collect()
+    }
+
+    fn tall(&mut self, page: &str) -> f64 {
+        self.s.find(&format!("#web-page-{page}")).unwrap().rect.height()
     }
 }
 
 #[test]
-fn a_page_goes_nowhere_but_this_computer() {
-    let (mut s, _) = open("size 1280x860");
-    go(&mut s, "localhost:3000");
-    let page = "#browser-page-1";
-    arrives(&mut s, page, "http://localhost:3000/", "My shop");
-    assert!(s.page_asks(page, WebAsk::Go("http://127.0.0.1:4000/".into())).unwrap());
+fn a_new_tab_says_what_it_is_for_and_opens_what_is_typed() {
+    for size in SIZES {
+        let mut p = Played::new(size);
+        p.is(json!({ "localOnly": true }));
+        assert!(p.s.look().contains("localhost:3000 or just 3000"), "{size}: {}", p.s.look());
+        assert_eq!(p.s.audit(), [], "{size}");
+        p.asked();
+        p.s.fill("#browser-address", "3000").unwrap();
+        p.s.step("key Enter").unwrap();
+        p.s.settle();
+        assert_eq!(p.asked(), [json!({ "op": "open", "url": "3000", "newTab": false })]);
+    }
+}
+
+#[test]
+fn a_page_is_in_the_panel_and_what_happens_in_it_is_told() {
+    for size in SIZES {
+        let mut p = Played::new(size);
+        p.page("local", "http://localhost:3000/", json!({ "canGoBack": true, "localOnly": true }));
+        let page = p.s.find("#web-page-v1-0").unwrap().rect;
+        let bar = p.s.find("#browser-address").unwrap().rect;
+        let panel = p.s.find("#panel").unwrap().rect;
+        assert!(page.width() > 300.0 && page.height() > 300.0, "{size}: {page:?}");
+        assert!(
+            page.y0 >= bar.y1 && page.x0 >= panel.x0 && page.x1 <= panel.x1 && page.y1 <= panel.y1,
+            "{size}: {page:?} in {panel:?}"
+        );
+        assert_eq!(p.s.audit(), [], "{size}");
+        p.said();
+        let at = everglass::WebAt {
+            url: "http://localhost:3000/a".into(),
+            loading: false,
+            back: true,
+            forward: false,
+        };
+        p.s.page("#web-page-v1-0", WebEvent::At(at)).unwrap();
+        p.s.page("#web-page-v1-0", WebEvent::Loaded).unwrap();
+        let said = p.said();
+        assert_eq!(
+            said,
+            [
+                json!({ "id": "v1", "is": "at", "url": "http://localhost:3000/a", "loading": false, "back": true, "forward": false }),
+                json!({ "id": "v1", "is": "loaded", "url": "http://localhost:3000/a" }),
+            ],
+            "{size}"
+        );
+        p.press("#browser-back");
+        assert_eq!(p.asked(), [json!({ "op": "back" })]);
+        assert_eq!(p.s.pages(), [], "the host decides, and says so");
+        p.say("app:web", json!({ "id": "v1", "do": "back" }));
+        p.say("app:web", json!({ "id": "v1", "do": "run", "n": 4, "script": "return 1" }));
+        let run = WebDo::Run {
+            id: 4,
+            script: "return 1".into(),
+        };
+        assert_eq!(p.s.pages(), [WebDo::Back, run]);
+    }
+}
+
+#[test]
+fn a_page_goes_on_unseen_with_the_panel_closed() {
+    for size in SIZES {
+        let mut p = Played::new(size);
+        p.page("local", "http://localhost:3000/", json!({}));
+        let id = |p: &mut Played| p.s.find("#web-page-v1-0").unwrap().id;
+        let first = id(&mut p);
+        p.press("#side-files");
+        assert_eq!(p.tall("v1-0"), 0.0, "{size}");
+        p.press("#side-browser");
+        assert!(p.tall("v1-0") > 300.0, "{size}");
+        p.press("#close-panel");
+        assert_eq!(p.tall("v1-0"), 0.0, "{size}");
+        assert!(!p.s.look().contains("Inspector"), "{size}: {}", p.s.look());
+        assert_eq!(
+            id(&mut p),
+            first,
+            "{size}: another element would be another page, which begins anew"
+        );
+        // Nor when the window is made wide or narrow.
+        for other in SIZES {
+            p.s.set(other).unwrap();
+            p.s.settle();
+            assert_eq!(id(&mut p), first, "{size} to {other}");
+        }
+    }
+}
+
+#[test]
+fn a_page_goes_nowhere_it_may_not() {
+    let mut p = Played::new(SIZES[0]);
+    p.page("local", "http://localhost:3000/", json!({}));
+    let page = "#web-page-v1-0";
+    assert!(p.s.page_asks(page, WebAsk::Go("http://127.0.0.1:4000/".into())).unwrap());
     for ask in [
         WebAsk::Go("https://example.com/".into()),
-        WebAsk::Go("http://192.168.1.1/".into()),
         WebAsk::Go("file:///etc/passwd".into()),
-        WebAsk::Download("http://localhost:3000/x.zip".into()),
         WebAsk::Camera,
-        WebAsk::Microphone,
-        WebAsk::Other("Notifications".into()),
     ] {
-        assert!(!s.page_asks(page, ask.clone()).unwrap(), "{ask:?}");
+        assert!(!p.s.page_asks(page, ask.clone()).unwrap(), "{ask:?}");
     }
-    assert!(s.find(page).unwrap().rect.height() > 300.0, "and the page stays");
-    // A window it wants: another page of this computer comes in its place, a website opens nothing.
-    s.page(page, WebEvent::Window("https://example.com/".into())).unwrap();
-    assert_eq!(s.pages(), []);
-    s.page(page, WebEvent::Window("http://localhost:3000/more".into())).unwrap();
-    assert_eq!(s.pages(), [WebDo::Go("http://localhost:3000/more".into())]);
-    // Were it somewhere else all the same, it would not be shown, nor its address as one of here.
-    s.page(page, at("https://example.com/", false)).unwrap();
-    assert_eq!(s.find(page).unwrap().rect.height(), 0.0);
-    assert!(s.look().contains("Websites open in your own browser"), "{}", s.look());
+    p.said();
+    p.s.page(page, WebEvent::Refused(WebAsk::Go("https://example.com/".into())))
+        .unwrap();
+    assert_eq!(p.said(), [json!({ "id": "v1", "is": "refused", "url": "https://example.com/" })]);
+    // Not even when the host says so.
+    for to in ["https://example.com/", "file:///etc/passwd"] {
+        p.say("app:web", json!({ "id": "v1", "do": "go", "url": to }));
+        assert_eq!(p.s.pages(), [], "{to}");
+        assert_eq!(p.said(), [json!({ "id": "v1", "is": "refused", "url": to })]);
+    }
+    // The project's files are another kind of page, with a view of its own.
+    p.say("app:web", json!({ "id": "v1", "do": "go", "url": "app://page/a.html" }));
+    assert!(p.s.find("#web-page-v1-0").is_err());
+    assert!(p.s.find("#web-page-v1-1").is_ok());
 }
 
 #[test]
-fn a_website_opens_outside_and_only_when_pressed() {
-    let (mut s, _) = open("size 1280x860");
-    go(&mut s, "example.com/a");
-    assert!(s.look().contains("example.com isn’t one of them"), "{}", s.look());
-    assert!(s.find("#browser-page-1").is_err(), "no page is made for it");
-    assert_eq!(s.opened(), [] as [&str; 0]);
-    press(&mut s, "#browser-outside");
-    assert_eq!(s.opened(), ["https://example.com/a"]);
-    go(&mut s, "javascript:alert(1)");
-    assert!(s.look().contains("doesn’t open that kind of address"), "{}", s.look());
-    assert!(s.find("#browser-page-1").is_err());
+fn a_website_goes_to_websites_and_says_nothing_of_its_way() {
+    let mut p = Played::new(SIZES[0]);
+    p.page("web", "https://example.com/", json!({}));
+    let page = "#web-page-v1-0";
+    assert!(p.s.page_asks(page, WebAsk::Go("https://other.example/".into())).unwrap());
+    for ask in [
+        WebAsk::Go("http://localhost:3000/".into()),
+        WebAsk::Go("http://127.0.0.1/".into()),
+        WebAsk::Go("app://page/a.html".into()),
+        WebAsk::Download("https://example.com/a.zip".into()),
+        WebAsk::Microphone,
+    ] {
+        assert!(!p.s.page_asks(page, ask.clone()).unwrap(), "{ask:?}");
+    }
+    assert!(!p.s.look().contains("the-ways-password"));
+    // One without its way out isn't there at all.
+    p.say(
+        "app:web",
+        json!({ "id": "v2", "do": "open", "kind": "web", "url": "https://example.com/", "root": "/", "way": null }),
+    );
+    assert!(p.s.find("#web-page-v2-0").is_err());
 }
 
 #[test]
-fn tabs_go_on_beside_each_other() {
-    let (mut s, _) = open("size 1280x860");
-    go(&mut s, "3000");
-    arrives(&mut s, "#browser-page-1", "http://localhost:3000/", "One");
-    press(&mut s, "#browser-new");
-    go(&mut s, "4000");
-    arrives(&mut s, "#browser-page-2", "http://localhost:4000/", "Two");
-    let tall = |s: &mut Session, p: &str| s.find(p).unwrap().rect.height();
-    assert_eq!(tall(&mut s, "#browser-page-1"), 0.0, "out of sight and still there");
-    press(&mut s, "#browser-tab-1-name");
-    assert!(tall(&mut s, "#browser-page-1") > 300.0);
-    // Another part of the panel leaves both as they are.
-    press(&mut s, "#side-files");
-    assert_eq!(tall(&mut s, "#browser-page-1"), 0.0);
-    press(&mut s, "#side-browser");
-    press(&mut s, "#browser-tab-1-close");
-    assert!(s.find("#browser-page-1").is_err());
-    assert!(tall(&mut s, "#browser-page-2") > 300.0);
+fn a_website_that_opens_nowhere_here_opens_outside_when_pressed() {
+    let mut p = Played::new(SIZES[0]);
+    p.is(json!({ "localOnly": true }));
+    p.s.fill("#browser-address", "example.com/a").unwrap();
+    p.s.step("key Enter").unwrap();
+    p.s.settle();
+    let state = json!({
+        "project": p.project, "open": false, "url": "", "title": "", "loading": false, "canGoBack": false, "canGoForward": false, "tabs": [],
+        "active": null, "kind": null, "zoom": 100, "downloads": [], "held": false, "localOnly": true, "elsewhere": "https://example.com/a",
+    });
+    let tag = p.stage.take().into_iter().find_map(|o| match o {
+        Out::Call(tag, "code:browser-view", Some(arg)) if arg["op"] == "open" => Some(tag),
+        _ => None,
+    });
+    p.stage.say(Msg::Reply(tag.unwrap(), Ok(state)));
+    p.s.settle();
+    assert!(p.s.look().contains("example.com isn’t one of them"), "{}", p.s.look());
+    assert_eq!(p.s.opened(), [] as [&str; 0]);
+    p.press("#browser-outside");
+    assert_eq!(p.s.opened(), ["https://example.com/a"]);
 }
 
 #[test]
-fn a_server_that_isnt_there_can_be_tried_again() {
-    let (mut s, _) = open("size 1280x860");
-    go(&mut s, "3000");
-    s.page("#browser-page-1", at("http://localhost:3000/", true)).unwrap();
-    s.page("#browser-page-1", at("", false)).unwrap();
-    assert!(s.look().contains("localhost:3000 didn’t load"), "{}", s.look());
-    press(&mut s, "#browser-again");
-    assert_eq!(s.pages(), [WebDo::Go("http://localhost:3000/".into())]);
-    arrives(&mut s, "#browser-page-1", "http://localhost:3000/", "My shop");
-    assert!(!s.look().contains("didn’t load"));
+fn tabs_are_chosen_muted_and_closed() {
+    for size in SIZES {
+        let mut p = Played::new(size);
+        let mut loud = tab("t2", "web", "Music", "https://music.example/");
+        loud["audible"] = true.into();
+        let tabs = json!([tab("t1", "local", "", "http://localhost:3000/"), loud]);
+        p.page("web", "https://music.example/", json!({ "tabs": tabs, "active": "t2" }));
+        assert!(
+            p.s.look().contains("localhost:3000"),
+            "a tab without a title has its host: {}",
+            p.s.look()
+        );
+        assert_eq!(p.s.audit(), [], "{size}");
+        p.asked();
+        p.press("#browser-tab-mute");
+        p.press("#browser-tab-t1-name");
+        p.press("#browser-tab-t1-close");
+        let ops = [
+            json!({ "op": "mute" }),
+            json!({ "op": "select", "tab": "t1" }),
+            json!({ "op": "close-tab", "tab": "t1" }),
+        ];
+        assert_eq!(p.asked(), ops);
+        p.press("#browser-new");
+        assert!(p.s.look().contains("Browse with your agent"));
+        assert_eq!(p.tall("v1-0"), 0.0);
+        p.s.fill("#browser-address", "news").unwrap();
+        p.s.step("key Enter").unwrap();
+        p.s.settle();
+        assert_eq!(
+            p.asked().last(),
+            Some(&json!({ "op": "open", "url": "news", "newTab": true })),
+            "beside the others"
+        );
+    }
 }
 
 #[test]
-fn a_system_without_web_views_says_so() {
-    let (mut s, _) = open("size 1280x860");
-    go(&mut s, "3000");
-    s.page("#browser-page-1", WebEvent::Failed("none".into())).unwrap();
-    assert!(s.look().contains("can't show pages here"), "{}", s.look());
-    assert!(s.find("#browser-page-1").is_err());
+fn the_address_offers_what_was_visited() {
+    for size in SIZES {
+        let mut p = Played::new(size);
+        p.is(json!({}));
+        p.s.fill("#browser-address", "exa").unwrap();
+        p.s.settle();
+        let tag = p.stage.take().into_iter().find_map(|o| match o {
+            Out::Call(tag, "code:browser-view", Some(arg)) if arg["op"] == "suggest" && arg["query"] == "exa" => Some(tag),
+            _ => None,
+        });
+        let visits = json!([{ "url": "https://example.com/", "title": "Example", "at": 1 }, { "url": "https://exact.example/", "title": "", "at": 1 }]);
+        let found = json!({ "does": "search", "engine": "DuckDuckGo", "visits": visits });
+        p.stage.say(Msg::Reply(tag.unwrap(), Ok(found)));
+        p.s.settle();
+        assert!(p.s.look().contains("Search DuckDuckGo for “exa”"), "{}", p.s.look());
+        assert_eq!(p.s.audit(), [], "{size}");
+        p.s.step("key Down").unwrap();
+        p.s.step("key Down").unwrap();
+        p.s.step("key Enter").unwrap();
+        p.s.settle();
+        assert_eq!(
+            p.asked(),
+            [json!({ "op": "open", "url": "https://exact.example/", "newTab": false })]
+        );
+        assert!(p.s.find("#browser-suggestions").is_err());
+    }
+}
+
+#[test]
+fn a_suggestion_can_be_pressed() {
+    let mut p = Played::new(SIZES[0]);
+    p.is(json!({}));
+    p.s.fill("#browser-address", "exa").unwrap();
+    p.s.settle();
+    let tag = p.stage.take().into_iter().find_map(|o| match o {
+        Out::Call(tag, "code:browser-view", Some(arg)) if arg["op"] == "suggest" => Some(tag),
+        _ => None,
+    });
+    let found = json!({ "does": "open", "engine": "x", "visits": [{ "url": "https://example.com/", "title": "Example", "at": 1 }] });
+    p.stage.say(Msg::Reply(tag.unwrap(), Ok(found)));
+    p.s.settle();
+    p.press("#browser-suggestion-0");
+    assert_eq!(p.asked(), [json!({ "op": "open", "url": "https://example.com/", "newTab": false })]);
+}
+
+#[test]
+fn words_are_found_in_the_page() {
+    for size in SIZES {
+        let mut p = Played::new(size);
+        p.page("web", "https://example.com/", json!({}));
+        p.press("#browser-menu");
+        p.press("menu-item \"Find in page\"");
+        p.asked();
+        p.s.fill("#browser-find", "shoe").unwrap();
+        p.s.settle();
+        assert_eq!(
+            p.asked(),
+            [json!({ "op": "find", "text": "shoe", "next": false, "back": false })],
+            "{size}"
+        );
+        p.page("web", "https://example.com/", json!({ "find": { "matches": 3, "at": 2 } }));
+        assert!(p.s.look().contains("2 of 3"), "{size}: {}", p.s.look());
+        assert_eq!(p.s.audit(), [], "{size}");
+        p.press("#browser-find-back");
+        assert_eq!(p.asked(), [json!({ "op": "find", "text": "shoe", "next": true, "back": true })]);
+        p.page("web", "https://example.com/", json!({ "find": { "matches": 0, "at": 0 } }));
+        assert!(p.s.look().contains("No matches"));
+        // macOS only says that they are there.
+        p.page("web", "https://example.com/", json!({ "find": { "matches": -1, "at": 0 } }));
+        assert!(
+            !p.s.look().contains("No matches") && !p.s.look().contains("of -1"),
+            "{}",
+            p.s.look()
+        );
+        p.press("#browser-find-end");
+        assert_eq!(p.asked(), [json!({ "op": "find-stop" })]);
+    }
+}
+
+#[test]
+fn the_user_sees_the_agent_and_can_stop_it() {
+    for size in SIZES {
+        let mut p = Played::new(size);
+        p.page("web", "https://example.com/", json!({ "agent": { "tab": "t1", "busy": true } }));
+        assert!(p.s.look().contains("The agent is using this page"), "{size}");
+        assert_eq!(p.s.audit(), [], "{size}");
+        p.asked();
+        p.press("#browser-agent-off");
+        assert_eq!(p.asked(), [json!({ "op": "agent", "on": false })]);
+        p.page("web", "https://example.com/", json!({ "held": true }));
+        assert!(p.s.look().contains("You stopped the agent"));
+        assert_eq!(p.s.audit(), [], "{size}");
+        p.press("#browser-agent-on");
+        assert_eq!(p.asked(), [json!({ "op": "agent", "on": true })]);
+    }
+}
+
+#[test]
+fn the_agents_page_opens_the_panel_only_where_there_is_room() {
+    for (size, opens) in [(SIZES[0], true), (SIZES[2], false)] {
+        let mut p = Played::new(size);
+        p.press("#close-panel");
+        p.page("local", "http://localhost:3000/", json!({ "opened": true }));
+        assert_eq!(p.tall("v1-0") > 300.0, opens, "{size}");
+    }
+}
+
+#[test]
+fn why_a_page_isnt_there_is_said_in_its_place() {
+    for (kind, says, again) in [
+        ("certificate", "The connection to bad.example isn’t private", true),
+        ("blocked", "bad.example was blocked", false),
+        ("notFound", "Can’t find bad.example", true),
+        ("offline", "You’re offline", true),
+        ("failed", "bad.example didn’t load", true),
+    ] {
+        let mut p = Played::new(SIZES[0]);
+        let problem = json!({ "kind": kind, "url": "https://bad.example/", "code": "ERR" });
+        p.page("web", "https://bad.example/", json!({ "problem": problem }));
+        assert!(p.s.look().contains(says), "{kind}: {}", p.s.look());
+        assert_eq!(p.tall("v1-0"), 0.0, "{kind}");
+        assert_eq!(p.s.audit(), [], "{kind}");
+        assert_eq!(p.s.find("#browser-again").is_ok(), again, "{kind}");
+    }
+}
+
+#[test]
+fn the_history_and_the_downloads_are_pages_of_the_browser() {
+    for size in SIZES {
+        let mut p = Played::new(size);
+        let downloads = json!([
+            { "id": "d1", "name": "a.zip", "site": "example.com", "state": "running", "received": 1_572_864, "total": 3_145_728 },
+            { "id": "d2", "name": "b.pdf", "site": "example.com", "state": "done", "received": 2048, "total": 2048 },
+        ]);
+        p.page("web", "https://example.com/", json!({ "downloads": downloads }));
+        p.press("#browser-downloads");
+        assert!(p.s.look().contains("1.5 MB of 3 MB · example.com"), "{size}: {}", p.s.look());
+        assert_eq!(p.s.audit(), [], "{size}");
+        p.asked();
+        p.press("#download-d1");
+        p.press("#download-d2");
+        assert_eq!(
+            p.asked(),
+            [
+                json!({ "op": "download-cancel", "id": "d1" }),
+                json!({ "op": "download-show", "id": "d2" })
+            ]
+        );
+        p.press("#browser-menu");
+        p.press("menu-item \"History\"");
+        let tag = p.stage.take().into_iter().find_map(|o| match o {
+            Out::Call(tag, "code:browser-view", Some(arg)) if arg["op"] == "history" => Some(tag),
+            _ => None,
+        });
+        let visits = json!([{ "url": "https://example.com/", "title": "Example", "at": 1_709_197_440_000_i64 }]);
+        p.stage.say(Msg::Reply(tag.unwrap(), Ok(visits)));
+        p.s.settle();
+        assert!(
+            p.s.look().contains("Feb 29, 2024") && p.s.look().contains("9:04 AM"),
+            "{size}: {}",
+            p.s.look()
+        );
+        assert_eq!(p.s.audit(), [], "{size}");
+        p.press("#browser-clear-history");
+        assert_eq!(p.asked(), [] as [Value; 0], "asked once more first");
+        p.press("#browser-clear-sure");
+        assert_eq!(p.asked(), [json!({ "op": "history-clear" })]);
+    }
+}
+
+#[test]
+fn a_site_says_what_it_may() {
+    for size in SIZES {
+        let mut p = Played::new(size);
+        p.page("web", "http://example.com/", json!({}));
+        p.press("#browser-about");
+        let tag = p.stage.take().into_iter().find_map(|o| match o {
+            Out::Call(tag, "code:browser-view", Some(arg)) if arg["op"] == "settings" => Some(tag),
+            _ => None,
+        });
+        let info = json!({
+            "engine": "x", "engines": [], "sites": [{ "site": "http://example.com", "always": true, "project": "p", "name": "" }],
+            "permissions": [{ "site": "http://example.com", "permission": "microphone", "allowed": false }],
+        });
+        p.stage.say(Msg::Reply(tag.unwrap(), Ok(info)));
+        p.s.settle();
+        let look = p.s.look();
+        assert!(look.contains("The connection isn’t encrypted"), "{size}: {look}");
+        assert!(
+            look.contains("may always use this site") && look.contains("Microphone: not allowed"),
+            "{size}: {look}"
+        );
+        assert_eq!(p.s.audit(), [], "{size}");
+        p.press("#browser-forget");
+        assert_eq!(p.asked(), [json!({ "op": "forget-site", "site": "http://example.com" })]);
+    }
+}
+
+fn fine(p: &mut Played, what: &str) {
+    let found = p.s.audit_everywhere();
+    assert!(found.is_empty(), "{what}: {found:#?}");
+}
+
+#[test]
+fn it_can_be_read_and_used_everywhere() {
+    let mut p = Played::new(SIZES[0]);
+    let state = json!({
+        "agent": { "tab": "t1", "busy": true }, "notice": "https://pop.example/a", "zoom": 150, "loading": true,
+        "downloads": [{ "id": "d", "name": "a.zip", "site": "example.com", "state": "running", "received": 1, "total": 0 }],
+    });
+    p.page("web", "http://example.com/a/long/address/that/has/no/room", state);
+    fine(&mut p, "a page with all there is around it");
+    p.press("#browser-about");
+    fine(&mut p, "what a site may");
+    p.press("#browser-downloads");
+    fine(&mut p, "the downloads");
+    p.press("#browser-new");
+    fine(&mut p, "a new tab");
+}
+
+#[test]
+fn the_keyboard_goes_from_the_address_to_the_page() {
+    let mut p = Played::new(SIZES[0]);
+    p.page("local", "http://localhost:3000/", json!({}));
+    let on = |p: &mut Played| p.s.nodes().into_iter().find(|n| n.focused).and_then(|n| n.key);
+    p.press("#browser-address");
+    assert_eq!(on(&mut p).as_deref(), Some("browser-address"));
+    p.s.step("key Escape").unwrap();
+    p.s.settle();
+    assert_eq!(on(&mut p).as_deref(), Some("web-page-v1-0"));
+    // Shortcuts of the pane come from the page too, as the host says them.
+    p.is(json!({ "command": "address", "open": true, "url": "http://localhost:3000/", "tabs": [tab("t1", "local", "", "")], "active": "t1", "view": "v1" }));
+    assert_eq!(on(&mut p).as_deref(), Some("browser-address"));
+    p.s.fill("#browser-address", "3000/b").unwrap();
+    p.s.step("key Enter").unwrap();
+    let tag = p.stage.take().into_iter().find_map(|o| match o {
+        Out::Call(tag, "code:browser-view", Some(arg)) if arg["op"] == "open" => Some(tag),
+        _ => None,
+    });
+    let state = json!({
+        "project": p.project, "open": true, "url": "http://localhost:3000/b", "loading": false, "canGoBack": true, "canGoForward": false,
+        "tabs": [tab("t1", "local", "", "")], "active": "t1", "view": "v1", "kind": "local", "zoom": 100, "downloads": [], "held": false,
+    });
+    p.stage.say(Msg::Reply(tag.unwrap(), Ok(state)));
+    p.s.settle();
+    assert_eq!(on(&mut p).as_deref(), Some("web-page-v1-0"));
 }

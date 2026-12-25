@@ -24,6 +24,7 @@ import { pathToFileURL } from "node:url";
 
 import { BaseWindow, WebContentsView, session, type BrowserWindow, type Certificate, type NativeImage, type Session, type WebContents } from "electron";
 
+import { DEVTOOLS_BROWSER_TOOLS } from "@/lib/browser/agent-browser";
 import type { BrowserSettingsInfo, BrowserState, BrowserSuggestions, BrowserTab } from "@/lib/browser/state";
 
 import { allowedSites, forgetApprovals, requireAction, requireSite, siteAllowed, siteRefusal, type Asking } from "./browser-approvals.js";
@@ -79,8 +80,14 @@ import {
 import { ToolError, resolveInside } from "./rules.js";
 import type { Project, ToolResult } from "./tools.js";
 
-/** Whether this app has the browser (the native app's host doesn't yet, src/app-host/browser.ts). */
-export const BROWSER: boolean = true;
+/**
+ * What this app's web pages can do. All of it in the Electron app; the native app's host says what its system's web view
+ * has (src/app-host/calls.ts).
+ */
+const can = { websites: true, devtools: true };
+export const limitBrowser = (o: Partial<typeof can>): void => void Object.assign(can, o);
+/** The browser tools the agent gets: all, those that need no developer tools, or none where no website opens. */
+export const browserTools = (): boolean | "pages" => can.websites && (can.devtools || "pages");
 
 export const BROWSER_TOOLS = new Set([
   "browser_open",
@@ -95,6 +102,9 @@ export const BROWSER_TOOLS = new Set([
   "browser_heap",
   "browser_audit",
 ]);
+
+/** Those that read what only a browser's developer tools show. */
+const DEVTOOLS = new Set<string>(DEVTOOLS_BROWSER_TOOLS);
 
 /** A heap snapshot bigger than this isn't read (it would take the main process's memory with it). */
 const MAX_HEAP_SNAPSHOT_CHARS = 300_000_000;
@@ -269,6 +279,8 @@ function stateOf(project: string, more: { opened?: boolean; command?: BrowserSta
     downloads: downloadList(),
     ...(using.has(project) ? { agent: { tab: using.get(project)!.tab, busy: using.get(project)!.runs.size > 0 } } : {}),
     held: held.has(project),
+    ...(can.websites ? {} : { localOnly: true }),
+    ...(wc ? { view: String(wc.id) } : {}),
     ...(more.opened ? { opened: true } : {}),
     ...(more.command ? { command: more.command } : {}),
   };
@@ -306,6 +318,8 @@ function wrap(project: string, kind: Kind, root: string, view: WebContentsView, 
     if (tab.console.length > 300) tab.console.splice(0, tab.console.length - 300);
   };
   const wc = view.webContents;
+  // The native app serves a project's files to its page itself, from this folder (src/app-host/web-view.ts).
+  if ("root" in wc) wc.root = root;
   const changed = () => tabs.has(tab.id) && emit(stateOf(project));
   // Every page it goes to, by a link, a redirect or a script, stays in its kind: this computer and the project, or the web.
   const guard = (e: { preventDefault: () => void }, url: string) => {
@@ -731,7 +745,7 @@ async function meaning(p: Owner, raw: string, search: boolean) {
       return false;
     }
   };
-  const to = readAddress(raw, { isFile, ...(search ? { search: searchEngine() } : {}) });
+  const to = readAddress(raw, { isFile, ...(search && can.websites ? { search: searchEngine() } : {}) });
   if (to.kind === "refused") throw new ToolError(REFUSED);
   return to;
 }
@@ -789,6 +803,7 @@ async function runTool(p: Owner, name: string, a: Record<string, unknown>): Prom
   if (name === "browser_open") {
     const to = await meaning(p, String(a.url ?? ""), false);
     // Asked before the page is even requested: opening an address can already tell a site something.
+    if (to.kind === "web" && !can.websites) throw new ToolError("This version of the app opens only this computer's servers and the project's pages.");
     if (to.kind === "web") await requireSite(p, to.url, "look");
     const shown = shownTab(p.id);
     const reuse = [shown, ...tabsOf(p.id)].find((t) => t?.kind === to.kind && (to.kind === "local" || t.agents));
@@ -813,6 +828,7 @@ async function runTool(p: Owner, name: string, a: Record<string, unknown>): Prom
     sign(read);
     return read.kind === "web" ? pressOnSite(p, read, name, a) : pressLocal(p, read, name, a);
   }
+  if (!can.devtools && DEVTOOLS.has(name)) throw new ToolError(`${name} isn't there on this system.`);
   const tab = tabFor(p, a);
   const wc = tab.wc;
   if (tab.kind === "web" && name !== "browser_read" && name !== "browser_screenshot")
@@ -1036,6 +1052,11 @@ const clearEverything = () =>
 /** Settings → Browser's requests from an app window: the profile and every project's sites, no page. */
 export async function browserSettings(win: BrowserWindow, op: ViewOp, nameOf: (id: string) => string | undefined): Promise<unknown> {
   if (win.isDestroyed()) return null;
+  if (!can.websites) {
+    // There is no section for it then.
+    if (op.op === "settings") return null;
+    throw new ToolError("This version of the app opens no websites yet.");
+  }
   switch (op.op) {
     case "clear":
       return { cleared: await clearEverything() };
@@ -1068,9 +1089,12 @@ export async function browserView(p: Owner, win: BrowserWindow, op: ViewOp): Pro
   const tab = shownTab(p.id);
   const wc = tab && !tab.wc.isDestroyed() ? tab.wc : null;
   switch (op.op) {
-    case "open":
-      await openIn(p, op.newTab ? undefined : tab, await meaning(p, op.url, true), false).then((t) => (t.agents = false));
+    case "open": {
+      const to = await meaning(p, op.url, true);
+      if (to.kind === "web" && !can.websites) return { ...stateOf(p.id), elsewhere: to.url };
+      await openIn(p, op.newTab ? undefined : tab, to, false).then((t) => (t.agents = false));
       break;
+    }
     case "dock": {
       const rect = dockRect(op.rect, win.webContents.getZoomFactor(), win.getContentBounds());
       if (rect) places.set(p.id, { win, rect });

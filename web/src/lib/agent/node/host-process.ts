@@ -53,7 +53,7 @@ export interface HostConfig {
 
 /** Main process -> host. */
 export type ToHost =
-  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[]; sessionLog?: boolean; /** This computer, as a browser using its models sees it. */ computer?: { name: string; platform: string }; /** false: this app has no browser for the agent. */ browser?: boolean }
+  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[]; sessionLog?: boolean; /** This computer, as a browser using its models sees it. */ computer?: { name: string; platform: string }; /** What the agent gets of the built-in browser (`browserTools` in desktop/src/code/browser.ts). */ browser?: boolean | "pages" }
   | { t: "command"; id: number; cmd: HostCommand }
   | { t: "snapshot"; id: number }
   /** The app is quitting: answered once every session is written. */
@@ -169,7 +169,7 @@ export function startHostProcess(port: Port): void {
       recover: true,
       automations: automationStore(path.join(m.dir, "code-automations.json")),
       workspaces: workspaceStore(path.join(m.dir, WORKSPACES_FILE)),
-      browser: m.browser !== false,
+      browser: m.browser ?? true,
       // The agent's session and worktree tools (docs/product/code.md#session-and-worktree-tools).
       worktrees: true,
       // The user's own browser, through the extension (docs/product/browser-extension.md): the app's port is the first.

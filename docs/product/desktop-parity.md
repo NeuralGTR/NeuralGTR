@@ -72,8 +72,8 @@ No row was checked by a person using the installed app with a real model.
 | Worktrees: make, merge, remove | Yes | T |
 | Automations | Yes | T |
 | Inspector: Overview, Files, Changes, Terminal, Skills | Yes | T, P |
-| Inspector: Browser | In part: the user's own servers, no websites, not for the agent | T, P |
-| The built-in browser and the agent's tools for it | **No:** not offered to the agent | - |
+| Inspector: Browser | In part: the user's own servers and the project's pages; websites are built and off | T, H, P |
+| The agent's tools for the built-in browser | **No:** built and off, with websites ([what is missing](desktop-core.md#the-built-in-browser)) | T |
 | File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P |
 | Comments on lines, side questions | Yes | T, P |
 | Several folders in a project: picked or dropped one at a time, put in order | Yes | T, H |
@@ -130,7 +130,7 @@ apart, except:
 | Finding the user's place | Yes; not tried on a real screen | T |
 | Remembered approvals: seeing and removing them | Yes | T, H |
 | Screen control's switches | Yes | T |
-| The built-in browser's settings | In part, hidden until websites open: no importing sign-ins, no extensions | T, H |
+| The built-in browser's settings | In part, hidden until websites open: no clearing, no importing sign-ins, no extensions | T, H |
 | Managed by your organization: what the policy fixes, and why it can't be read | Yes | T, H |
 | The usage statistics switch | Yes; counted from the first release that is built for it | T |
 | The Admin label and its link | Yes | T |

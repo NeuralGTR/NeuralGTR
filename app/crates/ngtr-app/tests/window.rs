@@ -2878,8 +2878,13 @@ fn prose_is_looked_up_in_a_dictionary_and_code_never() {
     s.click("#new-skill").unwrap();
     assert_eq!(looked_up(&mut s, "#skill-ask", "plan teh week"), ["plan", "teh", "week"]);
     assert!(looked_up(&mut s, "#skill-body", "npm run teh").is_empty());
-    let (mut s, _) = sample();
+    let (mut s, stage) = sample();
     s.click("#side-browser").unwrap();
+    s.settle();
+    let asked = asked(&stage, "code:browser-view");
+    let state = json!({ "project": asked[0]["project"], "open": false, "url": "", "loading": false, "canGoBack": false,
+        "canGoForward": false, "tabs": [], "zoom": 100, "downloads": [], "held": false, "localOnly": true });
+    stage.say(Msg::Notice("code:browser-state".into(), state));
     s.settle();
     assert!(looked_up(&mut s, "#browser-address", "teh server").is_empty());
 }
@@ -3603,4 +3608,32 @@ fn the_edge_of_a_field_shows_that_it_is_typed_in() {
     let (typed, other) = (edge(&mut s, "#skill-description"), edge(&mut s, "#skill-name"));
     assert!(typed[0] < 0x40, "{typed:?}");
     assert!(other[0] > 0xc0, "{other:?}");
+}
+
+#[test]
+fn a_long_folder_is_cut_short_where_it_is_shown() {
+    let (mut s, stage) = sample();
+    let root = format!("/Users/sam/{}", "a-rather-long-folder/".repeat(12));
+    let project = |id: &str| json!({ "id": id, "name": id, "root": root, "network": false, "sandbox": false, "addedAt": 1 });
+    stage.say(Msg::Reply(Tag::Projects, Ok(json!([project("p1"), project("p2")]))));
+    s.settle();
+    for size in ["size 1100x720", "size 375x812"] {
+        s.set(size).unwrap();
+        s.settle();
+        let (folder, button) = (s.find("#reveal").unwrap().rect, s.find("#toggle-panel").unwrap().rect);
+        assert!(folder.x1 <= button.x0, "{size}: {folder:?} under {button:?}");
+    }
+    s.set("size 1100x720").unwrap();
+    s.settle();
+    s.click("#s4").unwrap();
+    s.settle();
+    for size in ["size 1100x720", "size 375x812"] {
+        s.set(size).unwrap();
+        s.settle();
+        let (folder, room) = (s.find("#first-folder").unwrap().rect, s.find("#session").unwrap().rect);
+        assert!(
+            folder.x0 >= room.x0 + 16.0 && folder.x1 <= room.x1 - 16.0,
+            "{size}: {folder:?} in {room:?}"
+        );
+    }
 }

@@ -1,8 +1,9 @@
 /**
- * The way out for websites in the native app's browser (docs/operations/security.md#the-built-in-browser). A system web
+ * The way out for websites in the native app's browser (docs/operations/security.md#websites-in-the-native-app). A system web
  * view has no hook that sees every request before it leaves, as Electron's has, so its pages are given this proxy and
  * no other way out. It refuses what `requestAllowed` refuses and more: a proxy can't see which page a request is from,
- * so nothing on a website reaches the local network either, not even as a page of its own.
+ * so nothing on a website reaches the local network either, not even as a page of its own. With IPv6 this computer and
+ * its neighbours have public addresses, which a site learns from the visit itself, so the networks it is on count too.
  *
  * - A name is looked up here, once, and the connection goes to the address that was judged: a server that changes its
  *   answer in between (DNS rebinding) gains nothing.
@@ -18,13 +19,16 @@ import net from "node:net";
 import type { Duplex } from "node:stream";
 import tls from "node:tls";
 
-import { nearest, reachOfHost, reachOfIp } from "../code/browser-web-rules.js";
+import { reachOfAddress, reachOfName } from "../code/browser-reach.js";
+import { nearest } from "../code/browser-web-rules.js";
 
 export interface WebProxy {
   host: "127.0.0.1";
   port: number;
   user: string;
   password: string;
+  /** It refused this host a moment ago, for being on this computer or its network. */
+  refused: (host: string) => boolean;
   /** Ends every connection too. */
   close: () => Promise<void>;
 }
@@ -33,26 +37,74 @@ interface Options {
   /** Every address of a name; the system's own lookup when left out. */
   lookup?: (host: string) => Promise<string[]>;
   /** The company's proxy for a host (docs/operations/corporate-networks.md), or null to go straight there. */
-  upstream?: (host: string) => URL | null;
+  upstream?: (host: string) => URL | null | Promise<URL | null>;
   /** How long a server may take to answer a connection. */
   timeoutMs?: number;
 }
 
 /** A refusal, with the status the web view is told. */
 class Refused extends Error {
-  constructor(readonly status: 403 | 502 | 504) {
+  readonly status: 403 | 502 | 504;
+  constructor(status: 403 | 502 | 504) {
     super(http.STATUS_CODES[status]);
+    this.status = status;
   }
 }
 
 const everyAddress = async (host: string) => (await dns.lookup(host, { all: true })).map((a) => a.address);
+/** No empty part in it but the last: `localhost..` is nobody's name, and a resolver may still make something of it. */
+const named = (host: string) => net.isIP(host) > 0 || /^[^.]+(\.[^.]+)*\.?$/.test(host);
 const bare = (host: string) => host.replace(/^\[|\]$/g, "");
 
-/** `host:port` of a CONNECT, or null when it isn't exactly that. */
+/** How many names are looked up at once, and how long one may take: the host's own requests share the system's few threads for it. */
+const LOOKUPS = 2;
+const LOOKUP_MS = 10_000;
+/** How long an answer is used again. What is kept are the addresses that are judged, each time anew. */
+const KEPT_MS = 5000;
+
+/** `find`, a few at a time and never for longer than it may take. A name that has no answer has no addresses. */
+function lookups(find: (host: string) => Promise<string[]>): (host: string) => Promise<string[]> {
+  const kept = new Map<string, { at: number; all: Promise<string[]> }>();
+  const waiting: (() => void)[] = [];
+  let running = 0;
+  const next = () => {
+    if (running < LOOKUPS) waiting.shift()?.();
+  };
+  const look = (host: string) =>
+    new Promise<string[]>((done) => {
+      let given = false;
+      const late = setTimeout(() => ((given = true), done([])), LOOKUP_MS);
+      waiting.push(() => {
+        if (given) return next();
+        running++;
+        void find(host)
+          .catch(() => [])
+          .then((all) => {
+            clearTimeout(late);
+            running--;
+            done(all);
+            next();
+          });
+      });
+      next();
+    });
+  return (host) => {
+    const old = kept.get(host);
+    if (old && Date.now() - old.at < KEPT_MS) return old.all;
+    if (kept.size > 500) kept.clear();
+    const all = look(host);
+    kept.set(host, { at: Date.now(), all });
+    return all;
+  };
+}
+
+/** `host:port` of a CONNECT, or null when it isn't exactly that. The host is written as a browser writes it, so what is judged is what is meant. */
 function target(raw: string | undefined): { host: string; port: number } | null {
   const m = /^(\[[0-9a-f:.]+\]|[^\s:/?#@[\]\\]+):(\d{1,5})$/i.exec(raw ?? "");
   const port = Number(m?.[2]);
-  return m && port > 0 && port < 65536 ? { host: bare(m[1]), port } : null;
+  if (!m || !(port > 0 && port < 65536) || !URL.canParse(`http://${m[1]}/`)) return null;
+  const host = bare(new URL(`http://${m[1]}/`).hostname);
+  return named(host) ? { host, port } : null;
 }
 
 export async function startWebProxy({ lookup = everyAddress, upstream = () => null, timeoutMs = 30_000 }: Options = {}): Promise<WebProxy> {
@@ -64,14 +116,25 @@ export async function startWebProxy({ lookup = everyAddress, upstream = () => nu
     return given.length === expected.length && timingSafeEqual(given, expected);
   };
 
-  /** Where a connection for `host` may go: one of its addresses, all of which are on the internet. */
-  async function place(host: string): Promise<string | null> {
-    const byName = reachOfHost(host);
-    if (byName && byName !== "public") throw new Refused(403);
-    if (byName) return host;
-    const all = await lookup(host).catch(() => []);
-    if (nearest(all.map(reachOfIp)) !== "public") throw new Refused(403);
-    return all[0] ?? null;
+  /** The hosts that were refused last, for a word to the user. */
+  const near = new Set<string>();
+  const refuse = (host: string) => {
+    near.delete(host);
+    near.add(host);
+    if (near.size > 200) near.delete(near.values().next().value!);
+    return new Refused(403);
+  };
+
+  const find = lookups(lookup);
+  /** Where a connection for `host` may go: its addresses, all of which are on the internet. None when nobody knows the name. */
+  async function place(host: string): Promise<string[]> {
+    const byName = reachOfName(host);
+    if (byName && byName !== "public") throw refuse(host);
+    if (byName) return [host];
+    const all = await find(host);
+    if (nearest(all.map(reachOfAddress)) !== "public") throw refuse(host);
+    near.delete(host);
+    return all;
   }
 
   const open = new Set<Duplex>();
@@ -99,11 +162,13 @@ export async function startWebProxy({ lookup = everyAddress, upstream = () => nu
 
   /** A connection to `host`, straight or through the company's proxy. */
   async function reach(host: string, port: number): Promise<net.Socket> {
-    const address = await place(host);
-    const via = upstream(host);
+    const all = await place(host);
+    const via = await upstream(host);
     if (!via) {
-      if (!address) throw new Refused(502);
-      return made(net.connect({ host: address, port }), "connect");
+      if (!all.length) throw new Refused(502);
+      // The addresses that were judged and no others, one after the other where the first doesn't answer.
+      const judged = all.map((address) => ({ address, family: net.isIPv6(address) ? 6 : 4 }));
+      return made(net.connect({ host: "judged.invalid", port, autoSelectFamily: true, lookup: (_host, _options, done) => done(null, judged) }), "connect");
     }
     // The company's proxy looks names up itself, so one that is unknown here is still its to answer.
     const secure = via.protocol === "https:";
@@ -137,7 +202,7 @@ export async function startWebProxy({ lookup = everyAddress, upstream = () => nu
     };
     if (!known(req)) return no(407, { "Proxy-Authenticate": 'Basic realm="NeuralGTR"' });
     const url = URL.canParse(req.url ?? "") ? new URL(req.url!) : null;
-    if (url?.protocol !== "http:" || url.username || url.password) return no(400);
+    if (url?.protocol !== "http:" || url.username || url.password || !named(bare(url.hostname))) return no(400);
     let socket: net.Socket;
     try {
       socket = await reach(bare(url.hostname), Number(url.port) || 80);
@@ -195,6 +260,7 @@ export async function startWebProxy({ lookup = everyAddress, upstream = () => nu
     port: (server.address() as net.AddressInfo).port,
     user,
     password,
+    refused: (host) => near.has(bare(host)),
     close: () =>
       new Promise((done) => {
         server.close(() => done());

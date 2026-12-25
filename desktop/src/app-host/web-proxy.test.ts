@@ -1,8 +1,10 @@
 // @vitest-environment node
+import type dns from "node:dns";
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { startWebProxy, type WebProxy } from "./web-proxy";
 
@@ -87,12 +89,75 @@ describe("the way out for websites", () => {
     expect(server.heard()).toBe(0);
   });
 
+  it("reaches no network this computer is on, though its addresses are public", async () => {
+    const at = (address: string, cidr: string, family: "IPv4" | "IPv6") => ({ address, cidr, family, internal: false, mac: "", netmask: "", scopeid: 0 }) as os.NetworkInterfaceInfo;
+    const seen = vi.spyOn(os, "networkInterfaces").mockReturnValue({ en0: [at("2a01:db8:1:2::5", "2a01:db8:1:2::5/64", "IPv6"), at("93.10.1.7", "93.10.1.7/28", "IPv4")], utun0: [at("94.20.1.1", "94.20.1.1/0", "IPv4")] });
+    ends.push(() => seen.mockRestore());
+    const there = await company();
+    const p = await start({ lookup: async (h) => (h === "me.example" ? ["93.184.215.14", "2a01:db8:1:2::5"] : ["93.184.215.14"]), upstream: () => there.url });
+    for (const host of ["[2a01:db8:1:2::5]", "[2a01:db8:1:2::9]", "93.10.1.7", "93.10.1.1", "[::ffff:93.10.1.7]", "94.20.1.1", "me.example"]) {
+      expect(code(await connect(p, `${host}:3000`)), host).toBe(403);
+      expect(code(await get(p, `http://${host}:3000/`)), host).toBe(403);
+    }
+    expect(there.asked).toEqual([]);
+    for (const host of ["[2a01:db8:1:3::5]", "93.10.1.99", "94.20.1.2", "site.example"]) expect(code(await get(p, `http://${host}/`)), host).toBe(200);
+  });
+
   it("doesn't follow the system's own reading of an odd address", async () => {
     const server = await guarded();
     // No lookup of ours: what the system makes of these names is judged like any answer.
     const p = await start();
     for (const host of ["2130706433", "0x7f.1", "127.1"]) expect([403, 502], host).toContain(code(await connect(p, `${host}:${server.port}`)));
     expect(server.heard()).toBe(0);
+  });
+
+  it("judges the host of an encrypted connection as a browser reads it", async () => {
+    const there = await company();
+    const p = await start({ lookup: async () => [], upstream: () => there.url });
+    for (const host of ["0177.0.0.1", "0x7f.1", "2130706433", "127.1", "LOCALHOST", "%6cocalhost"]) expect(code(await connect(p, `${host}:80`)), host).toBe(403);
+    for (const host of ["localhost..", "a..b", ".localhost"]) {
+      expect(code(await connect(p, `${host}:80`)), host).toBe(400);
+      expect(code(await get(p, `http://${host}/`)), host).toBe(400);
+    }
+    expect(there.asked).toEqual([]);
+  });
+
+  it("goes on to a site's next address where the first doesn't answer, and to no other than those judged", async () => {
+    const port = await listen(http.createServer((_q, s) => s.end("second")));
+    // The site's two addresses are played by two of this computer's: nobody listens on the first.
+    const plays: Record<string, string> = { "93.184.215.14": "127.0.0.2", "93.184.215.15": "127.0.0.1" };
+    const real = net.connect as (...a: unknown[]) => net.Socket;
+    const seen = vi.spyOn(net, "connect").mockImplementation(((...a: unknown[]) => {
+      const o = a[0] as net.TcpNetConnectOpts;
+      if (!o.lookup) return real(...a);
+      const played: net.LookupFunction = (host, options, done) => o.lookup!(host, options, (e, all) => done(e, (all as dns.LookupAddress[]).map((x) => ({ ...x, address: plays[x.address] }))));
+      return real({ ...o, lookup: played });
+    }) as typeof net.connect);
+    ends.push(() => seen.mockRestore());
+    const p = await start({ lookup: async () => Object.keys(plays) });
+    expect(await get(p, `http://site.example:${port}/`)).toContain("second");
+  });
+
+  it("looks a name up once in a while, a few at a time, and gives up on one that takes too long", async () => {
+    let [busy, most, looks] = [0, 0, 0];
+    const p = await start({
+      lookup: async (host) => {
+        looks++;
+        most = Math.max(most, ++busy);
+        await new Promise((done) => setTimeout(done, host === "slow.example" ? 60_000 : 20));
+        busy--;
+        return [];
+      },
+    });
+    const names = Array.from({ length: 8 }, (_, i) => `n${i}.example`);
+    await Promise.all([...names, ...names].map((n) => connect(p, `${n}:443`)));
+    expect([looks, most]).toEqual([8, 2]);
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    ends.push(() => vi.useRealTimers());
+    const slow = connect(p, "slow.example:443");
+    await vi.waitFor(() => expect(looks).toBe(9), { interval: 5 });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(code(await slow)).toBe(502);
   });
 
   it("refuses what isn't a request to a website", async () => {

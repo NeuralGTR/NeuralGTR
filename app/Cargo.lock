@@ -3599,6 +3599,7 @@ dependencies = [
  "ngtr-protocol",
  "ngtr-session",
  "ngtr-text",
+ "percent-encoding",
  "pretty_assertions",
  "serde",
  "serde_json",

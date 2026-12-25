@@ -16,32 +16,32 @@ use crate::style::{self, Pic, ROUND, hover, pic};
 
 /// `BrowserSettingsInfo` in `web/src/lib/browser/state.ts`.
 #[derive(Debug, Clone, Deserialize)]
-struct Info {
+pub(crate) struct Info {
     engine: String,
     engines: Vec<Engine>,
-    sites: Vec<Site>,
-    permissions: Vec<Permission>,
+    pub sites: Vec<Site>,
+    pub permissions: Vec<Permission>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
-struct Engine {
+pub(crate) struct Engine {
     id: String,
     name: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
-struct Site {
-    site: String,
-    always: bool,
+pub(crate) struct Site {
+    pub site: String,
+    pub always: bool,
     project: String,
     name: String,
 }
 
 #[derive(Debug, Clone, Deserialize)]
-struct Permission {
-    site: String,
-    permission: String,
-    allowed: bool,
+pub(crate) struct Permission {
+    pub site: String,
+    pub permission: String,
+    pub allowed: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

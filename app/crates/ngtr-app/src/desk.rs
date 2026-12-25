@@ -184,6 +184,10 @@ pub enum Tag {
     Frame(String, u64),
     /// The page that runs Python.
     Python,
+    /// About the built-in browser of this project.
+    Browser(crate::browser::Asked, String),
+    /// What happened in a page of it, which has no answer.
+    Page,
     /// The ways to donate.
     Donate,
     /// About screen control.
@@ -270,6 +274,10 @@ pub enum Msg {
     Auto(Auto),
     Skill(Skilled),
     Browse(crate::browser::Browse),
+    /// Something of a page of the built-in browser, with how often it was given a new view.
+    Page(Arc<str>, u32, WebEvent),
+    /// The picture of a page, for the question with this number.
+    PageShot(Arc<str>, u64, Result<Value, String>),
     Runs(crate::running::Runs),
     ServerForm(crate::server_form::Answer),
     /// The folders of a project, as they are gathered.
@@ -460,6 +468,8 @@ pub struct Desk {
     pub(crate) automations: Automations,
     pub(crate) skills: Skills,
     pub(crate) browser: crate::browser::Browser,
+    /// Every page of the built-in browser, of all projects, also those another window has.
+    pub(crate) pages: Vec<crate::web_pages::Page>,
     pub(crate) runs: crate::running::Running,
     pub(crate) forms: crate::server_form::Forms,
     /// The dialog that gathers folders, while it is open, and how often the host was asked for some.
@@ -579,6 +589,7 @@ impl Desk {
             automations: Automations::default(),
             skills: Skills::default(),
             browser: Default::default(),
+            pages: Vec::new(),
             runs: Default::default(),
             forms: Default::default(),
             folders: None,
@@ -1014,6 +1025,8 @@ impl Desk {
             | Tag::Secret(_)
             | Tag::Visual(_)
             | Tag::Rule(_)
+            | Tag::Browser(..)
+            | Tag::Page
             | Tag::Plugins(_)
             | Tag::SigningIn(..)
             | Tag::Automation(_)
@@ -1329,6 +1342,7 @@ impl App for Desk {
                     with_chats(self, |chats, out| chats.ask(out));
                     self.offer_python(crate::python::shows_pages());
                     self.forget_shells();
+                    self.browser_again();
                     self.ask_agents();
                 }
             }
@@ -1370,6 +1384,8 @@ impl App for Desk {
             Msg::Notice(channel, data) if channel == "mcp:form" => self.form_told(data, cx),
             Msg::Notice(channel, data) if channel == "app:frame" => self.frame_told(data, cx),
             Msg::Notice(channel, data) if channel == "app:python" => self.python_told(data, cx),
+            Msg::Notice(channel, data) if channel == "app:web" => self.page_order(data, cx),
+            Msg::Notice(channel, data) if channel == "code:browser-state" => self.browser_told(data, cx),
             Msg::Python(what) => self.python(what, cx),
             Msg::Donate(what) => self.donating(what),
             Msg::Notice(channel, _) if channel == "agent:rules" => self.rules_told(),
@@ -1416,6 +1432,11 @@ impl App for Desk {
             Msg::Reply(Tag::Frame(key, turn), reply) => self.frame_opened(&key, turn, reply),
             Msg::Reply(Tag::Pane(ask, project), reply) => self.pane_replied(ask, &project, reply, cx),
             Msg::Browse(what) => self.browse(what, cx),
+            Msg::Reply(Tag::Browser(asked, project), reply) => self.browser_replied(asked, &project, reply, cx),
+            // The host said no more about it than that there is no such page.
+            Msg::Reply(Tag::Page, _) => {}
+            Msg::Page(id, turn, event) => self.page_event(&id, turn, event, cx),
+            Msg::PageShot(id, n, picture) => self.page_shot(&id, n, picture),
             Msg::Runs(what) => self.runs(what, cx),
             Msg::ServerForm(what) => self.form_answer(what),
             Msg::Reply(Tag::ServerForm(id), reply) => self.form_sent(&id, reply),

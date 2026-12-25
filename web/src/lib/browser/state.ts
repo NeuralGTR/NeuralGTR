@@ -44,12 +44,19 @@ export interface BrowserState {
   problem?: { kind: BrowserProblem; url: string; code: string };
   /** An address the page tried to go to and may not. */
   notice?: string;
+  /** `matches` is -1 where the words are there but the system doesn't count them (the native app on macOS). */
   find?: { matches: number; at: number };
   downloads: BrowserDownload[];
   /** The agent used this tab a moment ago; busy while a tool runs in it. */
   agent?: { tab: string; busy: boolean };
   /** The user stopped the agent in this project's browser. It may do nothing there until they let it go on. */
   held: boolean;
+  /** This app opens no websites, only this computer's servers and the project's pages (the native app so far). */
+  localOnly?: boolean;
+  /** The page of the active tab, by the number the native app has it under (src/app-host/web-view.ts). */
+  view?: string;
+  /** A website that was typed where this app opens none (the native app so far): the panel offers the user's own browser. */
+  elsewhere?: string;
   /** A shortcut pressed in the page, for the panel to act on. */
   command?: "address" | "find" | "new-tab";
 }

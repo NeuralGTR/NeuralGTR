@@ -1,571 +1,573 @@
-//! The panel's **Browser** tab (`web/src/components/code/browser-panel.tsx`) for the user's own servers on this computer. It
-//! is the Electron app's `local` kind of tab (`desktop/src/code/browser.ts`): a page may go nowhere but this computer, downloads
-//! and permissions are refused, and nothing it stores is kept. Websites, which need rules the web view can't hold yet, open in the
-//! user's own browser, and only when they press for it. The agent has no part in this tab.
+//! The panel's **Browser** tab (`web/src/components/code/browser-panel.tsx`, docs/product/code.md#the-agent-browser): the
+//! built-in browser of a project, which the user and the agent share. What there is, is the host's `BrowserState`; this keeps what
+//! only the panel knows, such as what is being typed. Drawn in `browser_view.rs`; the pages are in `web_pages.rs`.
 
-use std::collections::HashMap;
-
-use everglass::Web;
 use everglass::prelude::*;
-use url::{Host, Url};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use url::Url;
 
-use crate::desk::{Desk, Msg, Panel};
-use crate::style::{self, Pic, hover, pic};
-use crate::view::round;
+use crate::browser_settings::Info;
+use crate::desk::{Desk, Msg, Out, Panel, Tag};
+use crate::joins::read;
 
-/// `MAX_TABS` in `desktop/src/code/browser-web-rules.ts`, here for all projects together: every one is a page that runs.
-const TABS: usize = 20;
-/// The longest title and address that are kept. A page may say anything.
-const LONG: usize = 2000;
+/// The address field, which shortcuts go to.
+pub(crate) const ADDRESS: &str = "browser-address";
+pub(crate) const FIND: &str = "browser-find";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Kind {
+    Local,
+    Web,
+}
+
+/// `BrowserTab` in `web/src/lib/browser/state.ts`.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Tab {
+    pub id: String,
+    pub kind: Kind,
+    pub title: String,
+    pub url: String,
+    pub loading: bool,
+    pub audible: bool,
+    pub muted: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum Saving {
+    Asking,
+    Running,
+    Done,
+    Failed,
+    Cancelled,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Download {
+    pub id: String,
+    pub name: String,
+    pub site: String,
+    pub state: Saving,
+    pub received: u64,
+    /// 0 when the site doesn't say.
+    pub total: u64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Problem {
+    pub kind: String,
+    pub url: String,
+    pub code: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Found {
+    /// -1 where the system doesn't count them.
+    pub matches: i64,
+    pub at: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Agent {
+    pub tab: String,
+    pub busy: bool,
+}
+
+/// `BrowserState`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct State {
+    pub project: String,
+    pub open: bool,
+    pub url: String,
+    pub loading: bool,
+    pub can_go_back: bool,
+    pub can_go_forward: bool,
+    #[serde(default)]
+    opened: bool,
+    pub tabs: Vec<Tab>,
+    pub active: Option<String>,
+    /// The page of the active tab, by the number its orders have.
+    #[serde(default)]
+    pub view: Option<String>,
+    pub kind: Option<Kind>,
+    pub zoom: i64,
+    pub problem: Option<Problem>,
+    pub notice: Option<String>,
+    pub find: Option<Found>,
+    pub downloads: Vec<Download>,
+    pub agent: Option<Agent>,
+    pub held: bool,
+    elsewhere: Option<String>,
+    /// This app opens no websites.
+    #[serde(default)]
+    pub local_only: bool,
+    command: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Visit {
+    pub url: String,
+    pub title: String,
+    pub at: i64,
+}
+
+/// What the address field offers while the user types.
+#[derive(Debug, Clone, Deserialize)]
+pub(crate) struct Suggestions {
+    pub does: String,
+    pub engine: String,
+    pub visits: Vec<Visit>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sheet {
+    Downloads,
+    History,
+}
+
+/// What a question to the host was, with its number where only the latest answer counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Asked {
+    State,
+    Suggest(u64),
+    History(u64),
+    Recent,
+    Site,
+    Cleared,
+}
 
 #[derive(Debug, Clone)]
 pub enum Browse {
     Type(String),
-    /// Opens what was typed.
+    /// Opens what was typed, or the suggestion the arrows are on.
     Go,
+    /// The keyboard goes to the address.
+    Address,
     /// Leaves the address as it is.
     Leave,
+    /// The arrows, among the suggestions.
+    Row(i32),
+    Open(String),
     New,
     CloseNew,
-    Select(u64),
-    Close(u64),
-    Back,
-    Forward,
-    Reload,
+    Select(String),
+    Close(String),
+    /// Something the host does by its name alone: `back`, `mute`, `find-stop`.
+    Do(&'static str),
+    Zoom(&'static str),
     About,
-    Page(u64, WebEvent),
-}
-
-struct Tab {
-    id: u64,
-    project: String,
-    /// What its page began with. Another one is loaded at once.
-    start: String,
-    /// Where it is, always on this computer.
-    url: String,
-    title: String,
-    loading: bool,
-    back: bool,
-    forward: bool,
-    /// A page is there.
-    loaded: bool,
-    failed: bool,
-    /// Where it wanted to go before it had a page, which isn't on this computer.
-    away: Option<String>,
+    Find,
+    FindEnd,
+    Words(String),
+    Next {
+        back: bool,
+    },
+    Sheet(Option<Sheet>),
+    Search(String),
+    Sure(bool),
+    Clear,
+    Download {
+        id: String,
+        show: bool,
+    },
+    /// The agent may go on, or not.
+    Agent(bool),
+    /// This site has to ask again: for this permission, or for the agent.
+    Forget {
+        site: String,
+        permission: Option<String>,
+    },
+    Dismiss,
 }
 
 #[derive(Default)]
 pub(crate) struct Browser {
-    tabs: Vec<Tab>,
-    /// The tab each project shows.
-    active: HashMap<String, u64>,
-    next: u64,
-    /// The start page is shown beside tabs that are there.
-    fresh: bool,
-    typed: Option<String>,
-    about: bool,
-    /// A website that was typed.
-    site: Option<String>,
-    trouble: Option<String>,
-    /// This system shows no pages.
-    none: bool,
+    /// Whose browser it is.
+    project: Option<String>,
+    asked: bool,
+    pub state: Option<State>,
+    pub error: Option<String>,
+    /// A website that was typed where this app opens none.
+    pub elsewhere: Option<String>,
+    /// A new tab: the start page, until something is opened in it.
+    pub fresh: bool,
+    pub sheet: Option<Sheet>,
+    pub finding: bool,
+    pub words: String,
+    pub about: bool,
+    pub site: Option<Info>,
+    /// What the user is typing; nothing shows the page's own address.
+    pub typed: Option<String>,
+    pub found: Option<Suggestions>,
+    /// -1 is the typed words themselves.
+    pub row: i32,
+    pub recent: Option<Vec<Visit>>,
+    pub history: Option<Vec<Visit>>,
+    pub search: String,
+    pub sure: bool,
+    count: u64,
+    /// An address was opened, whose page gets the keyboard.
+    entered: bool,
 }
 
-/// The address when it is of this computer (`pageAllowed` in `desktop/src/code/browser-rules.ts`), as browsers write it.
-fn local(address: &str) -> Option<String> {
-    let url = Url::parse(address).ok()?;
-    if !matches!(url.scheme(), "http" | "https") || !url.username().is_empty() || url.password().is_some() {
-        return None;
+impl Browser {
+    /// The start page is shown.
+    pub fn starting(&self) -> bool {
+        self.fresh || self.state.as_ref().is_some_and(|s| s.tabs.is_empty())
     }
-    let here = match url.host()? {
-        // One name below it, as there.
-        Host::Domain(name) => name == "localhost" || name.strip_suffix(".localhost").is_some_and(plain),
-        Host::Ipv4(ip) => ip.is_loopback(),
-        Host::Ipv6(ip) => ip.is_loopback(),
-    };
-    here.then(|| url.into())
-}
 
-fn plain(name: &str) -> bool {
-    !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
-}
-
-#[derive(Debug, PartialEq)]
-enum Typed {
-    Local(String),
-    Site(String),
-    Neither,
-}
-
-/// What the user typed (`normalizeAddress` in `browser-rules.ts`): a port is enough for a server of their own.
-fn read(typed: &str) -> Typed {
-    let typed = typed.trim();
-    let port = typed.split('/').next().unwrap_or_default();
-    let whole = if (2..=5).contains(&port.len()) && port.bytes().all(|b| b.is_ascii_digit()) {
-        format!("http://localhost:{typed}")
-    } else if typed.contains("://") {
-        typed.to_owned()
-    } else if let Some(own) = local(&format!("http://{typed}")) {
-        own
-    } else if typed.contains('.') {
-        format!("https://{typed}")
-    } else {
-        return Typed::Neither;
-    };
-    if let Some(own) = local(&whole) {
-        return Typed::Local(own);
+    /// What the page in sight calls itself.
+    pub fn title(&self) -> Option<&str> {
+        let s = self.state.as_ref()?;
+        let tab = s.tabs.iter().find(|t| s.active.as_ref() == Some(&t.id))?;
+        Some(tab.title.trim()).filter(|t| !t.is_empty())
     }
-    match Url::parse(&whole) {
-        Ok(url) if matches!(url.scheme(), "http" | "https") && url.username().is_empty() && url.password().is_none() => {
-            Typed::Site(url.into())
-        }
-        _ => Typed::Neither,
+
+    /// Back to the pages: the start page and the browser's own pages close.
+    fn show_page(&mut self) {
+        (self.fresh, self.sheet, self.about, self.elsewhere) = (false, None, false, None);
+        self.stop_typing();
+    }
+
+    fn stop_typing(&mut self) {
+        self.count += 1;
+        (self.typed, self.found, self.row) = (None, None, -1);
+    }
+
+    fn visits(&self) -> &[Visit] {
+        self.found.as_ref().map_or(&[], |f| &f.visits)
     }
 }
 
-/// `shortAddress` in `web/src/lib/browser/panel.ts`.
-fn short(url: &str) -> &str {
+/// `shortAddress` in `web/src/lib/browser/panel.ts`: an address as the field shows it while it isn't edited.
+pub(crate) fn short(url: &str) -> &str {
     let url = url.strip_prefix("https://").unwrap_or(url);
     match url.strip_suffix('/') {
-        Some(host) if !host.trim_start_matches("http://").contains(['/', '?', '#']) => host,
+        Some(host) if !host.contains(['/', '?', '#']) => host,
         _ => url,
     }
 }
 
-fn host(url: &str) -> String {
+/// `hostOf`.
+pub(crate) fn host(url: &str) -> String {
     let parsed = Url::parse(url).ok();
     let host = parsed.as_ref().and_then(|u| Some((u.host_str()?, u.port())));
     match host {
-        Some((h, Some(port))) => format!("{h}:{port}"),
-        Some((h, None)) => h.trim_start_matches("www.").to_owned(),
+        Some((h, port)) => {
+            let h = h.strip_prefix("www.").unwrap_or(h);
+            port.map_or_else(|| h.to_owned(), |port| format!("{h}:{port}"))
+        }
         None => url.to_owned(),
     }
 }
 
-fn key(id: u64) -> String {
-    format!("browser-page-{id}")
+/// `siteOf` in `web/src/lib/browser/policy.ts`: the scheme, name and port of a website.
+pub(crate) fn site(url: &str) -> Option<String> {
+    let url = Url::parse(url).ok().filter(|u| matches!(u.scheme(), "http" | "https"))?;
+    Some(url.origin().ascii_serialization())
 }
 
-/// All a page here may do: go on to another address of this computer, or show one in a frame.
-fn allowed(ask: &WebAsk) -> bool {
-    matches!(ask, WebAsk::Go(url) | WebAsk::Frame(url) if local(url).is_some())
-}
-
-impl Tab {
-    fn told(&mut self, event: WebEvent) {
-        match event {
-            WebEvent::At(at) => {
-                if let Some(url) = local(&at.url).filter(|u| u.len() <= LONG) {
-                    self.url = url;
-                } else if !at.loading && !matches!(&*at.url, "" | "about:blank") {
-                    // It should not be there, so it isn't shown.
-                    self.away = Some(at.url);
-                    self.loaded = false;
-                }
-                // One that is there says so next.
-                self.failed = self.loading && !at.loading;
-                if at.loading && !self.loading {
-                    self.away = None;
-                }
-                (self.loading, self.back, self.forward) = (at.loading, at.back, at.forward);
-            }
-            WebEvent::Loaded if local(&self.url).is_some() => {
-                (self.loaded, self.failed, self.away) = (true, false, None);
-            }
-            WebEvent::Title(title) => self.title = title.chars().take(200).collect(),
-            WebEvent::Refused(WebAsk::Go(url)) => {
-                self.failed = false;
-                if !self.loaded {
-                    self.away = Some(url);
-                }
-            }
-            _ => {}
+/// `recentSites`: the sites visited last, one each.
+pub(crate) fn recent_sites(visits: &[Visit]) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    for site in visits.iter().filter_map(|v| site(&v.url)) {
+        if out.len() < 8 && !out.iter().any(|s| s.0 == site) {
+            let name = host(&site);
+            out.push((site, name));
         }
     }
+    out
+}
 
-    fn name(&self) -> String {
-        if self.title.trim().is_empty() {
-            host(&self.url)
-        } else {
-            self.title.clone()
-        }
+/// `moveRow`: -1 is the typed words themselves, and it wraps around.
+fn move_row(at: i32, by: i32, count: usize) -> i32 {
+    let count = i32::try_from(count).unwrap_or(i32::MAX);
+    match at + by {
+        n if n < -1 => count - 1,
+        n if n >= count => -1,
+        n => n,
     }
 }
 
 impl Desk {
-    fn browser_tab(&self) -> Option<&Tab> {
+    fn ask_browser(&self, asked: Asked, op: Value) {
+        let Some(project) = self.browser.project.clone() else { return };
+        let mut arg = json!({ "project": project });
+        if let (Some(arg), Value::Object(op)) = (arg.as_object_mut(), op) {
+            arg.extend(op);
+        }
+        self.out(Out::Call(Tag::Browser(asked, project), "code:browser-view", Some(arg)));
+    }
+
+    /// Does something, whose answer is how the browser is then.
+    fn do_in_browser(&mut self, op: Value) {
+        self.browser.error = None;
+        self.ask_browser(Asked::State, op);
+    }
+
+    /// The panel shows another project now, or this tab for the first time.
+    pub(crate) fn browser_changed(&mut self) {
+        let project = self.work_project();
+        if self.browser.project != project {
+            self.browser = Browser {
+                project,
+                row: -1,
+                ..Browser::default()
+            };
+        }
+        if self.browser_on() && !self.browser.asked {
+            self.browser.asked = true;
+            self.ask_browser(Asked::State, json!({ "op": "state" }));
+        }
+    }
+
+    /// The host started again, with no tabs.
+    pub(crate) fn browser_again(&mut self) {
+        self.pages_gone();
+        self.browser = Browser::default();
+        self.browser_changed();
+    }
+
+    /// The tab is in sight.
+    pub(crate) fn browser_on(&self) -> bool {
+        self.panel && self.tab == Panel::Browser && !self.chats.shown() && self.session().is_some() && !self.away()
+    }
+
+    /// The page that is in sight, when it isn't one of the browser's own.
+    pub(crate) fn browser_shows(&self) -> Option<&str> {
         let b = &self.browser;
-        let id = b.active.get(&self.work_project()?)?;
-        b.tabs.iter().find(|t| t.id == *id).filter(|_| !b.fresh)
+        let s = b
+            .state
+            .as_ref()
+            .filter(|_| self.browser_on() && !b.starting() && b.sheet.is_none())?;
+        let there = s.open && s.problem.is_none() && b.elsewhere.is_none();
+        s.view.as_deref().filter(|_| there)
+    }
+
+    /// `code:browser-state`: something changed in a project's browser.
+    pub(crate) fn browser_told(&mut self, data: Value, cx: &mut Cx<Msg>) {
+        let Ok(state) = State::deserialize(data) else { return };
+        if self.browser.project.is_none() {
+            self.browser_changed();
+        }
+        if self.browser.project.as_ref() != Some(&state.project) {
+            return;
+        }
+        let (opened, command) = (state.opened, state.command.clone());
+        self.browser.state = Some(state);
+        if opened {
+            (self.browser.fresh, self.browser.sheet) = (false, None);
+            // The user sees what the agent checks. On a narrow window it would cover the session.
+            if self.wide.get() == Some(true) && !self.away() {
+                (self.panel, self.tab) = (true, Panel::Browser);
+                self.panel_changed();
+            }
+        }
+        // Shortcuts pressed while the page had the keyboard.
+        match command.as_deref() {
+            Some("address") => cx.focus(ADDRESS),
+            Some("find") => self.browse(Browse::Find, cx),
+            Some("new-tab") => self.browse(Browse::New, cx),
+            _ => {}
+        }
+        self.start_page();
+    }
+
+    /// The sites opened last are read each time the start page is shown.
+    fn start_page(&mut self) {
+        let b = &mut self.browser;
+        let websites = b.state.as_ref().is_some_and(|s| !s.local_only);
+        if !b.starting() {
+            b.recent = None;
+        } else if websites && b.recent.is_none() {
+            // Empty until they come would say that there are none.
+            self.ask_browser(Asked::Recent, json!({ "op": "history", "query": "" }));
+        }
+    }
+
+    pub(crate) fn browser_replied(&mut self, asked: Asked, project: &str, reply: Result<Value, String>, cx: &mut Cx<Msg>) {
+        let b = &mut self.browser;
+        if b.project.as_deref() != Some(project) {
+            return;
+        }
+        let trouble = match asked {
+            Asked::State => match read::<State>(reply) {
+                Ok(mut state) => {
+                    b.elsewhere = state.elsewhere.take();
+                    b.state = Some(state);
+                    None
+                }
+                Err(e) => Some(e),
+            },
+            Asked::Suggest(n) if n == b.count => match read(reply) {
+                Ok(found) => {
+                    b.found = Some(found);
+                    None
+                }
+                Err(e) => Some(e),
+            },
+            Asked::History(n) if n == b.count => {
+                b.history = Some(reply.map(|v| read(Ok(v)).unwrap_or_default()).unwrap_or_default());
+                None
+            }
+            Asked::Suggest(_) | Asked::History(_) => None,
+            Asked::Recent => {
+                b.recent = Some(reply.map(|v| read(Ok(v)).unwrap_or_default()).unwrap_or_default());
+                None
+            }
+            Asked::Site => match read(reply) {
+                Ok(info) => {
+                    b.site = info;
+                    None
+                }
+                Err(e) => Some(e),
+            },
+            Asked::Cleared => match reply {
+                Ok(_) => {
+                    b.history = Some(Vec::new());
+                    None
+                }
+                Err(e) => Some(e),
+            },
+        };
+        if trouble.is_some() {
+            b.error = trouble;
+        }
+        if asked == Asked::State {
+            self.start_page();
+            if std::mem::take(&mut self.browser.entered) {
+                self.focus_page(cx);
+            }
+        }
+    }
+
+    /// The keyboard leaves the address, for the page.
+    fn focus_page(&self, cx: &mut Cx<Msg>) {
+        if let Some(page) = self.browser_shows().and_then(|id| self.pages.iter().find(|p| &*p.id == id)) {
+            cx.focus(page.key());
+        }
+    }
+
+    fn read_history(&mut self) {
+        self.browser.count += 1;
+        let op = json!({ "op": "history", "query": self.browser.search });
+        self.ask_browser(Asked::History(self.browser.count), op);
+    }
+
+    fn find_words(&mut self, next: bool, back: bool) {
+        if !self.browser.words.is_empty() {
+            let op = json!({ "op": "find", "text": self.browser.words, "next": next, "back": back });
+            self.do_in_browser(op);
+        }
+    }
+
+    fn open_address(&mut self, address: &str) {
+        let new = self.browser.fresh;
+        self.browser.show_page();
+        self.browser.entered = true;
+        self.do_in_browser(json!({ "op": "open", "url": address, "newTab": new }));
     }
 
     pub(crate) fn browse(&mut self, what: Browse, cx: &mut Cx<Msg>) {
-        let Some(project) = self.work_project() else { return };
-        let now = self.browser_tab().map(|t| (t.id, t.url.clone(), t.failed || t.away.is_some()));
         let b = &mut self.browser;
-        if !matches!(what, Browse::Page(..) | Browse::Type(_)) {
-            b.trouble = None;
-        }
-        let to = |cx: &mut Cx<Msg>, does| {
-            if let Some((id, ..)) = &now {
-                cx.web(key(*id), does);
-            }
-        };
+        let websites = b.state.as_ref().is_some_and(|s| !s.local_only);
         match what {
-            Browse::Type(s) => b.typed = Some(s),
-            Browse::Leave => b.typed = None,
-            Browse::About => b.about = !b.about,
-            Browse::Back => to(cx, WebDo::Back),
-            Browse::Forward => to(cx, WebDo::Forward),
-            Browse::Reload => {
-                b.site = None;
-                // One that never came has nothing to load again.
-                match &now {
-                    Some((_, url, true)) => to(cx, WebDo::Go(url.clone())),
-                    _ => to(cx, WebDo::Reload),
-                }
-            }
-            Browse::New => {
-                (b.fresh, b.typed, b.about, b.site) = (true, None, false, None);
-                cx.focus("browser-address");
-            }
-            Browse::CloseNew => (b.fresh, b.typed, b.site) = (false, None, None),
-            Browse::Select(id) => {
-                (b.fresh, b.typed, b.about, b.site) = (false, None, false, None);
-                b.active.insert(project, id);
-            }
-            Browse::Close(id) => {
-                let Some(at) = b.tabs.iter().position(|t| t.id == id) else { return };
-                let of = b.tabs.remove(at).project;
-                if b.active.get(&of) == Some(&id) {
-                    let beside = |t: &&Tab| t.project == of;
-                    let after = b.tabs[at..].iter().find(beside);
-                    match after.or_else(|| b.tabs[..at].iter().rev().find(beside)).map(|t| t.id) {
-                        Some(next) => b.active.insert(of, next),
-                        None => b.active.remove(&of),
-                    };
-                    (b.about, b.site) = (false, None);
+            Browse::Type(words) => {
+                (b.row, b.found) = (-1, b.found.take().filter(|_| !words.trim().is_empty()));
+                b.count += 1;
+                let ask = websites && !words.trim().is_empty();
+                let op = json!({ "op": "suggest", "query": words });
+                b.typed = Some(words);
+                if ask {
+                    self.ask_browser(Asked::Suggest(self.browser.count), op);
                 }
             }
             Browse::Go => {
-                let Some(typed) = b.typed.take().filter(|s| !s.trim().is_empty()) else {
-                    return;
-                };
+                let row = usize::try_from(b.row).ok().and_then(|i| b.visits().get(i)).map(|v| v.url.clone());
+                if let Some(to) = row.or_else(|| b.typed.clone()).filter(|s| !s.trim().is_empty()) {
+                    self.open_address(&to);
+                }
+            }
+            Browse::Address => cx.focus(ADDRESS),
+            Browse::Leave => {
+                b.stop_typing();
+                self.focus_page(cx);
+            }
+            Browse::Row(by) => b.row = move_row(b.row, by, b.visits().len()),
+            Browse::Open(url) => self.open_address(&url),
+            Browse::New => {
+                b.show_page();
+                (b.fresh, b.finding) = (true, false);
+                self.start_page();
+                cx.focus(ADDRESS);
+            }
+            Browse::CloseNew => (b.fresh, b.elsewhere) = (false, None),
+            Browse::Select(id) => {
+                b.show_page();
+                b.finding = false;
+                self.do_in_browser(json!({ "op": "select", "tab": id }));
+            }
+            Browse::Close(id) => self.do_in_browser(json!({ "op": "close-tab", "tab": id })),
+            Browse::Do(op) => self.do_in_browser(json!({ "op": op })),
+            Browse::Zoom(to) => self.do_in_browser(json!({ "op": "zoom", "to": to })),
+            Browse::About => {
+                b.about = !b.about;
                 b.site = None;
-                match read(&typed) {
-                    Typed::Local(url) if url.len() <= LONG => match now {
-                        Some((id, ..)) => {
-                            if let Some(tab) = b.tabs.iter_mut().find(|t| t.id == id) {
-                                (tab.away, tab.failed) = (None, false);
-                            }
-                            cx.web(key(id), WebDo::Go(url));
-                        }
-                        None if b.tabs.len() >= TABS => {
-                            b.trouble = Some(self.words.say("code.browserPanel.tooManyTabs", &[("count", TABS.into())]));
-                        }
-                        None => {
-                            b.next += 1;
-                            b.fresh = false;
-                            b.active.insert(project.clone(), b.next);
-                            b.tabs.push(Tab {
-                                id: b.next,
-                                project,
-                                start: url.clone(),
-                                url,
-                                title: String::new(),
-                                loading: true,
-                                back: false,
-                                forward: false,
-                                loaded: false,
-                                failed: false,
-                                away: None,
-                            });
-                        }
-                    },
-                    Typed::Site(url) => b.site = Some(url),
-                    _ => b.trouble = Some(self.words.t("code.browserPanel.cantOpenThis")),
+                if b.about && websites && b.state.as_ref().is_some_and(|s| s.kind == Some(Kind::Web)) {
+                    self.ask_browser(Asked::Site, json!({ "op": "settings" }));
                 }
             }
-            Browse::Page(_, WebEvent::Failed(_)) => b.none = true,
-            // A window it wants is the tab it is in, as in the Electron app.
-            Browse::Page(id, WebEvent::Window(url)) => {
-                if let Some(url) = local(&url).filter(|_| b.tabs.iter().any(|t| t.id == id)) {
-                    cx.web(key(id), WebDo::Go(url));
+            Browse::Find => {
+                if b.state.as_ref().is_some_and(|s| s.open) && !b.starting() {
+                    if !std::mem::replace(&mut b.finding, true) {
+                        b.words.clear();
+                    }
+                    cx.focus(FIND);
                 }
             }
-            Browse::Page(id, event) => {
-                if let Some(tab) = b.tabs.iter_mut().find(|t| t.id == id) {
-                    tab.told(event);
+            Browse::FindEnd => {
+                b.finding = false;
+                self.do_in_browser(json!({ "op": "find-stop" }));
+            }
+            Browse::Words(words) => {
+                b.words = words;
+                self.find_words(false, false);
+            }
+            Browse::Next { back } => self.find_words(true, back),
+            Browse::Sheet(sheet) => {
+                b.sheet = sheet;
+                if sheet == Some(Sheet::History) {
+                    (b.history, b.sure) = (None, false);
+                    b.search.clear();
+                    self.read_history();
                 }
             }
-        }
-    }
-
-    /// The panel closes, and its pages with it: next time they begin where they were.
-    pub(crate) fn browser_changed(&mut self) {
-        if !self.panel {
-            self.browser.tabs.iter_mut().for_each(|t| t.start.clone_from(&t.url));
-        }
-    }
-
-    /// Every page that is open, each in its own view: those out of sight have no size, and go on.
-    pub(crate) fn browser_pages(&self) -> Option<El<Msg>> {
-        let b = &self.browser;
-        if b.tabs.is_empty() || b.none {
-            return None;
-        }
-        let on = self.browser_shows();
-        let pages = b.tabs.iter().map(|tab| {
-            let id = tab.id;
-            let page = web(Web::url(tab.start.clone()).allow(allowed))
-                .key(key(id))
-                .label(tab.name())
-                .on_web(move |e| Msg::Browse(Browse::Page(id, e)));
-            if on == Some(id) {
-                page.grow().min_h(0.0)
-            } else {
-                page.fixed().size(0.0, 0.0)
+            Browse::Search(words) => {
+                b.search = words;
+                self.read_history();
             }
-        });
-        let all = col().key("browser-pages").align(Align::Stretch).children(pages);
-        Some(if on.is_some() { all.grow().min_h(0.0) } else { all.fixed().h(0.0) })
-    }
-
-    /// The tab whose page is in sight.
-    fn browser_shows(&self) -> Option<u64> {
-        let tab = self
-            .browser_tab()
-            .filter(|_| self.tab == Panel::Browser && self.browser.site.is_none())?;
-        (!tab.failed && tab.away.is_none()).then_some(tab.id)
-    }
-
-    /// What is around the page, and in its place when there is none.
-    pub(crate) fn browser_pane(&self, env: &Env) -> El<Msg> {
-        let (t, w, b) = (&env.theme, &self.words, &self.browser);
-        let say = |key: &str| w.t(&format!("code.browserPanel.{key}"));
-        let act = Msg::Browse;
-        let small = |s: String| text(s).font_size(12.0).line_height(4.0 / 3.0);
-        let tab = self.browser_tab();
-        let mut pane = col().key("browser").align(Align::Stretch).child(self.browser_tabs(t));
-        let button = |p, key: &str, name: &str, does, on: bool| {
-            let button = round(t, p, 15.0, say(name), act(does)).key(key.to_owned()).size(32.0, 32.0);
-            style::off(button, !on, 0.4)
-        };
-        let sign = match tab.filter(|_| b.typed.is_none() && b.site.is_none()) {
-            Some(_) => {
-                let name = w.say(
-                    "code.browserPanel.aboutThisSite",
-                    &[("connection", (&say("onThisComputer")).into())],
-                );
-                round(t, Pic::Monitor, 13.0, name, act(Browse::About))
-                    .key("browser-about")
-                    .expanded(b.about)
-                    .size(28.0, 24.0)
+            Browse::Sure(sure) => b.sure = sure,
+            Browse::Clear => {
+                b.sure = false;
+                self.ask_browser(Asked::Cleared, json!({ "op": "history-clear" }));
             }
-            None => row()
-                .fixed()
-                .w(28.0)
-                .justify(Justify::End)
-                .color(t.muted)
-                .child(pic(Pic::Search, 13.0)),
-        };
-        let there = b.site.as_deref().or(tab.map(|t| &*t.url)).unwrap_or_default();
-        let address = input(b.typed.clone().unwrap_or_else(|| short(there).to_owned()))
-            .key("browser-address")
-            .label(say("address"))
-            .placeholder(say("address"))
-            .on_input(|s| Msg::Browse(Browse::Type(s)))
-            .on_submit(act(Browse::Go))
-            .on_key(|k, _| (*k == Key::Escape).then_some(Msg::Browse(Browse::Leave)))
-            .font_size(12.0)
-            .line_height(4.0 / 3.0)
-            .grow()
-            .h(30.0)
-            .px(8.0);
-        let bar = row()
-            .fixed()
-            .gap(2.0)
-            .px(8.0)
-            .py(6.0)
-            .child(button(Pic::Back, "browser-back", "back", Browse::Back, tab.is_some_and(|t| t.back)))
-            .child(button(
-                Pic::Forward,
-                "browser-forward",
-                "forward",
-                Browse::Forward,
-                tab.is_some_and(|t| t.forward),
-            ))
-            .child(button(Pic::Refresh, "browser-reload", "reload", Browse::Reload, tab.is_some()))
-            .child(
-                row()
-                    .grow()
-                    .px(3.0)
-                    .h(32.0)
-                    .radius(style::ROUND)
-                    .border(1.0, t.border)
-                    .focus_border(t.text.with_alpha(0.4))
-                    .fill(t.surface)
-                    .child(sign)
-                    .child(address),
-            );
-        pane = pane.child(bar).child(ui::divider(t));
-        if b.about
-            && let Some(tab) = tab
-        {
-            let words = rich(vec![
-                Span::new(format!("{}.", say("onThisComputer"))).bold(),
-                Span::new(format!(" {}", say("onThisComputerHint"))).color(t.muted),
-            ]);
-            let about = row()
-                .key("browser-info")
-                .fixed()
-                .align(Align::Start)
-                .gap(12.0)
-                .px(16.0)
-                .py(12.0)
-                .child(row().fixed().color(t.muted).child(pic(Pic::Monitor, 16.0)))
-                .child(
-                    col()
-                        .grow()
-                        .align(Align::Stretch)
-                        .gap(2.0)
-                        .child(text(host(&tab.url)).font_size(14.0).weight(500.0).truncate())
-                        .child(words.font_size(12.0).line_height(20.0 / 12.0)),
-                );
-            pane = pane.child(about).child(ui::divider(t));
+            Browse::Download { id, show } => {
+                let op = if show { "download-show" } else { "download-cancel" };
+                self.do_in_browser(json!({ "op": op, "id": id }));
+            }
+            Browse::Agent(on) => self.do_in_browser(json!({ "op": "agent", "on": on })),
+            Browse::Forget { site, permission } => {
+                let op = match permission {
+                    Some(permission) => json!({ "op": "forget-permission", "site": site, "permission": permission }),
+                    None => json!({ "op": "forget-site", "site": site }),
+                };
+                self.ask_browser(Asked::Site, op);
+            }
+            Browse::Dismiss => b.error = None,
         }
-        if let Some(trouble) = &b.trouble {
-            let words = small(trouble.clone()).color(t.danger).role(Role::Alert);
-            pane = pane.child(row().fixed().px(16.0).py(8.0).child(words)).child(ui::divider(t));
-        }
-        let instead = if b.none && tab.is_some() {
-            Some(self.browser_says(t, Pic::Alert, w.t("chat.previewPanel.noPages"), String::new(), None))
-        } else if let Some(site) = b.site.as_ref().or(tab.and_then(|t| t.away.as_ref())) {
-            let hint = w.say("code.browserPanel.websitesElsewhereHint", &[("site", (&host(site)).into())]);
-            // A page may name any address: what opens is a web page or nothing.
-            let open = style::outline(t, w.t("code.browserPanel.openInYourBrowser"), Msg::Link(site.clone())).key("browser-outside");
-            Some(self.browser_says(t, Pic::Globe, w.t("code.browserPanel.websitesElsewhere"), hint, Some(open)))
-        } else if let Some(tab) = tab {
-            tab.failed.then(|| {
-                let title = w.say("code.browserPanel.problem.failed", &[("site", (&host(&tab.url)).into())]);
-                let again = style::outline(t, say("tryAgain"), act(Browse::Reload)).key("browser-again");
-                self.browser_says(t, Pic::Alert, title, w.t("code.browserPanel.ownServerHint"), Some(again))
-            })
-        } else {
-            Some(self.browser_says(
-                t,
-                Pic::Monitor,
-                say("onThisComputer"),
-                w.t("code.browserPanel.startLocalHint"),
-                None,
-            ))
-        };
-        match instead {
-            Some(page) => pane.child(page).grow(),
-            None => pane.fixed(),
-        }
-    }
-
-    fn browser_says(&self, t: &Theme, p: Pic, title: String, hint: String, does: Option<El<Msg>>) -> El<Msg> {
-        let hint = (!hint.is_empty()).then(|| {
-            text(hint)
-                .font_size(13.0)
-                .line_height(20.0 / 13.0)
-                .color(t.muted)
-                .text_center()
-                .max_w(384.0)
-        });
-        col()
-            .key("browser-says")
-            .grow()
-            .center()
-            .gap(8.0)
-            .px(24.0)
-            .py(32.0)
-            .child(row().fixed().color(t.muted).child(pic(p, 20.0)))
-            .child(
-                text(title)
-                    .font_size(16.0)
-                    .line_height(1.5)
-                    .weight(600.0)
-                    .text_center()
-                    .role(Role::Status),
-            )
-            .maybe(hint)
-            .maybe(does)
-    }
-
-    fn browser_tabs(&self, t: &Theme) -> El<Msg> {
-        let (w, b) = (&self.words, &self.browser);
-        let say = |key: &str| w.t(&format!("code.browserPanel.{key}"));
-        let project = self.work_project();
-        let now = self.browser_tab().map(|t| t.id);
-        let chip = |name: String, on: bool, select: Option<u64>, close: Browse, id: String| {
-            let words = row()
-                .key(format!("{id}-name"))
-                .grow()
-                .h_full()
-                .gap(6.0)
-                .px(6.0)
-                .maybe(select.map(|_| pic(Pic::Monitor, 13.0)))
-                .child(text(name.clone()).font_size(12.0).line_height(4.0 / 3.0).truncate())
-                .role(Role::Button)
-                .label(name.clone())
-                .checked(on);
-            let words = match select {
-                Some(tab) => words.on_press(Msg::Browse(Browse::Select(tab))),
-                None => words,
-            };
-            let shut = w.say("code.browserPanel.closeTab", &[("title", (&name).into())]);
-            row()
-                .key(id.clone())
-                .grow()
-                .h(32.0)
-                .min_w(96.0)
-                .max_w(176.0)
-                .px(4.0)
-                .radius(8.0)
-                .when(on, |r| r.fill(t.surface))
-                .when(!on, |r| r.color(t.muted).hover_fill(hover(t)))
-                .child(words)
-                .child(
-                    round(t, Pic::Close, 11.0, shut, Msg::Browse(close))
-                        .key(format!("{id}-close"))
-                        .size(24.0, 24.0),
-                )
-        };
-        let own: Vec<_> = b.tabs.iter().filter(|t| Some(&t.project) == project.as_ref()).collect();
-        let fresh = (b.fresh && !own.is_empty()).then(|| chip(say("newTab"), true, None, Browse::CloseNew, "browser-fresh".to_owned()));
-        let tabs = own.iter().map(|tab| {
-            chip(
-                tab.name(),
-                now == Some(tab.id),
-                Some(tab.id),
-                Browse::Close(tab.id),
-                format!("browser-tab-{}", tab.id),
-            )
-        });
-        row()
-            .fixed()
-            .gap(4.0)
-            .px(8.0)
-            .pt(6.0)
-            .child(
-                row()
-                    .key("browser-tabs")
-                    .grow()
-                    .gap(4.0)
-                    .scroll_x()
-                    .role(Role::Group)
-                    .label(say("tabs"))
-                    .children(tabs)
-                    .maybe(fresh),
-            )
-            .child(
-                round(t, Pic::Plus, 15.0, say("newTab"), Msg::Browse(Browse::New))
-                    .key("browser-new")
-                    .size(32.0, 32.0),
-            )
     }
 }
 
@@ -573,90 +575,40 @@ impl Desk {
 mod tests {
     use super::*;
 
-    #[test]
-    fn only_this_computer_is_local() {
-        // The cases of `browser-rules.test.ts`, and other ways to write an address.
-        for yes in [
-            "http://localhost:3000/a?b=1",
-            "https://localhost/",
-            "http://127.0.0.1:8080/",
-            "http://127.9.9.9/",
-            "http://[::1]:5173/",
-            "http://app.localhost:3000/",
-            "http://0x7f.1/",
-            "http://LOCALHOST/",
-        ] {
-            assert!(local(yes).is_some(), "{yes}");
-        }
-        for no in [
-            "https://example.com/",
-            "http://localhost.example.com/",
-            "http://localhost@example.com/",
-            "http://me:pw@localhost/",
-            "http://example.com#localhost",
-            "http://evil.com\\@localhost/",
-            "http://a.b.localhost/",
-            "http://.localhost/",
-            "http://0.0.0.0/",
-            "http://192.168.1.1/",
-            "http://10.0.0.1/",
-            "http://169.254.169.254/",
-            "http://[::ffff:127.0.0.1]/",
-            "http://[::]/",
-            "file:///etc/passwd",
-            "javascript:alert(1)",
-            "data:text/html,x",
-            "blob:http://localhost/1",
-            "about:blank",
-            "ftp://localhost/",
-            "",
-        ] {
-            assert_eq!(local(no), None, "{no}");
-        }
-    }
-
-    #[test]
-    fn a_typed_address_is_read_as_the_web_app_reads_it() {
-        let here = |s: &str| Typed::Local(s.to_owned());
-        assert_eq!(read(" 3000 "), here("http://localhost:3000/"));
-        assert_eq!(read("5173/a"), here("http://localhost:5173/a"));
-        assert_eq!(read("localhost:3000/x"), here("http://localhost:3000/x"));
-        assert_eq!(read("[::1]:80/x"), here("http://[::1]/x"));
-        assert_eq!(read("example.com/a"), Typed::Site("https://example.com/a".into()));
-        assert_eq!(read("http://10.0.0.1"), Typed::Site("http://10.0.0.1/".into()));
-        for neither in [
-            "two words",
-            "javascript:alert(1)",
-            "file:///etc/passwd",
-            "https://me:pw@example.com",
-            "ssh://a.b",
-        ] {
-            assert_eq!(read(neither), Typed::Neither, "{neither}");
+    fn visit(url: &str) -> Visit {
+        Visit {
+            url: url.into(),
+            title: String::new(),
+            at: 0,
         }
     }
 
     #[test]
     fn an_address_is_shown_short() {
-        assert_eq!(short("http://localhost:3000/"), "http://localhost:3000");
+        // As `panel.test.ts` has it.
+        assert_eq!(short("http://localhost:3000/"), "http://localhost:3000/");
         assert_eq!(short("https://localhost/a/"), "localhost/a/");
-        assert_eq!(short("https://localhost/"), "localhost");
+        assert_eq!(short("https://example.com/"), "example.com");
+        assert_eq!(short("https://example.com/?q=1"), "example.com/?q=1");
+        assert_eq!(host("https://www.example.com/a"), "example.com");
+        assert_eq!(host("http://localhost:3000/a"), "localhost:3000");
+        assert_eq!(host("nonsense"), "nonsense");
     }
 
     #[test]
-    fn a_page_may_only_go_on_here() {
-        assert!(allowed(&WebAsk::Go("http://localhost:3000/next".into())));
-        assert!(allowed(&WebAsk::Frame("http://localhost:6006/part".into())));
-        for no in [
-            WebAsk::Go("https://example.com/".into()),
-            WebAsk::Go("http://192.168.0.1/".into()),
-            WebAsk::Frame("https://example.com/".into()),
-            WebAsk::Frame("http://192.168.0.1/".into()),
-            WebAsk::Download("http://localhost:3000/a.zip".into()),
-            WebAsk::Camera,
-            WebAsk::Microphone,
-            WebAsk::Other("Geolocation".into()),
-        ] {
-            assert!(!allowed(&no), "{no:?}");
-        }
+    fn each_site_is_there_once_and_eight_at_most() {
+        let all = ["https://a.com/1", "https://a.com/2", "https://www.b.com/", "file:///x"].map(visit);
+        let named = |v: &[Visit]| recent_sites(v).into_iter().map(|s| s.1).collect::<Vec<_>>();
+        assert_eq!(named(&all), ["a.com", "b.com"]);
+        let many: Vec<_> = (0..20).map(|n| visit(&format!("https://s{n}.com/"))).collect();
+        assert_eq!(named(&many).len(), 8);
+    }
+
+    #[test]
+    fn the_arrows_go_round() {
+        assert_eq!(
+            [move_row(-1, 1, 2), move_row(1, 1, 2), move_row(-1, -1, 2), move_row(-1, 1, 0)],
+            [0, -1, 1, -1]
+        );
     }
 }

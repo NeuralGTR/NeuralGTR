@@ -29,7 +29,7 @@ const native = {
   name: "native",
   setup(b) {
     b.onResolve({ filter: /^electron$/ }, () => ({ path: path.join(appHost, "electron.ts") }));
-    b.onResolve({ filter: /\/(screen-system|browser)\.js$/ }, (a) =>
+    b.onResolve({ filter: /\/screen-system\.js$/ }, (a) =>
       path.resolve(a.resolveDir, a.path).startsWith(path.join(root, "src", "code") + path.sep) ? { path: path.join(appHost, `${path.basename(a.path, ".js")}.ts`) } : null,
     );
   },

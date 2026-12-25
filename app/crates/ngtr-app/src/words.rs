@@ -299,6 +299,37 @@ impl Words {
         }
     }
 
+    /// The time of day as `timeStyle: "short"` writes it, of a time in milliseconds that has the time zone in it already.
+    pub fn short_time(&self, ms: i64) -> String {
+        let minutes = ms.div_euclid(60_000).rem_euclid(24 * 60);
+        let (h, m) = (minutes / 60, minutes % 60);
+        match self.locale {
+            "en" => format!("{}:{m:02} {}", (h + 11) % 12 + 1, if h < 12 { "AM" } else { "PM" }),
+            "es" | "ja" => format!("{h}:{m:02}"),
+            _ => format!("{h:02}:{m:02}"),
+        }
+    }
+
+    /// Bytes as the browser's downloads show them: whole kilobytes, then megabytes with a tenth.
+    pub fn bytes(&self, n: u64) -> String {
+        let mb = 1024.0 * 1024.0;
+        let (n, unit) = if (n as f64) < mb {
+            let kb = (n as f64 / 1024.0).round() as i64;
+            (
+                self.number(kb.max(i64::from(n > 0))),
+                match self.locale {
+                    "fr" => "ko",
+                    "ja" => "KB",
+                    _ => "kB",
+                },
+            )
+        } else {
+            (self.amount(n as f64 / mb), if self.locale == "fr" { "Mo" } else { "MB" })
+        };
+        let gap = if self.locale == "fr" { "\u{202f}" } else { " " };
+        format!("{n}{gap}{unit}")
+    }
+
     pub fn number(&self, n: i64) -> String {
         let digits = n.unsigned_abs().to_string();
         let (between, from) = match self.locale {
@@ -392,6 +423,32 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn times_and_sizes_read_as_the_browser_writes_them() {
+        // From `Intl` in Node, in the order of `CATALOGS`.
+        let said = [
+            ("9:04 AM", "12:03 AM", "12 kB", "1.5 MB"),
+            ("09:04", "00:03", "12 kB", "1,5 MB"),
+            ("09:04", "00:03", "12\u{202f}ko", "1,5\u{202f}Mo"),
+            ("9:04", "0:03", "12 kB", "1,5 MB"),
+            ("09:04", "00:03", "12 kB", "1,5 MB"),
+            ("9:04", "0:03", "12 KB", "1.5 MB"),
+            ("09:04", "00:03", "12 kB", "1.5 MB"),
+        ];
+        for ((locale, _), (morning, night, kb, mb)) in CATALOGS.iter().zip(said) {
+            let w = Words::new(locale);
+            let got = [
+                w.short_time((9 * 60 + 4) * 60_000),
+                w.short_time(3 * 60_000),
+                w.bytes(12 << 10),
+                w.bytes(3 << 19),
+            ];
+            assert_eq!(got, [morning, night, kb, mb], "{locale}");
+            assert_eq!(w.bytes(1), w.bytes(1024), "never none of something");
+        }
+        assert_eq!(Words::new("en").short_time(15 * 3_600_000 + 5 * 60_000), "3:05 PM");
+    }
 
     #[test]
     fn messages_read_as_on_the_website() {
@@ -515,6 +572,7 @@ mod tests {
             include_str!("aloud.rs"),
             include_str!("voice_mode.rs"),
             include_str!("browser.rs"),
+            include_str!("browser_view.rs"),
             include_str!("waiting.rs"),
         ];
         let keys: Vec<&str> = sources

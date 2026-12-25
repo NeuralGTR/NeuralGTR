@@ -12,7 +12,7 @@ use crate::style::{self, Pic, ROUND, hover, pic};
 use crate::view::{round, top};
 use crate::windows::Go;
 
-const STRIP: f32 = 50.0;
+pub(crate) const STRIP: f32 = 50.0;
 const TALL: f32 = 36.0;
 
 /// The number of the tab a key goes to.

@@ -39,8 +39,8 @@ vi.mock("electron", async () => ({
   },
 }));
 vi.mock("../code/screen-system.js", () => import("./screen-system"));
-vi.mock("../code/browser.js", () => import("./browser"));
 
+const { limitBrowser } = await import("../code/browser");
 const { followLanguage } = await import("../app-locale");
 const { CALLS } = await import("../bridge-calls");
 const { installCounting } = await import("../install-count");
@@ -352,7 +352,7 @@ describe("calls", () => {
 
 describe("the browser's settings", () => {
   const web = (op: Record<string, unknown>) => call("code:browser-view", op);
-  afterEach(() => void delete process.env.NEURALGTR_NATIVE_WEBSITES);
+  afterEach(() => limitBrowser({ websites: false }));
 
   it("aren't there while no website opens, and nothing of them can be changed", async () => {
     expect(await web({ op: "settings" })).toMatchObject({ ok: true, value: null });
@@ -360,8 +360,8 @@ describe("the browser's settings", () => {
     expect(asked).toEqual([]);
   });
 
-  it("keep the search engine, and clear only after a yes in the app's own dialog", async () => {
-    process.env.NEURALGTR_NATIVE_WEBSITES = "on";
+  it("keep the search engine, and forget nothing without a yes in the app's own dialog", async () => {
+    limitBrowser({ websites: true });
     writeFileSync(path.join(data, "browser.json"), JSON.stringify({ engine: "bing", sites: { gone: ["https://example.com"] } }));
     expect(await web({ op: "settings" })).toMatchObject({ value: { engine: "bing", sites: [{ site: "https://example.com", always: true, project: "gone", name: "" }], permissions: [] } });
     expect(await web({ op: "engine", engine: "google" })).toMatchObject({ value: { engine: "google", sites: [{}] } });
@@ -371,10 +371,10 @@ describe("the browser's settings", () => {
       expect(await web({ op: "clear" })).toMatchObject({ value: { cleared: false } });
     }
     expect(await web({ op: "settings" })).toMatchObject({ value: { sites: [{}] } });
+    // The app can't clear what pages keep yet, so it says so and forgets nothing.
     replies = { "dialog.message": { button: 0, checked: false } };
-    expect(await web({ op: "clear" })).toMatchObject({ value: { cleared: true } });
-    // The engine is a choice, not something a website left.
-    expect(await web({ op: "settings" })).toMatchObject({ value: { engine: "google", sites: [] } });
+    expect(await web({ op: "clear" })).toMatchObject({ ok: false, error: expect.stringContaining("isn't in this version") as string });
+    expect(await web({ op: "settings" })).toMatchObject({ value: { engine: "google", sites: [{}] } });
   });
 });
 

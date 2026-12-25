@@ -32,6 +32,10 @@ for (const [net, bits] of [
   ["198.18.0.0", 15],
   ["224.0.0.0", 4],
   ["240.0.0.0", 4],
+  // For examples in documents: nobody on the internet has one, so whoever answers is near.
+  ["192.0.2.0", 24],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
 ] as const)
   PRIVATE.addSubnet(net, bits, "ipv4");
 for (const [net, bits] of [
@@ -39,6 +43,9 @@ for (const [net, bits] of [
   ["fe80::", 10],
   ["fec0::", 10],
   ["ff00::", 8],
+  // A network's own way to its IPv4 addresses, and a tunnel that carries one (Teredo).
+  ["64:ff9b:1::", 48],
+  ["2001::", 32],
 ] as const)
   PRIVATE.addSubnet(net, bits, "ipv6");
 

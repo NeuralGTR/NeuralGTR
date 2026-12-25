@@ -108,13 +108,12 @@ for it to end; after 5 seconds it is ended.
 
 `desktop/src/app-host/` is what the Electron main process does behind its window, in plain Node: projects, settings, models,
 accounts, the agent's tools and the bundled server, behind one process. It is the same code, not a copy.
-`scripts/build-main.mjs` bundles the main process's modules a second time, into `dist/app-host.js`, with three files swapped:
+`scripts/build-main.mjs` bundles the main process's modules a second time, into `dist/app-host.js`, with two files swapped:
 
 | In Electron | In the app host |
 | --- | --- |
-| `electron` | `electron.ts`: Node's own ways, and questions to the app for the rest |
+| `electron` | `electron.ts`: Node's own ways, and questions to the app for the rest; `web-view.ts` for its web pages ([The built-in browser](#the-built-in-browser)) |
 | `code/screen-system.ts` | `screen-system.ts`: pictures, permissions and the glow come from `ngtr-input` ([Screen control](#screen-control)) |
-| `code/browser.ts` | `browser.ts`: refuses, since no website opens yet; Settings → Browser is behind `NEURALGTR_NATIVE_WEBSITES=on` |
 
 `AppHost` in `ngtr-host` says how to start it, and `Client::start_own` connects to it:
 
@@ -679,7 +678,7 @@ server, the user's own devices, and the people invited with their limit and end.
 
 **Browser** (`browser_settings.rs`) has the search engine, the sites the agent may use, what websites were answered, and clearing it all,
 which the host asks about in the app's own dialog. The section is there only when the host says so: not until websites open
-([what is missing](#the-inspector)). Not there yet: importing sign-ins, and extensions.
+([The built-in browser](#the-built-in-browser)). Not there yet: clearing it, which says so and forgets nothing, importing sign-ins, and extensions.
 
 **Code** also has the plugins, the browser extension and the paired phones and browsers. Installing, turning on and removing a plugin,
 and what a device may do, are the main process's own calls and dialogs. While Code's settings are open the window asks every few
@@ -786,16 +785,39 @@ host reads and cleans the session by the web app's own code and shows the system
 changes, imports, exports and deletes them. The host lists them (`app:skills`, `desktop/src/app-host/skills.ts`) and the model writes
 one through the chats' `skill.draft`. One that is turned off is neither in the `/` menu nor run.
 
-**Browser** (`browser.rs`) shows the user's own servers: a port or an address of this computer opens in a tab, and each tab's page goes
-on while another is in sight. It keeps the Electron app's rules for [local tabs](code.md#the-agent-browser): a page, a redirect or a window it
-wants goes only to `localhost`, `*.localhost`, `127.*` or `[::1]`; downloads, the camera, the microphone and every other permission are
-refused; and nothing a page stores is kept, here not even in another tab. A website that is typed isn't loaded: the tab offers to open it
-in the user's own browser. The page can't reach the window, and the window sends it nothing.
-
-Not there yet, since the web view can't do them: websites, with a kept profile, history and downloads; the agent's
-browser tools (the host still refuses them, and `web-proxy.ts`, the [way out](../operations/security.md#websites-in-the-native-app) that websites will be held to, isn't used yet); a file of the project as a page; zoom, finding words, muting and stopping.
+**Browser** is the project's [built-in browser](#the-built-in-browser).
 
 Different from the web app: in the overview no pages of plugins.
+
+### The built-in browser
+
+The Inspector's **Browser** tab has the web app's tabs, address field, menu, find bar, history, downloads and site information
+([code.md](code.md#the-agent-browser)). What a tab is, what the agent may do in it and what the user is asked are the main process's own
+`desktop/src/code/browser.ts`; only the page itself is another one.
+
+| Part | Where |
+| --- | --- |
+| State of the panel, and what each button asks of the host | `browser.rs`, drawn in `browser_view.rs` |
+| The pages: the system's web views, one for each tab, in one window, also while the panel is closed | `web_pages.rs` |
+| Which addresses a website's page may go to by itself | `websites.rs` |
+| Electron's `WebContentsView` and `Session`, played by orders to the app (`app:web`) and what it says back (`app:web-said`) | `desktop/src/app-host/web-view.ts` |
+| The way out for websites | `desktop/src/app-host/web-proxy.ts` ([Websites in the native app](../operations/security.md#websites-in-the-native-app)) |
+
+**On now:** the user's own servers and the project's pages, with zoom, finding words and stopping. A page, a redirect or a frame goes only to
+`localhost`, `*.localhost`, `127.*` or `[::1]`, or, on a page of the project, to another of its files; links on disk that lead out of the project
+give nothing, nor do hidden files and data ([why](../operations/security.md#websites-in-the-native-app)). Downloads, the camera, the microphone and every other permission are refused, and nothing a page stores is kept. A website that is typed isn't loaded: the
+tab offers to open it in the user's own browser.
+
+**Built, and off:** websites and the agent's browser tools. `NEURALGTR_NATIVE_WEBSITES=on` turns them on for trying them. They open for everyone on
+a system once the proof that they reach nothing on the computer or its network passes there, and the whole has had a security review.
+
+Not there yet, or not on every system:
+
+- Websites: downloads and permissions, which are all refused; a sign-in window keeps no link to the page that opened it; clearing what pages keep;
+  importing sign-ins; extensions.
+- The agent's `browser_network`, `browser_performance` and `browser_heap` need a browser's developer tools and aren't offered.
+- macOS: muting a page, and how many places finding has found. Before macOS 14 no website can open, as the web view takes no proxy.
+- Wayland: no page shows ([Web pages and sound](#web-pages-and-sound)).
 
 ### The terminal
 
@@ -1251,12 +1273,12 @@ hangs or speaks another version.
 
 ## What it doesn't do yet
 
-- **The rest of Code:** websites and the agent in the Inspector's **Browser** tab, and what the
+- **The rest of Code:** what the
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings)).
 - **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
-- **The built-in browser** beyond the user's own servers ([what is missing](#the-inspector)). The agent isn't offered the browser tools.
+- **Websites in the built-in browser** are off, and the agent isn't offered the browser tools ([what is missing](#the-built-in-browser)).
 - **Calls of the Electron app's window and package** (`windows:*`, `shortcuts:set`, `updates:*`) are refused by the host: the app has its own windows, asks
   `ngtr-native` for updates, and its menus take the user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
 - **Around the package:** a served update feed, package repositories, Homebrew and winget.

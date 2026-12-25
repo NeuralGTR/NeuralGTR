@@ -135,7 +135,7 @@ export interface HostEnv {
    */
   app?: "desktop" | "ngtr" | "web";
   /** The desktop app runs the agent's browser (`code:browser`); `ngtr` has none. */
-  browser?: boolean;
+  browser?: boolean | "pages";
   /** The desktop app keeps the projects' worktrees, so the agent gets its worktree tools (`code:agent-worktree-*`); `ngtr` doesn't. */
   worktrees?: boolean;
   /**
@@ -832,7 +832,7 @@ export function createHost(env: HostEnv): AgentHost {
           checks: projectChecks.text,
           computer: computerOn(),
           screen: seesScreen && computerOn(),
-          browser: prefs.browser && !!env.browser,
+          browser: prefs.browser && (env.browser ?? false),
           userBrowser: browserPaired(),
           skills: settled.prompt.skills,
           references: refs.references,
@@ -873,7 +873,7 @@ export function createHost(env: HostEnv): AgentHost {
           : undefined,
         web: prefs.web,
         runScript: codeMode ? env.runScript : undefined,
-        browser: prefs.browser && !!env.browser,
+        browser: prefs.browser && (env.browser ?? false),
         userBrowser: browserPaired,
         team,
         session: sessionTools,

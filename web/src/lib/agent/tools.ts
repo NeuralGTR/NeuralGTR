@@ -8,7 +8,7 @@
  */
 
 import { describeMediaCall, isMediaTool, mediaKindOf, type MediaKind } from "@/lib/media/media";
-import { AGENT_BROWSER_TOOLS } from "@/lib/browser/agent-browser";
+import { AGENT_BROWSER_TOOLS, DEVTOOLS_BROWSER_TOOLS } from "@/lib/browser/agent-browser";
 import { describeBrowserCall, isUserBrowserTool, READING_USER_BROWSER_TOOLS, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { ACTING_COMPUTER_TOOLS, computerTools, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
 import { READING_SCREEN_TOOLS, SCREEN_TOOLS, isScreenTool } from "@/lib/desktop/screen";
@@ -604,7 +604,8 @@ export function toolsFor(
     subagents?: boolean;
     mcp?: readonly McpToolInfo[];
     codeMode?: boolean;
-    browser?: boolean;
+    /** "pages": without the tools that need a browser's developer tools. */
+    browser?: boolean | "pages";
     userBrowser?: boolean;
     team?: "full" | "helper";
     /** The session tools: `rename_session`, and with "worktrees" the worktree tools too; unset, none (subagents, automations). */
@@ -618,6 +619,7 @@ export function toolsFor(
     (opts.subagents === false && t.name === "task") ||
     (!opts.codeMode && t.name === "run_script") ||
     (!opts.browser && isBrowserTool(t.name)) ||
+    (opts.browser === "pages" && (DEVTOOLS_BROWSER_TOOLS as readonly string[]).includes(t.name)) ||
     (TEAM_TOOLS.has(t.name) && !opts.team) ||
     (LEAD_TOOLS.has(t.name) && opts.team !== "full") ||
     (SESSION_TOOLS.has(t.name) && !opts.session) ||

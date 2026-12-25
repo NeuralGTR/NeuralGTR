@@ -357,8 +357,10 @@ impl Windows {
         let main = &self.all[0].desk;
         // The chats' state at once, so that it has the user's own keys from the start.
         let (view, state, chats) = (main.view.clone(), main.state.clone(), main.chats.state.clone());
+        let pages = main.pages_elsewhere();
         let desk = &mut self.all[i].desk;
         desk.chats.state = chats;
+        desk.pages = pages;
         desk.link = Some(Box::new(move |out| link(out.of(&of))));
         self.tell(key, Msg::View(view), cx);
         self.tell(key, Msg::State(state), cx);
@@ -391,6 +393,13 @@ impl Windows {
     fn close(&mut self, key: &Arc<str>, cx: Going) {
         let Some(i) = self.at(key).filter(|i| *i > 0) else { return };
         let mut gone = self.all.remove(i);
+        // Its pages go on in the main window, where they were.
+        for page in gone.desk.pages.drain(..).filter(|p| p.mine) {
+            if let Some(there) = self.all[0].desk.page_mut(&page.id) {
+                *there = page;
+                there.again();
+            }
+        }
         cx.stop_part(key);
         // Its sessions stay in the sidebar, with what was typed for them, and the host's questions still need an answer.
         for session in gone.desk.unsent() {
@@ -422,8 +431,40 @@ impl Windows {
         }
     }
 
+    /// Each page of the built-in browser is in one window: the one that shows it, else the one that had it last. In another
+    /// window it begins anew where it was, since the system can't move it.
+    fn share_pages(&mut self) {
+        for i in 0..self.all[0].desk.pages.len() {
+            let id = self.all[0].desk.pages[i].id.clone();
+            let has = |w: &One| w.desk.pages.iter().any(|p| p.id == id && p.mine);
+            let shows = |w: &One| w.desk.browser_shows() == Some(&*id);
+            let from = self.all.iter().position(has);
+            if from.is_some_and(|i| shows(&self.all[i])) {
+                continue;
+            }
+            let to = self.all.iter().position(shows).or(from).unwrap_or_default();
+            if from == Some(to) {
+                continue;
+            }
+            let mut page = match from.and_then(|i| self.all[i].desk.page_mut(&id)) {
+                Some(page) => {
+                    page.mine = false;
+                    page.clone()
+                }
+                None => self.all[0].desk.pages[i].clone(),
+            };
+            page.mine = true;
+            page.again();
+            match self.all[to].desk.page_mut(&id) {
+                Some(there) => *there = page,
+                None => self.all[to].desk.pages.push(page),
+            }
+        }
+    }
+
     /// After everything that happened: what the windows know of each other, and what is kept for the next start.
     fn settle(&mut self, cx: Going) {
+        self.share_pages();
         let away = self.away && self.all.len() == 1;
         self.all[0].desk.life.window(!away);
         self.typed_follows(cx);

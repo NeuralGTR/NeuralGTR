@@ -100,12 +100,12 @@ pub(crate) fn menu_line(t: &Theme, p: Pic, words: String, press: Msg) -> El<Msg>
 }
 
 /// The menu of the message box and of the phone's header (`ActionMenu`), whose rows are large.
-fn action_menu(t: &Theme, name: String) -> El<Msg> {
+pub(crate) fn action_menu(t: &Theme, name: String) -> El<Msg> {
     menu(t, name, 272.0).radius(16.0)
 }
 
 /// A line of [`action_menu`], with what it means under it. `on` is what a switch is at.
-fn action_line(t: &Theme, p: Pic, name: String, hint: Option<String>, on: Option<bool>, press: Msg) -> El<Msg> {
+pub(crate) fn action_line(t: &Theme, p: Pic, name: String, hint: Option<String>, on: Option<bool>, press: Msg) -> El<Msg> {
     let lit = on == Some(true);
     let mark = row().fixed().center().size(32.0, 32.0).radius(16.0);
     let mark = if lit {
