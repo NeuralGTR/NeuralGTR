@@ -224,6 +224,7 @@ fn every_way_it_can_fail_is_said_and_can_be_tried_again() {
 fn it_fits_in_every_size_and_language() {
     let states = [
         ready(true),
+        json!({ "status": "ready", "offer": true, "before": true, "code": true }),
         json!({ "status": "waiting" }),
         json!({ "status": "receiving", "kind": "code", "items": 1, "of": 3 }),
         json!({ "status": "adding", "waits": true }),
