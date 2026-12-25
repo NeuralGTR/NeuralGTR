@@ -40,7 +40,7 @@ import { accountRequest, accountService, browserLinkKey, signedInService, watchA
 import { appendLog } from "../log-file.js";
 import { withGateway } from "../local-models.js";
 import { networkChildEnv } from "../network-electron.js";
-import { isAppUrl } from "../policy.js";
+import { isAppUrl, systemEnv } from "../policy.js";
 import { deviceKeysFrom, parseDeviceKeys, serializeDeviceKeys, type DeviceKeys } from "./device-keys.js";
 import { mainLogFile, useDiagnostics } from "../troubleshooting.js";
 import { computerId, computerName } from "./this-computer.js";
@@ -336,8 +336,9 @@ export async function installAgentHost(server: { origin: string; token: string }
     if (child) return child;
     const script = hostScript();
     if (!existsSync(script)) throw new Error(`The agent host isn't built (${script}). Run \`npm run build\` in desktop/.`);
-    // Its environment starts empty, like the web server's: it needs nothing from the app's but the network settings.
-    const proc = utilityProcess.fork(script, [], { env: networkChildEnv(), serviceName: "NeuralGTR agent host", stdio: "pipe" });
+    // Its environment starts empty, like the web server's: it needs nothing from the app's but the network settings
+    // and what Windows needs to run a program.
+    const proc = utilityProcess.fork(script, [], { env: { ...systemEnv(process.env), ...networkChildEnv() }, serviceName: "NeuralGTR agent host", stdio: "pipe" });
     proc.stdout?.on("data", (d: Buffer) => process.stdout.write(`[agent] ${d}`));
     proc.stderr?.on("data", (d: Buffer) => {
       process.stderr.write(`[agent] ${d}`);

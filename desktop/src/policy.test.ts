@@ -65,6 +65,15 @@ describe("server environment", () => {
     expect(env.NEURALGTR_DB).toBe("/data/pglite");
   });
 
+  it("has what Windows needs to open a port, whatever the case of its names, and nothing else", () => {
+    const inherited = { Path: "C:\\Windows", SYSTEMROOT: "C:\\Windows", Temp: "C:\\t", AWS_SECRET_ACCESS_KEY: "s" };
+    const start = { port: 1, token: "t", dataDir: "C:\\d", inherited, managedPolicy: "", relay: { url: "http://127.0.0.1:1", secret: "r" } };
+    const env = serverEnv({ ...start, platform: "win32" });
+    expect(env).toMatchObject({ PATH: "C:\\Windows", SystemRoot: "C:\\Windows", TEMP: "C:\\t" });
+    expect(env.AWS_SECRET_ACCESS_KEY).toBeUndefined();
+    expect(serverEnv({ ...start, platform: "linux" }).SystemRoot).toBeUndefined();
+  });
+
   // The hosted models come from the service through the relay (docs/product/desktop.md#hosted-models): a copy of
   // the GPUs' addresses in an env file went stale (old model names) while the web showed the new ones.
   const relay = { url: "http://127.0.0.1:40000", secret: "r".repeat(43) };
