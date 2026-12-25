@@ -174,8 +174,8 @@ async function until(name, so, why = () => "", seconds = 90) {
 /** What a page of the Electron app answers, through the port it was started with. Only to put the made-up data in. */
 async function evaluate(port, expression) {
   const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const page = pages.find((p) => p.type === "page" && p.url.startsWith("http"));
-  if (!page) throw new Error("It has no page yet.");
+  const page = pages.find((p) => p.type === "page" && p.url.startsWith("neuralgtr://app/"));
+  if (!page) throw new Error(`It has no page of its own yet, only ${JSON.stringify(pages.map((p) => p.url))}.`);
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   try {
     await new Promise((yes, no) => ((socket.onopen = yes), (socket.onerror = () => no(new Error("The page can't be reached.")))));

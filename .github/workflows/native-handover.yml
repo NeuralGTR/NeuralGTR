@@ -48,12 +48,12 @@ jobs:
         working-directory: web
       - run: npm ci
         working-directory: desktop
+      # Not in bash on Windows, whose own tar takes the C: of a path for a computer's name.
       - name: Package the Electron app
         working-directory: desktop
+        shell: ${{ runner.os == 'Windows' && 'pwsh' || 'bash' }}
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then node scripts/build-sandbox.mjs; fi
-          for s in build-terminal build-input fetch-llama fetch-ripgrep; do node "scripts/$s.mjs"; done
-          npm run package
+          node scripts/build-sandbox.mjs && node scripts/build-terminal.mjs && node scripts/build-input.mjs && node scripts/fetch-llama.mjs && node scripts/fetch-ripgrep.mjs && npm run package
       - name: Try it on macOS
         if: runner.os == 'macOS'
         run: |
