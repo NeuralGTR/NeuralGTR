@@ -4,7 +4,7 @@
  * gives everything after the user's yes over there; without it, the files of NeuralGTR Code are read from its folder.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { CODE_PROJECTS_FILE } from "../code/rules.js";
@@ -16,7 +16,8 @@ import { dropStaged, isBegun, stage, staged, type Progress } from "../handover/s
 import { take } from "../handover/take.js";
 
 /** Why it failed; `closed`: the app was closed before everything was here. */
-type Why = Failure | "closed";
+const WHYS = ["refused", "expired", "cut", "changed", "version", "full", "other", "closed"] as const satisfies readonly (Failure | "closed")[];
+type Why = (typeof WHYS)[number];
 /** So many of a kind that have no name, or one by its name. */
 type Skipped = { kind: Kind; why: string } & ({ name: string } | { count: number });
 
@@ -68,6 +69,26 @@ function answeredBefore(data: string): { copied: boolean } | null {
   }
 }
 
+/** A copy that failed with nothing left to try again, kept until the user read it: the app may be closed before that. */
+const failedFile = (data: string) => path.join(data, "handover-failed");
+function failedBefore(data: string): Why | null {
+  try {
+    const why = readFileSync(failedFile(data), "utf8");
+    return WHYS.find((w) => w === why) ?? null;
+  } catch {
+    return null;
+  }
+}
+function keepFailed(data: string, why: Why | null): void {
+  try {
+    if (why) writeFileSync(failedFile(data), why);
+    else rmSync(failedFile(data), { force: true });
+  } catch (e) {
+    // The window says it all the same, until the app is closed.
+    console.error("That the copy failed couldn't be kept:", e);
+  }
+}
+
 const TELL_MS = 200;
 
 async function* stoppable(lines: AsyncIterable<string>, stop: AbortSignal): AsyncGenerator<string> {
@@ -105,7 +126,10 @@ export function openHandover(o: {
     if (was && !was.seen) return { status: "done", result: shown(was.result) };
     return here ? { status: "ready", offer: !was && !settled && !existsSync(answered), before: !!was || !!old?.copied, code } : { status: "off" };
   };
-  let state: HandoverState = o.failed ? { status: "failed", why: o.failed } : rest();
+  // What couldn't be added is tried again at each start, and says for itself how that went.
+  if (o.failed === "closed") keepFailed(o.data, o.failed);
+  const failed = o.failed ?? failedBefore(o.data);
+  let state: HandoverState = failed ? { status: "failed", why: failed } : rest();
   let stop: AbortController | null = null;
   let told = 0;
   // One stopped may still be tidying the folder the next one writes to.
@@ -138,7 +162,9 @@ export function openHandover(o: {
     } catch (e) {
       if (stop !== mine) return;
       console.error("The other app's data wasn't copied:", e);
-      is({ status: "failed", why: e instanceof HandoverError ? e.why : "other" });
+      const why = e instanceof HandoverError ? e.why : "other";
+      keepFailed(o.data, why);
+      is({ status: "failed", why });
     }
   }
 
@@ -148,6 +174,7 @@ export function openHandover(o: {
       "handover:start": () => {
         if (!here || ["waiting", "receiving", "adding"].includes(state.status)) return state;
         answer();
+        keepFailed(o.data, null);
         stop = new AbortController();
         is(code ? { status: "receiving", kind: "code", items: 0, of: 0, bytes: 0 } : { status: "waiting", until: Date.now() + OPEN_MS });
         const mine = stop;
@@ -172,7 +199,10 @@ export function openHandover(o: {
       "handover:seen": () => {
         const was = handedOver(o.data);
         if (state.status === "done" && was) keepHandedOver(o.data, { ...was, seen: true });
-        if (state.status === "failed" && staged(o.data)) dropStaged(o.data);
+        if (state.status === "failed") {
+          keepFailed(o.data, null);
+          if (staged(o.data)) dropStaged(o.data);
+        }
         if (state.status === "done" || state.status === "failed") is(rest());
         return state;
       },

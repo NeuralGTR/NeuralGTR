@@ -1130,6 +1130,7 @@ copies only Code's files, as above. With it, this takes that offer's place.
 - **An interruption leaves nothing half done.** What arrives waits in `handover/` in the native app's data folder, and counts only once its last line, with
   the number of items and their SHA-256, matches. Adding it is one transaction for the chats and a rename for each file; when the app is closed
   meanwhile, the next start does it again. What a crash left half done is deleted at the next start of either app.
+- **A copy that failed is said until the user has read it,** also after the native app was closed (`handover-failed` in its data folder).
 - **On every system and in every package.** The two meet in `~/.neuralgtr/handover/`, which the Flatpaks reach too (`--filesystem=host`), and the Snaps, being classic. A Flatpak doesn't see whether
   the other app is installed, so there it is always offered.
 

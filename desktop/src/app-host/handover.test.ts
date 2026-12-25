@@ -97,6 +97,29 @@ it("says when the app was closed before everything was here", async () => {
   expect(await addHandedOver(data)).toBeNull();
 });
 
+it("says that a copy failed at every start, until the user read it or tries again", async () => {
+  const app = open();
+  app["handover:start"]();
+  const door = await openDoor(doorFolder(home));
+  // The Electron app is closed halfway.
+  (await door.opened).socket.destroy();
+  await vi.waitFor(() => expect(app["handover:state"]()).toMatchObject({ status: "failed" }));
+  const failed = app["handover:state"]();
+  expect(open()["handover:state"]()).toEqual(failed);
+  const next = open();
+  expect(next["handover:state"]()).toEqual(failed);
+  expect(next["handover:seen"]()).toMatchObject({ status: "ready" });
+  expect(open()["handover:state"]()).toMatchObject({ status: "ready" });
+
+  // Closed before everything was here: the start that finds it tidies up, and the next one still says so.
+  expect(open({ failed: "closed" })["handover:state"]()).toEqual({ status: "failed", why: "closed" });
+  const later = open();
+  expect(later["handover:state"]()).toEqual({ status: "failed", why: "closed" });
+  later["handover:start"]();
+  later["handover:stop"]();
+  expect(open()["handover:state"]()).toMatchObject({ status: "ready" });
+});
+
 it("offers nothing without the Electron app's data", () => {
   const app = open({ electronData: path.join(base, "nowhere") });
   expect(app["handover:start"]()).toEqual({ status: "off" });
@@ -117,6 +140,8 @@ it("keeps what came when it can't be added, says so, and adds it at the next sta
   expect(handedOver(data)).toBeNull();
   rmSync(projects, { recursive: true });
   expect(await addHandedOver(data)).toBeNull();
+  // The failure of before is over with that.
+  expect(open()["handover:state"]()).toMatchObject({ status: "done" });
   expect(JSON.parse(readFileSync(projects, "utf8"))).toMatchObject([{ id: "p1" }]);
 });
 
