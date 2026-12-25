@@ -895,7 +895,8 @@ browser. The cargo features `pages` and `sound` turn them on, and both are on by
 | Linux: AppImage, archive, Snap | WebKitGTK 4.1, if the computer has it | ALSA, if the computer has it |
 
 Finding the user's place goes through the system too. macOS asks the user first and shows the reason from `permissions.location`, kept like the
-microphone's; Windows and Linux need nothing from the package. The window doesn't ask for it yet ([Settings](#settings)).
+microphone's; Windows and Linux need nothing from the package. The cargo feature `location`
+turns it on, also in the program without pages and sound.
 
 On Linux two more things come from programs of the computer, which the `.deb` and `.rpm` recommend and the Arch package names as optional: `hunspell`
 marks misspelled words, and `espeak-ng` reads aloud with a voice of the computer. The app works without them. The Flatpak has both: `hunspell` is in its
@@ -905,7 +906,7 @@ runtime, and it brings eSpeak NG itself. The Snap uses the computer's own; CI ch
   program linked to it doesn't start at all without it. So they hold the program twice, and `start` runs the one without pages and
   sound where the other can't run.
 - **On Wayland there are no pages yet,** whatever the package: the web view needs X11. The app shows what it shows without one.
-- **Building on Linux** needs `libwebkit2gtk-4.1-dev` and `libasound2-dev`, or `--no-default-features`.
+- **Building on Linux** needs `libwebkit2gtk-4.1-dev` and `libasound2-dev`, or `--no-default-features --features location`.
 - `--check` says whether a page came, and `try.mjs` fails when none did; `NGTR_TRY_PAGES=no` expects none. Nothing tries the
   microphone or the loudspeaker of a packaged app yet.
 
