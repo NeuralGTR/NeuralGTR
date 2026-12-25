@@ -331,6 +331,7 @@ async function handsOver() {
     // What was on the screen, for the workflow to keep. There is only made-up data on it.
     const picture = path.join(process.cwd(), "screen.png");
     if (process.platform === "darwin") await run("/usr/sbin/screencapture", ["-x", picture], 1).catch(() => undefined);
+    if (process.platform === "win32") await screen("picture", picture).catch(() => undefined);
     if (process.platform === "linux") {
       await run("import", ["-window", "root", picture], 1).catch(() => undefined);
       console.log((await run("xwininfo", ["-root", "-tree"], 1).catch(() => ({ said: "" }))).said);
