@@ -202,5 +202,9 @@ fn main() -> std::process::ExitCode {
     shutdown();
     OUT.end();
     let _ = writer.join();
+    // The app does it too, unless it was killed. Only a folder that was made for this.
+    if folder.file_name().is_some_and(|n| n.to_string_lossy().starts_with("ngtr-browser-")) {
+        let _ = std::fs::remove_dir_all(&folder);
+    }
     std::process::ExitCode::SUCCESS
 }

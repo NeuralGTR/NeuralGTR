@@ -21,10 +21,12 @@ const PAGE = `<!doctype html><title>Shop</title><style>
   <button onclick="this.style.background = 'rgb(20 120 200)'; document.title = 'Pressed'"></button><input oninput="document.title = 'Wrote ' + value">
   <script>addEventListener("scroll", () => (document.title = "Scrolled"), { once: true })</script>`;
 
+const BUSY = `<!doctype html><script>let n = 0; setInterval(() => { for (let i = 0; i < 200; i++) (document.title = "Busy " + ++n), console.log("x".repeat(3000)); }, 0)</script>`;
+
 test("a person uses a page of the engine in the app's window", { timeout: 110_000 }, async (t) => {
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), "ngtr-window-"));
   const at = (name) => path.join(folder, name);
-  const server = http.createServer((_q, s) => s.writeHead(200, { "content-type": "text/html" }).end(PAGE));
+  const server = http.createServer((q, s) => s.writeHead(200, { "content-type": "text/html" }).end(q.url === "/busy" ? BUSY : PAGE));
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   t.after(() => {
     server.closeAllConnections();

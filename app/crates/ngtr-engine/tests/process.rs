@@ -41,20 +41,30 @@ fn played() {
     }
 }
 
-fn start(pages: &str) -> (Engine, Receiver<Heard>) {
+/// What was said, and none for the end.
+type All = Receiver<Option<Value>>;
+
+fn start(pages: &str) -> (Engine, All) {
     let (heard, all) = channel();
     let program = std::env::current_exe().unwrap();
-    let engine = Engine::start(&program, json!({ "pages": pages }), move |h| heard.send(h).unwrap());
+    let engine = Engine::start(&program, json!({ "pages": pages }), move |h| {
+        let said = match h {
+            Heard::Said(0, said) => Some(said),
+            Heard::Ended => None,
+            other => panic!("{other:?}"),
+        };
+        heard.send(said).unwrap();
+    });
     (engine.unwrap(), all)
 }
 
-fn next(all: &Receiver<Heard>) -> Heard {
+fn next(all: &All) -> Option<Value> {
     all.recv_timeout(Duration::from_secs(20)).unwrap()
 }
 
 fn it_gets_its_orders_and_nothing_else_and_leaves_nothing() {
     let (engine, all) = start("repeats");
-    let Heard::Said(0, first) = next(&all) else { panic!() };
+    let first = next(&all).unwrap();
     let folder = PathBuf::from(first["start"]["folder"].as_str().unwrap());
     assert!(folder.is_absolute());
     assert_eq!(
@@ -76,10 +86,10 @@ fn it_gets_its_orders_and_nothing_else_and_leaves_nothing() {
         engine.tell(&json!({ "n": n }));
     }
     for n in 0..100 {
-        assert_eq!(next(&all), Heard::Said(0, json!({ "n": n })));
+        assert_eq!(next(&all), Some(json!({ "n": n })));
     }
     engine.close();
-    assert_eq!(next(&all), Heard::Ended);
+    assert_eq!(next(&all), None);
     assert!(!folder.exists());
     // Too late, and no harm.
     engine.tell(&json!({}));
@@ -89,20 +99,20 @@ fn it_gets_its_orders_and_nothing_else_and_leaves_nothing() {
 
 fn one_that_ends_is_said_to_have_ended() {
     let (_engine, all) = start("nothing");
-    assert_eq!(next(&all), Heard::Ended);
+    assert_eq!(next(&all), None);
 }
 
 fn one_that_talks_nonsense_or_does_not_listen_is_ended() {
     let since = Instant::now();
     let (_engine, all) = start("nonsense");
-    assert_eq!(next(&all), Heard::Ended);
+    assert_eq!(next(&all), None);
     let (engine, all) = start("deaf");
-    assert_eq!(next(&all), Heard::Said(0, json!({})));
+    assert_eq!(next(&all), Some(json!({})));
     let long = "x".repeat(1000);
     for _ in 0..11_000 {
         engine.tell(&json!(long));
     }
-    assert_eq!(next(&all), Heard::Ended);
+    assert_eq!(next(&all), None);
     assert!(since.elapsed() < Duration::from_secs(5), "it doesn't wait for them");
 }
 

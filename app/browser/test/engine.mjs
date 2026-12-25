@@ -1,6 +1,6 @@
 // Starts the built engine as the app does, and speaks with it: for engine.test.mjs.
 import { spawn } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import os from "node:os";
@@ -47,7 +47,7 @@ export function start(proxy, { first, args = [], pages = "web", heard: carry = (
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
   const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], env: { HOME: os.homedir(), PATH: "/usr/bin:/bin", TMPDIR: os.tmpdir() } });
   const said = [], pictures = new Map(), answers = new Map(), events = [];
-  let rest = Buffer.alloc(0), errors = "", id = 0;
+  let rest = Buffer.alloc(0), errors = "", id = 0, left;
   child.stderr.on("data", (d) => (errors += d));
   child.stdin.on("error", () => undefined);
   child.stdout.on("data", (d) => {
@@ -68,7 +68,7 @@ export function start(proxy, { first, args = [], pages = "web", heard: carry = (
       }
     }
   });
-  const ended = new Promise((done) => child.on("exit", (code) => (rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
+  const ended = new Promise((done) => child.on("exit", (code) => ((left = existsSync(folder)), rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
   const tell = (order) => child.stdin.write(`${JSON.stringify(order)}\n`);
   tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder });
   const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)));
@@ -129,5 +129,5 @@ export function start(proxy, { first, args = [], pages = "web", heard: carry = (
     const at = (y * p.width + x) * 4;
     return [p.rows[at + 2], p.rows[at + 1], p.rows[at]].join();
   };
-  return { child, folder, said, pictures, events, tell, heard, tools, run, js, open, press, color, ended, errors: () => errors };
+  return { child, folder, said, pictures, events, tell, heard, tools, run, js, open, press, color, ended, errors: () => errors, left: () => left };
 }

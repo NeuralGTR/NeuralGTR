@@ -1,6 +1,6 @@
 //! The window's connection to the app's own host.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use base64::Engine;
@@ -58,7 +58,7 @@ pub fn connect(
             open.clone(),
             to.clone(),
             keychain.map(Arc::new),
-            to_engines(engines, &client, &to),
+            to_engines(engines, &client, &to, on.clone()),
         ));
         let (orders, answers, runs) = (client.clone(), to.clone(), on.clone());
         let order = move |tag, cmd| {
@@ -160,10 +160,24 @@ fn to_window(to: &Proxy<Msg>) -> ToWindow {
     })
 }
 
+/// How many of the engines' messages may wait for the host's answer. The user's own commands go the same way and must get through
+/// whatever a page does, so an engine is read only as fast as the host takes them.
+const WAITING: usize = 16;
+
 /// Takes what the host says of its browser engines there, and brings back what they say.
-fn to_engines(engines: Option<Engines>, client: &Client, to: &Proxy<Msg>) -> impl Fn(Value) + Send + 'static {
+fn to_engines(engines: Option<Engines>, client: &Client, to: &Proxy<Msg>, on: Handle) -> impl Fn(Value) + Send + 'static {
     let (client, window) = (client.clone(), to_window(to));
-    let host: ToHost = Arc::new(move |said| drop(client.call::<Value>("app:engine-said", Some(said))));
+    let sent = Mutex::new(VecDeque::new());
+    let host: ToHost = Arc::new(move |said| {
+        let mut sent = sent.lock().unwrap_or_else(PoisonError::into_inner);
+        sent.push_back(client.call::<Value>("app:engine-said", Some(said)));
+        if sent.len() > WAITING
+            && let Some(first) = sent.pop_front()
+        {
+            // An answer always comes: without a host it is an error.
+            let _ = on.block_on(first);
+        }
+    });
     move |notice| {
         if let Some(engines) = &engines {
             engines.told(notice, &host, &window);

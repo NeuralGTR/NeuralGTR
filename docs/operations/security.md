@@ -433,6 +433,13 @@ and send them away.
 - A first review of the engine (2026-12-25) found that a passkey request opened Chromium's own window and that `confirm()` answered yes. Both are closed, and
   a test looks for any window that belongs to the engine. A second one found that a window kept its site's address after the page that opened it had sent it
   to a blank page and written in it, and that a project's page could read dev servers. Both are closed too, with tests. Another review is due before websites may use it.
+- A review of its pages in the app's window (2026-12-26) found that a page that set its title without end made the user's own commands wait for seconds and filled
+  the engine's memory. Closed, with tests: a page is said in short, the app reads an engine only as fast as the host answers, and a page that floods its title is
+  stopped. It also found that a package let `NEURALGTR_NATIVE_WEBSITES` through from the user's environment, which it now drops; that a taken-over engine could
+  make the app keep much memory with large pictures, which now share one buffer; and that the engine's folder stayed when the app was killed, which the engine now removes. It stays only
+  when the engine is killed too, or doesn't end by itself.
+- To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
+  screen, accessibility), and the engine's main process has no sandbox.
 
 **The security review** (2026-12-25) read the proxy and its address rules, the app's side of each page, the agent's tools and questions, the import of
 sign-ins, and how the web view gets the proxy's password on each system: only the proxy is given it, never a website that asks for one.

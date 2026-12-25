@@ -21,7 +21,7 @@ const UNSEEN: (u32, u32) = (1280, 860);
 /// How tall a line is where an input method shows its words, until the page says it.
 const LINE: f64 = 20.0;
 
-/// What goes to the host, as the argument of `app:engine-said`.
+/// What goes to the host, as the argument of `app:engine-said`. It may wait for the host, so it is called on an engine's own thread.
 pub type ToHost = Arc<dyn Fn(Value) + Send + Sync>;
 /// What goes to the window.
 pub type ToWindow = Arc<dyn Fn(Msg) + Send + Sync>;
@@ -172,10 +172,10 @@ impl Engines {
         let (pages, old) = (Pages::default(), Arc::new(AtomicBool::new(false)));
         let heard = {
             let (kind, pages, old, host, window) = (kind.clone(), pages.clone(), old.clone(), host.clone(), window.clone());
-            move |what| {
+            move |what: Heard<'_>| {
                 let more = match what {
                     Heard::Picture(page, p) => {
-                        let frame = Frame::pixels(p.width, p.height, p.width as usize * 4, Order::Bgra, &p.rows);
+                        let frame = Frame::pixels(p.width, p.height, p.width as usize * 4, Order::Bgra, p.rows);
                         if let (Some(there), Ok(frame)) = (held(&pages).get(&page), frame) {
                             there.feed.show(frame);
                         }
@@ -213,7 +213,10 @@ impl Engines {
                     before.forgotten(window);
                 }
             }
-            Err(_) => host(json!({ "kind": kind, "ended": true })),
+            Err(_) => {
+                let host = host.clone();
+                std::thread::spawn(move || host(json!({ "kind": kind, "ended": true })));
+            }
         }
     }
 

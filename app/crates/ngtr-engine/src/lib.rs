@@ -23,21 +23,21 @@ const GRACE: Duration = Duration::from_secs(6);
 
 /// What comes from the engine, in its order. The number is a page's, 0 for the engine itself.
 #[derive(Debug, PartialEq)]
-pub enum Heard {
+pub enum Heard<'a> {
     Said(i32, Value),
     /// A message of the page's developer tools.
     Tools(i32, Value),
-    Picture(i32, Picture),
+    Picture(i32, Picture<'a>),
     /// Its program is gone. Nothing comes after this.
     Ended,
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub struct Picture {
+pub struct Picture<'a> {
     pub width: u32,
     pub height: u32,
     /// Blue, green, red and a byte that isn't used, for each pixel.
-    pub rows: Vec<u8>,
+    pub rows: &'a [u8],
 }
 
 pub struct Engine {
@@ -139,8 +139,10 @@ fn write(orders: &Receiver<String>, mut to: ChildStdin) {
 
 fn read(mut from: impl Read, child: &Mutex<Child>, folder: TempDir, mut heard: impl FnMut(Heard)) {
     let mut grace = GRACE;
+    // The same room for each, as the system doesn't take back at once what is let go.
+    let mut rows = Vec::new();
     loop {
-        match next(&mut from) {
+        match next(&mut from, &mut rows) {
             Ok(Some(one)) => heard(one),
             Ok(None) => break,
             // It says what makes no sense.
@@ -183,7 +185,7 @@ fn end(child: &Mutex<Child>, grace: Duration) {
 }
 
 /// One thing as `app/browser/src/out.rs` writes it. None at the end.
-fn next(from: &mut impl Read) -> io::Result<Option<Heard>> {
+fn next<'a>(from: &mut impl Read, rows: &'a mut Vec<u8>) -> io::Result<Option<Heard<'a>>> {
     let no = || io::Error::from(io::ErrorKind::InvalidData);
     let mut kind = [0];
     if from.read(&mut kind)? == 0 {
@@ -197,13 +199,15 @@ fn next(from: &mut impl Read) -> io::Result<Option<Heard>> {
         if !(1..=SIDE).contains(&w) || !(1..=SIDE).contains(&h) || long != 8 + w * h * 4 {
             return Err(no());
         }
-        let rows = body(from, long - 8)?;
+        body(from, long - 8, rows)?;
         return Ok(Some(Heard::Picture(page, Picture { width, height, rows })));
     }
     if long > MOST {
         return Err(no());
     }
-    let what = serde_json::from_slice(&body(from, long)?)?;
+    let mut all = Vec::new();
+    body(from, long, &mut all)?;
+    let what = serde_json::from_slice(&all)?;
     match kind[0] {
         b's' => Ok(Some(Heard::Said(page, what))),
         b't' => Ok(Some(Heard::Tools(page, what))),
@@ -218,13 +222,13 @@ fn four(from: &mut impl Read) -> io::Result<[u8; 4]> {
 }
 
 /// Room is made for what comes, not for what is said to come.
-fn body(from: &mut impl Read, long: usize) -> io::Result<Vec<u8>> {
-    let mut all = Vec::new();
-    from.take(long as u64).read_to_end(&mut all)?;
+fn body(from: &mut impl Read, long: usize, all: &mut Vec<u8>) -> io::Result<()> {
+    all.clear();
+    from.take(long as u64).read_to_end(all)?;
     if all.len() < long {
         return Err(io::ErrorKind::UnexpectedEof.into());
     }
-    Ok(all)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -245,16 +249,16 @@ mod tests {
     fn what_it_says_is_read_one_by_one() {
         let all = [sent(b's', 0, 2, b"{}"), picture(2, 1, 8), sent(b't', 3, 8, br#"{"id":1}"#)].concat();
         let mut from = &all[..];
-        let mut next = || next(&mut from).unwrap();
-        assert_eq!(next(), Some(Heard::Said(0, json!({}))));
+        let mut rows = Vec::new();
+        assert_eq!(next(&mut from, &mut rows).unwrap(), Some(Heard::Said(0, json!({}))));
         let drawn = Picture {
             width: 2,
             height: 1,
-            rows: vec![7; 8],
+            rows: &[7; 8],
         };
-        assert_eq!(next(), Some(Heard::Picture(3, drawn)));
-        assert_eq!(next(), Some(Heard::Tools(3, json!({ "id": 1 }))));
-        assert_eq!(next(), None);
+        assert_eq!(next(&mut from, &mut rows).unwrap(), Some(Heard::Picture(3, drawn)));
+        assert_eq!(next(&mut from, &mut rows).unwrap(), Some(Heard::Tools(3, json!({ "id": 1 }))));
+        assert_eq!(next(&mut from, &mut rows).unwrap(), None);
     }
 
     #[test]
@@ -270,7 +274,7 @@ mod tests {
             ("a picture with a row too many", picture(2, 2, 24)),
             ("a picture that is too large", picture(8193, 1, 8193 * 4)),
         ] {
-            assert!(next(&mut &sent[..]).is_err(), "{what}");
+            assert!(next(&mut &sent[..], &mut Vec::new()).is_err(), "{what}");
         }
     }
 }

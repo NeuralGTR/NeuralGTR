@@ -16,21 +16,30 @@ use std::{
     collections::BTreeMap,
     os::raw::c_int,
     sync::{LazyLock, OnceLock},
+    time::{Duration, Instant},
 };
 
 pub static OUT: LazyLock<Out> = LazyLock::new(Out::default);
 /// Said once, before Chromium starts.
 pub static PAGES_ARE: OnceLock<Pages> = OnceLock::new();
-/// The longest address, title or line that is passed on. A page may say anything.
+/// The longest address, title and line that are passed on. A page may say anything.
 const LONG: usize = 100_000;
+const TITLE: usize = 1000;
+const LINE: usize = 4000;
+/// So many letters of titles in a second are no page's honest work. They come faster than Chromium takes them, fill its memory by
+/// the gigabyte and hold up every other page of this engine. Of all that a page can say without end, only titles did.
+const TITLES: usize = 4_000_000;
 
 /// Nothing opens before it is known what may.
 fn may_open(url: &str, main: bool) -> bool {
     PAGES_ARE.get().is_some_and(|p| p.open(url, main))
 }
 fn words(text: Option<&CefString>) -> String {
+    cut(text, LONG)
+}
+fn cut(text: Option<&CefString>, long: usize) -> String {
     let mut all = text.map(ToString::to_string).unwrap_or_default();
-    all.truncate(all.floor_char_boundary(LONG));
+    all.truncate(all.floor_char_boundary(long));
     all
 }
 fn address(frame: Option<&Frame>) -> String {
@@ -42,6 +51,8 @@ struct Open {
     size: Size,
     picture: Picture,
     /// Its developer tools are heard as long as this is kept.
+    /// How many letters of titles there were, and since when.
+    titles: (Option<Instant>, usize),
     _tools: Option<Registration>,
 }
 
@@ -499,6 +510,35 @@ fn shape(of: CursorType) -> &'static str {
     }
 }
 
+/// True once for a page that sets its title without end.
+fn too_many_titles(page: i32, long: usize) -> bool {
+    PAGES.with_borrow_mut(|p| {
+        let Some(open) = p.get_mut(&page) else { return false };
+        let (since, letters) = &mut open.titles;
+        if since.is_none_or(|s| s.elapsed() >= Duration::from_secs(1)) {
+            (*since, *letters) = (Some(Instant::now()), 0);
+        }
+        let before = *letters;
+        *letters += long;
+        before <= TITLES && *letters > TITLES
+    })
+}
+
+/// Ends the page's process and leaves the page, which can be loaded again.
+fn stop(page: i32) {
+    let text = "This page was stopped: it changed its title without end.";
+    let why = Said::Console {
+        level: "error",
+        text,
+        source: "",
+        line: 0,
+    };
+    OUT.say(page, &why);
+    if let Some(h) = host(page) {
+        h.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"Page.crash","params":{{}}}}"#).as_bytes()));
+    }
+}
+
 wrap_display_handler! {
     struct Display;
     impl DisplayHandler {
@@ -512,7 +552,12 @@ wrap_display_handler! {
             }
         }
         fn on_title_change(&self, browser: Option<&mut Browser>, title: Option<&CefString>) {
-            OUT.say(number(browser), &Said::Title { title: &words(title) });
+            let title = cut(title, usize::MAX);
+            let page = number(browser);
+            OUT.say(page, &Said::Title { title: &title[..title.floor_char_boundary(TITLE)] });
+            if too_many_titles(page, title.len()) {
+                stop(page);
+            }
         }
         fn on_console_message(&self, browser: Option<&mut Browser>, level: LogSeverity, message: Option<&CefString>, source: Option<&CefString>, line: c_int) -> c_int {
             let level = match level {
@@ -521,7 +566,7 @@ wrap_display_handler! {
                 LogSeverity::VERBOSE => "debug",
                 _ => "info",
             };
-            OUT.say(number(browser), &Said::Console { level, text: &words(message), source: &words(source), line });
+            OUT.say(number(browser), &Said::Console { level, text: &cut(message, LINE), source: &cut(source, LINE), line });
             1
         }
     }
@@ -629,7 +674,7 @@ wrap_life_span_handler! {
             // Passkeys ask in a window of Chromium's own, which nobody could tell from the app's. With keys that are only played,
             // of which there are none, it shows nothing and gives nothing.
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
-            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), _tools: tools }));
+            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), titles: (None, 0), _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {

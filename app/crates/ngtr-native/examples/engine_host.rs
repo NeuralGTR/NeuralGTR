@@ -13,6 +13,7 @@ use ngtr_app::{Desk, link};
 use ngtr_client::{Client, FromHost};
 use ngtr_host::{AppHost, HostProcess};
 use ngtr_protocol::{Answer, Ask};
+use serde_json::Value;
 use tokio::sync::mpsc::unbounded_channel;
 
 /// The colour of the page in window.test.mjs, and of its button once it was pressed.
@@ -176,6 +177,25 @@ fn main() -> Result<(), Box<dyn Error>> {
         let bottom = page(s).and_then(|p| s.find(&p).ok()).map(|p| p.rect.height() - 5.0);
         bottom.is_some_and(|y| y > 600.0 && is(colour(s, 300.0, y), PAPER))
     });
+
+    // A page that never stops saying things doesn't hold up what the user asks of the host.
+    let busy = format!("{url}/busy");
+    t.s.fill("#browser-address", &busy)?;
+    t.step("key Enter");
+    t.until("the busy page", |s| {
+        page(s).and_then(|p| s.find(&p).ok()).is_some_and(|p| p.name.starts_with("Busy"))
+    });
+    for _ in 0..20 {
+        t.s.wait(0.1);
+        std::thread::sleep(Duration::from_millis(50));
+        let asked = Instant::now();
+        runtime.block_on(client.call::<Value>("app:info", None))?;
+        assert!(
+            asked.elapsed() < Duration::from_secs(1),
+            "the host answered after {:?}",
+            asked.elapsed()
+        );
+    }
 
     // The host crashes, and its pages are gone with it. The next one has a new engine.
     std::fs::write(stop, "")?;

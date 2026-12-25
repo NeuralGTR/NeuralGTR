@@ -5,15 +5,23 @@
 //! - `t`: a message of the page's developer tools, as it is
 //! - `p`: a picture: its width and height (four bytes each), then its rows, blue, green, red and a byte that isn't used
 //!
-//! An app that is slow gets fewer pictures, only ever the newest of each page. Messages all arrive, up to `MOST` bytes waiting.
+//! A page decides how often it changes its title or writes a line, so it mustn't fill the app with them: of its title, its pointer
+//! and its caret only the newest is said, every `EVERY`, and of its lines so many a second. An app that is slow gets fewer pictures,
+//! only ever the newest of each page. All else arrives, in its order, up to `MOST` bytes waiting.
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, VecDeque},
     io::Write,
     sync::{Condvar, Mutex},
+    time::{Duration, Instant},
 };
 
 const MOST: usize = 256 << 20;
+const EVERY: Duration = Duration::from_millis(50);
+/// Lines of the console, and things that were refused, in a second of a page. The app keeps the last 300.
+const LINES: u32 = 1000;
+/// With so much waiting, the developer tools' news is left out. Their answers aren't.
+const NEWS: usize = 16 << 20;
 
 #[derive(Serialize)]
 #[serde(tag = "said", rename_all = "kebab-case")]
@@ -88,8 +96,26 @@ pub enum Said<'a> {
     },
 }
 
+/// What there is one of at a time, so that a newer one takes the place of the one before.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Now {
+    Title,
+    Pointer,
+    /// Whether the page writes, and where: the later of the two says both.
+    Caret,
+}
+
+struct Later {
+    /// Not before then.
+    at: Instant,
+    what: Option<Vec<u8>>,
+}
+
 #[derive(Default)]
 struct Waiting {
+    later: BTreeMap<(i32, Now), Later>,
+    /// Since when a page's lines are counted, and how many there were.
+    lines: BTreeMap<i32, (Option<Instant>, u32)>,
     messages: VecDeque<Vec<u8>>,
     bytes: usize,
     pictures: BTreeMap<i32, Vec<u8>>,
@@ -110,31 +136,112 @@ fn head(kind: u8, page: i32, long: usize) -> Vec<u8> {
     out
 }
 
+impl Waiting {
+    fn push(&mut self, all: Vec<u8>) {
+        self.bytes += all.len();
+        self.messages.push_back(all);
+        // An app that stopped reading long ago isn't coming back.
+        self.ended |= self.bytes > MOST;
+    }
+
+    /// Puts what was kept for later in its place, where `which` says so.
+    fn catch_up(&mut self, which: impl Fn(i32, &Later) -> bool) {
+        let due: Vec<_> = self
+            .later
+            .iter_mut()
+            .filter(|(key, l)| which(key.0, l))
+            .filter_map(|(_, l)| {
+                let what = l.what.take();
+                l.at = Instant::now() + EVERY;
+                what
+            })
+            .collect();
+        due.into_iter().for_each(|m| self.push(m));
+    }
+
+    /// When the next of them is due.
+    fn next(&self) -> Option<Instant> {
+        self.later.values().filter(|l| l.what.is_some()).map(|l| l.at).min()
+    }
+
+    /// Whether another line of the page is passed on. The first one too many gives the words that say so.
+    fn line(&mut self, page: i32) -> Result<(), bool> {
+        let (since, count) = self.lines.entry(page).or_default();
+        if since.is_none_or(|s| s.elapsed() >= Duration::from_secs(1)) {
+            (*since, *count) = (Some(Instant::now()), 0);
+        }
+        *count += 1;
+        if *count <= LINES { Ok(()) } else { Err(*count == LINES + 1) }
+    }
+}
+
+fn message(kind: u8, page: i32, body: &[u8]) -> Vec<u8> {
+    let mut all = head(kind, page, body.len());
+    all.extend(body);
+    all
+}
+
+fn said_by(page: i32, said: &Said) -> Vec<u8> {
+    message(b's', page, &serde_json::to_vec(said).unwrap_or_default())
+}
+
 impl Out {
     fn waiting(&self) -> std::sync::MutexGuard<'_, Waiting> {
         self.waiting.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn message(&self, kind: u8, page: i32, body: &[u8]) {
+    pub fn say(&self, page: i32, said: &Said) {
         let mut w = self.waiting();
         if w.ended {
             return;
         }
-        let mut all = head(kind, page, body.len());
-        all.extend(body);
-        w.bytes += all.len();
-        w.messages.push_back(all);
-        // An app that stopped reading long ago isn't coming back.
-        w.ended = w.bytes > MOST;
+        let now = match said {
+            Said::Title { .. } => Some(Now::Title),
+            Said::Pointer { .. } => Some(Now::Pointer),
+            Said::Writes { .. } | Said::Caret { .. } => Some(Now::Caret),
+            _ => None,
+        };
+        if let Some(now) = now {
+            let later = w.later.entry((page, now)).or_insert_with(|| Later {
+                at: Instant::now(),
+                what: None,
+            });
+            later.what = Some(said_by(page, said));
+            w.catch_up(|_, l| l.at <= Instant::now());
+        } else if matches!(said, Said::Console { .. } | Said::Refused { .. }) {
+            match w.line(page) {
+                Ok(()) => w.push(said_by(page, said)),
+                Err(true) => {
+                    let text = "This page writes more lines than can be kept up with. Some are left out.";
+                    let missing = Said::Console {
+                        level: "warning",
+                        text,
+                        source: "",
+                        line: 0,
+                    };
+                    w.push(said_by(page, &missing));
+                }
+                Err(false) => return,
+            }
+        } else {
+            // A title belongs to the page that was there when it came.
+            w.catch_up(|of, _| of == page);
+            w.push(said_by(page, said));
+            if matches!(said, Said::Closed) {
+                w.later.retain(|(of, _), _| *of != page);
+                w.lines.remove(&page);
+            }
+        }
         self.more.notify_one();
     }
 
-    pub fn say(&self, page: i32, said: &Said) {
-        self.message(b's', page, &serde_json::to_vec(said).unwrap_or_default());
-    }
-
-    pub fn tools(&self, page: i32, message: &[u8]) {
-        self.message(b't', page, message);
+    pub fn tools(&self, page: i32, body: &[u8]) {
+        let mut w = self.waiting();
+        let answer = body.starts_with(b"{\"id\":");
+        if !w.ended && (answer || w.bytes < NEWS) {
+            w.push(message(b't', page, body));
+            self.more.notify_one();
+        }
     }
 
     /// `rows` has width x height x 4 bytes.
@@ -161,8 +268,19 @@ impl Out {
     pub fn write(&self, mut to: impl Write) -> std::io::Result<()> {
         loop {
             let mut w = self.waiting();
-            while w.messages.is_empty() && w.pictures.is_empty() && !w.ended {
-                w = self.more.wait(w).unwrap_or_else(|e| e.into_inner());
+            loop {
+                let ended = w.ended;
+                w.catch_up(|_, l| ended || l.at <= Instant::now());
+                if !w.messages.is_empty() || !w.pictures.is_empty() || w.ended {
+                    break;
+                }
+                w = match w.next() {
+                    None => self.more.wait(w).unwrap_or_else(|e| e.into_inner()),
+                    Some(at) => {
+                        let long = at.saturating_duration_since(Instant::now());
+                        self.more.wait_timeout(w, long).unwrap_or_else(|e| e.into_inner()).0
+                    }
+                };
             }
             if w.bytes > MOST {
                 return Err(std::io::Error::other("The app doesn't read any more."));
@@ -220,6 +338,84 @@ mod tests {
     }
 
     #[test]
+    fn a_page_that_never_stops_is_said_in_short() {
+        let out = Out::default();
+        let title = |t: &str| out.say(1, &Said::Title { title: t });
+        for n in 0..100_000 {
+            title(&n.to_string());
+        }
+        // What comes in between gets the title that was there before it, and the next page's comes after.
+        out.say(1, &Said::Arrived { url: "b" });
+        title("b");
+        out.say(1, &Said::Writes { on: true });
+        out.say(1, &Said::Writes { on: false });
+        for n in 0..LINES * 3 {
+            let text = n.to_string();
+            out.say(
+                1,
+                &Said::Console {
+                    level: "info",
+                    text: &text,
+                    source: "",
+                    line: 1,
+                },
+            );
+        }
+        out.say(2, &Said::Title { title: "another page" });
+        let all: Vec<serde_json::Value> = written(&out).iter().map(|(_, _, b)| serde_json::from_slice(b).unwrap()).collect();
+        let of =
+            |said: &str, what: &str| -> Vec<String> { all.iter().filter(|m| m["said"] == said).map(|m| m[what].to_string()).collect() };
+        let titles = of("title", "title");
+        assert!(titles.len() < 1000, "{}", titles.len());
+        assert_eq!(titles.iter().filter(|t| *t == "\"b\"" || *t == "\"another page\"").count(), 2);
+        let place = |t: &str| all.iter().position(|m| m["title"] == t || m["url"] == t).unwrap();
+        assert_eq!(place("b"), place("99999") + 1);
+        assert_eq!(of("writes", "on"), ["true", "false"]);
+        let lines = of("console", "text");
+        // A slow computer may need more than a second for them.
+        assert!(
+            lines.len() as u32 <= LINES * 2 + 2 && lines[LINES as usize].contains("left out"),
+            "{}",
+            lines.len()
+        );
+    }
+
+    #[test]
+    fn what_was_kept_for_later_is_said_without_anything_else() {
+        let out = std::sync::Arc::new(Out::default());
+        let (from, to) = std::io::pipe().unwrap();
+        let writes = std::thread::spawn({
+            let out = out.clone();
+            move || out.write(to)
+        });
+        for title in ["a", "b", "c"] {
+            out.say(1, &Said::Title { title });
+        }
+        let mut from = std::io::BufReader::new(from);
+        for title in ["a", "c"] {
+            let body = format!(r#"{{"said":"title","title":"{title}"}}"#);
+            let mut all = vec![0; 9 + body.len()];
+            std::io::Read::read_exact(&mut from, &mut all).unwrap();
+            assert_eq!(&all[9..], body.as_bytes());
+        }
+        out.end();
+        writes.join().unwrap().unwrap();
+    }
+
+    #[test]
+    fn the_tools_answers_arrive_when_their_news_does_not() {
+        let out = Out::default();
+        let news = [br#"{"method":"#.as_slice(), &vec![b' '; 1 << 20]].concat();
+        for _ in 0..40 {
+            out.tools(1, &news);
+        }
+        out.tools(1, br#"{"id":1}"#);
+        let all = written(&out);
+        assert_eq!(all.len(), 17);
+        assert_eq!(all[16].2, br#"{"id":1}"#);
+    }
+
+    #[test]
     fn a_page_that_closed_shows_nothing_more() {
         let out = Out::default();
         out.picture(1, 1, 1, &[1; 4]);
@@ -231,7 +427,7 @@ mod tests {
     fn it_gives_up_on_an_app_that_never_reads() {
         let out = Out::default();
         for _ in 0..=MOST >> 24 {
-            out.tools(1, &vec![0; 1 << 24]);
+            out.tools(1, &[br#"{"id":1"#.as_slice(), &vec![0; 1 << 24]].concat());
         }
         assert!(out.write(std::io::sink()).is_err());
     }

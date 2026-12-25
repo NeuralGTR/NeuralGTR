@@ -811,7 +811,7 @@ The Inspector's **Browser** tab has the web app's tabs, address field, menu, fin
 give nothing, nor do hidden files and data ([why](../operations/security.md#websites-in-the-native-app)). Downloads, the camera, the microphone and every other permission are refused, and nothing a page stores is kept. A website that is typed isn't loaded: the
 tab offers to open it in the user's own browser.
 
-**Built, and off:** websites and the agent's browser tools. `NEURALGTR_NATIVE_WEBSITES=on` turns them on for trying them. When what websites keep can't
+**Built, and off:** websites and the agent's browser tools. `NEURALGTR_NATIVE_WEBSITES=on` turns them on for trying them, in an app from source only: a package drops it. When what websites keep can't
 be stored, the app says so once, as sign-ins then go with their tab. They open for everyone on
 a system once the proof that they reach nothing on the computer or its network passes there, and the whole has had a security review.
 
@@ -838,7 +838,7 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 | Way | What |
 | --- | --- |
 | Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `tools` (the developer tools), `quit` |
-| Standard output (`out.rs`) | Where a page is and whether it loads, its title, console and pointer, what was found and what was refused, the developer tools' answers, and pictures. A slow app gets fewer pictures, only the newest of each page |
+| Standard output (`out.rs`) | Where a page is and whether it loads, its title, console and pointer, what was found and what was refused, the developer tools' answers, and pictures. A slow app gets fewer pictures, only the newest of each page. So it is with a page's title, pointer and caret, said 20 times a second at most, and a page gets 1,000 console lines a second |
 
 - **One engine has one kind of page** (`rules.rs`): the user's own, or websites. Each has its own proxy, so a website never shares one with a page that
   may reach this computer. A page of the user's own, and any page inside it, goes to this computer's addresses only.
@@ -853,6 +853,8 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 - **What pages keep is in memory** and goes with the engine. Chromium writes no log.
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
   of them are of pages that count as seen. The window hides them.
+- **A page that floods its title is stopped:** one that sets more than 4 million letters of titles in a second fills Chromium's own memory and holds up the
+  other pages. Its process is ended, the console says why, and it can be loaded again.
 - **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC. `h264` in `chromium.json` says so, and a test holds the build to it.
 
 **The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that was started with `--engine` sets it for its host, and it drops one from the user's environment.
@@ -872,7 +874,8 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 - `ngtr-engine` starts the engine with an empty environment, as Chromium reads some of its options from there, and with a folder of its own that only the
   user may read and that goes with it. It checks what comes back, as strangers' pages run in there: a message or picture of a size that can't be ends the
   engine, and so does not reading its orders.
-- `engine_pages.rs` in `ngtr-app` carries the messages beside the window, so a slow engine never holds the window up. The window gets a picture that
+- `engine_pages.rs` in `ngtr-app` carries the messages beside the window, so a slow engine never holds the window up. At most 16 of an engine's messages wait for the
+  host's answer, and until then no more is read from it, so what a page says can't hold up what the user asks of the host. The window gets a picture that
   Everglass shows (`Live`) and a way to tell the page what a person does; `engine_input.rs` puts that in the engine's words. The browser's own keys,
   such as **⌘L**, are the app's before they are the page's.
 - A page is in one window at most, the one that shows it. The others are hidden and have the size the host gave them, so the agent goes on in them as before.

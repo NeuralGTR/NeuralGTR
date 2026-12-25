@@ -245,7 +245,7 @@ fn window(
     };
     let engines = parts.engine.map(Engines::new);
     let (client, from_host) = Client::start_own(
-        host.process(environment(std::env::vars_os(), engines.is_some())),
+        host.process(environment(std::env::vars_os(), engines.is_some(), PACKAGED)),
         HostProcess::retry(),
         runtime.handle(),
     );
@@ -323,12 +323,17 @@ fn window(
     (update, shown)
 }
 
-/// What the host gets of the app's environment. It gives its browser's pages to an engine only when the app starts one, whatever
-/// the user's own environment says.
-fn environment(all: impl Iterator<Item = (OsString, OsString)>, engine: bool) -> impl Iterator<Item = (OsString, OsString)> {
+/// What the host gets of the app's environment. It gives its browser's pages to an engine only when the app starts one, and a
+/// package opens no websites yet, whatever the user's own environment says.
+fn environment(
+    all: impl Iterator<Item = (OsString, OsString)>,
+    engine: bool,
+    packaged: bool,
+) -> impl Iterator<Item = (OsString, OsString)> {
     const SWITCH: &str = "NEURALGTR_BROWSER_ENGINE";
     let on = engine.then(|| (SWITCH.into(), "on".into()));
-    all.filter(|(name, _)| !name.eq_ignore_ascii_case(SWITCH)).chain(on)
+    all.filter(move |(name, _)| !(name.eq_ignore_ascii_case(SWITCH) || packaged && name.eq_ignore_ascii_case("NEURALGTR_NATIVE_WEBSITES")))
+        .chain(on)
 }
 
 /// The number of a question that comes from here and not from the host. The window's answer to it goes nowhere.
@@ -432,17 +437,17 @@ mod tests {
     }
 
     #[test]
-    fn only_an_app_with_an_engine_says_so_to_its_host() {
-        let user = || {
-            [("PATH", "/bin"), ("NEURALGTR_BROWSER_ENGINE", "on")]
-                .map(|(a, b)| (a.into(), b.into()))
-                .into_iter()
+    fn the_hosts_switches_are_the_apps_to_set() {
+        let names = |engine, packaged| -> Vec<(String, String)> {
+            let user = ["PATH", "NEURALGTR_BROWSER_ENGINE", "NeuralGTR_Native_Websites"].map(|n| (n.into(), "user".into()));
+            let all = environment(user.into_iter(), engine, packaged);
+            all.map(|(n, v)| (n.into_string().unwrap(), v.into_string().unwrap())).collect()
         };
-        for (engine, count) in [(false, 1), (true, 2)] {
-            let all: Vec<(OsString, OsString)> = environment(user(), engine).collect();
-            assert_eq!(all.len(), count);
-            assert_eq!(all.iter().any(|(n, v)| n == "NEURALGTR_BROWSER_ENGINE" && v == "on"), engine);
-        }
+        let pair = |name: &str, value: &str| (name.to_owned(), value.to_owned());
+        let (path, websites) = (pair("PATH", "user"), pair("NeuralGTR_Native_Websites", "user"));
+        assert_eq!(names(false, false), [path.clone(), websites.clone()]);
+        assert_eq!(names(true, false), [path.clone(), websites, pair("NEURALGTR_BROWSER_ENGINE", "on")]);
+        assert_eq!(names(false, true), [path]);
     }
 
     #[test]

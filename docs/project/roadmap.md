@@ -1186,6 +1186,7 @@ fix, until the last stage. In order:
     - [x] Its rules, a person's mouse and keys in it, and the host's side of its pages, switched off (2026-12-25)
     - [x] Its pages in the app's window with plain pixels, for apps from source (`--engine`; 2026-12-26)
     - [ ] Memory shared with the graphics card for them
+    - [ ] Before a package has it: what macOS lets the engine do in the app's name (microphone, screen, accessibility), and a sandbox for its main process
   - [ ] The agent's console, network and performance tools, with Chromium
   - [ ] Extensions, with Chromium: the background of one must not get past the proxy
   - [ ] Downloads and permissions of websites, with Chromium
