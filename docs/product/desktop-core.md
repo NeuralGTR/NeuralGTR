@@ -866,12 +866,14 @@ app already has data, so use it on CI's machines.
 `.github/workflows/native-builds.yml` builds the packages, starts each one, opens a link to the installed app, and runs an update on macOS, Windows and Linux. It runs by
 hand and on pull requests that change the packaging, never on a release, and reads no secrets.
 
-On CI's Windows machines the window takes 8 s (x64) to 30 s (arm64) to end after it is told to close, and under half a second on the
-other systems (2026-12-25). The host and its services end at once, so the time goes to the window itself; why isn't known yet.
-`.github/workflows/native-closing.yml` looks into it: by hand, with the number of an earlier run, it starts that run's Windows packages
+On CI's Windows machines the window takes about 9 s (x64) and 11 to 31 s (arm64) to end after it is told to close, and under half a second on the
+other systems (2026-12-25). Those machines have no graphics card, so Direct3D draws in software (WARP). That is slow the whole time the
+window is open, and the window's thread waits while WARP still draws. The host and its services end at once, and WebView2 is idle. A computer
+without a working graphics card should have the same; that wasn't tried. The fix belongs in Everglass.
+`.github/workflows/native-closing.yml` shows it: by hand, with the number of an earlier run, it starts that run's Windows packages
 and prints every two seconds what each thread is doing.
 
-Sizes in MB (millions of bytes), as downloaded: version 0.1.0 (2026-12-25, commit `83abca7`; the Snap and the Flatpak 2026-12-24, `a5b859f`) beside the
+Sizes in MB (millions of bytes), as downloaded: version 0.1.0 (2026-12-25, commit `fb3b62a`) beside the
 Electron app 0.6.1. Each run says them in its **Sizes** steps, in MiB.
 
 | Package | x86_64 | Electron | aarch64 | Electron |
@@ -883,8 +885,8 @@ Electron app 0.6.1. Each run says them in its **Sizes** steps, in MiB.
 | `.rpm` | 102 | 156 | 96 | 146 |
 | `.tar.xz`; the Electron app has a `.zip` | 108 | 303 | 99 | 296 |
 | AppImage | 152 | 291 | 140 | 285 |
-| Snap | 139 | 227 | | |
-| Flatpak, without the runtime it shares with other apps | 93, before eSpeak NG was added | 143 | | |
+| Snap | 140 | 227 | | |
+| Flatpak, without the runtime it shares with other apps | 101 | 143 | | |
 
 The Electron app 0.6.1 still has the website's prerendered pages, which its next release leaves out.
 
