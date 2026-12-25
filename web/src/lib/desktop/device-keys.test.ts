@@ -91,6 +91,19 @@ describe("This-device keys in NeuralGTR Desktop", () => {
     expect(main.kept.providers).toBeNull();
   });
 
+  it.each([
+    [false, true],
+    [true, false],
+  ])("a handover tells the main process of them only where the keychain (%s) doesn't have them", async (keychain, told) => {
+    const { main, call } = mainProcess(keychain, { providers: keychain ? "kept" : null, search: null });
+    const localStorage = storage(keychain ? {} : { "neuralgtr.providers.v1": JSON.stringify([conn]), "neuralgtr.search-backend.v1": JSON.stringify(search) });
+    await load({ localStorage, neuralgtrDesktop: { call } });
+    const { startHandover } = await import("./handover");
+    await startHandover().catch(() => undefined);
+    expect(call.mock.calls.at(-1)![0]).toBe("give:start");
+    expect(main.kept).toEqual(told ? { providers: encodeDeviceConnections([conn]), search: expect.any(String) } : { providers: "kept", search: null });
+  });
+
   it("in a browser, uses its storage and never calls a main process", async () => {
     const localStorage = storage();
     const { providers } = await load({ localStorage });

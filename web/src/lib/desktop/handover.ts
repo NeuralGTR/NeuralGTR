@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 import { desktopBridge, desktopCall } from "@/lib/desktop/desktop-bridge";
+import { tellDeviceKeys } from "@/lib/desktop/device-keys";
 
 /**
  * Handing this app's data to the native app, as its window sees it (docs/product/desktop-core.md#from-the-electron-app). The main
@@ -65,11 +66,13 @@ export function useHandover(): GiveState | null {
 
 /** Answers the main process for as long as the window is open, also after Settings is closed. */
 let listening = false;
-export function startHandover(): Promise<unknown> {
+export async function startHandover(): Promise<unknown> {
   if (!listening) {
     listening = true;
     desktopBridge()?.on?.("give:read", () => void readAll());
   }
+  // Only their names go over, so the result can say which to type again; without them the copy still goes on.
+  await tellDeviceKeys().catch(() => undefined);
   return desktopCall("give:start");
 }
 export const stopHandover = (): Promise<unknown> => desktopCall("give:stop");

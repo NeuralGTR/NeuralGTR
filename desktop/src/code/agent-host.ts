@@ -83,9 +83,11 @@ async function loadDeviceKeys(): Promise<DeviceKeys> {
   return text === null ? deviceKeysFrom(null) : parseDeviceKeys(text);
 }
 
+/** The window's This-device keys: the kept ones at launch, then what the window says. */
+let keys: DeviceKeys = deviceKeysFrom(null);
+
 /** Which keys typed for this device there are, by their providers' names: never a key, nor an address, which may have one in it. */
-export async function deviceKeyNames(): Promise<{ providers: string[]; search: boolean }> {
-  const keys = await loadDeviceKeys();
+export function deviceKeyNames(): { providers: string[]; search: boolean } {
   return { providers: decodeDeviceConnections(keys.providers).map((c) => (URL.canParse(c.label) ? new URL(c.label).host : c.label)), search: !!keys.search };
 }
 
@@ -263,7 +265,7 @@ export async function installAgentHost(server: { origin: string; token: string }
   };
   let stopping = false;
   let nextId = 0;
-  let keys = savedKeys;
+  keys = savedKeys;
   const waiting = new Map<number, (r: Result) => void>();
   let phones = savedPhones;
   // Pairing through the account: the host keeps an offer open on the signed-in service; it is listed there under this

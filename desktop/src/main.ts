@@ -247,7 +247,7 @@ async function start(): Promise<void> {
   });
   installUpdates();
   installHandover(async () => {
-    const typed = await deviceKeyNames();
+    const typed = deviceKeyNames();
     return [
       ...(signedInService() ? [{ what: "account" as const, name: "" }] : []),
       ...(planConnection() ? [{ what: "plan" as const, name: "" }] : []),

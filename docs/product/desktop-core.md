@@ -1148,8 +1148,8 @@ copies only Code's files, as above. With it, this takes that offer's place.
 | Code's projects, sessions, checkpoints and automations | As in the table above |
 | MCP servers with a plain web address | Only its scheme and host, with no path, `/mcp` or `/sse`. Any other part may hold a key, so a server with more in its address, with a header or with a command is named, to be set up again |
 
-- **Signed in to or typed again:** the account, a ChatGPT plan, connectors, provider keys and search keys. The result names them; no key is in
-  what is sent.
+- **Signed in to or typed again:** the account, a ChatGPT plan, connectors, provider keys and search keys. The result names them, also on
+  a computer without a keychain; no key is in what is sent.
 - **What the user wrote comes as it is.** A key that they put into a chat, a session or an automation's words is in the copy too.
 - **Left in the account:** chats shared with others. They are back once the user signs in, and the result names them.
 - **Asked anew:** permission modes, rules, remembered approvals, trusted hooks, screen control, paired phones and browsers.

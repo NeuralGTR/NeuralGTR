@@ -11,6 +11,8 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { encodeDeviceConnections, normalizeConnection } from "@/lib/models/providers";
+
 const e = vi.hoisted(() => ({
   handlers: new Map<string, (e: unknown, arg: unknown) => unknown>(),
   userData: "",
@@ -19,6 +21,7 @@ const e = vi.hoisted(() => ({
   asked: [] as string[],
   awake: 0,
   killed: 0,
+  keychain: true,
 }));
 
 vi.mock("electron", () => {
@@ -28,7 +31,7 @@ vi.mock("electron", () => {
     app: { getPath: () => e.userData, getVersion: () => "0.0.0", on: vi.fn(), isPackaged: true, getPreferredSystemLanguages: () => ["en-US"] },
     dialog: { showMessageBox: async (o: { message: string; detail: string }) => (e.asked.push(`${o.message} ${o.detail}`), e.answer) },
     powerSaveBlocker: { start: () => (e.awake++, 1), stop: () => void e.awake-- },
-    safeStorage: { isAsyncEncryptionAvailable: async () => true, encryptStringAsync: async (s: string) => Buffer.from(s).reverse(), decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from(b).reverse().toString(), shouldReEncrypt: false }), },
+    safeStorage: { isAsyncEncryptionAvailable: async () => e.keychain, encryptStringAsync: async (s: string) => Buffer.from(s).reverse(), decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from(b).reverse().toString(), shouldReEncrypt: false }), },
     BrowserWindow: { getAllWindows: () => [], getFocusedWindow: () => null, fromWebContents: () => null },
     Notification: class {
       static isSupported = () => false;
@@ -87,6 +90,7 @@ beforeEach(() => {
   e.answer = { response: 0, checkboxChecked: false };
   e.asked = [];
   e.awake = 0;
+  e.keychain = true;
   work = null;
 });
 afterEach(() => {
@@ -188,6 +192,23 @@ describe("Local Anywhere in the main process", () => {
     const call = await launch();
     await call("anywhere:set", bad);
     expect((await call("anywhere:get")).value).toEqual({ on: false, awake: false, trust: "ask" });
+  });
+});
+
+describe("the names of the keys typed for this device", () => {
+  const providers = encodeDeviceConnections(["Mistral", "https://user:sk-in-address@models.test/v1?key=sk-in-query"].map((label) => normalizeConnection({ kind: "custom", label, baseUrl: "https://models.test/v1", key: "sk-typed-0123456789" })));
+
+  it.each([[true], [false]])("come from what the window said, with a keychain (%s) or without, and hold no key", async (keychain) => {
+    e.keychain = keychain;
+    const call = await launch();
+    const { deviceKeyNames } = await import("./agent-host");
+    expect(deviceKeyNames()).toEqual({ providers: [], search: false });
+    await call("agent:providers", { value: providers, search: "typed" });
+    expect(deviceKeyNames()).toEqual({ providers: ["Mistral", "models.test"], search: true });
+    if (!keychain) return;
+    await vi.waitFor(() => readFileSync(path.join(e.userData, "code-providers.bin")));
+    await launch();
+    expect((await import("./agent-host")).deviceKeyNames()).toEqual({ providers: ["Mistral", "models.test"], search: true });
   });
 });
 

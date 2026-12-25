@@ -35,7 +35,7 @@ export function transition(state: DeviceKeysState, event: DeviceKeysEvent): Devi
   }
 }
 
-/** An earlier build's Local Storage value in header form, or null. */
+/** The Local Storage value in header form, or null: an earlier build's, or that of a desktop without a keychain. */
 function legacyKey(name: DeviceKeyName): string | null {
   try {
     const raw = window.localStorage.getItem(LOCAL_KEYS[name]);
@@ -126,6 +126,12 @@ export function storeDeviceKey(name: DeviceKeyName, value: string | null, local:
 export function deviceKeysReady(): Promise<void> {
   current();
   return ready;
+}
+
+/** Without a keychain only this window has the keys: the main process, which names them in a handover, hears of them here. */
+export async function tellDeviceKeys(): Promise<void> {
+  const got = await desktopCall<{ keychain: boolean }>("agent:providers-get");
+  if (!got.keychain) await push({ providers: legacyKey("providers"), search: legacyKey("search") });
 }
 
 /**
