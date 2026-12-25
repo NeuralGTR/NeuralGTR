@@ -429,7 +429,7 @@ Where there is no web view, the source is shown with a note.
 
 Different from the web app: the words are part of the drawing, not HTML, so those in a state diagram stand at the left of their boxes,
 and a diagram that asks for HTML in its words shows its source. **On Linux** they need X11 and WebKitGTK ([packages](#web-pages-and-sound));
-on Wayland, which has no web view yet, a diagram shows its source.
+on Wayland without XWayland a diagram shows its source.
 
 ##### Previews of pages
 
@@ -478,7 +478,7 @@ Its security, reviewed on 2026-12-24:
 A hostile page was tried in a real web view on macOS: windows, dialogs, storage, our page, other addresses, requests and a download were
 all refused. Windows and Linux have the same checks in the tests, but weren't tried by hand.
 
-Different from the web app: an app that scrolled far away starts anew when it comes back. On Wayland, and on Windows for a page of more than 2 MB,
+Different from the web app: an app that scrolled far away starts anew when it comes back. On Wayland without XWayland, and on Windows for a page of more than 2 MB,
 the frame says that the page can't be shown.
 
 ##### Python
@@ -486,7 +486,7 @@ the frame says that the page can't be shown.
 Code that a model runs in a chat ([web.md](web.md#how-it-works)) runs as in the web app: Pyodide in a browser's worker, by the
 same code (`web/src/lib/chat/python-runner.ts`). The host makes the page (`desktop/src/app-host/python.ts`), and the window opens it in the
 system's web view, too small to be seen (`python.rs`). It is there from the first run until ten minutes after the last one, since Python takes a while to
-load. The model is offered it only where the window can show a page: not on Wayland, nor where the system's web view is missing, and the switch in Settings
+load. The model is offered it only where the window can show a page: not on Wayland without XWayland, nor where the system's web view is missing, and the switch in Settings
 isn't there then either.
 
 - **It reaches Pyodide's own files and nothing else.** The page's policy, which the worker takes with it, names that one folder of the
@@ -558,7 +558,7 @@ and Linux the bar stays away until **Alt** is pressed, and its keys work without
 | Turns run | The tray says how many, and so does the icon in the Dock of macOS |
 
 The tray's **Open NeuralGTR**, a notification, and starting the app a second time bring the window back. Wayland can't hide a window or
-bring one to the front: there closing makes it small, and the app doesn't quit by itself, since nobody has tried whether it notices there that
+bring one to the front: where the app's windows are [Wayland's own](#web-pages-and-sound), closing makes it small, and the app doesn't quit by itself, since nobody has tried whether it notices there that
 the user has the window open again. **Quit** in the Dock's own menu ends the app without asking it first. Neither app registers file types. Only the native one can [start at login](#starting-at-login) and be opened by [links](#links-that-open-the-app).
 
 ### Several windows
@@ -576,7 +576,7 @@ session along, and a tab's **⋯** menu moves it to any other window. Each windo
   They are kept in `native-windows.json` in the data folder, and what can't be right in that file is left out.
 
 Two things differ from the Electron app: the main window always opens at the start, also when only a Code window was open, and a Code window that was closed
-last doesn't come back. Wayland doesn't tell an app where its windows are, so there only their size and tabs are kept.
+last doesn't come back. Wayland doesn't tell an app where its own windows are, so without XWayland only their size and tabs are kept.
 Tested without a screen (`tests/windows.rs`); nobody has tried several windows of this app on a real one yet.
 
 ### The chats
@@ -633,7 +633,7 @@ Electron app; a window of its own for a session has no canvas, and no button for
 **Pictures and videos the model made** show open on their own card, as in the web app, and **Download** writes the file where the user
 picks. The host keeps them beside the chats (`web/src/lib/workspace/media-commands.ts`), and the window asks for those of the chat that
 is open. A video plays in the system's web view (`made_video.rs`), with the decoders the computer already has; the app ships none. Its page is
-the app's own, may load nothing and is told the video in pieces. Where there is no web view (Wayland), or the system can't play it (Linux
+the app's own, may load nothing and is told the video in pieces. Where there is no web view (Wayland without XWayland), or the system can't play it (Linux
 without the GStreamer codecs), the card shows its name. A file made on another device isn't here, and the card says so.
 `NGTR_SAMPLE_CHATS=media` shows the cards.
 
@@ -820,12 +820,12 @@ follows is about the web view, which is what the app has today.
 
 Not there yet, or not on every system:
 
-- Websites: downloads and permissions, which are all refused. The host has its half; the window waits for an Everglass whose pages can wait for an answer.
+- Websites: downloads and permissions, which are all refused. The host has its half, and a page can wait for an answer (`Web::later` in Everglass); the window doesn't use that yet.
 - Extensions: built and off, as the background of one gets past the proxy ([why](../operations/security.md#websites-in-the-native-app)); only on macOS 15.4 and newer. The web views of Windows and Linux take none on a page that has a proxy, and a website never opens without
   one.
 - The agent's `browser_network`, `browser_performance` and `browser_heap` need a browser's developer tools and aren't offered.
 - macOS: muting a page, and how many places finding has found. Before macOS 14 no website can open, as the web view takes no proxy.
-- Wayland: no page shows ([Web pages and sound](#web-pages-and-sound)).
+- Wayland without XWayland: no page shows ([Web pages and sound](#web-pages-and-sound)).
 
 ### The terminal
 
@@ -906,7 +906,8 @@ hand and on pull requests that change the packaging, never on a release, and rea
 On CI's Windows machines the window takes about 9 s (x64) and 11 to 31 s (arm64) to end after it is told to close, and under half a second on the
 other systems (2026-12-25). Those machines have no graphics card, so Direct3D draws in software (WARP). That is slow the whole time the
 window is open, and the window's thread waits while WARP still draws. The host and its services end at once, and WebView2 is idle. A computer
-without a working graphics card should have the same; that wasn't tried. The fix belongs in Everglass.
+without a working graphics card should have the same; that wasn't tried. Since `8ed4078` Everglass draws such windows with the processor; how
+long the app takes to close with that wasn't measured yet.
 `.github/workflows/native-closing.yml` shows it: by hand, with the number of an earlier run, it starts that run's Windows packages
 and prints every two seconds what each thread is doing.
 
@@ -952,7 +953,9 @@ runtime, and it brings eSpeak NG itself. The Snap uses the computer's own; CI ch
 - **The last three can't ask for a library,** and WebKitGTK can't be carried along: it starts programs of its own from fixed folders. A
   program linked to it doesn't start at all without it. So they hold the program twice, and `start` runs the one without pages and
   sound where the other can't run.
-- **On Wayland there are no pages yet,** whatever the package: the web view needs X11. The app shows what it shows without one.
+- **On a Wayland desktop the app runs through XWayland** (`App::prefers_x11`), as the web view needs X11. On a screen with a scale such as
+  125% many desktops then draw the whole app a little blurred. Without XWayland, and in the program without pages, the windows are Wayland's own
+  and there are no pages. That is still so in the Flatpak, whose `fallback-x11` gives it no X11 on such a desktop. Not tried on a real Wayland desktop yet.
 - **Building on Linux** needs `libwebkit2gtk-4.1-dev` and `libasound2-dev`, or `--no-default-features --features location`.
 - `--check` says whether a page came, and `try.mjs` fails when none did; `NGTR_TRY_PAGES=no` expects none. Nothing tries the
   microphone or the loudspeaker of a packaged app yet.

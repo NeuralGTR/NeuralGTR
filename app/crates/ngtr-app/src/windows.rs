@@ -699,6 +699,10 @@ impl App for Windows {
         self.all[0].desk.theme(dark)
     }
 
+    fn prefers_x11(&self) -> bool {
+        self.all[0].desk.prefers_x11()
+    }
+
     fn fonts(&self) -> Vec<(FontUse, Vec<u8>)> {
         self.all[0].desk.fonts()
     }

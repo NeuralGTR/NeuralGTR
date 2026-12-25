@@ -32,14 +32,26 @@ pub(crate) struct Life {
     unsure: bool,
 }
 
+/// Whether the app asks for X11 on a Wayland desktop: web pages in a window need it. The program without pages doesn't.
+pub(crate) const PREFERS_X11: bool = cfg!(feature = "pages");
+
+/// Whether the app's windows are Wayland's own, which they are where there is no XWayland.
+pub(crate) fn on_wayland() -> bool {
+    let set = |name| std::env::var_os(name).is_some_and(|v| !v.is_empty());
+    cfg!(target_os = "linux") && wayland(set("WAYLAND_DISPLAY") || set("WAYLAND_SOCKET"), set("DISPLAY"), PREFERS_X11)
+}
+
+fn wayland(there: bool, x11: bool, prefers_x11: bool) -> bool {
+    there && !(x11 && prefers_x11)
+}
+
 impl Life {
     pub fn new() -> Life {
-        let set = |name| std::env::var_os(name).is_some_and(|v| !v.is_empty());
         Life {
             work: Work::default(),
             away: false,
             mac: cfg!(target_os = "macos"),
-            unsure: cfg!(target_os = "linux") && set("WAYLAND_DISPLAY"),
+            unsure: on_wayland(),
         }
     }
 
@@ -139,6 +151,14 @@ mod tests {
         }
         l.window(false);
         (false, work[1..].iter().position(|w| l.works(*w)))
+    }
+
+    #[test]
+    fn windows_are_waylands_own_only_without_xwayland() {
+        assert!(!wayland(true, true, true), "through XWayland");
+        assert!(wayland(true, false, true), "there is none");
+        assert!(wayland(true, true, false), "the program without pages");
+        assert!(!wayland(false, true, true) && !wayland(false, true, false), "a desktop with X11");
     }
 
     #[test]

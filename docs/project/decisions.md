@@ -4145,3 +4145,10 @@ the app's window, which draws it. This replaces the system's web view in the ent
 - **Until it is there, the system's web view stays** for the user's own servers and the project's pages. Work on what only it needs has stopped.
 - **Websites stay off** on every system until the proof and a security review pass there with Chromium, and the owner says yes. Where Chromium is
   fetched from is the owner's decision too, and the Privacy Policy has to name that download before it ships.
+
+## 2026-12-25: On Wayland the native app runs through XWayland
+
+The system's web view can only be put into a window of X11, and without it a Wayland desktop had no diagrams, previews, Python, made videos or
+built-in browser. So the app asks Everglass for X11 (`App::prefers_x11`) wherever there is XWayland. The price is that many desktops draw such a
+window a little blurred on a screen with a scale such as 125%. The program without pages asks for nothing, as it would only pay that price. It wasn't tried on a real
+Wayland desktop yet; Everglass's CI tries pages through XWayland under Weston.

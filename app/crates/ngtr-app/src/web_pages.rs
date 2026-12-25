@@ -605,7 +605,9 @@ impl Desk {
                 };
                 ("extensions", json!({ "all": all.into_iter().map(one).collect::<Vec<_>>() }))
             }
-            WebEvent::Refused(_) | WebEvent::Downloaded { .. } => return,
+            // Nothing waits for an answer yet: what isn't allowed is refused at once.
+            WebEvent::Asks { .. } | WebEvent::Download { .. } | WebEvent::Downloading { .. } | WebEvent::Downloaded { .. } => return,
+            WebEvent::Refused(_) | WebEvent::Kept(_) => return,
         };
         self.page_said(id, is, more);
     }

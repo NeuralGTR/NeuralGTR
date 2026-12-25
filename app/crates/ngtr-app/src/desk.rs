@@ -1258,6 +1258,10 @@ impl App for Desk {
         true
     }
 
+    fn prefers_x11(&self) -> bool {
+        crate::life::PREFERS_X11
+    }
+
     fn menus(&self) -> Vec<Menu<Msg>> {
         self.menu_bar(cfg!(target_os = "macos"))
     }

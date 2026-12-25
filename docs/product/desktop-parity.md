@@ -40,13 +40,13 @@ No row was checked by a person using the installed app with a real model.
 | Model menu: an id that isn't listed, a local model on offer to download or start, how open a model is (its tags) | Yes | T, P |
 | The button that shows which local models run, with **Stop** | Yes | T, P |
 | Charts, tables, choices, quizzes, flashcards, callouts, formulas | Yes | T, P |
-| Mermaid diagrams, HTML previews, running a canvas's page | Yes, not on Wayland | T; diagrams P |
-| Pages of MCP apps | Yes, not on Wayland | T |
+| Mermaid diagrams, HTML previews, running a canvas's page | Yes, not on Wayland without XWayland | T; diagrams P |
+| Pages of MCP apps | Yes, not on Wayland without XWayland | T |
 | Forms from MCP servers | Yes | T, H |
 | Made pictures | Yes | T |
-| Made videos | Yes, in the system's web view; named only on Wayland | T |
+| Made videos | Yes, in the system's web view; named only on Wayland without XWayland | T |
 | Canvas | Yes | T |
-| Python in chats | Yes, not on Wayland | T |
+| Python in chats | Yes, not on Wayland without XWayland | T |
 | Dictation | Yes, with a local model or a Whisper server; not tried with a real microphone | T |
 | Read aloud | Yes, with a model that speaks or the computer's own voice; the natural voice (Kokoro) needs a page | T |
 | Voice mode | Yes, talking over the reply too; not tried with a real microphone | T |
@@ -80,7 +80,7 @@ No row was checked by a person using the installed app with a real model.
 | Folders over SSH and in WSL | Yes | T, P |
 | Sessions on a cloud computer (behind a flag) | Yes | - |
 | Plugins: installing, buttons, sections | Yes | T |
-| Plugins: their own pages | Yes, not on Wayland | T |
+| Plugins: their own pages | Yes, not on Wayland without XWayland | T |
 | Plugins: themes | Yes | T |
 | Screen control: glow, cursor, bar, Esc | Yes | T |
 | Screen control: the setup of macOS's permissions | Yes | T |
@@ -188,5 +188,6 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 - **A screen reader,** on any system.
 - **A real sign-in,** a real provider and a long session in the installed app.
 - **Starting at login** by signing in to a computer.
-- **Wayland,** apart from what the tests cover: no web pages there, and the app doesn't end by itself when its last window closes.
+- **Wayland:** the app runs through XWayland there, which nobody has tried on a real desktop. Without XWayland it has no web pages, and doesn't end by
+  itself when its last window closes.
 - **An Intel Mac** beyond building for it.

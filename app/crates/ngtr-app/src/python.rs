@@ -77,8 +77,7 @@ enum Says {
 
 /// Whether the system can show a page in this window: on Linux only under X11, as Everglass's web view is.
 pub(crate) fn shows_pages() -> bool {
-    let set = |name: &str| std::env::var_os(name).is_some_and(|v| !v.is_empty());
-    !cfg!(target_os = "linux") || !(set("WAYLAND_DISPLAY") || set("WAYLAND_SOCKET"))
+    !crate::life::on_wayland()
 }
 
 impl Python {

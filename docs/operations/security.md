@@ -374,15 +374,15 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
   their network off, and this must not be their way to the internet.
 - When the host starts again the proxy has a new port and password. The pages of the old one are closed first, and those opened after that go through the new
   one, on every system.
-- The app judges by itself where a page, a frame or a window goes (`websites.rs`). It refuses every permission and download: the web view asks
-  before its app can wait for an answer.
+- The app judges by itself where a page, a frame or a window goes (`websites.rs`). It refuses every permission and download, at once
+  and without a question.
 - A window opens only after a press in the page. It becomes a tab with its opener's way out, its rules and its storage, and only the host decides that.
 - Cookies brought over from another browser go from the host to the web view and are never shown, logged or read back. The window hears the names of
   sites and how many cookies each has, and the host's own two questions stand before every import
   ([Importing sign-ins](../product/code.md#importing-sign-ins)).
 - Extensions are off, also where websites are on. On macOS the system sends nothing that is for this computer or for a number through a proxy, so the
   web view blocks those addresses in every page and its workers, but not in the background of an extension: that one reaches this computer and its
-  network. The host loads none without `NEURALGTR_NATIVE_EXTENSIONS=on` until the proof passes with one
+  network. So Everglass loads none with a background behind a proxy, and the host loads none at all without `NEURALGTR_NATIVE_EXTENSIONS=on` until the proof passes with one
   (`websites.mjs <program> trial extension`). Then they come only from a folder the user picks in the system's dialog.
 - The agent's scripts run in a world apart from the page's and give nothing once the page is on another site, which also gets no press and no words
   that were meant for the one before. A picture is refused when what is secret on
