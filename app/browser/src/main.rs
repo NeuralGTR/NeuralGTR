@@ -164,8 +164,9 @@ fn main() -> std::process::ExitCode {
         // Nobody who starts this program can switch anything of Chromium's on or off.
         command_line_args_disabled: 1,
         root_cache_path: folder.to_string_lossy().as_ref().into(),
-        // Addresses would be in a log.
+        // Addresses would be in a log. Some parts of Chromium write one all the same, so it goes nowhere.
         log_severity: LogSeverity::DISABLE,
+        log_file: "/dev/null".into(),
         ..Default::default()
     };
     if initialize(

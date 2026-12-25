@@ -356,6 +356,8 @@ export function openEngine(notice: (o: EngineNotice) => void) {
         // What is before the first page is the blank one, where nobody goes back to.
         if (p.alone === undefined) void ask(p, "Page.resetNavigationHistory").catch(() => undefined);
         if (other || p.alone === undefined) p.alone = p.alone === undefined;
+        // The address shown is that of the page that is seen, so it is said now and not once it has loaded.
+        say(p, "arrived", { url: tidy(p, url) });
         // Another place on the same page, which doesn't load.
         if (loading) return;
         return sent === undefined ? say(p, "at", { url: tidy(p, url), loading, back: p.back, forward: p.forward }) : say(p, "loaded", { url: tidy(p, url) });

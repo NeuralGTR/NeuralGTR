@@ -8,7 +8,11 @@ import { after, before, test } from "node:test";
 
 import { start, startProxy, startTrap, until, wait } from "./engine.mjs";
 
+const { h264 } = JSON.parse(readFileSync(new URL("../chromium.json", import.meta.url), "utf8"));
+/** Three seconds of green with a tone: H.264 and AAC. */
+const FILM = readFileSync(new URL("green.mp4", import.meta.url));
 const PAGES = {
+  "/film": "<body style='margin:0' onclick='v.play().catch(() => 0)'><video id=v src=/green.mp4 loop style='display:block;width:200px;height:200px'></video>",
   "/red": "<body style='margin:0;background:rgb(255,0,0)'>",
   "/type": "<body style='margin:0'><input id=t style='width:200px;height:40px'><a href=/red style='position:absolute;left:0;top:100px;width:100px;height:50px;display:block'>go</a>",
   "/menu": "<body style='margin:0;background:rgb(0,0,255)'><select style='width:100px;height:30px'><option>1<option>2<option>3<option>4<option>5<option>6</select>",
@@ -21,6 +25,7 @@ const PAGES = {
 };
 const site = (url, s) => {
   if (url.pathname === "/file.zip") return s.writeHead(200, { "content-type": "application/zip", "content-disposition": "attachment" }).end("PK");
+  if (url.pathname === "/green.mp4") return s.writeHead(200, { "content-type": "video/mp4", "content-length": FILM.length }).end(FILM);
   if (url.pathname === "/private") return s.writeHead(401, { "www-authenticate": 'Basic realm="x"' }).end("no");
   s.writeHead(200, { "content-type": "text/html" }).end(PAGES[url.pathname] ?? "");
 };
@@ -216,6 +221,19 @@ test("downloads, files, devices, permissions, and a website's password are refus
   await refused("password");
   await e.js(page, "location = '/file.zip', 1");
   await refused("download");
+});
+
+test(`an MP4 video ${h264 ? "plays, with its picture and its sound" : "says that it can't be played"}, as chromium.json has it`, async () => {
+  const page = await e.open(at("/film"));
+  await until("the video, or its error", () => e.js(page, "v.readyState >= 2 || v.error !== null"));
+  if (!h264) return assert.equal(await e.js(page, "v.error?.code"), 4);
+  await e.press(page, 50, 50);
+  await until("a second of it", () => e.js(page, "v.currentTime > 1"));
+  await until("its sound", () => e.js(page, "v.webkitAudioDecodedByteCount > 0"));
+  await until("its green", () => {
+    const [r, g, b] = (e.color(page, 50, 50) ?? "").split(",").map(Number);
+    return g > 200 && r < 60 && b < 60;
+  });
 });
 
 test("no page brings up a window of Chromium's own, or gets a yes that nobody gave", async () => {

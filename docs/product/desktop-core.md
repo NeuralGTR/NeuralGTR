@@ -849,8 +849,8 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 - **Refused in the engine itself,** and said to the app: downloads, choosing files, camera and microphone, every permission, passwords that a website
   asks for in the browser's own dialog, addresses that aren't web pages, and windows that open without a press. `alert`, `confirm` and `prompt` show
   nothing and answer no. Passkeys and printing are switched off, as Chromium would ask in a window of its own.
-- **What pages keep is in memory** and goes with the engine.
-- **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC.
+- **What pages keep is in memory** and goes with the engine. Chromium writes no log.
+- **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC. `h264` in `chromium.json` says so, and a test holds the build to it.
 
 **The host's side is built, and off:** `NEURALGTR_BROWSER_ENGINE=on` gives it the pages, which only an app that starts the engine may set, and none does yet.
 

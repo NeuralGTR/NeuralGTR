@@ -45,7 +45,7 @@ packaging/            stage.mjs (what every package has), mac.mjs, windows.mjs +
                       release.mjs (the signed feed), host-files.mjs (the list of a Mac app's host files, by SHA-256), try.mjs (starts, alters or updates a package, or hands the Electron app's data to it), press/ (presses a button by its name, for that); build/ is output, gitignored
 browser/              ngtr-browser, Chromium without a window, not used by the app yet: src/main.rs (start, switches, pipes), orders.rs and out.rs (what goes in and out), rules.rs (where pages go, what the developer tools do), keys.rs (a person's keys),
                       engine.rs (pages and refusals), picture.rs, mac.rs, bin/helper.rs (Chromium's other processes); chromium.json (the pinned CEF build), scripts/build.mjs,
-                      test/ (engine.test.mjs on the real engine, host.test.mjs the host's browser tools on it, proof.mjs for websites.mjs); build/ is output, gitignored
+                      test/ (engine.test.mjs on the real engine, host.test.mjs the host's browser tools on it, proof.mjs for websites.mjs, green.mp4 an H.264 and AAC film made for it); build/ is output, gitignored
 crates/
   ngtr-protocol/      agent-protocol/v1 as types: item.rs, session.rs, view.rs (HostView, apply), wire.rs, command.rs, native.rs (what the app's own host asks, and the answers), terminal.rs (a project's terminal)
   ngtr-client/        the client: core.rs (no I/O), state.rs (its lifecycle), driver.rs, client.rs (the handle), serve.rs (`ngtr serve`), link.rs, own.rs (questions and notices of the app's own host), error.rs

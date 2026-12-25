@@ -97,6 +97,16 @@ describe("pages in the engine", () => {
     expect(failed).not.toHaveBeenCalled();
   });
 
+  it("say where they are when the page is there, before it has loaded", async () => {
+    const wc = await at("http://localhost:3000/a");
+    const said = vi.spyOn(wc, "said");
+    void wc.loadURL("http://localhost:3000/b").catch(() => undefined);
+    await vi.waitFor(() => expect(last("go")!.url).toBe("http://localhost:3000/b"));
+    says(1, { said: "at", url: "http://localhost:3000/a", loading: true, back: false, forward: false });
+    says(1, { said: "arrived", url: "http://localhost:3000/b" });
+    expect(said.mock.calls.map(([s]) => [s.is, s.url]).at(-1)).toEqual(["arrived", "http://localhost:3000/b"]);
+  });
+
   it("are pressed and written in only on the site it was decided for", async () => {
     const wc = await at("file:///project/a.html");
     const site = new URL(last("go")!.url).origin;
