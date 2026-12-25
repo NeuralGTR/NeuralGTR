@@ -10,11 +10,13 @@ publish.workspace = true
 workspace = true
 
 [features]
-default = ["pages", "sound"]
+default = ["pages", "sound", "location"]
 # Web pages in the system's web view, and the microphone and loudspeaker. On Linux the program then doesn't start without
 # WebKitGTK and ALSA, so packages that can't ask for them bring one without these too (docs/product/desktop-core.md#web-pages-and-sound).
 pages = ["everglass/web"]
 sound = ["everglass/sound"]
+# Asks the system where the user is, only when they press for it. It needs no library that may be missing.
+location = ["everglass/location"]
 
 [dependencies]
 # Without its `agent` part: what ships must not let a program press an approval's buttons (docs/product/desktop-core.md#what-the-host-asks).

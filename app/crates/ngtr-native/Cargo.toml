@@ -14,10 +14,11 @@ path = "src/main.rs"
 workspace = true
 
 [features]
-default = ["pages", "sound"]
+default = ["pages", "sound", "location"]
 # As in ngtr-app.
 pages = ["ngtr-app/pages"]
 sound = ["ngtr-app/sound"]
+location = ["ngtr-app/location"]
 
 [dependencies]
 # Without its `agent` part, as in ngtr-app: what ships must not let a program press an approval's buttons.

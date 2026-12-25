@@ -122,7 +122,7 @@ export function program(arch, { link = [], plain = false, built = {} } = {}) {
   Object.assign(env, built);
   for (const name of ["NGTR_UPDATE_FEED", "NGTR_UPDATE_KEYS", "NGTR_COUNT_FEED"]) if (!env[name]) delete env[name];
   const flags = link.flatMap((a) => ["-C", `link-arg=${a}`]);
-  run("cargo", ["rustc", "--release", "--locked", "--target", TARGETS[arch], "-p", "ngtr-native", "--bin", "neuralgtr-native", ...(plain ? ["--no-default-features"] : []), "--", ...flags], { cwd: app, env });
+  run("cargo", ["rustc", "--release", "--locked", "--target", TARGETS[arch], "-p", "ngtr-native", "--bin", "neuralgtr-native", ...(plain ? ["--no-default-features", "--features", "location"] : []), "--", ...flags], { cwd: app, env });
   const target = process.env.CARGO_TARGET_DIR ? path.resolve(app, process.env.CARGO_TARGET_DIR) : path.join(app, "target");
   console.log(`updates: ${env.NGTR_UPDATE_FEED ?? "off"}, counted: ${env.NGTR_COUNT_FEED ?? "no"}`);
   return path.join(target, TARGETS[arch], "release", exe(PROGRAM));

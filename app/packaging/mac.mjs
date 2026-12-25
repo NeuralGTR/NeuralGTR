@@ -17,8 +17,12 @@ const login = key && keyId && issuer ? ["--key", key, "--key-id", keyId, "--issu
 /** Why the app listens and why it wants to know the place, in the user's language: macOS shows it when it asks. English is for all others. */
 const messages = path.join(app, "..", "web", "src", "messages");
 function reasons(locale) {
-  const { microphone, location } = JSON.parse(readFileSync(path.join(messages, locale, "desktop.json"), "utf8")).permissions;
-  if (!microphone || !location) throw new Error(`desktop.permissions lacks a text in ${locale}.`);
+  const [microphone, location] = ["desktop.permissions.microphone", "desktop.permissions.location"].map((name) => {
+    const [file, ...key] = name.split(".");
+    const text = key.reduce((at, k) => at?.[k], JSON.parse(readFileSync(path.join(messages, locale, `${file}.json`), "utf8")));
+    if (!text) throw new Error(`${name} is missing in ${locale}.`);
+    return text;
+  });
   return { NSMicrophoneUsageDescription: microphone, NSLocationUsageDescription: location, NSLocationWhenInUseUsageDescription: location };
 }
 
