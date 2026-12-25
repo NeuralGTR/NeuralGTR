@@ -718,5 +718,5 @@ pub(crate) fn menu(t: &Theme, width: f32, lines: &[Entry]) -> El<Msg> {
         };
         col().fixed().align(Align::Stretch).maybe(line).child(entry)
     });
-    ui::menu(t).p(4.0).w(width).radius(12.0).fill(t.background).children(each)
+    style::menu(t).p(4.0).w(width).radius(12.0).fill(t.background).children(each)
 }

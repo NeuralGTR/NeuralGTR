@@ -81,7 +81,7 @@ fn with_keys(w: &Words, s: &ChatState, words: &str, arg: &str, action: &str) -> 
 
 /// The box of the chat's menus.
 pub(crate) fn menu(t: &Theme, name: String, wide: f32) -> El<Msg> {
-    ui::menu(t).label(name).w(wide).p(6.0).radius(12.0).fill(t.background)
+    style::menu(t).label(name).w(wide).p(6.0).radius(12.0).fill(t.background)
 }
 
 pub(crate) fn menu_line(t: &Theme, p: Pic, words: String, press: Msg) -> El<Msg> {
@@ -2443,7 +2443,7 @@ impl Models {
                 }
             }
         }
-        ui::menu(t)
+        style::menu(t)
             .label(name)
             .w(384.0)
             .p(0.0)

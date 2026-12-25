@@ -9,7 +9,7 @@ use ngtr_chat::Meter;
 
 use crate::chats_view::{say, tiny};
 use crate::desk::{Desk, Msg};
-use crate::style::hover;
+use crate::style::{self, hover};
 use crate::words::Words;
 
 /// The longest reply a Code session's model may write (`meter` in session-view.tsx).
@@ -144,7 +144,7 @@ pub(crate) fn meter(t: &Theme, w: &Rc<Words>, m: Arc<Meter>, narrow: bool) -> Op
                         "tokensOfThisChat"
                     })
                 });
-                ui::menu(t)
+                style::menu(t)
                     .role(Role::Dialog)
                     .label(w.t("chat.contextMeter.contextAndModelDetails"))
                     .w(304.0)

@@ -168,6 +168,11 @@ pub const GREEN_INK: Color = rgb(0x00_99_66);
 pub const AMBER: Color = rgb(0xfe_9a_00);
 pub const AMBER_INK: Color = rgb(0xe1_71_00);
 
+/// A menu with the web app's own shadow (`--shadow` in `globals.css`).
+pub fn menu<M>(t: &Theme) -> El<M> {
+    ui::menu(t).shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.55 } else { 0.1 }))
+}
+
 /// The red of a line that says what went wrong, where the web app has Tailwind's instead of the theme's `danger`.
 pub fn red(t: &Theme) -> Color {
     if t.dark { rgb(0xff_64_67) } else { rgb(0xe7_00_0b) }
@@ -680,6 +685,6 @@ pub fn quiet_select_of(t: &Theme, name: String, choices: Vec<(String, crate::Msg
                     .checked(i == on)
                     .child(tick)
             });
-            ui::menu(&theme).role(Role::ListBox).label(name.clone()).children(lines)
+            menu(&theme).role(Role::ListBox).label(name.clone()).children(lines)
         })
 }

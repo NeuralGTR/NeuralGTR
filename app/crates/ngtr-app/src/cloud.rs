@@ -320,7 +320,7 @@ impl Desk {
                 .label(say(name))
                 .tooltip(say("where"))
                 .popup(Side::Above, move || {
-                    ui::menu(&theme)
+                    style::menu(&theme)
                         .role(Role::Dialog)
                         .label(title.clone())
                         .w(256.0)
