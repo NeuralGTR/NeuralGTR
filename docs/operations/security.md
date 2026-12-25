@@ -388,6 +388,14 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
   that were meant for the one before. A picture is refused when what is secret on
   the page can't be covered.
 
+- What websites keep is outside the app's data folder, where the system's web view puts it: `~/Library/WebKit/com.neuralgtr.native` on macOS,
+  `~/.local/share/neuralgtr-native` on Linux, `%LOCALAPPDATA%\NeuralGTR Native` on Windows. The agent's file tools and sandbox reach none of them
+  (`PRIVATE_HOME_PATHS`).
+- Known gap: **cookies are not encrypted on macOS and Linux.** The system's web view writes them as plain text, as Safari's does, and offers no
+  key. The Electron app encrypts its own with a key from the keychain. A program or a command without the sandbox that runs as the user can read
+  sign-ins there without asking the keychain, and so can whoever gets a copy of the disk or a backup that isn't encrypted. On Windows WebView2 encrypts them for the
+  user's Windows account.
+
 **The proof** (`app/crates/ngtr-app/examples/websites.mjs`, run by CI on macOS, Windows and Linux): a hostile page in a real window, with the app's
 rules and the real proxy, tries every way it has to ask for something (frames, redirects, pictures, films, forms, scripts, workers, WebSockets, beacons, calls,
 prefetching, downloads and whole pages, and again from a window it opened) at every name and number of the computer, names that lead there and one that changes its answer. Servers
@@ -405,7 +413,17 @@ only what pages are made of (HTML, CSS, scripts, pictures, fonts, sound, films, 
 the file the user opened. Data such as JSON opens only when the user opens it. What remains: such a page can read the project's other pages and scripts
 and send them away.
 
-Websites open on a system once the proof passes there and the whole has had a security review.
+**The security review** (2026-12-25) read the proxy and its address rules, the app's side of each page, the agent's tools and questions, the import of
+sign-ins, and how the web view gets the proxy's password on each system: only the proxy is given it, never a website that asks for one.
+The proof had passed on macOS, Windows and Linux. What the review found:
+
+| Finding | What came of it |
+| --- | --- |
+| The native app's data folder and its web view's folders weren't among those hidden from commands and computer access, so either could read its chats and the cookies of websites | Fixed: they are in `PRIVATE_HOME_PATHS`, with the data of both apps' Flatpaks, and a test holds them to the names the app is packaged with |
+| Cookies are plain text on macOS and Linux | Open: the owner decides whether websites may be turned on so |
+| Nothing makes the web view's folder on Linux readable by its user alone; where a home folder is open to others, they might read the cookies | Open: to be closed in Everglass before websites are turned on there |
+
+Websites open on a system once the proof passes there and nothing in this table is open for it.
 
 ## Reporting a problem
 

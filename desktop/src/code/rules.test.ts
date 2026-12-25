@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -77,6 +78,23 @@ describe("sandbox", () => {
     for (const s of PRIVATE_HOME_PATHS) expect(p).toContain(path.join("/Users/me", s));
     const open = seatbeltProfile(projectPolicy({ root: "/Users/me/proj", home: "/Users/me", tmp: [], network: true }));
     expect(open).not.toContain("deny network");
+  });
+  it("hides both apps' data and what the native app's web view keeps, under the names they are packaged with", () => {
+    const stage = readFileSync(new URL("../../../app/packaging/stage.mjs", import.meta.url), "utf8");
+    const named = (what: string) => new RegExp(`^export const ${what} = "([^"]+)";$`, "m").exec(stage)![1];
+    const [name, program, id] = [named("NAME"), named("PROGRAM"), named("ID")];
+    const home = path.resolve("/home/me");
+    const hidden = [
+      ...["NeuralGTR", name].flatMap((n) => [`Library/Application Support/${n}/chats.db`, `.config/${n}/chats.db`, `AppData/Roaming/${n}/chats.db`]),
+      ...["WebKit", "HTTPStorages", "Caches"].map((d) => `Library/${d}/${id}/Cookies.binarycookies`),
+      // On Linux and Windows the web view names its folder after the program.
+      `.local/share/${program}/web/00/cookies`,
+      `AppData/Local/${name}/web/00/EBWebView/Default/Network/Cookies`,
+      ...["com.neuralgtr.desktop", id].map((app) => `.var/app/${app}/config/NeuralGTR/chats.db`),
+    ];
+    for (const p of hidden) expect(isPrivatePath(path.join(home, p), home), p).toBe(true);
+    // The installed program is no secret: the Windows sandbox grants whole folders, and none may hold one.
+    expect(isPrivatePath(path.join(home, "AppData/Local/Programs", name), home)).toBe(false);
   });
   it("gives bubblewrap the same policy: read-only system, the write folders on top, secrets covered, no network", () => {
     const home = "/home/me";

@@ -102,7 +102,11 @@ export function nextScratchName(taken: string[]): string {
   return `Untitled ${n}`;
 }
 
-/** Secrets under the home folder that commands may not read, even when they read other files there. */
+/**
+ * Secrets under the home folder that commands may not read, even when they read other files there. Both desktop apps are
+ * in it, with what the native one's system web view keeps in a folder of its own: sign-ins, which macOS and Linux leave
+ * unencrypted (docs/operations/security.md#websites-in-the-native-app).
+ */
 export const PRIVATE_HOME_PATHS = [
   ".ssh",
   ".gnupg",
@@ -119,6 +123,10 @@ export const PRIVATE_HOME_PATHS = [
   "Library/Keychains",
   "Library/Cookies",
   "Library/Application Support/NeuralGTR",
+  "Library/Application Support/NeuralGTR Native",
+  "Library/WebKit/com.neuralgtr.native",
+  "Library/HTTPStorages/com.neuralgtr.native",
+  "Library/Caches/com.neuralgtr.native",
   "Library/Application Support/Google/Chrome",
   "Library/Application Support/Firefox",
   "Library/Safari",
@@ -126,6 +134,10 @@ export const PRIVATE_HOME_PATHS = [
   "Library/Mail",
   // Linux's places for the same things.
   ".config/NeuralGTR",
+  ".config/NeuralGTR Native",
+  ".local/share/neuralgtr-native",
+  ".var/app/com.neuralgtr.desktop",
+  ".var/app/com.neuralgtr.native",
   ".config/google-chrome",
   ".config/chromium",
   ".mozilla",
@@ -136,6 +148,8 @@ export const PRIVATE_HOME_PATHS = [
   ".cargo/credentials.toml",
   // Windows's places for the same things.
   "AppData/Roaming/NeuralGTR",
+  "AppData/Roaming/NeuralGTR Native",
+  "AppData/Local/NeuralGTR Native",
   "AppData/Roaming/GitHub CLI",
   "AppData/Roaming/Mozilla",
   "AppData/Local/Google/Chrome/User Data",
