@@ -147,6 +147,7 @@ fn a_page_goes_nowhere_by_itself() {
         WebAsk::Go("https://example.test/".to_owned()),
         WebAsk::Go("file:///etc/passwd".to_owned()),
         WebAsk::Download("https://example.test/a.zip".to_owned()),
+        WebAsk::Window("https://example.test/".to_owned()),
         WebAsk::Camera,
         WebAsk::Microphone,
     ];
@@ -155,7 +156,6 @@ fn a_page_goes_nowhere_by_itself() {
     }
     let part = WebAsk::Go("about:srcdoc#part".to_owned());
     assert!(p.s.page_asks(PAGE, part).unwrap(), "but within itself");
-    p.s.page(PAGE, WebEvent::Window("https://example.test/".to_owned())).unwrap();
     p.s.page(PAGE, WebEvent::Title("NeuralGTR".to_owned())).unwrap();
     assert_eq!(p.s.opened(), Vec::<String>::new());
     assert!(!p.s.look().contains("\"NeuralGTR\""), "what it calls itself is nowhere");

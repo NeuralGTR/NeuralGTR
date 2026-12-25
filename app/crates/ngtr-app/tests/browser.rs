@@ -233,6 +233,13 @@ fn a_website_goes_to_websites_and_says_nothing_of_its_way() {
         assert!(!p.s.page_asks(page, ask.clone()).unwrap(), "{ask:?}");
     }
     assert!(!p.s.look().contains("the-ways-password"));
+    // A window it wants after a press is for the host to judge.
+    p.said();
+    assert!(!p.s.page_asks(page, WebAsk::Window("https://more.example/".into())).unwrap());
+    assert_eq!(
+        p.said(),
+        [json!({ "id": "v1", "is": "window", "url": "https://more.example/", "pressed": true })]
+    );
     // One without its way out isn't there at all.
     p.say(
         "app:web",

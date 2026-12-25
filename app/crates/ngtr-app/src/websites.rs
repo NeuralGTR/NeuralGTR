@@ -130,6 +130,7 @@ mod tests {
             WebAsk::Microphone,
             WebAsk::Other("geolocation".into()),
             WebAsk::Download("https://example.com/a.zip".into()),
+            WebAsk::Window("https://example.com/".into()),
         ] {
             assert!(!allowed(&ask), "{ask:?}");
         }

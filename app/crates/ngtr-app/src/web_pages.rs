@@ -455,7 +455,8 @@ impl Desk {
                 };
                 ("console", json!({ "level": cut(&line.level, 10), "text": line.text }))
             }
-            WebEvent::Window(url) => ("window", json!({ "url": cut(&url, LONG) })),
+            // No page opens a window here: the host makes a tab of it. It is asked only right after a press in the page.
+            WebEvent::Refused(WebAsk::Window(url)) => ("window", json!({ "url": cut(&url, LONG), "pressed": true })),
             WebEvent::Refused(WebAsk::Go(url)) => ("refused", json!({ "url": cut(&url, LONG) })),
             WebEvent::Ran { id: n, answer } => match answer {
                 Ok(text) => ("answer", json!({ "n": n, "text": text })),
@@ -469,7 +470,13 @@ impl Desk {
             }
             WebEvent::Found { any, matches } => ("found", json!({ "any": any, "matches": matches })),
             WebEvent::Failed(words) => ("failed", json!({ "words": words })),
-            WebEvent::Refused(_) | WebEvent::Downloaded { .. } => return,
+            WebEvent::Refused(_)
+            | WebEvent::Downloaded { .. }
+            | WebEvent::Window { .. }
+            | WebEvent::Closed
+            | WebEvent::Extensions(_)
+            | WebEvent::Cookies { .. }
+            | WebEvent::Cleared { .. } => return,
         };
         self.page_said(id, is, more);
     }
@@ -579,6 +586,7 @@ mod tests {
             WebAsk::Go("about:blank".into()),
             WebAsk::Frame("https://example.com/".into()),
             WebAsk::Download("http://localhost:3000/a.zip".into()),
+            WebAsk::Window("http://localhost:3000/b.html".into()),
             WebAsk::Camera,
             WebAsk::Microphone,
             WebAsk::Other("Geolocation".into()),
