@@ -606,6 +606,7 @@ pub(crate) fn top(env: &Env, height: f32) -> El<Msg> {
 fn heading(words: String) -> El<Msg> {
     text(words)
         .font_size(24.0)
+        .letter_spacing(style::tight(24.0))
         .weight(600.0)
         .line_height(4.0 / 3.0)
         .text_center()

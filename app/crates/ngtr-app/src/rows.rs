@@ -440,6 +440,7 @@ impl Look<'_> {
                         small(say("plan").to_uppercase())
                             .label(say("plan"))
                             .weight(500.0)
+                            .letter_spacing(style::WIDE)
                             .color(t.muted)
                             .role(Role::Heading)
                             .margin(0.0, 0.0, 8.0, 0.0),

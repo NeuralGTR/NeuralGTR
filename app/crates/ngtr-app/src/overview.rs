@@ -939,6 +939,7 @@ fn code(s: String) -> El<Msg> {
 pub(crate) fn section(t: &Theme, title: String, inside: impl IntoIterator<Item = El<Msg>>) -> El<Msg> {
     let name = small(title.to_uppercase())
         .weight(500.0)
+        .letter_spacing(style::WIDE)
         .color(t.muted)
         .role(Role::Heading)
         .label(title);

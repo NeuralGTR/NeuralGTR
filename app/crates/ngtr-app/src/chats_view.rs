@@ -1071,10 +1071,13 @@ impl Look<'_> {
             .px(8.0)
             .child(round(Pic::Sidebar, 18.0, "chat.chatApp.openSidebar", Msg::Sidebar(true)).key("open-sidebar"))
             .child(
+                // Balances the two buttons on the right, so that the name is mid-screen; it gives way before the name does.
                 row()
                     .grow()
-                    .justify(Justify::Center)
-                    .maybe(self.model(true).map(|m| self.tipped("model", m, Side::Below, false))),
+                    .child(row().w(44.0).min_w(0.0).shrink(100.0))
+                    .child(spacer())
+                    .maybe(self.model(true).map(|m| self.tipped("model", m, Side::Below, false)))
+                    .child(spacer()),
             )
             .maybe(runs)
             .maybe(on)
@@ -1259,9 +1262,11 @@ impl Look<'_> {
                 under,
             )
         };
+        let large = if self.narrow { 28.0 } else { 36.0 };
         let big = |s: String| {
             text(s)
-                .font_size(if self.narrow { 28.0 } else { 36.0 })
+                .font_size(large)
+                .letter_spacing(large * -0.02)
                 .line_height(1.25)
                 .weight(600.0)
         };
@@ -3363,7 +3368,7 @@ where
             let line = |c: &ngtr_chat::MemoryChange| {
                 let span = Span::new(c.text.clone());
                 let how = w.say("chat.messageBubble.memoryChange", &[("kind", (&c.kind).into())]);
-                let how = Span::new(format!("{how} ")).color(t.text.with_alpha(0.8));
+                let how = Span::new(format!("{how} ")).weight(500.0).color(t.text.with_alpha(0.8));
                 rich(vec![how, if c.kind == "forgot" { span.strike() } else { span }])
                     .font_size(12.0)
                     .line_height(16.0 / 12.0)

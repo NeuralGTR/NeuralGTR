@@ -173,6 +173,14 @@ pub fn menu<M>(t: &Theme) -> El<M> {
     ui::menu(t).shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.55 } else { 0.1 }))
 }
 
+/// The letters of a dialog's or a page's heading this large are a little closer (`tracking-tight`).
+pub fn tight(size: f32) -> f32 {
+    size * -0.025
+}
+
+/// The letters of a small heading in capitals are a little further apart (`tracking-wide` at 12 px).
+pub const WIDE: f32 = 0.3;
+
 /// Words that say what is being done or waited for, with a light that sweeps over them (`.shimmer-text`).
 pub fn shimmer<M>(t: &Theme, words: El<M>) -> El<M> {
     words.color(t.muted).shimmer(t.text, 2.2)

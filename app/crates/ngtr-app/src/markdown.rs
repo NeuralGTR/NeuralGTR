@@ -153,6 +153,7 @@ impl Paper<'_> {
             Block::Paragraph(line) => self.words(line, size).line_height(LINE),
             Block::Heading { level, content } => self
                 .words(content, size * heading(*level))
+                .letter_spacing(size * heading(*level) * -0.01)
                 .weight(600.0)
                 .line_height(1.35)
                 .role(Role::Heading),

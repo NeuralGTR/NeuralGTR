@@ -112,6 +112,7 @@ impl Page<'_> {
                 .child(
                     text(self.word("settings.about.name"))
                         .font_size(18.0)
+                        .letter_spacing(style::tight(18.0))
                         .line_height(28.0 / 18.0)
                         .weight(600.0),
                 )

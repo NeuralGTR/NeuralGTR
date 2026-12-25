@@ -99,7 +99,6 @@ theme, and a window 390 pixels wide. Colors are the same, and texts and boxes ar
 | Difference | Why |
 | --- | --- |
 | Inline code at the start of a line has no room on its left | Everglass gives that room to the letter before it |
-| The title of an empty session is about 20 pixels wider | Everglass has no letter spacing for a whole text yet |
 | The columns of a table are shared out up to 15 pixels differently | A browser's own rule for the widths of a table |
 | Muted words and icons don't turn dark under the pointer; what is behind them does change | Everglass can't change the color of words there yet |
 | Buttons are taller where the screen is touched | A finger needs the room |
@@ -114,9 +113,6 @@ apart, except:
 
 | Difference | Why |
 | --- | --- |
-| Headings are up to 15 pixels wider | Everglass has no letter spacing for a whole text yet |
-| The model's name at the top of a phone-sized window is about 20 pixels left of the middle | Everglass can't say which part of a row gives way first, and a cut name would be worse |
-| The verb in a line under **Memory updated** isn't bolder than the rest, and the button named in the sign-in dialog is bolder than it should be | Everglass has no weight for a part of a text yet |
 | The chosen settings page on a phone is scrolled into sight, not to the middle | Everglass scrolls no further than it must |
 | A function's name in code has no color of its own | The two color code with different libraries |
 | The sidebar isn't see-through on macOS | Everglass has no window material yet |

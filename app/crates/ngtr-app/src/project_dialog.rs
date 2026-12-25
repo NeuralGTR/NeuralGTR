@@ -41,6 +41,7 @@ impl Frame<'_> {
             .child(
                 text(self.title.clone())
                     .font_size(18.0)
+                    .letter_spacing(style::tight(18.0))
                     .line_height(28.0 / 18.0)
                     .weight(600.0)
                     .role(Role::Heading)
@@ -226,7 +227,7 @@ impl Look<'_> {
         let word = |key: &str| w.t(&format!("chat.projectDialog.{key}"));
         let named = |key: &str, id: &str| w.say(&format!("chat.projectDialog.{key}"), &[("id", id.into())]);
         let part = |name: &str, inside: El<Msg>| {
-            let name = small(t, word(name).to_uppercase()).weight(500.0);
+            let name = small(t, word(name).to_uppercase()).weight(500.0).letter_spacing(style::WIDE);
             col().align(Align::Stretch).gap(8.0).child(name).child(inside)
         };
         let icon = |(id, p): (&'static str, Pic)| {

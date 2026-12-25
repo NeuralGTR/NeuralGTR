@@ -358,6 +358,7 @@ impl Page<'_> {
             .child(
                 text(self.word("settings.page.settings"))
                     .font_size(18.0)
+                    .letter_spacing(style::tight(18.0))
                     .weight(600.0)
                     .role(Role::Heading),
             )
@@ -402,6 +403,7 @@ impl Page<'_> {
         let t = self.t;
         let title = text(self.word("settings.page.settings"))
             .font_size(18.0)
+            .letter_spacing(style::tight(18.0))
             .line_height(28.0 / 18.0)
             .weight(600.0);
         let sections = col()
@@ -435,6 +437,7 @@ impl Page<'_> {
         let (_, _, name, intro) = SECTIONS.into_iter().find(|s| s.0 == on).unwrap_or(SECTIONS[0]);
         let title = text(self.word(name))
             .font_size(20.0)
+            .letter_spacing(style::tight(20.0))
             .line_height(1.4)
             .weight(600.0)
             .role(Role::Heading);

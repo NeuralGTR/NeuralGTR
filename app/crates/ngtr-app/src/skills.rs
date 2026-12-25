@@ -488,7 +488,11 @@ impl Desk {
         let none = rows.is_empty().then(|| say(&format!("groups.{title}Empty")));
         let about = (from == Whose::Mcp && none.is_none()).then(|| say("mcpNote"));
         let name = say(&format!("groups.{title}"));
-        let head = small(t, name.to_uppercase()).weight(500.0).role(Role::Heading).label(name.clone());
+        let head = small(t, name.to_uppercase())
+            .weight(500.0)
+            .letter_spacing(style::WIDE)
+            .role(Role::Heading)
+            .label(name.clone());
         let section = col()
             .key(format!("skills-{}", from.id()))
             .fixed()

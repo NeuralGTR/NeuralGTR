@@ -254,7 +254,7 @@ pub(crate) fn dialog(t: &Theme, w: &Words, a: &Account, s: &Signing, size: (f64,
             Span::new(format!("{} ", word("account.desktopSignIn.weOpened"))),
             Span::new(a.host.clone()).color(t.text),
             Span::new(format!(" {before}")),
-            Span::new(strong).bold().color(t.text),
+            Span::new(strong).weight(500.0).color(t.text),
             Span::new(after),
         ]);
         let dot = row().fixed().size(8.0, 8.0).radius(4.0).fill(t.muted).pulse(2.0, 0.0);

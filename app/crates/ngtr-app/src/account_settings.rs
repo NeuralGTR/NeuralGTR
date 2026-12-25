@@ -906,7 +906,14 @@ impl Page<'_> {
                 .border(1.0, t.border)
                 .fill(t.background)
                 .child(small(t, s.label.clone()))
-                .child(text(s.value.clone()).font_size(24.0).line_height(32.0 / 24.0).weight(600.0).pt(4.0))
+                .child(
+                    text(s.value.clone())
+                        .font_size(24.0)
+                        .letter_spacing(style::tight(24.0))
+                        .line_height(32.0 / 24.0)
+                        .weight(600.0)
+                        .pt(4.0),
+                )
                 .child(small(t, s.hint.clone()).pt(2.0))
         };
         let across = if self.size.0 >= 1024.0 { 4 } else { 2 };

@@ -345,6 +345,7 @@ impl Look<'_> {
             .child(
                 text(title.clone())
                     .font_size(22.0)
+                    .letter_spacing(-0.44)
                     .line_height(1.25)
                     .weight(600.0)
                     .role(Role::Heading)

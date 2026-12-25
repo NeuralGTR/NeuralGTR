@@ -99,7 +99,10 @@ pub(crate) fn avatar(t: &Theme, name: &str, blend: Option<&Blend>, size: f32) ->
 
 /// `text-xs font-medium uppercase tracking-wide`
 pub(crate) fn heading(t: &Theme, words: &str) -> El<Msg> {
-    small(t, words.to_uppercase()).weight(500.0).role(Role::Heading)
+    small(t, words.to_uppercase())
+        .weight(500.0)
+        .letter_spacing(style::WIDE)
+        .role(Role::Heading)
 }
 
 /// The filled button of these pages, `px-3.5 py-1.5`.
@@ -260,7 +263,8 @@ impl Look<'_> {
     pub(crate) fn project_head(&self, p: &Project, phone: bool) -> El<Msg> {
         let (t, w) = (self.t, self.w);
         let mine = &self.c.projects;
-        let title = |e: El<Msg>| e.font_size(if phone { 22.0 } else { 28.0 }).line_height(1.25).weight(600.0);
+        let large = if phone { 22.0 } else { 28.0 };
+        let title = |e: El<Msg>| e.font_size(large).letter_spacing(large * -0.02).line_height(1.25).weight(600.0);
         let words = |e: El<Msg>| {
             let (size, line) = if phone { (14.0, 20.0) } else { (15.0, 22.5) };
             e.color(t.muted).font_size(size).line_height(line / size)
