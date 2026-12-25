@@ -168,9 +168,19 @@ pub const GREEN_INK: Color = rgb(0x00_99_66);
 pub const AMBER: Color = rgb(0xfe_9a_00);
 pub const AMBER_INK: Color = rgb(0xe1_71_00);
 
-/// A menu with the web app's own shadow (`--shadow` in `globals.css`).
+/// How dark the shadow is of what is over the rest: menus, bars, dialogs (`--shadow` in `globals.css`).
+pub fn shade(t: &Theme) -> Color {
+    Color::BLACK.with_alpha(if t.dark { 0.55 } else { 0.1 })
+}
+
+/// Something over the rest, with that shadow.
+pub fn over<M>(t: &Theme, e: El<M>) -> El<M> {
+    e.shadow(8.0, 24.0, shade(t))
+}
+
+/// A menu with the web app's own shadow.
 pub fn menu<M>(t: &Theme) -> El<M> {
-    ui::menu(t).shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.55 } else { 0.1 }))
+    over(t, ui::menu(t))
 }
 
 /// The letters of a dialog's or a page's heading this large are a little closer (`tracking-tight`).

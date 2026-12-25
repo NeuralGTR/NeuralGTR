@@ -234,12 +234,11 @@ fn menu(t: &Theme, w: &Words, tree: &Tree, running: bool, branch: &str, base: &s
                 .border(1.0, t.border)
                 .hover_fill(hover(t)),
         );
-    col()
+    style::over(t, col())
         .fill(t.background)
         .color(t.text)
         .border(1.0, t.border)
         .radius(12.0)
-        .shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.4 } else { 0.08 }))
         .key("branch-menu")
         .role(Role::Dialog)
         .label(say("worktree"))

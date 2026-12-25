@@ -52,7 +52,7 @@ impl Frame<'_> {
         // `max-h-[85dvh]`, less the title and the foot.
         let rest = 58.0 + if foot.is_some() { 70.0 } else { 0.0 };
         let most = (self.size.1 * 0.85 - rest).max(120.0);
-        let card = col()
+        let card = style::over(t, col())
             .key(self.key)
             .role(Role::Dialog)
             .label(self.title)
@@ -62,7 +62,6 @@ impl Frame<'_> {
             .radius(16.0)
             .border(1.0, t.border)
             .fill(t.background)
-            .shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.4 } else { 0.08 }))
             .on_dismiss(self.close)
             .child(head)
             .child(col().align(Align::Stretch).scroll().max_h(most as f32).child(inside.fixed()))

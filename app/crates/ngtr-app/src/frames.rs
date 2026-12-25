@@ -478,7 +478,7 @@ impl Desk {
             boxed(t, &self.words, &f.who, Some(f), true)
                 .layer()
                 .absolute(edge, edge, edge, edge)
-                .shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.45 } else { 0.12 }))
+                .shadow(8.0, 24.0, style::shade(t))
                 .on_dismiss(Msg::Frame(Framing::Large(None))),
         )
     }

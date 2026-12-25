@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::knowledge_settings::small;
-use crate::project_dialog::{Frame, trouble};
+use crate::project_dialog::Frame;
 use crate::style::{self, Pic, ROUND, hover, pic};
 use crate::view::round;
 
@@ -250,7 +250,7 @@ impl Desk {
             .pb(16.0)
             .child(body(word(if old.is_some() { "addIntro" } else { "openIntro" })).color(t.muted))
             .child(list)
-            .maybe(f.error.as_ref().map(|e| trouble(t, e)));
+            .maybe(f.error.as_ref().map(|e| body(e.clone()).color(style::red(t)).role(Role::Alert)));
         let save = style::main_button(t, count(if old.is_some() { "addButton" } else { "openButton" }), of(Gather::Save))
             .key("folders-save")
             .min_h(40.0)

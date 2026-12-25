@@ -476,7 +476,7 @@ impl Desk {
             Some(draft) => inside.child(self.automation_form(t, draft, wide >= 576.0, ready)),
             None => self.automation_list(t, inside, ready),
         };
-        let card = col()
+        let card = style::over(t, col())
             .key("automations")
             .role(Role::Dialog)
             .label(title)
@@ -486,7 +486,6 @@ impl Desk {
             .radius(16.0)
             .border(1.0, t.border)
             .fill(t.background)
-            .shadow(16.0, 48.0, Color::BLACK.with_alpha(0.25))
             .clip()
             .on_dismiss(shut)
             .child(head)

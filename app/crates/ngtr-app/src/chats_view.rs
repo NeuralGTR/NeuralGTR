@@ -1152,7 +1152,7 @@ impl Look<'_> {
             .p(8.0)
             .maybe(none)
             .children(find.hits.iter().enumerate().map(line));
-        let card = col()
+        let card = style::over(t, col())
             .key("find-dialog")
             .role(Role::Dialog)
             .label(w.t("chat.searchDialog.searchChats"))
@@ -1162,7 +1162,6 @@ impl Look<'_> {
             .radius(24.0)
             .border(1.0, t.border)
             .fill(t.background)
-            .shadow(16.0, 48.0, Color::BLACK.with_alpha(0.25))
             .on_dismiss(act(Act::Find(None)))
             .motion(Spring::snappy())
             .enter(Enter::scale(0.98))
@@ -1454,7 +1453,7 @@ impl Look<'_> {
             .color(t.text)
             .fill(t.background)
             .border(1.0, t.border)
-            .shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.45 } else { 0.12 }))
+            .shadow(8.0, 24.0, style::shade(t))
         });
         let down = down.map(|d| {
             row()

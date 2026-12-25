@@ -309,11 +309,7 @@ impl Page<'_> {
             .fill(t.background)
             .clip()
             .on_dismiss(set(Setting::Open(None)))
-            .when(!self.narrow, |c| {
-                c.radius(16.0)
-                    .border(1.0, t.border)
-                    .shadow(16.0, 48.0, Color::BLACK.with_alpha(0.25))
-            })
+            .when(!self.narrow, |c| style::over(t, c).radius(16.0).border(1.0, t.border))
             .child(inside);
         Some(
             row()

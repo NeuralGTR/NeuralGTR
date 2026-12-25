@@ -219,7 +219,7 @@ pub(crate) fn beside(t: &Theme, w: &Words, tip: Option<&Tip>, control: El<Msg>, 
         .px(14.0)
         .pt(12.0)
         .pb(10.0)
-        .shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.4 } else { 0.16 }))
+        .shadow(8.0, 24.0, style::shade(t))
         .child(text(tip.text.clone()).font_size(SMALL).line_height(20.0 / 13.0).color(t.on_accent))
         .child(row().pt(8.0).gap(4.0).justify(Justify::End).child(skip).child(seen))
         .child(point)
@@ -359,7 +359,7 @@ impl Look<'_> {
                     .pt(6.0),
             )
             .child(col().align(Align::Stretch).gap(10.0).pt(24.0).children(routes));
-        let card = col()
+        let card = style::over(t, col())
             .key("welcome")
             .role(Role::Dialog)
             .label(title)
@@ -369,7 +369,6 @@ impl Look<'_> {
             .radius(16.0)
             .border(1.0, t.border)
             .fill(t.background)
-            .shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.4 } else { 0.08 }))
             .on_dismiss(go(First::Route(Route::Hosted)))
             .child(col().align(Align::Stretch).scroll().max_h((size.1 * 0.85) as f32).child(inside));
         Some(

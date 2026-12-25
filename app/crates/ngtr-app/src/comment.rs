@@ -8,7 +8,7 @@ use everglass::prelude::*;
 
 use crate::desk::{Desk, Msg};
 use crate::rows::{LETTER, wide};
-use crate::style::{Pic, hover, pic};
+use crate::style::{self, Pic, hover, pic};
 use crate::words::Words;
 
 /// A longer selection is cut (`MAX_QUOTE_CHARS`).
@@ -153,7 +153,7 @@ pub(crate) fn bar(t: &Theme, w: &Words, on: Option<&Picked>, key: &str, before: 
             )
     };
     Some(
-        row()
+        style::over(t, row())
             .key("selection-bar")
             .layer()
             .absolute(Some((line + 1) as f32 * line_height(scale) + 8.0), right, None, left)
@@ -164,7 +164,6 @@ pub(crate) fn bar(t: &Theme, w: &Words, on: Option<&Picked>, key: &str, before: 
             .border(1.0, t.border)
             .fill(t.background)
             .color(t.text)
-            .shadow(8.0, 24.0, Color::BLACK.with_alpha(if t.dark { 0.45 } else { 0.12 }))
             .role(Role::Toolbar)
             .label(say("selectedText"))
             .child(button(Pic::Edit, "comment", WithLines::Comment))

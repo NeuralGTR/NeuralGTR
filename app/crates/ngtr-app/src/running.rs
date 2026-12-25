@@ -213,7 +213,7 @@ impl Running {
             .radius(16.0)
             .border(1.0, t.border)
             .fill(t.background)
-            .shadow(8.0, 24.0, everglass::Color::BLACK.with_alpha(if t.dark { 0.4 } else { 0.08 }))
+            .shadow(1.0, 3.0, everglass::Color::BLACK.with_alpha(if t.dark { 0.3 } else { 0.05 }))
             .role(Role::Dialog)
             .label(w.t("localModels.running.title"))
             .child(head)
