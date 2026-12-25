@@ -174,8 +174,8 @@ async function until(name, so, why = () => "", seconds = 90) {
 /** What a page of the Electron app answers, through the port it was started with. Only to put the made-up data in. */
 async function evaluate(port, expression) {
   const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const page = pages.find((p) => p.type === "page" && p.url.startsWith("http"));
-  if (!page) throw new Error("It has no page yet.");
+  const page = pages.find((p) => p.type === "page" && p.url.startsWith("neuralgtr://app/"));
+  if (!page) throw new Error(`It has no page of its own yet, only ${JSON.stringify(pages.map((p) => p.url))}.`);
   const socket = new WebSocket(page.webSocketDebuggerUrl);
   try {
     await new Promise((yes, no) => ((socket.onopen = yes), (socket.onerror = () => no(new Error("The page can't be reached.")))));
@@ -207,7 +207,7 @@ function madeUp() {
     "neuralgtr.projects.v1": [{ id: "w1", name: "Garden plans", instructions: "Be short", files: [], createdAt: 1 }],
     "neuralgtr.memory.v1": [{ id: "m1", text: "Grows tomatoes", createdAt: 1 }],
     "neuralgtr.settings.v1": { temperature: 0.2, systemPrompt: "Be kind", tips: false, defaults: 2 },
-    "neuralgtr.providers.v1": [{ id: "x", name: "Mistral", key: KEY }],
+    "neuralgtr.providers.v1": [{ id: "x", kind: "anthropic", key: KEY }],
     "neuralgtr.search-backend.v1": { kind: "brave", key: KEY },
   };
 }
@@ -236,7 +236,8 @@ async function handsOver() {
   const native = usualData();
   const [other, meeting] = [path.join(path.dirname(native), "NeuralGTR"), path.join(os.homedir(), ".neuralgtr")];
   for (const f of [native, other, meeting]) if (existsSync(f)) throw new Error(`${f} is there already. This is for a computer that never had either app.`);
-  const [NATIVE, ELECTRON] = ["NeuralGTR Native", "NeuralGTR"];
+  // Screen readers get the program's own name on Linux.
+  const [NATIVE, ELECTRON] = [process.platform === "linux" ? path.basename(program) : "NeuralGTR Native", "NeuralGTR"];
   const presses = path.join(here, "press");
   const helper = { darwin: [path.join(path.dirname(data), "press")], win32: ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(presses, "windows.ps1")] }[process.platform] ?? ["python3", path.join(presses, "linux.py")];
   if (process.platform === "darwin") execFileSync("swiftc", ["-O", path.join(presses, "mac.swift"), "-o", helper[0]], { stdio: "inherit" });
@@ -246,6 +247,12 @@ async function handsOver() {
   const tap = (app, button, near) => {
     const once = () => screen("press", app, button, ...(near ? [near] : []));
     return until(`${app}: "${button}"`, async () => (await once()).code === 0, () => shows(app));
+  };
+
+  /** Answers the system's own question box, and sees it go. */
+  const answer = async (button, question) => {
+    await tap(ELECTRON, button, question);
+    await until(`"${question}" goes after "${button}"`, async () => !(await shows(ELECTRON)).includes(question), () => shows(ELECTRON), 20);
   };
 
   const children = [];
@@ -284,8 +291,10 @@ async function handsOver() {
 
     start(electron, ["--force-renderer-accessibility"]);
     const chats = start(program, []);
-    await tap(NATIVE, "Copy", "Copy from the other NeuralGTR app");
+    await tap(NATIVE, "Copy", "Copy your data");
     await sees(NATIVE, "Confirm it in the other app");
+    // Its first start asks this, over everything else.
+    await tap(ELECTRON, "Close where should your chats run?");
     await tap(ELECTRON, "Settings");
     await tap(ELECTRON, "Your data");
     const ask = "Copy your data to the native NeuralGTR app?";
@@ -294,7 +303,7 @@ async function handsOver() {
     await tap(ELECTRON, "Copy\u2026", "Copy to the native app");
     await sees(ELECTRON, ask);
     if (before || existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way was open before the yes.");
-    await tap(ELECTRON, "Cancel", ask);
+    await answer("Cancel", ask);
     await wait(5000);
     if (existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way is open after a no.");
     if (holds(native, ["Made-up chat 1"]).size) throw new Error("Something came over after a no.");
@@ -302,11 +311,12 @@ async function handsOver() {
     console.log("After a no nothing is sent.");
 
     await tap(ELECTRON, "Copy\u2026", "Copy to the native app");
-    await tap(ELECTRON, "Copy", ask);
-    await until("The end of the copy", async () => /Everything is here\.|Almost everything is here\.|Nothing was copied/.test(await shows(NATIVE)), () => shows(NATIVE), 120);
+    await answer("Copy", ask);
+    await until("The end of the copy", async () => /Everything is here\.|Almost everything is here\.|Nothing was copied/.test(await shows(NATIVE)), async () => `${await shows(NATIVE)}\n${await shows(ELECTRON)}\n${existsSync(meeting) ? readdirSync(meeting, { recursive: true }).join("\n") : "(they never met)"}`, 120);
     const said = await shows(NATIVE);
     console.log(said);
     if (said.includes("Nothing was copied")) throw new Error("The copy failed.");
+    for (const words of ["200 chats", "Anthropic", "Search engine"]) if (!said.includes(words)) throw new Error(`The result doesn't say "${words}".`);
     await tap(NATIVE, "Done");
     await sees(NATIVE, "Made-up chat 199");
     await stop(chats);
@@ -319,6 +329,14 @@ async function handsOver() {
     if (existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way is still open.");
     console.log("After a yes everything is there, and no key.");
   } catch (e) {
+    // What was on the screen, for the workflow to keep. There is only made-up data on it.
+    const picture = path.join(process.cwd(), "screen.png");
+    if (process.platform === "darwin") await run("/usr/sbin/screencapture", ["-x", picture], 1).catch(() => undefined);
+    if (process.platform === "win32") await screen("picture", picture).catch(() => undefined);
+    if (process.platform === "linux") {
+      await run("import", ["-window", "root", picture], 1).catch(() => undefined);
+      console.log((await run("xwininfo", ["-root", "-tree"], 1).catch(() => ({ said: "" }))).said);
+    }
     for (const f of [native, other]) {
       const log = path.join(f, "logs", "main.log");
       if (existsSync(log)) console.log(`== ${log}\n${readFileSync(log, "utf8").slice(-6000)}`);

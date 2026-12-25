@@ -885,7 +885,8 @@ reaches the folder of [the whole handover](#the-whole-handover).
 
 `try.mjs handover` tries that handover between the two packaged apps, on GitHub's machines only, since it deletes both apps' data at the end.
 It gives the Electron app made-up data, starts both with `NEURALGTR_HANDOVER=1`, and presses the buttons a user would, by name, through
-what the system offers screen readers (`app/packaging/press/`). Neither app has a way around its questions. It says no first, after which
+what the system offers screen readers (`app/packaging/press/`). On Linux the Electron app's own question box isn't among that, so the
+trial reads it from the screen. Neither app has a way around its questions. It says no first, after which
 nothing may be sent, then yes, and looks for what came over and that no key did. `.github/workflows/native-handover.yml` runs it on macOS,
 Windows and Linux: by hand, with the number of an earlier run whose native packages it takes. The Flatpak and the Snap aren't in it yet.
 
