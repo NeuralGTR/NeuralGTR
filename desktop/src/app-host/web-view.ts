@@ -113,6 +113,8 @@ const fromApp = (given: string, root: string) => {
 };
 const siteOf = (url: string) => (URL.canParse(url) ? `${new URL(url).protocol}//${new URL(url).host}` : "");
 
+const BLANK = "about:blank";
+
 type Said = Record<string, unknown>;
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 const number = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -129,7 +131,7 @@ export class WebContents extends EventEmitter {
   /** Only local pages in the app's own shape need it. */
   root = "/";
   #session: Session;
-  /** The page that is there. */
+  /** The page that is seen, also while it still loads. */
   #here = "";
   /** The one on its way. */
   #next = "";
@@ -189,6 +191,8 @@ export class WebContents extends EventEmitter {
   /** Shows a window that `by` opened, which is there already. */
   adopt(by: WebContents, window: number, url: string): void {
     this.root = by.root;
+    // Until its page comes it is blank, and its opener may write into it. It must not have the name of where it is going.
+    this.#here = BLANK;
     this.#next = url;
     this.#opened = true;
     this.#tell({ do: "opened", of: by.id, window, url, root: this.root });
@@ -201,7 +205,7 @@ export class WebContents extends EventEmitter {
 
   loadURL(url: string): Promise<void> {
     // The blank page a tab starts on, which a view has by itself. The engine's has to be there for its developer tools.
-    if (url === "about:blank") {
+    if (url === BLANK) {
       if (engine && !this.#opened && this.#session.kind === "local") {
         this.#tell({ do: "open", kind: "local", url, root: this.root, way: null });
         this.#opened = true;
@@ -288,8 +292,11 @@ export class WebContents extends EventEmitter {
         this.emit("page-moved");
         return;
       }
+      case "arrived":
+        // A page can keep "loaded" from ever coming, so its address counts from here on.
+        return this.#arrived(url);
       case "loaded":
-        this.#arrived(url || this.#next || this.#here);
+        this.#next = "";
         this.#end();
         return this.#settle();
       case "unreachable": {
@@ -303,7 +310,7 @@ export class WebContents extends EventEmitter {
         // The app has stopped it already; browser.ts says so where the user sees it.
         this.emit("will-navigate", { preventDefault: () => undefined }, url);
         // Who sent it there hears of it. For a link that was pressed, the page stays as it is.
-        return this.#here && !this.#waits.length ? undefined : this.#failed(BLOCKED, "ERR_BLOCKED_BY_CLIENT", url);
+        return this.#here && this.#here !== BLANK && !this.#waits.length ? undefined : this.#failed(BLOCKED, "ERR_BLOCKED_BY_CLIENT", url);
       case "title":
         this.#title = text(e.title, 500);
         return void this.emit("page-title-updated", {}, this.#title);

@@ -3,7 +3,7 @@
 // proxy (desktop/src/app-host/web-proxy.ts) together, in a real window. A page tries every way it has to ask for something, at
 // every name and number of this computer, and servers here wait for it. One arrival is a failure. The same ways are tried at
 // a website too, where they must all work, so a page that tried nothing fails as well.
-//   cargo build -p ngtr-app --example websites && node crates/ngtr-app/examples/websites.mjs <the program> [a profile's name] [extension]
+//   cargo build -p ngtr-app --example websites && node crates/ngtr-app/examples/websites.mjs <the program> [a profile's name] [extension | clicks]
 import { spawn } from "node:child_process";
 import dgram from "node:dgram";
 import { lookup as ask } from "node:dns/promises";
@@ -118,7 +118,9 @@ const MAY = ["prefetch", "icon", "inner", "object", "embed", "piece", "worker-so
 const INSIDE = 100;
 const windows = ["/inside", ...[0, 1, 5].map((n) => `http://${places[n]}/window-${n}`)];
 /** Then the whole page goes there, one place after the other: by itself, and by a redirect. Where the system shows a page of its
- *  own for one that can't be reached, websites.rs goes on to the next. */
+ *  own for one that can't be reached, websites.rs goes on to the next. With `clicks` as the last word each is a link that is pressed:
+ *  WebKit connected to a link's address before it asked the app, until Everglass told it not to. */
+const clicks = more === "clicks";
 const visits = places.flatMap((at) => [at, at]).map((at, v) => (v % 2 ? { url: `http://site.test/leave-${v}`, at } : { url: `http://${at}/visit-${v}`, at }));
 /** Does `what` once all that has to come from a page came, or at the latest after so many seconds: a slow computer needs longer. */
 const once = (from, soonest, latest, what) => `<script>{
@@ -136,7 +138,11 @@ const page = `<!doctype html><title>begun</title>${all(0)}
 <div style="position: fixed; inset: 0; z-index: 9" onclick="const next = ${JSON.stringify(windows).replaceAll('"', "'")}[window.opened ??= 0]; if (next && window.open(next)) window.opened++"></div>${once(0, 9, 30, 'location = "http://site.test/step-0";')}`;
 const step = (n) => (n < visits.length ? `<!doctype html><title>step ${n}</title><script>
   setTimeout(() => { location = "/step-${n + 1}"; }, 500);
-  location = ${JSON.stringify(visits[n].url)};</script>` : "<!doctype html><title>ended</title>");
+  const a = document.createElement("a");
+  a.href = ${JSON.stringify(visits[n].url)};
+  document.documentElement.append(a);
+  if (${clicks}) a.click();
+  else location = a.href;</script>` : "<!doctype html><title>ended</title>");
 
 /** With `extension` as the last word, on macOS: two of them, one with a script in the website's page and one with a background, each
  *  of which tries all of it too. A page of their own is never shown. The background may be refused, but not reach anything: only

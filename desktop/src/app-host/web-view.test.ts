@@ -46,13 +46,16 @@ let saveTo: string | null = null;
 /** What the profile has, and which cookies its system refuses. */
 let profile: { cookies: object[]; cleared: number } = { cookies: [], cleared: 0 };
 let broken = "";
+/** No download can be saved. */
+let unsaved = false;
 
 const say = (id: string, is: string, more: object = {}) => webSaid({ id, is, ...more });
 const arrive = (id: string, url: string) => {
   at[id] = url;
+  say(id, "arrived", { url });
   say(id, "at", { url, loading: false });
   say(id, "title", { title: words[url] ?? "Untitled" });
-  say(id, "loaded", { url });
+  say(id, "loaded");
 };
 const system = (o: Order) => {
   orders.push(o);
@@ -71,6 +74,8 @@ async function play(o: Order) {
   } else if (o.do === "clear") {
     if (!broken) profile.cleared += 1;
     say(o.id, "answer", { n: o.n, ...(broken ? { error: broken } : {}) });
+  } else if (o.do === "save" && unsaved) {
+    say(o.id, "downloaded", { n: o.n, worked: false });
   } else if (o.do === "save") {
     writeFileSync(o.to, "bytes");
     say(o.id, "downloading", { n: o.n, got: 3, of: 5 });
@@ -246,6 +251,23 @@ describe("websites", () => {
     expect(asked.slice(before).map((q) => q.message).join()).toContain("mail.example");
   });
 
+  it("have the name of the page that is seen, also when it never ends loading", async () => {
+    await open("https://bank.example/");
+    const { id } = orders[0];
+    const url = async () => (await view({ op: "state" })).url;
+    say(id, "at", { url: "https://evil.example/", loading: true });
+    expect(await url(), "on its way, and the one before is still seen").toBe("https://bank.example/");
+    say(id, "arrived", { url: "https://evil.example/" });
+    expect(await view({ op: "state" })).toMatchObject({ url: "https://evil.example/", loading: true });
+    say(id, "at", { url: "https://bank.example/", loading: true });
+    say(id, "loaded");
+    expect(await url(), "what ends loading is the page that came").toBe("https://evil.example/");
+    // A window that waits for its page is blank, and its opener can write into it.
+    say(id, "window", { url: "https://bank.example/", pressed: true, window: 3 });
+    expect(await url()).toBe("");
+    await vi.waitFor(async () => expect(await url()).toBe("https://bank.example/"));
+  });
+
   it("open no window that nobody pressed for", async () => {
     await open("https://example.com/");
     const { id } = orders[0];
@@ -320,6 +342,18 @@ describe("what a website wants", () => {
     // The page's process never learns the user's folder.
     expect((orders.find((o) => o.do === "save") as { to: string }).to).toContain("browser-downloads");
     expect(readFileSync(saveTo, "utf8")).toBe("bytes");
+  });
+
+  it("is a download that ends when it can't be saved, and the page stays as it is", async () => {
+    await open("https://files.example/");
+    const { id } = orders[0];
+    saveTo = path.join(base, "never.zip");
+    unsaved = true;
+    onTestFinished(() => void (unsaved = false));
+    say(id, "download", { n: 1, url: "https://files.example/a.zip", name: "a.zip", size: 5 });
+    const state = async () => (await view({ op: "state" })) as unknown as { downloads: { state: string }[]; problem?: object };
+    await vi.waitFor(async () => expect((await state()).downloads[0].state).toBe("failed"));
+    expect((await state()).problem).toBeUndefined();
   });
 
   it("is a window that knows its opener, until it closes itself", async () => {

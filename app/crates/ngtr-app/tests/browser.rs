@@ -137,14 +137,17 @@ fn a_page_is_in_the_panel_and_what_happens_in_it_is_told() {
             back: true,
             forward: false,
         };
+        p.s.page("#web-page-v1-0", WebEvent::Arrived("http://localhost:3000/a".into()))
+            .unwrap();
         p.s.page("#web-page-v1-0", WebEvent::At(at)).unwrap();
         p.s.page("#web-page-v1-0", WebEvent::Loaded).unwrap();
         let said = p.said();
         assert_eq!(
             said,
             [
+                json!({ "id": "v1", "is": "arrived", "url": "http://localhost:3000/a" }),
                 json!({ "id": "v1", "is": "at", "url": "http://localhost:3000/a", "loading": false, "back": true, "forward": false }),
-                json!({ "id": "v1", "is": "loaded", "url": "http://localhost:3000/a" }),
+                json!({ "id": "v1", "is": "loaded" }),
             ],
             "{size}"
         );

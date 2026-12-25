@@ -374,6 +374,8 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
   their network off, and this must not be their way to the internet.
 - When the host starts again the proxy has a new port and password. The pages of the old one are closed first, and those opened after that go through the new
   one, on every system.
+- The address shown is that of the page that is seen, from the moment its first words may show. A page that never ends loading can't stay under the
+  name of the one before it, and a window that a page opened has no name until a page of its own is there.
 - The app judges by itself where a page, a frame or a window goes (`websites.rs`). It refuses every permission and download, at once
   and without a question.
 - A window opens only after a press in the page. It becomes a tab with its opener's way out, its rules and its storage, and only the host decides that.
@@ -403,6 +405,9 @@ there wait for it: one arrival is a failure. The same ways must work for a websi
 doesn't have, or didn't try, are named at the end, as nothing is shown of them. A computer without a public IPv6 address is given one for the trial.
 Service workers need `https`, which the trial's website doesn't have. On macOS, where the web view's rules and not the proxy keep this computer out, they
 were tried apart (2026-12-25): a worker was stopped as its page was, and reached this computer only without the rules.
+
+With `clicks` as its last word each place is a link that is pressed instead. On macOS WebKit connected to a pressed link's address before it asked the app where
+the page may go, past the proxy. Everglass switches that off and opens no website where it can't. This one is run by hand so far, on macOS.
 
 Two more trials, also in CI, are about what must work. `app/crates/ngtr-native/examples/websites_host.mjs` runs the window's code with the real host: a name of the
 local network gets nothing, a window knows the page that opened it, the host is killed and started again and the website still has its cookie, and

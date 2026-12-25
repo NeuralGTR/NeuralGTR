@@ -544,12 +544,20 @@ impl Desk {
                 }
                 ("at", json!({ "url": url, "loading": loading, "back": back, "forward": forward }))
             }
+            // From here on this page is seen, and what follows is of it. It may never end loading.
+            WebEvent::Arrived(url) => {
+                let url = cut(&url, LONG);
+                if !matches!(url, "" | "about:blank") {
+                    url.clone_into(&mut page.at);
+                }
+                ("arrived", json!({ "url": url }))
+            }
             WebEvent::Loaded => {
                 // A new view is as large as it was made.
                 if (page.zoom - 1.0).abs() > f64::EPSILON {
                     cx.web(page.key(), WebDo::Zoom(page.zoom));
                 }
-                ("loaded", json!({ "url": page.at }))
+                ("loaded", json!({}))
             }
             WebEvent::Unreachable { url, why } => {
                 let (why, words) = match why {

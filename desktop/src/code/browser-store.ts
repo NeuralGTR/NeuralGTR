@@ -98,6 +98,7 @@ export async function flushHistory(): Promise<void> {
 
 /** A page the user or the agent went to. Sign-in values in its address are never written down. */
 export async function addVisit(url: string, title: string, at: number): Promise<void> {
+  if (url === "about:blank") return;
   const list = await loadHistory();
   const clean = hideTokens(url);
   if (list[0]?.url === clean) list[0] = { url: clean, title: title || list[0].title, at };
