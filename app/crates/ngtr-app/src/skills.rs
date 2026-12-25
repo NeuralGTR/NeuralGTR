@@ -427,10 +427,9 @@ impl Desk {
         let import = |key: &str, words: &str, kind| edged(t, say(words), act(Skilled::Import(kind))).key(key.to_owned());
         let scopes = [(Whose::Project, "thisProject2"), (Whose::User, "allMyProjects")];
         let choices = scopes.map(|(f, name)| (say(name), act(Skilled::Scope(f)))).to_vec();
-        let to = style::quiet_select(t, say("saveTo"), choices, usize::from(s.scope == Whose::User))
+        let to = style::quiet_select_of(t, say("saveTo"), choices, usize::from(s.scope == Whose::User), 12.0, 16.0)
             .key("skills-scope")
-            .font_size(12.0)
-            .line_height(4.0 / 3.0)
+            .ps(4.0)
             .min_h(32.0)
             .color(t.text);
         let to = row().gap(4.0).child(small(t, say("saveTo"))).child(to);

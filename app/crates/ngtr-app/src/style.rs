@@ -635,13 +635,38 @@ pub fn plain_button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Ms
 
 /// A choice that is only words until the pointer is on it, for the composer.
 pub fn quiet_select(t: &Theme, name: String, choices: Vec<(String, crate::Msg)>, on: usize) -> El<crate::Msg> {
-    ui::select(t, name, choices, on)
+    quiet_select_of(t, name, choices, on, 14.0, 20.0)
+}
+
+/// The same with words of another size, and the height of their line.
+pub fn quiet_select_of(t: &Theme, name: String, choices: Vec<(String, crate::Msg)>, on: usize, size: f32, line: f32) -> El<crate::Msg> {
+    let shown = choices.get(on).map_or_else(String::new, |c| c.0.clone());
+    let theme = *t;
+    row()
+        .min_h(36.0)
         .radius(ROUND)
         .ps(12.0)
-        .pe(0.0)
         .gap(4.0)
-        .border(0.0, t.border)
         .fill(t.background)
         .hover_fill(hover(t))
         .color(t.muted)
+        .target()
+        .role(Role::ComboBox)
+        .label(format!("{name}: {shown}"))
+        .child(text(shown).font_size(size).line_height(line / size).truncate().grow())
+        .child(icon(ui::Glyph::Down.icon(), 16.0).color(t.muted))
+        .popup(Side::Below, move || {
+            let lines = choices.iter().enumerate().map(|(i, (words, m))| {
+                let tick = if i == on {
+                    icon(ui::Glyph::Check.icon(), 16.0)
+                } else {
+                    row().fixed().size(16.0, 16.0)
+                };
+                ui::menu_item(&theme, words.clone(), m.clone())
+                    .role(Role::ListBoxOption)
+                    .checked(i == on)
+                    .child(tick)
+            });
+            ui::menu(&theme).role(Role::ListBox).label(name.clone()).children(lines)
+        })
 }

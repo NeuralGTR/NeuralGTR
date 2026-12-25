@@ -73,6 +73,8 @@ impl Drawing {
 
 /// Pictures narrower than this stand side by side, as badges do. The narrowest window has room for it.
 const BADGE: f32 = 280.0;
+/// The corners of what fills a frame, inside its line.
+const WITHIN: f64 = 15.0;
 
 /// What a reply is drawn with.
 #[derive(Clone, Copy)]
@@ -450,11 +452,14 @@ impl Paper<'_> {
                 .sorted(here)
                 .on_press(Msg::Sort(key.clone(), next))
         });
+        let lowest = order.last().copied();
         let cells = order
             .iter()
             .flat_map(|&r| rows[r].iter().enumerate().map(move |(i, c)| (r, i, c)))
             .map(|(r, i, c)| {
                 let cell = cell(letters(c), i);
+                let round = |at: usize| if !self.bare && lowest == Some(r) && i == at { WITHIN } else { 0.0 };
+                let cell = cell.corners(0.0, 0.0, round(names.len() - 1), round(0));
                 if self.bare {
                     return cell;
                 }
@@ -469,6 +474,7 @@ impl Paper<'_> {
             .align(Align::Stretch)
             .gap(1.0)
             .fill(t.border)
+            .when(!self.bare && !rows.is_empty(), |g| g.corners(0.0, 0.0, WITHIN, WITHIN))
             .children(heads.chain(cells));
         if self.bare || rows.is_empty() || names.is_empty() {
             return inside.border(1.0, t.border);

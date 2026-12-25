@@ -3543,3 +3543,46 @@ fn the_choice_of_what_may_be_done_says_what_it_means() {
     );
     assert_eq!(hint(&mut s, "#toggle-panel").as_deref(), Some("Inspector"));
 }
+
+/// The colour at a place of the window, on white.
+fn seen_at(s: &mut Session, x: f64, y: f64) -> [u8; 3] {
+    let p = s.picture();
+    #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a place in a picture")]
+    let at = (y as usize * usize::from(p.width) + x as usize) * 4;
+    [p.rgba[at], p.rgba[at + 1], p.rgba[at + 2]]
+}
+
+#[test]
+fn a_table_s_frame_is_whole_at_its_lower_corners() {
+    let (mut s, _) = sample();
+    s.set("size 1280x1000").unwrap();
+    s.settle();
+    let cell = s.find("\"108.90\"").unwrap().rect;
+    // From inside the last cell towards its corner: its line is met before the page is.
+    let (right, low) = (875.0, cell.y1 + 6.0);
+    let line = (0..14)
+        .map(|i| seen_at(&mut s, right - f64::from(i), low + 4.0 - f64::from(i)))
+        .any(|c| c[0] < 0xf4);
+    assert!(line, "{cell:?}");
+}
+
+#[test]
+fn what_can_t_be_done_in_a_tab_s_menu_is_as_pale_as_in_the_web_app() {
+    let (mut s, _) = sample();
+    s.click("#tab-options").unwrap();
+    s.settle();
+    let at = s.find("menu-item \"Move left\"").unwrap().rect;
+    let ink = |s: &mut Session| {
+        let p = s.picture();
+        let w = usize::from(p.width);
+        #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a place in a picture")]
+        let (x, y) = (at.x0 as usize + 38..at.x0 as usize + 100, at.y0 as usize + 6..at.y1 as usize - 6);
+        y.flat_map(|y| x.clone().map(move |x| (y * w + x) * 4))
+            .map(|i| p.rgba[i])
+            .min()
+            .unwrap()
+    };
+    // The first tab can't go further left: 40% of the ink, on white.
+    let pale = ink(&mut s);
+    assert!((150..175).contains(&pale), "{pale}");
+}

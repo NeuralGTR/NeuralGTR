@@ -640,6 +640,8 @@ pub(crate) struct Entry {
     pub off: bool,
     pub danger: bool,
     pub keys: Option<String>,
+    /// Its icon is muted and a little further from the words, as in the tabs' menu.
+    pub quiet: bool,
     /// A hairline above it.
     pub line: bool,
     /// More about it, while the pointer rests on it.
@@ -656,6 +658,7 @@ impl Entry {
             off: false,
             danger: false,
             keys: None,
+            quiet: false,
             line: false,
             hint: None,
         }
@@ -681,7 +684,7 @@ pub(crate) fn menu(t: &Theme, width: f32, lines: &[Entry]) -> El<Msg> {
         let ink = if e.danger { t.danger } else { t.text };
         let entry = row()
             .fixed()
-            .gap(8.0)
+            .gap(if e.quiet { 10.0 } else { 8.0 })
             .min_h(36.0)
             .px(12.0)
             .radius(8.0)
@@ -689,11 +692,16 @@ pub(crate) fn menu(t: &Theme, width: f32, lines: &[Entry]) -> El<Msg> {
             .target()
             .role(Role::MenuItem)
             .label(e.words.clone())
-            .disabled(e.off)
-            .when(e.off, |r| r.opacity(0.4))
             .hover_fill(hover(t))
             .on_press(e.press.clone())
-            .child(e.pic.map_or_else(|| row().fixed().w(15.0), |p| pic(p, 15.0)))
+            .child(
+                row()
+                    .fixed()
+                    .center()
+                    .w(if e.quiet { 16.0 } else { 15.0 })
+                    .when(e.quiet, |r| r.color(t.muted))
+                    .maybe(e.pic.map(|p| pic(p, 15.0))),
+            )
             .child(text(e.words.clone()).font_size(14.0).line_height(10.0 / 7.0).truncate().grow())
             .maybe(
                 e.keys
@@ -702,6 +710,7 @@ pub(crate) fn menu(t: &Theme, width: f32, lines: &[Entry]) -> El<Msg> {
                     .map(|k| text(k).font_size(12.0).line_height(4.0 / 3.0).color(t.muted)),
             )
             .maybe(e.on.then(|| pic(Pic::Check, 15.0)));
+        let entry = style::off(entry, e.off, 0.4);
         let entry = match &e.hint {
             Some(words) => entry.tooltip(words.clone()),
             None => entry,

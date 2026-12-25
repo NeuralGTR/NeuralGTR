@@ -230,6 +230,9 @@ impl Desk {
         reopen.off = self.tabs.closed.is_empty();
         reopen.keys = Some(self.keys_of("reopenTab", "primary+shift+t"));
         all.extend([left, right, close, others, reopen]);
+        for entry in &mut all {
+            entry.quiet = true;
+        }
         all
     }
 
