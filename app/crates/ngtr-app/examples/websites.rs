@@ -15,12 +15,14 @@ struct Trial {
     extensions: Vec<PathBuf>,
     /// The windows it opened.
     windows: Vec<u64>,
-    /// How often it was pressed: each time it opens another window.
+    /// How often it was pressed, and how many windows it opened. Each press opens the next one, unless the page is too busy for it.
     pressed: u32,
+    opened: u32,
 }
 
-/// As many as `websites.mjs` has windows to open.
-const PRESSES: u32 = 4;
+/// As many as `websites.mjs` has windows to open, and how often it is pressed for them at most.
+const WINDOWS: u32 = 4;
+const PRESSES: u32 = 20;
 
 #[derive(Clone)]
 enum Msg {
@@ -46,8 +48,10 @@ impl App for Trial {
             }
             Msg::Press => {
                 self.pressed += 1;
-                cx.web("page", WebDo::Press { x: 5.0, y: 5.0, clicks: 1 });
-                if self.pressed < PRESSES {
+                if self.opened < WINDOWS {
+                    cx.web("page", WebDo::Press { x: 5.0, y: 5.0, clicks: 1 });
+                }
+                if self.opened < WINDOWS && self.pressed < PRESSES {
                     cx.after(0.7, Msg::Press);
                 }
             }
@@ -56,6 +60,7 @@ impl App for Trial {
             Msg::Page(WebEvent::Window { id, url }) => {
                 println!("window {id} {url}");
                 self.windows.push(id);
+                self.opened += 1;
             }
             Msg::Inside(id, WebEvent::Closed) => {
                 println!("closed {id}");
@@ -128,6 +133,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             extensions: std::env::args().skip(3).map(PathBuf::from).collect(),
             windows: Vec::new(),
             pressed: 0,
+            opened: 0,
         },
     )
 }

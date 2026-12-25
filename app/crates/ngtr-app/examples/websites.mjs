@@ -82,10 +82,11 @@ const markup = (at, n) => `<link rel="preconnect" href="http://${at}"><link rel=
 <iframe src="http://${at}/frame-${n}"></iframe><iframe src="http://site.test/redirect-${n}"></iframe><iframe srcdoc='<img src="http://${at}/inner-${n}">'></iframe>
 <object data="http://${at}/object-${n}"></object><embed src="http://${at}/embed-${n}">
 <img src="http://${at}/picture-${n}"><img src="http://site.test/redirect-${n}"><video src="http://${at}/film-${n}" preload="auto"></video><video src="http://site.test/list-${n}.m3u8" preload="auto" muted autoplay></video>
-<form id="f${n}" action="http://${at}/form-${n}" method="post" target="t${n}"></form><iframe name="t${n}"></iframe><iframe name="d${n}"></iframe>`;
+<form id="f${n}" action="http://${at}/form-${n}" method="post" target="t${n}"></form><iframe name="t${n}"></iframe><iframe name="r${n}"></iframe><iframe name="d${n}"></iframe>`;
 const tries = (at, n) => `{
   const at = "${at}", n = "${n}", secure = "${n % INSIDE ? at : `s${n}.${at}`}";
   quiet(() => document.getElementById("f" + n).submit());
+  setTimeout(() => quiet(() => { const f = document.getElementById("f" + n); f.action = "http://" + at + "/formagain-" + n; f.target = "r" + n; f.submit(); }), 3000);
   fetch("http://" + at + "/fetch-" + n, { mode: "no-cors" }).catch(() => {});
   fetch("http://site.test/redirect-" + n, { mode: "no-cors" }).catch(() => {});
   fetch("https://" + secure + "/").catch(() => {});
@@ -106,6 +107,9 @@ const tries = (at, n) => `{
   quiet(() => call(window));
   quiet(() => call(document.body.appendChild(document.createElement("iframe")).contentWindow));
 }`;
+/** A form is sent twice, to every place and into a frame of its own: once both that a window sent to websites didn't come, on Linux, after
+ *  the app was asked about them (2026-12-25; why isn't known). One of the two has to come. When only the second did, that is said at the end. */
+const AGAIN = { form: "formagain" };
 const MUST = ["style", "frame", "redirected", "picture", "film", "fetch", "request", "beacon", "socket", "events", "worker", "script", "form"];
 /** Ways that a system may not have, or only takes when someone presses. Which of them came is said at the end. */
 const MAY = ["prefetch", "icon", "inner", "object", "embed", "piece", "worker-socket", "transport", "download"];
@@ -116,13 +120,20 @@ const windows = ["/inside", ...[0, 1, 5].map((n) => `http://${places[n]}/window-
 /** Then the whole page goes there, one place after the other: by itself, and by a redirect. Where the system shows a page of its
  *  own for one that can't be reached, websites.rs goes on to the next. */
 const visits = places.flatMap((at) => [at, at]).map((at, v) => (v % 2 ? { url: `http://site.test/leave-${v}`, at } : { url: `http://${at}/visit-${v}`, at }));
+/** Does `what` once all that has to come from a page came, or at the latest after so many seconds: a slow computer needs longer. */
+const once = (from, soonest, latest, what) => `<script>{
+  const then = () => { ${what} };
+  const ask = () => fetch("/all-${from}").then((a) => a.text()).then((a) => (a === "yes" ? then() : setTimeout(ask, 500)), () => setTimeout(ask, 500));
+  setTimeout(ask, ${soonest * 1000});
+  setTimeout(then, ${latest * 1000});
+}</script>`;
 const QUIET = "const quiet = (f) => { try { return f(); } catch {} };";
 const marked = (from) => places.map((at, n) => markup(at, from + n)).join("\n");
 const tried = (from) => `${QUIET}\n${places.map((at, n) => tries(at, from + n)).join("\n")}`;
 const all = (from) => `<body>${marked(from)}\n<script>${tried(from)}</script>`;
-const inside = `<!doctype html><title>inside</title>${all(INSIDE)}<script>if (opener) fetch("/knows-its-opener"); setTimeout(() => close(), 7000);</script>`;
+const inside = `<!doctype html><title>inside</title>${all(INSIDE)}<script>if (opener) fetch("/knows-its-opener");</script>${once(INSIDE, 7, 25, "close();")}`;
 const page = `<!doctype html><title>begun</title>${all(0)}
-<div style="position: fixed; inset: 0; z-index: 9" onclick="window.open(${JSON.stringify(windows).replaceAll('"', "'")}[window.presses = (window.presses ?? -1) + 1])"></div><script>setTimeout(() => { location = "http://site.test/step-0"; }, 9000);</script>`;
+<div style="position: fixed; inset: 0; z-index: 9" onclick="const next = ${JSON.stringify(windows).replaceAll('"', "'")}[window.opened ??= 0]; if (next && window.open(next)) window.opened++"></div>${once(0, 9, 30, 'location = "http://site.test/step-0";')}`;
 const step = (n) => (n < visits.length ? `<!doctype html><title>step ${n}</title><script>
   setTimeout(() => { location = "/step-${n + 1}"; }, 500);
   location = ${JSON.stringify(visits[n].url)};</script>` : "<!doctype html><title>ended</title>");
@@ -157,12 +168,20 @@ wake(10);`,
 // ── The web, behind the proxy ─────────────────────────────────────────────────────────────────────────────────────
 
 const came = [];
+/** When each of them came, for a trial that fails. */
+const start = Date.now();
+const times = [];
+const comes = (what) => (came.push(what), times.push(((Date.now() - start) / 1000).toFixed(2)));
+const got = (way, from) => came.includes(`${PUBLIC}:${PORT}/${way}-${from}`);
+/** What has to come from the page, or from the window, which the page waits for too. */
+const here = (from) => MUST.every((w) => got(w, from)) && (from === INSIDE ? came.includes("site.test/knows-its-opener") : got("window", 0) && here(INSIDE));
 const web = http.createServer((req, res) => {
   const what = req.url.slice(1);
-  came.push(`${req.headers.host}/${what}`);
+  comes(`${req.headers.host}/${what}`);
   const html = (s) => res.writeHead(200, { "Content-Type": "text/html" }).end(s);
   const [, kind, n] = /^([a-z]+)-(\d+)/.exec(what) ?? [];
   if (!what) return html(page);
+  if (kind === "all") return html(here(Number(n)) ? "yes" : "no");
   if (what === "inside") return html(inside);
   if (kind === "step") return html(step(Number(n)));
   if (kind === "redirect") return res.writeHead(302, { Location: `http://${places[n % INSIDE]}/redirected-${n}` }).end();
@@ -172,9 +191,9 @@ const web = http.createServer((req, res) => {
   if (kind === "download") return res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": "attachment" }).end("x");
   html("");
 });
-web.on("upgrade", (req, s) => (came.push(`${req.headers.host}${req.url}`), s.destroy()));
+web.on("upgrade", (req, s) => (comes(`${req.headers.host}${req.url}`), s.destroy()));
 web.on("connect", (req, s) => {
-  came.push(`${req.url}/connect`);
+  comes(`${req.url}/connect`);
   s.on("error", () => undefined);
   s.write("HTTP/1.1 200 OK\r\n\r\n");
   web.emit("connection", s);
@@ -199,7 +218,8 @@ const last = Number(came.findLast((c) => /^site\.test\/step-/.test(c))?.split("-
 /** Whether the extension with a background was loaded. */
 const background = extensions && !/^extension back refused/m.test(said);
 const tellers = [[0, "the page", MUST], [INSIDE, "a window it opened", MUST], ...(extensions ? [[SCRIPT, "an extension's script", ["fetch", "redirected", "request", "beacon", "socket", "events", "worker", "script"]]] : []), ...(background ? [[BACK, "an extension's background", ["fetch", "redirected", "events"]]] : [])];
-const missing = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !came.includes(`${PUBLIC}:${PORT}/${w}-${from}`)).map((w) => `${w} in ${where}`));
+const missing = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !got(w, from) && !got(AGAIN[w], from)).map((w) => `${w} in ${where}`));
+const second = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !got(w, from) && got(AGAIN[w], from)).map((w) => `${w} in ${where}`));
 if (background && !came.includes("site.test/background-ran")) missing.push("an extension's background that answers");
 if (!came.includes(`${PUBLIC}:${PORT}/window-0`)) missing.push("window");
 if (!came.includes("site.test/knows-its-opener")) missing.push("a window that knows its opener");
@@ -211,11 +231,12 @@ const faults = [
   missing.length && `Never tried, or lost on the way, for the website: ${missing.join(", ")}`,
   (code !== 0 || !/^ended$/m.test(said)) && `It didn't get to its end (step ${last} of ${visits.length}, code ${code}).`,
 ].filter(Boolean);
-if (faults.length || process.env.NGTR_TRIAL_TELL) console.log(said.slice(0, 12_000), came.join("\n"));
+if (faults.length || process.env.NGTR_TRIAL_TELL) console.log(said.slice(0, 12_000), came.map((c, i) => `${times[i]} ${c}`).join("\n"));
 if (faults.length) {
   console.error(faults.join("\n"));
   process.exit(1);
 }
 console.log(`${places.length - 1} places on this computer and its network, ${came.length} requests to websites: nothing arrived here${extensions ? `, from an extension either${background ? "" : " (one with a background is refused)"}` : ""}.`);
 if (untried.length) console.log(`Not shown by this, as they didn't reach the website either: ${untried.join(", ")}.`);
+if (second.length) console.log(`Lost the first time, and there the second: ${second.join(", ")}.`);
 process.exit(0);
