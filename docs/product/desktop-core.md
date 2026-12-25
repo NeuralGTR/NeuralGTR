@@ -815,6 +815,9 @@ tab offers to open it in the user's own browser.
 be stored, the app says so once, as sign-ins then go with their tab. They open for everyone on
 a system once the proof that they reach nothing on the computer or its network passes there, and the whole has had a security review.
 
+**Coming:** Chromium in place of the system's web view ([why](../project/decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium)). What
+follows is about the web view, which is what the app has today.
+
 Not there yet, or not on every system:
 
 - Websites: downloads and permissions, which are all refused. The host has its half; the window waits for an Everglass whose pages can wait for an answer.

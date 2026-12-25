@@ -1175,12 +1175,15 @@ fix, until the last stage. In order:
   - [x] The user's own servers and the project's pages, in the web app's panel (2026-12-25)
   - [x] Websites and the agent's tools, built and off (2026-12-25)
   - [x] The proof that websites reach nothing on the computer or its network, on macOS, Windows and Linux, and the security review (2026-12-25)
-  - [ ] Websites turned on, system by system, once what the review left open is settled: cookies that macOS and Linux keep unencrypted, and Linux's folder
+  - [ ] Websites turned on, system by system, once the proof and a security review pass there with Chromium, cookies encrypted on disk
         ([security.md](../operations/security.md#websites-in-the-native-app))
   - [x] Sign-in windows of websites, and clearing what they keep (2026-12-25)
   - [x] Importing sign-ins (2026-12-25)
-  - [ ] Extensions on macOS: built and off, as the background of one gets past the proxy; the web view has to block it first
-  - [ ] Downloads and permissions of websites
+  - [ ] Chromium instead of the system's web view, in a program of its own that is fetched on first use, on macOS, then Windows and Linux
+        ([decisions.md](decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium))
+  - [ ] The agent's console, network and performance tools, with Chromium
+  - [ ] Extensions, with Chromium: the background of one must not get past the proxy
+  - [ ] Downloads and permissions of websites, with Chromium
 - [ ] **The system around it:**
   - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;
         [desktop-core.md](../product/desktop-core.md#packages))

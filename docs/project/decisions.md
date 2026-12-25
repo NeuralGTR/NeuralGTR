@@ -4129,3 +4129,19 @@ agent's tools can't drift apart between the two apps. What a system's web view c
   profile with a proxy has none there, and Linux's web view has none at all.
 - **A window that a website opens is a tab with its opener's proxy, rules and storage.** Sign-in windows need to answer the page that opened them, and CI's
   proof tries everything again from inside one.
+
+## 2026-12-25: The native app's browser moves to Chromium
+
+The owner decided that the native app's built-in browser gets Chromium instead of the system's web view: losing something crucial counts for
+more than the size of a download. The system's web views have no console, network or performance tools on macOS and Linux, and the agent
+works with those. Chromium runs as a program of its own without a window, is fetched the first time the browser is used, and hands its picture to
+the app's window, which draws it. This replaces the system's web view in the entry above; its rules, questions and proxy stay.
+
+- **Tried on macOS only** (Apple M4): 60 pictures a second in a real window, the developer tools over the program's own pipe with no open port, the
+  sandbox on for pages, graphics and network, and the proof that a website reaches nothing on the computer or its network passes behind our proxy.
+- **Which build of Chromium is open.** The bare engine (CEF, BSD) comes without H.264 and AAC, so MP4 videos don't play unless we build it ourselves.
+  Electron's (MIT), run as an engine without a window, plays them, and is what the shipped app already carries. Both passed the same proof.
+- **Everglass may use `unsafe` to show the picture,** on macOS, Windows and Linux (the owner's yes). Plain pixels, which need none, come first.
+- **Until it is there, the system's web view stays** for the user's own servers and the project's pages. Work on what only it needs has stopped.
+- **Websites stay off** on every system until the proof and a security review pass there with Chromium, and the owner says yes. Where Chromium is
+  fetched from is the owner's decision too, and the Privacy Policy has to name that download before it ships.
