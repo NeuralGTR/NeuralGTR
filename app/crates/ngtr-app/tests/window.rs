@@ -3222,6 +3222,17 @@ fn connecting_asks_before_it_installs_and_says_why_it_failed() {
     ] {
         assert!(look.contains(words), "{words}: {look}");
     }
+    // The values start together, 16 pixels after the longest of their names: 8 are inside a name's box, 8 between the boxes.
+    let mut across = |words: &str| s.find(&format!("label \"{words}\"")).unwrap().rect;
+    let (names, values) = (
+        ["What", "Where", "Runs with"],
+        ["ngtr 0.1.0, about 9 MB", "Node.js 24.1.0, already there"],
+    );
+    let end = names.map(&mut across).iter().map(|r| r.x1).fold(0.0, f64::max);
+    for value in values {
+        let start = across(value).x0;
+        assert!((start - end - 8.0).abs() < 1.0, "{value}: {start} after {end}");
+    }
     stage.take();
     s.click("#away-install").unwrap();
     assert_eq!(away_asks(&stage), [(AwayAsk::Told, "elsewhere:install", json!({}))]);
@@ -3349,6 +3360,9 @@ fn there_only_what_that_computer_can_do_is_offered_and_back_brings_this_one() {
     );
     assert!(s.find("#side-terminal").is_err() && s.find("#side-browser").is_err() && s.find("#side-files").is_ok());
     assert!(!look.contains("Show in Finder"), "{look}");
+    s.click("#s1").unwrap();
+    s.settle();
+    assert!(s.find("#where-it-runs").is_err(), "it doesn't run on this computer");
     s.click("#options-p1").unwrap();
     s.settle();
     s.find("menu-item \"Import a session…\"").unwrap();

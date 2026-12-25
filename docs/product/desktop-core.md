@@ -338,10 +338,10 @@ process's own code, and once it is up `app-host/elsewhere.ts` answers the window
 there only if it is one a paired device may make (`REMOTE_CALLS`). Any other that names a project is refused, since a project here could
 have the same id.
 
-While Code works there, the window leaves out what is only for this computer: opening folders, the project menu's entries for a folder,
-the **Terminal** and **Browser** tabs, file previews, **Show in Finder**, the permission rules and the button for running models. This
-computer's tabs wait, and are the ones kept for the next start. **Back to this computer** brings them back. If a connection breaks for
-good, the dialog says why.
+While Code works there, the window leaves out what is only for this computer: opening folders, the project menu's entries for a folder, the
+**Terminal** and **Browser** tabs, file previews, **Show in Finder**, the permission rules, where a session runs and the button for running
+models. This computer's tabs wait, and are the ones kept for the next start. **Back to this computer** brings them back. If a connection
+breaks for good, the dialog says why.
 
 Different from the web app: sessions there have tabs too, which aren't kept, and opening a folder there starts a session in it, as it does here.
 
@@ -1035,6 +1035,7 @@ loudspeaker (`web/src/lib/workspace/voice-sound.ts`, `voice_mode.rs`):
 - **Talking over the reply** stops it, as in the web app, and so does a tap on the circle. The framework's microphone (`cx.converse`)
   takes what the window plays out of what it hears. It needs a second or two of a reply to know the room; what is left of the reply until
   then is told from the user by the web app's own echo gate, for which the host works out how loud each piece it sends is.
+- The circle grows with what is louder, the user or the piece of the reply that plays.
 - Not there: Silero's speech detection, which needs a page. Loudness decides when a turn begins and ends, so a noisy room starts turns
   more easily than in the web app.
 - Nobody has tried it with a real microphone yet; the tests use made-up sound (`tests/voice_mode.rs`, `headless.test.ts`). How well

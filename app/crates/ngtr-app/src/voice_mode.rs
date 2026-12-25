@@ -2,6 +2,8 @@
 //! conversation with the web app's own code (`web/src/lib/workspace/voice-sound.ts`); the window is its microphone and its
 //! loudspeaker, and shows how it goes (`web/src/components/chat/voice-mode.tsx`).
 
+use std::collections::VecDeque;
+
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use everglass::prelude::*;
@@ -20,6 +22,10 @@ const REPLY: &str = "voice-reply";
 const RATE: u32 = 16_000;
 /// Seconds of sound that go to the host at a time.
 const PIECE: f64 = 0.1;
+/// Seconds of the reply whose loudness the circle shows.
+const MOMENT: f64 = 0.03;
+/// How much larger the circle gets at its loudest.
+const GROWS: f32 = 0.35;
 
 #[derive(Clone)]
 pub enum Do {
@@ -44,6 +50,27 @@ pub(crate) struct Talk {
     /// What was heard and hasn't gone to the host yet.
     waiting: Vec<Sound>,
     loud: f32,
+    /// The pieces of the reply, in the order they are heard in.
+    playing: VecDeque<Piece>,
+}
+
+/// A piece of the reply that plays, or will.
+struct Piece {
+    sound: Sound,
+    /// When it began, or came, on the window's clock.
+    since: f64,
+}
+
+impl Talk {
+    /// How loud the reply is just now.
+    fn speaks(&self, now: f64) -> f32 {
+        let Some(piece) = self.playing.front() else { return 0.0 };
+        let (sound, wide) = (&piece.sound, usize::from(piece.sound.channels()));
+        let at = |seconds: f64| ((seconds.max(0.0) * f64::from(sound.rate())) as usize * wide).min(sound.samples().len());
+        let past = now - piece.since;
+        let part = &sound.samples()[at(past)..at(past + MOMENT)];
+        Sound::new(sound.rate(), sound.channels(), part).loudness()
+    }
 }
 
 /// 16 bits a moment, the lower byte first.
@@ -103,6 +130,11 @@ impl Desk {
             Do::Interrupt => self.tell_voice(&ChatCommand::VoiceInterrupt),
             Do::Heard(of, heard) if self.chats.talk.wanted && of == self.chats.talk.tries => self.voice_heard(heard, cx),
             Do::Played(of, n, how) if self.chats.talk.wanted && of == self.chats.talk.tries => {
+                let playing = &mut self.chats.talk.playing;
+                playing.pop_front();
+                if let Some(next) = playing.front_mut() {
+                    next.since = cx.now();
+                }
                 self.tell_voice(&ChatCommand::VoicePlayed { n, error: how.err() });
             }
             Do::Heard(..) | Do::Played(..) => {}
@@ -128,7 +160,7 @@ impl Desk {
                 });
             }
             Heard::Sound(piece) => {
-                mine.loud = piece.loudness();
+                mine.loud = piece.loudness().max(mine.speaks(cx.now()));
                 mine.waiting.push(piece);
                 if mine.waiting.iter().map(Sound::seconds).sum::<f64>() >= PIECE - 0.001 {
                     let audio = plain(&Sound::join(&std::mem::take(&mut mine.waiting)).mono(RATE));
@@ -165,6 +197,10 @@ impl Desk {
                 let wav = data["wav"]["$bytes"].as_str().and_then(|b| STANDARD.decode(b).ok());
                 match wav.and_then(|b| Sound::wav(&b)) {
                     Some(sound) => {
+                        mine.playing.push_back(Piece {
+                            sound: sound.clone(),
+                            since: cx.now(),
+                        });
                         cx.play(REPLY, sound, move |how| Msg::Voice(Do::Played(of, n, how)));
                     }
                     None => {
@@ -173,7 +209,10 @@ impl Desk {
                     }
                 }
             }
-            Some("quiet") => cx.stop(REPLY),
+            Some("quiet") => {
+                mine.playing.clear();
+                cx.stop(REPLY);
+            }
             _ => {}
         }
     }
@@ -199,9 +238,9 @@ impl Look<'_> {
             voice.status,
             VoiceStatus::Starting | VoiceStatus::Transcribing | VoiceStatus::Thinking
         );
-        let hears = matches!(voice.status, VoiceStatus::Listening | VoiceStatus::Hearing);
-        // As the web app's circle follows the loudness.
-        let grown = if hears { 1.0 + (mine.loud * 12.0).min(1.0) * 0.35 } else { 1.0 };
+        let live = matches!(voice.status, VoiceStatus::Listening | VoiceStatus::Hearing | VoiceStatus::Speaking);
+        // As the web app's circle follows the loudness, of the user and of the reply.
+        let grown = if live { 1.0 + (mine.loud * 12.0).min(1.0) * GROWS } else { 1.0 };
         let least = if env.class() == SizeClass::Compact { 144.0 } else { 160.0 };
         let side = least * grown;
         let circle = row()
@@ -230,6 +269,15 @@ impl Look<'_> {
             .size(around, around)
             .radius(f64::from(around) / 2.0)
             .fill(style::soft(t).0)
+            .child(circle);
+        // Room for it at its largest, of which only the smallest counts: nothing moves as it grows.
+        let (small, large) = (least + 28.0, (least + 28.0) * (1.0 + GROWS));
+        let aside = (small - large) / 2.0;
+        let room = row()
+            .fixed()
+            .center()
+            .size(large, large)
+            .margin(aside, aside, aside, aside)
             .child(circle);
         let middle = |words: String| say(words).color(t.muted).text_center();
         let title = text(voice.title.clone())
@@ -290,8 +338,7 @@ impl Look<'_> {
                 .fill(t.background.with_alpha(0.95))
                 .glass(16.0)
                 .on_dismiss(Msg::Voice(Do::End))
-                // The circle's own room, so nothing moves as it grows.
-                .child(row().fixed().center().size(least + 28.0, least + 28.0).child(circle))
+                .child(room)
                 .child(col().align(Align::Center).gap(32.0).child(words).child(end))
                 .maybe(place),
         )

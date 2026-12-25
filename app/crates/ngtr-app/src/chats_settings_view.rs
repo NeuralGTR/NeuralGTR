@@ -424,7 +424,7 @@ impl Page<'_> {
             .fixed()
             .w(224.0)
             .align(Align::Stretch)
-            .fill(style::sidebar(t))
+            .fill(style::sections(t))
             .child(
                 col()
                     .grow()

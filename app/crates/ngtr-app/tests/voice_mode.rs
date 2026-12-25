@@ -152,3 +152,39 @@ fn the_button_is_there_while_there_is_nothing_to_send() {
     assert!(s.find("#voice").is_err());
     assert!(!s.find("#send").unwrap().disabled);
 }
+
+#[test]
+fn the_circle_follows_the_user_and_the_reply() {
+    let (mut s, stage) = chats("size 1280x860");
+    start(&mut s, &stage);
+    let silence = Sound::new(48_000, 1, vec![0.0; 4_800]);
+    let side = |s: &mut Session| s.find("#voice-circle").unwrap().rect.width().round();
+    s.hear(MIC, &silence).unwrap();
+    s.settle();
+    assert_eq!(side(&mut s), 160.0);
+    s.hear(MIC, &tone(0.1)).unwrap();
+    s.settle();
+    assert_eq!(side(&mut s), 216.0, "the user, as loud as it shows");
+
+    // The reply: loud, then a second piece that is silent, while the user says nothing.
+    shows(&mut s, &stage, 3, "speaking", json!({}));
+    told(&mut s, &stage, json!({ "do": "play", "n": 1, "wav": wav(1.0) }));
+    let still = Sound::new(22_050, 1, vec![0.0; 22_050]);
+    told(
+        &mut s,
+        &stage,
+        json!({ "do": "play", "n": 2, "wav": { "$bytes": STANDARD.encode(still.to_wav()) } }),
+    );
+    s.hear(MIC, &silence).unwrap();
+    s.settle();
+    assert_eq!(side(&mut s), 216.0, "the reply");
+    s.wait(1.2);
+    s.hear(MIC, &silence).unwrap();
+    s.settle();
+    assert_eq!(side(&mut s), 160.0, "its second piece");
+    told(&mut s, &stage, json!({ "do": "play", "n": 3, "wav": wav(1.0) }));
+    told(&mut s, &stage, json!({ "do": "quiet" }));
+    s.hear(MIC, &silence).unwrap();
+    s.settle();
+    assert_eq!(side(&mut s), 160.0, "stopped");
+}

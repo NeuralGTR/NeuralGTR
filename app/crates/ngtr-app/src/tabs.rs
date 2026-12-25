@@ -107,7 +107,7 @@ impl Desk {
             .fixed()
             .w_full()
             .h(STRIP)
-            .fill(style::sidebar(t))
+            .fill(style::strip(t))
             .child(row().absolute(None, Some(0.0), Some(0.0), Some(0.0)).h(1.0).fill(t.border))
             .child(line)
     }

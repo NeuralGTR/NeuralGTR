@@ -285,18 +285,21 @@ impl Desk {
 
     /// Where the session runs: a choice until its first message, and a label with the reason after that.
     pub(crate) fn where_it_runs(&self, t: &Theme, narrow: bool) -> Option<El<Msg>> {
+        // Another computer has no cloud computers of its own, and nothing there runs on this one.
+        if self.away() {
+            return None;
+        }
         let s = self.session()?;
         let say = |key: &str| self.words.t(&format!("code.cloudSession.{key}"));
         let cloud = s.cloud.is_some();
         if !cloud && !s.items.iter().any(|i| matches!(&**i, Item::User(_))) {
-            // Another computer has no cloud computers of its own.
-            return (!self.away()).then(|| {
-                let choices = vec![(say("local"), go(Clouding::Here)), (say("cloud"), go(Clouding::Open))];
+            let choices = vec![(say("local"), go(Clouding::Here)), (say("cloud"), go(Clouding::Open))];
+            return Some(
                 style::quiet_select(t, say("where"), choices, 0)
                     .key("runs-where")
                     .min_w(64.0)
-                    .tooltip(say("whereHint"))
-            });
+                    .tooltip(say("whereHint")),
+            );
         }
         let (mark, name, title) = if cloud {
             (Pic::Cloud, "cloud", "runsInCloud")

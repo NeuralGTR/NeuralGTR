@@ -148,8 +148,23 @@ fn more(t: &Theme) -> More {
     CHOSEN.get().unwrap_or_else(|| More::plain(t.dark))
 }
 
-pub fn sidebar(t: &Theme) -> Color {
+/// Behind the sections in Settings.
+pub fn sections(t: &Theme) -> Color {
     more(t).sidebar
+}
+
+/// How much of what is under it one layer of the sidebar's colour lets through, in the web app's desktop window (`html[data-desktop]
+/// .bg-sidebar`).
+const THROUGH: f32 = 0.38;
+
+/// Behind the session tabs: one layer on the window's background.
+pub fn strip(t: &Theme) -> Color {
+    everglass::over(more(t).sidebar.with_alpha(1.0 - THROUGH), t.background)
+}
+
+/// Behind the sidebar: two layers, as the web app draws it.
+pub fn sidebar(t: &Theme) -> Color {
+    everglass::over(more(t).sidebar.with_alpha(1.0 - THROUGH), strip(t))
 }
 
 /// Behind what is under the pointer or chosen.
@@ -775,4 +790,33 @@ fn choosing(t: &Theme, head: El<crate::Msg>, name: String, choices: Vec<(String,
             });
             menu(&theme).role(Role::ListBox).label(name.clone()).children(lines)
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// As a browser draws the web app's desktop window: `bg-sidebar` lets 38% through there, once behind the session tabs
+    /// and twice behind the sidebar. Behind Settings' sections it is solid.
+    #[test]
+    fn the_sidebar_lets_the_background_through_as_in_the_web_app() {
+        let ember = [("background", "#231b17"), ("sidebar", "#19120f")].map(|(k, v)| (k.to_owned(), v.to_owned()));
+        let ember = Palette {
+            id: "ember".into(),
+            name: None,
+            base: "dark".into(),
+            colors: ember.into_iter().collect(),
+        };
+        let seen = |dark, own: Option<&Palette>| {
+            let t = theme(dark, own);
+            [sidebar(&t), strip(&t), sections(&t)].map(|c| {
+                let c = c.to_rgba8();
+                [c.r, c.g, c.b]
+            })
+        };
+        let of = |all: [u32; 3]| all.map(|n| [(n >> 16) as u8, (n >> 8) as u8, n as u8]);
+        assert_eq!(seen(false, None), of([0xfa_fa_fa, 0xfb_fb_fb, 0xf9_f9_f9]));
+        assert_eq!(seen(true, None), of([0x18_18_18, 0x1b_1b_1b, 0x17_17_17]));
+        assert_eq!(seen(true, Some(&ember)), of([0x1a_13_10, 0x1d_15_12, 0x19_12_0f]));
+    }
 }

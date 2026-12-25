@@ -96,8 +96,9 @@ to the web app's computed values. That covers ten sample sessions with the Inspe
 Inspector's other tabs but the browser, the menus of a project, a tab, `/` and `@`, **Automations** and its form, **Open on another computer**,
 **Open folders**, the notice before a cloud session, **Rewind** and **Redo**, a goal, subagents, a worktree's menu, permission rules, the bar over
 selected lines, a question with its choices, a key the agent asks for, a side question, sharing a session, the models that run, the browser's empty
-page and one that can't be opened, screen control's setup, the Paper and Ember themes, and windows 375 and 390 pixels wide. Colors are the same, and
-texts and boxes are at most 3 pixels apart. Not measured: a website in the browser, which is still off, and a session on another computer. What still differs:
+page and one that can't be opened, screen control's setup, the Paper and Ember themes, windows 375 and 390 pixels wide, and a made-up session on
+another computer: choosing it, agreeing to what is installed, the folders there and a lost connection. Colors are the same, and texts and boxes are at
+most 3 pixels apart. Not measured: a website in the browser, which is still off. What still differs:
 
 | Difference | Why |
 | --- | --- |
@@ -109,24 +110,30 @@ texts and boxes are at most 3 pixels apart. Not measured: a website in the brows
 | Menus open 2 pixels further from their button | Everglass has one distance for all of them |
 | In a narrow window **Rewind** and a worktree's menu open at their button, not across the window | They are next to what they are about |
 | The box for a key has words of 14 pixels in a narrow window too, not 16 | The web app's are larger there so that a phone's browser doesn't zoom in |
+| Sessions on another computer have tabs, and their folder no **Show in Finder** | [As decided](desktop-core.md#another-computer); the folder isn't on this computer |
 | In a narrow window **Rewind** shows when the pointer or the keyboard is near, as in a wide one | A window this narrow still has a mouse |
 
 ### How close chats and settings look
 
 Measured on 2026-12-25 on macOS: the place, size, weight, line height and color of every text, next to the web app's computed values with the
 same sample data, at 1280 x 1000 in light, dark and the Ember theme and at 375 x 812 in light. That covers the first start and signing in, the start
-screen, a chat with every kind of answer, a private chat, the canvas, voice mode before it listens, the model, **+** and chat menus, the dialogs for searching chats, projects, moving
+screen, a chat with every kind of answer, a private chat, the canvas, voice mode, the model, **+** and chat menus, the dialogs for searching chats, projects, moving
 and deleting, **Continue in Code** and scheduled chats, a project's page with its five tabs and its settings, the account's menu and pages, and sharing
 a chat or a project, a chat shared by someone else and reporting one. The settings pages were measured from top to bottom, in windows 4,096 pixels
-high. Not measured: the browser's page, as websites are still off, and voice mode while it listens and speaks, which has the same layout with other
-words. Colors are the same, and texts are at most 3 pixels apart, except:
+high. Voice mode was measured while it starts, listens, hears, writes down, thinks and speaks, with made-up sound. Not measured: the browser's page, as
+websites are still off. Colors are the same, and texts are at most 3 pixels apart, except as listed here. The sidebar's color was read from the web
+app's pixels, since the desktop app lays a color that lets 38% through on the window's background, twice; ours is that mix, at most 1 of 255 off.
+
+At phone width a second page of Settings can look chosen, such as **Connectors** after a press on **Responses**: the row moves the chosen one to the
+middle, and the next comes to lie under the pointer. The web app does the same with a mouse.
 
 | Difference | Why |
 | --- | --- |
 | Above a reply to someone else's message in a shared chat is only their name, without "Answering" | The web app has that word in English only, not in its catalogs |
 | Buttons are taller where the screen is touched | A finger needs the room |
 | A function's name in code has no color of its own | The two color code with different libraries |
-| The sidebar isn't see-through on macOS | Everglass has no window material yet |
+| In a narrow window the sidebar over a chat is solid and a little lighter | The web app's lets the dimmed chat show through, so words lie on words |
+| Voice mode's circle stays behind the words when it is at its largest | The web app's covers part of them |
 | The arrow in "Settings → Code" is shorter | Ours is Geist's; the web app's font files leave it out, so a browser takes another font's |
 | Lists to choose from have our own arrow | A browser draws the system's |
 | Checkboxes and choices in **Continue in Code** have the theme's color, not the browser's blue | The web app leaves them to the browser there |

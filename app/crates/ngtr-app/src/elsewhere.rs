@@ -7,6 +7,7 @@ use ngtr_session::Tabs;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::chats_view::say;
 use crate::desk::{Desk, Msg, Out, Panel, Tag};
 use crate::knowledge_settings::small;
 use crate::project_dialog::Frame;
@@ -451,6 +452,11 @@ impl Desk {
             (Some(_), _) => 1,
             _ => 0,
         };
+        let asks = e
+            .place
+            .link
+            .as_ref()
+            .is_some_and(|l| matches!(l.status.as_str(), "asking" | "failed"));
         let (inside, foot) = match step {
             0 => (there.choose(env.size.width), None),
             1 => there.connecting(e.place.link.as_ref()?),
@@ -473,7 +479,12 @@ impl Desk {
             .gap(16.0)
             .px(24.0)
             .pt(8.0)
-            .pb(if foot.is_some() { 16.0 } else { 24.0 })
+            .pb(match foot {
+                // Closer together while it is on its way.
+                Some(_) if step == 1 && !asks => 12.0,
+                Some(_) => 16.0,
+                None => 24.0,
+            })
             .child(steps)
             .children(inside);
         let foot = foot.map(|buttons| {
@@ -573,7 +584,7 @@ impl There<'_> {
             );
         }
         let Some(c) = &e.choices else {
-            all.push(style::shimmer(t, body(self.word("looking"))).role(Role::Status));
+            all.push(style::shimmer(t, say(self.word("looking"))).role(Role::Status));
             return all;
         };
         let fresh = |target: &Value| !c.recent.contains(target);
@@ -596,7 +607,7 @@ impl There<'_> {
             .margin(0.0, -12.0, 0.0, -12.0)
             .gap(12.0)
             .children(groups)
-            .maybe((!any).then(|| body(self.word("noneFound")).color(t.muted).px(12.0)));
+            .maybe((!any).then(|| say(self.word("noneFound")).color(t.muted).px(12.0)));
         all.push(list);
         all
     }
@@ -639,37 +650,20 @@ impl There<'_> {
                 let size = (plan.size / 1e6).round().max(1.0).to_string();
                 let what = [("version", (&plan.version).into()), ("size", (&size).into())];
                 let runs = [("node", (&plan.node).into())];
-                let line = |key: &str, value: El<Msg>| {
-                    row()
-                        .align(Align::Start)
-                        .gap(16.0)
-                        .child(
-                            text(self.word(key))
-                                .font_size(14.0)
-                                .line_height(10.0 / 7.0)
-                                .color(t.muted)
-                                .w(96.0)
-                                .fixed(),
-                        )
-                        .child(value.grow())
-                };
-                let facts = col()
-                    .align(Align::Stretch)
+                let name = |key: &str| say(self.word(key)).color(t.muted).pe(8.0);
+                // The names' column is as wide as the longest of them, in any language.
+                let facts = grid_of(&[Track::Fit, Track::Share(1.0)])
+                    .align(Align::Start)
                     .gap(8.0)
                     .p(16.0)
                     .radius(12.0)
                     .border(1.0, t.border)
-                    .child(line("what", text(self.w.say("code.elsewhere.whatValue", &what)).font_size(14.0)))
-                    .child(line(
-                        "where",
-                        text(plan.dir.clone()).mono().font_size(12.0).line_height(20.0 / 12.0),
-                    ))
-                    .child(line(
-                        "runsWith",
-                        text(self.w.say("code.elsewhere.runsWithValue", &runs))
-                            .font_size(14.0)
-                            .line_height(10.0 / 7.0),
-                    ));
+                    .child(name("what"))
+                    .child(say(self.w.say("code.elsewhere.whatValue", &what)))
+                    .child(name("where"))
+                    .child(text(plan.dir.clone()).mono().font_size(12.0).line_height(20.0 / 12.0))
+                    .child(name("runsWith"))
+                    .child(say(self.w.say("code.elsewhere.runsWithValue", &runs)));
                 let inside = vec![title(self.of("installTitle")), body(self.of("installBody")).color(t.muted), facts];
                 (
                     inside,
@@ -686,7 +680,8 @@ impl There<'_> {
                 let share = share.map(|p| (link.sent / p.size.max(1.0)).clamp(0.0, 1.0));
                 let bar = share.map(|s| ui::progress(t, self.of("installing"), s));
                 let words = style::shimmer(t, title(self.of(words))).role(Role::Status);
-                (std::iter::once(words).chain(bar).collect(), Some(vec![cancel()]))
+                let going = col().align(Align::Stretch).gap(12.0).child(words).maybe(bar);
+                (vec![going], Some(vec![cancel()]))
             }
         }
     }
@@ -848,8 +843,8 @@ impl There<'_> {
                 .p(12.0)
                 .radius(12.0)
                 .border(1.0, t.border)
-                .child(body(self.of("noModels")).weight(500.0))
-                .child(body(self.of("noModelsBody")).color(t.muted))
+                .child(say(self.of("noModels")).weight(500.0))
+                .child(say(self.of("noModelsBody")).color(t.muted))
                 .maybe((!e.command.is_empty()).then(|| self.command(e.command.clone())))
         });
         let at = e.folder.as_ref().and_then(|f| f.as_ref().ok()).filter(|f| f.path != f.home);
