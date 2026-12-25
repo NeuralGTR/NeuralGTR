@@ -889,7 +889,7 @@ It gives the Electron app made-up data, starts both with `NEURALGTR_HANDOVER=1`,
 what the system offers screen readers (`app/packaging/press/`). On Linux the Electron app's own question box isn't among that, so the
 trial reads it from the screen. Neither app has a way around its questions. It says no first, after which
 nothing may be sent, then yes, and looks for what came over and that no key did. `.github/workflows/native-handover.yml` runs it on macOS,
-Windows and Linux: by hand, with the number of an earlier run whose native packages it takes. The Flatpak and the Snap aren't in it yet.
+Windows and Linux (the `.deb`, both Flatpaks and both Snaps): by hand, with the number of an earlier run whose native packages it takes.
 
 It also offers the package another host with `--node` and `--app-host`, which must be refused without being run, and prints how long the parts of the
 start and of closing took.

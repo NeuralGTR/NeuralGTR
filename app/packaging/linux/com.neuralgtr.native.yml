@@ -19,6 +19,8 @@ finish-args:
   - --filesystem=host
   - --filesystem=/tmp
   - --talk-name=org.freedesktop.Flatpak
+  # Asking whether a screen reader is on: without it the app tells one nothing.
+  - --talk-name=org.a11y.Bus
   # Showing a file in its folder.
   - --talk-name=org.freedesktop.FileManager1
   - --talk-name=org.freedesktop.Notifications

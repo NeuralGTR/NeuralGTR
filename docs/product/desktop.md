@@ -265,7 +265,8 @@ doesn't see (it has the runtime's `/usr`), so the app has the host file system (
 start programs on the computer (`--talk-name=org.freedesktop.Flatpak`): inside the Flatpak, Code's commands, git,
 hooks, formatters, MCP servers and the terminal run through `flatpak-spawn --host` with the same trimmed environment
 (`desktop/src/code/host-command.ts`), and the command sandbox is the computer's bubblewrap, as with the `.deb`. That
-permission lets the app run anything as you. Until it is on Flathub, the Flatpak is a bundle to install with
+permission lets the app run anything as you. `--talk-name=org.a11y.Bus` lets it ask whether a screen reader is on; without it a
+screen reader is told nothing of its window. Until it is on Flathub, the Flatpak is a bundle to install with
 `flatpak install NeuralGTR.flatpak`: Flathub's rules don't accept a manifest written with AI tools or a submission made
 by one, so that step is the owner's ([decisions.md](../project/decisions.md#2026-11-26-windows-command-sandbox-is-a-restricted-token-flatpak-snap-and-aur-packages)). One difference: the Code terminal ends
 when the app quits (its service lives in the app's sandbox), where elsewhere it carries on to the next launch.

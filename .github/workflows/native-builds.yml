@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - app/packaging/**
+      - desktop/scripts/app-page.mjs
       - app/crates/ngtr-native/**
       - app/crates/ngtr-package/**
       - app/crates/ngtr-system/**

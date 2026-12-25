@@ -3,7 +3,7 @@
 //   node app/packaging/try.mjs link <program>
 //   node app/packaging/try.mjs changed <program>
 //   node app/packaging/try.mjs meet <the package's Node> [words before its options...]
-//   node app/packaging/try.mjs handover <program> <the Electron app's program>
+//   node app/packaging/try.mjs handover <program> [words before its options...] -- <the Electron app's program> [words before its options...]
 //   node app/packaging/try.mjs update <program> <folder of the newer version's packages> <newer version>
 // NGTR_TRY_PAGES=no expects a computer without a web view, where the app starts all the same; otherwise it must draw a page.
 // `link` is for an installed app on a computer that never had it, such as CI's: it puts two sessions into the app's usual data
@@ -21,6 +21,8 @@ import http from "node:http";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+
+import { evaluate, until, wait } from "../../desktop/scripts/app-page.mjs";
 
 const here = import.meta.dirname;
 const PORT = 47391;
@@ -80,8 +82,7 @@ async function version() {
 }
 
 /** Where the installed app keeps its data (docs/product/desktop-core.md#packages). */
-function usualData() {
-  const name = "NeuralGTR Native";
+function usualData(name = "NeuralGTR Native") {
   if (process.platform === "darwin") return path.join(os.homedir(), "Library", "Application Support", name);
   if (process.platform === "win32") return path.join(process.env.APPDATA, name);
   return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), name);
@@ -158,37 +159,6 @@ async function meets() {
 }
 
 const KEY = "sk-planted-never-to-be-seen";
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
-/** Asks again until it is so. `why` says what there was instead. */
-async function until(name, so, why = () => "", seconds = 90) {
-  const end = Date.now() + seconds * 1000;
-  for (;;) {
-    const got = await so();
-    if (got) return got;
-    if (Date.now() > end) throw new Error(`${name}: not after ${seconds} s.\n${await why()}`);
-    await wait(1000);
-  }
-}
-
-/** What a page of the Electron app answers, through the port it was started with. Only to put the made-up data in. */
-async function evaluate(port, expression) {
-  const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
-  const page = pages.find((p) => p.type === "page" && p.url.startsWith("neuralgtr://app/"));
-  if (!page) throw new Error(`It has no page of its own yet, only ${JSON.stringify(pages.map((p) => p.url))}.`);
-  const socket = new WebSocket(page.webSocketDebuggerUrl);
-  try {
-    await new Promise((yes, no) => ((socket.onopen = yes), (socket.onerror = () => no(new Error("The page can't be reached.")))));
-    const answer = new Promise((r) => (socket.onmessage = (m) => r(JSON.parse(m.data))));
-    socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
-    const { result } = await Promise.race([answer, wait(15_000).then(() => ({}))]);
-    if (!result || result.exceptionDetails) throw new Error(`The page didn't do it: ${JSON.stringify(result)}`);
-    return result.result.value;
-  } finally {
-    socket.close();
-  }
-}
-
 /** Made-up chats and all the rest, one with a key where the Electron app may keep one. */
 function madeUp() {
   const at = 1_760_000_000_000;
@@ -232,12 +202,16 @@ function holds(folder, words) {
 async function handsOver() {
   // It ends by deleting both apps' data, so it never runs where someone may have some.
   if (process.env.GITHUB_ACTIONS !== "true") throw new Error("This is only for GitHub's machines.");
-  const electron = more[0];
-  const native = usualData();
-  const [other, meeting] = [path.join(path.dirname(native), "NeuralGTR"), path.join(os.homedir(), ".neuralgtr")];
+  const middle = more.indexOf("--");
+  const [ours, theirs] = [[program, ...more.slice(0, middle)], more.slice(middle + 1)];
+  if (middle < 0 || !theirs.length) throw new Error("It needs both apps, with -- between them.");
+  /** A Flatpak keeps its data in a folder of its own. */
+  const flatpak = (command) => (path.basename(command[0]) === "flatpak" ? command.at(-1) : null);
+  const kept = (command, name) => (flatpak(command) ? path.join(os.homedir(), ".var", "app", flatpak(command), "config", name) : usualData(name));
+  const [native, other, meeting] = [kept(ours, "NeuralGTR Native"), kept(theirs, "NeuralGTR"), path.join(os.homedir(), ".neuralgtr")];
   for (const f of [native, other, meeting]) if (existsSync(f)) throw new Error(`${f} is there already. This is for a computer that never had either app.`);
   // Screen readers get the program's own name on Linux.
-  const [NATIVE, ELECTRON] = [process.platform === "linux" ? path.basename(program) : "NeuralGTR Native", "NeuralGTR"];
+  const [NATIVE, ELECTRON] = [process.platform === "linux" ? "neuralgtr-native" : "NeuralGTR Native", "NeuralGTR"];
   const presses = path.join(here, "press");
   const helper = { darwin: [path.join(path.dirname(data), "press")], win32: ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(presses, "windows.ps1")] }[process.platform] ?? ["python3", path.join(presses, "linux.py")];
   if (process.platform === "darwin") execFileSync("swiftc", ["-O", path.join(presses, "mac.swift"), "-o", helper[0]], { stdio: "inherit" });
@@ -257,17 +231,27 @@ async function handsOver() {
 
   const children = [];
   const start = (command, args) => {
-    const child = spawn(command, args, { env: { ...env, NEURALGTR_HANDOVER: "1" }, stdio: "inherit", detached: process.platform !== "win32" });
+    const child = spawn(command[0], [...command.slice(1), ...args], { env: { ...env, NEURALGTR_HANDOVER: "1" }, stdio: "inherit", detached: process.platform !== "win32" });
     children.push(child);
+    child.flatpak = flatpak(command);
     return child;
+  };
+  const signal = (child, name) => {
+    try {
+      process.kill(-child.pid, name);
+    } catch {
+      // It has ended.
+    }
   };
   const stop = async (child) => {
     if (child.exitCode !== null || child.signalCode) return;
     const gone = new Promise((r) => child.once("exit", r));
+    // What runs in it isn't a child of this.
+    if (child.flatpak) await run("flatpak", ["kill", child.flatpak], 1);
     if (process.platform === "win32") execFileSync("taskkill", ["/F", "/T", "/PID", String(child.pid)], { stdio: "ignore" });
-    else process.kill(-child.pid, "SIGTERM");
+    else signal(child, "SIGTERM");
     await Promise.race([gone, wait(20_000)]);
-    if (process.platform !== "win32" && child.exitCode === null && !child.signalCode) process.kill(-child.pid, "SIGKILL");
+    if (process.platform !== "win32" && child.exitCode === null && !child.signalCode) signal(child, "SIGKILL");
   };
 
   const shed = path.join(path.dirname(data), "shed");
@@ -280,7 +264,7 @@ async function handsOver() {
   }
   writeFileSync(path.join(other, "code-projects.json"), JSON.stringify([{ id: "p1", name: "Shed", root: shed, sandbox: true, addedAt: 1 }]));
   try {
-    const seed = start(electron, [`--remote-debugging-port=${PORT}`]);
+    const seed = start(theirs, [`--remote-debugging-port=${PORT}`]);
     const put = `(() => { for (const [k, v] of Object.entries(${JSON.stringify(madeUp())})) localStorage.setItem(k, JSON.stringify(v)); return localStorage.length; })()`;
     let last;
     await until("The made-up data", () => evaluate(PORT, put).catch((e) => ((last = e), null)), () => String(last));
@@ -289,8 +273,8 @@ async function handsOver() {
     await stop(seed);
     console.log("The Electron app has made-up data.");
 
-    start(electron, ["--force-renderer-accessibility"]);
-    const chats = start(program, []);
+    start(theirs, ["--force-renderer-accessibility"]);
+    const chats = start(ours, []);
     await tap(NATIVE, "Copy", "Copy your data");
     await sees(NATIVE, "Confirm it in the other app");
     // Its first start asks this, over everything else.

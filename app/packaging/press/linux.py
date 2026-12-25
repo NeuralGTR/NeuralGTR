@@ -35,12 +35,15 @@ def said(*command, given=None):
     return subprocess.run(command, input=given, capture_output=True, check=False).stdout
 
 
-def questions(process):
+def questions(app):
     """The question boxes that Electron has GTK draw: each one's window, and its words with where they are.
 
     Screen readers aren't told of them, so they are read from the screen, as a user does.
     """
-    for w in said("xdotool", "search", "--onlyvisible", "--pid", str(process)).decode().split():
+    if app != "NeuralGTR":
+        return
+    # By its kind, as a Flatpak's processes have other numbers outside it. The apps' own windows all have a name.
+    for w in said("xdotool", "search", "--onlyvisible", "--class", "neuralgtr").decode().split():
         size = dict(re.findall(r"(\w+)=(\d+)", said("xdotool", "getwindowgeometry", "--shell", w).decode()))
         if said("xdotool", "getwindowname", w).strip() or int(size.get("WIDTH", 0)) < 100:
             continue
@@ -61,11 +64,11 @@ if not found:
 
 if what == "read":
     for all_ in found:
-        print(f"== {all_[0][2]}, process {all_[0][0].get_process_id()}")
+        print(f"== {all_[0][2]}")
         for _, _, name, role, shown in all_:
             if name and shown:
                 print(f"{role}: {name}")
-        for _, words in questions(all_[0][0].get_process_id()):
+        for _, words in questions(app):
             print(f"question: {' '.join(w[0] for w in words)}")
     sys.exit()
 
@@ -80,7 +83,7 @@ def under(all_, i, top):
 
 
 for all_ in found:
-    for window, words in questions(all_[0][0].get_process_id()):
+    for window, words in questions(app):
         named = [w for w in words if w[0] == button]
         if named and (not near or near in " ".join(w[0] for w in words)):
             # The buttons are below the words.

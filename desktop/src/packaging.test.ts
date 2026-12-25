@@ -45,6 +45,11 @@ describe("Linux packages", () => {
     }
   });
 
+  it("let both Flatpaks ask whether a screen reader is on", () => {
+    // Without it the apps never tell a screen reader what is on their windows.
+    for (const f of ["packaging/flatpak/com.neuralgtr.desktop.yml", "../app/packaging/linux/com.neuralgtr.native.yml"]) expect(read(f), f).toMatch(/^ +- --talk-name=org\.a11y\.Bus$/m);
+  });
+
   it("ask for the library the bundled llama-server needs", async () => {
     const { default: forge } = (await import("../forge.config.js")) as unknown as {
       default: { makers: { name: string; config: { options?: { depends?: string[]; requires?: string[] } } }[] };
