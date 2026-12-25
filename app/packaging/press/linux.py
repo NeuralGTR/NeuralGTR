@@ -35,6 +35,7 @@ if not found:
 
 if what == "read":
     for all_ in found:
+        print(f"== {all_[0][2]}, process {all_[0][0].get_process_id()}")
         for _, _, name, role, shown in all_:
             if name and shown:
                 print(f"{role}: {name}")

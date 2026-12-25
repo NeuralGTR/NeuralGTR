@@ -72,7 +72,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ./native/*.deb xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 mesa-vulkan-drivers libxkbcommon-x11-0
+          sudo apt-get install -y ./native/*.deb xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 mesa-vulkan-drivers libxkbcommon-x11-0 imagemagick x11-utils
           app="$PWD/desktop/out/NeuralGTR-linux-x64"
           # Chromium's own sandbox, as an installed package sets it up.
           sudo chown root "$app/chrome-sandbox" && sudo chmod 4755 "$app/chrome-sandbox"
@@ -81,3 +81,10 @@ jobs:
             gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>"
             gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status ScreenReaderEnabled "<true>"
             node app/packaging/try.mjs handover /usr/bin/neuralgtr-native "$0/NeuralGTR"' "$app"
+      - name: Keep the screen of a trial that failed
+        if: failure() && runner.os != 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen-${{ runner.os }}
+          path: screen.png
+          if-no-files-found: ignore

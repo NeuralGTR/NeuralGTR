@@ -322,6 +322,13 @@ async function handsOver() {
     if (existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way is still open.");
     console.log("After a yes everything is there, and no key.");
   } catch (e) {
+    // What was on the screen, for the workflow to keep. There is only made-up data on it.
+    const picture = path.join(process.cwd(), "screen.png");
+    if (process.platform === "darwin") await run("/usr/sbin/screencapture", ["-x", picture], 1).catch(() => undefined);
+    if (process.platform === "linux") {
+      await run("import", ["-window", "root", picture], 1).catch(() => undefined);
+      console.log((await run("xwininfo", ["-root", "-tree"], 1).catch(() => ({ said: "" }))).said);
+    }
     for (const f of [native, other]) {
       const log = path.join(f, "logs", "main.log");
       if (existsSync(log)) console.log(`== ${log}\n${readFileSync(log, "utf8").slice(-6000)}`);
