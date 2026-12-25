@@ -857,7 +857,8 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 - **Pages that never stop saying things are stopped.** Titles, icons, console lines, frames and refused addresses can come faster than Chromium takes them. They wait
   in its memory and hold up the other pages. The engine looks at itself four times a second (`watch` in `engine.rs`): when its main thread is half a second
   behind, or behind at all with more than 600 MB in use, and all pages together say much, the one that says the most has its process ended,
-  then the next if that wasn't enough. The console says why, and it can be loaded again.
+  and at the next look the next, if that wasn't enough. One that says little over the whole time the engine is behind is never stopped, though what it
+  said may come all at once. The console says why, and a stopped page can be loaded again.
 - **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC. `h264` in `chromium.json` says so, and a test holds the build to it.
 
 **The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that was started with `--engine` sets it for its host, and it drops one from the user's environment.
@@ -893,7 +894,8 @@ cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --ap
 
 `test/engine.test.mjs` tries the engine, `test/host.test.mjs` the app's browser tools on it through the host, with the window played by the test, and
 `test/window.test.mjs` a person's steps on a page in the app's window, with the real host, which crashes in the middle.
-`test/proof.mjs` runs [the proof for websites](../operations/security.md#websites-in-the-native-app) on the engine. CI does all four, the last one also when another failed.
+`test/proof.mjs` runs [the proof for websites](../operations/security.md#websites-in-the-native-app) on the engine. CI does all four, the
+last one also when another failed.
 
 ```bash
 (cd desktop && npm run build) && (cd app && cargo build -p ngtr-native --example engine_host)   # for window.test.mjs; needs `npm ci` in desktop/ and web/

@@ -33,6 +33,7 @@ const PAGES = {
   ),
   "/flood/frames": `<body><script>setInterval(() => { for (let i = 0; i < 20; i++) { const f = document.createElement("iframe"); f.src = "/empty"; document.body.append(f); setTimeout(() => f.remove(), 200); } }, 10)</script>`,
   "/some-frames": `<body><script>setInterval(() => { for (let i = 0; i < 3; i++) { const f = document.createElement("iframe"); f.src = "/empty"; document.body.append(f); setTimeout(() => f.remove(), 200); } }, 10)</script>`,
+  "/new-frames": `<title>new</title><body><script>setInterval(() => document.body.replaceChildren(...Array.from({ length: 40 }, () => { const f = document.createElement("iframe"); f.src = "/empty"; return f; })), 2000)</script>`,
   "/many-frames": `<title>many</title><body>${"<iframe src=/red></iframe>".repeat(100)}`,
   "/talk": `<body><script>console.warn("careful"); console.error("bad"); alert("stuck?"); onbeforeunload = (e) => e.preventDefault();</script>`,
   "/frames": `<body><iframe src="file:///etc/passwd"></iframe><iframe src="/red"></iframe>`,
@@ -188,13 +189,15 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   }
   assert.ok(of(flood, "console").filter((s) => /never stopped saying things/.test(s.text)).length >= floods.length);
   // Pages that are too much only together are stopped one by one, until the rest is no longer too much.
+  // What an honest one said in the meantime comes all at once then, and is no reason to stop it.
+  const honest = await e.open(at("/new-frames"));
   const some = [];
-  for (let i = 0; i < 4; i++) some.push(await e.open());
+  for (let i = 0; i < 8; i++) some.push(await e.open());
   for (const page of some) e.tell({ go: { page, url: at("/some-frames") } });
-  await until("the end of one of them", () => some.some((page) => of(page, "crashed").length));
+  await until("the end of most of them", () => some.filter((page) => of(page, "crashed").length).length > 4, 30_000);
   assert.equal(await e.run(other, "1"), 1);
   // Not the busy one's: it says thousands of things a second itself, and may be stopped with the others.
-  assert.deepEqual([other, many].flatMap((page) => of(page, "crashed")), []);
+  assert.deepEqual([other, many, honest].flatMap((page) => of(page, "crashed")), []);
   // `ps` also counts what Chromium gave back and macOS hasn't taken yet, some of it from each flood.
   assert.ok(memory() < 2500, `${memory()} MB`);
   e.tell({ go: { page: flood, url: at("/red") } });

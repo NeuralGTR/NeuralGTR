@@ -39,6 +39,11 @@ const MUCH: usize = 200_000;
 const EACH: usize = 100;
 /// A frame that goes somewhere is far more work than its address: 80 between two looks are too many.
 const FRAME: usize = 2500;
+/// A page that says less than this in a look, over the whole time the engine has been behind, is never stopped: what it said in
+/// that time may come all at once.
+const LITTLE: usize = MUCH / 8;
+/// So many looks in which it wasn't late, and the engine is no longer behind.
+const CALM: u32 = 4;
 /// What a page said before it was stopped still comes for so long.
 const ENDING: Duration = Duration::from_secs(1);
 /// There is too much to do or to keep.
@@ -46,6 +51,8 @@ static FULL: AtomicBool = AtomicBool::new(false);
 /// The main thread has come to the last thing it was given.
 static THERE: AtomicBool = AtomicBool::new(true);
 static LOOKS: AtomicU32 = AtomicU32::new(0);
+/// The look since which the engine is behind, or the last one.
+static SINCE: AtomicU32 = AtomicU32::new(0);
 
 /// Nothing opens before it is known what may.
 fn may_open(url: &str, main: bool) -> bool {
@@ -67,8 +74,11 @@ struct Open {
     browser: Browser,
     size: Size,
     picture: Picture,
-    /// How much it said since that look at the memory.
+    /// How much it said since that look, and since the engine is behind or the page was opened.
     said: usize,
+    all: usize,
+    since: u32,
+    stopped: Option<Instant>,
     look: u32,
     /// Its developer tools are heard as long as this is kept.
     _tools: Option<Registration>,
@@ -82,8 +92,8 @@ thread_local! {
     static DOWN: RefCell<BTreeMap<i32, u16>> = RefCell::default();
     /// Where the window that is being made goes.
     static GOES: RefCell<String> = const { RefCell::new(String::new()) };
-    /// When a page was last stopped.
-    static STOPPED: Cell<Option<Instant>> = const { Cell::new(None) };
+    /// The look in which a page was last stopped.
+    static STOPPED: Cell<Option<u32>> = const { Cell::new(None) };
     static QUITTING: Cell<bool> = const { Cell::new(false) };
     /// Where all pages keep what they store: in memory. Chromium's own first one writes to the disk, so no page opens in it.
     static MEMORY: RefCell<Option<RequestContext>> = const { RefCell::new(None) };
@@ -545,6 +555,7 @@ wrap_task! {
 pub fn watch() {
     std::thread::spawn(|| {
         let mut since = Instant::now();
+        let mut calm = 0;
         loop {
             if THERE.swap(false, Ordering::Relaxed) {
                 since = Instant::now();
@@ -554,8 +565,13 @@ pub fn watch() {
             // Memory alone says nothing: Chromium keeps some of what it once needed.
             let behind = !THERE.load(Ordering::Relaxed);
             let much = || memory_stats::memory_stats().is_some_and(|m| m.physical_mem > ROOM);
-            FULL.store(behind && (since.elapsed() > BEHIND || much()), Ordering::Relaxed);
-            LOOKS.fetch_add(1, Ordering::Relaxed);
+            let late = behind && since.elapsed() > BEHIND;
+            FULL.store(late || behind && much(), Ordering::Relaxed);
+            let look = LOOKS.fetch_add(1, Ordering::Relaxed) + 1;
+            calm = if late { 0 } else { calm + 1 };
+            if calm >= CALM {
+                SINCE.store(look, Ordering::Relaxed);
+            }
         }
     });
 }
@@ -569,16 +585,33 @@ fn counted(page: i32, letters: usize) {
         if open.look != look {
             (open.look, open.said) = (look, 0);
         }
+        let since = SINCE.load(Ordering::Relaxed);
+        if open.since < since {
+            (open.since, open.all) = (since, 0);
+        }
         open.said += letters + EACH;
-        if !FULL.load(Ordering::Relaxed) || STOPPED.get().is_some_and(|at| at.elapsed() < ENDING) {
+        open.all += letters + EACH;
+        if !FULL.load(Ordering::Relaxed) || STOPPED.get() == Some(look) {
             return None;
         }
-        let now = || p.iter().filter(|(_, o)| o.look == look);
-        let all: usize = now().map(|(_, o)| o.said).sum();
-        now().max_by_key(|(_, o)| o.said).filter(|_| all > MUCH).map(|(page, _)| *page)
+        // What still comes of a page that was just stopped says nothing about the others.
+        let now = p
+            .iter_mut()
+            .filter(|(_, o)| o.look == look && o.stopped.is_none_or(|at| at.elapsed() > ENDING));
+        let (mut all, mut most) = (0, None::<(i32, &mut Open)>);
+        for (page, open) in now {
+            all += open.said;
+            let little = open.all / (look.saturating_sub(open.since) as usize + 1) < LITTLE;
+            if !little && most.as_ref().is_none_or(|(_, m)| open.said > m.said) {
+                most = Some((*page, open));
+            }
+        }
+        let (page, open) = most.filter(|_| all > MUCH)?;
+        open.stopped = Some(Instant::now());
+        Some(page)
     });
     if let Some(most) = most {
-        STOPPED.set(Some(Instant::now()));
+        STOPPED.set(Some(look));
         stop(most);
     }
 }
@@ -739,7 +772,7 @@ wrap_life_span_handler! {
             // Passkeys ask in a window of Chromium's own, which nobody could tell from the app's. With keys that are only played,
             // of which there are none, it shows nothing and gives nothing.
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
-            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, _tools: tools }));
+            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, all: 0, since: LOOKS.load(Ordering::Relaxed), stopped: None, _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {
