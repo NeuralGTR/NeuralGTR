@@ -286,6 +286,12 @@ jobs:
         if: runner.os == 'Linux' && !cancelled()
         run: |
           chmod +x made/AppImage/"$ARCH"/*.AppImage
+          # Ubuntu from 23.10 on refuses Chromium's sandbox to a program that no package set up, so there the AppImage doesn't start
+          # (docs/product/desktop.md#builds). It is tried as on a system without that rule, which comes back for the packages below.
+          rule=kernel.apparmor_restrict_unprivileged_userns
+          was=$(sysctl -n $rule)
+          sudo sysctl -w $rule=0
+          trap 'sudo sysctl -w $rule=$was' EXIT
           xvfb-run -a dbus-run-session node desktop/scripts/start-package.mjs "$(realpath made/AppImage/"$ARCH"/*.AppImage)"
       - name: The Flatpak
         if: runner.os == 'Linux' && matrix.arch == 'x64' && !cancelled()
