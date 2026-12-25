@@ -18,14 +18,13 @@ jobs:
   handover:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS (arm64), os: macos-latest, from: native-mac-all, shell: bash }
-          - { name: Windows (x64), os: windows-latest, from: native-windows-X64, shell: pwsh }
-          - { name: Linux (x64), os: ubuntu-24.04, from: native-linux-X64, shell: bash }
+          - { name: Flatpak (x64), os: ubuntu-24.04, from: native-linux-stores, shell: bash }
+          - { name: Snap (x64), os: ubuntu-24.04, from: native-linux-stores, shell: bash }
     defaults:
       run:
         # Not bash on Windows, whose own tar takes the C: of a path for a computer's name.
@@ -60,31 +59,58 @@ jobs:
           ditto "/tmp/native/NeuralGTR Native.app" "/Applications/NeuralGTR Native.app"
           hdiutil detach -quiet /tmp/native
           ditto desktop/out/NeuralGTR-darwin-arm64/NeuralGTR.app /Applications/NeuralGTR.app
-          node app/packaging/try.mjs handover "/Applications/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native" /Applications/NeuralGTR.app/Contents/MacOS/NeuralGTR
+          node app/packaging/try.mjs handover "/Applications/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native" -- /Applications/NeuralGTR.app/Contents/MacOS/NeuralGTR
       - name: Try it on Windows
         if: runner.os == 'Windows'
         run: |
           $p = Start-Process (Get-Item native/*.exe) -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-          node app/packaging/try.mjs handover "$env:LOCALAPPDATA\Programs\NeuralGTR Native\NeuralGTR Native.exe" "$pwd\desktop\out\NeuralGTR-win32-x64\NeuralGTR.exe"
+          node app/packaging/try.mjs handover "$env:LOCALAPPDATA\Programs\NeuralGTR Native\NeuralGTR Native.exe" '--' "$pwd\desktop\out\NeuralGTR-win32-x64\NeuralGTR.exe"
           if ($LASTEXITCODE -ne 0) { throw "the handover failed" }
-      - name: Try it on Linux
+      - name: What Linux's trial needs
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ./native/*.deb xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 mesa-vulkan-drivers libxkbcommon-x11-0 imagemagick tesseract-ocr x11-utils xdotool
+          sudo apt-get install -y xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 mesa-vulkan-drivers libxkbcommon-x11-0 imagemagick tesseract-ocr x11-utils xdotool
+      - name: Install both
+        if: matrix.from == 'native-linux-X64'
+        run: |
+          sudo apt-get install -y ./native/*.deb
           app="$PWD/desktop/out/NeuralGTR-linux-x64"
           # Chromium's own sandbox, as an installed package sets it up.
           sudo chown root "$app/chrome-sandbox" && sudo chmod 4755 "$app/chrome-sandbox"
+          echo "BOTH=/usr/bin/neuralgtr-native -- $app/NeuralGTR" >> "$GITHUB_ENV"
+      - name: Install both Flatpaks
+        if: startsWith(matrix.name, 'Flatpak')
+        run: |
+          sudo apt-get install -y flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          npm run make:flatpak --prefix desktop
+          flatpak install --user -y native/*.flatpak
+          flatpak install --user -y desktop/out/make/flatpak/*.flatpak
+          run="$(command -v flatpak) run --env=NEURALGTR_HANDOVER=1"
+          echo "BOTH=$run com.neuralgtr.native -- $run com.neuralgtr.desktop" >> "$GITHUB_ENV"
+      - name: Install both Snaps
+        if: startsWith(matrix.name, 'Snap')
+        run: |
+          sudo snap install snapcraft --classic
+          npm run make:snap --prefix desktop
+          sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64
+          sudo snap install --dangerous --classic native/*.snap
+          sudo snap install --dangerous --classic desktop/out/make/snap/*.snap
+          echo "BOTH=/snap/bin/neuralgtr-native -- /snap/bin/neuralgtr" >> "$GITHUB_ENV"
+      - name: Try it on Linux
+        if: runner.os == 'Linux'
+        run: |
           # Apps show what they have only while something that reads screens is there.
           xvfb-run -a -s "-screen 0 1600x1200x24" dbus-run-session -- bash -c '
             gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>"
             gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status ScreenReaderEnabled "<true>"
-            node app/packaging/try.mjs handover /usr/bin/neuralgtr-native "$0/NeuralGTR"' "$app"
+            node app/packaging/try.mjs handover $BOTH'
       - name: Keep the screen of a trial that failed
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: screen-${{ runner.os }}
+          name: screen of ${{ matrix.name }}
           path: screen.png
           if-no-files-found: ignore

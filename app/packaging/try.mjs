@@ -3,7 +3,7 @@
 //   node app/packaging/try.mjs link <program>
 //   node app/packaging/try.mjs changed <program>
 //   node app/packaging/try.mjs meet <the package's Node> [words before its options...]
-//   node app/packaging/try.mjs handover <program> <the Electron app's program>
+//   node app/packaging/try.mjs handover <program> [words before its options...] -- <the Electron app's program> [words before its options...]
 //   node app/packaging/try.mjs update <program> <folder of the newer version's packages> <newer version>
 // NGTR_TRY_PAGES=no expects a computer without a web view, where the app starts all the same; otherwise it must draw a page.
 // `link` is for an installed app on a computer that never had it, such as CI's: it puts two sessions into the app's usual data
@@ -80,8 +80,7 @@ async function version() {
 }
 
 /** Where the installed app keeps its data (docs/product/desktop-core.md#packages). */
-function usualData() {
-  const name = "NeuralGTR Native";
+function usualData(name = "NeuralGTR Native") {
   if (process.platform === "darwin") return path.join(os.homedir(), "Library", "Application Support", name);
   if (process.platform === "win32") return path.join(process.env.APPDATA, name);
   return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), name);
@@ -207,7 +206,7 @@ function madeUp() {
     "neuralgtr.projects.v1": [{ id: "w1", name: "Garden plans", instructions: "Be short", files: [], createdAt: 1 }],
     "neuralgtr.memory.v1": [{ id: "m1", text: "Grows tomatoes", createdAt: 1 }],
     "neuralgtr.settings.v1": { temperature: 0.2, systemPrompt: "Be kind", tips: false, defaults: 2 },
-    "neuralgtr.providers.v1": [{ id: "x", name: "Mistral", key: KEY }],
+    "neuralgtr.providers.v1": [{ id: "x", kind: "anthropic", key: KEY }],
     "neuralgtr.search-backend.v1": { kind: "brave", key: KEY },
   };
 }
@@ -232,12 +231,16 @@ function holds(folder, words) {
 async function handsOver() {
   // It ends by deleting both apps' data, so it never runs where someone may have some.
   if (process.env.GITHUB_ACTIONS !== "true") throw new Error("This is only for GitHub's machines.");
-  const electron = more[0];
-  const native = usualData();
-  const [other, meeting] = [path.join(path.dirname(native), "NeuralGTR"), path.join(os.homedir(), ".neuralgtr")];
+  const middle = more.indexOf("--");
+  const [ours, theirs] = [[program, ...more.slice(0, middle)], more.slice(middle + 1)];
+  if (middle < 0 || !theirs.length) throw new Error("It needs both apps, with -- between them.");
+  /** A Flatpak keeps its data in a folder of its own. */
+  const flatpak = (command) => (path.basename(command[0]) === "flatpak" ? command.at(-1) : null);
+  const kept = (command, name) => (flatpak(command) ? path.join(os.homedir(), ".var", "app", flatpak(command), "config", name) : usualData(name));
+  const [native, other, meeting] = [kept(ours, "NeuralGTR Native"), kept(theirs, "NeuralGTR"), path.join(os.homedir(), ".neuralgtr")];
   for (const f of [native, other, meeting]) if (existsSync(f)) throw new Error(`${f} is there already. This is for a computer that never had either app.`);
   // Screen readers get the program's own name on Linux.
-  const [NATIVE, ELECTRON] = [process.platform === "linux" ? path.basename(program) : "NeuralGTR Native", "NeuralGTR"];
+  const [NATIVE, ELECTRON] = [process.platform === "linux" ? "neuralgtr-native" : "NeuralGTR Native", "NeuralGTR"];
   const presses = path.join(here, "press");
   const helper = { darwin: [path.join(path.dirname(data), "press")], win32: ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(presses, "windows.ps1")] }[process.platform] ?? ["python3", path.join(presses, "linux.py")];
   if (process.platform === "darwin") execFileSync("swiftc", ["-O", path.join(presses, "mac.swift"), "-o", helper[0]], { stdio: "inherit" });
@@ -257,17 +260,27 @@ async function handsOver() {
 
   const children = [];
   const start = (command, args) => {
-    const child = spawn(command, args, { env: { ...env, NEURALGTR_HANDOVER: "1" }, stdio: "inherit", detached: process.platform !== "win32" });
+    const child = spawn(command[0], [...command.slice(1), ...args], { env: { ...env, NEURALGTR_HANDOVER: "1" }, stdio: "inherit", detached: process.platform !== "win32" });
     children.push(child);
+    child.flatpak = flatpak(command);
     return child;
+  };
+  const signal = (child, name) => {
+    try {
+      process.kill(-child.pid, name);
+    } catch {
+      // It has ended.
+    }
   };
   const stop = async (child) => {
     if (child.exitCode !== null || child.signalCode) return;
     const gone = new Promise((r) => child.once("exit", r));
+    // What runs in it isn't a child of this.
+    if (child.flatpak) await run("flatpak", ["kill", child.flatpak], 1);
     if (process.platform === "win32") execFileSync("taskkill", ["/F", "/T", "/PID", String(child.pid)], { stdio: "ignore" });
-    else process.kill(-child.pid, "SIGTERM");
+    else signal(child, "SIGTERM");
     await Promise.race([gone, wait(20_000)]);
-    if (process.platform !== "win32" && child.exitCode === null && !child.signalCode) process.kill(-child.pid, "SIGKILL");
+    if (process.platform !== "win32" && child.exitCode === null && !child.signalCode) signal(child, "SIGKILL");
   };
 
   const shed = path.join(path.dirname(data), "shed");
@@ -280,7 +293,7 @@ async function handsOver() {
   }
   writeFileSync(path.join(other, "code-projects.json"), JSON.stringify([{ id: "p1", name: "Shed", root: shed, sandbox: true, addedAt: 1 }]));
   try {
-    const seed = start(electron, [`--remote-debugging-port=${PORT}`]);
+    const seed = start(theirs, [`--remote-debugging-port=${PORT}`]);
     const put = `(() => { for (const [k, v] of Object.entries(${JSON.stringify(madeUp())})) localStorage.setItem(k, JSON.stringify(v)); return localStorage.length; })()`;
     let last;
     await until("The made-up data", () => evaluate(PORT, put).catch((e) => ((last = e), null)), () => String(last));
@@ -289,8 +302,8 @@ async function handsOver() {
     await stop(seed);
     console.log("The Electron app has made-up data.");
 
-    start(electron, ["--force-renderer-accessibility"]);
-    const chats = start(program, []);
+    start(theirs, ["--force-renderer-accessibility"]);
+    const chats = start(ours, []);
     await tap(NATIVE, "Copy", "Copy your data");
     await sees(NATIVE, "Confirm it in the other app");
     // Its first start asks this, over everything else.
@@ -316,6 +329,7 @@ async function handsOver() {
     const said = await shows(NATIVE);
     console.log(said);
     if (said.includes("Nothing was copied")) throw new Error("The copy failed.");
+    for (const words of ["chats", "Anthropic", "Search engine"]) if (!said.includes(words)) throw new Error(`The result doesn't say "${words}".`);
     await tap(NATIVE, "Done");
     await sees(NATIVE, "Made-up chat 199");
     await stop(chats);
