@@ -447,7 +447,7 @@ impl Desk {
                 .font_size(14.0)
                 .line_height(10.0 / 7.0)
                 .color(t.danger)
-                .disabled(p.busy)
+                .when(p.busy, style::pale(1.0))
         });
         let foot = col()
             .fixed()

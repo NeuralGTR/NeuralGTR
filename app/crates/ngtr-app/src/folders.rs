@@ -176,7 +176,7 @@ impl Desk {
                     .radius(ROUND)
                     .hover_fill(hover(t))
                     .target()
-                    .disabled(busy)
+                    .when(busy, style::pale(1.0))
                     .on_press(of(Gather::First(p.id.clone())))
                     .label(format!("{}: {}", word("makeMain"), p.name))
                     .child(small(t, word("makeMain")))
@@ -203,7 +203,7 @@ impl Desk {
                     round(t, Pic::Close, 14.0, remove, of(Gather::Remove(p.id.clone())))
                         .key(format!("remove-{}", p.id))
                         .size(36.0, 36.0)
-                        .disabled(busy),
+                        .when(busy, style::pale(1.0)),
                 )
         });
         let centred = |el: El<Msg>| row().justify(Justify::Center).child(el.text_center());
@@ -251,12 +251,9 @@ impl Desk {
             .child(body(word(if old.is_some() { "addIntro" } else { "openIntro" })).color(t.muted))
             .child(list)
             .maybe(f.error.as_ref().map(|e| body(e.clone()).color(style::red(t)).role(Role::Alert)));
-        let save = style::main_button(t, count(if old.is_some() { "addButton" } else { "openButton" }), of(Gather::Save))
+        let save = style::ink_button(t, count(if old.is_some() { "addButton" } else { "openButton" }), of(Gather::Save))
             .key("folders-save")
-            .min_h(40.0)
-            .fill(t.text)
-            .hover_fill(t.text)
-            .color(t.background);
+            .min_h(40.0);
         let cancel = style::outline(t, word("cancel"), of(Gather::Close))
             .key("folders-cancel")
             .min_h(40.0);

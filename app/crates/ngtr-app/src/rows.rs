@@ -1039,7 +1039,7 @@ impl Look<'_> {
                 .margin(12.0, 0.0, 0.0, 0.0)
                 .children(choices.into_iter().map(|c| {
                     let b = style::button(t, c.clone(), Msg::Choose(c)).min_h(40.0).radius(20.0);
-                    b.disabled(!open)
+                    style::off(b, !open, 0.6)
                 }))
         });
         col()

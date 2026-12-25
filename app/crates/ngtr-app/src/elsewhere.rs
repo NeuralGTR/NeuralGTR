@@ -540,13 +540,7 @@ impl There<'_> {
     }
 
     fn sure(&self, key: &str, words: String, press: Msg) -> El<Msg> {
-        style::main_button(self.t, words, press)
-            .key(key)
-            .min_h(44.0)
-            .px(20.0)
-            .fill(self.t.text)
-            .hover_fill(self.t.text)
-            .color(self.t.background)
+        style::ink_button(self.t, words, press).key(key).min_h(44.0).px(20.0)
     }
 
     fn other(&self, key: &str, words: String, press: Msg) -> El<Msg> {

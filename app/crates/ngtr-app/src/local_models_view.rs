@@ -178,7 +178,7 @@ impl Page<'_> {
             .fill(t.accent)
             .color(t.on_accent)
             .target()
-            .disabled(off)
+            .when(off, style::pale(0.4))
             .on_press(press)
             .maybe(picture.map(|p| pic(p, 14.0)))
             .child(say(words).weight(500.0))
@@ -196,7 +196,7 @@ impl Page<'_> {
             .border(1.0, t.border)
             .hover_fill(hover(t))
             .target()
-            .disabled(off)
+            .when(off, style::pale(0.4))
             .on_press(press)
             .maybe(picture.map(|p| pic(p, 14.0)))
             .child(say(words))
@@ -208,7 +208,7 @@ impl Page<'_> {
             .min_h(28.0)
             .min_w(24.0)
             .target()
-            .disabled(off)
+            .when(off, style::pale(0.4))
             .on_press(press)
             .child(small(self.t, words))
     }
@@ -409,7 +409,7 @@ impl Page<'_> {
                 .target()
                 .role(Role::Button)
                 .label(label)
-                .disabled(off)
+                .when(off, style::pale(0.4))
                 .on_press(here(Here::Sure(Some(Box::new(sure)))))
                 .child(pic(Pic::Trash, 14.0))
         });
@@ -770,7 +770,7 @@ impl Page<'_> {
                         .target()
                         .key(format!("get-images-{}", m.id))
                         .tooltip(self.word("localModels.installed.getImagesTip"))
-                        .disabled(off || self.downloading())
+                        .when(off || self.downloading(), style::pale(0.4))
                         .on_press(ask(m.id.clone(), ChatCommand::LocalImagesGet { id: m.id.clone() }))
                         .child(pic(Pic::Image, 12.0))
                         .child(small(t, self.word("localModels.installed.getImages")).weight(500.0).color(t.text)),
@@ -851,7 +851,7 @@ impl Page<'_> {
         );
         let remove = crate::view::round(t, Pic::Trash, 15.0, label, here(Here::Sure(Some(Box::new(sure)))))
             .size(36.0, 36.0)
-            .disabled(off)
+            .when(off, style::pale(1.0))
             .key(format!("remove-{}", m.id));
         let buttons = row()
             .fixed()
@@ -911,7 +911,7 @@ impl Page<'_> {
             .radius(ROUND)
             .px(12.0)
             .min_h(36.0)
-            .disabled(self.busy())
+            .when(self.busy(), style::pale(1.0))
     }
 
     fn settings(&self, l: &Local) -> Vec<El<Msg>> {

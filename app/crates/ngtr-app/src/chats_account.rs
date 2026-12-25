@@ -9,10 +9,10 @@ use ngtr_chat::{Account, AccountStatus, Blend, ChatCommand, User};
 use serde_json::json;
 
 use crate::chats::{Act, Asked, Chats};
-use crate::chats_view::{menu, menu_line, say, tiny};
+use crate::chats_view::{menu, say, tiny};
 use crate::desk::{Msg, Out, Tag};
 use crate::project_dialog::{Frame, trouble};
-use crate::style::{self, Pic, hover};
+use crate::style::{self, Pic, hover, pic};
 use crate::words::Words;
 
 /// The dialog, while it is open.
@@ -190,6 +190,21 @@ pub(crate) fn row_of(t: &Theme, w: &Words, a: &Account, face: Option<&Image>) ->
     }
 }
 
+/// `menuItem` in `web/src/components/account/account-menu.tsx`: from edge to edge.
+fn line(t: &Theme, p: Pic, words: String, press: Msg) -> El<Msg> {
+    row()
+        .gap(10.0)
+        .px(12.0)
+        .min_h(36.0)
+        .target()
+        .role(Role::MenuItem)
+        .label(words.clone())
+        .hover_fill(hover(t))
+        .on_press(press)
+        .child(pic(p, 16.0))
+        .child(say(words).truncate().grow())
+}
+
 fn person(t: &Theme, w: &Words, user: &User, face: Option<&Image>) -> El<Msg> {
     let name = if user.name.is_empty() { &user.email } else { &user.name };
     let picture = match face {
@@ -225,10 +240,14 @@ fn person(t: &Theme, w: &Words, user: &User, face: Option<&Image>) -> El<Msg> {
                 .maybe(
                     console
                         .clone()
-                        .map(|(words, url)| menu_line(t, Pic::Shield, words, Msg::Link(url)).key("admin-panel")),
+                        .map(|(words, url)| line(t, Pic::Shield, words, Msg::Link(url)).key("admin-panel")),
                 )
-                .child(ui::divider(t))
-                .child(menu_line(t, Pic::SignOut, out.clone(), Msg::Chat(Act::Do(ChatCommand::AccountSignOut))).color(t.danger))
+                .child(col().align(Align::Stretch).py(4.0).child(ui::divider(t)))
+                .child(
+                    line(t, Pic::SignOut, out.clone(), Msg::Chat(Act::Do(ChatCommand::AccountSignOut)))
+                        .color(t.danger)
+                        .hover_fill(t.danger.with_alpha(0.1)),
+                )
         })
 }
 

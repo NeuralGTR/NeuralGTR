@@ -227,7 +227,7 @@ impl Look<'_> {
             let new = style::main_button(t, w.t("chat.schedulesDialog.newSchedule"), go(Plan::Adding(true)))
                 .key("new-schedule")
                 .fixed()
-                .disabled(most.is_some_and(|l| all.schedules.len() >= l.schedules));
+                .when(most.is_some_and(|l| all.schedules.len() >= l.schedules), style::pale(0.4));
             let words = small(t, words.unwrap_or_default());
             row().wrap().justify(Justify::Between).gap(8.0).child(words).child(new)
         };
@@ -285,11 +285,11 @@ impl Look<'_> {
                 "chat.schedulesDialog.pause"
             };
             acts.maybe(chat)
-                .child(press("chat.schedulesDialog.runNow", "run", Plan::Run(id())).disabled(mine.busy || s.paused))
-                .child(press(pause, "pause", Plan::Pause(id(), !s.paused)).disabled(mine.busy))
+                .child(press("chat.schedulesDialog.runNow", "run", Plan::Run(id())).when(mine.busy || s.paused, style::pale(0.4)))
+                .child(press(pause, "pause", Plan::Pause(id(), !s.paused)).when(mine.busy, style::pale(0.4)))
                 .child(
                     press("chat.schedulesDialog.delete", "delete", Plan::Sure(Some(id())))
-                        .disabled(mine.busy)
+                        .when(mine.busy, style::pale(0.4))
                         .color(t.danger),
                 )
         };
@@ -421,7 +421,7 @@ impl Look<'_> {
             .child(
                 style::main_button(t, w.t("chat.schedulesDialog.saveSchedule"), go(Plan::Save))
                     .key("schedule-save")
-                    .disabled(mine.busy || !form.ready()),
+                    .when(mine.busy || !form.ready(), style::pale(0.4)),
             );
         col()
             .align(Align::Stretch)

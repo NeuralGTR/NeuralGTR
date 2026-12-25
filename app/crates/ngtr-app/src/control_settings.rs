@@ -70,7 +70,7 @@ impl Page<'_> {
         let line = |l: &String| {
             row()
                 .align(Align::Start)
-                .child(row().w(20.0).fixed().center().child(say("•").color(ink)))
+                .child(crate::style::bullet(ink, 20.0))
                 .child(say(l.clone()).grow().color(ink))
         };
         let lines = col()

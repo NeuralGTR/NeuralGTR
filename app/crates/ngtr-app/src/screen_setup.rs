@@ -11,7 +11,6 @@ use crate::chats_view::say;
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::knowledge_settings::small;
 use crate::project_dialog::{Frame, trouble};
-use crate::projects_view::filled;
 use crate::style::{self, Pic, hover, pic};
 use crate::words::Words;
 
@@ -274,10 +273,7 @@ impl Desk {
         let phone = env.size.width < 640.0;
         let restart = restart.then(|| {
             let words = say(word("macosTurnsOnScreen").replace("<b>", "").replace("</b>", ""));
-            let button = filled(t, word("restartNeuralgtr"), Msg::Screen(Do::Restart))
-                .key("restart-app")
-                .min_h(36.0)
-                .px(16.0);
+            let button = style::ink_button(t, word("restartNeuralgtr"), Msg::Screen(Do::Restart)).key("restart-app");
             let note = if phone {
                 col().align(Align::Stretch).child(words)
             } else {
@@ -292,7 +288,7 @@ impl Desk {
         });
         let close = Msg::Screen(Do::Close);
         let last = if done {
-            filled(t, word("done"), close.clone()).min_h(36.0).px(16.0)
+            style::ink_button(t, word("done"), close.clone())
         } else {
             style::button(t, word("notNow"), close.clone())
         };

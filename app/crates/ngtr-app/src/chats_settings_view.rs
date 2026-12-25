@@ -412,7 +412,14 @@ impl Page<'_> {
             .pb(16.0)
             .role(Role::Navigation)
             .label(self.word("settings.page.settingsSections"))
-            .children(self.sections().map(|s| self.tab(s, on)));
+            .children(self.sections().flat_map(|s| {
+                // The account's own are under its name.
+                let name = (s.0 == Section::Profile).then(|| {
+                    let name = tiny(t, self.word("settings.page.groups.account"));
+                    name.fixed().px(12.0).pt(16.0).pb(4.0).role(Role::Heading)
+                });
+                [name, Some(self.tab(s, on))].into_iter().flatten()
+            }));
         row()
             .fixed()
             .w(224.0)
@@ -653,7 +660,7 @@ impl Page<'_> {
         let detect = self.word(if busy { "settings.page.detecting" } else { "settings.page.detect" });
         let detect = style::outline(self.t, detect, Msg::Chat(Act::Locate(For::Setting)))
             .key("detect")
-            .disabled(busy);
+            .when(busy, style::pale(1.0));
         let field = row().align(Align::Stretch).gap(8.0).child(field).child(detect).maybe(clear);
         let credit = self.word("settings.page.detectLooksUpThe");
         let credit = credit.split("<link>").flat_map(|part| match part.split_once("</link>") {
@@ -1486,7 +1493,7 @@ impl Page<'_> {
             Some(w.say("settings.page.downloadAllSavedChats", &[("length", saved.into())])),
             self.button("settings.page.exportAllChats", Setting::Backup)
                 .key("backup")
-                .disabled(saved == 0),
+                .when(saved == 0, style::pale(0.4)),
         );
         let said = setup.added.map(|a| {
             let words = match a.added {

@@ -11,7 +11,7 @@ use ngtr_session::terminal::{Held, KEPT, Row, at_cursor, clean, key_bytes, push_
 use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg, Out, Panel, Tag};
-use crate::style::{ROUND, hover};
+use crate::style::{self, ROUND, hover};
 
 /// What a call to the terminal was for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -279,7 +279,7 @@ impl Desk {
                 .child(
                     small(w.t("code.terminalPanel.clear"), Act::Clear)
                         .tooltip(w.t("code.terminalPanel.clearCtrlL"))
-                        .disabled(!now.alive),
+                        .when(!now.alive, style::pale(0.4)),
                 )
                 .child(small(
                     w.t(if now.alive {
@@ -382,7 +382,7 @@ impl Desk {
             .min_h(36.0)
             .target()
             .autofocus()
-            .disabled(!now.alive)
+            .when(!now.alive, style::pale(1.0))
             .on_input(|s| Msg::Shell(Act::Line(s)))
             .on_submit(Msg::Shell(Act::Send))
             .on_select(|r| Msg::Shell(Act::Selected(!r.is_empty())))

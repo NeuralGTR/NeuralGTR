@@ -247,7 +247,7 @@ impl Desk {
             .maybe(self.forms.trouble.as_ref().map(|e| trouble(t, e)));
         let busy = self.forms.sending;
         let decline = style::outline(t, word("decline"), Msg::ServerForm(Answer::Decline)).key("server-form-decline");
-        let send = style::main_button(t, word("send"), Msg::ServerForm(Answer::Accept)).key("server-form-send");
+        let send = style::ink_button(t, word("send"), Msg::ServerForm(Answer::Accept)).key("server-form-send");
         let foot = row()
             .fixed()
             .wrap()
@@ -256,7 +256,7 @@ impl Desk {
             .px(24.0)
             .pt(4.0)
             .pb(24.0)
-            .child(style::off(decline, busy, 0.5))
+            .child(style::off(decline, busy, 1.0))
             .child(style::off(send, busy, 0.5));
         Some(frame.around(inside, Some(foot)))
     }

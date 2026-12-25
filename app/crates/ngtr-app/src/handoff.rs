@@ -40,7 +40,7 @@ impl Look<'_> {
             .pt(4.0)
             .child(style::outline(t, word("cancel"), run(ChatCommand::HandoffCancel)).key("handoff-cancel"))
             .child(style::off(
-                style::main_button(t, word("start"), start).key("handoff-start"),
+                style::ink_button(t, word("start"), start).key("handoff-start"),
                 h.busy || h.project.is_none() || goal.trim().is_empty(),
                 0.5,
             ));
@@ -125,7 +125,7 @@ impl Look<'_> {
                 .role(Role::RadioButton)
                 .label(format!("{} {}", p.name, p.root))
                 .checked(on)
-                .disabled(h.busy)
+                .when(h.busy, style::pale(1.0))
                 .on_press(run(ChatCommand::HandoffProject { id: p.id.clone() }))
                 .child(ring)
                 .child(
@@ -162,7 +162,7 @@ impl Look<'_> {
             .gap(4.0)
             .maybe(all.is_empty().then(|| say(word("noProjects")).color(t.muted)))
             .maybe(list)
-            .child(style::off(open, h.busy, 0.5))
+            .child(style::off(open, h.busy, 1.0))
     }
 }
 

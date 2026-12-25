@@ -226,9 +226,13 @@ fn small(t: &Theme, s: impl Into<String>) -> El<Msg> {
     text(s).font_size(12.0).line_height(4.0 / 3.0).color(t.muted)
 }
 
-/// A field under its name.
+/// A field under its name, its words as strong as the name.
 fn named(name: String, field: El<Msg>) -> El<Msg> {
-    col().align(Align::Stretch).gap(4.0).child(body(name).weight(500.0)).child(field)
+    col()
+        .align(Align::Stretch)
+        .gap(4.0)
+        .child(body(name).weight(500.0))
+        .child(field.weight(500.0))
 }
 
 impl Desk {
@@ -544,7 +548,7 @@ impl Desk {
             });
             Some(col().align(Align::Stretch).role(Role::List).children(rows))
         };
-        let new = style::main_button(t, self.auto_t("newAutomation"), Msg::Auto(Auto::New))
+        let new = style::ink_button(t, self.auto_t("newAutomation"), Msg::Auto(Auto::New))
             .key("new-automation")
             .disabled(!ready);
         inside.maybe(first).child(row().child(new))
@@ -565,26 +569,29 @@ impl Desk {
         if a.extra.get("worktree") == Some(&Value::Bool(true)) {
             stands += &self.auto_t("ownWorktree");
         }
-        let line = |s: String| small(t, format!("$ {s}")).mono().truncate();
+        let line = |s: String| small(t, format!("$ {s}")).mono().truncate().pt(2.0);
         let command = Some(word(a, "command")).filter(|c| !c.is_empty()).map(str::to_owned);
         let about = col()
             .grow()
             .align(Align::Stretch)
-            .gap(2.0)
             .child(text(a.name.clone()).font_size(15.0).line_height(1.5).weight(500.0).truncate())
             .child(body(stands).color(t.muted))
-            .maybe(deaf.map(|e| small(t, self.auto_say("notListening", &[("error", e.into())])).color(t.danger)))
+            .maybe(deaf.map(|e| {
+                small(t, self.auto_say("notListening", &[("error", e.into())]))
+                    .color(t.danger)
+                    .pt(2.0)
+            }))
             .maybe(said.and_then(|s| s.script.clone()).map(line))
             .maybe(command.map(line));
         let name = self.auto_say("on", &[("name", (&a.name).into())]);
-        let on = style::switch(t, a.enabled, name, Msg::Auto(Auto::On(a.id.clone(), !a.enabled)));
+        let on = style::wide_switch(t, a.enabled, name, Msg::Auto(Auto::On(a.id.clone(), !a.enabled)));
         let buttons = row()
             .wrap()
             .gap(8.0)
             .child(
                 style::outline(t, self.auto_t("runNow"), act(Auto::Run))
                     .key("run")
-                    .disabled(self.automations.busy),
+                    .when(self.automations.busy, style::pale(1.0)),
             )
             .child(style::outline(t, self.auto_t("edit"), act(Auto::Edit)).key("edit"))
             .child(
@@ -785,7 +792,7 @@ impl Desk {
                     .child(body(say("inItsOwnWorktree")).weight(500.0))
                     .child(small(t, say("eachRunWorksIn"))),
             )
-            .child(style::switch(
+            .child(style::wide_switch(
                 t,
                 d.worktree,
                 say("inItsOwnWorktree"),
@@ -805,7 +812,7 @@ impl Desk {
             .pt(4.0)
             .child(style::outline(t, say("cancel"), Msg::Auto(Auto::Back)).key("automation-back"))
             .child(
-                style::main_button(t, save, Msg::Auto(Auto::Save))
+                style::ink_button(t, save, Msg::Auto(Auto::Save))
                     .key("automation-save")
                     .disabled(self.automations.busy || !ready),
             );
@@ -973,7 +980,7 @@ impl Desk {
             .px(12.0)
             .py(10.0)
             .radius(12.0)
-            .fill(style::code(t))
+            .fill(t.surface)
             .role(Role::Status);
         Some(match self.automations.said.draft.as_ref()? {
             Meaning::Wrong { error } => card.child(

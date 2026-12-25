@@ -463,7 +463,7 @@ impl Page<'_> {
             }
             None => row().child(
                 self.pictured(Pic::Plus, "localModels.custom.adapterChoose", 6.0, go(Own::PickAdapter))
-                    .disabled(e.busy)
+                    .when(e.busy, style::pale(1.0))
                     .key("own-adapter"),
             ),
         };
@@ -544,7 +544,7 @@ impl Page<'_> {
                 style::main_button(t, done, save.unwrap_or(go(Own::Close)))
                     .key("own-save")
                     .px(20.0)
-                    .disabled(ready.is_none()),
+                    .when(ready.is_none(), style::pale(0.4)),
             );
         let title = match &e.id {
             Some((_, name)) => w.say("localModels.custom.editTitle", &[("name", name.into())]),

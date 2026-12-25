@@ -343,9 +343,20 @@ fn a_rewind_brings_the_words_back_and_redo_takes_them_away() {
         { "kind": "user", "id": "u2", "text": "Now red", "at": 2 },
     ]);
     let (mut s, stage) = with_items("s4", "New session", items);
+    s.set("size 1280x860").unwrap();
     s.click("#rewind-u2").unwrap();
     // No files were kept before this one, so only the conversation can go back.
     assert_eq!(s.look().matches("menu-item").count(), 1, "{}", s.look());
+    // Its name is in the text's colour, not in the pale one of the button it opens from.
+    let at = s.find("menu-item \"Conversation only\"").unwrap().rect;
+    let p = s.picture();
+    let wide = usize::from(p.width);
+    let scale = f64::from(p.width) / 1280.0;
+    let span = |a: f64, b: f64| (a * scale) as usize..(b * scale) as usize;
+    let rows = span(at.y0, at.y0 + 28.0);
+    let places = rows.flat_map(|y| span(at.x0, at.x1).map(move |x| (y * wide + x) * 4));
+    let darkest = places.map(|i| p.rgba[i]).min();
+    assert!(darkest.unwrap() < 0x20, "{darkest:?}");
     s.key("escape").unwrap();
     s.click("#rewind-u1").unwrap();
     s.click("menu-item \"Files and conversation\"").unwrap();

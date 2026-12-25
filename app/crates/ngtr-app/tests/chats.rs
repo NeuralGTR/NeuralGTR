@@ -706,6 +706,36 @@ fn what_is_typed_in_settings_is_saved_by_enter_and_by_leaving() {
     assert!(commands(&stage).is_empty(), "once");
 }
 
+/// The color of a button beside its words, as it is painted.
+fn painted(s: &mut Session, button: &str) -> [u8; 3] {
+    s.set("size 1280x860").unwrap();
+    s.settle();
+    let at = s.find(button).unwrap().rect;
+    let p = s.picture();
+    let scale = f64::from(p.width) / 1280.0;
+    let (x, y) = ((at.x0 + 8.0) * scale, (at.y0 + at.y1) / 2.0 * scale);
+    let i = (y as usize * usize::from(p.width) + x as usize) * 4;
+    [p.rgba[i], p.rgba[i + 1], p.rgba[i + 2]]
+}
+
+#[test]
+fn a_button_has_the_themes_color_or_the_texts_as_in_the_web_app_and_is_as_pale_when_off() {
+    let mut chats = chats_sample::project();
+    chats["open"] = json!("c4");
+    chats["look"] = json!({ "theme": "system", "look": "forest", "language": "auto" });
+    let (mut s, _) = open(chats);
+    s.click("#share-chat").unwrap();
+    assert_eq!(painted(&mut s, "#share-done"), [0xe1, 0xe8, 0xe4], "the text's");
+    // Four parts in ten of the accent over the dialog.
+    let mixed = |over: u8, under: u8| (f64::from(over) * 0.4 + f64::from(under) * 0.6).round();
+    let [r, g, b] = painted(&mut s, "#invite");
+    for (is, should) in [(r, mixed(0x77, 0x15)), (g, mixed(0xd1, 0x20)), (b, mixed(0x99, 0x1a))] {
+        assert!((f64::from(is) - should).abs() <= 2.0, "{:?}", [r, g, b]);
+    }
+    s.fill("#invite-email", "alex@example.test").unwrap();
+    assert_eq!(painted(&mut s, "#invite"), [0x77, 0xd1, 0x99], "the accent");
+}
+
 #[test]
 fn a_theme_is_picked_and_worn() {
     // A bare spot of the settings, as it is painted.
@@ -1226,6 +1256,19 @@ fn the_accounts_sections_are_there_once_signed_in() {
     for name in ["Profile", "Security", "Devices", "Usage"] {
         assert!(s.find(&format!("tab \"{name}\"")).is_err(), "{name}");
     }
+    assert!(s.find("heading \"Account\"").is_err());
+    let (mut s, _) = account_settings("Profile");
+    let above = s.find("heading \"Account\"").unwrap().rect;
+    assert!(
+        above.y1 <= s.find("tab \"Profile\"").unwrap().rect.y0,
+        "the account's own are under its name"
+    );
+    // On a phone the page's name is in the middle of the row.
+    s.set("size 375x812").unwrap();
+    s.click("tab \"Security\"").unwrap();
+    s.settle();
+    let tab = s.find("tab \"Security\"").unwrap().rect;
+    assert!(((tab.x0 + tab.x1) / 2.0 - 187.5).abs() < 2.0, "{tab:?}");
     let mut bad = Vec::new();
     for language in ["en", "de", "ja"] {
         let words = Words::new(language);

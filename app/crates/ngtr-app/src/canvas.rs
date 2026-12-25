@@ -313,7 +313,7 @@ impl Look<'_> {
                 button(Pic::Undo, w.t("chat.canvasPanel.undoTheModelS"), Draw::Undo)
                     .key("canvas-undo")
                     .tooltip(w.say("chat.canvasPanel.undo", &[("length", canvas.versions.into())]))
-                    .disabled(busy || canvas.versions == 0),
+                    .when(busy || canvas.versions == 0, style::pale(0.4)),
             )
             .child(
                 round(
@@ -388,7 +388,7 @@ impl Look<'_> {
                 .target()
                 .role(Role::Button)
                 .on_press(go(Draw::Quick(id.clone())))
-                .disabled(busy || empty)
+                .when(busy || empty, style::pale(0.4))
                 .child(small(t, w.say("chat.canvasPanel.quickEdit", &[("id", id.as_str().into())])))
         });
         let selected = part.map(|p| {

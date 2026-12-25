@@ -443,10 +443,10 @@ impl Page<'_> {
             .child(
                 self.press(self.word("settings.models.testConnection"), go(Models::Test))
                     .key("provider-test")
-                    .disabled(f.busy),
+                    .when(f.busy, style::pale(1.0)),
             )
             .child(
-                style::main_button(t, self.word("settings.models.save"), go(Models::Save))
+                style::ink_button(t, self.word("settings.models.save"), go(Models::Save))
                     .px(20.0)
                     .key("provider-save")
                     .disabled(f.busy),

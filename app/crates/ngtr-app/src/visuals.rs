@@ -1167,7 +1167,7 @@ impl Paper<'_> {
                     .role(Role::Button)
                     .label(say("sendAnswer"))
                     .target()
-                    .disabled(own.trim().is_empty())
+                    .when(own.trim().is_empty(), style::pale(0.4))
                     .on_press(send.clone())
                     .child(pic(Pic::Up, 16.0))
             });
@@ -1198,7 +1198,7 @@ impl Paper<'_> {
                         .min_h(36.0)
                         .radius(18.0)
                         .px(16.0)
-                        .disabled(all.is_empty()),
+                        .when(all.is_empty(), style::pale(0.4)),
                 )
         });
         let question = (!c.question.is_empty()).then(|| {

@@ -507,7 +507,7 @@ impl Desk {
             row()
                 .align(Align::Start)
                 .role(Role::ListItem)
-                .child(plain("•".to_owned()).fixed().w(20.0).text_center())
+                .child(style::bullet(t.muted, 20.0))
                 .child(plain(s).grow())
         };
         let before = col()

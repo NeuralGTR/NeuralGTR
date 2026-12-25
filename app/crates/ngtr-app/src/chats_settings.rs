@@ -377,6 +377,10 @@ impl Setup {
                 if was.is_none() {
                     cx.focus("settings-section");
                 }
+                if was != Some(section) {
+                    // On phones the pages stand in a row that scrolls.
+                    cx.reveal_as("settings-section", everglass::Reveal::new().middle_across());
+                }
                 if state.account.status == AccountStatus::SignedIn && was != Some(section) {
                     Accounts::load(section, out);
                 }

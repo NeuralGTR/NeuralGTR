@@ -167,8 +167,8 @@ impl Look<'_> {
             .key("invite")
             .min_h(36.0)
             .px(16.0)
-            .radius(12.0)
-            .disabled(off);
+            .radius(12.0);
+        let button = style::off(button, off, 0.4);
         row()
             .gap(8.0)
             .p(6.0)
@@ -282,11 +282,8 @@ impl Look<'_> {
                 (word("onlyPeople"), go(Share::Link(false))),
                 (word("anyoneWithLink"), go(Share::Link(true))),
             ];
-            let select = style::quiet_select(t, word("generalAccess"), choices, usize::from(on))
+            let select = style::word_select(t, word("generalAccess"), choices, usize::from(on))
                 .key("general-access")
-                .px(0.0)
-                .font_size(14.0)
-                .weight(500.0)
                 .disabled(mine.busy);
             row().child(select)
         } else {
@@ -362,12 +359,7 @@ impl Look<'_> {
                 line.child(quiet(t, name, go(Share::Sure(true))).key("end-sharing").color(t.danger))
             };
         }
-        let done = filled(t, word("done"), go(Share::Close))
-            .key("share-done")
-            .min_h(36.0)
-            .px(20.0)
-            .fill(t.text)
-            .color(t.background);
+        let done = style::ink_button(t, word("done"), go(Share::Close)).key("share-done").px(20.0);
         col()
             .align(Align::Stretch)
             .gap(8.0)
@@ -444,7 +436,7 @@ impl Look<'_> {
         let send = style::main_button(t, word("sendReport"), go(Share::SendReport))
             .key("send-report")
             .disabled(mine.busy || report.reason.is_none());
-        let cancel = style::plain_button(t, word("cancel"), go(Share::Close)).color(t.text);
+        let cancel = style::plain_button(t, word("cancel"), go(Share::Close));
         let inside = inside
             .child(tall(asks).color(t.muted))
             .child(reasons)
@@ -476,7 +468,7 @@ pub(crate) fn notes(t: &Theme, w: &Words, open: bool, press: Msg, items: impl It
         row()
             .align(Align::Start)
             .role(Role::ListItem)
-            .child(line("•".to_owned()).fixed().w(16.0))
+            .child(style::bullet(t.muted, 16.0))
             .child(line(words).grow().min_w(0.0))
     };
     let list = open.then(|| {

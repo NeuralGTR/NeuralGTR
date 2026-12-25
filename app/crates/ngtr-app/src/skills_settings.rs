@@ -511,7 +511,7 @@ impl Page<'_> {
         let remove = round(t, Pic::Trash, 15.0, name, go(Able::Sure(Some(sure))))
             .key("remove-catalog")
             .size(36.0, 36.0)
-            .disabled(busy.is_some())
+            .when(busy.is_some(), style::pale(1.0))
             .tooltip(self.shelf("removeTheCatalogAnd"));
         let buttons = row().fixed().gap(8.0).child(refresh).child(remove);
         let line = if self.narrow {

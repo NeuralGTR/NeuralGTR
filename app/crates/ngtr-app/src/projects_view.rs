@@ -748,7 +748,7 @@ impl Look<'_> {
         });
         let save = style::main_button(t, words, go(Do::Instructed))
             .key("save-instructions")
-            .disabled(typed.is_none());
+            .when(typed.is_none(), style::pale(0.4));
         self.told("instructions.hint")
             .child(field)
             .child(row().gap(8.0).justify(Justify::End).maybe(discard).child(save))
@@ -870,7 +870,7 @@ impl Look<'_> {
             .role(Role::Button)
             .label(self.key("memory.add"))
             .on_press(go(Do::Remember))
-            .disabled(none)
+            .when(none, style::pale(0.4))
             .child(pic(Pic::Plus, 15.0))
             .child(say(self.key("memory.add")).weight(500.0));
         let memories = memories_of(self.s, &p.id);

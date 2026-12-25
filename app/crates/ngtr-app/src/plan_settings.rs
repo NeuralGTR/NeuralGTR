@@ -155,7 +155,8 @@ impl Page<'_> {
                     .child(does("cancel", "plan:cancel")),
             ),
             Status::SignedOut => {
-                let go = style::main_button(t, self.plan_word("continue"), join(Join::Plan("plan:sign-in")))
+                let go = style::ink_button(t, self.plan_word("continue"), join(Join::Plan("plan:sign-in")))
+                    .hover_fill(t.text.with_alpha(0.9))
                     .key("plan-continue")
                     .min_h(34.0)
                     .px(14.0);

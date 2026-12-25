@@ -679,7 +679,7 @@ impl Form<'_> {
             .py(8.0)
             .focus_border(t.accent)
             .min_h(58.0)
-            .disabled(d.writing)
+            .when(d.writing, style::pale(1.0))
             .on_key(move |key, mods| (*key == Key::Enter && mods.primary()).then(|| act(Skilled::Write)))
             .on_input(move |s| act(Skilled::Change(Blank::Ask, s)));
         let state = say(if d.writing { "writing" } else { "youCanEditEverything" });

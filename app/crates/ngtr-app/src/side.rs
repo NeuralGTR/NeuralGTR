@@ -127,7 +127,7 @@ impl Desk {
                 .max_h(240.0)
                 .on_input(|s| act(Act::Beside(s)))
                 .on_submit(ask.clone());
-            let button = style::main_button(t, word("ask"), ask).key("side-ask").min_h(40.0);
+            let button = style::ink_button(t, word("ask"), ask).key("side-ask").min_h(40.0);
             page.child(field)
                 .child(row().justify(Justify::End).child(style::off(button, typed.trim().is_empty(), 0.4)))
         } else {
@@ -212,7 +212,7 @@ impl Desk {
                     .tooltip(hint),
             )
             .child(
-                style::main_button(t, word("askAnother"), run(ChatCommand::SideAgain))
+                style::ink_button(t, word("askAnother"), run(ChatCommand::SideAgain))
                     .key("side-again")
                     .min_h(40.0),
             )

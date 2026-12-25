@@ -192,7 +192,7 @@ fn menu(t: &Theme, w: &Words, tree: &Tree, running: bool, branch: &str, base: &s
     let again = crate::view::round(t, Pic::Refresh, 14.0, say("refresh"), Msg::Branch(Branch::Status))
         .key("branch-refresh")
         .size(32.0, 32.0)
-        .disabled(tree.busy.is_some())
+        .when(tree.busy.is_some(), style::pale(0.4))
         .stays_open();
     let stands = match &tree.info {
         Some(info) => body(summary(w, info)).color(t.text),
@@ -209,7 +209,7 @@ fn menu(t: &Theme, w: &Words, tree: &Tree, running: bool, branch: &str, base: &s
             .target()
             .role(Role::Button)
             .label(words.clone())
-            .disabled(tree.busy.is_some() || running)
+            .when(tree.busy.is_some() || running, style::pale(0.4))
             .on_press(Msg::Branch(act))
             .child(body(words).weight(500.0).color(ink))
     };

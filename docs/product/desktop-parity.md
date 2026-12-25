@@ -93,8 +93,9 @@ No row was checked by a person using the installed app with a real model.
 
 Measured on 2026-12-25 on macOS: the place, size, weight, line height and color of every text, and the edges and corners of every box, next
 to the web app's computed values. That covers ten sample sessions with the Inspector's **Overview** at 1280 x 1000 in light and dark, the
-Inspector's other tabs but the browser, the menus of a project, a tab, `/` and `@`, **Automations**, **Open on another computer**, the Paper
-theme, and a window 390 pixels wide. Colors are the same, and texts and boxes are at most 3 pixels apart. What still differs:
+Inspector's other tabs but the browser, the menus of a project, a tab, `/` and `@`, **Automations** and its form, **Open on another computer**,
+**Open folders**, the notice before a cloud session, **Rewind** and **Redo**, a goal, subagents, a worktree's menu, permission rules, the bar over
+selected lines, the Paper and Ember themes, and a window 390 pixels wide. Colors are the same, and texts and boxes are at most 3 pixels apart. What still differs:
 
 | Difference | Why |
 | --- | --- |
@@ -103,17 +104,22 @@ theme, and a window 390 pixels wide. Colors are the same, and texts and boxes ar
 | Muted words and icons don't turn dark under the pointer; what is behind them does change | Everglass can't change the color of words there yet |
 | Buttons are taller where the screen is touched | A finger needs the room |
 | A card that asks for approval is always open | What is asked about is never hidden |
+| Menus open 2 pixels further from their button | Everglass has one distance for all of them |
+| In a narrow window **Rewind** and a worktree's menu open at their button, not across the window | They are next to what they are about |
+| In a narrow window **Rewind** shows when the pointer or the keyboard is near, as in a wide one | A window this narrow still has a mouse |
 
 ### How close chats and settings look
 
 Measured on 2026-12-25 on macOS: the place, size, weight, line height and color of every text on the start screen, in a chat with every kind of
 answer, in the model and **+** menus, in the dialogs for searching chats, projects and scheduled chats, and in the settings pages, at 1280 x 1000 in light and
-dark and at 375 x 812 in light, and three of them in the Ember theme, next to the web app's computed values with the same sample data. Colors are the same, and texts are at most 3 pixels
-apart, except:
+dark and at 375 x 812 in light, and three of them in the Ember theme, next to the web app's computed values with the same sample data. The same goes for
+the account's menu and pages, sharing a chat, a chat shared by someone else and reporting one, in light, dark and Ember; the dialogs of sharing were not
+measured at phone width. Colors are the same, and texts are at most 3 pixels apart, except:
 
 | Difference | Why |
 | --- | --- |
-| The chosen settings page on a phone is scrolled into sight, not to the middle | Everglass scrolls no further than it must |
+| Above a reply to someone else's message in a shared chat is only their name, without "Answering" | The web app has that word in English only, not in its catalogs |
+| Buttons are taller where the screen is touched | A finger needs the room |
 | A function's name in code has no color of its own | The two color code with different libraries |
 | The sidebar isn't see-through on macOS | Everglass has no window material yet |
 | Lists to choose from have our own arrow | A browser draws the system's |

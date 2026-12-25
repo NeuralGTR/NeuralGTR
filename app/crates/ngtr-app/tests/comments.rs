@@ -70,6 +70,25 @@ fn selected_lines_go_into_the_message_under_what_is_there() {
 }
 
 #[test]
+fn the_red_of_a_diff_shows_through_selected_lines() {
+    let (mut s, _stage) = open();
+    select(&mut s);
+    let p = s.picture();
+    // The first line's own red is lighter where nothing is selected; a grey would have the three alike.
+    let red = |p: &[u8]| p[0].saturating_sub(p[1].max(p[2])) > 15;
+    let of = |from: u8, to: u8| {
+        p.rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| red(p.as_slice()) && (from..to).contains(&p[0]))
+            .count()
+    };
+    assert!(of(220, 250) > 1000, "a line that was taken away");
+    assert!(of(185, 215) > 1000, "the same, selected");
+}
+
+#[test]
 fn a_side_question_quotes_the_lines_and_leaves_the_message_alone() {
     let (mut s, stage) = open();
     s.fill("#message", "Mine").unwrap();

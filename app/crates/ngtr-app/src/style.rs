@@ -40,7 +40,7 @@ fn plain(dark: bool) -> Theme {
             accent: rgb(0xec_ec_ec),
             on_accent: rgb(0x0d_0d_0d),
             danger: rgb(0xff_6b_61),
-            selection: rgb(0x4a_4a_4a),
+            selection: selected(rgb(0xec_ec_ec)),
         }
     } else {
         Theme {
@@ -54,7 +54,7 @@ fn plain(dark: bool) -> Theme {
             accent: rgb(0x0d_0d_0d),
             on_accent: rgb(0xff_ff_ff),
             danger: rgb(0xd0_34_2c),
-            selection: rgb(0xd3_d3_d3),
+            selection: selected(rgb(0x0d_0d_0d)),
         }
     }
 }
@@ -123,8 +123,14 @@ pub fn theme(dark: bool, own: Option<&Palette>) -> Theme {
         accent: of("accent", plain.accent),
         on_accent: of("accent-foreground", plain.on_accent),
         danger: of("danger", plain.danger),
+        selection: selected(of("foreground", plain.text)),
         ..plain
     }
+}
+
+/// Behind selected words: what is there shows through, such as the red and green of a diff.
+fn selected(text: Color) -> Color {
+    text.with_alpha(0.18)
 }
 
 /// `#rrggbb` or `#rrggbbaa`
@@ -173,9 +179,9 @@ pub fn shade(t: &Theme) -> Color {
     Color::BLACK.with_alpha(if t.dark { 0.55 } else { 0.1 })
 }
 
-/// Something over the rest, with that shadow.
+/// Something over the rest, with that shadow. Its words don't take the colour of the button it opens from.
 pub fn over<M>(t: &Theme, e: El<M>) -> El<M> {
-    e.shadow(8.0, 24.0, shade(t))
+    e.shadow(8.0, 24.0, shade(t)).color(t.text)
 }
 
 /// A menu with the web app's own shadow.
@@ -585,6 +591,11 @@ pub fn main_button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg
         .color(t.on_accent)
 }
 
+/// The filled button in the colour of the text: the web app's `bg-foreground`, which a theme's accent doesn't change.
+pub fn ink_button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
+    pill(words, 500.0, press).fill(t.text).color(t.background)
+}
+
 /// A button with an edge.
 pub fn button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
     pill(words, 400.0, press)
@@ -595,7 +606,12 @@ pub fn button(t: &Theme, words: String, press: crate::Msg) -> El<crate::Msg> {
 
 /// Off, and as pale as the web app draws it (its `disabled:opacity-…`): the framework's own is half.
 pub fn off(button: El<crate::Msg>, off: bool, opacity: f32) -> El<crate::Msg> {
-    button.disabled(off).when(off, |b| b.opacity(opacity * 2.0))
+    button.when(off, pale(opacity))
+}
+
+/// The same for the middle of a chain: `.when(busy, pale(0.4))`.
+pub fn pale(opacity: f32) -> impl FnOnce(El<crate::Msg>) -> El<crate::Msg> {
+    move |b| b.disabled(true).opacity(opacity * 2.0)
 }
 
 /// A field to type in (`input` in `web/src/components/chat/settings-controls.tsx`).
@@ -649,6 +665,21 @@ pub fn stop(size: f32) -> El<crate::Msg> {
 
 /// A switch, 40 by 24 (`Switch` in inspector.tsx), in a box that a finger can hit.
 pub fn switch(t: &Theme, on: bool, name: String, press: crate::Msg) -> El<crate::Msg> {
+    switch_of(t, on, name, press, 40.0)
+}
+
+/// The settings' switch, which an automation has too: a little wider.
+pub fn wide_switch(t: &Theme, on: bool, name: String, press: crate::Msg) -> El<crate::Msg> {
+    switch_of(t, on, name, press, 44.0)
+}
+
+/// The dot before a line of a list, in front of words of 13 or 14 pixels in lines of 20, as a browser draws it.
+pub fn bullet(ink: Color, room: f32) -> El<crate::Msg> {
+    let dot = row().size(5.0, 5.0).radius(2.5).fill(ink);
+    row().fixed().size(room, 20.0).justify(Justify::End).pe(10.5).child(dot)
+}
+
+fn switch_of(t: &Theme, on: bool, name: String, press: crate::Msg, wide: f32) -> El<crate::Msg> {
     let knob = row()
         .key("knob")
         .size(20.0, 20.0)
@@ -657,7 +688,7 @@ pub fn switch(t: &Theme, on: bool, name: String, press: crate::Msg) -> El<crate:
         .motion(Spring::snappy());
     let pill = row()
         .fixed()
-        .size(40.0, 24.0)
+        .size(wide, 24.0)
         .px(2.0)
         .radius(12.0)
         .fill(if on { t.accent } else { t.border })
@@ -687,9 +718,8 @@ pub fn quiet_select(t: &Theme, name: String, choices: Vec<(String, crate::Msg)>,
 
 /// The same with words of another size, and the height of their line.
 pub fn quiet_select_of(t: &Theme, name: String, choices: Vec<(String, crate::Msg)>, on: usize, size: f32, line: f32) -> El<crate::Msg> {
-    let shown = choices.get(on).map_or_else(String::new, |c| c.0.clone());
-    let theme = *t;
-    row()
+    let shown = text(chosen(&choices, on)).font_size(size).line_height(line / size);
+    let head = row()
         .min_h(36.0)
         .radius(ROUND)
         .ps(12.0)
@@ -697,11 +727,34 @@ pub fn quiet_select_of(t: &Theme, name: String, choices: Vec<(String, crate::Msg
         .fill(t.background)
         .hover_fill(hover(t))
         .color(t.muted)
-        .target()
+        .child(shown.truncate().grow())
+        .child(icon(ui::Glyph::Down.icon(), 16.0).color(t.muted));
+    choosing(t, head, name, choices, on)
+}
+
+/// A choice that stands as a line of a dialog: its words in the dialog's own colour, a small arrow behind them, and
+/// nothing around it.
+pub fn word_select(t: &Theme, name: String, choices: Vec<(String, crate::Msg)>, on: usize) -> El<crate::Msg> {
+    let shown = text(chosen(&choices, on)).font_size(14.0).line_height(20.0 / 14.0).weight(500.0);
+    let head = row()
+        // The web app's line around a choice is a little taller than its words.
+        .min_h(26.0)
+        .gap(6.0)
+        .child(shown.truncate())
+        .child(pic(Pic::Down, 14.0).color(t.muted));
+    choosing(t, head, name, choices, on)
+}
+
+fn chosen(choices: &[(String, crate::Msg)], on: usize) -> String {
+    choices.get(on).map_or_else(String::new, |c| c.0.clone())
+}
+
+/// What makes `head` a choice: its name, and the menu a press opens.
+fn choosing(t: &Theme, head: El<crate::Msg>, name: String, choices: Vec<(String, crate::Msg)>, on: usize) -> El<crate::Msg> {
+    let theme = *t;
+    head.target()
         .role(Role::ComboBox)
-        .label(format!("{name}: {shown}"))
-        .child(text(shown).font_size(size).line_height(line / size).truncate().grow())
-        .child(icon(ui::Glyph::Down.icon(), 16.0).color(t.muted))
+        .label(format!("{name}: {}", chosen(&choices, on)))
         .popup(Side::Below, move || {
             let lines = choices.iter().enumerate().map(|(i, (words, m))| {
                 let tick = if i == on {

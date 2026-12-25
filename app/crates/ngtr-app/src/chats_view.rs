@@ -169,7 +169,7 @@ pub(crate) fn seen_id(message: &str) -> String {
 }
 
 fn action(t: &Theme, p: Pic, name: String, off: bool, press: Msg) -> El<Msg> {
-    round(t, p, 15.0, name, press).size(32.0, 32.0).disabled(off)
+    round(t, p, 15.0, name, press).size(32.0, 32.0).when(off, style::pale(0.4))
 }
 
 impl Desk {
@@ -1957,7 +1957,10 @@ impl Look<'_> {
         });
         let hidden = tight && talk.is_some();
         let go = if busy {
-            filled(None, "composer.stop", "composer.stopTitle", run(ChatCommand::Stop { chat: None })).key("stop")
+            filled(None, "composer.stop", "composer.stopTitle", run(ChatCommand::Stop { chat: None }))
+                .key("stop")
+                .fill(t.text)
+                .color(t.background)
         } else {
             let send = filled(Some(Pic::Up), "composer.send", "composer.sendTitle", act(Act::Send)).key("send");
             if can {
@@ -2948,7 +2951,9 @@ where
                 id: m.id.clone(),
                 to,
             });
-            round(t, p, 14.0, w.t(key), press).size(24.0, 28.0).disabled(off || self.busy)
+            round(t, p, 14.0, w.t(key), press)
+                .size(24.0, 28.0)
+                .when(off || self.busy, style::pale(0.3))
         };
         Some(
             row()
@@ -3067,7 +3072,7 @@ where
                 .child(
                     style::main_button(t, w.t("chat.messageBubble.send"), act(Act::Edited))
                         .key("save-edit")
-                        .disabled(words.trim().is_empty() || self.busy),
+                        .when(words.trim().is_empty() || self.busy, style::pale(0.4)),
                 );
             return col()
                 .align(Align::Stretch)
