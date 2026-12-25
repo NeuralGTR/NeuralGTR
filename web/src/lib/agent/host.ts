@@ -78,7 +78,7 @@ import type { ScriptEngine } from "./script";
 import { subagentTree } from "./subagent-tree";
 import { cacheWarmer } from "./cache-warm";
 import { cacheLifetime } from "./cache-warm-machine";
-import { CLOUD_SESSION_TOOLS, COMMAND_TOOLS, SESSION_TOOLS, TEAM_TOOLS, askedEveryTime, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
+import { CLOUD_SESSION_TOOLS, COMMAND_TOOLS, SESSION_TOOLS, TEAM_TOOLS, alwaysKeeps, askedEveryTime, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
 
 /** A picture made in Code is also kept on its card up to this size, like a shared artifact (desktop/src/code/tools.ts). */
 const ARTIFACT_IMAGE_BYTES = 4_000_000;
@@ -232,9 +232,6 @@ interface Mail {
   /** A helper's turn ended: wait_for_sessions reports that itself, so the note is dropped then. */
   ended?: boolean;
 }
-
-/** Calls that are asked about but whose "Always" doesn't widen anything: each one is asked again. */
-const ASKED_EACH_TIME = new Set(["task", "start_helper", "merge_helper", "request_secret"]);
 
 /** How many times turn_end hooks may send the agent back to work for one message. */
 const TURN_END_ROUNDS = 3;
@@ -942,14 +939,12 @@ export function createHost(env: HostEnv): AgentHost {
               pending: {
                 toolId: tool.id,
                 resolve: (a) => {
-                  if (a === "always" && !askedEveryTime(tool.name, tool.args, { mcpSkill: mcpSkill() })) {
-                    const saved = env.rules.read(rulesId);
-                    if (isMcpTool(tool.name)) env.rules.write(rulesId, [...saved, `allow ${tool.name}`]);
-                    else if (tool.name === "run_command") {
-                      const rule = commandRule(String(tool.args.command ?? ""));
-                      if (rule) env.rules.write(rulesId, [...saved, `allow command(${rule})`]);
-                    } else if (!ASKED_EACH_TIME.has(tool.name) && mode() === "ask") patch(id, { mode: "auto-edit" });
-                  }
+                  // Whoever sends it: a client that offers "Always" where nothing is kept widens nothing.
+                  const keeps = a === "always" ? alwaysKeeps(tool.name, tool.args, askedEveryTime(tool.name, tool.args, { mcpSkill: mcpSkill() })) : null;
+                  const add = (target: string) => env.rules.write(rulesId, [...env.rules.read(rulesId), `allow ${target}`]);
+                  if (keeps === "tool") add(tool.name);
+                  if (keeps === "command") add(`command(${commandRule(String(tool.args.command ?? ""))})`);
+                  if (keeps === "edits" && mode() === "ask") patch(id, { mode: "auto-edit" });
                   resolve(a);
                 },
               },

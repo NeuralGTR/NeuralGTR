@@ -9,7 +9,7 @@ import { usePhone } from "@/hooks/use-phone";
 import { usePhonePush } from "@/hooks/use-phone-push";
 import type { AgentItem } from "@/lib/agent/loop";
 import type { Approval, CodeSession, HostCommand, RunView } from "@/lib/agent/protocol";
-import { describeCall } from "@/lib/agent/tools";
+import { alwaysKeeps, describeCall } from "@/lib/agent/tools";
 import { statusLine } from "@/lib/pairing/phone-machine";
 import { pushBusy, pushLine } from "@/lib/pairing/push-machine";
 
@@ -168,6 +168,7 @@ function SessionView({
   const pending = running?.pending
     ? session.items.find((i): i is Extract<AgentItem, { kind: "tool" }> => i.kind === "tool" && i.id === running.pending?.toolId)
     : undefined;
+  const always = pending && alwaysKeeps(pending.name, pending.args, pending.onceOnly);
   const answer = (approval: Approval) => void act({ type: "session.answer", id: session.id, approval });
   /** Steers the running turn, or with `queue` sends the message when it ends (docs/product/code.md#steering). */
   const steer = (queue: boolean) => {
@@ -198,7 +199,7 @@ function SessionView({
             <p className="mt-1 text-sm break-words text-muted">{describeCall(pending.name, pending.args)}</p>
             {pending.notice && <p className="mt-1 text-sm break-words whitespace-pre-wrap text-muted">{pending.notice}</p>}
             {pending.name === "request_secret" && <p className="mt-2 text-sm">{tr("secretAtComputer")}</p>}
-            <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className={`mt-3 grid gap-2 ${always ? "grid-cols-3" : "grid-cols-2"}`}>
               <button
                 type="button"
                 disabled={busy || pending.name === "request_secret"}
@@ -207,14 +208,11 @@ function SessionView({
               >
                 {tr("allow")}
               </button>
-              <button
-                type="button"
-                disabled={busy || pending.name === "request_secret"}
-                onClick={() => answer("always")}
-                className="h-11 rounded-full border border-border text-sm disabled:opacity-50"
-              >
-                {tr("always")}
-              </button>
+              {always && (
+                <button type="button" disabled={busy} onClick={() => answer("always")} className="h-11 rounded-full border border-border text-sm disabled:opacity-50">
+                  {tr("always")}
+                </button>
+              )}
               <button
                 type="button"
                 disabled={busy}

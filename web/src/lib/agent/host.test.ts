@@ -634,6 +634,23 @@ describe("agent host", () => {
     expect(t.calls.some((c) => c.channel === "code:tool")).toBe(true);
   });
 
+  // Only an edit's Always is a yes to more than the call, whichever client sends it (the phone's page offered it for all).
+  it.each([
+    ["browser_click", { ref: "1" }],
+    ["delete_file", { path: "a.ts" }],
+    ["start_background", { command: "npm run dev" }],
+  ])("Always on %s is a yes for that call alone", async (name, args) => {
+    const t = setup([{ calls: [{ name, args }, { name, args }] }, { text: "Done." }], { browser: true });
+    await t.host.handle({ type: "session.create", session: session() });
+    const turn = t.host.handle({ type: "session.send", id: "s1", text: "go", ctx });
+    for (const nth of [0, 1]) {
+      await vi.waitFor(() => expect(t.view().sessions.s1.items.filter((it) => it.kind === "tool")[nth]).toMatchObject({ status: "waiting" }));
+      await t.host.handle({ type: "session.answer", id: "s1", approval: "always" });
+    }
+    await turn;
+    expect([t.view().sessions.s1.mode, t.rules.p1 ?? []]).toEqual(["ask", []]);
+  });
+
   it("saves Always for a command as a project rule", async () => {
     const t = setup([{ calls: [{ name: "run_command", args: { command: "npm test" } }] }, { text: "Passed." }]);
     await t.host.handle({ type: "session.create", session: session() });
@@ -1450,6 +1467,16 @@ describe("browser_eval (docs/product/code.md#the-agent-browser)", () => {
     await t.host.handle({ type: "session.answer", id: "s1", approval: "once" });
     await turn;
     expect(t.sent).toMatchObject([{ name: "browser_eval", args: { script: "1" }, page }]);
+  });
+
+  it("Always is a yes for that script alone, whichever client sends it", async () => {
+    const t = withPage(() => page);
+    const turn = run(t, { mode: "ask" });
+    await vi.waitFor(() => expect(t.view().running.s1?.pending).toBeTruthy());
+    await t.host.handle({ type: "session.answer", id: "s1", approval: "always" });
+    await turn;
+    expect(t.sent).toHaveLength(1);
+    expect([t.view().sessions.s1.mode, t.rules.p1 ?? []]).toEqual(["ask", []]);
   });
 
   it("isn't asked about when there is no page it may run in", async () => {

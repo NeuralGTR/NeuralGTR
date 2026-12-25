@@ -770,6 +770,21 @@ export const CLOUD_SESSION_TOOLS: ReadonlySet<string> = new Set([
 export const askedEveryTime = (name: string, args: Record<string, unknown>, opts: { mcpSkill?: boolean }): boolean =>
   COMMAND_TOOLS.has(name) && (!!opts.mcpSkill || !!riskyGit(String(args.command ?? "")));
 
+/** The edits an "Always" is for: with it the session goes from Ask first to Auto-edit. */
+const EDITS = new Set(["edit_file", "write_file", "multi_edit", "move_file", "apply_patch"]);
+
+/**
+ * What "Always" keeps for a call that waits: a rule for the command or the MCP tool, or all edits of the session. Null
+ * for anything else, a script in a page or a click say: a yes to that is for this call only, so "Always" isn't offered, and
+ * the host takes one that comes anyway as a yes for this call.
+ */
+export function alwaysKeeps(name: string, args: Record<string, unknown>, onceOnly = false): "command" | "tool" | "edits" | null {
+  if (onceOnly) return null;
+  if (isMcpTool(name)) return "tool";
+  if (name === "run_command") return commandRule(String(args.command ?? "")) ? "command" : null;
+  return EDITS.has(name) ? "edits" : null;
+}
+
 /**
  * Whether a tool call needs the user's OK first. Reads never do. Edits do in "ask" mode. Commands do in
  * "ask" mode; in auto-edit and full auto they run without asking, in the sandbox when the project has it on, else as

@@ -130,7 +130,8 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
    says what is coming instead, such as "Writing index.html… · 2,400 characters".
 4. Every edit shows as a diff; commands show their output; a call that needs the user's OK waits
    with **Decline**, **Always allow** (a command prefix for this project, or all edits for the
-   session; [permission rules](#permission-rules)) and **Run**/**Allow**.
+   session; [permission rules](#permission-rules)) and **Run**/**Allow**. Anything else, such as a click or a script in a page,
+   has no **Always**: the yes is for that call, also on a paired phone.
    While it works, the box stays open: a message sent then [steers the running turn](#steering).
 5. **Changes** (in the Inspector) shows every file changed in the session as a diff, **Undo all changes in this
    session**, and **Commit all** with the user's own message (the agent never commits). Before the session's first

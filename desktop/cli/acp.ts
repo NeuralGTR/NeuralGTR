@@ -35,7 +35,7 @@ import { builtInSkill, parseCommand, skillMessage, slashCommands, type CustomLis
 import type { AgentHost } from "@/lib/agent/host";
 import { newId, type AgentItem } from "@/lib/agent/loop";
 import { applyEvent, type CodeSession, type CommandRun, type HostView, type RunContext } from "@/lib/agent/protocol";
-import { COMMAND_TOOLS, commandRule, isMcpTool, toolKind, type Mode } from "@/lib/agent/tools";
+import { alwaysKeeps, commandRule, type Mode } from "@/lib/agent/tools";
 import { modelTitle } from "@/lib/models/model-strengths";
 import type { Attachment } from "@/types/chat";
 
@@ -106,14 +106,15 @@ function findCall(items: readonly AgentItem[], id: string): ToolItem | null {
  * answer (a command that chains others, a subagent).
  */
 export function permissionOptions(it: ToolItem, mode: Mode): PermissionOption[] {
-  const rule = it.name === "run_command" && !it.onceOnly ? commandRule(String(it.args.command ?? "")) : null;
-  const always = rule
-    ? say("alwaysCommand", { rule })
-    : isMcpTool(it.name)
-      ? say("alwaysTool", { tool: it.name.split("__").slice(1).join(" ") })
-      : !COMMAND_TOOLS.has(it.name) && toolKind(it.name) === "edit" && mode === "ask"
-        ? say("alwaysEdits")
-        : null;
+  const keeps = alwaysKeeps(it.name, it.args, it.onceOnly);
+  const always =
+    keeps === "command"
+      ? say("alwaysCommand", { rule: commandRule(String(it.args.command ?? "")) ?? "" })
+      : keeps === "tool"
+        ? say("alwaysTool", { tool: it.name.split("__").slice(1).join(" ") })
+        : keeps === "edits" && mode === "ask"
+          ? say("alwaysEdits")
+          : null;
   return [
     { optionId: "once", name: say("allowOnce"), kind: "allow_once" },
     ...(always ? [{ optionId: "always", name: always, kind: "allow_always" as const }] : []),
