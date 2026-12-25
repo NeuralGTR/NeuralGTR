@@ -15,12 +15,15 @@ export function ownFolder(folder: string): void {
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   if (!usersAlone(folder)) throw new Error(`${folder} isn't only yours.`);
   if (process.platform !== "win32") return;
-  // By the user's id, as names are in the system's language; nothing is inherited, so what the folder above allows doesn't count.
+  // By the user's id, as names are in the system's language. A new folder may have entries of its own, which only a reset takes away;
+  // after it all are inherited, and then none is.
   const system = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32");
   const quiet: ExecFileSyncOptionsWithStringEncoding = { encoding: "utf8", windowsHide: true, stdio: ["ignore", "pipe", "pipe"] };
   const user = /S-1-[\d-]+/.exec(execFileSync(path.join(system, "whoami.exe"), ["/user", "/fo", "csv", "/nh"], quiet))?.[0];
   if (!user) throw new Error("The system doesn't say who the user is.");
-  execFileSync(path.join(system, "icacls.exe"), [folder, "/inheritance:r", "/grant:r", `*${user}:(OI)(CI)F`], quiet);
+  const icacls = path.join(system, "icacls.exe");
+  execFileSync(icacls, [folder, "/reset"], quiet);
+  execFileSync(icacls, [folder, "/inheritance:r", "/grant:r", `*${user}:(OI)(CI)F`], quiet);
 }
 
 /** A file of ours, never what a link leads to. */

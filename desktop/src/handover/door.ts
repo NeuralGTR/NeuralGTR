@@ -130,7 +130,7 @@ export async function enter(folder: string, stop: AbortSignal, waitMs = OPEN_MS,
     if (stop.aborted) throw new HandoverError("cut");
     const note = noteOf(folder);
     if (note && note.v !== HANDOVER_VERSION) throw new HandoverError("version");
-    const socket = note ? await knock(note) : null;
+    const socket = note ? await knock(note, stop) : null;
     if (socket) return socket;
     if (Date.now() >= until) throw new HandoverError("expired");
     await new Promise<void>((resolve) => {
@@ -145,13 +145,21 @@ export async function enter(folder: string, stop: AbortSignal, waitMs = OPEN_MS,
   }
 }
 
-/** Null when nobody listens: what an app that crashed left behind. */
-const knock = (note: Note): Promise<net.Socket | null> =>
+/** Null when nobody listens: what an app that crashed left behind. Windows keeps who knocks waiting while another one is in. */
+const knock = (note: Note, stop: AbortSignal): Promise<net.Socket | null> =>
   new Promise((resolve) => {
     const socket = net.connect(note.address);
-    socket.once("error", () => resolve(null));
+    const none = () => {
+      stop.removeEventListener("abort", none);
+      socket.destroy();
+      resolve(null);
+    };
+    stop.addEventListener("abort", none);
+    socket.once("error", none);
     socket.once("connect", () => {
+      stop.removeEventListener("abort", none);
       socket.on("error", () => undefined);
+      if (socket.destroyed) return;
       socket.write(`${note.word}\n`);
       resolve(socket);
     });

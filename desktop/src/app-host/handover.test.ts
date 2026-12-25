@@ -137,6 +137,8 @@ describe("without the flag, NeuralGTR Code's files", () => {
         const s = statSync(path.join(dir, f));
         return `${f} ${s.mtimeMs} ${s.isFile() ? createHash("sha256").update(readFileSync(path.join(dir, f))).digest("hex") : ""}`;
       });
+  // Not with the store itself, whose search index stays open: Windows deletes no folder with an open file.
+  const sessionsHere = () => readdirSync(path.join(data, "code-sessions")).map((f) => JSON.parse(readFileSync(path.join(data, "code-sessions", f), "utf8")) as CodeSession);
   const copied = async () => {
     const n = restarts;
     code()["handover:start"]();
@@ -162,7 +164,7 @@ describe("without the flag, NeuralGTR Code's files", () => {
     const done = await copied();
     // A project, two sessions and an automation; checkpoints belong to their session.
     expect(done.result).toEqual({ added: [{ kind: "code", count: 4 }], already: [], skipped: [], again: [] });
-    const sessions = await fileStore(path.join(data, "code-sessions")).loadAll();
+    const sessions = sessionsHere();
     expect(sessions.map((s) => s.title).sort()).toEqual(["logged", "whole"]);
     for (const s of sessions) expect([s.claim, s.redo, s.items.length]).toEqual([undefined, undefined, 1]);
     expect((await automationStore(path.join(data, "code-automations.json")).load()).map((a) => [a.id, a.enabled, a.nextAt])).toEqual([["a1", false, null]]);
@@ -179,7 +181,7 @@ describe("without the flag, NeuralGTR Code's files", () => {
     put("code-sessions/broken.json", "{");
     const { result } = await copied();
     expect(JSON.stringify(result.skipped)).toContain("broken.json");
-    expect((await fileStore(path.join(data, "code-sessions")).loadAll()).length).toBe(2);
+    expect(sessionsHere().length).toBe(2);
   });
 
   it("stay there when the projects can't be read, which is said", async () => {

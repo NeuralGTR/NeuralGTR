@@ -280,11 +280,23 @@ describe("the door", () => {
 
   it("lets one in, and nobody after it", async () => {
     const door = await openDoor(folder);
-    const note = JSON.parse(readFileSync(path.join(folder, "door.json"), "utf8")) as { address: string };
+    const left = readFileSync(path.join(folder, "door.json"), "utf8");
+    const { address } = JSON.parse(left) as { address: string };
     const first = await enter(folder, never);
     const { socket } = await door.opened;
     closed();
-    expect(await new Promise((r) => net.connect(note.address).once("error", (e: NodeJS.ErrnoException) => r(e.code)).once("connect", () => r("in")))).not.toBe("in");
+    // Windows keeps a second one waiting instead of refusing it, so it isn't in after a while either.
+    let is = "out";
+    const second = net.connect(address).on("error", () => undefined).on("connect", () => (is = "in"));
+    await new Promise((r) => setTimeout(r, 300));
+    expect(is).toBe("out");
+    second.destroy();
+    // One who has read the note before it was gone can still be stopped.
+    writeFileSync(path.join(folder, "door.json"), left);
+    const stop = new AbortController();
+    const waiting = why(enter(folder, stop.signal, 60_000, 20));
+    setTimeout(() => stop.abort(), 100);
+    expect(await waiting).toBe("cut");
     first.destroy();
     socket.destroy();
   });
@@ -342,8 +354,7 @@ describe("the door", () => {
     const door = await openDoor(folder);
     const { execFileSync } = await import("node:child_process");
     const allowed = execFileSync("icacls", [folder], { encoding: "utf8" }).split(/\r?\n/).filter((l) => /:\(/.test(l));
-    expect(allowed).toHaveLength(1);
-    expect(allowed[0]).toContain(os.userInfo().username);
+    expect(allowed).toEqual([expect.stringContaining(`${os.userInfo().username}:(OI)(CI)(F)`)]);
     door.close();
   });
 
