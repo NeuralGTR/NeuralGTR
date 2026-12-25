@@ -146,9 +146,9 @@ fn key(id: u64) -> String {
     format!("browser-page-{id}")
 }
 
-/// All a page here may do: go on to another address of this computer.
+/// All a page here may do: go on to another address of this computer, or show one in a frame.
 fn allowed(ask: &WebAsk) -> bool {
-    matches!(ask, WebAsk::Go(url) if local(url).is_some())
+    matches!(ask, WebAsk::Go(url) | WebAsk::Frame(url) if local(url).is_some())
 }
 
 impl Tab {
@@ -645,9 +645,12 @@ mod tests {
     #[test]
     fn a_page_may_only_go_on_here() {
         assert!(allowed(&WebAsk::Go("http://localhost:3000/next".into())));
+        assert!(allowed(&WebAsk::Frame("http://localhost:6006/part".into())));
         for no in [
             WebAsk::Go("https://example.com/".into()),
             WebAsk::Go("http://192.168.0.1/".into()),
+            WebAsk::Frame("https://example.com/".into()),
+            WebAsk::Frame("http://192.168.0.1/".into()),
             WebAsk::Download("http://localhost:3000/a.zip".into()),
             WebAsk::Camera,
             WebAsk::Microphone,

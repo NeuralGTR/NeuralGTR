@@ -11,7 +11,7 @@ use everglass::prelude::*;
 use crate::desk::Msg;
 
 /// What HTML that a model wrote may reach: scripts, styles, pictures and data over `https`, as such pages often need. Not this computer
-/// (`http://localhost`), no frames, which Windows doesn't ask about, and no form that goes anywhere.
+/// (`http://localhost`), no frames, and no form that goes anywhere.
 const POLICY: &str = "default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; frame-src 'none'; child-src 'none'; \
      worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
 
@@ -47,7 +47,7 @@ pub(crate) fn talking(html: Arc<str>, key: String, label: String) -> El<Msg> {
 
 /// A link to a part of the page that is there: the one address it may go to.
 fn within(ask: &WebAsk, page: &str) -> bool {
-    matches!(ask, WebAsk::Go(url) if url.starts_with(page))
+    matches!(ask, WebAsk::Go(url) | WebAsk::Frame(url) if url.starts_with(page))
 }
 
 /// Whether a message is of the page the window was given, not of a frame in it or of another address.
@@ -58,6 +58,17 @@ pub(crate) fn own(from: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_link_may_only_lead_to_a_part_of_the_page() {
+        // An MCP server's page is in a frame, a model's is not.
+        for ask in [WebAsk::Go, WebAsk::Frame] {
+            assert!(within(&ask("about:srcdoc#part".into()), "about:srcdoc#"));
+            for no in ["https://example.com/#part", "about:blank", "data:text/html,x", "file:///etc/hosts"] {
+                assert!(!within(&ask(no.into()), "about:srcdoc#"), "{no}");
+            }
+        }
+    }
 
     #[test]
     fn our_policy_is_read_before_anything_of_the_page() {
