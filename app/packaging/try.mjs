@@ -268,8 +268,14 @@ async function handsOver() {
     const put = `(() => { for (const [k, v] of Object.entries(${JSON.stringify(madeUp())})) localStorage.setItem(k, JSON.stringify(v)); return localStorage.length; })()`;
     let last;
     await until("The made-up data", () => evaluate(PORT, put).catch((e) => ((last = e), null)), () => String(last));
-    // Chromium writes it down a little later.
+    // Chromium writes it down a little later. On Windows also what it encrypts the provider keys with: ended before that, the app
+    // couldn't read them at its next start, and the copy wouldn't name them.
     await wait(8000);
+    if (process.platform === "win32") {
+      const local = path.join(other, "Local State");
+      const text = () => (existsSync(local) ? readFileSync(local, "utf8") : "(no Local State)");
+      await until("Chromium's own key on disk", () => text().includes('"encrypted_key"'), () => Object.keys(text().startsWith("{") ? JSON.parse(text()) : { [text()]: 0 }).join(", "), 30);
+    }
     await stop(seed);
     console.log("The Electron app has made-up data.");
 
