@@ -4,15 +4,16 @@
  * site learns them from the visit, could point a name at them, and no router stops a request that starts inside.
  */
 
-import { BlockList, isIPv6 } from "node:net";
+import { BlockList, isIP, isIPv6 } from "node:net";
 import os from "node:os";
 
 import { carriedV4, nearest, reachOfHost, reachOfIp, type Reach } from "./browser-web-rules.js";
 
-/** `reachOfIp`, with this computer's own addresses and the networks it is on. */
-export function reachOfAddress(ip: string): Reach {
+/** `reachOfIp`, with this computer's own addresses, which are this computer also when they are private, and the networks it is on. */
+export function reachOfAddress(raw: string): Reach {
+  const ip = raw.replace(/%.*$/, "");
   const reach = reachOfIp(ip);
-  if (reach !== "public") return reach;
+  if (reach === "loopback") return reach;
   const [own, near] = [new BlockList(), new BlockList()];
   // Read each time, as networks come and go.
   for (const a of Object.values(os.networkInterfaces()).flatMap((all) => all ?? [])) {
@@ -25,9 +26,9 @@ export function reachOfAddress(ip: string): Reach {
   // Also when it is written inside an IPv6 one.
   return nearest(
     [ip, carriedV4(ip)].map((at) => {
-      if (!at) return "public";
+      if (!at) return reach;
       const family = isIPv6(at) ? "ipv6" : "ipv4";
-      return own.check(at, family) ? "loopback" : near.check(at, family) ? "private" : "public";
+      return own.check(at, family) ? "loopback" : near.check(at, family) ? "private" : reach;
     }),
   );
 }
@@ -35,8 +36,8 @@ export function reachOfAddress(ip: string): Reach {
 /** `reachOfHost`, with the same for a host that is an address, and this computer's own name: a company's proxy that doesn't know it isn't asked. */
 export function reachOfName(hostname: string): Reach | null {
   if (hostname.toLowerCase().replace(/\.$/, "") === os.hostname().toLowerCase()) return "loopback";
-  const reach = reachOfHost(hostname);
-  return reach === "public" ? reachOfAddress(hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "")) : reach;
+  const ip = hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
+  return isIP(ip) ? reachOfAddress(ip) : reachOfHost(hostname);
 }
 
 /**
