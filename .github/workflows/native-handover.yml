@@ -1,0 +1,85 @@
+# The whole handover between two packaged apps (docs/product/desktop-core.md#the-whole-handover): takes the native packages an earlier
+# "Native app builds" run made, packages the Electron app from this commit, installs both, and presses what a user would, with made-up
+# data. By hand from the Actions tab. It signs and releases nothing, and reads no secret.
+name: Native app handover
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the "Native app builds" run whose packages to try
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  handover:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS (arm64), os: macos-latest, from: native-mac-all }
+          - { name: Windows (x64), os: windows-latest, from: native-windows-X64 }
+          - { name: Linux (x64), os: ubuntu-24.04, from: native-linux-X64 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            web/package-lock.json
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.from }}
+          path: native
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+        working-directory: desktop
+      - name: Package the Electron app
+        working-directory: desktop
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then node scripts/build-sandbox.mjs; fi
+          for s in build-terminal build-input fetch-llama fetch-ripgrep; do node "scripts/$s.mjs"; done
+          npm run package
+      - name: Try it on macOS
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/native native/*-aarch64.dmg
+          ditto "/tmp/native/NeuralGTR Native.app" "/Applications/NeuralGTR Native.app"
+          hdiutil detach -quiet /tmp/native
+          ditto desktop/out/NeuralGTR-darwin-arm64/NeuralGTR.app /Applications/NeuralGTR.app
+          node app/packaging/try.mjs handover "/Applications/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native" /Applications/NeuralGTR.app/Contents/MacOS/NeuralGTR
+      - name: Try it on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $p = Start-Process (Get-Item native/*.exe) -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+          node app/packaging/try.mjs handover "$env:LOCALAPPDATA\Programs\NeuralGTR Native\NeuralGTR Native.exe" "$pwd\desktop\out\NeuralGTR-win32-x64\NeuralGTR.exe"
+          if ($LASTEXITCODE -ne 0) { throw "the handover failed" }
+      - name: Try it on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ./native/*.deb xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 mesa-vulkan-drivers libxkbcommon-x11-0
+          app="$PWD/desktop/out/NeuralGTR-linux-x64"
+          # Chromium's own sandbox, as an installed package sets it up.
+          sudo chown root "$app/chrome-sandbox" && sudo chmod 4755 "$app/chrome-sandbox"
+          # Apps show what they have only while something that reads screens is there.
+          xvfb-run -a -s "-screen 0 1600x1200x24" dbus-run-session -- bash -c '
+            gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>"
+            gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status ScreenReaderEnabled "<true>"
+            node app/packaging/try.mjs handover /usr/bin/neuralgtr-native "$0/NeuralGTR"' "$app"

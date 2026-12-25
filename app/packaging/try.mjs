@@ -3,16 +3,20 @@
 //   node app/packaging/try.mjs link <program>
 //   node app/packaging/try.mjs changed <program>
 //   node app/packaging/try.mjs meet <the package's Node> [words before its options...]
+//   node app/packaging/try.mjs handover <program> <the Electron app's program>
 //   node app/packaging/try.mjs update <program> <folder of the newer version's packages> <newer version>
 // NGTR_TRY_PAGES=no expects a computer without a web view, where the app starts all the same; otherwise it must draw a page.
 // `link` is for an installed app on a computer that never had it, such as CI's: it puts two sessions into the app's usual data
 // folder and has the system open a link to each, first with the app closed and then with it open. It ends the app and takes the folder away.
 // `changed` is for a copy of a Mac app: it changes one file of the host at a time, and the app mustn't reach its host.
 // `meet` is for a Flatpak or a Snap: that what runs in it reaches ~/.neuralgtr/handover, where the two desktop apps meet.
+// `handover` runs on GitHub's machines only, as it deletes both apps' data at the end: it puts made-up data into the Electron app, starts both with
+// NEURALGTR_HANDOVER=1 and presses the same buttons a user would, by name, through what the system offers screen readers (press/). It says
+// no in the Electron app's dialog first, then yes, looks for what came over, and that no key did. It ends both and takes their folders away.
 // `update` serves the packages on this computer, signed with NGTR_UPDATE_SIGNING_KEY, for a program built with that key and
 // NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json. It gives a changed file first, which must be refused.
 import { execFileSync, spawn } from "node:child_process";
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import os from "node:os";
@@ -153,6 +157,179 @@ async function meets() {
   }
 }
 
+const KEY = "sk-planted-never-to-be-seen";
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Asks again until it is so. `why` says what there was instead. */
+async function until(name, so, why = () => "", seconds = 90) {
+  const end = Date.now() + seconds * 1000;
+  for (;;) {
+    const got = await so();
+    if (got) return got;
+    if (Date.now() > end) throw new Error(`${name}: not after ${seconds} s.\n${await why()}`);
+    await wait(1000);
+  }
+}
+
+/** What a page of the Electron app answers, through the port it was started with. Only to put the made-up data in. */
+async function evaluate(port, expression) {
+  const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+  const page = pages.find((p) => p.type === "page" && p.url.startsWith("http"));
+  if (!page) throw new Error("It has no page yet.");
+  const socket = new WebSocket(page.webSocketDebuggerUrl);
+  try {
+    await new Promise((yes, no) => ((socket.onopen = yes), (socket.onerror = () => no(new Error("The page can't be reached.")))));
+    const answer = new Promise((r) => (socket.onmessage = (m) => r(JSON.parse(m.data))));
+    socket.send(JSON.stringify({ id: 1, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
+    const { result } = await Promise.race([answer, wait(15_000).then(() => ({}))]);
+    if (!result || result.exceptionDetails) throw new Error(`The page didn't do it: ${JSON.stringify(result)}`);
+    return result.result.value;
+  } finally {
+    socket.close();
+  }
+}
+
+/** Made-up chats and all the rest, one with a key where the Electron app may keep one. */
+function madeUp() {
+  const at = 1_760_000_000_000;
+  const chat = (i) => ({
+    id: `c${i}`,
+    title: `Made-up chat ${i}`,
+    createdAt: at + i * 60_000,
+    updatedAt: at + i * 60_000,
+    messages: [
+      { id: `c${i}-1`, role: "user", content: `Question ${i} about gardens` },
+      { id: `c${i}-2`, role: "assistant", content: `Answer ${i}. Water them early.` },
+    ],
+  });
+  return {
+    "neuralgtr.conversations.v1": Array.from({ length: 200 }, (_, i) => chat(i)),
+    "neuralgtr.projects.v1": [{ id: "w1", name: "Garden plans", instructions: "Be short", files: [], createdAt: 1 }],
+    "neuralgtr.memory.v1": [{ id: "m1", text: "Grows tomatoes", createdAt: 1 }],
+    "neuralgtr.settings.v1": { temperature: 0.2, systemPrompt: "Be kind", tips: false, defaults: 2 },
+    "neuralgtr.providers.v1": [{ id: "x", name: "Mistral", key: KEY }],
+    "neuralgtr.search-backend.v1": { kind: "brave", key: KEY },
+  };
+}
+
+/** Which of the words are in a file below the folder, also as Windows and Chromium write text. */
+function holds(folder, words) {
+  const found = new Set();
+  if (!existsSync(folder)) return found;
+  for (const f of readdirSync(folder, { recursive: true, withFileTypes: true })) {
+    if (!f.isFile()) continue;
+    let bytes;
+    try {
+      bytes = readFileSync(path.join(f.parentPath, f.name));
+    } catch {
+      continue; // It went away, or is held by the app.
+    }
+    for (const w of words) if (bytes.includes(w) || bytes.includes(Buffer.from(w, "utf16le"))) found.add(w);
+  }
+  return found;
+}
+
+async function handsOver() {
+  // It ends by deleting both apps' data, so it never runs where someone may have some.
+  if (process.env.GITHUB_ACTIONS !== "true") throw new Error("This is only for GitHub's machines.");
+  const electron = more[0];
+  const native = usualData();
+  const [other, meeting] = [path.join(path.dirname(native), "NeuralGTR"), path.join(os.homedir(), ".neuralgtr")];
+  for (const f of [native, other, meeting]) if (existsSync(f)) throw new Error(`${f} is there already. This is for a computer that never had either app.`);
+  const [NATIVE, ELECTRON] = ["NeuralGTR Native", "NeuralGTR"];
+  const presses = path.join(here, "press");
+  const helper = { darwin: [path.join(path.dirname(data), "press")], win32: ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(presses, "windows.ps1")] }[process.platform] ?? ["python3", path.join(presses, "linux.py")];
+  if (process.platform === "darwin") execFileSync("swiftc", ["-O", path.join(presses, "mac.swift"), "-o", helper[0]], { stdio: "inherit" });
+  const screen = (...args) => run(helper[0], [...helper.slice(1), ...args], 1);
+  const shows = async (app) => (await screen("read", app)).said;
+  const sees = (app, words) => until(`${app} says "${words}"`, async () => (await shows(app)).includes(words), () => shows(app));
+  const tap = (app, button, near) => {
+    const once = () => screen("press", app, button, ...(near ? [near] : []));
+    return until(`${app}: "${button}"`, async () => (await once()).code === 0, () => shows(app));
+  };
+
+  const children = [];
+  const start = (command, args) => {
+    const child = spawn(command, args, { env: { ...env, NEURALGTR_HANDOVER: "1" }, stdio: "inherit", detached: process.platform !== "win32" });
+    children.push(child);
+    return child;
+  };
+  const stop = async (child) => {
+    if (child.exitCode !== null || child.signalCode) return;
+    const gone = new Promise((r) => child.once("exit", r));
+    if (process.platform === "win32") execFileSync("taskkill", ["/F", "/T", "/PID", String(child.pid)], { stdio: "ignore" });
+    else process.kill(-child.pid, "SIGTERM");
+    await Promise.race([gone, wait(20_000)]);
+    if (process.platform !== "win32" && child.exitCode === null && !child.signalCode) process.kill(-child.pid, "SIGKILL");
+  };
+
+  const shed = path.join(path.dirname(data), "shed");
+  mkdirSync(shed);
+  mkdirSync(other, { recursive: true });
+  // Nobody uses these copies, so they mustn't be counted (docs/product/analytics.md#app-installs).
+  for (const f of [native, other]) {
+    mkdirSync(f, { recursive: true });
+    writeFileSync(path.join(f, "install-count.json"), JSON.stringify({ last: null, off: true, used: false }));
+  }
+  writeFileSync(path.join(other, "code-projects.json"), JSON.stringify([{ id: "p1", name: "Shed", root: shed, sandbox: true, addedAt: 1 }]));
+  try {
+    const seed = start(electron, [`--remote-debugging-port=${PORT}`]);
+    const put = `(() => { for (const [k, v] of Object.entries(${JSON.stringify(madeUp())})) localStorage.setItem(k, JSON.stringify(v)); return localStorage.length; })()`;
+    let last;
+    await until("The made-up data", () => evaluate(PORT, put).catch((e) => ((last = e), null)), () => String(last));
+    // Chromium writes it down a little later.
+    await wait(8000);
+    await stop(seed);
+    console.log("The Electron app has made-up data.");
+
+    start(electron, ["--force-renderer-accessibility"]);
+    const chats = start(program, []);
+    await tap(NATIVE, "Copy", "Copy from the other NeuralGTR app");
+    await sees(NATIVE, "Confirm it in the other app");
+    await tap(ELECTRON, "Settings");
+    await tap(ELECTRON, "Your data");
+    const ask = "Copy your data to the native NeuralGTR app?";
+    const before = existsSync(path.join(meeting, "handover", "door.json"));
+
+    await tap(ELECTRON, "Copy\u2026", "Copy to the native app");
+    await sees(ELECTRON, ask);
+    if (before || existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way was open before the yes.");
+    await tap(ELECTRON, "Cancel", ask);
+    await wait(5000);
+    if (existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way is open after a no.");
+    if (holds(native, ["Made-up chat 1"]).size) throw new Error("Something came over after a no.");
+    await sees(NATIVE, "Confirm it in the other app");
+    console.log("After a no nothing is sent.");
+
+    await tap(ELECTRON, "Copy\u2026", "Copy to the native app");
+    await tap(ELECTRON, "Copy", ask);
+    await until("The end of the copy", async () => /Everything is here\.|Almost everything is here\.|Nothing was copied/.test(await shows(NATIVE)), () => shows(NATIVE), 120);
+    const said = await shows(NATIVE);
+    console.log(said);
+    if (said.includes("Nothing was copied")) throw new Error("The copy failed.");
+    await tap(NATIVE, "Done");
+    await sees(NATIVE, "Made-up chat 199");
+    await stop(chats);
+
+    const wanted = ["Made-up chat 0", "Question 199 about gardens", "Garden plans", "Grows tomatoes", "Be kind", "Shed"];
+    const came = holds(native, [...wanted, KEY]);
+    const missing = wanted.filter((w) => !came.has(w));
+    if (missing.length) throw new Error(`Not in the native app's data: ${missing.join(", ")}`);
+    if (came.has(KEY) || holds(meeting, [KEY]).size) throw new Error("A key came over.");
+    if (existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way is still open.");
+    console.log("After a yes everything is there, and no key.");
+  } catch (e) {
+    for (const f of [native, other]) {
+      const log = path.join(f, "logs", "main.log");
+      if (existsSync(log)) console.log(`== ${log}\n${readFileSync(log, "utf8").slice(-6000)}`);
+    }
+    throw e;
+  } finally {
+    for (const c of children) await stop(c).catch(() => undefined);
+    for (const f of [native, other, meeting]) rmSync(f, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  }
+}
+
 async function changed() {
   const resources = path.join(path.dirname(program), "..", "Resources");
   for (const name of ["host/app-host.js", "host/app-host-chats.cjs", "host/app-host-child.cjs", "web/server.js", "agent-host/host.cjs", "host-files.txt"]) {
@@ -222,7 +399,8 @@ try {
   else if (what === "link") await links();
   else if (what === "changed") await changed();
   else if (what === "meet") await meets();
-  else throw new Error("Say start, link, changed, meet or update.");
+  else if (what === "handover") await handsOver();
+  else throw new Error("Say start, link, changed, meet, handover or update.");
 } finally {
   // Something it started may take a moment to let go of its files.
   rmSync(path.dirname(data), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
