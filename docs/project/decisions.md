@@ -4105,3 +4105,10 @@ dialog, since only it can read its window's storage, and nothing is released unt
   app, so what the app runs has to be its own. Node's scripts aren't covered one by one by a signature, and macOS checks a bundle's seal when it is first
   opened, not at each start, so the program knows their hashes. It protects the keys typed into the native app too.
 - **The Terms and the Privacy Policy stay as they are:** nothing leaves the computer, and nothing new is collected.
+
+## 2026-12-25: The native app asks the system itself where the user is
+
+Through Everglass's `location` feature: Core Location on macOS, Geolocator on Windows and the desktop's portal on Linux. It is asked once, when the
+user presses **Detect** or shares their place for a message, never at the start and never by a model or a page. The position leaves the
+computer rounded to about a kilometre, as in the web app, and only the town's name is kept. The one new package is objc2-core-location 0.3 on
+macOS (Zlib, Apache-2.0 or MIT).
