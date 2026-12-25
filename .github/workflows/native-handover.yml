@@ -23,12 +23,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS (arm64), os: macos-latest, from: native-mac-all }
-          - { name: Windows (x64), os: windows-latest, from: native-windows-X64 }
-          - { name: Linux (x64), os: ubuntu-24.04, from: native-linux-X64 }
+          - { name: macOS (arm64), os: macos-latest, from: native-mac-all, shell: bash }
+          - { name: Windows (x64), os: windows-latest, from: native-windows-X64, shell: pwsh }
+          - { name: Linux (x64), os: ubuntu-24.04, from: native-linux-X64, shell: bash }
     defaults:
       run:
-        shell: bash
+        # Not bash on Windows, whose own tar takes the C: of a path for a computer's name.
+        shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -48,10 +49,8 @@ jobs:
         working-directory: web
       - run: npm ci
         working-directory: desktop
-      # Not in bash on Windows, whose own tar takes the C: of a path for a computer's name.
       - name: Package the Electron app
         working-directory: desktop
-        shell: ${{ matrix.os == 'windows-latest' && 'pwsh' || 'bash' }}
         run: |
           node scripts/build-sandbox.mjs && node scripts/build-terminal.mjs && node scripts/build-input.mjs && node scripts/fetch-llama.mjs && node scripts/fetch-ripgrep.mjs && npm run package
       - name: Try it on macOS
@@ -64,7 +63,6 @@ jobs:
           node app/packaging/try.mjs handover "/Applications/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native" /Applications/NeuralGTR.app/Contents/MacOS/NeuralGTR
       - name: Try it on Windows
         if: runner.os == 'Windows'
-        shell: pwsh
         run: |
           $p = Start-Process (Get-Item native/*.exe) -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
