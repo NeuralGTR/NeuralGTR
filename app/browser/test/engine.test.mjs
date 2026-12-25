@@ -31,6 +31,8 @@ const PAGES = {
       `<link rel=icon id=icon><script>let n = 0; const f = () => { for (const end = performance.now() + 40; performance.now() < end; ) ${what}; setTimeout(f, 0); }; setTimeout(f, 100)</script>`,
     ]),
   ),
+  "/flood/frames": `<body><script>setInterval(() => { for (let i = 0; i < 20; i++) { const f = document.createElement("iframe"); f.src = "/empty"; document.body.append(f); setTimeout(() => f.remove(), 200); } }, 10)</script>`,
+  "/many-frames": `<title>many</title><body>${"<iframe src=/red></iframe>".repeat(100)}`,
   "/talk": `<body><script>console.warn("careful"); console.error("bad"); alert("stuck?"); onbeforeunload = (e) => e.preventDefault();</script>`,
   "/frames": `<body><iframe src="file:///etc/passwd"></iframe><iframe src="/red"></iframe>`,
   "/ask": `<body style='margin:0;height:100vh' onclick='todo()'>press<input type=file id=f hidden><script>function todo(){}</script>`,
@@ -172,6 +174,9 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   assert.ok(of(busy, "title").length < 100, `${of(busy, "title").length} titles`);
   assert.ok(of(busy, "console").some((s) => /left out/.test(s.text)));
   assert.equal(await e.run(busy, "1"), 1);
+  // Many frames at once are no reason to stop a page.
+  const many = await e.open(at("/many-frames"));
+  await e.heard("loaded", many);
   // One that says more than Chromium can take is stopped before that fills the memory, and can be loaded again.
   const flood = await e.open();
   const floods = Object.keys(PAGES).filter((p) => p.startsWith("/flood/"));
@@ -181,6 +186,8 @@ test("a page that says things without end doesn't fill the engine or stop the ot
     assert.equal(await e.run(other, "1"), 1, what);
   }
   assert.ok(of(flood, "console").filter((s) => /never stopped saying things/.test(s.text)).length >= floods.length);
+  // Not the busy one's: it says thousands of things a second itself, and may be stopped with the others.
+  assert.deepEqual([other, many].flatMap((page) => of(page, "crashed")), []);
   assert.ok(memory() < 1500, `${memory()} MB`);
   e.tell({ go: { page: flood, url: at("/red") } });
   await until("the page again", () => of(flood, "loaded").some((s) => s.url === at("/red")));

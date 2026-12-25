@@ -33,10 +33,14 @@ const LINE: usize = 4000;
 /// its main thread is behind, which does what all pages need.
 const LOOK: Duration = Duration::from_millis(250);
 const ROOM: usize = 600 << 20;
-const BEHIND: Duration = Duration::from_secs(1);
+const BEHIND: Duration = Duration::from_millis(500);
 /// More letters than an honest page says between two looks, where each thing said counts as `EACH` more.
 const MUCH: usize = 200_000;
 const EACH: usize = 100;
+/// A frame that goes somewhere is far more work than its address: 80 between two looks are too many.
+const FRAME: usize = 2500;
+/// What a page said before it was stopped still comes for so long.
+const ENDING: Duration = Duration::from_secs(1);
 /// There is too much to do or to keep.
 static FULL: AtomicBool = AtomicBool::new(false);
 /// The main thread has come to the last thing it was given.
@@ -566,7 +570,7 @@ fn counted(page: i32, letters: usize) {
             (open.look, open.said) = (look, 0);
         }
         open.said += letters + EACH;
-        let ending = open.stopped.is_some_and(|at| at.elapsed() < BEHIND);
+        let ending = open.stopped.is_some_and(|at| at.elapsed() < ENDING);
         let too_much = !ending && open.said > MUCH && FULL.load(Ordering::Relaxed);
         if too_much {
             open.stopped = Some(Instant::now());
@@ -782,6 +786,9 @@ wrap_request_handler! {
             let main = frame.is_none_or(|f| f.is_main() != 0);
             let url = request.map(|r| words(Some(&CefString::from(&r.url())))).unwrap_or_default();
             if may_open(&url, main) {
+                if !main {
+                    counted(number(browser), url.len() + FRAME);
+                }
                 return 0;
             }
             refuse_at(browser, if main { "address" } else { "frame" }, &url);
