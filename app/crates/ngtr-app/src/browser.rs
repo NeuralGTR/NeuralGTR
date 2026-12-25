@@ -336,6 +336,13 @@ impl Desk {
         self.panel && self.tab == Panel::Browser && !self.chats.shown() && self.session().is_some() && !self.away()
     }
 
+    /// The project whose page is in sight, or would be.
+    pub(crate) fn browser_in_sight(&self) -> Option<&str> {
+        let b = &self.browser;
+        let there = self.browser_on() && b.state.is_some() && !b.starting() && b.sheet.is_none();
+        b.project.as_deref().filter(|_| there)
+    }
+
     /// The page that is in sight, when it isn't one of the browser's own.
     pub(crate) fn browser_shows(&self) -> Option<&str> {
         let b = &self.browser;

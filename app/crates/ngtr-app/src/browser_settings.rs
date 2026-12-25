@@ -1,11 +1,12 @@
 //! Settings, Browser (`web/src/components/chat/browser-settings.tsx`; docs/product/code.md#the-browser-profile): how the
 //! built-in browser searches, and what the agent and websites may do. The host keeps it and confirms clearing it; without
-//! websites it answers nothing, and the section isn't there. Not yet: importing sign-ins, and extensions.
+//! websites it answers nothing, and the section isn't there. Bringing sign-ins over is browser_import.rs's.
 
 use everglass::prelude::*;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::browser_import::{Import, Importing};
 use crate::chats::Asked;
 use crate::chats_settings::Setting;
 use crate::chats_settings_view::{Page, set};
@@ -44,10 +45,28 @@ pub(crate) struct Permission {
     pub allowed: bool,
 }
 
+/// `BrowserExtensionInfo`.
+#[derive(Debug, Clone, Deserialize)]
+struct Added {
+    id: String,
+    name: String,
+    version: String,
+    failed: bool,
+}
+
+/// The system's web view has extensions, also behind the proxy (docs/product/desktop-core.md#the-built-in-browser).
+const EXTENSIONS: bool = cfg!(target_os = "macos");
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WebAsk {
     Settings,
     Clear,
+    Extensions,
+    /// The other browsers on this computer.
+    Sources,
+    /// The sites in one of them, and their cookies, each asked for once.
+    Look(u32),
+    Import(u32),
 }
 
 #[derive(Debug, Clone)]
@@ -64,6 +83,9 @@ pub enum Webbing {
         permission: String,
     },
     Clear,
+    AddExtension,
+    RemoveExtension(String),
+    Import(Importing),
 }
 
 #[derive(Default)]
@@ -72,13 +94,17 @@ pub(crate) struct WebSettings {
     error: Option<String>,
     clearing: bool,
     cleared: bool,
+    extensions: Option<Vec<Added>>,
+    /// One is being added or removed.
+    changing: bool,
+    import: Import,
 }
 
-fn view(ask: WebAsk, op: Value, out: &dyn Fn(Out)) {
+pub(crate) fn view(ask: WebAsk, op: Value, out: &dyn Fn(Out)) {
     out(Out::Call(Tag::Chat(Asked::Web(ask)), "code:browser-view", Some(op)));
 }
 
-fn go(what: Webbing) -> Msg {
+pub(crate) fn go(what: Webbing) -> Msg {
     set(Setting::Web(what))
 }
 
@@ -93,6 +119,15 @@ impl WebSettings {
         view(WebAsk::Settings, json!({ "op": "settings" }), out);
     }
 
+    /// The section opened.
+    pub fn open(&mut self, out: &dyn Fn(Out)) {
+        self.import.left();
+        Import::load(out);
+        if EXTENSIONS {
+            view(WebAsk::Extensions, json!({ "op": "extensions" }), out);
+        }
+    }
+
     pub fn there(&self) -> bool {
         self.info.is_some()
     }
@@ -100,6 +135,16 @@ impl WebSettings {
     pub fn act(&mut self, what: Webbing, out: &dyn Fn(Out)) {
         self.error = None;
         let op = match what {
+            Webbing::Import(what) => return self.import.act(what, out),
+            Webbing::AddExtension | Webbing::RemoveExtension(_) if self.changing || self.clearing => return,
+            Webbing::AddExtension => {
+                self.changing = true;
+                return view(WebAsk::Extensions, json!({ "op": "extension-add" }), out);
+            }
+            Webbing::RemoveExtension(id) => {
+                self.changing = true;
+                return view(WebAsk::Extensions, json!({ "op": "extension-remove", "id": id }), out);
+            }
             Webbing::Engine(id) => json!({ "op": "engine", "engine": id }),
             Webbing::Site { site, project } => json!({ "op": "forget-site", "site": site, "of": project }),
             Webbing::Permission { site, permission } => {
@@ -122,6 +167,15 @@ impl WebSettings {
                 Ok(info) => self.info = info,
                 Err(error) => self.error = Some(error),
             },
+            WebAsk::Extensions => {
+                self.changing = false;
+                match read(reply) {
+                    Ok(all) => self.extensions = Some(all),
+                    Err(error) => self.error = Some(error),
+                }
+            }
+            WebAsk::Sources => self.import.sources(reply),
+            WebAsk::Look(run) | WebAsk::Import(run) => self.import.replied(run, reply),
             WebAsk::Clear => {
                 self.clearing = false;
                 match reply {
@@ -153,10 +207,13 @@ impl Page<'_> {
                 .child(col().grow().align(Align::Stretch).child(say(title).truncate()).child(hint))
                 .child(self.press(action, press).key(key).label(label).fixed())
         };
-        let titled = |key: &str, hint: &str, none: &str, items: Vec<El<Msg>>| {
+        let headed = |key: &str, hint: &str, list: El<Msg>| {
             let hint = text(word(hint)).font_size(12.0).line_height(4.0 / 3.0).color(t.muted);
             let head = say(word(key)).weight(600.0).role(Role::Heading);
             let head = col().align(Align::Stretch).gap(2.0).px(4.0).child(head).child(hint);
+            col().align(Align::Stretch).gap(8.0).child(head).child(list)
+        };
+        let titled = |key: &str, hint: &str, none: &str, items: Vec<El<Msg>>| {
             let items = if items.is_empty() {
                 vec![say(word(none)).color(t.muted)]
             } else {
@@ -164,9 +221,45 @@ impl Page<'_> {
                 let close = |one: El<Msg>| col().align(Align::Stretch).child(one.margin(-4.0, 0.0, -4.0, 0.0));
                 items.into_iter().map(close).collect()
             };
-            let list = self.group(None, false, items).role(Role::List).label(word(key));
-            col().align(Align::Stretch).gap(8.0).child(head).child(list)
+            headed(key, hint, self.group(None, false, items).role(Role::List).label(word(key)))
         };
+        let extensions = EXTENSIONS.then(|| {
+            let all = mine.extensions.as_deref();
+            let mut rows: Vec<El<Msg>> = Vec::new();
+            if all.is_none() {
+                rows.push(say(word("loading")).color(t.muted).role(Role::Status));
+            }
+            rows.extend(all.unwrap_or_default().iter().map(|x| {
+                let hint = if x.failed {
+                    word("extensionFailed")
+                } else {
+                    self.w.say("settings.browser.version", &[("version", (&x.version).into())])
+                };
+                let line = item(
+                    format!("extension-{}", x.id),
+                    x.name.clone(),
+                    hint,
+                    word("remove"),
+                    named("removeNamed", &x.name),
+                    go(Webbing::RemoveExtension(x.id.clone())),
+                );
+                style::off(line, mine.changing, 0.5)
+            }));
+            let add = word(if mine.changing { "working" } else { "addExtension" });
+            let add = self.press(add, go(Webbing::AddExtension)).key("add-extension");
+            let limits = text(word("extensionLimits"))
+                .font_size(12.0)
+                .line_height(20.0 / 12.0)
+                .color(t.muted);
+            rows.push(
+                col()
+                    .align(Align::Start)
+                    .gap(8.0)
+                    .child(style::off(add, mine.changing, 0.4))
+                    .child(limits),
+            );
+            headed("extensions", "extensionsHint", self.group(None, false, rows))
+        });
         let error = mine.error.as_ref().map(|e| say(e.clone()).color(style::red(t)).role(Role::Alert));
         let on = info.engines.iter().position(|e| e.id == info.engine).unwrap_or(info.engines.len());
         let engines = info
@@ -243,8 +336,14 @@ impl Page<'_> {
             Some(say(word("intro")).line_height(24.0 / 14.0).color(t.muted).px(4.0)),
             error,
             Some(self.group(None, false, vec![engine])),
+            Some(headed(
+                "signIns",
+                "signInsHint",
+                self.group(None, false, self.imports(&mine.import)),
+            )),
             Some(titled("sites", "sitesHint", "noSites", sites.collect())),
             Some(titled("permissions", "permissionsHint", "noPermissions", permissions.collect())),
+            extensions,
             Some(self.group(Some("settings.browser.clearTitle"), true, vec![clear])),
         ]
         .into_iter()

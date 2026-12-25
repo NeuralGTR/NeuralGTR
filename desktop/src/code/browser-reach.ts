@@ -7,7 +7,7 @@
 import { BlockList, isIPv6 } from "node:net";
 import os from "node:os";
 
-import { reachOfHost, reachOfIp, type Reach } from "./browser-web-rules.js";
+import { carriedV4, nearest, reachOfHost, reachOfIp, type Reach } from "./browser-web-rules.js";
 
 /** `reachOfIp`, with this computer's own addresses and the networks it is on. */
 export function reachOfAddress(ip: string): Reach {
@@ -22,8 +22,14 @@ export function reachOfAddress(ip: string): Reach {
     // A tunnel for everything has no neighbours to speak of.
     if (bits > 0) near.addSubnet(a.address, bits, family);
   }
-  const family = isIPv6(ip) ? "ipv6" : "ipv4";
-  return own.check(ip, family) ? "loopback" : near.check(ip, family) ? "private" : "public";
+  // Also when it is written inside an IPv6 one.
+  return nearest(
+    [ip, carriedV4(ip)].map((at) => {
+      if (!at) return "public";
+      const family = isIPv6(at) ? "ipv6" : "ipv4";
+      return own.check(at, family) ? "loopback" : near.check(at, family) ? "private" : "public";
+    }),
+  );
 }
 
 /** `reachOfHost`, with the same for a host that is an address. */

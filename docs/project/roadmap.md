@@ -1176,8 +1176,9 @@ fix, until the last stage. In order:
   - [x] Websites and the agent's tools, built and off (2026-12-25)
   - [ ] Websites turned on, system by system: the proof that they reach nothing on the computer or its network, then a security review
         ([security.md](../operations/security.md#websites-in-the-native-app))
-  - [ ] Downloads, permissions and sign-in windows of websites, and clearing what they keep
-  - [ ] Importing sign-ins, and extensions where the system has them
+  - [x] Sign-in windows of websites, and clearing what they keep (2026-12-25)
+  - [x] Importing sign-ins, and extensions where the system has them (2026-12-25)
+  - [ ] Downloads and permissions of websites
 - [ ] **The system around it:**
   - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;
         [desktop-core.md](../product/desktop-core.md#packages))

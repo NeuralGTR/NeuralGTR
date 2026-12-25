@@ -213,3 +213,39 @@ fn a_page_is_tried_once_and_goes_again() {
     assert_eq!(*came.lock().unwrap(), [Err("no web view".to_owned())]);
     assert!(!has(&mut s, "#trial"));
 }
+
+#[test]
+fn the_host_knows_whose_browser_is_in_sight() {
+    let (mut s, stage, _) = two();
+    step(&mut s, "window main");
+    step(&mut s, "click #side-browser");
+    let told = || -> Vec<(String, String)> {
+        let all = stage.take().into_iter().filter_map(|o| match o {
+            Out::Call(_, "code:browser-view", Some(a)) if matches!(a["op"].as_str(), Some("dock" | "undock")) => {
+                Some((a["op"].as_str()?.to_owned(), a["project"].as_str()?.to_owned()))
+            }
+            _ => None,
+        });
+        all.collect()
+    };
+    let project = stage
+        .take()
+        .into_iter()
+        .find_map(|o| match o {
+            Out::Call(_, "code:browser-view", Some(a)) if a["op"] == "state" => a["project"].as_str().map(str::to_owned),
+            _ => None,
+        })
+        .unwrap();
+    let tab = json!({ "id": "t1", "kind": "local", "title": "", "url": "http://localhost:3000/", "loading": false, "audible": false, "muted": false });
+    let state = json!({
+        "project": project, "open": true, "url": "http://localhost:3000/", "title": "", "loading": false, "canGoBack": false,
+        "canGoForward": false, "tabs": [tab], "active": "t1", "view": "v1", "kind": "local", "zoom": 100, "downloads": [], "held": false,
+    });
+    stage.say(Msg::Notice("code:browser-state".into(), state));
+    s.settle();
+    assert_eq!(told(), [("dock".to_owned(), project.clone())]);
+    step(&mut s, "click #browser-new");
+    assert_eq!(told(), [("undock".to_owned(), project.clone())], "a new tab covers it");
+    step(&mut s, "click #side-files");
+    assert_eq!(told(), []);
+}

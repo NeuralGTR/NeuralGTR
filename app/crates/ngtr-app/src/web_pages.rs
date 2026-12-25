@@ -11,7 +11,7 @@ use std::sync::Arc;
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use everglass::prelude::*;
-use everglass::{Does, Page as First, Through, Unreached, Web, WebAt};
+use everglass::{Across, Cookie, Does, Extension, Page as First, Through, Unreached, Web, WebAt};
 use percent_encoding::percent_decode_str;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -57,13 +57,73 @@ enum Kind {
     Web,
 }
 
-/// The host's proxy, the one way out of a website.
-#[derive(Deserialize)]
+/// `Ground` in `web-view.ts`: the host's proxy, the one way out of a website, and what the websites' profile has.
+#[derive(Clone, Deserialize)]
 struct Way {
     host: String,
     port: u16,
     user: String,
     password: String,
+    #[serde(default)]
+    extensions: Vec<PathBuf>,
+}
+
+impl Way {
+    fn through(&self) -> Through {
+        Through::new(&*self.host, self.port).sign_in(&*self.user, &*self.password)
+    }
+
+    /// Every view of the profile has the same proxy and the same extensions. Only macOS has any behind a proxy
+    /// (docs/product/desktop-core.md#the-built-in-browser).
+    fn profile(&self, web: Web) -> Web {
+        let web = web.profile("browser");
+        if cfg!(target_os = "macos") {
+            web.extensions(self.extensions.iter().map(Extension::new))
+        } else {
+            web
+        }
+    }
+}
+
+/// `Cookie` in `web-view.ts`. Its value is a secret: it is never written down.
+#[derive(Deserialize)]
+struct Brought {
+    site: String,
+    below: bool,
+    name: String,
+    value: String,
+    path: String,
+    secure: bool,
+    hidden: bool,
+    across: Option<Where>,
+    until: Option<u64>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Where {
+    Always,
+    Links,
+    Never,
+}
+
+impl From<Brought> for Cookie {
+    fn from(c: Brought) -> Self {
+        let across = c.across.map(|a| match a {
+            Where::Always => Across::Always,
+            Where::Links => Across::Links,
+            Where::Never => Across::Never,
+        });
+        Cookie {
+            below: c.below,
+            path: c.path,
+            secure: c.secure,
+            hidden: c.hidden,
+            across,
+            until: c.until,
+            ..Cookie::new(c.site, c.name, c.value)
+        }
+    }
 }
 
 /// `WebOrder` in `web-view.ts`.
@@ -75,6 +135,27 @@ enum Order {
         url: String,
         root: PathBuf,
         way: Option<Way>,
+    },
+    /// The window that the page `of` opened.
+    Opened {
+        of: String,
+        window: u64,
+        url: String,
+        root: PathBuf,
+    },
+    /// Nothing to see: a page of the profile, for what is done to that.
+    Keep {
+        way: Way,
+    },
+    Cookies {
+        n: u64,
+        cookies: Vec<Brought>,
+    },
+    Clear {
+        n: u64,
+    },
+    Extensions {
+        all: Vec<PathBuf>,
     },
     Go {
         url: String,
@@ -133,6 +214,8 @@ pub(crate) struct Page {
     /// Where it is, or is going.
     at: String,
     web: Web,
+    /// What a website's page goes through and is kept in. None for a page of the user's own.
+    way: Option<Way>,
     zoom: f64,
 }
 
@@ -234,12 +317,12 @@ fn file(root: &Path, first: &str, path: &str) -> Option<(Vec<u8>, String)> {
 }
 
 /// The view a page gets, or nothing for an address it may not have.
-fn view(kind: Kind, url: &str, root: &Path, way: Option<Way>) -> Option<Web> {
+fn view(kind: Kind, url: &str, root: &Path, way: Option<&Way>) -> Option<Web> {
     let web = match kind {
         // Without its way out it isn't opened at all.
         Kind::Web => {
             let way = way.filter(|_| websites::opens(url))?;
-            websites::page(url, Through::new(way.host, way.port).sign_in(way.user, way.password)).profile("browser")
+            way.profile(websites::page(url, way.through()))
         }
         Kind::Local => own(url, root)?,
     };
@@ -282,6 +365,11 @@ impl Page {
     /// Begins anew where it is, in another window or as another kind of page.
     pub fn again(&mut self) {
         self.turn += 1;
+        if let Some(way) = &self.way {
+            // One that a page opened had all this from that page, whose window this may not be.
+            self.web = way.profile(websites::page(&self.at, way.through())).unseen(UNSEEN.0, UNSEEN.1);
+            return;
+        }
         self.web.page = match self.at.strip_prefix(OWN) {
             Some(path) => First::Own(path.to_owned()),
             None => First::Url(self.at.clone()),
@@ -311,6 +399,30 @@ impl Desk {
         self.pages.clear();
     }
 
+    /// A page there is from now on, or the word that it may not be.
+    fn page_begins(&mut self, id: Arc<str>, web: Option<Web>, at: String, root: PathBuf, way: Option<Way>) {
+        if self.pages.iter().any(|p| p.id == id) {
+            return;
+        }
+        // One window has it: this one, until the windows settle on another.
+        let mine = !self.beside_main;
+        match web {
+            Some(web) => self.pages.push(Page {
+                id,
+                mine,
+                turn: 0,
+                root,
+                first: named(&at),
+                at,
+                web,
+                way,
+                zoom: 1.0,
+            }),
+            None if mine => self.page_said(&id, "refused", json!({ "url": at })),
+            None => {}
+        }
+    }
+
     /// What the host wants of a page (`app:web`).
     pub(crate) fn page_order(&mut self, mut data: Value, cx: &mut Cx<Msg>) {
         let Some(id) = data["id"].as_str().map(Arc::<str>::from) else {
@@ -318,40 +430,48 @@ impl Desk {
         };
         // A newer host's order isn't shown: it may have the proxy's password in it.
         let Ok(order) = Order::deserialize(data.take()) else { return };
-        if let Order::Open { kind, url, root, way } = order {
-            if self.pages.iter().any(|p| p.id == id) {
-                return;
+        let order = match order {
+            Order::Open { kind, url, root, way } => {
+                let way = way.filter(|_| kind == Kind::Web);
+                let web = view(kind, &url, &root, way.as_ref());
+                return self.page_begins(id, web, url, root, way);
             }
-            // One window has it: this one, until the windows settle on another.
-            let mine = !self.beside_main;
-            match view(kind, &url, &root, way) {
-                Some(web) => self.pages.push(Page {
-                    id,
-                    mine,
-                    turn: 0,
-                    root,
-                    first: named(&url),
-                    at: url,
-                    web,
-                    zoom: 1.0,
-                }),
-                None if mine => self.page_said(&id, "refused", json!({ "url": url })),
-                None => {}
+            Order::Keep { way } => {
+                let web = way.profile(Web::html("").through(way.through()));
+                return self.page_begins(id, Some(web), String::new(), PathBuf::new(), Some(way));
             }
-            return;
-        }
+            Order::Opened { of, window, url, root } => {
+                // It has the proxy and the profile of the page that opened it, which has to be a website's.
+                let from = self.pages.iter().find(|p| *p.id == *of).and_then(|p| p.way.clone());
+                let web = from.as_ref().map(|_| websites::opened(window).unseen(UNSEEN.0, UNSEEN.1));
+                return self.page_begins(id, web, url, root, from);
+            }
+            order => order,
+        };
         let Some(at) = self.pages.iter().position(|p| p.id == id) else {
             return;
         };
         let page = &mut self.pages[at];
         let does = match order {
-            Order::Open { .. } => return,
+            Order::Open { .. } | Order::Opened { .. } | Order::Keep { .. } => return,
+            Order::Cookies { n, cookies } => WebDo::Cookies {
+                id: n,
+                cookies: cookies.into_iter().map(Cookie::from).collect(),
+            },
+            Order::Clear { n } => WebDo::Clear(n),
+            Order::Extensions { all } => {
+                if let Some(way) = &mut page.way {
+                    way.extensions = all;
+                    page.web = way.profile(page.web.clone());
+                }
+                return;
+            }
             Order::Close => {
                 self.pages.remove(at);
                 return;
             }
             Order::Go { url } => {
-                let web = page.web.through.is_some();
+                let web = page.way.is_some();
                 let inside = url.starts_with(OWN);
                 if !(if web {
                     websites::opens(&url)
@@ -455,7 +575,10 @@ impl Desk {
                 };
                 ("console", json!({ "level": cut(&line.level, 10), "text": line.text }))
             }
-            // No page opens a window here: the host makes a tab of it. It is asked only right after a press in the page.
+            // Pages ask for a window only right after a press in them. The host makes a tab of a website's, or doesn't show it,
+            // and then it is closed; one of the user's own pages never opens one, and gets a tab with its address.
+            WebEvent::Window { id: window, url } => ("window", json!({ "url": cut(&url, LONG), "pressed": true, "window": window })),
+            WebEvent::Closed => ("closed", json!({})),
             WebEvent::Refused(WebAsk::Window(url)) => ("window", json!({ "url": cut(&url, LONG), "pressed": true })),
             WebEvent::Refused(WebAsk::Go(url)) => ("refused", json!({ "url": cut(&url, LONG) })),
             WebEvent::Ran { id: n, answer } => match answer {
@@ -470,13 +593,19 @@ impl Desk {
             }
             WebEvent::Found { any, matches } => ("found", json!({ "any": any, "matches": matches })),
             WebEvent::Failed(words) => ("failed", json!({ "words": words })),
-            WebEvent::Refused(_)
-            | WebEvent::Downloaded { .. }
-            | WebEvent::Window { .. }
-            | WebEvent::Closed
-            | WebEvent::Extensions(_)
-            | WebEvent::Cookies { .. }
-            | WebEvent::Cleared { .. } => return,
+            WebEvent::Cookies { id: n, refused } => ("answer", json!({ "n": n, "refused": refused })),
+            WebEvent::Cleared { id: n, done } => match done {
+                Ok(()) => ("answer", json!({ "n": n })),
+                Err(error) => ("answer", json!({ "n": n, "error": error })),
+            },
+            WebEvent::Extensions(all) => {
+                let one = |e: Result<String, String>| match e {
+                    Ok(name) => json!({ "name": name }),
+                    Err(error) => json!({ "error": error }),
+                };
+                ("extensions", json!({ "all": all.into_iter().map(one).collect::<Vec<_>>() }))
+            }
+            WebEvent::Refused(_) | WebEvent::Downloaded { .. } => return,
         };
         self.page_said(id, is, more);
     }
@@ -603,6 +732,7 @@ mod tests {
                 port: 9,
                 user: "u".into(),
                 password: "hidden".into(),
+                extensions: vec!["/x/one".into()],
             })
         };
         let root = Path::new("/");
@@ -610,9 +740,9 @@ mod tests {
             view(Kind::Web, "https://example.com/", root, None).is_none(),
             "nothing to go through"
         );
-        assert!(view(Kind::Web, "http://localhost:3000/", root, way()).is_none());
-        assert!(view(Kind::Local, "https://example.com/", root, way()).is_none());
-        let web = view(Kind::Web, "https://example.com/", root, way()).unwrap();
+        assert!(view(Kind::Web, "http://localhost:3000/", root, way().as_ref()).is_none());
+        assert!(view(Kind::Local, "https://example.com/", root, way().as_ref()).is_none());
+        let web = view(Kind::Web, "https://example.com/", root, way().as_ref()).unwrap();
         assert_eq!(web.through.unwrap().port, 9);
         assert!(
             !web.messages && web.before.is_none() && web.served.is_none(),
@@ -622,6 +752,34 @@ mod tests {
             view(Kind::Local, "http://localhost:1/", root, None).unwrap().profile,
             everglass::Profile::Throwaway
         );
+    }
+
+    #[test]
+    fn a_window_that_a_website_opened_keeps_the_way_out_when_it_begins_anew() {
+        let way = Way {
+            host: "127.0.0.1".into(),
+            port: 9,
+            user: "u".into(),
+            password: "hidden".into(),
+            extensions: Vec::new(),
+        };
+        let mut page = Page {
+            id: "a".into(),
+            mine: true,
+            turn: 0,
+            root: PathBuf::new(),
+            first: None,
+            at: "https://login.example/".into(),
+            web: websites::opened(7),
+            way: Some(way),
+            zoom: 1.0,
+        };
+        assert_eq!(page.web.page, First::Opened(7));
+        page.again();
+        assert_eq!(page.web.page, First::Url("https://login.example/".into()));
+        assert_eq!(page.web.through.as_ref().unwrap().port, 9);
+        assert_eq!(page.web.profile, everglass::Profile::Named("browser".into()));
+        assert!(!page.web.allows(&WebAsk::Go("http://localhost:1/".into())));
     }
 
     #[test]

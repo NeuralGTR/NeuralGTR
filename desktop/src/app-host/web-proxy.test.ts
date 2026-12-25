@@ -95,7 +95,7 @@ describe("the way out for websites", () => {
     ends.push(() => seen.mockRestore());
     const there = await company();
     const p = await start({ lookup: async (h) => (h === "me.example" ? ["93.184.215.14", "2a01:db8:1:2::5"] : ["93.184.215.14"]), upstream: () => there.url });
-    for (const host of ["[2a01:db8:1:2::5]", "[2a01:db8:1:2::9]", "93.10.1.7", "93.10.1.1", "[::ffff:93.10.1.7]", "94.20.1.1", "me.example"]) {
+    for (const host of ["[2a01:db8:1:2::5]", "[2a01:db8:1:2::9]", "93.10.1.7", "93.10.1.1", "[::ffff:93.10.1.7]", "[::93.10.1.7]", "[64:ff9b::93.10.1.7]", "[64:ff9b::93.10.1.1]", "[2002:5d0a:107::1]", "94.20.1.1", "me.example"]) {
       expect(code(await connect(p, `${host}:3000`)), host).toBe(403);
       expect(code(await get(p, `http://${host}:3000/`)), host).toBe(403);
     }

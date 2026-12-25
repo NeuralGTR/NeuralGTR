@@ -4,7 +4,7 @@
  * as the app does, and runs the scripts it is given on a page of this test's.
  */
 
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -22,6 +22,8 @@ const { BrowserWindow, configure } = await import("./electron");
 const { askThrough } = await import("./native");
 const { fromPartition, webSaid, setWebOrders, WebContents } = await import("./web-view");
 const { companyProxy } = await import("./web-view");
+const { browserSettings } = await import("../code/browser");
+const { webSession } = await import("../code/browser-profile");
 
 const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-web-view-")));
 const root = path.join(base, "site");
@@ -39,6 +41,10 @@ let instead: Record<string, (id: string) => void> = {};
 let states: BrowserState[] = [];
 let asked: { message: string }[] = [];
 let answer = 2;
+let saveTo: string | null = null;
+/** What the profile has, and which cookies its system refuses. */
+let profile: { cookies: object[]; cleared: number } = { cookies: [], cleared: 0 };
+let broken = "";
 
 const say = (id: string, is: string, more: object = {}) => webSaid({ id, is, ...more });
 const arrive = (id: string, url: string) => {
@@ -52,7 +58,23 @@ const system = (o: Order) => {
   setTimeout(() => void play(o), 0);
 };
 async function play(o: Order) {
-  if (o.do === "open" || o.do === "go") {
+  if (o.do === "opened") {
+    say(o.id, "at", { url: o.url, loading: true });
+    arrive(o.id, o.url);
+  } else if (o.do === "keep") {
+    say(o.id, "extensions", { all: o.way.extensions.map((f) => (f.includes("bad") ? { error: "No such version" } : { name: "One" })) });
+  } else if (o.do === "cookies") {
+    const refused = o.cookies.flatMap((c, i) => (c.name === "no" ? [i] : []));
+    if (!refused.length) profile.cookies.push(...o.cookies);
+    say(o.id, "answer", { n: o.n, refused });
+  } else if (o.do === "clear") {
+    if (!broken) profile.cleared += 1;
+    say(o.id, "answer", { n: o.n, ...(broken ? { error: broken } : {}) });
+  } else if (o.do === "save") {
+    writeFileSync(o.to, "bytes");
+    say(o.id, "downloading", { n: o.n, got: 3, of: 5 });
+    say(o.id, "downloaded", { n: o.n, worked: true });
+  } else if (o.do === "open" || o.do === "go") {
     say(o.id, "at", { url: o.url, loading: true });
     const other = instead[o.url];
     if (other) other(o.id);
@@ -80,6 +102,7 @@ beforeAll(() => {
 vi.mock("./native", async (real) => ({
   ...(await real<typeof import("./native")>()),
   ask: async (what: string, arg: { message: string }) => {
+    if (what === "dialog.save") return { path: saveTo };
     if (what !== "dialog.message") throw new Error("no");
     asked.push(arg);
     return { button: answer, checked: false };
@@ -88,6 +111,7 @@ vi.mock("./native", async (real) => ({
 beforeEach(() => {
   limitBrowser({ websites: true, devtools: false });
   [orders, at, words, instead, states, asked, answer] = [[], {}, {}, {}, [], [], 2];
+  [profile, broken, saveTo] = [{ cookies: [], cleared: 0 }, "", null];
 });
 afterEach(() => closeBrowser("p1"));
 
@@ -217,6 +241,128 @@ describe("websites", () => {
     say(id, "window", { url: "https://more.example/", pressed: true });
     expect((await view({ op: "state" })).tabs).toHaveLength(2);
     expect(orders.at(-1)).toMatchObject({ do: "open", kind: "web", url: "https://more.example/", way: { host: "127.0.0.1" } });
+  });
+});
+
+describe("what a website wants", () => {
+  const settings = (op: object) => browserSettings(win, op as ViewOp, () => undefined) as Promise<Record<string, unknown>>;
+  const wants = async (id: string, n: number, what: string[], from: string) => {
+    say(id, "asks", { n, what, from });
+    await vi.waitFor(() => expect(orders.at(-1)).toMatchObject({ id, do: "allow", n }));
+    return (orders.at(-1) as { yes: boolean }).yes;
+  };
+
+  // Only a tab in front of the user may ask for something.
+  beforeEach(() => view({ op: "dock", rect: { x: 0, y: 0, width: 1, height: 1 } }));
+
+  it("is asked about by name, once for each site, and refused where Electron's is", async () => {
+    await open("https://meet.example/");
+    const { id } = orders[0];
+    answer = 0;
+    expect(await wants(id, 1, ["microphone"], "https://meet.example")).toBe(true);
+    expect(asked.at(-1)!.message).toContain("meet.example");
+    const before = asked.length;
+    expect(await wants(id, 2, ["microphone"], "https://meet.example"), "answered already").toBe(true);
+    for (const [what, from] of [
+      [["camera"], "https://meet.example"],
+      [["camera", "microphone"], "https://meet.example"],
+      [["location", "other"], "https://meet.example"],
+      [[], "https://meet.example"],
+      [["location"], "https://ads.example"],
+    ] as const)
+      expect(await wants(id, 3 + orders.length, [...what], from), what.join()).toBe(false);
+    expect(asked).toHaveLength(before);
+    answer = 1;
+    expect(await wants(id, 99, ["location"], "https://meet.example")).toBe(false);
+    expect((await settings({ op: "settings" })).permissions).toEqual([
+      { site: "https://meet.example", permission: "microphone", allowed: true },
+      { site: "https://meet.example", permission: "location", allowed: false },
+    ]);
+  });
+
+  it("is never asked about for a tab that isn't shown, nor with the panel closed", async () => {
+    await open("https://one.example/");
+    const { id } = orders[0];
+    await open("https://two.example/", true);
+    answer = 0;
+    expect(await wants(id, 1, ["notifications"], "https://one.example")).toBe(false);
+    await view({ op: "undock" });
+    expect(await wants(orders.find((o) => o.do === "open" && o.id !== id)!.id, 2, ["notifications"], "https://two.example")).toBe(false);
+    expect(asked).toEqual([]);
+  });
+
+  it("is a download only where the user picked, whole or not at all", async () => {
+    const downloads = async () => ((await view({ op: "state" })) as unknown as { downloads: { name: string; state: string; received: number }[] }).downloads;
+    await open("https://files.example/");
+    const { id } = orders[0];
+    say(id, "download", { n: 1, url: "https://files.example/a.zip", name: "../a.zip", size: 5 });
+    await vi.waitFor(async () => expect((await downloads())[0]).toMatchObject({ name: "a.zip", state: "cancelled" }));
+    expect(orders.filter((o) => o.do === "save")).toEqual([]);
+    expect(orders.at(-1)).toMatchObject({ do: "drop", n: 1 });
+    saveTo = path.join(base, "mine.zip");
+    say(id, "download", { n: 2, url: "https://files.example/a.zip", name: "a.zip", size: 5 });
+    await vi.waitFor(async () => expect((await downloads())[0].state).toBe("done"));
+    // The page's process never learns the user's folder.
+    expect((orders.find((o) => o.do === "save") as { to: string }).to).toContain("browser-downloads");
+    expect(readFileSync(saveTo, "utf8")).toBe("bytes");
+  });
+
+  it("is a window that knows its opener, until it closes itself", async () => {
+    await open("https://shop.example/");
+    const { id } = orders[0];
+    say(id, "window", { url: "https://login.example/", pressed: true, window: 7 });
+    expect(orders.at(-1)).toMatchObject({ do: "opened", of: id, window: 7, url: "https://login.example/" });
+    const child = orders.at(-1)!.id;
+    await vi.waitFor(async () => expect(await view({ op: "state" })).toMatchObject({ url: "https://login.example/", loading: false }));
+    say(child, "closed");
+    expect((await view({ op: "state" })).tabs).toHaveLength(1);
+    // One the host doesn't want is never shown.
+    say(id, "window", { url: "http://localhost:3000/", pressed: true, window: 8 });
+    expect(orders.filter((o) => o.do === "opened")).toHaveLength(1);
+  });
+
+  it("is cleared after a yes, and nothing is forgotten when that fails", async () => {
+    await open("https://meet.example/");
+    expect(await settings({ op: "clear" })).toEqual({ cleared: false });
+    expect(profile.cleared).toBe(0);
+    answer = 0;
+    await wants(orders[0].id, 1, ["clipboard"], "https://meet.example");
+    broken = "Not now";
+    await expect(settings({ op: "clear" })).rejects.toThrow("Not now");
+    expect((await settings({ op: "settings" })).permissions).not.toEqual([]);
+    broken = "";
+    expect(await settings({ op: "clear" })).toEqual({ cleared: true });
+    expect(profile.cleared).toBe(1);
+    expect((await settings({ op: "settings" })).permissions).toEqual([]);
+    const kept = orders.filter((o) => o.do === "keep");
+    for (const k of kept) expect(orders.some((o) => o.id === k.id && o.do === "close")).toBe(true);
+  });
+
+  it("gets cookies of the user's own, and says which were refused", async () => {
+    const s = (await webSession()) as unknown as InstanceType<typeof import("./web-view").Session>;
+    await s.cookies.set({ url: "https://a.example/p", name: "s", value: "v", path: "/p", secure: true, httpOnly: true, sameSite: "lax", domain: ".a.example", expirationDate: 9.5 });
+    await s.cookies.set({ url: "https://b.example/", name: "t", value: "w", sameSite: "unspecified" });
+    await expect(s.cookies.set({ url: "https://b.example/", name: "no", value: "secret" })).rejects.toThrow(/^Refused\.$/);
+    await s.cookies.flushStore();
+    expect(profile.cookies).toEqual([
+      { site: "a.example", below: true, name: "s", value: "v", path: "/p", secure: true, hidden: true, across: "links", until: 9 },
+      { site: "b.example", below: false, name: "t", value: "w", path: "/", secure: false, hidden: false, across: null, until: null },
+    ]);
+    expect(orders.filter((o) => o.do === "keep")).toHaveLength(1);
+    expect(orders.at(-1)).toMatchObject({ do: "close" });
+  });
+
+  it("has the extensions that loaded, on every page, and no others", async () => {
+    const s = (await webSession()) as unknown as InstanceType<typeof import("./web-view").Session>;
+    await open("https://example.com/");
+    const { id } = orders[0];
+    expect(await s.extensions.loadExtension("/x/good")).toEqual({ id: "/x/good" });
+    await expect(s.extensions.loadExtension("/x/bad")).rejects.toThrow("No such version");
+    expect(orders.filter((o) => o.id === id && o.do === "extensions").at(-1)).toMatchObject({ all: ["/x/good"] });
+    await open("https://more.example/", true);
+    expect(orders.filter((o) => o.do === "open").at(-1)).toMatchObject({ way: { extensions: ["/x/good"], profile: expect.stringContaining("browser-profile") as string } });
+    s.extensions.removeExtension("/x/good");
+    expect(orders.at(-1)).toMatchObject({ do: "extensions", all: [] });
   });
 });
 

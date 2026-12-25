@@ -678,7 +678,9 @@ server, the user's own devices, and the people invited with their limit and end.
 
 **Browser** (`browser_settings.rs`) has the search engine, the sites the agent may use, what websites were answered, and clearing it all,
 which the host asks about in the app's own dialog. The section is there only when the host says so: not until websites open
-([The built-in browser](#the-built-in-browser)). Not there yet: clearing it, which says so and forgets nothing, importing sign-ins, and extensions.
+([The built-in browser](#the-built-in-browser)). When the web view can't clear what pages keep, it says so and nothing is forgotten. **Import sign-ins**
+(`browser_import.rs`) copies the cookies of picked sites from another browser ([code.md](code.md#importing-sign-ins)); other browsers are looked for only
+when this section opens. **Extensions** are on macOS alone.
 
 **Code** also has the plugins, the browser extension and the paired phones and browsers. Installing, turning on and removing a plugin,
 and what a device may do, are the main process's own calls and dialogs. While Code's settings are open the window asks every few
@@ -799,7 +801,8 @@ The Inspector's **Browser** tab has the web app's tabs, address field, menu, fin
 | --- | --- |
 | State of the panel, and what each button asks of the host | `browser.rs`, drawn in `browser_view.rs` |
 | The pages: the system's web views, one for each tab, in one window, also while the panel is closed | `web_pages.rs` |
-| Which addresses a website's page may go to by itself | `websites.rs` |
+| Which addresses a website's page, and a window it opens, may go to by itself | `websites.rs` |
+| Bringing sign-ins over from another browser (Settings, **Browser**) | `browser_import.rs` |
 | Electron's `WebContentsView` and `Session`, played by orders to the app (`app:web`) and what it says back (`app:web-said`) | `desktop/src/app-host/web-view.ts` |
 | The way out for websites | `desktop/src/app-host/web-proxy.ts` ([Websites in the native app](../operations/security.md#websites-in-the-native-app)) |
 
@@ -813,8 +816,9 @@ a system once the proof that they reach nothing on the computer or its network p
 
 Not there yet, or not on every system:
 
-- Websites: downloads and permissions, which are all refused; a sign-in window keeps no link to the page that opened it; clearing what pages keep;
-  importing sign-ins; extensions.
+- Websites: downloads and permissions, which are all refused. The host has its half; the window waits for an Everglass whose pages can wait for an answer.
+- Extensions: only on macOS 15.4 and newer. The web views of Windows and Linux take none on a page that has a proxy, and a website never opens without
+  one.
 - The agent's `browser_network`, `browser_performance` and `browser_heap` need a browser's developer tools and aren't offered.
 - macOS: muting a page, and how many places finding has found. Before macOS 14 no website can open, as the web view takes no proxy.
 - Wayland: no page shows ([Web pages and sound](#web-pages-and-sound)).

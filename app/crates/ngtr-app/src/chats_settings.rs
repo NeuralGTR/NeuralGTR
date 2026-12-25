@@ -374,6 +374,9 @@ impl Setup {
                 if was.is_none() || (section == Section::Browser && was != Some(section)) {
                     WebSettings::load(out);
                 }
+                if section == Section::Browser && was != Some(section) {
+                    self.web.open(out);
+                }
                 if was.is_none() {
                     cx.focus("settings-section");
                 }

@@ -9,11 +9,21 @@ struct Trial {
     first: String,
     way: Through,
     profile: Option<String>,
+    /// The windows it opened.
+    windows: Vec<u64>,
+    /// How often it was pressed: each time it opens another window.
+    pressed: u32,
 }
+
+/// As many as `websites.mjs` has windows to open.
+const PRESSES: u32 = 4;
 
 #[derive(Clone)]
 enum Msg {
     Page(WebEvent),
+    /// In a window it opened.
+    Inside(u64, WebEvent),
+    Press,
     Late,
 }
 
@@ -30,6 +40,24 @@ impl App for Trial {
                 println!("late");
                 cx.quit();
             }
+            Msg::Press => {
+                self.pressed += 1;
+                cx.web("page", WebDo::Press { x: 5.0, y: 5.0, clicks: 1 });
+                if self.pressed < PRESSES {
+                    cx.after(0.7, Msg::Press);
+                }
+            }
+            // It never ends loading: some of what it asks for gets no answer.
+            Msg::Page(WebEvent::Title(t)) if t == "begun" => cx.after(1.5, Msg::Press),
+            Msg::Page(WebEvent::Window { id, url }) => {
+                println!("window {id} {url}");
+                self.windows.push(id);
+            }
+            Msg::Inside(id, WebEvent::Closed) => {
+                println!("closed {id}");
+                self.windows.retain(|w| *w != id);
+            }
+            Msg::Inside(id, e) => println!("  {id}: {e:?}"),
             Msg::Page(WebEvent::Title(t)) if t == "ended" => {
                 println!("ended");
                 cx.quit();
@@ -51,7 +79,15 @@ impl App for Trial {
             page = page.profile(name.clone());
         }
         let page = web(page).key("page").label("Page").size(0.0, 0.0).on_web(Msg::Page);
-        col().w_full().h_full().fill(env.theme.background).child(page)
+        let windows = self.windows.iter().map(|&id| {
+            let page = websites::opened(id).unseen(400.0, 300.0);
+            web(page)
+                .key(format!("window-{id}"))
+                .label("Window")
+                .size(0.0, 0.0)
+                .on_web(move |e| Msg::Inside(id, e))
+        });
+        col().w_full().h_full().fill(env.theme.background).child(page).children(windows)
     }
 
     fn first_window(&self) -> Window {
@@ -73,6 +109,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             first,
             way,
             profile: std::env::args().nth(2),
+            windows: Vec::new(),
+            pressed: 0,
         },
     )
 }

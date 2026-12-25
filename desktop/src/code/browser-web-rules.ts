@@ -50,7 +50,7 @@ for (const [net, bits] of [
   PRIVATE.addSubnet(net, bits, "ipv6");
 
 /** The IPv4 address an IPv6 one carries (mapped `::ffff:a.b.c.d`, compatible, NAT64, 6to4), or null. */
-function carriedV4(ip: string): string | null {
+export function carriedV4(ip: string): string | null {
   // The URL parser writes every IPv6 address the same short way.
   const host = URL.canParse(`http://[${ip}]/`) ? new URL(`http://[${ip}]/`).hostname.slice(1, -1) : "";
   const v4 = (hi: string, lo: string) => {

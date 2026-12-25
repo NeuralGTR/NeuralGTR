@@ -278,14 +278,14 @@ export async function clearProfile(closeTabs: () => void): Promise<boolean> {
   if (answer !== 0) return false;
   const s = await webSession();
   closeTabs();
-  // First, since an app that can't clear the profile stops here, with nothing forgotten.
   await s.closeAllConnections();
   for (const d of downloads.values()) d.item?.cancel();
+  // Before what the app remembers itself: when the profile can't be cleared, nothing is forgotten.
+  await s.clearData();
   downloads.clear();
   granted.clear();
   forgetApprovals();
   await clearHistory();
-  await s.clearData();
   await s.clearStorageData();
   await s.clearCache();
   await s.clearAuthCache();

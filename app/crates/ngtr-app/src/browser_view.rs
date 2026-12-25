@@ -878,6 +878,30 @@ impl Look<'_> {
                     .child(grid(columns).gap(8.0).children(each))
             }),
         };
+        let bring = (!s.local_only).then(|| {
+            let hint = text(self.t("code.browserPanel.bringYourSignInsHint"));
+            row()
+                .key("browser-bring")
+                .fixed()
+                .gap(12.0)
+                .px(16.0)
+                .py(12.0)
+                .radius(16.0)
+                .border(1.0, t.border)
+                .hover_fill(hover(t))
+                .role(Role::Button)
+                .label(self.t("code.browserPanel.bringYourSignIns"))
+                .on_press(settings())
+                .child(row().fixed().color(t.muted).child(pic(Pic::Key, 18.0)))
+                .child(
+                    col()
+                        .grow()
+                        .align(Align::Stretch)
+                        .gap(2.0)
+                        .child(text(self.t("code.browserPanel.bringYourSignIns")).weight(500.0))
+                        .child(hint.font_size(12.0).line_height(4.0 / 3.0).color(t.muted)),
+                )
+        });
         let inside = col()
             .w_full()
             .max_w(512.0)
@@ -888,7 +912,8 @@ impl Look<'_> {
             .px(24.0)
             .py(32.0)
             .child(head)
-            .maybe(sites);
+            .maybe(sites)
+            .maybe(bring);
         col()
             .key("browser-start")
             .grow()

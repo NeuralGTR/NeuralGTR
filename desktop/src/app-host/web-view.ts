@@ -21,8 +21,41 @@ import { loadNetworkSettings } from "@/lib/network/corporate";
 import { startWebProxy, type WebProxy } from "./web-proxy.js";
 import { proxyFromResolved } from "../network.js";
 
+/** What every page of the websites' profile has: the proxy it goes through, the folder that keeps it, its extensions. */
+export interface Ground {
+  host: string;
+  port: number;
+  user: string;
+  password: string;
+  profile: string;
+  extensions: string[];
+}
+/** `Cookie` of the app's framework. */
+interface Cookie {
+  site: string;
+  below: boolean;
+  name: string;
+  value: string;
+  path: string;
+  secure: boolean;
+  hidden: boolean;
+  across: "always" | "links" | "never" | null;
+  until: number | null;
+}
+
 export type WebOrder =
-  | { do: "open"; kind: "local" | "web"; url: string; root: string; way: { host: string; port: number; user: string; password: string } | null }
+  | { do: "open"; kind: "local" | "web"; url: string; root: string; way: Ground | null }
+  // The window number `window` that the page `of` opened. They know each other, as signing in with another site needs.
+  | { do: "opened"; of: string; window: number; url: string; root: string }
+  // Nothing to see: a page of the profile, to clear it or to put something into it.
+  | { do: "keep"; way: Ground }
+  | { do: "cookies"; n: number; cookies: Cookie[] }
+  | { do: "clear"; n: number }
+  | { do: "extensions"; all: string[] }
+  // The answer to a permission or a download that waits.
+  | { do: "allow"; n: number; yes: boolean }
+  | { do: "save"; n: number; to: string }
+  | { do: "drop"; n: number }
   | { do: "go"; url: string }
   | { do: "back" | "forward" | "reload" | "stop" | "close" | "find-stop" | "select-all" }
   | { do: "run"; n: number; script: string }
@@ -47,7 +80,7 @@ let send: (order: { id: string } & WebOrder) => void = () => {
 /** Where the orders go. */
 export const setWebOrders = (fn: typeof send): void => void (send = fn);
 
-const pages = new Map<string, WebContents>();
+const pages = new Map<string, { said: (e: Record<string, unknown>) => void }>();
 
 /** The project's folder as the app serves it to a page (`Web::served`), and back. */
 const OWN = "app://page/";
@@ -77,6 +110,7 @@ const siteOf = (url: string) => (URL.canParse(url) ? `${new URL(url).protocol}//
 type Said = Record<string, unknown>;
 const text = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
 const number = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
 
 /** Someone waiting for the page to be there. */
 interface Wait {
@@ -109,6 +143,7 @@ export class WebContents extends EventEmitter {
   #count = 0;
   #sheets = new Map<string, string>();
   #ended: NodeJS.Timeout | undefined;
+  #downloads = new Map<number, DownloadItem>();
 
   constructor(s: Session) {
     super();
@@ -141,16 +176,31 @@ export class WebContents extends EventEmitter {
     removeEntryAtIndex: (): boolean => false,
   };
 
+  /** Its session is the one with this profile. */
+  isOf = (s: Session): boolean => this.#session === s;
+  /** Shows a window that `by` opened, which is there already. */
+  adopt(by: WebContents, window: number, url: string): void {
+    this.root = by.root;
+    this.#next = url;
+    this.#opened = true;
+    this.#tell({ do: "opened", of: by.id, window, url, root: this.root });
+    this.#begin();
+  }
+  /** Says something to the page's view, for what waits in it. */
+  tell(order: Extract<WebOrder, { do: "allow" | "save" | "drop" | "extensions" }>): void {
+    if (!this.#gone && this.#opened) this.#tell(order);
+  }
+
   loadURL(url: string): Promise<void> {
     // The blank page a tab starts on, which a view has by itself.
     if (url === "about:blank") return Promise.resolve();
     const kind = this.#session.kind;
-    const way = this.#session.way;
+    const way = this.#session.ground();
     if (kind === "web" && !way) return Promise.reject(new Error("Websites have no way out."));
     const to = toApp(url, this.root);
     const there = new Promise<void>((done, fail) => this.#waits.push({ done, fail }));
     this.#next = url;
-    this.#tell(this.#opened ? { do: "go", url: to } : { do: "open", kind, url: to, root: this.root, way: way ? { host: way.host, port: way.port, user: way.user, password: way.password } : null });
+    this.#tell(this.#opened ? { do: "go", url: to } : { do: "open", kind, url: to, root: this.root, way });
     this.#opened = true;
     this.#begin();
     return there;
@@ -167,6 +217,8 @@ export class WebContents extends EventEmitter {
     this.#settle(closed);
     for (const a of [...this.#answers.values()]) a.fail(closed);
     clearTimeout(this.#ended);
+    // A download ends with its page.
+    for (const d of [...this.#downloads.values()]) d.end("cancelled");
     this.emit("destroyed");
   }
 
@@ -233,6 +285,7 @@ export class WebContents extends EventEmitter {
         return;
       }
       case "refused":
+        if (this.#session.kind === "web" && /^mailto:/i.test(url)) return void this.#mail(url);
         // The app has stopped it already; browser.ts says so where the user sees it.
         this.emit("will-navigate", { preventDefault: () => undefined }, url);
         return this.#here ? undefined : this.#failed(BLOCKED, "ERR_BLOCKED_BY_CLIENT", url);
@@ -242,10 +295,12 @@ export class WebContents extends EventEmitter {
       case "window": {
         if (e.pressed === true) this.emit("input-event", {}, { type: "mouseDown" });
         const answer = this.#windows({ url, disposition: "foreground-tab" });
+        // One that is there already and isn't shown is closed by the app.
         if (answer.action !== "allow" || !answer.createWindow) return;
         const page = new WebContents(this.#session);
         page.root = this.root;
         answer.createWindow({ webContents: page });
+        if (typeof e.window === "number") return page.adopt(this, e.window, url);
         return void page.loadURL(url).catch(() => undefined);
       }
       case "console":
@@ -262,6 +317,24 @@ export class WebContents extends EventEmitter {
         const a = this.#answers.get(number(e.n));
         return typeof e.error === "string" ? a?.fail(new Error(e.error.slice(0, 1000))) : a?.done(e);
       }
+      case "closed":
+        return this.close();
+      case "asks": {
+        const n = number(e.n);
+        const no = () => this.tell({ do: "allow", n, yes: false });
+        return void this.#session.asks(this, strings(e.what), text(e.from, 2000)).then((yes) => this.tell({ do: "allow", n, yes }), no);
+      }
+      case "download": {
+        const n = number(e.n);
+        const item = new DownloadItem({ url, name: text(e.name, 500), size: number(e.size) }, (o) => this.tell({ ...o, n }));
+        item.once("done", () => this.#downloads.delete(n));
+        this.#downloads.set(n, item);
+        return this.#session.downloads(item, this);
+      }
+      case "downloading":
+        return this.#downloads.get(number(e.n))?.moved(number(e.got), number(e.of));
+      case "downloaded":
+        return this.#downloads.get(number(e.n))?.end(e.worked === true ? "completed" : "interrupted");
       case "gone":
         this.emit("render-process-gone", {}, { reason: "the page's process ended" });
         return this.#end();
@@ -270,6 +343,9 @@ export class WebContents extends EventEmitter {
       case "key":
         return void this.emit("before-input-event", { preventDefault: () => undefined }, { type: "keyDown", key: text(e.key, 20), meta: process.platform === "darwin", control: process.platform !== "darwin", alt: false });
     }
+  }
+  async #mail(url: string): Promise<void> {
+    if (await this.#session.asks(this, ["mail"], this.getURL(), url).catch(() => false)) await openMail(url).catch(() => undefined);
   }
   #failed(code: number, words: string, url: string): void {
     this.#next = "";
@@ -387,12 +463,129 @@ class Shot {
 
 // ── What pages keep ────────────────────────────────────────────────────────────────────────────────────────────────
 
-const cant = (what: string) => async (): Promise<never> => {
-  throw new Error(`${what} isn't in this version of the app yet.`);
-};
+/**
+ * A download as `browser-profile.ts` knows Electron's: it waits until `resume` says where it goes. The page's view has
+ * it, so it ends when that is closed.
+ */
+class DownloadItem extends EventEmitter {
+  #file = "";
+  #got = 0;
+  #over = false;
+  #begun = false;
+  constructor(
+    private of: { url: string; name: string; size: number },
+    private tell: (o: { do: "save"; to: string } | { do: "drop" }) => void,
+  ) {
+    super();
+  }
+  getFilename = (): string => this.of.name;
+  getURL = (): string => this.of.url;
+  getTotalBytes = (): number => this.of.size;
+  getReceivedBytes = (): number => this.#got;
+  setSavePath = (file: string): void => void (this.#file = file);
+  /** It hasn't begun. */
+  pause = (): void => undefined;
+  resume(): void {
+    if (this.#over || this.#begun) return;
+    this.#begun = true;
+    this.tell({ do: "save", to: this.#file });
+  }
+  cancel(): void {
+    if (this.#over) return;
+    this.tell({ do: "drop" });
+    this.end("cancelled");
+  }
+  moved(got: number, of: number): void {
+    if (this.#over) return;
+    this.#got = got;
+    if (of) this.of.size = of;
+    this.emit("updated", {}, "progressing");
+  }
+  end(how: "completed" | "cancelled" | "interrupted"): void {
+    if (this.#over) return;
+    this.#over = true;
+    this.emit("done", {}, how);
+  }
+}
+
+/** How long clearing the profile or putting something into it may take. */
+const KEEP_MS = 60_000;
+
+/** A page of the profile that nobody sees, for what is done to the profile and not to a website. */
+class Keeper {
+  readonly id = randomUUID();
+  #count = 0;
+  #waits = new Map<number, Wait & { refused: (which: unknown[]) => void }>();
+  /** What became of each extension, by its folder. */
+  readonly extensions: Promise<Said[]>;
+  #loaded: (all: Said[]) => void = () => undefined;
+  #failed: (e: Error) => void = () => undefined;
+
+  constructor(way: Ground) {
+    this.extensions = new Promise((done, fail) => ([this.#loaded, this.#failed] = [done, fail]));
+    // Only who adds one waits for it.
+    this.extensions.catch(() => undefined);
+    pages.set(this.id, this);
+    send({ id: this.id, do: "keep", way });
+  }
+  ask(order: { do: "clear" } | { do: "cookies"; cookies: Cookie[] }): Promise<void> {
+    const n = ++this.#count;
+    return new Promise<void>((resolve, reject) => {
+      const late = setTimeout(() => this.#waits.get(n)?.fail(new Error("The browser didn't answer.")), KEEP_MS);
+      const end = () => (clearTimeout(late), this.#waits.delete(n));
+      this.#waits.set(n, {
+        done: () => (end(), resolve()),
+        fail: (e) => (end(), reject(e)),
+        refused: (which) => (end(), which.length ? reject(new Error("Refused.")) : resolve()),
+      });
+      send({ id: this.id, n, ...order });
+    });
+  }
+  said(e: Said): void {
+    if (e.is === "answer") {
+      const w = this.#waits.get(number(e.n));
+      if (typeof e.error === "string") w?.fail(new Error(e.error.slice(0, 1000)));
+      else if (Array.isArray(e.refused)) w?.refused(e.refused);
+      else w?.done();
+    } else if (e.is === "extensions") this.#loaded(Array.isArray(e.all) ? (e.all as Said[]) : []);
+    // What can't be kept would be gone with this page, so nothing is put there.
+    else if (e.is === "gone" || e.is === "failed" || e.is === "unkept" || e.is === "refused") this.#stop(new Error(text(e.words, 500) || "The browser can't be reached."));
+  }
+  #stop(e: Error): void {
+    this.#failed(e);
+    for (const w of [...this.#waits.values()]) w.fail(e);
+  }
+  close(): void {
+    if (!pages.delete(this.id)) return;
+    this.#stop(new Error("The page is closed."));
+    send({ id: this.id, do: "close" });
+  }
+}
+
+/** What a page may want, in Chromium's words (`permissionFor`). What isn't here is refused. */
+const PERMISSIONS: Record<string, string> = { location: "geolocation", notifications: "notifications", clipboard: "clipboard-read", mail: "openExternal" };
+
+type Asker = (wc: WebContents, permission: string, answer: (yes: boolean) => void, details: object) => void;
+type Downloader = (e: { preventDefault: () => void }, item: DownloadItem, wc: WebContents) => void;
+interface SetCookie {
+  url: string;
+  name: string;
+  value: string;
+  path?: string;
+  domain?: string;
+  secure?: boolean;
+  httpOnly?: boolean;
+  sameSite?: string;
+  expirationDate?: number;
+}
+const ACROSS: Record<string, Cookie["across"]> = { no_restriction: "always", lax: "links", strict: "never" };
 
 export class Session {
   way: WebProxy | null = null;
+  #ask: Asker | null = null;
+  #downloader: Downloader | null = null;
+  #keeper: Keeper | null = null;
+  #extensions: string[] = [];
   constructor(readonly kind: "local" | "web") {}
 
   /** Websites' one way out, which goes on through the company's proxy where there is one. */
@@ -400,18 +593,114 @@ export class Session {
     if (this.kind === "web") this.way ??= await startWebProxy({ upstream: companyProxy });
   };
   refused = (url: string): boolean => URL.canParse(url) && this.way?.refused(new URL(url).hostname) === true;
+  /** Null for the user's own pages, and as long as there is no way out. */
+  ground(): Ground | null {
+    const w = this.way;
+    return w && { host: w.host, port: w.port, user: w.user, password: w.password, profile: folder(), extensions: this.#extensions };
+  }
 
-  // The app refuses every permission and download, and the proxy judges each request.
-  setPermissionRequestHandler = (): void => undefined;
+  // ── What a page wants ────────────────────────────────────────────────────────────────────────────────────────────
+
+  setPermissionRequestHandler = (fn: Asker): void => void (this.#ask = fn);
+  on = (_what: "will-download", fn: Downloader): void => void (this.#downloader = fn);
+  /** Everything it wants at once, or none of it. */
+  async asks(wc: WebContents, what: string[], from: string, mail?: string): Promise<boolean> {
+    const media = what.filter((w) => w === "camera" || w === "microphone");
+    const rest = what.filter((w) => w !== "camera" && w !== "microphone");
+    if (!this.#ask || !what.length || !rest.every((w) => Object.hasOwn(PERMISSIONS, w))) return false;
+    const each = [...rest.map((w) => [PERMISSIONS[w], {}] as const), ...(media.length ? [["media", { mediaTypes: media.map((m) => (m === "camera" ? "video" : "audio")) }] as const] : [])];
+    for (const [permission, more] of each) {
+      // Who asks may be a page inside this one.
+      const details = { requestingUrl: from, isMainFrame: siteOf(from) === siteOf(wc.getURL()), externalURL: mail, ...more };
+      if (!(await new Promise<boolean>((done) => this.#ask!(wc, permission, done, details)))) return false;
+    }
+    return true;
+  }
+  downloads(item: DownloadItem, wc: WebContents): void {
+    if (this.#downloader) this.#downloader({ preventDefault: () => item.cancel() }, item, wc);
+    else item.cancel();
+  }
+
+  // The app asks before every permission and keeps none, no device is offered, and the proxy judges each request.
   setPermissionCheckHandler = (): void => undefined;
   setDevicePermissionHandler = (): void => undefined;
   setDisplayMediaRequestHandler = (): void => undefined;
-  on = (): void => undefined;
   webRequest = { onBeforeRequest: (): void => undefined };
-  extensions = { loadExtension: cant("Adding an extension"), removeExtension: cant("Removing an extension") };
-  cookies = { flushStore: async (): Promise<void> => undefined, set: cant("Importing sign-ins") };
-  closeAllConnections = cant("Clearing the browser");
+
+  // ── What it keeps ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  #keep(): Keeper {
+    const way = this.ground();
+    if (!way) throw new Error("Websites have no way out.");
+    return (this.#keeper ??= new Keeper(way));
+  }
+  #let(): void {
+    this.#keeper?.close();
+    this.#keeper = null;
+  }
+
+  cookies = {
+    /** The page they go through stays until `flushStore`. */
+    set: (c: SetCookie): Promise<void> =>
+      this.#keep().ask({
+        do: "cookies",
+        cookies: [{ site: c.domain?.replace(/^\./, "") ?? new URL(c.url).hostname, below: !!c.domain, name: c.name, value: c.value, path: c.path ?? "/", secure: c.secure === true, hidden: c.httpOnly === true, across: ACROSS[c.sameSite ?? ""] ?? null, until: c.expirationDate === undefined ? null : Math.floor(c.expirationDate) }],
+      }),
+    flushStore: async (): Promise<void> => this.#let(),
+  };
+
+  /** Everything: cookies, storage, caches and workers. */
+  async clearData(): Promise<void> {
+    try {
+      await this.#keep().ask({ do: "clear" });
+    } finally {
+      this.#let();
+    }
+  }
+  // Part of it.
+  closeAllConnections = async (): Promise<void> => undefined;
+  clearStorageData = async (): Promise<void> => undefined;
+  clearCache = async (): Promise<void> => undefined;
+  clearAuthCache = async (): Promise<void> => undefined;
+  clearHostResolverCache = async (): Promise<void> => undefined;
+  clearCodeCaches = async (): Promise<void> => undefined;
+
+  /** Every page of the profile has the same ones. */
+  #have(all: string[]): void {
+    this.#extensions = all;
+    for (const p of pages.values()) if (p instanceof WebContents && p.isOf(this)) p.tell({ do: "extensions", all });
+  }
+  extensions = {
+    loadExtension: async (dir: string): Promise<{ id: string }> => {
+      const before = this.#extensions;
+      this.#let();
+      this.#have([...before.filter((d) => d !== dir), dir]);
+      let late: NodeJS.Timeout | undefined;
+      try {
+        const all = await Promise.race([this.#keep().extensions, new Promise<never>((_, no) => (late = setTimeout(() => no(new Error("The browser didn't answer.")), KEEP_MS)))]);
+        const mine = all[this.#extensions.indexOf(dir)];
+        if (typeof mine?.name !== "string") throw new Error(text(mine?.error, 500) || "It wasn't loaded.");
+        return { id: dir };
+      } catch (e) {
+        this.#have(this.#extensions.filter((d) => d !== dir));
+        throw e;
+      } finally {
+        clearTimeout(late);
+        this.#let();
+      }
+    },
+    removeExtension: (dir: string): void => this.#have(this.#extensions.filter((d) => d !== dir)),
+  };
 }
+
+let folder: () => string = () => {
+  throw new Error("Nowhere to keep websites' data.");
+};
+/** Where the websites' profile is kept. */
+export const setProfileFolder = (fn: typeof folder): void => void (folder = fn);
+let openMail: (url: string) => Promise<void> = async () => undefined;
+/** Opens the user's mail program. */
+export const setMailer = (fn: typeof openMail): void => void (openMail = fn);
 
 let resolve: (url: string) => Promise<string> = async () => "DIRECT";
 /** Asks the system which proxy an address goes through. */

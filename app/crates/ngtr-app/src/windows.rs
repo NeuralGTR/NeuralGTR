@@ -12,6 +12,7 @@ use ngtr_chat::ChatCommand;
 use ngtr_protocol::Ask;
 use ngtr_session::TabsEvent;
 use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 
 use crate::address::Address;
 use crate::chats::Act;
@@ -162,6 +163,8 @@ pub struct Windows {
     link: Option<Rc<dyn Fn(Out)>>,
     saved: Saved,
     save: Box<dyn Fn(&Saved)>,
+    /// The projects whose browser is in sight, as the host was told.
+    browsing: Vec<String>,
     /// Waits for a page to say that it is there.
     trial: Option<Report>,
 }
@@ -180,6 +183,7 @@ impl Windows {
             link: None,
             saved: Saved::default(),
             save,
+            browsing: Vec::new(),
             trial: None,
         };
         let mut kept = saved.windows.iter();
@@ -462,11 +466,40 @@ impl Windows {
         }
     }
 
+    /// Tells the host whose browser is in sight: only a page the user sees may ask for something.
+    fn browsers_seen(&mut self, away: bool) {
+        let mut now: Vec<String> = Vec::new();
+        for project in self.all[usize::from(away)..].iter().filter_map(|w| w.desk.browser_in_sight()) {
+            if !now.iter().any(|p| p == project) {
+                now.push(project.to_owned());
+            }
+        }
+        if now == self.browsing {
+            return;
+        }
+        let tell = |project: &str, mut op: Value| {
+            op["project"] = project.into();
+            self.all[0].desk.out(Out::Call(Tag::Page, "code:browser-view", Some(op)));
+        };
+        for project in self.browsing.iter().filter(|p| !now.contains(p)) {
+            tell(project, json!({ "op": "undock" }));
+        }
+        // Where it is on screen is the window's own.
+        for project in now.iter().filter(|p| !self.browsing.contains(p)) {
+            tell(
+                project,
+                json!({ "op": "dock", "rect": { "x": 0, "y": 0, "width": 1, "height": 1 } }),
+            );
+        }
+        self.browsing = now;
+    }
+
     /// After everything that happened: what the windows know of each other, and what is kept for the next start.
     fn settle(&mut self, cx: Going) {
         self.share_pages();
         let away = self.away && self.all.len() == 1;
         self.all[0].desk.life.window(!away);
+        self.browsers_seen(self.away);
         self.typed_follows(cx);
         let shown: Vec<Other> = self
             .all

@@ -4125,3 +4125,7 @@ agent's tools can't drift apart between the two apps. What a system's web view c
 - **`percent-encoding`** (MIT or Apache-2.0), already in the build through `url`, reads the path in a page's address.
 - **CI proves the refusals in a real window on each system,** because a setting that a web view ignores can't be seen in a test of our own code.
 - **The agent gets no tool that needs a browser's developer tools,** as macOS and Linux have none to ask.
+- **Extensions only where they can't get past the proxy,** which is macOS 15.4 and newer. On Windows an extension's own pages can make calls around it, so a
+  profile with a proxy has none there, and Linux's web view has none at all.
+- **A window that a website opens is a tab with its opener's proxy, rules and storage.** Sign-in windows need to answer the page that opened them, and CI's
+  proof tries everything again from inside one.

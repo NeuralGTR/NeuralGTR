@@ -3,6 +3,7 @@
 
 use everglass::agent::Session;
 use everglass::prelude::*;
+use everglass::{Across, Cookie};
 use ngtr_app::Msg;
 use ngtr_app::Out;
 use ngtr_app::sample::{self, Stage};
@@ -235,17 +236,93 @@ fn a_website_goes_to_websites_and_says_nothing_of_its_way() {
     assert!(!p.s.look().contains("the-ways-password"));
     // A window it wants after a press is for the host to judge.
     p.said();
-    assert!(!p.s.page_asks(page, WebAsk::Window("https://more.example/".into())).unwrap());
-    assert_eq!(
-        p.said(),
-        [json!({ "id": "v1", "is": "window", "url": "https://more.example/", "pressed": true })]
+    assert!(!p.s.page_asks(page, WebAsk::Window("http://localhost:3000/".into())).unwrap());
+    assert!(p.s.page_asks(page, WebAsk::Window("https://more.example/".into())).unwrap());
+    let window = WebEvent::Window {
+        id: 7,
+        url: "https://more.example/".into(),
+    };
+    p.s.page(page, window).unwrap();
+    let told = json!({ "id": "v1", "is": "window", "url": "https://more.example/", "pressed": true, "window": 7 });
+    assert_eq!(p.said().last(), Some(&told));
+    // It gets a view of its own when the host says so, with the same rules.
+    p.say(
+        "app:web",
+        json!({ "id": "v3", "do": "opened", "of": "v1", "window": 7, "url": "https://more.example/", "root": "/" }),
     );
+    let child = "#web-page-v3-0";
+    assert!(!p.s.page_asks(child, WebAsk::Go("http://localhost:3000/".into())).unwrap());
+    p.said();
+    p.s.page(child, WebEvent::Closed).unwrap();
+    assert_eq!(p.said(), [json!({ "id": "v3", "is": "closed" })]);
     // One without its way out isn't there at all.
     p.say(
         "app:web",
         json!({ "id": "v2", "do": "open", "kind": "web", "url": "https://example.com/", "root": "/", "way": null }),
     );
     assert!(p.s.find("#web-page-v2-0").is_err());
+}
+
+#[test]
+fn a_window_only_comes_from_a_website() {
+    let mut p = Played::new(SIZES[0]);
+    p.page("local", "http://localhost:3000/", json!({}));
+    p.said();
+    // Without the page that opened it there is no way out for it, and so no view.
+    for of in ["v1", "nobody"] {
+        p.say(
+            "app:web",
+            json!({ "id": "v3", "do": "opened", "of": of, "window": 7, "url": "https://more.example/", "root": "/" }),
+        );
+        assert!(p.s.find("#web-page-v3-0").is_err(), "{of}");
+        assert_eq!(p.said(), [json!({ "id": "v3", "is": "refused", "url": "https://more.example/" })]);
+    }
+}
+
+#[test]
+fn the_profile_is_cleared_and_given_cookies_by_a_page_nobody_sees() {
+    let mut p = Played::new(SIZES[0]);
+    let way = json!({ "host": "127.0.0.1", "port": 9, "user": "u", "password": "the-ways-password", "extensions": [] });
+    p.say("app:web", json!({ "id": "k", "do": "keep", "way": way }));
+    let page = "#web-page-k-0";
+    assert_eq!(p.tall("k-0"), 0.0);
+    p.s.pages();
+    let cookie = json!({ "site": "a.example", "below": true, "name": "s", "value": "a secret", "path": "/p", "secure": true, "hidden": true, "across": "links", "until": 9 });
+    p.say("app:web", json!({ "id": "k", "do": "cookies", "n": 1, "cookies": [cookie] }));
+    p.say("app:web", json!({ "id": "k", "do": "clear", "n": 2 }));
+    let cookie = Cookie {
+        below: true,
+        path: "/p".into(),
+        hidden: true,
+        across: Some(Across::Links),
+        until: Some(9),
+        ..Cookie::new("a.example", "s", "a secret")
+    };
+    let cookies = WebDo::Cookies {
+        id: 1,
+        cookies: vec![cookie],
+    };
+    assert_eq!(p.s.pages(), [cookies, WebDo::Clear(2)]);
+    assert!(!p.s.look().contains("a secret"));
+    p.said();
+    let done = |id, done| WebEvent::Cleared { id, done };
+    for event in [
+        WebEvent::Cookies { id: 1, refused: vec![0] },
+        done(2, Ok(())),
+        done(3, Err("Busy".into())),
+        WebEvent::Extensions(vec![Ok("One".into()), Err("No".into())]),
+    ] {
+        p.s.page(page, event).unwrap();
+    }
+    assert_eq!(
+        p.said(),
+        [
+            json!({ "id": "k", "is": "answer", "n": 1, "refused": [0] }),
+            json!({ "id": "k", "is": "answer", "n": 2 }),
+            json!({ "id": "k", "is": "answer", "n": 3, "error": "Busy" }),
+            json!({ "id": "k", "is": "extensions", "all": [{ "name": "One" }, { "error": "No" }] }),
+        ]
+    );
 }
 
 #[test]

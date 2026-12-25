@@ -61,8 +61,11 @@ fn what_was_allowed_can_be_taken_back() {
     let (mut s, stage) = settings(full());
     s.click("tab \"Browser\"").unwrap();
     s.settle();
-    // Read again as it opens: a site may have been allowed since.
-    assert_eq!(asks(&stage).len(), 1);
+    // Read again as it opens: a site may have been allowed since. Other browsers are looked for only now.
+    let asked = asks(&stage);
+    assert_eq!(asked[0], (WebAsk::Settings, json!({ "op": "settings" })));
+    assert_eq!(asked[1], (WebAsk::Sources, json!({ "op": "import-sources" })));
+    assert_eq!(asked.len(), if cfg!(target_os = "macos") { 3 } else { 2 });
     let look = s.look();
     for words in [
         "example.com",
@@ -132,4 +135,137 @@ fn clearing_is_asked_for_once_and_says_so_only_when_it_was_done() {
     assert!(s.look().contains("Cleared."));
     // What is left is read again.
     assert_eq!(asks(&stage), [(WebAsk::Settings, json!({ "op": "settings" }))]);
+}
+
+/// The section, where Chrome can be brought over from and Edge can't.
+fn importing() -> (Session, Stage) {
+    let (mut s, stage) = settings(full());
+    s.click("tab \"Browser\"").unwrap();
+    s.settle();
+    stage.take();
+    let sources = json!([{ "id": "chrome", "name": "Chrome", "blocked": null }, { "id": "edge", "name": "Edge", "blocked": "appBound" }]);
+    reply(&mut s, &stage, WebAsk::Sources, Ok(sources));
+    (s, stage)
+}
+
+fn step(s: &mut Session, what: &str) {
+    s.click(what).unwrap_or_else(|e| panic!("{what}: {e}\n{}", s.look()));
+    s.settle();
+}
+
+fn sites() -> Value {
+    let many: Vec<Value> = (0..30).map(|i| json!({ "site": format!("s{i}.example"), "cookies": 1 })).collect();
+    json!({ "status": "sites", "browser": "chrome", "profiles": [
+        { "id": "Default", "name": "Me", "sites": [{ "site": "bank.example", "cookies": 3 }, { "site": "news.example", "cookies": 1 }] },
+        { "id": "Profile 1", "name": "Work", "sites": many },
+    ] })
+}
+
+#[test]
+fn sign_ins_are_brought_over_for_the_sites_that_were_ticked() {
+    let (mut s, stage) = importing();
+    let look = s.look();
+    assert!(look.contains("Edge protects its cookies on Windows"), "{look}");
+    assert!(s.find("#import-edge").is_err());
+    step(&mut s, "#import-chrome");
+    assert_eq!(
+        asks(&stage),
+        [(WebAsk::Look(1), json!({ "op": "import-look", "browser": "chrome" }))]
+    );
+    assert!(s.click("#import-chrome").is_err() || asks(&stage).is_empty(), "one at a time");
+    reply(&mut s, &stage, WebAsk::Look(9), Ok(sites()));
+    assert!(s.find("#import-filter").is_err(), "an answer to something else");
+    reply(&mut s, &stage, WebAsk::Look(1), Ok(sites()));
+    for size in ["size 1200x800", "size 375x812, dark", "size 375x700, text 1.5"] {
+        s.set(size).unwrap();
+        s.settle();
+        let found = s.audit_everywhere();
+        assert!(found.is_empty(), "{size}: {found:#?}");
+    }
+    s.set("size 1200x800, no dark, text 1").unwrap();
+    s.settle();
+    step(&mut s, "check-box \"news.example, 1 cookie\"");
+    // Another profile has other sites, and nothing is ticked there.
+    step(&mut s, "#import-profile");
+    step(&mut s, "list-box-option \"Work\"");
+    assert!(s.look().contains("button \"Import\""), "{}", s.look());
+    step(&mut s, "#import-profile");
+    step(&mut s, "list-box-option \"Me\"");
+    s.fill("#import-filter", "BANK").unwrap();
+    s.settle();
+    assert!(s.find("#import-site-news.example").is_err());
+    step(&mut s, "check-box \"bank.example, 3 cookies\"");
+    step(&mut s, "button \"Import 1 site\"");
+    let op = json!({ "op": "import", "browser": "chrome", "profile": "Default", "sites": ["bank.example"] });
+    assert_eq!(asks(&stage), [(WebAsk::Import(2), op)]);
+    reply(
+        &mut s,
+        &stage,
+        WebAsk::Import(2),
+        Ok(json!({ "status": "done", "imported": 2, "skipped": 1 })),
+    );
+    let look = s.look();
+    assert!(look.contains("Imported 2 cookies from Chrome. 1 couldn’t be copied"), "{look}");
+}
+
+#[test]
+fn a_no_or_a_reason_ends_the_import() {
+    let (mut s, stage) = importing();
+    step(&mut s, "#import-chrome");
+    reply(&mut s, &stage, WebAsk::Look(1), Ok(json!({ "status": "refused" })));
+    s.find("button \"Choose sites from Chrome\"").unwrap();
+    step(&mut s, "#import-chrome");
+    reply(
+        &mut s,
+        &stage,
+        WebAsk::Look(2),
+        Ok(json!({ "status": "blocked", "reason": "keychain" })),
+    );
+    assert!(s.look().contains("didn’t give NeuralGTR Chrome’s key"), "{}", s.look());
+    step(&mut s, "#import-chrome");
+    reply(&mut s, &stage, WebAsk::Look(3), Err("It broke.".into()));
+    assert!(s.look().contains("It broke."));
+    step(&mut s, "#import-chrome");
+    reply(&mut s, &stage, WebAsk::Look(4), Ok(sites()));
+    step(&mut s, "#import-cancel");
+    assert!(s.find("#import-filter").is_err());
+}
+
+#[test]
+fn no_more_sites_are_ticked_than_the_host_takes() {
+    let (mut s, stage) = importing();
+    step(&mut s, "#import-chrome");
+    reply(&mut s, &stage, WebAsk::Look(1), Ok(sites()));
+    step(&mut s, "#import-profile");
+    step(&mut s, "list-box-option \"Work\"");
+    for i in 0..25 {
+        step(&mut s, &format!("#import-site-s{i}.example"));
+    }
+    let _ = s.click("#import-site-s26.example");
+    s.settle();
+    s.find("button \"Import 25 sites\"").unwrap();
+}
+
+#[test]
+#[cfg(target_os = "macos")]
+fn extensions_are_added_and_removed_by_the_host() {
+    let (mut s, stage) = importing();
+    let one = |failed: bool| json!([{ "id": "x1", "name": "Reader", "version": "1.2", "failed": failed }]);
+    reply(&mut s, &stage, WebAsk::Extensions, Ok(json!([])));
+    step(&mut s, "#add-extension");
+    let _ = s.click("#add-extension");
+    assert_eq!(asks(&stage), [(WebAsk::Extensions, json!({ "op": "extension-add" }))]);
+    reply(&mut s, &stage, WebAsk::Extensions, Ok(one(false)));
+    assert!(s.look().contains("Version 1.2"), "{}", s.look());
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:#?}");
+    step(&mut s, "button \"Remove Reader\"");
+    assert_eq!(
+        asks(&stage),
+        [(WebAsk::Extensions, json!({ "op": "extension-remove", "id": "x1" }))]
+    );
+    reply(&mut s, &stage, WebAsk::Extensions, Err("In use.".into()));
+    assert!(s.look().contains("In use.") && s.look().contains("Reader"), "{}", s.look());
+    reply(&mut s, &stage, WebAsk::Extensions, Ok(one(true)));
+    assert!(s.look().contains("Couldn’t be loaded."), "{}", s.look());
 }

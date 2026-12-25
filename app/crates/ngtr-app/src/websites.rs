@@ -12,11 +12,18 @@ pub fn page(url: &str, way: Through) -> Web {
     Web::url(url).through(way).allow(allowed)
 }
 
+/// The window that a website's page opened, with its number. It has that page's way out.
+pub fn opened(window: u64) -> Web {
+    Web::opened(window).allow(allowed)
+}
+
 fn allowed(ask: &WebAsk) -> bool {
     match ask {
         WebAsk::Go(url) => opens(url),
         // A frame may also be one the page writes itself. What it asks for goes through the proxy like everything else.
         WebAsk::Frame(url) => opens(url) || ["about:", "blob:", "data:"].iter().any(|s| url.starts_with(s)),
+        // The host decides whether it gets a tab. A page often opens an empty one first and sends it on, with these rules.
+        WebAsk::Window(url) => matches!(url.as_str(), "" | "about:blank") || opens(url),
         _ => false,
     }
 }
@@ -130,9 +137,13 @@ mod tests {
             WebAsk::Microphone,
             WebAsk::Other("geolocation".into()),
             WebAsk::Download("https://example.com/a.zip".into()),
-            WebAsk::Window("https://example.com/".into()),
+            WebAsk::Window("http://localhost:3000/".into()),
+            WebAsk::Window("data:text/html,hi".into()),
         ] {
             assert!(!allowed(&ask), "{ask:?}");
+        }
+        for url in ["", "about:blank", "https://login.example/"] {
+            assert!(allowed(&WebAsk::Window(url.into())), "{url}");
         }
     }
 }

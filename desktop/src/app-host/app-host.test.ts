@@ -371,9 +371,14 @@ describe("the browser's settings", () => {
       expect(await web({ op: "clear" })).toMatchObject({ value: { cleared: false } });
     }
     expect(await web({ op: "settings" })).toMatchObject({ value: { sites: [{}] } });
-    // The app can't clear what pages keep yet, so it says so and forgets nothing.
+    // The window clears what pages keep. When it can't, nothing is forgotten.
     replies = { "dialog.message": { button: 0, checked: false } };
-    expect(await web({ op: "clear" })).toMatchObject({ ok: false, error: expect.stringContaining("isn't in this version") as string });
+    lines = [];
+    const clearing = web({ op: "clear" });
+    const order = () => lines.map((l) => l.data as { id: string; do: string; n: number } | undefined).find((d) => d?.do === "clear");
+    await vi.waitFor(() => expect(order()).toBeTruthy());
+    await call("app:web-said", { id: order()!.id, is: "answer", n: order()!.n, error: "The disk is full." });
+    expect(await clearing).toMatchObject({ ok: false, error: expect.stringContaining("The disk is full.") as string });
     expect(await web({ op: "settings" })).toMatchObject({ value: { engine: "google", sites: [{}] } });
   });
 });

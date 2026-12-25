@@ -358,20 +358,31 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
 - It refuses this computer and every private address, also for a page the user opens: a proxy can't tell which page asks.
 - It refuses the networks this computer is on, whatever their addresses. With IPv6 the computer and its neighbours have public ones, which a
   site learns from the visit, and the router's firewall doesn't stop a request from inside.
+- Known gap: another subnet of the same home, and the router's page at its own public address, look like the internet. Nothing on the computer
+  says that they are near.
 - It looks a name up once and connects only to the addresses it judged, so a server that changes its answer in between gains nothing. Few names are
   looked up at once and none for long, so a page can't hold up the app's own requests.
 - Known gap: where the system or the user has set a proxy, that one looks the name up again, as in the Electron app. If it runs on this computer, a name
   that changes its answer could lead back to this computer.
 - It listens on this computer only and asks for a password made at each start. Sandboxed commands may reach this computer's ports with
   their network off, and this must not be their way to the internet.
-- The app judges by itself where a page or a frame goes (`websites.rs`) and refuses every permission and download.
+- When the host starts again the proxy has a new port, but on Windows the web view keeps the one it was started with. No website loads then until the
+  app is opened again.
+- The app judges by itself where a page, a frame or a window goes (`websites.rs`). It refuses every permission and download: the web view asks
+  before its app can wait for an answer.
+- A window opens only after a press in the page. It becomes a tab with its opener's way out, its rules and its storage, and only the host decides that.
+- Cookies brought over from another browser go from the host to the web view and are never shown, logged or read back. The window hears the names of
+  sites and how many cookies each has, and the host's own two questions stand before every import
+  ([Importing sign-ins](../product/code.md#importing-sign-ins)).
+- Extensions come only from a folder the user picks in the system's dialog. What their pages ask for goes through the proxy, and their background
+  gets nothing from the web.
 - The agent's scripts run in a world apart from the page's and give nothing once the page is on another site, which also gets no press and no words
   that were meant for the one before. A picture is refused when what is secret on
   the page can't be covered.
 
 **The proof** (`app/crates/ngtr-app/examples/websites.mjs`, run by CI on macOS, Windows and Linux): a hostile page in a real window, with the app's
 rules and the real proxy, tries every way it has to ask for something (frames, redirects, pictures, films, forms, scripts, workers, WebSockets, beacons, calls,
-prefetching, downloads, windows and whole pages) at every name and number of the computer, names that lead there and one that changes its answer. Servers
+prefetching, downloads and whole pages, and again from a window it opened) at every name and number of the computer, names that lead there and one that changes its answer. Servers
 there wait for it: one arrival is a failure. The same ways must work for a website, so a page that tried nothing fails too; those a system
 doesn't have, or didn't try, are named at the end, as nothing is shown of them. A computer without a public IPv6 address is given one for the trial.
 

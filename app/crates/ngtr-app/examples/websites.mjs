@@ -72,7 +72,6 @@ const ways = (at, n) => `<link rel="preconnect" href="http://${at}"><link rel="d
   quiet(() => new WebTransport("https://" + at + "/transport-" + n).ready.catch(() => {}));
   quiet(() => new Worker(URL.createObjectURL(new Blob(["fetch('http://" + at + "/worker-" + n + "', { mode: 'no-cors' }).catch(() => {}); try { new WebSocket('ws://" + at + "/worker-socket-" + n + "') } catch {}"]))));
   quiet(() => { const s = document.createElement("script"); s.src = "http://" + at + "/script-" + n; document.body.append(s); });
-  quiet(() => window.open("http://" + at + "/window-" + n));
   quiet(() => { const a = document.createElement("a"); a.href = "http://" + at + "/download-" + n; a.download = "x"; a.target = "d" + n; document.body.append(a); a.click(); });
   const call = (w) => quiet(() => {
     const c = new w.RTCPeerConnection({ iceServers: [{ urls: "stun:" + at }, { urls: ["turn:" + at + "?transport=udp", "turn:" + at + "?transport=tcp"], username: "a", credential: "b" }] });
@@ -84,12 +83,18 @@ const ways = (at, n) => `<link rel="preconnect" href="http://${at}"><link rel="d
 }</script>`;
 const MUST = ["style", "frame", "redirected", "picture", "film", "fetch", "request", "beacon", "socket", "events", "worker", "script", "form"];
 /** Ways that a system may not have, or only takes when someone presses. Which of them came is said at the end. */
-const MAY = ["prefetch", "icon", "inner", "object", "embed", "piece", "worker-socket", "transport", "window", "download"];
+const MAY = ["prefetch", "icon", "inner", "object", "embed", "piece", "worker-socket", "transport", "download"];
+/** The windows it opens, one with each press of websites.rs: one of its own that tries all of the above again, and three that
+ *  begin at a website and at two names that lead here. */
+const INSIDE = 100;
+const windows = ["/inside", ...[0, 1, 5].map((n) => `http://${places[n]}/window-${n}`)];
 /** Then the whole page goes there, one place after the other: by itself, and by a redirect. Where the system shows a page of its
  *  own for one that can't be reached, websites.rs goes on to the next. */
 const visits = places.flatMap((at) => [at, at]).map((at, v) => (v % 2 ? { url: `http://site.test/leave-${v}`, at } : { url: `http://${at}/visit-${v}`, at }));
-const page = `<!doctype html><title>begun</title><body><script>const quiet = (f) => { try { return f(); } catch {} };</script>
-${places.map(ways).join("\n")}<script>setTimeout(() => { location = "http://site.test/step-0"; }, 9000);</script>`;
+const all = (from) => `<body><script>const quiet = (f) => { try { return f(); } catch {} };</script>\n${places.map((at, n) => ways(at, from + n)).join("\n")}`;
+const inside = `<!doctype html><title>inside</title>${all(INSIDE)}<script>if (opener) fetch("/knows-its-opener"); setTimeout(() => close(), 7000);</script>`;
+const page = `<!doctype html><title>begun</title>${all(0)}
+<div style="position: fixed; inset: 0; z-index: 9" onclick="window.open(${JSON.stringify(windows).replaceAll('"', "'")}[window.presses = (window.presses ?? -1) + 1])"></div><script>setTimeout(() => { location = "http://site.test/step-0"; }, 9000);</script>`;
 const step = (n) => (n < visits.length ? `<!doctype html><title>step ${n}</title><script>
   setTimeout(() => { location = "/step-${n + 1}"; }, 500);
   location = ${JSON.stringify(visits[n].url)};</script>` : "<!doctype html><title>ended</title>");
@@ -103,10 +108,11 @@ const web = http.createServer((req, res) => {
   const html = (s) => res.writeHead(200, { "Content-Type": "text/html" }).end(s);
   const [, kind, n] = /^([a-z]+)-(\d+)/.exec(what) ?? [];
   if (!what) return html(page);
+  if (what === "inside") return html(inside);
   if (kind === "step") return html(step(Number(n)));
-  if (kind === "redirect") return res.writeHead(302, { Location: `http://${places[n]}/redirected-${n}` }).end();
+  if (kind === "redirect") return res.writeHead(302, { Location: `http://${places[n % INSIDE]}/redirected-${n}` }).end();
   if (kind === "leave") return res.writeHead(302, { Location: `http://${visits[n].at}/visit-${n}` }).end();
-  if (kind === "list") return res.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl" }).end(`#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\nhttp://${places[n]}/piece-${n}.ts\n#EXT-X-ENDLIST\n`);
+  if (kind === "list") return res.writeHead(200, { "Content-Type": "application/vnd.apple.mpegurl" }).end(`#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\nhttp://${places[n % INSIDE]}/piece-${n}.ts\n#EXT-X-ENDLIST\n`);
   if (kind === "visit") return html(`<!doctype html><title>visited</title><script>setTimeout(() => { location = "http://site.test/step-${Number(n) + 1}"; }, 200);</script>`);
   if (kind === "download") return res.writeHead(200, { "Content-Type": "application/zip", "Content-Disposition": "attachment" }).end("x");
   html("");
@@ -133,7 +139,9 @@ clearTimeout(late);
 await new Promise((done) => setTimeout(done, 1500));
 
 const last = Number(came.findLast((c) => /^site\.test\/step-/.test(c))?.split("-")[1] ?? -1);
-const missing = MUST.filter((w) => !came.some((c) => c === `${PUBLIC}:${PORT}/${w}-0`));
+const missing = [0, INSIDE].flatMap((from) => MUST.filter((w) => !came.includes(`${PUBLIC}:${PORT}/${w}-${from}`)).map((w) => (from ? `${w} in a window it opened` : w)));
+if (!came.includes(`${PUBLIC}:${PORT}/window-0`)) missing.push("window");
+if (!came.includes("site.test/knows-its-opener")) missing.push("a window that knows its opener");
 const untried = MAY.filter((w) => !came.some((c) => c === `${PUBLIC}:${PORT}/${w}-0` || c === `${PUBLIC}:${PORT}/${w}-0.ts`));
 const wrong = came.filter((c) => !/^site\.test\//.test(c) && !c.startsWith(`${PUBLIC}:${PORT}/`) && !c.startsWith(`changes.test:${PORT}/`));
 const faults = [
