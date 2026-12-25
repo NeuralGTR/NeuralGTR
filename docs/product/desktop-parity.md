@@ -142,6 +142,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | On a phone the canvas leaves out the word "document", and its title is whole | The web app cuts the title |
 | On a phone a project's tabs start 28 pixels higher when it can't be shared | The web app keeps a gap for a card that isn't there |
 | A project's description and the choice of its icon are taller, the latter with 6 in a line on a phone, not 8 | A finger needs the room |
+| Each chat in a project's list sits half a pixel lower than the one before it does in the web app | Everglass gives a line of text whole pixels: 23, where the browser has 22.5 |
 | What isn't set yet on a project's page has the usual grey, not a paler one | The web app's is hard to read: 3.3 to 1, and 4.5 is what text needs |
 | Voice mode says at the bottom where the recording goes | Only the native app says it there |
 
