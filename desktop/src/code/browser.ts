@@ -84,7 +84,7 @@ import type { Project, ToolResult } from "./tools.js";
  * What this app's web pages can do. All of it in the Electron app; the native app's host says what its system's web view
  * has (src/app-host/calls.ts).
  */
-const can = { websites: true, devtools: true };
+const can = { websites: true, devtools: true, extensions: true };
 export const limitBrowser = (o: Partial<typeof can>): void => void Object.assign(can, o);
 /** The browser tools the agent gets: all, those that need no developer tools, or none where no website opens. */
 export const browserTools = (): boolean | "pages" => can.websites && (can.devtools || "pages");
@@ -1025,9 +1025,11 @@ async function profileView(op: ViewOp): Promise<unknown> {
       await clearHistory();
       return [];
     case "extensions":
+      if (!can.extensions) return null;
       await webSession();
       return extensionList();
     case "extension-add":
+      if (!can.extensions) throw new ToolError("The browser takes no extensions.");
       await addExtension(await webSession());
       return extensionList();
     case "extension-remove":

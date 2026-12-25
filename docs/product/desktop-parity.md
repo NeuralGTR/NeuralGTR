@@ -136,7 +136,7 @@ measured at phone width. Colors are the same, and texts are at most 3 pixels apa
 | Finding the user's place | Yes; not tried on a real screen | T |
 | Remembered approvals: seeing and removing them | Yes | T, H |
 | Screen control's switches | Yes | T |
-| The built-in browser's settings | Yes, hidden until websites open; extensions only on macOS ([why](desktop-core.md#the-built-in-browser)) | T, H |
+| The built-in browser's settings | Yes, hidden until websites open; extensions off, and only on macOS ([why](desktop-core.md#the-built-in-browser)) | T, H |
 | Managed by your organization: what the policy fixes, and why it can't be read | Yes | T, H |
 | The usage statistics switch | Yes; counted from the first release that is built for it | T |
 | The Admin label and its link | Yes | T |

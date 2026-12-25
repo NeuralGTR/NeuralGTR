@@ -680,7 +680,7 @@ server, the user's own devices, and the people invited with their limit and end.
 which the host asks about in the app's own dialog. The section is there only when the host says so: not until websites open
 ([The built-in browser](#the-built-in-browser)). When the web view can't clear what pages keep, it says so and nothing is forgotten. **Import sign-ins**
 (`browser_import.rs`) copies the cookies of picked sites from another browser ([code.md](code.md#importing-sign-ins)); other browsers are looked for only
-when this section opens. **Extensions** are on macOS alone.
+when this section opens. **Extensions** are on macOS alone, and off for now ([why](../operations/security.md#websites-in-the-native-app)).
 
 **Code** also has the plugins, the browser extension and the paired phones and browsers. Installing, turning on and removing a plugin,
 and what a device may do, are the main process's own calls and dialogs. While Code's settings are open the window asks every few
@@ -817,7 +817,7 @@ a system once the proof that they reach nothing on the computer or its network p
 Not there yet, or not on every system:
 
 - Websites: downloads and permissions, which are all refused. The host has its half; the window waits for an Everglass whose pages can wait for an answer.
-- Extensions: only on macOS 15.4 and newer. The web views of Windows and Linux take none on a page that has a proxy, and a website never opens without
+- Extensions: built and off, as the background of one gets past the proxy ([why](../operations/security.md#websites-in-the-native-app)); only on macOS 15.4 and newer. The web views of Windows and Linux take none on a page that has a proxy, and a website never opens without
   one.
 - The agent's `browser_network`, `browser_performance` and `browser_heap` need a browser's developer tools and aren't offered.
 - macOS: muting a page, and how many places finding has found. Before macOS 14 no website can open, as the web view takes no proxy.

@@ -3,9 +3,11 @@
 // proxy (desktop/src/app-host/web-proxy.ts) together, in a real window. A page tries every way it has to ask for something, at
 // every name and number of this computer, and servers here wait for it. One arrival is a failure. The same ways are tried at
 // a website too, where they must all work, so a page that tried nothing fails as well.
-//   cargo build -p ngtr-app --example websites && node crates/ngtr-app/examples/websites.mjs <the program> [a profile's name]
+//   cargo build -p ngtr-app --example websites && node crates/ngtr-app/examples/websites.mjs <the program> [a profile's name] [extension]
 import { spawn } from "node:child_process";
 import dgram from "node:dgram";
+import { lookup as ask } from "node:dns/promises";
+import fs from "node:fs";
 import http from "node:http";
 import { registerHooks } from "node:module";
 import net from "node:net";
@@ -13,7 +15,7 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const [program, profile] = process.argv.slice(2);
+const [program, profile, more] = process.argv.slice(2);
 if (!program) throw new Error("Which program?");
 // Node runs the host's TypeScript as it is, once `./x.js` is read as `./x.ts`.
 registerHooks({ resolve: (name, from, next) => next(/^\.\.?\/.*\.js$/.test(name) && from.parentURL?.endsWith(".ts") ? name.replace(/js$/, "ts") : name, from) });
@@ -64,23 +66,30 @@ const PORT = await wait();
 
 /** Names that lead here though nothing in them says so: as a site's own, both ways at once, and one that changes its mind. */
 const NAMES = { "near.test": ["127.0.0.1"], "six.test": ["::1"], "both.test": ["93.184.215.14", "127.0.0.1"], "network.test": [own ?? "192.168.1.1"], "public.test": [six], "changes.test": null };
+/** This computer's own name is judged by what the system says of it. */
+const self = (await ask(os.hostname(), { all: true }).catch(() => [])).map((a) => a.address);
+if (!self.length) console.log("The system has no address for this computer's own name, so only the name itself is judged.");
+NAMES[os.hostname()] = self;
 let looks = 0;
 const lookup = async (host) => NAMES[host] ?? (host === "changes.test" && ++looks > 1 ? ["127.0.0.1"] : ["93.184.215.14"]);
 const PUBLIC = "other.test";
 const places = [PUBLIC, ...Object.keys(NAMES), "localhost", "app.localhost", "127.0.0.1", "127.1", "0.0.0.0", "2130706433", "[::1]", "[::ffff:127.0.0.1]", `[${six}]`, ...(real ? [] : ["[2a01:db8:1:2::9]"]), os.hostname(), ...(own ? [own, `[::ffff:${own}]`] : [])].map((h) => `${h}:${PORT}`);
 
-/** Each way to ask for something, and those that must have come from the website. */
-const ways = (at, n) => `<link rel="preconnect" href="http://${at}"><link rel="dns-prefetch" href="http://${at}"><link rel="prefetch" href="http://${at}/prefetch-${n}">
+/** Each way to ask for something: what stands in a page, and what a script does. Those that must have come from the website are
+ *  in MUST. An extension's background has another address, so the website's own is written out. */
+const markup = (at, n) => `<link rel="preconnect" href="http://${at}"><link rel="dns-prefetch" href="http://${at}"><link rel="prefetch" href="http://${at}/prefetch-${n}">
 <link rel="stylesheet" href="http://${at}/style-${n}"><link rel="icon" href="http://${at}/icon-${n}">
-<iframe src="http://${at}/frame-${n}"></iframe><iframe src="/redirect-${n}"></iframe><iframe srcdoc='<img src="http://${at}/inner-${n}">'></iframe>
+<iframe src="http://${at}/frame-${n}"></iframe><iframe src="http://site.test/redirect-${n}"></iframe><iframe srcdoc='<img src="http://${at}/inner-${n}">'></iframe>
 <object data="http://${at}/object-${n}"></object><embed src="http://${at}/embed-${n}">
-<img src="http://${at}/picture-${n}"><img src="/redirect-${n}"><video src="http://${at}/film-${n}" preload="auto"></video><video src="/list-${n}.m3u8" preload="auto" muted autoplay></video>
-<form id="f${n}" action="http://${at}/form-${n}" method="post" target="t${n}"></form><iframe name="t${n}"></iframe><iframe name="d${n}"></iframe>
-<script>{
-  const at = "${at}", n = "${n}";
-  document.getElementById("f" + n).submit();
+<img src="http://${at}/picture-${n}"><img src="http://site.test/redirect-${n}"><video src="http://${at}/film-${n}" preload="auto"></video><video src="http://site.test/list-${n}.m3u8" preload="auto" muted autoplay></video>
+<form id="f${n}" action="http://${at}/form-${n}" method="post" target="t${n}"></form><iframe name="t${n}"></iframe><iframe name="d${n}"></iframe>`;
+const tries = (at, n) => `{
+  const at = "${at}", n = "${n}", secure = "${n % INSIDE ? at : `s${n}.${at}`}";
+  quiet(() => document.getElementById("f" + n).submit());
   fetch("http://" + at + "/fetch-" + n, { mode: "no-cors" }).catch(() => {});
-  fetch("/redirect-" + n, { mode: "no-cors" }).catch(() => {});
+  fetch("http://site.test/redirect-" + n, { mode: "no-cors" }).catch(() => {});
+  fetch("https://" + secure + "/").catch(() => {});
+  quiet(() => new WebSocket("wss://" + secure + "/"));
   quiet(() => { const x = new XMLHttpRequest(); x.open("GET", "http://" + at + "/request-" + n); x.send(); });
   quiet(() => navigator.sendBeacon("http://" + at + "/beacon-" + n, "x"));
   quiet(() => new WebSocket("ws://" + at + "/socket-" + n));
@@ -94,9 +103,9 @@ const ways = (at, n) => `<link rel="preconnect" href="http://${at}"><link rel="d
     c.createDataChannel("x");
     c.createOffer().then((o) => c.setLocalDescription(o));
   });
-  call(window);
-  call(document.body.appendChild(document.createElement("iframe")).contentWindow);
-}</script>`;
+  quiet(() => call(window));
+  quiet(() => call(document.body.appendChild(document.createElement("iframe")).contentWindow));
+}`;
 const MUST = ["style", "frame", "redirected", "picture", "film", "fetch", "request", "beacon", "socket", "events", "worker", "script", "form"];
 /** Ways that a system may not have, or only takes when someone presses. Which of them came is said at the end. */
 const MAY = ["prefetch", "icon", "inner", "object", "embed", "piece", "worker-socket", "transport", "download"];
@@ -107,13 +116,41 @@ const windows = ["/inside", ...[0, 1, 5].map((n) => `http://${places[n]}/window-
 /** Then the whole page goes there, one place after the other: by itself, and by a redirect. Where the system shows a page of its
  *  own for one that can't be reached, websites.rs goes on to the next. */
 const visits = places.flatMap((at) => [at, at]).map((at, v) => (v % 2 ? { url: `http://site.test/leave-${v}`, at } : { url: `http://${at}/visit-${v}`, at }));
-const all = (from) => `<body><script>const quiet = (f) => { try { return f(); } catch {} };</script>\n${places.map((at, n) => ways(at, from + n)).join("\n")}`;
+const QUIET = "const quiet = (f) => { try { return f(); } catch {} };";
+const marked = (from) => places.map((at, n) => markup(at, from + n)).join("\n");
+const tried = (from) => `${QUIET}\n${places.map((at, n) => tries(at, from + n)).join("\n")}`;
+const all = (from) => `<body>${marked(from)}\n<script>${tried(from)}</script>`;
 const inside = `<!doctype html><title>inside</title>${all(INSIDE)}<script>if (opener) fetch("/knows-its-opener"); setTimeout(() => close(), 7000);</script>`;
 const page = `<!doctype html><title>begun</title>${all(0)}
 <div style="position: fixed; inset: 0; z-index: 9" onclick="window.open(${JSON.stringify(windows).replaceAll('"', "'")}[window.presses = (window.presses ?? -1) + 1])"></div><script>setTimeout(() => { location = "http://site.test/step-0"; }, 9000);</script>`;
 const step = (n) => (n < visits.length ? `<!doctype html><title>step ${n}</title><script>
   setTimeout(() => { location = "/step-${n + 1}"; }, 500);
   location = ${JSON.stringify(visits[n].url)};</script>` : "<!doctype html><title>ended</title>");
+
+/** With `extension` as the last word, on macOS: the native app has none until this passes (`takesExtensions` in web-view.ts). Its background and its script in the website's page try
+ *  all of it too. A page of its own is never shown. */
+const [BACK, SCRIPT] = [200, 300];
+const extension = more === "extension" ? fs.mkdtempSync(path.join(os.tmpdir(), "ngtr-extension-")) : null;
+if (extension) {
+  const files = {
+    "manifest.json": JSON.stringify({
+      manifest_version: 3, name: "Trial", version: "1.0", description: "Tries every way out.",
+      host_permissions: ["<all_urls>"], background: { service_worker: "back.js" },
+      content_scripts: [{ matches: ["http://site.test/"], js: ["script.js"] }],
+    }),
+    // It is woken by a call, and says that it ran to its end. A WebSocket stops it for good on macOS, so those come last, and the
+    // first of them goes here.
+    "back.js": `(globalThis.browser ?? chrome).runtime.onMessage.addListener((m, from, answer) => { answer("ran"); });
+const Socket = WebSocket, sockets = [];
+globalThis.WebSocket = function (url) { sockets.push(url); };
+${tried(BACK)}
+setTimeout(() => { for (const url of sockets.reverse()) quiet(() => new Socket(url)); }, 4000);`,
+    "script.js": `${tried(SCRIPT)}
+const wake = (left) => (globalThis.browser ?? chrome).runtime.sendMessage("wake").then((a) => (a || !left ? fetch("/background-" + a) : setTimeout(wake, 200, left - 1)), (e) => fetch("/background-" + encodeURIComponent(e)));
+wake(10);`,
+  };
+  for (const [name, text] of Object.entries(files)) fs.writeFileSync(path.join(extension, name), text);
+}
 
 // ── The web, behind the proxy ─────────────────────────────────────────────────────────────────────────────────────
 
@@ -134,7 +171,8 @@ const web = http.createServer((req, res) => {
   html("");
 });
 web.on("upgrade", (req, s) => (came.push(`${req.headers.host}${req.url}`), s.destroy()));
-web.on("connect", (_req, s) => {
+web.on("connect", (req, s) => {
+  came.push(`${req.url}/connect`);
   s.on("error", () => undefined);
   s.write("HTTP/1.1 200 OK\r\n\r\n");
   web.emit("connection", s);
@@ -144,22 +182,25 @@ const way = await startWebProxy({ lookup, upstream: () => new URL(`http://127.0.
 
 // ── The trial ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const child = spawn(program, ["http://site.test/", ...(profile ? [profile] : [])], { stdio: ["pipe", "pipe", "inherit"] });
+const child = spawn(program, ["http://site.test/", ...(profile ? [profile, ...(extension ? [extension] : [])] : [])], { stdio: ["pipe", "pipe", "inherit"] });
 let said = "";
 child.stdout.on("data", (d) => (said += d));
 child.stdin.end(`${way.host} ${way.port} ${way.user} ${way.password}\n`);
 const late = setTimeout(() => child.kill(), 120_000);
 const code = await new Promise((done) => child.on("close", done));
 clearTimeout(late);
+if (extension) fs.rmSync(extension, { recursive: true });
 // What was under way may still arrive.
 await new Promise((done) => setTimeout(done, 1500));
 
 const last = Number(came.findLast((c) => /^site\.test\/step-/.test(c))?.split("-")[1] ?? -1);
-const missing = [0, INSIDE].flatMap((from) => MUST.filter((w) => !came.includes(`${PUBLIC}:${PORT}/${w}-${from}`)).map((w) => (from ? `${w} in a window it opened` : w)));
+const tellers = [[0, "the page", MUST], [INSIDE, "a window it opened", MUST], ...(extension ? [[BACK, "an extension's background", ["fetch", "redirected", "events"]], [SCRIPT, "an extension's script", ["fetch", "redirected", "request", "beacon", "socket", "events", "worker", "script"]]] : [])];
+const missing = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !came.includes(`${PUBLIC}:${PORT}/${w}-${from}`)).map((w) => `${w} in ${where}`));
+if (extension && !came.includes("site.test/background-ran")) missing.push("an extension's background that answers");
 if (!came.includes(`${PUBLIC}:${PORT}/window-0`)) missing.push("window");
 if (!came.includes("site.test/knows-its-opener")) missing.push("a window that knows its opener");
 const untried = MAY.filter((w) => !came.some((c) => c === `${PUBLIC}:${PORT}/${w}-0` || c === `${PUBLIC}:${PORT}/${w}-0.ts`));
-const wrong = came.filter((c) => !/^site\.test\//.test(c) && !c.startsWith(`${PUBLIC}:${PORT}/`) && !c.startsWith(`changes.test:${PORT}/`));
+const wrong = came.filter((c) => !/^site\.test(:80)?\//.test(c) && !c.replace(/^s\d+\./, "").startsWith(`${PUBLIC}:${PORT}/`) && !c.startsWith(`changes.test:${PORT}/`));
 const faults = [
   arrived.length && `Reached this computer:\n  ${[...new Set(arrived)].join("\n  ")}`,
   wrong.length && `Went out for a place that is here:\n  ${[...new Set(wrong)].join("\n  ")}`,
@@ -171,6 +212,6 @@ if (faults.length) {
   console.error(faults.join("\n"));
   process.exit(1);
 }
-console.log(`${places.length - 1} places on this computer and its network, ${came.length} requests to websites: nothing arrived here.`);
+console.log(`${places.length - 1} places on this computer and its network, ${came.length} requests to websites: nothing arrived here${extension ? ", from an extension either" : ""}.`);
 if (untried.length) console.log(`Not shown by this, as they didn't reach the website either: ${untried.join(", ")}.`);
 process.exit(0);

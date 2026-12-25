@@ -380,8 +380,10 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
 - Cookies brought over from another browser go from the host to the web view and are never shown, logged or read back. The window hears the names of
   sites and how many cookies each has, and the host's own two questions stand before every import
   ([Importing sign-ins](../product/code.md#importing-sign-ins)).
-- Extensions come only from a folder the user picks in the system's dialog. What their pages ask for goes through the proxy, and their background
-  gets nothing from the web.
+- Extensions are off, also where websites are on. On macOS the system sends nothing that is for this computer or for a number through a proxy, so the
+  web view blocks those addresses in every page and its workers, but not in the background of an extension: that one reaches this computer and its
+  network. The host loads none without `NEURALGTR_NATIVE_EXTENSIONS=on` until the proof passes with one
+  (`websites.mjs <program> trial extension`). Then they come only from a folder the user picks in the system's dialog.
 - The agent's scripts run in a world apart from the page's and give nothing once the page is on another site, which also gets no press and no words
   that were meant for the one before. A picture is refused when what is secret on
   the page can't be covered.
@@ -391,6 +393,8 @@ rules and the real proxy, tries every way it has to ask for something (frames, r
 prefetching, downloads and whole pages, and again from a window it opened) at every name and number of the computer, names that lead there and one that changes its answer. Servers
 there wait for it: one arrival is a failure. The same ways must work for a website, so a page that tried nothing fails too; those a system
 doesn't have, or didn't try, are named at the end, as nothing is shown of them. A computer without a public IPv6 address is given one for the trial.
+Service workers need `https`, which the trial's website doesn't have. On macOS, where the web view's rules and not the proxy keep this computer out, they
+were tried apart (2026-12-25): a worker was stopped as its page was, and reached this computer only without the rules.
 
 **A project's own page** can come from a stranger's repository and has no proxy, and the system's web view takes the whole project as one site. So it gets
 only what pages are made of (HTML, CSS, scripts, pictures, fonts, sound, films, WebAssembly, PDF) and nothing hidden, such as `.env` or `.git`, but beside

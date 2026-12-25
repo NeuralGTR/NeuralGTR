@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } fro
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import type { BrowserState } from "@/lib/browser/state";
 
@@ -354,6 +354,11 @@ describe("what a website wants", () => {
 
   it("has the extensions that loaded, on every page, and no others", async () => {
     const s = (await webSession()) as unknown as InstanceType<typeof import("./web-view").Session>;
+    // They reach this computer past the proxy, so there are none unless they are being tried.
+    await expect(s.extensions.loadExtension("/x/good")).rejects.toThrow("no extensions");
+    expect(orders).toEqual([]);
+    vi.stubEnv("NEURALGTR_NATIVE_EXTENSIONS", "on");
+    onTestFinished(() => void vi.unstubAllEnvs());
     await open("https://example.com/");
     const { id } = orders[0];
     expect(await s.extensions.loadExtension("/x/good")).toEqual({ id: "/x/good" });

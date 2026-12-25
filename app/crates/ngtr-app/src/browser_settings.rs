@@ -54,7 +54,8 @@ struct Added {
     failed: bool,
 }
 
-/// The system's web view has extensions, also behind the proxy (docs/product/desktop-core.md#the-built-in-browser).
+/// The system's web view has extensions, also behind the proxy (docs/product/desktop-core.md#the-built-in-browser). Whether
+/// there are any is the host's to say (`takesExtensions` in `web-view.ts`).
 const EXTENSIONS: bool = cfg!(target_os = "macos");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,6 +95,7 @@ pub(crate) struct WebSettings {
     error: Option<String>,
     clearing: bool,
     cleared: bool,
+    /// None where the host takes none.
     extensions: Option<Vec<Added>>,
     /// One is being added or removed.
     changing: bool,
@@ -170,7 +172,7 @@ impl WebSettings {
             WebAsk::Extensions => {
                 self.changing = false;
                 match read(reply) {
-                    Ok(all) => self.extensions = Some(all),
+                    Ok(all) => self.extensions = all,
                     Err(error) => self.error = Some(error),
                 }
             }
@@ -223,13 +225,9 @@ impl Page<'_> {
             };
             headed(key, hint, self.group(None, false, items).role(Role::List).label(word(key)))
         };
-        let extensions = EXTENSIONS.then(|| {
-            let all = mine.extensions.as_deref();
+        let extensions = mine.extensions.as_ref().map(|all| {
             let mut rows: Vec<El<Msg>> = Vec::new();
-            if all.is_none() {
-                rows.push(say(word("loading")).color(t.muted).role(Role::Status));
-            }
-            rows.extend(all.unwrap_or_default().iter().map(|x| {
+            rows.extend(all.iter().map(|x| {
                 let hint = if x.failed {
                     word("extensionFailed")
                 } else {

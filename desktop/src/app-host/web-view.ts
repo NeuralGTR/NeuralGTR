@@ -672,6 +672,7 @@ export class Session {
   }
   extensions = {
     loadExtension: async (dir: string): Promise<{ id: string }> => {
+      if (!takesExtensions()) throw new Error("The browser takes no extensions.");
       const before = this.#extensions;
       this.#let();
       this.#have([...before.filter((d) => d !== dir), dir]);
@@ -692,6 +693,12 @@ export class Session {
     removeExtension: (dir: string): void => this.#have(this.#extensions.filter((d) => d !== dir)),
   };
 }
+
+/**
+ * Off, also where websites are on: on macOS the background of an extension reaches this computer and its network past the proxy
+ * (docs/operations/security.md#websites-in-the-native-app).
+ */
+export const takesExtensions = (): boolean => process.env.NEURALGTR_NATIVE_EXTENSIONS === "on";
 
 let folder: () => string = () => {
   throw new Error("Nowhere to keep websites' data.");

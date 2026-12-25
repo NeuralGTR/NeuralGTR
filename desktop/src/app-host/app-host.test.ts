@@ -360,6 +360,13 @@ describe("the browser's settings", () => {
     expect(asked).toEqual([]);
   });
 
+  it("have no extensions, and take none, while those get past the proxy", async () => {
+    limitBrowser({ websites: true });
+    expect(await web({ op: "extensions" })).toMatchObject({ ok: true, value: null });
+    expect(await web({ op: "extension-add" })).toMatchObject({ ok: false });
+    expect(asked).toEqual([]);
+  });
+
   it("keep the search engine, and forget nothing without a yes in the app's own dialog", async () => {
     limitBrowser({ websites: true });
     writeFileSync(path.join(data, "browser.json"), JSON.stringify({ engine: "bing", sites: { gone: ["https://example.com"] } }));

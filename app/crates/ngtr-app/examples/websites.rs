@@ -9,6 +9,8 @@ struct Trial {
     first: String,
     way: Through,
     profile: Option<String>,
+    /// The folder of an extension for that profile.
+    extension: Option<String>,
     /// The windows it opened.
     windows: Vec<u64>,
     /// How often it was pressed: each time it opens another window.
@@ -78,6 +80,9 @@ impl App for Trial {
         if let Some(name) = &self.profile {
             page = page.profile(name.clone());
         }
+        if let Some(folder) = &self.extension {
+            page = page.extensions([Extension::new(folder)]);
+        }
         let page = web(page).key("page").label("Page").size(0.0, 0.0).on_web(Msg::Page);
         let windows = self.windows.iter().map(|&id| {
             let page = websites::opened(id).unseen(400.0, 300.0);
@@ -109,6 +114,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             first,
             way,
             profile: std::env::args().nth(2),
+            extension: std::env::args().nth(3),
             windows: Vec::new(),
             pressed: 0,
         },
