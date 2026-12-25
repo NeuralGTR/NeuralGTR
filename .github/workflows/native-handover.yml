@@ -1,85 +1,59 @@
-# The whole handover between two packaged apps (docs/product/desktop-core.md#the-whole-handover): takes the native packages an earlier
-# "Native app builds" run made, packages the Electron app from this commit, installs both, and presses what a user would, with made-up
-# data. By hand from the Actions tab. It signs and releases nothing, and reads no secret.
+# Only on a side branch: which released versions start on which Windows.
 name: Native app handover
-
 on:
   workflow_dispatch:
     inputs:
-      run:
-        description: The number of the "Native app builds" run whose packages to try
-        required: true
-
-permissions:
-  contents: read
-  actions: read
-
+      run: { description: unused, required: false }
+permissions: { contents: read }
 jobs:
-  handover:
-    name: ${{ matrix.name }}
+  start:
+    name: ${{ matrix.version }} ${{ matrix.arch }} on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS (arm64), os: macos-latest, from: native-mac-all }
-          - { name: Windows (x64), os: windows-latest, from: native-windows-X64 }
-          - { name: Linux (x64), os: ubuntu-24.04, from: native-linux-X64 }
-    defaults:
-      run:
-        shell: bash
+          - { version: v0.6.1, arch: arm64, os: windows-11-arm }
+          - { version: v0.6.1, arch: x64, os: windows-11-arm }
+          - { version: v0.1.0, arch: arm64, os: windows-11-arm }
+          - { version: fixed, arch: arm64, os: windows-11-arm }
+          - { version: v0.6.1, arch: x64, os: windows-2022 }
+          - { version: v0.5.0, arch: x64, os: windows-latest }
+          - { version: v0.4.1, arch: x64, os: windows-latest }
+          - { version: v0.4.0, arch: x64, os: windows-latest }
+          - { version: v0.3.0, arch: x64, os: windows-latest }
+          - { version: v0.2.0, arch: x64, os: windows-latest }
+          - { version: v0.1.1, arch: x64, os: windows-latest }
+          - { version: v0.1.0, arch: x64, os: windows-latest }
+    defaults: { run: { shell: pwsh } }
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-          cache: npm
-          cache-dependency-path: |
-            desktop/package-lock.json
-            web/package-lock.json
-      - uses: actions/download-artifact@v8
-        with:
-          name: ${{ matrix.from }}
-          path: native
-          run-id: ${{ inputs.run }}
-          github-token: ${{ github.token }}
-      - run: npm ci
-        working-directory: web
-      - run: npm ci
-        working-directory: desktop
-      - name: Package the Electron app
-        working-directory: desktop
+      - if: matrix.version == 'fixed'
+        uses: actions/setup-node@v7
+        with: { node-version: lts/* }
+      - if: matrix.version == 'fixed'
         run: |
-          if [ "$RUNNER_OS" = Windows ]; then node scripts/build-sandbox.mjs; fi
-          for s in build-terminal build-input fetch-llama fetch-ripgrep; do node "scripts/$s.mjs"; done
-          npm run package
-      - name: Try it on macOS
-        if: runner.os == 'macOS'
+          cd web && npm ci && cd ../desktop && npm ci && node scripts/build-sandbox.mjs && node scripts/build-terminal.mjs && node scripts/build-input.mjs && node scripts/fetch-llama.mjs && node scripts/fetch-ripgrep.mjs && npm run package
+          if ($LASTEXITCODE -ne 0) { throw "not packaged" }
+          Move-Item out/NeuralGTR-win32-arm64 ../pkg
+      - if: matrix.version != 'fixed'
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          hdiutil attach -quiet -nobrowse -mountpoint /tmp/native native/*-aarch64.dmg
-          ditto "/tmp/native/NeuralGTR Native.app" "/Applications/NeuralGTR Native.app"
-          hdiutil detach -quiet /tmp/native
-          ditto desktop/out/NeuralGTR-darwin-arm64/NeuralGTR.app /Applications/NeuralGTR.app
-          node app/packaging/try.mjs handover "/Applications/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native" /Applications/NeuralGTR.app/Contents/MacOS/NeuralGTR
-      - name: Try it on Windows
-        if: runner.os == 'Windows'
-        shell: pwsh
+          $v = "${{ matrix.version }}".Substring(1)
+          gh release download v$v --pattern "NeuralGTR-win32-${{ matrix.arch }}-$v.zip"
+          Expand-Archive "NeuralGTR-win32-${{ matrix.arch }}-$v.zip" pkg
+      - name: Start it
         run: |
-          $p = Start-Process (Get-Item native/*.exe) -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-          node app/packaging/try.mjs handover "$env:LOCALAPPDATA\Programs\NeuralGTR Native\NeuralGTR Native.exe" "$pwd\desktop\out\NeuralGTR-win32-x64\NeuralGTR.exe"
-          if ($LASTEXITCODE -ne 0) { throw "the handover failed" }
-      - name: Try it on Linux
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ./native/*.deb xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 mesa-vulkan-drivers libxkbcommon-x11-0
-          app="$PWD/desktop/out/NeuralGTR-linux-x64"
-          # Chromium's own sandbox, as an installed package sets it up.
-          sudo chown root "$app/chrome-sandbox" && sudo chmod 4755 "$app/chrome-sandbox"
-          # Apps show what they have only while something that reads screens is there.
-          xvfb-run -a -s "-screen 0 1600x1200x24" dbus-run-session -- bash -c '
-            gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>"
-            gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status ScreenReaderEnabled "<true>"
-            node app/packaging/try.mjs handover /usr/bin/neuralgtr-native "$0/NeuralGTR"' "$app"
+          $os = Get-CimInstance Win32_OperatingSystem; "SYSTEM: $($os.Caption) $($os.Version)"
+          $data = "$env:APPDATA\NeuralGTR"; New-Item -ItemType Directory $data | Out-Null
+          Set-Content "$data\install-count.json" '{"last":null,"off":true,"used":false}'
+          $exe = (Get-ChildItem pkg -Recurse -Filter NeuralGTR.exe | Sort-Object Length -Descending | Select-Object -First 1).FullName
+          "SystemRoot here: $env:SystemRoot"
+          $p = Start-Process $exe -ArgumentList "--force-renderer-accessibility" -PassThru -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          Start-Sleep 60
+          Get-Content out.txt, err.txt
+          "SHOWN:"
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File app/packaging/press/windows.ps1 read NeuralGTR
+          taskkill /F /T /PID $p.Id | Out-Null
+          exit 0
