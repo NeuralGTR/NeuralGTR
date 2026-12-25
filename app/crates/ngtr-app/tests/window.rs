@@ -3463,11 +3463,14 @@ fn a_reply_in_code_that_has_not_started_says_why() {
 
 #[test]
 fn the_middle_mouse_button_closes_a_tab() {
-    let (mut s, _) = sample();
-    assert!(s.find("#tab-s2").is_ok() && s.find("#tab-s1").is_ok());
-    s.step("middle-click #tab-s2").unwrap();
+    let (mut s, stage) = sample();
+    // Two tabs: the one that is open at the start, and this one.
+    stage.say(Msg::Address(ngtr_app::address::Address::Session("s3".to_owned())));
     s.settle();
-    assert!(s.find("#tab-s2").is_err() && s.find("#tab-s1").is_ok(), "{}", s.look());
+    assert!(s.find("#tab-s3").is_ok() && s.find("#tab-s1").is_ok(), "{}", s.look());
+    s.step("middle-click #tab-s1").unwrap();
+    s.settle();
+    assert!(s.find("#tab-s1").is_err() && s.find("#tab-s3").is_ok(), "{}", s.look());
 }
 
 /// The host then says which session to show (`window.show`), as it does for the Electron app.
