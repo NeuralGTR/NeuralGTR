@@ -9,7 +9,7 @@ import { LOCATION_ASK_KEY } from "@/lib/chat/location";
 import { savedShortcuts } from "@/lib/shortcuts";
 import { readPreferences } from "@/lib/sync/preferences";
 
-import { FILE_STORES, MAX_FILE_CHARS, checks, fileChars, fileId, isShared, nameOf, packFile, type FileStore, type Item, type ItemKind, type Missed, type Setup } from "./items";
+import { FILE_STORES, MAX_FILE_CHARS, checks, fileChars, fileId, isBlank, isShared, nameOf, packFile, type FileStore, type Item, type ItemKind, type Missed, type Setup } from "./items";
 
 const LISTS = {
   projects: "neuralgtr.projects.v1",
@@ -77,7 +77,7 @@ export async function planHandover(): Promise<Record<ItemKind, number>> {
   const count = (key: string) => list(key)?.length ?? 0;
   let files = 0;
   for (const store of STORES) files += (await fileKeys(store).catch(() => [])).length;
-  const chats = (list(LISTS.chats) ?? []).filter((c) => !isShared("chats", c)).length;
+  const chats = (list(LISTS.chats) ?? []).filter((c) => !isShared("chats", c) && !isBlank("chats", c)).length;
   return { chats, projects: count(LISTS.projects), memories: count(LISTS.memories), knowledge: count(LISTS.knowledge), files, settings: 1 };
 }
 
@@ -91,6 +91,7 @@ export async function* readHandover(missed: (m: Missed) => void, has: (kind: Ite
     const all = list(key);
     if (!all) missed({ kind, why: "unreadable" });
     for (const value of all ?? []) {
+      if (isBlank(kind, value)) continue;
       if (isShared(kind, value)) missed({ kind, name: nameOf(value), why: "shared" });
       else if (checks[kind](value)) yield { kind, id: value.id, value };
       else missed({ kind, name: nameOf(value), why: "unreadable" });

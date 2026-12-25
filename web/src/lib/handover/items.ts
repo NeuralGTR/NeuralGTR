@@ -66,6 +66,9 @@ export const checks = {
  */
 export const isShared = (kind: ItemKind, v: unknown): boolean => kind === "chats" && isObj(v) && !!v.shared;
 
+/** The chat kept ready for the next question, which no count or list shows: the other app has its own. */
+export const isBlank = (kind: ItemKind, v: unknown): boolean => kind === "chats" && isObj(v) && Array.isArray(v.messages) && !v.messages.length;
+
 /** What the user calls it, for naming one that couldn't move. */
 export function nameOf(v: unknown): string | undefined {
   if (!isObj(v)) return undefined;

@@ -65,7 +65,8 @@ const vectors = new Float32Array([0.25, -1.5, 3]);
 
 /** What an Electron window of a made-up user keeps. */
 async function fill() {
-  set("neuralgtr.conversations.v1", [{ ...chat("a"), canvas, projectId: "p" }, chat("b")]);
+  // The blank one is what the window keeps ready for the next question.
+  set("neuralgtr.conversations.v1", [{ ...chat("blank", "New chat"), messages: [] }, { ...chat("a"), canvas, projectId: "p" }, chat("b")]);
   set("neuralgtr.projects.v1", [{ id: "p", name: "Kitchen", instructions: "Be brief", files: [], createdAt: 1 }]);
   set("neuralgtr.memory.v1", [{ id: "m", text: "Likes tea", createdAt: 1 }]);
   saveKnowledge([{ id: "k", name: "Manuals", createdAt: 1, sources: [{ id: "s", name: "oven.pdf", kind: "file", chars: 9, addedAt: 1 }] }]);
