@@ -32,8 +32,20 @@ export function reachOfAddress(ip: string): Reach {
   );
 }
 
-/** `reachOfHost`, with the same for a host that is an address. */
+/** `reachOfHost`, with the same for a host that is an address, and this computer's own name: a company's proxy that doesn't know it isn't asked. */
 export function reachOfName(hostname: string): Reach | null {
+  if (hostname.toLowerCase().replace(/\.$/, "") === os.hostname().toLowerCase()) return "loopback";
   const reach = reachOfHost(hostname);
   return reach === "public" ? reachOfAddress(hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "")) : reach;
+}
+
+/**
+ * Where a host leads, with `find` for the addresses of a name. A near name is looked up too: `my-laptop.local` can be this
+ * computer. One that nobody answers for goes to the proxy or fails.
+ */
+export async function reachOfNamed(hostname: string, find: (hostname: string) => Promise<string[]>): Promise<Reach> {
+  const known = reachOfName(hostname);
+  if (known === "public" || known === "loopback") return known;
+  const all = await find(hostname).catch(() => []);
+  return nearest([known ?? "public", ...all.map(reachOfAddress)]);
 }

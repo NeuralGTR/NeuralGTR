@@ -103,6 +103,16 @@ describe("the way out for websites", () => {
     for (const host of ["[2a01:db8:1:3::5]", "93.10.1.99", "94.20.1.2", "site.example"]) expect(code(await get(p, `http://${host}/`)), host).toBe(200);
   });
 
+  it("knows this computer's own name without a lookup", async () => {
+    const seen = vi.spyOn(os, "hostname").mockReturnValue("Workshop");
+    ends.push(() => seen.mockRestore());
+    const there = await company();
+    const p = await start({ lookup: async () => [], upstream: () => there.url });
+    for (const host of ["workshop", "WORKSHOP."]) expect(code(await connect(p, `${host}:3000`)), host).toBe(403);
+    expect(there.asked).toEqual([]);
+    expect(code(await get(p, "http://workshop.example/"))).toBe(200);
+  });
+
   it("doesn't follow the system's own reading of an odd address", async () => {
     const server = await guarded();
     // No lookup of ours: what the system makes of these names is judged like any answer.
@@ -212,6 +222,22 @@ describe("the way out for websites", () => {
     expect(code(await connect(p, "nas.example:443"))).toBe(403);
     expect(there.asked).toHaveLength(0);
     expect(code(await connect(p, "blocked.example:443"))).toBe(502);
+  });
+
+  it("refuses names that only a local network has, with a company's proxy and without, and passes on others it can't look up", async () => {
+    const there = await company();
+    let looks = 0;
+    const lookup = async () => (looks++, []);
+    const [through, straight] = [await start({ lookup, upstream: () => there.url }), await start({ lookup })];
+    for (const p of [through, straight]) {
+      for (const host of ["intranet", "intranet.", "INTRANET", "wiki.corp", "Wiki.Corp.", "nas.lan", os.hostname().split(".")[0]]) {
+        expect(code(await connect(p, `${host}:443`)), host).toBe(403);
+        expect(code(await get(p, `http://${host}/`)), host).toBe(403);
+      }
+    }
+    expect([there.asked, looks]).toEqual([[], 0]);
+    expect(code(await get(through, "http://only-the-proxy-knows.example/"))).toBe(200);
+    expect(there.asked.map((a) => a.to)).toEqual(["only-the-proxy-knows.example:80"]);
   });
 
   it("answers when a site can't be found, and lets go of everything when it closes", async () => {

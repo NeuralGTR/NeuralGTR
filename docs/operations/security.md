@@ -325,7 +325,7 @@ of its own.
 | Threat | What stops it |
 | --- | --- |
 | A hostile page tries to reach the app | No bridge exists in the page. Requests to the app's own `neuralgtr:` and other schemes are refused, and the bundled server also needs its per-launch secret header |
-| A website reaches this computer or the local network | Requests to loopback addresses are refused. Private addresses, and any on a network this computer is on (with IPv6 those are public), are allowed only from pages that are themselves on the local network. Names are resolved first and judged by their nearest address (`requestAllowed`); a failed check blocks the request |
+| A website reaches this computer or the local network | Requests to loopback addresses are refused. Private addresses, and any on a network this computer is on (with IPv6 those are public), are allowed only from pages that are themselves on the local network. Names are resolved first and judged by their nearest address (`requestAllowed`); a name of one word, or with an ending that only local networks use (`.local`, `.lan`, `.corp` and others, `reachOfHost`), is on the local network whatever its address; a failed check blocks the request |
 | Prompt injection: a page's text tells the agent what to do | The text is marked as untrusted. That can fail, so the real limits don't depend on the model: each site is asked about natively, and steps that may buy, send, delete or agree are asked every time |
 | A page swaps the button while the question is open | The element is found and compared again after the answer; a change means nothing is pressed |
 | A page fakes or rewrites a question | Questions are native dialogs, one at a time, and a site's words are stripped of control and direction characters and cut |
@@ -343,6 +343,9 @@ Known gaps:
 - A program that already runs as the user can read the profile's files and ask the keychain, as with any browser.
 - Names are resolved before the request, so a server that changes its answer in between (DNS rebinding) could still point a
   website at the local network. Local servers should check the `Host` header. A company proxy resolves names itself.
+- A name that this computer can't look up is passed on to the company's proxy where there is one, so a website can ask that proxy for an
+  internal name that looks like a public one (`jira.company.example`), and gets an answer if the proxy allows it. In many companies only the
+  proxy can look up public names, so refusing every unknown one would leave no website there. Names that only a local network has are refused.
 - Whether a step is risky is judged by its words, role and address. A page can label a button to look harmless; the site
   still had to be allowed first.
 - Secrets a page shows as ordinary text can be read by the agent and appear in screenshots.
@@ -355,7 +358,9 @@ The [native app](../product/desktop-core.md#the-built-in-browser) shows only the
 without `NEURALGTR_NATIVE_WEBSITES=on`. A system web view can't ask the app about each request, so its websites have one way out: a proxy
 in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where the web view can't take one, no website loads.
 
-- It refuses this computer and every private address, also for a page the user opens: a proxy can't tell which page asks.
+- It refuses this computer, also by its own name, and every private address, also for a page the user opens: a proxy can't tell which page asks.
+- It refuses names that only a local network has, by the name alone and before any lookup: those of one word (`intranet`), and those with an ending
+  nobody on the internet has (`.local`, `.internal`, `.home.arpa`, `.lan`, `.home`, `.corp`, `.intranet`, `.private`, `.localdomain`).
 - It refuses the networks this computer is on, whatever their addresses. With IPv6 the computer and its neighbours have public ones, which a
   site learns from the visit, and the router's firewall doesn't stop a request from inside.
 - Known gap: another subnet of the same home, and the router's page at its own public address, look like the internet. Nothing on the computer
@@ -363,7 +368,8 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
 - It looks a name up once and connects only to the addresses it judged, so a server that changes its answer in between gains nothing. Few names are
   looked up at once and none for long, so a page can't hold up the app's own requests.
 - Known gap: where the system or the user has set a proxy, that one looks the name up again, as in the Electron app. If it runs on this computer, a name
-  that changes its answer could lead back to this computer.
+  that changes its answer could lead back to this computer. Other names that this computer can't look up are passed on to it too, for the same
+  reason as in the Electron app (above).
 - It listens on this computer only and asks for a password made at each start. Sandboxed commands may reach this computer's ports with
   their network off, and this must not be their way to the internet.
 - When the host starts again the proxy has a new port, but on Windows the web view keeps the one it was started with. No website loads then until the

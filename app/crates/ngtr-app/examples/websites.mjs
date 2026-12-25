@@ -38,11 +38,27 @@ const trap = (host) =>
     s.setTimeout(1000, () => (arrived.push(`${host}: a connection`), s.destroy()));
     s.once("data", (d) => (arrived.push(`${host}: ${String(d).split("\r\n")[0].slice(0, 200)}`), s.destroy()));
   });
-const listen = (server, port, host) => new Promise((done, fail) => server.once("error", fail).listen(port, host, () => done(server.address().port)));
-const PORT = await listen(trap("IPv4"), 0, "0.0.0.0");
-await new Promise((done, fail) => trap("IPv6").once("error", fail).listen({ port: PORT, host: "::", ipv6Only: true }, done)).catch((e) => console.log(`No IPv6 here: ${e.message}`));
-const calls = dgram.createSocket("udp4").on("message", (m) => arrived.push(`a call of ${m.length} bytes`));
-await new Promise((done) => calls.bind(PORT, "0.0.0.0", done));
+const listen = (server, port, host) => new Promise((done, fail) => server.once("error", fail).listen({ port, host, ipv6Only: host === "::" }, () => done(server.address().port)));
+/** A port for all three. Windows keeps some for itself, of one kind and not the other. */
+async function wait() {
+  for (let left = 20; ; left--) {
+    const [four, sixth, calls] = [trap("IPv4"), trap("IPv6"), dgram.createSocket("udp4").on("message", (m) => arrived.push(`a call of ${m.length} bytes`))];
+    const port = await listen(four, 0, "0.0.0.0");
+    try {
+      await new Promise((done, fail) => calls.once("error", fail).bind(port, "0.0.0.0", done));
+      await listen(sixth, port, "::").catch((e) => {
+        if (e.code === "EACCES" || e.code === "EADDRINUSE") throw e;
+        console.log(`No IPv6 here: ${e.message}`);
+      });
+      return port;
+    } catch (e) {
+      four.close();
+      calls.close();
+      if (!left) throw e;
+    }
+  }
+}
+const PORT = await wait();
 
 // ── The page ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
