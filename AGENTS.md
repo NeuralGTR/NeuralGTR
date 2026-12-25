@@ -648,7 +648,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   push that changed nothing under `web/` or `heroku.yml` since the commit live on Heroku.
 - `.github/workflows/cla.yml` asks outside contributors to sign CLA.md on their pull request.
 - `.github/workflows/desktop-builds.yml` builds every package (and installs the AUR one on Arch, and signs the Linux
-  repositories' metadata with a throwaway key); it runs by hand, on pull requests that change the packaging, and on a
+  repositories' metadata with a throwaway key), then starts them on macOS, Windows and Linux and fails unless the first page
+  shows (`desktop/scripts/start-package.mjs`, docs/product/desktop.md#builds); it runs by hand, on pull requests that change the packaging, and on a
   version tag, where it signs everything and drafts the release. `.github/workflows/release-channels.yml` runs when a
   release is published (npm, Homebrew, winget; each only with its secret).
 - `.github/workflows/native-builds.yml` builds the native app's packages, starts each and tries an update; by hand and on pull requests that

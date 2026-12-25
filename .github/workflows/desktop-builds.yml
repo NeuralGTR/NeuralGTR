@@ -1,7 +1,8 @@
 # NeuralGTR Desktop's packages for every platform (docs/product/desktop.md#builds): macOS apps for Apple silicon and
 # Intel, Windows x64 and arm64 (Squirrel installer + zip, each with its command sandbox), Linux x64 and arm64 (.deb,
 # .rpm, AppImage, zip) plus the x64 Flatpak and Snap, and the AUR package built and installed on Arch from the Linux zip.
-# Each system builds its own; the files are kept as the run's artifacts.
+# Each system builds its own; the files are kept as the run's artifacts. Then each package is started on a machine of its kind, and must
+# show its first page (desktop/scripts/start-package.mjs).
 #
 # Run by hand from the Actions tab, and on pull requests that change the packaging, so a broken package is seen
 # before it merges: those builds are unsigned. A version tag (vX.Y.Z, pushed with the `Release vX.Y.Z` commit) makes the
@@ -28,6 +29,8 @@ on:
       - desktop/scripts/fetch-ripgrep.mjs
       - desktop/scripts/pinned-archive.mjs
       - desktop/ripgrep.json
+      - desktop/scripts/start-package.mjs
+      - desktop/scripts/app-page.mjs
       - .github/workflows/desktop-builds.yml
 
 permissions:
@@ -225,6 +228,79 @@ jobs:
           path: desktop/out/make/**
           if-no-files-found: error
 
+  starts:
+    # Nothing else here runs the app itself: 0.1.0 to 0.6.1 were released without starting on Windows at all.
+    name: Starts on ${{ matrix.name }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS (arm64), os: macos-latest, from: macOS, arch: arm64 }
+          - { name: macOS (x64), os: macos-15-intel, from: macOS, arch: x64 }
+          - { name: Windows (x64), os: windows-latest, from: Windows, arch: x64 }
+          - { name: Windows (arm64), os: windows-11-arm, from: Windows, arch: arm64 }
+          - { name: Linux (x64), os: ubuntu-24.04, from: Linux, arch: x64 }
+          - { name: Linux (arm64), os: ubuntu-24.04-arm, from: Linux, arch: arm64 }
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: neuralgtr-${{ matrix.from }}
+          path: made
+      - name: The disk image's app
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/neuralgtr "made/NeuralGTR-$ARCH.dmg"
+          ditto /tmp/neuralgtr/NeuralGTR.app /Applications/NeuralGTR.app
+          hdiutil detach -quiet /tmp/neuralgtr
+          node desktop/scripts/start-package.mjs /Applications/NeuralGTR.app/Contents/MacOS/NeuralGTR
+      - name: The zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item "made/zip/win32/$env:ARCH/*.zip") "$env:RUNNER_TEMP/zip"
+          node desktop/scripts/start-package.mjs (Get-ChildItem "$env:RUNNER_TEMP/zip" -Recurse -Filter NeuralGTR.exe | Select-Object -First 1).FullName
+          if ($LASTEXITCODE -ne 0) { throw "the zip's app doesn't start" }
+      - name: What Setup.exe installs
+        if: runner.os == 'Windows' && !cancelled()
+        shell: pwsh
+        run: |
+          $p = Start-Process (Get-Item "made/squirrel.windows/$env:ARCH/*Setup.exe") -ArgumentList "--silent" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+          node desktop/scripts/start-package.mjs (Get-Item "$env:LOCALAPPDATA/NeuralGTR/app-*/NeuralGTR.exe").FullName
+          if ($LASTEXITCODE -ne 0) { throw "the installed app doesn't start" }
+      - name: The .deb
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb dbus-x11 ./made/deb/"$ARCH"/*.deb
+          xvfb-run -a dbus-run-session node desktop/scripts/start-package.mjs /usr/bin/neuralgtr
+      - name: The AppImage
+        if: runner.os == 'Linux' && !cancelled()
+        run: |
+          chmod +x made/AppImage/"$ARCH"/*.AppImage
+          # Ubuntu from 23.10 on refuses Chromium's sandbox to a program that no package set up, so there the AppImage doesn't start
+          # (docs/product/desktop.md#builds). It is tried as on a system without that rule, which comes back for the packages below.
+          rule=kernel.apparmor_restrict_unprivileged_userns
+          was=$(sysctl -n $rule)
+          sudo sysctl -w $rule=0
+          trap 'sudo sysctl -w $rule=$was' EXIT
+          xvfb-run -a dbus-run-session node desktop/scripts/start-package.mjs "$(realpath made/AppImage/"$ARCH"/*.AppImage)"
+      - name: The Flatpak
+        if: runner.os == 'Linux' && matrix.arch == 'x64' && !cancelled()
+        run: |
+          sudo apt-get install -y flatpak
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y made/flatpak/*.flatpak
+          xvfb-run -a dbus-run-session node desktop/scripts/start-package.mjs "$(command -v flatpak)" run com.neuralgtr.desktop
+
   snap:
     # snapcraft builds a core24 Snap only on Ubuntu 24.04, so it packages the app again there.
     name: Snap (x64)
@@ -256,6 +332,11 @@ jobs:
       - run: sudo apt-get update
       - run: npm run make:snap
       - run: unsquashfs -l out/make/snap/*.snap | grep -F resources/llama/libgomp.so.1
+      - name: It starts
+        run: |
+          sudo apt-get install -y xvfb dbus-x11
+          sudo snap install --dangerous --classic out/make/snap/*.snap
+          xvfb-run -a dbus-run-session node scripts/start-package.mjs /snap/bin/neuralgtr
       - uses: actions/upload-artifact@v7
         with:
           name: neuralgtr-snap
@@ -329,7 +410,7 @@ jobs:
     # owner publishes it.
     name: Draft release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, snap, ngtr, aur]
+    needs: [build, starts, snap, ngtr, aur]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

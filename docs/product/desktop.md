@@ -182,6 +182,23 @@ for one system. Each runs on that system (a Mac for the Mac app, Windows for the
 artifacts. Started by hand in GitHub's **Actions** tab or by a pull request, its builds are unsigned; started by a
 version tag, it signs them and drafts the release ([Publishing a release](#publishing-a-release)).
 
+The workflow then starts the packages as a user would (`desktop/scripts/start-package.mjs <program>`), and **a release isn't drafted
+unless each shows its first page** and, after that, a made-up chat. It uses a data folder of its own, and the copy isn't counted as an install.
+The versions up to 0.6.1 were built without this check, and didn't start on Windows.
+
+| System | Started | On |
+| --- | --- | --- |
+| macOS | The app from the disk image | Apple silicon and Intel |
+| Windows | What `Setup.exe` installs, and the app from the zip | x64 and arm64 |
+| Linux | The `.deb` and the AppImage | x64 and arm64 |
+| Linux | The Flatpak and the Snap | x64 |
+
+The `.rpm`, the Linux zip and the AUR package aren't started there; they hold the same app.
+
+**On Ubuntu 23.10 and newer the AppImage and the zip don't start.** Ubuntu refuses the sandbox that Chromium needs to a program that no
+package set up, and the app doesn't run without it. The `.deb`, the Flatpak and the Snap start there. The workflow lifts
+that rule for the AppImage alone, so it only shows that the AppImage starts on systems without it.
+
 | Command | Builds | Packages |
 | --- | --- | --- |
 | `npm run make:mac` | Apple silicon (arm64) and Intel (x64), one app each | DMG (`out/make/NeuralGTR-<arch>.dmg`, the download) and zip (for updates) per processor |
