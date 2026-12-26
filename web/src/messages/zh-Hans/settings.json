@@ -1,6 +1,7 @@
 {
   "browserExtension": {
     "browserExtension": "浏览器扩展",
+    "portsInUse": "{count, plural, other {浏览器扩展无法连接：端口 {ports} 已被占用。}}",
     "letsChatsAndCode": "让对话和 Code 使用你自己的 Chrome，并保持你在各处的登录状态：在名为 NeuralGTR 的标签页组中打开网页、读取内容、点击并填写表单。它正在使用的标签页会发光并显示它的光标；扩展侧边栏中的“暂停”会立即让它停下，它的设置还可以在它操作新网站前先询问你。",
     "clickTheExtensionS": "点击扩展的按钮，选择<b>更多 → 设置</b>，然后在<b>已连接</b>下输入：",
     "cancel": "取消",

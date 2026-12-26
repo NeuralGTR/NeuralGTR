@@ -17,7 +17,7 @@ vi.mock("electron", () => ({
   },
 }));
 
-const { appLocale, chosenLanguage, followLanguage } = await import("./app-locale");
+const { appLocale, chosenLanguage, followLanguage, onAppLocale } = await import("./app-locale");
 
 ipc.userData = mkdtempSync(path.join(tmpdir(), "ngtr-language-"));
 afterAll(() => rmSync(ipc.userData, { recursive: true, force: true }));
@@ -35,6 +35,8 @@ const set = (arg: unknown, url = APP) => ipc.handlers.get("language:set")!(from(
 describe("the desktop app's Language setting", () => {
   it("is kept by the main process, read by the page as it loads, and refused to any other page", async () => {
     const changed = vi.fn();
+    const heard: string[] = [];
+    onAppLocale(() => heard.push(appLocale()));
     await followLanguage(changed);
     expect(current(APP)).toBeNull();
 
@@ -55,5 +57,7 @@ describe("the desktop app's Language setting", () => {
     await expect(set({ language: "auto" })).resolves.toEqual({ ok: true, value: { language: "auto" } });
     expect(current(APP)).toBeNull();
     expect(appLocale()).toBe("en");
+    // The agent host, which runs in a process of its own, is told each time.
+    expect(heard).toEqual(["fr", "en"]);
   });
 });

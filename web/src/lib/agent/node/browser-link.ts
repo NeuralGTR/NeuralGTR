@@ -16,6 +16,7 @@ import path from "node:path";
 import type { Duplex } from "node:stream";
 
 import { type BrowserCallResult, type BrowserLinkStatus, codeKey, LINK_PATH, linkMac, type LinkHello, type LinkProof, newPairCode, randomNonce, sameMac } from "@/lib/browser/link";
+import { translator } from "@/lib/i18n/core";
 import { BROWSER_PROTOCOL, type BrowserClient, type BrowserToolName, type FromExtension, type ToExtension } from "@/lib/browser/tools";
 
 export interface BrowserLink {
@@ -302,7 +303,7 @@ export function browserLink(o: { dir: string; ports: readonly number[]; name: st
         return;
       }
     }
-    error = `Couldn't listen for the browser extension: ports ${o.ports[0]}–${o.ports.at(-1)} are all in use.`;
+    error = translator("settings")("browserExtension.portsInUse", { count: o.ports.length, ports: [...new Set([o.ports[0], o.ports.at(-1)])].join("–") });
     changed();
   })();
 

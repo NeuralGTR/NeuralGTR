@@ -1,6 +1,7 @@
 {
   "browserExtension": {
     "browserExtension": "Extensão do navegador",
+    "portsInUse": "{count, plural, one {A extensão do navegador não consegue se conectar: a porta {ports} está em uso.} other {A extensão do navegador não consegue se conectar: as portas {ports} estão todas em uso.}}",
     "letsChatsAndCode": "Permite que os chats e o Code usem o seu próprio Chrome, com as contas em que você já entrou: abrir páginas, lê-las, clicar e preencher formulários, em um grupo de abas chamado NeuralGTR. A aba em que ele trabalha brilha e mostra o cursor dele; Pausar no painel lateral da extensão o para na hora, e as configurações dela podem perguntar antes de ele agir em um site novo.",
     "clickTheExtensionS": "Clique no botão da extensão, escolha <b>Mais → Configurações</b> e digite isto em <b>Conectado</b>:",
     "cancel": "Cancelar",

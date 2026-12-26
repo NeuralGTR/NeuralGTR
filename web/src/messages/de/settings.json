@@ -1,6 +1,7 @@
 {
   "browserExtension": {
     "browserExtension": "Browsererweiterung",
+    "portsInUse": "{count, plural, one {Die Browsererweiterung kann sich nicht verbinden: Port {ports} ist belegt.} other {Die Browsererweiterung kann sich nicht verbinden: Die Ports {ports} sind alle belegt.}}",
     "letsChatsAndCode": "Lässt Chats und Code dein eigenes Chrome nutzen, angemeldet, wo du es bist: Seiten öffnen, lesen, klicken und Formulare ausfüllen, in einer Tab-Gruppe namens NeuralGTR. Der Tab, in dem sie arbeitet, leuchtet und zeigt ihren Cursor; Pause im Seitenbereich der Erweiterung stoppt sie sofort, und in ihren Einstellungen kann sie fragen, bevor sie auf einer neuen Website handelt.",
     "clickTheExtensionS": "Klicke auf die Schaltfläche der Erweiterung, wähle <b>Mehr → Einstellungen</b> und gib dies unter <b>Verbunden</b> ein:",
     "cancel": "Abbrechen",

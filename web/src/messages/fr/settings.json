@@ -1,6 +1,7 @@
 {
   "browserExtension": {
     "browserExtension": "Extension de navigateur",
+    "portsInUse": "{count, plural, one {L’extension de navigateur ne peut pas se connecter : le port {ports} est déjà utilisé.} other {L’extension de navigateur ne peut pas se connecter : les ports {ports} sont tous utilisés.}}",
     "letsChatsAndCode": "Permet aux conversations et à Code d’utiliser votre propre Chrome, connecté là où vous l’êtes : ouvrir des pages, les lire, cliquer et remplir des formulaires, dans un groupe d’onglets nommé NeuralGTR. L’onglet où elle travaille s’illumine et affiche son curseur ; Pause dans le panneau latéral de l’extension l’arrête aussitôt, et ses paramètres peuvent demander avant d’agir sur un nouveau site.",
     "clickTheExtensionS": "Cliquez sur le bouton de l’extension, choisissez <b>Plus → Paramètres</b> et saisissez ceci sous <b>Connecté</b> :",
     "cancel": "Annuler",

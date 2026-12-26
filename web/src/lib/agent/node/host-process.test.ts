@@ -4,6 +4,8 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { currentLocale, setCurrentLocale, translator } from "@/lib/i18n/core";
+
 import type { CodeSession } from "../protocol";
 import { fileStore } from "./file-store";
 import { startHostProcess, type FromHost, type ToHost } from "./host-process";
@@ -25,7 +27,25 @@ describe("file store", () => {
 });
 
 describe("host process", () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    setCurrentLocale("en");
+  });
+
+  it("speaks the language the app was last set to", async () => {
+    vi.stubGlobal("fetch", async () => new Response("{}"));
+    const out: FromHost[] = [];
+    let deliver: (e: { data: unknown }) => void = () => {};
+    startHostProcess({ on: (_e, fn) => void (deliver = fn), postMessage: (m) => void out.push(m) });
+    const send = (m: ToHost) => deliver({ data: m });
+    send({ t: "language", locale: "ja" });
+    send({ t: "language", locale: "de" });
+    send({ t: "init", origin: "http://127.0.0.1:9", token: "secret", dir: await mkdtemp(path.join(os.tmpdir(), "ngtr-host-")), providers: null, phones: [] });
+    await vi.waitFor(() => expect(currentLocale()).toBe("de"));
+    await new Promise((done) => setTimeout(done, 20));
+    send({ t: "pair", id: 1, relay: "https://relay.test", access: "watch", use: "models", guest: { name: "" } });
+    await vi.waitFor(() => expect(out).toContainEqual({ t: "reply", id: 1, ok: false, error: translator("anywhere", "de")("errors.needName") }));
+  });
 
   it("runs a command from the main process and sends the secret only to the app's own server", async () => {
     const seen: { url: string; secret: string | null; providers: string | null }[] = [];

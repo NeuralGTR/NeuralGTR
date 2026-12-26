@@ -1,6 +1,7 @@
 {
   "browserExtension": {
     "browserExtension": "Browser extension",
+    "portsInUse": "{count, plural, one {Couldn't listen for the browser extension: port {ports} is in use.} other {Couldn't listen for the browser extension: ports {ports} are all in use.}}",
     "letsChatsAndCode": "Lets chats and Code use your own Chrome, signed in where you are: open pages, read them, click and fill forms, in a tab group named NeuralGTR. The tab it works in glows and shows its cursor; Pause in the extension's side panel stops it at once, and its settings can ask before it acts on a new site.",
     "clickTheExtensionS": "Click the extension's button, choose <b>More → Settings</b> and type this under <b>Connected</b>:",
     "cancel": "Cancel",

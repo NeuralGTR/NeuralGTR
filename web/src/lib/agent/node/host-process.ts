@@ -42,7 +42,8 @@ import { localModelsIn } from "./anywhere";
 import { phoneLinks, type GuestUsage, type PhoneLinks } from "./phones";
 import type { PushMessage } from "./web-push";
 import { quickjs, runScriptInHost } from "./script-engine";
-import { translator } from "@/lib/i18n/core";
+import { setCurrentLocale, translator } from "@/lib/i18n/core";
+import { loadLocale, type Locale } from "@/messages";
 
 /** What the window keeps and the host reads. */
 export interface HostConfig {
@@ -54,6 +55,8 @@ export interface HostConfig {
 /** Main process -> host. */
 export type ToHost =
   | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[]; sessionLog?: boolean; /** This computer, as a browser using its models sees it. */ computer?: { name: string; platform: string }; /** What the agent gets of the built-in browser (`browserTools` in desktop/src/code/browser.ts). */ browser?: boolean | "pages" }
+  /** What the user reads the app in: a session's notes and errors are in it. */
+  | { t: "language"; locale: Locale }
   | { t: "command"; id: number; cmd: HostCommand }
   | { t: "snapshot"; id: number }
   /** The app is quitting: answered once every session is written. */
@@ -202,12 +205,17 @@ export function startHostProcess(port: Port): void {
     phones.set(m.phones);
   }
 
+  let language: Locale | undefined;
   port.on("message", (e) => {
     const m = e.data as ToHost;
     switch (m.t) {
       case "init":
         if (!host) init(m);
         return;
+      case "language":
+        language = m.locale;
+        // Only the last one asked for, whichever loads first.
+        return void loadLocale(m.locale).then(() => language === m.locale && setCurrentLocale(m.locale));
       case "config":
         config = m.config;
         return;

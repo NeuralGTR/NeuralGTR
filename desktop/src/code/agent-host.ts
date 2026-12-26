@@ -47,7 +47,7 @@ import { computerId, computerName } from "./this-computer.js";
 import { anywhereFrom, approveModels, awakeKeeper, connectedNotice, loadAnywhere, saveAnywhere } from "./local-anywhere.js";
 import { browserTools } from "./browser.js";
 import { callFromHost, callFromRemote, fromApp } from "./host.js";
-import { appLocale } from "../app-locale.js";
+import { appLocale, onAppLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 
 const say = translator("desktop.dialogs", appLocale);
@@ -439,6 +439,8 @@ export async function installAgentHost(server: { origin: string; token: string }
         void ask({ t: "snapshot" });
       }
     });
+    // First, so that what it says as it starts is in the user's language too.
+    proc.postMessage({ t: "language", locale: appLocale() });
     // Session logs (docs/product/agent-host.md#session-logs) stay behind NEURALGTR_SESSION_LOG until they are the default.
     proc.postMessage({ t: "init", origin: server.origin, token: server.token, dir: app.getPath("userData"), providers: withGateway(keys.providers), search: keys.search, phones: served(), computer: { name: computerName(), platform: process.platform }, sessionLog: process.env.NEURALGTR_SESSION_LOG === "1", browser: browserTools() });
     proc.postMessage({ t: "lobby", relay: lobbyRelay() });
@@ -446,6 +448,8 @@ export async function installAgentHost(server: { origin: string; token: string }
     child = proc;
     return proc;
   }
+
+  onAppLocale(() => child?.postMessage({ t: "language", locale: appLocale() }));
 
   const ask = (
     msg: { t: "command"; cmd: unknown } | { t: "snapshot" } | { t: "close" } | { t: "models" } | { t: "pair"; relay: string; access: Access; use: "code" | "models"; guest?: unknown } | { t: "guest-usage" } | { t: "diagnose"; ask: unknown },

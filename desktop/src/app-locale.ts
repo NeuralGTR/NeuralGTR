@@ -28,6 +28,10 @@ export const appLocale = (): Locale => current;
 /** The language the user picked in Settings, or null for Automatic. */
 export const chosenLanguage = (): Locale | null => chosen;
 
+const listeners: (() => void)[] = [];
+/** Calls `fn` after the language changed, for what runs in a process of its own. */
+export const onAppLocale = (fn: () => void): void => void listeners.push(fn);
+
 const file = () => path.join(app.getPath("userData"), "language.json");
 
 async function settle(choice: Locale | null): Promise<boolean> {
@@ -39,6 +43,7 @@ async function settle(choice: Locale | null): Promise<boolean> {
   current = want;
   // Shared web code that builds words without naming a language (lib/i18n/core.ts) follows it too.
   setCurrentLocale(want);
+  if (changed) for (const fn of listeners) fn();
   return changed;
 }
 

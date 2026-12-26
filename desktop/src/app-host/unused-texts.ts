@@ -63,6 +63,10 @@ export const UNUSED: { why: string; keys: string }[] = [
     keys: "code.toolCard.moreLines",
   },
   {
+    why: "The agent host says it, and Settings shows it as it came.",
+    keys: "settings.browserExtension.portsInUse",
+  },
+  {
     why: "The web's list of files draws the first ones; the native app's has every one.",
     keys: "code.filesPanel.moreFiles",
   },
