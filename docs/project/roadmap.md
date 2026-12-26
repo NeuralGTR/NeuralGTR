@@ -1190,7 +1190,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
           [desktop-core.md](../product/desktop-core.md#the-browser-engine))
     - [x] Its rules, a person's mouse and keys in it, and the host's side of its pages, switched off (2026-12-25)
     - [x] Its pages in the app's window with plain pixels, for apps from source (`--engine`; 2026-12-26)
-    - [ ] The engine on Linux and Windows. Its code, pins, sandbox and CI workflow are made, and nothing of it was built or tried there yet
+    - [ ] The engine on Linux and Windows. It is built and starts on both, and its own tests don't pass there yet (2026-12-26)
           ([desktop-core.md](../product/desktop-core.md#the-engine-on-linux-and-windows))
     - [ ] Memory shared with the graphics card for them
     - [x] Fetched on first use, checked at each start, switched off (2026-12-26; [desktop-core.md](../product/desktop-core.md#fetching-the-engine))
