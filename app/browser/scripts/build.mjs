@@ -80,6 +80,10 @@ bundle(app, "ngtr-browser", "com.neuralgtr.browser-engine", path.join(target, "n
 const frameworks = path.join(app, "Contents/Frameworks");
 mkdirSync(frameworks);
 execFileSync("cp", ["-cR", path.join(chromium, "Chromium Embedded Framework.framework"), frameworks]);
+// From the inside out. It comes with its linker's signature only, which covers none of its resources.
+const framework = path.join(frameworks, "Chromium Embedded Framework.framework");
+for (const name of readdirSync(path.join(framework, "Libraries")).filter((n) => n.endsWith(".dylib"))) sign(path.join(framework, "Libraries", name));
+sign(framework);
 // Chromium looks for one for each kind of process, by these names.
 for (const kind of ["", " (GPU)", " (Renderer)", " (Plugin)", " (Alerts)"]) {
   const name = `ngtr-browser Helper${kind}`;
@@ -88,4 +92,5 @@ for (const kind of ["", " (GPU)", " (Renderer)", " (Plugin)", " (Alerts)"]) {
   sign(at);
 }
 sign(app);
+execFileSync("codesign", ["--verify", "--deep", "--strict", app], { stdio: "inherit" });
 console.log(path.relative(process.cwd(), app));
