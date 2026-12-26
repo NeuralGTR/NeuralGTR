@@ -443,7 +443,8 @@ and send them away.
   to a blank page and written in it, and that a project's page could read dev servers. Both are closed too, with tests. Another review is due before websites may use it.
 - A review of its pages in the app's window (2026-12-26) found that a page that set its title without end made the user's own commands wait for seconds and
   filled the engine's memory. Closed, with tests: a page is said in short, the app reads an engine only as fast as the host answers, and a page that says more
-  than Chromium can take, in titles, icons, console lines, frames or refused addresses, is stopped, also when it takes several pages together. Left as it is:
+  than Chromium can take, in titles, icons, console lines, frames or refused addresses, is stopped, also when it takes several pages together. A release build keeps up with one page that sets its title without end, so that one goes on,
+  with the memory and the other pages as before. Left as it is:
   a page that makes requests without end takes the engine to about 1.1 GB, while the others go on, and several pages that say too much hold up the others
   until they are stopped: 3 to 11 seconds for two to four, 8 for eight that make frames. Eight that set their titles without end are all stopped too, but the
   others wait for 10 to 20 seconds, with up to 2.4 GB in use: Chromium goes through what one page said before it comes to the next. It also found that a
@@ -476,7 +477,7 @@ and send them away.
 - **The system's lock on macOS** (2026-12-26; `app/browser/src/lock.rs`). Until then one setting of Chromium's sent everything through the proxy, and nothing would have shown if a part of Chromium didn't keep to it. Now
   the system refuses every other connection of the engine's processes, with Chromium's own sandbox still on. The first version looked right and wasn't: a rule for the whole network doesn't take back an earlier one for
   a part, so Chromium's network process was still free. The check that each process makes of itself found it. The tests lock a process with permissions like Chromium's and try another port, another computer,
-  UDP, a port for others, the system's names and another program. The engine's tests also pass with the hardened runtime, signed for this computer only. **Not tried:** a package with a developer's signature, and any macOS but the one it was written on. It rests on how Chromium hands a sandbox to its
+  UDP, a port for others, the system's names and another program. The engine's tests also pass in a packed release build with the hardened runtime, signed for this computer only. **Not tried:** a package with a developer's signature, and any macOS but the one it was written on. It rests on how Chromium hands a sandbox to its
   processes; when a new Chromium does that in another way, the engine doesn't start.
 - To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
   screen, accessibility), and the engine's main process can still read the user's files.

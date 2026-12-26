@@ -196,15 +196,31 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   // Many frames at once are no reason to stop a page.
   const many = await e.open(at("/many-frames"));
   await e.heard("loaded", many);
-  // One that says more than Chromium can take is stopped before that fills the memory, and can be loaded again.
+  // One that says more than Chromium can take is stopped before that fills the memory, and can be loaded again. A fast engine
+  // may keep up with one: then it may go on, as long as the memory stays where it was and the other pages answer at once.
   const flood = await e.open();
   const floods = Object.keys(PAGES).filter((p) => p.startsWith("/flood/"));
-  for (const [i, what] of floods.entries()) {
+  let stopped = 0;
+  for (const what of floods) {
+    const before = memory();
+    const ended = () => of(flood, "crashed").length > stopped;
+    let most = 0;
+    let slowest = 0;
     e.tell({ go: { page: flood, url: at(what) } });
-    await until(`the end of ${what}`, () => of(flood, "crashed").length > i);
+    for (const end = Date.now() + 10_000; !ended() && Date.now() < end; await wait(250)) {
+      const asked = Date.now();
+      assert.equal(await e.run(other, "1"), 1, what);
+      slowest = Math.max(slowest, Date.now() - asked);
+      most = Math.max(most, memory() - before);
+    }
+    if (!ended() && most < 200 && slowest < 1000) continue;
+    await until(`the end of ${what}, with ${Math.round(most)} MB more and ${slowest} ms for an answer`, ended);
+    stopped++;
     assert.equal(await e.run(other, "1"), 1, what);
   }
-  assert.ok(of(flood, "console").filter((s) => /never stopped saying things/.test(s.text)).length >= floods.length);
+  // Those with frames are more than any engine keeps up with, so this has seen one stopped.
+  assert.ok(stopped > 0);
+  assert.ok(of(flood, "console").filter((s) => /never stopped saying things/.test(s.text)).length >= stopped);
   // Pages that are too much only together are stopped one by one, until the rest is no longer too much.
   // What an honest one said in the meantime comes all at once then, and is no reason to stop it.
   const honest = await e.open(at("/new-frames"));
