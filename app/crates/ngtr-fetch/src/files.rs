@@ -121,6 +121,25 @@ pub fn ours(_of: &Metadata) -> bool {
     true
 }
 
+/// Without it the system wouldn't start it, however right its content is.
+#[cfg(unix)]
+fn can_run(of: &Metadata) -> bool {
+    std::os::unix::fs::MetadataExt::mode(of) & 0o100 != 0
+}
+#[cfg(not(unix))]
+fn can_run(_of: &Metadata) -> bool {
+    true
+}
+
+/// As `new_file` makes them, for a copy.
+pub fn rights(file: &Path, runs: bool) -> io::Result<()> {
+    #[cfg(unix)]
+    fs::set_permissions(file, std::os::unix::fs::PermissionsExt::from_mode(if runs { 0o700 } else { 0o600 }))?;
+    #[cfg(not(unix))]
+    let _ = (file, runs);
+    Ok(())
+}
+
 /// Opened so that on Windows no program can change or replace the file until it is dropped.
 fn held(file: &Path) -> io::Result<File> {
     let mut how = OpenOptions::new();
@@ -174,7 +193,8 @@ pub fn check(dir: &Path, pins: &Pins) -> Result<Vec<File>, Error> {
                 continue;
             }
             // A link is neither.
-            if !is.is_file() || !(lists.contains(&path) || wanted.remove(&path).is_some()) {
+            let right = lists.contains(&path) || wanted.remove(&path).is_some_and(|e| !e.runs || can_run(&is));
+            if !is.is_file() || !right {
                 return Err(Error::Changed);
             }
             if !ours(&is) {

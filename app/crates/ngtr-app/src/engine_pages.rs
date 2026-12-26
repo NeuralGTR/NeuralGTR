@@ -148,8 +148,8 @@ struct Inner {
     program: Program,
     /// Where the download's progress goes: the window that the last engine was started for.
     window: Arc<Mutex<Option<ToWindow>>>,
-    /// The user cancelled the download.
-    refused: AtomicBool,
+    /// The app ends: nothing starts any more.
+    closed: AtomicBool,
     /// The starts whose program is still on its way, each with what says that nobody waits for it any more.
     wanted: Mutex<HashMap<String, Arc<AtomicBool>>>,
     running: Mutex<HashMap<String, Running>>,
@@ -180,7 +180,7 @@ impl Engines {
         Engines(Arc::new(Inner {
             program,
             window,
-            refused: AtomicBool::new(false),
+            closed: AtomicBool::new(false),
             wanted: Mutex::default(),
             running: Mutex::default(),
             ending: Mutex::default(),
@@ -191,13 +191,10 @@ impl Engines {
     pub fn asked(&self, what: FetchAsk) {
         let Program::Fetched(fetch) = &self.0.program else { return };
         match what {
-            FetchAsk::Cancel => {
-                self.0.refused.store(true, Ordering::Relaxed);
-                fetch.cancel();
-            }
+            FetchAsk::Cancel => fetch.cancel(),
             FetchAsk::Anyway => fetch.anyway(),
             FetchAsk::Again => {
-                self.0.refused.store(false, Ordering::Relaxed);
+                fetch.again();
                 let fetch = fetch.clone();
                 // Also without a page that waits for it. The next start finds it there.
                 std::thread::spawn(move || drop(fetch.get()));
@@ -249,24 +246,21 @@ impl Engines {
         *held(&self.0.window) = Some(window.clone());
         let (all, host, window) = (self.clone(), host.clone(), window.clone());
         // It may take minutes. The host holds what it has for the engine until it is there.
-        let refused = self.0.refused.load(Ordering::Relaxed);
-        std::thread::spawn(
-            move || match if refused { Err(ngtr_fetch::Error::Cancelled) } else { fetch.get() } {
-                Ok(program) => {
-                    let path = program.path.clone();
-                    // It keeps the program's files as they are for as long as the engine runs.
-                    let ready = move |said: &Value| {
-                        let _kept = &program;
-                        if said["said"] == "ready" {
-                            fetch.runs();
-                        }
-                    };
-                    all.begin(&path, ready, kind, start, &old, &host, &window);
-                }
-                Err(_) if old.load(Ordering::Relaxed) => {}
-                Err(_) => host(json!({ "kind": kind, "ended": true })),
-            },
-        );
+        std::thread::spawn(move || match fetch.get() {
+            Ok(program) => {
+                let path = program.path.clone();
+                // It keeps the program's files as they are for as long as the engine runs.
+                let ready = move |said: &Value| {
+                    let _kept = &program;
+                    if said["said"] == "ready" {
+                        fetch.runs();
+                    }
+                };
+                all.begin(&path, ready, kind, start, &old, &host, &window);
+            }
+            Err(_) if old.load(Ordering::Relaxed) => {}
+            Err(_) => host(json!({ "kind": kind, "ended": true })),
+        });
     }
 
     #[expect(clippy::too_many_arguments, reason = "what a start has, once its program is there")]
@@ -317,7 +311,7 @@ impl Engines {
         {
             // Under one lock, so that a newer start of this kind isn't taken for this one.
             let mut wanted = held(&self.0.wanted);
-            if old.load(Ordering::Relaxed) {
+            if old.load(Ordering::Relaxed) || self.0.closed.load(Ordering::Relaxed) {
                 return;
             }
             wanted.remove(&kind);
@@ -360,6 +354,7 @@ impl Engines {
 
     /// Ends them all, and waits until they are gone, also those that were told to end before.
     pub fn close(&self) {
+        self.0.closed.store(true, Ordering::Relaxed);
         self.unwanted();
         self.asked(FetchAsk::Cancel);
         let mut all: Vec<Arc<Engine>> = held(&self.0.running).drain().map(|(_, r)| r.engine).collect();

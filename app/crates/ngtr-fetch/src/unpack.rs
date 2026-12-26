@@ -47,7 +47,8 @@ pub fn copy(from: &Path, all: &[Entry], part: &Part, into: &Path, go_on: &dyn Fn
         let to = into.join(&entry.path);
         files::make(to.parent().ok_or(Error::Pins)?)?;
         // On a Mac, and where Linux can, this takes no room on the disk.
-        std::fs::copy(from.join(&entry.path), to)?;
+        std::fs::copy(from.join(&entry.path), &to)?;
+        files::rights(&to, entry.runs)?;
     }
     std::fs::copy(files::list_file(from, part), files::list_file(into, part))?;
     Ok(())

@@ -939,26 +939,30 @@ silicon has been tried, against a server on the same computer.
 | Part | Holds | Size on macOS | Changes with |
 | --- | --- | --- | --- |
 | Chromium | The CEF project's files | 120 MB, 360 MB unpacked | A new Chromium |
-| Engine | `ngtr-browser` and its helpers | 1 MB, 9 MB unpacked | Each version of the engine |
+| Engine | `ngtr-browser` and its helpers | 0.4 MB, 3 MB unpacked | Each version of the engine |
 
 Each part is a `.tar.zst` that begins with a list of its files, with the SHA-256 of each. The script also writes the **pins**: the version, size and SHA-256 of both parts
 and the SHA-256 of their lists. A package's build puts them into the program (`NGTR_ENGINE_PINS`), so an answer of the server never decides what is right.
 
 ```bash
-node app/packaging/engine.mjs                                    # into app/packaging/build/engine/; NGTR_ENGINE_BUILT=1 packs what is built already
+node app/packaging/engine.mjs                                         # into app/packaging/build/engine/; needs cmake and ninja
 NGTR_ENGINE_FROM=https://<address> node app/packaging/mac.mjs arm64   # a package that can fetch it; without the address it can't
 ```
+
+A package takes only an `https` address, and only pins that were made from the engine's sources as they are now and signed by the same identity. So an old Chromium can't slip into a new
+package. To try it with a server on this computer, build `ngtr-native` with both variables yourself; the `pins` in the file are what the second one gets, on one line.
 
 `ngtr-fetch` does the rest, in the folder `browser-engine` of the app's data:
 
 - **Download:** over `https` only, with plain `http` for a server on this computer. It goes on where it was cut off, also after the app was closed. It waits on battery and on a
   metered network until the user presses **Download now**. A Mac tells that of a phone's hotspot, Windows and NetworkManager of any network marked so; behind a VPN it may not be seen.
-  The panel shows how much is there, and **Cancel**. After a cancel nothing starts it but **Try again**, whoever asks for a page.
+  The panel shows how much is there, and **Cancel**. After a cancel nothing starts it but **Try again**, whoever asks for a page. So it is
+  when the server gave a wrong file or has none, as each new page would fetch it again. A server that keeps cutting the line, or is slower than 2 KB a second, is given up.
 - **Check:** the size and SHA-256 of a part are right before anything in it is read. What doesn't match is deleted.
 - **Unpack:** only files and folders that the part's list names, each with the size and SHA-256 in it. Links of any kind, absolute paths, `..`, names that Windows keeps for
   itself and names that differ only in case are refused. It goes into a new folder that gets its name when it is whole.
 - **Each start:** every file is checked again, and that no other is there. On macOS and Linux the folder and all in it have to be this user's, and nobody else may write there. On
-  Windows the files are held open while the engine runs, so nobody can change them. What was changed is deleted and fetched again.
+  Windows the files are held open while the engine runs, so nobody can change them. What isn't right is deleted and fetched again.
 - **Update:** a new version is fetched beside the old one, which goes when the new one has started.
 
 **What macOS lets the engine do.** macOS asks which program is responsible for another. For the engine and most of its helpers that is the app that started it, although it has a name and signature of its own. A
@@ -972,9 +976,11 @@ runtime the microphone also needs an entitlement of the engine's own, which it d
 - Windows and Linux: the code was type-checked for both on x64, and has never run there. Open questions are Chromium's sandbox reading the app's data folder on Windows, and on Linux the
   AppArmor profile for a program in there, Flatpak and Snap.
 - The engine is signed on macOS when `APPLE_SIGN_IDENTITY` is set, but not notarized, and nothing signs it on Windows.
-- Another program of the same user could change a file between the check and the start on macOS and Linux. It could as well change the app's own data.
+- Another program of the same user can still change a file after the check on macOS and Linux, and Chromium starts its helpers from there for as long as the engine runs. On Windows it can
+  put a new file beside the program, such as a DLL. It could as well change the app's own data. That the files are the user's isn't checked on Windows, where the app's usual data folder is the user's alone.
 - When the agent needs the browser while the panel is closed, nothing tells the user of the download.
-- The [Privacy Policy](web.md#terms-and-privacy-policy) has to name the server before this is turned on.
+- The [Privacy Policy](web.md#terms-and-privacy-policy) has to name the server before this is turned on, and every other one that it sends the app on to. They see the IP address, `NeuralGTR-Native`, and
+  the file's name with the engine's version, the system and the processor. No account and no id is sent.
 
 #### The engine on Linux and Windows
 

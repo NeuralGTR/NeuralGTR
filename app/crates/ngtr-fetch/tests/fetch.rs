@@ -271,12 +271,26 @@ fn it_is_fetched_once_and_then_it_is_there() {
 fn a_cut_download_goes_on_where_it_ended() {
     let s = Setup::new();
     let parts = s.usual();
-    s.server
-        .trick(&[Trick::Cut(200_000), Trick::Cut(100_000), Trick::Status(503), Trick::NoRange]);
+    s.server.trick(&[Trick::Cut(200_000), Trick::Status(503), Trick::NoRange]);
     s.fetch(&parts).get().unwrap();
     let from: Vec<usize> = s.server.asked().iter().map(|a| a.1).collect();
-    // The fourth answer began at the start again. The last one is the other part.
-    assert_eq!(from, [0, 200_000, 300_000, 300_000, 0]);
+    // The third answer began at the start again. The last one is the other part.
+    assert_eq!(from, [0, 200_000, 200_000, 0]);
+}
+
+#[test]
+fn a_server_that_cuts_every_time_is_given_up_unless_it_brings_enough() {
+    let s = Setup::new();
+    let large = s.server.part("chromium", &[(CHROMIUM, &noise(5_000_000))]);
+    let parts = [large, s.engine(b"program 1")];
+    s.server.trick(&[Trick::Cut(1_100_000); 4]);
+    s.fetch(&parts).get().unwrap();
+    assert_eq!(s.server.asked().len(), 6);
+    let s = Setup::new();
+    s.server.trick(&[Trick::Cut(1_000); 9]);
+    let fetch = s.fetch(&s.usual());
+    assert!(matches!(fetch.get(), Err(Error::Network(_))));
+    assert_eq!(s.server.asked().len(), 3);
 }
 
 #[test]
@@ -297,12 +311,20 @@ fn a_cancelled_one_ends_at_once_and_goes_on_the_next_time() {
     assert!(since.elapsed() < Duration::from_secs(2));
     assert_eq!(fetch.state(), State::Failed(Why::Cancelled));
     s.server.asked();
-    // Another run of the app finds what came.
+    // Nobody but the user begins it again, whoever asks for a page.
+    assert!(matches!(fetch.get(), Err(Error::Cancelled)));
+    assert_eq!(fetch.state(), State::Failed(Why::Cancelled));
+    assert_eq!(s.server.asked().len(), 0);
     let states = s.states.clone();
     states.lock().unwrap().clear();
+    fetch.again();
     fetch.get().unwrap();
     let asked = s.server.asked();
     assert!(asked[0].1 > 0, "{asked:?}");
+    // One that is there starts, also when the user cancelled in the last moment.
+    fetch.cancel();
+    fetch.get().unwrap();
+    assert_eq!(fetch.state(), State::Ready);
 }
 
 #[test]
@@ -343,6 +365,11 @@ fn what_is_not_the_pinned_file_is_deleted_and_never_started() {
         assert!(matches!(got, Err(Error::Changed)), "{got:?}");
         assert_eq!(fetch.state(), State::Failed(Why::Changed));
         assert_eq!(s.left(), [""; 0]);
+        // The same file isn't fetched again for every page that wants the engine.
+        s.server.asked();
+        assert!(matches!(fetch.get(), Err(Error::Before(Why::Changed))));
+        assert_eq!(fetch.state(), State::Failed(Why::Changed));
+        assert_eq!(s.server.asked().len(), 0);
     }
     // Something else was kept from another time: it isn't gone on with for ever.
     s.server.has.lock().unwrap().files.insert(file, right);
@@ -479,23 +506,29 @@ fn what_was_changed_on_the_disk_is_not_started() {
 
 #[cfg(unix)]
 #[test]
-fn a_folder_that_others_can_write_to_is_refused() {
+fn what_others_can_write_to_is_never_started() {
     use std::os::unix::fs::PermissionsExt;
     let s = Setup::new();
     let fetch = s.fetch(&s.usual());
     let program = fetch.get().unwrap().path;
+    let set = |what: &std::path::Path, mode| fs::set_permissions(what, fs::Permissions::from_mode(mode)).unwrap();
+    // The app's own folder for engines: whoever can write there could put anything in the way.
+    set(&s.home(), 0o770);
+    assert!(matches!(fetch.get(), Err(Error::NotOurs(_))));
+    assert_eq!(fetch.state(), State::Failed(Why::NotOurs));
+    set(&s.home(), 0o700);
+    // Something in it, as after a backup was put back: another one takes its place. So with a program that can't run any more.
     for (what, mode) in [
-        (s.home(), 0o770),
-        (program.parent().unwrap().to_owned(), 0o707),
-        (program.clone(), 0o722),
+        (program.parent().unwrap(), 0o707),
+        (&*program, 0o722),
+        (&*program, 0o600),
+        (program.parent().unwrap().parent().unwrap().parent().unwrap(), 0o777),
     ] {
-        let was = what.metadata().unwrap().permissions();
-        fs::set_permissions(&what, fs::Permissions::from_mode(mode)).unwrap();
-        assert!(matches!(fetch.get(), Err(Error::NotOurs(_))), "{}", what.display());
-        assert_eq!(fetch.state(), State::Failed(Why::NotOurs));
-        fs::set_permissions(&what, was).unwrap();
+        set(what, mode);
+        fetch.get().unwrap();
+        assert_eq!(program.metadata().unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(what.metadata().unwrap().permissions().mode() & 0o777, 0o700);
     }
-    fetch.get().unwrap();
     // The whole folder is a link.
     let moved = s.data.path().join("moved");
     fs::rename(s.home(), &moved).unwrap();

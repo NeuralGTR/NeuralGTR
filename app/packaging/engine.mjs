@@ -4,15 +4,13 @@
 //
 // Chromium's archive is made once for each version of it and used again while it lies in build/engine/, so that a new engine
 // doesn't have everybody fetch Chromium again. Keep it, with its .json.
-//
-// NGTR_ENGINE_BUILT=1: `app/browser/build` is there already, made with `build.mjs --release`.
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { constants as zlib, zstdCompressSync, zstdDecompressSync } from "node:zlib";
 
-import { app, here, out, run } from "./stage.mjs";
+import { app, engineMadeOf, here, out, run } from "./stage.mjs";
 
 const system = { darwin: "macos", win32: "windows", linux: "linux" }[process.platform];
 const target = `${system}-${process.arch === "arm64" ? "aarch64" : "x86_64"}`;
@@ -78,7 +76,7 @@ function pack(name, version, all) {
   return { name, version, file, size: packed.length, sha256, unpacked, list: hash(list) };
 }
 
-if (process.env.NGTR_ENGINE_BUILT !== "1") run(process.execPath, [path.join(browser, "scripts", "build.mjs"), "--release"]);
+run(process.execPath, [path.join(browser, "scripts", "build.mjs"), "--release"]);
 mkdirSync(folder, { recursive: true });
 const stage = mkdtempSync(path.join(folder, "stage-"));
 const top = PROGRAM.split("/")[0];
@@ -88,10 +86,12 @@ for (const name of ["LICENSE.txt", "CREDITS.html"]) cpSync(path.join(browser, "b
 
 const chromiumFile = path.join(folder, `chromium-${target}.json`);
 const version = release.replaceAll("+", "-");
-let chromium = existsSync(chromiumFile) ? JSON.parse(readFileSync(chromiumFile, "utf8")) : null;
-if (chromium && (chromium.version !== version || hash(readFileSync(path.join(folder, chromium.file))) !== chromium.sha256)) chromium = null;
-
 const identity = process.env.APPLE_SIGN_IDENTITY;
+const { signer } = engineMadeOf();
+let chromium = existsSync(chromiumFile) ? JSON.parse(readFileSync(chromiumFile, "utf8")) : null;
+// Under the hardened runtime a framework of another signer isn't loaded.
+if (chromium && (chromium.version !== version || chromium.signer !== signer || hash(readFileSync(path.join(folder, chromium.file))) !== chromium.sha256)) chromium = null;
+
 // The hardened runtime wants every library signed by the same team, which it is with an identity.
 const how = identity ? ["--sign", identity, "--timestamp", "--options", "runtime"] : ["--sign", "-"];
 const sign = (file, ...more) => run("/usr/bin/codesign", ["--force", ...how, ...more, file], { stdio: "ignore" });
@@ -120,13 +120,13 @@ if (mac) {
 
 const all = files(stage);
 if (!chromium) {
-  chromium = pack("chromium", version, all.filter((f) => isChromium(f.path)));
+  chromium = { ...pack("chromium", version, all.filter((f) => isChromium(f.path))), signer };
   writeFileSync(chromiumFile, JSON.stringify(chromium, null, 2) + "\n");
 }
 const ours = /\nversion = "([^"]+)"/.exec(readFileSync(path.join(browser, "Cargo.toml"), "utf8").replaceAll("\r\n", "\n"))[1];
 const engine = pack("engine", ours, all.filter((f) => !isChromium(f.path)));
 rmSync(stage, { recursive: true });
 const pins = path.join(folder, `pins-${target}.json`);
-writeFileSync(pins, JSON.stringify({ program: PROGRAM, parts: [chromium, engine] }, null, 2) + "\n");
+writeFileSync(pins, JSON.stringify({ pins: { program: PROGRAM, parts: [chromium, engine] }, madeOf: engineMadeOf() }, null, 2) + "\n");
 for (const p of [chromium, engine]) console.log(`${p.file}: ${(p.size / 1e6).toFixed(1)} MB, ${(p.unpacked / 1e6).toFixed(1)} MB unpacked`);
 console.log(pins);

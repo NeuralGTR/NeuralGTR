@@ -31,6 +31,9 @@ pub enum Error {
     Full(u64),
     #[error("It was cancelled.")]
     Cancelled,
+    /// Nothing is asked of the server until the user wants it again.
+    #[error("It came to nothing before: {0:?}")]
+    Before(Why),
     #[error("The engine couldn't be written: {0}")]
     Io(#[from] std::io::Error),
 }

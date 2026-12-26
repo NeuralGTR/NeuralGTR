@@ -37,8 +37,8 @@ struct Inner {
     state: Mutex<State>,
     /// Held by the one that looks and fetches. The next then finds it there.
     one: Mutex<()>,
-    /// Counts the cancelled ones.
-    cancelled: AtomicU64,
+    /// Why nothing is downloaded until the user says so: they cancelled it, or another try would bring the same wrong file.
+    stopped: Mutex<Option<Why>>,
     /// The user wants it now, whatever it costs.
     anyway: AtomicBool,
 }
@@ -69,6 +69,8 @@ impl Fetch {
         let http = Agent::config_builder()
             // Also where it is sent on to.
             .https_only(!config.loopback)
+            // One on this computer sends nobody elsewhere.
+            .max_redirects(if config.loopback { 0 } else { 5 })
             .http_status_as_error(false)
             .timeout_connect(Some(Duration::from_secs(30)))
             // For a reader that nobody listens to any more.
@@ -85,7 +87,7 @@ impl Fetch {
             heard: Box::new(heard),
             state: Mutex::default(),
             one: Mutex::default(),
-            cancelled: AtomicU64::new(0),
+            stopped: Mutex::default(),
             anyway: AtomicBool::new(false),
         }))
     }
@@ -94,9 +96,14 @@ impl Fetch {
         *held(&self.0.state)
     }
 
-    /// Ends every `get` that waits now. What was downloaded is kept for the next.
+    /// Ends the download, and lets none begin until `again`. What came is kept. An engine that is there still starts.
     pub fn cancel(&self) {
-        self.0.cancelled.fetch_add(1, Ordering::Relaxed);
+        *held(&self.0.stopped) = Some(Why::Cancelled);
+    }
+
+    /// The user wants it after all.
+    pub fn again(&self) {
+        *held(&self.0.stopped) = None;
     }
 
     /// Doesn't wait for power or another network, until this download is over.
@@ -106,15 +113,18 @@ impl Fetch {
 
     /// The engine, fetched if it isn't there. It is checked each time, and takes as long as it takes: never on the thread that draws.
     pub fn get(&self) -> Result<Program, Error> {
-        let run = Run {
-            all: &self.0,
-            mine: self.0.cancelled.load(Ordering::Relaxed),
-        };
         let _one = held(&self.0.one);
-        run.go_on()?;
         self.0.tell(Event::Asked);
-        let got = run.get();
+        let got = Run { all: &self.0 }.get();
         self.0.anyway.store(false, Ordering::Relaxed);
+        match &got {
+            // Also what was cancelled when it was as good as there.
+            Ok(_) => *held(&self.0.stopped) = None,
+            Err(Error::Changed | Error::Missing(_) | Error::Pins | Error::Address) => {
+                held(&self.0.stopped).get_or_insert(why(got.as_ref().unwrap_err()));
+            }
+            Err(_) => {}
+        }
         self.0.tell(match &got {
             Ok(_) => Event::Done,
             Err(e) => Event::Failed(why(e)),
@@ -138,6 +148,7 @@ fn why(e: &Error) -> Why {
         Error::NotOurs(_) => Why::NotOurs,
         Error::Full(need) => Why::Full(*need),
         Error::Cancelled => Why::Cancelled,
+        Error::Before(why) => *why,
         Error::Io(_) => Why::Disk,
     }
 }
@@ -180,15 +191,14 @@ fn remove(path: &Path) -> Result<(), Error> {
 /// One `get`.
 struct Run<'a> {
     all: &'a Inner,
-    mine: u64,
 }
 
 impl Run<'_> {
     fn go_on(&self) -> Result<(), Error> {
-        if self.all.cancelled.load(Ordering::Relaxed) == self.mine {
-            Ok(())
-        } else {
-            Err(Error::Cancelled)
+        match *held(&self.all.stopped) {
+            None => Ok(()),
+            Some(Why::Cancelled) => Err(Error::Cancelled),
+            Some(why) => Err(Error::Before(why)),
         }
     }
 
@@ -203,12 +213,19 @@ impl Run<'_> {
         };
         match files::check(&dir, pins) {
             Ok(held) => return Ok(program(held)),
-            Err(e @ Error::NotOurs(_)) => return Err(e),
+            // Others could write to it, as after a backup was put back. Another takes its place, if it can be taken away.
+            Err(e @ Error::NotOurs(_)) => remove(&dir).map_err(|_| e)?,
             // It isn't there, or isn't what it was. It is never started, and another takes its place.
             Err(_) => {}
         }
+        self.go_on()?;
         self.all.sweep(pins.parts.iter().map(archive).collect())?;
-        let new = tempfile::Builder::new().prefix("new-").tempdir_in(home)?;
+        let mut how = tempfile::Builder::new();
+        how.prefix("new-");
+        // Whatever the system gives new folders: some let the user's group write.
+        #[cfg(unix)]
+        how.permissions(std::os::unix::fs::PermissionsExt::from_mode(0o700));
+        let new = how.tempdir_in(home)?;
         self.fill(new.path())?;
         remove(&dir)?;
         fs::rename(new.keep(), &dir)?;

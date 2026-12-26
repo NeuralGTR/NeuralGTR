@@ -17,8 +17,11 @@ use crate::{Error, Part, Wait};
 const QUIET: Duration = Duration::from_secs(30);
 /// How often cancelling is looked for.
 const LOOK: Duration = Duration::from_millis(200);
-/// How long it waits before it asks again. A try that brought something begins them anew.
+/// One that gives less than this in that time is as good as gone.
+const LEAST: u64 = 64 << 10;
+/// How long it waits before it asks again. Tries that brought `WORTH` begin them anew.
 const AGAIN: [Duration; 2] = [Duration::from_secs(1), Duration::from_secs(3)];
+const WORTH: u64 = 1 << 20;
 
 /// What a download asks of the one who wants it.
 pub trait Turn {
@@ -78,7 +81,7 @@ pub fn download(http: &Agent, url: &str, part: &Part, file: &Path, turn: &dyn Tu
             Cut::Off(e) => e,
         };
         let now = there(file)?;
-        if now > before {
+        if now >= before + WORTH {
             (tries, before) = (0, now);
         }
         let Some(pause) = AGAIN.get(tries) else { return Err(why) };
@@ -140,7 +143,14 @@ fn one(http: &Agent, url: &str, part: &Part, file: &Path, turn: &dyn Turn) -> Re
 }
 
 fn receive(heard: &Receiver<Heard>, part: &Part, turn: &dyn Turn, to: &mut File, sum: &mut Context, size: &mut u64) -> Result<(), Cut> {
+    let mut last = (Instant::now(), *size);
     while *size < part.size {
+        if last.0.elapsed() >= QUIET {
+            if *size - last.1 < LEAST {
+                return Err(Cut::Off(Error::Network("the server is too slow".into())));
+            }
+            last = (Instant::now(), *size);
+        }
         match next(heard, turn)? {
             Heard::Bytes(bytes) => {
                 if *size + bytes.len() as u64 > part.size {

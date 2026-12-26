@@ -2,7 +2,8 @@
 // anything that lets another program use its window, and `resources/`: our own Node, the TypeScript host, the web app, the
 // agent's host and the helpers. mac.mjs, windows.mjs and linux.mjs put them where each system wants them.
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -107,12 +108,25 @@ export async function resources(arch, to) {
   }
 }
 
-/** What the app is built with about its browser engine: what engine.mjs wrote, on one line. */
+/** What the browser engine is made of now, and who signs it, both as hashes. */
+export function engineMadeOf() {
+  const sources = createHash("sha256");
+  const browser = path.join(app, "browser");
+  const all = ["Cargo.toml", "Cargo.lock", "build.rs", "chromium.json", path.join("scripts", "build.mjs"), ...readdirSync(path.join(browser, "src"), { recursive: true }).map((f) => path.join("src", f)).sort()];
+  for (const file of all.filter((f) => statSync(path.join(browser, f)).isFile())) sources.update(`${file.replaceAll("\\", "/")}\0`).update(readFileSync(path.join(browser, file))).update("\0");
+  return { sources: sources.digest("hex"), signer: createHash("sha256").update(process.env.APPLE_SIGN_IDENTITY ?? "").digest("hex") };
+}
+
+/** What the app is built with about its browser engine, on one line: what engine.mjs wrote, if it is of this engine. */
 function enginePins(arch) {
+  if (!process.env.NGTR_ENGINE_FROM.startsWith("https://")) throw new Error("NGTR_ENGINE_FROM must be an https address.");
   const system = { darwin: "macos", win32: "windows", linux: "linux" }[process.platform];
   const file = path.join(out, "engine", `pins-${system}-${arch === "arm64" ? "aarch64" : "x86_64"}.json`);
   if (!existsSync(file)) throw new Error(`NGTR_ENGINE_FROM is set, and ${file} isn't there. Run engine.mjs first.`);
-  return JSON.stringify(JSON.parse(readFileSync(file, "utf8")));
+  const { pins, madeOf } = JSON.parse(readFileSync(file, "utf8"));
+  const now = engineMadeOf();
+  if (madeOf?.sources !== now.sources || madeOf.signer !== now.signer) throw new Error(`${file} is of another version of the engine, or was signed by another. Run engine.mjs again.`);
+  return JSON.stringify(pins);
 }
 
 /** Builds the program, by its full path. `link`: more for the linker. `plain`: without web pages and sound. `built`: more that is fixed in it. */
