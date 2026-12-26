@@ -4213,6 +4213,12 @@ The two are as good as equal, and `line-tables-only` keeps the line numbers in a
 - **Our rules go at the end of Chromium's** for its network process. The other way was to move that part into the engine's own process, where it would have lost Chromium's sandbox.
 - **It depends on Chromium's inner workings,** which may change with any version. Then the engine doesn't start, and the tests say so before a release.
 - **One more use of `unsafe`:** the call that takes the sandbox (`sandbox_init`), which Chromium uses too. Apple calls it out of date, and has nothing in its place for a program that isn't in an app sandbox.
+- **Only the system's services that it needs** (four of them). Reviews found that others connect for whoever asks: one downloads, one opens apps, and the one for certificates fetches the address that a certificate names.
+- **Open, for the owner to decide before websites are on: certificates of the user's own.** Without that last service the engine shouldn't know those that the user, a company or a developer (`mkcert`) added, nor those that the
+  user chose not to trust. The first are refused, with no way past. The second count again if Chromium trusts them. The choices:
+  - Leave it so. Nothing gets past the proxy, and those pages don't open.
+  - Allow the service again. Then they count, and a taken-over engine can send a little out through it.
+  - Have the app read those certificates outside the lock and give them to the engine at its start. That would give both. Nobody has tried whether CEF can take them.
 
 ## 2026-12-26: The browser engine is fetched on first use
 

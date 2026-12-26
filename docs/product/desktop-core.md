@@ -845,6 +845,8 @@ microphone. It can't change its own app either, where the programs are that it m
 Those start outside it and take Chromium's sandbox as before; the one for Chromium's network part gets our rules at its end. Each process then tries two connections that must be refused, and ends when one
 isn't. A process that Chromium would start without a sandbox isn't started: that is the one for notifications, which nobody gets here. On Linux and Windows there is no such lock yet, and the proxy setting alone decides.
 What it isn't: a sandbox against somebody who has taken over the engine's own process. That one can still ask those four services for what they do, read and write the user's files, also where macOS starts programs when the user signs in, and start one of Chromium's programs with options of its choice.
+It also chooses their environment, in which macOS can be told to load one more library into a program (`DYLD_INSERT_LIBRARIES`), and those programs start outside the lock. The hardened runtime refuses that: a small program of
+the same kind loaded such a library without it and not with it. So **a macOS release of the engine needs `APPLE_SIGN_IDENTITY` for the lock too**, as `engine.mjs` signs with the hardened runtime only then.
 
 | Way | What |
 | --- | --- |
@@ -1012,7 +1014,8 @@ engine. It hasn't run yet. A system joins the engine's job in `ci.yml` once it p
 
 - **Certificates that the user added to their own store on Linux** (`~/.pki/nssdb`) don't count in the engine, as it has a home of its own.
 - **On macOS none that the user or a company added should count, nor what they chose not to trust** (not tried with one). The lock keeps the engine from the service that knows them, since it fetches any address that a certificate
-  names, and not through the proxy. Chromium goes by its own list. In a company that opens encrypted connections on the way, websites are refused then.
+  names, and not through the proxy. Chromium goes by its own list. In a company that opens encrypted connections on the way, websites are refused then, and so is a
+  developer's own `https://localhost` with a certificate they made and trust (with `mkcert`, for one). There is no way past a refusal. [Whether it stays so](../project/decisions.md#2026-12-26-on-macos-the-system-keeps-the-browser-engine-to-the-proxy) is open.
 - **Before a package has it on Windows:** the starter has a check of its own for the DLL's certificate. How that goes with our signature has to be tried.
 
 ### The terminal
