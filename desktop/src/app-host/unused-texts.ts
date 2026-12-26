@@ -55,6 +55,10 @@ export const UNUSED: { why: string; keys: string }[] = [
     keys: "chat.diagramBlock.expand chat.diagramBlock.openLargeInThe",
   },
   {
+    why: "The web's box for a long command scrolls; the native app's card shows every line.",
+    keys: "code.toolCard.moreLines",
+  },
+  {
     why: "Only on the website's page of a shared session, whose changes are cut there.",
     keys: "code.toolCard.sharedDiffCut",
   },
