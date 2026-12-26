@@ -149,7 +149,7 @@ export function ModelPicker({
   const ranked = focus ? rankedFor(shown, focus) : [];
   // Online with no list yet: the first model list is still on its way.
   const loading = online && models.length === 0;
-  const label = loading ? "Loading models" : online || current?.provider ? (picked ? picked.name : value ? nameOf(value) : "Pick a model") : "Offline";
+  const label = loading ? tr("loadingModels") : online || current?.provider ? (picked ? picked.name : value ? nameOf(value) : tr("choose")) : tr("modelServerIsOffline");
   const pick = (id: string) => {
     onChange(id);
     setOpen(false);

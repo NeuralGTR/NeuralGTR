@@ -2117,6 +2117,7 @@ impl Look<'_> {
         let known = self.s.model_names.get(id);
         let words = match self.picked_preset() {
             Some(p) => p.name.clone(),
+            None if id.is_empty() => w.t("chat.modelPicker.choose"),
             None => known.map_or_else(|| id.clone(), |n| n.title.clone()),
         };
         let missing = known.is_some_and(|n| n.place == "missing");
@@ -2179,7 +2180,7 @@ impl Look<'_> {
                     // Its beginning stays readable beside the chips.
                     words.color(t.muted).max_w(128.0).min_w(32.0)
                 })
-                .child(chip)
+                .maybe((!id.is_empty()).then_some(chip))
                 .child(pic(Pic::Down, 14.0).color(if title { t.text } else { t.muted }))
                 .popup(if title { Side::Below } else { Side::Above }, move || {
                     all.menu(&theme, &w, menu_name.clone(), true, |id| {
@@ -3209,9 +3210,10 @@ where
         } else {
             Some(note("chat.messageBubble.theModelSentAn"))
         };
-        let ended = m.cut.clone().or_else(|| {
-            (m.finish.as_deref() == Some("length")).then(|| w.t("chat.messageBubble.stoppedAtTheMax"))
-        });
+        let ended = m
+            .cut
+            .clone()
+            .or_else(|| (m.finish.as_deref() == Some("length")).then(|| w.t("chat.messageBubble.stoppedAtTheMax")));
         let more = ended.filter(|_| !writing && last && !m.content.is_empty()).map(|why| {
             row()
                 .wrap()

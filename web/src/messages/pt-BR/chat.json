@@ -260,6 +260,7 @@
     "scrollToLatestMessage": "Rolar até a mensagem mais recente"
   },
   "modelPicker": {
+    "choose": "Escolha um modelo",
     "tryAnother": "Tentar com outro modelo",
     "anywhere": "Local Anywhere",
     "anywhereHint": "Em {name}, criptografado",
@@ -685,8 +686,8 @@
     "connectionLost": "A conexão com o NeuralGTR caiu e não voltou. Verifique sua rede e envie a mensagem de novo.",
     "stalledMidReply": "O modelo parou de responder no meio da resposta.",
     "droppedMidReply": "A conexão caiu no meio da resposta.",
-    "tooLong": "Esta mensagem e seus arquivos são mais longos do que o modelo consegue ler de uma vez. Envie uma mensagem mais curta ou menos arquivos, ou escolha um modelo com uma janela de contexto maior."
     "unreadable": "O servidor do modelo enviou algo que não é uma resposta. Tente de novo ou escolha outro modelo.",
+    "tooLong": "Esta mensagem e seus arquivos são mais longos do que o modelo consegue ler de uma vez. Envie uma mensagem mais curta ou menos arquivos, ou escolha um modelo com uma janela de contexto maior."
   },
   "retry": {
     "minutes": "{count, number} min",

@@ -599,7 +599,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
           ? chatContextInfo(chat.active, currentModel, usage, chat.settings, chat.conversations)
           : undefined
       }
-      disabled={!!chat.serverError && chat.models.length === 0}
+      // With only the user's own providers connected no model is chosen for them (chooseModel): they pick one first.
+      disabled={chat.models.length === 0 ? !!chat.serverError : !chat.settings.model}
       isStreaming={chat.isStreaming}
       contextLength={chatWindow(chat.models.find((m) => m.id === chat.settings.model))}
       // Images work with a model that can't see when one of our vision models can describe them (lib/chat/image-describe.ts).
@@ -1095,7 +1096,8 @@ function ChatView({ initialView }: { initialView: AppView }) {
             ? (route: Route, ready?: boolean) => {
                 closeWelcome();
                 // A model on this computer that the dialog couldn't set up, and your own key, are set up in Settings → Models.
-                if (route === "key" || (route === "local" && !ready)) openSettings("models");
+                if (route === "key") openSettings("models", "providers");
+                else if (route === "local" && !ready) openSettings("models", "local");
               }
             : undefined
         }

@@ -408,8 +408,12 @@ impl Chats {
 
     pub fn can_send(&self) -> bool {
         let written = self.draft().is_some_and(|d| !d.text.trim().is_empty() || !d.files.is_empty());
-        let models = self.state.as_ref().is_some_and(|s| !s.models.is_empty());
-        written && models && !self.dictation.holds(&self.field()) && self.reading == 0 && !self.going.contains_key(&self.here())
+        // With only the user's own providers connected no model is chosen for them: they pick one first.
+        let model = self
+            .state
+            .as_ref()
+            .is_some_and(|s| !s.models.is_empty() && !s.settings.model.is_empty());
+        written && model && !self.dictation.holds(&self.field()) && self.reading == 0 && !self.going.contains_key(&self.here())
     }
 
     /// Whether the chosen model can be given pictures: it sees, or one that sees describes them to it.

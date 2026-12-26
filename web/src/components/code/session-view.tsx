@@ -605,7 +605,7 @@ export function SessionView(props: {
                 </button>
                 <div className="mx-auto mt-8 grid max-w-xl gap-2 text-left sm:grid-cols-3">
                   {[
-                    [tr("summary.model"), selected?.id ?? tr("summary.pickModel")],
+                    [tr("summary.model"), selected ? modelTitle({ id: selected.id }, props.modelOptions?.[selected.id]?.alias) : tr("summary.pickModel")],
                     [tr("summary.permissions"), modeText[session.mode]?.label ?? ""],
                     [tr("summary.commands"), props.sandbox ? (project.network ? tr("summary.sandboxNetwork") : tr("summary.sandboxNoNetwork")) : tr("summary.noSandbox")],
                   ].map(([k, v]) => (
@@ -998,6 +998,7 @@ export function SessionView(props: {
           <button type="button" aria-label={tr("closeInspector")} className="fixed inset-0 z-30 bg-[var(--overlay)] lg:hidden" onClick={() => setInspector(null)} />
           <div className="max-lg:fixed max-lg:inset-y-0 max-lg:right-0 max-lg:z-40 max-lg:w-full max-lg:max-w-md lg:flex">
             <Inspector
+              modelName={selected && modelTitle({ id: selected.id }, props.modelOptions?.[selected.id]?.alias)}
               tab={inspector}
               onTab={setInspector}
               onClose={() => setInspector(null)}

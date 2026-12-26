@@ -532,7 +532,7 @@ impl Desk {
         let w = &self.words;
         let say = |key: &str| w.t(&format!("code.codeWorkspace.{key}"));
         let mode = MODES.iter().find(|m| m.0 == session.mode).map(|m| w.t(m.1)).unwrap_or_default();
-        let model = self.model().map_or_else(|| say("summary.pickModel"), |m| m.id.clone());
+        let model = self.model().map_or_else(|| say("summary.pickModel"), |m| m.title.clone());
         let commands = match project.map(|p| (self.sandboxed(p), p.network)) {
             Some((true, true)) => "summary.sandboxNetwork",
             Some((true, false)) => "summary.sandboxNoNetwork",

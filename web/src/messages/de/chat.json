@@ -260,6 +260,7 @@
     "scrollToLatestMessage": "Zur neuesten Nachricht scrollen"
   },
   "modelPicker": {
+    "choose": "Modell wählen",
     "tryAnother": "Mit einem anderen Modell versuchen",
     "anywhere": "Local Anywhere",
     "anywhereHint": "Auf {name}, verschlüsselt",
@@ -685,8 +686,8 @@
     "connectionLost": "Die Verbindung zu NeuralGTR ist abgebrochen und nicht zurückgekommen. Prüfe dein Netzwerk und sende die Nachricht noch mal.",
     "stalledMidReply": "Das Modell hat mitten in der Antwort aufgehört zu antworten.",
     "droppedMidReply": "Die Verbindung ist mitten in der Antwort abgebrochen.",
-    "tooLong": "Diese Nachricht und ihre Dateien sind länger, als das Modell auf einmal lesen kann. Sende eine kürzere Nachricht oder weniger Dateien, oder wähle ein Modell mit größerem Kontextfenster."
     "unreadable": "Der Modellserver hat etwas gesendet, das keine Antwort ist. Versuche es noch einmal oder wähle ein anderes Modell.",
+    "tooLong": "Diese Nachricht und ihre Dateien sind länger, als das Modell auf einmal lesen kann. Sende eine kürzere Nachricht oder weniger Dateien, oder wähle ein Modell mit größerem Kontextfenster."
   },
   "retry": {
     "minutes": "{count, number} Min.",

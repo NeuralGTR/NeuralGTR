@@ -11,6 +11,7 @@ use crate::chats::{Act, Asked, Chats};
 use crate::chats_settings::{Section, Setting};
 use crate::chats_view::{Look, act, say, tiny};
 use crate::desk::{Msg, Out, Tag};
+use crate::models_settings::{Models, Part};
 use crate::projects::Do;
 use crate::share::Share;
 use crate::style::{self, Pic, hover, pic};
@@ -139,6 +140,8 @@ impl Chats {
                 tell(Asked::Done, ChatCommand::WelcomeClose);
                 // A model the dialog couldn't set up, and a key, are set up there.
                 if route != Route::Hosted {
+                    let part = if route == Route::Key { Part::Providers } else { Part::Local };
+                    self.act(Act::Setting(Setting::Models(Models::Part(part))), String::new(), out, cx);
                     self.act(Act::Setting(Setting::Open(Some(Section::Models))), String::new(), out, cx);
                 }
             }

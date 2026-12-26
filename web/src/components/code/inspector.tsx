@@ -94,6 +94,8 @@ export function Inspector(props: {
   canSandbox: boolean;
   onSandbox: (on: boolean) => void;
   model: ModelInfo | undefined;
+  /** What the user calls it, or its own name. */
+  modelName: string | undefined;
   destination: string;
   contextTokens: number;
   /** The helper sessions this one leads that are working now. */
@@ -261,8 +263,8 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         </div>
         <div className="mt-3">
           <Row label={tr("model")}>
-            <span className="block truncate font-mono text-[13px]" title={props.model?.id}>
-              {props.model?.id ?? tr("nonePicked")}
+            <span className="block truncate text-sm" title={props.model?.id}>
+              {props.modelName ?? tr("nonePicked")}
             </span>
           </Row>
           <p className="mt-1 text-xs text-muted">{props.destination}</p>

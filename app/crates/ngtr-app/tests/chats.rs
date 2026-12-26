@@ -200,6 +200,34 @@ fn a_reply_is_read_as_it_is_written_and_stopped() {
     assert_eq!(one(&stage)["type"], "stop");
 }
 
+#[test]
+fn a_reply_that_broke_off_says_why_and_can_go_on() {
+    let mut chats = chats_sample::talk();
+    let last = chats["messages"]
+        .as_array_mut()
+        .unwrap()
+        .iter_mut()
+        .rfind(|m| m["role"] == "assistant")
+        .unwrap();
+    last["cut"] = json!("The connection dropped mid-reply.");
+    let (mut s, stage) = open(chats);
+    assert!(s.look().contains("The connection dropped mid-reply."), "{}", s.look());
+    s.click("#continue").unwrap();
+    assert_eq!(one(&stage)["type"], "continue");
+}
+
+#[test]
+fn without_a_chosen_model_one_is_asked_for_and_nothing_is_sent() {
+    let mut chats = chats_sample::start();
+    chats["settings"]["model"] = json!("");
+    let (mut s, stage) = open(chats);
+    assert!(s.find("combo-box \"Model: Choose a model\"").is_ok(), "{}", s.look());
+    s.fill("#message", "Hello").unwrap();
+    s.key("enter").unwrap();
+    assert!(commands(&stage).iter().all(|(_, c)| c["type"] != "send"));
+    assert_eq!(typed(&mut s), "Hello");
+}
+
 /// The steps are the host's, as `chats.json` has them recorded: when each begins is kept to on the window's clock.
 #[test]
 fn a_reply_that_has_not_started_says_why_as_time_passes() {
@@ -1616,7 +1644,7 @@ fn the_first_start_asks_where_chats_run() {
     s.click("#route-key").unwrap();
     assert_eq!(commands(&stage)[0].1, json!({ "type": "welcome.close" }));
     part(&mut s, &stage, 5, "welcome", Value::Null);
-    assert!(s.find("tab \"API keys\"").is_ok(), "a key is added there");
+    assert!(s.find("tab \"API keys\"").unwrap().checked == Some(true), "a key is added there");
     s.key("escape").unwrap();
     // Closing it is the third way: nothing to set up.
     part(&mut s, &stage, 6, "welcome", ask(Value::Null, false, Value::Null));

@@ -379,7 +379,7 @@ impl Desk {
             .maybe(stop);
         let model = self
             .model()
-            .map_or_else(|| body(self.say("nonePicked")), |m| mono(m.id.clone()).truncate());
+            .map_or_else(|| body(self.say("nonePicked")), |m| body(m.title.clone()).truncate());
         let model = fact(t, self.say("model"), model);
         let place = small(self.destination()).color(t.muted);
         let under = col().align(Align::Stretch).pt(12.0).gap(4.0).child(model).child(place);
