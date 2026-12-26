@@ -46,6 +46,9 @@ const SCREEN: &str = "headless";
 const WAY_OUT: &str = "way-out";
 /// A place that takes everything and has nothing.
 const NOWHERE: &str = if cfg!(windows) { r"\\.\NUL" } else { "/dev/null" };
+/// Where Chromium's log goes. Not to `/dev/null`: before the first line the C library asks whether that is a terminal, and Linux's
+/// lock on Chromium's processes ends the one that asks (glibc 2.42 on). So it is a place where no file can be.
+const LOG: &str = if cfg!(windows) { NOWHERE } else { "/dev/null/none" };
 const SWITCHES: [&str; 6] = [
     "no-pings",
     "no-startup-window",
@@ -152,16 +155,34 @@ fn leave(folder: &Path) {
         if std::fs::remove_dir_all(folder).is_ok() || !folder.exists() {
             return;
         }
+        remove_all_but_open(folder);
         std::thread::sleep(Duration::from_millis(100));
     }
 }
 
+/// `remove_dir_all` ends at the first file that it can't remove, and leaves the others too.
+fn remove_all_but_open(folder: &Path) {
+    for one in std::fs::read_dir(folder).into_iter().flatten().flatten() {
+        // A link counts as a file: what it leads to stays.
+        if one.file_type().is_ok_and(|t| t.is_dir()) {
+            remove_all_but_open(&one.path());
+            let _ = std::fs::remove_dir(one.path());
+        } else {
+            let _ = std::fs::remove_file(one.path());
+        }
+    }
+}
+
 /// Where the system has no dictionaries of its own for it, Chromium gets some from Google as soon as it starts. It looks for the
-/// languages in its settings before anything here is asked, so they are written before that: there are none.
-fn no_dictionaries(folder: &Path) -> std::io::Result<()> {
+/// languages in its settings before anything here is asked, so they are written before that: there are none. On Windows it adds
+/// the first of the user's by itself, so all of those are never to be loaded.
+fn no_dictionaries(folder: &Path, languages: &str) -> std::io::Result<()> {
     let its = folder.join("Default");
     std::fs::create_dir_all(&its)?;
-    std::fs::write(its.join("Preferences"), r#"{"spellcheck":{"dictionaries":[],"dictionary":""}}"#)
+    // The last two are those it has when it is told none.
+    let never: Vec<&str> = languages.split(',').filter(|l| !l.is_empty()).chain(["en-US", "en"]).collect();
+    let settings = serde_json::json!({ "spellcheck": { "dictionaries": [], "dictionary": "", "blocked_dictionaries": never } });
+    std::fs::write(its.join("Preferences"), settings.to_string())
 }
 
 fn quit(proxy: &Proxy, folder: &Path) {
@@ -271,7 +292,7 @@ pub fn run(sandbox: *mut u8) -> u8 {
     #[cfg(target_os = "macos")]
     mac::application();
 
-    if cfg!(not(target_os = "macos")) && no_dictionaries(&folder).is_err() {
+    if cfg!(not(target_os = "macos")) && no_dictionaries(&folder, &languages).is_err() {
         return failed("Its folder can't be written.");
     }
 
@@ -287,7 +308,7 @@ pub fn run(sandbox: *mut u8) -> u8 {
         root_cache_path: folder.to_string_lossy().as_ref().into(),
         // Addresses would be in a log. Some parts of Chromium write one all the same, so it goes nowhere.
         log_severity: LogSeverity::DISABLE,
-        log_file: NOWHERE.into(),
+        log_file: LOG.into(),
         browser_subprocess_path: helper.as_str().into(),
         // A script hears only the first: pages are in a private context, where Chromium says no more.
         accept_language_list: languages.as_str().into(),

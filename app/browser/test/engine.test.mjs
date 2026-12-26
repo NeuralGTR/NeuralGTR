@@ -218,27 +218,29 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   const many = await e.open(at("/many-frames"));
   await e.heard("loaded", many);
   // One that says more than Chromium can take is stopped before that fills the memory, and can be loaded again. An engine
-  // may keep up with one: then it may go on, as long as the memory stays where it was and the other pages answer. One answer may
-  // be late, as a page that starts is work too.
+  // may keep up with one: then it may go on, as long as the memory doesn't go on growing and the other pages answer. Linux doesn't
+  // give back what was needed at the start. One answer may be late, as a page that starts is work too.
   const flood = await e.open();
   const floods = Object.keys(PAGES).filter((p) => p.startsWith("/flood/"));
   let stopped = 0;
   for (const what of floods) {
     const before = memory();
     const ended = () => of(flood, "crashed").length > stopped;
-    let most = 0;
+    const grown = [];
     const took = [];
     e.tell({ go: { page: flood, url: at(what) } });
     for (const end = Date.now() + 10_000; !ended() && Date.now() < end; await wait(250)) {
       const asked = Date.now();
       assert.equal(await e.run(other, "1"), 1, what);
       took.push(Date.now() - asked);
-      most = Math.max(most, memory() - before);
+      grown.push(memory() - before);
     }
     took.sort((a, b) => a - b);
     const [usual, slowest] = [took[took.length >> 1], took.at(-1)];
-    if (!ended() && most < 200 && usual < 500 && slowest < 5000) continue;
-    await until(`the end of ${what}, with ${Math.round(most)} MB more, ${usual} ms for an answer and ${slowest} ms for one`, ended);
+    const half = grown.length >> 1;
+    const [first, most] = [Math.max(...grown.slice(0, half)), Math.max(...grown)];
+    if (!ended() && most < 500 && most - first < 50 && usual < 500 && slowest < 5000) continue;
+    await until(`the end of ${what}, with ${Math.round(first)} MB more and then ${Math.round(most)} MB, ${usual} ms for an answer and ${slowest} ms for one`, ended);
     stopped++;
     assert.equal(await e.run(other, "1"), 1, what);
   }
@@ -252,7 +254,8 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   for (let i = 0; i < 8; i++) some.push(await e.open());
   for (const page of some) e.tell({ go: { page, url: at("/some-frames") } });
   await until("the end of most of them", () => some.filter((page) => of(page, "crashed").length).length > 4, 30_000);
-  assert.equal(await e.run(other, "1"), 1);
+  // On a slow computer the engine is still at what they said.
+  await until("an answer of another page", () => e.run(other, "1").then((n) => n === 1, () => false), 45_000);
   // Not the busy one's: it says thousands of things a second itself, and may be stopped with the others.
   assert.deepEqual([other, many, honest].flatMap((page) => of(page, "crashed")), []);
   // `ps` also counts what Chromium gave back and macOS hasn't taken yet, some of it from each flood.
@@ -985,8 +988,8 @@ test("it doesn't start without a proxy on this computer", async () => {
 const written = (folder) =>
   readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile())
-    .map((f) => held(path.join(f.parentPath, f.name)).toString("latin1"))
-    .join("\n");
+    .map((f) => path.join(f.parentPath, f.name))
+    .map((file) => ({ file: path.relative(folder, file), text: held(file).toString("latin1") }));
 
 test("websites' cookies outlive the engine through the app alone, and nothing of them is on the disk", { timeout: 60_000 }, async () => {
   const later = Math.floor(Date.now() / 1000) + 9000;
@@ -1014,7 +1017,8 @@ test("websites' cookies outlive the engine through the app alone, and nothing of
   await until("them again", () => first.said.filter((s) => s.said === "cookies").length > times, 15_000);
   const its = written(first.folder);
   // Chromium's own store covers the values, but not whose they are.
-  for (const secret of ["7215", "n3w-5312", "site.test"]) assert.ok(!its.includes(secret), "a cookie is on the disk");
+  const secrets = ["7215", "n3w-5312", "site.test"];
+  assert.deepEqual(its.flatMap(({ file, text }) => secrets.filter((s) => text.includes(s)).map((s) => `${s} in ${file}`)), [], "a cookie is on the disk");
   // What changed just before the end is told too.
   await first.js(page, `document.cookie = "end=here; max-age=9000"`);
   first.child.stdin.end();

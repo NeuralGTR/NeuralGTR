@@ -9,6 +9,7 @@
  */
 
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { isBrowserId, type BrowserId } from "./browser-import-rules.js";
 import { SECRET_FIELD_JS, isSearchEngine, type SearchEngine } from "./browser-web-rules.js";
@@ -29,8 +30,14 @@ export function pageAllowed(raw: string, root: string): string | null {
   if (u.username || u.password) return null;
   if (u.protocol === "http:" || u.protocol === "https:") return LOOPBACK.test(u.hostname) ? u.toString() : null;
   if (u.protocol === "file:") {
-    const p = path.resolve(decodeURIComponent(u.pathname));
-    const rel = path.relative(root, p);
+    let file: string;
+    try {
+      // Windows' drives too. One on another computer, or with a hidden slash in it, is none here.
+      file = fileURLToPath(u);
+    } catch {
+      return null;
+    }
+    const rel = path.relative(root, file);
     return rel && !rel.startsWith("..") && !path.isAbsolute(rel) ? u.toString() : null;
   }
   return null;

@@ -163,7 +163,7 @@ fn folder() -> io::Result<TempDir> {
 fn environment(system: &str, folder: &Path, windows: Option<OsString>) -> Vec<(&'static str, OsString)> {
     let ours = || folder.as_os_str().to_owned();
     match system {
-        "linux" => vec![("HOME", ours()), ("CHROME_LOG_FILE", "/dev/null".into())],
+        "linux" => vec![("HOME", ours()), ("CHROME_LOG_FILE", "/dev/null/none".into())],
         "windows" => [("TEMP", ours()), ("TMP", ours())]
             .into_iter()
             .chain(windows.map(|w| ("SystemRoot", w)))
@@ -315,7 +315,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(names("macos"), [""; 0]);
-        assert_eq!(names("linux"), ["HOME=/own", "CHROME_LOG_FILE=/dev/null"]);
+        assert_eq!(names("linux"), ["HOME=/own", "CHROME_LOG_FILE=/dev/null/none"]);
         assert_eq!(names("windows"), ["TEMP=/own", "TMP=/own", "SystemRoot=C:/Windows"]);
     }
 

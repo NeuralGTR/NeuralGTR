@@ -13,7 +13,7 @@ const built = { darwin: "ngtr-browser.app/Contents/MacOS/ngtr-browser", linux: "
 export const program = path.resolve(import.meta.dirname, "../build", built[process.platform]);
 /** What the app gives it (crates/ngtr-engine). */
 const environment = (folder) =>
-  ({ linux: { HOME: folder, CHROME_LOG_FILE: "/dev/null" }, win32: { TEMP: folder, TMP: folder, SystemRoot: process.env.SystemRoot } })[process.platform] ?? {};
+  ({ linux: { HOME: folder, CHROME_LOG_FILE: "/dev/null/none" }, win32: { TEMP: folder, TMP: folder, SystemRoot: process.env.SystemRoot } })[process.platform] ?? {};
 /** What still runs: nothing here ends by itself, and a test that failed never came to its end. */
 const running = new Set();
 /** The engines of the test that runs. */

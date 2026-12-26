@@ -17,6 +17,8 @@ describe("the agent's browser", () => {
     ["file:///work/other/index.html", false],
     ["file:///work/proj/../secret.html", false],
     ["file:///work/proj", false],
+    ["file:///work/proj/..%2fsecret.html", false],
+    ["file://elsewhere/work/proj/index.html", false],
     ["javascript:alert(1)", false],
     ["data:text/html,hi", false],
   ])("opens %s: %s", (url, ok) => expect(pageAllowed(url, "/work/proj") !== null).toBe(ok));

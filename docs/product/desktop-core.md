@@ -1045,8 +1045,19 @@ runtime the microphone also needs an entitlement of the engine's own, which it d
 #### The engine on Linux and Windows
 
 **Status (2026-12-26): it starts, and hasn't passed yet.** The workflow **Browser engine on Linux and Windows** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
-pull requests that change the engine. In its first run the engine was built and started on all four machines, a website reached nothing on the computer or its network, and the engine's pages in the app's window passed.
-Eight to twelve of its 34 own tests failed on each. What was found, and what was done about it since, **not tried on either system yet**:
+pull requests that change the engine. In its second run 35 to 37 of its 41 own tests passed on each of the four machines, and two to four failed. Pages are in Chromium's sandbox on Linux, the engine's pages in the app's
+window passed everywhere, and the hostile page reached nothing on the computer or its network on three of them. On the fourth, Ubuntu 26.04 on x64, it never got to its end. What was found then, and what was done about it, **not
+tried on either system yet**:
+
+- **On Ubuntu 26.04 a page's process was ended as soon as it logged a line.** The engine had Chromium's log go to `/dev/null`. The newer C library asks first whether that is a terminal, in a way that Chromium's sandbox doesn't know. The
+  log now goes where no file can be. This is also what stopped the hostile page and a page with an MP4 video.
+- **On Linux something of a website or its cookies was in the engine's folder** after half a minute. Which file it is in isn't known: the test now says so. Until then websites can't be switched on there.
+- **Windows still asked `redirector.gvt1.com` for a dictionary.** In a new profile there Chromium adds the first of the user's languages by itself. All of them are now on its list of those that are never loaded.
+- **Windows left the engine's whole folder** when one file in it was still open. Now all others are removed, and the test names what is left.
+- **A project's own page never opened on Windows,** in the Electron app's browser too: its address was read as a path with the drive in the wrong place (`browser-rules.ts`).
+- **Two tests asked for more than they were about:** on Linux memory that a flood of titles once needed isn't given back, but it doesn't go on growing; on Windows on ARM another page answered after more than ten seconds while eight were flooding.
+
+In the first run, before those:
 
 - **Linux asked `redirector.gvt1.com` by itself.** Chromium gets dictionaries for spelling from Google where the system has none for it, as soon as it starts. The engine now writes into Chromium's settings, before it
   starts, that there are no languages to check, on Linux and Windows. So nothing marks misspelled words on a page there.
@@ -1066,7 +1077,7 @@ A system joins the engine's job in `ci.yml` once it passes there.
 | Program | `ngtr-browser`, which finds `libcef.so` beside itself, and `ngtr-browser-helper` for Chromium's other processes | `ngtr-browser.exe` is Chromium's own starter (`bootstrap.exe`). It loads the engine, `ngtr-browser.dll`, and gives it the sandbox. The other processes are the same program |
 | Sandbox | User namespaces, set up by Chromium. Where the system doesn't allow them the engine says so and doesn't start (`linux.rs`). Ubuntu since 24.04 allows them only to programs with an AppArmor profile, so a package has to install one. The administrator's `chrome-sandbox` isn't used | The starter's. Without it the engine doesn't start (`windows.rs`) |
 | Pipes | Taken away from the usual places before Chromium starts, so its other processes have none of them, as on macOS | The same. The first handles stay open, as Chromium noted their numbers when it was loaded |
-| Environment | `HOME` is the engine's own folder. Without one Chromium would take `/tmp`, and trust certificates that anyone on the computer puts there. `CHROME_LOG_FILE` is `/dev/null` | `TEMP` and `TMP` are the engine's own folder, and `SystemRoot` the system's |
+| Environment | `HOME` is the engine's own folder. Without one Chromium would take `/tmp`, and trust certificates that anyone on the computer puts there. `CHROME_LOG_FILE` is a place where no file can be. With `/dev/null` a page's process was ended on Ubuntu 26.04 as soon as it logged a line | `TEMP` and `TMP` are the engine's own folder, and `SystemRoot` the system's |
 | Screen | None: `--ozone-platform=headless`, so it can't see or type in other programs through X11 | It opens no window; a test looks for one |
 | Keys | X11's numbers | The keyboard's own, with `0xE000` for those that came after the first PC |
 
