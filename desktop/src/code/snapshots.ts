@@ -9,7 +9,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 
@@ -21,6 +21,8 @@ const EXCLUDE = ["node_modules/", ".next/", "dist/", "build/", "target/", ".venv
 /** How long a command waits for another one's lock on the same repository, and how old a lock a crash left behind is. */
 const LOCK_WAIT_MS = 15_000;
 const LOCK_STALE_MS = 10 * 60_000;
+/** What git says when HEAD is no longer what it was a moment ago. */
+const MOVED = /but expected|reference already exists/;
 
 /**
  * A git command on a project's checkpoints. The app and the agent host both use them, and two sessions of one project
@@ -32,7 +34,7 @@ async function gitIn(gitDir: string, root: string, args: string[]): Promise<{ co
   for (;;) {
     const r = await gitOnce(gitDir, root, args);
     const lock = /'([^']+\.lock)': File exists/.exec(r.err)?.[1];
-    if (r.code === 0 || !(lock || r.err.includes("cannot lock ref"))) return r;
+    if (r.code === 0 || MOVED.test(r.err) || !(lock || r.err.includes("cannot lock ref"))) return r;
     const age = lock ? await stat(lock).then((s) => Date.now() - s.mtimeMs, () => 0) : 0;
     if (lock && age > LOCK_STALE_MS) await rm(lock, { force: true });
     else if (Date.now() > until) return r;
@@ -68,12 +70,24 @@ export class Snapshots {
 
   private async ready(root: string): Promise<string> {
     const g = this.gitDir(root);
-    if (!existsSync(path.join(g, "HEAD"))) {
-      await mkdir(g, { recursive: true });
-      const r = await gitIn(g, root, ["init", "--quiet"]);
+    if (existsSync(path.join(g, "HEAD"))) return g;
+    // Made beside its place and moved there whole, as two first checkpoints at once would trip over each other's files.
+    await mkdir(this.dir, { recursive: true });
+    const made = await mkdtemp(`${g}-`);
+    const init = async (dir: string) => {
+      const r = await gitIn(dir, root, ["init", "--quiet"]);
       if (r.code !== 0) throw new Error(`Couldn't set up checkpoints: ${r.err.trim()}`);
-      await mkdir(path.join(g, "info"), { recursive: true });
-      await writeFile(path.join(g, "info", "exclude"), EXCLUDE + "\n");
+      await mkdir(path.join(dir, "info"), { recursive: true });
+      await writeFile(path.join(dir, "info", "exclude"), EXCLUDE + "\n");
+    };
+    try {
+      await init(made);
+      await rename(made, g).catch(async () => {
+        // Another one came first, or an app that was killed left it half made: git finishes that.
+        if (!existsSync(path.join(g, "HEAD"))) await init(g);
+      });
+    } finally {
+      await rm(made, { recursive: true, force: true });
     }
     return g;
   }
@@ -83,10 +97,25 @@ export class Snapshots {
     const g = await this.ready(root);
     const add = await gitIn(g, root, ["add", "-A"]);
     if (add.code !== 0) throw new Error(`Checkpoint failed: ${add.err.trim()}`);
-    const c = await gitIn(g, root, ["commit", "--quiet", "--allow-empty", "--no-verify", "-m", label.slice(0, 200)]);
-    if (c.code !== 0) throw new Error(`Checkpoint failed: ${c.err.trim()}`);
-    const h = await gitIn(g, root, ["rev-parse", "HEAD"]);
-    return h.out.trim();
+    // Not `git commit`: that writes its message into one file of the repository, where two at once read each other's, or none.
+    const said = async (args: string[]) => {
+      const r = await gitIn(g, root, args);
+      if (r.code !== 0) throw new Error(`Checkpoint failed: ${r.err.trim()}`);
+      return r.out.trim();
+    };
+    const tree = await said(["write-tree"]);
+    for (const until = Date.now() + LOCK_WAIT_MS; ; ) {
+      const last = (await gitIn(g, root, ["rev-parse", "--verify", "--quiet", "HEAD"])).out.trim();
+      const id = await said(["commit-tree", tree, ...(last ? ["-p", last] : []), "-m", label.slice(0, 200)]);
+      const kept = await gitIn(g, root, ["update-ref", "HEAD", id, last || "0".repeat(id.length)]);
+      if (kept.code === 0) {
+        // As `git commit` does by itself: it packs what has piled up, now and then.
+        await gitIn(g, root, ["gc", "--auto", "--quiet"]);
+        return id;
+      }
+      // Another checkpoint came first: this one goes after it.
+      if (!MOVED.test(kept.err) || Date.now() > until) throw new Error(`Checkpoint failed: ${kept.err.trim()}`);
+    }
   }
 
   /** Puts the folder back to checkpoint `id`: changed and deleted files come back, files made since go. */

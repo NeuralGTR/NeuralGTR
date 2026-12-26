@@ -29,6 +29,25 @@ describe("checkpoints of a project", () => {
     for (const said of both) expect(said).toMatch(/^[0-9a-f]{40}$|\+two/);
   });
 
+  it("are each kept under their own name when many are taken at once", async () => {
+    const snaps = new Snapshots(kept);
+    const labels = Array.from({ length: 12 }, (_, n) => `turn ${n}`);
+    const ids = await Promise.all(labels.map((l) => snaps.take(root, l)));
+    const git = (...args: string[]) => execFileSync("git", ["--git-dir", path.join(kept, readdirSync(kept)[0]!), ...args], { encoding: "utf8" }).trim();
+    expect(ids.map((id) => git("log", "-1", "--format=%s", id))).toEqual(labels);
+    // All of them behind the last one, or git would throw some away one day.
+    expect(git("rev-list", "HEAD").split("\n").sort()).toEqual([...ids].sort());
+  });
+
+  it("are taken where a killed app left their folder half made", async () => {
+    const snaps = new Snapshots(kept);
+    await snaps.take(root, "first");
+    const made = path.join(kept, readdirSync(kept)[0]!);
+    rmSync(path.join(made, "HEAD"));
+    expect(await new Snapshots(kept).take(root, "again")).toMatch(/^[0-9a-f]{40}$/);
+    expect(readdirSync(kept)).toHaveLength(1);
+  });
+
   it("wait for a lock that is let go, and clear one a killed app left", async () => {
     const snaps = new Snapshots(kept);
     await snaps.take(root, "first");
