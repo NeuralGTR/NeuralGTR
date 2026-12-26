@@ -4261,3 +4261,15 @@ The two are as good as equal, and `line-tables-only` keeps the line numbers in a
 - **The price** is that each security release of Chromium needs a build of our own first, which takes several jobs of up to five hours.
 - **Patents** on H.264, AAC and HEVC hold in some countries. Whether a licence is needed isn't settled.
 - Windows and Linux keep the CEF project's builds for now.
+
+## 2026-12-26: The native app becomes NeuralGTR, without a beta
+
+The owner's decisions on [the switch from Electron](../product/desktop-switch.md):
+
+- **Its name is NeuralGTR.** "NeuralGTR Native" was only for telling the two apart while both are built.
+- **Electron ends when the native app is ready.** It isn't kept beside it with fixes for a while. Until then it ships and gets every fix.
+- **No beta.** The first native release is a stable one for everyone. What a beta would have found has to be found before it: every trial on every system, the rehearsal of a release and
+  an update, and the owner's own try.
+- **The built-in browser's engine is in the first version.** So its open steps come before that release and not after: a routine for Chromium's security releases, where the engine is
+  downloaded from, the Privacy Policy's sentence on site data, and the question of patents on H.264, AAC and HEVC.
+- A release is still published by the owner only.
