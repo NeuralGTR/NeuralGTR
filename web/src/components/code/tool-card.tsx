@@ -321,7 +321,7 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
           {edits.length > 1 ? (
             edits.map((e) => (
               <div key={e.path} className="border-b border-border last:border-b-0">
-                <p className="px-3 pt-2 font-mono text-xs text-muted">{e.path}</p>
+                <p className="px-3 pt-2 font-mono text-xs text-muted">{visible(e.path)}</p>
                 <EditDiff before={e.before} after={e.after} path={e.path} />
               </div>
             ))

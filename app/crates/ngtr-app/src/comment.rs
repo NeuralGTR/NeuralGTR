@@ -5,6 +5,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use everglass::prelude::*;
+use ngtr_text::visible_line;
 
 use crate::desk::{Desk, Msg};
 use crate::rows::{LETTER, wide};
@@ -16,7 +17,7 @@ const MOST: usize = 1500;
 /// How wide the bar with the two buttons is.
 const BAR: f32 = 300.0;
 
-/// The lines of a file's diff.
+/// The lines of a file's diff, what can't be seen in them written out.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Piece {
     pub path: String,
@@ -44,7 +45,7 @@ pub enum WithLines {
 
 impl Piece {
     pub fn new(path: &str, lines: impl IntoIterator<Item = (String, Option<usize>)>) -> Self {
-        let (lines, numbers): (Vec<String>, Vec<_>) = lines.into_iter().unzip();
+        let (lines, numbers): (Vec<String>, Vec<_>) = lines.into_iter().map(|(l, n)| (visible_line(&l), n)).unzip();
         Self {
             path: path.to_owned(),
             widest: lines.iter().map(|l| wide(l)).max().unwrap_or(0),

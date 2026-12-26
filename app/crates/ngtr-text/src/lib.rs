@@ -8,3 +8,6 @@ mod mend;
 pub mod mentions;
 pub mod paths;
 pub mod table;
+mod visible;
+
+pub use visible::{visible, visible_line};

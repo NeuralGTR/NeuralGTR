@@ -10,11 +10,12 @@ use ngtr_protocol::{Approval, Attachment, Item as Said, PlanStatus, RewindRestor
 use ngtr_session::{ChangedFile, display_path, quiet_run};
 use ngtr_text::diff::{CONTEXT, Diff, LineKind, diff};
 use ngtr_text::markdown::Block;
+use ngtr_text::visible;
 use serde_json::Value;
 
 use crate::attach::{chip, pictures};
 use crate::comment::{Piece, bar, let_go, line_height};
-use crate::describe::{asks_in_a_dialog, command_rule, describe, summary, visible};
+use crate::describe::{asks_in_a_dialog, command_rule, describe, summary};
 use crate::desk::{Desk, Msg};
 use crate::frames::Who;
 use crate::markdown::{COLUMN, Paper, Reading, SIZE};
@@ -869,7 +870,7 @@ impl Look<'_> {
             // One file is named in the line above already.
             if diffs.len() > 1 {
                 parts.push(
-                    text(path.clone())
+                    text(visible(path))
                         .mono()
                         .font_size(12.0)
                         .line_height(4.0 / 3.0)

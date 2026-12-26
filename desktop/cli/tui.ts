@@ -9,7 +9,7 @@ import type { AgentItem, Todo } from "@/lib/agent/loop";
 import type { WaitStage } from "@/lib/chat/wait-status";
 import { wouldRun } from "@/lib/agent/question";
 import type { Mode } from "@/lib/agent/tools";
-import { visible } from "@/lib/agent/visible";
+import { visible, visibleLine } from "@/lib/agent/visible";
 
 import { fileTree, type DiffView } from "./diffview.js";
 import { inlineMath, latexText, mermaidText } from "./textart.js";
@@ -1057,7 +1057,7 @@ export function diffViewLines(v: DiffView, width: number, height: number): Line[
       : f.rows.map((r) =>
           r === null
             ? [{ text: `${" ".repeat(numW + 2)}⋯`, style: "faint" }]
-            : padTo([{ text: ` ${String(r.n).padStart(numW)} `, style: "faint", bg: r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined }, { text: `${r.kind} ${r.text.replace(/\t/g, "  ")}`, style: r.kind === "+" ? "add" : r.kind === "-" ? "del" : "code", bg: r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined }], w),
+            : padTo([{ text: ` ${String(r.n).padStart(numW)} `, style: "faint", bg: r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined }, { text: `${r.kind} ${visibleLine(r.text).replace(/\t/g, "  ")}`, style: r.kind === "+" ? "add" : r.kind === "-" ? "del" : "code", bg: r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined }], w),
         );
     return [[{ text: ` ${f.path}`, style: "bold" }, { text: `  +${f.added} −${f.removed}`, style: "muted" }], ...rows.slice(v.scroll)];
   };

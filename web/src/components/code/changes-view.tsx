@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 
 import { splitUnifiedDiff } from "@/lib/agent/diff";
+import { visible } from "@/lib/agent/visible";
 import {
   codeCall,
   type CodeProject,
@@ -121,7 +122,7 @@ export function ChangesView({
               className="flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm hover:bg-hover"
             >
               <span className="min-w-0 flex-1 truncate font-mono text-[13px]">
-                {f.path}
+                {visible(f.path)}
               </span>
               <span className="font-mono text-xs">
                 <span className="text-[#16a34a]">+{f.added}</span>{" "}

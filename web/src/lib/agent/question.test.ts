@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { YES_AFTER_MS, waitingCall, wouldRun, yesGuard, type ToolItem } from "./question";
+import { visibleLine } from "./visible";
 
 const call = (id: string, name: string, status: ToolItem["status"], sub?: ToolItem[]): ToolItem => ({ kind: "tool", id, callId: id, name, args: {}, status, output: "", ...(sub ? { sub } : {}) });
 
@@ -25,6 +26,13 @@ it.each<[string, Record<string, unknown>, string | null]>([
   ["mcp__team__post", { text: "\u200b" }, '{\n  "text": "<U+200B>"\n}'],
   ["delete_file", { path: "a.ts" }, null],
 ])("says what %s would run", (name, args, text) => expect(wouldRun({ name, args })).toBe(text));
+
+it.each([
+  ["a windows line\r", "a windows line"],
+  ["shown\rhidden", "shown<U+000D>hidden"],
+  ["if (admin\u202e\u2066) {", "if (admin<U+202E><U+2066>) {"],
+  ["\ufeffconst a\u200b = 1;\t// é 日本 👩‍💻", "<U+FEFF>const a<U+200B> = 1;\t// é 日本 👩‍💻"],
+])("writes out what a diff's line hides: %j", (line, text) => expect(visibleLine(line)).toBe(text));
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());

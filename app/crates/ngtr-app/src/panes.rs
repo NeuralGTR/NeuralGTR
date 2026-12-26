@@ -7,6 +7,7 @@ use everglass::prelude::*;
 use ngtr_protocol::{HostCommand, Item as Said};
 use ngtr_session::{display_path, folders};
 use ngtr_text::diff::{RawFile, RawKind, raw_files};
+use ngtr_text::visible;
 use serde_json::{Value, json};
 
 use crate::comment::{Piece, bar, let_go};
@@ -392,10 +393,10 @@ impl Desk {
                 .hover_fill(hover(t))
                 .role(Role::Button)
                 .expanded(open)
-                .label(f.path.clone())
+                .label(visible(&f.path))
                 .on_press(Msg::Pane(Pane::Turn(f.path.clone())))
                 .child(
-                    text(f.path.clone())
+                    text(visible(&f.path))
                         .mono()
                         .font_size(13.0)
                         .line_height(10.0 / 7.0)

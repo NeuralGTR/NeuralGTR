@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
 import { diffLines, diffStats, hunks, newLineNumbers, unifiedKinds } from "@/lib/agent/diff";
+import { visibleLine } from "@/lib/agent/visible";
 
 /**
  * An edit as a diff with line numbers: removed lines red, added green, a few lines of context. With `path`, its
@@ -32,7 +33,7 @@ export function EditDiff({ before, after, maxLines = 400, path }: { before: stri
                 <span className="w-10 shrink-0 pr-2 text-right text-muted select-none">{l.oldNo ?? ""}</span>
                 <span className="w-10 shrink-0 pr-2 text-right text-muted select-none">{l.newNo ?? ""}</span>
                 <span className="w-4 shrink-0 text-muted select-none">{l.type === "add" ? "+" : l.type === "del" ? "-" : " "}</span>
-                <span className="pr-3 whitespace-pre">{l.text}</span>
+                <span className="pr-3 whitespace-pre">{visibleLine(l.text)}</span>
               </div>
             );
           })}
@@ -55,7 +56,7 @@ export function UnifiedDiff({ text, path }: { text: string; path?: string }) {
         const cls = kind === "add" ? "diff-add" : kind === "del" ? "diff-del" : kind === "hunk" ? "text-muted" : "";
         return (
           <div key={i} data-line={numbers[i]} className={`min-w-max px-3 ${cls}`}>
-            {l || " "}
+            {visibleLine(l) || " "}
           </div>
         );
       })}

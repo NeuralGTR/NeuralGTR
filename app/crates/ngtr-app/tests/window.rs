@@ -2719,6 +2719,23 @@ fn a_second_press_never_allows_the_next_question() {
     assert!(matches!(&commands(&stage)[..], [HostCommand::Answer { ask: Some(ask), approval: Approval::Deny, .. }] if ask == "q2"));
 }
 
+#[test]
+fn a_change_cant_hide_what_it_does() {
+    let (mut s, stage) = sample();
+    s.click("list-item \"Update the packages\"").unwrap();
+    let mut view = sample::view();
+    let items = view["sessions"]["s2"]["items"].as_array_mut().unwrap();
+    let last = items.last_mut().unwrap();
+    last["name"] = json!("edit_file");
+    last["args"] = json!({ "path": "a\u{202e}st.b", "old_string": "a", "new_string": "if (admin\u{202e}\u{2066}) {\r\nb\rc" });
+    stage.say(Msg::View(std::sync::Arc::new(serde_json::from_value::<HostView>(view).unwrap())));
+    s.settle();
+    let seen = s.look();
+    for part in ["a<U+202E>st.b", "if (admin<U+202E><U+2066>) {\\nb<U+000D>c"] {
+        assert!(seen.contains(part), "{part}: {seen}");
+    }
+}
+
 /// The session that waits, asking for a secret in this call.
 fn asking(id: &str) -> Value {
     let mut view = sample::view();
