@@ -24,6 +24,8 @@ describe("commenting on selected code", () => {
 
   it("numbers a git diff's lines as they are in the new file", () => {
     const diff = ["diff --git a/a.ts b/a.ts", "--- a/a.ts", "+++ b/a.ts", "@@ -10,3 +12,4 @@ fn", " same", "-gone", "+new", "+newer", " end"].join("\n");
-    expect(newLineNumbers(diff)).toEqual([undefined, undefined, undefined, undefined, 12, undefined, 13, 14, 15]);
+    const numbers = [undefined, undefined, undefined, undefined, 12, undefined, 13, 14, 15];
+    expect(newLineNumbers(diff)).toEqual(numbers);
+    expect(newLineNumbers(`${diff}\n\\ No newline at end of file\n`)).toEqual([...numbers, undefined, undefined]);
   });
 });

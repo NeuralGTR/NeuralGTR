@@ -5,7 +5,7 @@ import { MAX_QUOTE_CHARS } from "@/lib/chat/side-question";
  * diff go into the message box as the file, the line numbers and the code, with room for your comment under it.
  */
 
-/** Where selected code is: the file, and its first and last line in the file as it is now (when the diff knows them). */
+/** Where selected code is: the file, and the selected lines' numbers in the file as it is now (those the diff knows). */
 export interface CodeSpot {
   path: string;
   lines: number[];

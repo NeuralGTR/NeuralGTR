@@ -185,7 +185,9 @@ export function splitUnifiedDiff(diff: string): { path: string; text: string; ad
 export function newLineNumbers(diff: string): (number | undefined)[] {
   let next = 0;
   let inHunk = false;
-  return diff.split("\n").map((l) => {
+  return diff.split("\n").map((l, i, all) => {
+    // What follows the last line break is no line of the file.
+    if (!l && i === all.length - 1) return undefined;
     const h = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(l);
     if (h) {
       next = Number(h[1]);

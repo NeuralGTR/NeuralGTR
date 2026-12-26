@@ -656,7 +656,7 @@ it("records comments on code", async () => {
   const numbers = [12, 13, 14, undefined, 15, 16, 17];
   const picks = [[0, 0], [0, 2], [1, 3], [3, 3], [2, 4], [4, 5], [1, 1], [6, 6]];
   const rows = picks.map(([from, to]) => {
-    const spot = { path: "src/a b.ts", lines: [numbers[from] ?? 0, numbers[to] ?? 0] };
+    const spot = { path: "src/a b.ts", lines: numbers.slice(from, to + 1).map((n) => n ?? 0) };
     return { from, to, block: codeCommentBlock(spot, code.slice(from, to + 1).join("\n")) };
   });
   await expect(lines([{ path: "src/a b.ts", code, numbers: numbers.map((n) => n ?? null) }, ...rows])).toMatchFileSnapshot(fixture("comments.json"));

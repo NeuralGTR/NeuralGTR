@@ -350,7 +350,14 @@ impl RawFile {
             next = Some(now + 1);
             Some(now)
         };
-        self.lines.iter().map(number).collect()
+        let mut numbers: Vec<_> = self.lines.iter().map(number).collect();
+        // What follows the last line break is no line of the file.
+        if let (Some(last), Some((_, line))) = (numbers.last_mut(), self.lines.last())
+            && line.is_empty()
+        {
+            *last = None;
+        }
+        numbers
     }
 }
 

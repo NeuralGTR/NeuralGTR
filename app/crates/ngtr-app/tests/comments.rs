@@ -61,7 +61,7 @@ fn selected_lines_go_into_the_message_under_what_is_there() {
     s.click("button \"Comment\"").unwrap();
     s.settle();
     let said = message(&mut s);
-    assert!(said.starts_with("Look here:\n\n`src/cart.ts` line 2:"), "{said}");
+    assert!(said.starts_with("Look here:\n\n`src/cart.ts` lines 1–2:"), "{said}");
     assert!(said.ends_with("\n```\n\n"), "{said}");
     assert!(s.find("button \"Comment\"").is_err(), "the bar is gone");
     // The caret is under the code, in the field.
@@ -100,7 +100,7 @@ fn a_side_question_quotes_the_lines_and_leaves_the_message_alone() {
         _ => None,
     });
     let sent = sent.expect("the panel is opened");
-    assert!(sent["quote"].as_str().unwrap().starts_with("`src/cart.ts` line 2:"), "{sent}");
+    assert!(sent["quote"].as_str().unwrap().starts_with("`src/cart.ts` lines 1–2:"), "{sent}");
     assert_eq!(message(&mut s), "Mine");
 }
 

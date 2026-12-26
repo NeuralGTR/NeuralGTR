@@ -80,9 +80,10 @@ impl Piece {
             longest = longest.max(run);
         }
         let fence = "`".repeat(longest + 1);
-        let number = |at: usize| self.numbers.get(self.line_of(at)).copied().flatten();
-        let ends = [number(range.start), number(range.end)];
-        let (from, to) = (ends.iter().flatten().min(), ends.iter().flatten().max());
+        // Every line it touches, not only its two ends: a removed line there has no number.
+        let touched = self.line_of(range.start)..=self.line_of(range.end);
+        let known = || self.numbers.get(touched.clone()).unwrap_or_default().iter().flatten();
+        let (from, to) = (known().min(), known().max());
         // For the model, so never in the user's language.
         let place = match from.zip(to) {
             None => String::new(),

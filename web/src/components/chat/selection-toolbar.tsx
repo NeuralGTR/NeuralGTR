@@ -25,8 +25,9 @@ function readSelection(): Spot | null {
   const el = (n: Node | null) => (n instanceof Element ? n : n?.parentElement);
   const inFile = el(sel.anchorNode)?.closest("[data-code-path]");
   if (!inFile || inFile !== el(sel.focusNode)?.closest("[data-code-path]")) return null;
-  const line = (n: Node | null) => Number(el(n)?.closest("[data-line]")?.getAttribute("data-line"));
-  const code: CodeSpot = { path: inFile.getAttribute("data-code-path") ?? "", lines: [line(sel.anchorNode), line(sel.focusNode)] };
+  // Every line it touches, not only its two ends: a removed line there has no number.
+  const lines = [...inFile.querySelectorAll("[data-line]")].filter((l) => sel.containsNode(l, true)).map((l) => Number(l.getAttribute("data-line")));
+  const code: CodeSpot = { path: inFile.getAttribute("data-code-path") ?? "", lines };
   const rects = sel.getRangeAt(0).getClientRects();
   const last = rects[rects.length - 1] ?? sel.getRangeAt(0).getBoundingClientRect();
   const first = rects[0] ?? last;
