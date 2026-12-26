@@ -42,7 +42,19 @@ fn rules(port: u16) -> String {
 /// others by the rules above; but this can't be taken back for one.
 const SOCKETS: &str = "(deny network-outbound (remote unix-socket))\n(deny network-bind network-inbound (local unix-socket))\n";
 
-/// The engine's own process: besides, it starts no program but Chromium's others, which are in `others`.
+/// All of the system's services that the engine's own process may ask. Others would do for it what the lock forbids: one downloads,
+/// one opens an address in another app. Found by trying: without the first two it doesn't start. The rest are for copying and
+/// pasting, for whether the user let it have the microphone, and for the certificates that the user added or doesn't trust.
+const SERVICES: [&str; 5] = [
+    "com.apple.bsd.dirhelper",
+    "com.apple.coreservices.launchservicesd",
+    "com.apple.pasteboard.1",
+    "com.apple.tccd",
+    "com.apple.trustd.agent",
+];
+
+/// The engine's own process: besides, it asks no service but those above, opens nothing in another app, and starts no program but
+/// Chromium's others, which are in `others`.
 fn profile(port: u16, others: &Path) -> Result<String> {
     let others = others.canonicalize()?;
     let others = others
@@ -50,10 +62,13 @@ fn profile(port: u16, others: &Path) -> Result<String> {
         .ok_or(ErrorKind::InvalidInput)?
         .replace('\\', "\\\\")
         .replace('"', "\\\"");
-    // By a socket of this name Chromium knows whether another one uses the same folder.
-    let own = "(allow network* (regex #\"/SingletonSocket$\"))";
+    // By a socket of this name Chromium knows whether another one uses the same folder. Other programs made with it have one too,
+    // so it opens its own and connects to none.
+    let own = r#"(allow network-bind network-inbound (regex #"/com\.neuralgtr\.browser-engine\.[^/]+/SingletonSocket$"))"#;
+    let services = SERVICES.map(|s| format!("(global-name \"{s}\")")).join(" ");
+    let asks = format!("(deny lsopen appleevent-send job-creation mach-lookup)\n(allow mach-lookup {services})");
     let start = format!("(deny process-exec*)\n(allow process-exec* (with no-sandbox) (subpath \"{others}\"))");
-    Ok(format!("(version 1)\n(allow default)\n{}{own}\n{start}\n", rules(port)))
+    Ok(format!("(version 1)\n(allow default)\n{}{asks}\n{own}\n{start}\n", rules(port)))
 }
 
 fn take(profile: String) -> Result<()> {
@@ -209,6 +224,20 @@ mod tests {
         }
     }
 
+    unsafe extern "C" {
+        static bootstrap_port: u32;
+        /// `servers/bootstrap.h`: finds one of the system's services.
+        fn bootstrap_look_up(from: u32, name: *const c_char, found: *mut u32) -> c_int;
+    }
+
+    /// Whether this process may ask that service.
+    fn asks(name: &str) -> bool {
+        let name = CString::new(name).unwrap();
+        let mut found = 0;
+        // SAFETY: the system sets the port before the program starts, the name ends with a zero, and `found` is a place for a port.
+        unsafe { bootstrap_look_up(bootstrap_port, name.as_ptr(), &mut found) == 0 }
+    }
+
     /// What Chromium lets its network part do, as far as it is about connections.
     const CHROMIUMS: &str = r#"(version 1)
 (allow default)
@@ -245,6 +274,18 @@ mod tests {
         };
         let (proxy, other): (u16, u16) = (proxy.parse().unwrap(), other.parse().unwrap());
         assert!(!holds());
+        // The first downloads for others, the next two open things in other apps.
+        let others = [
+            "nsurlsessiond",
+            "CoreServices.coreservicesd",
+            "lsd.open",
+            "dnssd.service",
+            "SecurityServer",
+        ]
+        .map(|s| format!("com.apple.{s}"));
+        for service in &others {
+            assert!(asks(service), "{service} isn't there without the lock either");
+        }
         let here = std::env::current_exe().unwrap();
         match whose {
             "engine" => engine(proxy, here.parent().unwrap()).unwrap(),
@@ -260,13 +301,28 @@ mod tests {
         no("the system's names", UnixStream::connect("/var/run/mDNSResponder").unwrap_err());
         assert!("neuralgtr.invalid:80".to_socket_addrs().is_err());
         if whose == "engine" {
-            let folder = std::env::temp_dir().join(format!("ngtr-lock-{}", std::process::id()));
-            std::fs::create_dir(&folder).unwrap();
-            let own = folder.join("SingletonSocket");
-            let _open = UnixListener::bind(&own).unwrap();
-            UnixStream::connect(&own).unwrap();
-            no("another socket", UnixListener::bind(folder.join("other")).unwrap_err());
-            std::fs::remove_dir_all(&folder).unwrap();
+            for service in &others {
+                assert!(!asks(service), "{service}");
+            }
+            for service in SERVICES {
+                assert!(asks(service), "{service}");
+            }
+            let folder = |name: &str| {
+                let folder = std::env::temp_dir().join(format!("{name}.{}", std::process::id()));
+                std::fs::create_dir(&folder).unwrap();
+                folder
+            };
+            let (own, another) = (folder("com.neuralgtr.browser-engine"), folder("ngtr-lock"));
+            let socket = own.join("SingletonSocket");
+            let _open = UnixListener::bind(&socket).unwrap();
+            no("a socket in a folder", UnixStream::connect(&socket).unwrap_err());
+            no("another name", UnixListener::bind(own.join("other")).unwrap_err());
+            no(
+                "another program's",
+                UnixListener::bind(another.join("SingletonSocket")).unwrap_err(),
+            );
+            std::fs::remove_dir_all(&own).unwrap();
+            std::fs::remove_dir_all(&another).unwrap();
             no("another program", Command::new("/usr/bin/true").status().unwrap_err());
             // One of its own starts outside the lock, to take one of its own.
             assert!(Command::new(&here).arg("--list").output().unwrap().status.success());

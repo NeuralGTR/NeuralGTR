@@ -839,10 +839,12 @@ the app's workspace, as it needs Chromium to build and has the `unsafe` for call
 The app starts it and speaks with it over its own pipes. It opens no port, takes no options from its command line, and writes no log.
 
 **On macOS the system keeps it to the proxy** (`lock.rs`), whatever Chromium, a page or a setting wants: no process of the engine can connect to anything but the proxy's port, open a port, or look up a
-name. macOS gives a process one sandbox only, for good, so there are two. The engine's own process takes one of ours before Chromium is loaded, which also lets it start no program but Chromium's others.
+name. macOS gives a process one sandbox only, for good, so there are two. The engine's own process takes one of ours before Chromium is loaded, which also lets it start no program but Chromium's others,
+open nothing in another app, and ask only five of the system's services, since others would connect for it: two that it doesn't start without, and those for copying and pasting, for whether the user allowed the
+microphone, and for the certificates that the user added or doesn't trust. A new Chromium that needs one more shows it by failing its tests; then `SERVICES` gets it, if it can't connect for others.
 Those start outside it and take Chromium's sandbox as before; the one for Chromium's network part gets our rules at its end. Each process then tries two connections that must be refused, and ends when one
 isn't. A process that Chromium would start without a sandbox isn't started: that is the one for notifications, which nobody gets here. On Linux and Windows there is no such lock yet, and the proxy setting alone decides.
-What it isn't: a sandbox against somebody who has taken over the engine's own process. That one can still read the user's files, and start one of Chromium's programs with options of its choice.
+What it isn't: a sandbox against somebody who has taken over the engine's own process. That one can still ask those five services for what they do, read the user's files, and start one of Chromium's programs with options of its choice.
 
 | Way | What |
 | --- | --- |
