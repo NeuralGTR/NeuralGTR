@@ -1,7 +1,8 @@
 // Starts the built engine as the app does, and speaks with it: for engine.test.mjs.
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import http from "node:http";
+import https from "node:https";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -34,9 +35,28 @@ export async function startProxy(site) {
     if (!["site.test", "site.localhost", "other.localhost"].includes(url.hostname)) return s.writeHead(403).end("refused");
     site(url, s, q);
   });
-  server.on("connect", (q, socket) => (asked.push(q.url), socket.end("HTTP/1.1 403 Forbidden\r\n\r\n")));
+  const ways = {};
+  server.on("connect", (q, socket) => {
+    asked.push(q.url);
+    if (q.headers["proxy-authorization"] !== right || !ways[q.url]) return socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+    const there = net.connect(ways[q.url], "127.0.0.1", () => (socket.write("HTTP/1.1 200 OK\r\n\r\n"), there.pipe(socket).pipe(there)));
+    for (const s of [there, socket]) s.on("error", () => (there.destroy(), socket.destroy()));
+  });
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  return { address: `127.0.0.1:${server.address().port}`, user: "app", password, asked, stop: () => (server.closeAllConnections(), server.close()) };
+  return { address: `127.0.0.1:${server.address().port}`, user: "app", password, asked, ways, stop: () => (server.closeAllConnections(), server.close()) };
+}
+
+/** A website with a certificate that it made itself, as `name`. */
+export async function startUnknown(proxy, name) {
+  const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-certificate-"));
+  const [key, cert] = [path.join(folder, "key"), path.join(folder, "cert")];
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", `/CN=${name}`, "-addext", `subjectAltName=DNS:${name}`, "-keyout", key, "-out", cert], { stdio: "ignore" });
+  const got = [];
+  const server = https.createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (q, s) => (got.push(q.url), s.end("<title>got in</title><script>window.inside = 1</script>")));
+  rmSync(folder, { recursive: true });
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  proxy.ways[`${name}:443`] = server.address().port;
+  return { got, stop: () => (server.closeAllConnections(), server.close()) };
 }
 
 /** A server on this computer that nobody may reach. */

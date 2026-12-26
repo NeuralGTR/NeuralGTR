@@ -6,7 +6,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, afterEach, before, test } from "node:test";
 
-import { start, startProxy, startTrap, until, wait } from "./engine.mjs";
+import { start, startProxy, startTrap, startUnknown, until, wait } from "./engine.mjs";
 import { lockedIn, ports, processes, shown } from "./system.mjs";
 
 const { h264 } = JSON.parse(readFileSync(new URL("../chromium.json", import.meta.url), "utf8"));
@@ -357,6 +357,29 @@ test("files, places, notifications, cameras, and a website's password are refuse
   assert.ok(!e.said.some((s) => s.page === page && s.said === "asks"), "the user is asked for none of it");
 });
 
+test("a certificate that isn't valid opens nothing, and there is no way past it", async () => {
+  const unknown = await startUnknown(proxy, "unknown.test");
+  try {
+    const page = await e.open("http://site.localhost/ask");
+    e.tell({ focus: { page, on: true } });
+    const refused = () => e.said.filter((s) => s.page === page && s.said === "refused" && s.what === "certificate");
+    // What a page asks for from there.
+    assert.equal(await e.js(page, "fetch('https://unknown.test/data', { mode: 'no-cors' }).then(() => 'given', () => 'no')"), "no");
+    e.tell({ go: { page, url: "https://unknown.test/page" } });
+    const failed = await until("the failure", () => e.said.find((s) => s.page === page && s.said === "unreachable"));
+    assert.ok(failed.code <= -200 && failed.code > -300, `a certificate's: ${failed.code}`);
+    await until("both refusals", () => refused().some((s) => s.url === "https://unknown.test/page"));
+    // The words that open such a page in Chrome, and once more.
+    for (const letter of "thisisunsafe") for (const down of [true, false]) e.tell({ key: { page, code: `Key${letter.toUpperCase()}`, down, text: down ? letter : "" } });
+    await wait(500);
+    e.tell({ move: { page, to: "reload" } });
+    await wait(1500);
+    assert.deepEqual(unknown.got, [], "nothing was asked for over such a connection");
+  } finally {
+    unknown.stop();
+  }
+});
+
 const MICROPHONE = "navigator.mediaDevices.getUserMedia({ audio: true })";
 const CLIPBOARD = "navigator.clipboard.readText()";
 /** Has a page ask for something. `got` is then "waits", "given" or the name of the refusal: never what was on the clipboard. */
@@ -518,7 +541,7 @@ test("Chromium asks nobody about the pages, their forms and their downloads eith
   await e.js(page, "f.requestSubmit(), 1");
   await wait(3000);
   // All that the tests before this one did is in it: Google heard of each form's fields and each download.
-  const known = /^(http:\/\/)?((site|other)\.(test|localhost)|p-1\.project\.invalid|xproject\.invalid|192\.168\.1\.1|127\.0\.0\.1|localhost|\[::1\])[:/]/;
+  const known = /^(http:\/\/)?((site|other|unknown)\.(test|localhost)|p-1\.project\.invalid|xproject\.invalid|192\.168\.1\.1|127\.0\.0\.1|localhost|\[::1\])[:/]/;
   assert.deepEqual(proxy.asked.filter((u) => !known.test(u)), []);
 });
 

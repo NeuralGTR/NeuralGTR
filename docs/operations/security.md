@@ -460,6 +460,9 @@ and send them away.
   while that page is there. Its tests found that Chromium kept a no that the engine had given by itself, so a site was refused later without the user knowing; closed. **Not tried:** a yes on
   a Mac, where the system would ask the person who runs the test. For the clipboard, CI tries it on Linux. For the microphone nothing does yet, and the engine's
   `Info.plist` has no words for macOS's question about it, without which macOS ends a program that listens; that comes with packaging.
+- **Certificates** (2026-12-26). A test with a site that made its own certificate found two things, both closed: the words "thisisunsafe", typed on Chromium's page about it, opened the site, and
+  that page made Chromium ask Google whether the network has a sign-in page. The engine also answers no by itself when a website asks who the user is by a certificate; Chromium
+  would have sent the first one it found. That one **isn't tested**, as it takes such a certificate in the system's own store.
 - To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
   screen, accessibility), and the engine's main process has no sandbox.
 

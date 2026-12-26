@@ -845,7 +845,7 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 - **One engine has one kind of page** (`rules.rs`): the user's own, or websites. Each has its own proxy, so a website never shares one with a page that
   may reach this computer. A page of the user's own, and any page inside it, goes to this computer's addresses only.
 - **Every page goes out through the proxy,** this computer's own servers too. What Chromium asks its maker for by itself is switched off: also what the
-  fields of a form are for, and whether a download is harmful (Safe Browsing). Tests fail when it asks anyone for anything before a website is opened, or anyone but
+  fields of a form are for, whether a download is harmful (Safe Browsing), and whether the network has a sign-in page. Tests fail when it asks anyone for anything before a website is opened, or anyone but
   the website after that.
 - **The developer tools do what is on a list** (`Pages::tool`): scripts, for which the host makes a world apart from the page's (`neuralgtr`), pictures, the left mouse
   button, text and Enter. Requests, profiles, memory, the accessibility tree and a second world for the agent's own scripts (`neuralgtr-agent`) are for the user's own
@@ -864,6 +864,8 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
   (`permissionAnswer` in `browser-profile.ts`). Only the page itself may ask, not one inside it, for one thing at a time, and a page that is left gets no late yes.
   Chromium would keep an answer for the site; the engine takes that back when the page is left, so the app decides each time. The user's own pages get neither. Refused
   without a question, for now: the place, as Chromium would ask the system or Google for it in its own name, and notifications, which it would show by itself.
+- **A site whose certificate isn't valid isn't opened,** and nothing in a page comes from one. There is no way past it: Chromium's own page about it opens the site for some words typed on it, and a
+  setting stops that, with a test that types them. The user's own certificates are never sent to a website.
 - **What pages keep is in memory** and goes with the engine. Chromium writes no log.
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
   of them are of pages that count as seen. The window hides them.

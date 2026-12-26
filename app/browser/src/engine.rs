@@ -156,11 +156,15 @@ thread_local! {
 }
 
 /// What Chromium would do by itself, off unless there is a number.
-const SETTINGS: [(&str, Option<i32>); 5] = [
+const SETTINGS: [(&str, Option<i32>); 7] = [
     // Its dialog has no window to be in, and the page would wait for it for ever.
     ("printing.enabled", None),
     // Asking Google about each download.
     ("safebrowsing.enabled", None),
+    // Going on to a site whose certificate isn't valid, which Chromium's own page about it takes for some typed words.
+    ("ssl.error_override_allowed", None),
+    // Asking Google whether the network has a sign-in page, when such a site is refused.
+    ("alternate_error_pages.enabled", None),
     // Keeping what somebody writes in forms, to offer it again.
     ("autofill.profile_enabled", None),
     ("autofill.credit_card_enabled", None),
@@ -1044,6 +1048,34 @@ wrap_request_handler! {
                 return 0;
             };
             callback.cont(Some(&self.proxy.user.as_str().into()), Some(&self.proxy.password.as_str().into()));
+            1
+        }
+        /// A site whose certificate isn't valid isn't opened, and nothing in a page comes from one. There is no way past it, for anyone.
+        fn on_certificate_error(
+            &self,
+            browser: Option<&mut Browser>,
+            _cert_error: Errorcode,
+            request_url: Option<&CefString>,
+            _ssl_info: Option<&mut Sslinfo>,
+            _callback: Option<&mut Callback>,
+        ) -> c_int {
+            refuse_at(browser, "certificate", &words(request_url));
+            0
+        }
+        /// The user's own certificates say who they are. Without this, Chromium would send a website the first one.
+        fn on_select_client_certificate(
+            &self,
+            browser: Option<&mut Browser>,
+            _is_proxy: c_int,
+            _host: Option<&CefString>,
+            _port: c_int,
+            _certificates: Option<&[Option<X509Certificate>]>,
+            callback: Option<&mut SelectClientCertificateCallback>,
+        ) -> c_int {
+            refuse(browser, "own-certificate");
+            if let Some(c) = callback {
+                c.select(None);
+            }
             1
         }
         /// Every page and frame that is gone to, by an order, a link, a script or an answer that leads elsewhere.
