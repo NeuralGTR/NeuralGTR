@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, afterEach, before, test } from "node:test";
 
-import { start, startProxy, startTrap, startUnknown, until, wait } from "./engine.mjs";
+import { makeAuthority, start, startProxy, startSecure, startSigned, startTrap, startUnknown, until, wait } from "./engine.mjs";
 import { lockedIn, ports, processes, shown } from "./system.mjs";
 
 const { h264 } = JSON.parse(readFileSync(new URL("../chromium.json", import.meta.url), "utf8"));
@@ -416,6 +416,98 @@ test("a certificate that isn't valid opens nothing, and there is no way past it"
   }
 });
 
+test("an authority of the user's own counts when the app names it at the start, within its own limits, and never when it is distrusted", async () => {
+  const own = makeAuthority();
+  const all = {
+    own,
+    unnamed: makeAuthority(),
+    distrusted: makeAuthority(),
+    limited: makeAuthority({ limits: ["nameConstraints=critical,permitted;DNS:limited.test"] }),
+    // For programs, not for websites.
+    programs: makeAuthority({ limits: ["extendedKeyUsage=codeSigning"] }),
+    none: makeAuthority({ ca: "CA:FALSE" }),
+    below: makeAuthority({ by: own }),
+    "distrusted below": makeAuthority({ by: own }),
+    short: makeAuthority({ ca: "CA:TRUE,pathlen:0" }),
+  };
+  const deep = makeAuthority({ by: all.short });
+  const alone = makeAuthority({ ca: "CA:FALSE", usage: "digitalSignature", limits: ["subjectAltName=DNS:alone.test", "extendedKeyUsage=serverAuth"] });
+  const texts = (...names) => names.map((n) => all[n].text);
+  const certificates = { trusted: texts("own", "distrusted", "limited", "programs", "none", "short").concat(alone.text), distrusted: texts("distrusted", "distrusted below") };
+  const cases = [
+    // The first is asked for at once, before anything else could have told the engine.
+    ["distrusted.test", "distrusted", false],
+    ["localhost", "own", true],
+    ["unnamed.test", "unnamed", false],
+    ["limited.test", "limited", true],
+    ["www.limited.test", "limited", true],
+    ["elsewhere.test", "limited", false],
+    ["programs.test", "programs", false],
+    ["none.test", "none", false],
+    ["below.test", "below", true, [all.below]],
+    ["distrusted-below.test", "distrusted below", false, [all["distrusted below"]]],
+    ["short.test", "short", true],
+  ];
+  const sites = [];
+  const told = start(proxy, { certificates });
+  try {
+    for (const [name, by, , between] of cases) sites.push(await startSigned(proxy, all[by], name, between));
+    sites.push(await startSigned(proxy, deep, "deep.test", [deep]));
+    // A website's own certificate isn't an authority, also when the system takes it.
+    sites.push(await startSecure(proxy, "alone.test", readFileSync(alone.key), readFileSync(alone.cert)));
+    await told.heard("ready");
+    // The proxy here asks for its password only on the way to a site like this one.
+    await told.open(at("/red"));
+    const tried = async ([name, , opens], i) => {
+      const page = await told.open();
+      told.tell({ go: { page, url: `https://${name}/page` } });
+      const its = (what) => told.said.find((s) => s.page === page && s.said === what && s.url === `https://${name}/page`);
+      const end = await until(`an end for ${name}`, () => its("unreachable") ?? (its("loaded")?.status ? its("loaded") : null));
+      assert.equal(end.said === "loaded", opens, `${name}: ${JSON.stringify(end)}`);
+      if (!opens) assert.ok(end.code <= -200 && end.code > -300, `${name}: ${end.code}`);
+      assert.equal(sites[i].got.length > 0, opens, name);
+    };
+    const [first, ...others] = [...cases, ["deep.test", "", false], ["alone.test", "", false]];
+    await tried(first, 0);
+    // Together, as Chromium waits three seconds before it says no.
+    await Promise.all(others.map((c, i) => tried(c, i + 1)));
+    // Another engine, which wasn't told, doesn't know it.
+    const page = await e.open(at("/red"));
+    e.tell({ go: { page, url: "https://localhost/page" } });
+    await until("the refusal", () => e.said.some((s) => s.page === page && s.said === "refused" && s.what === "certificate"));
+  } finally {
+    told.tell("quit");
+    await told.ended;
+    for (const s of sites) s.stop();
+    for (const a of [...Object.values(all), deep, alone]) a.gone();
+  }
+});
+
+test("nobody adds an authority later: not a page, not the agent's tools, and not an order", async () => {
+  const own = makeAuthority();
+  const theirs = await startSigned(proxy, own, "later.test");
+  try {
+    const page = await e.open(at("/red"));
+    e.tell({ certificates: { trusted: [own.text], distrusted: [] } });
+    e.tell({ go: { page, url: "https://later.test/a", certificates: { trusted: [own.text], distrusted: [] } } });
+    for (const [method, params] of [["Security.setIgnoreCertificateErrors", { ignore: true }], ["Security.setOverrideCertificateErrors", { override: true }]]) await assert.rejects(e.tools(page, method, params), undefined, method);
+    // Offered as a file, nothing takes it in.
+    const offers = await e.open(at("/red"));
+    await e.js(offers, `document.body.append(Object.assign(document.createElement("iframe"), { src: "data:application/x-x509-ca-cert;base64,${own.text}" }))`);
+    for (const url of ["chrome://certificate-manager/", "chrome://settings/certificates"]) {
+      const its = await e.open();
+      e.tell({ go: { page: its, url } });
+      await until(`the refusal of ${url}`, () => e.said.some((s) => s.page === its && s.said === "refused"));
+    }
+    e.tell({ go: { page, url: "https://later.test/b" } });
+    await until("the refusal", () => e.said.some((s) => s.page === page && s.said === "refused" && s.what === "certificate"));
+    assert.deepEqual(theirs.got, []);
+  } finally {
+    theirs.stop();
+    own.gone();
+  }
+});
+
 test("a website's own question for a password waits for the user, and is asked for that site only", async () => {
   const page = await e.open("http://site.localhost/ask");
   const said = (what) => e.said.filter((s) => s.page === page && s.said === what);
@@ -687,7 +779,8 @@ test("Chromium asks nobody about the pages, their forms and their downloads eith
   await e.js(page, "f.requestSubmit(), 1");
   await wait(3000);
   // All that the tests before this one did is in it: Google heard of each form's fields and each download.
-  const known = /^(http:\/\/)?((site|other|unknown)\.(test|localhost)|p-1\.project\.invalid|xproject\.invalid|192\.168\.1\.1|127\.0\.0\.1|localhost|\[::1\])[:/]/;
+  // No address outside a test ends in .test.
+  const known = /^(http:\/\/)?([a-z.-]+\.test|(site|other)\.localhost|p-1\.project\.invalid|xproject\.invalid|192\.168\.1\.1|127\.0\.0\.1|localhost|\[::1\])[:/]/;
   assert.deepEqual(proxy.asked.filter((u) => !known.test(u)), []);
 });
 

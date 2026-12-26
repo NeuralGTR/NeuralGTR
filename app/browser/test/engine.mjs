@@ -1,6 +1,6 @@
 // Starts the built engine as the app does, and speaks with it: for engine.test.mjs.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
@@ -46,17 +46,48 @@ export async function startProxy(site) {
   return { address: `127.0.0.1:${server.address().port}`, user: "app", password, asked, ways, stop: () => (server.closeAllConnections(), server.close()) };
 }
 
+/** A key and a certificate with these `limits`, as `openssl` writes them, signed by `by` or by itself. */
+function certify(name, limits, by) {
+  const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-certificate-"));
+  const [key, ask, cert, ext] = ["key", "ask", "cert", "ext"].map((f) => path.join(folder, f));
+  writeFileSync(ext, limits.join("\n"));
+  const openssl = (...all) => execFileSync("openssl", all, { stdio: "ignore" });
+  openssl("req", "-new", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-pkeyopt", "ec_param_enc:named_curve", "-nodes", "-subj", `/CN=${name}`, "-keyout", key, "-out", ask);
+  const serial = String(1 + Math.floor(Math.random() * 1e9));
+  openssl("x509", "-req", "-sha256", "-in", ask, "-days", "2", "-set_serial", serial, "-extfile", ext, "-out", cert, ...(by ? ["-CA", by.cert, "-CAkey", by.key] : ["-signkey", key]));
+  return { key, cert, gone: () => rmSync(folder, { recursive: true }) };
+}
+
+/** An authority made for one test, which only the engine is told of: `text` is what the app gives it. */
+export function makeAuthority({ ca = "CA:TRUE", usage = "keyCertSign", limits = [], by } = {}) {
+  const its = certify(`Made for a test ${Math.random()}`, [`basicConstraints=critical,${ca}`, `keyUsage=critical,${usage}`, "subjectKeyIdentifier=hash", ...limits], by);
+  return { ...its, text: readFileSync(its.cert, "utf8").replace(/-----[^-]+-----|\s/g, "") };
+}
+
+/** A website with a certificate for `name`, signed by such an authority. Those `between` are sent along. */
+export async function startSigned(proxy, authority, name, between = []) {
+  const its = certify(name, [`subjectAltName=DNS:${name}`, "basicConstraints=critical,CA:FALSE", "extendedKeyUsage=serverAuth"], authority);
+  const server = await startSecure(proxy, name, readFileSync(its.key), [its, ...between].map((c) => readFileSync(c.cert, "utf8")).join(""));
+  its.gone();
+  return server;
+}
+
+export async function startSecure(proxy, name, key, cert) {
+  const got = [];
+  const server = https.createServer({ key, cert }, (q, s) => (got.push(q.url), s.end("<title>got in</title><script>window.inside = 1</script>")));
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  proxy.ways[`${name}:443`] = server.address().port;
+  return { got, stop: () => (server.closeAllConnections(), server.close()) };
+}
+
 /** A website with a certificate that it made itself, as `name`. */
 export async function startUnknown(proxy, name) {
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-certificate-"));
   const [key, cert] = [path.join(folder, "key"), path.join(folder, "cert")];
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", `/CN=${name}`, "-addext", `subjectAltName=DNS:${name}`, "-keyout", key, "-out", cert], { stdio: "ignore" });
-  const got = [];
-  const server = https.createServer({ key: readFileSync(key), cert: readFileSync(cert) }, (q, s) => (got.push(q.url), s.end("<title>got in</title><script>window.inside = 1</script>")));
+  const server = await startSecure(proxy, name, readFileSync(key), readFileSync(cert));
   rmSync(folder, { recursive: true });
-  await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  proxy.ways[`${name}:443`] = server.address().port;
-  return { got, stop: () => (server.closeAllConnections(), server.close()) };
+  return server;
 }
 
 /** A server on this computer that nobody may reach. */
@@ -67,7 +98,7 @@ export async function startTrap() {
   return { port: server.address().port, reached, stop: () => server.close() };
 }
 
-export function start(proxy, { first, args = [], pages = "web", downloads, heard: carry = () => undefined } = {}) {
+export function start(proxy, { first, args = [], pages = "web", downloads, certificates, heard: carry = () => undefined } = {}) {
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
   const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], cwd: folder, env: environment(folder) });
   const said = [], pictures = new Map(), answers = new Map(), events = [];
@@ -94,7 +125,7 @@ export function start(proxy, { first, args = [], pages = "web", downloads, heard
   });
   const ended = new Promise((done) => child.on("exit", (code) => ((left = existsSync(folder)), rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
   const tell = (order) => child.stdin.write(`${JSON.stringify(order)}\n`);
-  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads });
+  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads, certificates });
   const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)));
 
   const tools = (page, method, params = {}) =>

@@ -15,6 +15,29 @@ pub struct Start {
     /// Where websites' downloads are held, and nowhere else. Without it there are none.
     #[serde(default)]
     pub downloads: Option<PathBuf>,
+    /// None are added later: no order has any, and a page has no way to.
+    #[serde(default)]
+    pub certificates: Certificates,
+}
+
+/// What the user's system says besides Chromium's own list of authorities, as the app read it: each a certificate in base64. Neither
+/// may be left out, as a list that got lost would trust what the user doesn't.
+#[derive(Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Certificates {
+    pub trusted: Vec<String>,
+    pub distrusted: Vec<String>,
+}
+
+/// Whether it can be one: Chromium passes over what it can't read, also in the list of those that mustn't count.
+fn certificate(text: &str) -> bool {
+    // A certificate starts with 0x30 and how long it is, which takes more than one byte.
+    text.starts_with("MI")
+        && text.len().is_multiple_of(4)
+        && text
+            .trim_end_matches('=')
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"+/".contains(&b))
 }
 
 #[derive(Clone, Deserialize)]
@@ -37,6 +60,10 @@ impl Start {
         }
         if !start.folder.is_absolute() || start.downloads.as_ref().is_some_and(|d| !d.is_absolute()) {
             return Err("The folder has to be a full path.");
+        }
+        let Certificates { trusted, distrusted } = &start.certificates;
+        if !trusted.iter().chain(distrusted).all(|c| certificate(c)) {
+            return Err("A certificate can't be read.");
         }
         Ok(start)
     }
@@ -281,6 +308,25 @@ mod tests {
         assert!(start("127.0.0.1:4000", "p", "x").is_err());
         assert!(Start::read(r#"{"folder":"/tmp/x"}"#).is_err());
         assert!(Start::read("").is_err());
+    }
+
+    #[test]
+    fn it_starts_only_with_certificates_it_can_read_and_both_lists() {
+        for (certificates, fine) in [
+            (r#"{"trusted":[],"distrusted":[]}"#, true),
+            (r#"{"trusted":["MIIBAQ=="],"distrusted":["MIIB+/8="]}"#, true),
+            (r#"{"trusted":["MIIBAQ=="]}"#, false),
+            (r#"{"trusted":[],"distrusted":[],"hints":[]}"#, false),
+            (r#"{"trusted":["MIIBAQ"],"distrusted":[]}"#, false),
+            (r#"{"trusted":[],"distrusted":[""]}"#, false),
+            (r#"{"trusted":[],"distrusted":["-----BEGIN CERTIFICATE-----"]}"#, false),
+            (r#"{"trusted":[],"distrusted":["MIIB AQ="]}"#, false),
+        ] {
+            let line = format!(
+                r#"{{"pages":"web","proxy":{{"address":"127.0.0.1:1","user":"u","password":"p"}},"folder":"{FOLDER}","certificates":{certificates}}}"#
+            );
+            assert_eq!(Start::read(&line).is_ok(), fine, "{certificates}");
+        }
     }
 
     #[test]

@@ -5,7 +5,7 @@
 //! the microphone or the clipboard and its question for a password wait for the user's answer; the user's own pages get none of them.
 use crate::{
     keys::{self, Mods},
-    orders::{Button, Edit, Mouse, Move, Order, Proxy, Size},
+    orders::{Button, Certificates, Edit, Mouse, Move, Order, Proxy, Size},
     out::{Out, Said},
     picture::{Layer, Picture},
     rules::{self, Pages, Worlds},
@@ -27,6 +27,8 @@ use std::{
 pub static OUT: LazyLock<Out> = LazyLock::new(Out::default);
 /// Said once, before Chromium starts.
 pub static PAGES_ARE: OnceLock<Pages> = OnceLock::new();
+/// What counts and what doesn't, besides Chromium's own list of authorities.
+pub static CERTIFICATES: OnceLock<Certificates> = OnceLock::new();
 /// Where websites' downloads are held. Said once too, and only for websites.
 pub static DOWNLOADS: OnceLock<PathBuf> = OnceLock::new();
 /// The longest address, title and line that are passed on. A page may say anything.
@@ -184,19 +186,52 @@ const SETTINGS: [(&str, Option<i32>); 7] = [
     ("profile.default_content_setting_values.automatic_downloads", Some(1)),
 ];
 
+/// Chromium's settings for authorities that count and those that don't, made for companies. It holds each to the limits that its
+/// certificate says, and one in both lists doesn't count. They are set before a page can open.
+fn certificates() -> Option<Vec<(&'static str, Value)>> {
+    let list = |all: &[String]| {
+        let list = list_value_create()?;
+        let set = all
+            .iter()
+            .enumerate()
+            .all(|(i, c)| list.set_string(i, Some(&c.as_str().into())) != 0);
+        let value = value_create().filter(|_| set)?;
+        (value.set_list(Some(&mut list.clone())) != 0).then_some(value)
+    };
+    let its = CERTIFICATES.get()?;
+    let mut all = vec![
+        ("certificates.ca_certificates", list(&its.trusted)?),
+        ("certificates.ca_distrusted_certificates", list(&its.distrusted)?),
+    ];
+    // There the lock keeps it from asking the system, so it doesn't try.
+    if cfg!(target_os = "macos") {
+        all.push((
+            "certificates.ca_platform_integration_enabled",
+            value_create().filter(|v| v.set_bool(0) != 0)?,
+        ));
+    }
+    Some(all)
+}
+
 wrap_request_context_handler! {
     struct Memory { ready: fn() }
     impl RequestContextHandler {
         fn on_request_context_initialized(&self, request_context: Option<&mut RequestContext>) {
             let set = request_context.is_some_and(|c| {
-                SETTINGS.iter().all(|(name, to)| {
-                    // Nothing is set without a place for the error's words.
-                    let mut why = CefString::from("");
+                let others = SETTINGS.iter().map(|(name, to)| {
                     let value = value_create().filter(|v| match to {
                         Some(number) => v.set_int(*number) != 0,
                         None => v.set_bool(0) != 0,
                     });
-                    value.is_some_and(|mut v| c.set_preference(Some(&(*name).into()), Some(&mut v), Some(&mut why)) != 0)
+                    Some((*name, value?))
+                });
+                let Some(all) = others.collect::<Option<Vec<_>>>().zip(certificates()) else {
+                    return false;
+                };
+                [all.0, all.1].into_iter().flatten().all(|(name, mut value)| {
+                    // Nothing is set without a place for the error's words.
+                    let mut why = CefString::from("");
+                    c.set_preference(Some(&name.into()), Some(&mut value), Some(&mut why)) != 0
                 })
             });
             if set {

@@ -205,11 +205,13 @@ pub fn run(sandbox: *mut u8) -> u8 {
         proxy,
         folder,
         downloads,
+        certificates,
     } = match start {
         Ok(s) => s,
         Err(why) => return failed(why),
     };
     engine::PAGES_ARE.get_or_init(|| pages);
+    engine::CERTIFICATES.get_or_init(|| certificates);
     // The user's own pages download nothing.
     if let Some(downloads) = downloads.filter(|_| pages == rules::Pages::Web) {
         engine::DOWNLOADS.get_or_init(|| downloads);
