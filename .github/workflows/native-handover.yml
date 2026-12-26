@@ -1,6 +1,6 @@
 # The whole handover between two packaged apps (docs/product/desktop-core.md#the-whole-handover): takes the native packages an earlier
-# "Native app builds" run made, packages the Electron app from this commit, installs both, and presses what a user would, with made-up
-# data. By hand from the Actions tab. It signs and releases nothing, and reads no secret.
+# "Native app builds" run made, packages the Electron app from this commit, installs both, and presses what a user would, with a large
+# made-up install: a no, a copy broken off from each side, one that goes through, and the Electron app again afterwards. By hand from the Actions tab. It signs and releases nothing, and reads no secret.
 name: Native app handover
 
 on:
@@ -91,7 +91,7 @@ jobs:
           npm run make:flatpak --prefix desktop
           flatpak install --user -y native/*.flatpak
           flatpak install --user -y desktop/out/make/flatpak/*.flatpak
-          run="$(command -v flatpak) run --env=NEURALGTR_HANDOVER=1"
+          run="$(command -v flatpak) run"
           echo "BOTH=$run com.neuralgtr.native -- $run com.neuralgtr.desktop" >> "$GITHUB_ENV"
       - name: Install both Snaps
         if: startsWith(matrix.name, 'Snap')
@@ -105,11 +105,7 @@ jobs:
       - name: Try it on Linux
         if: runner.os == 'Linux'
         run: |
-          # Apps show what they have only while something that reads screens is there.
-          xvfb-run -a -s "-screen 0 1600x1200x24" dbus-run-session -- bash -c '
-            gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled "<true>"
-            gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus --method org.freedesktop.DBus.Properties.Set org.a11y.Status ScreenReaderEnabled "<true>"
-            node app/packaging/try.mjs handover $BOTH'
+          bash app/packaging/press/desktop.sh node app/packaging/try.mjs handover $BOTH
       - name: Keep the screen of a trial that failed
         if: failure()
         uses: actions/upload-artifact@v7

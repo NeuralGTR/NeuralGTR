@@ -1,6 +1,8 @@
-// Presses a button of a running app, or says what its windows show, the way a screen reader does (try.mjs handover).
+// Presses a button of a running app, fills a field, or says what its windows show, the way a screen reader does (trial.mjs).
 //   mac read <app>
 //   mac press <app> <the button's name> [words that stand near it]
+//   mac fill <app> <words of the field's name>   with NGTR_PRESS_WORDS
+//   mac minimize <app>, mac front <app> (fails while no window of it is up), mac quit <app>
 import AppKit
 import ApplicationServices
 
@@ -49,7 +51,30 @@ if args[0] == "read" {
     for s in all { for n in s.names { print("\(s.role): \(n)") } }
     exit(0)
 }
-guard args.count >= 3 else { stop("Say which button.") }
+if args[0] == "quit" {
+    // As Quit in the Dock does it.
+    for app in running where !app.terminate() { stop("It didn't take the question to quit.") }
+    exit(0)
+}
+let windows = all.filter { $0.role == kAXWindowRole as String }
+if args[0] == "minimize" {
+    if windows.isEmpty { stop("No window") }
+    for w in windows where AXUIElementSetAttributeValue(w.element, kAXMinimizedAttribute as CFString, kCFBooleanTrue) != .success { stop("It can't be minimized.") }
+    exit(0)
+}
+if args[0] == "front" {
+    let up = windows.contains { value($0.element, kAXMinimizedAttribute) as? Bool == false }
+    if up && running.contains(where: { !$0.isHidden }) { exit(0) }
+    stop("No window of it is up.")
+}
+guard args.count >= 3 else { stop("Say which one.") }
+if args[0] == "fill" {
+    let words = ProcessInfo.processInfo.environment["NGTR_PRESS_WORDS"] ?? ""
+    for s in all where [kAXTextAreaRole, kAXTextFieldRole].contains(s.role) && s.names.contains(where: { $0.contains(args[2]) }) {
+        if AXUIElementSetAttributeValue(s.element, kAXValueAttribute as CFString, words as CFString) == .success { exit(0) }
+    }
+    stop("No field \(args[2])")
+}
 
 func under(_ i: Int, _ top: Int) -> Bool {
     var at: Int? = i

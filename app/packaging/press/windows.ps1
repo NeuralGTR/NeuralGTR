@@ -1,6 +1,8 @@
-# Presses a button of a running app, or says what its windows show, the way a screen reader does (try.mjs handover).
+# Presses a button of a running app, fills a field, or says what its windows show, the way a screen reader does (trial.mjs).
 #   windows.ps1 read <process>
 #   windows.ps1 press <process> <the button's name> [words that stand near it]
+#   windows.ps1 fill <process> <words of the field's name>   with NGTR_PRESS_WORDS
+#   windows.ps1 minimize <process>, front <process> (fails while no window of it is up), quit <process>
 #   windows.ps1 picture <file>   what is on the screen
 param([string]$What, [string]$App, [string]$Button, [string]$Near)
 $ErrorActionPreference = "Stop"
@@ -33,9 +35,37 @@ Add-Type -Namespace Press -Name User32 -MemberDefinition @'
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindowEx(IntPtr parent, IntPtr after, string kind, string name);
 [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr w);
 [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
+[DllImport("user32.dll")] public static extern bool IsIconic(IntPtr w);
+[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr w, int how);
 [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
 [DllImport("user32.dll")] public static extern void mouse_event(uint what, uint x, uint y, uint d, UIntPtr e);
 '@
+if ($What -in "minimize", "front", "quit") {
+  # Its windows with a name: others are helpers that are never seen.
+  $its = @($tops | Where-Object { $_.Current.Name -and $_.Current.NativeWindowHandle } | ForEach-Object { [IntPtr]$_.Current.NativeWindowHandle })
+  $shown = @($its | Where-Object { [Press.User32]::IsWindowVisible($_) })
+  if (-not $shown) { Write-Error "No window of $App is shown" }
+  $SW_MINIMIZE = 6
+  $WM_CLOSE = 0x0010
+  if ($What -eq "minimize") { foreach ($w in $shown) { [void][Press.User32]::ShowWindow($w, $SW_MINIMIZE) } }
+  if ($What -eq "quit") { foreach ($w in $shown) { [void][Press.User32]::PostMessage($w, $WM_CLOSE, [IntPtr]::Zero, [IntPtr]::Zero) } }
+  if ($What -eq "front" -and -not ($shown | Where-Object { -not [Press.User32]::IsIconic($_) })) { Write-Error "No window of $App is up" }
+  exit
+}
+if ($What -eq "fill") {
+  foreach ($t in $tops) {
+    foreach ($e in $t.FindAll("Descendants", $every)) {
+      $p = $null
+      try {
+        if ($e.Current.Name.Contains($Button) -and $e.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref]$p) -and -not $p.Current.IsReadOnly) {
+          $p.SetValue($env:NGTR_PRESS_WORDS)
+          exit
+        }
+      } catch {}
+    }
+  }
+  Write-Error "No field $Button"
+}
 $BM_CLICK = 0x00F5
 # The button may be inside a window that has its name. When it passes over a press, the pointer does it, as a user would.
 function Press-Window($e, $top) {
@@ -56,6 +86,7 @@ function Invoke-First($under) {
   foreach ($e in $under.FindAll("Descendants", $named)) {
     $p = $null
     if ($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$p)) { $p.Invoke(); return $true }
+    if ($e.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern, [ref]$p)) { $p.Toggle(); return $true }
     if ($e.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern, [ref]$p)) { $p.Select(); return $true }
     if ($e.Current.NativeWindowHandle -and $e.Current.IsEnabled) { Press-Window $e $t; return $true }
   }

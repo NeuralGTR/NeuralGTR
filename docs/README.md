@@ -41,6 +41,7 @@ Everything a person using NeuralGTR sees: the chat, search, memory, accounts and
 | [Remote control of Code](product/remote.md) | The full Code workspace in any browser: access levels, how it connects, what the computer checks; `ngtr serve`; projects over SSH and in WSL |
 | [Browser extension](product/browser-extension.md) | NeuralGTR for Chrome: chats, Code and `ngtr` use your own browser, with your OK per site |
 | [NeuralGTR Desktop](product/desktop.md) | The desktop app: Electron shell, startup, updates, signing in, security, builds, what is left |
+| [Switching the desktop app from Electron](product/desktop-switch.md) | Every step from the Electron app to the native one, in order: who does it and how it is undone |
 | [The native desktop app](product/desktop-core.md) | The Rust app that will replace the Electron one: the protocol client, the host behind it, the keychain, session and text models, the window, `ngtr-follow` |
 | [Extensions in the browser engine](product/engine-extensions.md) | Extensions in the native app's browser engine: a plan, and why they are off until the system keeps their background behind the proxy |
 | [Native app parity checklist](product/desktop-parity.md) | Every feature of the Electron app, whether the native one has it, and how that was checked |

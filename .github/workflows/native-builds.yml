@@ -1,5 +1,5 @@
-# The native app's packages (docs/product/desktop-core.md#packages): built on each system for each processor, started there,
-# and updated from one version to the next where the app does that itself. By hand from the Actions tab, and on pull requests that change
+# The native app's packages (docs/product/desktop-core.md#packages): built on each system for each processor, started there, updated from one
+# version to the next, and used as a person would, up to uninstalling (docs/product/desktop-core.md#using-a-package). By hand from the Actions tab, and on pull requests that change
 # how it is packaged. Never on a release: the app people install is the Electron one (desktop-builds.yml).
 #
 # Nothing here is signed for users, and no secret is read. The update feed and key are for this run only.
@@ -63,7 +63,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: shared
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 75
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       matrix:
@@ -103,6 +103,8 @@ jobs:
         run: |
           rustup target add "$(uname -m)-unknown-linux-gnu"
           sudo apt-get update && sudo apt-get install -y rpm squashfs-tools patchelf libatomic1 libgomp1 libwebkit2gtk-4.1-dev libasound2-dev xvfb mesa-vulkan-drivers libxkbcommon-x11-0
+          # And for its use: what presses buttons, and what windows are minimized and closed with.
+          sudo apt-get install -y dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 imagemagick x11-utils xdotool wmctrl openbox libglib2.0-bin
       - name: Build the packages
         run: node app/packaging/${{ matrix.script }}.mjs ${{ matrix.arches }}
 
@@ -182,6 +184,58 @@ jobs:
               cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Native.AppImage"
               xvfb-run -a node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
           esac
+      # For the packages that something else updates, in the jobs below.
+      - uses: actions/upload-artifact@v7
+        if: matrix.script == 'linux' && runner.arch == 'X64'
+        with:
+          name: native-linux-X64-next
+          path: |
+            app/packaging/build/packages/*.rpm
+            app/packaging/build/packages/*.tar.xz
+          retention-days: 1
+          if-no-files-found: error
+
+      # As a person has it: installed, used, closed, updated during a reply, uninstalled.
+      - name: Use the Mac app
+        if: matrix.script == 'mac'
+        run: |
+          NGTR_UPDATE_SIGNING_KEY="$(cat update-key.pem)"; export NGTR_UPDATE_SIGNING_KEY
+          app="/Applications/NeuralGTR Native.app"
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/native app/packaging/build/first/*-aarch64.dmg
+          ditto "/tmp/native/NeuralGTR Native.app" "$app"
+          hdiutil detach -quiet /tmp/native
+          node app/packaging/try.mjs use "$app/Contents/MacOS/neuralgtr-native" -- update "$PWD/app/packaging/build/packages" 0.99.0 remove "rm -rf '$app'"
+      - name: Use the Windows app
+        if: matrix.script == 'windows'
+        shell: pwsh
+        run: |
+          $env:NGTR_UPDATE_SIGNING_KEY = Get-Content -Raw update-key.pem
+          $app = "$env:LOCALAPPDATA\Programs\NeuralGTR Native"
+          $quiet = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
+          # The next version is there from the step above.
+          Start-Process "$app\unins000.exe" -ArgumentList $quiet -Wait
+          for ($i = 0; (Test-Path "$app\NeuralGTR Native.exe") -and $i -lt 60; $i++) { Start-Sleep 1 }
+          $p = Start-Process (Get-Item app/packaging/build/first/*.exe) -ArgumentList $quiet -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+          node app/packaging/try.mjs use "$app\NeuralGTR Native.exe" '--' update "$pwd\app\packaging\build\packages" 0.99.0 remove "`"$app\unins000.exe`" $quiet"
+          if ($LASTEXITCODE -ne 0) { throw "its use failed" }
+      - name: Use the .deb and the AppImage
+        if: matrix.script == 'linux'
+        run: |
+          NGTR_UPDATE_SIGNING_KEY="$(cat update-key.pem)"; export NGTR_UPDATE_SIGNING_KEY
+          next="$PWD/app/packaging/build/packages"
+          bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /usr/bin/neuralgtr-native -- \
+            replace "sudo apt-get install -y $(ls "$next"/*.deb)" 0.99.0 remove "sudo apt-get remove -y neuralgtr-native"
+          cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Used.AppImage"
+          bash app/packaging/press/desktop.sh node app/packaging/try.mjs use "$RUNNER_TEMP/Used.AppImage" -- \
+            update "$next" 0.99.0 remove "rm '$RUNNER_TEMP/Used.AppImage'"
+      - name: Keep the screen of a trial that failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen of ${{ matrix.name }}
+          path: screen.png
+          if-no-files-found: ignore
 
   handover-windows:
     # Who can open the folder where the two desktop apps meet, and their pipe, can only be tried on Windows.
@@ -210,7 +264,7 @@ jobs:
     needs: build
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -220,9 +274,14 @@ jobs:
         with:
           name: native-linux-X64
           path: app/packaging/build/packages
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-linux-X64-next
+          path: next
       - name: Tools
         run: |
           sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder xvfb dbus-x11 mesa-vulkan-drivers libxkbcommon-x11-0
+          sudo apt-get install -y at-spi2-core python3-gi gir1.2-atspi-2.0 imagemagick x11-utils xdotool wmctrl openbox libglib2.0-bin
           flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           sudo snap install snapcraft --classic
           mkdir -p app/packaging/build/linux/root
@@ -245,6 +304,7 @@ jobs:
           sudo snap install --dangerous --classic app/packaging/build/packages/*.snap
           # Without WebKitGTK it starts all the same, and with it it shows pages.
           sudo apt-get remove -y libwebkit2gtk-4.1-0 || true
+          # Not in a session of its own: the desktop's portal doesn't answer here, and that mustn't hold up its pages.
           NGTR_TRY_PAGES=no xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
           sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64
           xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
@@ -261,6 +321,32 @@ jobs:
             app/packaging/build/packages/*.flatpak
             app/packaging/build/packages/*.snap
           if-no-files-found: error
+      - name: The next versions
+        run: |
+          mv app/packaging/build/packages app/packaging/build/first && mkdir app/packaging/build/packages
+          rm -rf app/packaging/build/linux/root && mkdir app/packaging/build/linux/root
+          tar -xJf next/*.tar.xz --strip-components=1 -C app/packaging/build/linux/root
+          export NGTR_APP_VERSION=0.99.0
+          node app/packaging/linux.mjs flatpak
+          node app/packaging/linux.mjs snap
+      # What installed them updates them: here by hand, from a file.
+      - name: Use the Flatpak
+        run: |
+          flatpak="$(command -v flatpak)"
+          bash app/packaging/press/desktop.sh node app/packaging/try.mjs use "$flatpak" run com.neuralgtr.native -- \
+            replace "flatpak install --user -y --or-update $(ls "$PWD"/app/packaging/build/packages/*.flatpak)" 0.99.0 remove "flatpak uninstall --user -y com.neuralgtr.native"
+      - name: Use the Snap
+        # From a store, snapd waits until the app is closed. Told not to, it puts the new version beside the one that runs.
+        run: |
+          bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /snap/bin/neuralgtr-native -- \
+            replace "sudo snap install --dangerous --classic --ignore-running $(ls "$PWD"/app/packaging/build/packages/*.snap)" 0.99.0 remove "sudo snap remove neuralgtr-native"
+      - name: Keep the screen of a trial that failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen of Flatpak and Snap
+          path: screen.png
+          if-no-files-found: ignore
 
   rpm:
     name: Fedora (.rpm)
@@ -268,16 +354,32 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     container: fedora:latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: native-linux-X64
           path: packages
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-linux-X64-next
+          path: next
       - run: |
           dnf install -y nodejs xorg-x11-server-Xvfb xorg-x11-xauth mesa-vulkan-drivers ./packages/*.rpm
           xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+      - name: Use it
+        run: |
+          dnf install -y dbus-daemon at-spi2-core python3-gobject ImageMagick xwininfo xdotool wmctrl openbox glib2 procps-ng
+          bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /usr/bin/neuralgtr-native -- \
+            replace "dnf install -y $(ls "$PWD"/next/*.rpm)" 0.99.0 remove "dnf remove -y neuralgtr-native"
+      - name: Keep the screen of a trial that failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen of Fedora
+          path: screen.png
+          if-no-files-found: ignore
 
   arch:
     name: Arch package
@@ -285,7 +387,7 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     container: archlinux:base-devel
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -301,3 +403,15 @@ jobs:
           su builder -c "makepkg --nodeps --force"
           pacman -U --noconfirm neuralgtr-native-bin-*.pkg.tar.*
           cd - && xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+      - name: Use it
+        # Its next version would need a second PKGBUILD's build; the .deb and .rpm show an update by a package manager.
+        run: |
+          pacman -S --noconfirm --needed dbus at-spi2-core python-gobject imagemagick xorg-xwininfo xdotool wmctrl openbox glib2 procps-ng
+          bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /usr/bin/neuralgtr-native -- remove "pacman -R --noconfirm neuralgtr-native-bin"
+      - name: Keep the screen of a trial that failed
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screen of Arch
+          path: screen.png
+          if-no-files-found: ignore

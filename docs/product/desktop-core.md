@@ -1102,12 +1102,18 @@ node app/packaging/try.mjs start "/path/to/NeuralGTR Native.app/Contents/MacOS/n
 reaches the folder of [the whole handover](#the-whole-handover).
 
 `try.mjs handover` tries that handover between the two packaged apps, on GitHub's machines only, since it deletes both apps' data at the end.
-It gives the Electron app made-up data, starts both with `NEURALGTR_HANDOVER=1`, and presses the buttons a user would, by name, through
-what the system offers screen readers (`app/packaging/press/`). On Linux the Electron app's own question box isn't among that, so the
-trial reads it from the screen. Neither app has a way around its questions. It says no first, after which
-nothing may be sent, then yes, and looks for what came over and that no key did. Two things it waits for: on Windows, that Chromium has written
-down what it encrypts the made-up keys with before that first start is ended, and that the result can be read whole, since a screen reader may
-get only a part of a window that is changing. `.github/workflows/native-handover.yml` runs it on macOS,
+It gives the Electron app a large made-up install: 3,000 chats, 40 files of 1 MB, 300 sessions and 400 MB of checkpoints. It starts both apps with
+`NEURALGTR_HANDOVER=1` and presses the buttons a user would, by name, through what the system offers screen readers (`app/packaging/press/`). On
+Linux the Electron app's own question box isn't among that, so the trial reads it from the screen. Neither app has a way around its questions. In order:
+
+1. A no in the Electron app, after which nothing may be sent.
+2. A copy during which the native app is killed. Its next start must say so, with nothing half done left behind.
+3. A copy during which the Electron app is killed. The native app must say so too.
+4. A copy that goes through. The trial looks for what came over, and that no key did.
+5. The native app's data is deleted and the Electron app started again. Its chats, files, sessions and checkpoints must be what they were.
+
+It waits for two things: on Windows, that Chromium has written down what it encrypts the made-up keys with before that first start is ended, and that the
+result can be read whole, since a screen reader may get only a part of a window that is changing. `.github/workflows/native-handover.yml` runs it on macOS,
 Windows and Linux (the `.deb`, both Flatpaks and both Snaps): by hand, with the number of an earlier run whose native packages it takes.
 
 It also offers the package another host with `--node` and `--app-host`, which must be refused without being run, and prints how long the parts of the
@@ -1116,7 +1122,8 @@ start and of closing took.
 `try.mjs link` has the system open a link to a session in an installed app, first with the app closed and then with it open. It refuses to run where the
 app already has data, so use it on CI's machines.
 
-`.github/workflows/native-builds.yml` builds the packages, starts each one, opens a link to the installed app, and runs an update on macOS, Windows and Linux. It runs by
+`.github/workflows/native-builds.yml` builds the packages, starts each one, opens a link to the installed app, runs an update on macOS, Windows and Linux, and
+[uses each package](#using-a-package). It runs by
 hand and on pull requests that change the packaging, never on a release, and reads no secrets.
 
 On every system the window ends within half a second of being told to close (2026-12-25, commit `cf0ba5a8`). On CI's Windows machines, which have no
@@ -1159,6 +1166,38 @@ browser. The cargo features `pages` and `sound` turn them on, and both are on by
 Finding the user's place goes through the system too. macOS asks the user first and shows the reason from `permissions.location`, kept like the
 microphone's; Windows and Linux need nothing from the package. The cargo feature `location`
 turns it on, also in the program without pages and sound. The window asks once the user presses the button for it
+### Using a package
+
+`try.mjs use` does with an installed package what a person does, against a made-up model on the same computer. It presses the buttons by name like the
+handover's trial, and runs on GitHub's machines only, as it uses the app's real folders and deletes them:
+
+1. The first start and its welcome, then quitting.
+2. A session with a command, which mustn't run before the yes, and a question, whose answer must reach the model.
+3. Quitting and starting again, with the session still there.
+4. A second start, which must bring the first one's window back and end.
+5. **Start at login** turned on, the app started by what the system then has, and turned off again.
+6. A newer version during a reply: the app's own update, or the package manager's under the running app.
+7. Uninstalling, after which the user's sessions and project are still there and nothing starts at login.
+
+| Package | How it is updated there | Not tried |
+| --- | --- | --- |
+| Mac app | By itself | The app for Intel: GitHub's machine has Apple silicon, where it is only started |
+| Windows, x64 and ARM | By itself | |
+| AppImage | By itself | |
+| `.deb`, `.rpm` | `apt-get`, `dnf`, from a file | An update from our repositories, which don't have it yet |
+| Flatpak, Snap | `flatpak install --or-update`, `snap install --ignore-running`, from a file | Their stores. From one, snapd waits until the app is closed |
+| Arch | | An update, as it needs a second build of the package |
+
+On no system is the computer really started again: the trial starts what the system would start at the login. `.deb`, AppImage and the Mac and Windows
+apps are used on both processors where GitHub has both, `.rpm`, Flatpak, Snap and Arch on x64.
+
+**Status (2026-12-26): written, and not run in CI yet.** On a Mac, the app's own window with its real host and a made-up keychain went through steps 1 to 3, the
+replacing in step 6 and step 7.
+
+**The Snap took 57 s to open on GitHub's machine.** WebKitGTK takes every program with a Snap's variables for a confined one and asks the desktop's portal
+about it, which didn't answer there: 25 s, twice. Ours isn't confined, so `start.sh` takes `SNAP_NAME` and `SNAP_REVISION` away before it starts the app. The next run in CI has to
+confirm it. The same silent portal costs 5 s on every Linux package there, when the app asks for the proxy; that wait stays, as a slow answer may name a company's proxy.
+
 ([Settings](#settings)).
 
 On Linux two more things come from programs of the computer, which the `.deb` and `.rpm` recommend and the Arch package names as optional: `hunspell`

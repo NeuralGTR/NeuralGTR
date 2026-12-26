@@ -4,51 +4,34 @@
 //   node app/packaging/try.mjs changed <program>
 //   node app/packaging/try.mjs meet <the package's Node> [words before its options...]
 //   node app/packaging/try.mjs handover <program> [words before its options...] -- <the Electron app's program> [words before its options...]
+//   node app/packaging/try.mjs use <program> [words before its options...] -- update <folder> <version> | replace <command> <version> | remove <command>
 //   node app/packaging/try.mjs update <program> <folder of the newer version's packages> <newer version>
 // NGTR_TRY_PAGES=no expects a computer without a web view, where the app starts all the same; otherwise it must draw a page.
 // `link` is for an installed app on a computer that never had it, such as CI's: it puts two sessions into the app's usual data
 // folder and has the system open a link to each, first with the app closed and then with it open. It ends the app and takes the folder away.
 // `changed` is for a copy of a Mac app: it changes one file of the host at a time, and the app mustn't reach its host.
 // `meet` is for a Flatpak or a Snap: that what runs in it reaches ~/.neuralgtr/handover, where the two desktop apps meet.
-// `handover` runs on GitHub's machines only, as it deletes both apps' data at the end: it puts made-up data into the Electron app, starts both with
-// NEURALGTR_HANDOVER=1 and presses the same buttons a user would, by name, through what the system offers screen readers (press/). It says
-// no in the Electron app's dialog first, then yes, looks for what came over, and that no key did. It ends both and takes their folders away.
+// `handover` and `use` run on GitHub's machines only, as they use an installed app's own folders and delete them at the end. They press the buttons a
+// user would, by name, through what the system offers screen readers (press/).
+// `handover` (handover.mjs) carries a large made-up install from the Electron app: a no first, then a copy that is broken off from each side, then one
+// that goes through, and no key with it. Then the Electron app must still have everything.
+// `use` (use.mjs) is a person's day with one package: first start, a session, quitting, starting again, a second start, starting at login, an update during a
+// reply, uninstalling. `update` after its -- is for an app that updates itself, `replace` for one that a package manager updates.
 // `update` serves the packages on this computer, signed with NGTR_UPDATE_SIGNING_KEY, for a program built with that key and
 // NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json. It gives a changed file first, which must be refused.
 import { execFileSync, spawn } from "node:child_process";
-import { createReadStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
-import http from "node:http";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
-import { evaluate, until, wait } from "../../desktop/scripts/app-page.mjs";
+import { handsOver } from "./handover.mjs";
+import { serve } from "./serve.mjs";
+import { env, run, uncounted, usualData } from "./trial.mjs";
+import { uses } from "./use.mjs";
 
-const here = import.meta.dirname;
-const PORT = 47391;
 const [what, program, ...more] = process.argv.slice(2);
 const data = path.join(mkdtempSync(path.join(os.tmpdir(), "ngtr-try-")), "data");
-
-/** A computer without Node, and without what this script was started with. */
-const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(NODE|npm_|NGTR_|NEURALGTR_)/i.test(k)));
-if (process.platform !== "win32") env.PATH = "/usr/bin:/bin";
-
-function run(command, args, minutes = 4) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { env, stdio: ["ignore", "pipe", "pipe"] });
-    let said = "";
-    for (const s of [child.stdout, child.stderr]) s.on("data", (d) => (said += d));
-    const late = setTimeout(() => {
-      child.kill("SIGKILL");
-      reject(new Error(`${command} ${args.join(" ")} took more than ${minutes} minutes:\n${said}`));
-    }, minutes * 60_000);
-    child.on("error", reject);
-    child.on("close", (code) => {
-      clearTimeout(late);
-      resolve({ code, said: said.trim() });
-    });
-  });
-}
 
 /**
  * Whoever starts an installed app with a host of their own would be given what the system's keychain holds for it. The one
@@ -81,13 +64,6 @@ async function version() {
   return said.split(" ").pop();
 }
 
-/** Where the installed app keeps its data (docs/product/desktop-core.md#packages). */
-function usualData(name = "NeuralGTR Native") {
-  if (process.platform === "darwin") return path.join(os.homedir(), "Library", "Application Support", name);
-  if (process.platform === "win32") return path.join(process.env.APPDATA, name);
-  return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), name);
-}
-
 /** As a press on a link does it: the system decides which program that is. */
 function press(link) {
   const [command, args] = { darwin: ["/usr/bin/open", [link]], win32: ["rundll32.exe", ["url.dll,FileProtocolHandler", link]] }[process.platform] ?? ["xdg-open", [link]];
@@ -115,8 +91,7 @@ async function links() {
     const session = { id, projectId: "none", title: id, createdAt: now, updatedAt: now, items: [], todos: [], mode: "ask" };
     writeFileSync(path.join(sessions, `${id}.json`), JSON.stringify(session));
   }
-  // Nobody uses this copy, so it mustn't be counted (docs/product/analytics.md#app-installs).
-  writeFileSync(path.join(folder, "install-count.json"), JSON.stringify({ last: null, off: true, used: false }));
+  uncounted(folder);
   // The app writes down which session its window shows.
   const kept = path.join(folder, "native-windows.json");
   const shown = () => (existsSync(kept) ? JSON.parse(readFileSync(kept, "utf8")).windows?.[0]?.active : undefined);
@@ -158,189 +133,6 @@ async function meets() {
   }
 }
 
-const KEY = "sk-planted-never-to-be-seen";
-/** Made-up chats and all the rest, one with a key where the Electron app may keep one. */
-function madeUp() {
-  const at = 1_760_000_000_000;
-  const chat = (i) => ({
-    id: `c${i}`,
-    title: `Made-up chat ${i}`,
-    createdAt: at + i * 60_000,
-    updatedAt: at + i * 60_000,
-    messages: [
-      { id: `c${i}-1`, role: "user", content: `Question ${i} about gardens` },
-      { id: `c${i}-2`, role: "assistant", content: `Answer ${i}. Water them early.` },
-    ],
-  });
-  return {
-    "neuralgtr.conversations.v1": Array.from({ length: 200 }, (_, i) => chat(i)),
-    "neuralgtr.projects.v1": [{ id: "w1", name: "Garden plans", instructions: "Be short", files: [], createdAt: 1 }],
-    "neuralgtr.memory.v1": [{ id: "m1", text: "Grows tomatoes", createdAt: 1 }],
-    "neuralgtr.settings.v1": { temperature: 0.2, systemPrompt: "Be kind", tips: false, defaults: 2 },
-    "neuralgtr.providers.v1": [{ id: "x", kind: "anthropic", key: KEY }],
-    "neuralgtr.search-backend.v1": { kind: "brave", key: KEY },
-  };
-}
-
-/** Which of the words are in a file below the folder, also as Windows and Chromium write text. */
-function holds(folder, words) {
-  const found = new Set();
-  if (!existsSync(folder)) return found;
-  for (const f of readdirSync(folder, { recursive: true, withFileTypes: true })) {
-    if (!f.isFile()) continue;
-    let bytes;
-    try {
-      bytes = readFileSync(path.join(f.parentPath, f.name));
-    } catch {
-      continue; // It went away, or is held by the app.
-    }
-    for (const w of words) if (bytes.includes(w) || bytes.includes(Buffer.from(w, "utf16le"))) found.add(w);
-  }
-  return found;
-}
-
-async function handsOver() {
-  // It ends by deleting both apps' data, so it never runs where someone may have some.
-  if (process.env.GITHUB_ACTIONS !== "true") throw new Error("This is only for GitHub's machines.");
-  const middle = more.indexOf("--");
-  const [ours, theirs] = [[program, ...more.slice(0, middle)], more.slice(middle + 1)];
-  if (middle < 0 || !theirs.length) throw new Error("It needs both apps, with -- between them.");
-  /** A Flatpak keeps its data in a folder of its own. */
-  const flatpak = (command) => (path.basename(command[0]) === "flatpak" ? command.at(-1) : null);
-  const kept = (command, name) => (flatpak(command) ? path.join(os.homedir(), ".var", "app", flatpak(command), "config", name) : usualData(name));
-  const [native, other, meeting] = [kept(ours, "NeuralGTR Native"), kept(theirs, "NeuralGTR"), path.join(os.homedir(), ".neuralgtr")];
-  for (const f of [native, other, meeting]) if (existsSync(f)) throw new Error(`${f} is there already. This is for a computer that never had either app.`);
-  // Screen readers get the program's own name on Linux.
-  const [NATIVE, ELECTRON] = [process.platform === "linux" ? "neuralgtr-native" : "NeuralGTR Native", "NeuralGTR"];
-  const presses = path.join(here, "press");
-  const helper = { darwin: [path.join(path.dirname(data), "press")], win32: ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path.join(presses, "windows.ps1")] }[process.platform] ?? ["python3", path.join(presses, "linux.py")];
-  if (process.platform === "darwin") execFileSync("swiftc", ["-O", path.join(presses, "mac.swift"), "-o", helper[0]], { stdio: "inherit" });
-  const screen = (...args) => run(helper[0], [...helper.slice(1), ...args], 1);
-  const shows = async (app) => (await screen("read", app)).said;
-  const sees = (app, words) => until(`${app} says "${words}"`, async () => (await shows(app)).includes(words), () => shows(app));
-  const tap = (app, button, near) => {
-    const once = () => screen("press", app, button, ...(near ? [near] : []));
-    return until(`${app}: "${button}"`, async () => (await once()).code === 0, () => shows(app));
-  };
-
-  /** Answers the system's own question box, and sees it go. */
-  const answer = async (button, question) => {
-    await tap(ELECTRON, button, question);
-    await until(`"${question}" goes after "${button}"`, async () => !(await shows(ELECTRON)).includes(question), () => shows(ELECTRON), 20);
-  };
-
-  const children = [];
-  const start = (command, args) => {
-    const child = spawn(command[0], [...command.slice(1), ...args], { env: { ...env, NEURALGTR_HANDOVER: "1" }, stdio: "inherit", detached: process.platform !== "win32" });
-    children.push(child);
-    child.flatpak = flatpak(command);
-    return child;
-  };
-  const signal = (child, name) => {
-    try {
-      process.kill(-child.pid, name);
-    } catch {
-      // It has ended.
-    }
-  };
-  const stop = async (child) => {
-    if (child.exitCode !== null || child.signalCode) return;
-    const gone = new Promise((r) => child.once("exit", r));
-    // What runs in it isn't a child of this.
-    if (child.flatpak) await run("flatpak", ["kill", child.flatpak], 1);
-    if (process.platform === "win32") execFileSync("taskkill", ["/F", "/T", "/PID", String(child.pid)], { stdio: "ignore" });
-    else signal(child, "SIGTERM");
-    await Promise.race([gone, wait(20_000)]);
-    if (process.platform !== "win32" && child.exitCode === null && !child.signalCode) signal(child, "SIGKILL");
-  };
-
-  const shed = path.join(path.dirname(data), "shed");
-  mkdirSync(shed);
-  mkdirSync(other, { recursive: true });
-  // Nobody uses these copies, so they mustn't be counted (docs/product/analytics.md#app-installs).
-  for (const f of [native, other]) {
-    mkdirSync(f, { recursive: true });
-    writeFileSync(path.join(f, "install-count.json"), JSON.stringify({ last: null, off: true, used: false }));
-  }
-  writeFileSync(path.join(other, "code-projects.json"), JSON.stringify([{ id: "p1", name: "Shed", root: shed, sandbox: true, addedAt: 1 }]));
-  try {
-    const seed = start(theirs, [`--remote-debugging-port=${PORT}`]);
-    const put = `(() => { for (const [k, v] of Object.entries(${JSON.stringify(madeUp())})) localStorage.setItem(k, JSON.stringify(v)); return localStorage.length; })()`;
-    let last;
-    await until("The made-up data", () => evaluate(PORT, put).catch((e) => ((last = e), null)), () => String(last));
-    // Chromium writes it down a little later. On Windows also what it encrypts the provider keys with: ended before that, the app
-    // couldn't read them at its next start, and the copy wouldn't name them.
-    await wait(8000);
-    if (process.platform === "win32") {
-      const local = path.join(other, "Local State");
-      const text = () => (existsSync(local) ? readFileSync(local, "utf8") : "(no Local State)");
-      await until("Chromium's own key on disk", () => text().includes('"encrypted_key"'), () => Object.keys(text().startsWith("{") ? JSON.parse(text()) : { [text()]: 0 }).join(", "), 30);
-    }
-    await stop(seed);
-    console.log("The Electron app has made-up data.");
-
-    start(theirs, ["--force-renderer-accessibility"]);
-    const chats = start(ours, []);
-    await tap(NATIVE, "Copy", "Copy your data");
-    await sees(NATIVE, "Confirm it in the other app");
-    // Its first start asks this, over everything else.
-    await tap(ELECTRON, "Close where should your chats run?");
-    await tap(ELECTRON, "Settings");
-    await tap(ELECTRON, "Your data");
-    const ask = "Copy your data to the native NeuralGTR app?";
-    const before = existsSync(path.join(meeting, "handover", "door.json"));
-
-    await tap(ELECTRON, "Copy\u2026", "Copy to the native app");
-    await sees(ELECTRON, ask);
-    if (before || existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way was open before the yes.");
-    await answer("Cancel", ask);
-    await wait(5000);
-    if (existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way is open after a no.");
-    if (holds(native, ["Made-up chat 1"]).size) throw new Error("Something came over after a no.");
-    await sees(NATIVE, "Confirm it in the other app");
-    console.log("After a no nothing is sent.");
-
-    await tap(ELECTRON, "Copy\u2026", "Copy to the native app");
-    await answer("Copy", ask);
-    await until("The end of the copy", async () => /Everything is here\.|Almost everything is here\.|Nothing was copied/.test(await shows(NATIVE)), async () => `${await shows(NATIVE)}\n${await shows(ELECTRON)}\n${existsSync(meeting) ? readdirSync(meeting, { recursive: true }).join("\n") : "(they never met)"}`, 120);
-    // The window still changes then, and a screen reader may get only the first part of it: what is missing is looked for again.
-    let said = "";
-    const lacks = () => ["200 chats", "Anthropic", "Search engine"].filter((words) => !said.includes(words));
-    const whole = async () => ((said = await shows(NATIVE)), said.includes("Nothing was copied") || !lacks().length);
-    await until("The whole result", whole, () => `It doesn't say ${lacks().join(", ")}.\n${said}`, 20);
-    console.log(said);
-    if (said.includes("Nothing was copied")) throw new Error("The copy failed.");
-    await tap(NATIVE, "Done");
-    await sees(NATIVE, "Made-up chat 199");
-    await stop(chats);
-
-    const wanted = ["Made-up chat 0", "Question 199 about gardens", "Garden plans", "Grows tomatoes", "Be kind", "Shed"];
-    const came = holds(native, [...wanted, KEY]);
-    const missing = wanted.filter((w) => !came.has(w));
-    if (missing.length) throw new Error(`Not in the native app's data: ${missing.join(", ")}`);
-    if (came.has(KEY) || holds(meeting, [KEY]).size) throw new Error("A key came over.");
-    if (existsSync(path.join(meeting, "handover", "door.json"))) throw new Error("The way is still open.");
-    console.log("After a yes everything is there, and no key.");
-  } catch (e) {
-    // What was on the screen, for the workflow to keep. There is only made-up data on it.
-    const picture = path.join(process.cwd(), "screen.png");
-    if (process.platform === "darwin") await run("/usr/sbin/screencapture", ["-x", picture], 1).catch(() => undefined);
-    if (process.platform === "win32") await screen("picture", picture).catch(() => undefined);
-    if (process.platform === "linux") {
-      await run("import", ["-window", "root", picture], 1).catch(() => undefined);
-      console.log((await run("xwininfo", ["-root", "-tree"], 1).catch(() => ({ said: "" }))).said);
-    }
-    for (const f of [native, other]) {
-      const log = path.join(f, "logs", "main.log");
-      if (existsSync(log)) console.log(`== ${log}\n${readFileSync(log, "utf8").slice(-6000)}`);
-    }
-    throw e;
-  } finally {
-    for (const c of children) await stop(c).catch(() => undefined);
-    for (const f of [native, other, meeting]) rmSync(f, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
-  }
-}
-
 async function changed() {
   const resources = path.join(path.dirname(program), "..", "Resources");
   for (const name of ["host/app-host.js", "host/app-host-chats.cjs", "host/app-host-child.cjs", "web/server.js", "agent-host/host.cjs", "host-files.txt"]) {
@@ -358,32 +150,12 @@ async function changed() {
   await starts();
 }
 
-/** Serves the packages. `spoil`: with one byte changed. */
-function serve(folder, latest, state) {
-  const server = http.createServer((req, res) => {
-    if (req.url === "/latest.json") return void res.end(latest);
-    const file = path.join(folder, path.basename(decodeURIComponent(req.url)));
-    if (!existsSync(file)) return void res.writeHead(404).end();
-    res.writeHead(200, { "content-length": statSync(file).size });
-    let first = state.spoil;
-    createReadStream(file)
-      .on("data", (d) => {
-        if (first) d[0] ^= 1;
-        first = false;
-        res.write(d);
-      })
-      .on("end", () => res.end());
-  });
-  return new Promise((resolve) => server.listen(PORT, "127.0.0.1", () => resolve(server)));
-}
-
 async function updates() {
   const [folder, wanted] = more;
   const before = await version();
   if (before === wanted) throw new Error(`It is ${wanted} already.`);
-  const latest = execFileSync(process.execPath, [path.join(here, "release.mjs"), folder, `http://127.0.0.1:${PORT}`, "0"]);
   const state = { spoil: true };
-  const server = await serve(folder, latest, state);
+  const server = await serve(folder, state);
   try {
     const bad = await run(program, ["--update", "--data", data]);
     if (bad.code === 0 || (await version()) !== before) throw new Error(`A changed file was installed: ${bad.said}`);
@@ -410,8 +182,9 @@ try {
   else if (what === "link") await links();
   else if (what === "changed") await changed();
   else if (what === "meet") await meets();
-  else if (what === "handover") await handsOver();
-  else throw new Error("Say start, link, changed, meet, handover or update.");
+  else if (what === "handover") await handsOver([program, ...more], path.dirname(data));
+  else if (what === "use") await uses([program, ...more], path.dirname(data));
+  else throw new Error("Say start, link, changed, meet, handover, use or update.");
 } finally {
   // Something it started may take a moment to let go of its files.
   rmSync(path.dirname(data), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

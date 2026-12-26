@@ -1125,7 +1125,8 @@ listed above are left out). Roughly in order of value for the effort.
 ## Next: the native desktop app (see desktop-core.md)
 The desktop app leaves Electron for Rust and our own interface framework
 ([decision](decisions.md#2026-12-22-the-desktop-app-leaves-electron-for-rust)). The Electron app ships, with every feature and
-fix, until the last stage. In order:
+fix, until the last stage. Every step of the change itself, who does it and how it is undone:
+[desktop-switch.md](../product/desktop-switch.md). In order:
 - [x] **The core** (2026-12-22): the protocol client, the host process, session and text models, checked against
       recordings of the TypeScript code; `ngtr-follow` follows a real session ([desktop-core.md](../product/desktop-core.md))
 - [ ] **The framework:** windows, text, input, accessibility and use without a screen on macOS, Windows and Linux first,
@@ -1210,7 +1211,9 @@ fix, until the last stage. In order:
   - [x] Carrying an Electron install over: Code's projects, sessions, checkpoints and automations (2026-12-23;
         [desktop-core.md](../product/desktop-core.md#from-the-electron-app))
   - [ ] Carrying an Electron install over: chats, projects, memories, knowledge bases and settings. Built behind `NEURALGTR_HANDOVER=1`
-        ([desktop-core.md](../product/desktop-core.md#the-whole-handover)); to be tried in the packaged apps on each system, then turned on
+        ([desktop-core.md](../product/desktop-core.md#the-whole-handover)); the trial with a large install, copies that break off and the way back is written, to pass
+        in CI on each system, then turned on
+  - [ ] Each package used in CI as a person would, from the first start to uninstalling: written, to pass on each system ([desktop-core.md](../product/desktop-core.md#using-a-package))
   - [x] Keys typed in the Electron app are typed again on every system; the native app lists them (2026-12-24;
         [decision](decisions.md#2026-12-24-the-electron-app-hands-its-data-over-without-keys))
   - [x] A Mac package runs only the host it was built with (2026-12-24; [desktop-core.md](../product/desktop-core.md#only-its-own-host))
