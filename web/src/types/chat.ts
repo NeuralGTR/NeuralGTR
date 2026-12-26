@@ -148,6 +148,8 @@ export interface ChatMessage {
   attachments?: Attachment[];
   /** Assistant only: why generation ended ("length" = hit max tokens, can continue; "stopped" = you pressed Stop). */
   finish?: FinishReason;
+  /** Assistant only: what broke the reply off after it had started, in words for the user. It can continue. */
+  cut?: string;
   stats?: ReplyStats;
   /** Assistant only: the web search behind this reply, if search was on. */
   search?: SearchInfo;

@@ -1572,7 +1572,7 @@ engines, encyclopedias, video sites, mainstream chat apps), so anyone can use it
   is not rendered. Hover a message for **Copy** and **Edit** (user: edit and
   resend, dropping later messages); replies also have **Read aloud** and the last
   one has **Regenerate** and **Try with another model** ([above](#try-with-another-model)). Each reply shows its token count and speed (tok/s).
-- **Continue:** a reply that stopped at the max reply length shows **Continue**,
+- **Continue:** a reply that stopped at the max reply length, or broke off after it had started (it says why; `cut` on the message), shows **Continue**,
   which asks the server to extend that same reply (see `docs/models/api.md`).
 - **Sidebar:** a **New chat** row and **Search chats** (⌘K, searches titles and message
   text). Projects, a

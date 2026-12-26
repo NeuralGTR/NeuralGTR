@@ -23,6 +23,9 @@ export const MAX_BYTES = 8 * 1024 * 1024;
 /** Most replies held at once; the oldest finished ones go first. */
 export const MAX_REPLIES = 500;
 
+/** The event that ends a reply whose model server broke off (lib/chat/sse.ts); the blank line first ends an event cut in half. */
+const CUT = new TextEncoder().encode('\n\ndata: {"neuralgtr":{"cut":true}}\n\n');
+
 interface Run {
   owner: string | null;
   chunks: Uint8Array[];
@@ -57,6 +60,13 @@ export function startReply(id: string, owner: string | null, source: ReadableStr
   const run: Run = { owner, chunks: [], bytes: 0, done: false, overflow: false, stop, listeners: new Set(), endedAt: 0 };
   runs.set(id, run);
   const notify = () => run.listeners.forEach((fn) => fn());
+  const keep = (value: Uint8Array) => {
+    if (run.bytes + value.byteLength > MAX_BYTES) run.overflow = true;
+    else {
+      run.chunks.push(value);
+      run.bytes += value.byteLength;
+    }
+  };
   const timer = setTimeout(() => stop.abort(), MAX_RUN_MS);
   void (async () => {
     const reader = source.getReader();
@@ -64,15 +74,12 @@ export function startReply(id: string, owner: string | null, source: ReadableStr
       for (;;) {
         const { value, done } = await reader.read();
         if (done) break;
-        if (run.bytes + value.byteLength > MAX_BYTES) run.overflow = true;
-        else {
-          run.chunks.push(value);
-          run.bytes += value.byteLength;
-        }
+        keep(value);
         notify();
       }
     } catch {
-      // The upstream failed or was stopped: what came so far is the reply.
+      // Stopped: what came so far is the reply. Broken off: the same, and whoever follows it is told.
+      if (!stop.signal.aborted) keep(CUT);
     } finally {
       clearTimeout(timer);
       run.done = true;

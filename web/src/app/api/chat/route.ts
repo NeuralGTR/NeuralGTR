@@ -232,8 +232,9 @@ async function reply(request: Request, parsed: ChatBody, { user, release, charge
         }
         controller.close();
       } catch {
-        // Client went away mid-stream.
+        // The browser went away, or the model server broke off: then the reply so far isn't all of it.
         try {
+          if (!signal.aborted) send({ neuralgtr: { cut: true } });
           controller.close();
         } catch {}
       } finally {

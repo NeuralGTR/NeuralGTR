@@ -521,9 +521,9 @@ function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRe
       )}
       {!isStreaming && message.content && message.search?.sources?.length ? <SourceList content={message.content} search={message.search} checks={!!citations} /> : null}
       {!isStreaming && message.memory?.length ? <MemoryNote changes={message.memory} /> : null}
-      {!isStreaming && isLast && message.finish === "length" && message.content && (!shared || shared.mine) && (
+      {!isStreaming && isLast && (message.cut || message.finish === "length") && message.content && (!shared || shared.mine) && (
         <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted">
-          <span>{t("stoppedAtTheMax")}</span>
+          <span>{message.cut ?? t("stoppedAtTheMax")}</span>
           <button
             type="button"
             onClick={onContinue}

@@ -78,6 +78,16 @@ describe("background replies", () => {
     expect(await readAll(follow(ID, "user-1")!)).toBe("partial");
   });
 
+  it("a reply whose model server breaks off says so at its end, also in the middle of an event", async () => {
+    let ctl!: ReadableStreamDefaultController<Uint8Array>;
+    startReply(ID, null, new ReadableStream<Uint8Array>({ start: (c) => void (ctl = c) }), new AbortController());
+    ctl.enqueue(enc.encode('data: {"a":1}\n\ndata: {"b"'));
+    await tick();
+    ctl.error(new Error("terminated"));
+    const all = await readAll(follow(ID, null)!);
+    expect(all.split("\n\n").filter(Boolean)).toEqual(['data: {"a":1}', 'data: {"b"', 'data: {"neuralgtr":{"cut":true}}']);
+  });
+
   it("checks ids", () => {
     expect(validReplyId(ID)).toBe(true);
     expect(validReplyId("../etc")).toBe(false);

@@ -686,6 +686,7 @@
     "stalledMidReply": "Le modèle a cessé de répondre en pleine réponse.",
     "droppedMidReply": "La connexion a été coupée en pleine réponse.",
     "tooLong": "Ce message et ses fichiers dépassent ce que le modèle peut lire en une fois. Envoyez un message plus court ou moins de fichiers, ou choisissez un modèle avec une fenêtre de contexte plus grande."
+    "unreadable": "Le serveur du modèle a envoyé quelque chose qui n''est pas une réponse. Réessayez ou choisissez un autre modèle.",
   },
   "retry": {
     "minutes": "{count, number} min",

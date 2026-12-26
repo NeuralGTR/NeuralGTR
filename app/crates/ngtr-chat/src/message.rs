@@ -26,6 +26,9 @@ pub struct Message {
     /// Why the reply ended: "stop", "length" (it can go on) or "stopped" (by the user).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finish: Option<String>,
+    /// What broke the reply off after it had started, in words for the user. It can go on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cut: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stats: Option<Stats>,
     /// The web search behind the reply.

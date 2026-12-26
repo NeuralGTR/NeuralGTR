@@ -686,6 +686,7 @@
     "stalledMidReply": "模型在回复中途停止了回答。",
     "droppedMidReply": "连接在回复中途中断。",
     "tooLong": "此消息及其文件超出了模型一次能读取的长度。请发送更短的消息或更少的文件，或选择上下文窗口更大的模型。"
+    "unreadable": "模型服务器发来的内容不是回复。请重试，或选择其他模型。",
   },
   "retry": {
     "minutes": "{count, number} 分钟",

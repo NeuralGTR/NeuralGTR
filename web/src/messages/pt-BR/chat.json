@@ -686,6 +686,7 @@
     "stalledMidReply": "O modelo parou de responder no meio da resposta.",
     "droppedMidReply": "A conexão caiu no meio da resposta.",
     "tooLong": "Esta mensagem e seus arquivos são mais longos do que o modelo consegue ler de uma vez. Envie uma mensagem mais curta ou menos arquivos, ou escolha um modelo com uma janela de contexto maior."
+    "unreadable": "O servidor do modelo enviou algo que não é uma resposta. Tente de novo ou escolha outro modelo.",
   },
   "retry": {
     "minutes": "{count, number} min",

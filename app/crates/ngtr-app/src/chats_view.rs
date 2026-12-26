@@ -3209,11 +3209,14 @@ where
         } else {
             Some(note("chat.messageBubble.theModelSentAn"))
         };
-        let more = (!writing && last && m.finish.as_deref() == Some("length") && !m.content.is_empty()).then(|| {
+        let ended = m.cut.clone().or_else(|| {
+            (m.finish.as_deref() == Some("length")).then(|| w.t("chat.messageBubble.stoppedAtTheMax"))
+        });
+        let more = ended.filter(|_| !writing && last && !m.content.is_empty()).map(|why| {
             row()
                 .wrap()
                 .gap(8.0)
-                .child(tiny(t, w.t("chat.messageBubble.stoppedAtTheMax")))
+                .child(tiny(t, why))
                 .child(style::button(t, w.t("chat.messageBubble.continue"), run(ChatCommand::Continue { chat: None })).key("continue"))
         });
         col()

@@ -36,6 +36,32 @@ describe("em dashes in a streamed reply", () => {
   });
 });
 
+describe("a stream that breaks off or isn't one", () => {
+  /** Reads these events as they are; what came and what was said. */
+  async function events(...sent: string[]): Promise<{ text: string; error: string }> {
+    let text = "";
+    const stream = new Response(sent.map((e) => `data: ${e}\n\n`).join("")).body!;
+    const error = await readReply(stream, { onDelta: (t) => (text += t), onFinish: () => {} }).then(
+      () => "",
+      (e: Error) => e.message,
+    );
+    return { text, error };
+  }
+  const word = (content: unknown) => JSON.stringify({ choices: [{ delta: { content }, finish_reason: null }] });
+
+  it("keeps what came and says that the connection dropped", async () => {
+    expect(await events(word("Half"), '{"neuralgtr":{"cut":true}}')).toEqual({ text: "Half", error: "The connection dropped mid-reply." });
+  });
+
+  it("says so in words when the server sends no JSON", async () => {
+    for (const bad of ["{oops", "<html>", "null", "7"]) expect((await events(bad)).error).toMatch(/isn't a reply/);
+  });
+
+  it("reads past a chunk without words in it", async () => {
+    expect(await events(word(null), '{"choices":[{"finish_reason":null}]}', '{"choices":null}', word("ok"))).toEqual({ text: "ok", error: "" });
+  });
+});
+
 describe("a local model reading the prompt", () => {
   it("reports how much of the part it hadn't read yet is done", async () => {
     const enc = new TextEncoder();

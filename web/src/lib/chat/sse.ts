@@ -4,6 +4,7 @@
  * side-panel chat (extension/src/pages/panel.ts), so it imports nothing that needs the app's page.
  */
 
+import { translator } from "@/lib/i18n/core";
 import { errorText } from "@/lib/chat/api-errors";
 import { type DashState, newDashes, pushDashes } from "@/lib/chat/dashes";
 import { endText, newSplit, pushText, type SplitState } from "@/lib/chat/thinking";
@@ -139,10 +140,10 @@ async function readEvents(
       if (!line.startsWith("data:")) continue;
       const data = line.slice(5).trim();
       if (data === "[DONE]") continue;
-      const chunk = JSON.parse(data) as {
+      const chunk = parsed(data) as {
         choices?: {
-          delta: {
-            content?: string;
+          delta?: {
+            content?: string | null;
             reasoning_content?: string;
             /** What some OpenAI-compatible servers (vLLM, Ollama, OpenRouter) call reasoning_content. */
             reasoning?: string;
@@ -152,36 +153,49 @@ async function readEvents(
         }[];
         usage?: Usage | null;
         prompt_progress?: { total?: number; cache?: number; processed?: number };
-        neuralgtr?: { search?: SearchInfo };
+        neuralgtr?: { search?: SearchInfo; cut?: boolean };
         error?: unknown;
       };
       if (chunk.error) throw new Error(errorText(chunk.error));
+      // The reply runs on the server, and what the server was reading it from broke off (lib/server/replies.ts).
+      if (chunk.neuralgtr?.cut) throw new Error(translator("chat")("errors.droppedMidReply"));
       if (chunk.neuralgtr?.search) handlers.onSearch?.(chunk.neuralgtr.search);
       const read = chunk.prompt_progress;
       if (read?.total) handlers.onProgress?.({ done: Math.max(0, (read.processed ?? 0) - (read.cache ?? 0)), total: Math.max(1, read.total - (read.cache ?? 0)) });
       if (chunk.usage) progress.usage = chunk.usage;
       const choice = chunk.choices?.[0];
-      const thought = choice?.delta.reasoning_content || choice?.delta.reasoning;
+      const thought = choice?.delta?.reasoning_content || choice?.delta?.reasoning;
       if (thought) handlers.onReasoning?.(thought);
-      if (choice?.delta.content) {
+      if (typeof choice?.delta?.content === "string" && choice.delta.content) {
         const r = pushText(progress.split, choice.delta.content);
         progress.split = r.state;
         if (r.reasoning) handlers.onReasoning?.(r.reasoning);
         if (r.text) showText(r.text, progress, handlers);
       }
-      for (const t of choice?.delta.tool_calls ?? []) {
+      for (const t of choice?.delta?.tool_calls ?? []) {
         const c = (calls[t.index ?? 0] ??= { id: "", name: "", arguments: "" });
         if (t.id) c.id = t.id;
         if (t.function?.name) c.name += t.function.name;
         if (t.function?.arguments) c.arguments += t.function.arguments;
       }
-      if (choice?.delta.tool_calls?.length) handlers.onToolCallDelta?.(calls.filter((c) => c?.name));
+      if (choice?.delta?.tool_calls?.length) handlers.onToolCallDelta?.(calls.filter((c) => c?.name));
       if (choice?.finish_reason) progress.finish = choice.finish_reason === "tool_calls" ? "stop" : choice.finish_reason;
     }
   }
   const toolCalls = calls.filter((c) => c?.name).map((c, i) => ({ ...c, id: c.id || `call_${i}` }));
   flushHeld(progress, handlers, toolCalls.length > 0);
   handlers.onFinish(progress.finish, progress.usage, toolCalls);
+}
+
+/** An event's JSON; anything else (a broken server, a proxy's page) is said in words rather than as the parser's error. */
+function parsed(data: string): object {
+  try {
+    const chunk: unknown = JSON.parse(data);
+    if (chunk && typeof chunk === "object") return chunk;
+  } catch {
+    // Said below.
+  }
+  throw new Error(translator("chat")("errors.unreadable"));
 }
 
 /** Hands on reply text with its em dashes rewritten (lib/chat/dashes.ts), unless the caller wants it verbatim. */

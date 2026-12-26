@@ -686,6 +686,7 @@
     "stalledMidReply": "The model stopped answering mid-reply.",
     "droppedMidReply": "The connection dropped mid-reply.",
     "tooLong": "This message and its files are longer than the model can read at once. Send a shorter message or fewer files, or pick a model with a larger context window."
+    "unreadable": "The model server sent something that isn''t a reply. Try again, or pick another model.",
   },
   "retry": {
     "minutes": "{count, number} min",

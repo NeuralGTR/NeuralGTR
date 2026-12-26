@@ -134,6 +134,12 @@ import { useSharedSync } from "./use-shared-sync";
 /** Context window assumed when the server doesn't report one. */
 const DEFAULT_CONTEXT = 32_768; // a model whose server doesn't report its context
 
+/** A reply that failed: what came of it stays, with what broke it off; one that never started is the error itself. */
+function brokenOff(m: ChatMessage, e: unknown): ChatMessage {
+  const why = e instanceof Error ? e.message : String(e);
+  return m.content ? { ...m, cut: why } : { ...m, content: `⚠️ ${why}` };
+}
+
 function newConversation(projectId?: string): Conversation {
   const t = translator("chat");
   return { id: createId(), title: t("chatApp.newChat"), messages: [], updatedAt: Date.now(), ...(projectId ? { projectId } : {}) };
@@ -470,7 +476,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
             }));
         })
         .catch((e) => {
-          if (!controller.signal.aborted) patch((x) => ({ ...x, content: x.content || `⚠️ ${e instanceof Error ? e.message : String(e)}` }));
+          if (!controller.signal.aborted) patch((x) => brokenOff(x, e));
         })
         .finally(() => {
           patch((x) => ({ ...x, replyId: undefined, replyModel: undefined }));
@@ -870,7 +876,7 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
           messages: c.messages.map((m) => (m.id === target.id ? fn(m) : m)),
         }));
       const given = passages.found.map((f) => f.source.path ?? f.source.name);
-      patch((m) => ({ ...m, finish: null, ...(prev ? {} : { search: undefined, reasoning: undefined, knowledge: given.length ? given : undefined }) }));
+      patch((m) => ({ ...m, finish: null, cut: undefined, ...(prev ? {} : { search: undefined, reasoning: undefined, knowledge: given.length ? given : undefined }) }));
 
       let first = 0;
       let chunks = 0;
@@ -1005,11 +1011,10 @@ export function useChat(me: ChatIdentity | null = null, opts: { sharedProjects?:
             ...(m.search && (m.search.status === "searching" || m.search.status === "reading") ? { search: { ...m.search, status: "stopped" as const } } : {}),
           }));
         } else {
-          const message = e instanceof Error ? e.message : String(e);
           // The error shows in the reply. Whether the server is offline is decided by
           // asking it again: a failed request (e.g. a 500 for a bad prompt) is not an outage.
           void refreshModels();
-          patch((m) => ({ ...m, content: m.content || `⚠️ ${message}` }));
+          patch((m) => brokenOff(m, e));
         }
       } finally {
         // Done here, so no other tab needs to follow it (an open one finishes on its own).
