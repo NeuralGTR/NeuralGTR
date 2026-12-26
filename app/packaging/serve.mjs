@@ -4,13 +4,20 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 
-export const PORT = 47391;
+/** Another one when something else has it, for programs built with that address. */
+export const PORT = Number(process.env.NGTR_TRY_PORT || 47391);
 
-/** Serves a folder of packages as the update feed. `state.spoil`: with one byte changed; `state.until`: it answers only once that is there. */
+/** The signed answer for a folder of packages. */
+export const answer = (folder, env = process.env) => execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), folder, `http://127.0.0.1:${PORT}`, "0"], { env });
+
+/**
+ * Serves a folder of packages as the update feed. `state.spoil`: with one byte changed; `state.until`: it answers only once that
+ * is there; `state.answer`: what it answers instead.
+ */
 export function serve(folder, state = {}) {
-  const latest = execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), folder, `http://127.0.0.1:${PORT}`, "0"]);
+  const latest = answer(folder);
   const server = http.createServer((req, res) => {
-    if (req.url === "/latest.json") return void Promise.resolve(state.until).then(() => res.end(latest));
+    if (req.url === "/latest.json") return void Promise.resolve(state.until).then(() => res.end(state.answer ?? latest));
     const file = path.join(folder, path.basename(decodeURIComponent(req.url)));
     if (!existsSync(file)) return void res.writeHead(404).end();
     res.writeHead(200, { "content-length": statSync(file).size });

@@ -18,15 +18,16 @@
 // `use` (use.mjs) is a person's day with one package: first start, a session, quitting, starting again, a second start, starting at login, an update during a
 // reply, uninstalling. `update` after its -- is for an app that updates itself, `replace` for one that a package manager updates.
 // `update` serves the packages on this computer, signed with NGTR_UPDATE_SIGNING_KEY, for a program built with that key and
-// NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json. It gives a changed file first, which must be refused.
+// NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json. It gives an answer signed with another key first, then a changed file, and after the update
+// an older version: each must be refused. NGTR_TRY_PORT gives the feed another port.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
 import { handsOver } from "./handover.mjs";
-import { serve } from "./serve.mjs";
+import { answer, serve } from "./serve.mjs";
 import { env, run, uncounted, usualData } from "./trial.mjs";
 import { uses } from "./use.mjs";
 
@@ -156,23 +157,39 @@ async function updates() {
   if (before === wanted) throw new Error(`It is ${wanted} already.`);
   const state = { spoil: true };
   const server = await serve(folder, state);
+  const dir = path.dirname(data);
   try {
+    const stranger = path.join(dir, "stranger.pem");
+    execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), "key", stranger], { stdio: "ignore" });
+    state.answer = answer(folder, { ...process.env, NGTR_UPDATE_SIGNING_KEY: readFileSync(stranger, "utf8") });
+    const forged = await run(program, ["--update", "--data", data]);
+    if (forged.code === 0 || (await version()) !== before) throw new Error(`An answer signed with another key was taken: ${forged.said}`);
+    console.log(`An answer signed with another key is refused: ${forged.said.trim()}`);
+    delete state.answer;
     const bad = await run(program, ["--update", "--data", data]);
     if (bad.code === 0 || (await version()) !== before) throw new Error(`A changed file was installed: ${bad.said}`);
-    console.log("A changed file is refused.");
+    console.log(`A changed file is refused: ${bad.said.trim()}`);
     state.spoil = false;
     const good = await run(program, ["--update", "--data", data], 10);
     if (good.code !== 0) throw new Error(`The update failed: ${good.said}`);
+    // On Windows the installer goes on after the app has ended.
+    for (let i = 0; (await version().catch(() => null)) !== wanted; i++) {
+      if (i === 180) throw new Error(`It is still ${await version()}, not ${wanted}.`);
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+    console.log(`${before} updated itself to ${wanted}.`);
+    // The same files under an older version's names, signed with the right key.
+    const old = path.join(dir, "older");
+    mkdirSync(old);
+    for (const f of readdirSync(folder).filter((f) => f.includes(wanted))) copyFileSync(path.join(folder, f), path.join(old, f.replace(wanted, "0.0.1")));
+    state.answer = answer(old);
+    const back = await run(program, ["--update", "--data", data]);
+    if (!back.said.includes("is up to date") || (await version()) !== wanted) throw new Error(`An older version was taken: ${back.said}`);
+    console.log("An older version is refused.");
   } finally {
     server.closeAllConnections();
     server.close();
   }
-  // On Windows the installer goes on after the app has ended.
-  for (let i = 0; (await version().catch(() => null)) !== wanted; i++) {
-    if (i === 180) throw new Error(`It is still ${await version()}, not ${wanted}.`);
-    await new Promise((r) => setTimeout(r, 1000));
-  }
-  console.log(`${before} updated itself to ${wanted}.`);
   await starts();
 }
 

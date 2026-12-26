@@ -73,7 +73,8 @@ async function node(arch, to) {
 /** What is the same for every system and processor. With NGTR_SHARED_BUILT=1 it is there already (CI makes it once). */
 export function buildShared() {
   if (process.env.NGTR_SHARED_BUILT === "1") return;
-  for (const s of ["build-main", "build-agent", "build-cli", "build-web"]) run(process.execPath, [path.join(desktop, "scripts", `${s}.mjs`)]);
+  // From there, as the bundler looks up what stands in for a module (zod) from where it was started.
+  for (const s of ["build-main", "build-agent", "build-cli", "build-web"]) run(process.execPath, [path.join(desktop, "scripts", `${s}.mjs`)], { cwd: desktop });
 }
 
 /** The Rust helpers and the bundled tools of the Electron app, by its own scripts. */

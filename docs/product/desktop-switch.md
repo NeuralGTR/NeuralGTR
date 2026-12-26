@@ -49,7 +49,7 @@ All are the owner's, and changing one later costs more than taking it now.
 | 7 | The server answers the native app's feed. [It is written](desktop-core.md#the-served-feed), not deployed, and says there is none while no release has the native app | We; the owner allows the push, which deploys the website | Revert. While no build has the address, nobody asks for it |
 | 8 | The release workflow also builds, signs and gathers the native packages, into the same draft as the Electron app's. [It is written](desktop-core.md#in-a-release), and off until the repository variable `NEURALGTR_NATIVE_RELEASE` is `on`. It goes by one version and tag for both, so another answer to decision 3 changes it | We; the owner sets the variable | Delete the variable |
 | 9 | Signing is there: the Mac certificate and the notarization key the Electron app uses, and one for Windows, which [isn't set up yet](desktop.md#signing-on-windows) | The owner | Withdraw a certificate with whoever gave it. What it signed may stop opening |
-| 10 | A release is rehearsed with throwaway keys and a feed of its own: built, signed, updated from one version to the next, and drafted | We and CI; the owner for the real signing | Delete the draft. A tag that was pushed for it isn't used again |
+| 10 | A release is rehearsed with throwaway keys and a feed of its own: built, signed, updated from one version to the next, and drafted. [Without real signing it passed](desktop-core.md#a-rehearsal) on a Mac; the draft and the other systems are open | We and CI; the owner for the real signing | Delete the draft. A tag that was pushed for it isn't used again |
 
 ## The beta
 

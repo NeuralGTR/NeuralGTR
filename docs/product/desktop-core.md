@@ -1557,6 +1557,38 @@ made as before, unless the repository variable `NEURALGTR_NATIVE_RELEASE` is `on
 
 | Name | Kind | What |
 | --- | --- | --- |
+### A rehearsal
+
+`try.mjs update` goes through an update with two packages, throwaway keys and a feed on this computer. An answer signed with another key and a file with one byte changed must be refused, then the app updates
+itself, refuses an older version that is signed with the right key, and starts. CI does it on every system in `native-builds.yml`.
+
+```bash
+node app/packaging/release.mjs key key.pem                                       # prints the public key
+export NGTR_UPDATE_KEYS=<public key> NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json
+NGTR_APP_VERSION=0.90.0 node app/packaging/mac.mjs arm64                         # again with 0.91.0, whose packages go to a folder of their own
+NGTR_UPDATE_SIGNING_KEY="$(cat key.pem)" node app/packaging/try.mjs update "<the older app>/Contents/MacOS/neuralgtr-native" <folder> 0.91.0
+```
+
+**Status (2026-12-26):** passed on a Mac with Apple silicon, with the key in use and again with only the spare's signature. The packages were signed for that computer only, and the feed was
+the trial's own. The answer that `draft.mjs` makes was given to the website's check too, which took it, and not for another version. **Not tried:** a developer's signature and notarization, Windows and Linux
+with these new refusals, and the website itself in between.
+
+## ngtr-follow
+
+A developer's tool, not shipped. It lists and follows sessions, never answering what the agent asks in one, and calls the app's
+functions.
+
+```bash
+cd app
+NGTR_SERVE_KEY=<key> cargo run -p ngtr-follow -- --serve http://127.0.0.1:4790 list
+NGTR_SERVE_KEY=<key> cargo run -p ngtr-follow -- --serve http://127.0.0.1:4790 follow <session id or its start>
+cargo run -p ngtr-follow -- --host /full/path/to/node list -- ../desktop/build/cli/ngtr.cjs host
+cargo run -p ngtr-follow -- --app-host /full/path/to/desktop/dist/app-host.js --node /full/path/to/node --data /full/path/to/a/new/folder call code:projects
+```
+
+`ngtr serve key` prints the key. With `--host` it starts a host of its own, which sees the sessions saved on disk.
+
+With `--app-host` it starts the app's own host (`npm run build` and `npm run web` in `desktop/` first) and shows its dialogs in
 | `NGTR_UPDATE_SIGNING_KEY` | secret | The private update key. Only the job that looks at the settings and the one that makes the draft get it |
 | `NGTR_UPDATE_KEYS` | variable | The public update key and that of a spare, with a comma between them |
 | `NGTR_UPDATE_FEED` | variable | `https://<the website>/updates/native/latest.json` |
