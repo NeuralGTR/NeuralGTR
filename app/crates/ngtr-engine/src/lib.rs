@@ -158,11 +158,12 @@ fn folder() -> io::Result<TempDir> {
 }
 
 /// All that it learns of the environment. A Mac needs nothing. Without a home folder Chromium on Linux would take `/tmp` for
-/// one, and trust the certificates that anyone on this computer puts there. Nothing starts on Windows without its own folder.
+/// one, and trust the certificates that anyone on this computer puts there. Some of its processes there don't hear where the
+/// engine wants the log, which is nowhere, so they get it here. Nothing starts on Windows without its own folder.
 fn environment(system: &str, folder: &Path, windows: Option<OsString>) -> Vec<(&'static str, OsString)> {
     let ours = || folder.as_os_str().to_owned();
     match system {
-        "linux" => vec![("HOME", ours())],
+        "linux" => vec![("HOME", ours()), ("CHROME_LOG_FILE", "/dev/null".into())],
         "windows" => [("TEMP", ours()), ("TMP", ours())]
             .into_iter()
             .chain(windows.map(|w| ("SystemRoot", w)))
@@ -314,7 +315,7 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         assert_eq!(names("macos"), [""; 0]);
-        assert_eq!(names("linux"), ["HOME=/own"]);
+        assert_eq!(names("linux"), ["HOME=/own", "CHROME_LOG_FILE=/dev/null"]);
         assert_eq!(names("windows"), ["TEMP=/own", "TMP=/own", "SystemRoot=C:/Windows"]);
     }
 

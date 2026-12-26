@@ -4,6 +4,7 @@
 //! permissions, windows that nobody pressed for, other programs and pages with a bad certificate. A website's download, its wish for
 //! the microphone or the clipboard and its question for a password wait for the user's answer; the user's own pages get none of them.
 use crate::{
+    crowd::{self, Now, Talk},
     keep,
     keys::{self, Mods},
     orders::{Button, Certificates, Cookie, Edit, Mouse, Move, Order, Proxy, Size},
@@ -43,23 +44,22 @@ const LINE: usize = 4000;
 const LOOK: Duration = Duration::from_millis(250);
 const ROOM: usize = 600 << 20;
 const BEHIND: Duration = Duration::from_millis(500);
-/// More letters than honest pages say between two looks, where each thing said counts as `EACH` more.
-const MUCH: usize = 200_000;
-const EACH: usize = 100;
-/// A frame that goes somewhere is far more work than its address: 80 between two looks are too many.
+/// An answer that took so long makes the other pages feel slow.
+const SLOW: Duration = Duration::from_millis(200);
+/// A frame that goes somewhere is far more work than its address: with 80 waiting there are too many (`crowd.rs`).
 const FRAME: usize = 2500;
-/// A page that says less than this in a look, over the whole time the engine has been behind, is never stopped: what it said in
-/// that time may come all at once.
-const LITTLE: usize = MUCH / 8;
-/// So many looks in which it wasn't late, and the engine is no longer behind.
+/// So many looks in which it was neither late nor slow, and the engine is no longer behind.
 const CALM: u32 = 4;
-/// What a page said before it was stopped still comes for so long.
-const ENDING: Duration = Duration::from_secs(1);
-/// There is too much to do or to keep.
-static FULL: AtomicBool = AtomicBool::new(false);
+/// The answer is overdue, or there is too much to keep.
+static LATE: AtomicBool = AtomicBool::new(false);
 /// The main thread has come to the last thing it was given.
 static THERE: AtomicBool = AtomicBool::new(true);
+/// Its last answer was slow.
+static WAS_SLOW: AtomicBool = AtomicBool::new(false);
 static LOOKS: AtomicU32 = AtomicU32::new(0);
+/// Which question whether it is there waits for its answer, and in which look it was asked.
+static QUESTION: AtomicU32 = AtomicU32::new(0);
+static ASKED: AtomicU32 = AtomicU32::new(0);
 /// The look since which the engine is behind, or the last one.
 static SINCE: AtomicU32 = AtomicU32::new(0);
 
@@ -87,12 +87,9 @@ struct Open {
     browser: Browser,
     size: Size,
     picture: Picture,
-    /// How much it said since that look, and since the engine is behind or the page was opened.
-    said: usize,
-    all: usize,
-    since: u32,
-    stopped: Option<Instant>,
-    look: u32,
+    talk: Talk,
+    /// It was stopped, and its process is still ending. What it had asked for by then is no longer done.
+    ending: bool,
     /// Somebody pressed something since its last download, or sent it somewhere: one more may be asked about.
     may_load: bool,
     /// The same for the user's name and password. A no is one until then, however often the page asks.
@@ -151,8 +148,6 @@ thread_local! {
     static DOWN: RefCell<BTreeMap<i32, u16>> = RefCell::default();
     /// Where the window that is being made goes.
     static GOES: RefCell<String> = const { RefCell::new(String::new()) };
-    /// The look in which a page was last stopped.
-    static STOPPED: Cell<Option<u32>> = const { Cell::new(None) };
     /// The worlds that were made in each page.
     /// The pages the agent uses. What their developer tools show is for these only.
     static INSPECTED: RefCell<BTreeSet<i32>> = const { RefCell::new(BTreeSet::new()) };
@@ -933,9 +928,10 @@ wrap_task! {
 }
 
 wrap_task! {
-    struct Here;
+    struct Here { asked: Instant }
     impl Task {
         fn execute(&self) {
+            WAS_SLOW.store(self.asked.elapsed() > SLOW, Ordering::Relaxed);
             THERE.store(true, Ordering::Relaxed);
         }
     }
@@ -949,16 +945,18 @@ pub fn watch() {
         loop {
             if THERE.swap(false, Ordering::Relaxed) {
                 since = Instant::now();
-                post_task(ThreadId::UI, Some(&mut Here::new()));
+                ASKED.store(LOOKS.load(Ordering::Relaxed), Ordering::Relaxed);
+                QUESTION.fetch_add(1, Ordering::Relaxed);
+                post_task(ThreadId::UI, Some(&mut Here::new(since)));
             }
             std::thread::sleep(LOOK);
             // Memory alone says nothing: Chromium keeps some of what it once needed.
             let behind = !THERE.load(Ordering::Relaxed);
             let much = || memory_stats::memory_stats().is_some_and(|m| m.physical_mem > ROOM);
             let late = behind && since.elapsed() > BEHIND;
-            FULL.store(late || behind && much(), Ordering::Relaxed);
+            LATE.store(late || behind && much(), Ordering::Relaxed);
             let look = LOOKS.fetch_add(1, Ordering::Relaxed) + 1;
-            calm = if late { 0 } else { calm + 1 };
+            calm = if late || WAS_SLOW.load(Ordering::Relaxed) { 0 } else { calm + 1 };
             if calm >= CALM {
                 SINCE.store(look, Ordering::Relaxed);
             }
@@ -966,48 +964,30 @@ pub fn watch() {
     });
 }
 
-/// Counts what a page made Chromium say. When it is too much, and all pages together say much, the one that says the most is
-/// stopped: what they say comes faster than Chromium takes it, and all of it waits in the memory, before what the others need.
+/// Counts what a page made Chromium say, and stops those that say too much.
 fn counted(page: i32, letters: usize) {
-    let look = LOOKS.load(Ordering::Relaxed);
-    let most = PAGES.with_borrow_mut(|p| {
-        let open = p.get_mut(&page)?;
-        if open.look != look {
-            (open.look, open.said) = (look, 0);
-        }
-        let since = SINCE.load(Ordering::Relaxed);
-        if open.since < since {
-            (open.since, open.all) = (since, 0);
-        }
-        open.said += letters + EACH;
-        open.all += letters + EACH;
-        if !FULL.load(Ordering::Relaxed) || STOPPED.get() == Some(look) {
-            return None;
-        }
-        // What still comes of a page that was just stopped says nothing about the others.
-        let now = p
-            .iter_mut()
-            .filter(|(_, o)| o.look == look && o.stopped.is_none_or(|at| at.elapsed() > ENDING));
-        let (mut all, mut most) = (0, None::<(i32, &mut Open)>);
-        for (page, open) in now {
-            all += open.said;
-            let little = open.all / (look.saturating_sub(open.since) as usize + 1) < LITTLE;
-            if !little && most.as_ref().is_none_or(|(_, m)| open.said > m.said) {
-                most = Some((*page, open));
-            }
-        }
-        let (page, open) = most.filter(|_| all > MUCH)?;
-        open.stopped = Some(Instant::now());
-        Some(page)
+    let [look, question, asked, since] = [&LOOKS, &QUESTION, &ASKED, &SINCE].map(|n| n.load(Ordering::Relaxed));
+    let now = Now {
+        look,
+        question,
+        asked,
+        since,
+        late: LATE.load(Ordering::Relaxed),
+    };
+    let too_much = PAGES.with_borrow_mut(|p| {
+        let Some(open) = p.get_mut(&page) else { return vec![] };
+        open.talk.said(now, letters);
+        std::iter::from_fn(|| crowd::loudest(now, p.iter_mut().map(|(page, open)| (*page, &mut open.talk)))).collect()
     });
-    if let Some(most) = most {
-        STOPPED.set(Some(look));
-        stop(most);
-    }
+    too_much.into_iter().for_each(stop);
 }
 
 /// Ends the page's process and leaves the page, which can be loaded again.
 fn stop(page: i32) {
+    let already = PAGES.with_borrow_mut(|p| p.get_mut(&page).is_none_or(|o| std::mem::replace(&mut o.ending, true)));
+    if already {
+        return;
+    }
     let text = "This page was stopped: it never stopped saying things and held up the browser.";
     let why = Said::Console {
         level: "error",
@@ -1179,7 +1159,7 @@ wrap_life_span_handler! {
             // Passkeys ask in a window of Chromium's own, which nobody could tell from the app's. With keys that are only played,
             // of which there are none, it shows nothing and gives nothing.
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
-            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, all: 0, since: LOOKS.load(Ordering::Relaxed), stopped: None, may_load: true, may_sign: true, may_wish: true, next: String::new(), _tools: tools }));
+            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), talk: Talk::new(LOOKS.load(Ordering::Relaxed)), ending: false, may_load: true, may_sign: true, may_wish: true, next: String::new(), _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {
@@ -1267,9 +1247,15 @@ wrap_request_handler! {
                 if main {
                     let page = number(browser);
                     left(page);
-                    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.next = url));
+                    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| (o.next, o.ending) = (url, false)));
                 } else {
-                    counted(number(browser), url.len() + FRAME);
+                    let page = number(browser);
+                    // Also of a page that was stopped, or an honest one would seem to have said most of it.
+                    counted(page, url.len() + FRAME);
+                    // Thousands of them may wait, each with a request, and would hold up the other pages for minutes.
+                    if PAGES.with_borrow(|p| p.get(&page).is_some_and(|o| o.ending)) {
+                        return 1;
+                    }
                 }
                 return 0;
             }
@@ -1282,7 +1268,9 @@ wrap_request_handler! {
             1
         }
         fn on_render_process_terminated(&self, browser: Option<&mut Browser>, _status: TerminationStatus, _error_code: c_int, _error_string: Option<&CefString>) {
-            OUT.say(number(browser), &Said::Crashed);
+            let page = number(browser);
+            PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.ending = false));
+            OUT.say(page, &Said::Crashed);
         }
     }
 }

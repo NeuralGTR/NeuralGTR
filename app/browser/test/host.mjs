@@ -1,9 +1,11 @@
 // The app's browser code for host.test.mjs, bundled as the app's host is (desktop/scripts/native-host.mjs).
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const desktop = path.resolve(import.meta.dirname, "../../../desktop");
-const { build } = await import(path.join(desktop, "node_modules/esbuild/lib/main.js"));
-const { common, nativeHost } = await import(path.join(desktop, "scripts/native-host.mjs"));
+const load = (file) => import(pathToFileURL(path.join(desktop, file)).href);
+const { build } = await load("node_modules/esbuild/lib/main.js");
+const { common, nativeHost } = await load("scripts/native-host.mjs");
 
 export async function bundle(outfile) {
   await build({

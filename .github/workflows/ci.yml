@@ -498,15 +498,18 @@ jobs:
         run: node scripts/build.mjs
       # The real engine: what it shows, and that it refuses what a page may not have.
       - name: The engine
-        run: node --test test/engine.test.mjs
+        timeout-minutes: 12
+        run: node --test --test-force-exit test/engine.test.mjs
       # The host's browser code on it, bundled with the desktop app's own tools.
       - name: The app's browser tools on the engine
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: |
           (cd ../../web && npm ci --ignore-scripts)
           (cd ../../desktop && npm ci --ignore-scripts)
           node --test --test-force-exit test/host.test.mjs
       # A person's steps on its pages, in the app's window with the real host.
       - name: The engine's pages in the app's window
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: |
           (cd ../../desktop && npm run build)
           (cd .. && cargo build --locked -p ngtr-native --example engine_host)

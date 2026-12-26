@@ -9,7 +9,7 @@ import path from "node:path";
 import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 
-import { start, until } from "./engine.mjs";
+import { start, stopAll, until } from "./engine.mjs";
 import { bundle } from "./host.mjs";
 
 const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-host-")));
@@ -53,7 +53,7 @@ before(async () => {
 });
 after(async () => {
   app.closeBrowser("p1");
-  for (const e of engines) (e.tell("quit"), await e.ended);
+  await stopAll();
   server.closeAllConnections();
   server.close();
   rmSync(base, { recursive: true, force: true });

@@ -1,6 +1,6 @@
 // Builds the browser engine into build/ngtr-browser.app, or on Linux and Windows into the folder build/ngtr-browser: Chromium as
-// pinned in chromium.json, fetched once and checked, with our programs. `node scripts/build.mjs [--release]`; `--fetch` stops after
-// Chromium, for cargo's own checks:
+// pinned in chromium.json, fetched once and checked, with our programs. `node scripts/build.mjs [--release]`; `--made-up-devices` is
+// for tests on a machine without a microphone, and never for a release. `--fetch` stops after Chromium, for cargo's own checks:
 //   CEF_PATH="$PWD/build/chromium" cargo clippy --all-targets --locked -- -D warnings
 import { execFileSync } from "node:child_process";
 import { constants, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -40,7 +40,7 @@ const windows = process.platform === "win32";
 const release = process.argv.includes("--release");
 // On Windows Chromium's starter loads the engine as a DLL (src/windows.rs).
 const what = windows ? ["rustc", "--lib", "--crate-type", "cdylib"] : ["build"];
-execFileSync("cargo", [...what, "--locked", ...(release ? ["--release"] : [])], { cwd: root, stdio: "inherit", env: { ...process.env, CEF_PATH: chromium } });
+execFileSync("cargo", [...what, "--locked", ...(release ? ["--release"] : []), ...(process.argv.includes("--made-up-devices") ? ["--features", "made-up-devices"] : [])], { cwd: root, stdio: "inherit", env: { ...process.env, CEF_PATH: chromium } });
 const target = path.join(process.env.CARGO_TARGET_DIR ?? path.join(root, "target"), release ? "release" : "debug");
 
 if (process.platform !== "darwin") {

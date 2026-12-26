@@ -121,8 +121,8 @@ const LINUX_LETTERS: [i32; 26] = [
 const LINUX_DIGITS: [i32; 10] = [11, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 const LINUX_SIDE: [i32; 10] = [82, 79, 80, 81, 75, 76, 77, 71, 72, 73];
 
-/// Where a key is, as a Windows message says it: both count the first PC keyboard's places the same, and Windows marks those
-/// that came later.
+/// Where a key is, as Chromium counts it on Windows: both count the first PC keyboard's places the same, and Windows marks those
+/// that came later. It isn't the number in a Windows message, which has more in it.
 fn windows_place(linux: i32) -> i32 {
     let (scan, later) = match linux {
         69 => (0x45, true),
@@ -139,7 +139,7 @@ fn windows_place(linux: i32) -> i32 {
         183..=189 => (linux - 183 + 0x64, false),
         _ => (linux, false),
     };
-    1 | scan << 16 | i32::from(later) << 24
+    if later { 0xE000 | scan } else { scan }
 }
 
 /// The key at a place on the keyboard. None for one that Chromium has no use for.
@@ -220,32 +220,32 @@ mod tests {
     #[test]
     fn keys_by_their_place() {
         let none = Mods::default();
-        // On a Mac, on Linux, and as Windows' messages have it.
-        for (code, windows, mac, linux, message) in [
-            ("KeyA", 65, 0, 38, 0x001E_0001),
-            ("KeyZ", 90, 6, 52, 0x002C_0001),
-            ("Digit0", 48, 29, 19, 0x000B_0001),
-            ("Digit9", 57, 25, 18, 0x000A_0001),
-            ("Numpad8", 0x68, 91, 80, 0x0048_0001),
-            ("Enter", 13, 36, 36, 0x001C_0001),
-            ("NumpadEnter", 13, 76, 104, 0x011C_0001),
-            ("PageUp", 33, 116, 112, 0x0149_0001),
-            ("ArrowLeft", 37, 123, 113, 0x014B_0001),
-            ("ArrowDown", 40, 125, 116, 0x0150_0001),
-            ("Delete", 46, 117, 119, 0x0153_0001),
-            ("MetaLeft", 91, 55, 133, 0x015B_0001),
-            ("F12", 123, 111, 96, 0x0058_0001),
+        // On a Mac, on Linux, and on Windows.
+        for (code, windows, mac, linux, there) in [
+            ("KeyA", 65, 0, 38, 0x1E),
+            ("KeyZ", 90, 6, 52, 0x2C),
+            ("Digit0", 48, 29, 19, 0x0B),
+            ("Digit9", 57, 25, 18, 0x0A),
+            ("Numpad8", 0x68, 91, 80, 0x48),
+            ("Enter", 13, 36, 36, 0x1C),
+            ("NumpadEnter", 13, 76, 104, 0xE01C),
+            ("PageUp", 33, 116, 112, 0xE049),
+            ("ArrowLeft", 37, 123, 113, 0xE04B),
+            ("ArrowDown", 40, 125, 116, 0xE050),
+            ("Delete", 46, 117, 119, 0xE053),
+            ("MetaLeft", 91, 55, 133, 0xE05B),
+            ("F12", 123, 111, 96, 0x58),
         ] {
             let k = key(code, none, false).unwrap();
             let native = if cfg!(target_os = "macos") {
                 mac
             } else if cfg!(windows) {
-                message
+                there
             } else {
                 linux
             };
             assert_eq!((k.windows, k.native), (windows, native), "{code}");
-            assert_eq!(windows_place(linux - 8), message, "{code}");
+            assert_eq!(windows_place(linux - 8), there, "{code}");
         }
         for code in ["", "Key", "Keya", "KeyAB", "Key\u{e9}", "Digit", "DigitA", "Fn", "MediaPlayPause"] {
             assert_eq!(key(code, none, false), None, "{code}");

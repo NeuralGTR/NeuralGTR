@@ -18,6 +18,15 @@ export function processes(pid) {
   return ours;
 }
 
+/** The memory that one process uses, in MB. */
+export const memoryOf = (pid) =>
+  windows ? Number(run("tasklist.exe", "/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH").trim().split('","').at(-1).replace(/\D/g, "")) / 1024 : Number(run("ps", "-o", "rss=", "-p", String(pid))) / 1024;
+
+/** Those that have websites' pages in them. On Linux they are made from another one and keep its command line: they are the last
+ *  ones below it, and the one without a sandbox makes none. */
+export const withPages = (all) =>
+  all.filter((p) => p.command.includes("--type=renderer") || (p.command.includes("--type=zygote") && !p.command.includes("--no-zygote-sandbox") && !all.some((c) => c.parent === p.pid)));
+
 /** The ports on which any of them waits for others, as the system says it. */
 export function ports(all) {
   if (windows) {

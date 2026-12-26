@@ -85,7 +85,7 @@ fn it_gets_its_orders_and_nothing_else_and_leaves_nothing() {
     let names: Vec<&str> = first["environment"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
     match std::env::consts::OS {
         "windows" => assert_eq!(names, ["SystemRoot", "TEMP", "TMP"]),
-        "linux" => assert_eq!(names, ["HOME"]),
+        "linux" => assert_eq!(names, ["CHROME_LOG_FILE", "HOME"]),
         // macOS may put one of its own there.
         _ => assert!(names.iter().all(|n| *n == "__CF_USER_TEXT_ENCODING"), "{names:?}"),
     }

@@ -1,17 +1,41 @@
 // Starts the built engine as the app does, and speaks with it: for engine.test.mjs.
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
+import { processes } from "./system.mjs";
+
 const built = { darwin: "ngtr-browser.app/Contents/MacOS/ngtr-browser", linux: "ngtr-browser/ngtr-browser", win32: "ngtr-browser/ngtr-browser.exe" };
 export const program = path.resolve(import.meta.dirname, "../build", built[process.platform]);
 /** What the app gives it (crates/ngtr-engine). */
 const environment = (folder) =>
-  ({ linux: { HOME: folder }, win32: { TEMP: folder, TMP: folder, SystemRoot: process.env.SystemRoot } })[process.platform] ?? {};
+  ({ linux: { HOME: folder, CHROME_LOG_FILE: "/dev/null" }, win32: { TEMP: folder, TMP: folder, SystemRoot: process.env.SystemRoot } })[process.platform] ?? {};
+/** What still runs: nothing here ends by itself, and a test that failed never came to its end. */
+const running = new Set();
+/** The engines of the test that runs. */
+export const engines = new Set();
+const noted = (stop) => {
+  const once = async () => running.delete(once) && (await stop());
+  running.add(once);
+  return once;
+};
+/** Has a server listen on this computer, and gives what ends it, with all that is connected: also what goes through a tunnel, which
+ *  a server doesn't close by itself. */
+export async function listen(server) {
+  const all = new Set();
+  // An engine that ends lets go of its connections as it likes.
+  server.on("connection", (s) => (all.add(s), s.on("error", () => undefined), s.on("close", () => all.delete(s))));
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  return noted(() => (all.forEach((s) => s.destroy()), server.close()));
+}
+/** Ends all of it, or the test program would wait for it for ever. */
+export const stopAll = async () => {
+  for (const stop of [...running].reverse()) await stop();
+};
 export const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 /** Waits until `ask` gives something, and says what was missing when it never does. */
 export async function until(what, ask, ms = 10_000) {
@@ -42,8 +66,8 @@ export async function startProxy(site) {
     const there = net.connect(ways[q.url], "127.0.0.1", () => (socket.write("HTTP/1.1 200 OK\r\n\r\n"), there.pipe(socket).pipe(there)));
     for (const s of [there, socket]) s.on("error", () => (there.destroy(), socket.destroy()));
   });
-  await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  return { address: `127.0.0.1:${server.address().port}`, user: "app", password, asked, ways, stop: () => (server.closeAllConnections(), server.close()) };
+  const stop = await listen(server);
+  return { address: `127.0.0.1:${server.address().port}`, user: "app", password, asked, ways, stop };
 }
 
 /** A key and a certificate with these `limits`, as `openssl` writes them, signed by `by` or by itself. */
@@ -75,9 +99,9 @@ export async function startSigned(proxy, authority, name, between = []) {
 export async function startSecure(proxy, name, key, cert) {
   const got = [];
   const server = https.createServer({ key, cert }, (q, s) => (got.push(q.url), s.end("<title>got in</title><script>window.inside = 1</script>")));
-  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const stop = await listen(server);
   proxy.ways[`${name}:443`] = server.address().port;
-  return { got, stop: () => (server.closeAllConnections(), server.close()) };
+  return { got, stop };
 }
 
 /** A website with a certificate that it made itself, as `name`. */
@@ -93,9 +117,9 @@ export async function startUnknown(proxy, name) {
 /** A server on this computer that nobody may reach. */
 export async function startTrap() {
   const reached = [];
-  const server = net.createServer((s) => (reached.push(1), s.on("error", () => undefined), s.destroy()));
-  await new Promise((done) => server.listen(0, "127.0.0.1", done));
-  return { port: server.address().port, reached, stop: () => server.close() };
+  const server = net.createServer((s) => (reached.push(1), s.destroy()));
+  const stop = await listen(server);
+  return { port: server.address().port, reached, stop };
 }
 
 export function start(proxy, { first, args = [], pages = "web", downloads, certificates, cookies, languages, heard: carry = () => undefined } = {}) {
@@ -114,6 +138,8 @@ export function start(proxy, { first, args = [], pages = "web", downloads, certi
       else if (kind === "s") {
         const m = JSON.parse(body);
         said.push({ page, ...m });
+        // Nobody hears a test. Whether a video has sound is asked of the page.
+        if (m.said === "opened") tell({ mute: { page, on: true } });
         carry({ page, said: m });
       } else {
         const m = JSON.parse(body);
@@ -123,7 +149,7 @@ export function start(proxy, { first, args = [], pages = "web", downloads, certi
       }
     }
   });
-  const ended = new Promise((done) => child.on("exit", (code) => ((left = existsSync(folder)), rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
+  const ended = new Promise((done) => child.on("exit", (code) => ((left = existsSync(folder) ? readdirSync(folder, { recursive: true }) : []), rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
   const tell = (order) => child.stdin.write(`${JSON.stringify(order)}\n`);
   tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads, certificates, cookies, languages });
   const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)));
@@ -184,5 +210,22 @@ export function start(proxy, { first, args = [], pages = "web", downloads, certi
     const at = (y * p.width + x) * 4;
     return [p.rows[at + 2], p.rows[at + 1], p.rows[at]].join();
   };
-  return { child, folder, said, pictures, events, tell, heard, tools, run, js, open, press, color, ended, errors: () => errors, left: () => left };
+  /** It has as long as in the app (crates/ngtr-engine), which then ends it. */
+  const stop = noted(async () => {
+    tell("quit");
+    if (await Promise.race([ended.then(() => false), wait(6000).then(() => true)])) {
+      child.kill("SIGKILL");
+      await ended;
+      throw new Error("The engine didn't end by itself.");
+    }
+  });
+  /** What to know when a test failed. */
+  const story = () => {
+    const last = said.slice(-30).map((s) => JSON.stringify(s).slice(0, 300));
+    const all = child.exitCode === null ? processes(child.pid).map((p) => `${p.pid} of ${p.parent}, ${Math.round(p.memory)} MB: ${p.command.slice(0, 200)}`) : [`It ended with ${child.exitCode}.`];
+    return ["What the engine said last:", ...last, "Its errors:", errors.slice(-2000), "Its processes:", ...all].join("\n  ");
+  };
+  const its = { child, folder, said, pictures, events, tell, heard, tools, run, js, open, press, color, ended, stop, story, errors: () => errors, left: () => left };
+  engines.add(its);
+  return its;
 }

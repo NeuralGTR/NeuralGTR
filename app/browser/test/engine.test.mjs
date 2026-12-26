@@ -1,14 +1,19 @@
 // The built engine as the app uses it: what it shows, what it answers, and what it refuses. `node --test test/`, after
 // `node scripts/build.mjs`.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
-import { after, afterEach, before, test } from "node:test";
+import { after, afterEach, before, test as plain } from "node:test";
 
-import { makeAuthority, start, startProxy, startSecure, startSigned, startTrap, startUnknown, until, wait } from "./engine.mjs";
-import { lockedIn, ports, processes, shown } from "./system.mjs";
+import { engines, listen, makeAuthority, start, startProxy, startSecure, startSigned, startTrap, startUnknown, stopAll, until, wait } from "./engine.mjs";
+import { lockedIn, memoryOf, ports, processes, shown, withPages } from "./system.mjs";
+
+/** One that hangs is over after two minutes, and the others go on. */
+const test = (name, how, run) => plain(name, { timeout: 120_000, ...(run ? how : {}) }, run ?? how);
+/** Without a screen, Chromium on Linux says no by itself to all that a page asks for but the microphone, and asks nobody. */
+const silent = process.platform === "linux";
 
 const { h264 } = JSON.parse(readFileSync(new URL("../chromium.json", import.meta.url), "utf8"));
 /** Three seconds of green with a tone: H.264 and AAC. */
@@ -24,7 +29,8 @@ const PAGES = {
   "/keys": `<title>Keys</title><body style='margin:0;height:3000px'><textarea id=t style='width:200px;height:60px'></textarea><p>one two one</p><script>
     const all = []; for (const n of ["keydown", "keypress", "keyup"]) addEventListener(n, (e) => all.push([n, e.key, e.code, e.keyCode, e.shiftKey, e.metaKey, e.repeat].join(" ")));
     for (const n of ["mousedown", "dblclick", "contextmenu", "wheel"]) addEventListener(n, (e) => all.push([n, e.button, e.clientX, e.clientY].join(" ")));</script>`,
-  "/busy": `<script>let n = 0; setInterval(() => { for (let i = 0; i < 50; i++) (document.title = ++n), console.log(n); }, 5)</script>`,
+  // As many in a second on a slow computer, where it gets its turn less often.
+  "/busy": `<script>let n = 0; setInterval(() => { while (n < performance.now() * 2) (document.title = ++n), console.log(n); }, 5)</script>`,
   ...Object.fromEntries(
     Object.entries({
       titles: `document.title = ++n + "y".repeat(5000)`,
@@ -37,7 +43,8 @@ const PAGES = {
     ]),
   ),
   "/flood/frames": `<body><script>setInterval(() => { for (let i = 0; i < 20; i++) { const f = document.createElement("iframe"); f.src = "/empty"; document.body.append(f); setTimeout(() => f.remove(), 200); } }, 10)</script>`,
-  "/some-frames": `<body><script>setInterval(() => { for (let i = 0; i < 3; i++) { const f = document.createElement("iframe"); f.src = "/empty"; document.body.append(f); setTimeout(() => f.remove(), 200); } }, 10)</script>`,
+  // 300 in a second, on a slow computer too.
+  "/some-frames": `<body><script>let n = 0; setInterval(() => { for (; n < performance.now() * 0.3; n++) { const f = document.createElement("iframe"); f.src = "/empty"; document.body.append(f); setTimeout(() => f.remove(), 200); } }, 10)</script>`,
   "/new-frames": `<title>new</title><body><script>setInterval(() => document.body.replaceChildren(...Array.from({ length: 40 }, () => { const f = document.createElement("iframe"); f.src = "/empty"; return f; })), 2000)</script>`,
   "/many-frames": `<title>many</title><body>${"<iframe src=/red></iframe>".repeat(100)}`,
   "/talk": `<body><script>console.warn("careful"); console.error("bad"); alert("stuck?"); onbeforeunload = (e) => e.preventDefault();</script>`,
@@ -80,15 +87,19 @@ before(async () => {
   await e.heard("ready");
 });
 // Chromium keeps the pictures of about ten pages, and a menu that finds no room among them isn't drawn.
-afterEach(() => {
+afterEach(async (t) => {
+  // An engine of a test's own goes with it, also when it failed, so that the next one isn't slowed.
+  for (const one of engines) {
+    if (!t.passed) console.log(one.story());
+    if (one === e) continue;
+    engines.delete(one);
+    await one.stop().catch(() => undefined);
+  }
   const gone = new Set(e.said.filter((s) => s.said === "closed").map((s) => s.page));
   for (const { page } of e.said.filter((s) => s.said === "opened" && !gone.has(s.page))) e.tell({ close: { page } });
 });
 after(async () => {
-  e.tell("quit");
-  await e.ended;
-  proxy.stop();
-  trap.stop();
+  await stopAll();
   rmSync(loads, { recursive: true, force: true });
 });
 
@@ -190,21 +201,25 @@ test("a Mac's shortcuts for text are the page's first", { skip: process.platform
   assert.equal(await e.js(page, "t.value"), "two");
 });
 
-test("a page that says things without end doesn't fill the engine or stop the other pages", async () => {
+test("a page that says things without end doesn't fill the engine or stop the other pages", { timeout: 240_000 }, async () => {
+  // One of its own, or what is left of the flood would slow the tests after it.
+  const e = start(proxy);
+  await e.heard("ready");
   const other = await e.open(at("/red"));
   const of = (page, what) => e.said.filter((s) => s.page === page && s.said === what);
-  const memory = () => processes(e.child.pid)[0].memory;
+  const memory = () => memoryOf(e.child.pid);
   const busy = await e.open(at("/busy"));
   await wait(2000);
   // Its lines and its title are said in short, and it goes on.
   assert.ok(of(busy, "title").length < 100, `${of(busy, "title").length} titles`);
-  assert.ok(of(busy, "console").some((s) => /left out/.test(s.text)));
+  await until("the words for what is left out", () => of(busy, "console").some((s) => /left out/.test(s.text)));
   assert.equal(await e.run(busy, "1"), 1);
   // Many frames at once are no reason to stop a page.
   const many = await e.open(at("/many-frames"));
   await e.heard("loaded", many);
-  // One that says more than Chromium can take is stopped before that fills the memory, and can be loaded again. A fast engine
-  // may keep up with one: then it may go on, as long as the memory stays where it was and the other pages answer at once.
+  // One that says more than Chromium can take is stopped before that fills the memory, and can be loaded again. An engine
+  // may keep up with one: then it may go on, as long as the memory stays where it was and the other pages answer. One answer may
+  // be late, as a page that starts is work too.
   const flood = await e.open();
   const floods = Object.keys(PAGES).filter((p) => p.startsWith("/flood/"));
   let stopped = 0;
@@ -212,16 +227,18 @@ test("a page that says things without end doesn't fill the engine or stop the ot
     const before = memory();
     const ended = () => of(flood, "crashed").length > stopped;
     let most = 0;
-    let slowest = 0;
+    const took = [];
     e.tell({ go: { page: flood, url: at(what) } });
     for (const end = Date.now() + 10_000; !ended() && Date.now() < end; await wait(250)) {
       const asked = Date.now();
       assert.equal(await e.run(other, "1"), 1, what);
-      slowest = Math.max(slowest, Date.now() - asked);
+      took.push(Date.now() - asked);
       most = Math.max(most, memory() - before);
     }
-    if (!ended() && most < 200 && slowest < 1000) continue;
-    await until(`the end of ${what}, with ${Math.round(most)} MB more and ${slowest} ms for an answer`, ended);
+    took.sort((a, b) => a - b);
+    const [usual, slowest] = [took[took.length >> 1], took.at(-1)];
+    if (!ended() && most < 200 && usual < 500 && slowest < 5000) continue;
+    await until(`the end of ${what}, with ${Math.round(most)} MB more, ${usual} ms for an answer and ${slowest} ms for one`, ended);
     stopped++;
     assert.equal(await e.run(other, "1"), 1, what);
   }
@@ -367,7 +384,7 @@ test("a local page stays on this computer, and shows what it asks for and does",
   mine.tell("quit");
   await mine.ended;
   // Its folder goes with it, also when the app that made it is gone.
-  assert.equal(mine.left(), false);
+  assert.deepEqual(mine.left(), []);
 });
 
 test("an open menu of a page is in its picture until it closes", async () => {
@@ -414,7 +431,7 @@ test("files, places, notifications and cameras are refused", async () => {
   await refused("devices");
   assert.equal(await e.js(page, "new Promise((r) => navigator.geolocation.getCurrentPosition(() => r('given'), (e) => r(e.code)))"), 1);
   assert.notEqual(await e.js(page, "Notification.requestPermission()"), "granted");
-  await refused("permission");
+  if (!silent) await refused("permission");
   assert.ok(!e.said.some((s) => s.page === page && s.said === "asks"), "the user is asked for none of it");
 });
 
@@ -603,13 +620,14 @@ test("a website waits for the user's answer about the microphone and the clipboa
     count++;
     return until(`the question about ${what}`, () => asked()[count - 1]);
   };
-  for (const [what, word, other] of [[MICROPHONE, "microphone", CLIPBOARD], [CLIPBOARD, "clipboard", MICROPHONE]]) {
+  const kinds = [[MICROPHONE, "microphone", CLIPBOARD], [CLIPBOARD, "clipboard", MICROPHONE]].slice(0, silent ? 1 : 2);
+  for (const [what, word, other] of kinds) {
     const one = await ask(what);
     assert.deepEqual([one.what, one.from], [[word], "http://site.localhost"]);
     // One question at a time, and an answer that is for something else is none.
     const before = refused();
     await e.js(page, `${other}.catch(() => 0), 1`);
-    await until("the refusal of a second", () => refused() > before);
+    if (!silent) await until("the refusal of a second", () => refused() > before);
     e.tell({ allow: { page: page + 1000, n: one.n, yes: false } });
     e.tell({ allow: { page, n: one.n + 1000, yes: false } });
     await wait(300);
@@ -622,7 +640,13 @@ test("a website waits for the user's answer about the microphone and the clipboa
     await until("the page again", () => e.js(page, "typeof got").then((t) => t === "undefined", () => false));
     await e.press(page, 50, 50);
   }
-  const last = await ask(CLIPBOARD);
+  if (silent) {
+    await e.press(page, 50, 50);
+    await wants(e, page, CLIPBOARD);
+    await until("Chromium's own no", async () => (await got()) === "NotAllowedError");
+    assert.equal(asked().length, count);
+  }
+  const last = await ask(silent ? MICROPHONE : CLIPBOARD);
   e.tell({ allow: { page, n: last.n, yes: false } });
   await until("the last refusal", async () => (await got()) === "NotAllowedError");
   // After a no, the page can't ask again until somebody does something.
@@ -689,9 +713,9 @@ test("what is inside a website's page, and the user's own pages, ask for nothing
 });
 
 test("a password for a site with a certificate is never asked for without one", async () => {
-  const silent = net.createServer((s) => s.on("error", () => undefined));
-  await new Promise((done) => silent.listen(0, "127.0.0.1", done));
-  proxy.ways["site.localhost:443"] = silent.address().port;
+  const mute = net.createServer();
+  const stop = await listen(mute);
+  proxy.ways["site.localhost:443"] = mute.address().port;
   // The page is on its way to the real site, which never answers, and the picture is from the same name and port in the clear.
   const page = await e.open("http://site.localhost:443/ask");
   const said = (what) => e.said.filter((s) => s.page === page && s.said === what);
@@ -699,21 +723,21 @@ test("a password for a site with a certificate is never asked for without one", 
   const question = await until("the question", () => said("sign-in")[0]);
   assert.equal(question.from, "http://site.localhost:443");
   delete proxy.ways["site.localhost:443"];
-  silent.close();
+  await stop();
 });
 
-// On Linux the engine has a clipboard of its own. Elsewhere it is that of whoever runs this.
-test("a yes is for the page that asked, until it is left", { skip: process.platform !== "linux" }, async () => {
+// A Mac would then ask whoever runs this, so it isn't tried there.
+test("a yes is for the page that asked, until it is left", { skip: process.platform === "darwin" }, async () => {
   const page = await e.open("http://site.localhost/ask");
   e.tell({ focus: { page, on: true } });
   await e.press(page, 50, 50);
   const asked = () => e.said.filter((s) => s.page === page && s.said === "asks");
-  await wants(e, page, CLIPBOARD);
+  await wants(e, page, MICROPHONE);
   const left = await until("a question", () => asked()[0]);
   await e.js(page, "location.reload(), 1");
   await until("the page again", () => e.js(page, "typeof got").then((t) => t === "undefined", () => false));
   await e.press(page, 50, 50);
-  await wants(e, page, CLIPBOARD);
+  await wants(e, page, MICROPHONE);
   const now = await until("another", () => asked()[1]);
   e.tell({ allow: { page, n: left.n, yes: true } });
   await wait(300);
@@ -723,7 +747,7 @@ test("a yes is for the page that asked, until it is left", { skip: process.platf
   await e.js(page, "location.reload(), 1");
   await until("the page again", () => e.js(page, "typeof got").then((t) => t === "undefined", () => false));
   await e.press(page, 50, 50);
-  await wants(e, page, CLIPBOARD);
+  await wants(e, page, MICROPHONE);
   await until("a new question", () => asked()[2]);
 });
 
@@ -851,6 +875,9 @@ test("no page brings up a window of Chromium's own, or gets a yes that nobody ga
   assert.deepEqual(shown(processes(e.child.pid)), []);
 });
 
+/** What is in a file. Windows lets nobody read one that Chromium locks, not even when it is empty, as those are. */
+const held = (file) => (statSync(file).size ? readFileSync(file) : Buffer.alloc(0));
+
 test("what a page stores is on no disk", async () => {
   // `caches` is only there on an address that counts as safe.
   const page = await e.open("http://site.localhost/red");
@@ -870,11 +897,12 @@ test("what a page stores is on no disk", async () => {
   const files = readdirSync(e.folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
   assert.ok(files.length, "Chromium's own files are there");
   for (const f of files) {
-    const bytes = readFileSync(path.join(f.parentPath, f.name));
+    const bytes = held(path.join(f.parentPath, f.name));
     // Nor which website it was.
     for (const secret of ["kept-by-page", "site.localhost", "site.test"]) assert.ok(!bytes.includes(secret) && !bytes.includes(Buffer.from(secret, "utf16le")), `${secret} in ${f.name}`);
   }
-  assert.equal(statSync(path.join(e.folder, "chrome_debug.log"), { throwIfNoEntry: false })?.size ?? 0, 0, "Chromium's log is empty");
+  const log = path.join(e.folder, "chrome_debug.log");
+  assert.equal(existsSync(log) ? readFileSync(log, "utf8") : "", "", "Chromium's log is empty");
 });
 
 test("a window that is sent to a blank page and written in is said to be there, not where it was", async () => {
@@ -905,7 +933,7 @@ test("a window opens only when somebody pressed, and is one more page", async ()
 
 test("a page whose process ends says so, and can be loaded again", async () => {
   const page = await e.open(at("/type"));
-  for (const p of processes(e.child.pid).filter((p) => p.command.includes("--type=renderer"))) process.kill(p.pid, "SIGKILL");
+  for (const p of withPages(processes(e.child.pid))) process.kill(p.pid, "SIGKILL");
   await e.heard("crashed", page);
   e.tell({ go: { page, url: at("/red") } });
   await until("the page again", () => e.color(page, 5, 5) === "255,0,0");
@@ -919,12 +947,13 @@ test("an order that makes no sense changes nothing, and isn't repeated", async (
   assert.doesNotMatch(e.errors(), /secret/);
 });
 
-test("it opens no port, whatever its command line says, and its pages are in a sandbox", () => {
+test("it opens no port, whatever its command line says, and its pages are in a sandbox", async () => {
+  await e.open(at("/red"));
   const all = processes(e.child.pid);
   assert.ok(all.length > 3, "its processes were found");
   assert.deepEqual(ports(all), []);
-  const pages = all.filter((p) => p.command.includes("--type=renderer"));
-  assert.ok(pages.length);
+  const pages = withPages(all);
+  assert.ok(pages.length, all.map((p) => p.command).join("\n"));
   for (const p of pages) assert.ok(lockedIn(p), p.command);
 });
 
@@ -948,7 +977,7 @@ test("it doesn't start without a proxy on this computer", async () => {
 const written = (folder) =>
   readdirSync(folder, { recursive: true, withFileTypes: true })
     .filter((f) => f.isFile())
-    .map((f) => readFileSync(path.join(f.parentPath, f.name), "latin1"))
+    .map((f) => held(path.join(f.parentPath, f.name)).toString("latin1"))
     .join("\n");
 
 test("websites' cookies outlive the engine through the app alone, and nothing of them is on the disk", { timeout: 60_000 }, async () => {

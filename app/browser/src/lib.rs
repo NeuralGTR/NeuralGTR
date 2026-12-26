@@ -1,6 +1,7 @@
 //! The native app's browser engine: Chromium without a window. The app starts it, tells it what to do on its standard input
 //! (`orders.rs`), and gets pictures and answers on its standard output (`out.rs`). It opens no port, takes no options from its
 //! command line, and every page goes out through the proxy that the app named (docs/product/desktop-core.md#the-browser-engine).
+mod crowd;
 mod engine;
 mod inside;
 mod keep;
@@ -22,6 +23,8 @@ use cef::{args::Args, *};
 use engine::OUT;
 pub use inside::Inside;
 use orders::{Order, Proxy, Start};
+#[cfg(all(feature = "made-up-devices", not(debug_assertions)))]
+compile_error!("Made-up microphones and cameras are for tests, never for a release.");
 use std::{
     fs::File,
     io::{BufRead, BufReader},
@@ -65,6 +68,8 @@ wrap_app! {
             for s in SWITCHES {
                 line.append_switch(Some(&s.into()));
             }
+            #[cfg(feature = "made-up-devices")]
+            line.append_switch(Some(&"use-fake-device-for-media-stream".into()));
             // Chromium itself keeps nothing, and the lock keeps it from the system's keychain, so it doesn't ask. The app seals the
             // cookies (`keep.rs`).
             #[cfg(target_os = "macos")]
@@ -139,9 +144,24 @@ wrap_task! {
 
 /// The app removes its folder too, unless it was killed. Only one that was made for this.
 fn leave(folder: &Path) {
-    if folder.file_name().is_some_and(|n| n.to_string_lossy().starts_with("ngtr-browser-")) {
-        let _ = std::fs::remove_dir_all(folder);
+    if !folder.file_name().is_some_and(|n| n.to_string_lossy().starts_with("ngtr-browser-")) {
+        return;
     }
+    // On Windows nobody can remove what another program still has open, and Chromium's other processes end a moment later.
+    for _ in 0..20 {
+        if std::fs::remove_dir_all(folder).is_ok() || !folder.exists() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Where the system has no dictionaries of its own for it, Chromium gets some from Google as soon as it starts. It looks for the
+/// languages in its settings before anything here is asked, so they are written before that: there are none.
+fn no_dictionaries(folder: &Path) -> std::io::Result<()> {
+    let its = folder.join("Default");
+    std::fs::create_dir_all(&its)?;
+    std::fs::write(its.join("Preferences"), r#"{"spellcheck":{"dictionaries":[],"dictionary":""}}"#)
 }
 
 fn quit(proxy: &Proxy, folder: &Path) {
@@ -250,6 +270,10 @@ pub fn run(sandbox: *mut u8) -> u8 {
     let _ = api_hash(sys::CEF_API_VERSION_LAST, 0);
     #[cfg(target_os = "macos")]
     mac::application();
+
+    if cfg!(not(target_os = "macos")) && no_dictionaries(&folder).is_err() {
+        return failed("Its folder can't be written.");
+    }
 
     // On macOS and Windows Chromium finds it by itself.
     let helper = match std::env::current_exe() {

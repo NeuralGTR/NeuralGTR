@@ -891,7 +891,7 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
 - **A website's PDF is a download too,** as Chromium's viewer is an extension and the engine has none.
 - **A website may ask for the microphone and for reading the clipboard,** and waits until the app has asked the user in the system's own dialog, for that site only
   (`permissionAnswer` in `browser-profile.ts`). Only the page itself may ask, for one thing at a time, and a page that is left gets no late yes. A page inside it may not, nor
-  one that the page hands its own right to: it would ask in the page's name. For the clipboard Chromium doesn't say who asks, so nobody may while the keyboard is in a page inside.
+  one that the page hands its own right to: it would ask in the page's name. For the clipboard Chromium doesn't say who asks, so nobody may while the keyboard is in a page inside. On Linux Chromium refuses the clipboard by itself.
   After a question, the page can't ask another until the user does something, unless the answer was yes, so two sites that lead to each other ask once.
   Chromium would keep an answer for the site; the engine takes that back when the page is left, so the app decides each time. The user's own pages get neither. Refused
   without a question, for now: the place, as Chromium would ask the system or Google for it in its own name, and notifications, which it would show by itself.
@@ -1042,10 +1042,20 @@ runtime the microphone also needs an entitlement of the engine's own, which it d
 
 #### The engine on Linux and Windows
 
-**Not tried yet:** no engine for Linux or Windows has been linked, started or tested. On a Mac the Rust code was only type-checked for both, on x64, against the `cef` crate's
-declarations, and the four archives' SHA-256 were taken from downloads that matched the SHA-1 in the CEF project's own list. The workflow
-**Browser engine on Linux and Windows** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on pull requests that change the
-engine. It hasn't run yet. A system joins the engine's job in `ci.yml` once it passes there.
+**Status (2026-12-26): it starts, and hasn't passed yet.** The workflow **Browser engine on Linux and Windows** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
+pull requests that change the engine. In its first run the engine was built and started on all four machines, a website reached nothing on the computer or its network, and the engine's pages in the app's window passed.
+Eight to twelve of its 34 own tests failed on each. What was found, and what was done about it since, **not tried on either system yet**:
+
+- **Linux asked `redirector.gvt1.com` by itself.** Chromium gets dictionaries for spelling from Google where the system has none for it, as soon as it starts. The engine now writes into Chromium's settings, before it
+  starts, that there are no languages to check, on Linux and Windows. So nothing marks misspelled words on a page there.
+- **Linux asks nobody but for the microphone.** Without a screen, Chromium says no by itself to reading the clipboard, places and notifications. So a website never gets to read the clipboard on Linux, and the user isn't asked.
+- **Windows' keys had no place** (`KeyboardEvent.code` was empty): Chromium counts them in its own way, not as Windows' messages do.
+- **Linux had a line in Chromium's log,** though the engine sends the log nowhere. It now says so in the environment too, which all of its processes read. Whether that was the reason isn't known.
+- **Windows left the engine's folder,** as other processes still had files in it open. The engine now tries for two seconds, as the app does.
+- **The machines have no microphone,** and Chromium tells a page so without a question. Their build has Chromium's made-up one (`scripts/build.mjs --made-up-devices`), with which a release can't be built.
+- **The tests looked in the wrong place** for pages' processes on Linux, where Chromium makes them from another one, and read files on Windows that Chromium locks. So the sandbox on Linux isn't shown yet.
+
+A system joins the engine's job in `ci.yml` once it passes there.
 
 `scripts/build.mjs` makes the folder `build/ngtr-browser/`, with Chromium's files beside the program.
 
@@ -1054,9 +1064,9 @@ engine. It hasn't run yet. A system joins the engine's job in `ci.yml` once it p
 | Program | `ngtr-browser`, which finds `libcef.so` beside itself, and `ngtr-browser-helper` for Chromium's other processes | `ngtr-browser.exe` is Chromium's own starter (`bootstrap.exe`). It loads the engine, `ngtr-browser.dll`, and gives it the sandbox. The other processes are the same program |
 | Sandbox | User namespaces, set up by Chromium. Where the system doesn't allow them the engine says so and doesn't start (`linux.rs`). Ubuntu since 24.04 allows them only to programs with an AppArmor profile, so a package has to install one. The administrator's `chrome-sandbox` isn't used | The starter's. Without it the engine doesn't start (`windows.rs`) |
 | Pipes | Taken away from the usual places before Chromium starts, so its other processes have none of them, as on macOS | The same. The first handles stay open, as Chromium noted their numbers when it was loaded |
-| Environment | `HOME` is the engine's own folder. Without one Chromium would take `/tmp`, and trust certificates that anyone on the computer puts there | `TEMP` and `TMP` are the engine's own folder, and `SystemRoot` the system's |
+| Environment | `HOME` is the engine's own folder. Without one Chromium would take `/tmp`, and trust certificates that anyone on the computer puts there. `CHROME_LOG_FILE` is `/dev/null` | `TEMP` and `TMP` are the engine's own folder, and `SystemRoot` the system's |
 | Screen | None: `--ozone-platform=headless`, so it can't see or type in other programs through X11 | It opens no window; a test looks for one |
-| Keys | X11's numbers | As in Windows' messages |
+| Keys | X11's numbers | The keyboard's own, with `0xE000` for those that came after the first PC |
 
 - **Certificates of the user's own** are what the user, their company or a developer (with `mkcert`, for one) added to the system, or told it not to trust:
   - **On macOS the app reads them** and hands them to the engine at its start (`ngtr-engine/src/trust.rs`), as the lock keeps the engine from the service that knows them. It goes by the rules of Chromium's own reader: the user's

@@ -447,11 +447,14 @@ and send them away.
   than Chromium can take, in titles, icons, console lines, frames or refused addresses, is stopped, also when it takes several pages together. A release build keeps up with one page that sets its title without end, so that one goes on,
   with the memory and the other pages as before. Left as it is:
   a page that makes requests without end takes the engine to about 1.1 GB, while the others go on, and several pages that say too much hold up the others
-  until they are stopped: 3 to 11 seconds for two to four, 8 for eight that make frames. Eight that set their titles without end are all stopped too, but the
+  until they are stopped: 3 to 11 seconds for two to four. Eight that set their titles without end are all stopped too, but the
   others wait for 10 to 20 seconds, with up to 2.4 GB in use: Chromium goes through what one page said before it comes to the next. It also found that a
   package let `NEURALGTR_NATIVE_WEBSITES` through from the user's environment, which it now drops; that a taken-over engine could make the app keep much
   memory with large pictures, which now share one buffer; and that the engine's folder stayed when the app was killed, which the engine now removes. It stays
   only when the engine is killed too, or doesn't end by itself.
+- **That limit didn't hold on a slower computer** (found in CI and closed, 2026-12-26): it counted what the engine heard in a moment, and a slow one never hears much, so one page held up all others for two
+  minutes. It now counts what waits in front of a question that the engine's main thread is asked again and again (`crowd.rs`), which grows without end whatever the speed. All pages that are clearly too much are stopped
+  at once, and what they had asked for by then is dropped. Tried on a Mac at full speed and slowed (`taskpolicy -b`): eight pages that make frames were stopped within 5 and 10 seconds, and an honest one beside them stayed. The proof on CI's own Macs waits for its next run.
 - **Cookies** (2026-12-26) are the only thing that outlives the engine, and only sealed: with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
   agent's file tools and sandbox don't reach ([What websites keep](../product/desktop-core.md#what-websites-keep)). The engine itself has them in memory and writes none; a test looks for them in everything it left on the disk. It can't
   reach the keychain, so the app seals them, outside the host and the window, and no log or message of the app's says one. Without a keychain, or with a locked one, none is kept and the user is told. What stays: a program that runs as the
@@ -465,7 +468,7 @@ and send them away.
   stops it, so the address it asks is one that leads nowhere. A test looks at everything the engine asked for.
 - **Permissions** (2026-12-26). The engine lets a website ask for the microphone and the clipboard, and nothing else. A yes counts for the number of that question, on the page that asked,
   while that page is there. Its tests found that Chromium kept a no that the engine had given by itself, so a site was refused later without the user knowing; closed. **Not tried:** a yes on
-  a Mac, where the system would ask the person who runs the test. For the clipboard, CI tries it on Linux. For the microphone nothing does yet, and the engine's
+  a Mac, where the system would ask the person who runs the test. For the microphone, the tests for Linux and Windows have one with Chromium's made-up device, which a release can't be built with; it hasn't run yet. The engine's
   `Info.plist` has no words for macOS's question about it, without which macOS ends a program that listens; that comes with packaging.
 - **Certificates** (2026-12-26). A test with a site that made its own certificate found two things, both closed: the words "thisisunsafe", typed on Chromium's page about it, opened the site, and
   that page made Chromium ask Google whether the network has a sign-in page. The engine also answers no by itself when a website asks who the user is by a certificate; Chromium

@@ -57,9 +57,10 @@ jobs:
           export CEF_PATH="$PWD/build/chromium"
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
+      # These machines have no microphone, and a page is only asked about one that is there.
       - name: Build
         id: engine
-        run: node scripts/build.mjs
+        run: node scripts/build.mjs --made-up-devices
       # Ubuntu gives a program what the sandbox is made of only with an AppArmor profile, which a package installs. Until there is
       # one, the engine has to refuse, and is then tried with the rule off.
       - name: Without a sandbox it doesn't start
@@ -71,6 +72,7 @@ jobs:
           test "$code" = 2 && grep "lock its pages in" <<< "$said"
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: The engine
+        timeout-minutes: 20
         run: node --test --test-force-exit test/engine.test.mjs
       - name: The app's browser tools on the engine
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
