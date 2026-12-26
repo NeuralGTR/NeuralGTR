@@ -141,8 +141,9 @@ async function changed() {
     const was = readFileSync(file);
     writeFileSync(file, Buffer.concat([was, Buffer.from("\n")]));
     const { code, said } = await run(program, ["--check", "--data", data]);
-    const log = path.join(data, "logs", "main.log");
-    const all = said + (existsSync(log) ? readFileSync(log, "utf8") : "");
+    // The one before too: a helper that is refused is started again and again, which soon fills a log.
+    const logs = ["main.log.1", "main.log"].map((f) => path.join(data, "logs", f)).filter((f) => existsSync(f));
+    const all = [said, ...logs.map((f) => readFileSync(f, "utf8"))].join("\n");
     writeFileSync(file, was);
     rmSync(data, { recursive: true, force: true });
     if (!/isn't the app's own/.test(all)) throw new Error(`Nothing refused a changed ${name} (${code}):\n${all}`);
