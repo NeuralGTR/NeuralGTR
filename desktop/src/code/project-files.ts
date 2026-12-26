@@ -19,7 +19,8 @@ export async function projectFiles(root: string, max = 20_000): Promise<string[]
       resolve(err ? null : stdout.split("\n").filter(Boolean).slice(0, max)),
     ),
   );
-  if (fromGit) return fromGit;
+  // Nothing at all: a folder that the repository around it ignores (a build folder, a checkout inside another one).
+  if (fromGit?.length) return fromGit;
   const out: string[] = [];
   const walk = async (dir: string, rel: string) => {
     if (out.length >= max) return;

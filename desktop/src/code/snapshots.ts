@@ -9,7 +9,8 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, rm, stat, writeFile } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 
 import { onHost } from "./host-command.js";
@@ -17,13 +18,36 @@ import { commandEnv } from "./rules.js";
 
 const EXCLUDE = ["node_modules/", ".next/", "dist/", "build/", "target/", ".venv/", "venv/", "__pycache__/", ".DS_Store", "*.gguf", "*.safetensors", "*.pt"].join("\n");
 
-function gitIn(gitDir: string, root: string, args: string[]): Promise<{ code: number | null; out: string; err: string }> {
+/** How long a command waits for another one's lock on the same repository, and how old a lock a crash left behind is. */
+const LOCK_WAIT_MS = 15_000;
+const LOCK_STALE_MS = 10 * 60_000;
+
+/**
+ * A git command on a project's checkpoints. The app and the agent host both use them, and two sessions of one project
+ * at once: git lets only one of them write at a time, so the others wait. What an app that was killed left locked is
+ * unlocked.
+ */
+async function gitIn(gitDir: string, root: string, args: string[]): Promise<{ code: number | null; out: string; err: string }> {
+  const until = Date.now() + LOCK_WAIT_MS;
+  for (;;) {
+    const r = await gitOnce(gitDir, root, args);
+    const lock = /'([^']+\.lock)': File exists/.exec(r.err)?.[1];
+    if (r.code === 0 || !(lock || r.err.includes("cannot lock ref"))) return r;
+    const age = lock ? await stat(lock).then((s) => Date.now() - s.mtimeMs, () => 0) : 0;
+    if (lock && age > LOCK_STALE_MS) await rm(lock, { force: true });
+    else if (Date.now() > until) return r;
+    else await sleep(100);
+  }
+}
+
+function gitOnce(gitDir: string, root: string, args: string[]): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve, reject) => {
     const [cmd, argv, env] = onHost(
       "git",
       ["--git-dir", gitDir, "--work-tree", root, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "user.name=NeuralGTR", "-c", "user.email=checkpoint@neuralgtr.local", "-c", "commit.gpgsign=false", ...args],
       root,
-      commandEnv(process.env, root),
+      // Its messages in English: gitIn reads them.
+      { ...commandEnv(process.env, root), LC_ALL: "C" },
     );
     const child = spawn(cmd, argv, { cwd: root, env, windowsHide: true });
     let out = "";

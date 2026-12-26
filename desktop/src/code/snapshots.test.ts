@@ -1,0 +1,51 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import { projectFiles } from "./project-files.js";
+import { Snapshots } from "./snapshots.js";
+
+describe("checkpoints of a project", () => {
+  let dir: string, root: string, kept: string;
+  beforeEach(() => {
+    dir = mkdtempSync(path.join(tmpdir(), "ngtr-snapshots-"));
+    root = path.join(dir, "project");
+    kept = path.join(dir, "kept");
+    execFileSync("git", ["init", "-q", root]);
+    writeFileSync(path.join(root, "a.txt"), "one\n");
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  const lock = () => path.join(kept, readdirSync(kept)[0]!, "index.lock");
+
+  it("are taken while the changes are read, by this program and another one", async () => {
+    // Two of them, as the app and the agent host each have one.
+    const [host, app] = [new Snapshots(kept), new Snapshots(kept)];
+    const first = await host.take(root, "first");
+    writeFileSync(path.join(root, "a.txt"), "two\n");
+    const both = await Promise.all([1, 2, 3].flatMap((n) => [host.take(root, `turn ${n}`), app.diffSince(root, first)]));
+    for (const said of both) expect(said).toMatch(/^[0-9a-f]{40}$|\+two/);
+  });
+
+  it("wait for a lock that is let go, and clear one a killed app left", async () => {
+    const snaps = new Snapshots(kept);
+    await snaps.take(root, "first");
+    writeFileSync(lock(), "");
+    setTimeout(() => rmSync(lock()), 300);
+    expect(await snaps.take(root, "second")).toMatch(/^[0-9a-f]{40}$/);
+    writeFileSync(lock(), "");
+    const long = new Date(Date.now() - 3_600_000);
+    utimesSync(lock(), long, long);
+    expect(await snaps.take(root, "third")).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it("a folder that the repository around it ignores still has files", async () => {
+    writeFileSync(path.join(root, ".gitignore"), "out/\n");
+    const out = path.join(root, "out");
+    execFileSync("node", ["-e", "require('fs').mkdirSync(process.argv[1] + '/sub', { recursive: true }); require('fs').writeFileSync(process.argv[1] + '/sub/b.txt', '')", out]);
+    expect(await projectFiles(out)).toEqual(["sub/b.txt"]);
+    expect((await projectFiles(root)).sort()).toEqual([".gitignore", "a.txt"]);
+  });
+});
