@@ -34,7 +34,7 @@ What each part does is in [docs/product/desktop-core.md](../docs/product/desktop
 - **The browser engine (`browser/`) refuses by itself** what a page may not have, and never opens a port, a log or a way out but the app's proxy
   ([The browser engine](../docs/product/desktop-core.md#the-browser-engine)). Never loosen one without its test and a security review.
   The app doesn't trust it either (`ngtr-engine`): what it sends is checked before it is used. Nothing waits for it on the window's thread.
-- `unsafe` is forbidden in the workspace; `browser/`, which isn't in it, has some, only to call Chromium. Dependency versions are declared once, in `Cargo.toml`; note a new one's license in
+- `unsafe` is forbidden in the workspace; `browser/`, which isn't in it, has some, only to call Chromium and, in `lock.rs`, macOS's sandbox. Dependency versions are declared once, in `Cargo.toml`; note a new one's license in
   the decision log.
 
 ## Layout
@@ -46,7 +46,7 @@ packaging/            stage.mjs (what every package has), mac.mjs, windows.mjs +
                       release.mjs (the signed feed), host-files.mjs (the list of a Mac app's host files, by SHA-256), try.mjs (starts, alters or updates a package, or hands the Electron app's data to it), press/ (presses a button by its name, for that),
                       engine.mjs (the browser engine in two parts and the pins for them, for `ngtr-fetch`); build/ is output, gitignored
 browser/              ngtr-browser, Chromium without a window, used only with `--engine` or `--fetch-engine` so far: src/lib.rs (start, switches, pipes), main.rs, windows.rs (the DLL that Chromium's starter loads) and linux.rs (whether there is a sandbox), orders.rs and out.rs (what goes in and out), rules.rs (where pages go, what the developer tools do), keys.rs (a person's keys),
-                      engine.rs (pages and refusals), inside.rs (what each page gets before its own scripts), picture.rs, mac.rs, bin/helper.rs (Chromium's other processes); chromium.json (the pinned CEF builds), build.rs, scripts/build.mjs,
+                      engine.rs (pages and refusals), inside.rs (what each page gets before its own scripts), lock.rs (macOS lets it connect to the proxy only), picture.rs, mac.rs, bin/helper.rs (Chromium's other processes); chromium.json (the pinned CEF builds), build.rs, scripts/build.mjs,
                       test/ (engine.test.mjs on the real engine, host.test.mjs the host's browser tools on it, window.test.mjs a person's steps in the app's window on it (ngtr-native's example engine_host), system.mjs what each system says about its processes, proof.mjs for websites.mjs, green.mp4 an H.264 and AAC film made for it); build/ is output, gitignored
 crates/
   ngtr-protocol/      agent-protocol/v1 as types: item.rs, session.rs, view.rs (HostView, apply), wire.rs, command.rs, native.rs (what the app's own host asks, and the answers), terminal.rs (a project's terminal)

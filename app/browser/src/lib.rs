@@ -7,6 +7,8 @@ mod keys;
 #[cfg(any(target_os = "linux", test))]
 mod linux;
 #[cfg(target_os = "macos")]
+pub mod lock;
+#[cfg(target_os = "macos")]
 mod mac;
 mod orders;
 mod out;
@@ -36,6 +38,8 @@ const KEPT: &str = "BackForwardCache";
 /// Linux: no connection to the user's screen, through which a program could see and type in all others.
 #[cfg(target_os = "linux")]
 const SCREEN: &str = "headless";
+/// macOS: the option in which the engine tells its other processes the proxy's port (`lock.rs`).
+const WAY_OUT: &str = "way-out";
 /// A place that takes everything and has nothing.
 const NOWHERE: &str = if cfg!(windows) { r"\\.\NUL" } else { "/dev/null" };
 const SWITCHES: [&str; 6] = [
@@ -91,14 +95,19 @@ wrap_app! {
             }
         }
         fn browser_process_handler(&self) -> Option<BrowserProcessHandler> {
-            Some(Process::new())
+            Some(Process::new(self.proxy.clone()))
         }
     }
 }
 
 wrap_browser_process_handler! {
-    struct Process;
+    struct Process { proxy: Proxy }
     impl BrowserProcessHandler {
+        fn on_before_child_process_launch(&self, command_line: Option<&mut CommandLine>) {
+            if let Some(line) = command_line.filter(|_| cfg!(target_os = "macos")) {
+                line.append_switch_with_value(Some(&WAY_OUT.into()), Some(&self.proxy.address.port().to_string().as_str().into()));
+            }
+        }
         fn on_context_initialized(&self) {
             engine::begin(|| {
                 let v = sys::CHROME_VERSION_MAJOR;
@@ -212,6 +221,11 @@ pub fn run(sandbox: *mut u8) -> u8 {
         let Ok(here) = std::env::current_exe() else {
             return failed("The program's own path isn't known.");
         };
+        // From here on the engine reaches nothing but the proxy.
+        let others = here.with_file_name("../Frameworks");
+        if let Err(why) = lock::engine(proxy.address.port(), &others) {
+            return failed(&format!("The system doesn't lock the engine in: {why}"));
+        }
         let loader = library_loader::LibraryLoader::new(&here, false);
         if !loader.load() {
             return failed("Chromium isn't where it belongs.");

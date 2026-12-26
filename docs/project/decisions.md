@@ -4205,6 +4205,15 @@ The two are as good as equal, and `line-tables-only` keeps the line numbers in a
 - **There is no way past a bad certificate,** not even Chromium's own. Whoever needs such a site can open it in their usual browser.
 - **The password dialog is the native app's only.** Electron has no dialog with a text box, and a window of our own for it would be a new thing to protect in an app that is to be replaced.
 
+## 2026-12-26: On macOS the system keeps the browser engine to the proxy
+
+- **A lock besides the setting.** One option tells Chromium to use the proxy. A mistake in Chromium, or an extension, can get around an option, but not around the system.
+- **Two sandboxes, not one around all.** macOS refuses a second sandbox in a process that has one, so one around the whole engine would have switched off Chromium's own. That would make every website more
+  dangerous, so it was not an option.
+- **Our rules go at the end of Chromium's** for its network process. The other way was to move that part into the engine's own process, where it would have lost Chromium's sandbox.
+- **It depends on Chromium's inner workings,** which may change with any version. Then the engine doesn't start, and the tests say so before a release.
+- **One more use of `unsafe`:** the call that takes the sandbox (`sandbox_init`), which Chromium uses too. Apple calls it out of date, and has nothing in its place for a program that isn't in an app sandbox.
+
 ## 2026-12-26: The browser engine is fetched on first use
 
 - **It isn't in the packages.** It would add about 120 MB to each, also for people who never open the browser.

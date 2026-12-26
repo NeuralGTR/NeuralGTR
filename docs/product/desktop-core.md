@@ -838,6 +838,12 @@ the app's workspace, as it needs Chromium to build and has the `unsafe` for call
 
 The app starts it and speaks with it over its own pipes. It opens no port, takes no options from its command line, and writes no log.
 
+**On macOS the system keeps it to the proxy** (`lock.rs`), whatever Chromium, a page or a setting wants: no process of the engine can connect to anything but the proxy's port, open a port, or look up a
+name. macOS gives a process one sandbox only, for good, so there are two. The engine's own process takes one of ours before Chromium is loaded, which also lets it start no program but Chromium's others.
+Those start outside it and take Chromium's sandbox as before; the one for Chromium's network part gets our rules at its end. Each process then tries two connections that must be refused, and ends when one
+isn't. A process that Chromium would start without a sandbox isn't started: that is the one for notifications, which nobody gets here. On Linux and Windows there is no such lock yet, and the proxy setting alone decides.
+What it isn't: a sandbox against somebody who has taken over the engine's own process. That one can still read the user's files, and start one of Chromium's programs with options of its choice.
+
 | Way | What |
 | --- | --- |
 | Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `inspect` (the agent uses this page), `tools` (the developer tools), `save` and `drop` (a website's download), `allow` (the user's answer to what a website asked for), `sign-in` (the name and password for one, or none), `quit` |
@@ -968,7 +974,7 @@ package. To try it with a server on this computer, build `ngtr-native` with both
 **What macOS lets the engine do.** macOS asks which program is responsible for another. For the engine and most of its helpers that is the app that started it, although it has a name and signature of its own. A
 trial with a small program, signed otherwise and started the same way, had what its starter had been allowed: the screen, accessibility and the microphone. So **what
 the user allows the app counts for the engine too.** Three things hold a website back: Chromium's sandbox around the page, what the engine refuses, and the app's question before a site gets the microphone. The engine's main process
-has no sandbox of the system's yet, so whoever took that over could look at the screen once the user has allowed the app that. macOS has a way to start a program that answers for itself, but not a public one, and the app doesn't use it. With the hardened
+is only kept from the network and from starting programs, so whoever took that over could look at the screen once the user has allowed the app that. macOS has a way to start a program that answers for itself, but not a public one, and the app doesn't use it. With the hardened
 runtime the microphone also needs an entitlement of the engine's own, which it doesn't have; that wasn't tried.
 
 **Not done, or not tried:**

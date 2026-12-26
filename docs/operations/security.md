@@ -472,8 +472,13 @@ and send them away.
   a page inside another, which that one let read the clipboard, asked in the outer page's name; and two sites that led to each other could ask for the microphone without end. The names are kept back
   by a script in each page, as Chromium has no setting for it. It holds as long as it runs before the page's own scripts, which a test checks for a page and three kinds of frames; the same start on Windows and
   Linux **isn't tried yet**. The review also found smaller things, closed too: the save dialog named the page for a file that a frame made, and a file's name could hide its ending behind blank characters.
+- **The system's lock on macOS** (2026-12-26; `app/browser/src/lock.rs`). Until then one setting of Chromium's sent everything through the proxy, and nothing would have shown if a part of Chromium didn't keep to it. Now
+  the system refuses every other connection of the engine's processes, with Chromium's own sandbox still on. The first version looked right and wasn't: a rule for the whole network doesn't take back an earlier one for
+  a part, so Chromium's network process was still free. The check that each process makes of itself found it. The tests lock a process with permissions like Chromium's and try another port, another computer,
+  UDP, a port for others, the system's names and another program. The engine's tests also pass with the hardened runtime, signed for this computer only. **Not tried:** a package with a developer's signature, and any macOS but the one it was written on. It rests on how Chromium hands a sandbox to its
+  processes; when a new Chromium does that in another way, the engine doesn't start.
 - To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
-  screen, accessibility), and the engine's main process has no sandbox.
+  screen, accessibility), and the engine's main process can still read the user's files.
 
 **The security review** (2026-12-25) read the proxy and its address rules, the app's side of each page, the agent's tools and questions, the import of
 sign-ins, and how the web view gets the proxy's password on each system: only the proxy is given it, never a website that asks for one.
