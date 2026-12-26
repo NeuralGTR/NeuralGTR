@@ -13,7 +13,7 @@ vi.mock("electron", () => import("./electron"));
 
 const { configure } = await import("./electron");
 const { openEngine, transition } = await import("./engine-pages");
-const { fromPartition, setProfileFolder, setWebOrders, WebContents } = await import("./web-view");
+const { fromPartition, setProfileFolder, setWebOrders, WebContents, whenUnkept } = await import("./web-view");
 type Notice = Parameters<Parameters<typeof openEngine>[0]>[0];
 type Life = Parameters<typeof transition>[0];
 type Item = Parameters<Parameters<ReturnType<typeof fromPartition>["on"]>[1]>[1];
@@ -274,6 +274,25 @@ describe("pages in the engine", () => {
     says(0, { said: "ready" });
     says(1, { said: "opened", ask: last("open")!.ask, by: null, url: "" });
     await vi.waitFor(() => expect(orders().at(-1)).toEqual({ go: { page: 1, url: "http://localhost:3000/" } }));
+  });
+
+  it("of websites say once that nothing can be kept, and again when it had worked in between", async () => {
+    const web = fromPartition("persist:browser");
+    await web.setProxy();
+    const user = vi.fn();
+    whenUnkept(user);
+    const wc = new WebContents(web);
+    open.push(wc);
+    void wc.loadURL("https://example.com/").catch(() => undefined);
+    await started();
+    const full = () => engine.said({ kind: "web", unkept: "The disk is full." });
+    full();
+    full();
+    expect(user).toHaveBeenCalledTimes(1);
+    engine.said({ kind: "web", kept: true });
+    expect(user).toHaveBeenCalledTimes(1);
+    full();
+    expect(user).toHaveBeenCalledTimes(2);
   });
 
   it("of websites have downloads held where the app says, which end with their engine", async () => {

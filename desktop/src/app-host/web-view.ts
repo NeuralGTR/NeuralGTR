@@ -673,6 +673,10 @@ export class Session {
     this.#told = true;
     unkept(why);
   }
+  /** It is kept again, so the user hears of the next time. */
+  kept(): void {
+    this.#told = false;
+  }
   downloads(item: DownloadItem, wc: WebContents): void {
     if (this.#downloader) this.#downloader({ preventDefault: () => item.cancel() }, item, wc);
     else item.cancel();
