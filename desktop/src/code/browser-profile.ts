@@ -27,7 +27,7 @@ import { appWindow, askNative, inTurn, plain } from "./browser-dialogs.js";
 import { loadExtensions } from "./browser-extensions.js";
 import { clearHistory, heldDownloads } from "./browser-store.js";
 import { reachOfNamed } from "./browser-reach.js";
-import { permissionFor, requestAllowed, safeFileName, siteLabel, type AskedPermission, type Reach } from "./browser-web-rules.js";
+import { downloadSite, permissionFor, requestAllowed, safeFileName, siteLabel, type AskedPermission, type Reach } from "./browser-web-rules.js";
 
 const t = translator("desktop.browser", appLocale);
 
@@ -190,8 +190,7 @@ function startDownload(e: { preventDefault: () => void }, item: DownloadItem, wc
   const staged = path.join(heldDownloads(), id);
   item.setSavePath(staged);
   item.pause();
-  const source = item.getURL();
-  const info: BrowserDownload = { id, name, site: siteLabel(/^https?:/.test(source) ? source : wc.getURL()), state: "asking", received: 0, total: item.getTotalBytes() };
+  const info: BrowserDownload = { id, name, site: downloadSite(item.getURL()) ?? t("downloadUnknown"), state: "asking", received: 0, total: item.getTotalBytes() };
   const d = { info, item: item as DownloadItem | null, saved: "" };
   downloads.set(id, d);
   while (downloads.size > 50) downloads.delete(downloads.keys().next().value!);

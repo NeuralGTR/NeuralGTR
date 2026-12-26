@@ -384,6 +384,7 @@
     "askClipboard": "Autoriser {site} à lire ce que vous avez copié ?",
     "askMail": "Autoriser {site} à ouvrir votre application de messagerie ?",
     "downloadTitle": "Enregistrer le téléchargement de {site}",
+    "downloadUnknown": "source inconnue",
     "unkeptTitle": "Les sites web ne peuvent pas garder votre session ouverte",
     "unkeptDetail": "NeuralGTR n’a pas pu ouvrir le dossier où son navigateur conserve les cookies et les données des sites. Tant que ce problème persiste, les sites web oublient votre connexion à la fermeture de leur onglet.\n\n{error}",
     "clearTitle": "Effacer les données du navigateur ?",

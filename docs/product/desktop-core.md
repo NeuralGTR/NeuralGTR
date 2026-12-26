@@ -861,13 +861,18 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
   the file gets a name of the app's in that folder, never over one that is there; the app marks it as from the internet and moves it to where the user
   picked. A no, an error, or the page's end leaves nothing of it. A page asks once for each press or address of the user's, and about one at a time, so it can't
   go on asking after a no. Nothing is opened. The name in the dialog is made safe first (`safeFileName` in `browser-web-rules.ts`): no folder, nothing invisible, no leading dot, no
-  name that Windows keeps for itself, and the ending always in sight.
+  name that Windows keeps for itself, and the ending always in sight. The dialog names the site that the download is from, also for a file that a page or a frame in it made (`downloadSite`), and says so when that isn't known.
 - **A website may ask for the microphone and for reading the clipboard,** and waits until the app has asked the user in the system's own dialog, for that site only
-  (`permissionAnswer` in `browser-profile.ts`). Only the page itself may ask, not one inside it, for one thing at a time, and a page that is left gets no late yes.
+  (`permissionAnswer` in `browser-profile.ts`). Only the page itself may ask, for one thing at a time, and a page that is left gets no late yes. A page inside it may not, nor
+  one that the page hands its own right to: it would ask in the page's name. For the clipboard Chromium doesn't say who asks, so nobody may while the keyboard is in a page inside.
+  After a question, the page can't ask another until the user does something, unless the answer was yes, so two sites that lead to each other ask once.
   Chromium would keep an answer for the site; the engine takes that back when the page is left, so the app decides each time. The user's own pages get neither. Refused
   without a question, for now: the place, as Chromium would ask the system or Google for it in its own name, and notifications, which it would show by itself.
+- **A website learns no names of microphones, cameras and loudspeakers** before the user has let it have the microphone. Chromium's own check for that says yes to every page here, and no setting changes
+  it. So the engine puts other functions into each page and each page inside it before the page's own scripts run (`inside.rs`). Until a yes they say what other browsers say then, that there is a microphone and a loudspeaker,
+  and ask Chromium for nothing.
 - **A website that asks for a name and a password itself** (HTTP authentication) waits until the user has typed them in a dialog of the app's (`dialog.sign-in`), or cancelled. It names the site, says when the
-  connection isn't encrypted, and opens only for the tab in front. The engine lets the site of the page ask, or the one it is going to, not a picture or page inside it from elsewhere. After a no the
+  connection isn't encrypted, and opens only for the tab in front. The engine lets the site of the page ask, or the one it is going to, not a picture or page inside it from elsewhere. How the site is reached counts too: one with a certificate is never named for a question that came without one. After a no the
   page can't ask again until the user does something. What is typed goes to the engine and to that site: not to the page, the agent, a log or a file. Chromium
   knows it until the engine ends.
 - **A site whose certificate isn't valid isn't opened,** and nothing in a page comes from one. There is no way past it: Chromium's own page about it opens the site for some words typed on it, and a

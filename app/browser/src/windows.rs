@@ -15,6 +15,6 @@ pub extern "C" fn RunWinMain(_program: *mut c_void, _line: *mut u16, _show: c_in
     }
     let _ = api_hash(sys::CEF_API_VERSION_LAST, 0);
     // Doesn't come back in one of the others before that one is done. The engine itself gets -1.
-    let code = execute_process(Some(Args::new().as_main_args()), None::<&mut App>, sandbox.cast());
+    let code = execute_process(Some(Args::new().as_main_args()), Some(&mut crate::Inside::new()), sandbox.cast());
     if code >= 0 { code } else { crate::run(sandbox.cast()).into() }
 }

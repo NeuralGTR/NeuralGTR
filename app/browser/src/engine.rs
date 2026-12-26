@@ -92,6 +92,8 @@ struct Open {
     may_load: bool,
     /// The same for the user's name and password. A no is one until then, however often the page asks.
     may_sign: bool,
+    /// And for what else it may want of the user (`wants`).
+    may_wish: bool,
     /// Where it is going, until it is there.
     next: String,
     /// Its developer tools are heard as long as this is kept.
@@ -276,11 +278,19 @@ fn finish(n: u32) {
 fn wish(browser: Option<&mut Browser>, origin: Option<&CefString>, what: Option<&'static str>, answer: Answer) {
     let page = number(browser.as_deref().cloned().as_mut());
     let site = rules::site(&words(origin));
-    // The page itself, not one inside it, and one thing at a time.
+    // The page itself, not one inside it, and one thing at a time. The clipboard is only for the frame with the keyboard, and one that a
+    // page hands that right to asks in the page's name: then the keyboard says which it is.
+    let itself = !matches!(answer, Answer::Prompt(..))
+        || self::browser(page)
+            .and_then(|b| b.focused_frame())
+            .is_some_and(|f| f.is_main() != 0);
     let fine = PAGES_ARE.get() == Some(&Pages::Web)
+        && itself
         && main_frame(page, Some(&site)).is_some()
         && WISHES.with_borrow(|w| w.values().all(|w| w.page != page));
-    let Some(what) = what.filter(|_| fine) else {
+    // And no other question until somebody does something, or two sites that lead to each other would ask for ever.
+    let may = what.filter(|_| fine && PAGES.with_borrow_mut(|p| p.get_mut(&page).is_some_and(|o| std::mem::take(&mut o.may_wish))));
+    let Some(what) = may else {
         refuse(
             browser,
             if matches!(answer, Answer::Media(_)) {
@@ -372,7 +382,7 @@ fn client(proxy: &Proxy) -> Client {
 
 /// Somebody does something on the page.
 fn used(page: i32) {
-    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| (o.may_load, o.may_sign) = (true, true)));
+    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| (o.may_load, o.may_sign, o.may_wish) = (true, true, true)));
 }
 
 pub fn carry_out(order: Order, proxy: &Proxy) {
@@ -618,6 +628,10 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                 return;
             };
             let there = main_frame(page, Some(&wish.site)).is_some();
+            if yes && there {
+                // What it has, it may ask for again: a call that changes its microphone does.
+                PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.may_wish = true));
+            }
             answered(page, wish.site, wish.answer, yes && there);
         }
         Order::SignIn { page, n, given } => {
@@ -815,13 +829,13 @@ fn shape(of: CursorType) -> &'static str {
 
 // Chromium asks for a password on a thread of its own, and the pages are known on this one.
 wrap_task! {
-    struct SignIn { page: i32, host: String, port: c_int, answer: AuthCallback }
+    struct SignIn { page: i32, asked: String, answer: AuthCallback }
     impl Task {
         fn execute(&self) {
             let here = address(main_frame(self.page, None).as_ref());
             let next = PAGES.with_borrow(|p| p.get(&self.page).map(|o| o.next.clone())).unwrap_or_default();
             // The page itself, or the one it is going to: not a picture or a page inside it from somewhere else.
-            let from = rules::site_of_server([&next, &here], &self.host, self.port).filter(|_| PAGES_ARE.get() == Some(&Pages::Web));
+            let from = rules::site_that_asks([&next, &here], &self.asked).filter(|_| PAGES_ARE.get() == Some(&Pages::Web));
             let free = SIGNING.with_borrow(|s| s.values().all(|(of, _)| *of != self.page));
             let may = from.filter(|_| free && PAGES.with_borrow_mut(|p| p.get_mut(&self.page).is_some_and(|o| std::mem::take(&mut o.may_sign))));
             let Some(from) = may else {
@@ -1079,7 +1093,7 @@ wrap_life_span_handler! {
             // Passkeys ask in a window of Chromium's own, which nobody could tell from the app's. With keys that are only played,
             // of which there are none, it shows nothing and gives nothing.
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
-            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, all: 0, since: LOOKS.load(Ordering::Relaxed), stopped: None, may_load: true, may_sign: true, next: String::new(), _tools: tools }));
+            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, all: 0, since: LOOKS.load(Ordering::Relaxed), stopped: None, may_load: true, may_sign: true, may_wish: true, next: String::new(), _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {
@@ -1110,7 +1124,7 @@ wrap_request_handler! {
         fn auth_credentials(
             &self,
             browser: Option<&mut Browser>,
-            _origin_url: Option<&CefString>,
+            origin_url: Option<&CefString>,
             is_proxy: c_int,
             host: Option<&CefString>,
             port: c_int,
@@ -1122,8 +1136,10 @@ wrap_request_handler! {
             let Some(callback) = callback else { return 0 };
             if !ours {
                 // Another proxy, which there is none of, is told nothing.
-                let Some(host) = host.filter(|_| is_proxy == 0) else { return 0 };
-                let mut ask = SignIn::new(number(browser), host.to_string(), port, callback.clone());
+                if is_proxy != 0 {
+                    return 0;
+                }
+                let mut ask = SignIn::new(number(browser), words(origin_url), callback.clone());
                 return post_task(ThreadId::UI, Some(&mut ask));
             }
             callback.cont(Some(&self.proxy.user.as_str().into()), Some(&self.proxy.password.as_str().into()));

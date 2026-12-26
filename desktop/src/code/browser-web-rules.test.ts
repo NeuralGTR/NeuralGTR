@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   clickNeedsAsk,
+  downloadSite,
   hideTokens,
   loadProblem,
   nearest,
@@ -30,11 +31,22 @@ it.each([
   ["con.txt", "_con.txt"],
   ["LPT1", "_LPT1"],
   ["console.txt", "console.txt"],
+  ["COM¹.txt", "_COM¹.txt"],
   ["setup.exe. . ", "setup.exe"],
+  [`a.pdf${"\u3164".repeat(60)}${"\u2800".repeat(60)}.exe`, "a.pdf .exe"],
   ["photo\u202egpj.exe", "photo gpj.exe"],
   ["a.pdf\n\u200b     .exe", "a.pdf .exe"],
   [`${"a".repeat(300)}.pdf.exe`, `${"a".repeat(146)}.exe`],
 ])("a download called %j is offered as %j", (given, name) => expect(safeFileName(given)).toBe(name));
+
+it.each([
+  ["https://files.example/a.zip", "files.example"],
+  ["blob:https://ads.example:8443/3f1c", "ads.example:8443"],
+  ["data:text/plain,x", null],
+  ["blob:null/3f1c", null],
+  ["file:///etc/passwd", null],
+  ["", null],
+])("a download at %j is from %j", (source, site) => expect(downloadSite(source)).toBe(site));
 
 describe("where an address leads", () => {
   it.each([

@@ -467,6 +467,11 @@ and send them away.
   numbers each question, takes an answer for that page and number only, and drops the question when the page is left. The host asks only about the tab in front and looks again after
   the answer. The two boxes start empty, the password never shows in what the window says of itself, and neither it nor the name is written down. What stays: a website that the user trusts
   too much gets what they type, so the dialog names the site, not the site's own words for itself, which aren't shown at all.
+- **A review of websites' questions** (2026-12-26) found four things to close before websites are switched on. All are closed, with tests: a page could read the names and numbers of the computer's
+  microphones, cameras and loudspeakers without a question; a question for a password could name a site with a certificate while what was typed went out in the clear, to the same name and port without one;
+  a page inside another, which that one let read the clipboard, asked in the outer page's name; and two sites that led to each other could ask for the microphone without end. The names are kept back
+  by a script in each page, as Chromium has no setting for it. It holds as long as it runs before the page's own scripts, which a test checks for a page and three kinds of frames; the same start on Windows and
+  Linux **isn't tried yet**. The review also found smaller things, closed too: the save dialog named the page for a file that a frame made, and a file's name could hide its ending behind blank characters.
 - To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
   screen, accessibility), and the engine's main process has no sandbox.
 

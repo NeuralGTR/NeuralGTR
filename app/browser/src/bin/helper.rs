@@ -16,7 +16,11 @@ fn main() {
         std::mem::forget(loader);
     }
     let _ = api_hash(sys::CEF_API_VERSION_LAST, 0);
-    std::process::exit(execute_process(Some(args.as_main_args()), None::<&mut App>, std::ptr::null_mut()));
+    std::process::exit(execute_process(
+        Some(args.as_main_args()),
+        Some(&mut ngtr_browser::Inside::new()),
+        std::ptr::null_mut(),
+    ));
 }
 
 #[cfg(windows)]

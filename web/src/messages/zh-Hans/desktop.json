@@ -384,6 +384,7 @@
     "askClipboard": "允许 {site} 读取你复制的内容吗？",
     "askMail": "允许 {site} 打开你的邮件应用吗？",
     "downloadTitle": "保存来自 {site} 的下载",
+    "downloadUnknown": "未知来源",
     "unkeptTitle": "网站无法保持登录状态",
     "unkeptDetail": "NeuralGTR 无法打开其浏览器用来保存 Cookie 和网站数据的文件夹。在问题解决之前，关闭标签页后网站会忘记你的登录状态。\n\n{error}",
     "clearTitle": "清除浏览器数据吗？",

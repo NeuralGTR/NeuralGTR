@@ -384,6 +384,7 @@
     "askClipboard": "Darf {site} lesen, was du kopiert hast?",
     "askMail": "Darf {site} dein Mailprogramm öffnen?",
     "downloadTitle": "Download von {site} sichern",
+    "downloadUnknown": "unbekannter Herkunft",
     "unkeptTitle": "Websites können nicht angemeldet bleiben",
     "unkeptDetail": "NeuralGTR konnte den Ordner nicht öffnen, in dem sein Browser Cookies und Websitedaten speichert. Bis das behoben ist, vergessen Websites deine Anmeldung, sobald ihr Tab geschlossen wird.\n\n{error}",
     "clearTitle": "Browserdaten löschen?",

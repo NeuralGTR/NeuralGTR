@@ -372,7 +372,9 @@ export class WebContents extends EventEmitter {
         return void this.#tools.emit("message", {}, text(e.method, 200), e.params);
       case "gone":
         this.emit("render-process-gone", {}, { reason: "the page's process ended" });
-        return this.#end();
+        this.#end();
+        // Whoever waits for a page to open waits for one that never comes.
+        return this.#settle(new Error("The page's process ended."));
       case "unkept":
         return this.#session.unkept(text(e.words, 500));
       case "failed":

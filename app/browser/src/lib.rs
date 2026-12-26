@@ -2,6 +2,7 @@
 //! (`orders.rs`), and gets pictures and answers on its standard output (`out.rs`). It opens no port, takes no options from its
 //! command line, and every page goes out through the proxy that the app named (docs/product/desktop-core.md#the-browser-engine).
 mod engine;
+mod inside;
 mod keys;
 #[cfg(any(target_os = "linux", test))]
 mod linux;
@@ -16,6 +17,7 @@ mod windows;
 
 use cef::{args::Args, *};
 use engine::OUT;
+pub use inside::Inside;
 use orders::{Order, Proxy, Start};
 use std::{
     fs::File,

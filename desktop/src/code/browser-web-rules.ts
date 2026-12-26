@@ -160,19 +160,25 @@ export function readAddress(raw: string, o: { search?: SearchEngine; isFile?: (p
 
 // ---------- downloads ----------
 
-const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
+const RESERVED = /^(con|prn|aux|nul|com[\d¹²³]|lpt[\d¹²³])(\.|$)/i;
 
 /**
  * A download's name as the save dialog offers it, made of a website's words: no folder, nothing hidden or invisible, nothing that
  * a system reads as something else than a name, and its ending always in sight, also when the name is cut.
  */
 export function safeFileName(given: string, max = 150): string {
-  const seen = given.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, " ").split(/[\\/]/).at(-1)!.replace(/[<>:"|?*]/g, "_").trim();
+  const seen = given.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800\s]+/gu, " ").split(/[\\/]/).at(-1)!.replace(/[<>:"|?*]/g, "_").trim();
   const name = seen.replace(/^\.+/, "_").replace(/[. ]+$/, "").replace(RESERVED, "_$&");
   if (!name.replace(/_/g, "")) return "download";
   if (name.length <= max) return name;
   const end = /\.[^. ]{1,20}$/.exec(name)?.[0] ?? "";
   return name.slice(0, max - end.length) + end;
+}
+
+/** The site a download is from, or null when its address doesn't say. One that a page made has the site inside it, which may be a frame's. */
+export function downloadSite(source: string): string | null {
+  const from = /^(https?|blob):/i.test(source) && URL.canParse(source) ? new URL(source).origin : "null";
+  return from === "null" ? null : new URL(from).host;
 }
 
 // ---------- permissions ----------

@@ -1502,7 +1502,7 @@ first time, which a page nobody sees doesn't do by itself, so the app has it dra
 | Find, zoom, mute, downloads, history | the **⋯** menu; find is `Cmd/Ctrl+F` | on narrow windows zoom moves into the menu |
 
 - **Certificates:** a page whose certificate isn't valid isn't opened, and there is no way past it.
-- **Downloads** wait until you pick where to save them in the system's dialog. They are never opened, and keep the mark
+- **Downloads** wait until you pick where to save them in the system's dialog, which names the site they are from. They are never opened, and keep the mark
   that makes macOS and Windows warn before a downloaded program first runs.
 - **Permissions:** microphone, location, notifications, reading the clipboard and opening your mail app are asked in a
   native dialog, only for the page you are looking at, and remembered until you quit. The camera, screen, USB and similar

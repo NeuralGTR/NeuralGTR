@@ -2,6 +2,7 @@
 // `node scripts/build.mjs`.
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, afterEach, before, test } from "node:test";
@@ -40,6 +41,9 @@ const PAGES = {
   "/frames": `<body><iframe src="file:///etc/passwd"></iframe><iframe src="/red"></iframe>`,
   "/around": `<iframe allow="microphone; clipboard-read" src="http://other.localhost/inside"></iframe>`,
   "/inside": `<script>navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => 0)</script>`,
+  "/hands-on": `<body style='margin:0'><iframe style='border:0;width:400px;height:300px' allow="microphone *; clipboard-read *" src="http://other.localhost/reads"></iframe>`,
+  "/reads": `<body style='margin:0;height:100vh'>in<script>onclick = () => navigator.clipboard.readText().then(() => "given", (e) => e.name).then((w) => parent.postMessage(w, "*"))</script>`,
+  "/to-and-fro": `<script>navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => { location = (location.hostname === "site.localhost" ? "http://other.localhost" : "http://site.localhost") + "/to-and-fro"; })</script>`,
   "/form": `<body style='margin:0'><form id=f method=post action=/red><input name=name autocomplete=name style='width:200px'><input name=email type=email><input name=street autocomplete=street-address><input name=card autocomplete=cc-number><input name=p type=password></form>`,
   "/ask": `<body style='margin:0;height:100vh' onclick='todo()'>press<input type=file id=f hidden><script>function todo(){}</script>`,
 };
@@ -461,6 +465,7 @@ test("a website waits for the user's answer about the microphone and the clipboa
   const got = () => e.js(page, "got");
   let count = 0;
   const ask = async (what) => {
+    await e.press(page, 50, 50);
     await wants(e, page, what);
     count++;
     return until(`the question about ${what}`, () => asked()[count - 1]);
@@ -487,7 +492,44 @@ test("a website waits for the user's answer about the microphone and the clipboa
   const last = await ask(CLIPBOARD);
   e.tell({ allow: { page, n: last.n, yes: false } });
   await until("the last refusal", async () => (await got()) === "NotAllowedError");
+  // After a no, the page can't ask again until somebody does something.
+  await wants(e, page, MICROPHONE);
+  await until("its refusal", async () => (await got()) === "NotAllowedError");
   assert.equal(asked().length, count);
+  await ask(MICROPHONE);
+});
+
+test("two websites that lead to each other ask once, until somebody does something", async () => {
+  const page = await e.open("http://site.localhost/ask");
+  const asked = () => e.said.filter((s) => s.page === page && s.said === "asks");
+  e.tell({ go: { page, url: "http://site.localhost/to-and-fro" } });
+  e.tell({ allow: { page, n: (await until("the question", () => asked()[0])).n, yes: false } });
+  await until("them to go on", () => e.said.filter((s) => s.page === page && s.said === "loaded" && s.url.includes("/to-and-fro")).length > 6);
+  assert.equal(asked().length, 1);
+});
+
+test("a website learns no names of microphones, cameras and loudspeakers without a yes", async () => {
+  const page = await e.open("http://site.localhost/ask");
+  const names = `const seen = [], note = (v) => (seen.push(JSON.stringify(v) ?? String(v)), v);
+    // What a page can change to look at what passes through it.
+    for (const [on, name] of [[Promise.prototype, "then"], [Array.prototype, "map"], [Function.prototype, "call"], [Function.prototype, "apply"]]) { const was = on[name]; on[name] = function (...a) { return note(Reflect.apply(was, this, a)); }; }
+    Object.defineProperty(Promise.prototype, "constructor", { get() { return class extends Promise { constructor(f) { super(f); note(this); } }; } });`;
+  const list = (on) => `${on}.navigator.mediaDevices.enumerateDevices().then((all) => all.map((d) => [d instanceof ${on}.MediaDeviceInfo, d.kind, d.label, d.deviceId, d.groupId, JSON.stringify(d)].join("|")))`;
+  const none = ["audioinput", "audiooutput"].map((kind) => `true|${kind}||||${JSON.stringify({ deviceId: "", kind, label: "", groupId: "" })}`);
+  // Never what it got: a failure would print the names of whoever runs this.
+  const nameless = async (of, on, what) => assert.ok(JSON.stringify(await e.js(of, on)) === JSON.stringify(none), `${what} got names`);
+  await nameless(page, list("window"), "the page");
+  // A frame has functions of its own from its first moment, before any address is there.
+  for (const make of ["{}", "{ srcdoc: '<p>' }", "{ src: '/ask' }"]) await nameless(page, `(f = Object.assign(document.createElement("iframe"), ${make}), document.body.append(f), ${list("f.contentWindow")})`, make);
+  const passed = await e.js(page, `(() => { ${names} return Promise.race([navigator.mediaDevices.enumerateDevices(), new Promise((d) => setTimeout(d, 500))]).then(() => seen.join()); })()`);
+  assert.ok(!/"(label|deviceId)":"[^"]/.test(passed), "names passed through what the page changed");
+  // A page that calls the function that asks, and gets a no, knows no more.
+  await e.js(page, `${MICROPHONE}.catch(() => 0), 1`);
+  const { n } = await until("the question", () => e.said.find((s) => s.page === page && s.said === "asks"));
+  e.tell({ allow: { page, n, yes: false } });
+  await wait(300);
+  const other = await e.open("http://site.localhost/ask");
+  await nameless(other, list("window"), "another page");
 });
 
 test("what is inside a website's page, and the user's own pages, ask for nothing", async () => {
@@ -495,6 +537,12 @@ test("what is inside a website's page, and the user's own pages, ask for nothing
   await until("the refusals", () => e.said.filter((s) => s.page === page && s.said === "refused").length >= 1);
   await wait(500);
   assert.ok(!e.said.some((s) => s.page === page && s.said === "asks"));
+  // One that the page hands its right to would ask in the page's name.
+  const around = await e.open("http://site.localhost/hands-on");
+  e.tell({ focus: { page: around, on: true } });
+  await e.js(around, "got = 'nothing', addEventListener('message', (m) => got = m.data), 1");
+  await until("the frame's refusal", async () => (await e.press(around, 100, 100), await wait(200), (await e.js(around, "got")) === "NotAllowedError"));
+  assert.ok(!e.said.some((s) => s.page === around && s.said === "asks"));
   const mine = start(proxy, { pages: "local" });
   await mine.heard("ready");
   const own = await mine.open("http://site.localhost/ask");
@@ -505,6 +553,20 @@ test("what is inside a website's page, and the user's own pages, ask for nothing
   assert.ok(!mine.said.some((s) => s.said === "asks" || s.said === "sign-in"));
   mine.tell("quit");
   await mine.ended;
+});
+
+test("a password for a site with a certificate is never asked for without one", async () => {
+  const silent = net.createServer((s) => s.on("error", () => undefined));
+  await new Promise((done) => silent.listen(0, "127.0.0.1", done));
+  proxy.ways["site.localhost:443"] = silent.address().port;
+  // The page is on its way to the real site, which never answers, and the picture is from the same name and port in the clear.
+  const page = await e.open("http://site.localhost:443/ask");
+  const said = (what) => e.said.filter((s) => s.page === page && s.said === what);
+  await e.js(page, `(setTimeout(() => { location = "https://site.localhost/slow"; setTimeout(() => { new Image().src = "http://site.localhost:443/private"; }, 300); }, 50), 1)`);
+  const question = await until("the question", () => said("sign-in")[0]);
+  assert.equal(question.from, "http://site.localhost:443");
+  delete proxy.ways["site.localhost:443"];
+  silent.close();
 });
 
 // On Linux the engine has a clipboard of its own. Elsewhere it is that of whoever runs this.

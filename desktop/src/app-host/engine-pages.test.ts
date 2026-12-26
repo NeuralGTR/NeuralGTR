@@ -219,6 +219,16 @@ describe("pages in the engine", () => {
     expect(last("close")).toEqual({ page: 7 });
   });
 
+  it("that are being opened are told when their engine never comes, and can be opened again", async () => {
+    const wc = page();
+    const opening = wc.loadURL("http://localhost:3000/");
+    await started();
+    engine.said({ kind: "local", ended: true });
+    await expect(opening).rejects.toThrow("process ended");
+    void wc.loadURL("http://localhost:3000/").catch(() => undefined);
+    await vi.waitFor(() => expect(told.filter((o) => "start" in o)).toHaveLength(2));
+  });
+
   it("wait for nothing any more when their engine ends, and go on in another", async () => {
     const wc = await at("http://localhost:3000/");
     const gone = vi.fn();

@@ -188,12 +188,12 @@ pub fn site(address: &str) -> String {
     Url::parse(address).map(|u| u.origin().ascii_serialization()).unwrap_or_default()
 }
 
-/// The first of these addresses that is on this server, by its site: the one that asks for a password in a page's name.
-pub fn site_of_server(addresses: [&str; 2], host: &str, port: i32) -> Option<String> {
-    addresses.into_iter().filter_map(|a| Url::parse(a).ok()).find_map(|u| {
-        let same = u.host_str().is_some_and(|h| h.eq_ignore_ascii_case(host)) && u.port_or_known_default().map(i32::from) == Some(port);
-        same.then(|| u.origin().ascii_serialization())
-    })
+/// The site that a request for a password is in the name of: that of `asked`, the request that got the question, when one of these
+/// addresses is on it. How it is reached counts too, or a page could have a password for `https:` sent where everybody can read it.
+pub fn site_that_asks(addresses: [&str; 2], asked: &str) -> Option<String> {
+    let asked = site(asked);
+    let real = asked.starts_with("https://") || asked.starts_with("http://");
+    (real && addresses.into_iter().any(|a| site(a) == asked)).then_some(asked)
 }
 
 #[cfg(test)]
@@ -242,20 +242,25 @@ mod tests {
     #[test]
     fn who_asks_for_a_password() {
         let (next, here) = ("https://files.example/a", "http://site.example:8080/");
-        for (host, port, site) in [
-            ("files.example", 443, Some("https://files.example")),
-            ("Files.Example", 443, Some("https://files.example")),
-            ("site.example", 8080, Some("http://site.example:8080")),
+        for (asked, site) in [
+            ("https://files.example/", Some("https://files.example")),
+            ("https://Files.Example:443/x", Some("https://files.example")),
+            ("http://site.example:8080/", Some("http://site.example:8080")),
+            // The same server and port, without the lock.
+            ("http://files.example:443/", None),
+            ("https://site.example:8080/", None),
             // Another server, port, or a part of the name.
-            ("ads.example", 443, None),
-            ("files.example", 80, None),
-            ("site.example", 80, None),
-            ("example", 443, None),
-            ("", 443, None),
+            ("https://ads.example/", None),
+            ("http://files.example/", None),
+            ("http://site.example/", None),
+            ("https://example/", None),
+            ("", None),
         ] {
-            assert_eq!(site_of_server([next, here], host, port).as_deref(), site, "{host}:{port}");
+            assert_eq!(site_that_asks([next, here], asked).as_deref(), site, "{asked}");
         }
-        assert_eq!(site_of_server(["", "about:blank"], "", 0), None);
+        for nowhere in ["", "about:blank", "data:text/html,x"] {
+            assert_eq!(site_that_asks([nowhere, nowhere], nowhere), None, "{nowhere}");
+        }
     }
 
     #[test]

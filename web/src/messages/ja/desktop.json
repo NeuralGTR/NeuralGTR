@@ -384,6 +384,7 @@
     "askClipboard": "コピーした内容を {site} が読み取ることを許可しますか？",
     "askMail": "{site} がメールアプリを開くことを許可しますか？",
     "downloadTitle": "{site} からのダウンロードを保存",
+    "downloadUnknown": "不明な場所",
     "unkeptTitle": "Web サイトのサインイン状態を保持できません",
     "unkeptDetail": "NeuralGTR のブラウザが Cookie とサイトデータを保存するフォルダーを開けませんでした。解決するまで、タブを閉じると Web サイトのサインイン状態は失われます。\n\n{error}",
     "clearTitle": "ブラウザのデータを消去しますか？",
