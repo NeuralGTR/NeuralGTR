@@ -23,38 +23,42 @@ A change that closes or opens a gap changes its row in the same change.
 | **H** | A test runs it through the real host's code | CI on Linux |
 | **P** | A picture of the window with sample sessions was looked at | macOS |
 | **I** | Tried in an installed or packaged app | CI, on the systems named |
-| **-** | Read in the code only | |
+| **W** | The whole app was used as a person would, without a screen: its window, its real host, web server and agent, and a made-up provider that also breaks off, hangs, sends nonsense and hits limits ([how](desktop-core.md#the-whole-app-without-a-screen)) | macOS (Apple silicon), 2026-12-26 |
+| **-** | Read in the code only, with the reason | |
 
-No row was checked by a person using the installed app with a real model.
+Where **W** covers only a part, the row says which. `tests/whole/whole.test.mjs` repeats the main steps (a first start with a provider, a chat
+that breaks off, an edit that waits for the yes, a killed host, a restart, quitting) and is made for CI on macOS, Windows and Linux.
+
+No row was checked with a real provider's model, and none on a real screen by a person.
 
 ## Chats
 
 | Feature | Native | Checked |
 | --- | --- | --- |
-| Sidebar: search, pinned, projects, days, rename, move, delete, dragging | Yes | T |
-| Messages: streaming, thinking, tool runs, sources, stop, regenerate, continue, edit, versions, quotes, folding | Yes | T, H |
-| The line while a reply hasn't started: what it waits for, trying again. The dots fade without rising | Yes | T, H, P |
-| Message field: files, pictures, folders, videos, paste, drop, queue, skills, knowledge, private chat | Yes, but a video that doesn't say how long it is, such as one a browser recorded, can't be attached | T, H |
-| Context meter, cost, spending limit, the note after a change of model | Yes | T |
-| Model menu: search, where each runs, what it is good at, presets | Yes | T, P |
+| Sidebar: search, pinned, projects, days, rename, move, delete, dragging | Yes | T, W: all but dragging |
+| Messages: streaming, thinking, tool runs, sources, stop, regenerate, continue, edit, versions, quotes, folding | Yes | T, H, W: not sources and folding |
+| The line while a reply hasn't started: what it waits for, trying again. The dots fade without rising | Yes | T, H, P, W |
+| Message field: files, pictures, folders, videos, paste, drop, queue, skills, knowledge, private chat | Yes, but a video that doesn't say how long it is, such as one a browser recorded, can't be attached | T, H, W: files, queue, private chat |
+| Context meter, cost, spending limit, the note after a change of model | Yes | T, W: the meter |
+| Model menu: search, where each runs, what it is good at, presets | Yes | T, P, W: choosing a model |
 | Model menu: an id that isn't listed, a local model on offer to download or start, how open a model is (its tags) | Yes | T, P |
 | The button that shows which local models run, with **Stop** | Yes | T, P |
-| Charts, tables, choices, quizzes, flashcards, callouts, formulas | Yes | T, P |
+| Charts, tables, choices, quizzes, flashcards, callouts, formulas | Yes | T, P, W |
 | Mermaid diagrams, HTML previews, running a canvas's page | Yes, not on Wayland without XWayland | T; diagrams P |
 | Pages of MCP apps | Yes, not on Wayland without XWayland | T |
 | Forms from MCP servers | Yes | T, H |
 | Made pictures | Yes | T |
 | Made videos | Yes, in the system's web view; named only on Wayland without XWayland | T |
-| Canvas | Yes | T |
+| Canvas | Yes | T, W |
 | Python in chats | Yes, not on Wayland without XWayland | T |
 | Dictation | Yes, with a local model or a Whisper server; not tried with a real microphone | T |
 | Read aloud | Yes, with a model that speaks or the computer's own voice; the natural voice (Kokoro) needs a page | T |
 | Voice mode | Yes, talking over the reply too; not tried with a real microphone | T |
 | Realtime voice | Yes, over a WebSocket, with a key kept on this computer; not tried with OpenAI itself | T |
-| Projects: page, files, instructions, memories, sharing | Yes | T |
-| Scheduled chats, shared chats, links, reports | Yes | T |
-| Continue in Code | Yes | T |
-| Welcome, one-click local setup, tips, announcement | Yes | T |
+| Projects: page, files, instructions, memories, sharing | Yes | T, W: made, and a chat in it |
+| Scheduled chats, shared chats, links, reports | Yes | T; W only as far as the question to sign in |
+| Continue in Code | Yes | T, W |
+| Welcome, one-click local setup, tips, announcement | Yes | T, W: welcome and tips |
 | Donate | Yes | T, P |
 | Looks like the web app: chats, dialogs and settings side by side, computer and phone width, light and dark | Yes; [what still differs](#how-close-chats-and-settings-look) | P |
 
@@ -62,32 +66,32 @@ No row was checked by a person using the installed app with a real model.
 
 | Feature | Native | Checked |
 | --- | --- | --- |
-| Projects, sessions, tabs, search, archive, export, import, read-only link | Yes | T, P |
-| The line while a reply hasn't started, as in chats: starting the GPU, loading or reading on this computer, trying again | Yes | T, H |
-| Transcript, approvals, plans, questions, secrets, rewind and redo, goal, compaction | Yes | T, P |
-| Message field: `/`, `@`, files, modes, thinking, steering, queue | Yes | T |
-| Choosing the custom agent a session runs as | Yes | T, H |
+| Projects, sessions, tabs, search, archive, export, import, read-only link | Yes | T, P, W; the link only as far as the question to sign in |
+| The line while a reply hasn't started, as in chats: starting the GPU, loading or reading on this computer, trying again | Yes | T, H, W: trying again, with no network |
+| Transcript, approvals, plans, questions, secrets, rewind and redo, goal, compaction | Yes | T, P, W |
+| Message field: `/`, `@`, files, modes, thinking, steering, queue | Yes | T, W |
+| Choosing the custom agent a session runs as | Yes | T, H, W: the menu lists the project's own |
 | The line that says a usage limit is near | Yes | T |
-| Subagents: the tree, stopping one | Yes | T |
-| Worktrees: make, merge, remove | Yes | T |
-| Automations | Yes | T |
-| Inspector: Overview, Files, Changes, Terminal, Skills | Yes | T, P |
+| Subagents: the tree, stopping one | Yes | T, W: one ran |
+| Worktrees: make, merge, remove | Yes | T, W: also a merge refused for uncommitted work and for a conflict |
+| Automations | Yes | T, W: also a schedule that came due by itself |
+| Inspector: Overview, Files, Changes, Terminal, Skills | Yes | T, P, W |
 | Inspector: Browser | In part: the user's own servers and the project's pages; websites are built and off | T, H, P |
 | The agent's tools for the built-in browser | **No:** built and off, with websites ([what is missing](desktop-core.md#the-built-in-browser)) | T |
-| File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P |
-| Comments on lines, side questions | Yes | T, P |
-| Several folders in a project: picked or dropped one at a time, put in order | Yes | T, H |
+| File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P, W: not PowerPoint; a damaged Word file too |
+| Comments on lines, side questions | Yes | T, P, W |
+| Several folders in a project: picked or dropped one at a time, put in order | Yes | T, H, W: a folder picked and added |
 | Folders over SSH and in WSL | Yes | T, P |
-| Sessions on a cloud computer (behind a flag) | Yes | - |
-| Plugins: installing, buttons, sections | Yes | T |
+| Sessions on a cloud computer (behind a flag) | Yes | -: it needs an account |
+| Plugins: installing, buttons, sections | Yes | T, W: one of the project's own, with a button, a section and a command |
 | Plugins: their own pages | Yes, not on Wayland without XWayland | T |
-| Plugins: themes | Yes | T |
+| Plugins: themes | Yes | T, W: one from a plugin of your own is offered |
 | Screen control: glow, cursor, bar, Esc | Yes | T |
 | Screen control: the setup of macOS's permissions | Yes | T |
 | Screen control and background apps: the live view | Yes | T |
-| Computer access and its questions | Yes | T |
-| Opening in an editor | Yes | - |
-| Notifications when Code waits or is done; pressing one opens its session | Yes; whether they sound is up to the system | T |
+| Computer access and its questions | Yes | T, W: the terminal |
+| Opening in an editor | Yes | -: it opens a program on the user's screen |
+| Notifications when Code waits or is done; pressing one opens its session | Yes; whether they sound is up to the system | T, W: that one is sent |
 
 ### How close Code looks
 
@@ -150,10 +154,10 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 
 | Feature | Native | Checked |
 | --- | --- | --- |
-| General, Appearance, Responses, Tools, Memory, Knowledge, Shortcuts, Data, About | Yes | T |
-| Models: local models, own models, import, local API, Local Anywhere, providers, ChatGPT plan, sharing, presets, setup file | Yes | T |
+| General, Appearance, Responses, Tools, Memory, Knowledge, Shortcuts, Data, About | Yes | T, W: every page and tab opened, in light, dark and at phone width; the language changed to German and Japanese and kept for the next start |
+| Models: local models, own models, import, local API, Local Anywhere, providers, ChatGPT plan, sharing, presets, setup file | Yes | T, W: a provider added, tried and saved; the other pages opened |
 | Trying a model that speaks or transcribes | Yes; recordings as WAV, MP3 or FLAC, and not tried with a real model or microphone | T |
-| Connectors, skills, catalogs, Code, hooks, MCP servers, the browser extension, phones | Yes | T |
+| Connectors, skills, catalogs, Code, hooks, MCP servers, the browser extension, phones | Yes | T, W: a project's hook and MCP server, asked about and used; the pages opened |
 | Account: profile, password, passkeys, two-step, devices, usage, export, delete | Yes; a passkey, Google and signing up happen in the browser | T |
 | Finding the user's place | Yes; not tried on a real screen | T |
 | Remembered approvals: seeing and removing them | Yes | T, H |
@@ -170,14 +174,14 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | Menus with the user's own keys | Yes; no page zoom, pasting without style, speech or Look Up | T |
 | Spelling: marks and suggestions while typing | In every field for prose, in chats and Code | T |
 | Tray, running on without a window | Yes | T |
-| Several windows, and their places at the next start | Yes | T |
+| Several windows, and their places at the next start | Yes | T, W: a session moved to a window of its own, used there and closed |
 | Links that open the app | Yes; not in the AppImage and the `.tar.xz` | T; opened by the system on CI's macOS, Windows and Linux (`.deb`) |
 | Starting at login (the Electron app has none) | Yes | T |
 | One running copy, the lock on its data | Yes | T |
 | Updates | Yes, but no feed is set | I: macOS, Windows, Linux (AppImage) |
-| What's new after an update | **No:** comes with the feed | - |
+| What's new after an update | **No:** comes with the feed | Nothing to try yet |
 | Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes | I: each starts, reaches its host and shows a page |
-| Homebrew, winget, Linux repositories, stores | **No** | - |
+| Homebrew, winget, Linux repositories, stores | **No** | Nothing to try yet |
 | The Electron app's data | Code's sessions and projects; everything but sign-ins and keys behind `NEURALGTR_HANDOVER=1` | H |
 | Proxies, corporate certificates, PAC files | Yes | T; I on Windows |
 | Keeping the computer awake, one lock however many ask | Yes | T |
@@ -186,7 +190,11 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 
 - **A real screen.** Several windows, screen control, the tray, notifications and dialogs have only been tested in parts.
 - **A screen reader,** on any system.
-- **A real sign-in,** a real provider and a long session in the installed app.
+- **A real sign-in,** a real provider, and a long session in the installed app. Without a screen and with the made-up provider, 14 minutes with 410 turns
+  in about 100 sessions went through, with the host killed once: the window stayed under 60 MB and the host under 215 MB. Six more minutes
+  with replies of up to 1,500 words, 163 turns, went through too: the window stayed under 70 MB, the host and the web server under 240 MB each.
+- **A real microphone** and sound: dictation, voice mode and reading aloud.
+- **Opening in an editor,** folders over SSH and in WSL on another computer, and sessions on a cloud computer.
 - **Starting at login** by signing in to a computer.
 - **Wayland:** the app runs through XWayland there, which nobody has tried on a real desktop. Without XWayland it has no web pages, and doesn't end by
   itself when its last window closes.
