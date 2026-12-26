@@ -12,7 +12,8 @@
  */
 
 import type { AgentItem } from "@/lib/agent/loop";
-import { questionOf, type Approval, type CodeSession, type RunContext, type RunView } from "@/lib/agent/protocol";
+import type { Approval, CodeSession, RunContext } from "@/lib/agent/protocol";
+import { questionOf, waitingCall, type ToolItem, type Waiting } from "@/lib/agent/question";
 import type { AgentClient } from "@/lib/agent/sdk";
 import type { Mode } from "@/lib/agent/tools";
 import type { ModelInfo } from "@/lib/chat/api-client";
@@ -27,7 +28,7 @@ export type { ClientMessage, ServerMessage } from "@/lib/agent/wire";
 export type { AgentItem, Attachment, CodeProject, Mode, ModelInfo, ServeState };
 
 /** A tool call the agent waits with until someone allows it. */
-export type Question = Extract<AgentItem, { kind: "tool" }>;
+export type Question = ToolItem;
 
 export interface ConnectOptions {
   /** Where `ngtr serve` listens, as it prints it. */
@@ -146,11 +147,11 @@ export async function connect(o: ConnectOptions): Promise<Ngtr> {
             if (s.status === "refused") finish(new Error(s.error));
             else if (s.status === "closed") finish(new Error("The connection was closed. The turn goes on in ngtr serve."));
           };
-          const answer = async ({ toolId, ask }: NonNullable<RunView["pending"]>) => {
-            const question = get()?.items.find((it): it is Question => it.kind === "tool" && it.id === toolId);
+          const answer = async (pending: Waiting) => {
+            const question = waitingCall(get()?.items ?? [], pending);
             if (!opts.onQuestion || !question) return;
             const approval = await Promise.resolve(question).then(opts.onQuestion).catch((): Approval => "deny");
-            await client.command({ type: "session.answer", id, ask, approval }).catch(() => undefined);
+            await client.command({ type: "session.answer", id, ask: pending.ask, approval }).catch(() => undefined);
           };
           const off = client.onChange((view) => {
             const s = view.sessions[id];

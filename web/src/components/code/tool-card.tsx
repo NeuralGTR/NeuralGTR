@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { diffLines, diffStats } from "@/lib/agent/diff";
 import { toolEdits, type AgentItem } from "@/lib/agent/loop";
+import { callInside } from "@/lib/agent/question";
 import { REMOVED } from "@/lib/agent/session-export";
 import type { SharedChange } from "@/lib/agent/session-share";
 import { commandRule, describeCall } from "@/lib/agent/tools";
@@ -119,7 +120,7 @@ export function ToolCard({
   if (item.name === "request_secret" && item.status === "waiting" && onAnswer && onSecret) return <SecretCard item={item} onAnswer={onAnswer} onSecret={onSecret} />;
   if (item.artifact) return <ArtifactCard artifact={item.artifact} />;
   // A run_script call waiting for the user: the approval is for one call inside it, shown with that call's own card.
-  const inner = item.name === "run_script" && item.status === "waiting" ? item.sub?.find((s): s is ToolItem => s.kind === "tool" && s.status === "waiting") : undefined;
+  const inner = callInside(item);
   if (inner)
     return (
       <div className="space-y-2">

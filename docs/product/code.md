@@ -132,7 +132,8 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
    with **Decline**, **Always allow** (a command prefix for this project, or all edits for the
    session; [permission rules](#permission-rules)) and **Run**/**Allow**. Anything else, such as a click or a script in a page,
    has no **Always**: the yes is for that call, also on a paired phone. An answer counts only for the question it was given to:
-   one that comes late, after an answer elsewhere or a double tap, is dropped.
+   one that comes late, after an answer elsewhere, is dropped, and a yes in the first half second of a new question isn't taken, as
+   it was meant for the one before. For a call inside a [script](#code-mode) the question shows that call.
    While it works, the box stays open: a message sent then [steers the running turn](#steering).
 5. **Changes** (in the Inspector) shows every file changed in the session as a diff, **Undo all changes in this
    session**, and **Commit all** with the user's own message (the agent never commits). Before the session's first

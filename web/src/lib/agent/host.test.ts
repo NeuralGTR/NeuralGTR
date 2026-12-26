@@ -10,6 +10,7 @@ import { MAX_RECOVERY_ATTEMPTS, RECOVERY_NOTE, UNATTENDED, createHost, type Host
 import type { BrowserLink } from "./node/browser-link";
 import { quickjs, runScriptInHost } from "./node/script-engine";
 import type { PluginInfo } from "./plugins";
+import { waitingCall } from "./question";
 import { createClient, type Transport } from "./sdk";
 import { serveHost, type ServerMessage } from "./wire";
 import { guardCommand, RemoteSessions } from "@/lib/pairing/remote-guard";
@@ -675,10 +676,13 @@ describe("agent host", () => {
     const ran = () => t.calls.filter((c) => c.channel === "code:tool").map((c) => (c.arg as { args: { command: string } }).args.command);
     await vi.waitFor(() => expect(waits()).toBeTruthy());
     const first = waits()!;
+    const about = () => waitingCall(t.view().sessions.s1.items, waits())?.args.command;
+    expect(about()).toBe("npm test");
     await t.host.handle({ type: "session.answer", id: "s1", ask: first.ask, approval: "always" });
     await vi.waitFor(() => expect(waits() && waits()!.ask !== first.ask).toBe(true));
     for (const ask of [first.ask, "", null as never]) await t.host.handle({ type: "session.answer", id: "s1", ask, approval: "always" });
     expect([ran(), waits()]).toMatchObject([["npm test"], { ask: expect.any(String) }]);
+    expect(about()).toBe("git push --force");
     await t.host.handle({ type: "session.answer", id: "s1", ask: waits()!.ask, approval: "once" });
     await turn;
     expect(ran()).toEqual(["npm test", "git push --force"]);

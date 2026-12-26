@@ -7,7 +7,7 @@ use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
-use crate::{Extra, Item, Session, SessionChange, ToolItem};
+use crate::{Extra, Item, Session, SessionChange, ToolItem, ToolStatus};
 
 /// The host as a client sees it. Cheap to clone, and unchanged sessions and items stay the same `Arc`, so an interface
 /// can keep the view it drew last and find what changed with `Arc::ptr_eq`.
@@ -197,10 +197,30 @@ impl HostView {
         true
     }
 
-    /// The call of a session that waits for the user's answer.
+    /// The call of a session that waits for the user's answer: inside a script, that one and not the script the host names.
     pub fn question(&self, session: &str) -> Option<&ToolItem> {
         let id = &self.running.get(session)?.pending.as_ref()?.tool_id;
-        find_tool(&self.sessions.get(session)?.items, id)
+        find_tool(&self.sessions.get(session)?.items, id).map(|t| t.inside().unwrap_or(t))
+    }
+}
+
+impl Pending {
+    /// Which question it is, to tell it from the next; an older host names only the tool call.
+    pub fn question(&self) -> &str {
+        self.ask.as_deref().unwrap_or(&self.tool_id)
+    }
+}
+
+impl ToolItem {
+    /// The call inside a script that is what is asked about.
+    pub fn inside(&self) -> Option<&Self> {
+        if self.name != "run_script" || self.status != ToolStatus::Waiting {
+            return None;
+        }
+        self.sub.iter().find_map(|i| match &**i {
+            Item::Tool(t) if t.status == ToolStatus::Waiting => Some(&**t),
+            _ => None,
+        })
     }
 }
 

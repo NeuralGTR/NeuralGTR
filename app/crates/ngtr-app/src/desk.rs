@@ -465,6 +465,8 @@ pub struct Desk {
     pub(crate) giving: Option<crate::donate::Giving>,
     pub(crate) link_asks: u32,
     pub(crate) secret: Rc<Secret>,
+    /// The question on the screen, and since when.
+    approval: (Option<String>, f64),
     pub(crate) panes: Panes,
     pub(crate) bars: Bars,
     pub(crate) trees: Trees,
@@ -589,6 +591,7 @@ impl Desk {
             giving: None,
             link_asks: 0,
             secret: Rc::default(),
+            approval: (None, 0.0),
             panes: Panes::default(),
             bars: Bars::default(),
             trees: Trees::default(),
@@ -779,8 +782,19 @@ impl Desk {
         self.browser_changed();
     }
 
+    fn approval_changed(&mut self, now: f64) {
+        let asks = self
+            .session()
+            .and_then(|s| self.view.running.get(&s.id)?.pending.as_ref())
+            .map(|p| p.question().to_owned());
+        if asks != self.approval.0 {
+            self.approval = (asks, now);
+        }
+    }
+
     fn refresh(&mut self, cx: &mut Cx<Msg>) {
         self.secret_changed();
+        self.approval_changed(cx.now());
         let Some(session) = self.session().cloned() else {
             self.talk = Rc::default();
             return;
@@ -1251,6 +1265,9 @@ fn with_chats<T>(desk: &mut Desk, f: impl FnOnce(&mut Chats, &dyn Fn(Out)) -> T)
     given
 }
 
+/// How long a question has to be on the screen before a yes to it counts, in seconds.
+const YES_AFTER: f64 = 0.5;
+
 impl App for Desk {
     type Msg = Msg;
 
@@ -1667,6 +1684,11 @@ impl App for Desk {
                 self.model = Some(model);
             }
             Msg::Answer(ask, approval) => {
+                // A second press, meant for the question before this one (`yesGuard` in web/src/lib/agent/question.ts).
+                if approval != Approval::Deny && cx.now() - self.approval.1 < YES_AFTER {
+                    self.approval.1 = cx.now();
+                    return;
+                }
                 if let Some(id) = self.open.clone() {
                     self.out(Out::Command(HostCommand::Answer { id, ask, approval }));
                 }

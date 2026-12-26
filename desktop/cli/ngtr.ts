@@ -36,7 +36,8 @@ import { LINK_PORTS } from "@/lib/browser/link";
 import { newId, type AgentItem } from "@/lib/agent/loop";
 import { fileStore } from "@/lib/agent/node/file-store";
 import { quickjs } from "@/lib/agent/node/script-engine";
-import { applyEvent, questionOf, type Approval, type CodeSession, type RunContext } from "@/lib/agent/protocol";
+import { applyEvent, type Approval, type CodeSession, type RunContext } from "@/lib/agent/protocol";
+import { questionOf, waitingCall, wouldRun, yesGuard } from "@/lib/agent/question";
 import { alwaysKeeps, type Mode } from "@/lib/agent/tools";
 import { sessionStats } from "@/lib/agent/stats";
 import { serveHost } from "@/lib/agent/wire";
@@ -937,7 +938,7 @@ async function main(): Promise<void> {
     if (!pending || asking || put === questionOf(pending)) return;
     asking = true;
     put = questionOf(pending);
-    const tool = view.sessions[session.id]?.items.find((it): it is Extract<AgentItem, { kind: "tool" }> => it.kind === "tool" && it.id === pending.toolId);
+    const tool = waitingCall(view.sessions[session.id]?.items ?? [], pending);
     void answer(tool).then(async (approval) => {
       asking = false;
       await host.handle({ type: "session.answer", id: session.id, ask: pending.ask, approval });
@@ -951,7 +952,9 @@ async function main(): Promise<void> {
   else if (last.mode !== o.mode) await host.handle({ type: "session.set", id: last.id, set: { mode: o.mode } });
 
   async function answer(tool: Extract<AgentItem, { kind: "tool" }> | undefined): Promise<Approval> {
-    const what = tool ? `${tool.name} ${summary(tool.args)}` : say("aToolCall");
+    // The whole of what would run, with nothing in it that moves the cursor.
+    // eslint-disable-next-line no-control-regex -- removing terminal control characters
+    const what = tool ? `${tool.name} ${wouldRun(tool) ?? summary(tool.args)}`.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "") : say("aToolCall");
     if (!rl) {
       process.stderr.write(say("deniedNoOneToAsk", { what }));
       return "deny";
@@ -962,8 +965,14 @@ async function main(): Promise<void> {
       return "deny";
     }
     const keeps = tool && alwaysKeeps(tool.name, tool.args, tool.onceOnly);
-    const a = (await rl.question(keeps ? say("allowYEsALways", { what }) : say("allowYEsNO", { what }))).trim().toLowerCase();
-    return a === "y" || a === "yes" ? "once" : keeps && (a === "a" || a === "always") ? "always" : "deny";
+    const guard = yesGuard();
+    guard.shown(tool);
+    for (;;) {
+      const a = (await rl.question(keeps ? say("allowYEsALways", { what }) : say("allowYEsNO", { what }))).trim().toLowerCase();
+      const approval = a === "y" || a === "yes" ? "once" : keeps && (a === "a" || a === "always") ? "always" : "deny";
+      // Typed before this question could be read: it is asked again.
+      if (guard.takes(approval)) return approval;
+    }
   }
 
   let pending = files;

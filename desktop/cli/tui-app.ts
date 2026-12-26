@@ -19,7 +19,8 @@ import { builtInSkill, matchCommands, parseCommand, skillMessage, slashCommands,
 import type { AgentHost } from "@/lib/agent/host";
 import { newId, type AgentItem } from "@/lib/agent/loop";
 import { attentionWatcher, worthAnnouncing, type AttentionSettings } from "@/lib/agent/attention";
-import { applyEvent, type Approval, type CodeSession, type CommandRun, questionOf, type HostView, type RunContext } from "@/lib/agent/protocol";
+import { applyEvent, type Approval, type CodeSession, type CommandRun, type HostView, type RunContext } from "@/lib/agent/protocol";
+import { questionOf, waitingCall, yesGuard } from "@/lib/agent/question";
 import { alwaysKeeps, type Mode } from "@/lib/agent/tools";
 import { sessionAsMessages } from "@/lib/agent/transcript";
 import { identityBlock } from "@/lib/models/identity";
@@ -167,6 +168,7 @@ export function runTui(o: TuiOptions): Promise<void> {
   type Asking = { q: Question; answer: (choice: number | "cancel") => void; session?: string; /** The question of the host's it puts to the user. */ of?: string };
   const queue: Asking[] = [];
   const asking = () => queue[0] ?? null;
+  const guard = yesGuard();
 
   const session = () => view.sessions[sessionId];
   const running = () => !!view.running[sessionId];
@@ -240,6 +242,7 @@ export function runTui(o: TuiOptions): Promise<void> {
     maxScroll = f.maxScroll;
     // Home, each line cleared to its end, then the cursor where the editor's is (hidden while a question is open).
     const cursor = f.cursor ? `\x1b[${f.cursor.row + 1};${f.cursor.col + 1}H\x1b[?25h` : "";
+    if (a) guard.shown(a);
     out.write(`\x1b[?25l\x1b[H${f.lines.map((l) => `${paint(l, colors)}\x1b[K`).join("\r\n")}\x1b[J${cursor}`);
     drawn = true;
   };
@@ -335,16 +338,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       if (pending && !queue.some((a) => a.of)) {
         const of = questionOf(pending) ?? undefined;
         const sid = sessionId;
-        const items = session()?.items ?? [];
-        const find = (list: readonly AgentItem[]): ToolItem | undefined => {
-          for (const it of list) {
-            if (it.kind !== "tool") continue;
-            if (it.id === pending.toolId) return it;
-            const inner = it.sub && find(it.sub);
-            if (inner) return inner;
-          }
-        };
-        const tool = find(items);
+        const tool = waitingCall(session()?.items ?? [], pending);
         // The box is the question: what is typed goes to the commands' side (secrets.ts), then the call is answered.
         if (tool?.name === "request_secret") {
           const q: Extract<Question, { kind: "secret" }> = { kind: "secret", name: String(tool.args.name ?? ""), reason: String(tool.args.reason ?? ""), value: "" };
@@ -1078,15 +1072,18 @@ export function runTui(o: TuiOptions): Promise<void> {
       if (a) {
         const n = a.q.kind === "tool" || a.q.kind === "pick" ? a.q.choices.length : 2;
         const c = (typed ?? "").toLowerCase();
+        const pick = (i: number) => {
+          if (guard.takes(i === n - 1 && a.q.kind !== "pick" ? "deny" : "once")) settle(i);
+        };
         if (k.name === "left" || k.name === "up" || (k.name === "tab" && k.shift)) a.q.selected = (a.q.selected + n - 1) % n;
         else if (k.name === "right" || k.name === "down" || k.name === "tab") a.q.selected = (a.q.selected + 1) % n;
-        else if (k.name === "return" || k.name === "enter") settle(a.q.selected);
+        else if (k.name === "return" || k.name === "enter") pick(a.q.selected);
         else if (k.name === "escape" || (k.ctrl && k.name === "c")) settle("cancel");
-        else if (a.q.kind === "tool" && c === "y") settle(0);
-        else if (a.q.kind === "tool" && c === "a" && n === 3) settle(1);
+        else if (a.q.kind === "tool" && c === "y") pick(0);
+        else if (a.q.kind === "tool" && c === "a" && n === 3) pick(1);
         else if (c === "n") settle(n - 1);
-        else if ((a.q.kind === "confirm" || a.q.kind === "plugin") && c === "y") settle(0);
-        else if (/^[1-9]$/.test(c) && Number(c) <= n) settle(Number(c) - 1);
+        else if ((a.q.kind === "confirm" || a.q.kind === "plugin") && c === "y") pick(0);
+        else if (/^[1-9]$/.test(c) && Number(c) <= n) pick(Number(c) - 1);
         redraw();
         return;
       }

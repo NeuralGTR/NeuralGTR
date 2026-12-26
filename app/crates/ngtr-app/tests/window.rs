@@ -122,6 +122,7 @@ fn what_an_approval_would_do_is_seen_before_it_is_given() {
         matches!(&sent[..], [HostCommand::Answer { id, ask: Some(ask), approval: Approval::Deny }] if &**id == "s2" && ask == "q1"),
         "{sent:?}"
     );
+    s.wait(0.6);
     s.click("#allow").unwrap();
     // It says which question it is for, so the host never takes it for the next one.
     assert!(matches!(
@@ -322,6 +323,7 @@ fn a_command_can_be_allowed_for_good_only_when_one_rule_covers_it() {
     let call = |command: &str| json!([{ "kind": "tool", "id": "w1", "callId": "w1", "name": "run_command", "args": { "command": command }, "status": "waiting", "output": "" }]);
     let (mut s, stage) = with_items("s2", "Update the packages", call("npm test -- --watch"));
     assert!(s.look().contains("Always allow “npm test”"), "{}", s.look());
+    s.wait(0.6);
     s.click("#always").unwrap();
     assert!(matches!(
         &commands(&stage)[..],
@@ -2696,6 +2698,27 @@ fn a_projects_permission_rules_are_added_refused_and_removed_in_the_overview() {
     );
 }
 
+#[test]
+fn a_second_press_never_allows_the_next_question() {
+    let (mut s, stage) = sample();
+    s.click("list-item \"Update the packages\"").unwrap();
+    s.click("#allow").unwrap();
+    assert!(commands(&stage).is_empty(), "it wasn't there long enough to be read");
+    s.wait(0.6);
+    s.click("#allow").unwrap();
+    assert_eq!(commands(&stage).len(), 1);
+    let mut view = sample::view();
+    view["running"]["s2"]["pending"]["ask"] = json!("q2");
+    stage.say(Msg::View(Arc::new(serde_json::from_value(view).unwrap())));
+    s.settle();
+    stage.take();
+    s.click("#allow").unwrap();
+    assert!(commands(&stage).is_empty());
+    // A no is always taken.
+    s.click("#decline").unwrap();
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Answer { ask: Some(ask), approval: Approval::Deny, .. }] if ask == "q2"));
+}
+
 /// The session that waits, asking for a secret in this call.
 fn asking(id: &str) -> Value {
     let mut view = sample::view();
@@ -2729,6 +2752,7 @@ fn a_script_for_a_page_is_seen_whole_before_it_is_allowed() {
     }
     assert!(s.find("#always").is_err(), "each one is a question of its own");
     stage.take();
+    s.wait(0.6);
     s.click("#allow").unwrap();
     assert!(!stage.take().is_empty());
 }

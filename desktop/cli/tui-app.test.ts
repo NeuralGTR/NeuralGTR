@@ -6,6 +6,7 @@ import { PassThrough } from "node:stream";
 import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { applyEvent, emptyView, type CodeSession, type HostCommand, type HostEvent, type RunView } from "@/lib/agent/protocol";
+import { YES_AFTER_MS } from "@/lib/agent/question";
 
 import { runTui, type TuiOptions } from "./tui-app";
 
@@ -36,6 +37,9 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 afterAll(() => rmSync(home, { recursive: true, force: true }));
+
+/** As long as a question has to be there before a yes counts. */
+const read = () => new Promise((r) => setTimeout(r, YES_AFTER_MS + 50));
 
 function start() {
   const project = { id: "p1", name: "proj", root: home, network: true, addedAt: 0 };
@@ -87,6 +91,7 @@ it.each([
   await vi.waitFor(() => expect(shown).toContain("No"));
   expect(shown.includes("Yes, and")).toBe(offer !== null);
   if (offer) expect(shown).toContain(offer);
+  await read();
   // Where it isn't offered its key answers nothing.
   await t.press("a");
   expect(t.answers()).toEqual(offer ? [["ask-t1", "always"]] : []);
@@ -100,6 +105,38 @@ it("lets go of a question that was answered elsewhere, and asks the next one", a
   await t.press("y");
   expect(t.answers()).toEqual([]);
   t.asks("t2", "delete_file", { path: "a.ts" });
+  await vi.waitFor(() => expect(shown).toContain("a.ts"));
+  await read();
   await t.press("y");
   expect(t.answers()).toEqual([["ask-t2", "once"]]);
+});
+
+it("shows the command a script waits with, and takes no second press for it", async () => {
+  const t = start();
+  t.asks("t1", "delete_file", { path: "a.ts" });
+  await vi.waitFor(() => expect(shown).toContain("a.ts"));
+  await read();
+  await t.press("\r");
+  expect(t.answers()).toEqual([["ask-t1", "once"]]);
+  t.waits(null);
+  t.asks("t2", "run_script", { script: "await tools.run_command({ command: ['git push', '--force'].join(' ') })" }, {
+    sub: [{ kind: "tool", id: "in", callId: "t2:1", name: "run_command", args: { command: "git push --force" }, status: "waiting", output: "", onceOnly: true }],
+  });
+  await vi.waitFor(() => expect(shown).toContain("git push --force"));
+  expect(shown).not.toContain("Yes, and");
+  await t.press("\r");
+  await t.press("y");
+  expect(t.answers()).toHaveLength(1);
+  await read();
+  await t.press("y");
+  expect(t.answers()).toEqual([["ask-t1", "once"], ["ask-t2", "once"]]);
+});
+
+it("shows a page's script and what an MCP server's tool is given", async () => {
+  const t = start();
+  t.asks("t1", "browser_eval", { script: "document.title" });
+  await vi.waitFor(() => expect(shown).toContain("document.title"));
+  t.waits(null);
+  t.asks("t2", "mcp__team__post", { text: "to everyone" });
+  await vi.waitFor(() => expect(shown).toContain("to everyone"));
 });

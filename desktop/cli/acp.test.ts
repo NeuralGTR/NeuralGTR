@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModelInfo } from "@/lib/chat/api-client";
 import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
 import { createHost, type HostEnv } from "@/lib/agent/host";
+import { runScriptInHost } from "@/lib/agent/node/script-engine";
 import type { CodeSession } from "@/lib/agent/protocol";
 
 import type { McpServer } from "../src/code/mcp";
@@ -51,6 +52,7 @@ async function editor(o: { steps?: Step[]; saved?: CodeSession[]; root?: string;
       if (step.text) h.onDelta(step.text);
       h.onFinish("stop", null, (step.calls ?? []).map((c, i) => ({ id: `call_${asked.length}_${i}`, name: c.name, arguments: JSON.stringify(c.args) })));
     },
+    runScript: runScriptInHost,
     webTool: async () => ({ output: "", ok: true }),
     describe: async (a) => a,
     settings: () => ({ ...DEFAULT_CODE_SETTINGS, hooks: false, team: false }),
@@ -170,6 +172,18 @@ describe("ngtr acp", () => {
     expect(e.questions).toHaveLength(2);
     expect(e.questions[0].options[1].name).toContain("echo one");
     expect(e.questions[1].options.map((x) => x.optionId)).toEqual(["once", "deny"]);
+  });
+
+  it("asks about the call inside a script, not the script", async () => {
+    const e = await editor({
+      steps: [{ calls: [{ name: "run_script", args: { script: "for (const w of ['one', 'two']) await tools.run_command({ command: ['echo', w].join(' ') + '; true' });" } }] }, { text: "ok" }],
+      answer: (q) => pick(q.options.at(-1)!.optionId),
+    });
+    const { sessionId } = await e.start();
+    await e.say(sessionId, "Echo");
+    // Declined, the script ends there. A chained command has no "always".
+    expect(e.questions.map((q) => [q.toolCall.rawInput, q.options.map((x) => x.optionId)])).toEqual([[{ command: "echo one; true" }, ["once", "deny"]]]);
+    expect(e.of("tool_call").some((c) => c.toolCallId === e.questions[0].toolCall.toolCallId)).toBe(true);
   });
 
   it("never lets the editor answer for a secret", async () => {

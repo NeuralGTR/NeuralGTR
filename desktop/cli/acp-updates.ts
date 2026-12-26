@@ -167,7 +167,7 @@ export interface Updates {
   replay(s: CodeSession): SessionUpdate[];
   /** Marks a session's state as already known to the client (session/resume), so only what comes next is sent. */
   skip(s: CodeSession): void;
-  /** A nested call of a subagent that needs an answer: shown as a call of its own from now on. */
+  /** A call of a subagent or a script that needs an answer: shown as a call of its own from now on. */
   show(id: string): void;
   /** The error the session ends with, if it is new, marked as told. */
   takeError(s: CodeSession): string | null;

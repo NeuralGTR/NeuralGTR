@@ -9,7 +9,9 @@ import { codeCall, desktopBridge, isRemoteCode, onDesktopEvent, type CodeProject
 import { type ModelOptions } from "@/lib/models/model-options";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import type { AgentItem } from "@/lib/agent/loop";
-import type { RunView } from "@/lib/agent/protocol";
+import type { Approval, RunView } from "@/lib/agent/protocol";
+import { waitingCall } from "@/lib/agent/question";
+import { useYesGuard } from "@/hooks/use-yes-guard";
 import { codeSettings, onCodeSettings } from "@/lib/agent/code-settings";
 import { limitState, type UsageLimits } from "@/lib/agent/limits";
 import {
@@ -446,6 +448,9 @@ export function SessionView(props: {
     changedByTurn.has(id) && !(props.running && last) && <TurnFiles key={`files-${id}`} project={project} files={changedByTurn.get(id) ?? []} onPreview={showFile} folded={id !== lastTurnEnd} />;
   const stats = useMemo(() => sessionStats(items), [items]);
   const waiting = !!props.pending;
+  const notTooSoon = useYesGuard(props.pending);
+  // A secret typed into its card was meant for that question, however quickly it came.
+  const takes = (a: Approval) => waitingCall(items, props.pending)?.name === "request_secret" || notTooSoon(a);
   // Where a task's messages go, always shown next to the model (docs/product/providers.md).
   const where = !selected
     ? ""
@@ -638,7 +643,7 @@ export function SessionView(props: {
                   warm={it.kind === "assistant" && !!it.streaming && !!answeredAt && it.at - answeredAt < LOCAL_WARM_MS && isLocalLabel(selected?.provider?.label ?? "")}
                   isLastPlan={it === lastPlan}
                   onChoose={it === openAsk && !props.running && props.ctx ? (text) => props.ctx && void send(session.id, text, props.ctx, []) : undefined}
-                  onAnswer={(a) => answer(session.id, props.pending?.ask, a)}
+                  onAnswer={(a) => takes(a) && answer(session.id, props.pending?.ask, a)}
                   onSecret={(tool, value) => offerSecret(project.id, session.id, tool, value)}
                   onRewind={(id, restore) => void doRewind(id, restore)}
                   onApprovePlan={() => props.ctx && void approvePlan(session.id, props.ctx)}

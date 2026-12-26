@@ -132,4 +132,16 @@ fn finds_the_call_that_waits_also_inside_a_subagent() {
     let question = view.question("s").unwrap();
     assert_eq!((question.name.as_str(), question.once_only), ("run_command", true));
     assert!(view.question("other").is_none());
+
+    // The host names the script; what is asked about is the call inside it.
+    let call = |id: &str, name: &str, status: &str| json!({"kind": "tool", "id": id, "callId": id, "name": name, "args": {}, "status": status, "output": ""});
+    let mut script = call("outer", "run_script", "waiting");
+    script["sub"] = json!([call("done", "read_file", "done"), call("inner", "delete_file", "waiting")]);
+    let view: HostView = serde_json::from_value(json!({
+        "loaded": true, "seq": 1, "automations": [],
+        "running": {"s": {"pending": {"toolId": "outer", "ask": "q"}, "queue": []}},
+        "sessions": {"s": {"id": "s", "projectId": "p", "title": "", "createdAt": 0, "updatedAt": 0, "todos": [], "mode": "ask", "items": [script]}},
+    }))
+    .unwrap();
+    assert_eq!(view.question("s").unwrap().name, "delete_file");
 }

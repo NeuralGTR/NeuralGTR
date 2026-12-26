@@ -7,6 +7,7 @@
 
 import type { AgentItem, Todo } from "@/lib/agent/loop";
 import type { WaitStage } from "@/lib/chat/wait-status";
+import { wouldRun } from "@/lib/agent/question";
 import type { Mode } from "@/lib/agent/tools";
 
 import { fileTree, type DiffView } from "./diffview.js";
@@ -1254,6 +1255,12 @@ function questionBox(q: Question, width: number): Line[] {
     what.push(...diffPreview(t, inner, 10));
   } else {
     what.push([{ text: `${toolVerbs()[t.name] ?? t.name}`, style: "bold" }, { text: toolTarget(t) ? ` ${toolTarget(t)}` : "" }, { text: "?", style: "bold" }]);
+    const whole = wouldRun(t);
+    if (whole) {
+      const lines = whole.split("\n").flatMap((l) => wrapSegs([{ text: l, style: "code" }], inner - 4));
+      const more = lines.length - 12;
+      what.push(...panel(more > 0 ? [...lines.slice(0, 12), [{ text: say("moreLines", { count: more }), style: "faint" }]] : lines, inner, { bg: "panel2" }));
+    }
     if (t.name === "task") what.push(...wrapSegs([{ text: String(t.args.prompt ?? ""), style: "muted" }], inner).slice(0, 6));
   }
   if (t?.notice) what.push(...t.notice.split("\n").flatMap((l) => wrapSegs([{ text: l, style: "warn" }], inner, [{ text: "▸ ", style: "warn" }])));

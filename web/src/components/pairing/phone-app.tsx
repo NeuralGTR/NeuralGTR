@@ -7,9 +7,11 @@ import { Markdown } from "@/components/chat/markdown";
 import { ArrowLeftIcon, ArrowUpIcon, ClockIcon, LogoLockup, StopIcon } from "@/components/ui/icons";
 import { usePhone } from "@/hooks/use-phone";
 import { usePhonePush } from "@/hooks/use-phone-push";
+import { useYesGuard } from "@/hooks/use-yes-guard";
 import type { AgentItem } from "@/lib/agent/loop";
 import type { Approval, CodeSession, HostCommand, RunView } from "@/lib/agent/protocol";
-import { COMMAND_TOOLS, alwaysKeeps, describeCall } from "@/lib/agent/tools";
+import { waitingCall, wouldRun } from "@/lib/agent/question";
+import { alwaysKeeps, describeCall, isMcpTool } from "@/lib/agent/tools";
 import { statusLine } from "@/lib/pairing/phone-machine";
 import { pushBusy, pushLine } from "@/lib/pairing/push-machine";
 
@@ -165,14 +167,12 @@ function SessionView({
       setBusy(false);
     }
   };
-  const pending = running?.pending
-    ? session.items.find((i): i is Extract<AgentItem, { kind: "tool" }> => i.kind === "tool" && i.id === running.pending?.toolId)
-    : undefined;
+  const pending = waitingCall(session.items, running?.pending);
+  const takes = useYesGuard(running?.pending);
   const ask = useTranslations("code.toolCard.ask");
-  /** What would run, when that is what is asked. */
-  const code = pending?.name === "browser_eval" ? String(pending.args.script ?? "") : pending && COMMAND_TOOLS.has(pending.name) ? String(pending.args.command ?? "") : null;
+  const code = pending ? wouldRun(pending) : null;
   const always = pending && alwaysKeeps(pending.name, pending.args, pending.onceOnly);
-  const answer = (approval: Approval) => void act({ type: "session.answer", id: session.id, ask: running?.pending?.ask, approval });
+  const answer = (approval: Approval) => void (takes(approval) && act({ type: "session.answer", id: session.id, ask: running?.pending?.ask, approval }));
   /** Steers the running turn, or with `queue` sends the message when it ends (docs/product/code.md#steering). */
   const steer = (queue: boolean) => {
     const t = text.trim();
@@ -198,18 +198,16 @@ function SessionView({
         {error && <p className="text-sm leading-5 text-red-600 dark:text-red-400">{error}</p>}
         {pending && (
           <div className="rounded-2xl border border-border p-4">
-            {code === null ? (
+            {code === null || isMcpTool(pending.name) ? (
               <>
                 <p className="text-sm font-medium">{tr("theAgentAsksTo")}</p>
                 <p className="mt-1 text-sm break-words text-muted">{describeCall(pending.name, pending.args)}</p>
               </>
             ) : (
-              <>
-                <p className="text-sm font-medium">{pending.name === "browser_eval" ? ask("script") : ask("command")}</p>
-                {/* The whole of it, line by line, with the buttons always on screen. */}
-                <pre className="mt-2 max-h-[40dvh] overflow-auto rounded-lg bg-surface px-3 py-2 font-mono text-[13px] leading-5 break-words whitespace-pre-wrap">{code}</pre>
-              </>
+              <p className="text-sm font-medium">{pending.name === "browser_eval" ? ask("script") : ask("command")}</p>
             )}
+            {/* The whole of it, line by line, with the buttons always on screen. */}
+            {code !== null && <pre className="mt-2 max-h-[40dvh] overflow-auto rounded-lg bg-surface px-3 py-2 font-mono text-[13px] leading-5 break-words whitespace-pre-wrap">{code}</pre>}
             {pending.notice && <p className="mt-1 text-sm break-words whitespace-pre-wrap text-muted">{pending.notice}</p>}
             {pending.name === "request_secret" && <p className="mt-2 text-sm">{tr("secretAtComputer")}</p>}
             <div className={`mt-3 grid gap-2 ${always ? "grid-cols-3" : "grid-cols-2"}`}>

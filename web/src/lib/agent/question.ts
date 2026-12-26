@@ -1,0 +1,60 @@
+/**
+ * The question a session waits with, for every client that puts it to someone: which one it is, the call it is about,
+ * what that call would run, and when a yes may be taken.
+ */
+import type { AgentItem } from "./loop";
+import type { Approval, RunView } from "./protocol";
+import { COMMAND_TOOLS, isMcpTool } from "./tools";
+
+export type ToolItem = Extract<AgentItem, { kind: "tool" }>;
+export type Waiting = NonNullable<RunView["pending"]>;
+
+/** Which question waits, to tell it from the next; an older host names only the tool call. */
+export const questionOf = (p: Waiting | null | undefined): string | null => (p ? (p.ask ?? p.toolId) : null);
+
+/** The call inside a script that is what is asked about. The host names the script, whose card shows the question. */
+export const callInside = (it: ToolItem): ToolItem | undefined =>
+  it.name === "run_script" && it.status === "waiting" ? it.sub?.find((s): s is ToolItem => s.kind === "tool" && s.status === "waiting") : undefined;
+
+/** The call the user is asked about, a subagent's or a script's too. */
+export function waitingCall(items: readonly AgentItem[], pending: Waiting | null | undefined): ToolItem | undefined {
+  if (!pending) return undefined;
+  const find = (list: readonly AgentItem[]): ToolItem | undefined => {
+    for (const it of list) {
+      if (it.kind !== "tool") continue;
+      const found = it.id === pending.toolId ? it : it.sub && find(it.sub);
+      if (found) return found;
+    }
+  };
+  const named = find(items);
+  return named && (callInside(named) ?? named);
+}
+
+/** What a call would run, to be read before it is allowed: a command, a page's script, or what an MCP server's tool is given. */
+export function wouldRun(it: Pick<ToolItem, "name" | "args">): string | null {
+  if (COMMAND_TOOLS.has(it.name)) return String(it.args.command ?? "");
+  if (it.name === "browser_eval") return String(it.args.script ?? "");
+  return isMcpTool(it.name) ? JSON.stringify(it.args, null, 2) : null;
+}
+
+/** How long a question has to be on the screen before a yes to it counts. */
+export const YES_AFTER_MS = 500;
+
+/**
+ * Keeps a second press, meant for the question before, from allowing the next one: a yes counts only once the question
+ * has been shown for a moment. One that comes too soon starts the moment again, so a key held down never gets through.
+ */
+export function yesGuard() {
+  let of: unknown = null;
+  let since = 0;
+  return {
+    shown(question: unknown) {
+      if (question !== of) [of, since] = [question, Date.now()];
+    },
+    takes(approval: Approval): boolean {
+      if (approval === "deny" || Date.now() - since >= YES_AFTER_MS) return true;
+      since = Date.now();
+      return false;
+    },
+  };
+}

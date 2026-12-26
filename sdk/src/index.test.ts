@@ -6,6 +6,7 @@ import { WebSocketServer } from "ws";
 
 import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
 import { createHost, type HostEnv } from "@/lib/agent/host";
+import { runScriptInHost } from "@/lib/agent/node/script-engine";
 import { parseClientMessage, serveHost } from "@/lib/agent/wire";
 import { SERVE_SOCKET, SERVE_SUBPROTOCOL, tokenFrom } from "@/lib/pairing/serve-protocol";
 
@@ -23,8 +24,8 @@ afterEach(async () => {
   for (const c of cleanup.splice(0).reverse()) await c();
 });
 
-/** What the model says, one entry per step: words, or a command to run. */
-type Step = { say: string } | { run: string };
+/** What the model says, one entry per step: words, a command to run, or a script of calls. */
+type Step = { say: string } | { run: string } | { script: string };
 
 async function start(steps: Step[], gate?: Promise<void>) {
   const ran: unknown[] = [];
@@ -41,8 +42,10 @@ async function start(steps: Step[], gate?: Promise<void>) {
         h.onDelta(step.say);
         return h.onFinish("stop", null, []);
       }
-      h.onFinish(null, null, [{ id: `c${steps.length}`, name: "run_command", arguments: JSON.stringify({ command: step.run }) }]);
+      const [name, args] = "run" in step ? ["run_command", { command: step.run }] : ["run_script", { script: step.script }];
+      h.onFinish(null, null, [{ id: `c${steps.length}`, name, arguments: JSON.stringify(args) }]);
     },
+    runScript: runScriptInHost,
     webTool: async () => ({ output: "", ok: true }),
     describe: async (a) => a,
     settings: () => ({ ...DEFAULT_CODE_SETTINGS, mcp: false, hooks: false, checkpoints: false }),
@@ -107,6 +110,15 @@ it("runs nothing when the answer is no, or when answering fails", async () => {
   });
   expect(turn.items.flatMap((it) => (it.kind === "tool" ? [it.status] : []))).toEqual(["denied", "denied"]);
   expect(s.ran).toEqual([]);
+});
+
+it("asks about each call inside a script, not the script", async () => {
+  const s = await start([{ script: "await tools.run_command({ command: 'npm test' }); await tools.run_command({ command: ['rm', '-rf', 'dist'].join(' ') });" }, { say: "Tested." }]);
+  const session = await begin(await s.open());
+  const asked: unknown[] = [];
+  await session.send("Clean up", { onQuestion: (q) => (asked.push(q.args.command), q.args.command === "npm test" ? "once" : "deny") });
+  expect(asked).toEqual(["npm test", "rm -rf dist"]);
+  expect(s.ran).toHaveLength(1);
 });
 
 it("waits out a dropped connection: the turn goes on in the server", async () => {

@@ -138,9 +138,6 @@ export interface RunView {
   queue: AgentItem[];
 }
 
-/** Which question waits, to tell it from the next; an older host names only the tool call. */
-export const questionOf = (p: RunView["pending"] | undefined): string | null => (p ? (p.ask ?? p.toolId) : null);
-
 /**
  * A custom command's front matter for the turn it sends (docs/product/code.md#custom-commands): the agent it runs
  * as, its model (`id#variant` allowed), or with `subagent` a background helper that reports back (then `agent` names

@@ -57,7 +57,7 @@ certificate; the relay works the same at home, on mobile data and behind any rou
 - **Sessions:** each Code session on the computer, running ones first, then by last change, with a dot
   while a turn runs and "Waiting for your answer" when it needs one.
 - **A session:** the transcript (Markdown, tool calls as one line each), live as the turn runs.
-- **Approvals:** the whole command or page script when that is what is asked (a long one scrolls), then **Allow** or **Deny**, and **Always** where the computer keeps such an answer (a command,
+- **Approvals:** the whole command, page script or what an MCP server's tool is given (a long one scrolls), also for a call inside a script, then **Allow** or **Deny**, and **Always** where the computer keeps such an answer (a command,
   an MCP tool, file edits).
 - **Steer and stop:** a box that sends a message into the running turn (its buttons come once something is typed), the clock button
   that keeps it until the turn ends instead ([steering](code.md#steering)), and **Stop**. Messages waiting to be taken show under the transcript.

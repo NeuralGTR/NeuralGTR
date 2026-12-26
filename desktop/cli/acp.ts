@@ -33,8 +33,9 @@ import type { ModelInfo } from "@/lib/chat/api-client";
 import { MODEL_VARIANTS } from "@/lib/agent/agents";
 import { builtInSkill, parseCommand, skillMessage, slashCommands, type CustomList } from "@/lib/agent/commands";
 import type { AgentHost } from "@/lib/agent/host";
-import { newId, type AgentItem } from "@/lib/agent/loop";
-import { applyEvent, type CodeSession, type CommandRun, questionOf, type HostView, type RunContext, type RunView } from "@/lib/agent/protocol";
+import { newId } from "@/lib/agent/loop";
+import { applyEvent, type CodeSession, type CommandRun, type HostView, type RunContext } from "@/lib/agent/protocol";
+import { questionOf, waitingCall, type Waiting } from "@/lib/agent/question";
 import { alwaysKeeps, commandRule, type Mode } from "@/lib/agent/tools";
 import { modelTitle } from "@/lib/models/model-strengths";
 import type { Attachment } from "@/types/chat";
@@ -72,8 +73,6 @@ export interface AcpOptions {
   mcp: Map<string, Record<string, McpServer>>;
 }
 
-type Waiting = NonNullable<RunView["pending"]>;
-
 /** A session an editor has open. */
 interface Open {
   id: string;
@@ -91,17 +90,6 @@ interface Open {
 
 const invalid = (message: string) => new RequestError(-32602, message);
 const missing = (id: string) => new RequestError(-32002, say("noSession", { id: id.slice(0, 60) }));
-
-/** The tool call with this id, a subagent's included. */
-function findCall(items: readonly AgentItem[], id: string): ToolItem | null {
-  for (const it of items) {
-    if (it.kind !== "tool") continue;
-    if (it.id === id) return it;
-    const inside = it.sub && findCall(it.sub, id);
-    if (inside) return inside;
-  }
-  return null;
-}
 
 /**
  * What an editor may answer for a call. "Always" says what it covers, and isn't offered where the host keeps no such
@@ -299,9 +287,9 @@ export async function serveAcp(stream: Stream, o: AcpOptions): Promise<void> {
   };
 
   /** Puts a waiting call to the editor. Only a plain yes is a yes: anything else, a broken reply included, denies it. */
-  const ask = async (s: Open, { toolId, ask }: Waiting) => {
-    const question = questionOf({ toolId, ask });
-    const call = findCall(current(s).items, toolId);
+  const ask = async (s: Open, pending: Waiting) => {
+    const question = questionOf(pending);
+    const call = waitingCall(current(s).items, pending);
     let approval: "once" | "always" | "deny" = "deny";
     if (call && call.name !== "request_secret" && client) {
       s.updates.show(call.id);
@@ -313,7 +301,7 @@ export async function serveAcp(stream: Stream, o: AcpOptions): Promise<void> {
     }
     // The turn may have been stopped, or gone on to another call, while the editor was asked.
     const now = view.running[s.id]?.pending;
-    if (questionOf(now) === question && !s.turn?.cancelled) await host.handle({ type: "session.answer", id: s.id, ask, approval });
+    if (questionOf(now) === question && !s.turn?.cancelled) await host.handle({ type: "session.answer", id: s.id, ask: pending.ask, approval });
     if (s.asking === question) s.asking = null;
   };
 

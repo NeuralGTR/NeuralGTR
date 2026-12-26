@@ -408,12 +408,8 @@ impl Look<'_> {
             Said::Tool(tool) if self.asked == Some(&tool.id) && secret::asks(tool) => secret::card(t, w, tool, self.ask, self.secret),
             Said::Tool(tool) => {
                 // A call inside a script waits: it is what is asked about, on a card of its own.
-                let waits = |s: &&std::sync::Arc<Said>| matches!(&***s, Said::Tool(i) if i.status == ToolStatus::Waiting);
-                let inner = (tool.name == "run_script" && tool.status == ToolStatus::Waiting)
-                    .then(|| tool.sub.iter().find(waits))
-                    .flatten();
-                match inner.map(|i| &**i) {
-                    Some(Said::Tool(asks)) => col()
+                match tool.inside() {
+                    Some(asks) => col()
                         .align(Align::Stretch)
                         .gap(8.0)
                         .child(self.card(tool, &read.diffs, ToolStatus::Running, false))
