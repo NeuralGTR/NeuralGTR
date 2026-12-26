@@ -23,6 +23,9 @@ pub enum Ask {
         path: String,
         filters: Vec<FileFilter>,
     },
+    /// A website wants a name and a password. Answered with [`Answer::SignIn`], by the user only: never fill it in for them.
+    #[serde(rename = "dialog.sign-in")]
+    SignIn(SignInDialog),
     /// Bring the window forward, on this session when one is named.
     #[serde(rename = "window.show")]
     ShowWindow { session: Option<String> },
@@ -82,6 +85,24 @@ pub struct MessageDialog {
     /// The button Esc and closing the dialog press.
     pub cancel: Option<usize>,
     pub checkbox: Option<Checkbox>,
+}
+
+/// All of it words to show: `name` and `password` are what the two boxes are called, `give` and `cancel` the buttons.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct SignInDialog {
+    pub message: String,
+    pub detail: String,
+    pub name: String,
+    pub password: String,
+    pub give: String,
+    pub cancel: String,
+}
+
+/// What the user typed for a website.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Login {
+    pub name: Secret,
+    pub password: Secret,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -163,6 +184,10 @@ pub enum Answer {
     Message {
         button: Option<usize>,
         checked: bool,
+    },
+    /// None when the user gave nothing.
+    SignIn {
+        given: Option<Login>,
     },
     /// Full paths; none when it was cancelled.
     Paths {

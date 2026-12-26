@@ -112,6 +112,11 @@ pub enum Said<'a> {
         what: &'a [&'a str],
         from: &'a str,
     },
+    /// A website wants a name and a password in the browser's own way, and waits for the user.
+    SignIn {
+        n: u32,
+        from: &'a str,
+    },
     /// Something the page asked for and didn't get.
     Refused {
         what: &'a str,

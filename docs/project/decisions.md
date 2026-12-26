@@ -4194,3 +4194,13 @@ test or time limit changed.
 | No debug information (`0`) | 15:51 | 3:27 | 7:40 |
 
 The two are as good as equal, and `line-tables-only` keeps the line numbers in a backtrace. Only Windows was measured.
+
+## 2026-12-26: What the browser engine asks the user about, and what it refuses
+
+- **The engine refuses, the app asks.** A download, the microphone, the clipboard and a website's own question for a password wait in the engine for a numbered answer
+  of the app's, which asks the user in its own or the system's dialog. Neither a page nor the agent can give one. Everything else is refused in the engine, without a question.
+- **Chromium's Safe Browsing is off.** It sends Google the address of each download, which "Private by default" doesn't allow. The price is that nobody warns of a known harmful
+  file or site; a download is still the user's yes, marked as from the internet, and never opened.
+- **The place and notifications are refused for now.** Chromium would ask the system or Google for the place in its own name, and show notifications by itself, without the app in between.
+- **There is no way past a bad certificate,** not even Chromium's own. Whoever needs such a site can open it in their usual browser.
+- **The password dialog is the native app's only.** Electron has no dialog with a text box, and a window of our own for it would be a new thing to protect in an app that is to be replaced.

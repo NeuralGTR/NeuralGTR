@@ -26,6 +26,7 @@ import { Script } from "node:vm";
 import { BaseWindow, WebContentsView, session, type BrowserWindow, type Certificate, type NativeImage, type Session, type WebContents } from "electron";
 
 import { DEVTOOLS_BROWSER_TOOLS } from "@/lib/browser/agent-browser";
+import { siteOf } from "@/lib/browser/policy";
 import { formatTree, type AXNode } from "@/lib/browser/snapshot";
 import type { BrowserSettingsInfo, BrowserState, BrowserSuggestions, BrowserTab, ScriptPage } from "@/lib/browser/state";
 
@@ -59,6 +60,7 @@ import {
   showDownload,
   webSession,
 } from "./browser-profile.js";
+import { askSignIn, canAskSignIn } from "./browser-dialogs.js";
 import { reachOfName } from "./browser-reach.js";
 import { READ_SCRIPT, dockRect, findScript, normalizeAddress, pageAllowed, type Rect, type ViewOp } from "./browser-rules.js";
 import { addVisit, clearHistory, findVisits, flushHistory, searchEngine, setSearchEngine } from "./browser-store.js";
@@ -81,6 +83,7 @@ import {
   untrusted,
   webPageAllowed,
   type Target,
+  siteLabel,
 } from "./browser-web-rules.js";
 import { ToolError, resolveInside } from "./rules.js";
 import type { Project, ToolResult } from "./tools.js";
@@ -178,11 +181,14 @@ const shownTab = (project: string) => tabs.get(active.get(project) ?? "");
 const byContents = (wc: WebContents) => [...tabs.values()].find((t) => t.wc === wc);
 const everyProject = () => new Set([...tabs.values()].map((t) => t.project));
 
+/** Whether the user has this page in front of them. */
+const inFront = (wc: WebContents): boolean => {
+  const tab = byContents(wc);
+  return !!tab?.docked && !tab.docked.isDestroyed() && tab.docked.isVisible();
+};
+
 setProfileHooks({
-  shown: (wc) => {
-    const tab = byContents(wc);
-    return !!tab?.docked && !tab.docked.isDestroyed() && tab.docked.isVisible();
-  },
+  shown: inFront,
   changed: () => {
     for (const p of everyProject()) emit(stateOf(p));
   },
@@ -362,6 +368,14 @@ function wrap(project: string, kind: Kind, root: string, view: WebContentsView, 
     wc.on("select-client-certificate", (e, _url, _list, answer) => {
       e.preventDefault();
       (answer as (c?: Certificate) => void)();
+    });
+    // A server that asks for a name and a password itself. The user is asked, only about the tab in front, and nobody else can answer.
+    wc.on("login", (e, details, auth, answer) => {
+      const site = siteOf(details.url);
+      const still = () => !wc.isDestroyed() && inFront(wc);
+      if (auth.isProxy || !site || !canAskSignIn()) return;
+      e.preventDefault();
+      void askSignIn({ site: siteLabel(site), secure: site.startsWith("https:"), still }).then((g) => (g ? answer(g.name, g.password) : answer()), () => answer());
     });
     // A sign-in pop-up needs its opener, so it stays a real pop-up, in a tab where its address shows.
     wc.setWindowOpenHandler(({ url, disposition }) => {

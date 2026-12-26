@@ -166,6 +166,14 @@ pub fn site(address: &str) -> String {
     Url::parse(address).map(|u| u.origin().ascii_serialization()).unwrap_or_default()
 }
 
+/// The first of these addresses that is on this server, by its site: the one that asks for a password in a page's name.
+pub fn site_of_server(addresses: [&str; 2], host: &str, port: i32) -> Option<String> {
+    addresses.into_iter().filter_map(|a| Url::parse(a).ok()).find_map(|u| {
+        let same = u.host_str().is_some_and(|h| h.eq_ignore_ascii_case(host)) && u.port_or_known_default().map(i32::from) == Some(port);
+        same.then(|| u.origin().ascii_serialization())
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,6 +215,25 @@ mod tests {
             ];
             assert_eq!(got, may, "{address}");
         }
+    }
+
+    #[test]
+    fn who_asks_for_a_password() {
+        let (next, here) = ("https://files.example/a", "http://site.example:8080/");
+        for (host, port, site) in [
+            ("files.example", 443, Some("https://files.example")),
+            ("Files.Example", 443, Some("https://files.example")),
+            ("site.example", 8080, Some("http://site.example:8080")),
+            // Another server, port, or a part of the name.
+            ("ads.example", 443, None),
+            ("files.example", 80, None),
+            ("site.example", 80, None),
+            ("example", 443, None),
+            ("", 443, None),
+        ] {
+            assert_eq!(site_of_server([next, here], host, port).as_deref(), site, "{host}:{port}");
+        }
+        assert_eq!(site_of_server(["", "about:blank"], "", 0), None);
     }
 
     #[test]

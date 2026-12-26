@@ -54,6 +54,7 @@ export type WebOrder =
   | { do: "extensions"; all: string[] }
   // The answer to a permission or a download that waits.
   | { do: "allow"; n: number; yes: boolean }
+  | { do: "sign-in"; n: number; given: { name: string; password: string } | null }
   | { do: "save"; n: number; to: string }
   | { do: "drop"; n: number }
   | { do: "go"; url: string }
@@ -199,7 +200,7 @@ export class WebContents extends EventEmitter {
     this.#begin();
   }
   /** Says something to the page's view, for what waits in it. */
-  tell(order: Extract<WebOrder, { do: "allow" | "save" | "drop" | "extensions" }>): void {
+  tell(order: Extract<WebOrder, { do: "allow" | "sign-in" | "save" | "drop" | "extensions" }>): void {
     if (!this.#gone && this.#opened) this.#tell(order);
   }
 
@@ -346,6 +347,14 @@ export class WebContents extends EventEmitter {
         const n = number(e.n);
         const no = () => this.tell({ do: "allow", n, yes: false });
         return void this.#session.asks(this, strings(e.what), text(e.from, 2000)).then((yes) => this.tell({ do: "allow", n, yes }), no);
+      }
+      case "sign-in": {
+        // As Electron does it: nobody who takes it on is a no, and so is an answer without both.
+        const n = number(e.n);
+        const answer = (name?: string, password?: string) => this.tell({ do: "sign-in", n, given: name === undefined || password === undefined ? null : { name, password } });
+        let taken = false;
+        this.emit("login", { preventDefault: () => (taken = true) }, { url: text(e.from, 2000) }, { isProxy: false }, answer);
+        return void (taken || answer());
       }
       case "download": {
         const n = number(e.n);

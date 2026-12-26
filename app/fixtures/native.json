@@ -17,6 +17,7 @@
 {"ask":{"t":"ask","id":7,"what":"keychain.seal","arg":{"text":"secret"}},"answer":{"t":"answer","id":7,"ok":true,"value":{"sealed":"c2VhbGVk"}}},
 {"ask":{"t":"ask","id":7,"what":"keychain.open","arg":{"sealed":"c2VhbGVk"}},"answer":{"t":"answer","id":7,"ok":true,"value":{"text":"secret"}}},
 {"ask":{"t":"ask","id":7,"what":"proxy.resolve","arg":{"url":"https://example.com/"}},"answer":{"t":"answer","id":7,"ok":true,"value":{"proxy":"PROXY proxy.example.com:8080; DIRECT"}}},
+{"ask":{"t":"ask","id":7,"what":"dialog.sign-in","arg":{"message":"files.example asks for a name and password","detail":"They are sent to this website only.","name":"Name","password":"Password","give":"Sign In","cancel":"Cancel"}},"answer":{"t":"answer","id":7,"ok":true,"value":{"given":{"name":"ada","password":"engine-1843"}}}},
 {"ask":{"t":"ask","id":7,"what":"picture.fit","arg":{"data":{"$bytes":"iVBORw=="},"side":1024}},"answer":{"t":"answer","id":7,"ok":true,"value":{"jpeg":{"$bytes":"/9g="}}}},
 {"ask":{"t":"ask","id":7,"what":"pdf.draw","arg":{"data":{"$bytes":"JVBERg=="},"pages":20,"side":1600}},"answer":{"t":"answer","id":7,"ok":true,"value":{"jpegs":[{"$bytes":"/9g="}]}}}
 ]

@@ -47,6 +47,31 @@ export function askNative(o: { message: string; detail: string; buttons: string[
   });
 }
 
+interface SignInBox {
+  message: string;
+  detail: string;
+  name: string;
+  password: string;
+  give: string;
+  cancel: string;
+}
+type Given = { name: string; password: string };
+
+/** Whether this app can ask for a name and a password. Electron has no dialog for it, so there a website gets none. */
+const signInBox = () => (dialog as { showSignInBox?: (o: SignInBox) => Promise<Given | null> }).showSignInBox;
+export const canAskSignIn = (): boolean => !!signInBox();
+
+/** Asks for the name and password that a website wants. They go back to it and nowhere else. `still` as in `askNative`, and once more after the answer. */
+export function askSignIn(o: { site: string; secure: boolean; still: () => boolean }): Promise<Given | null> {
+  return inTurn(async () => {
+    const box = signInBox();
+    if (!box || !o.still()) return null;
+    const detail = o.secure ? t("signInDetail") : `${t("signInDetail")}\n\n${t("signInOpen")}`;
+    const given = await box({ message: t("signInTitle", { site: plain(o.site, 200) }), detail, name: t("signInName"), password: t("signInPassword"), give: t("signIn"), cancel: t("cancel") });
+    return o.still() ? given : null;
+  });
+}
+
 /** What websites keep can't be stored, so sign-ins go with their tab (only the native app's web view says so). */
 export const tellUnkept = (why: string): void =>
   void inTurn(() => dialog.showMessageBox({ type: "warning", message: t("unkeptTitle"), detail: t("unkeptDetail", { error: plain(why, 300) }) })).catch(() => undefined);

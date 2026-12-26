@@ -334,6 +334,8 @@ export function openEngine(notice: (o: EngineNotice) => void) {
         return order(p, (page) => ({ drop: { page, n: o.n } }));
       case "allow":
         return order(p, (page) => ({ allow: { page, n: o.n, yes: o.yes } }));
+      case "sign-in":
+        return order(p, (page) => ({ "sign-in": { page, n: o.n, given: o.given } }));
       // The engine has none.
       case "extensions":
         return;
@@ -412,6 +414,8 @@ export function openEngine(notice: (o: EngineNotice) => void) {
         return say(p, "found", { any: Number(m.matches) > 0, matches: m.matches, at: m.at });
       case "asks":
         return say(p, "asks", { n: m.n, what: m.what, from: m.from });
+      case "sign-in":
+        return say(p, "sign-in", { n: m.n, from: m.from });
       case "download":
         p.loads.add(Number(m.n));
         return say(p, "download", { n: m.n, url, name: m.name, size: m.size });

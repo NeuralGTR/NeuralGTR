@@ -249,6 +249,12 @@ describe("pages in the engine", () => {
     // What a website wants comes to the profile, which has nobody to ask in this test: a no.
     webSays(4, { said: "asks", n: 9, what: ["microphone"], from: "https://files.example" });
     await vi.waitFor(() => expect(last("allow")).toEqual({ page: 4, n: 9, yes: false }));
+    // Nor anyone who takes on a question for a password.
+    webSays(4, { said: "sign-in", n: 10, from: "https://files.example" });
+    expect(last("sign-in")).toEqual({ page: 4, n: 10, given: null });
+    wc.once("login", (e: { preventDefault: () => void }, _d: object, _a: object, answer: (name?: string, password?: string) => void) => (e.preventDefault(), answer("ada", "engine-1843")));
+    webSays(4, { said: "sign-in", n: 11, from: "https://files.example" });
+    expect(last("sign-in")).toEqual({ page: 4, n: 11, given: { name: "ada", password: "engine-1843" } });
     // Nobody has said yes yet.
     expect(last("save")).toBeUndefined();
     items[0].cancel();

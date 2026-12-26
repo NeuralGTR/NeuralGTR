@@ -18,7 +18,7 @@ import type { MessageBoxOptions, MessageBoxReturnValue, OpenDialogOptions, OpenD
 
 import { APP_ORIGIN } from "../policy.js";
 
-import { ask, tell, type FileFilter } from "./native.js";
+import { ask, tell, type FileFilter, type Questions } from "./native.js";
 import type { Options } from "./options.js";
 import { BaseWindow, fromPartition, setMailer, setProfileFolder, setProxyFinder, WebContentsView } from "./web-view.js";
 
@@ -173,6 +173,10 @@ export const dialog = {
     const o = last<SaveDialogOptions>(args);
     const { path: file } = await ask("dialog.save", { title: o.title ?? "", path: o.defaultPath ?? "", filters: filters(o) });
     return file && path.isAbsolute(file) ? { canceled: false, filePath: file } : { canceled: true, filePath: "" };
+  },
+  /** Electron has no such dialog (`askSignIn` in browser-dialogs.ts). */
+  async showSignInBox(o: Questions["dialog.sign-in"]): Promise<{ name: string; password: string } | null> {
+    return (await ask("dialog.sign-in", o)).given;
   },
   showErrorBox: (title: string, content: string): void =>
     tell("dialog.message", { type: "error", title: "", message: title, detail: content, buttons: ["OK"], default: 0, cancel: 0, checkbox: null }),

@@ -2,10 +2,11 @@
 
 use everglass::prelude::*;
 use ngtr_client::State;
-use ngtr_protocol::{Project, Session};
+use ngtr_protocol::{Project, Session, SignInDialog};
 use ngtr_session::{TabsEvent, display_path};
 
-use crate::desk::{Desk, Msg, Panel};
+use crate::chats_settings::Typed;
+use crate::desk::{Asked, Desk, Msg, Panel};
 use crate::foot::MODES;
 use crate::sidebar::{Do, WIDTH, missing};
 use crate::style::{self, Pic, ROUND, hover, pic};
@@ -97,7 +98,11 @@ impl Desk {
     /// A question of the host's, as the system's own dialog would show it. Enter presses nothing by itself: a key typed
     /// for the composer a moment too late must not allow a command.
     fn dialog(&self, t: &Theme) -> El<Msg> {
-        let Some((id, m, ticked)) = self.asked.front() else { return row() };
+        let (id, m, ticked) = match self.asked.front() {
+            Some((id, Asked::Message(m), ticked)) => (id, m, ticked),
+            Some((id, Asked::SignIn(s, name, password), _)) => return sign_in(t, *id, s, name, password),
+            None => return row(),
+        };
         let buttons = m.buttons.iter().enumerate().map(|(i, name)| {
             if i == m.default && Some(i) != m.cancel {
                 style::main_button(t, name.clone(), Msg::Press(Some(i)))
@@ -660,4 +665,40 @@ pub(crate) fn round(t: &Theme, p: Pic, size: f32, name: String, press: Msg) -> E
         .tooltip(name)
         .on_press(press)
         .child(pic(p, size))
+}
+
+/// A website that wants a name and a password. Only what is typed here answers it.
+fn sign_in(t: &Theme, id: u64, s: &SignInDialog, name: &Typed, password: &Typed) -> El<Msg> {
+    let field = |label: &str, typed: &Typed, secret: bool| {
+        input(&typed.0)
+            .label(label.to_owned())
+            .placeholder(label.to_owned())
+            .placeholder_color(t.text.with_alpha(0.5))
+            .key(if secret { "sign-in-password" } else { "sign-in-name" })
+            .font_size(14.0)
+            .min_h(44.0)
+            .px(12.0)
+            .py(11.0)
+            .radius(12.0)
+            .border(1.0, t.border)
+            .focus_border(t.accent)
+            .fill(t.background)
+            .target()
+            .on_input(move |typed| Msg::Login(id, secret, Typed(typed)))
+    };
+    let inside = col()
+        .align(Align::Stretch)
+        .gap(14.0)
+        .child(text(s.detail.clone()).font_size(14.0).line_height(1.5))
+        .child(field(&s.name, name, false))
+        .child(field(&s.password, password, true).secret().on_submit(Msg::Press(Some(0))))
+        .child(
+            row()
+                .wrap()
+                .justify(Justify::End)
+                .gap(8.0)
+                .child(style::button(t, s.cancel.clone(), Msg::Press(None)))
+                .child(style::main_button(t, s.give.clone(), Msg::Press(Some(0)))),
+        );
+    ui::dialog(t, s.message.clone(), Msg::Press(None), inside).key(format!("asked-{id}"))
 }

@@ -1,6 +1,6 @@
 //! The questions of the app's own host, as `desktop/src/app-host/native.test.ts` recorded them, with the answers it takes.
 
-use ngtr_protocol::{Answer, Ask, Bytes, ClientMessage, Secret, ServerMessage, parse_message};
+use ngtr_protocol::{Answer, Ask, Bytes, ClientMessage, Login, Secret, ServerMessage, parse_message};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 
@@ -14,6 +14,16 @@ fn answer(ask: &Ask, recorded: &Value) -> Answer {
                 button: Some(0),
                 checked: true,
             }
+        }
+        Ask::SignIn(s) => {
+            assert_eq!((&*s.name, &*s.password), ("Name", "Password"));
+            let given = Some(Login {
+                name: Secret("ada".to_owned()),
+                password: Secret("engine-1843".to_owned()),
+            });
+            let answer = Answer::SignIn { given };
+            assert!(!format!("{answer:?}").contains("engine-1843"));
+            answer
         }
         Ask::OpenDialog(o) => {
             assert!(o.folders && !o.many);
@@ -62,7 +72,7 @@ fn answer(ask: &Ask, recorded: &Value) -> Answer {
 #[test]
 fn reads_every_question_and_answers_as_the_host_takes_it() {
     let rows: Vec<Value> = serde_json::from_str(include_str!("../../../fixtures/native.json")).unwrap();
-    assert_eq!(rows.len(), 20);
+    assert_eq!(rows.len(), 21);
     for row in rows {
         let ServerMessage::Ask { id, what, arg } = parse_message(&row["ask"].to_string()).unwrap() else {
             panic!("{row}")

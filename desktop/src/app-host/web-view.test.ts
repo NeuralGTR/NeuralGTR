@@ -43,6 +43,9 @@ let states: BrowserState[] = [];
 let asked: { message: string }[] = [];
 let answer = 2;
 let saveTo: string | null = null;
+/** What the user types for a website, or what comes instead. */
+let signIn: object | null | Error | (() => Promise<object>) = null;
+let signInAsked: { message: string; detail: string }[] = [];
 /** What the profile has, and which cookies its system refuses. */
 let profile: { cookies: object[]; cleared: number } = { cookies: [], cleared: 0 };
 let broken = "";
@@ -110,6 +113,11 @@ vi.mock("./native", async (real) => ({
   ...(await real<typeof import("./native")>()),
   ask: async (what: string, arg: { message: string }) => {
     if (what === "dialog.save") return { path: saveTo };
+    if (what === "dialog.sign-in") {
+      signInAsked.push(arg as never);
+      if (signIn instanceof Error) throw signIn;
+      return { given: typeof signIn === "function" ? await signIn() : signIn };
+    }
     if (what !== "dialog.message") throw new Error("no");
     asked.push(arg);
     return { button: answer, checked: false };
@@ -118,6 +126,7 @@ vi.mock("./native", async (real) => ({
 beforeEach(() => {
   limitBrowser({ websites: true, devtools: false });
   [orders, at, words, instead, states, asked, answer] = [[], {}, {}, {}, [], [], 2];
+  [signIn, signInAsked] = [null, []];
   [profile, broken, saveTo] = [{ cookies: [], cleared: 0 }, "", null];
 });
 afterEach(() => closeBrowser("p1"));
@@ -335,6 +344,39 @@ describe("what a website wants", () => {
     await view({ op: "undock" });
     expect(await wants(orders.find((o) => o.do === "open" && o.id !== id)!.id, 2, ["notifications"], "https://two.example")).toBe(false);
     expect(asked).toEqual([]);
+  });
+
+  it("gets a name and a password only from the user, for the tab in front", async () => {
+    const given = { name: "ada", password: "engine-1843" };
+    await open("https://files.example/");
+    const { id } = orders[0];
+    const wait = async (n: number, from = "https://files.example", tab = id) => {
+      say(tab, "sign-in", { n, from });
+      return vi.waitFor(() => (orders.find((o) => o.do === "sign-in" && o.n === n) ?? expect.fail("no answer")) as { given: unknown });
+    };
+    signIn = given;
+    await view({ op: "undock" });
+    expect((await wait(1)).given, "the panel is closed").toBeNull();
+    expect(signInAsked).toEqual([]);
+    await view({ op: "dock", rect: { x: 0, y: 0, width: 1, height: 1 } });
+    expect((await wait(2)).given).toEqual(given);
+    expect(signInAsked.at(-1)!.message).toContain("files.example");
+    expect(signInAsked.at(-1)!.detail).not.toContain("isn’t encrypted");
+    await wait(3, "http://files.example");
+    expect(signInAsked.at(-1)!.detail).toContain("isn’t encrypted");
+    signIn = null;
+    expect((await wait(4)).given, "cancelled").toBeNull();
+    signIn = new Error("no window");
+    expect((await wait(5)).given, "no answer").toBeNull();
+    const before = signInAsked.length;
+    expect((await wait(6, "nonsense")).given).toBeNull();
+    // Another tab came to the front while the question was open.
+    signIn = async () => (await open("https://two.example/", true), given);
+    expect((await wait(7)).given, "the tab isn't in front any more").toBeNull();
+    signIn = given;
+    expect((await wait(8)).given, "a tab behind").toBeNull();
+    expect(signInAsked).toHaveLength(before + 1);
+    expect(JSON.stringify(states)).not.toContain("engine-1843");
   });
 
   it("is a download only where the user picked, whole or not at all", async () => {

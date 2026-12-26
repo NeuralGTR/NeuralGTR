@@ -37,6 +37,10 @@ const EXAMPLES: { [K in keyof Questions]: { arg: Questions[K]; value: unknown } 
   "keychain.seal": { arg: { text: "secret" }, value: { sealed: "c2VhbGVk" } },
   "keychain.open": { arg: { sealed: "c2VhbGVk" }, value: { text: "secret" } },
   "proxy.resolve": { arg: { url: "https://example.com/" }, value: { proxy: "PROXY proxy.example.com:8080; DIRECT" } },
+  "dialog.sign-in": {
+    arg: { message: "files.example asks for a name and password", detail: "They are sent to this website only.", name: "Name", password: "Password", give: "Sign In", cancel: "Cancel" },
+    value: { given: { name: "ada", password: "engine-1843" } },
+  },
   "picture.fit": { arg: { data: new Uint8Array([137, 80, 78, 71]), side: 1024 }, value: { jpeg: new Uint8Array([255, 216]) } },
   "pdf.draw": { arg: { data: new Uint8Array([37, 80, 68, 70]), pages: 20, side: 1600 }, value: { jpegs: [new Uint8Array([255, 216])] } },
 };

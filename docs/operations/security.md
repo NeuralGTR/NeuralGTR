@@ -463,6 +463,10 @@ and send them away.
 - **Certificates** (2026-12-26). A test with a site that made its own certificate found two things, both closed: the words "thisisunsafe", typed on Chromium's page about it, opened the site, and
   that page made Chromium ask Google whether the network has a sign-in page. The engine also answers no by itself when a website asks who the user is by a certificate; Chromium
   would have sent the first one it found. That one **isn't tested**, as it takes such a certificate in the system's own store.
+- **A website's question for a password** (2026-12-26) is answered by the user in the app's own dialog only. The engine checks who asks: the server of the page, or of the one it is going to. It
+  numbers each question, takes an answer for that page and number only, and drops the question when the page is left. The host asks only about the tab in front and looks again after
+  the answer. The two boxes start empty, the password never shows in what the window says of itself, and neither it nor the name is written down. What stays: a website that the user trusts
+  too much gets what they type, so the dialog names the site, not the site's own words for itself, which aren't shown at all.
 - To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
   screen, accessibility), and the engine's main process has no sandbox.
 

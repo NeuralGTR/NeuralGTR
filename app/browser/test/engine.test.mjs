@@ -43,7 +43,7 @@ const PAGES = {
   "/form": `<body style='margin:0'><form id=f method=post action=/red><input name=name autocomplete=name style='width:200px'><input name=email type=email><input name=street autocomplete=street-address><input name=card autocomplete=cc-number><input name=p type=password></form>`,
   "/ask": `<body style='margin:0;height:100vh' onclick='todo()'>press<input type=file id=f hidden><script>function todo(){}</script>`,
 };
-const site = (url, s) => {
+const site = (url, s, q) => {
   if (url.pathname === "/file.zip") return s.writeHead(200, { "content-type": "application/zip", "content-disposition": "attachment" }).end("PK");
   if (url.pathname === "/endless") {
     s.writeHead(200, { "content-type": "application/zip", "content-disposition": 'attachment; filename="../../passwd.zip"' });
@@ -55,6 +55,7 @@ const site = (url, s) => {
     return setTimeout(() => s.destroy(), 500);
   }
   if (url.pathname === "/green.mp4") return s.writeHead(200, { "content-type": "video/mp4", "content-length": FILM.length }).end(FILM);
+  if (url.pathname === "/private" && q.headers.authorization === `Basic ${btoa("ada:engine-1843")}`) return s.writeHead(200, { "content-type": "text/html" }).end("<title>in</title>");
   if (url.pathname === "/private") return s.writeHead(401, { "www-authenticate": 'Basic realm="x"' }).end("no");
   s.writeHead(200, { "content-type": "text/html" }).end(PAGES[url.pathname] ?? "");
 };
@@ -339,7 +340,7 @@ test("this computer's own servers are asked for through the proxy only", async (
   assert.equal(trap.reached.length, 0);
 });
 
-test("files, places, notifications, cameras, and a website's password are refused", async () => {
+test("files, places, notifications and cameras are refused", async () => {
   const page = await e.open("http://site.localhost/ask");
   const refused = (what) => until(`the refusal of ${what}`, () => e.said.some((s) => s.page === page && s.said === "refused" && s.what === what));
   await e.js(page, "todo = () => f.click(), 1");
@@ -352,8 +353,6 @@ test("files, places, notifications, cameras, and a website's password are refuse
   assert.equal(await e.js(page, "new Promise((r) => navigator.geolocation.getCurrentPosition(() => r('given'), (e) => r(e.code)))"), 1);
   assert.notEqual(await e.js(page, "Notification.requestPermission()"), "granted");
   await refused("permission");
-  await e.js(page, "fetch('/private').then((r) => r.status)");
-  await refused("password");
   assert.ok(!e.said.some((s) => s.page === page && s.said === "asks"), "the user is asked for none of it");
 });
 
@@ -378,6 +377,56 @@ test("a certificate that isn't valid opens nothing, and there is no way past it"
   } finally {
     unknown.stop();
   }
+});
+
+test("a website's own question for a password waits for the user, and is asked for that site only", async () => {
+  const page = await e.open("http://site.localhost/ask");
+  const said = (what) => e.said.filter((s) => s.page === page && s.said === what);
+  const refused = () => said("refused").filter((s) => s.what === "password").length;
+  let count = 0;
+  const ask = () => (count++, until("the question", () => said("sign-in")[count - 1]));
+  const give = (n, given, of = page) => e.tell({ "sign-in": { page: of, n, given } });
+  const right = { name: "ada", password: "engine-1843" };
+
+  // Not for what a page takes in from another site.
+  await e.js(page, "new Image().src = 'http://other.localhost/private', document.body.append(Object.assign(document.createElement('iframe'), { src: 'http://other.localhost/private' })), 1");
+  await until("the refusal", () => refused() > 0);
+  await wait(500);
+  assert.equal(said("sign-in").length, 0);
+
+  e.tell({ go: { page, url: "http://site.localhost/private" } });
+  const first = await ask();
+  assert.equal(first.from, "http://site.localhost");
+  give(first.n, right, page + 1000);
+  give(first.n + 1000, right);
+  await wait(300);
+  assert.ok(!said("loaded").some((s) => s.url.endsWith("/private")), "it waits");
+  give(first.n, null);
+  await until("the page without", () => said("loaded").some((s) => s.url.endsWith("/private") && s.status === 401));
+  // After a no, the page can't ask again until somebody does something.
+  const before = refused();
+  await e.js(page, "location.reload(), 1");
+  await until("the refusal", () => refused() > before);
+  give(first.n, right);
+  assert.equal(said("sign-in").length, count);
+
+  // A wrong one is asked about again, and the right one opens the page and is known to the site from then on.
+  e.tell({ move: { page, to: "reload" } });
+  give((await ask()).n, { ...right, password: "wrong" });
+  give((await ask()).n, right);
+  await until("the page", () => said("title").some((s) => s.title === "in"));
+  assert.equal(await e.js(page, "fetch('/private').then((r) => r.status)"), 200);
+  assert.equal(said("sign-in").length, count);
+  // Another site isn't told.
+  e.tell({ go: { page, url: "http://other.localhost/private" } });
+  assert.equal((await ask()).from, "http://other.localhost");
+  // It is over with the page, and then the next can ask.
+  e.tell({ go: { page, url: "http://site.localhost/ask" } });
+  await until("the page after it", () => said("loaded").at(-1).url.endsWith("/ask"));
+  e.tell({ go: { page, url: "http://other.localhost/private" } });
+  give((await ask()).n, null);
+  await until("the end", () => said("loaded").at(-1).url.endsWith("/private"));
+  assert.ok(!JSON.stringify(e.said).includes("engine-1843"));
 });
 
 const MICROPHONE = "navigator.mediaDevices.getUserMedia({ audio: true })";
@@ -432,9 +481,11 @@ test("what is inside a website's page, and the user's own pages, ask for nothing
   const mine = start(proxy, { pages: "local" });
   await mine.heard("ready");
   const own = await mine.open("http://site.localhost/ask");
+  await mine.js(own, "fetch('/private').then((r) => r.status)");
+  await until("the refusal of a password", () => mine.said.some((s) => s.said === "refused" && s.what === "password"));
   await wants(mine, own, MICROPHONE);
   await until("the refusal", async () => (await mine.js(own, "got")) === "NotAllowedError");
-  assert.ok(!mine.said.some((s) => s.said === "asks"));
+  assert.ok(!mine.said.some((s) => s.said === "asks" || s.said === "sign-in"));
   mine.tell("quit");
   await mine.ended;
 });

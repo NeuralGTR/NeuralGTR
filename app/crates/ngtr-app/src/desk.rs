@@ -10,8 +10,8 @@ use everglass::prelude::*;
 use everglass::{Proxy, TextMenu};
 use ngtr_client::State;
 use ngtr_protocol::{
-    Answer, Approval, Ask, CommandRun, HostCommand, HostView, Item as Said, MessageDialog, Mode, PlanStatus, Project, RewindRestore,
-    RunContext, Session, SessionSettings,
+    Answer, Approval, Ask, CommandRun, HostCommand, HostView, Item as Said, Login, MessageDialog, Mode, PlanStatus, Project, RewindRestore,
+    RunContext, Session, SessionSettings, SignInDialog,
 };
 use ngtr_session::{Tabs, TabsEvent, session_list};
 use serde_json::{Value, json};
@@ -385,6 +385,8 @@ pub enum Msg {
     TryPage(Report),
     /// The app was opened by an address.
     Address(Address),
+    /// Typed for a website that wants a name and a password: the question's number, whether it is the password, and the words.
+    Login(u64, bool, Typed),
     /// A button of the dialog in front; none closes it.
     Press(Option<usize>),
     Tick,
@@ -497,7 +499,7 @@ pub struct Desk {
     pub(crate) beside_main: bool,
     pub(crate) others: Vec<Other>,
     /// The host's dialogs, the first in front, with its box ticked or not.
-    pub(crate) asked: VecDeque<(u64, MessageDialog, bool)>,
+    pub(crate) asked: VecDeque<(u64, Asked, bool)>,
     pub(crate) said: Option<String>,
     /// The model last picked, for sessions without one.
     model: Option<String>,
@@ -1155,8 +1157,11 @@ impl Desk {
         match ask {
             Ask::Message(m) => {
                 let ticked = m.checkbox.as_ref().is_some_and(|c| c.checked);
-                self.asked.push_back((id, m, ticked));
+                self.asked.push_back((id, Asked::Message(m), ticked));
             }
+            Ask::SignIn(s) => self
+                .asked
+                .push_back((id, Asked::SignIn(s, Default::default(), Default::default()), false)),
             Ask::OpenDialog(o) => {
                 let ask = FileAsk {
                     title: if o.message.is_empty() { o.title } else { o.message },
@@ -1224,7 +1229,18 @@ impl Desk {
     }
 
     fn press(&mut self, button: Option<usize>) {
-        if let Some((id, dialog, checked)) = self.asked.pop_front() {
+        if let Some((id, question, checked)) = self.asked.pop_front() {
+            let dialog = match question {
+                Asked::Message(dialog) => dialog,
+                Asked::SignIn(_, name, password) => {
+                    // Its first button gives them.
+                    let given = (button == Some(0)).then_some(Login {
+                        name: ngtr_protocol::Secret(name.0),
+                        password: ngtr_protocol::Secret(password.0),
+                    });
+                    return self.out(Out::Answer(id, Answer::SignIn { given }));
+                }
+            };
             // Closed without a button: the one that cancels, and never with the box ticked.
             let (button, checked) = match button {
                 Some(b) => (Some(b), checked),
@@ -1233,6 +1249,13 @@ impl Desk {
             self.out(Out::Answer(id, Answer::Message { button, checked }));
         }
     }
+}
+
+/// A question of the host's that waits in a dialog.
+pub(crate) enum Asked {
+    Message(MessageDialog),
+    /// With the name and the password typed so far, which are gone with it.
+    SignIn(SignInDialog, Typed, Typed),
 }
 
 fn endings(filters: Vec<ngtr_protocol::FileFilter>) -> Vec<String> {
@@ -1786,6 +1809,14 @@ impl App for Desk {
             Msg::StopSubagent(call) => self.stop_subagent(call),
             Msg::Shell(act) => self.shell(act, cx),
             Msg::Press(button) => self.press(button),
+            Msg::Login(id, password, typed) => {
+                // For the question that it was typed in, which may be gone by now.
+                if let Some((front, Asked::SignIn(_, name, word), _)) = self.asked.front_mut()
+                    && *front == id
+                {
+                    *(if password { word } else { name }) = typed;
+                }
+            }
             Msg::Tick => {
                 if let Some(front) = self.asked.front_mut() {
                     front.2 = !front.2;

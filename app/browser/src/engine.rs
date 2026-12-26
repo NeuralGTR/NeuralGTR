@@ -1,7 +1,8 @@
 //! The pages, and everything Chromium asks about them. All of it runs on the main thread.
 //!
-//! What a page may not have is refused here, whatever the app or the proxy would say: downloads, devices and permissions, files
-//! of the user, windows that nobody pressed for, other programs, passwords of websites and pages with a bad certificate.
+//! What a page may not have is refused here, whatever the app or the proxy would say: files of the user, most devices and
+//! permissions, windows that nobody pressed for, other programs and pages with a bad certificate. A website's download, its wish for
+//! the microphone or the clipboard and its question for a password wait for the user's answer; the user's own pages get none of them.
 use crate::{
     keys::{self, Mods},
     orders::{Button, Edit, Mouse, Move, Order, Proxy, Size},
@@ -89,6 +90,10 @@ struct Open {
     look: u32,
     /// Somebody pressed something since its last download, or sent it somewhere: one more may be asked about.
     may_load: bool,
+    /// The same for the user's name and password. A no is one until then, however often the page asks.
+    may_sign: bool,
+    /// Where it is going, until it is there.
+    next: String,
     /// Its developer tools are heard as long as this is kept.
     _tools: Option<Registration>,
 }
@@ -147,6 +152,8 @@ thread_local! {
     static LOADS: RefCell<BTreeMap<u32, Load>> = const { RefCell::new(BTreeMap::new()) };
     /// What waits for the user, by the numbers that the app knows it by, and how many there were.
     static WISHES: RefCell<BTreeMap<u32, Wish>> = const { RefCell::new(BTreeMap::new()) };
+    /// The websites that wait for a name and a password.
+    static SIGNING: RefCell<BTreeMap<u32, (i32, AuthCallback)>> = const { RefCell::new(BTreeMap::new()) };
     static WISHED: Cell<u32> = const { Cell::new(0) };
     /// The sites whose answers Chromium has noted, with the page that got them.
     static ANSWERED: RefCell<Vec<(i32, String)>> = const { RefCell::new(Vec::new()) };
@@ -310,6 +317,10 @@ fn answered(page: i32, site: String, answer: Answer, yes: bool) {
 /// Whatever the page wanted, it doesn't any more: another one is there, or none. Chromium keeps an answer for its site, and the app
 /// is to be asked again.
 fn wishes_over(page: i32) {
+    let all: Vec<_> = SIGNING.with_borrow_mut(|s| s.extract_if(.., |_, (of, _)| *of == page).collect());
+    for (_, (_, answer)) in all {
+        answer.cancel();
+    }
     let all: Vec<Wish> = WISHES.with_borrow_mut(|w| w.extract_if(.., |_, w| w.page == page).map(|(_, w)| w).collect());
     for wish in all {
         answered(page, wish.site, wish.answer, false);
@@ -359,7 +370,7 @@ fn client(proxy: &Proxy) -> Client {
 
 /// Somebody does something on the page.
 fn used(page: i32) {
-    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.may_load = true));
+    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| (o.may_load, o.may_sign) = (true, true)));
 }
 
 pub fn carry_out(order: Order, proxy: &Proxy) {
@@ -417,6 +428,7 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
         }
         Order::Move { page, to } => {
             let Some(b) = browser(page) else { return };
+            used(page);
             match to {
                 Move::Back => b.go_back(),
                 Move::Forward => b.go_forward(),
@@ -589,6 +601,21 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
             };
             let there = main_frame(page, Some(&wish.site)).is_some();
             answered(page, wish.site, wish.answer, yes && there);
+        }
+        Order::SignIn { page, n, given } => {
+            let Some((_, answer)) =
+                SIGNING.with_borrow_mut(|s| s.get(&n).is_some_and(|(of, _)| *of == page).then(|| s.remove(&n)).flatten())
+            else {
+                return;
+            };
+            match given {
+                Some(g) => {
+                    // They may be wrong, and then the website asks again.
+                    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.may_sign = true));
+                    answer.cont(Some(&g.name.as_str().into()), Some(&g.password.as_str().into()));
+                }
+                None => answer.cancel(),
+            }
         }
         Order::Drop { page, n } => drop_loads(|of, number| of == page && number == n),
         Order::Close { page } => {
@@ -766,6 +793,30 @@ fn shape(of: CursorType) -> &'static str {
     }
 }
 
+// Chromium asks for a password on a thread of its own, and the pages are known on this one.
+wrap_task! {
+    struct SignIn { page: i32, host: String, port: c_int, answer: AuthCallback }
+    impl Task {
+        fn execute(&self) {
+            let here = address(main_frame(self.page, None).as_ref());
+            let next = PAGES.with_borrow(|p| p.get(&self.page).map(|o| o.next.clone())).unwrap_or_default();
+            // The page itself, or the one it is going to: not a picture or a page inside it from somewhere else.
+            let from = rules::site_of_server([&next, &here], &self.host, self.port).filter(|_| PAGES_ARE.get() == Some(&Pages::Web));
+            let free = SIGNING.with_borrow(|s| s.values().all(|(of, _)| *of != self.page));
+            let may = from.filter(|_| free && PAGES.with_borrow_mut(|p| p.get_mut(&self.page).is_some_and(|o| std::mem::take(&mut o.may_sign))));
+            let Some(from) = may else {
+                refuse(browser(self.page).as_mut(), "password");
+                return self.answer.cancel();
+            };
+            let n = WISHED.get() + 1;
+            WISHED.set(n);
+            OUT.say(self.page, &Said::SignIn { n, from: &from });
+            counted(self.page, from.len());
+            SIGNING.with_borrow_mut(|s| s.insert(n, (self.page, self.answer.clone())));
+        }
+    }
+}
+
 wrap_task! {
     struct Here;
     impl Task {
@@ -899,7 +950,11 @@ wrap_load_handler! {
     impl LoadHandler {
         fn on_loading_state_change(&self, browser: Option<&mut Browser>, is_loading: c_int, can_go_back: c_int, can_go_forward: c_int) {
             let url = address(browser.as_ref().and_then(|b| b.main_frame()).as_ref());
-            OUT.say(number(browser), &Said::At { url: &url, loading: is_loading != 0, back: can_go_back != 0, forward: can_go_forward != 0 });
+            let page = number(browser);
+            if is_loading == 0 {
+                PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.next.clear()));
+            }
+            OUT.say(page, &Said::At { url: &url, loading: is_loading != 0, back: can_go_back != 0, forward: can_go_forward != 0 });
         }
         /// The page is another one now.
         fn on_load_start(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _transition_type: TransitionType) {
@@ -1004,7 +1059,7 @@ wrap_life_span_handler! {
             // Passkeys ask in a window of Chromium's own, which nobody could tell from the app's. With keys that are only played,
             // of which there are none, it shows nothing and gives nothing.
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
-            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, all: 0, since: LOOKS.load(Ordering::Relaxed), stopped: None, may_load: true, _tools: tools }));
+            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, all: 0, since: LOOKS.load(Ordering::Relaxed), stopped: None, may_load: true, may_sign: true, next: String::new(), _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {
@@ -1043,10 +1098,13 @@ wrap_request_handler! {
             callback: Option<&mut AuthCallback>,
         ) -> c_int {
             let ours = is_proxy != 0 && port == c_int::from(self.proxy.address.port()) && host.is_some_and(|h| h.to_string() == self.proxy.address.ip().to_string());
-            let (true, Some(callback)) = (ours, callback) else {
-                refuse(browser, "password");
-                return 0;
-            };
+            let Some(callback) = callback else { return 0 };
+            if !ours {
+                // Another proxy, which there is none of, is told nothing.
+                let Some(host) = host.filter(|_| is_proxy == 0) else { return 0 };
+                let mut ask = SignIn::new(number(browser), host.to_string(), port, callback.clone());
+                return post_task(ThreadId::UI, Some(&mut ask));
+            }
             callback.cont(Some(&self.proxy.user.as_str().into()), Some(&self.proxy.password.as_str().into()));
             1
         }
@@ -1084,7 +1142,9 @@ wrap_request_handler! {
             let url = request.map(|r| words(Some(&CefString::from(&r.url())))).unwrap_or_default();
             if may_open(&url, main) {
                 if main {
-                    left(number(browser));
+                    let page = number(browser);
+                    left(page);
+                    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.next = url));
                 } else {
                     counted(number(browser), url.len() + FRAME);
                 }

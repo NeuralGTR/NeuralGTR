@@ -28,6 +28,8 @@ export interface Questions {
   "dialog.message": MessageQuestion;
   "dialog.open": { title: string; message: string; button: string; folder: string; filters: FileFilter[]; folders: boolean; many: boolean };
   "dialog.save": { title: string; path: string; filters: FileFilter[] };
+  /** A website's question for a name and a password, which only the user may answer. */
+  "dialog.sign-in": { message: string; detail: string; name: string; password: string; give: string; cancel: string };
   /** Brings the app's window forward, on a Code session when one is named. */
   "window.show": { session: string | null };
   "app.quit": { restart: boolean };
@@ -72,6 +74,7 @@ const ANSWERS = {
   "dialog.message": (v) => ({ button: v.button === null ? null : num(v.button), checked: bool(v.checked) }),
   "dialog.open": (v) => ({ paths: list(v.paths, text) }),
   "dialog.save": (v) => ({ path: v.path === null ? null : text(v.path) }),
+  "dialog.sign-in": (v) => ({ given: v.given === null ? null : { name: text(fields(v.given).name), password: text(fields(v.given).password) } }),
   "window.show": nothing,
   "app.quit": nothing,
   "open.url": nothing,

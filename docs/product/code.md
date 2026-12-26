@@ -1499,7 +1499,8 @@ local page only; summaries in `desktop/src/code/browser-devtools.ts`):
   devices, full screen and pointer lock are always refused.
 - **Pop-ups** open right after you click or type, as sign-in windows need; others are blocked.
 
-What it can't do: sign in to servers that ask for a name and password with HTTP authentication, client certificates,
+What it can't do: sign in to servers that ask for a name and password with HTTP authentication (Electron has no dialog for it; the native app's
+[browser engine](desktop-core.md#the-browser-engine) asks), client certificates,
 passkeys, protected (DRM) video, and links to other apps except `mailto:`. Some companies (Google among them) may refuse
 sign-in in a browser inside an app. A sign-in that comes back to an address on this computer (`localhost`) is stopped in a
 website tab. `NEURALGTR_PROXY` applies when it is in the app's environment, not when it is only in the settings file.

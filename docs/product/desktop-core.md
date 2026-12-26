@@ -254,6 +254,7 @@ dropped refuses itself. Only a host the app started may ask: `Client::start`, fo
 | Questions | For |
 | --- | --- |
 | `dialog.message`, `dialog.open`, `dialog.save` | Approvals and file pickers |
+| `dialog.sign-in` | The name and password that a website asks for, typed by the user |
 | `keychain.available`, `keychain.seal`, `keychain.open` | Secrets ([The keychain](#the-keychain)) |
 | `picture.fit`, `pdf.draw` | A picture as a JPEG no larger than asked, a scanned PDF's pages as pictures: Node has nothing to draw with |
 | `window.show`, `app.quit` | The app itself |
@@ -821,7 +822,7 @@ a system once the proof that they reach nothing on the computer or its network p
 
 Not there yet, or not on every system:
 
-- Websites: downloads and permissions, which are all refused. The host has its half, and a page can wait for an answer (`Web::later` in Everglass); the window doesn't use that yet.
+- Websites: downloads and permissions, which are all refused. The host has its half, and the [engine](#the-browser-engine) does them; the system's web view doesn't.
 - Extensions: built and off, as the background of one gets past the proxy ([why](../operations/security.md#websites-in-the-native-app)); only on macOS 15.4 and newer. The web views of Windows and Linux take none on a page that has a proxy, and a website never opens without
   one.
 - The agent's `browser_snapshot`, `browser_eval`, `browser_network`, `browser_performance` and `browser_heap` need a browser's developer tools and aren't offered.
@@ -839,7 +840,7 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 
 | Way | What |
 | --- | --- |
-| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `tools` (the developer tools), `save` and `drop` (a website's download), `allow` (the user's answer to what a website asked for), `quit` |
+| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `tools` (the developer tools), `save` and `drop` (a website's download), `allow` (the user's answer to what a website asked for), `sign-in` (the name and password for one, or none), `quit` |
 | Standard output (`out.rs`) | Where a page is and whether it loads, its title, console and pointer, what was found and what was refused, the developer tools' answers, and pictures. A slow app gets fewer pictures, only the newest of each page. So it is with a page's title, pointer and caret, said 20 times a second at most, and a page gets 1,000 console lines a second |
 
 - **One engine has one kind of page** (`rules.rs`): the user's own, or websites. Each has its own proxy, so a website never shares one with a page that
@@ -850,8 +851,8 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 - **The developer tools do what is on a list** (`Pages::tool`): scripts, for which the host makes a world apart from the page's (`neuralgtr`), pictures, the left mouse
   button, text and Enter. Requests, profiles, memory, the accessibility tree and a second world for the agent's own scripts (`neuralgtr-agent`) are for the user's own
   pages only. A script runs only in a world that was made for the page that is there; the page's own is refused. Nothing else gets through, whoever asks.
-- **Refused in the engine itself,** and said to the app: downloads of the user's own pages, choosing files, the camera, the screen, every permission but the two below, passwords that a website
-  asks for in the browser's own dialog, addresses that aren't web pages, and windows that open without a press. `alert`, `confirm` and `prompt` show
+- **Refused in the engine itself,** and said to the app: downloads of the user's own pages, choosing files, the camera, the screen, every permission but the two below, passwords
+  for the user's own pages, addresses that aren't web pages, and windows that open without a press. `alert`, `confirm` and `prompt` show
   nothing and answer no. Passkeys and printing are switched off, as Chromium would ask in a window of its own;
   a website that asks for a passkey all the same waits until its own time is up.
 - **A website's download is held until the user says yes.** The engine writes it into one folder only (`browser-downloads` in the app's data), stops it there at
@@ -864,6 +865,10 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
   (`permissionAnswer` in `browser-profile.ts`). Only the page itself may ask, not one inside it, for one thing at a time, and a page that is left gets no late yes.
   Chromium would keep an answer for the site; the engine takes that back when the page is left, so the app decides each time. The user's own pages get neither. Refused
   without a question, for now: the place, as Chromium would ask the system or Google for it in its own name, and notifications, which it would show by itself.
+- **A website that asks for a name and a password itself** (HTTP authentication) waits until the user has typed them in a dialog of the app's (`dialog.sign-in`), or cancelled. It names the site, says when the
+  connection isn't encrypted, and opens only for the tab in front. The engine lets the site of the page ask, or the one it is going to, not a picture or page inside it from elsewhere. After a no the
+  page can't ask again until the user does something. What is typed goes to the engine and to that site: not to the page, the agent, a log or a file. Chromium
+  knows it until the engine ends.
 - **A site whose certificate isn't valid isn't opened,** and nothing in a page comes from one. There is no way past it: Chromium's own page about it opens the site for some words typed on it, and a
   setting stops that, with a test that types them. The user's own certificates are never sent to a website.
 - **What pages keep is in memory** and goes with the engine. Chromium writes no log.

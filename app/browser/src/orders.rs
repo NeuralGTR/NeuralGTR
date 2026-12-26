@@ -77,6 +77,12 @@ pub enum Move {
     Stop,
 }
 
+#[derive(Deserialize)]
+pub struct Given {
+    pub name: String,
+    pub password: String,
+}
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Mouse {
@@ -235,6 +241,12 @@ pub enum Order {
         page: i32,
         n: u32,
         yes: bool,
+    },
+    /// The name and password that the user gave for a website, or none.
+    SignIn {
+        page: i32,
+        n: u32,
+        given: Option<Given>,
     },
     Close {
         page: i32,
