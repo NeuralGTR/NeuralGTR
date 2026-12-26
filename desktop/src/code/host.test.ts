@@ -71,6 +71,7 @@ vi.mock("../net-guard.js", async (orig) => {
 
 const { callFromHost, callFromRemote, installCodeHost } = await import("./host");
 const { APP_ORIGIN } = await import("../policy");
+const { sandboxAvailable } = await import("./tools");
 const { tgz } = await import("../test/tgz");
 
 type Reply = { ok: true; value: unknown } | { ok: false; error: string };
@@ -401,6 +402,25 @@ describe("screen:done (a reply or turn that used the screen ended)", () => {
     expect(await callFromHost("screen:done", {})).toEqual({ ok: true, value: true });
     await expect(invoke("screen:done", {}, "https://evil.example/")).rejects.toThrow("Not allowed.");
     expect(await callFromRemote("screen:done", {})).toMatchObject({ ok: false });
+  });
+});
+
+describe("the project's hooks", () => {
+  it("are asked about with where they run: as the user, unless the project's sandbox is on", async () => {
+    const p = await addProject("hooked");
+    mkdirSync(path.join(p.root, ".neuralgtr"));
+    const hooks = (command: string) => writeFileSync(path.join(p.root, ".neuralgtr", "hooks.json"), JSON.stringify({ hooks: [{ event: "after_tool", command }] }));
+    const asked = async () => {
+      ipc.asked = [];
+      await invoke("code:tool", { project: p.id, name: "read_file", args: { path: "a.txt" } });
+      return ipc.asked.map((a) => a.detail).join();
+    };
+    hooks("echo one");
+    expect(await asked()).toContain("echo one\n\nThey run as you, without the sandbox");
+    if (!sandboxAvailable()) return;
+    expect(await invoke("code:set-sandbox", { project: p.id, sandbox: true })).toMatchObject({ ok: true });
+    hooks("echo two");
+    expect(await asked()).toContain("echo two\n\nThey run in the sandbox, like the agent's commands.");
   });
 });
 

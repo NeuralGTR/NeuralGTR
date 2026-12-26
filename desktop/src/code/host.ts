@@ -279,7 +279,7 @@ async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject): Prom
   // A worktree session shares its project's approval: the same file asks once.
   const ok = await approveFile(e, "hooks", p.worktreeOf ?? p.id, proj.hash, {
     message: say("hooksMessage", { project: p.name }),
-    detail: say("hooksDetail", { list: list.slice(0, 3000) }),
+    detail: say("hooksDetail", { list: list.slice(0, 3000), sandbox: sandboxed(p) ? "on" : "off" }),
     allow: say("hooksAllow"),
   });
   return ok ? [...files.user, ...proj.hooks] : files.user;

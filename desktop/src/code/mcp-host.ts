@@ -460,7 +460,7 @@ export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) 
       .join("\n");
     const ok = await approveFile(e, "mcp", p.id, proj.hash, {
       message: say("mcpMessage", { project: p.name }),
-      detail: say("mcpDetail", { files: formatter().list(proj.files, "and"), count: proj.files.length, list: list.slice(0, 3000) }),
+      detail: say("mcpDetail", { files: formatter().list(proj.files, "and"), count: proj.files.length, list: list.slice(0, 3000), sandbox: sandboxAvailable() ? "on" : "off" }),
       allow: say("mcpAllow"),
     });
     if (ok) for (const [name, server] of Object.entries(proj.servers)) if (!servers.some((x) => x.name === name)) servers.push({ name, scope: "project", server });
