@@ -1463,7 +1463,7 @@ first time, which a page nobody sees doesn't do by itself, so the app has it dra
   name of a secret (cookies, tokens, passwords, keys, codes), also in JSON inside JSON, in an address inside an address and in a field that names the one beside it; a password in front of
   an address's `@`; signed tokens, private keys and well-known services' keys wherever they are; and what the page keeps as one now (as for scripts, below). A value of 6 characters or more
   that was hidden once (a cookie of 16, unless its name is a secret's) is hidden wherever else that tab shows it, also in capitals, base64 or as an address writes it. That guards against accidents: a page
-  that means to can write a secret in another way, and one under a name that says nothing (`?j=…`), or a password of letters only in a console line, isn't recognised.
+  that means to can write a secret in another way, and one under a name that says nothing (`?j=…`), a password of letters only in a console line, one on the line below its name, one written with HTML entities (`password&#x3D;…`), or one inside a longer text in base64, isn't recognised.
 - **Length:** an answer has at most 45,000 characters, and a console or a list of requests the newest 24,000.
 
 - **Snapshot:** what a screen reader gets of the page itself, cut at 24,000 characters. Pages embedded in it aren't read. What a field for a password, a code

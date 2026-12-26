@@ -61,7 +61,8 @@ export function alsoDoes(it: Pick<ToolItem, "name" | "args">): { say: "emptyFile
     const paths = Array.isArray(it.args.paths) ? it.args.paths.map((p) => visible(String(p))) : [];
     return { say: paths.length ? "commitPaths" : "commitAll", paths: paths.join(", ") };
   }
-  return it.name === "git_branch" && it.args.create === true && it.args.name ? { say: "newBranch", paths: "" } : null;
+  // Anything a model writes for yes makes one: the tool only asks whether it is there.
+  return it.name === "git_branch" && it.args.create && it.args.name ? { say: "newBranch", paths: "" } : null;
 }
 
 /** Whether a device can show what this call would do. Of an edit that can't be read, or a tool newer than this page, it can't, and offers no yes. */

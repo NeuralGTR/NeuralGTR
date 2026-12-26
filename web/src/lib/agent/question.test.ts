@@ -69,6 +69,7 @@ it.each<[string, Record<string, unknown>, ReturnType<typeof alsoDoes>]>([
   ["git_commit", { message: "a", paths: [] }, { say: "commitAll", paths: "" }],
   ["git_commit", { message: "a", paths: ["b.ts", "c\u202e"] }, { say: "commitPaths", paths: "b.ts, c<U+202E>" }],
   ["git_branch", { name: "a", create: true }, { say: "newBranch", paths: "" }],
+  ["git_branch", { name: "a", create: "true" }, { say: "newBranch", paths: "" }],
   ["git_branch", { name: "a" }, null],
   ["edit_file", { path: "a", old_string: "a", new_string: "" }, null],
 ])("says what %s %j does besides", (name, args, also) => expect(alsoDoes({ name, args })).toEqual(also));

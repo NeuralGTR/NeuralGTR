@@ -78,7 +78,13 @@ describe("a paired device's yes", () => {
   });
 
   it("isn't needed for a no, and one for another question goes on to the host, which drops it", () => {
-    for (const cmd of [{ ...yes, approval: "deny" as const, whole: undefined }, { ...yes, ask: "q1", whole: undefined }, { type: "session.stop" as const, id: "s1" }]) expect(keepShown(cmd, view({}))).toBe(cmd);
+    for (const cmd of [{ ...yes, approval: "deny" as const, whole: undefined }, { ...yes, ask: "q1" }, { type: "session.stop" as const, id: "s1" }]) expect(keepShown(cmd, view({}))).toBe(cmd);
+  });
+
+  it("is needed too while nothing waits, as something may by the time the host has it", () => {
+    const quiet = { sessions: {}, running: {} };
+    expect(keepShown(yes, quiet)).toBe(yes);
+    for (const cmd of [{ ...yes, ask: undefined }, { ...yes, whole: undefined }]) expect(() => keepShown(cmd, quiet)).toThrow(NOT_SHOWN);
   });
 });
 

@@ -54,11 +54,13 @@ export const NOT_SHOWN = "This page didn't show all of what that would do, so it
 /** Refuses a paired device's yes to a call that it didn't show whole, or that no device can: an older page shows less than today's. */
 export function keepShown(cmd: HostCommand, view: Pick<HostView, "sessions" | "running">): HostCommand {
   if (cmd.type !== "session.answer" || (cmd.approval !== "once" && cmd.approval !== "always")) return cmd;
+  // Also when nothing waits yet: the host gives a yes without its `ask` to whatever does by then.
+  if (cmd.whole !== true || cmd.ask === undefined) throw new Error(NOT_SHOWN);
   const pending = view.running[cmd.id]?.pending;
   // Nothing waits any more, or something else does: the host drops the answer by its `ask`.
-  if (!pending || (cmd.ask !== undefined && cmd.ask !== pending.ask)) return cmd;
+  if (!pending || cmd.ask !== pending.ask) return cmd;
   const call = waitingCall(view.sessions[cmd.id]?.items ?? [], pending);
-  if (cmd.whole !== true || cmd.ask === undefined || !call || !canShow(call)) throw new Error(NOT_SHOWN);
+  if (!call || !canShow(call)) throw new Error(NOT_SHOWN);
   return cmd;
 }
 
