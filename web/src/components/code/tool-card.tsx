@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { diffLines, diffStats } from "@/lib/agent/diff";
 import { toolEdits, type AgentItem } from "@/lib/agent/loop";
-import { callInside, wouldRun } from "@/lib/agent/question";
+import { callInside } from "@/lib/agent/question";
 import { REMOVED } from "@/lib/agent/session-export";
 import type { SharedChange } from "@/lib/agent/session-share";
 import { commandRule, describeCall } from "@/lib/agent/tools";
@@ -20,8 +20,8 @@ import { ChevronDownIcon, EditIcon, FileIcon, ImageIcon, SearchIcon, SparkleIcon
 import { Markdown } from "@/components/chat/markdown";
 import type { McpAppPlace } from "@/components/chat/mcp-app";
 
+import { AskedCall, useQuestion } from "./asked-call";
 import { EditDiff, UnifiedDiff } from "./diff-view";
-import { WholeText } from "./whole-text";
 
 const McpApp = dynamic(() => import("@/components/chat/mcp-app").then((m) => m.McpApp), { ssr: false });
 
@@ -56,22 +56,9 @@ const ICON: Record<string, typeof FileIcon> = {
   ask_user: SparkleIcon,
 };
 
-/** What the approval row asks, per tool, and the status words of a call and a background subagent. */
+/** The status words of a call and a background subagent. */
 function useToolWords() {
   const t = useTranslations("code.toolCard");
-  const approvalQuestion = (name: string, isCommand: boolean): string => {
-    if (isCommand || name === "start_background") return t("ask.command");
-    if (name === "browser_eval") return t("ask.script");
-    if (name === "write_file") return t("ask.writeFile");
-    if (name === "delete_file") return t("ask.deleteFile");
-    if (name === "move_file") return t("ask.moveFile");
-    if (name === "git_commit") return t("ask.commit");
-    if (name === "git_branch") return t("ask.branch");
-    if (name === "generate_image") return t("ask.image");
-    if (name === "generate_video") return t("ask.video");
-    if (name === "task") return t("ask.task");
-    return t("ask.edit");
-  };
   const status: Partial<Record<ToolItem["status"], string>> = {
     waiting: t("status.waiting"),
     running: t("status.running"),
@@ -85,7 +72,7 @@ function useToolWords() {
     error: t("status.failed"),
     stopped: t("status.stopped"),
   };
-  return { approvalQuestion, status, background };
+  return { status, background };
 }
 
 /**
@@ -242,6 +229,7 @@ function SecretCard({ item, onAnswer, onSecret }: { item: ToolItem; onAnswer: (a
 function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?: (a: Approval) => void; changes?: SharedChange[] }) {
   const t = useTranslations("code.toolCard");
   const words = useToolWords();
+  const question = useQuestion();
   const edits = toolEdits(item);
   const shared = changes?.length ? changes : null;
   const isEdit = edits.length > 0 || !!shared?.some((c) => c.diff);
@@ -257,7 +245,6 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
   const failed = item.status === "error" || bg?.status === "error" || (isCommand && item.status === "done" && item.exitCode !== undefined && item.exitCode !== 0);
   const rule = isCommand && !item.onceOnly ? commandRule(String(item.args.command ?? "")) : null;
   const steps = item.sub?.filter((s): s is ToolItem => s.kind === "tool") ?? [];
-  const asks = item.status === "waiting" ? wouldRun(item) : null;
 
   return (
     <div className={`overflow-hidden rounded-xl border ${item.status === "waiting" ? "border-accent" : "border-border"}`}>
@@ -295,32 +282,7 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
       {open && (
         <div className="border-t border-border bg-surface">
           {/* The line above is cut; what is asked about is seen whole. */}
-          {item.status === "waiting" && asks === null && (
-            <p className="px-3 py-2 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">
-              {typeof item.args.path === "string" ? visible(item.args.path) : describeCall(item.name, item.args)}
-            </p>
-          )}
-          {item.status === "waiting" && item.edit === undefined && item.name !== "run_command" && item.args.content !== undefined && (
-            <EditDiff before="" after={String(item.args.content)} maxLines={Infinity} path={typeof item.args.path === "string" ? item.args.path : undefined} />
-          )}
-          {item.status === "waiting" && item.name === "edit_file" && (
-            <EditDiff before={String(item.args.old_string ?? "")} after={String(item.args.new_string ?? "")} maxLines={Infinity} />
-          )}
-          {item.status === "waiting" &&
-            item.name === "multi_edit" &&
-            Array.isArray(item.args.edits) &&
-            item.args.edits.map((e: { old_string?: unknown; new_string?: unknown } | null, k) => (
-              <div key={k} className="border-b border-border last:border-b-0">
-                <EditDiff before={String(e?.old_string ?? "")} after={String(e?.new_string ?? "")} maxLines={Infinity} />
-              </div>
-            ))}
-          {item.status === "waiting" && item.name === "apply_patch" && (
-            <WholeText text={visible(String(item.args.patch ?? ""))} className="max-h-80 text-[12px] leading-5" />
-          )}
-          {item.status === "waiting" && item.name === "task" && (
-            <p className="px-3 py-2 text-sm whitespace-pre-wrap">{visible(String(item.args.prompt ?? ""))}</p>
-          )}
-          {asks !== null && <WholeText text={asks} className="max-h-60 text-[12px] leading-5" />}
+          {item.status === "waiting" && item.name !== "request_secret" && <AskedCall item={item} box="max-h-80" />}
           {(item.name === "browser_eval" || item.name === "run_script") && item.status !== "waiting" && (
             <pre className="max-h-60 overflow-auto border-b border-border px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap">{String(item.args.script ?? "")}</pre>
           )}
@@ -357,7 +319,7 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
       {item.status === "waiting" && onAnswer && (
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-3 py-2.5">
           {/* On a phone the question has its own line, so its answers stay together. */}
-          <span className="w-full text-sm sm:mr-auto sm:w-auto">{words.approvalQuestion(item.name, isCommand)}</span>
+          <span className="w-full text-sm sm:mr-auto sm:w-auto">{question(item.name) ?? t("ask.edit")}</span>
           <button type="button" onClick={() => onAnswer("deny")} className="min-h-11 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground sm:min-h-9">
             {t("decline")}
           </button>

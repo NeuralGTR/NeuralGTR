@@ -228,6 +228,7 @@
     "fullAuto": "完全自動",
     "steps": "  {count, plural, other {# ステップ}}",
     "linesBefore": "… 前に {count, plural, other {# 行}}",
+    "everywhere": "ファイル内のこのテキストすべて:",
     "moreLines": "… あと {count, plural, other {# 行}}",
     "linesHidden": "… {count, plural, other {# 行}}を省略中 · PgDn",
     "linesShown": "{count} 行中 {from}～{to} 行目 · PgUp PgDn",

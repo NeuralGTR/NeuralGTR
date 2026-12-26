@@ -12,6 +12,7 @@
     "addedBeforeTheNext": "Wird vor dem nächsten Schritt hinzugefügt",
     "theAgentAsksTo": "Der Agent möchte",
     "secretAtComputer": "Es wird am Computer eingegeben, nie hier. Du kannst es ablehnen.",
+    "cantShow": "Diese Seite kann nicht alles zeigen, was das tun würde. Antworte am Computer oder lehne es hier ab.",
     "allow": "Erlauben",
     "always": "Immer",
     "deny": "Ablehnen",

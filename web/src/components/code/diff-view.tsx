@@ -9,9 +9,9 @@ import { mixedReturns, visibleLine } from "@/lib/agent/visible";
 /**
  * An edit as a diff with line numbers: removed lines red, added green, a few lines of context. With `path`, its
  * lines can be selected and commented on (`data-code-path`, `data-line`: the line in the file as it is now;
- * docs/product/code.md#commenting-on-code).
+ * docs/product/code.md#commenting-on-code). With `wrap` a long line goes on below, instead of past the edge.
  */
-export function EditDiff({ before, after, maxLines = 400, path }: { before: string; after: string; maxLines?: number; path?: string }) {
+export function EditDiff({ before, after, maxLines = 400, path, wrap }: { before: string; after: string; maxLines?: number; path?: string; wrap?: boolean }) {
   const t = useTranslations("code.diffView");
   const { parts, stats, returns } = useMemo(() => {
     const lines = diffLines(before, after);
@@ -29,11 +29,11 @@ export function EditDiff({ before, after, maxLines = 400, path }: { before: stri
           {h.lines.map((l, k) => {
             if (shown++ >= maxLines) return null;
             return (
-              <div key={k} data-line={l.newNo} className={`flex min-w-max ${l.type === "add" ? "diff-add" : l.type === "del" ? "diff-del" : ""}`}>
+              <div key={k} data-line={l.newNo} className={`flex ${wrap ? "" : "min-w-max"} ${l.type === "add" ? "diff-add" : l.type === "del" ? "diff-del" : ""}`}>
                 <span className="w-10 shrink-0 pr-2 text-right text-muted select-none">{l.oldNo ?? ""}</span>
                 <span className="w-10 shrink-0 pr-2 text-right text-muted select-none">{l.newNo ?? ""}</span>
                 <span className="w-4 shrink-0 text-muted select-none">{l.type === "add" ? "+" : l.type === "del" ? "-" : " "}</span>
-                <span className="pr-3 whitespace-pre">{visibleLine(l.text, returns)}</span>
+                <span className={`pr-3 ${wrap ? "min-w-0 break-words whitespace-pre-wrap" : "whitespace-pre"}`}>{visibleLine(l.text, returns)}</span>
               </div>
             );
           })}

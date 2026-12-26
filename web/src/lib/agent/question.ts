@@ -4,7 +4,7 @@
  */
 import type { AgentItem } from "./loop";
 import type { Approval, RunView } from "./protocol";
-import { COMMAND_TOOLS, isMcpTool } from "./tools";
+import { COMMAND_TOOLS, isMcpTool, toolKind } from "./tools";
 import { visible } from "./visible";
 
 export type ToolItem = Extract<AgentItem, { kind: "tool" }>;
@@ -36,6 +36,30 @@ export function wouldRun(it: Pick<ToolItem, "name" | "args">): string | null {
   if (COMMAND_TOOLS.has(it.name) || it.name === "run_terminal") return visible(String(it.args.command ?? ""));
   if (it.name === "browser_eval") return visible(String(it.args.script ?? ""));
   return isMcpTool(it.name) ? visible(JSON.stringify(it.args, null, 2)) : null;
+}
+
+/** One replacement that an edit asks for; `everywhere`: in every place of the file that has the text. */
+export type Change = { before: string; after: string; everywhere: boolean };
+
+/** What an edit that waits would change, from the call itself; null when it isn't one, or doesn't say it in a way that can be shown. */
+export function proposedChanges(it: Pick<ToolItem, "name" | "args">): Change[] | null {
+  const change = (before: unknown, after: unknown, everywhere?: unknown): Change[] | null =>
+    typeof before === "string" && typeof after === "string" ? [{ before, after, everywhere: !!everywhere }] : null;
+  const edit = (e: Record<string, unknown> | null | undefined) => change(e?.old_string, e?.new_string, e?.replace_all);
+  if (it.name === "write_file") return change("", it.args.content);
+  if (it.name === "edit_file") return edit(it.args);
+  if (it.name !== "multi_edit" || !Array.isArray(it.args.edits) || !it.args.edits.length) return null;
+  const all = it.args.edits.map(edit);
+  return all.includes(null) ? null : all.flatMap((c) => c ?? []);
+}
+
+/** Whether a device can show what this call would do. Of an edit that can't be read, or a tool newer than this page, it can't, and offers no yes. */
+export function canShow(it: Pick<ToolItem, "name" | "args">): boolean {
+  if (["edit_file", "write_file", "multi_edit"].includes(it.name)) return typeof it.args.path === "string" && proposedChanges(it) !== null;
+  if (it.name === "apply_patch") return typeof it.args.patch === "string";
+  if (COMMAND_TOOLS.has(it.name)) return typeof it.args.command === "string";
+  if (it.name === "browser_eval") return typeof it.args.script === "string";
+  return isMcpTool(it.name) || toolKind(it.name) !== null;
 }
 
 /** How long a question has to be on the screen before a yes to it counts. */

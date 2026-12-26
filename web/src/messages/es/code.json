@@ -657,6 +657,7 @@
     "switchThisSessionTo": "Pasar esta sesión a Edición automática",
     "run": "Ejecutar",
     "allow": "Permitir",
+    "everywhere": "En todos los lugares del archivo donde está este texto:",
     "moreLines": "… {count, plural, one {# línea más} other {# líneas más}}",
     "starting": "Iniciando…",
     "stepCount": "{count, plural, one {# paso} other {# pasos}}",

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { YES_AFTER_MS, waitingCall, wouldRun, yesGuard, type ToolItem } from "./question";
+import { YES_AFTER_MS, canShow, proposedChanges, waitingCall, wouldRun, yesGuard, type ToolItem } from "./question";
 import { mixedReturns, visible, visibleLine } from "./visible";
 
 const call = (id: string, name: string, status: ToolItem["status"], sub?: ToolItem[]): ToolItem => ({ kind: "tool", id, callId: id, name, args: {}, status, output: "", ...(sub ? { sub } : {}) });
@@ -33,6 +33,29 @@ it.each([
   ["if (admin\u202e\u2066) {", "if (admin<U+202E><U+2066>) {"],
   ["\ufeffconst a\u200b = 1;\t// é 日本 👩‍💻", "<U+FEFF>const a<U+200B> = 1;\t// é 日本 👩‍💻"],
 ])("writes out what a diff's line hides: %j", (line, text) => expect(visibleLine(line)).toBe(text));
+
+it.each<[string, Record<string, unknown>, [string, string, boolean][] | null, boolean]>([
+  ["edit_file", { path: "a", old_string: "a", new_string: "b" }, [["a", "b", false]], true],
+  ["edit_file", { path: "a", old_string: "a", new_string: "b", replace_all: true }, [["a", "b", true]], true],
+  ["write_file", { path: "a", content: "b" }, [["", "b", false]], true],
+  ["multi_edit", { path: "a", edits: [{ old_string: "a", new_string: "b" }, { old_string: "c", new_string: "" }] }, [["a", "b", false], ["c", "", false]], true],
+  // Any part that can't be read makes the whole one that can't be shown.
+  ["multi_edit", { path: "a", edits: [{ old_string: "a", new_string: "b" }, null] }, null, false],
+  ["multi_edit", { path: "a", edits: [] }, null, false],
+  ["edit_file", { path: "a", old_string: "a" }, null, false],
+  ["edit_file", { old_string: "a", new_string: "b" }, [["a", "b", false]], false],
+  ["write_file", { path: "a", content: { text: "b" } }, null, false],
+  ["apply_patch", { patch: "*** Begin Patch" }, null, true],
+  ["apply_patch", {}, null, false],
+  ["run_command", { command: ["rm"] }, null, false],
+  ["run_command", { command: "ls" }, null, true],
+  ["delete_file", { path: "a" }, null, true],
+  ["mcp__team__post", { text: "hi" }, null, true],
+  ["a_tool_of_tomorrow", { path: "a" }, null, false],
+])("knows what %s %j would change, and whether it can be shown", (name, args, changes, shown) => {
+  expect(proposedChanges({ name, args })?.map((c) => [c.before, c.after, c.everywhere]) ?? null).toEqual(changes);
+  expect(canShow({ name, args })).toBe(shown);
+});
 
 // The same cases as in app/crates/ngtr-text/src/visible.rs.
 it.each([

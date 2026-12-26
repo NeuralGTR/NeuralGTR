@@ -228,6 +228,7 @@
     "fullAuto": "Totalmente automático",
     "steps": "  {count, plural, one {# etapa} other {# etapas}}",
     "linesBefore": "… {count, plural, one {# linha} other {# linhas}} antes",
+    "everywhere": "Em todos os lugares do arquivo com este texto:",
     "moreLines": "… mais {count, plural, one {# linha} other {# linhas}}",
     "linesHidden": "… {count, plural, one {# linha não mostrada} other {# linhas não mostradas}} · PgDn",
     "linesShown": "linhas {from} a {to} de {count} · PgUp PgDn",

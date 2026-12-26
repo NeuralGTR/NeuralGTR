@@ -657,6 +657,7 @@
     "switchThisSessionTo": "Passer cette session en Édition auto",
     "run": "Exécuter",
     "allow": "Autoriser",
+    "everywhere": "Partout où ce texte figure dans le fichier :",
     "moreLines": "… {count, plural, one {# ligne de plus} other {# lignes de plus}}",
     "starting": "Démarrage…",
     "stepCount": "{count, plural, one {# étape} other {# étapes}}",

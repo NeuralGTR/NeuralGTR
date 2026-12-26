@@ -10,9 +10,9 @@ import { usePhonePush } from "@/hooks/use-phone-push";
 import { useYesGuard } from "@/hooks/use-yes-guard";
 import type { AgentItem } from "@/lib/agent/loop";
 import type { Approval, CodeSession, HostCommand, RunView } from "@/lib/agent/protocol";
-import { waitingCall, wouldRun } from "@/lib/agent/question";
-import { alwaysKeeps, describeCall, isMcpTool } from "@/lib/agent/tools";
-import { WholeText } from "@/components/code/whole-text";
+import { canShow, waitingCall } from "@/lib/agent/question";
+import { alwaysKeeps, describeCall } from "@/lib/agent/tools";
+import { AskedCall, useQuestion } from "@/components/code/asked-call";
 import { statusLine } from "@/lib/pairing/phone-machine";
 import { pushBusy, pushLine } from "@/lib/pairing/push-machine";
 
@@ -170,9 +170,10 @@ function SessionView({
   };
   const pending = waitingCall(session.items, running?.pending);
   const takes = useYesGuard(running?.pending);
-  const ask = useTranslations("code.toolCard.ask");
-  const code = pending ? wouldRun(pending) : null;
-  const always = pending && alwaysKeeps(pending.name, pending.args, pending.onceOnly);
+  const question = useQuestion();
+  const asked = pending && question(pending.name);
+  const shown = pending && canShow(pending);
+  const always = shown && alwaysKeeps(pending.name, pending.args, pending.onceOnly);
   const answer = (approval: Approval) => void (takes(approval) && act({ type: "session.answer", id: session.id, ask: running?.pending?.ask, approval }));
   /** Steers the running turn, or with `queue` sends the message when it ends (docs/product/code.md#steering). */
   const steer = (queue: boolean) => {
@@ -199,26 +200,21 @@ function SessionView({
         {error && <p className="text-sm leading-5 text-red-600 dark:text-red-400">{error}</p>}
         {pending && (
           <div className="rounded-2xl border border-border p-4">
-            {code === null || isMcpTool(pending.name) ? (
-              <>
-                <p className="text-sm font-medium">{tr("theAgentAsksTo")}</p>
-                <p className="mt-1 text-sm break-words whitespace-pre-wrap text-muted">{describeCall(pending.name, pending.args)}</p>
-              </>
-            ) : (
-              <p className="text-sm font-medium">{pending.name === "browser_eval" ? ask("script") : ask("command")}</p>
-            )}
-            {/* The whole of it, line by line, with the buttons always on screen. */}
-            {code !== null && (
+            <p className="text-sm font-medium">{asked ?? tr("theAgentAsksTo")}</p>
+            {!asked && <p className="mt-1 text-sm break-words whitespace-pre-wrap text-muted">{describeCall(pending.name, pending.args)}</p>}
+            {/* The whole of it, with the buttons always on screen. */}
+            {pending.name !== "request_secret" && (
               <div className="mt-2 overflow-hidden rounded-lg bg-surface">
-                <WholeText text={code} className="max-h-[40dvh] text-[13px] leading-5" />
+                <AskedCall key={pending.id} item={pending} box="max-h-[40dvh]" />
               </div>
             )}
+            {!shown && <p className="mt-2 text-sm">{tr("cantShow")}</p>}
             {pending.notice && <p className="mt-1 text-sm break-words whitespace-pre-wrap text-muted">{pending.notice}</p>}
             {pending.name === "request_secret" && <p className="mt-2 text-sm">{tr("secretAtComputer")}</p>}
             <div className={`mt-3 grid gap-2 ${always ? "grid-cols-3" : "grid-cols-2"}`}>
               <button
                 type="button"
-                disabled={busy || pending.name === "request_secret"}
+                disabled={busy || !shown || pending.name === "request_secret"}
                 onClick={() => answer("once")}
                 className="h-11 rounded-full bg-accent text-sm font-medium text-accent-foreground disabled:opacity-50"
               >

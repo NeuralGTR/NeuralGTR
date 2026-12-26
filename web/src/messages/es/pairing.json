@@ -12,6 +12,7 @@
     "addedBeforeTheNext": "Se añade antes del siguiente paso",
     "theAgentAsksTo": "El agente pide",
     "secretAtComputer": "Se escribe en el ordenador, nunca aquí. Puedes rechazarlo.",
+    "cantShow": "Esta página no puede mostrar todo lo que esto haría. Responde en el ordenador o recházalo aquí.",
     "allow": "Permitir",
     "always": "Siempre",
     "deny": "Denegar",

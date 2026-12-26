@@ -199,7 +199,7 @@ describe("ngtr's screen", () => {
 
   it.each<[string, string, Record<string, unknown>, string[]]>([
     ["an edit", "edit_file", { path: "a", old_string: "a", new_string: "b" }, ["-a", "+b"]],
-    ["several edits", "multi_edit", { path: "a", edits: [{ old_string: "a", new_string: "" }, null, { old_string: "", new_string: "c" }] }, ["-a", "+c"]],
+    ["several edits", "multi_edit", { path: "a", edits: [{ old_string: "a", new_string: "" }, { old_string: "", new_string: "c", replace_all: true }] }, ["-a", "Everywhere this text is in the file:", "+c"]],
     ["a change of line endings alone", "edit_file", { path: "a", old_string: "a\r\nb\r\n", new_string: "a\nb\n" }, ["-a<U+000D>", "-b<U+000D>", "+a", "+b"]],
     ["a Windows file", "write_file", { path: "a", content: "a\r\nb" }, ["+a", "+b"]],
     ["what can't be seen", "write_file", { path: "a", content: "a\u202eb" }, ["+a<U+202E>b"]],

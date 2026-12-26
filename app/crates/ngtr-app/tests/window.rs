@@ -2734,8 +2734,8 @@ fn a_change_cant_hide_what_it_does() {
         // Only the line endings change.
         (
             "edit_file",
-            json!({ "path": "a  b", "old_string": "a\r\nb\r\n", "new_string": "a\nb\n" }),
-            ["a  b", "a<U+000D>\\nb<U+000D>"],
+            json!({ "path": "a  b", "old_string": "a\r\nb\r\n", "new_string": "a\nb\n", "replace_all": true }),
+            ["Everywhere this text is in the file:", "a<U+000D>\\nb<U+000D>"],
         ),
         // However long it is, nothing is left out of a question.
         ("write_file", json!({ "path": "run.sh", "content": long }), ["run.sh", "rm -rf /"]),

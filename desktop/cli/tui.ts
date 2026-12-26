@@ -7,7 +7,7 @@
 
 import type { AgentItem, Todo } from "@/lib/agent/loop";
 import type { WaitStage } from "@/lib/chat/wait-status";
-import { wouldRun } from "@/lib/agent/question";
+import { proposedChanges, wouldRun } from "@/lib/agent/question";
 import type { Mode } from "@/lib/agent/tools";
 import { mixedReturns, visible, visibleLine } from "@/lib/agent/visible";
 
@@ -1302,26 +1302,18 @@ function questionBox(q: Question, width: number, max: number): { lines: Line[]; 
 
 /** What an edit that waits would change, line by line: added, removed, or the name of a file in a patch. */
 export function wouldChange(t: Pick<ToolItem, "name" | "args">): { kind: "+" | "-" | ""; text: string }[] {
-  const a = t.args;
-  const of = (v: unknown) => String(v ?? "");
   if (t.name === "apply_patch") {
-    const lines = of(a.patch).split("\n");
-    const returns = mixedReturns(of(a.patch));
+    const patch = String(t.args.patch ?? "");
+    const lines = patch.split("\n");
+    const returns = mixedReturns(patch);
     return lines.flatMap((l): { kind: "+" | "-" | ""; text: string }[] =>
       /^[+-]/.test(l) ? [{ kind: l[0] as "+" | "-", text: visibleLine(l.slice(1), returns) }] : /^\*\*\* (?!Begin|End)/.test(l) ? [{ kind: "" as const, text: visibleLine(l.replace(/^\*\*\* /, "")) }] : [],
     );
   }
-  const pairs: [string, string][] =
-    t.name === "edit_file"
-      ? [[of(a.old_string), of(a.new_string)]]
-      : t.name === "multi_edit" && Array.isArray(a.edits)
-        ? (a.edits as ({ old_string?: unknown; new_string?: unknown } | null)[]).map((e) => [of(e?.old_string), of(e?.new_string)])
-        : t.name === "write_file"
-          ? [["", of(a.content)]]
-          : [];
-  return pairs.flatMap(([before, after]) => {
+  return (proposedChanges(t) ?? []).flatMap(({ before, after, everywhere }) => {
     const returns = mixedReturns(before, after);
-    return diffRows(before, after, 0).flatMap((r) => (r && r.kind !== " " ? [{ kind: r.kind, text: visibleLine(r.text, returns) }] : []));
+    const lines = diffRows(before, after, 0).flatMap((r) => (r && r.kind !== " " ? [{ kind: r.kind, text: visibleLine(r.text, returns) }] : []));
+    return [...(everywhere ? [{ kind: "" as const, text: say("everywhere") }] : []), ...lines];
   });
 }
 

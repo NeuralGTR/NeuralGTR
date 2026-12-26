@@ -12,6 +12,7 @@
     "addedBeforeTheNext": "在下一步之前加入",
     "theAgentAsksTo": "智能体请求",
     "secretAtComputer": "只能在电脑上输入，不能在这里输入。你可以拒绝。",
+    "cantShow": "此页面无法完整显示此操作会做什么。请在电脑上回答，或在此拒绝。",
     "allow": "允许",
     "always": "始终允许",
     "deny": "拒绝",

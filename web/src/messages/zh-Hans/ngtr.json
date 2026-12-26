@@ -228,6 +228,7 @@
     "fullAuto": "Full auto",
     "steps": "  {count, plural, one {# 步} other {# 步}}",
     "linesBefore": "… 之前 {count, plural, one {# 行} other {# 行}}",
+    "everywhere": "文件中出现此文本的所有位置：",
     "moreLines": "… 还有 {count, plural, one {# 行} other {# 行}}",
     "linesHidden": "… {count, plural, other {# 行}}未显示 · PgDn",
     "linesShown": "第 {from} 至 {to} 行，共 {count} 行 · PgUp PgDn",

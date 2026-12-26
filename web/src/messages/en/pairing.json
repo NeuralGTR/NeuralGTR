@@ -12,6 +12,7 @@
     "addedBeforeTheNext": "Added before the next step",
     "theAgentAsksTo": "The agent asks to",
     "secretAtComputer": "It is typed at the computer, never here. You can decline it.",
+    "cantShow": "This page can''t show all of what this would do. Answer at the computer, or deny it here.",
     "allow": "Allow",
     "always": "Always",
     "deny": "Deny",

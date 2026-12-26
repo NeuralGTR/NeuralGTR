@@ -657,6 +657,7 @@
     "switchThisSessionTo": "このセッションを自動編集に切り替える",
     "run": "実行",
     "allow": "許可",
+    "everywhere": "ファイル内のこのテキストすべて:",
     "moreLines": "… あと {count, plural, other {# 行}}",
     "starting": "開始しています…",
     "stepCount": "{count, plural, other {# ステップ}}",

@@ -12,6 +12,7 @@
     "addedBeforeTheNext": "Ajouté avant la prochaine étape",
     "theAgentAsksTo": "L’agent demande à",
     "secretAtComputer": "Il se saisit sur l’ordinateur, jamais ici. Vous pouvez refuser.",
+    "cantShow": "Cette page ne peut pas montrer tout ce que cela ferait. Répondez sur l’ordinateur, ou refusez ici.",
     "allow": "Autoriser",
     "always": "Toujours",
     "deny": "Refuser",

@@ -842,6 +842,9 @@ impl Look<'_> {
             if let ("edit_file" | "write_file", Some(path)) = (tool.name.as_str(), arg("path")) {
                 parts.push(whole(path));
             }
+            if tool.name == "edit_file" && tool.args.get("replace_all").and_then(Value::as_bool) == Some(true) {
+                parts.push(padded(small(self.w.t("code.toolCard.everywhere")).color(t.muted)));
+            }
             parts.push(match (tool.name.as_str(), arg("old_string"), arg("content")) {
                 ("edit_file", Some(before), _) => self.changes(
                     place(0, ""),
