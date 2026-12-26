@@ -266,7 +266,7 @@ impl Desk {
             return Some(self.preview_pane(t, shown));
         }
         let say = |key: &str| w.t(&format!("code.filesPanel.{key}"));
-        let root = &self.project_of(self.session()?)?.root;
+        let root = &self.shown_project(self.session()?)?.root;
         let files = p.files.clone();
         let count = files.as_ref().map_or(0, |f| f.looks.iter().filter(|l| !l.1).count());
         let known = [

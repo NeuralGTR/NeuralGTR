@@ -2304,6 +2304,7 @@ fn a_file_is_shown_in_the_files_tab_and_the_list_comes_back_as_it_was() {
     s.fill("#files-filter", "money").unwrap();
     s.settle();
     stage.take();
+    s.find("#files-filter").unwrap();
     s.click("button \"Preview src/lib/money.ts\"").unwrap();
     s.settle();
     let asked = previews(&stage);

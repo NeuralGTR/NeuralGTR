@@ -81,7 +81,7 @@ impl Shell {
 
 impl Desk {
     fn at(&self) -> Option<&Project> {
-        self.session().and_then(|s| self.project_of(s))
+        self.session().and_then(|s| self.shown_project(s))
     }
 
     fn call_shell(&self, id: &Arc<str>, does: Does, channel: &'static str, more: Value) {
