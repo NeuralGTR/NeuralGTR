@@ -657,6 +657,7 @@
     "switchThisSessionTo": "Diese Sitzung auf Auto-Bearbeiten umstellen",
     "run": "Ausführen",
     "allow": "Erlauben",
+    "moreLines": "… {count, plural, one {# weitere Zeile} other {# weitere Zeilen}}",
     "starting": "Startet…",
     "stepCount": "{count, plural, one {# Schritt} other {# Schritte}}",
     "ask": {

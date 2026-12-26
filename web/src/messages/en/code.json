@@ -657,6 +657,7 @@
     "switchThisSessionTo": "Switch this session to Auto-edit",
     "run": "Run",
     "allow": "Allow",
+    "moreLines": "… {count, plural, one {# more line} other {# more lines}}",
     "starting": "Starting…",
     "stepCount": "{count, plural, one {# step} other {# steps}}",
     "ask": {

@@ -44,8 +44,9 @@ pub enum WithLines {
 }
 
 impl Piece {
-    pub fn new(path: &str, lines: impl IntoIterator<Item = (String, Option<usize>)>) -> Self {
-        let (lines, numbers): (Vec<String>, Vec<_>) = lines.into_iter().map(|(l, n)| (visible_line(&l), n)).unzip();
+    /// `returns`: whether it is said which lines end with one (`mixed_returns`).
+    pub fn new(path: &str, lines: impl IntoIterator<Item = (String, Option<usize>)>, returns: bool) -> Self {
+        let (lines, numbers): (Vec<String>, Vec<_>) = lines.into_iter().map(|(l, n)| (visible_line(&l, returns), n)).unzip();
         Self {
             path: path.to_owned(),
             widest: lines.iter().map(|l| wide(l)).max().unwrap_or(0),

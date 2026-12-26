@@ -12,6 +12,7 @@ import type { AgentItem } from "@/lib/agent/loop";
 import type { Approval, CodeSession, HostCommand, RunView } from "@/lib/agent/protocol";
 import { waitingCall, wouldRun } from "@/lib/agent/question";
 import { alwaysKeeps, describeCall, isMcpTool } from "@/lib/agent/tools";
+import { WholeText } from "@/components/code/whole-text";
 import { statusLine } from "@/lib/pairing/phone-machine";
 import { pushBusy, pushLine } from "@/lib/pairing/push-machine";
 
@@ -201,13 +202,17 @@ function SessionView({
             {code === null || isMcpTool(pending.name) ? (
               <>
                 <p className="text-sm font-medium">{tr("theAgentAsksTo")}</p>
-                <p className="mt-1 text-sm break-words text-muted">{describeCall(pending.name, pending.args)}</p>
+                <p className="mt-1 text-sm break-words whitespace-pre-wrap text-muted">{describeCall(pending.name, pending.args)}</p>
               </>
             ) : (
               <p className="text-sm font-medium">{pending.name === "browser_eval" ? ask("script") : ask("command")}</p>
             )}
             {/* The whole of it, line by line, with the buttons always on screen. */}
-            {code !== null && <pre className="mt-2 max-h-[40dvh] overflow-auto rounded-lg bg-surface px-3 py-2 font-mono text-[13px] leading-5 break-words whitespace-pre-wrap">{code}</pre>}
+            {code !== null && (
+              <div className="mt-2 overflow-hidden rounded-lg bg-surface">
+                <WholeText text={code} className="max-h-[40dvh] text-[13px] leading-5" />
+              </div>
+            )}
             {pending.notice && <p className="mt-1 text-sm break-words whitespace-pre-wrap text-muted">{pending.notice}</p>}
             {pending.name === "request_secret" && <p className="mt-2 text-sm">{tr("secretAtComputer")}</p>}
             <div className={`mt-3 grid gap-2 ${always ? "grid-cols-3" : "grid-cols-2"}`}>

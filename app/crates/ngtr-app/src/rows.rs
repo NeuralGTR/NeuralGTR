@@ -25,7 +25,8 @@ use crate::style::{self, Pic, change, hover, pic};
 use crate::talk::{Line, Read, drafting};
 use crate::words::Words;
 
-/// The most lines of a diff or an output that are drawn; the rest is named, never dropped without a word.
+/// The most lines of a diff or an output that are drawn; the rest is named, never dropped without a word. What waits for a
+/// yes is drawn whole.
 const MOST: usize = 400;
 /// What stands for an output in a session exported fit to share (`REMOVED` in `web/src/lib/agent/session-export.ts`).
 const REMOVED: &str = "[removed]";
@@ -754,16 +755,16 @@ impl Look<'_> {
         }
     }
 
-    /// An edit with the old and the new number of each line (`EditDiff` in diff-view.tsx).
-    fn changes(&self, place: Place, d: &Diff) -> El<Msg> {
+    /// An edit with the old and the new number of each line, of which `most` are drawn (`EditDiff` in diff-view.tsx).
+    fn changes(&self, place: Place, d: &Diff, most: usize) -> El<Msg> {
         let (t, w) = (self.t, self.w);
         if d.hunks.is_empty() {
             return padded(small(w.t("code.diffView.noChanges")).color(t.muted));
         }
         let (added, removed) = style::changed(t);
         let tall = line_height(self.scale);
-        let shown: Vec<_> = d.hunks.iter().flat_map(|h| &h.lines).take(MOST).collect();
-        let piece = Arc::new(Piece::new(place.path, shown.iter().map(|l| (l.text.clone(), l.new))));
+        let shown: Vec<_> = d.hunks.iter().flat_map(|h| &h.lines).take(most).collect();
+        let piece = Arc::new(Piece::new(place.path, shown.iter().map(|l| (l.text.clone(), l.new)), d.returns));
         let fills: Vec<Option<Color>> = shown
             .iter()
             .map(|l| match l.kind {
@@ -813,7 +814,7 @@ impl Look<'_> {
             .child(piece.lines(&place.key, move |i| fills.get(i).copied().flatten()))
             .children(apart);
         let all: usize = d.hunks.iter().map(|h| h.lines.len()).sum();
-        let more = (all > MOST).then(|| machine(w.t("code.diffView.moreChangesNotShown")).color(t.muted).px(12.0).py(4.0));
+        let more = (all > most).then(|| machine(w.t("code.diffView.moreChangesNotShown")).color(t.muted).px(12.0).py(4.0));
         // The card's border is around it.
         let room = self.column - 2.0;
         let picked = self.how.picked.as_ref();
@@ -837,9 +838,19 @@ impl Look<'_> {
         };
         let mut parts: Vec<El<Msg>> = Vec::new();
         if waits {
+            // The line above is cut, and what is asked about is seen whole.
+            if let ("edit_file" | "write_file", Some(path)) = (tool.name.as_str(), arg("path")) {
+                parts.push(whole(path));
+            }
             parts.push(match (tool.name.as_str(), arg("old_string"), arg("content")) {
-                ("edit_file", Some(before), _) => self.changes(place(0, ""), &diff(before, arg("new_string").unwrap_or_default(), CONTEXT)),
-                ("write_file", _, Some(after)) => self.changes(place(0, arg("path").unwrap_or_default()), &diff("", after, CONTEXT)),
+                ("edit_file", Some(before), _) => self.changes(
+                    place(0, ""),
+                    &diff(before, arg("new_string").unwrap_or_default(), CONTEXT),
+                    usize::MAX,
+                ),
+                ("write_file", _, Some(after)) => {
+                    self.changes(place(0, arg("path").unwrap_or_default()), &diff("", after, CONTEXT), usize::MAX)
+                }
                 ("apply_patch", ..) => whole(arg("patch").unwrap_or_default()),
                 ("task", ..) => padded(plain(visible(arg("prompt").unwrap_or_default()))),
                 // The whole of a command: its line above may be cut.
@@ -879,7 +890,7 @@ impl Look<'_> {
                         .pt(8.0),
                 );
             }
-            parts.push(self.changes(place(i, path), d));
+            parts.push(self.changes(place(i, path), d, MOST));
         }
         let output = tool.background.as_ref().and_then(|b| b.report.as_deref()).unwrap_or(&tool.output);
         if diffs.is_empty() && !waits && tool.output == REMOVED {

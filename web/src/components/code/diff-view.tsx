@@ -3,8 +3,8 @@
 import { useTranslations } from "next-intl";
 import { useMemo } from "react";
 
-import { diffLines, diffStats, hunks, newLineNumbers, unifiedKinds } from "@/lib/agent/diff";
-import { visibleLine } from "@/lib/agent/visible";
+import { diffLines, diffStats, hunks, newLineNumbers, unifiedKinds, unifiedReturns } from "@/lib/agent/diff";
+import { mixedReturns, visibleLine } from "@/lib/agent/visible";
 
 /**
  * An edit as a diff with line numbers: removed lines red, added green, a few lines of context. With `path`, its
@@ -13,9 +13,9 @@ import { visibleLine } from "@/lib/agent/visible";
  */
 export function EditDiff({ before, after, maxLines = 400, path }: { before: string; after: string; maxLines?: number; path?: string }) {
   const t = useTranslations("code.diffView");
-  const { parts, stats } = useMemo(() => {
+  const { parts, stats, returns } = useMemo(() => {
     const lines = diffLines(before, after);
-    return { parts: hunks(lines, 3), stats: diffStats(lines) };
+    return { parts: hunks(lines, 3), stats: diffStats(lines), returns: mixedReturns(before, after) };
   }, [before, after]);
   if (!parts.length) return <p className="px-3 py-2 text-xs text-muted">{t("noChanges")}</p>;
   let shown = 0;
@@ -27,13 +27,13 @@ export function EditDiff({ before, after, maxLines = 400, path }: { before: stri
       {parts.map((h, i) => (
         <div key={i} className={i ? "border-t border-border" : ""}>
           {h.lines.map((l, k) => {
-            if (shown++ > maxLines) return null;
+            if (shown++ >= maxLines) return null;
             return (
               <div key={k} data-line={l.newNo} className={`flex min-w-max ${l.type === "add" ? "diff-add" : l.type === "del" ? "diff-del" : ""}`}>
                 <span className="w-10 shrink-0 pr-2 text-right text-muted select-none">{l.oldNo ?? ""}</span>
                 <span className="w-10 shrink-0 pr-2 text-right text-muted select-none">{l.newNo ?? ""}</span>
                 <span className="w-4 shrink-0 text-muted select-none">{l.type === "add" ? "+" : l.type === "del" ? "-" : " "}</span>
-                <span className="pr-3 whitespace-pre">{visibleLine(l.text)}</span>
+                <span className="pr-3 whitespace-pre">{visibleLine(l.text, returns)}</span>
               </div>
             );
           })}
@@ -49,6 +49,7 @@ export function UnifiedDiff({ text, path }: { text: string; path?: string }) {
   const numbers = useMemo(() => newLineNumbers(text), [text]);
   const lines = useMemo(() => text.split("\n"), [text]);
   const kinds = useMemo(() => unifiedKinds(lines), [lines]);
+  const returns = useMemo(() => unifiedReturns(lines), [lines]);
   return (
     <pre data-code-path={path} className="overflow-x-auto font-mono text-[12px] leading-5">
       {lines.map((l, i) => {
@@ -56,7 +57,7 @@ export function UnifiedDiff({ text, path }: { text: string; path?: string }) {
         const cls = kind === "add" ? "diff-add" : kind === "del" ? "diff-del" : kind === "hunk" ? "text-muted" : "";
         return (
           <div key={i} data-line={numbers[i]} className={`min-w-max px-3 ${cls}`}>
-            {visibleLine(l) || " "}
+            {visibleLine(l, returns) || " "}
           </div>
         );
       })}

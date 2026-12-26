@@ -657,6 +657,7 @@
     "switchThisSessionTo": "Passer cette session en Édition auto",
     "run": "Exécuter",
     "allow": "Autoriser",
+    "moreLines": "… {count, plural, one {# ligne de plus} other {# lignes de plus}}",
     "starting": "Démarrage…",
     "stepCount": "{count, plural, one {# étape} other {# étapes}}",
     "ask": {

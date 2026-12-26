@@ -135,7 +135,10 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
    one that comes late, after an answer elsewhere, is dropped, and a yes in the first half second of a new question isn't taken, as
    it was meant for the one before. For a call inside a [script](#code-mode) the question shows that call.
    Characters in it that can't be seen, move the cursor or turn the writing direction round are written out, such as `<U+202E>`
-   (`web/src/lib/agent/visible.ts`), also in diffs, so a call or a change can't look like another one.
+   (`web/src/lib/agent/visible.ts`), also in diffs, so a call or a change can't look like another one. Joiners and emoji styles stay where a script or an emoji needs them. When only the line endings change, or a file has both kinds, the diff
+   says how each line ends (`<U+000D>`); a command always shows them, as a shell passes them on.
+   What is asked about is there whole: an edit's diff isn't cut while it waits, a box that scrolls says how many lines are below its edge, and
+   `ngtr` without its full screen prints the change and a plugin's note above the question.
    While it works, the box stays open: a message sent then [steers the running turn](#steering).
 5. **Changes** (in the Inspector) shows every file changed in the session as a diff, **Undo all changes in this
    session**, and **Commit all** with the user's own message (the agent never commits). Before the session's first

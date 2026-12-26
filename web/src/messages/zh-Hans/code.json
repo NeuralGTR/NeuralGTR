@@ -657,6 +657,7 @@
     "switchThisSessionTo": "将此会话切换为“自动编辑”",
     "run": "运行",
     "allow": "允许",
+    "moreLines": "… 还有 {count, plural, one {# 行} other {# 行}}",
     "starting": "正在启动…",
     "stepCount": "{count, plural, other {# 步}}",
     "ask": {

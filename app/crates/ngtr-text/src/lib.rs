@@ -10,4 +10,4 @@ pub mod paths;
 pub mod table;
 mod visible;
 
-pub use visible::{visible, visible_line};
+pub use visible::{mixed_returns, visible, visible_line};

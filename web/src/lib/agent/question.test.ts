@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { YES_AFTER_MS, waitingCall, wouldRun, yesGuard, type ToolItem } from "./question";
-import { visibleLine } from "./visible";
+import { mixedReturns, visible, visibleLine } from "./visible";
 
 const call = (id: string, name: string, status: ToolItem["status"], sub?: ToolItem[]): ToolItem => ({ kind: "tool", id, callId: id, name, args: {}, status, output: "", ...(sub ? { sub } : {}) });
 
@@ -22,7 +22,7 @@ it.each<[string, Record<string, unknown>, string | null]>([
   ["browser_eval", { script: "1 + 1" }, "1 + 1"],
   ["mcp__team__post", { text: "hi" }, '{\n  "text": "hi"\n}'],
   ["run_terminal", { command: "ls" }, "ls"],
-  ["run_command", { command: "a \u009b8m b\u202e\r\n\tc\r d" }, "a <U+009B>8m b<U+202E>\n\tc<U+000D> d"],
+  ["run_command", { command: "a \u009b8m b\u202e\r\n\tc\r d" }, "a <U+009B>8m b<U+202E><U+000D>\n\tc<U+000D> d"],
   ["mcp__team__post", { text: "\u200b" }, '{\n  "text": "<U+200B>"\n}'],
   ["delete_file", { path: "a.ts" }, null],
 ])("says what %s would run", (name, args, text) => expect(wouldRun({ name, args })).toBe(text));
@@ -33,6 +33,29 @@ it.each([
   ["if (admin\u202e\u2066) {", "if (admin<U+202E><U+2066>) {"],
   ["\ufeffconst a\u200b = 1;\t// é 日本 👩‍💻", "<U+FEFF>const a<U+200B> = 1;\t// é 日本 👩‍💻"],
 ])("writes out what a diff's line hides: %j", (line, text) => expect(visibleLine(line)).toBe(text));
+
+// The same cases as in app/crates/ngtr-text/src/visible.rs.
+it.each([
+  ["a\r\nb", "a<U+000D>\nb"],
+  ["a\u3164\uffa0\u115fb", "a<U+3164><U+FFA0><U+115F>b"],
+  ["a\u2800\u034f\u180e\ufffa", "a<U+2800><U+034F><U+180E><U+FFFA>"],
+  ["a\ufe0fb\u{e0100}", "a<U+FE0F>b<U+E0100>"],
+  ["❤\ufe0f\ufe0f", "❤\ufe0f<U+FE0F>"],
+  ["ab\u200dc 日\u200c", "ab<U+200D>c 日<U+200C>"],
+  ...["می\u200cخواهم 1\ufe0f\u20e3 ❤\ufe0f\u200d🔥 👩🏽\u200d💻 ©\ufe0f"].map((t) => [t, t]),
+])("writes out what can't be seen, and leaves scripts and emoji: %j", (text, shown) => expect(visible(text)).toBe(shown));
+
+it.each([
+  ["a\r\nb", "a\r\nc", false],
+  ["a\nb", "a\nc", false],
+  ["", "a\r\nb\r\n", false],
+  ["a\r\nb\r\n", "a\nb\n", true],
+  ["a\r\nb\nc", "", true],
+  ["a\r", "a", true],
+])("says when a change is one of line endings: %j to %j", (before, after, mixed) => {
+  expect(mixedReturns(before, after)).toBe(mixed);
+  expect([visibleLine("a\r"), visibleLine("a\r", true)]).toEqual(["a", "a<U+000D>"]);
+});
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());

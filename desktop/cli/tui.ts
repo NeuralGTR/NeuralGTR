@@ -9,7 +9,7 @@ import type { AgentItem, Todo } from "@/lib/agent/loop";
 import type { WaitStage } from "@/lib/chat/wait-status";
 import { wouldRun } from "@/lib/agent/question";
 import type { Mode } from "@/lib/agent/tools";
-import { visible, visibleLine } from "@/lib/agent/visible";
+import { mixedReturns, visible, visibleLine } from "@/lib/agent/visible";
 
 import { fileTree, type DiffView } from "./diffview.js";
 import { inlineMath, latexText, mermaidText } from "./textart.js";
@@ -701,15 +701,14 @@ export function diffRows(before: string, after: string, context = 2): (DiffRow |
   return out;
 }
 
-/** Diff rows as lines on their backgrounds: green for added, red for removed; line numbers when `numbers`. */
-function diffLines(rows: (DiffRow | null)[], width: number, numbers: boolean): Line[] {
-  const nw = numbers ? Math.max(2, ...rows.map((r) => String(r?.n ?? "").length)) : 0;
+/** Diff rows as lines on their backgrounds: green for added, red for removed; `returns`: say how each line ends. */
+function diffLines(rows: (DiffRow | null)[], width: number, returns: boolean): Line[] {
+  const nw = Math.max(2, ...rows.map((r) => String(r?.n ?? "").length));
   return rows.map((r): Line => {
-    if (!r) return [{ text: numbers ? `${" ".repeat(nw)}  ⋯` : "⋯", style: "faint" }];
+    if (!r) return [{ text: `${" ".repeat(nw)}  ⋯`, style: "faint" }];
     const bg: Bg | undefined = r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined;
     const style: Style | undefined = r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined;
-    const num: Line = numbers ? [{ text: `${String(r.n).padStart(nw)} `, style: "faint", bg }] : [];
-    return fitLine([...num, { text: `${r.kind} ${r.text}`, style, bg }], width);
+    return fitLine([{ text: `${String(r.n).padStart(nw)} `, style: "faint", bg }, { text: `${r.kind} ${visibleLine(r.text, returns)}`, style, bg }], width);
   });
 }
 
@@ -769,11 +768,14 @@ function toolIcon(name: string): string {
   return "•";
 }
 
-export const toolTarget = (it: Pick<ToolItem, "name" | "args">) => {
+/** What a call acts on, as it is: names that differ only in their spaces look different in a question. */
+export const wholeTarget = (it: Pick<ToolItem, "name" | "args">) => {
   const a = it.args;
   const v = a.command ?? a.path ?? a.pattern ?? a.url ?? a.query ?? a.description ?? a.name ?? a.from ?? a.ref ?? a.message ?? "";
-  return visible(String(v)).replace(/\s+/g, " ").trim();
+  return visible(String(v));
 };
+/** The same on one line, for the transcript. */
+export const toolTarget = (it: Pick<ToolItem, "name" | "args">) => wholeTarget(it).replace(/\s+/g, " ").trim();
 
 /** Lines added and removed between two texts (a quick count by lines, for the transcript's +n −m). */
 export function lineChanges(before: string, after: string): { add: number; del: number } {
@@ -843,7 +845,7 @@ export function toolLines(it: ToolItem, width: number, tick = 0): Line[] {
     const rows: Line[] = [];
     for (const e of edits) {
       if (edits.length > 1) rows.push([{ text: e.path, style: "muted" }]);
-      rows.push(...diffLines(diffRows(e.before, e.after), block - 4, true));
+      rows.push(...diffLines(diffRows(e.before, e.after), block - 4, mixedReturns(e.before, e.after)));
     }
     const shown = rows.length > MAX_DIFF ? [...rows.slice(0, MAX_DIFF), [{ text: say("moreLines", { count: rows.length - MAX_DIFF }), style: "faint" as const }]] : rows;
     if (shown.length) out.push(...indent(panel(shown, block)));
@@ -1051,13 +1053,14 @@ export function diffViewLines(v: DiffView, width: number, height: number): Line[
     });
   const f = v.files[Math.min(v.selected, v.files.length - 1)];
   const diffLines = (w: number): Line[] => {
+    const returns = mixedReturns(f.rows.map((r) => (r ? `${r.text}\n` : "")).join(""));
     const numW = String(Math.max(1, ...f.rows.map((r) => r?.n ?? 0))).length;
     const rows: Line[] = f.binary
       ? [[{ text: say("aBinaryFileNotShown"), style: "muted" }]]
       : f.rows.map((r) =>
           r === null
             ? [{ text: `${" ".repeat(numW + 2)}⋯`, style: "faint" }]
-            : padTo([{ text: ` ${String(r.n).padStart(numW)} `, style: "faint", bg: r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined }, { text: `${r.kind} ${visibleLine(r.text).replace(/\t/g, "  ")}`, style: r.kind === "+" ? "add" : r.kind === "-" ? "del" : "code", bg: r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined }], w),
+            : padTo([{ text: ` ${String(r.n).padStart(numW)} `, style: "faint", bg: r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined }, { text: `${r.kind} ${visibleLine(r.text, returns).replace(/\t/g, "  ")}`, style: r.kind === "+" ? "add" : r.kind === "-" ? "del" : "code", bg: r.kind === "+" ? "add" : r.kind === "-" ? "del" : undefined }], w),
         );
     return [[{ text: ` ${f.path}`, style: "bold" }, { text: `  +${f.added} −${f.removed}`, style: "muted" }], ...rows.slice(v.scroll)];
   };
@@ -1284,9 +1287,10 @@ function questionBox(q: Question, width: number, max: number): { lines: Line[]; 
     if (t.args.cwd) what.push(...wholeText(`in ${String(t.args.cwd)}`, inner, "muted"));
   } else {
     const edits = t.name === "edit_file" || t.name === "write_file" || t.name === "multi_edit" || t.name === "apply_patch";
-    const about = toolTarget(t) || (edits ? "files" : "");
+    const [about, ...more] = (wholeTarget(t) || (edits ? "files" : "")).split("\n");
     what.push(...wrapSegs([{ text: toolVerbs()[t.name] ?? t.name, style: "bold" }, { text: about ? ` ${about}` : "" }, { text: "?", style: "bold" }], inner));
-    if (edits) what.push(...diffPreview(t, inner, Infinity));
+    if (more.length) what.push(...wholeText(more.join("\n"), inner, "muted"));
+    if (edits) what.push(...diffPreview(t, inner));
     const whole = wouldRun(t);
     if (whole) what.push(...panel(wholeText(whole, inner - 4, "code"), inner, { bg: "panel2" }));
     if (t.name === "task") what.push(...wholeText(String(t.args.prompt ?? ""), inner, "muted"));
@@ -1296,27 +1300,38 @@ function questionBox(q: Question, width: number, max: number): { lines: Line[]; 
   return { lines: panel([[], title(say("permissionNeeded")), ...fit.lines, [], choices(q.choices, q.selected), []], width, { bar: "warn" }), hidden: fit.hidden };
 }
 
-/** The first lines of what an edit would change, as − and + lines on red and green. */
-export function diffPreview(t: Pick<ToolItem, "name" | "args">, width: number, max: number): Line[] {
+/** What an edit that waits would change, line by line: added, removed, or the name of a file in a patch. */
+export function wouldChange(t: Pick<ToolItem, "name" | "args">): { kind: "+" | "-" | ""; text: string }[] {
   const a = t.args;
-  const of = (v: unknown) => visible(String(v ?? ""));
+  const of = (v: unknown) => String(v ?? "");
+  if (t.name === "apply_patch") {
+    const lines = of(a.patch).split("\n");
+    const returns = mixedReturns(of(a.patch));
+    return lines.flatMap((l): { kind: "+" | "-" | ""; text: string }[] =>
+      /^[+-]/.test(l) ? [{ kind: l[0] as "+" | "-", text: visibleLine(l.slice(1), returns) }] : /^\*\*\* (?!Begin|End)/.test(l) ? [{ kind: "" as const, text: visibleLine(l.replace(/^\*\*\* /, "")) }] : [],
+    );
+  }
   const pairs: [string, string][] =
     t.name === "edit_file"
       ? [[of(a.old_string), of(a.new_string)]]
       : t.name === "multi_edit" && Array.isArray(a.edits)
-        ? (a.edits as { old_string?: unknown; new_string?: unknown }[]).map((e) => [of(e.old_string), of(e.new_string)])
+        ? (a.edits as ({ old_string?: unknown; new_string?: unknown } | null)[]).map((e) => [of(e?.old_string), of(e?.new_string)])
         : t.name === "write_file"
           ? [["", of(a.content)]]
           : [];
-  const lines: Line[] = [];
-  if (t.name === "apply_patch")
-    for (const l of of(a.patch).split("\n")) {
-      if (/^[+-](?![+-]{2})/.test(l)) lines.push(...diffLines([{ kind: l[0] as "+" | "-", text: l.slice(1).replace(/^ /, ""), n: 0 }], width, false));
-      else if (/^\*\*\* (Update|Add|Delete) File/.test(l)) lines.push(fitLine([{ text: l.replace(/^\*\*\* /, ""), style: "muted" }], width));
-    }
-  for (const [before, after] of pairs) lines.push(...diffLines(diffRows(before, after, 0), width, false));
-  return lines.length > max ? [...lines.slice(0, max), [{ text: say("moreLines", { count: lines.length - max }), style: "faint" }]] : lines;
+  return pairs.flatMap(([before, after]) => {
+    const returns = mixedReturns(before, after);
+    return diffRows(before, after, 0).flatMap((r) => (r && r.kind !== " " ? [{ kind: r.kind, text: visibleLine(r.text, returns) }] : []));
+  });
 }
+
+/** The same on red and green, every line whole: a long one goes on below. */
+const diffPreview = (t: Pick<ToolItem, "name" | "args">, width: number): Line[] =>
+  wouldChange(t).flatMap(({ kind, text }) => {
+    if (!kind) return wrapSegs([{ text, style: "muted" }], width);
+    const bg = kind === "+" ? "add" : "del";
+    return wrapSegs([{ text: text.replace(/\t/g, "  "), style: bg, bg }], width, [{ text: `${kind} `, style: bg, bg }]).map((l) => padTo(l, width));
+  });
 
 /** The menu as a floating panel, the selected row highlighted; at most `max` rows shown around the selection. */
 function menuLines(m: Menu, width: number, max: number): Line[] {

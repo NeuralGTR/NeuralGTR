@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import type { AgentItem } from "@/lib/agent/loop";
 
-import { backgroundTheme, colorDepth, helpLines, diffPreview, diffRows, edit, emptyEditor, frame, hardWrap, lineChanges, markdown, paint, pickTheme, plainText, readMouse, replyNotStarted, submit, textWidth, transcript, wrap, type Editor, type Key, type Screen } from "./tui.js";
+import { backgroundTheme, colorDepth, helpLines, diffRows, edit, emptyEditor, frame, hardWrap, lineChanges, markdown, paint, pickTheme, plainText, readMouse, replyNotStarted, submit, textWidth, transcript, wrap, wouldChange, type Editor, type Key, type Screen } from "./tui.js";
 
 const keys = (e: Editor, list: (Key | string)[]) => list.reduce<Editor>((x, k) => (typeof k === "string" ? edit(x, {}, k) : edit(x, k)), e);
 
@@ -195,7 +195,25 @@ describe("ngtr's screen", () => {
     expect(plain).toContain("▸ Careful: runs npm test");
     expect(plain).toContain("❯ Always");
     expect(f.cursor).toBeNull();
-    expect(text(diffPreview({ name: "edit_file", args: { old_string: "a", new_string: "b" } }, 40, 8))).toEqual(["- a", "+ b"]);
+  });
+
+  it.each<[string, string, Record<string, unknown>, string[]]>([
+    ["an edit", "edit_file", { path: "a", old_string: "a", new_string: "b" }, ["-a", "+b"]],
+    ["several edits", "multi_edit", { path: "a", edits: [{ old_string: "a", new_string: "" }, null, { old_string: "", new_string: "c" }] }, ["-a", "+c"]],
+    ["a change of line endings alone", "edit_file", { path: "a", old_string: "a\r\nb\r\n", new_string: "a\nb\n" }, ["-a<U+000D>", "-b<U+000D>", "+a", "+b"]],
+    ["a Windows file", "write_file", { path: "a", content: "a\r\nb" }, ["+a", "+b"]],
+    ["what can't be seen", "write_file", { path: "a", content: "a\u202eb" }, ["+a<U+202E>b"]],
+    ["a patch, with its lines that look like headers", "apply_patch", { patch: "*** Begin Patch\n*** Update File: a\n*** Move to: b\n@@\n---i;\n+++j;\n*** End Patch" }, ["Update File: a", "Move to: b", "---i;", "+++j;"]],
+    ["a command, which changes nothing by itself", "run_command", { command: "ls" }, []],
+  ])("shows what %s would change", (_, name, args, lines) => expect(wouldChange({ name, args }).map((l) => l.kind + l.text)).toEqual(lines));
+
+  it("shows the whole of a long line, and spaces in a name, in a question", () => {
+    const ask = (name: string, args: Record<string, unknown>) => {
+      const tool = { kind: "tool", id: "t", callId: "c", name, args, status: "waiting", output: "" } as Extract<AgentItem, { kind: "tool" }>;
+      return text(frame({ ...base, question: { kind: "tool", tool, choices: ["Yes", "No"], selected: 1 } }, 60, 30).lines).join("\n");
+    };
+    expect(ask("write_file", { path: "a", content: `${"x".repeat(200)}danger` })).toContain("danger");
+    expect(ask("delete_file", { path: "a  b" })).toContain("a  b?");
   });
 
   it("shows the / menu with the selected command marked", () => {

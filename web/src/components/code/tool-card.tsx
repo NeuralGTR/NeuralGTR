@@ -21,6 +21,7 @@ import { Markdown } from "@/components/chat/markdown";
 import type { McpAppPlace } from "@/components/chat/mcp-app";
 
 import { EditDiff, UnifiedDiff } from "./diff-view";
+import { WholeText } from "./whole-text";
 
 const McpApp = dynamic(() => import("@/components/chat/mcp-app").then((m) => m.McpApp), { ssr: false });
 
@@ -293,22 +294,33 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
       </button>
       {open && (
         <div className="border-t border-border bg-surface">
+          {/* The line above is cut; what is asked about is seen whole. */}
+          {item.status === "waiting" && asks === null && (
+            <p className="px-3 py-2 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">
+              {typeof item.args.path === "string" ? visible(item.args.path) : describeCall(item.name, item.args)}
+            </p>
+          )}
           {item.status === "waiting" && item.edit === undefined && item.name !== "run_command" && item.args.content !== undefined && (
-            <EditDiff before="" after={String(item.args.content)} path={typeof item.args.path === "string" ? item.args.path : undefined} />
+            <EditDiff before="" after={String(item.args.content)} maxLines={Infinity} path={typeof item.args.path === "string" ? item.args.path : undefined} />
           )}
           {item.status === "waiting" && item.name === "edit_file" && (
-            <EditDiff before={String(item.args.old_string ?? "")} after={String(item.args.new_string ?? "")} />
+            <EditDiff before={String(item.args.old_string ?? "")} after={String(item.args.new_string ?? "")} maxLines={Infinity} />
           )}
+          {item.status === "waiting" &&
+            item.name === "multi_edit" &&
+            Array.isArray(item.args.edits) &&
+            item.args.edits.map((e: { old_string?: unknown; new_string?: unknown } | null, k) => (
+              <div key={k} className="border-b border-border last:border-b-0">
+                <EditDiff before={String(e?.old_string ?? "")} after={String(e?.new_string ?? "")} maxLines={Infinity} />
+              </div>
+            ))}
           {item.status === "waiting" && item.name === "apply_patch" && (
-            <pre className="max-h-80 overflow-auto px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap">{visible(String(item.args.patch ?? ""))}</pre>
+            <WholeText text={visible(String(item.args.patch ?? ""))} className="max-h-80 text-[12px] leading-5" />
           )}
           {item.status === "waiting" && item.name === "task" && (
             <p className="px-3 py-2 text-sm whitespace-pre-wrap">{visible(String(item.args.prompt ?? ""))}</p>
           )}
-          {/* The line above is cut; what is asked about is seen whole. */}
-          {asks !== null && (
-            <pre className="max-h-60 overflow-auto px-3 py-2 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">{asks}</pre>
-          )}
+          {asks !== null && <WholeText text={asks} className="max-h-60 text-[12px] leading-5" />}
           {(item.name === "browser_eval" || item.name === "run_script") && item.status !== "waiting" && (
             <pre className="max-h-60 overflow-auto border-b border-border px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap">{String(item.args.script ?? "")}</pre>
           )}

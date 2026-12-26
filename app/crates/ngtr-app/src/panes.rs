@@ -7,7 +7,7 @@ use everglass::prelude::*;
 use ngtr_protocol::{HostCommand, Item as Said};
 use ngtr_session::{display_path, folders};
 use ngtr_text::diff::{RawFile, RawKind, raw_files};
-use ngtr_text::visible;
+use ngtr_text::{mixed_returns, visible};
 use serde_json::{Value, json};
 
 use crate::comment::{Piece, bar, let_go};
@@ -70,8 +70,13 @@ impl From<RawFile> for Changed {
     fn from(f: RawFile) -> Self {
         let numbers = f.numbers();
         let (kinds, lines): (Vec<_>, Vec<_>) = f.lines.into_iter().unzip();
+        let returns = {
+            let inside = kinds.iter().zip(&lines).skip_while(|(k, _)| **k != RawKind::Hunk);
+            let inside = inside.filter(|(k, l)| **k != RawKind::Hunk && !l.is_empty() && !l.starts_with('\\'));
+            mixed_returns(&[&inside.map(|(_, l)| format!("{l}\n")).collect::<String>()])
+        };
         Self {
-            piece: Arc::new(Piece::new(&f.path, lines.into_iter().zip(numbers))),
+            piece: Arc::new(Piece::new(&f.path, lines.into_iter().zip(numbers), returns)),
             kinds: Rc::new(kinds),
             path: f.path,
             added: f.added,

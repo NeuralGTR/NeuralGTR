@@ -6,6 +6,8 @@ use std::time::{Duration, Instant};
 
 use similar::{Algorithm, ChangeTag, DiffOp, TextDiff, capture_diff_slices_deadline};
 
+use crate::visible::mixed_returns;
+
 /// Unchanged lines shown around a change, as git does.
 pub const CONTEXT: usize = 3;
 /// After this a diff of two very different large texts is finished roughly rather than exactly.
@@ -52,6 +54,8 @@ pub struct Diff {
     pub hunks: Vec<Hunk>,
     pub added: usize,
     pub removed: usize,
+    /// Its lines end in different ways, so each says how.
+    pub returns: bool,
 }
 
 /// The changes from `before` to `after`. A file that wasn't there is the empty text.
@@ -65,7 +69,10 @@ pub fn diff(before: &str, after: &str, context: usize) -> Diff {
     };
     let (old, new) = (lines(before), lines(after));
     let ops = capture_diff_slices_deadline(Algorithm::Myers, &old, &new, Some(Instant::now() + PATIENCE));
-    let mut out = Diff::default();
+    let mut out = Diff {
+        returns: mixed_returns(&[before, after]),
+        ..Diff::default()
+    };
     // More than all lines is the same as all, and the crate doubles it.
     for group in similar::group_diff_ops(ops, context.min(old.len() + new.len())) {
         let Some(first) = group.first() else { continue };

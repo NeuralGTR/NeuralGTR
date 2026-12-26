@@ -38,6 +38,7 @@ import { fileStore } from "@/lib/agent/node/file-store";
 import { quickjs } from "@/lib/agent/node/script-engine";
 import { applyEvent, type Approval, type CodeSession, type RunContext } from "@/lib/agent/protocol";
 import { questionOf, waitingCall, wouldRun, yesGuard } from "@/lib/agent/question";
+import { visible } from "@/lib/agent/visible";
 import { alwaysKeeps, type Mode } from "@/lib/agent/tools";
 import { sessionStats } from "@/lib/agent/stats";
 import { serveHost } from "@/lib/agent/wire";
@@ -73,7 +74,7 @@ import { shareCommand, shareSession, unshareSession, type AccountService } from 
 import { standalone } from "./standalone.js";
 import { awaitAnswer, installKind, paths, registerRunning, runningList, sendControl, uninstall, upgrade, type Paths } from "./upkeep.js";
 import { statsText } from "./stats.js";
-import { toolTarget } from "./tui.js";
+import { toolTarget, wholeTarget, wouldChange } from "./tui.js";
 import { runTui } from "./tui-app.js";
 import { languageError, loadPrefs } from "./prefs.js";
 import { asCodeProject, folderCalls, openFolders } from "./projects.js";
@@ -954,7 +955,12 @@ async function main(): Promise<void> {
 
   async function answer(tool: Extract<AgentItem, { kind: "tool" }> | undefined): Promise<Approval> {
     // The whole of it, never cut.
-    const what = tool ? `${tool.name} ${wouldRun(tool) ?? toolTarget(tool)}` : say("aToolCall");
+    const what = tool ? `${tool.name} ${wouldRun(tool) ?? wholeTarget(tool)}` : say("aToolCall");
+    if (tool && rl) {
+      for (const l of wouldChange(tool)) process.stderr.write(`${l.kind ? `${l.kind} ` : ""}${l.text}\n`);
+      if (tool.name === "task") process.stderr.write(`${visible(String(tool.args.prompt ?? ""))}\n`);
+      if (tool.notice) process.stderr.write(`${visible(tool.notice)}\n`);
+    }
     if (!rl) {
       process.stderr.write(say("deniedNoOneToAsk", { what }));
       return "deny";

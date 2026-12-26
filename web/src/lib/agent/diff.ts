@@ -3,6 +3,8 @@
  * lines, grouped into hunks with a few lines of context. Big files fall back to a whole-file change.
  */
 
+import { mixedReturns } from "./visible";
+
 export type DiffLine = {
   type: "same" | "add" | "del";
   text: string;
@@ -121,6 +123,18 @@ export function unifiedKinds(lines: readonly string[]): ("add" | "del" | "hunk" 
     }
     return !inHunk ? null : l.startsWith("+") ? "add" : l.startsWith("-") ? "del" : null;
   });
+}
+
+/** Whether the files' lines in a git diff end in different ways, so that each has to say how. */
+export function unifiedReturns(lines: readonly string[]): boolean {
+  let inHunk = false;
+  const inside = lines.filter((l) => {
+    if (l.startsWith("diff --git ")) inHunk = false;
+    else if (l.startsWith("@@ ")) inHunk = true;
+    else return inHunk && l !== "" && !l.startsWith("\\");
+    return false;
+  });
+  return mixedReturns(inside.map((l) => `${l}\n`).join(""));
 }
 
 const ESCAPES: Record<string, string> = { a: "\x07", b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v" };

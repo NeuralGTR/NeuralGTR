@@ -39,7 +39,7 @@ fn a_reference_is_written_as_the_web_app_writes_it() {
     let (of, picks) = rows.split_first().unwrap();
     let code: Vec<String> = serde_json::from_value(of["code"].clone()).unwrap();
     let numbers: Vec<Option<usize>> = serde_json::from_value(of["numbers"].clone()).unwrap();
-    let piece = Piece::new(of["path"].as_str().unwrap(), code.iter().cloned().zip(numbers));
+    let piece = Piece::new(of["path"].as_str().unwrap(), code.iter().cloned().zip(numbers), false);
     assert!(picks.len() > 5);
     for pick in picks {
         let line = |k: &str| usize::try_from(pick[k].as_u64().unwrap()).unwrap();
