@@ -14,8 +14,9 @@ interface CopyButtonProps {
   showText?: boolean;
 }
 
-export function CopyButton({ text, label = "Copy", className = "", showText = false }: CopyButtonProps) {
+export function CopyButton({ text, label, className = "", showText = false }: CopyButtonProps) {
   const tr = useTranslations("ui.copyButton");
+  const name = label ?? tr("copy");
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -28,12 +29,12 @@ export function CopyButton({ text, label = "Copy", className = "", showText = fa
     <button
       type="button"
       onClick={() => copyText(text).then(() => setCopied(true), () => {})}
-      aria-label={copied ? tr("copied") : label}
-      title={copied ? tr("copied") : label}
+      aria-label={copied ? tr("copied") : name}
+      title={copied ? tr("copied") : name}
       className={`inline-flex items-center gap-1.5 ${className}`}
     >
       {copied ? <CheckIcon size={15} /> : <CopyIcon size={15} />}
-      {showText && <span>{copied ? tr("copied") : label}</span>}
+      {showText && <span>{copied ? tr("copied") : name}</span>}
     </button>
   );
 }

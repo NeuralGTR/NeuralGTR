@@ -79,14 +79,33 @@ function reader(source: string, rust: boolean): (key: string) => boolean {
     });
 }
 
-it("every text the native app doesn't show has a reason, and every reason still holds", async () => {
-  const host = await Promise.all([bundled(nativeHost), bundled(nativeHostChild), bundled(workspaceBundle)]);
-  const rust = ["ngtr-app", "ngtr-native"].flatMap((crate) => {
+/** The window's Rust source, without the made-up sessions of its samples, whose words are channels. */
+const windowSource = () =>
+  ["ngtr-app", "ngtr-native"].flatMap((crate) => {
     const src = path.join(root, "app", "crates", crate, "src");
     return readdirSync(src, { recursive: true, encoding: "utf8" })
       .filter((f) => f.endsWith(".rs"))
       .map((f) => path.join(src, f));
   });
+
+it("every text the window names is in the catalog", () => {
+  const missing: string[] = [];
+  let named = 0;
+  for (const f of windowSource().filter((f) => !f.endsWith("sample.rs"))) {
+    for (const [, key] of readFileSync(f, "utf8").matchAll(/"([a-zA-Z]+(?:\.\w+)+)"/g)) {
+      if (!CATALOGS.includes(key!.split(".")[0]!)) continue;
+      named++;
+      // Whole, or after the part of the catalog its caller puts in front.
+      if (!parts.has(key!) && !texts.some((t) => t === key || t.endsWith(`.${key}`))) missing.push(`${path.basename(f)}: ${key}`);
+    }
+  }
+  expect(named).toBeGreaterThan(1000);
+  expect(missing).toEqual([]);
+});
+
+it("every text the native app doesn't show has a reason, and every reason still holds", async () => {
+  const host = await Promise.all([bundled(nativeHost), bundled(nativeHostChild), bundled(workspaceBundle)]);
+  const rust = windowSource();
   const files = [...new Set(host.flat())].filter((f) => !f.endsWith("unused-texts.ts"));
   // Far fewer would mean that this test no longer finds them.
   expect(files.length).toBeGreaterThan(300);
