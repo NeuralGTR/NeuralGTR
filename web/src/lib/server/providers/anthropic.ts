@@ -228,7 +228,7 @@ async function send<T>(params: Params, call: (p: Params) => Promise<T>, onDroppe
 }
 
 function errorResponse(conn: ResolvedConnection, e: unknown): Response {
-  if (e instanceof Anthropic.APIError && typeof e.status === "number") return providerError(conn, e.status, JSON.stringify(e.error ?? { message: e.message }));
+  if (e instanceof Anthropic.APIError && typeof e.status === "number") return providerError(conn, e.status, JSON.stringify(e.error ?? { message: e.message }), e.headers);
   if (e instanceof EndpointError) return Response.json({ error: e.message }, { status: 400 });
   throw e;
 }

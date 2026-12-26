@@ -58,10 +58,12 @@ export interface ListedModel {
  * A provider's error as our own JSON error, named after the connection. 404 and 429 keep their status; any other
  * refusal of the request (a rejected key, no credit left, a bad request) becomes 400, which the page shows at once
  * (our 401 means "sign in to NeuralGTR", and a 502 would be tried again: lib/chat/api-client.ts#retries). The
- * provider being down or slow (5xx, 408) becomes 502, which is tried again.
+ * provider being down or slow (5xx, 408) becomes 502, which is tried again. How long to wait (`headers`) is passed on: a
+ * limit that says when to come back is waited for, one that doesn't is a quota. A web page in place of an error (a
+ * proxy's) is left out.
  */
-export function providerError(conn: Pick<ResolvedConnection, "label">, status: number, body: string): Response {
-  let message = body.trim();
+export function providerError(conn: Pick<ResolvedConnection, "label">, status: number, body: string, headers?: Pick<Headers, "get">): Response {
+  let message = /^\s*<(?:!doctype|html|\?xml|head|body)\b/i.test(body) ? "" : body.trim();
   try {
     const json = JSON.parse(message) as { error?: { message?: string } | string; message?: string };
     message = (typeof json.error === "string" ? json.error : json.error?.message) ?? json.message ?? message;
@@ -71,7 +73,8 @@ export function providerError(conn: Pick<ResolvedConnection, "label">, status: n
   if (status === 401 || status === 403) message = `${conn.label} didn't accept the API key${message ? `: ${message}` : "."} Check it in Settings → Models.`;
   else message = `${conn.label}: ${message.slice(0, 500) || `error ${status}`}`;
   const ours = status === 404 || status === 429 ? status : status >= 400 && status < 500 && status !== 408 ? 400 : 502;
-  return Response.json({ error: message }, { status: ours });
+  const wait = headers?.get("Retry-After");
+  return Response.json({ error: message }, { status: ours, ...(wait ? { headers: { "Retry-After": wait } } : {}) });
 }
 
 /** Fields of `provider_options` that would change what is being asked, not how. */

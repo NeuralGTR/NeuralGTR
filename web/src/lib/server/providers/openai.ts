@@ -141,7 +141,7 @@ export async function openaiChat(conn: ResolvedConnection, model: string, body: 
     payload = Object.fromEntries(Object.entries(payload).filter(([k]) => !SAMPLING.includes(k)));
     res = await send();
   }
-  if (!res.ok || !res.body) return providerError(conn, res.status, await res.text());
+  if (!res.ok || !res.body) return providerError(conn, res.status, await res.text(), res.headers);
   const type = res.headers.get("Content-Type") ?? (body.stream ? "text/event-stream" : "application/json");
   const extras = new ExtrasCollector();
   const stream = body.stream ? res.body.pipeThrough(readReply(extras, () => extras.keep(conn, model))) : res.body;
@@ -241,7 +241,7 @@ export async function openaiRealtimeCall(conn: ResolvedConnection, sdp: string, 
   const auth = headers(conn);
   delete auth["Content-Type"];
   const res = await guardedFetch(`${conn.baseUrl}/realtime/calls`, { method: "POST", headers: auth, body: form, signal });
-  if (!res.ok) return providerError(conn, res.status, await res.text());
+  if (!res.ok) return providerError(conn, res.status, await res.text(), res.headers);
   return new Response(await res.text(), { headers: { "Content-Type": "application/sdp", "Cache-Control": "no-store" } });
 }
 
@@ -252,7 +252,7 @@ export async function openaiRealtimeCall(conn: ResolvedConnection, sdp: string, 
 export async function openaiRealtimeSecret(conn: ResolvedConnection, session: Record<string, unknown>, signal: AbortSignal): Promise<Response> {
   const body = JSON.stringify({ expires_after: { anchor: "created_at", seconds: 60 }, session });
   const res = await guardedFetch(`${conn.baseUrl}/realtime/client_secrets`, { method: "POST", headers: headers(conn), body, signal });
-  if (!res.ok) return providerError(conn, res.status, await res.text());
+  if (!res.ok) return providerError(conn, res.status, await res.text(), res.headers);
   const made = (await res.json().catch(() => null)) as { value?: unknown } | null;
   if (typeof made?.value !== "string") return providerError(conn, 502, "");
   return Response.json({ secret: made.value, model: session.model }, { headers: { "Cache-Control": "no-store" } });

@@ -400,7 +400,7 @@ export async function responsesChat(
   signal: AbortSignal,
   opts: Omit<ResponsesOptions, "reasoningFor"> = {},
 ): Promise<Response | typeof NOT_HERE> {
-  const refused = async (status: number, text: string) => opts.refusal?.(status, text) ?? providerError(conn, status, text);
+  const refused = async (status: number, text: string) => opts.refusal?.(status, text) ?? providerError(conn, status, text, res.headers);
   let payload = responsesPayload(model, body, { ...opts, reasoningFor: (callId) => keptReasoning<Item[]>(conn, model, callId) ?? [] });
   const send = () => guardedFetch(`${conn.baseUrl}/responses`, { method: "POST", headers: headers(conn), body: JSON.stringify(payload), signal });
   let res = await send();

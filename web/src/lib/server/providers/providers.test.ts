@@ -233,6 +233,18 @@ describe("provider errors", () => {
   ])("provider %i -> ours %i", (theirs, ours) => {
     expect(providerError({ label: "Work" }, theirs, "x").status).toBe(ours);
   });
+
+  it("passes on how long a limit lasts, so the page waits that long", () => {
+    expect(providerError({ label: "Work" }, 429, "slow down", new Headers({ "Retry-After": "7" })).headers.get("Retry-After")).toBe("7");
+    expect(providerError({ label: "Work" }, 429, "no credit left", new Headers()).headers.get("Retry-After")).toBeNull();
+  });
+
+  it("leaves out a web page sent in place of an error", async () => {
+    const say = async (body: string) => ((await providerError({ label: "Work" }, 502, body).json()) as { error: string }).error;
+    expect(await say("<html><body>Bad gateway</body></html>")).toBe("Work: error 502");
+    expect(await say("\n<!DOCTYPE html><title>x</title>")).toBe("Work: error 502");
+    expect(await say("<model> isn't loaded")).toBe("Work: <model> isn't loaded");
+  });
 });
 
 describe("endpoint guard", () => {
