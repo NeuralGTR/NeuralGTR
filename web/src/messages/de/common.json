@@ -26,6 +26,7 @@
   "languageMenu": {
     "label": "Sprache",
     "hint": "Die Sprache der Menüs, Einstellungen und Seiten von NeuralGTR. Sie ändert nicht die Sprache, in der du chattest.",
+    "nextStart": "Eine Änderung gilt ab dem nächsten Start von NeuralGTR.",
     "automatic": "Automatisch",
     "site": "Sprache dieser Website"
   }

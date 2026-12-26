@@ -83,6 +83,14 @@ impl Words {
             .unwrap_or(CATALOGS[0].0)
     }
 
+    /// The language picked in Settings, as the host keeps it in the app's data folder (`desktop/src/app-locale.ts`);
+    /// none for the system's.
+    pub fn chosen(data: &std::path::Path) -> Option<&'static str> {
+        let kept: Value = serde_json::from_slice(&std::fs::read(data.join("language.json")).ok()?).ok()?;
+        let chosen = kept["language"].as_str()?;
+        Words::locales().find(|l| *l == chosen)
+    }
+
     pub fn new(tag: &str) -> Words {
         let locale = Words::pick(tag);
         let (_, files) = CATALOGS.iter().find(|c| c.0 == locale).unwrap_or(&CATALOGS[0]);
@@ -405,6 +413,20 @@ fn day(ms: i64) -> (i64, i64, i64) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_language_picked_in_settings_is_read_at_the_start() {
+        let data = std::env::temp_dir().join(format!("ngtr-words-{}", std::process::id()));
+        std::fs::create_dir_all(&data).unwrap();
+        let mut reads = Vec::new();
+        for kept in ["{\"language\":\"pt-BR\"}", "{\"language\":null}", "{\"language\":\"xx\"}", "{"] {
+            std::fs::write(data.join("language.json"), kept).unwrap();
+            reads.push(Words::chosen(&data));
+        }
+        std::fs::remove_dir_all(&data).unwrap();
+        assert_eq!(reads, [Some("pt-BR"), None, None, None]);
+        assert_eq!(Words::chosen(&data), None, "nothing kept yet");
+    }
+
     #[test]
     fn a_day_with_the_name_of_its_month_reads_as_the_browser_writes_it() {
         // From `Intl` in Node, in the order of `CATALOGS`.

@@ -26,6 +26,7 @@
   "languageMenu": {
     "label": "言語",
     "hint": "NeuralGTR のメニュー、設定、ページの言語です。チャットで使う言語は変わりません。",
+    "nextStart": "変更は次回 NeuralGTR を起動したときに反映されます。",
     "automatic": "自動",
     "site": "このサイトの言語"
   }

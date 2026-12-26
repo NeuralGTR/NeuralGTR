@@ -46,7 +46,7 @@ export interface AppInfo {
 }
 
 export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>, elsewhere?: ReturnType<typeof openElsewhere>, handover?: ReturnType<typeof openHandover>) {
-  // Websites open once nothing gets past their proxy on any system (docs/operations/security.md#websites-in-the-native-app).
+  // The app says it, system by system (docs/operations/security.md#switching-websites-on).
   limitBrowser({ websites: process.env.NEURALGTR_NATIVE_WEBSITES === "on", devtools: ENGINE, extensions: takesExtensions() && !ENGINE });
   whenUnkept(tellUnkept);
   const engine = ENGINE ? openEngine((o) => notice("app:engine", o)) : null;

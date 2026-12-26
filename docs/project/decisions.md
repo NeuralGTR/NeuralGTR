@@ -4240,3 +4240,12 @@ The two are as good as equal, and `line-tables-only` keeps the line numbers in a
 - **macOS lets the engine do what the app may.** The way to change that isn't public, so it is written down and not worked around.
 - **New packages:** `ruzstd` (MIT) unpacks in safe Rust, `tar` (MIT or Apache-2.0) only reads the entries, and the checks on them are ours; `fs4` (MIT or Apache-2.0) says how much of the disk is free; `windows` (MIT or
   Apache-2.0) asks Windows about power and the network.
+
+## 2026-12-26: Websites' cookies in the native app are kept, sealed by the app
+
+- **Kept, not in memory only.** A browser that forgets every sign-in when it closes isn't one people can use. Only cookies are kept: they are what most sign-ins need, and Chromium gives them out and takes them back whole.
+  It offers nothing like that for `localStorage` and databases, and its own files for those can't be encrypted.
+- **Sealed by the app and not by Chromium.** Chromium encrypts its cookies with a key it asks the keychain for. The lock that lets the engine reach only the proxy also keeps it from the keychain, and it stays that way: whoever takes over
+  the engine must not get to the user's other secrets. So the app, which has a key in the keychain for its own secrets already, does it with the same code (`ngtr-keychain`).
+- **One switch for each system, in the app's code** (`WEBSITES`). An environment variable could be set by any program that starts the app.
+- `tempfile` (MIT or Apache-2.0), used by the app's other parts already, writes the file as a whole.

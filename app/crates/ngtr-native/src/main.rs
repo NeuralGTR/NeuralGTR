@@ -14,6 +14,7 @@ use everglass::Proxy;
 use ngtr_app::address::Address;
 use ngtr_app::engine_pages::Engines;
 use ngtr_app::windows::Windows;
+use ngtr_app::words::Words;
 use ngtr_app::{Desk, Msg};
 use ngtr_client::Client;
 use ngtr_fetch::Wait;
@@ -42,7 +43,7 @@ struct Cli {
     /// The Electron app's data folder, to offer a copy of it. It is found without this, unless --data is given
     #[arg(long, value_name = "FOLDER")]
     electron_data: Option<PathBuf>,
-    /// The language, `de` or `pt-BR`; the system's without it
+    /// The language, `de` or `pt-BR`, instead of the system's; one picked in Settings goes before both
     #[arg(long, value_name = "TAG")]
     language: Option<String>,
     /// Node, by its full path, for a program that isn't in a package
@@ -243,7 +244,7 @@ fn window(
         .filter(|_| cli.data.is_none())
         .and_then(|p| Login::new(ID, NAME, &p.starts()?));
     let windows = data.join(places::FILE);
-    let engine_data = data.clone();
+    let (engine_data, chosen_in) = (data.clone(), data.clone());
     let host = AppHost {
         node: parts.node,
         script: parts.host,
@@ -265,7 +266,12 @@ fn window(
         FromWhere::Fetched(config) => Engines::fetched(config, &engine_data, engine_waits),
     });
     let (client, from_host) = Client::start_own(
-        host.process(environment(std::env::vars_os(), engines.is_some(), PACKAGED)),
+        host.process(environment(
+            std::env::vars_os(),
+            engines.is_some(),
+            WEBSITES.contains(&std::env::consts::OS),
+            PACKAGED,
+        )),
         HostProcess::retry(),
         runtime.handle(),
     );
@@ -275,7 +281,7 @@ fn window(
         Updates::start(updater.filter(|_| !cli.check))
     };
     let to_window = Arc::new(OnceLock::new());
-    let notice = Notice::new(&language);
+    let notice = Notice::new(Words::chosen(&chosen_in).unwrap_or(&language));
     let connect = {
         let inner = ngtr_app::link::connect(client.clone(), from_host, keychain, engines.clone(), runtime.handle().clone());
         login::connect(notice.connect(inner, to_window.clone(), updates.clone()), at_login)
@@ -316,6 +322,7 @@ fn window(
         }
     });
 
+    let language = Words::chosen(&chosen_in).map_or(language, str::to_owned);
     let desk = Desk::new(&language, connect);
     let shown = everglass::run(NAME, Windows::new(&language, desk, places::read(&windows), places::keep(windows)));
     let say = |part| cli.check.then(|| took.say(part));
@@ -351,17 +358,25 @@ fn engine_waits() -> Option<Wait> {
     })
 }
 
-/// What the host gets of the app's environment. It gives its browser's pages to an engine only when the app starts one, and a
-/// package opens no websites yet, whatever the user's own environment says.
+/// The systems on which the app's browser opens websites, as `std::env::consts::OS` names them ("macos", "windows", "linux"). Each
+/// needs the owner's yes (docs/operations/security.md#switching-websites-on).
+const WEBSITES: &[&str] = &[];
+
+/// What the host gets of the app's environment. It gives its browser's pages to an engine only when the app starts one. Websites
+/// open in the engine alone, where `WEBSITES` says so: the user's own environment has no say in a package, and from source it can
+/// only switch them on, to try them.
 fn environment(
     all: impl Iterator<Item = (OsString, OsString)>,
     engine: bool,
+    websites: bool,
     packaged: bool,
 ) -> impl Iterator<Item = (OsString, OsString)> {
-    const SWITCH: &str = "NEURALGTR_BROWSER_ENGINE";
-    let on = engine.then(|| (SWITCH.into(), "on".into()));
-    all.filter(move |(name, _)| !(name.eq_ignore_ascii_case(SWITCH) || packaged && name.eq_ignore_ascii_case("NEURALGTR_NATIVE_WEBSITES")))
-        .chain(on)
+    const ENGINE: &str = "NEURALGTR_BROWSER_ENGINE";
+    const OPEN: &str = "NEURALGTR_NATIVE_WEBSITES";
+    let websites = engine && websites;
+    let on = [(ENGINE, engine), (OPEN, websites)].into_iter().filter(|(_, on)| *on);
+    all.filter(move |(name, _)| !(name.eq_ignore_ascii_case(ENGINE) || (packaged || websites) && name.eq_ignore_ascii_case(OPEN)))
+        .chain(on.map(|(name, _)| (name.into(), "on".into())))
 }
 
 /// The number of a question that comes from here and not from the host. The window's answer to it goes nowhere.
@@ -466,16 +481,30 @@ mod tests {
 
     #[test]
     fn the_hosts_switches_are_the_apps_to_set() {
-        let names = |engine, packaged| -> Vec<(String, String)> {
+        let names = |engine, websites, packaged| -> Vec<(String, String)> {
             let user = ["PATH", "NEURALGTR_BROWSER_ENGINE", "NeuralGTR_Native_Websites"].map(|n| (n.into(), "user".into()));
-            let all = environment(user.into_iter(), engine, packaged);
+            let all = environment(user.into_iter(), engine, websites, packaged);
             all.map(|(n, v)| (n.into_string().unwrap(), v.into_string().unwrap())).collect()
         };
         let pair = |name: &str, value: &str| (name.to_owned(), value.to_owned());
-        let (path, websites) = (pair("PATH", "user"), pair("NeuralGTR_Native_Websites", "user"));
-        assert_eq!(names(false, false), [path.clone(), websites.clone()]);
-        assert_eq!(names(true, false), [path.clone(), websites, pair("NEURALGTR_BROWSER_ENGINE", "on")]);
-        assert_eq!(names(false, true), [path]);
+        let (path, tried) = (pair("PATH", "user"), pair("NeuralGTR_Native_Websites", "user"));
+        let (engine, open) = (pair("NEURALGTR_BROWSER_ENGINE", "on"), pair("NEURALGTR_NATIVE_WEBSITES", "on"));
+        for (has_engine, websites, packaged, want) in [
+            (false, false, false, vec![&path, &tried]),
+            (true, false, false, vec![&path, &tried, &engine]),
+            (true, true, false, vec![&path, &engine, &open]),
+            (false, false, true, vec![&path]),
+            (true, false, true, vec![&path, &engine]),
+            (true, true, true, vec![&path, &engine, &open]),
+            // Not in the system's web view.
+            (false, true, true, vec![&path]),
+        ] {
+            assert_eq!(
+                names(has_engine, websites, packaged).iter().collect::<Vec<_>>(),
+                want,
+                "{has_engine} {websites} {packaged}"
+            );
+        }
     }
 
     #[test]

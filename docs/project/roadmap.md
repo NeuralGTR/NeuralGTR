@@ -1178,7 +1178,9 @@ fix, until the last stage. Every step of the change itself, who does it and how 
   - [x] The user's own servers and the project's pages, in the web app's panel (2026-12-25)
   - [x] Websites and the agent's tools, built and off (2026-12-25)
   - [x] The proof that websites reach nothing on the computer or its network, on macOS, Windows and Linux, and the security review (2026-12-25)
-  - [ ] Websites turned on, system by system, once the proof and a security review pass there with Chromium, cookies encrypted on disk
+  - [x] Websites' cookies outlive a restart, sealed with a key from the keychain, with Chromium (2026-12-26)
+  - [x] One switch for each system in the app, still off, and real websites tried on macOS (2026-12-26)
+  - [ ] Websites turned on, system by system, once the proof and a security review pass there with Chromium
         ([security.md](../operations/security.md#websites-in-the-native-app))
   - [x] Sign-in windows of websites, and clearing what they keep (2026-12-25)
   - [x] Importing sign-ins (2026-12-25)

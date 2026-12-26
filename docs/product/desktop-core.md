@@ -313,7 +313,7 @@ cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --ap
 | Option | Meaning |
 | --- | --- |
 | `--data FOLDER` | Where it keeps its data. Use a folder of its own, never the Electron app's; only one copy opens it at a time |
-| `--language TAG` | The language, instead of the system's |
+| `--language TAG` | The language, instead of the system's. One picked in Settings goes before both, and shows from the next start |
 | `--electron-data FOLDER` | The Electron app's data, to [offer a copy of it](#from-the-electron-app). With `--data` it isn't looked for |
 
 Its secrets are sealed with a key in the system's keychain, named "NeuralGTR Native". The host may ask for them, so **a packaged program
@@ -813,9 +813,9 @@ When the host starts again its tabs are gone, but what is typed in the address f
 give nothing, nor do hidden files and data ([why](../operations/security.md#websites-in-the-native-app)). Downloads, the camera, the microphone and every other permission are refused, and nothing a page stores is kept. A website that is typed isn't loaded: the
 tab offers to open it in the user's own browser.
 
-**Built, and off:** websites and the agent's browser tools. `NEURALGTR_NATIVE_WEBSITES=on` turns them on for trying them, in an app from source only: a package drops it. When what websites keep can't
-be stored, the app says so once, as sign-ins then go with their tab. They open for everyone on
-a system once the proof that they reach nothing on the computer or its network passes there, and the whole has had a security review.
+**Built, and off:** websites and the agent's browser tools. `WEBSITES` in `ngtr-native/src/main.rs` lists the systems on which they open, in the [engine](#the-browser-engine) only, and is empty
+([what adding one does, and what is still open](../operations/security.md#switching-websites-on)). `NEURALGTR_NATIVE_WEBSITES=on` turns them on for trying them, in an app from source only: a package drops it. When what websites keep can't
+be stored, the app says so once.
 
 **Coming:** Chromium in place of the system's web view ([why](../project/decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium)). Its
 [engine](#the-browser-engine) is built, and so is its place in the window, but no package has it yet. What follows is about the web view, which is what the app has today.

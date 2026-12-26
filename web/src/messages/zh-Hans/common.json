@@ -26,6 +26,7 @@
   "languageMenu": {
     "label": "语言",
     "hint": "NeuralGTR 的菜单、设置和页面所用的语言。它不会改变你聊天时使用的语言。",
+    "nextStart": "更改会在下次启动 NeuralGTR 时生效。",
     "automatic": "自动",
     "site": "本网站的语言"
   }

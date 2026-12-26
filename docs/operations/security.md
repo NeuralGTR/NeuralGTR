@@ -354,8 +354,9 @@ Known gaps:
 
 ### Websites in the native app
 
-The [native app](../product/desktop-core.md#the-built-in-browser) shows only the user's own servers and the project's pages so far; websites are off
-without `NEURALGTR_NATIVE_WEBSITES=on`. A system web view can't ask the app about each request, so its websites have one way out: a proxy
+The [native app](../product/desktop-core.md#the-built-in-browser) shows only the user's own servers and the project's pages so far. Websites are off, and will open in
+[the browser engine](../product/desktop-core.md#the-browser-engine) only, system by system ([Switching websites on](#switching-websites-on)). The system's web view opens them only in an app from source with
+`NEURALGTR_NATIVE_WEBSITES=on`, for trying. Neither asks the app about each request, so websites have one way out: a proxy
 in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where the web view can't take one, no website loads.
 
 - It refuses this computer, also by its own name, and every private address, also for a page the user opens: a proxy can't tell which page asks.
@@ -451,12 +452,12 @@ and send them away.
   package let `NEURALGTR_NATIVE_WEBSITES` through from the user's environment, which it now drops; that a taken-over engine could make the app keep much
   memory with large pictures, which now share one buffer; and that the engine's folder stayed when the app was killed, which the engine now removes. It stays
   only when the engine is killed too, or doesn't end by itself.
-- **Downloads** (2026-12-26). Chromium takes no pause before it knows where a file goes, and one that nobody had answered for filled the disk at the
 - **Cookies** (2026-12-26) are the only thing that outlives the engine, and only sealed: with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
   agent's file tools and sandbox don't reach ([What websites keep](../product/desktop-core.md#what-websites-keep)). The engine itself has them in memory and writes none; a test looks for them in everything it left on the disk. It can't
   reach the keychain, so the app seals them, outside the host and the window, and no log or message of the app's says one. Without a keychain, or with a locked one, none is kept and the user is told. What stays: a program that runs as the
   user can ask the keychain, as with any browser, and somebody who has taken over the engine has the cookies in its memory. The key was tried with a stand-in only; a step in CI is there to try the system's own on macOS.
 - **Finding words** runs one script of the engine's in the page, as this release of CEF doesn't scroll to what it finds (`shown.js`). The page learns where it was scrolled to, and nothing of the words; it gets no press by it.
+- **Downloads** (2026-12-26). Chromium takes no pause before it knows where a file goes, and one that nobody had answered for filled the disk at the
   server's speed. So the engine writes it into the app's folder for held downloads and stops it there: about 1 MB of it comes before a yes, and what one second brings at most. The
   engine takes no other folder, no name that is taken, and no download from the user's own pages, whatever the app says. Chromium's Safe Browsing is off, as it sends Google the
   address of each download; what stands in its place is the user's yes, the system's mark on the file, and that nothing is opened.
@@ -473,6 +474,37 @@ and send them away.
   numbers each question, takes an answer for that page and number only, and drops the question when the page is left. The host asks only about the tab in front and looks again after
   the answer. The two boxes start empty, the password never shows in what the window says of itself, and neither it nor the name is written down. What stays: a website that the user trusts
   too much gets what they type, so the dialog names the site, not the site's own words for itself, which aren't shown at all.
+
+#### Switching websites on
+
+One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems, empty today. The user's environment has no say in a package, and from source it can only switch
+them on. Adding `"macos"` there does this on macOS, and nothing elsewhere:
+
+- An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, so in a package nothing changes until it can [fetch one](../product/desktop-core.md#fetching-the-engine).
+- Settings gets **Browser**, with bringing sign-ins over from another browser, after two native questions.
+- The agent's `browser_*` tools may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
+- Websites may ask for the microphone, the clipboard, downloads and a password, each answered by the user.
+- Extensions, and the handover from the Electron app, have switches of their own and stay off.
+
+What it exposes is that strangers' pages run on the user's computer, in a Chromium that we ship. What is still open on macOS:
+
+| Open | What it means | Closed by |
+| --- | --- | --- |
+| No package has an engine | There is no address to fetch one from, and no engine signed for release. The lock needs that signature | A place for the engine's files, and `APPLE_SIGN_IDENTITY` |
+| Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days | A routine for it, before the switch |
+| A taken-over engine | Its main process can't reach the network, but can read and write the user's files | Keeping it to its own folders |
+| The keychain | Sealing was never tried here with the system's own | The macOS step in CI |
+| Site data | `localStorage` and databases end with the engine, so a site that keeps its sign-in there asks again | Accepted for now |
+| Harmful sites and files | No Safe Browsing, as it sends addresses to Google. There is the user's yes and the system's mark on a file | Accepted for now |
+| The microphone | macOS ends a program that listens without words for its question, and the engine's `Info.plist` has none | Those words, with the packaging |
+| MP4 | Videos that come only as H.264 don't play | A Chromium of our own |
+| Near networks | Another subnet of the same home looks like the internet (above) | Accepted, as in the Electron app |
+
+On Windows and Linux nothing of the engine has passed yet, and no lock keeps it to the proxy there. Neither goes on the list before its tests, the proof and a review have passed on it.
+
+**Tried on real websites** (2026-12-26, macOS, by script, through the app's real proxy, without signing in anywhere): 24 well-known sites, a long article, going back to where one was, new tabs and windows, forms, accents and an
+input method, a map that is dragged, 3D, two videos (WebM), a saved download, 25 tabs at once (3.7 GB, and 60 to 480 ms to show one again), a killed page and a stopped engine. Nothing crashed by itself. It found three faults, all
+closed with tests: finding words didn't scroll to them, websites got English whatever the user reads, and a PDF was an empty page. Reddit asked for a sign-in before it showed anything.
 - **A review of websites' questions** (2026-12-26) found four things to close before websites are switched on. All are closed, with tests: a page could read the names and numbers of the computer's
   microphones, cameras and loudspeakers without a question; a question for a password could name a site with a certificate while what was typed went out in the clear, to the same name and port without one;
   a page inside another, which that one let read the clipboard, asked in the outer page's name; and two sites that led to each other could ask for the microphone without end. The names are kept back

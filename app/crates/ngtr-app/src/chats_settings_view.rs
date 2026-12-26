@@ -635,7 +635,13 @@ impl Page<'_> {
             .select(name.clone(), choices, on)
             .key("language")
             .w(if self.narrow { 224.0 } else { 160.0 });
-        let language = self.line(name, Some(self.word("common.languageMenu.hint")), language);
+        // The host's words and the window's change together, at the next start.
+        let hint = format!(
+            "{} {}",
+            self.word("common.languageMenu.hint"),
+            self.word("common.languageMenu.nextStart")
+        );
+        let language = self.line(name, Some(hint), language);
 
         let on = self.setup().value(self.s, "tips") != false;
         let tips = self.word("settings.page.showTips");
