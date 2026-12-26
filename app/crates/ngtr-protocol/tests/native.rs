@@ -107,3 +107,10 @@ fn a_question_it_does_not_know_is_not_one() {
     assert_eq!(Ask::read("camera.open", json!({})), None);
     assert_eq!(Ask::read("dialog.message", json!({"message": "Run?"})), None);
 }
+
+#[test]
+fn a_project_that_does_not_say_whether_commands_may_use_the_network_is_read_with_it_off() {
+    let project: ngtr_protocol::Project =
+        serde_json::from_value(json!({ "id": "p", "name": "shop", "root": "/shop", "addedAt": 1 })).unwrap();
+    assert!(!project.network);
+}

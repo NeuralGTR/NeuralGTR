@@ -175,6 +175,8 @@ pub struct Project {
     pub id: String,
     pub name: String,
     pub root: String,
+    /// Off where it isn't said, as for the host: a file written by hand or long ago may leave it out.
+    #[serde(default)]
     pub network: bool,
     pub added_at: i64,
     #[serde(flatten)]
