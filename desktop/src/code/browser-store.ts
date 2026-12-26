@@ -22,6 +22,8 @@ interface Prefs {
 }
 
 const file = () => path.join(app.getPath("userData"), "browser.json");
+/** Where a download is held until the user has said where it goes. The browser engine writes nowhere else. */
+export const heldDownloads = () => path.join(app.getPath("userData"), "browser-downloads");
 
 /** The file as it is, each part checked; anything unreadable counts as nothing allowed. */
 function prefs(): Prefs {

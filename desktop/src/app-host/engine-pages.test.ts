@@ -3,14 +3,24 @@
  * What the browser engine is told and what is made of what it says, with the window played here. The same on the real engine is
  * app/browser/test/host.test.mjs.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { mkdtempSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => import("./electron"));
 
+const { configure } = await import("./electron");
 const { openEngine, transition } = await import("./engine-pages");
 const { fromPartition, setWebOrders, WebContents } = await import("./web-view");
 type Notice = Parameters<Parameters<typeof openEngine>[0]>[0];
 type Life = Parameters<typeof transition>[0];
+type Item = Parameters<Parameters<ReturnType<typeof fromPartition>["on"]>[1]>[1];
+
+const data = mkdtempSync(path.join(os.tmpdir(), "ngtr-pages-"));
+configure({ data, logs: data, downloads: data, resources: data, version: "1.0.0", languages: ["en-US"], electronData: null, countFeed: null });
+afterAll(() => rmSync(data, { recursive: true, force: true }));
 
 let told: Notice[] = [];
 let engine: ReturnType<typeof openEngine>;
@@ -216,6 +226,38 @@ describe("pages in the engine", () => {
     says(0, { said: "ready" });
     says(1, { said: "opened", ask: last("open")!.ask, by: null, url: "" });
     await vi.waitFor(() => expect(orders().at(-1)).toEqual({ go: { page: 1, url: "http://localhost:3000/" } }));
+  });
+
+  it("of websites have downloads held where the app says, which end with their engine", async () => {
+    const web = fromPartition("persist:browser");
+    await web.setProxy();
+    const [items, ends]: [Item[], string[]] = [[], []];
+    web.on("will-download", (_e, item) => {
+      item.setSavePath("/held/one");
+      item.once("done", (_x: unknown, how: string) => ends.push(how));
+      items.push(item);
+    });
+    const wc = new WebContents(web);
+    open.push(wc);
+    void wc.loadURL("https://files.example/").catch(() => undefined);
+    await vi.waitFor(() => expect(told).toContainEqual({ kind: "web", start: expect.objectContaining({ pages: "web", downloads: path.join(data, "browser-downloads") }) as object }));
+    const webSays = (page: number, said: object) => engine.said({ kind: "web", page, said });
+    webSays(0, { said: "ready" });
+    webSays(4, { said: "opened", ask: last("open")!.ask, by: null, url: "" });
+    for (const n of [1, 2, 3, 4]) webSays(4, { said: "download", n, url: "https://files.example/a.zip", name: "a.zip", size: 5 });
+    expect(items.map((i) => [i.getFilename(), i.getURL(), i.getTotalBytes()])).toEqual(Array(4).fill(["a.zip", "https://files.example/a.zip", 5]));
+    // Nobody has said yes yet.
+    expect(last("save")).toBeUndefined();
+    items[0].cancel();
+    expect(last("drop")).toEqual({ page: 4, n: 1 });
+    items[1].resume();
+    expect(last("save")).toEqual({ page: 4, n: 2, to: "/held/one" });
+    webSays(4, { said: "downloading", n: 2, got: 3, of: 5 });
+    expect(items[1].getReceivedBytes()).toBe(3);
+    webSays(4, { said: "downloaded", n: 2, worked: true });
+    webSays(4, { said: "downloaded", n: 3, worked: false });
+    engine.said({ kind: "web", ended: true });
+    expect(ends).toEqual(["cancelled", "completed", "interrupted", "interrupted"]);
   });
 
   it.each([null, {}, { kind: "local" }, { kind: "local", page: 1, said: "x" }, { kind: "local", page: 99, said: { said: "loaded" } }, { kind: "local", page: 99, tools: { id: 1 } }, { kind: "local", page: "1", tools: 7 }])("make nothing of %j", async (what) => {

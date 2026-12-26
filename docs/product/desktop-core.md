@@ -839,20 +839,27 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
 
 | Way | What |
 | --- | --- |
-| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `tools` (the developer tools), `quit` |
+| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `tools` (the developer tools), `save` and `drop` (a website's download), `quit` |
 | Standard output (`out.rs`) | Where a page is and whether it loads, its title, console and pointer, what was found and what was refused, the developer tools' answers, and pictures. A slow app gets fewer pictures, only the newest of each page. So it is with a page's title, pointer and caret, said 20 times a second at most, and a page gets 1,000 console lines a second |
 
 - **One engine has one kind of page** (`rules.rs`): the user's own, or websites. Each has its own proxy, so a website never shares one with a page that
   may reach this computer. A page of the user's own, and any page inside it, goes to this computer's addresses only.
-- **Every page goes out through the proxy,** this computer's own servers too. What Chromium asks its maker for by itself is switched off, and a
-  test fails when it asks anyone for anything before a website is opened.
+- **Every page goes out through the proxy,** this computer's own servers too. What Chromium asks its maker for by itself is switched off: also what the
+  fields of a form are for, and whether a download is harmful (Safe Browsing). Tests fail when it asks anyone for anything before a website is opened, or anyone but
+  the website after that.
 - **The developer tools do what is on a list** (`Pages::tool`): scripts, for which the host makes a world apart from the page's (`neuralgtr`), pictures, the left mouse
   button, text and Enter. Requests, profiles, memory, the accessibility tree and a second world for the agent's own scripts (`neuralgtr-agent`) are for the user's own
   pages only. A script runs only in a world that was made for the page that is there; the page's own is refused. Nothing else gets through, whoever asks.
-- **Refused in the engine itself,** and said to the app: downloads, choosing files, camera and microphone, every permission, passwords that a website
+- **Refused in the engine itself,** and said to the app: downloads of the user's own pages, choosing files, camera and microphone, every permission, passwords that a website
   asks for in the browser's own dialog, addresses that aren't web pages, and windows that open without a press. `alert`, `confirm` and `prompt` show
   nothing and answer no. Passkeys and printing are switched off, as Chromium would ask in a window of its own;
   a website that asks for a passkey all the same waits until its own time is up.
+- **A website's download is held until the user says yes.** The engine writes it into one folder only (`browser-downloads` in the app's data), stops it there at
+  once, and tells the app its name, address and size. The app asks with the system's save dialog, which offers the Downloads folder. After a yes the rest comes, and
+  the file gets a name of the app's in that folder, never over one that is there; the app marks it as from the internet and moves it to where the user
+  picked. A no, an error, or the page's end leaves nothing of it. A page asks once for each press or address of the user's, and about one at a time, so it can't
+  go on asking after a no. Nothing is opened. The name in the dialog is made safe first (`safeFileName` in `browser-web-rules.ts`): no folder, nothing invisible, no leading dot, no
+  name that Windows keeps for itself, and the ending always in sight.
 - **What pages keep is in memory** and goes with the engine. Chromium writes no log.
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
   of them are of pages that count as seen. The window hides them.

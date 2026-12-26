@@ -333,7 +333,7 @@ of its own.
 | Secrets reach the model | Password, code and card fields are never read or typed into and are blank in screenshots; token-like parameters are hidden; there is no cookie, header, console or script tool for websites |
 | The page's own scripts fool the reader | Reading scripts run in an isolated world with their own built-ins |
 | A bad certificate | The page isn't opened and there is no way past it. Client certificates are never offered |
-| A harmful download | Held in the app's folder until the user picks a place in the system's dialog; never opened; marked as from the internet |
+| A harmful download | Held in the app's folder until the user picks a place in the system's dialog; never opened; marked as from the internet before it has its name there. The name offered has no folder, nothing invisible, and its ending in sight |
 | Theft of the profile | Cookies are encrypted with a key in the system's keychain. The agent's file tools and sandbox don't reach the app's data folder. It is never synced and paired devices can't reach it |
 | Import reads more than the user meant | Two native questions, a list of sites from the browser itself, values only in the main process, and a private copy that is deleted. App-bound encryption and Safari's protection are reported, not worked around |
 | An extension changes after it was approved | The app runs its own copy, made before the question. No file access and no local pages |
@@ -450,6 +450,12 @@ and send them away.
   package let `NEURALGTR_NATIVE_WEBSITES` through from the user's environment, which it now drops; that a taken-over engine could make the app keep much
   memory with large pictures, which now share one buffer; and that the engine's folder stayed when the app was killed, which the engine now removes. It stays
   only when the engine is killed too, or doesn't end by itself.
+- **Downloads** (2026-12-26). Chromium takes no pause before it knows where a file goes, and one that nobody had answered for filled the disk at the
+  server's speed. So the engine writes it into the app's folder for held downloads and stops it there: about 1 MB of it comes before a yes, and what one second brings at most. The
+  engine takes no other folder, no name that is taken, and no download from the user's own pages, whatever the app says. Chromium's Safe Browsing is off, as it sends Google the
+  address of each download; what stands in its place is the user's yes, the system's mark on the file, and that nothing is opened.
+- While that was tested, the engine turned out to ask Google what the fields of each form are for (`content-autofill.googleapis.com`, through the proxy). It has no setting that
+  stops it, so the address it asks is one that leads nowhere. A test looks at everything the engine asked for.
 - To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
   screen, accessibility), and the engine's main process has no sandbox.
 

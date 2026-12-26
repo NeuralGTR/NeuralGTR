@@ -1,7 +1,8 @@
 // The built engine as the app uses it: what it shows, what it answers, and what it refuses. `node --test test/`, after
 // `node scripts/build.mjs`.
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { after, afterEach, before, test } from "node:test";
 
@@ -37,20 +38,31 @@ const PAGES = {
   "/many-frames": `<title>many</title><body>${"<iframe src=/red></iframe>".repeat(100)}`,
   "/talk": `<body><script>console.warn("careful"); console.error("bad"); alert("stuck?"); onbeforeunload = (e) => e.preventDefault();</script>`,
   "/frames": `<body><iframe src="file:///etc/passwd"></iframe><iframe src="/red"></iframe>`,
+  "/form": `<body style='margin:0'><form id=f method=post action=/red><input name=name autocomplete=name style='width:200px'><input name=email type=email><input name=street autocomplete=street-address><input name=card autocomplete=cc-number><input name=p type=password></form>`,
   "/ask": `<body style='margin:0;height:100vh' onclick='todo()'>press<input type=file id=f hidden><script>function todo(){}</script>`,
 };
 const site = (url, s) => {
   if (url.pathname === "/file.zip") return s.writeHead(200, { "content-type": "application/zip", "content-disposition": "attachment" }).end("PK");
+  if (url.pathname === "/endless") {
+    s.writeHead(200, { "content-type": "application/zip", "content-disposition": 'attachment; filename="../../passwd.zip"' });
+    const more = setInterval(() => s.writableNeedDrain || s.write(Buffer.alloc(1e6)), 20);
+    return s.on("close", () => clearInterval(more));
+  }
+  if (url.pathname === "/cut") {
+    s.writeHead(200, { "content-type": "application/zip", "content-disposition": "attachment", "content-length": 50 }).write("PK");
+    return setTimeout(() => s.destroy(), 500);
+  }
   if (url.pathname === "/green.mp4") return s.writeHead(200, { "content-type": "video/mp4", "content-length": FILM.length }).end(FILM);
   if (url.pathname === "/private") return s.writeHead(401, { "www-authenticate": 'Basic realm="x"' }).end("no");
   s.writeHead(200, { "content-type": "text/html" }).end(PAGES[url.pathname] ?? "");
 };
 const at = (path) => `http://site.test${path}`;
 
-let proxy, trap, e;
+let proxy, trap, e, loads;
 before(async () => {
   [proxy, trap] = [await startProxy(site), await startTrap()];
-  e = start(proxy, { args: ["--remote-debugging-port=0", "--no-proxy-server", "--no-sandbox"] });
+  loads = mkdtempSync(path.join(os.tmpdir(), "ngtr-loads-"));
+  e = start(proxy, { downloads: loads, args: ["--remote-debugging-port=0", "--no-proxy-server", "--no-sandbox"] });
   await e.heard("ready");
 });
 // Chromium keeps the pictures of about ten pages, and a menu that finds no room among them isn't drawn.
@@ -63,6 +75,7 @@ after(async () => {
   await e.ended;
   proxy.stop();
   trap.stop();
+  rmSync(loads, { recursive: true, force: true });
 });
 
 test("Chromium asks nobody for anything by itself", async () => {
@@ -263,9 +276,13 @@ test("the developer tools do what is on the list, on the site it was meant for",
 });
 
 test("a local page stays on this computer, and shows what it asks for and does", async () => {
-  const mine = start(proxy, { pages: "local" });
+  const mine = start(proxy, { pages: "local", downloads: loads });
   await mine.heard("ready");
   const page = await mine.open("http://site.localhost/red");
+  // Not even where it was told of a folder.
+  await mine.js(page, "location = '/file.zip', 1");
+  await until("the refusal of a download", () => mine.said.some((s) => s.said === "refused" && s.what === "download"));
+  assert.deepEqual(readdirSync(loads), []);
   for (const url of [at("/red"), "http://192.168.1.1/"]) {
     mine.tell({ go: { page, url } });
     await until(`the refusal of ${url}`, () => mine.said.some((s) => s.said === "refused" && s.what === "address" && s.url === url));
@@ -320,7 +337,7 @@ test("this computer's own servers are asked for through the proxy only", async (
   assert.equal(trap.reached.length, 0);
 });
 
-test("downloads, files, devices, permissions, and a website's password are refused", async () => {
+test("files, devices, permissions, and a website's password are refused", async () => {
   const page = await e.open("http://site.localhost/ask");
   const refused = (what) => until(`the refusal of ${what}`, () => e.said.some((s) => s.page === page && s.said === "refused" && s.what === what));
   await e.js(page, "todo = () => f.click(), 1");
@@ -333,8 +350,87 @@ test("downloads, files, devices, permissions, and a website's password are refus
   await refused("permission");
   await e.js(page, "fetch('/private').then((r) => r.status)");
   await refused("password");
+});
+
+test("a website's download is held until the app says yes, and is then a file only in the folder for them", async () => {
+  const page = await e.open("http://site.localhost/ask");
+  const said = (what) => e.said.filter((s) => s.page === page && s.said === what);
+  let count = 0;
+  /** Presses for a download, and waits until the app hears of it. */
+  const ask = async (address) => {
+    await e.js(page, `todo = () => location = ${JSON.stringify(address)}, 1`);
+    await e.press(page, 50, 50);
+    count++;
+    return until(`the download of ${address}`, () => said("download")[count - 1]);
+  };
+  const over = (n) => until(`the end of ${n}`, () => said("downloaded").find((s) => s.n === n));
+  const files = () => readdirSync(loads);
+
+  // It never ends. Without an answer it stops, whatever its server has.
+  const endless = await ask("/endless");
+  assert.deepEqual([endless.url, endless.name], ["http://site.localhost/endless", "_.._passwd.zip"]);
+  const held = await until("a file", () => files()[0]);
+  const size = () => statSync(path.join(loads, held)).size;
+  await until("a rest", async () => {
+    const was = size();
+    await wait(1000);
+    return size() === was;
+  });
+  // The page starts another, by itself and for a press: there is one question at a time.
   await e.js(page, "location = '/file.zip', 1");
-  await refused("download");
+  await until("the refusal of a second", () => said("refused").some((s) => s.what === "download"));
+  e.tell({ drop: { page: page + 1000, n: endless.n } });
+  await wait(300);
+  assert.equal(files().length, 1, "another page's number ends nothing");
+  e.tell({ drop: { page, n: endless.n } });
+  await until("nothing left", () => files().length === 0);
+
+  // After a no it takes a press to ask again.
+  const before = said("refused").length;
+  for (let i = 0; i < 2; i++) {
+    const first = i === 0 ? await ask("/file.zip") : undefined;
+    if (first) e.tell({ drop: { page, n: first.n } });
+    await e.js(page, "location = '/file.zip', 1");
+    await until("the refusal of one without a press", () => said("refused").length > before + i);
+  }
+  assert.equal(said("download").length, count);
+
+  // Where it may go: that folder, and no name that is taken.
+  writeFileSync(path.join(loads, "taken"), "mine");
+  for (const to of [path.join(loads, "taken"), path.join(loads, "..", "ngtr-elsewhere"), path.join(e.folder, "x"), path.join(loads, "sub", "x"), loads, "x"]) {
+    const { n } = await ask("/file.zip");
+    e.tell({ save: { page, n, to } });
+    assert.equal((await over(n)).worked, false, to);
+    await until("nothing but what was there", () => files().join() === "taken");
+  }
+  assert.equal(readFileSync(path.join(loads, "taken"), "utf8"), "mine");
+
+  const { n } = await ask("/file.zip");
+  e.tell({ save: { page, n, to: path.join(loads, "good") } });
+  assert.equal((await over(n)).worked, true);
+  assert.equal(readFileSync(path.join(loads, "good"), "utf8"), "PK");
+
+  // One that is cut off is no file, and one that runs ends with its page.
+  const cut = await ask("/cut");
+  e.tell({ save: { page, n: cut.n, to: path.join(loads, "cut") } });
+  assert.equal((await over(cut.n)).worked, false);
+  const runs = await ask("/endless");
+  e.tell({ save: { page, n: runs.n, to: path.join(loads, "runs") } });
+  await until("more of it", () => said("downloading").some((s) => s.n === runs.n && s.got > 3e6));
+  e.tell({ close: { page } });
+  await until("only what was wanted", () => files().sort().join() === "good,taken");
+
+});
+
+test("Chromium asks nobody about the pages, their forms and their downloads either", async () => {
+  const page = await e.open("http://site.localhost/form");
+  await e.press(page, 50, 10);
+  e.tell({ write: { page, text: "Ada" } });
+  await e.js(page, "f.requestSubmit(), 1");
+  await wait(3000);
+  // All that the tests before this one did is in it: Google heard of each form's fields and each download.
+  const known = /^(http:\/\/)?(site\.(test|localhost)|p-1\.project\.invalid|xproject\.invalid|192\.168\.1\.1|127\.0\.0\.1|localhost|\[::1\])[:/]/;
+  assert.deepEqual(proxy.asked.filter((u) => !known.test(u)), []);
 });
 
 test(`an MP4 video ${h264 ? "plays, with its picture and its sound" : "says that it can't be played"}, as chromium.json has it`, async () => {

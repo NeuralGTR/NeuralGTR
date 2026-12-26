@@ -11,10 +11,30 @@ import {
   reachOfIp,
   readAddress,
   requestAllowed,
+  safeFileName,
   submitNeedsAsk,
   untrusted,
   webPageAllowed,
 } from "./browser-web-rules";
+
+it.each([
+  ["report.pdf", "report.pdf"],
+  ["日本 báo cáo.pdf", "日本 báo cáo.pdf"],
+  ["../../.ssh/authorized_keys", "authorized_keys"],
+  ["C:\\Windows\\a.dll", "a.dll"],
+  [".zshrc", "_zshrc"],
+  ["..", "download"],
+  ["", "download"],
+  ["a/", "download"],
+  ["file.txt:hidden.exe", "file.txt_hidden.exe"],
+  ["con.txt", "_con.txt"],
+  ["LPT1", "_LPT1"],
+  ["console.txt", "console.txt"],
+  ["setup.exe. . ", "setup.exe"],
+  ["photo\u202egpj.exe", "photo gpj.exe"],
+  ["a.pdf\n\u200b     .exe", "a.pdf .exe"],
+  [`${"a".repeat(300)}.pdf.exe`, `${"a".repeat(146)}.exe`],
+])("a download called %j is offered as %j", (given, name) => expect(safeFileName(given)).toBe(name));
 
 describe("where an address leads", () => {
   it.each([

@@ -1193,7 +1193,8 @@ fix, until the last stage. In order:
     - [ ] Before a package has it: what macOS lets the engine do in the app's name (microphone, screen, accessibility), and a sandbox for its main process
   - [ ] The agent's console, network and performance tools, with Chromium
   - [ ] Extensions, with Chromium: the background of one must not get past the proxy
-  - [ ] Downloads and permissions of websites, with Chromium
+  - [x] Downloads of websites, with Chromium: held until the user says yes (2026-12-26)
+  - [ ] Permissions of websites, with Chromium
 - [ ] **The system around it:**
   - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;
         [desktop-core.md](../product/desktop-core.md#packages))

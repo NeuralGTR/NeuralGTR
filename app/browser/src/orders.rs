@@ -12,6 +12,9 @@ pub struct Start {
     pub proxy: Proxy,
     /// Chromium keeps its own files here while it runs. What pages store stays in memory.
     pub folder: PathBuf,
+    /// Where websites' downloads are held, and nowhere else. Without it there are none.
+    #[serde(default)]
+    pub downloads: Option<PathBuf>,
 }
 
 #[derive(Clone, Deserialize)]
@@ -32,7 +35,7 @@ impl Start {
         if start.proxy.password.is_empty() {
             return Err("The proxy has to ask for a password.");
         }
-        if !start.folder.is_absolute() {
+        if !start.folder.is_absolute() || start.downloads.as_ref().is_some_and(|d| !d.is_absolute()) {
             return Err("The folder has to be a full path.");
         }
         Ok(start)
@@ -215,6 +218,17 @@ pub enum Order {
     Write {
         page: i32,
         text: String,
+    },
+    /// Lets a download that waits go on. Its file gets this name once it is whole: one that isn't there yet, in the folder for them.
+    Save {
+        page: i32,
+        n: u32,
+        to: PathBuf,
+    },
+    /// Ends a download, whether it waits or runs. Nothing of it stays.
+    Drop {
+        page: i32,
+        n: u32,
     },
     Close {
         page: i32,

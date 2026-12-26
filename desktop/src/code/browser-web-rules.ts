@@ -158,6 +158,23 @@ export function readAddress(raw: string, o: { search?: SearchEngine; isFile?: (p
   return o.search ? { kind: "web", url: SEARCH_ENGINES[o.search].url + encodeURIComponent(t) } : { kind: "refused" };
 }
 
+// ---------- downloads ----------
+
+const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i;
+
+/**
+ * A download's name as the save dialog offers it, made of a website's words: no folder, nothing hidden or invisible, nothing that
+ * a system reads as something else than a name, and its ending always in sight, also when the name is cut.
+ */
+export function safeFileName(given: string, max = 150): string {
+  const seen = given.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\s]+/gu, " ").split(/[\\/]/).at(-1)!.replace(/[<>:"|?*]/g, "_").trim();
+  const name = seen.replace(/^\.+/, "_").replace(/[. ]+$/, "").replace(RESERVED, "_$&");
+  if (!name.replace(/_/g, "")) return "download";
+  if (name.length <= max) return name;
+  const end = /\.[^. ]{1,20}$/.exec(name)?.[0] ?? "";
+  return name.slice(0, max - end.length) + end;
+}
+
 // ---------- permissions ----------
 
 /** What the user is asked about when a website wants it, by the words in the dialog (`desktop.browser`). */

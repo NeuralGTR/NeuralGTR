@@ -25,9 +25,9 @@ import { chromiumProxy } from "../network.js";
 import { forgetApprovals } from "./browser-approvals.js";
 import { appWindow, askNative, inTurn, plain } from "./browser-dialogs.js";
 import { loadExtensions } from "./browser-extensions.js";
-import { clearHistory } from "./browser-store.js";
+import { clearHistory, heldDownloads } from "./browser-store.js";
 import { reachOfNamed } from "./browser-reach.js";
-import { permissionFor, requestAllowed, siteLabel, type AskedPermission, type Reach } from "./browser-web-rules.js";
+import { permissionFor, requestAllowed, safeFileName, siteLabel, type AskedPermission, type Reach } from "./browser-web-rules.js";
 
 const t = translator("desktop.browser", appLocale);
 
@@ -79,8 +79,8 @@ async function setUp(): Promise<Session> {
     // The system's settings, Electron's default.
   }
   // What an app that crashed left behind.
-  await rm(stagingDir(), { recursive: true, force: true }).catch(() => undefined);
-  await mkdir(stagingDir(), { recursive: true, mode: 0o700 });
+  await rm(heldDownloads(), { recursive: true, force: true }).catch(() => undefined);
+  await mkdir(heldDownloads(), { recursive: true, mode: 0o700 });
   await loadExtensions(s);
   ready = s;
   return s;
@@ -176,7 +176,6 @@ export const forgetPermission = (site: string, permission: string) => void grant
 // ---------- downloads ----------
 
 const downloads = new Map<string, { info: BrowserDownload; item: DownloadItem | null; saved: string }>();
-const stagingDir = () => path.join(app.getPath("userData"), "browser-downloads");
 export const downloadList = (): BrowserDownload[] => [...downloads.values()].map((d) => d.info).reverse();
 
 /**
@@ -187,8 +186,8 @@ function startDownload(e: { preventDefault: () => void }, item: DownloadItem, wc
   // One question at a time: a page that starts a pile of downloads gets the first.
   if (!wc || [...downloads.values()].some((d) => d.info.state === "asking")) return e.preventDefault();
   const id = randomUUID();
-  const name = plain(path.basename(item.getFilename()).replace(/[\\/]/g, "_"), 150) || "download";
-  const staged = path.join(stagingDir(), id);
+  const name = safeFileName(item.getFilename());
+  const staged = path.join(heldDownloads(), id);
   item.setSavePath(staged);
   item.pause();
   const source = item.getURL();
@@ -208,11 +207,12 @@ function startDownload(e: { preventDefault: () => void }, item: DownloadItem, wc
       return set(ended === "interrupted" ? "failed" : "cancelled");
     }
     try {
+      // Before it has its name, so that nobody finds it without the mark.
+      await markFromInternet(staged);
       await rename(staged, d.saved).catch(async () => {
         await copyFile(staged, d.saved);
         await rm(staged, { force: true });
       });
-      await markFromInternet(d.saved);
       set("done");
     } catch {
       set("failed");

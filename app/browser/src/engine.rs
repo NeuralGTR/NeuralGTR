@@ -15,6 +15,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::BTreeMap,
     os::raw::c_int,
+    path::{Path, PathBuf},
     sync::{
         LazyLock, OnceLock,
         atomic::{AtomicBool, AtomicU32, Ordering},
@@ -25,6 +26,8 @@ use std::{
 pub static OUT: LazyLock<Out> = LazyLock::new(Out::default);
 /// Said once, before Chromium starts.
 pub static PAGES_ARE: OnceLock<Pages> = OnceLock::new();
+/// Where websites' downloads are held. Said once too, and only for websites.
+pub static DOWNLOADS: OnceLock<PathBuf> = OnceLock::new();
 /// The longest address, title and line that are passed on. A page may say anything.
 const LONG: usize = 100_000;
 const TITLE: usize = 1000;
@@ -84,8 +87,21 @@ struct Open {
     since: u32,
     stopped: Option<Instant>,
     look: u32,
+    /// Somebody pressed something since its last download, or sent it somewhere: one more may be asked about.
+    may_load: bool,
     /// Its developer tools are heard as long as this is kept.
     _tools: Option<Registration>,
+}
+
+/// A download that the app was told of. It is written into the folder for them at once and stopped there: Chromium takes no pause
+/// while it doesn't know where a file goes, and a website could fill the disk before anybody has answered.
+struct Load {
+    page: i32,
+    held: PathBuf,
+    /// Its name once it is whole. Without one it waits for the user.
+    to: Option<PathBuf>,
+    whole: bool,
+    stop: Option<DownloadItemCallback>,
 }
 
 thread_local! {
@@ -100,23 +116,43 @@ thread_local! {
     static STOPPED: Cell<Option<u32>> = const { Cell::new(None) };
     /// The worlds that were made in each page.
     static WORLDS: RefCell<BTreeMap<i32, Worlds>> = const { RefCell::new(BTreeMap::new()) };
+    /// The downloads that aren't over, by Chromium's numbers.
+    static LOADS: RefCell<BTreeMap<u32, Load>> = const { RefCell::new(BTreeMap::new()) };
     static QUITTING: Cell<bool> = const { Cell::new(false) };
     /// Where all pages keep what they store: in memory. Chromium's own first one writes to the disk, so no page opens in it.
     static MEMORY: RefCell<Option<RequestContext>> = const { RefCell::new(None) };
 }
 
+/// What Chromium would do by itself, off unless there is a number.
+const SETTINGS: [(&str, Option<i32>); 5] = [
+    // Its dialog has no window to be in, and the page would wait for it for ever.
+    ("printing.enabled", None),
+    // Asking Google about each download.
+    ("safebrowsing.enabled", None),
+    // Keeping what somebody writes in forms, to offer it again.
+    ("autofill.profile_enabled", None),
+    ("autofill.credit_card_enabled", None),
+    // Allowed, as this engine says itself which ones the user is asked about (`may_load`). Chromium's own limit drops the others
+    // in silence, also those that somebody pressed for.
+    ("profile.default_content_setting_values.automatic_downloads", Some(1)),
+];
+
 wrap_request_context_handler! {
     struct Memory { ready: fn() }
     impl RequestContextHandler {
         fn on_request_context_initialized(&self, request_context: Option<&mut RequestContext>) {
-            // Its dialog has no window to be in, and the page would wait for it for ever.
-            let no = value_create().filter(|v| v.set_bool(0) != 0);
-            // Nothing is set without a place for the error's words.
-            let mut why = CefString::from("");
-            let off = request_context
-                .zip(no)
-                .is_some_and(|(c, mut no)| c.set_preference(Some(&"printing.enabled".into()), Some(&mut no), Some(&mut why)) != 0);
-            if off {
+            let set = request_context.is_some_and(|c| {
+                SETTINGS.iter().all(|(name, to)| {
+                    // Nothing is set without a place for the error's words.
+                    let mut why = CefString::from("");
+                    let value = value_create().filter(|v| match to {
+                        Some(number) => v.set_int(*number) != 0,
+                        None => v.set_bool(0) != 0,
+                    });
+                    value.is_some_and(|mut v| c.set_preference(Some(&(*name).into()), Some(&mut v), Some(&mut why)) != 0)
+                })
+            });
+            if set {
                 (self.ready)();
             } else {
                 eprintln!("Chromium doesn't take a setting that its pages need.");
@@ -160,6 +196,37 @@ fn refuse_at(browser: Option<&mut Browser>, what: &str, url: &str) {
     counted(page, url.len());
 }
 
+/// Ends the downloads that `which` names, by their page and number.
+fn drop_loads(which: impl Fn(i32, u32) -> bool) {
+    // Chromium says at once that they are over, so none is held then.
+    let all: Vec<(u32, Load)> = LOADS.with_borrow_mut(|l| l.extract_if(.., |n, l| which(l.page, *n)).collect());
+    for (_, load) in all {
+        if let Some(stop) = load.stop {
+            stop.cancel();
+        }
+        // Chromium leaves one that is whole.
+        if load.whole {
+            let _ = std::fs::remove_file(&load.held);
+        }
+    }
+}
+/// Whether a file may get this name: in the folder for downloads itself, and never over one that is there.
+fn may_save(to: &Path) -> bool {
+    let folder = DOWNLOADS.get();
+    folder.is_some_and(|f| to.parent() == Some(f) && to.file_name().is_some()) && to.symlink_metadata().is_err()
+}
+/// Gives a whole file its name, if the user wants it.
+fn finish(n: u32) {
+    let Some(load) = LOADS.with_borrow_mut(|l| l.get(&n).is_some_and(|l| l.whole && l.to.is_some()).then(|| l.remove(&n)).flatten()) else {
+        return;
+    };
+    let worked = load.to.is_some_and(|to| may_save(&to) && std::fs::rename(&load.held, to).is_ok());
+    if !worked {
+        let _ = std::fs::remove_file(&load.held);
+    }
+    OUT.say(load.page, &Said::Downloaded { n, worked });
+}
+
 /// Everything of Chromium's has to be let go of before it is shut down.
 fn end() {
     drop(MEMORY.take());
@@ -188,6 +255,11 @@ fn settings() -> BrowserSettings {
 }
 fn client(proxy: &Proxy) -> Client {
     Page::new(proxy.clone())
+}
+
+/// Somebody does something on the page.
+fn used(page: i32) {
+    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.may_load = true));
 }
 
 pub fn carry_out(order: Order, proxy: &Proxy) {
@@ -238,6 +310,7 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                     },
                 );
             }
+            used(page);
             if let Some(f) = main_frame(page, None) {
                 f.load_url(Some(&url.as_str().into()));
             }
@@ -265,6 +338,9 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
             }
             if let Err(why) = WORLDS.with_borrow_mut(|w| w.entry(page).or_default().sent(&message)) {
                 return no(why);
+            }
+            if message["params"]["type"] == "mousePressed" || message["params"]["type"] == "keyDown" {
+                used(page);
             }
             h.send_dev_tools_message(Some(message.to_string().as_bytes()));
         }
@@ -305,6 +381,9 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                 _ => (MouseButtonType::LEFT, keys::LEFT),
             };
             let up = matches!(what, Mouse::Up);
+            if matches!(what, Mouse::Down) {
+                used(page);
+            }
             let held = if button.is_some() && !up { held } else { 0 };
             let at = Some(&MouseEvent {
                 x,
@@ -339,6 +418,9 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
             mods,
             does,
         } => {
+            if down && !again {
+                used(page);
+            }
             if let Some(h) = host(page) {
                 match does.map(command).or_else(|| keys::moves(&code, mods)).filter(|_| down) {
                     Some(command) => shortcut(&h, &code, again, &text, mods, command),
@@ -383,6 +465,25 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                 );
             }
         }
+        Order::Save { page, n, to } => {
+            if LOADS.with_borrow(|l| l.get(&n).is_none_or(|l| l.page != page || l.to.is_some())) {
+                return;
+            }
+            if !may_save(&to) {
+                drop_loads(|_, number| number == n);
+                return OUT.say(page, &Said::Downloaded { n, worked: false });
+            }
+            let stop = LOADS.with_borrow_mut(|l| {
+                let load = l.get_mut(&n)?;
+                load.to = Some(to);
+                load.stop.clone()
+            });
+            if let Some(stop) = stop {
+                stop.resume();
+            }
+            finish(n);
+        }
+        Order::Drop { page, n } => drop_loads(|of, number| of == page && number == n),
         Order::Close { page } => {
             if let Some(h) = host(page) {
                 h.close_browser(1);
@@ -794,7 +895,7 @@ wrap_life_span_handler! {
             // Passkeys ask in a window of Chromium's own, which nobody could tell from the app's. With keys that are only played,
             // of which there are none, it shows nothing and gives nothing.
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
-            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, all: 0, since: LOOKS.load(Ordering::Relaxed), stopped: None, _tools: tools }));
+            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), said: 0, look: 0, all: 0, since: LOOKS.load(Ordering::Relaxed), stopped: None, may_load: true, _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {
@@ -807,6 +908,7 @@ wrap_life_span_handler! {
             let was = PAGES.with_borrow_mut(|p| p.remove(&page));
             drop(was);
             WORLDS.with_borrow_mut(|w| w.remove(&page));
+            drop_loads(|of, _| of == page);
             OUT.forget(page);
             OUT.say(page, &Said::Closed);
             if QUITTING.get() && PAGES.with_borrow(BTreeMap::is_empty) {
@@ -868,8 +970,61 @@ wrap_download_handler! {
     struct Downloads;
     impl DownloadHandler {
         fn can_download(&self, browser: Option<&mut Browser>, _url: Option<&CefString>, _request_method: Option<&CefString>) -> c_int {
+            if DOWNLOADS.get().is_some() {
+                return 1;
+            }
             refuse(browser, "download");
             0
+        }
+        fn on_before_download(&self, browser: Option<&mut Browser>, download_item: Option<&mut DownloadItem>, suggested_name: Option<&CefString>, callback: Option<&mut BeforeDownloadCallback>) -> c_int {
+            let page = number(browser.as_deref().cloned().as_mut());
+            // One question at a time: a page that starts a pile of them gets the first.
+            let more = LOADS.with_borrow(|l| l.values().any(|l| l.page == page && l.to.is_none()));
+            // And no other one until somebody does something, or it would ask again after each no.
+            let may = !more && PAGES.with_borrow_mut(|p| p.get_mut(&page).is_some_and(|o| std::mem::take(&mut o.may_load)));
+            let folder = DOWNLOADS.get().filter(|_| may);
+            let (Some(item), Some(goes), Some(folder)) = (download_item, callback, folder) else {
+                refuse(browser, "download");
+                // Without an answer Chromium cancels it.
+                return 0;
+            };
+            let n = item.id();
+            let held = folder.join(format!("{}-{n}.part", std::process::id()));
+            let path = held.to_string_lossy().into_owned();
+            LOADS.with_borrow_mut(|l| l.insert(n, Load { page, held, to: None, whole: false, stop: None }));
+            let (url, name) = (words(Some(&CefString::from(&item.url()))), cut(suggested_name, TITLE));
+            OUT.say(page, &Said::Download { n, url: &url, name: &name, size: item.total_bytes().max(0) });
+            counted(page, url.len() + name.len());
+            goes.cont(Some(&path.as_str().into()), 0);
+            1
+        }
+        fn on_download_updated(&self, _browser: Option<&mut Browser>, download_item: Option<&mut DownloadItem>, callback: Option<&mut DownloadItemCallback>) {
+            let Some(item) = download_item else { return };
+            let n = item.id();
+            let over = item.is_in_progress() == 0;
+            let whole = item.is_complete() != 0;
+            let Some((page, wanted)) = LOADS.with_borrow_mut(|l| {
+                let load = l.get_mut(&n)?;
+                load.stop = callback.as_deref().cloned();
+                load.whole = whole;
+                Some((load.page, load.to.is_some()))
+            }) else {
+                return;
+            };
+            if whole {
+                finish(n);
+            } else if over {
+                LOADS.with_borrow_mut(|l| l.remove(&n));
+                // One that was cut off keeps what came of it, to go on later. Nobody asks for that.
+                if let Some(c) = callback {
+                    c.cancel();
+                }
+                OUT.say(page, &Said::Downloaded { n, worked: false });
+            } else if wanted {
+                OUT.say(page, &Said::Downloading { n, got: item.received_bytes(), of: item.total_bytes().max(0) });
+            } else if let Some(c) = callback.filter(|_| item.is_paused() == 0) {
+                c.pause();
+            }
         }
     }
 }

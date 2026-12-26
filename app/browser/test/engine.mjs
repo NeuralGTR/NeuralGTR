@@ -47,7 +47,7 @@ export async function startTrap() {
   return { port: server.address().port, reached, stop: () => server.close() };
 }
 
-export function start(proxy, { first, args = [], pages = "web", heard: carry = () => undefined } = {}) {
+export function start(proxy, { first, args = [], pages = "web", downloads, heard: carry = () => undefined } = {}) {
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
   const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], cwd: folder, env: environment(folder) });
   const said = [], pictures = new Map(), answers = new Map(), events = [];
@@ -74,7 +74,7 @@ export function start(proxy, { first, args = [], pages = "web", heard: carry = (
   });
   const ended = new Promise((done) => child.on("exit", (code) => ((left = existsSync(folder)), rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
   const tell = (order) => child.stdin.write(`${JSON.stringify(order)}\n`);
-  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder });
+  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads });
   const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)));
 
   const tools = (page, method, params = {}) =>

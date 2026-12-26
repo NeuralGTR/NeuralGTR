@@ -88,6 +88,24 @@ pub enum Said<'a> {
         width: i32,
         height: i32,
     },
+    /// A website's download, which waits until the app says where it goes. Its name is the website's words.
+    Download {
+        n: u32,
+        url: &'a str,
+        name: &'a str,
+        /// Zero when nobody knows.
+        size: i64,
+    },
+    Downloading {
+        n: u32,
+        got: i64,
+        of: i64,
+    },
+    /// All of it is there, or nothing is.
+    Downloaded {
+        n: u32,
+        worked: bool,
+    },
     /// Something the page asked for and didn't get.
     Refused {
         what: &'a str,

@@ -14,6 +14,7 @@
 import { randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
+import { heldDownloads } from "../code/browser-store.js";
 import { pageFile, readPageFile } from "./page-files.js";
 import { startWebProxy, type WebProxy } from "./web-proxy.js";
 import { companyProxy, fromPartition, OWN, webSaid, type Ground, type WebOrder } from "./web-view.js";
@@ -23,7 +24,7 @@ type Said = Record<string, unknown>;
 
 /** What the window gets: an engine to start, something to tell it, or which of its pages a tab's is. */
 export type EngineNotice =
-  | { kind: Kind; start: { pages: Kind; proxy: { address: string; user: string; password: string } } }
+  | { kind: Kind; start: { pages: Kind; proxy: { address: string; user: string; password: string }; downloads?: string } }
   | { kind: Kind; tell: Record<string, unknown> }
   | { kind: Kind; page: number; view: string };
 
@@ -90,6 +91,8 @@ interface Page {
   forward: boolean;
   /** What is looked for. */
   words: string;
+  /** Its downloads that aren't over, by the engine's numbers. */
+  loads: Set<number>;
 }
 
 export function openEngine(notice: (o: EngineNotice) => void) {
@@ -124,7 +127,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     lives[kind] = next.life;
     if (next.start)
       wayOf(kind).then(
-        (w) => notice({ kind, start: { pages: kind, proxy: { address: `${w.host}:${w.port}`, user: w.user, password: w.password } } }),
+        (w) => notice({ kind, start: { pages: kind, proxy: { address: `${w.host}:${w.port}`, user: w.user, password: w.password }, ...(kind === "web" ? { downloads: heldDownloads() } : {}) } }),
         (e: Error) => ended(kind, e.message),
       );
     for (const order of next.tell) notice({ kind, tell: order as Record<string, unknown> });
@@ -137,6 +140,8 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     for (const p of [...pages.values()].filter((p) => p.kind === kind)) {
       forget(p, "The page's process ended.");
       Object.assign(p, { number: undefined, held: [], going: undefined, begun: false, loading: false, failed: false, came: false, alone: undefined });
+      for (const n of p.loads) say(p, "downloaded", { n, worked: false });
+      p.loads.clear();
       say(p, words ? "failed" : "gone", { words });
     }
     byNumber[kind].clear();
@@ -251,7 +256,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
 
   function open(o: Extract<{ id: string } & WebOrder, { do: "open" | "opened" }>) {
     const kind = o.do === "open" ? o.kind : (pages.get(o.of)?.kind ?? "local");
-    const p: Page = { id: o.id, kind, root: o.root, held: [], closed: false, begun: false, fresh: false, url: "", failed: false, lost: "", came: false, loading: false, back: false, forward: false, words: "" };
+    const p: Page = { id: o.id, kind, root: o.root, held: [], closed: false, begun: false, fresh: false, url: "", failed: false, lost: "", came: false, loading: false, back: false, forward: false, words: "", loads: new Set() };
     pages.set(p.id, p);
     if (o.do === "opened") {
       p.begun = true;
@@ -322,10 +327,13 @@ export function openEngine(notice: (o: EngineNotice) => void) {
         focus(p);
         for (const type of ["keyDown", "keyUp"]) void ask(p, "Input.dispatchKeyEvent", { type, key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, ...(type === "keyDown" ? { text: "\r" } : {}) }, meant(p, o.site)).catch(() => undefined);
         return;
-      // The engine refuses downloads and permissions itself, and has no extensions.
-      case "allow":
       case "save":
+        return order(p, (page) => ({ save: { page, n: o.n, to: o.to } }));
       case "drop":
+        p.loads.delete(o.n);
+        return order(p, (page) => ({ drop: { page, n: o.n } }));
+      // The engine refuses permissions itself, and has no extensions.
+      case "allow":
       case "extensions":
         return;
     }
@@ -401,6 +409,14 @@ export function openEngine(notice: (o: EngineNotice) => void) {
         return say(p, "console", { level: m.level, text: tidy(p, text(m.text)), source: tidy(p, text(m.source)), line: m.line });
       case "found":
         return say(p, "found", { any: Number(m.matches) > 0, matches: m.matches, at: m.at });
+      case "download":
+        p.loads.add(Number(m.n));
+        return say(p, "download", { n: m.n, url, name: m.name, size: m.size });
+      case "downloading":
+        return say(p, "downloading", { n: m.n, got: m.got, of: m.of });
+      case "downloaded":
+        p.loads.delete(Number(m.n));
+        return say(p, "downloaded", { n: m.n, worked: m.worked });
       case "crashed":
         forget(p, "The page's process ended.");
         return say(p, "gone");

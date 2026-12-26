@@ -341,8 +341,8 @@ describe("what a website wants", () => {
     const downloads = async () => ((await view({ op: "state" })) as unknown as { downloads: { name: string; state: string; received: number }[] }).downloads;
     await open("https://files.example/");
     const { id } = orders[0];
-    say(id, "download", { n: 1, url: "https://files.example/a.zip", name: "../a.zip", size: 5 });
-    await vi.waitFor(async () => expect((await downloads())[0]).toMatchObject({ name: "a.zip", state: "cancelled" }));
+    say(id, "download", { n: 1, url: "https://files.example/a.zip", name: "../.a.zip", size: 5 });
+    await vi.waitFor(async () => expect((await downloads())[0]).toMatchObject({ name: "_a.zip", state: "cancelled" }));
     expect(orders.filter((o) => o.do === "save")).toEqual([]);
     expect(orders.at(-1)).toMatchObject({ do: "drop", n: 1 });
     saveTo = path.join(base, "mine.zip");

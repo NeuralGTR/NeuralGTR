@@ -72,6 +72,9 @@ wrap_app! {
                 ("disable-features", off.as_str()),
                 // Passkeys aren't there (`on_after_created`), so a page shouldn't offer them.
                 ("disable-blink-features", "WebAuth"),
+                // Where it asks what the fields of a form are for, with a number that stands for the form. No setting stops it, and this
+                // address is nowhere.
+                ("autofill-server-url", "data:,"),
                 ("webrtc-ip-handling-policy", "disable_non_proxied_udp"),
                 ("proxy-server", &format!("http://{}", self.proxy.address)),
                 // This computer's own addresses go through it too.
@@ -186,11 +189,20 @@ pub fn run(sandbox: *mut u8) -> u8 {
         .map_err(|_| "Nothing said how to start.")
         .and_then(|_| Start::read(&first));
     drop(first);
-    let Start { pages, proxy, folder } = match start {
+    let Start {
+        pages,
+        proxy,
+        folder,
+        downloads,
+    } = match start {
         Ok(s) => s,
         Err(why) => return failed(why),
     };
     engine::PAGES_ARE.get_or_init(|| pages);
+    // The user's own pages download nothing.
+    if let Some(downloads) = downloads.filter(|_| pages == rules::Pages::Web) {
+        engine::DOWNLOADS.get_or_init(|| downloads);
+    }
 
     let args = Args::new();
     #[cfg(target_os = "macos")]
