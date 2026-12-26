@@ -336,6 +336,34 @@ describe("pages in the engine", () => {
     expect(ends).toEqual(["cancelled", "completed", "interrupted", "interrupted"]);
   });
 
+  it.each([
+    ["darwin", ["microphone"], false],
+    ["darwin", ["clipboard"], true],
+    ["linux", ["microphone"], true],
+  ])("on %s, a website that wants %j: the user may be asked: %s", async (system, what, asked) => {
+    const real = Object.getOwnPropertyDescriptor(process, "platform")!;
+    Object.defineProperty(process, "platform", { value: system });
+    try {
+      const web = fromPartition("persist:browser");
+      await web.setProxy();
+      const user = vi.fn();
+      web.setPermissionRequestHandler((_wc: unknown, _what: unknown, answer: (yes: boolean) => void) => (user(), answer(true)));
+      const wc = new WebContents(web);
+      open.push(wc);
+      void wc.loadURL("https://example.com/").catch(() => undefined);
+      await started();
+      const webSays = (page: number, said: object) => engine.said({ kind: "web", page, said });
+      webSays(0, { said: "ready" });
+      webSays(6, { said: "opened", ask: last("open")!.ask, by: null, url: "" });
+      webSays(6, { said: "asks", n: 3, what, from: "https://example.com" });
+      await vi.waitFor(() => expect(last("allow")).toEqual({ page: 6, n: 3, yes: asked }));
+      expect(user).toHaveBeenCalledTimes(asked ? 1 : 0);
+      web.setPermissionRequestHandler(null);
+    } finally {
+      Object.defineProperty(process, "platform", real);
+    }
+  });
+
   it.each([null, {}, { kind: "local" }, { kind: "local", page: 1, said: "x" }, { kind: "local", page: 99, said: { said: "loaded" } }, { kind: "local", page: 99, tools: { id: 1 } }, { kind: "local", page: "1", tools: 7 }])("make nothing of %j", async (what) => {
     const wc = await at("http://localhost:3000/");
     const before = told.length;

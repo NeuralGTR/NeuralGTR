@@ -483,15 +483,19 @@ and send them away.
 
 #### Switching websites on
 
-One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems, empty today. The user's environment has no say in a package, and from source it can only switch
-them on. Adding `"macos"` there does this on macOS, and nothing elsewhere:
+One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems and processors, empty today. The user's environment has no say in a package, and from source it can only switch
+them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silicon, and nothing elsewhere. The engine was never tried on an Intel Mac, which needs a trial of its own:
 
 - An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, so in a package nothing changes until it can [fetch one](../product/desktop-core.md#fetching-the-engine).
 - An engine that the system doesn't lock in doesn't start, and none starts without the proxy. The tab then says that the page wasn't opened and why. There is a test for each.
 - Settings gets **Browser**, with bringing sign-ins over from another browser, after two native questions.
 - The agent's `browser_*` tools may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
-- Websites may ask for the microphone, the clipboard, downloads and a password, each answered by the user.
+- Websites may ask for the clipboard, downloads and a password, each answered by the user. On macOS the microphone is refused without a question for now (below).
 - Extensions, and the handover from the Electron app, have switches of their own and stay off.
+
+**Before a system goes on the list,** one CI run of `main` has to pass there with all of these: the engine's tests with the page that never stops, the proof (**Websites reach nothing here**, and the same proof on the engine) and sealing
+with the system's own keychain. In the run of 2026-12-26 on `866bec3c` the proof failed on macOS and Linux. Nothing had reached the computer: the system's web view had lost one request to a website among a hundred, which the proof
+takes for a way that wasn't tried. It asks twice since then, and that hasn't run in CI yet.
 
 What it exposes is that strangers' pages run on the user's computer, in a Chromium that we ship. What is still open on macOS:
 
@@ -503,7 +507,8 @@ What it exposes is that strangers' pages run on the user's computer, in a Chromi
 | The keychain | Sealing was never tried here with the system's own | The macOS step in CI, before the switch |
 | Site data | `localStorage` and databases end with the engine, so a site that keeps its sign-in there asks again | Accepted for now |
 | Harmful sites and files | No Safe Browsing, as it sends addresses to Google. There is the user's yes and the system's mark on a file | Accepted for now |
-| The microphone | macOS ends a program that listens without words for its question, and the engine's `Info.plist` has none | Those words, with the packaging |
+| The microphone | macOS ends a program that listens without words for its question, and the engine's `Info.plist` has none. So the host refuses it to websites on macOS (`engine-pages.ts`) | Those words, with the packaging |
+| The Privacy Policy | It says that site data stays until it is cleared. In the engine only cookies do | That sentence, in every language, with a new `LEGAL_VERSION`, before the switch |
 | MP4 | Videos that come only as H.264 don't play | A Chromium of our own |
 | Near networks | Another subnet of the same home looks like the internet (above) | Accepted, as in the Electron app |
 

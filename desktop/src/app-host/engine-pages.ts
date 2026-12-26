@@ -447,6 +447,8 @@ export function openEngine(notice: (o: EngineNotice) => void) {
       case "found":
         return say(p, "found", { any: Number(m.matches) > 0, matches: m.matches, at: m.at });
       case "asks":
+        // macOS ends a program that listens without words for its question, and the engine has none yet. All its tabs would go.
+        if (process.platform === "darwin" && [m.what].flat().includes("microphone")) return order(p, (page) => ({ allow: { page, n: m.n, yes: false } }));
         return say(p, "asks", { n: m.n, what: m.what, from: m.from });
       case "sign-in":
         return say(p, "sign-in", { n: m.n, from: m.from });

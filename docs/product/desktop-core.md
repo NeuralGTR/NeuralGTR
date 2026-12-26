@@ -829,7 +829,7 @@ When the host starts again its tabs are gone, but what is typed in the address f
 give nothing, nor do hidden files and data ([why](../operations/security.md#websites-in-the-native-app)). Downloads, the camera, the microphone and every other permission are refused, and nothing a page stores is kept. A website that is typed isn't loaded: the
 tab offers to open it in the user's own browser.
 
-**Built, and off:** websites and the agent's browser tools. `WEBSITES` in `ngtr-native/src/main.rs` lists the systems on which they open, in the [engine](#the-browser-engine) only, and is empty
+**Built, and off:** websites and the agent's browser tools. `WEBSITES` in `ngtr-native/src/main.rs` lists the systems and processors on which they open, in the [engine](#the-browser-engine) only, and is empty
 ([what adding one does, and what is still open](../operations/security.md#switching-websites-on)). `NEURALGTR_NATIVE_WEBSITES=on` turns them on for trying them, in an app from source only: a package drops it. When what websites keep can't
 be stored, the app says so once.
 
@@ -889,7 +889,7 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   go on asking after a no. Nothing is opened. The name in the dialog is made safe first (`safeFileName` in `browser-web-rules.ts`): no folder, nothing invisible, no leading dot, no
   name that Windows keeps for itself, and the ending always in sight. The dialog names the site that the download is from, also for a file that a page or a frame in it made (`downloadSite`), and says so when that isn't known.
 - **A website's PDF is a download too,** as Chromium's viewer is an extension and the engine has none.
-- **A website may ask for the microphone and for reading the clipboard,** and waits until the app has asked the user in the system's own dialog, for that site only
+- **A website may ask for the microphone (on macOS the host says no to it for now) and for reading the clipboard,** and waits until the app has asked the user in the system's own dialog, for that site only
   (`permissionAnswer` in `browser-profile.ts`). Only the page itself may ask, for one thing at a time, and a page that is left gets no late yes. A page inside it may not, nor
   one that the page hands its own right to: it would ask in the page's name. For the clipboard Chromium doesn't say who asks, so nobody may while the keyboard is in a page inside. On Linux Chromium refuses the clipboard by itself.
   After a question, the page can't ask another until the user does something, unless the answer was yes, so two sites that lead to each other ask once.

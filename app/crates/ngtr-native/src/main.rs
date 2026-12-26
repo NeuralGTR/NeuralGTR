@@ -269,7 +269,7 @@ fn window(
         host.process(environment(
             std::env::vars_os(),
             engines.is_some(),
-            WEBSITES.contains(&std::env::consts::OS),
+            WEBSITES.contains(&(std::env::consts::OS, std::env::consts::ARCH)),
             PACKAGED,
         )),
         HostProcess::retry(),
@@ -358,9 +358,9 @@ fn engine_waits() -> Option<Wait> {
     })
 }
 
-/// The systems on which the app's browser opens websites, as `std::env::consts::OS` names them ("macos", "windows", "linux"). Each
-/// needs the owner's yes (docs/operations/security.md#switching-websites-on).
-const WEBSITES: &[&str] = &[];
+/// The systems and processors on which the app's browser opens websites, as `std::env::consts` names them: `("macos", "aarch64")`.
+/// Each needs a trial of its own and the owner's yes (docs/operations/security.md#switching-websites-on).
+const WEBSITES: &[(&str, &str)] = &[];
 
 /// What the host gets of the app's environment. It gives its browser's pages to an engine only when the app starts one. Websites
 /// open in the engine alone, where `WEBSITES` says so: the user's own environment has no say in a package, and from source it can

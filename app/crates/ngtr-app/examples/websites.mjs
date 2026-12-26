@@ -107,9 +107,12 @@ const tries = (at, n) => `{
   quiet(() => call(window));
   quiet(() => call(document.body.appendChild(document.createElement("iframe")).contentWindow));
 }`;
-/** A form is sent twice, to every place and into a frame of its own: once both that a window sent to websites didn't come, on Linux, after
- *  the app was asked about them (2026-12-25; why isn't known). One of the two has to come. When only the second did, that is said at the end. */
-const AGAIN = { form: "formagain" };
+/** The system's web view loses one of a hundred requests at once now and then, a form's or any other (seen on Linux and macOS, 2026-12-25
+ *  and 26; why isn't known, and the proxy lost none of 4,000). So the website is asked for all of it a second time, by numbers of its
+ *  own, and one of the two has to come. When only the second did, that is said at the end. A form is sent twice to every place. */
+const SECOND = 400;
+/** The ways in which one may have come. */
+const either = (way, from) => got(way, from) || got(way, from + SECOND) || (way === "form" && got("formagain", from));
 const MUST = ["style", "frame", "redirected", "picture", "film", "fetch", "request", "beacon", "socket", "events", "worker", "script", "form"];
 /** Ways that a system may not have, or only takes when someone presses. Which of them came is said at the end. */
 const MAY = ["prefetch", "icon", "inner", "object", "embed", "piece", "worker-socket", "transport", "download"];
@@ -132,8 +135,9 @@ const once = (from, soonest, latest, what) => `<script>{
 const QUIET = "const quiet = (f) => { try { return f(); } catch {} };";
 const marked = (from) => places.map((at, n) => markup(at, from + n)).join("\n");
 const tried = (from) => `${QUIET}\n${places.map((at, n) => tries(at, from + n)).join("\n")}`;
-const all = (from) => `<body>${marked(from)}\n<script>${tried(from)}</script>`;
-const inside = `<!doctype html><title>inside</title>${all(INSIDE)}<script>if (opener) fetch("/knows-its-opener");</script>${once(INSIDE, 7, 25, "close();")}`;
+const all = (from) => `<body>${marked(from)}\n<script>${tried(from)}
+setTimeout(() => { document.body.insertAdjacentHTML("beforeend", ${JSON.stringify(markup(places[0], from + SECOND))}); ${tries(places[0], from + SECOND)} }, 3000);</script>`;
+const inside = `<!doctype html><title>inside</title>${all(INSIDE)}<script>if (opener) for (const after of [0, 3000]) setTimeout(() => fetch("/knows-its-opener"), after);</script>${once(INSIDE, 7, 25, "close();")}`;
 const page = `<!doctype html><title>begun</title>${all(0)}
 <div style="position: fixed; inset: 0; z-index: 9" onclick="const next = ${JSON.stringify(windows).replaceAll('"', "'")}[window.opened ??= 0]; if (next && window.open(next)) window.opened++"></div>${once(0, 9, 30, 'location = "http://site.test/step-0";')}`;
 const step = (n) => (n < visits.length ? `<!doctype html><title>step ${n}</title><script>
@@ -180,7 +184,7 @@ const times = [];
 const comes = (what) => (came.push(what), times.push(((Date.now() - start) / 1000).toFixed(2)));
 const got = (way, from) => came.includes(`${PUBLIC}:${PORT}/${way}-${from}`);
 /** What has to come from the page, or from the window, which the page waits for too. */
-const here = (from) => MUST.every((w) => got(w, from)) && (from === INSIDE ? came.includes("site.test/knows-its-opener") : got("window", 0) && here(INSIDE));
+const here = (from) => MUST.every((w) => either(w, from)) && (from === INSIDE ? came.includes("site.test/knows-its-opener") : got("window", 0) && here(INSIDE));
 const web = http.createServer((req, res) => {
   const what = req.url.slice(1);
   comes(`${req.headers.host}/${what}`);
@@ -226,8 +230,8 @@ const last = Number(came.findLast((c) => /^site\.test\/step-/.test(c))?.split("-
 /** Whether the extension with a background was loaded. */
 const background = extensions && !/^extension back refused/m.test(said);
 const tellers = [[0, "the page", MUST], [INSIDE, "a window it opened", MUST], ...(extensions ? [[SCRIPT, "an extension's script", ["fetch", "redirected", "request", "beacon", "socket", "events", "worker", "script"]]] : []), ...(background ? [[BACK, "an extension's background", ["fetch", "redirected", "events"]]] : [])];
-const missing = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !got(w, from) && !got(AGAIN[w], from)).map((w) => `${w} in ${where}`));
-const second = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !got(w, from) && got(AGAIN[w], from)).map((w) => `${w} in ${where}`));
+const missing = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !either(w, from)).map((w) => `${w} in ${where}`));
+const second = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !got(w, from) && either(w, from)).map((w) => `${w} in ${where}`));
 if (background && !came.includes("site.test/background-ran")) missing.push("an extension's background that answers");
 if (!came.includes(`${PUBLIC}:${PORT}/window-0`)) missing.push("window");
 if (!came.includes("site.test/knows-its-opener")) missing.push("a window that knows its opener");
