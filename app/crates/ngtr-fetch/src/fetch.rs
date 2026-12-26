@@ -213,8 +213,14 @@ impl Run<'_> {
         };
         match files::check(&dir, pins) {
             Ok(held) => return Ok(program(held)),
-            // Others could write to it, as after a backup was put back. Another takes its place, if it can be taken away.
-            Err(e @ Error::NotOurs(_)) => remove(&dir).map_err(|_| e)?,
+            // Others could write to it, as after a backup was put back. Another takes its place, if this one can be put aside, with a
+            // copy of each part that is still right. The copy is checked like everything else.
+            Err(e @ Error::NotOurs(_)) => {
+                let aside = home.join(format!("{}-old", pins.id()));
+                if remove(&aside).is_err() || fs::rename(&dir, &aside).is_err() {
+                    return Err(e);
+                }
+            }
             // It isn't there, or isn't what it was. It is never started, and another takes its place.
             Err(_) => {}
         }

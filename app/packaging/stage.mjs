@@ -108,12 +108,14 @@ export async function resources(arch, to) {
   }
 }
 
-/** What the browser engine is made of now, and who signs it, both as hashes. */
+/** What the browser engine is made of now, with how it is packed, and who signs it, both as hashes. */
 export function engineMadeOf() {
   const sources = createHash("sha256");
-  const browser = path.join(app, "browser");
-  const all = ["Cargo.toml", "Cargo.lock", "build.rs", "chromium.json", path.join("scripts", "build.mjs"), ...readdirSync(path.join(browser, "src"), { recursive: true }).map((f) => path.join("src", f)).sort()];
-  for (const file of all.filter((f) => statSync(path.join(browser, f)).isFile())) sources.update(`${file.replaceAll("\\", "/")}\0`).update(readFileSync(path.join(browser, file))).update("\0");
+  const src = readdirSync(path.join(app, "browser", "src"), { recursive: true }).map((f) => `browser/src/${f.replaceAll("\\", "/")}`).sort();
+  const more = ["Cargo.toml", "Cargo.lock", "build.rs", "chromium.json", "scripts/build.mjs"].map((f) => `browser/${f}`);
+  for (const file of [...more, "packaging/engine.mjs", "packaging/entitlements.plist", ...src]) {
+    if (statSync(path.join(app, file)).isFile()) sources.update(`${file}\0`).update(readFileSync(path.join(app, file))).update("\0");
+  }
   return { sources: sources.digest("hex"), signer: createHash("sha256").update(process.env.APPLE_SIGN_IDENTITY ?? "").digest("hex") };
 }
 

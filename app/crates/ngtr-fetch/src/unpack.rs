@@ -50,7 +50,9 @@ pub fn copy(from: &Path, all: &[Entry], part: &Part, into: &Path, go_on: &dyn Fn
         std::fs::copy(from.join(&entry.path), &to)?;
         files::rights(&to, entry.runs)?;
     }
-    std::fs::copy(files::list_file(from, part), files::list_file(into, part))?;
+    let list = files::list_file(into, part);
+    std::fs::copy(files::list_file(from, part), &list)?;
+    files::rights(&list, false)?;
     Ok(())
 }
 

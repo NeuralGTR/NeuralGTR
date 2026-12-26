@@ -526,9 +526,19 @@ fn what_others_can_write_to_is_never_started() {
     ] {
         set(what, mode);
         fetch.get().unwrap();
+        fetch.runs();
+        assert_eq!(s.left().len(), 1);
         assert_eq!(program.metadata().unwrap().permissions().mode() & 0o777, 0o700);
         assert_eq!(what.metadata().unwrap().permissions().mode() & 0o777, 0o700);
     }
+    // Only a part's list. It is copied with what else is right, and isn't refused again the next time.
+    let list = s.home().join(&s.left()[0]).join("chromium.txt");
+    set(&list, 0o666);
+    s.server.asked();
+    fetch.get().unwrap();
+    assert_eq!(list.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+    assert_eq!(s.server.asked().len(), 0);
+    fetch.get().unwrap();
     // The whole folder is a link.
     let moved = s.data.path().join("moved");
     fs::rename(s.home(), &moved).unwrap();

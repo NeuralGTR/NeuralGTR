@@ -76,6 +76,7 @@ function pack(name, version, all) {
   return { name, version, file, size: packed.length, sha256, unpacked, list: hash(list) };
 }
 
+const madeOf = engineMadeOf();
 run(process.execPath, [path.join(browser, "scripts", "build.mjs"), "--release"]);
 mkdirSync(folder, { recursive: true });
 const stage = mkdtempSync(path.join(folder, "stage-"));
@@ -87,7 +88,7 @@ for (const name of ["LICENSE.txt", "CREDITS.html"]) cpSync(path.join(browser, "b
 const chromiumFile = path.join(folder, `chromium-${target}.json`);
 const version = release.replaceAll("+", "-");
 const identity = process.env.APPLE_SIGN_IDENTITY;
-const { signer } = engineMadeOf();
+const { signer } = madeOf;
 let chromium = existsSync(chromiumFile) ? JSON.parse(readFileSync(chromiumFile, "utf8")) : null;
 // Under the hardened runtime a framework of another signer isn't loaded.
 if (chromium && (chromium.version !== version || chromium.signer !== signer || hash(readFileSync(path.join(folder, chromium.file))) !== chromium.sha256)) chromium = null;
@@ -126,7 +127,8 @@ if (!chromium) {
 const ours = /\nversion = "([^"]+)"/.exec(readFileSync(path.join(browser, "Cargo.toml"), "utf8").replaceAll("\r\n", "\n"))[1];
 const engine = pack("engine", ours, all.filter((f) => !isChromium(f.path)));
 rmSync(stage, { recursive: true });
+if (engineMadeOf().sources !== madeOf.sources) throw new Error("The engine's sources changed while it was built. Run it again.");
 const pins = path.join(folder, `pins-${target}.json`);
-writeFileSync(pins, JSON.stringify({ pins: { program: PROGRAM, parts: [chromium, engine] }, madeOf: engineMadeOf() }, null, 2) + "\n");
+writeFileSync(pins, JSON.stringify({ pins: { program: PROGRAM, parts: [chromium, engine] }, madeOf }, null, 2) + "\n");
 for (const p of [chromium, engine]) console.log(`${p.file}: ${(p.size / 1e6).toFixed(1)} MB, ${(p.unpacked / 1e6).toFixed(1)} MB unpacked`);
 console.log(pins);
