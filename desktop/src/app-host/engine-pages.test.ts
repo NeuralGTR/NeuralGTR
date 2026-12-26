@@ -229,6 +229,17 @@ describe("pages in the engine", () => {
     await vi.waitFor(() => expect(told.filter((o) => "start" in o)).toHaveLength(2));
   });
 
+  it("say why, when the system doesn't say which certificates count", async () => {
+    const wc = page();
+    const failed = vi.fn();
+    wc.on("did-fail-load", failed);
+    const opening = wc.loadURL("http://localhost:3000/");
+    await started();
+    engine.said({ kind: "local", ended: true, why: "certificates" });
+    await expect(opening).rejects.toThrow("which certificates this computer trusts");
+    expect(failed.mock.calls[0][2]).toContain("which certificates this computer trusts");
+  });
+
   it("wait for nothing any more when their engine ends, and go on in another", async () => {
     const wc = await at("http://localhost:3000/");
     const gone = vi.fn();

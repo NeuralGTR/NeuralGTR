@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::time::{Duration, Instant};
 
-use ngtr_engine::{Engine, Heard};
+use ngtr_engine::{Certificates, Engine, Heard};
 use serde_json::{Value, json};
 
 fn say(said: &Value) {
@@ -47,14 +47,19 @@ type All = Receiver<Option<Value>>;
 fn start(pages: &str) -> (Engine, All) {
     let (heard, all) = channel();
     let program = std::env::current_exe().unwrap();
-    let engine = Engine::start(&program, json!({ "pages": pages, "certificates": "given" }), move |h| {
-        let said = match h {
-            Heard::Said(0, said) => Some(said),
-            Heard::Ended => None,
-            other => panic!("{other:?}"),
-        };
-        heard.send(said).unwrap();
-    });
+    let engine = Engine::start(
+        &program,
+        json!({ "pages": pages, "certificates": "given" }),
+        Certificates::read().unwrap(),
+        move |h| {
+            let said = match h {
+                Heard::Said(0, said) => Some(said),
+                Heard::Ended => None,
+                other => panic!("{other:?}"),
+            };
+            heard.send(said).unwrap();
+        },
+    );
     (engine.unwrap(), all)
 }
 
@@ -121,7 +126,7 @@ fn one_that_talks_nonsense_or_does_not_listen_is_ended() {
 }
 
 fn one_that_is_not_there_is_an_error() {
-    assert!(Engine::start(Path::new("/nothing/here"), json!({}), |_| ()).is_err());
+    assert!(Engine::start(Path::new("/nothing/here"), json!({}), Certificates::read().unwrap(), |_| ()).is_err());
 }
 
 fn main() {

@@ -1,11 +1,12 @@
 //! What the user, their company or a developer told this Mac about certificates: which ones count besides those that Apple and
 //! Chromium know, and which don't. The engine can't ask the system for it (`browser/src/lock.rs`), so it is read here, before each
-//! start. Nothing here writes, and no certificate's name is in an error.
+//! start. Nothing here changes a setting, and no certificate's name is in an error.
 
 use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::prelude::BASE64_STANDARD;
@@ -13,7 +14,11 @@ use plist::{Dictionary, Value};
 use security_framework::trust_settings::{Domain, TrustSettings};
 use serde_json::json;
 use sha1::{Digest, Sha1};
+use x509_cert::der::Decode;
+use x509_cert::ext::pkix::BasicConstraints;
 
+/// How long the system's command may take. It takes a few milliseconds.
+const PATIENCE: Duration = Duration::from_secs(5);
 /// The policy for websites, as the system writes it: 1.2.840.113635.100.1.3.
 const WEBSITES: [u8; 9] = [0x2a, 0x86, 0x48, 0x86, 0xf7, 0x63, 0x64, 0x01, 0x03];
 // What a setting can say (SecTrustSettings.h).
@@ -54,14 +59,26 @@ pub fn read() -> io::Result<serde_json::Value> {
 
 /// The system's own command, since the library leaves out that a setting is for one program or one website only.
 fn exported(option: Option<&str>, to: &Path) -> io::Result<Settings> {
-    let done = Command::new("/usr/bin/security")
+    let mut command = Command::new("/usr/bin/security")
         .arg("trust-settings-export")
         .args(option)
         .arg(to)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status()?;
+        .spawn()?;
+    let since = Instant::now();
+    let done = loop {
+        if let Some(done) = command.try_wait()? {
+            break done;
+        }
+        if since.elapsed() > PATIENCE {
+            let _ = command.kill();
+            let _ = command.wait();
+            return Err(odd(since));
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    };
     if !done.success() {
         return Err(odd(done));
     }
@@ -99,12 +116,21 @@ fn sorted(certificates: &BTreeMap<String, Certificate>, settings: &[Settings]) -
     let (mut trusted, mut distrusted) = (vec![], vec![]);
     for (name, c) in certificates {
         match settings.iter().find_map(|s| s.get(name).and_then(|its| verdict(its, c.own))) {
-            Some(true) => trusted.push(BASE64_STANDARD.encode(&c.der)),
+            Some(true) if authority(&c.der) => trusted.push(BASE64_STANDARD.encode(&c.der)),
             Some(false) => distrusted.push(BASE64_STANDARD.encode(&c.der)),
-            None => {}
+            _ => {}
         }
     }
     (trusted, distrusted)
+}
+
+/// Whether it says that it may sign others. Chromium's own reader asks for that, but not its setting for authorities: there one that a
+/// device made for itself could stand in for every website. Old ones that can't say it (version 1) are left out too.
+fn authority(der: &[u8]) -> bool {
+    x509_cert::Certificate::from_der(der)
+        .ok()
+        .and_then(|c| c.tbs_certificate().get_extension::<BasicConstraints>().ok().flatten())
+        .is_some_and(|(_, says)| says.ca)
 }
 
 /// Whether these settings make a certificate count for every website, or for none. They may say neither.
@@ -166,16 +192,30 @@ mod tests {
     const NO: &str = "<key>kSecTrustSettingsResult</key><integer>3</integer>";
     const NOTHING: &str = "<key>kSecTrustSettingsResult</key><integer>4</integer>";
 
-    /// The verdict on one made-up certificate, whose settings are `user`'s and `admin`'s.
+    // Certificates made for these tests, which signed themselves. Nobody has their key.
+    /// It may sign others.
+    const AUTHORITY: &str = "MIIBNDCB26ADAgECAgEBMAkGByqGSM49BAEwGjEYMBYGA1UEAwwPTWFkZSBmb3IgYSB0ZXN0MB4XDTI2MTIyNjA2MDAwN1oXDTM2MTIyMzA2MDAwN1owGjEYMBYGA1UEAwwPTWFkZSBmb3IgYSB0ZXN0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKI09/WhdG4mf8k0TKEKVeupVnj7aXuHhy1wwo9edT3dTTEtEBgpR8MUE2eNQUASDo6/IjsDzzqIN1I2MVjlADqMTMBEwDwYDVR0TAQH/BAUwAwEB/zAJBgcqhkjOPQQBA0kAMEYCIQC1ljVyljC4AhLAMwyDHBP9G+Sjv53fd4Qs5RCRzLmcrAIhAKJjWbxOQsx7SHlaEQCXHHP9hhR4T1Foz+GW6tBamcZJ";
+    /// It says that it may not.
+    const PAGE: &str = "MIIBMDCB2KADAgECAgEBMAkGByqGSM49BAEwGjEYMBYGA1UEAwwPTWFkZSBmb3IgYSB0ZXN0MB4XDTI2MTIyNjA2MDAwN1oXDTM2MTIyMzA2MDAwN1owGjEYMBYGA1UEAwwPTWFkZSBmb3IgYSB0ZXN0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKI09/WhdG4mf8k0TKEKVeupVnj7aXuHhy1wwo9edT3dTTEtEBgpR8MUE2eNQUASDo6/IjsDzzqIN1I2MVjlADqMQMA4wDAYDVR0TAQH/BAIwADAJBgcqhkjOPQQBA0gAMEUCIQCppCq5lWdAukChnE/qOI3yJjq6lISk/b4DBv84KG7nTQIgRjY1t8Icqf6/jaEmb79VynE8jWEhqbUvJW97dhJJ7K8=";
+    /// It says nothing of that, as a device's own.
+    const DEVICE: &str = "MIIBOTCB4qADAgECAgEBMAkGByqGSM49BAEwGjEYMBYGA1UEAwwPTWFkZSBmb3IgYSB0ZXN0MB4XDTI2MTIyNjA2MDAwN1oXDTM2MTIyMzA2MDAwN1owGjEYMBYGA1UEAwwPTWFkZSBmb3IgYSB0ZXN0MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEKI09/WhdG4mf8k0TKEKVeupVnj7aXuHhy1wwo9edT3dTTEtEBgpR8MUE2eNQUASDo6/IjsDzzqIN1I2MVjlADqMaMBgwFgYDVR0RBA8wDYILZGV2aWNlLnRlc3QwCQYHKoZIzj0EAQNHADBEAiBEFx5Lsxyf6bVFAwPeJcAODNk1u5hhk8tEOQUjRAmuAwIgNHs2vMqqQCHzuqsbC+YFA96ywiVFdVq76C3MVhsWV80=";
+    /// Version 1, which can't say it.
+    const OLD: &str = "MIIBGTCBwQIBATAJBgcqhkjOPQQBMBoxGDAWBgNVBAMMD01hZGUgZm9yIGEgdGVzdDAeFw0yNjEyMjYwNjAwMDdaFw0zNjEyMjMwNjAwMDdaMBoxGDAWBgNVBAMMD01hZGUgZm9yIGEgdGVzdDBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABCiNPf1oXRuJn/JNEyhClXrqVZ4+2l7h4ctcMKPXnU93U0xLRAYKUfDFBNnjUFAEg6OvyI7A886iDdSNjFY5QA4wCQYHKoZIzj0EAQNIADBFAiAzUVHxGGCzWeLFCfS9UOmuenZ4O96dCGDOuNUmmvlLhwIhAPiRqoPRdWohW4E12tcFnT/Js6ZvwFKYQmlIYvgoM+5p";
+
+    /// The verdict on an authority whose settings are `user`'s and `admin`'s.
     fn judged(own: bool, user: Option<&str>, admin: Option<&str>) -> Option<bool> {
-        let der = b"made up".to_vec();
+        judged_as(AUTHORITY, own, user, admin)
+    }
+
+    fn judged_as(certificate: &str, own: bool, user: Option<&str>, admin: Option<&str>) -> Option<bool> {
+        let der = BASE64_STANDARD.decode(certificate).unwrap();
         let its = name(&der);
         let read = |s: Option<&str>| parsed(&file(&s.map(|s| (its.as_str(), s)).into_iter().collect::<Vec<_>>())).unwrap();
         let all = BTreeMap::from([(its.clone(), Certificate { der, own })]);
         match sorted(&all, &[read(user), read(admin)]) {
             (t, d) if t.is_empty() && d.is_empty() => None,
-            (t, d) if t == ["bWFkZSB1cA=="] && d.is_empty() => Some(true),
-            (t, d) if t.is_empty() && d == ["bWFkZSB1cA=="] => Some(false),
+            (t, d) if t == [certificate] && d.is_empty() => Some(true),
+            (t, d) if t.is_empty() && d == [certificate] => Some(false),
             other => panic!("{other:?}"),
         }
     }
@@ -224,6 +264,21 @@ mod tests {
         ] {
             assert_eq!(judged(own, Some(&its), None), verdict, "{what}");
             assert_eq!(judged(own, None, Some(&its)), verdict, "{what}, for the whole computer");
+        }
+    }
+
+    #[test]
+    fn only_what_says_that_it_may_sign_others_is_an_authority() {
+        for (what, certificate, trusted) in [
+            ("an authority", AUTHORITY, Some(true)),
+            ("a page's own", PAGE, None),
+            ("a device's own", DEVICE, None),
+            ("an old one", OLD, None),
+            ("one that can't be read", "bWFkZSB1cA==", None),
+        ] {
+            assert_eq!(judged_as(certificate, true, Some(&settings(&[ROOT])), None), trusted, "{what}");
+            // A no is handed on for each.
+            assert_eq!(judged_as(certificate, true, Some(&settings(&[NO])), None), Some(false), "{what}");
         }
     }
 

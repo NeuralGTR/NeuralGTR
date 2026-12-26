@@ -15,9 +15,13 @@ import { randomBytes } from "node:crypto";
 import { pathToFileURL } from "node:url";
 
 import { heldDownloads } from "../code/browser-store.js";
+import { appLocale } from "../app-locale.js";
+import { translator } from "../i18n.js";
 import { pageFile, readPageFile } from "./page-files.js";
 import { startWebProxy, type WebProxy } from "./web-proxy.js";
 import { companyProxy, fromPartition, OWN, webSaid, type Ground, type WebOrder } from "./web-view.js";
+
+const t = translator("desktop.browser", appLocale);
 
 export type Kind = "local" | "web";
 type Said = Record<string, unknown>;
@@ -452,7 +456,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   /** What the window heard from an engine (`app:engine-said`). */
   function said(a: Record<string, unknown>): void {
     const kind: Kind = a.kind === "web" ? "web" : "local";
-    if (a.ended === true) return ended(kind);
+    if (a.ended === true) return ended(kind, a.why === "certificates" ? t("certificatesUnread") : undefined);
     const number = Number(a.page);
     const tools = a.tools as { id?: number; method?: string; params?: Said; result?: Said; error?: { message?: string } } | undefined;
     if (tools && typeof tools === "object") {

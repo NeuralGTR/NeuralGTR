@@ -9,7 +9,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use everglass::prelude::*;
 use everglass::{Feed, Frame, Order, Rect};
-use ngtr_engine::{Engine, Heard};
+use ngtr_engine::{Certificates, Engine, Heard};
 use ngtr_fetch::{Config, Fetch, Wait};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -306,6 +306,14 @@ impl Engines {
                 }
             }
         };
+        // Before anything is locked, as it asks the system. Without it a page could trust what the user doesn't.
+        let Ok(certificates) = Certificates::read() else {
+            if !old.load(Ordering::Relaxed) {
+                let host = host.clone();
+                std::thread::spawn(move || host(json!({ "kind": kind, "ended": true, "why": "certificates" })));
+            }
+            return;
+        };
         let mut running = held(&self.0.running);
         // Locked, so that `stop` and `close` either come before this or find the engine.
         {
@@ -316,7 +324,7 @@ impl Engines {
             }
             wanted.remove(&kind);
         }
-        match Engine::start(program, start, heard) {
+        match Engine::start(program, start, certificates, heard) {
             Ok(engine) => {
                 let now = Running {
                     engine: Arc::new(engine),

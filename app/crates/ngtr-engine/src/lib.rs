@@ -56,11 +56,16 @@ fn held<T>(all: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Engine {
     /// `start` says what its pages are and the way out; the folder for Chromium's own files is made here and goes with the
-    /// engine. `heard` is called on a thread of its own. The certificates are this computer's word alone, whatever `start` says.
-    pub fn start(program: &Path, mut start: Value, heard: impl FnMut(Heard) + Send + 'static) -> io::Result<Engine> {
+    /// engine. `heard` is called on a thread of its own. Which certificates count is the system's word alone, whatever `start` says.
+    pub fn start(
+        program: &Path,
+        mut start: Value,
+        certificates: Certificates,
+        heard: impl FnMut(Heard) + Send + 'static,
+    ) -> io::Result<Engine> {
         let folder = folder()?;
         start["folder"] = folder.path().to_string_lossy().into();
-        start["certificates"] = certificates()?;
+        start["certificates"] = certificates.0;
         let mut command = Command::new(program);
         command
             // Chromium reads some of its options from there.
@@ -126,12 +131,18 @@ impl Drop for Engine {
     }
 }
 
-/// What the engine can't ask for itself. Elsewhere Chromium reads the system's own list.
-fn certificates() -> io::Result<Value> {
-    #[cfg(target_os = "macos")]
-    return trust::read();
-    #[cfg(not(target_os = "macos"))]
-    Ok(serde_json::json!({ "trusted": [], "distrusted": [] }))
+/// What the user, a company or a developer told this computer about certificates, which the engine can't ask for itself on macOS.
+/// Elsewhere it is empty, and Chromium reads the system's own list.
+pub struct Certificates(Value);
+
+impl Certificates {
+    /// It may take some seconds when the system doesn't answer, so nothing should wait for it.
+    pub fn read() -> io::Result<Certificates> {
+        #[cfg(target_os = "macos")]
+        return trust::read().map(Certificates);
+        #[cfg(not(target_os = "macos"))]
+        Ok(Certificates(serde_json::json!({ "trusted": [], "distrusted": [] })))
+    }
 }
 
 /// For its own files, which nobody else on this computer may read. On Windows the user's folder for such files is theirs alone.

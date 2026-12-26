@@ -1028,11 +1028,14 @@ engine. It hasn't run yet. A system joins the engine's job in `ci.yml` once it p
 
 - **Certificates of the user's own** are what the user, their company or a developer (with `mkcert`, for one) added to the system, or told it not to trust:
   - **On macOS the app reads them** and hands them to the engine at its start (`ngtr-engine/src/trust.rs`), as the lock keeps the engine from the service that knows them. It goes by the rules of Chromium's own reader: the user's
-    settings before the computer's, and only those for all websites. One for a single program, a single website's name or mail only isn't handed on, neither a yes nor a no. When the settings can't be read, the engine doesn't start.
+    settings before the computer's, and only those for all websites. One for a single program, a single website's name or mail only isn't handed on, neither a yes nor a no. When the settings can't be read, or the system takes over five seconds to give them, the engine doesn't start and the page says why.
     A change counts from the engine's next start.
   - **The engine takes them once**, in its first line, before a page can open. No order, page or tool of the agent's adds one later. Chromium holds an authority to what its certificate allows (names, uses, how many may follow, its
     dates), and one that isn't trusted is refused also when it is in the other list or in Chromium's own.
-  - **A website's certificate that signed itself** isn't an authority, so it is refused also when the user trusts it. A developer's `https://localhost` needs an authority of its own, as `mkcert` makes one.
+  - **Only one that says it may sign others is handed on as trusted** (`CA:TRUE`). So a website's or a device's certificate that signed itself is refused also when the user trusts it, and so is an authority of the oldest
+    kind (version 1), which can't say it. A developer's `https://localhost` needs an authority of its own, as `mkcert` makes one.
+  - **A no counts for the key,** not for the one certificate: an authority that was renewed with the same key is refused too. A no for a certificate that is in no keychain any more isn't known, as macOS doesn't list it; Chromium's own
+    reader has the same gap.
   - **On Windows** Chromium reads the system's stores itself: the authorities, those between, trusted people and those that aren't allowed, of the user, the computer and the company. Read in its code, not tried.
   - **On Linux** Chromium looks only in the user's own store (`~/.pki/nssdb`). The engine has a home of its own, so it finds none there: neither what was added nor what isn't trusted counts. Read in its code, not tried.
   - The files in `NEURALGTR_CA_CERTS` ([Corporate networks](../operations/corporate-networks.md)) don't count in the engine on any system.

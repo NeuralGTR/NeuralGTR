@@ -4220,10 +4220,11 @@ The two are as good as equal, and `line-tables-only` keeps the line numbers in a
   - Allow the service again. Then they count, and a taken-over engine can send a little out through it.
   - Have the app read them outside the lock and give them to the engine at its start. **Tried and built** (2026-12-26), and recommended: it gives both, and the lock stays as it is.
 - **How the third is built:** Chromium has settings for a company's authorities (`certificates.ca_certificates`, `certificates.ca_distrusted_certificates`), and CEF lets us set them before a page opens. Of the two ways to add one, ours
-  is the one that keeps to the limits in the certificate. No check is switched off.
+  is the one that keeps to the limits in the certificate. It doesn't ask that a certificate says it may sign others, as Chromium's reader on macOS does, so the app hands on only those. No check is switched off.
 - **The settings come from `security trust-settings-export`,** a command of macOS's, and only the certificates from the `security-framework` crate. That crate's own answer leaves out that a setting is for one program or one website,
   so it would trust more than the user said. Reading a setting in full through the system's library takes `unsafe`, which the app doesn't have.
-- **New packages for it:** `security-framework` (MIT or Apache-2.0) and `sha1` (MIT or Apache-2.0), which the app had through others, and `plist` (MIT; brings `quick-xml`, MIT).
+- **New packages for it:** `security-framework` (MIT or Apache-2.0) and `sha1` (MIT or Apache-2.0), which the app had through others, `plist` (MIT; brings `quick-xml`, MIT),
+  and `x509-cert` (MIT or Apache-2.0, as are the packages it brings, but `flagset`, which is Apache-2.0), which reads whether a certificate may sign others.
 
 ## 2026-12-26: The browser engine is fetched on first use
 
