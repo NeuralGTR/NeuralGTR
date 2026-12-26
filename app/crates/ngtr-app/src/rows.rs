@@ -991,7 +991,8 @@ impl Look<'_> {
             "generate_image" => "ask.image",
             "generate_video" => "ask.video",
             "task" => "ask.task",
-            _ => "ask.edit",
+            "edit_file" | "multi_edit" | "apply_patch" => "ask.edit",
+            _ => "ask.other",
         };
         let edits = matches!(tool.name.as_str(), "edit_file" | "write_file" | "multi_edit" | "move_file");
         let given = tool.args.get("command").and_then(Value::as_str).unwrap_or_default();

@@ -696,7 +696,8 @@
       "image": "Make this picture with your provider? It costs a few cents.",
       "video": "Make this video with your provider? It costs cents per second and takes a minute or more.",
       "task": "Let a subagent change files in its own worktree? Its work is committed on a branch of its own.",
-      "edit": "Make this edit?"
+      "edit": "Make this edit?",
+      "other": "Let the agent do this?"
     },
     "status": {
       "waiting": "Waiting for you",

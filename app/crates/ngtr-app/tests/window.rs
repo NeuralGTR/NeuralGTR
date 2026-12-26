@@ -144,6 +144,7 @@ fn a_tool_nobody_here_knows_shows_all_it_was_given() {
     s.click("list-item \"Update the packages\"").unwrap();
     let look = s.look();
     assert!(look.contains("someone") && look.contains("900"), "{look}");
+    assert!(look.contains("Let the agent do this?"), "{look}");
 }
 
 #[test]

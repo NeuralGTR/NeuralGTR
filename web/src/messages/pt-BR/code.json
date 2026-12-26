@@ -696,7 +696,8 @@
       "image": "Criar esta imagem com seu provedor? Custa alguns centavos.",
       "video": "Criar este vídeo com seu provedor? Custa centavos por segundo e leva um minuto ou mais.",
       "task": "Deixar um subagente alterar arquivos na própria worktree? O trabalho dele é salvo em commits em um branch próprio.",
-      "edit": "Fazer esta edição?"
+      "edit": "Fazer esta edição?",
+      "other": "Deixar o agente fazer isto?"
     },
     "status": {
       "waiting": "Aguardando você",

@@ -696,7 +696,8 @@
       "image": "Dieses Bild bei deinem Anbieter erstellen? Es kostet ein paar Cent.",
       "video": "Dieses Video bei deinem Anbieter erstellen? Es kostet Cent pro Sekunde und dauert eine Minute oder länger.",
       "task": "Einen Subagenten Dateien in seinem eigenen Worktree ändern lassen? Seine Arbeit wird auf einem eigenen Branch committet.",
-      "edit": "Diese Änderung vornehmen?"
+      "edit": "Diese Änderung vornehmen?",
+      "other": "Darf der Agent das tun?"
     },
     "status": {
       "waiting": "Wartet auf dich",

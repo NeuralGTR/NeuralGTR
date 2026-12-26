@@ -319,7 +319,7 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
       {item.status === "waiting" && onAnswer && (
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-3 py-2.5">
           {/* On a phone the question has its own line, so its answers stay together. */}
-          <span className="w-full text-sm sm:mr-auto sm:w-auto">{question(item.name) ?? t("ask.edit")}</span>
+          <span className="w-full text-sm sm:mr-auto sm:w-auto">{question(item.name) ?? t("ask.other")}</span>
           <button type="button" onClick={() => onAnswer("deny")} className="min-h-11 rounded-full px-3 text-sm text-muted hover:bg-hover hover:text-foreground sm:min-h-9">
             {t("decline")}
           </button>

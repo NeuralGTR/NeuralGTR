@@ -696,7 +696,8 @@
       "image": "Créer cette image avec votre fournisseur ? Cela coûte quelques centimes.",
       "video": "Créer cette vidéo avec votre fournisseur ? Cela coûte quelques centimes par seconde et prend une minute ou plus.",
       "task": "Laisser un sous-agent modifier des fichiers dans son propre worktree ? Son travail est validé sur sa propre branche.",
-      "edit": "Faire cette modification ?"
+      "edit": "Faire cette modification ?",
+      "other": "Laisser l’agent faire cela ?"
     },
     "status": {
       "waiting": "Vous attend",

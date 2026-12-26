@@ -696,7 +696,8 @@
       "image": "¿Crear esta imagen con tu proveedor? Cuesta unos céntimos.",
       "video": "¿Crear este vídeo con tu proveedor? Cuesta céntimos por segundo y tarda un minuto o más.",
       "task": "¿Dejar que un subagente cambie archivos en su propio worktree? Su trabajo se guarda con commits en una rama propia.",
-      "edit": "¿Hacer esta edición?"
+      "edit": "¿Hacer esta edición?",
+      "other": "¿Dejar que el agente haga esto?"
     },
     "status": {
       "waiting": "Esperándote",
