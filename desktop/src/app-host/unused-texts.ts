@@ -63,6 +63,10 @@ export const UNUSED: { why: string; keys: string }[] = [
     keys: "code.toolCard.moreLines",
   },
   {
+    why: "The web's list of files draws the first ones; the native app's has every one.",
+    keys: "code.filesPanel.moreFiles",
+  },
+  {
     why: "Only on the website's page of a shared session, whose changes are cut there.",
     keys: "code.toolCard.sharedDiffCut",
   },

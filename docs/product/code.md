@@ -472,7 +472,7 @@ Code always shows where the project is, so the files are easy to find (`componen
 
 - The session header shows the folder (`~/NeuralGTR Code/Untitled 1`; a click shows it in Finder); an
   empty session shows it too, with the model, mode and command settings.
-- The Inspector's **Files** tab lists every file in the project; a click [previews it](#file-previews). Each has
+- The Inspector's **Files** tab lists every file in the project (up to 20,000, without what git ignores); a click [previews it](#file-previews). Each has
   **Show in Finder**, and pages, images, PDFs and text files also **Open** in their default app (an `index.html` opens in the browser).
 - After each turn that saved files, a card lists them (**new** or **changed**) with the folder and the
   same buttons. Every turn keeps its card in the session's history: the latest is open, earlier ones fold

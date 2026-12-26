@@ -395,6 +395,7 @@
     "showInFinder": "Mostrar no Finder",
     "projectFolder": "Pasta do projeto{hasCount, select, true { · {count, plural, one {# arquivo} other {# arquivos}}} other {}}",
     "filterFiles": "Filtrar arquivos",
+    "moreFiles": "{count, plural, one {Mais #. Filtre para encontrá-lo.} other {Mais #. Filtre para encontrá-los.}}",
     "reloadFiles": "Recarregar arquivos",
     "reload": "Recarregar",
     "loading": "Carregando…",

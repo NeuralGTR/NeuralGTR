@@ -1,5 +1,6 @@
 //! The Inspector's **Files** and **Changes** tabs (`files-panel.tsx` and `changes-view.tsx`).
 
+use std::collections::BTreeSet;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -151,7 +152,7 @@ impl Desk {
         }
         let tool = |ask, name: &str, args: Value| self.ask_pane(ask, "code:tool", json!({ "name": name, "args": args }));
         match &self.panes.of {
-            Some((Panel::Files, ..)) => tool(PaneAsk::Paths, "glob", json!({ "pattern": "**/*" })),
+            Some((Panel::Files, ..)) => self.ask_pane(PaneAsk::Paths, "code:files", json!({})),
             Some((_, _, since, ..)) => {
                 match since {
                     Some(id) => self.ask_pane(PaneAsk::Diff, "code:diff-since", json!({ "id": id })),
@@ -173,7 +174,7 @@ impl Desk {
             (PaneAsk::Preview(asked), reply) => self.preview_answered(asked, reply, cx),
             (PaneAsk::Picture(asked, at), reply) => self.picture_answered(asked, at, reply, cx),
             (PaneAsk::Paths, Ok(v)) => {
-                p.files = Some(Rc::new(listed(&output(&v))));
+                p.files = Some(Rc::new(listed(serde_json::from_value(v).unwrap_or_default())));
                 p.files_error = None;
             }
             (PaneAsk::Paths, Err(e)) => p.files_error = Some(e),
@@ -512,11 +513,19 @@ impl Desk {
     }
 }
 
-/// The lines of `glob`'s answer that are paths.
-fn listed(output: &str) -> Listed {
-    let none = output == "No files matched.";
-    let lines = output.split('\n').filter(|l| !none && !l.is_empty() && !l.starts_with('['));
-    let paths: Vec<String> = lines.map(str::to_owned).collect();
+/// Files with the folders they are in, each folder right before what is in it (`withFolders` in
+/// `web/src/lib/agent/files.ts`).
+fn listed(files: Vec<String>) -> Listed {
+    let mut all: BTreeSet<String> = BTreeSet::new();
+    for f in &files {
+        all.extend(
+            f.match_indices('/')
+                .map(|(at, _)| &f[..at])
+                .chain([&f[..]])
+                .map(|p| p.replace('/', "\0")),
+        );
+    }
+    let paths: Vec<String> = all.into_iter().map(|p| p.replace('\0', "/")).collect();
     let dirs = folders(&paths);
     let look = |p: &String| (p.matches('/').count(), dirs.contains(p.as_str()), p.to_lowercase());
     let looks = paths.iter().map(look).collect();

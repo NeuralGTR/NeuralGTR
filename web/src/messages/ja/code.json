@@ -395,6 +395,7 @@
     "showInFinder": "Finder で表示",
     "projectFolder": "プロジェクトフォルダー{hasCount, select, true { · {count, plural, other {# 個のファイル}}} other {}}",
     "filterFiles": "ファイルを絞り込む",
+    "moreFiles": "ほかに {count, plural, other {# 件}}あります。絞り込むと見つかります。",
     "reloadFiles": "ファイルを再読み込み",
     "reload": "再読み込み",
     "loading": "読み込んでいます…",

@@ -2,14 +2,17 @@
 
 import dynamic from "next/dynamic";
 import { useFormatter, useTranslations } from "next-intl";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { canOpen, displayPath, folderEntries, type ChangedFile } from "@/lib/agent/files";
-import { codeCall, isRemoteCode, useRemoteCode, type CodeProject, type ToolRunResult } from "@/lib/desktop/desktop-bridge";
+import { canOpen, displayPath, folderEntries, withFolders, type ChangedFile } from "@/lib/agent/files";
+import { codeCall, isRemoteCode, useRemoteCode, type CodeProject } from "@/lib/desktop/desktop-bridge";
 import { FileIcon, FolderIcon, RefreshIcon, SearchIcon } from "@/components/ui/icons";
 
 // Loaded with the first file that is previewed.
 const FilePreview = dynamic(() => import("./file-preview").then((m) => m.FilePreview), { ssr: false });
+
+/** The most rows shown at once: more would hold the page up. The filter looks through all of them. */
+const ROWS = 1000;
 
 const smallBtn = "min-h-8 shrink-0 rounded-full px-2.5 text-xs text-muted hover:bg-hover hover:text-foreground";
 
@@ -59,9 +62,9 @@ export function FilesList({ project, version, preview, onPreview }: { project: C
   const [filter, setFilter] = useState("");
 
   const load = useCallback(() => {
-    codeCall<ToolRunResult>("code:tool", { project: project.id, name: "glob", args: { pattern: "**/*" } }).then(
-      (r) => {
-        setPaths(r.output === "No files matched." ? [] : r.output.split("\n").filter((l) => l && !l.startsWith("[")));
+    codeCall<string[]>("code:files", { project: project.id }).then(
+      (files) => {
+        setPaths(withFolders(files));
         setError(null);
       },
       (e: Error) => setError(e.message),
@@ -69,7 +72,7 @@ export function FilesList({ project, version, preview, onPreview }: { project: C
   }, [project.id]);
   useEffect(load, [load, version]);
 
-  const dirs = folderEntries(paths ?? []);
+  const dirs = useMemo(() => folderEntries(paths ?? []), [paths]);
   const q = filter.trim().toLowerCase();
   const shown = (paths ?? []).filter((p) => !q || p.toLowerCase().includes(q));
   const fileCount = (paths ?? []).filter((p) => !dirs.has(p)).length;
@@ -111,7 +114,7 @@ export function FilesList({ project, version, preview, onPreview }: { project: C
           {paths === null && !error && <li className="p-4 text-sm text-muted">{t("loading")}</li>}
           {paths?.length === 0 && <li className="p-4 text-sm text-muted">{t("noFilesYetThe")}</li>}
           {paths && paths.length > 0 && !shown.length && <li className="p-4 text-sm text-muted">{t("noFilesMatch")}</li>}
-          {shown.map((p) => {
+          {shown.slice(0, ROWS).map((p) => {
             const depth = q ? 0 : p.split("/").length - 1;
             const isDir = dirs.has(p);
             const Icon = isDir ? FolderIcon : FileIcon;
@@ -123,6 +126,7 @@ export function FilesList({ project, version, preview, onPreview }: { project: C
               </li>
             );
           })}
+          {shown.length > ROWS && <li className="p-4 text-sm text-muted">{t("moreFiles", { count: shown.length - ROWS })}</li>}
         </ul>
       </div>
     </>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { canOpen, displayPath, filesByTurn, folderEntries } from "./files";
+import { canOpen, displayPath, filesByTurn, folderEntries, withFolders } from "./files";
 import type { AgentItem } from "./loop";
 
 const tool = (name: string, path: string, before: string, status = "done"): AgentItem =>
@@ -65,5 +65,9 @@ describe("project files", () => {
 
   it("tells folders from files in a listing", () => {
     expect([...folderEntries(["index.html", "src", "src/a.js", "src/lib", "src/lib/b.js"])].sort()).toEqual(["src", "src/lib"]);
+  });
+
+  it("lists files under their folders", () => {
+    expect(withFolders(["src/lib/b.js", "src-old/x.js", "src/a.js", "[id]/page.tsx", "README.md"])).toEqual(["README.md", "[id]", "[id]/page.tsx", "src", "src/a.js", "src/lib", "src/lib/b.js", "src-old", "src-old/x.js"]);
   });
 });

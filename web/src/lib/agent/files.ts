@@ -56,6 +56,15 @@ export function filesByTurn(items: AgentItem[]): Map<string, ChangedFile[]> {
   return out;
 }
 
+/** Files with the folders they are in, each folder right before what is in it: what the Files tab lists. */
+export function withFolders(files: string[]): string[] {
+  const all = new Set(files);
+  for (const f of files) for (let at = f.indexOf("/"); at > 0; at = f.indexOf("/", at + 1)) all.add(f.slice(0, at));
+  // The slash comes before every letter, so "src/a" follows "src" and not "src-old".
+  const key = (p: string) => p.replaceAll("/", "\0");
+  return [...all].map((p) => [key(p), p] as const).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, p]) => p);
+}
+
 /** Folder entries in a glob listing: a path that other paths sit under. */
 export function folderEntries(paths: string[]): Set<string> {
   const set = new Set(paths);

@@ -27,7 +27,7 @@ use crate::share::Ask as ShareAsk;
 use crate::skills::SkillAsk;
 use crate::skills_settings::SkillsAsk;
 
-const PATHS: &str = "README.md\ndocs\ndocs/costs.xlsx\ndocs/opening.pptx\ndocs/plan.docx\npackage.json\nsrc\nsrc/cart.test.ts\nsrc/cart.ts\nsrc/lib\nsrc/lib/money.ts\nsrc/lib/my notes.md";
+const PATHS: &str = "README.md\ndocs/costs.xlsx\ndocs/opening.pptx\ndocs/plan.docx\npackage.json\nsrc/cart.test.ts\nsrc/cart.ts\nsrc/lib/money.ts\nsrc/lib/my notes.md";
 const DIFF: &str = "diff --git a/src/cart.ts b/src/cart.ts\nindex 1a2b3c4..5d6e7f8 100644\n--- a/src/cart.ts\n+++ b/src/cart.ts\n@@ -1,3 +1,5 @@\n-export const total = (sum: number, off: number) =>\n-  sum + tax(sum) - off;\n+export const total = (sum: number, off: number) => {\n+  const net = sum - off;\n+  return net + tax(net);\n+};\n \ndiff --git a/src/lib/money.ts b/src/lib/money.ts\nnew file mode 100644\n--- /dev/null\n+++ b/src/lib/money.ts\n@@ -0,0 +1 @@\n+export const round = (n: number) => Math.round(n * 100) / 100;\n";
 
 /// What the window asked, and a way to say something as the host.
@@ -158,7 +158,7 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
                 }
                 Out::Call(Tag::Pane(ask, p), _, arg) => {
                     let known = match ask {
-                        PaneAsk::Paths => json!({ "output": PATHS }),
+                        PaneAsk::Paths => json!(PATHS.split('\n').collect::<Vec<_>>()),
                         PaneAsk::Diff => json!(DIFF),
                         PaneAsk::Repo => json!({ "output": "On branch main" }),
                         PaneAsk::Commit => json!({ "output": "", "exitCode": 0 }),

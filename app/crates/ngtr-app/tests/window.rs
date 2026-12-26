@@ -1725,8 +1725,7 @@ fn the_files_tab_lists_filters_and_opens() {
     let (mut s, stage) = sample();
     s.click("#side-files").unwrap();
     s.settle();
-    let glob = json!({ "name": "glob", "args": { "pattern": "**/*" } });
-    assert_eq!(pane_calls(&stage), [(PaneAsk::Paths, "code:tool", glob)]);
+    assert_eq!(pane_calls(&stage), [(PaneAsk::Paths, "code:files", json!({}))]);
     assert!(s.look().contains("Project folder · 9 files"), "{}", s.look());
     let left = |s: &mut Session, name: &str| s.find(&format!("label \"{name}\"")).unwrap().rect.x0;
     assert!(left(&mut s, "money.ts") > left(&mut s, "cart.test.ts"));
@@ -1769,6 +1768,21 @@ fn the_changes_tab_shows_commits_and_undoes() {
     s.click("button \"src/cart.ts\"").unwrap();
     assert!(s.look().contains(line), "{}", s.look());
     s.click("button \"src/cart.ts\"").unwrap();
+    s.fill("#files-filter", "").unwrap();
+    let many = (0..5000)
+        .map(|n| format!("src/f{n:04}.ts"))
+        .chain(["src-old/x.ts".to_owned(), "[id]/page.tsx".to_owned()]);
+    let many = json!(many.collect::<Vec<_>>());
+    stage.say(Msg::Reply(Tag::Pane(PaneAsk::Paths, "p1".into()), Ok(many)));
+    s.settle();
+    let look = s.look();
+    assert!(
+        look.contains("Project folder · 5,002 files") && look.contains("#show-[id]/page.tsx"),
+        "{look}"
+    );
+    s.fill("#files-filter", "f4999").unwrap();
+    s.settle();
+    assert!(s.look().contains("#show-src/f4999.ts"));
     assert!(!s.look().contains(line));
     // Nothing is committed without a message.
     assert!(s.click("#commit").is_err() || pane_calls(&stage).is_empty());
