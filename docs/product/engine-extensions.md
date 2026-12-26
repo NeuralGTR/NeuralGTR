@@ -1,6 +1,6 @@
 # Extensions in the browser engine
 
-Status: a plan (2026-12-26). Nothing of it is built, and the engine loads no extension.
+Status: a plan (2026-12-26). The system's lock on macOS is built, and extensions were [tried behind it](#what-the-try-showed) in a build that wasn't kept. The engine loads no extension.
 
 How the native app's browser could run Chrome extensions on [its own Chromium](desktop-core.md#the-browser-engine), and first of all how the background of
 one is kept behind the app's proxy (`desktop/src/app-host/web-proxy.ts`), the only way out for websites. The extensions of the Electron app are in
@@ -10,9 +10,11 @@ one is kept behind the app's proxy (`desktop/src/app-host/web-proxy.ts`), the on
 
 - [The short answer](#the-short-answer)
 - [What is known](#what-is-known)
+- [What the try showed](#what-the-try-showed)
 - [The ways around the proxy](#the-ways-around-the-proxy)
 - [How it would be kept](#how-it-would-be-kept)
 - [What an extension could do here](#what-an-extension-could-do-here)
+- [What could work on Windows](#what-could-work-on-windows)
 - [The steps](#the-steps)
 - [When to stop](#when-to-stop)
 
@@ -22,8 +24,8 @@ one is kept behind the app's proxy (`desktop/src/app-host/web-proxy.ts`), the on
 extension interfaces are made to change the proxy or to go around it. A list of forbidden permissions closes the ways we know, not the ones we don't.
 
 **With a lock of the system's around the whole engine, yes, where the system has one.** When the engine's processes can connect to the proxy's port and nothing else, it no
-longer matters what an extension tries. macOS and Linux have such a lock for a program without administrator rights. For Windows we know of none
-yet, so extensions with a background would stay off there until one is found and passes the proof.
+longer matters what an extension tries. On macOS that is built, and a hostile extension got nowhere behind it. Linux has such a lock for a program without administrator rights too. For Windows we know of none
+that needs no administrator, so extensions with a background would stay off there until [one](#what-could-work-on-windows) passes the proof.
 
 ## What is known
 
@@ -37,23 +39,34 @@ Checked in the engine's code, in the Chromium it uses (158), or on the project's
   So an extension's tabs, buttons and menus may not know our pages at all.
 - An extension with the `proxy` permission [may set the proxy](https://developer.chrome.com/docs/extensions/reference/api/proxy).
 
-Assumed, and to be tried in the first step:
+## What the try showed
 
-- An extension's background uses the same network part of Chromium as the pages of its profile, and so the same proxy.
-- An extension's setting for the proxy would win over the one the engine starts with.
-- The proxy asks for a password, and the engine answers for a page (`Requests` in `engine.rs`). A background has none, so its first request may fail until a page
-  has signed in to the proxy. That fails closed, but it isn't dependable.
-- Scripts that an extension puts into pages work in pages without a window.
+On macOS on Apple silicon (2026-12-26), with an extension that has a script and a background and does all it can to get around the proxy:
+
+| Assumed before | Found |
+| --- | --- |
+| A background uses the proxy of its profile's pages | Yes |
+| An extension's setting for the proxy wins over the engine's | Yes. It also takes the pages of that profile off the proxy |
+| A background can't sign in to the proxy | Right: each request ended with 407, also after a page had signed in. A tame extension has no network at all until the engine answers for it |
+| Its scripts work in pages without a window | Yes, when page and extension share a profile. Ours don't: pages are in one that is only in memory, and Chromium loads an extension into its first one, which is on the disk |
+
+**Without the lock** the background switched the proxy off and reached this computer, its network, the name server and addresses on the internet, before any page was opened, after one, and after the proxy had ended.
+WebRTC got past the proxy even in an extension that changed nothing: the engine's setting for it doesn't hold there.
+
+**With the lock** the same extension reached nothing in any of the three. The servers waiting on this computer got nothing, and the system showed no connection of the engine's but those to the proxy.
+
+Also found: `tabs` answers with no tabs, though our pages are there. An extension without a list of allowed permissions gets `debugger`, `cookies` and the others that [would be refused](#how-it-would-be-kept). A program
+of the user's wasn't started, as none was registered; the lock forbids it, which has its own test. Chromium brings an extension of its own with a background, which wasn't looked into.
 
 ## The ways around the proxy
 
 | Way | Closed by a rule on the manifest | Closed by the system's lock |
 | --- | --- | --- |
 | `chrome.proxy`, or `chrome.privacy` for WebRTC | yes, the permission is refused | yes |
-| `nativeMessaging`: a program outside the engine that does as it is told | yes | only if the lock also stops it from starting programs |
+| `nativeMessaging`: a program outside the engine that does as it is told | yes | yes on macOS, where the lock also stops it from starting programs |
 | `debugger`: DevTools on any page, past the engine's allow-list | yes | no: this isn't about the network |
 | WebRTC in a page of the extension's own | by the setting, unless something changes it | yes |
-| Names looked up without the proxy (DNS, preconnect) | not known | yes, if the system's resolver is locked too |
+| Names looked up without the proxy (DNS, preconnect) | not known | yes on macOS, where the system's resolver is locked too |
 | A mistake in Chromium, or an interface we don't know | no | yes |
 | This computer and its network, through the proxy | the proxy refuses those itself | the proxy refuses those itself |
 
@@ -62,14 +75,14 @@ off.
 
 ## How it would be kept
 
-1. **An engine of their own kind.** Websites with extensions run in an engine that is started for them and locked before Chromium starts. An engine without extensions stays as it is.
+1. **An engine of their own kind.** Websites with extensions run in an engine that is started for them and locked before Chromium starts. On macOS every engine has the lock.
 2. **The lock.**
 
    | System | Lock | To find out |
    | --- | --- | --- |
-   | macOS | A Seatbelt profile around the engine that denies every connection but the one to the proxy's port. The app's command sandbox already uses Seatbelt | Whether Chromium's own sandbox for its helpers still starts inside it, and whether the system's name lookups can be denied |
+   | macOS | [Built](desktop-core.md#the-browser-engine), for every engine: Seatbelt denies every connection but the one to the proxy's port. One around the whole engine doesn't work, as Chromium's own sandbox doesn't start inside it, so each process has its own | Whether it holds in a package with a developer's signature |
    | Linux | A network of its own (a namespace, as `bwrap` gives commands) that has nothing in it. The proxy comes in as a socket that a small relay inside carries | Whether it works where the system forbids such namespaces, and beside Chromium's own sandbox |
-   | Windows | None known that needs no administrator. An AppContainer blocks this computer's own ports too, so the proxy with them; a firewall rule needs one yes from an administrator, as the command sandbox does | Whether either works with Chromium's sandbox |
+   | Windows | None known that needs no administrator. | [Below](#what-could-work-on-windows) |
 
    Without its lock the engine doesn't start with extensions. It never falls back to rules alone.
 3. **Rules on the manifest,** decided in the engine, on a list of what is allowed: `storage`, `scripting`, `activeTab`, `alarms`, `unlimitedStorage`, and the sites it names. `proxy`,
@@ -77,7 +90,9 @@ off.
    app says which it was.
 4. **The user's yes, as in the Electron app:** a folder picked in the system's dialog, copied before the question, no store, no updates by itself, no access to files, never on local pages.
    The agent can't add one.
-5. **The app's own checks stay in front.** Only the host names a folder, one of its own copies. The engine opens no debugging port: a folder is given at the start, or
+5. **A profile and a password of its own.** Pages and extensions need the same profile, and what it keeps on the disk has to go when the engine ends, as pages keep nothing today. The background needs the proxy's
+   password from the engine, and must not be able to read it.
+6. **The app's own checks stay in front.** Only the host names a folder, one of its own copies. The engine opens no debugging port: a folder is given at the start, or
    over a pipe that no other program has.
 
 ## What an extension could do here
@@ -86,23 +101,43 @@ off.
 - **Probably not:** anything about tabs, a button, a menu, a side panel or a new-tab page, because our pages aren't windows of Chrome's.
 - **Not:** password managers that speak with a program of theirs, VPN and proxy extensions, and blockers that need `webRequest`.
 
-Playing the missing interfaces ourselves (tabs and buttons) would be a large part to build and to keep in step with Chromium. It isn't in this plan. The first step shows whether what is left is worth it.
+Playing the missing interfaces ourselves (tabs and buttons) would be a large part to build and to keep in step with Chromium. It isn't in this plan. Whether what is left is worth it is the question before step 4.
+
+## What could work on Windows
+
+Nothing here was tried. No Windows machine was used for this, and what Microsoft says was looked up, not tested.
+
+| Way | For it | Against it, or to find out |
+| --- | --- | --- |
+| **The firewall's own platform** (WFP), with filters for the engine's programs that block all but the proxy's port | It decides at [each connection and each first UDP packet](https://learn.microsoft.com/en-us/windows/win32/fwp/ale-layers), and [knows this computer's own traffic](https://learn.microsoft.com/en-us/windows/win32/fwp/filtering-condition-flags-), so other ports here can be blocked too. Chromium's sandbox stays as it is | Adding filters should need an administrator once. The proxy's port changes with each start, so it would have to be a fixed one, or a service adds the filter. Names are looked up by a service of Windows, not by the engine, so that has to be closed in another way |
+| **An AppContainer** without network rights around the engine | No administrator for the container itself | It [blocks this computer's own ports](https://learn.microsoft.com/en-us/windows/uwp/communication/interprocess-communication), so the proxy with them, and Microsoft gives the way around that for trying things out only, with an administrator. Whether Chromium's sandbox works inside is open |
+| **A Chromium of our own** whose network part gets the proxy as a pipe from the app, and no network rights at all | No administrator, and the same everywhere | A change to Chromium to keep up with each version. Whether its network process runs in a container without network rights is open |
+
+The first is the nearest: the command sandbox already asks an administrator once for [its firewall rule](code.md#the-sandbox-on-windows).
+
+**How CI would show it.** GitHub's Windows machines give their jobs an administrator, so `browser-engine.yml` can set the lock up. In this order, each a step that fails by itself:
+
+1. A small program under the lock tries what the test in `lock.rs` tries: the proxy's port works, and another port here, another computer, UDP and a name don't. The same program without the lock reaches them, so a try that does nothing fails too.
+2. The engine's own tests and the proof with websites, with the lock on.
+3. The extension of the try, in the three phases, with servers waiting on this computer and the system's list of connections beside them.
+4. Without the lock set up, the engine refuses to start with extensions.
+
+Until such a run is green, nothing is claimed for Windows, and the engine itself has to [start there first](desktop-core.md#the-engine-on-linux-and-windows).
 
 ## The steps
 
-Each ends with something to look at, and the next begins only after a yes.
+Each ends with something to look at. Switching extensions on is the user's yes, whatever is built.
 
-1. **A try outside the app,** in a build that isn't kept: one extension with a script and a background, in pages without a window. It answers the assumptions above. About the size of a test, no feature.
-2. **The lock on macOS,** for the engine without extensions. It is useful by itself: the roadmap already wants a sandbox for the engine's main process.
-3. **The proof.** `websites.mjs` has a mode with an extension (`trial extension`) already. The engine's proof gets the same: a background, a page of the extension's own and a script in a page
+1. **The lock on macOS,** for the engine without extensions. Done (2026-12-26).
+2. **A try outside the app,** in a build that isn't kept: one extension with a script and a background, in pages without a window. Done on macOS (2026-12-26).
+3. **The proof.** Done by hand with the try's extension, on macOS (2026-12-26). It becomes a test when the engine can load one: `websites.mjs` has a mode with an extension (`trial extension`) already. The engine's proof gets the same: a background, a page of the extension's own and a script in a page
    try every address, over HTTP, WebSocket, WebRTC and names, before any page was opened, after one, and after the proxy ended. Nothing may arrive anywhere but at the proxy.
-4. **Rules and questions,** with a table of manifests that are refused.
+4. **A shared profile, the proxy's password for a background,** and rules and questions, with a table of manifests that are refused.
 5. **Linux,** with the same proof in CI. Then Windows, if there is a lock.
 6. **A security review** for each system, and the user's yes to switch it on.
 
 ## When to stop
 
-- The try shows that scripts and backgrounds don't run in pages without a window: then there is nothing to keep, and the settings go on saying that this browser has no extensions.
 - The proof finds one connection that isn't the proxy's: extensions stay off on that system.
 - Chromium's own sandbox has to be switched off for the lock: that would make every website more dangerous, so it isn't done.
 
