@@ -122,9 +122,11 @@ export async function startTrap() {
   return { port: server.address().port, reached, stop };
 }
 
-export function start(proxy, { first, args = [], pages = "web", downloads, certificates, cookies, languages, heard: carry = () => undefined } = {}) {
+/** `inside`: a command that starts it. */
+export function start(proxy, { first, inside = [], args = [], pages = "web", downloads, certificates, cookies, languages, heard: carry = () => undefined } = {}) {
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
-  const child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], cwd: folder, env: environment(folder) });
+  const [command, ...options] = [...inside, program, ...args];
+  const child = spawn(command, options, { stdio: ["pipe", "pipe", "pipe"], cwd: folder, env: environment(folder) });
   const said = [], pictures = new Map(), answers = new Map(), events = [];
   let rest = Buffer.alloc(0), errors = "", id = 0, left;
   child.stderr.on("data", (d) => (errors += d));

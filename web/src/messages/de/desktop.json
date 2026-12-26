@@ -388,6 +388,7 @@
     "unkeptTitle": "Websites können nicht angemeldet bleiben",
     "unkeptDetail": "Der Browser von NeuralGTR konnte Cookies und Websitedaten nicht auf diesem Computer speichern. Bis das behoben ist, vergessen Websites deine Anmeldung.\n\n{error}",
     "certificatesUnread": "NeuralGTR konnte nicht lesen, welchen Zertifikaten dieser Computer vertraut, und hat die Seite deshalb nicht geöffnet. Versuche es noch einmal. Passiert es wieder, starte den Computer neu.",
+    "websitesClosed": "NeuralGTR konnte seinen Browser nicht mit allem starten, was Websites von diesem Computer fernhält, und hat die Seite deshalb nicht geöffnet. Versuche es noch einmal. Passiert es wieder, starte NeuralGTR neu.",
     "clearTitle": "Browserdaten löschen?",
     "clearDetail": "Du wirst im Browser von NeuralGTR von allen Websites abgemeldet. Cookies, gespeicherte Websitedaten, Cache, Verlauf und alles, was du dem Agenten und Websites erlaubt hast, werden gelöscht. Tabs mit Websites werden geschlossen. Deine Erweiterungen, heruntergeladenen Dateien und anderen Browser bleiben unverändert. Das lässt sich nicht rückgängig machen.",
     "clear": "Daten löschen",

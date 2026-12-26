@@ -726,6 +726,14 @@ test("a password for a site with a certificate is never asked for without one", 
   await stop();
 });
 
+// A program that is in a sandbox already can't get another, so the system refuses the engine its lock.
+test("without the system's lock there is no engine", { skip: process.platform !== "darwin" }, async () => {
+  const its = start(proxy, { inside: ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)"] });
+  assert.notEqual(await its.ended, 0);
+  assert.match(its.errors(), /The system doesn't lock the engine in/);
+  assert.deepEqual(its.said, []);
+});
+
 // A Mac would then ask whoever runs this, so it isn't tried there.
 test("a yes is for the page that asked, until it is left", { skip: process.platform === "darwin" }, async () => {
   const page = await e.open("http://site.localhost/ask");

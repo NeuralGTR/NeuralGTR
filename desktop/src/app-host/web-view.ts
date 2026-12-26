@@ -216,7 +216,8 @@ export class WebContents extends EventEmitter {
     }
     const kind = this.#session.kind;
     const way = this.#session.ground();
-    if (kind === "web" && !way) return Promise.reject(new Error("Websites have no way out."));
+    // The engine's side starts none without one, and says so in the tab (`wayOf` in engine-pages.ts).
+    if (kind === "web" && !way && !engine) return Promise.reject(new Error("Websites have no way out."));
     const to = toApp(url, this.root);
     const there = new Promise<void>((done, fail) => this.#waits.push({ done, fail }));
     this.#next = url;

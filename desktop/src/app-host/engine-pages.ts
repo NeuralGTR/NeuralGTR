@@ -136,7 +136,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   const wayOf = (kind: Kind): Promise<Ground | WebProxy> => {
     if (kind === "local") return (own ??= startWebProxy({ own: files, upstream: companyProxy }).then((p) => (ownNow = p)));
     const way = fromPartition("persist:browser").ground();
-    return way ? Promise.resolve(way) : Promise.reject(new Error("Websites have no way out."));
+    return way ? Promise.resolve(way) : Promise.reject(new Error(t("websitesClosed")));
   };
   const step = (kind: Kind, s: Step) => {
     const next = transition(lives[kind], s);
@@ -477,7 +477,11 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   /** What the window heard from an engine (`app:engine-said`). */
   function said(a: Record<string, unknown>): void {
     const kind: Kind = a.kind === "web" ? "web" : "local";
-    if (a.ended === true) return ended(kind, a.why === "certificates" ? t("certificatesUnread") : undefined);
+    if (a.ended === true) {
+      // One for websites that never came may be one that the system didn't lock in: it says so by not starting.
+      const never = kind === "web" && lives.web.is === "starting";
+      return ended(kind, a.why === "certificates" ? t("certificatesUnread") : never ? t("websitesClosed") : undefined);
+    }
     if (kind === "web" && typeof a.unkept === "string") {
       unkept = text(a.unkept) || "They can't be kept.";
       for (const p of pages.values()) if (p.kind === "web") say(p, "unkept", { words: unkept });

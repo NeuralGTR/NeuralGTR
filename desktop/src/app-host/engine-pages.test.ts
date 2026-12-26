@@ -240,6 +240,27 @@ describe("pages in the engine", () => {
     expect(failed.mock.calls[0][2]).toContain("which certificates this computer trusts");
   });
 
+  it.each([
+    ["the proxy isn't there", false],
+    ["their engine never comes, as when the system doesn't lock it in", true],
+  ])("of websites stay closed, and say so, when %s", async (_name, proxy) => {
+    const web = fromPartition("persist:browser");
+    if (proxy) await web.setProxy();
+    const wc = new WebContents(web);
+    open.push(wc);
+    const failed = vi.fn();
+    wc.on("did-fail-load", failed);
+    const opening = wc.loadURL("https://example.com/");
+    if (proxy) {
+      await started();
+      engine.said({ kind: "web", ended: true });
+    }
+    await expect(opening).rejects.toThrow("keeps websites away from this computer");
+    expect(failed.mock.calls[0][2]).toContain("keeps websites away from this computer");
+    expect(told.filter((o) => "start" in o)).toHaveLength(proxy ? 1 : 0);
+    expect(orders()).toEqual([]);
+  });
+
   it("wait for nothing any more when their engine ends, and go on in another", async () => {
     const wc = await at("http://localhost:3000/");
     const gone = vi.fn();

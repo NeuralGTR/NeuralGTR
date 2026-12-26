@@ -484,6 +484,7 @@ One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.r
 them on. Adding `"macos"` there does this on macOS, and nothing elsewhere:
 
 - An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, so in a package nothing changes until it can [fetch one](../product/desktop-core.md#fetching-the-engine).
+- An engine that the system doesn't lock in doesn't start, and none starts without the proxy. The tab then says that the page wasn't opened and why. There is a test for each.
 - Settings gets **Browser**, with bringing sign-ins over from another browser, after two native questions.
 - The agent's `browser_*` tools may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
 - Websites may ask for the microphone, the clipboard, downloads and a password, each answered by the user.

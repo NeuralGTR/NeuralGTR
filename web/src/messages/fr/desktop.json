@@ -388,6 +388,7 @@
     "unkeptTitle": "Les sites web ne peuvent pas garder votre session ouverte",
     "unkeptDetail": "Le navigateur de NeuralGTR n’a pas pu conserver les cookies et les données des sites sur cet ordinateur. Tant que ce problème persiste, les sites web oublient votre connexion.\n\n{error}",
     "certificatesUnread": "NeuralGTR n’a pas pu lire à quels certificats cet ordinateur fait confiance et n’a donc pas ouvert la page. Réessayez. Si cela se reproduit, redémarrez l’ordinateur.",
+    "websitesClosed": "NeuralGTR n’a pas pu démarrer son navigateur avec tout ce qui tient les sites web à l’écart de cet ordinateur et n’a donc pas ouvert la page. Réessayez. Si cela se reproduit, redémarrez NeuralGTR.",
     "clearTitle": "Effacer les données du navigateur ?",
     "clearDetail": "Vous serez déconnecté de tous les sites web dans le navigateur de NeuralGTR. Ses cookies, les données de sites enregistrées, le cache, l’historique et ce que vous avez autorisé à l’agent et aux sites seront supprimés. Les onglets de sites web se fermeront. Vos extensions, vos fichiers téléchargés et vos autres navigateurs restent inchangés. Cette action est irréversible.",
     "clear": "Effacer les données",
