@@ -229,6 +229,8 @@
     "steps": "  {count, plural, one {# 步} other {# 步}}",
     "linesBefore": "… 之前 {count, plural, one {# 行} other {# 行}}",
     "moreLines": "… 还有 {count, plural, one {# 行} other {# 行}}",
+    "linesHidden": "… {count, plural, other {# 行}}未显示 · PgDn",
+    "linesShown": "第 {from} 至 {to} 行，共 {count} 行 · PgUp PgDn",
     "fileCount": " · {count, plural, one {# 个文件} other {# 个文件}} ",
     "pluginsOn": "{count, plural, one {# 个插件} other {# 个插件}}已开启",
     "pluginCount": "  {count, plural, one {# 个插件} other {# 个插件}}",

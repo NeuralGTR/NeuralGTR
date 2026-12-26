@@ -7,6 +7,7 @@
  * desktop app asks the user about itself, in a native dialog, before each call.
  */
 
+import { visible } from "@/lib/agent/visible";
 import { describeMediaCall, isMediaTool, mediaKindOf, type MediaKind } from "@/lib/media/media";
 import { AGENT_BROWSER_TOOLS, DEVTOOLS_BROWSER_TOOLS } from "@/lib/browser/agent-browser";
 import { describeBrowserCall, isUserBrowserTool, READING_USER_BROWSER_TOOLS, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
@@ -836,8 +837,10 @@ export function patchPaths(patch: string): string[] {
   return [...out];
 }
 
-/** A short line for a tool call in the transcript ("Read src/app.ts", "Ran npm test"). */
-export function describeCall(name: string, args: Record<string, unknown>): string {
+/** A short line for a tool call in the transcript ("Read src/app.ts", "Ran npm test"), with nothing in it that hides or moves what it says. */
+export const describeCall = (name: string, args: Record<string, unknown>): string => visible(described(name, args));
+
+function described(name: string, args: Record<string, unknown>): string {
   const s = (k: string) => String(args[k] ?? "");
   switch (name) {
     case "read_file":

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 
-import { afterAll, afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { applyEvent, emptyView, type CodeSession, type HostCommand, type HostEvent, type RunView } from "@/lib/agent/protocol";
 import { YES_AFTER_MS } from "@/lib/agent/question";
@@ -37,6 +37,17 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 afterAll(() => rmSync(home, { recursive: true, force: true }));
+
+/** What is on the screen, as plain text; it fits, and nothing but our own colours and cursor moves is written. */
+const seen = () => {
+  // eslint-disable-next-line no-control-regex -- the codes themselves
+  const text = shown.replace(/\x1b\[(?:\?25[lh]|[0-9;]*[HmKJ])/g, "");
+  // eslint-disable-next-line no-control-regex -- the same
+  expect(text).not.toMatch(/[\x00-\x09\x0b\x0c\x0e-\x1f\x7f-\x9f\u202a-\u202e]/);
+  expect(text.split("\r\n").length).toBeLessThanOrEqual(30);
+  expect(text.replace(/\r\n/g, "")).not.toMatch(/[\r\n]/);
+  return text;
+};
 
 /** As long as a question has to be there before a yes counts. */
 const read = () => new Promise((r) => setTimeout(r, YES_AFTER_MS + 50));
@@ -139,4 +150,75 @@ it("shows a page's script and what an MCP server's tool is given", async () => {
   t.waits(null);
   t.asks("t2", "mcp__team__post", { text: "to everyone" });
   await vi.waitFor(() => expect(shown).toContain("to everyone"));
+});
+
+const lines = (n: number, danger: number) => Array.from({ length: n }, (_, i) => (i === danger ? "rm DANGER" : "echo ok")).join("\n");
+const inScript = (name: string, args: Record<string, unknown>) => ["run_script", { script: "x" }, { sub: [{ kind: "tool", id: "in", callId: "in", name, args, status: "waiting", output: "" }] }] as const;
+
+describe.each([["on its own", false], ["inside a script", true]])("a call %s", (_, inside) => {
+  const ask = (t: ReturnType<typeof start>, name: string, args: Record<string, unknown>) => (inside ? t.asks("t1", ...inScript(name, args)) : t.asks("t1", name, args));
+
+  it.each<[string, string, Record<string, unknown>, string]>([
+    ["a path that clears the line", "delete_file", { path: "DANGER\x1b[2K\x1b[1Gok.ts" }, "DANGER<U+001B>[2K<U+001B>[1Gok.ts?"],
+    ["a branch that does", "git_branch", { name: "DANGER\x1b[1Gok", create: true }, "DANGER<U+001B>[1Gok"],
+    ["a command with its rest made invisible", "run_command", { command: "echo ok; \x9b8mrm DANGER" }, "echo ok; <U+009B>8mrm DANGER"],
+    ["a name written backwards", "delete_file", { path: "a\u202egnp.sj" }, "a<U+202E>gnp.sj"],
+  ])("can't rewrite its question: %s", async (_, name, args, text) => {
+    const t = start();
+    ask(t, name, args);
+    await vi.waitFor(() => expect(seen()).toContain(text));
+    expect(seen()).toContain("❯ Yes");
+  });
+
+  it.each<[string, string, Record<string, unknown>]>([
+    ["first, then line breaks", "run_command", { command: `rm DANGER${"\n".repeat(40)}echo ok` }],
+    ["last, after line breaks", "run_command", { command: `echo ok${"\n".repeat(40)}rm DANGER` }],
+    ["first, then a long line", "run_command", { command: `rm DANGER; echo ${"x".repeat(5000)}` }],
+    ["last, after many spaces", "run_command", { command: `echo ok${" ".repeat(5000)}; rm DANGER` }],
+    ["at the end of a long path", "delete_file", { path: `${"a/".repeat(1500)}DANGER` }],
+  ])("shows both ends of what doesn't fit, and never has Yes chosen: %s", async (_, name, args) => {
+    const t = start();
+    ask(t, name, args);
+    await vi.waitFor(() => expect(seen()).toContain("DANGER"));
+    expect(seen()).toContain("not shown · PgDn");
+    expect(seen()).toContain("❯ No");
+    await read();
+    await t.press("\r");
+    expect(t.answers()).toEqual([["ask-t1", "deny"]]);
+  });
+
+  it.each<[string, string, Record<string, unknown>]>([
+    ["a command", "run_command", { command: lines(60, 30) }],
+    ["what an MCP server's tool is given", "mcp__db__run", { a: lines(60, -1).split("\n"), z: "DANGER", b: lines(60, -1).split("\n") }],
+    ["a new file", "write_file", { path: "a.sh", content: lines(80, 40) }],
+  ])("pages through what is left out: %s", async (_, name, args) => {
+    const t = start();
+    ask(t, name, args);
+    await vi.waitFor(() => expect(seen()).toContain("❯ No"));
+    expect(seen()).not.toContain("DANGER");
+    for (let k = 0; k < 9 && !seen().includes("DANGER"); k++) {
+      await t.press("\x1b[6~");
+      await new Promise((r) => setTimeout(r, 40));
+    }
+    expect(seen()).toContain("DANGER");
+    await read();
+    // Gone to on purpose, a yes counts.
+    await t.press("\x1b[D");
+    if (seen().includes("Yes, and")) await t.press("\x1b[D");
+    await t.press("\r");
+    expect(t.answers()).toEqual([["ask-t1", "once"]]);
+  });
+});
+
+it.each([0, 5, 15, 120])("takes no yes %d ms after the next question came, drawn or not", async (gap) => {
+  const t = start();
+  t.asks("t1", "delete_file", { path: "a.ts" });
+  await vi.waitFor(() => expect(shown).toContain("a.ts"));
+  await read();
+  await t.press("\r");
+  t.waits(null);
+  t.asks("t2", "run_command", { command: "git push --force" });
+  if (gap) await new Promise((r) => setTimeout(r, gap));
+  await t.press("\r");
+  expect(t.answers()).toEqual([["ask-t1", "once"]]);
 });

@@ -73,6 +73,7 @@ import { shareCommand, shareSession, unshareSession, type AccountService } from 
 import { standalone } from "./standalone.js";
 import { awaitAnswer, installKind, paths, registerRunning, runningList, sendControl, uninstall, upgrade, type Paths } from "./upkeep.js";
 import { statsText } from "./stats.js";
+import { toolTarget } from "./tui.js";
 import { runTui } from "./tui-app.js";
 import { languageError, loadPrefs } from "./prefs.js";
 import { asCodeProject, folderCalls, openFolders } from "./projects.js";
@@ -952,9 +953,8 @@ async function main(): Promise<void> {
   else if (last.mode !== o.mode) await host.handle({ type: "session.set", id: last.id, set: { mode: o.mode } });
 
   async function answer(tool: Extract<AgentItem, { kind: "tool" }> | undefined): Promise<Approval> {
-    // The whole of what would run, with nothing in it that moves the cursor.
-    // eslint-disable-next-line no-control-regex -- removing terminal control characters
-    const what = tool ? `${tool.name} ${wouldRun(tool) ?? summary(tool.args)}`.replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f]/g, "") : say("aToolCall");
+    // The whole of it, never cut.
+    const what = tool ? `${tool.name} ${wouldRun(tool) ?? toolTarget(tool)}` : say("aToolCall");
     if (!rl) {
       process.stderr.write(say("deniedNoOneToAsk", { what }));
       return "deny";
@@ -1273,9 +1273,9 @@ async function debugCommand(o: Options, where: Paths, root: string): Promise<voi
   fail(say("useNgtrDebugConfigPaths"));
 }
 
-const summary = (args: Record<string, unknown>) => {
-  const v = args.command ?? args.path ?? args.pattern ?? args.from ?? "";
-  return String(v).replace(/\s+/g, " ").slice(0, 120);
+const summary = (it: Pick<Extract<AgentItem, { kind: "tool" }>, "name" | "args">) => {
+  const all = toolTarget(it);
+  return all.length > 120 ? `${all.slice(0, 119)}…` : all;
 };
 
 /**
@@ -1295,7 +1295,7 @@ function itemPrinter(print: boolean, old: ReadonlySet<string>) {
         shown.set(it.id, 1);
         const mark = it.status === "done" ? "✓" : it.status === "error" ? "✗" : "–";
         const why = it.status === "error" ? `: ${it.output.split("\n")[0].slice(0, 160)}` : it.status === "denied" ? " (denied)" : "";
-        process.stderr.write(`\n  ${mark} ${it.name} ${summary(it.args)}${why}\n`);
+        process.stderr.write(`\n  ${mark} ${it.name} ${summary(it)}${why}\n`);
       }
     }
   };

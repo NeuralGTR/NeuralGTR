@@ -229,6 +229,8 @@
     "steps": "  {count, plural, other {# ステップ}}",
     "linesBefore": "… 前に {count, plural, other {# 行}}",
     "moreLines": "… あと {count, plural, other {# 行}}",
+    "linesHidden": "… {count, plural, other {# 行}}を省略中 · PgDn",
+    "linesShown": "{count} 行中 {from}～{to} 行目 · PgUp PgDn",
     "fileCount": " · {count, plural, other {# ファイル}} ",
     "pluginsOn": "{count, plural, other {# 個のプラグイン}}がオン",
     "pluginCount": "  {count, plural, other {# 個のプラグイン}}",

@@ -186,6 +186,13 @@ describe("ngtr acp", () => {
     expect(e.of("tool_call").some((c) => c.toolCallId === e.questions[0].toolCall.toolCallId)).toBe(true);
   });
 
+  it("puts the whole of what would run in the question", async () => {
+    const command = `echo ok\ngit push --force; echo "\u202e"`;
+    const e = await editor({ steps: [{ calls: [{ name: "run_command", args: { command } }] }, { text: "ok" }], answer: () => pick("deny") });
+    await e.say((await e.start()).sessionId, "Echo");
+    expect(e.questions[0].toolCall).toMatchObject({ title: "echo ok …", content: [{ type: "content", content: { type: "text", text: '```\necho ok\ngit push --force; echo "<U+202E>"\n```' } }] });
+  });
+
   it("never lets the editor answer for a secret", async () => {
     const e = await editor({ steps: [{ calls: [{ name: "request_secret", args: { name: "API_KEY", reason: "deploy" } }] }, { text: "ok" }] });
     const { sessionId } = await e.start();

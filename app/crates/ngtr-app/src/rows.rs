@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use crate::attach::{chip, pictures};
 use crate::comment::{Piece, bar, let_go, line_height};
-use crate::describe::{asks_in_a_dialog, command_rule, describe, summary};
+use crate::describe::{asks_in_a_dialog, command_rule, describe, summary, visible};
 use crate::desk::{Desk, Msg};
 use crate::frames::Who;
 use crate::markdown::{COLUMN, Paper, Reading, SIZE};
@@ -189,7 +189,7 @@ fn printed(words: &str) -> El<Msg> {
 }
 /// The same with nothing left out: what the user is asked to allow.
 fn whole(words: &str) -> El<Msg> {
-    padded(machine(words.trim_end().to_owned()).selectable(true))
+    padded(machine(visible(words.trim_end())).selectable(true))
 }
 
 fn padded(inside: El<Msg>) -> El<Msg> {
@@ -840,7 +840,7 @@ impl Look<'_> {
                 ("edit_file", Some(before), _) => self.changes(place(0, ""), &diff(before, arg("new_string").unwrap_or_default(), CONTEXT)),
                 ("write_file", _, Some(after)) => self.changes(place(0, arg("path").unwrap_or_default()), &diff("", after, CONTEXT)),
                 ("apply_patch", ..) => whole(arg("patch").unwrap_or_default()),
-                ("task", ..) => padded(plain(arg("prompt").unwrap_or_default().to_owned())),
+                ("task", ..) => padded(plain(visible(arg("prompt").unwrap_or_default()))),
                 // The whole of a command: its line above may be cut.
                 ("run_command" | "start_background" | "run_terminal", ..) => whole(arg("command").unwrap_or_default()),
                 ("browser_eval", ..) => whole(arg("script").unwrap_or_default()),

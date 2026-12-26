@@ -12,7 +12,9 @@ import type { ContentBlock, SessionUpdate, ToolCall, ToolCallContent, ToolCallSt
 import { usageOf } from "@/lib/agent/limits";
 import { toolEdits, type AgentItem, type Todo } from "@/lib/agent/loop";
 import type { CodeSession } from "@/lib/agent/protocol";
+import { wouldRun } from "@/lib/agent/question";
 import { describeCall, isMcpTool } from "@/lib/agent/tools";
+import { visible } from "@/lib/agent/visible";
 
 export type ToolItem = Extract<AgentItem, { kind: "tool" }>;
 
@@ -99,11 +101,15 @@ export function locations(root: string, it: ToolItem): { path: string; line?: nu
   return named.slice(0, 50);
 }
 
+const cutOutput = (t: string) => (t.length > MAX_OUTPUT ? `${t.slice(0, MAX_OUTPUT)}\n[${t.length - MAX_OUTPUT} more characters]` : t);
+
 /** What a call has to show: its diffs, or its output, and a picture it made. */
 export function toolContent(root: string, it: ToolItem, current: Current): ToolCallContent[] {
   const out: ToolCallContent[] = toolEdits(it).map((e) => ({ type: "diff", path: path.resolve(root, e.path), oldText: e.before, newText: e.after ?? "" }));
   // Waiting for an OK on an edit that hasn't happened: what it would change, from the call itself.
   if (!out.length && it.status === "waiting") out.push(...proposed(root, it, current));
+  const asks = it.status === "waiting" ? wouldRun(it) : null;
+  if (asks) out.push({ type: "content", content: text(fenced(cutOutput(asks))) });
   if (it.notice) out.push({ type: "content", content: text(it.notice) });
   if (it.sub?.length) {
     const steps = it.sub.filter((s): s is ToolItem => s.kind === "tool").slice(-30);
@@ -111,7 +117,7 @@ export function toolContent(root: string, it: ToolItem, current: Current): ToolC
   }
   const done = it.background?.report ?? it.output;
   if (done && (!toolEdits(it).length || it.status !== "done")) {
-    const cut = done.length > MAX_OUTPUT ? `${done.slice(0, MAX_OUTPUT)}\n[${done.length - MAX_OUTPUT} more characters]` : done;
+    const cut = cutOutput(done);
     // A subagent's report is Markdown; everything else is a program's or a file's text.
     out.push({ type: "content", content: text(it.name === "task" ? cut : fenced(cut)) });
   }
@@ -123,7 +129,7 @@ export function toolContent(root: string, it: ToolItem, current: Current): ToolC
 /** The change an edit that waits for an OK would make, as far as the call says it. */
 function proposed(root: string, it: ToolItem, current: Current): ToolCallContent[] {
   const a = it.args;
-  if (typeof a.path !== "string") return it.name === "apply_patch" && typeof a.patch === "string" ? [{ type: "content", content: text(fenced(a.patch.slice(0, MAX_OUTPUT))) }] : [];
+  if (typeof a.path !== "string") return it.name === "apply_patch" && typeof a.patch === "string" ? [{ type: "content", content: text(fenced(cutOutput(visible(a.patch)))) }] : [];
   const file = path.resolve(root, a.path);
   const one = (from: unknown, to: unknown): ToolCallContent[] => (typeof from === "string" && typeof to === "string" ? [{ type: "diff", path: file, oldText: from, newText: to }] : []);
   if (it.name === "edit_file") return one(a.old_string, a.new_string);
@@ -134,7 +140,9 @@ function proposed(root: string, it: ToolItem, current: Current): ToolCallContent
 
 /** A call as the protocol's tool call. */
 export function toolCall(root: string, it: ToolItem, current: Current = () => null): ToolCall {
-  const title = describeCall(it.name, it.args).split("\n")[0].slice(0, 200) || it.name;
+  const said = describeCall(it.name, it.args);
+  const line = said.split("\n")[0].slice(0, 200);
+  const title = line === said ? line || it.name : `${line} …`;
   return {
     toolCallId: it.id,
     title,

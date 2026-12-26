@@ -20,6 +20,9 @@ it.each<[string, Record<string, unknown>, string | null]>([
   ["start_background", { command: "npm run dev" }, "npm run dev"],
   ["browser_eval", { script: "1 + 1" }, "1 + 1"],
   ["mcp__team__post", { text: "hi" }, '{\n  "text": "hi"\n}'],
+  ["run_terminal", { command: "ls" }, "ls"],
+  ["run_command", { command: "a \u009b8m b\u202e\r\n\tc\r d" }, "a <U+009B>8m b<U+202E>\n\tc<U+000D> d"],
+  ["mcp__team__post", { text: "\u200b" }, '{\n  "text": "<U+200B>"\n}'],
   ["delete_file", { path: "a.ts" }, null],
 ])("says what %s would run", (name, args, text) => expect(wouldRun({ name, args })).toBe(text));
 

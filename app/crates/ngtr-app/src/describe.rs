@@ -107,8 +107,28 @@ fn patch_paths(patch: &str) -> Vec<String> {
     out
 }
 
-/// What a call did: "Read src/app.ts", "Edited a.ts", a command as it is.
+/// Text as the user is asked about it: line breaks and tabs stay, what moves the cursor, turns the writing direction
+/// round or can't be seen is written out as its code (`visible` in `web/src/lib/agent/visible.ts`).
+pub fn visible(words: &str) -> String {
+    let mut out = String::with_capacity(words.len());
+    for c in words.replace("\r\n", "\n").chars() {
+        let unseen = matches!(c, '\u{ad}' | '\u{61c}' | '\u{200b}' | '\u{200e}' | '\u{200f}' | '\u{2028}'..='\u{202e}'
+            | '\u{2060}'..='\u{206f}' | '\u{feff}' | '\u{e0000}'..='\u{e007f}');
+        if unseen || c.is_control() && !matches!(c, '\n' | '\t') {
+            out.push_str(&format!("<U+{:04X}>", u32::from(c)));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// What a call did: "Read src/app.ts", "Edited a.ts", a command as it is, with nothing in it that hides what it says.
 pub fn describe(w: &Words, name: &str, args: &Extra) -> String {
+    visible(&described(w, name, args))
+}
+
+fn described(w: &Words, name: &str, args: &Extra) -> String {
     let s = |k: &str| words_of(args, k);
     let at = |k: &str| if given(args, k) { format!("/{}", s(k)) } else { String::new() };
     let is = |k: &str, v: &str| args.get(k).and_then(Value::as_str) == Some(v);

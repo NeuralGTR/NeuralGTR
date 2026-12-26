@@ -6,10 +6,11 @@ import { useState } from "react";
 
 import { diffLines, diffStats } from "@/lib/agent/diff";
 import { toolEdits, type AgentItem } from "@/lib/agent/loop";
-import { callInside } from "@/lib/agent/question";
+import { callInside, wouldRun } from "@/lib/agent/question";
 import { REMOVED } from "@/lib/agent/session-export";
 import type { SharedChange } from "@/lib/agent/session-share";
 import { commandRule, describeCall } from "@/lib/agent/tools";
+import { visible } from "@/lib/agent/visible";
 import { lookupsState, lookupsSummary } from "@/lib/agent/transcript";
 import { callForApp, type Approval } from "@/lib/agent/sessions";
 import { isComputerTool } from "@/lib/desktop/computer";
@@ -255,6 +256,7 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
   const failed = item.status === "error" || bg?.status === "error" || (isCommand && item.status === "done" && item.exitCode !== undefined && item.exitCode !== 0);
   const rule = isCommand && !item.onceOnly ? commandRule(String(item.args.command ?? "")) : null;
   const steps = item.sub?.filter((s): s is ToolItem => s.kind === "tool") ?? [];
+  const asks = item.status === "waiting" ? wouldRun(item) : null;
 
   return (
     <div className={`overflow-hidden rounded-xl border ${item.status === "waiting" ? "border-accent" : "border-border"}`}>
@@ -298,17 +300,16 @@ function ToolCardInner({ item, onAnswer, changes }: { item: ToolItem; onAnswer?:
             <EditDiff before={String(item.args.old_string ?? "")} after={String(item.args.new_string ?? "")} />
           )}
           {item.status === "waiting" && item.name === "apply_patch" && (
-            <pre className="max-h-80 overflow-auto px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap">{String(item.args.patch ?? "")}</pre>
+            <pre className="max-h-80 overflow-auto px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap">{visible(String(item.args.patch ?? ""))}</pre>
           )}
           {item.status === "waiting" && item.name === "task" && (
-            <p className="px-3 py-2 text-sm whitespace-pre-wrap">{String(item.args.prompt ?? "")}</p>
+            <p className="px-3 py-2 text-sm whitespace-pre-wrap">{visible(String(item.args.prompt ?? ""))}</p>
           )}
-          {/* A command is cut to one line above; what is asked about is seen whole. */}
-          {item.status === "waiting" && typeof item.args.command === "string" && (
-            <pre className="max-h-60 overflow-auto px-3 py-2 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">{item.args.command}</pre>
+          {/* The line above is cut; what is asked about is seen whole. */}
+          {asks !== null && (
+            <pre className="max-h-60 overflow-auto px-3 py-2 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">{asks}</pre>
           )}
-          {/* A script for the page is seen whole before it is allowed. */}
-          {(item.name === "browser_eval" || (item.name === "run_script" && item.status !== "waiting")) && (
+          {(item.name === "browser_eval" || item.name === "run_script") && item.status !== "waiting" && (
             <pre className="max-h-60 overflow-auto border-b border-border px-3 py-2 font-mono text-[12px] leading-5 whitespace-pre-wrap">{String(item.args.script ?? "")}</pre>
           )}
           {item.sub && <SubagentSteps steps={steps} />}

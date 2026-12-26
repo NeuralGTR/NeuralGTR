@@ -5,6 +5,7 @@
 import type { AgentItem } from "./loop";
 import type { Approval, RunView } from "./protocol";
 import { COMMAND_TOOLS, isMcpTool } from "./tools";
+import { visible } from "./visible";
 
 export type ToolItem = Extract<AgentItem, { kind: "tool" }>;
 export type Waiting = NonNullable<RunView["pending"]>;
@@ -32,9 +33,9 @@ export function waitingCall(items: readonly AgentItem[], pending: Waiting | null
 
 /** What a call would run, to be read before it is allowed: a command, a page's script, or what an MCP server's tool is given. */
 export function wouldRun(it: Pick<ToolItem, "name" | "args">): string | null {
-  if (COMMAND_TOOLS.has(it.name)) return String(it.args.command ?? "");
-  if (it.name === "browser_eval") return String(it.args.script ?? "");
-  return isMcpTool(it.name) ? JSON.stringify(it.args, null, 2) : null;
+  if (COMMAND_TOOLS.has(it.name) || it.name === "run_terminal") return visible(String(it.args.command ?? ""));
+  if (it.name === "browser_eval") return visible(String(it.args.script ?? ""));
+  return isMcpTool(it.name) ? visible(JSON.stringify(it.args, null, 2)) : null;
 }
 
 /** How long a question has to be on the screen before a yes to it counts. */

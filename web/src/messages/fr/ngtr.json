@@ -229,6 +229,8 @@
     "steps": "  {count, plural, one {# étape} other {# étapes}}",
     "linesBefore": "… {count, plural, one {# ligne} other {# lignes}} avant",
     "moreLines": "… {count, plural, one {# ligne de plus} other {# lignes de plus}}",
+    "linesHidden": "… {count, plural, one {# ligne non affichée} other {# lignes non affichées}} · PgDn",
+    "linesShown": "lignes {from} à {to} sur {count} · PgUp PgDn",
     "fileCount": " · {count, plural, one {# fichier} other {# fichiers}} ",
     "pluginsOn": "{count, plural, one {# plugin activé} other {# plugins activés}}",
     "pluginCount": "  {count, plural, one {# plugin} other {# plugins}}",

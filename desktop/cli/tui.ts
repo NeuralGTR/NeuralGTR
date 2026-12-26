@@ -9,6 +9,7 @@ import type { AgentItem, Todo } from "@/lib/agent/loop";
 import type { WaitStage } from "@/lib/chat/wait-status";
 import { wouldRun } from "@/lib/agent/question";
 import type { Mode } from "@/lib/agent/tools";
+import { visible } from "@/lib/agent/visible";
 
 import { fileTree, type DiffView } from "./diffview.js";
 import { inlineMath, latexText, mermaidText } from "./textart.js";
@@ -201,8 +202,11 @@ export function hardWrap(text: string, width: number): string[] {
 }
 
 // eslint-disable-next-line no-control-regex -- colour and cursor escapes from tools
-const ESCAPES = /\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07/g;
-const clean = (s: string) => s.replace(ESCAPES, "").replace(/\t/g, "  ").replace(/\r/g, "");
+const ESCAPES = /(?:\x1b\[|\x9b)[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07/g;
+/** What moves the cursor, changes how the terminal writes, or turns the writing direction round. */
+// eslint-disable-next-line no-control-regex -- the same
+const CONTROLS = /[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g;
+const clean = (s: string) => s.replace(ESCAPES, "").replace(/\t/g, "  ").replace(CONTROLS, (c) => (c === "\n" ? c : ""));
 
 /** Wraps text to `width` columns, at spaces where it can; tabs become two spaces. */
 export function wrap(text: string, width: number): string[] {
@@ -768,7 +772,7 @@ function toolIcon(name: string): string {
 export const toolTarget = (it: Pick<ToolItem, "name" | "args">) => {
   const a = it.args;
   const v = a.command ?? a.path ?? a.pattern ?? a.url ?? a.query ?? a.description ?? a.name ?? a.from ?? a.ref ?? a.message ?? "";
-  return String(v).replace(/\s+/g, " ").trim();
+  return visible(String(v)).replace(/\s+/g, " ").trim();
 };
 
 /** Lines added and removed between two texts (a quick count by lines, for the transcript's +n −m). */
@@ -915,8 +919,11 @@ export function transcript(items: readonly AgentItem[], width: number, tick = 0)
 
 /** What the frame asks you about over the input box. */
 export type Question =
-  /** A tool call that needs your answer; `choices` are labels, `selected` the one Enter picks. */
-  | { kind: "tool"; tool: ToolItem | undefined; choices: string[]; selected: number }
+  /**
+   * A tool call that needs your answer; `choices` are labels, `selected` the one Enter picks (`chosen`: by you). What
+   * doesn't fit is cut in the middle until you page through it, from line `at`.
+   */
+  | { kind: "tool"; tool: ToolItem | undefined; choices: string[]; selected: number; chosen?: boolean; at?: number }
   /** A secret for the agent's commands (docs/product/code.md#secrets): typed here, drawn as dots, kept out of the session. */
   | { kind: "secret"; name: string; reason: string; value: string; error?: string }
   /** Turning a plugin on (docs/product/code.md#plugins). */
@@ -1074,6 +1081,8 @@ export function paint(l: Line, c: Colors = { depth: "256", theme: "dark" }): str
   const pal = c.palette ? { ...PALETTE[c.theme], ...c.palette } : PALETTE[c.theme];
   return l
     .map((s) => {
+      // Whatever a text holds, only the colours below reach the terminal as codes.
+      const text = s.text.replace(CONTROLS, "");
       const def = s.style ? STYLE_DEF[s.style] : {};
       const codes: string[] = [];
       if (def.bold) codes.push("1");
@@ -1085,7 +1094,7 @@ export function paint(l: Line, c: Colors = { depth: "256", theme: "dark" }): str
         const bg = def.bg ?? s.bg;
         if (bg) codes.push(sgr(c, 48, pal[bg]));
       }
-      return codes.length ? `\x1b[${codes.join(";")}m${s.text}\x1b[0m` : s.text;
+      return codes.length ? `\x1b[${codes.join(";")}m${text}\x1b[0m` : text;
     })
     .join("");
 }
@@ -1205,8 +1214,31 @@ function inputBox(s: Screen, width: number): { lines: Line[]; cursor: { row: num
   return { lines: panel([[], ...content, [], info, []], width, { bar: style }), cursor: { row: 1 + row, col: 2 + textWidth(before.at(-1) ?? "") } };
 }
 
-/** A question over the box, on a warning panel: what it is about, then its choices. */
-function questionBox(q: Question, width: number): Line[] {
+/** Where a question that doesn't fit is cut: the first line left out, how many are shown at once, and the last place to start from. */
+export interface Hidden {
+  first: number;
+  page: number;
+  last: number;
+}
+
+/** A question's lines in `max` of them: all, or the first and last with what is left out counted, or from line `at`. */
+function fitQuestion(lines: Line[], max: number, at: number | undefined): { lines: Line[]; hidden: Hidden | null } {
+  if (lines.length <= max) return { lines, hidden: null };
+  const page = max - 1;
+  const last = lines.length - page;
+  const first = Math.ceil(page / 2);
+  const hidden = { first, page, last };
+  if (at === undefined) return { lines: [...lines.slice(0, first), [{ text: say("linesHidden", { count: last }), style: "warn" }], ...lines.slice(first + last)], hidden };
+  const from = Math.max(0, Math.min(at, last));
+  return { lines: [...lines.slice(from, from + page), [{ text: say("linesShown", { from: from + 1, to: from + page, count: lines.length }), style: "warn" }]], hidden };
+}
+
+/** The whole of a text, line by line, wrapped. */
+const wholeText = (text: string, width: number, style: Style, first: Line = []): Line[] =>
+  visible(text).split("\n").flatMap((l, i) => wrapSegs([{ text: l, style }], width, i ? first.map((s) => ({ ...s, text: " ".repeat(textWidth(s.text)) })) : first));
+
+/** A question over the box, on a warning panel of at most `max` lines: what it is about, then its choices. */
+function questionBox(q: Question, width: number, max: number): { lines: Line[]; hidden: Hidden | null } {
   const inner = width - 4;
   const choices = (labels: string[], selected: number): Line =>
     labels.flatMap((l, k): Seg[] => [k === selected ? { text: ` ❯ ${l} `, style: "choice" } : { text: `   ${l} `, style: "muted" }, { text: "  " }]);
@@ -1215,7 +1247,7 @@ function questionBox(q: Question, width: number): Line[] {
     const [first, ...rest] = q.text.split("\n");
     const labels = q.kind === "pick" ? q.choices : [say("labelYes"), say("labelNo")];
     const body = [[], title(q.title), ...wrapSegs([{ text: first, style: "bold" }], inner), ...rest.flatMap((l) => wrapSegs([{ text: l, style: "muted" }], inner)), [], choices(labels, q.selected), []];
-    return panel(body, width, { bar: "warn" });
+    return { lines: panel(body, width, { bar: "warn" }), hidden: null };
   }
   if (q.kind === "secret") {
     const body = [
@@ -1228,7 +1260,7 @@ function questionBox(q: Question, width: number): Line[] {
       ...(q.error ? wrapSegs([{ text: q.error, style: "error" }], inner) : []),
       [],
     ];
-    return panel(body, width, { bar: "warn" });
+    return { lines: panel(body, width, { bar: "warn" }), hidden: null };
   }
   if (q.kind === "plugin") {
     const body = [
@@ -1241,46 +1273,44 @@ function questionBox(q: Question, width: number): Line[] {
       choices([say("labelTurnOn"), say("donTRun")], q.selected),
       [],
     ];
-    return panel(body, width, { bar: "warn" });
+    return { lines: panel(body, width, { bar: "warn" }), hidden: null };
   }
   const t = q.tool;
   const what: Line[] = [];
   if (!t) what.push([{ text: say("aToolCallNeedsYour"), style: "bold" }]);
   else if (t.name === "run_command" || t.name === "start_background") {
     what.push([{ text: t.name === "run_command" ? say("runThisCommand") : say("startThisInTheBackground"), style: "bold" }]);
-    what.push(...panel(wrapSegs([{ text: String(t.args.command ?? ""), style: "code" }], inner - 4, [{ text: "$ ", style: "muted" }]), inner, { bg: "panel2" }));
-    if (t.args.cwd) what.push([{ text: `in ${String(t.args.cwd)}`, style: "muted" }]);
-  } else if (t.name === "edit_file" || t.name === "write_file" || t.name === "multi_edit" || t.name === "apply_patch") {
-    what.push([{ text: `${toolVerbs()[t.name]} `, style: "bold" }, { text: toolTarget(t) || "files" }, { text: "?", style: "bold" }]);
-    what.push(...diffPreview(t, inner, 10));
+    what.push(...panel(wholeText(wouldRun(t) ?? "", inner - 4, "code", [{ text: "$ ", style: "muted" }]), inner, { bg: "panel2" }));
+    if (t.args.cwd) what.push(...wholeText(`in ${String(t.args.cwd)}`, inner, "muted"));
   } else {
-    what.push([{ text: `${toolVerbs()[t.name] ?? t.name}`, style: "bold" }, { text: toolTarget(t) ? ` ${toolTarget(t)}` : "" }, { text: "?", style: "bold" }]);
+    const edits = t.name === "edit_file" || t.name === "write_file" || t.name === "multi_edit" || t.name === "apply_patch";
+    const about = toolTarget(t) || (edits ? "files" : "");
+    what.push(...wrapSegs([{ text: toolVerbs()[t.name] ?? t.name, style: "bold" }, { text: about ? ` ${about}` : "" }, { text: "?", style: "bold" }], inner));
+    if (edits) what.push(...diffPreview(t, inner, Infinity));
     const whole = wouldRun(t);
-    if (whole) {
-      const lines = whole.split("\n").flatMap((l) => wrapSegs([{ text: l, style: "code" }], inner - 4));
-      const more = lines.length - 12;
-      what.push(...panel(more > 0 ? [...lines.slice(0, 12), [{ text: say("moreLines", { count: more }), style: "faint" }]] : lines, inner, { bg: "panel2" }));
-    }
-    if (t.name === "task") what.push(...wrapSegs([{ text: String(t.args.prompt ?? ""), style: "muted" }], inner).slice(0, 6));
+    if (whole) what.push(...panel(wholeText(whole, inner - 4, "code"), inner, { bg: "panel2" }));
+    if (t.name === "task") what.push(...wholeText(String(t.args.prompt ?? ""), inner, "muted"));
   }
-  if (t?.notice) what.push(...t.notice.split("\n").flatMap((l) => wrapSegs([{ text: l, style: "warn" }], inner, [{ text: "▸ ", style: "warn" }])));
-  return panel([[], title(say("permissionNeeded")), ...what, [], choices(q.choices, q.selected), []], width, { bar: "warn" });
+  if (t?.notice) what.push(...wholeText(t.notice, inner, "warn", [{ text: "▸ ", style: "warn" }]));
+  const fit = fitQuestion(what, Math.max(3, max - 5), q.at);
+  return { lines: panel([[], title(say("permissionNeeded")), ...fit.lines, [], choices(q.choices, q.selected), []], width, { bar: "warn" }), hidden: fit.hidden };
 }
 
 /** The first lines of what an edit would change, as − and + lines on red and green. */
 export function diffPreview(t: Pick<ToolItem, "name" | "args">, width: number, max: number): Line[] {
   const a = t.args;
+  const of = (v: unknown) => visible(String(v ?? ""));
   const pairs: [string, string][] =
     t.name === "edit_file"
-      ? [[String(a.old_string ?? ""), String(a.new_string ?? "")]]
+      ? [[of(a.old_string), of(a.new_string)]]
       : t.name === "multi_edit" && Array.isArray(a.edits)
-        ? (a.edits as { old_string?: unknown; new_string?: unknown }[]).map((e) => [String(e.old_string ?? ""), String(e.new_string ?? "")])
+        ? (a.edits as { old_string?: unknown; new_string?: unknown }[]).map((e) => [of(e.old_string), of(e.new_string)])
         : t.name === "write_file"
-          ? [["", String(a.content ?? "")]]
+          ? [["", of(a.content)]]
           : [];
   const lines: Line[] = [];
   if (t.name === "apply_patch")
-    for (const l of String(a.patch ?? "").split("\n")) {
+    for (const l of of(a.patch).split("\n")) {
       if (/^[+-](?![+-]{2})/.test(l)) lines.push(...diffLines([{ kind: l[0] as "+" | "-", text: l.slice(1).replace(/^ /, ""), n: 0 }], width, false));
       else if (/^\*\*\* (Update|Add|Delete) File/.test(l)) lines.push(fitLine([{ text: l.replace(/^\*\*\* /, ""), style: "muted" }], width));
     }
@@ -1346,20 +1376,15 @@ function footer(s: Screen, width: number): Line {
  * One whole screen, `rows` lines of at most `cols` columns: the transcript (its bottom, or scrolled; the start screen
  * when it's empty), the todo list and working line, what is open (a panel, the menu or a question), the prompt panel,
  * and the footer. Returns the lines as styled segments, where the cursor goes (0-based, or null to hide it), and
- * `maxScroll`, how far up the transcript can go.
+ * `maxScroll`, how far up the transcript can go, and `hidden`, what of a question doesn't fit.
  */
-export function frame(s: Screen, cols: number, rows: number): { lines: Line[]; cursor: { row: number; col: number } | null; maxScroll: number } {
+export function frame(s: Screen, cols: number, rows: number): { lines: Line[]; cursor: { row: number; col: number } | null; maxScroll: number; hidden: Hidden | null } {
   const width = Math.max(20, cols);
   let cursor: { row: number; col: number } | null = null;
-  let bottom: Line[];
-  if (s.question) bottom = questionBox(s.question, width);
-  else {
-    const input = inputBox(s, width);
-    bottom = input.lines;
-    cursor = input.cursor;
-  }
+  const input = s.question ? null : inputBox(s, width);
+  if (input) cursor = input.cursor;
   const over: Line[] = [];
-  if (s.menu && !s.question) over.push(...menuLines(s.menu, width, Math.max(3, Math.min(8, rows - bottom.length - 8))));
+  if (s.menu && input) over.push(...menuLines(s.menu, width, Math.max(3, Math.min(8, rows - input.lines.length - 8))));
   if (s.note) over.push(...wrapSegs([{ text: s.note, style: "muted" }], width, [{ text: "  › ", style: "accent" }]));
 
   const status: Line[] = [...todoLines(s.todos, width)];
@@ -1373,6 +1398,9 @@ export function frame(s: Screen, cols: number, rows: number): { lines: Line[]; c
   const stack = [[], ...status, ...over];
 
   const bar = s.tabs && s.tabs.length > 1 ? [tabBar(s.tabs, width)] : [];
+  // One line for the footer, and one at least for what is above.
+  const asked = s.question ? questionBox(s.question, width, rows - 2 - stack.length - bar.length) : null;
+  const bottom = asked?.lines ?? input?.lines ?? [];
   const fixed = bottom.length + 1 + stack.length + bar.length;
   const room = Math.max(1, rows - fixed);
   let body: Line[];
@@ -1398,5 +1426,5 @@ export function frame(s: Screen, cols: number, rows: number): { lines: Line[]; c
   const top = empty ? [...blank(Math.floor(free / 2)), ...body, ...blank(free - Math.floor(free / 2))] : [...blank(free), ...body];
   const lines = [...bar, ...top, ...stack, ...bottom, footer(s, width)].map((l) => fitLine(l, width));
   if (cursor) cursor = { row: bar.length + top.length + stack.length + cursor.row, col: Math.min(width - 1, cursor.col) };
-  return { lines, cursor, maxScroll };
+  return { lines, cursor, maxScroll, hidden: asked?.hidden ?? null };
 }

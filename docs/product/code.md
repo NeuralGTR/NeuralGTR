@@ -134,6 +134,8 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
    has no **Always**: the yes is for that call, also on a paired phone. An answer counts only for the question it was given to:
    one that comes late, after an answer elsewhere, is dropped, and a yes in the first half second of a new question isn't taken, as
    it was meant for the one before. For a call inside a [script](#code-mode) the question shows that call.
+   Characters in it that can't be seen, move the cursor or turn the writing direction round are written out, such as `<U+202E>`
+   (`web/src/lib/agent/visible.ts`), so a call can't look like another one.
    While it works, the box stays open: a message sent then [steers the running turn](#steering).
 5. **Changes** (in the Inspector) shows every file changed in the session as a diff, **Undo all changes in this
    session**, and **Commit all** with the user's own message (the agent never commits). Before the session's first
@@ -1798,7 +1800,9 @@ ngtr ssh devbox ~/site             # on another computer; ngtr wsl on Windows (r
   tool, sandbox and approvals as the agent's `run_command`, and shows its output. The output stays in the session: it
   goes with your next message as an attachment named `$ npm test` (with the exit code when it failed), so you can ask
   about it without pasting it.
-- **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **n**o, and **a**lways where that is remembered). **Always**
+- **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **n**o, and **a**lways where that is remembered).
+  On the full screen, a question that doesn't fit shows its first and last lines and how many are left out; **PgUp**, **PgDn** or the
+  wheel goes through them, and **No** is chosen until you pick another answer. **Always**
   lasts for that run only: `ngtr` doesn't write the app's [permission rules](#permission-rules).
 - **What only the app does stays off:** computer access (its question lives in the app's native dialog) and a
   project's own hooks (they need the app's approval of the file). Your own hooks in `~/.neuralgtr/hooks.json` run.
@@ -2159,7 +2163,7 @@ If the editor doesn't find `ngtr`, give its full path (`which ngtr`, on Windows 
 | --- | --- |
 | New, load, resume, list, close, delete a session | `ngtr`'s own saved sessions of that folder, shared with the terminal |
 | Prompt, with text, files, resources and images | One turn, streamed: words, reasoning, the plan (the agent's todo list), tool calls and their diffs |
-| Permission question | **Allow once**, always allow that command or tool until NeuralGTR stops, allow all edits and commands in the session (Auto-edit), or **Deny**. A cancelled or failed question is a no. |
+| Permission question | The whole command, script or what an MCP server's tool is given, then **Allow once**, always allow that command or tool until NeuralGTR stops, allow all edits and commands in the session (Auto-edit), or **Deny**. A cancelled or failed question is a no. |
 | Mode | Ask, Auto-edit, Full auto, Plan |
 | Model, variant | From `ngtr models` |
 | Slash commands | Skills, custom commands, `/goal`, `/compact` |

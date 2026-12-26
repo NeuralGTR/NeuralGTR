@@ -42,7 +42,7 @@ import { parseUnifiedDiff, untrackedFile, type DiffView } from "./diffview.js";
 import { actions, bindingFor, keyLabel, languageError, loadPrefs, loadThemes, matches, savePrefs, type Target } from "./prefs.js";
 import { whatsNew } from "./whats-new.js";
 import { pairedText } from "./phones.js";
-import { colorDepth, edit, emptyEditor, frame, helpLines, markdown, modeHelp, modeLabel, paint, readMouse, SCREEN_OFF, SCREEN_ON, themeColors, replyNotStarted, setText, type Colors, type Editor, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
+import { colorDepth, edit, emptyEditor, frame, helpLines, markdown, modeHelp, modeLabel, paint, readMouse, SCREEN_OFF, SCREEN_ON, themeColors, replyNotStarted, setText, type Colors, type Editor, type Hidden, type Key, type Line, type Menu, type Question, type Screen } from "./tui.js";
 import { envLocale, translator } from "../src/i18n.js";
 import { currentLanguage, ngtrLocale, parseLanguage, useLanguage, type Language } from "./language.js";
 import { LOCALE_NAMES, LOCALES } from "@/messages/locales";
@@ -169,6 +169,15 @@ export function runTui(o: TuiOptions): Promise<void> {
   const queue: Asking[] = [];
   const asking = () => queue[0] ?? null;
   const guard = yesGuard();
+  /** What of the question doesn't fit on the screen, as last drawn. */
+  let hidden: Hidden | null = null;
+  /** Pages through a question that doesn't fit; the first step goes to what was left out. */
+  const page = (by: number) => {
+    const q = asking()?.q;
+    if (q?.kind !== "tool" || !hidden) return;
+    q.at = Math.max(0, Math.min(hidden.last, q.at === undefined ? (by > 0 ? hidden.first : 0) : q.at + by));
+    redraw();
+  };
 
   const session = () => view.sessions[sessionId];
   const running = () => !!view.running[sessionId];
@@ -240,6 +249,12 @@ export function runTui(o: TuiOptions): Promise<void> {
       f = frame({ ...screen, scroll }, out.columns || 80, out.rows || 24);
     }
     maxScroll = f.maxScroll;
+    hidden = f.hidden;
+    // A yes to what isn't all on the screen is one you go to yourself.
+    if (hidden && a?.q.kind === "tool" && !a.q.chosen && a.q.selected !== a.q.choices.length - 1) {
+      a.q.selected = a.q.choices.length - 1;
+      f = frame({ ...screen, scroll }, out.columns || 80, out.rows || 24);
+    }
     // Home, each line cleared to its end, then the cursor where the editor's is (hidden while a question is open).
     const cursor = f.cursor ? `\x1b[${f.cursor.row + 1};${f.cursor.col + 1}H\x1b[?25h` : "";
     if (a) guard.shown(a);
@@ -1032,9 +1047,10 @@ export function runTui(o: TuiOptions): Promise<void> {
       const m = readMouse(mouse, k);
       mouse = m.pending;
       if (m.consumed) {
-        // The wheel scrolls what is open: a diff in /diff, else the transcript (not under a question).
+        // The wheel scrolls what is open: a diff in /diff, else the transcript (under a question, the question).
         const by = m.wheel === "up" ? -3 : m.wheel === "down" ? 3 : 0;
-        if (!by || asking()) return;
+        if (!by) return;
+        if (asking()) return page(by);
         const f = viewer?.files[viewer.selected];
         if (viewer && f) viewer = { ...viewer, scroll: Math.min(Math.max(0, f.rows.length - 1), Math.max(0, viewer.scroll + by)) };
         else if (!viewer) scroll = Math.min(maxScroll, Math.max(0, scroll - by));
@@ -1073,8 +1089,12 @@ export function runTui(o: TuiOptions): Promise<void> {
         const n = a.q.kind === "tool" || a.q.kind === "pick" ? a.q.choices.length : 2;
         const c = (typed ?? "").toLowerCase();
         const pick = (i: number) => {
+          // Not drawn yet, it is new all the same.
+          guard.shown(a);
           if (guard.takes(i === n - 1 && a.q.kind !== "pick" ? "deny" : "once")) settle(i);
         };
+        if (k.name === "pagedown" || k.name === "pageup") return page((k.name === "pagedown" ? 1 : -1) * (hidden?.page ?? 0));
+        if (a.q.kind === "tool" && ["left", "right", "up", "down", "tab"].includes(k.name ?? "")) a.q.chosen = true;
         if (k.name === "left" || k.name === "up" || (k.name === "tab" && k.shift)) a.q.selected = (a.q.selected + n - 1) % n;
         else if (k.name === "right" || k.name === "down" || k.name === "tab") a.q.selected = (a.q.selected + 1) % n;
         else if (k.name === "return" || k.name === "enter") pick(a.q.selected);
