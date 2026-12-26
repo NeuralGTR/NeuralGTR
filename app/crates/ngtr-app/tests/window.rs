@@ -1768,6 +1768,21 @@ fn the_files_tab_lists_filters_and_opens() {
     s.fill("#files-filter", "nothing like it").unwrap();
     s.settle();
     assert!(s.look().contains("No files match."));
+    s.fill("#files-filter", "").unwrap();
+    let many = (0..5000)
+        .map(|n| format!("src/f{n:04}.ts"))
+        .chain(["src-old/x.ts".to_owned(), "[id]/page.tsx".to_owned()]);
+    let many = json!(many.collect::<Vec<_>>());
+    stage.say(Msg::Reply(Tag::Pane(PaneAsk::Paths, "p1".into()), Ok(many)));
+    s.settle();
+    let look = s.look();
+    assert!(
+        look.contains("Project folder · 5,002 files") && look.contains("#show-[id]/page.tsx"),
+        "{look}"
+    );
+    s.fill("#files-filter", "f4999").unwrap();
+    s.settle();
+    assert!(s.look().contains("#show-src/f4999.ts"));
     stage.say(Msg::Reply(Tag::Pane(PaneAsk::Paths, "p1".into()), Err("No such folder.".into())));
     s.settle();
     assert!(s.look().contains("No such folder."));
@@ -1795,21 +1810,6 @@ fn the_changes_tab_shows_commits_and_undoes() {
     s.click("button \"src/cart.ts\"").unwrap();
     assert!(s.look().contains(line), "{}", s.look());
     s.click("button \"src/cart.ts\"").unwrap();
-    s.fill("#files-filter", "").unwrap();
-    let many = (0..5000)
-        .map(|n| format!("src/f{n:04}.ts"))
-        .chain(["src-old/x.ts".to_owned(), "[id]/page.tsx".to_owned()]);
-    let many = json!(many.collect::<Vec<_>>());
-    stage.say(Msg::Reply(Tag::Pane(PaneAsk::Paths, "p1".into()), Ok(many)));
-    s.settle();
-    let look = s.look();
-    assert!(
-        look.contains("Project folder · 5,002 files") && look.contains("#show-[id]/page.tsx"),
-        "{look}"
-    );
-    s.fill("#files-filter", "f4999").unwrap();
-    s.settle();
-    assert!(s.look().contains("#show-src/f4999.ts"));
     assert!(!s.look().contains(line));
     // Nothing is committed without a message.
     assert!(s.click("#commit").is_err() || pane_calls(&stage).is_empty());
@@ -2304,6 +2304,7 @@ fn the_panel_is_about_the_project_itself_once_a_sessions_worktree_is_gone() {
     s.settle();
     s.click("#side-files").unwrap();
     s.settle();
+    s.find("#files-filter").unwrap();
     let of: Vec<_> = stage
         .take()
         .into_iter()
@@ -2331,7 +2332,6 @@ fn a_file_is_shown_in_the_files_tab_and_the_list_comes_back_as_it_was() {
     s.fill("#files-filter", "money").unwrap();
     s.settle();
     stage.take();
-    s.find("#files-filter").unwrap();
     s.click("button \"Preview src/lib/money.ts\"").unwrap();
     s.settle();
     let asked = previews(&stage);
