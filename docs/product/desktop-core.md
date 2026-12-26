@@ -1193,22 +1193,6 @@ Electron app 0.6.1. Each run says them in its **Sizes** steps, in MiB.
 
 The Electron app 0.6.1 still has the website's prerendered pages, which its next release leaves out.
 
-### Web pages and sound
-
-The app shows web pages in the system's own web view and hears and plays sound with the system's libraries, so no package carries a
-browser. The cargo features `pages` and `sound` turn them on, and both are on by default.
-
-| System | Web pages | Microphone and loudspeaker |
-| --- | --- | --- |
-| macOS | WebKit, part of the system. `http://` pages are allowed in a web view only | macOS asks the user, with the reason in their language (`permissions.microphone` in the catalogs, one `.lproj` folder each) |
-| Windows | WebView2. Where it is missing, the installer gets Microsoft's own, checks its signature and installs it for the user | Part of the system |
-| Linux: `.deb`, `.rpm`, Arch | WebKitGTK 4.1, asked for by the package | ALSA, asked for by the package |
-| Linux: Flatpak | WebKitGTK in GNOME's runtime | PulseAudio's or PipeWire's socket |
-| Linux: AppImage, archive, Snap | WebKitGTK 4.1, if the computer has it | ALSA, if the computer has it |
-
-Finding the user's place goes through the system too. macOS asks the user first and shows the reason from `permissions.location`, kept like the
-microphone's; Windows and Linux need nothing from the package. The cargo feature `location`
-turns it on, also in the program without pages and sound. The window asks once the user presses the button for it
 ### Using a package
 
 `try.mjs use` does with an installed package what a person does, against a made-up model on the same computer. It presses the buttons by name like the
@@ -1241,6 +1225,22 @@ replacing in step 6 and step 7.
 about it, which didn't answer there: 25 s, twice. Ours isn't confined, so `start.sh` takes `SNAP_NAME` and `SNAP_REVISION` away before it starts the app. The next run in CI has to
 confirm it. The same silent portal costs 5 s on every Linux package there, when the app asks for the proxy; that wait stays, as a slow answer may name a company's proxy.
 
+### Web pages and sound
+
+The app shows web pages in the system's own web view and hears and plays sound with the system's libraries, so no package carries a
+browser. The cargo features `pages` and `sound` turn them on, and both are on by default.
+
+| System | Web pages | Microphone and loudspeaker |
+| --- | --- | --- |
+| macOS | WebKit, part of the system. `http://` pages are allowed in a web view only | macOS asks the user, with the reason in their language (`permissions.microphone` in the catalogs, one `.lproj` folder each) |
+| Windows | WebView2. Where it is missing, the installer gets Microsoft's own, checks its signature and installs it for the user | Part of the system |
+| Linux: `.deb`, `.rpm`, Arch | WebKitGTK 4.1, asked for by the package | ALSA, asked for by the package |
+| Linux: Flatpak | WebKitGTK in GNOME's runtime | PulseAudio's or PipeWire's socket |
+| Linux: AppImage, archive, Snap | WebKitGTK 4.1, if the computer has it | ALSA, if the computer has it |
+
+Finding the user's place goes through the system too. macOS asks the user first and shows the reason from `permissions.location`, kept like the
+microphone's; Windows and Linux need nothing from the package. The cargo feature `location`
+turns it on, also in the program without pages and sound. The window asks once the user presses the button for it
 ([Settings](#settings)).
 
 On Linux two more things come from programs of the computer, which the `.deb` and `.rpm` recommend and the Arch package names as optional: `hunspell`
@@ -1524,22 +1524,6 @@ the app it replaces when that one has a developer's. After a refusal the app tha
 **What this can't prevent:** someone who controls the network can hold back the feed, and the app then only says it couldn't check, or
 finds nothing when given an old answer. A program that already runs as the user can change the user's files, this app's too.
 
-## ngtr-follow
-
-A developer's tool, not shipped. It lists and follows sessions, never answering what the agent asks in one, and calls the app's
-functions.
-
-```bash
-cd app
-NGTR_SERVE_KEY=<key> cargo run -p ngtr-follow -- --serve http://127.0.0.1:4790 list
-NGTR_SERVE_KEY=<key> cargo run -p ngtr-follow -- --serve http://127.0.0.1:4790 follow <session id or its start>
-cargo run -p ngtr-follow -- --host /full/path/to/node list -- ../desktop/build/cli/ngtr.cjs host
-cargo run -p ngtr-follow -- --app-host /full/path/to/desktop/dist/app-host.js --node /full/path/to/node --data /full/path/to/a/new/folder call code:projects
-```
-
-`ngtr serve key` prints the key. With `--host` it starts a host of its own, which sees the sessions saved on disk.
-
-With `--app-host` it starts the app's own host (`npm run build` and `npm run web` in `desktop/` first) and shows its dialogs in
 ### The served feed
 
 The website answers `/updates/native/latest.json` (`web/src/lib/changelog/native-feed.ts`), apart from the Electron app's `/updates/desktop`. It looks for
@@ -1557,6 +1541,22 @@ made as before, unless the repository variable `NEURALGTR_NATIVE_RELEASE` is `on
 
 | Name | Kind | What |
 | --- | --- | --- |
+| `NGTR_UPDATE_SIGNING_KEY` | secret | The private update key. Only the job that looks at the settings and the one that makes the draft get it |
+| `NGTR_UPDATE_KEYS` | variable | The public update key and that of a spare, with a comma between them |
+| `NGTR_UPDATE_FEED` | variable | `https://<the website>/updates/native/latest.json` |
+| The Apple, Azure and Linux ones | [as for the Electron app](desktop.md#publishing-a-release) | All of them. That release goes on without Windows signing or the Linux key; this one doesn't |
+
+- `draft.mjs ready` says what is missing before anything is built, and that the private key belongs to a public one.
+- Each system builds its packages, looks at the signatures in what it built (on macOS the notarization too, on Windows those of the installed programs) and starts them.
+- `draft.mjs gather` stops when one of the 14 packages is missing, signs the `.rpm` files and the update answer, checks that answer with the public keys, and writes the checksums again.
+
+**Not in it:** the Flatpak and the Snap, the [browser engine](#fetching-the-engine), and the Linux repositories, Homebrew and winget, which go on giving the Electron app. `.deb` files carry no
+signature of their own; the repository's covers them, and the native one is in none.
+
+**The seven days begin when the draft is made,** as the date is in the signed answer. A draft that waits three days before it is published reaches three sevenths of the copies at once.
+
+**Status (2026-12-26): never run on GitHub.** `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: real signing, and the Azure tool on Windows on ARM.
+
 ### A rehearsal
 
 `try.mjs update` goes through an update with two packages, throwaway keys and a feed on this computer. An answer signed with another key and a file with one byte changed must be refused, then the app updates
@@ -1589,22 +1589,6 @@ cargo run -p ngtr-follow -- --app-host /full/path/to/desktop/dist/app-host.js --
 `ngtr serve key` prints the key. With `--host` it starts a host of its own, which sees the sessions saved on disk.
 
 With `--app-host` it starts the app's own host (`npm run build` and `npm run web` in `desktop/` first) and shows its dialogs in
-| `NGTR_UPDATE_SIGNING_KEY` | secret | The private update key. Only the job that looks at the settings and the one that makes the draft get it |
-| `NGTR_UPDATE_KEYS` | variable | The public update key and that of a spare, with a comma between them |
-| `NGTR_UPDATE_FEED` | variable | `https://<the website>/updates/native/latest.json` |
-| The Apple, Azure and Linux ones | [as for the Electron app](desktop.md#publishing-a-release) | All of them. That release goes on without Windows signing or the Linux key; this one doesn't |
-
-- `draft.mjs ready` says what is missing before anything is built, and that the private key belongs to a public one.
-- Each system builds its packages, looks at the signatures in what it built (on macOS the notarization too, on Windows those of the installed programs) and starts them.
-- `draft.mjs gather` stops when one of the 14 packages is missing, signs the `.rpm` files and the update answer, checks that answer with the public keys, and writes the checksums again.
-
-**Not in it:** the Flatpak and the Snap, the [browser engine](#fetching-the-engine), and the Linux repositories, Homebrew and winget, which go on giving the Electron app. `.deb` files carry no
-signature of their own; the repository's covers them, and the native one is in none.
-
-**The seven days begin when the draft is made,** as the date is in the signed answer. A draft that waits three days before it is published reaches three sevenths of the copies at once.
-
-**Status (2026-12-26): never run on GitHub.** `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: real signing, and the Azure tool on Windows on ARM.
-
 the terminal. Give it a folder of its own, never one an app is using. `--keychain` lets it keep secrets, sealed with a key named
 `ngtr-follow` in your keychain.
 
