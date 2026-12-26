@@ -847,8 +847,8 @@ Not there yet, or not on every system:
 
 ### The browser engine
 
-`app/browser/` is Chromium without a window, in a program of its own: the CEF project's own build, pinned in `chromium.json` by its SHA-256, with
-`ngtr-browser` on top. **No package has it;** an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS on Apple silicon, Linux and Windows, but
+`app/browser/` is Chromium without a window, in a program of its own: pinned in `chromium.json` by its SHA-256, with
+`ngtr-browser` on top. On Windows and Linux it is the CEF project's own build. For Macs with Apple silicon it is [ours](https://github.com/NeuralGTR/cef-builds), of the same sources, with H.264 and AAC. **No package has it;** an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS on Apple silicon, Linux and Windows, but
 only macOS has been tried: [on Linux and Windows](#the-engine-on-linux-and-windows) it has never been linked or started. It is apart from
 the app's workspace, as it needs Chromium to build and has the `unsafe` for calling it.
 
@@ -913,7 +913,8 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   behind, or behind at all with more than 600 MB in use, and all pages together say much, the one that says the most has its process ended,
   and at the next look the next, if that wasn't enough. One that says little over the whole time the engine is behind is never stopped, though what it
   said may come all at once. The console says why, and a stopped page can be loaded again.
-- **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC. `h264` in `chromium.json` says so, and a test holds the build to it.
+- **MP4 videos play on Macs with Apple silicon only.** The CEF project's builds, which Windows and Linux have, come without H.264 and AAC; our own has them. `h264` in `chromium.json` says it for each system, and a test holds the build to it. Ours
+  also plays HEVC where macOS can decode it; no decoder for it is in our files. H.264, AAC and HEVC are covered by patents in some countries, and whether a licence is needed isn't settled.
 
 #### What websites keep
 
@@ -981,7 +982,7 @@ silicon has been tried, against a server on the same computer.
 
 | Part | Holds | Size on macOS | Changes with |
 | --- | --- | --- | --- |
-| Chromium | The CEF project's files | 120 MB, 360 MB unpacked | A new Chromium |
+| Chromium | The files of the CEF project, or of our own build | 120 MB, 360 MB unpacked | A new Chromium |
 | Engine | `ngtr-browser` and its helpers | 0.4 MB, 3 MB unpacked | Each version of the engine |
 
 Each part is a `.tar.zst` that begins with a list of its files, with the SHA-256 of each. The script also writes the **pins**: the version, size and SHA-256 of both parts

@@ -1,13 +1,11 @@
 {
-  "$comment": "The Chromium the built-in browser runs on: the CEF project's own stable build, checked against its SHA-256 (docs/product/desktop-core.md#the-browser-engine). The version has to be the one the cef crate in Cargo.toml is made for. `h264` says whether this build plays H.264 and AAC, and the tests hold it to that. Bump the version and the crate with the weekly update check.",
+  "$comment": "The Chromium the built-in browser runs on, checked against its SHA-256 (docs/product/desktop-core.md#the-browser-engine): the CEF project's own stable build, or ours of the same sources, which has H.264 and AAC, where there is one. `from` is where a system's file is, and `h264` says whether it plays H.264 and AAC, to which the tests hold it. The version has to be the one the cef crate in Cargo.toml is made for. Bump the version and the crate with the weekly update check.",
   "release": "158.0.7+g8900448+chromium-158.0.8127.108",
-  "from": "https://cef-builds.spotifycdn.com/",
-  "h264": false,
   "archives": {
-    "darwin-arm64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosarm64_minimal.tar.bz2", "sha256": "45a375d112040bd5b1aa38df1dedb6152b5bc44fd5cf5ee5fca85a3050aa7647" },
-    "linux-arm64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_linuxarm64_minimal.tar.bz2", "sha256": "db98ffce22dc76d5cadc4a5ca3df0b861a17515d597d05112c7966511352e405" },
-    "linux-x64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_linux64_minimal.tar.bz2", "sha256": "c3000d1c405d083ecc8607908a1c211a1ea069c208a129de32d1fdf462381085" },
-    "win32-arm64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_windowsarm64_minimal.tar.bz2", "sha256": "ef8965a84d83c93cd8199dfab6e74f53e461695b4f5ec255dc02c99846988bbf" },
-    "win32-x64": { "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_windows64_minimal.tar.bz2", "sha256": "023833365c59078555fc083642083dfdd047213bc91f2fbf54074089bfc3e9af" }
+    "darwin-arm64": { "from": "https://github.com/NeuralGTR/cef-builds/releases/download/158.0.7%2Bg8900448%2Bchromium-158.0.8127.108/", "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_macosarm64_minimal.tar.bz2", "sha256": "4ad18c9c16373f88454a3c2125e1db61df56ea4ffe6cba21d98fc112ca625911", "h264": true },
+    "linux-arm64": { "from": "https://cef-builds.spotifycdn.com/", "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_linuxarm64_minimal.tar.bz2", "sha256": "db98ffce22dc76d5cadc4a5ca3df0b861a17515d597d05112c7966511352e405", "h264": false },
+    "linux-x64": { "from": "https://cef-builds.spotifycdn.com/", "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_linux64_minimal.tar.bz2", "sha256": "c3000d1c405d083ecc8607908a1c211a1ea069c208a129de32d1fdf462381085", "h264": false },
+    "win32-arm64": { "from": "https://cef-builds.spotifycdn.com/", "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_windowsarm64_minimal.tar.bz2", "sha256": "ef8965a84d83c93cd8199dfab6e74f53e461695b4f5ec255dc02c99846988bbf", "h264": false },
+    "win32-x64": { "from": "https://cef-builds.spotifycdn.com/", "file": "cef_binary_158.0.7+g8900448+chromium-158.0.8127.108_windows64_minimal.tar.bz2", "sha256": "023833365c59078555fc083642083dfdd047213bc91f2fbf54074089bfc3e9af", "h264": false }
   }
 }

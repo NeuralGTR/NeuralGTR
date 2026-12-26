@@ -4249,3 +4249,15 @@ The two are as good as equal, and `line-tables-only` keeps the line numbers in a
   the engine must not get to the user's other secrets. So the app, which has a key in the keychain for its own secrets already, does it with the same code (`ngtr-keychain`).
 - **One switch for each system, in the app's code** (`WEBSITES`). An environment variable could be set by any program that starts the app.
 - `tempfile` (MIT or Apache-2.0), used by the app's other parts already, writes the file as a whole.
+
+## 2026-12-26: Our own build of Chromium for Macs with Apple silicon
+
+- **The CEF project's builds come without H.264 and AAC,** so MP4 videos didn't play. Ours has them. It is made on GitHub's machines from CEF's and Chromium's unchanged sources at the same version, in a public repository of its own
+  ([cef-builds](https://github.com/NeuralGTR/cef-builds)), and pinned by its SHA-256 like the others.
+- **Two settings differ from CEF's own:** `proprietary_codecs` and `ffmpeg_branding`. The first also lets Chromium play HEVC with macOS's decoder.
+- **`enable_rlz` and `enable_widevine` come from CEF's defaults** (`tools/gn_args.py`), so the CEF project's builds have them too. RLZ is there for an id that only a copy-protection module gets, and none is in the files or fetched. A website that asks for Widevine is
+  told that there is none, and the test that Chromium asks nobody for anything by itself passes.
+- **Checked against the CEF project's file:** the same files, version, exported functions, interface and web addresses in the program.
+- **The price** is that each security release of Chromium needs a build of our own first, which takes several jobs of up to five hours.
+- **Patents** on H.264, AAC and HEVC hold in some countries. Whether a licence is needed isn't settled.
+- Windows and Linux keep the CEF project's builds for now.

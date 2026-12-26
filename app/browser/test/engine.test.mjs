@@ -15,8 +15,8 @@ const test = (name, how, run) => plain(name, { timeout: 120_000, ...(run ? how :
 /** Without a screen, Chromium on Linux says no by itself to all that a page asks for but the microphone, and asks nobody. */
 const silent = process.platform === "linux";
 
-const { h264 } = JSON.parse(readFileSync(new URL("../chromium.json", import.meta.url), "utf8"));
-/** Three seconds of green with a tone: H.264 and AAC. */
+const { h264 } = JSON.parse(readFileSync(new URL("../chromium.json", import.meta.url), "utf8")).archives[`${process.platform}-${process.arch}`];
+/** Three seconds of green with a tone: H.264 and AAC. It says which colors it has, or a player guesses those of old television. */
 const FILM = readFileSync(new URL("green.mp4", import.meta.url));
 const PAGES = {
   "/film": "<body style='margin:0' onclick='v.play().catch(() => 0)'><video id=v src=/green.mp4 loop style='display:block;width:200px;height:200px'></video>",

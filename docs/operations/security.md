@@ -503,14 +503,14 @@ What it exposes is that strangers' pages run on the user's computer, in a Chromi
 | Open | What it means | Closed by |
 | --- | --- | --- |
 | No package has an engine | There is no address to fetch one from, and no engine signed for release. The lock needs that signature | A place for the engine's files, and `APPLE_SIGN_IDENTITY` |
-| Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days | A routine for it, before the switch |
+| Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days, and on macOS a build of our own before it | A routine for it, before the switch |
 | A taken-over engine | Its main process can't reach the network, but can read and write the user's files. That of websites can also plant cookies for any site, or empty them, and what it leaves comes back at every start, until the user clears it | Keeping it to its own folders |
 | The keychain | Sealing was never tried here with the system's own | The macOS step in CI, before the switch |
 | Site data | `localStorage` and databases end with the engine, so a site that keeps its sign-in there asks again | Accepted for now |
 | Harmful sites and files | No Safe Browsing, as it sends addresses to Google. There is the user's yes and the system's mark on a file | Accepted for now |
 | The microphone | macOS ends a program that listens without words for its question, and the engine's `Info.plist` has none. So the host refuses it to websites on macOS (`engine-pages.ts`) | Those words, with the packaging |
 | The Privacy Policy | It says that site data stays until it is cleared. In the engine only cookies do | That sentence, in every language, with a new `LEGAL_VERSION`, before the switch |
-| MP4 | Videos that come only as H.264 don't play | A Chromium of our own |
+| Patents | Our own Chromium plays H.264 and AAC, which are covered by patents in some countries. Whether a licence is needed isn't settled | The owner, before the first package with an engine |
 | Near networks | Another subnet of the same home looks like the internet (above) | Accepted, as in the Electron app |
 
 On Windows and Linux nothing of the engine has passed yet, and no lock keeps it to the proxy there. Neither goes on the list before its tests, the proof and a review have passed on it.

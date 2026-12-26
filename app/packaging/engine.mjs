@@ -6,7 +6,7 @@
 // (engine-signed.mjs). With --trial it makes an unsigned one instead, for this computer only: in build/engine-trial/, with "trial" in
 // its names and its pins, which no package takes.
 //
-// Chromium's archive is made once for each version of it and used again while it lies there, so that a new engine
+// Chromium's archive is made once for each Chromium in chromium.json and used again while it lies there, so that a new engine
 // doesn't have everybody fetch Chromium again. Keep it, with its .json.
 import { createHash } from "node:crypto";
 import { constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
@@ -21,7 +21,9 @@ const target = `${system}-${process.arch === "arm64" ? "aarch64" : "x86_64"}`;
 const mac = process.platform === "darwin";
 const windows = process.platform === "win32";
 const browser = path.join(app, "browser");
-const { release } = JSON.parse(readFileSync(path.join(browser, "chromium.json"), "utf8"));
+const { release, archives } = JSON.parse(readFileSync(path.join(browser, "chromium.json"), "utf8"));
+/** The archive it comes from: two of the same version can differ, as ours and the CEF project's do. */
+const source = archives[`${process.platform}-${process.arch}`].sha256;
 const trial = process.argv.includes("--trial");
 for (const a of process.argv.slice(2)) if (a !== "--trial") throw new Error(`There is no ${a} here, only --trial.`);
 // Whatever is set, a trial build is nobody's.
@@ -103,7 +105,7 @@ const version = release.replaceAll("+", "-");
 const { signer } = madeOf;
 let chromium = existsSync(chromiumFile) ? JSON.parse(readFileSync(chromiumFile, "utf8")) : null;
 // Under the hardened runtime a framework of another signer isn't loaded.
-if (chromium && (chromium.version !== version || chromium.signer !== signer || hash(readFileSync(path.join(folder, chromium.file))) !== chromium.sha256)) chromium = null;
+if (chromium && (chromium.version !== version || chromium.source !== source || chromium.signer !== signer || hash(readFileSync(path.join(folder, chromium.file))) !== chromium.sha256)) chromium = null;
 
 // The hardened runtime wants every library signed by the same team, which it is with an identity.
 const how = identity ? ["--sign", identity, "--timestamp", "--options", "runtime"] : ["--sign", "-"];
@@ -131,7 +133,7 @@ if (mac) {
 }
 
 const all = files(stage);
-chromium ??= { ...pack("chromium", version, all.filter((f) => isChromium(f.path))), signer };
+chromium ??= { ...pack("chromium", version, all.filter((f) => isChromium(f.path))), source, signer };
 const ours = /\nversion = "([^"]+)"/.exec(readFileSync(path.join(browser, "Cargo.toml"), "utf8").replaceAll("\r\n", "\n"))[1];
 const engine = pack("engine", ours, all.filter((f) => !isChromium(f.path)));
 rmSync(stage, { recursive: true });

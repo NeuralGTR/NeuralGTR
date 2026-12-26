@@ -15,8 +15,9 @@ const entry = pin.archives[`${process.platform}-${process.arch}`];
 if (!entry) throw new Error(`The browser engine isn't built for ${process.platform}-${process.arch} yet.`);
 const chromium = path.join(build, "chromium");
 
-if (!existsSync(path.join(chromium, "archive.json")) || JSON.parse(readFileSync(path.join(chromium, "archive.json"), "utf8")).name !== entry.file) {
-  const file = await pinnedArchive(pin.from + encodeURIComponent(entry.file), entry);
+// Our own build has the name of the CEF project's, so the checksum says which one is there.
+if (!existsSync(path.join(chromium, "archive.json")) || JSON.parse(readFileSync(path.join(chromium, "archive.json"), "utf8")).sha256 !== entry.sha256) {
+  const file = await pinnedArchive(entry.from + encodeURIComponent(entry.file), entry);
   mkdirSync(build, { recursive: true });
   const fresh = mkdtempSync(path.join(build, "fetch-"));
   // Windows' own, as the one that comes with Git takes the drive's letter for another computer.
@@ -29,7 +30,7 @@ if (!existsSync(path.join(chromium, "archive.json")) || JSON.parse(readFileSync(
   }
   // It comes with 1.2 GB of names for debugging.
   if (process.platform === "linux") execFileSync("strip", ["--strip-unneeded", path.join(all, "libcef.so")]);
-  writeFileSync(path.join(all, "archive.json"), JSON.stringify({ type: "minimal", name: entry.file, sha1: "" }));
+  writeFileSync(path.join(all, "archive.json"), JSON.stringify({ type: "minimal", name: entry.file, sha1: "", sha256: entry.sha256 }));
   rmSync(chromium, { recursive: true, force: true });
   renameSync(all, chromium);
   rmSync(fresh, { recursive: true });

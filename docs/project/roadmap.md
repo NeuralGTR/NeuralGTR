@@ -1201,6 +1201,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
   - [x] The agent's console, network and performance tools, with Chromium: only in tabs it uses, without secrets (2026-12-26)
   - [ ] Extensions, with Chromium: only behind a lock of the system's, as the background of one gets past the proxy without it. Tried on macOS, outside the app (2026-12-26)
         ([engine-extensions.md](../product/engine-extensions.md))
+  - [x] MP4 videos (H.264 and AAC) on Macs with Apple silicon, with our own build of Chromium (2026-12-26)
   - [x] Downloads of websites, with Chromium: held until the user says yes (2026-12-26)
   - [x] Permissions of websites, with Chromium: the microphone and the clipboard, asked for by the app (2026-12-26)
   - [x] Websites that ask for a name and a password themselves, and no way past a bad certificate, with Chromium (2026-12-26)
