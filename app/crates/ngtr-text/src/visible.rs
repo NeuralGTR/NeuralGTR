@@ -20,19 +20,21 @@ pub fn visible(words: &str) -> String {
 fn unseen(before: Option<char>, c: char, after: Option<char>) -> bool {
     match c {
         '\n' | '\t' => false,
-        '\u{ad}'
+        '\u{a0}'
+        | '\u{ad}'
         | '\u{34f}'
         | '\u{61c}'
         | '\u{115f}'
         | '\u{1160}'
         | '\u{17b4}'
         | '\u{17b5}'
+        | '\u{1680}'
         | '\u{180e}'
-        | '\u{200b}'
+        | '\u{2000}'..='\u{200b}'
         | '\u{200e}'
         | '\u{200f}'
-        | '\u{2028}'..='\u{202e}'
-        | '\u{2060}'..='\u{206f}'
+        | '\u{2028}'..='\u{202f}'
+        | '\u{205f}'..='\u{206f}'
         | '\u{2800}'
         | '\u{3164}'
         | '\u{fe00}'..='\u{fe0d}'
@@ -43,6 +45,9 @@ fn unseen(before: Option<char>, c: char, after: Option<char>) -> bool {
         | '\u{e0000}'..='\u{e0fff}' => true,
         // Emoji need these, and only after a symbol, or in a key such as 1️⃣.
         '\u{fe0e}' | '\u{fe0f}' => !before.is_some_and(symbol) && after != Some('\u{20e3}'),
+        // Mongolian letters need these after them, and Chinese and Japanese have a wide space of their own.
+        '\u{180b}'..='\u{180d}' | '\u{180f}' => !before.is_some_and(|b| matches!(b, '\u{1820}'..='\u{18aa}')),
+        '\u{3000}' => !before.is_some_and(wide) && !after.is_some_and(wide),
         // Scripts and emoji need these, and only between two of their characters.
         '\u{200c}' | '\u{200d}' => !(before.is_some_and(joined) && after.is_some_and(joined)),
         _ => c.is_control(),
@@ -58,6 +63,11 @@ fn symbol(c: char) -> bool {
 /// What a joiner may stand between: letters and emoji after the Latin ones, but no other joiner.
 fn joined(c: char) -> bool {
     c >= '\u{300}' && !matches!(c, '\u{200c}' | '\u{200d}')
+}
+
+/// What the wide space of Chinese and Japanese may stand beside.
+fn wide(c: char) -> bool {
+    matches!(c, '\u{2e80}'..='\u{2fff}' | '\u{3001}'..='\u{9fff}' | '\u{ac00}'..='\u{d7a3}' | '\u{f900}'..='\u{faff}' | '\u{ff01}'..='\u{ff60}')
 }
 
 /// Whether lines end in different ways in these texts, so that a diff has to say which way each one does.
@@ -86,6 +96,11 @@ mod tests {
             ("a\u{fe0f}b\u{e0100}", "a<U+FE0F>b<U+E0100>"),
             ("❤\u{fe0f}\u{fe0f}", "❤\u{fe0f}<U+FE0F>"),
             ("ab\u{200d}c 日\u{200c}", "ab<U+200D>c 日<U+200C>"),
+            (
+                "x\u{a0}=\u{2003}1\u{202f}\u{3000}a\u{180b}",
+                "x<U+00A0>=<U+2003>1<U+202F><U+3000>a<U+180B>",
+            ),
+            ("日本\u{3000}語 ᠠ\u{180b}", "日本\u{3000}語 ᠠ\u{180b}"),
             (
                 "می\u{200c}خواهم 1\u{fe0f}\u{20e3} ❤\u{fe0f}\u{200d}🔥 👩🏽\u{200d}💻 ©\u{fe0f}",
                 "می\u{200c}خواهم 1\u{fe0f}\u{20e3} ❤\u{fe0f}\u{200d}🔥 👩🏽\u{200d}💻 ©\u{fe0f}",

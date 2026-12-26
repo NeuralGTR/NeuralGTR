@@ -22,6 +22,7 @@ it.each<[string, Record<string, unknown>, string | null]>([
   ["browser_eval", { script: "1 + 1" }, "1 + 1"],
   ["mcp__team__post", { text: "hi" }, '{\n  "text": "hi"\n}'],
   ["run_terminal", { command: "ls" }, "ls"],
+  ["browser_type", { ref: 3, value: "rm -rf\u00a0/" }, "rm -rf<U+00A0>/"],
   ["run_command", { command: "a \u009b8m b\u202e\r\n\tc\r d" }, "a <U+009B>8m b<U+202E><U+000D>\n\tc<U+000D> d"],
   ["mcp__team__post", { text: "\u200b" }, '{\n  "text": "<U+200B>"\n}'],
   ["delete_file", { path: "a.ts" }, null],
@@ -65,6 +66,8 @@ it.each([
   ["a\ufe0fb\u{e0100}", "a<U+FE0F>b<U+E0100>"],
   ["❤\ufe0f\ufe0f", "❤\ufe0f<U+FE0F>"],
   ["ab\u200dc 日\u200c", "ab<U+200D>c 日<U+200C>"],
+  ["x\u00a0=\u2003" + "1\u202f\u3000a\u180b", "x<U+00A0>=<U+2003>1<U+202F><U+3000>a<U+180B>"],
+  ["日本\u3000語 ᠠ\u180b", "日本\u3000語 ᠠ\u180b"],
   ...["می\u200cخواهم 1\ufe0f\u20e3 ❤\ufe0f\u200d🔥 👩🏽\u200d💻 ©\ufe0f"].map((t) => [t, t]),
 ])("writes out what can't be seen, and leaves scripts and emoji: %j", (text, shown) => expect(visible(text)).toBe(shown));
 

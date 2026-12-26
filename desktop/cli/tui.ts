@@ -771,6 +771,7 @@ function toolIcon(name: string): string {
 /** What a call acts on, as it is: names that differ only in their spaces look different in a question. */
 export const wholeTarget = (it: Pick<ToolItem, "name" | "args">) => {
   const a = it.args;
+  if (it.name === "move_file") return visible(`${String(a.from ?? "")} → ${String(a.to ?? "")}`);
   const v = a.command ?? a.path ?? a.pattern ?? a.url ?? a.query ?? a.description ?? a.name ?? a.from ?? a.ref ?? a.message ?? "";
   return visible(String(v));
 };

@@ -31,10 +31,11 @@ export function waitingCall(items: readonly AgentItem[], pending: Waiting | null
   return named && (callInside(named) ?? named);
 }
 
-/** What a call would run, to be read before it is allowed: a command, a page's script, or what an MCP server's tool is given. */
+/** What a call would run, to be read before it is allowed: a command, a page's script, what is typed into a page, or what an MCP server's tool is given. */
 export function wouldRun(it: Pick<ToolItem, "name" | "args">): string | null {
   if (COMMAND_TOOLS.has(it.name) || it.name === "run_terminal") return visible(String(it.args.command ?? ""));
   if (it.name === "browser_eval") return visible(String(it.args.script ?? ""));
+  if (it.name === "browser_type") return visible(String(it.args.value ?? ""));
   return isMcpTool(it.name) ? visible(JSON.stringify(it.args, null, 2)) : null;
 }
 

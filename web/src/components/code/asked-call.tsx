@@ -38,9 +38,12 @@ export function AskedCall({ item, box }: { item: ToolItem; box: string }) {
   const runs = wouldRun(item);
   if (runs !== null)
     return (
-      <ScrollBox className={box}>
-        <WholeText text={runs} />
-      </ScrollBox>
+      <>
+        {name === "browser_type" && <p className="px-3 py-2 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">{visible(describeCall(name, args))}</p>}
+        <ScrollBox className={box}>
+          <WholeText text={runs} />
+        </ScrollBox>
+      </>
     );
   const changes = proposedChanges(item);
   const edits = ["edit_file", "write_file", "multi_edit", "apply_patch"].includes(name);
@@ -48,7 +51,7 @@ export function AskedCall({ item, box }: { item: ToolItem; box: string }) {
   const text = name === "task" ? String(args.prompt ?? "") : !edits || changes ? null : name === "apply_patch" && typeof args.patch === "string" ? args.patch : JSON.stringify(args, null, 2);
   return (
     <>
-      <p className="px-3 py-2 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">{typeof args.path === "string" ? visible(args.path) : describeCall(name, args)}</p>
+      <p className="px-3 py-2 font-mono text-[12px] leading-5 break-words whitespace-pre-wrap">{visible(typeof args.path === "string" && (edits || name === "delete_file") ? args.path : describeCall(name, args))}</p>
       {text !== null && (
         <ScrollBox className={box}>
           <WholeText text={visible(text)} />
