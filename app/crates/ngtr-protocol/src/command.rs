@@ -64,6 +64,9 @@ pub enum HostCommand {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         ask: Option<String>,
         approval: Approval,
+        /// What a paired device says of its page: that it showed the whole call. This app isn't one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        whole: Option<bool>,
     },
     #[serde(rename = "session.approve-plan")]
     ApprovePlan { id: Arc<str>, ctx: Box<RunContext> },

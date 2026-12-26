@@ -228,6 +228,13 @@
     "fullAuto": "Tout auto",
     "steps": "  {count, plural, one {# étape} other {# étapes}}",
     "linesBefore": "… {count, plural, one {# ligne} other {# lignes}} avant",
+    "also": {
+      "emptyFile": "Cela vide le fichier : il n’y reste rien.",
+      "wholeFile": "Le fichier ne contiendra que ceci. Ce qu’il contient maintenant disparaît.",
+      "commitAll": "Toutes les modifications du projet y sont incluses.",
+      "commitPaths": "Seuls ceux-ci y sont inclus : {paths}",
+      "newBranch": "La branche est d’abord créée."
+    },
     "everywhere": "Partout où ce texte figure dans le fichier :",
     "moreLines": "… {count, plural, one {# ligne de plus} other {# lignes de plus}}",
     "linesHidden": "… {count, plural, one {# ligne non affichée} other {# lignes non affichées}} · PgDn",

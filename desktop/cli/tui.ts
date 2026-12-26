@@ -7,7 +7,7 @@
 
 import type { AgentItem, Todo } from "@/lib/agent/loop";
 import type { WaitStage } from "@/lib/chat/wait-status";
-import { proposedChanges, wouldRun } from "@/lib/agent/question";
+import { alsoDoes, proposedChanges, wouldRun } from "@/lib/agent/question";
 import type { Mode } from "@/lib/agent/tools";
 import { mixedReturns, visible, visibleLine } from "@/lib/agent/visible";
 
@@ -1291,7 +1291,7 @@ function questionBox(q: Question, width: number, max: number): { lines: Line[]; 
     const [about, ...more] = (wholeTarget(t) || (edits ? "files" : "")).split("\n");
     what.push(...wrapSegs([{ text: toolVerbs()[t.name] ?? t.name, style: "bold" }, { text: about ? ` ${about}` : "" }, { text: "?", style: "bold" }], inner));
     if (more.length) what.push(...wholeText(more.join("\n"), inner, "muted"));
-    if (edits) what.push(...diffPreview(t, inner));
+    what.push(...diffPreview(t, inner));
     const whole = wouldRun(t);
     if (whole) what.push(...panel(wholeText(whole, inner - 4, "code"), inner, { bg: "panel2" }));
     if (t.name === "task") what.push(...wholeText(String(t.args.prompt ?? ""), inner, "muted"));
@@ -1301,7 +1301,7 @@ function questionBox(q: Question, width: number, max: number): { lines: Line[]; 
   return { lines: panel([[], title(say("permissionNeeded")), ...fit.lines, [], choices(q.choices, q.selected), []], width, { bar: "warn" }), hidden: fit.hidden };
 }
 
-/** What an edit that waits would change, line by line: added, removed, or the name of a file in a patch. */
+/** What a call that waits would change, line by line: added, removed, or a name of a file in a patch or a note on it. */
 export function wouldChange(t: Pick<ToolItem, "name" | "args">): { kind: "+" | "-" | ""; text: string }[] {
   if (t.name === "apply_patch") {
     const patch = String(t.args.patch ?? "");
@@ -1311,11 +1311,20 @@ export function wouldChange(t: Pick<ToolItem, "name" | "args">): { kind: "+" | "
       /^[+-]/.test(l) ? [{ kind: l[0] as "+" | "-", text: visibleLine(l.slice(1), returns) }] : /^\*\*\* (?!Begin|End)/.test(l) ? [{ kind: "" as const, text: visibleLine(l.replace(/^\*\*\* /, "")) }] : [],
     );
   }
-  return (proposedChanges(t) ?? []).flatMap(({ before, after, everywhere }) => {
+  const also = alsoDoes(t);
+  const note = also ? [{ kind: "" as const, text: {
+    emptyFile: () => say("also.emptyFile"),
+    wholeFile: () => say("also.wholeFile"),
+    commitAll: () => say("also.commitAll"),
+    commitPaths: () => say("also.commitPaths", { paths: also.paths }),
+    newBranch: () => say("also.newBranch"),
+  }[also.say]() }] : [];
+  const changes = (proposedChanges(t) ?? []).flatMap(({ before, after, everywhere }) => {
     const returns = mixedReturns(before, after);
     const lines = diffRows(before, after, 0).flatMap((r) => (r && r.kind !== " " ? [{ kind: r.kind, text: visibleLine(r.text, returns) }] : []));
     return [...(everywhere ? [{ kind: "" as const, text: say("everywhere") }] : []), ...lines];
   });
+  return [...note, ...changes];
 }
 
 /** The same on red and green, every line whole: a long one goes on below. */

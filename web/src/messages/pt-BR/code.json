@@ -673,6 +673,13 @@
     "switchThisSessionTo": "Mudar esta sessão para Edição automática",
     "run": "Executar",
     "allow": "Permitir",
+    "also": {
+      "emptyFile": "Isto esvazia o arquivo: nada fica nele.",
+      "wholeFile": "O arquivo terá só isto. O que há nele agora se perde.",
+      "commitAll": "Inclui todas as alterações do projeto.",
+      "commitPaths": "Inclui só estes: {paths}",
+      "newBranch": "Primeiro o branch é criado."
+    },
     "everywhere": "Em todos os lugares do arquivo com este texto:",
     "moreLines": "… mais {count, plural, one {# linha} other {# linhas}}",
     "starting": "Iniciando…",

@@ -106,6 +106,7 @@ impl Desk {
                         id: session.into(),
                         ask,
                         approval,
+                        whole: None,
                     }));
                 }
             }

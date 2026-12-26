@@ -8,7 +8,7 @@
 {"t":"command","id":7,"cmd":{"type":"session.stop","id":"s1"}},
 {"t":"command","id":8,"cmd":{"type":"session.stop-subagent","id":"s1","toolId":"t"}},
 {"t":"command","id":9,"cmd":{"type":"session.mcp-app-call","id":"s1","toolId":"t","tool":"buy","args":{"n":1}}},
-{"t":"command","id":10,"cmd":{"type":"session.answer","id":"s1","ask":"q1","approval":"always"}},
+{"t":"command","id":10,"cmd":{"type":"session.answer","id":"s1","ask":"q1","approval":"always","whole":true}},
 {"t":"command","id":11,"cmd":{"type":"session.approve-plan","id":"s1","ctx":{"project":{"id":"p1","name":"site","root":"/site","network":true,"addedAt":1},"model":"m1","contextTokens":32000,"sandbox":false,"platform":"linux"}}},
 {"t":"command","id":12,"cmd":{"type":"session.rewind","id":"s1","itemId":"i","project":{"id":"p1","name":"site","root":"/site","network":true,"addedAt":1},"restore":"conversation"}},
 {"t":"command","id":13,"cmd":{"type":"session.redo","id":"s1","project":{"id":"p1","name":"site","root":"/site","network":true,"addedAt":1}}},

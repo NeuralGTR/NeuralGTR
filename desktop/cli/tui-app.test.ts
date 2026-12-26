@@ -163,6 +163,9 @@ describe.each([["on its own", false], ["inside a script", true]])("a call %s", (
     ["a branch that does", "git_branch", { name: "DANGER\x1b[1Gok", create: true }, "DANGER<U+001B>[1Gok"],
     ["a command with its rest made invisible", "run_command", { command: "echo ok; \x9b8mrm DANGER" }, "echo ok; <U+009B>8mrm DANGER"],
     ["a file that goes where nobody looks", "move_file", { path: "ok.ts", from: "a", to: ".git/hooks/pre-commit" }, "a → .git/hooks/pre-commit"],
+    ["a file that would be empty", "write_file", { path: "a.ts", content: "" }, "This empties the file"],
+    ["what goes into a commit", "git_commit", { message: "Fix", paths: ["a.ts", ".github/x.yml"] }, "Only these go into it: a.ts, .github/x.yml"],
+    ["a commit of everything", "git_commit", { message: "Fix" }, "All changes in the project go into it."],
     ["a name written backwards", "delete_file", { path: "a\u202egnp.sj" }, "a<U+202E>gnp.sj"],
   ])("can't rewrite its question: %s", async (_, name, args, text) => {
     const t = start();

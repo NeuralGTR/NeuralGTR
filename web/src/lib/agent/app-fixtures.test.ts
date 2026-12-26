@@ -223,7 +223,7 @@ it("records one of every command", async () => {
     "session.stop": { type: "session.stop", id },
     "session.stop-subagent": { type: "session.stop-subagent", id, toolId: "t" },
     "session.mcp-app-call": { type: "session.mcp-app-call", id, toolId: "t", tool: "buy", args: { n: 1 } },
-    "session.answer": { type: "session.answer", id, ask: "q1", approval: "always" },
+    "session.answer": { type: "session.answer", id, ask: "q1", approval: "always", whole: true },
     "session.approve-plan": { type: "session.approve-plan", id, ctx },
     "session.rewind": { type: "session.rewind", id, itemId: "i", project, restore: "conversation" },
     "session.redo": { type: "session.redo", id, project },

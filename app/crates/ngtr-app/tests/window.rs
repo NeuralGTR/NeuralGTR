@@ -119,7 +119,7 @@ fn what_an_approval_would_do_is_seen_before_it_is_given() {
     s.click("#decline").unwrap();
     let sent = commands(&stage);
     assert!(
-        matches!(&sent[..], [HostCommand::Answer { id, ask: Some(ask), approval: Approval::Deny }] if &**id == "s2" && ask == "q1"),
+        matches!(&sent[..], [HostCommand::Answer { id, ask: Some(ask), approval: Approval::Deny, .. }] if &**id == "s2" && ask == "q1"),
         "{sent:?}"
     );
     s.wait(0.6);
@@ -2739,6 +2739,11 @@ fn a_change_cant_hide_what_it_does() {
         ),
         // However long it is, nothing is left out of a question.
         ("write_file", json!({ "path": "run.sh", "content": long }), ["run.sh", "rm -rf /"]),
+        (
+            "write_file",
+            json!({ "path": "notes.md", "content": "" }),
+            ["notes.md", "This empties the file"],
+        ),
     ] {
         let mut view = sample::view();
         let last = view["sessions"]["s2"]["items"].as_array_mut().unwrap().last_mut().unwrap();
@@ -2844,7 +2849,7 @@ fn a_secret_goes_to_the_commands_alone_and_only_for_the_call_that_asked() {
     stage.say(Msg::Reply(Tag::Secret(of.clone()), Ok(json!(true))));
     s.settle();
     assert!(
-        matches!(&commands(&stage)[..], [HostCommand::Answer { id, ask: Some(ask), approval: Approval::Once }] if &**id == "s2" && ask == "ask-w1")
+        matches!(&commands(&stage)[..], [HostCommand::Answer { id, ask: Some(ask), approval: Approval::Once, .. }] if &**id == "s2" && ask == "ask-w1")
     );
 
     // Another call waits by the time the host has it: that one isn't answered, and nothing typed is left for it.

@@ -201,8 +201,8 @@ describe("ngtr's screen", () => {
     ["an edit", "edit_file", { path: "a", old_string: "a", new_string: "b" }, ["-a", "+b"]],
     ["several edits", "multi_edit", { path: "a", edits: [{ old_string: "a", new_string: "" }, { old_string: "", new_string: "c", replace_all: true }] }, ["-a", "Everywhere this text is in the file:", "+c"]],
     ["a change of line endings alone", "edit_file", { path: "a", old_string: "a\r\nb\r\n", new_string: "a\nb\n" }, ["-a<U+000D>", "-b<U+000D>", "+a", "+b"]],
-    ["a Windows file", "write_file", { path: "a", content: "a\r\nb" }, ["+a", "+b"]],
-    ["what can't be seen", "write_file", { path: "a", content: "a\u202eb" }, ["+a<U+202E>b"]],
+    ["a Windows file", "write_file", { path: "a", content: "a\r\nb" }, ["The file will hold only this. Whatever is in it now goes.", "+a", "+b"]],
+    ["what can't be seen", "write_file", { path: "a", content: "a\u202eb" }, ["The file will hold only this. Whatever is in it now goes.", "+a<U+202E>b"]],
     ["a patch, with its lines that look like headers", "apply_patch", { patch: "*** Begin Patch\n*** Update File: a\n*** Move to: b\n@@\n---i;\n+++j;\n*** End Patch" }, ["Update File: a", "Move to: b", "---i;", "+++j;"]],
     ["a command, which changes nothing by itself", "run_command", { command: "ls" }, []],
   ])("shows what %s would change", (_, name, args, lines) => expect(wouldChange({ name, args }).map((l) => l.kind + l.text)).toEqual(lines));

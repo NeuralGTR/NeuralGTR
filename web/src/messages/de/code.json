@@ -673,6 +673,13 @@
     "switchThisSessionTo": "Diese Sitzung auf Auto-Bearbeiten umstellen",
     "run": "Ausführen",
     "allow": "Erlauben",
+    "also": {
+      "emptyFile": "Das leert die Datei: Es bleibt nichts darin.",
+      "wholeFile": "Die Datei enthält danach nur noch das hier. Was jetzt darin steht, geht verloren.",
+      "commitAll": "Alle Änderungen im Projekt kommen hinein.",
+      "commitPaths": "Nur diese kommen hinein: {paths}",
+      "newBranch": "Der Branch wird zuerst angelegt."
+    },
     "everywhere": "Überall, wo dieser Text in der Datei steht:",
     "moreLines": "… {count, plural, one {# weitere Zeile} other {# weitere Zeilen}}",
     "starting": "Startet…",

@@ -314,7 +314,7 @@ export const queuedMessages = (id: string): readonly AgentItem[] => view.running
 const NO_QUEUE: readonly AgentItem[] = [];
 
 /** The user's answer to the question they saw (`RunView.pending`). */
-export const answer = (id: string, ask: string | undefined, approval: Approval) => void link.handle({ type: "session.answer", id, ask, approval });
+export const answer = (id: string, ask: string | undefined, approval: Approval) => void link.handle({ type: "session.answer", id, ask, approval, whole: true });
 
 /**
  * Sends a message and runs the agent until it finishes, stops or proposes a plan. `command`: the slash

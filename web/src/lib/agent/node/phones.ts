@@ -11,7 +11,7 @@ import { randomUUID } from "node:crypto";
 
 import { createChannel, exportKey, importKey, offerToFragment, startPairing, type PairingOffer, type PairingUse } from "@/lib/pairing/channel";
 import { accessOf, commandsFor, PAIRING_TTL_MS, remoteCallAllowed, pairingUse, type Access, type PhonePairing, type PushReply, type PushRequest, type PushTarget, type VapidKeys } from "@/lib/pairing/pairing";
-import { guardCommand, keepLocal, RemoteSessions, type DesktopFacts } from "@/lib/pairing/remote-guard";
+import { guardCommand, keepLocal, keepShown, RemoteSessions, type DesktopFacts } from "@/lib/pairing/remote-guard";
 import { connectRelay, relayOrigin, RelayPostError, type RelayLink, type RelayState } from "@/lib/pairing/relay-client";
 import { countOne, GUEST_INVITE_TTL_MS, type DayCount, type GuestTerms } from "@/lib/pairing/guests";
 
@@ -95,7 +95,7 @@ export function phoneLinks(
   // or a sandbox turned off a moment ago is what counts.
   const serving = (p: PhonePairing): ServeOptions => {
     const access = accessOf(p);
-    if (access !== "full") return { allow: commandsFor(access), shown, guard: async (cmd) => keepLocal(cmd, kept.isLocal) };
+    if (access !== "full") return { allow: commandsFor(access), shown, guard: async (cmd) => keepShown(keepLocal(cmd, kept.isLocal), host.snapshot()) };
     const facts = async (): Promise<DesktopFacts> => {
       const [projects, info] = await Promise.all([remote("code:projects") as Promise<CodeProject[]>, remote("code:info") as Promise<{ sandbox: boolean; platform: string }>]);
       return { projects, sandbox: info.sandbox, platform: info.platform };
@@ -103,7 +103,7 @@ export function phoneLinks(
     return {
       allow: commandsFor(access),
       shown,
-      guard: async (cmd) => guardCommand(cmd, await facts(), kept.isLocal),
+      guard: async (cmd) => keepShown(guardCommand(cmd, await facts(), kept.isLocal), host.snapshot()),
       call: async (channel, arg) => {
         if (!remoteCallAllowed(channel, arg)) throw new Error("This device can't do that.");
         return remote(channel, arg);

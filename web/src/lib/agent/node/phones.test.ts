@@ -33,6 +33,11 @@ const session = (id: string): CodeSession => ({
 function relayFetch() {
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    // The model: it asks to run a command.
+    if (url.startsWith("http://127.0.0.1:9/")) {
+      const call = { index: 0, id: "c1", type: "function", function: { name: "run_command", arguments: '{"command":"npm test"}' } };
+      return new Response(`data: ${JSON.stringify({ choices: [{ index: 0, delta: { tool_calls: [call] }, finish_reason: "tool_calls" }] })}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
+    }
     if (!url.startsWith(`${RELAY}/api/relay/`)) throw new Error(`unexpected fetch ${url}`);
     const room = new URL(url).pathname.split("/").pop()!;
     const req = new Request(url, init);
@@ -54,6 +59,11 @@ async function startHost() {
       if (m.t === "remote-call") {
         remoteCalls.push(m.channel);
         const value = m.channel === "code:projects" ? [{ id: "p", name: "proj", root: "/proj", network: true, addedAt: 0 }] : { sandbox: false, platform: "darwin" };
+        queueMicrotask(() => deliver({ data: { t: "called", id: m.id, ok: true, value } }));
+      }
+      // Its own calls, which need no more than an empty answer here.
+      if (m.t === "call") {
+        const value = m.channel === "code:custom" ? { skills: [], commands: [] } : m.channel === "code:hooks-turn-end" ? { feedback: null, notes: [] } : m.channel === "code:tool" ? { output: "ok", exitCode: 0 } : null;
         queueMicrotask(() => deliver({ data: { t: "called", id: m.id, ok: true, value } }));
       }
     },
@@ -191,6 +201,33 @@ describe("paired phones", () => {
     await expect(dev.client.call("code:terminal-input", { project: "p", line: "ls" })).rejects.toThrow("This device can't do that.");
     await expect(dev.client.call("code:tool", { project: "p", name: "run_command", args: { command: "ls" } })).rejects.toThrow("This device can't do that.");
     expect(h.remoteCalls).not.toContain("code:terminal-input");
+    dev.close();
+  });
+
+  it("a yes from a page that doesn't say it showed the whole call runs nothing", async () => {
+    const h = await startHost();
+    h.send({ t: "pair", id: 1, relay: RELAY, access: "full" });
+    const r = await h.reply(1);
+    const p = await phone(((r.ok ? r.value : {}) as { link: string }).link);
+    await vi.waitFor(() => expect(h.out.some((m) => m.t === "paired")).toBe(true));
+    h.send({ t: "phones", list: [(h.out.find((m) => m.t === "paired") as { pairing: PhonePairing }).pairing] });
+    const dev = connectPhone(p.offer.room, p.key);
+    await vi.waitFor(() => expect(dev.peers()).toBe(1), { timeout: 3000 });
+    await dev.client.connect();
+    await dev.client.command({ type: "session.create", session: session("s1") });
+    const turn = dev.client.command({ type: "session.send", id: "s1", text: "go", ctx: { project: { id: "p", name: "proj", root: "/proj", network: true, addedAt: 0 }, model: "m", contextTokens: 32_000, sandbox: false, platform: "darwin" } });
+    const waits = () => dev.client.view().running.s1?.pending;
+    await vi.waitFor(() => expect(waits()).toBeTruthy(), { timeout: 3000 });
+
+    const yes = { type: "session.answer" as const, id: "s1", ask: waits()!.ask, approval: "once" as const };
+    await expect(dev.client.command(yes)).rejects.toThrow("didn't show all");
+    expect(waits()).toBeTruthy();
+    const ran = () => h.out.some((m) => m.t === "call" && m.channel === "code:tool");
+    expect(ran()).toBe(false);
+    await dev.client.command({ ...yes, whole: true });
+    await vi.waitFor(() => expect(ran()).toBe(true));
+    await dev.client.command({ type: "session.stop", id: "s1" });
+    await turn;
     dev.close();
   });
 

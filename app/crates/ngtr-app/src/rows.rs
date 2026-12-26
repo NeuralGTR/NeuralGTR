@@ -845,6 +845,11 @@ impl Look<'_> {
             if tool.name == "edit_file" && tool.args.get("replace_all").and_then(Value::as_bool) == Some(true) {
                 parts.push(padded(small(self.w.t("code.toolCard.everywhere")).color(t.muted)));
             }
+            // What its name and text don't say (`alsoDoes` in web/src/lib/agent/question.ts). The rest shows all it was given.
+            if let ("write_file", Some(content)) = (tool.name.as_str(), arg("content")) {
+                let what = if content.is_empty() { "emptyFile" } else { "wholeFile" };
+                parts.push(padded(small(self.w.t(&format!("code.toolCard.also.{what}"))).color(t.muted)));
+            }
             parts.push(match (tool.name.as_str(), arg("old_string"), arg("content")) {
                 ("edit_file", Some(before), _) => self.changes(
                     place(0, ""),

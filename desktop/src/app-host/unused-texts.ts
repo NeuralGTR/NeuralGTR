@@ -55,6 +55,10 @@ export const UNUSED: { why: string; keys: string }[] = [
     keys: "chat.diagramBlock.expand chat.diagramBlock.openLargeInThe",
   },
   {
+    why: "What a commit or a branch does besides: the native card shows all that the call was given.",
+    keys: "code.toolCard.also.commitAll code.toolCard.also.commitPaths code.toolCard.also.newBranch",
+  },
+  {
     why: "The web's box for a long command scrolls; the native app's card shows every line.",
     keys: "code.toolCard.moreLines",
   },

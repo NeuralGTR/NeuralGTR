@@ -673,6 +673,13 @@
     "switchThisSessionTo": "Switch this session to Auto-edit",
     "run": "Run",
     "allow": "Allow",
+    "also": {
+      "emptyFile": "This empties the file: nothing is left in it.",
+      "wholeFile": "The file will hold only this. Whatever is in it now goes.",
+      "commitAll": "All changes in the project go into it.",
+      "commitPaths": "Only these go into it: {paths}",
+      "newBranch": "The branch is made first."
+    },
     "everywhere": "Everywhere this text is in the file:",
     "moreLines": "… {count, plural, one {# more line} other {# more lines}}",
     "starting": "Starting…",

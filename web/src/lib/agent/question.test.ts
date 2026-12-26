@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { YES_AFTER_MS, canShow, proposedChanges, waitingCall, wouldRun, yesGuard, type ToolItem } from "./question";
+import { YES_AFTER_MS, alsoDoes, canShow, proposedChanges, waitingCall, wouldRun, yesGuard, type ToolItem } from "./question";
 import { mixedReturns, visible, visibleLine } from "./visible";
 
 const call = (id: string, name: string, status: ToolItem["status"], sub?: ToolItem[]): ToolItem => ({ kind: "tool", id, callId: id, name, args: {}, status, output: "", ...(sub ? { sub } : {}) });
@@ -51,12 +51,27 @@ it.each<[string, Record<string, unknown>, [string, string, boolean][] | null, bo
   ["run_command", { command: ["rm"] }, null, false],
   ["run_command", { command: "ls" }, null, true],
   ["delete_file", { path: "a" }, null, true],
+  ["delete_file", {}, null, false],
+  ["move_file", { from: "a" }, null, false],
+  ["git_commit", { message: "a", paths: ["b"] }, null, true],
+  ["git_commit", { message: "a", paths: "b" }, null, false],
   ["mcp__team__post", { text: "hi" }, null, true],
   ["a_tool_of_tomorrow", { path: "a" }, null, false],
 ])("knows what %s %j would change, and whether it can be shown", (name, args, changes, shown) => {
   expect(proposedChanges({ name, args })?.map((c) => [c.before, c.after, c.everywhere]) ?? null).toEqual(changes);
   expect(canShow({ name, args })).toBe(shown);
 });
+
+it.each<[string, Record<string, unknown>, ReturnType<typeof alsoDoes>]>([
+  ["write_file", { path: "a", content: "" }, { say: "emptyFile", paths: "" }],
+  ["write_file", { path: "a", content: "b" }, { say: "wholeFile", paths: "" }],
+  ["git_commit", { message: "a" }, { say: "commitAll", paths: "" }],
+  ["git_commit", { message: "a", paths: [] }, { say: "commitAll", paths: "" }],
+  ["git_commit", { message: "a", paths: ["b.ts", "c\u202e"] }, { say: "commitPaths", paths: "b.ts, c<U+202E>" }],
+  ["git_branch", { name: "a", create: true }, { say: "newBranch", paths: "" }],
+  ["git_branch", { name: "a" }, null],
+  ["edit_file", { path: "a", old_string: "a", new_string: "" }, null],
+])("says what %s %j does besides", (name, args, also) => expect(alsoDoes({ name, args })).toEqual(also));
 
 // The same cases as in app/crates/ngtr-text/src/visible.rs.
 it.each([

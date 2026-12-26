@@ -292,6 +292,8 @@ A remote device is not trusted with anything it sends. Everything is checked on 
   the project is looked up by id, the sandbox flag comes from the computer's own setting for that project, the
   platform is the computer's, and extra instructions the device sent are dropped. A project that isn't on the computer
   is refused, and computer access is forced off on create and refused on `session.set`.
+- **A yes counts only for what was shown.** The page says with its answer that it showed the whole of the call. A yes without that, as from a page loaded before an update, is refused, and so
+  is one to a call that no device can show whole (`keepShown`, same file). The question stays open, and a no is always taken.
 - **Calls** are checked in the agent host's process (`remoteCallAllowed` in `pairing.ts`) and again in the main
   process (`remoteCallAllowed` in `desktop/src/code/rules.ts`) before they reach a handler. Only these channels pass:
   `code:models`, `code:projects`, `code:info`, `code:instructions`, `code:custom`, `code:command`, `code:skill-get`,

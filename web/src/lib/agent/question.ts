@@ -54,12 +54,25 @@ export function proposedChanges(it: Pick<ToolItem, "name" | "args">): Change[] |
   return all.includes(null) ? null : all.flatMap((c) => c ?? []);
 }
 
+/** What such a call does that its name and text don't say: which words (`also` in the catalogs), and the paths in them. */
+export function alsoDoes(it: Pick<ToolItem, "name" | "args">): { say: "emptyFile" | "wholeFile" | "commitAll" | "commitPaths" | "newBranch"; paths: string } | null {
+  if (it.name === "write_file" && typeof it.args.content === "string") return { say: it.args.content ? "wholeFile" : "emptyFile", paths: "" };
+  if (it.name === "git_commit") {
+    const paths = Array.isArray(it.args.paths) ? it.args.paths.map((p) => visible(String(p))) : [];
+    return { say: paths.length ? "commitPaths" : "commitAll", paths: paths.join(", ") };
+  }
+  return it.name === "git_branch" && it.args.create === true && it.args.name ? { say: "newBranch", paths: "" } : null;
+}
+
 /** Whether a device can show what this call would do. Of an edit that can't be read, or a tool newer than this page, it can't, and offers no yes. */
 export function canShow(it: Pick<ToolItem, "name" | "args">): boolean {
   if (["edit_file", "write_file", "multi_edit"].includes(it.name)) return typeof it.args.path === "string" && proposedChanges(it) !== null;
   if (it.name === "apply_patch") return typeof it.args.patch === "string";
   if (COMMAND_TOOLS.has(it.name)) return typeof it.args.command === "string";
   if (it.name === "browser_eval") return typeof it.args.script === "string";
+  if (it.name === "delete_file") return typeof it.args.path === "string";
+  if (it.name === "move_file") return typeof it.args.from === "string" && typeof it.args.to === "string";
+  if (it.name === "git_commit") return typeof it.args.message === "string" && (it.args.paths === undefined || (Array.isArray(it.args.paths) && it.args.paths.every((p) => typeof p === "string")));
   return isMcpTool(it.name) || toolKind(it.name) !== null;
 }
 

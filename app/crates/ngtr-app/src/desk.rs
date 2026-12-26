@@ -1736,7 +1736,12 @@ impl App for Desk {
                     return;
                 }
                 if let Some(id) = self.open.clone() {
-                    self.out(Out::Command(HostCommand::Answer { id, ask, approval }));
+                    self.out(Out::Command(HostCommand::Answer {
+                        id,
+                        ask,
+                        approval,
+                        whole: None,
+                    }));
                 }
             }
             Msg::ApprovePlan => match (self.open.clone(), self.context()) {

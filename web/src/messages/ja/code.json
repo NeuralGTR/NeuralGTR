@@ -673,6 +673,13 @@
     "switchThisSessionTo": "このセッションを自動編集に切り替える",
     "run": "実行",
     "allow": "許可",
+    "also": {
+      "emptyFile": "ファイルは空になり、中身は何も残りません。",
+      "wholeFile": "ファイルの中身はこれだけになります。今の中身は失われます。",
+      "commitAll": "プロジェクトのすべての変更が含まれます。",
+      "commitPaths": "含まれるのは次のものだけです: {paths}",
+      "newBranch": "先にブランチが作成されます。"
+    },
     "everywhere": "ファイル内のこのテキストすべて:",
     "moreLines": "… あと {count, plural, other {# 行}}",
     "starting": "開始しています…",

@@ -167,8 +167,11 @@ export type HostCommand =
   | { type: "session.stop-subagent"; id: string; toolId: string }
   /** A tool an MCP app asks its server for (docs/product/code.md#mcp-apps); `toolId`: the call that showed the app. */
   | { type: "session.mcp-app-call"; id: string; toolId: string; tool: string; args: Record<string, unknown> }
-  /** `ask`: the question it is for (`RunView.pending`), so a late answer is dropped instead of answering the next one. */
-  | { type: "session.answer"; id: string; ask?: string; approval: Approval }
+  /**
+   * `ask`: the question it is for (`RunView.pending`), so a late answer is dropped instead of answering the next one.
+   * `whole`: the page showed all of what the call would do; without it no yes of a paired device counts (`keepShown`).
+   */
+  | { type: "session.answer"; id: string; ask?: string; approval: Approval; whole?: boolean }
   | { type: "session.approve-plan"; id: string; ctx: RunContext }
   /** `itemId`: a checkpoint, or a user message (the checkpoint before it, if any, is used). `restore`: default "all". */
   | { type: "session.rewind"; id: string; itemId: string; project: CodeProject; restore?: RewindRestore }

@@ -12,6 +12,8 @@
 
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 
+import { canShow, waitingCall } from "@/lib/agent/question";
+
 import type { CodeSession, HostCommand, HostEvent, HostView, RunContext } from "@/lib/agent/protocol";
 
 /** What the computer says now: its projects (code:projects) and whether it can sandbox (code:info). */
@@ -44,6 +46,19 @@ export function keepLocal(cmd: HostCommand, isLocal: (id: string) => boolean): H
   if ("id" in cmd && cmd.type.startsWith("session.") && isLocal(cmd.id)) throw new Error(KEPT_LOCAL);
   if (cmd.type === "session.set" && cmd.set.local !== undefined) throw new Error("Only the computer can change where a session shows.");
   if (cmd.type === "session.create" && cmd.session.local) return { ...cmd, session: { ...cmd.session, local: undefined } };
+  return cmd;
+}
+
+export const NOT_SHOWN = "This page didn't show all of what that would do, so it can't allow it. Reload the page, or answer at the computer.";
+
+/** Refuses a paired device's yes to a call that it didn't show whole, or that no device can: an older page shows less than today's. */
+export function keepShown(cmd: HostCommand, view: Pick<HostView, "sessions" | "running">): HostCommand {
+  if (cmd.type !== "session.answer" || (cmd.approval !== "once" && cmd.approval !== "always")) return cmd;
+  const pending = view.running[cmd.id]?.pending;
+  // Nothing waits any more, or something else does: the host drops the answer by its `ask`.
+  if (!pending || (cmd.ask !== undefined && cmd.ask !== pending.ask)) return cmd;
+  const call = waitingCall(view.sessions[cmd.id]?.items ?? [], pending);
+  if (cmd.whole !== true || cmd.ask === undefined || !call || !canShow(call)) throw new Error(NOT_SHOWN);
   return cmd;
 }
 

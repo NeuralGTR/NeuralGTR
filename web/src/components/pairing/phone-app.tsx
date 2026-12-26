@@ -174,7 +174,7 @@ function SessionView({
   const asked = pending && question(pending.name);
   const shown = pending && canShow(pending);
   const always = shown && alwaysKeeps(pending.name, pending.args, pending.onceOnly);
-  const answer = (approval: Approval) => void (takes(approval) && act({ type: "session.answer", id: session.id, ask: running?.pending?.ask, approval }));
+  const answer = (approval: Approval) => void (takes(approval) && act({ type: "session.answer", id: session.id, ask: running?.pending?.ask, approval, ...(shown ? { whole: true } : {}) }));
   /** Steers the running turn, or with `queue` sends the message when it ends (docs/product/code.md#steering). */
   const steer = (queue: boolean) => {
     const t = text.trim();

@@ -228,6 +228,13 @@
     "fullAuto": "完全自動",
     "steps": "  {count, plural, other {# ステップ}}",
     "linesBefore": "… 前に {count, plural, other {# 行}}",
+    "also": {
+      "emptyFile": "ファイルは空になり、中身は何も残りません。",
+      "wholeFile": "ファイルの中身はこれだけになります。今の中身は失われます。",
+      "commitAll": "プロジェクトのすべての変更が含まれます。",
+      "commitPaths": "含まれるのは次のものだけです: {paths}",
+      "newBranch": "先にブランチが作成されます。"
+    },
     "everywhere": "ファイル内のこのテキストすべて:",
     "moreLines": "… あと {count, plural, other {# 行}}",
     "linesHidden": "… {count, plural, other {# 行}}を省略中 · PgDn",

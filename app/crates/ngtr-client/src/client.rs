@@ -150,6 +150,7 @@ impl Client {
             id: id.into(),
             ask,
             approval,
+            whole: None,
         })
     }
 
