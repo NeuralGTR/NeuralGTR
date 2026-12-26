@@ -47,7 +47,7 @@ type All = Receiver<Option<Value>>;
 fn start(pages: &str) -> (Engine, All) {
     let (heard, all) = channel();
     let program = std::env::current_exe().unwrap();
-    let engine = Engine::start(&program, json!({ "pages": pages }), move |h| {
+    let engine = Engine::start(&program, json!({ "pages": pages, "certificates": "given" }), move |h| {
         let said = match h {
             Heard::Said(0, said) => Some(said),
             Heard::Ended => None,
@@ -71,8 +71,12 @@ fn it_gets_its_orders_and_nothing_else_and_leaves_nothing() {
         Path::new(first["here"].as_str().unwrap()).canonicalize().unwrap(),
         folder.canonicalize().unwrap()
     );
+    // Only a yes or no: what this computer trusts is nobody's business.
+    let certificates = &first["start"]["certificates"];
+    let lists = certificates["trusted"].is_array() && certificates["distrusted"].is_array();
+    assert!(lists, "they are the computer's, not the caller's");
     // macOS puts one of its own there.
-    assert!(first["environment"].as_u64().unwrap() <= 1, "{first}");
+    assert!(first["environment"].as_u64().unwrap() <= 1, "{}", first["environment"]);
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;

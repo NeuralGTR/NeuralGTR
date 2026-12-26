@@ -1201,6 +1201,7 @@ fix, until the last stage. In order:
   - [x] Downloads of websites, with Chromium: held until the user says yes (2026-12-26)
   - [x] Permissions of websites, with Chromium: the microphone and the clipboard, asked for by the app (2026-12-26)
   - [x] Websites that ask for a name and a password themselves, and no way past a bad certificate, with Chromium (2026-12-26)
+  - [x] Certificates that the user, a company or a developer added or distrusted on macOS, with Chromium, read by the app outside the engine's lock (2026-12-26)
   - [ ] Their notifications and the place, which Chromium can't leave to the app yet; a yes to the microphone tried in a package on macOS
 - [ ] **The system around it:**
   - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;

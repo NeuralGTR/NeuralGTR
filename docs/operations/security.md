@@ -484,6 +484,11 @@ and send them away.
   beside Chromium's own, which start outside the lock, so it can't write, link or rename anything in its app, nor rename a folder above it. Without that service a real website with a valid certificate opened, one that came
   without its issuer was refused, and Chromium asked the proxy for that issuer. The engine's tests also pass in a packed release build with the hardened runtime, signed for this computer only. **Not tried:** copying and the microphone in the engine itself behind these rules (a small program could use both services), that packed build again with them, a package with a developer's signature, and any macOS but the one it was written on. It rests on how Chromium hands a sandbox to its
   processes; when a new Chromium does that in another way, the engine doesn't start.
+- **Certificates of the user's own on macOS** (2026-12-26; `app/crates/ngtr-engine/src/trust.rs`). The app reads outside the lock which ones the user, a company or a developer added or distrusted, and the engine gets both
+  lists in its first line. Tests with authorities made for them: one handed over opens `https://localhost`, and one that wasn't is refused. So is a distrusted one that is in both lists, and one below a trusted one. An authority
+  for one name, for programs only, with no right to sign or for one step only isn't trusted for more. An order, a page and the agent's tools add none. By hand, a real website was refused once the public authority above it was
+  handed over as distrusted, and an authority whose dates are over didn't count. Settings that can't be read stop the start, so that no distrust gets lost. A taken-over engine learns which authorities these are, which says something about the company or tools on the
+  computer. **Not tried:** one that is really in a keychain, as that would change the user's trust settings; the reader's test has made-up settings in the system's format.
 - To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
   screen, accessibility), and the engine's main process can still read the user's files.
 

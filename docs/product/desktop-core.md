@@ -850,7 +850,7 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
 
 | Way | What |
 | --- | --- |
-| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy and a folder: without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `inspect` (the agent uses this page), `tools` (the developer tools), `save` and `drop` (a website's download), `allow` (the user's answer to what a website asked for), `sign-in` (the name and password for one, or none), `quit` |
+| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy, a folder and [the certificates of the user's own](#the-engine-on-linux-and-windows): without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `inspect` (the agent uses this page), `tools` (the developer tools), `save` and `drop` (a website's download), `allow` (the user's answer to what a website asked for), `sign-in` (the name and password for one, or none), `quit` |
 | Standard output (`out.rs`) | Where a page is and whether it loads, its title, console and pointer, what was found and what was refused, the developer tools' answers, and pictures. A slow app gets fewer pictures, only the newest of each page. So it is with a page's title, pointer and caret, said 20 times a second at most, and a page gets 1,000 console lines a second |
 
 - **One engine has one kind of page** (`rules.rs`): the user's own, or websites. Each has its own proxy, so a website never shares one with a page that
@@ -886,7 +886,7 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   page can't ask again until the user does something. What is typed goes to the engine and to that site: not to the page, the agent, a log or a file. Chromium
   knows it until the engine ends.
 - **A site whose certificate isn't valid isn't opened,** and nothing in a page comes from one. There is no way past it: Chromium's own page about it opens the site for some words typed on it, and a
-  setting stops that, with a test that types them. The user's own certificates are never sent to a website.
+  setting stops that, with a test that types them. The user is never named to a website by a certificate of theirs.
 - **What pages keep is in memory** and goes with the engine. Chromium writes no log.
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
   of them are of pages that count as seen. The window hides them.
@@ -1026,10 +1026,16 @@ engine. It hasn't run yet. A system joins the engine's job in `ci.yml` once it p
 | Screen | None: `--ozone-platform=headless`, so it can't see or type in other programs through X11 | It opens no window; a test looks for one |
 | Keys | X11's numbers | As in Windows' messages |
 
-- **Certificates that the user added to their own store on Linux** (`~/.pki/nssdb`) don't count in the engine, as it has a home of its own.
-- **On macOS none that the user or a company added should count, nor what they chose not to trust** (not tried with one). The lock keeps the engine from the service that knows them, since it fetches any address that a certificate
-  names, and not through the proxy. Chromium goes by its own list. In a company that opens encrypted connections on the way, websites are refused then, and so is a
-  developer's own `https://localhost` with a certificate they made and trust (with `mkcert`, for one). There is no way past a refusal. [Whether it stays so](../project/decisions.md#2026-12-26-on-macos-the-system-keeps-the-browser-engine-to-the-proxy) is open.
+- **Certificates of the user's own** are what the user, their company or a developer (with `mkcert`, for one) added to the system, or told it not to trust:
+  - **On macOS the app reads them** and hands them to the engine at its start (`ngtr-engine/src/trust.rs`), as the lock keeps the engine from the service that knows them. It goes by the rules of Chromium's own reader: the user's
+    settings before the computer's, and only those for all websites. One for a single program, a single website's name or mail only isn't handed on, neither a yes nor a no. When the settings can't be read, the engine doesn't start.
+    A change counts from the engine's next start.
+  - **The engine takes them once**, in its first line, before a page can open. No order, page or tool of the agent's adds one later. Chromium holds an authority to what its certificate allows (names, uses, how many may follow, its
+    dates), and one that isn't trusted is refused also when it is in the other list or in Chromium's own.
+  - **A website's certificate that signed itself** isn't an authority, so it is refused also when the user trusts it. A developer's `https://localhost` needs an authority of its own, as `mkcert` makes one.
+  - **On Windows** Chromium reads the system's stores itself: the authorities, those between, trusted people and those that aren't allowed, of the user, the computer and the company. Read in its code, not tried.
+  - **On Linux** Chromium looks only in the user's own store (`~/.pki/nssdb`). The engine has a home of its own, so it finds none there: neither what was added nor what isn't trusted counts. Read in its code, not tried.
+  - The files in `NEURALGTR_CA_CERTS` ([Corporate networks](../operations/corporate-networks.md)) don't count in the engine on any system.
 - **Before a package has it on Windows:** the starter has a check of its own for the DLL's certificate. How that goes with our signature has to be tried.
 
 ### The terminal

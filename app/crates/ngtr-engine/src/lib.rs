@@ -1,6 +1,9 @@
 //! The browser engine, a program of its own (`app/browser/`): this starts it, tells it what to do and reads what it says and
 //! draws. It isn't trusted, as strangers' pages run in it: what it sends is checked, and one that hangs is ended.
 
+#[cfg(target_os = "macos")]
+mod trust;
+
 use std::ffi::OsString;
 use std::io::{self, Read, Write};
 use std::path::Path;
@@ -53,10 +56,11 @@ fn held<T>(all: &Mutex<T>) -> MutexGuard<'_, T> {
 
 impl Engine {
     /// `start` says what its pages are and the way out; the folder for Chromium's own files is made here and goes with the
-    /// engine. `heard` is called on a thread of its own.
+    /// engine. `heard` is called on a thread of its own. The certificates are this computer's word alone, whatever `start` says.
     pub fn start(program: &Path, mut start: Value, heard: impl FnMut(Heard) + Send + 'static) -> io::Result<Engine> {
         let folder = folder()?;
         start["folder"] = folder.path().to_string_lossy().into();
+        start["certificates"] = certificates()?;
         let mut command = Command::new(program);
         command
             // Chromium reads some of its options from there.
@@ -120,6 +124,14 @@ impl Drop for Engine {
     fn drop(&mut self) {
         self.stop();
     }
+}
+
+/// What the engine can't ask for itself. Elsewhere Chromium reads the system's own list.
+fn certificates() -> io::Result<Value> {
+    #[cfg(target_os = "macos")]
+    return trust::read();
+    #[cfg(not(target_os = "macos"))]
+    Ok(serde_json::json!({ "trusted": [], "distrusted": [] }))
 }
 
 /// For its own files, which nobody else on this computer may read. On Windows the user's folder for such files is theirs alone.
