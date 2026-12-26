@@ -73,11 +73,13 @@ import {
   UNMASK_SCRIPT,
   WEB_READ_SCRIPT,
   clickNeedsAsk,
+  hideForms,
   hideSecrets,
   hideTokens,
   loadProblem,
   popupAllowed,
   readAddress,
+  secretForms,
   submitNeedsAsk,
   targetScript,
   untrusted,
@@ -160,6 +162,8 @@ interface Tab {
   netIds: Map<string, string>;
   /** What was hidden from the agent as a secret, newest last, to hide it wherever else it comes. */
   secrets: Set<string>;
+  /** Their forms (`secretForms`), until there is a new one. */
+  forms: string[] | null;
   problem?: BrowserState["problem"];
   notice?: string;
   find?: { matches: number; at: number };
@@ -343,7 +347,7 @@ function wrap(project: string, kind: Kind, root: string, view: WebContentsView, 
   const holder = new BaseWindow({ ...HIDDEN, show: false });
   holder.contentView.addChildView(view);
   view.setBounds(HIDDEN);
-  const tab: Tab = { id: randomUUID(), kind, project, view, wc: view.webContents, holder, docked: null, root, console: [], net: [], netIds: new Map(), secrets: new Set(), pressed: -Infinity, agents };
+  const tab: Tab = { id: randomUUID(), kind, project, view, wc: view.webContents, holder, docked: null, root, console: [], net: [], netIds: new Map(), secrets: new Set(), forms: null, pressed: -Infinity, agents };
   const log = (line: string) => {
     tab.console.push(line.slice(0, CONSOLE_KEPT));
     if (tab.console.length > 300) tab.console.splice(0, tab.console.length - 300);
@@ -580,7 +584,7 @@ async function inspect(tab: Tab): Promise<void> {
 
 /** Keeps a secret to hide it from the agent from now on, the newest few hundred. */
 function remember(tab: Tab, secret: string): void {
-  tab.secrets.delete(secret);
+  if (!tab.secrets.delete(secret)) tab.forms = null;
   tab.secrets.add(secret);
   if (tab.secrets.size > 500) tab.secrets.delete(tab.secrets.values().next().value!);
 }
@@ -592,7 +596,10 @@ function remember(tab: Tab, secret: string): void {
 async function hider(tab: Tab): Promise<(text: string) => string> {
   const now = await Promise.race([inPage<string[]>(tab, SECRETS_SCRIPT).catch(() => []), settle(2_000).then((): string[] => [])]);
   for (const s of now) remember(tab, s);
-  return (text) => hideSecrets(hideNamed(text, (s) => remember(tab, s)), [...tab.secrets]);
+  return (text) => {
+    const named = hideNamed(text, (s) => remember(tab, s));
+    return hideForms(named, (tab.forms ??= secretForms(tab.secrets)));
+  };
 }
 
 /** The requests as the agent may see them. */

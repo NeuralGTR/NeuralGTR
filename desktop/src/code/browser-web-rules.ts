@@ -387,9 +387,21 @@ export const SECRETS_SCRIPT = `(() => {
   });
   return JSON.stringify([...out]);
 })()`;
-/** Text without the secrets, the longest first, as one may be a part of another. */
-export const hideSecrets = (text: string, secrets: readonly string[]): string =>
-  [...secrets].sort((a, b) => b.length - a.length).reduce((t, s) => t.replaceAll(s, "(hidden)").replaceAll(JSON.stringify(s).slice(1, -1), "(hidden)"), text);
+/** The secrets in every form they come again in: as they are, in JSON, an address, a form, capitals, base64. The longest first, as one may be a part of another. */
+export function secretForms(secrets: Iterable<string>): string[] {
+  const all = new Set<string>();
+  for (const s of secrets) {
+    const json = JSON.stringify(s).slice(1, -1);
+    const base64 = Buffer.from(s).toString("base64").replace(/=+$/, "");
+    // A lone half of a character has no form in an address.
+    const address = s.isWellFormed() ? [encodeURIComponent(s), new URLSearchParams([["", s]]).toString().slice(1)] : [];
+    for (const f of [s, json, JSON.stringify(json).slice(1, -1), ...address, base64, base64.replaceAll("+", "-").replaceAll("/", "_"), s.toUpperCase(), s.toLowerCase()]) if (f) all.add(f);
+  }
+  return [...all].sort((a, b) => b.length - a.length);
+}
+export const hideForms = (text: string, forms: readonly string[]): string => forms.reduce((t, f) => t.replaceAll(f, "(hidden)"), text);
+/** Text without the secrets, in any of their forms. */
+export const hideSecrets = (text: string, secrets: Iterable<string>): string => hideForms(text, secretForms(secrets));
 
 // ---------- what the agent does ----------
 
