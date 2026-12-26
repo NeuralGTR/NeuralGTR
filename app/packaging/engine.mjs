@@ -2,14 +2,18 @@
 // system for its own processor. It makes two archives, Chromium and our own small part, and the pins that the app is built with:
 // build/engine/pins-<system>-<processor>.json. Serve the archives below NGTR_ENGINE_FROM.
 //
-// Chromium's archive is made once for each version of it and used again while it lies in build/engine/, so that a new engine
+// On macOS it needs APPLE_SIGN_IDENTITY, and gives no pins unless every program in the finished archives is signed as it has to be
+// (engine-signed.mjs). With --trial it makes an unsigned one instead, for this computer only: in build/engine-trial/, with "trial" in
+// its names and its pins, which no package takes.
+//
+// Chromium's archive is made once for each version of it and used again while it lies there, so that a new engine
 // doesn't have everybody fetch Chromium again. Keep it, with its .json.
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { constants as zlib, zstdCompressSync, zstdDecompressSync } from "node:zlib";
+import { constants as zlib, zstdCompressSync } from "node:zlib";
 
+import { appleTeam, mayCompile, refuseUnsigned, unpack } from "./engine-signed.mjs";
 import { app, engineMadeOf, here, out, run } from "./stage.mjs";
 
 const system = { darwin: "macos", win32: "windows", linux: "linux" }[process.platform];
@@ -18,7 +22,16 @@ const mac = process.platform === "darwin";
 const windows = process.platform === "win32";
 const browser = path.join(app, "browser");
 const { release } = JSON.parse(readFileSync(path.join(browser, "chromium.json"), "utf8"));
-const folder = path.join(out, "engine");
+const trial = process.argv.includes("--trial");
+for (const a of process.argv.slice(2)) if (a !== "--trial") throw new Error(`There is no ${a} here, only --trial.`);
+// Whatever is set, a trial build is nobody's.
+if (trial) delete process.env.APPLE_SIGN_IDENTITY;
+const identity = process.env.APPLE_SIGN_IDENTITY;
+const team = appleTeam(identity);
+const instead = "To try the engine on this computer, run it with --trial. No package takes that one.";
+if (mac && !trial && !team) throw new Error(`There is no signing identity: APPLE_SIGN_IDENTITY isn't set. Without it nothing in the engine has the hardened runtime, and the lock that keeps it to the proxy can be got around. ${instead}`);
+if (windows && !trial) throw new Error(`Nothing signs the engine on Windows yet. ${instead}`);
+const folder = path.join(out, trial ? "engine-trial" : "engine");
 const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 const slashes = (file) => file.split(path.sep).join("/");
 
@@ -70,7 +83,7 @@ function pack(name, version, all) {
   const tar = Buffer.concat([...entry("files.txt", list, false), ...read.flatMap((f) => entry(f.path, f.body, f.runs)), Buffer.alloc(1024)]);
   const packed = zstdCompressSync(tar, { params: { [zlib.ZSTD_c_compressionLevel]: 19 }, pledgedSrcSize: tar.length });
   const sha256 = hash(packed);
-  const file = `${name}-${version}-${target}-${sha256.slice(0, 12)}.tar.zst`;
+  const file = `${name}-${version}-${trial ? "trial-" : ""}${target}-${sha256.slice(0, 12)}.tar.zst`;
   writeFileSync(path.join(folder, file), packed);
   const unpacked = list.length + read.reduce((sum, f) => sum + f.body.length, 0);
   return { name, version, file, size: packed.length, sha256, unpacked, list: hash(list) };
@@ -87,7 +100,6 @@ for (const name of ["LICENSE.txt", "CREDITS.html"]) cpSync(path.join(browser, "b
 
 const chromiumFile = path.join(folder, `chromium-${target}.json`);
 const version = release.replaceAll("+", "-");
-const identity = process.env.APPLE_SIGN_IDENTITY;
 const { signer } = madeOf;
 let chromium = existsSync(chromiumFile) ? JSON.parse(readFileSync(chromiumFile, "utf8")) : null;
 // Under the hardened runtime a framework of another signer isn't loaded.
@@ -100,8 +112,7 @@ const framework = path.join(stage, FRAMEWORK);
 if (mac && chromium) {
   // The app's signature covers the framework's, so it has to be the one that people have.
   const kept = path.join(stage, "kept");
-  mkdirSync(kept);
-  execFileSync("/usr/bin/tar", ["-xf", "-", "-C", kept], { input: zstdDecompressSync(readFileSync(path.join(folder, chromium.file))), stdio: ["pipe", "inherit", "inherit"] });
+  unpack([path.join(folder, chromium.file)], kept);
   rmSync(framework, { recursive: true });
   renameSync(path.join(kept, FRAMEWORK), framework);
   rmSync(kept, { recursive: true });
@@ -114,21 +125,21 @@ if (mac) {
   const helpers = path.dirname(framework);
   // Pages' scripts are compiled while they run.
   const jit = identity ? ["--entitlements", path.join(here, "entitlements.plist")] : [];
-  for (const name of readdirSync(helpers).filter((n) => n.endsWith(".app"))) sign(path.join(helpers, name), ...(/\((GPU|Renderer|Plugin)\)/.test(name) ? jit : []));
+  for (const name of readdirSync(helpers).filter((n) => n.endsWith(".app"))) sign(path.join(helpers, name), ...(mayCompile(name) ? jit : []));
   sign(path.join(stage, top));
   run("/usr/bin/codesign", ["--verify", "--deep", "--strict", path.join(stage, top)]);
 }
 
 const all = files(stage);
-if (!chromium) {
-  chromium = { ...pack("chromium", version, all.filter((f) => isChromium(f.path))), signer };
-  writeFileSync(chromiumFile, JSON.stringify(chromium, null, 2) + "\n");
-}
+chromium ??= { ...pack("chromium", version, all.filter((f) => isChromium(f.path))), signer };
 const ours = /\nversion = "([^"]+)"/.exec(readFileSync(path.join(browser, "Cargo.toml"), "utf8").replaceAll("\r\n", "\n"))[1];
 const engine = pack("engine", ours, all.filter((f) => !isChromium(f.path)));
 rmSync(stage, { recursive: true });
 if (engineMadeOf().sources !== madeOf.sources) throw new Error("The engine's sources changed while it was built. Run it again.");
+if (mac && !trial) refuseUnsigned([chromium, engine].map((p) => path.join(folder, p.file)), team, folder);
+writeFileSync(chromiumFile, JSON.stringify(chromium, null, 2) + "\n");
 const pins = path.join(folder, `pins-${target}.json`);
-writeFileSync(pins, JSON.stringify({ pins: { program: PROGRAM, parts: [chromium, engine] }, madeOf }, null, 2) + "\n");
+writeFileSync(pins, JSON.stringify({ pins: { trial, program: PROGRAM, parts: [chromium, engine] }, madeOf }, null, 2) + "\n");
 for (const p of [chromium, engine]) console.log(`${p.file}: ${(p.size / 1e6).toFixed(1)} MB, ${(p.unpacked / 1e6).toFixed(1)} MB unpacked`);
 console.log(pins);
+if (trial) console.log("This is a TRIAL build: signed by nobody, for this computer only. No package takes it.");

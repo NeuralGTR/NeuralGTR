@@ -5,12 +5,12 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, closeSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { appleTeam } from "./engine-signed.mjs";
 import { app, arches, buildShared, desktop, here, ID, NAME, out, packageName, packages, PROGRAM, program, resources, run, version } from "./stage.mjs";
 
 const identity = process.env.APPLE_SIGN_IDENTITY;
 // "Developer ID Application: Name (TEAMID)": the program is told its team, to know its own Node by.
-const team = identity && /\(([A-Z0-9]{10})\)$/.exec(identity)?.[1];
-if (identity && !team) throw new Error("APPLE_SIGN_IDENTITY must be the certificate's full name, with the team's id at its end.");
+const team = appleTeam(identity);
 const { APPLE_API_KEY: key, APPLE_API_KEY_ID: keyId, APPLE_API_ISSUER: issuer, APPLE_KEYCHAIN_PROFILE: profile } = process.env;
 const login = key && keyId && issuer ? ["--key", key, "--key-id", keyId, "--issuer", issuer] : profile ? ["--keychain-profile", profile] : null;
 

@@ -17,6 +17,8 @@ pub use state::{Event, State, Wait, Why};
 pub enum Error {
     #[error("What this build says of the engine makes no sense.")]
     Pins,
+    #[error("This app was built with a trial build of the browser engine, which a package can't use.")]
+    Trial,
     #[error("The engine's address must be https.")]
     Address,
     #[error("The server couldn't be reached: {0}")]

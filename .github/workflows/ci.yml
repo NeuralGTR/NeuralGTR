@@ -368,6 +368,9 @@ jobs:
       - name: Windows follows an automatic proxy file
         if: runner.os == 'Windows'
         run: cargo test --locked -p ngtr-system -- --ignored an_automatic_file_is_followed
+      # An engine without its signatures gets into no release (docs/product/desktop-core.md#fetching-the-engine).
+      - name: The browser engine's release checks
+        run: node --test packaging/engine.test.mjs
       # What ships must not let a program press an approval's buttons (docs/product/desktop-core.md#the-window).
       - name: No agent mode in the app
         shell: bash

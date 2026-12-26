@@ -12,6 +12,9 @@ const LARGEST: u64 = 2 << 30;
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub struct Pins {
+    /// Signed by nobody and for the computer it was made on: on macOS the engine's lock can be got around then. Always said, so that
+    /// what doesn't say it isn't taken for a release.
+    pub trial: bool,
     /// The file that is started, below the engine's folder.
     pub program: String,
     pub parts: Vec<Part>,
@@ -90,9 +93,16 @@ impl Config {
     }
 
     /// What this build was given (`app/packaging/`). None without both, as in every build so far: then nothing is ever fetched.
-    pub fn built() -> Option<Self> {
-        let (from, pins) = (option_env!("NGTR_ENGINE_FROM")?, option_env!("NGTR_ENGINE_PINS")?);
-        Self::new(from, pins).ok()
+    pub fn built(packaged: bool) -> Result<Option<Self>, Error> {
+        let (Some(from), Some(pins)) = (option_env!("NGTR_ENGINE_FROM"), option_env!("NGTR_ENGINE_PINS")) else {
+            return Ok(None);
+        };
+        Self::new(from, pins)?.allowed(packaged).map(Some)
+    }
+
+    /// An app made for a package takes no trial build of the engine, whatever it was built with.
+    fn allowed(self, packaged: bool) -> Result<Self, Error> {
+        if packaged && self.pins.trial { Err(Error::Trial) } else { Ok(self) }
     }
 }
 
@@ -103,7 +113,7 @@ mod tests {
 
     fn pins() -> Value {
         let part = |name: &str| json!({ "name": name, "version": "1", "file": format!("{name}.tar.zst"), "size": 5, "sha256": "a".repeat(64), "unpacked": 9, "list": "b".repeat(64) });
-        json!({ "program": "bin/engine", "parts": [part("chromium"), part("engine")] })
+        json!({ "trial": false, "program": "bin/engine", "parts": [part("chromium"), part("engine")] })
     }
 
     #[test]
@@ -116,6 +126,7 @@ mod tests {
             ("/parts/0/file", json!("a/b")),
             ("/parts/0/file", json!("a b?c")),
             ("/program", json!("/bin/sh")),
+            ("/trial", Value::Null),
             ("/parts/0/size", json!(0)),
             ("/parts/0/sha256", json!("ab")),
             ("/parts/0/list", json!("")),
@@ -124,6 +135,21 @@ mod tests {
             *all.pointer_mut(at).unwrap() = wrong;
             assert!(Pins::read(&all.to_string()).is_err(), "{at}");
         }
+    }
+
+    #[test]
+    fn a_package_takes_no_trial_build_and_none_that_does_not_say() {
+        let config = |trial: Value| {
+            let mut all = pins();
+            all["trial"] = trial;
+            Config::new("https://example.com", &all.to_string())
+        };
+        assert!(matches!(config(json!(true)).unwrap().allowed(true), Err(Error::Trial)));
+        assert!(config(json!(true)).unwrap().allowed(false).is_ok());
+        assert!(config(json!(false)).unwrap().allowed(true).is_ok());
+        let mut silent = pins();
+        silent.as_object_mut().unwrap().remove("trial");
+        assert!(matches!(Pins::read(&silent.to_string()), Err(Error::Pins)));
     }
 
     #[test]

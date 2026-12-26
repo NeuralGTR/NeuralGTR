@@ -433,7 +433,7 @@ fn fetched(there: bool) -> (Engines, TempDir) {
         program.len()
     );
     let part = json!({ "name": "engine", "version": "1", "file": "engine", "size": 9, "sha256": "0".repeat(64), "unpacked": program.len(), "list": sum(list.as_bytes()) });
-    let pins = json!({ "program": name, "parts": [part] }).to_string();
+    let pins = json!({ "trial": true, "program": name, "parts": [part] }).to_string();
     // Nobody is there to ask.
     let from = format!("http://{}", TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap());
     let config = Config::new(&from, &pins).unwrap();

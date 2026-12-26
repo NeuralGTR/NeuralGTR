@@ -205,7 +205,7 @@ impl Setup {
         self.waiting(parts, || None)
     }
     fn waiting(&self, parts: &[Value], waits: impl Fn() -> Option<Wait> + Send + Sync + 'static) -> Fetch {
-        let pins = json!({ "program": PROGRAM, "parts": parts }).to_string();
+        let pins = json!({ "trial": true, "program": PROGRAM, "parts": parts }).to_string();
         let states = self.states.clone();
         let heard = move |s| states.lock().unwrap().push(s);
         Fetch::new(Config::new(&self.server.address, &pins).unwrap(), self.data.path(), waits, heard)
@@ -388,7 +388,7 @@ fn a_server_without_the_file_or_none_at_all_is_said() {
     let fetch = s.fetch(&parts);
     assert!(matches!(fetch.get(), Err(Error::Missing(404))));
     assert_eq!(fetch.state(), State::Failed(Why::Missing));
-    let pins = json!({ "program": PROGRAM, "parts": parts }).to_string();
+    let pins = json!({ "trial": true, "program": PROGRAM, "parts": parts }).to_string();
     let nobody = {
         let free = TcpListener::bind("127.0.0.1:0").unwrap();
         format!("http://{}", free.local_addr().unwrap())

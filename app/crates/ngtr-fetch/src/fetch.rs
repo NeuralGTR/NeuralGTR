@@ -120,7 +120,7 @@ impl Fetch {
         match &got {
             // Also what was cancelled when it was as good as there.
             Ok(_) => *held(&self.0.stopped) = None,
-            Err(Error::Changed | Error::Missing(_) | Error::Pins | Error::Address) => {
+            Err(Error::Changed | Error::Missing(_) | Error::Pins | Error::Trial | Error::Address) => {
                 held(&self.0.stopped).get_or_insert(why(got.as_ref().unwrap_err()));
             }
             Err(_) => {}
@@ -144,7 +144,7 @@ fn why(e: &Error) -> Why {
     match e {
         Error::Network(_) => Why::Offline,
         Error::Missing(_) => Why::Missing,
-        Error::Changed | Error::Pins | Error::Address => Why::Changed,
+        Error::Changed | Error::Pins | Error::Trial | Error::Address => Why::Changed,
         Error::NotOurs(_) => Why::NotOurs,
         Error::Full(need) => Why::Full(*need),
         Error::Cancelled => Why::Cancelled,

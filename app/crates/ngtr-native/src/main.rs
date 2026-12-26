@@ -143,11 +143,12 @@ fn run(cli: Cli, link: &str) -> Ended {
     shown
 }
 
-fn parts(cli: &Cli) -> Result<Parts, &'static str> {
-    let fetched = match ngtr_fetch::Config::built() {
-        _ if !cli.fetch_engine => None,
-        None => return Err("This build has no browser engine to fetch."),
-        Some(config) => Some(FromWhere::Fetched(config)),
+fn parts(cli: &Cli) -> Result<Parts, Box<dyn std::error::Error>> {
+    let fetched = if cli.fetch_engine {
+        let config = ngtr_fetch::Config::built(PACKAGED)?.ok_or("This build has no browser engine to fetch.")?;
+        Some(FromWhere::Fetched(config))
+    } else {
+        None
     };
     if let (Some(node), Some(host)) = (cli.node.clone(), cli.app_host.clone()) {
         own_host_allowed(PACKAGED)?;

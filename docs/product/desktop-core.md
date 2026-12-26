@@ -846,7 +846,7 @@ Those start outside it and take Chromium's sandbox as before; the one for Chromi
 isn't. A process that Chromium would start without a sandbox isn't started: that is the one for notifications, which nobody gets here. On Linux and Windows there is no such lock yet, and the proxy setting alone decides.
 What it isn't: a sandbox against somebody who has taken over the engine's own process. That one can still ask those four services for what they do, read and write the user's files, also where macOS starts programs when the user signs in, and start one of Chromium's programs with options of its choice.
 It also chooses their environment, in which macOS can be told to load one more library into a program (`DYLD_INSERT_LIBRARIES`), and those programs start outside the lock. The hardened runtime refuses that: a small program of
-the same kind loaded such a library without it and not with it. So **a macOS release of the engine needs `APPLE_SIGN_IDENTITY` for the lock too**, as `engine.mjs` signs with the hardened runtime only then.
+the same kind loaded such a library without it and not with it. So **a macOS release of the engine needs `APPLE_SIGN_IDENTITY` for the lock too**, as `engine.mjs` signs with the hardened runtime only then, and [makes no release without it](#fetching-the-engine).
 
 | Way | What |
 | --- | --- |
@@ -955,12 +955,24 @@ Each part is a `.tar.zst` that begins with a list of its files, with the SHA-256
 and the SHA-256 of their lists. A package's build puts them into the program (`NGTR_ENGINE_PINS`), so an answer of the server never decides what is right.
 
 ```bash
-node app/packaging/engine.mjs                                         # into app/packaging/build/engine/; needs cmake and ninja
+node app/packaging/engine.mjs --trial                                 # for this computer only, into app/packaging/build/engine-trial/; needs cmake and ninja
+node app/packaging/engine.mjs                                         # a release, into app/packaging/build/engine/; on macOS with APPLE_SIGN_IDENTITY
 NGTR_ENGINE_FROM=https://<address> node app/packaging/mac.mjs arm64   # a package that can fetch it; without the address it can't
 ```
 
 A package takes only an `https` address, and only pins that were made from the engine's sources as they are now and signed by the same identity. So an old Chromium can't slip into a new
-package. To try it with a server on this computer, build `ngtr-native` with both variables yourself; the `pins` in the file are what the second one gets, on one line.
+package. **A release on macOS is refused unless it is signed as the lock needs it.** Without `APPLE_SIGN_IDENTITY` the script stops before it builds anything. At its end it unpacks the finished archives and asks
+`codesign` about each program and library in them (`engine-signed.mjs`). There are no pins when one of them:
+
+- isn't signed with a Developer ID of that team, or was changed since;
+- lacks the hardened runtime;
+- has an entitlement. Only the GPU, Renderer and Plugin helpers may have one, `allow-jit`;
+- holds code for several processors, as `codesign` shows only one of them, or can be run and isn't a program that macOS checks.
+
+`--trial` makes an engine that nobody signed. It says so, and so do the names of its archives and its pins (`"trial": true`). A package's build takes no such pins, and an app
+made for a package doesn't use them if it got them another way. On Windows only `--trial` works until something signs the engine there. Linux signs no programs, so a release there is what its pins say.
+
+To try it with a server on this computer, build `ngtr-native` with both variables yourself; the `pins` in the file are what the second one gets, on one line.
 
 `ngtr-fetch` does the rest, in the folder `browser-engine` of the app's data:
 
@@ -988,6 +1000,8 @@ runtime the microphone also needs an entitlement of the engine's own, which it d
 - The engine is signed on macOS when `APPLE_SIGN_IDENTITY` is set, but not notarized, and nothing signs it on Windows. With the hardened runtime it was tried without a developer's
   signature only: it works, its lock included, when just the GPU, Renderer and Plugin helpers may compile code while they run. That trial had to allow libraries of other signers, which one
   developer's signature on everything should make needless.
+- A release of the engine has never been made: that takes the signing identity. Its check was tried on small programs and on a trial build of the engine, which it refuses, and an app of another
+  maker passes it for the signer and the hardened runtime.
 - Another program of the same user can still change a file after the check on macOS and Linux, and Chromium starts its helpers from there for as long as the engine runs. On Windows it can
   put a new file beside the program, such as a DLL. It could as well change the app's own data. That the files are the user's isn't checked on Windows, where the app's usual data folder is the user's alone.
 - When the agent needs the browser while the panel is closed, nothing tells the user of the download.

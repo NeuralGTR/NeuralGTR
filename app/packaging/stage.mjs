@@ -113,19 +113,17 @@ export function engineMadeOf() {
   const sources = createHash("sha256");
   const src = readdirSync(path.join(app, "browser", "src"), { recursive: true }).map((f) => `browser/src/${f.replaceAll("\\", "/")}`).sort();
   const more = ["Cargo.toml", "Cargo.lock", "build.rs", "chromium.json", "scripts/build.mjs"].map((f) => `browser/${f}`);
-  for (const file of [...more, "packaging/engine.mjs", "packaging/entitlements.plist", ...src]) {
+  for (const file of [...more, "packaging/engine.mjs", "packaging/engine-signed.mjs", "packaging/entitlements.plist", ...src]) {
     if (statSync(path.join(app, file)).isFile()) sources.update(`${file}\0`).update(readFileSync(path.join(app, file))).update("\0");
   }
   return { sources: sources.digest("hex"), signer: createHash("sha256").update(process.env.APPLE_SIGN_IDENTITY ?? "").digest("hex") };
 }
 
-/** What the app is built with about its browser engine, on one line: what engine.mjs wrote, if it is of this engine. */
-function enginePins(arch) {
-  if (!process.env.NGTR_ENGINE_FROM.startsWith("https://")) throw new Error("NGTR_ENGINE_FROM must be an https address.");
-  const system = { darwin: "macos", win32: "windows", linux: "linux" }[process.platform];
-  const file = path.join(out, "engine", `pins-${system}-${arch === "arm64" ? "aarch64" : "x86_64"}.json`);
-  if (!existsSync(file)) throw new Error(`NGTR_ENGINE_FROM is set, and ${file} isn't there. Run engine.mjs first.`);
+/** What the app is built with about its browser engine, on one line: what engine.mjs wrote into `file`, if it is a release of this engine. */
+export function enginePins(file) {
+  if (!existsSync(file)) throw new Error(`NGTR_ENGINE_FROM is set, and ${file} isn't there. Run engine.mjs first, without --trial.`);
   const { pins, madeOf } = JSON.parse(readFileSync(file, "utf8"));
+  if (pins?.trial !== false) throw new Error(`${file} is of a trial build of the engine, which isn't for a package. Run engine.mjs without --trial.`);
   const now = engineMadeOf();
   if (madeOf?.sources !== now.sources || madeOf.signer !== now.signer) throw new Error(`${file} is of another version of the engine, or was signed by another. Run engine.mjs again.`);
   return JSON.stringify(pins);
@@ -146,8 +144,11 @@ export function program(arch, { link = [], plain = false, built = {} } = {}) {
   Object.assign(env, built);
   // The browser engine that the app may fetch, as engine.mjs packed it. The address has no default.
   delete env.NGTR_ENGINE_PINS;
-  if (env.NGTR_ENGINE_FROM) env.NGTR_ENGINE_PINS = enginePins(arch);
-  else delete env.NGTR_ENGINE_FROM;
+  if (env.NGTR_ENGINE_FROM) {
+    if (!env.NGTR_ENGINE_FROM.startsWith("https://")) throw new Error("NGTR_ENGINE_FROM must be an https address.");
+    const system = { darwin: "macos", win32: "windows", linux: "linux" }[process.platform];
+    env.NGTR_ENGINE_PINS = enginePins(path.join(out, "engine", `pins-${system}-${arch === "arm64" ? "aarch64" : "x86_64"}.json`));
+  } else delete env.NGTR_ENGINE_FROM;
   for (const name of ["NGTR_UPDATE_FEED", "NGTR_UPDATE_KEYS", "NGTR_COUNT_FEED"]) if (!env[name]) delete env[name];
   const flags = link.flatMap((a) => ["-C", `link-arg=${a}`]);
   run("cargo", ["rustc", "--release", "--locked", "--target", TARGETS[arch], "-p", "ngtr-native", "--bin", "neuralgtr-native", ...(plain ? ["--no-default-features", "--features", "location"] : []), "--", ...flags], { cwd: app, env });
