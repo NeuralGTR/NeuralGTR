@@ -23,8 +23,8 @@ one is kept behind the app's proxy (`desktop/src/app-host/web-proxy.ts`), the on
 **With Chromium's settings alone, no: that can't be promised.** A background has no page, so the rules the engine has for pages don't see it, and some of Chrome's
 extension interfaces are made to change the proxy or to go around it. A list of forbidden permissions closes the ways we know, not the ones we don't.
 
-**With a lock of the system's around the whole engine, yes, where the system has one.** When the engine's processes can connect to the proxy's port and nothing else, it no
-longer matters what an extension tries. On macOS that is built, and a hostile extension got nowhere behind it. Linux has such a lock for a program without administrator rights too. For Windows we know of none
+**With a lock of the system's around the whole engine, yes, where the system has one.** When the engine's processes can connect to the proxy's port and nothing else, an extension can't get
+around the proxy, whatever it tries. The proxy itself stays open to it: what it reads on the sites it was allowed, also where the user is signed in, it can send to any public server. On macOS that is built, and a hostile extension got nowhere behind it. Linux has such a lock for a program without administrator rights too. For Windows we know of none
 that needs no administrator, so extensions with a background would stay off there until [one](#what-could-work-on-windows) passes the proof.
 
 ## What is known
@@ -68,6 +68,8 @@ of the user's wasn't started, as none was registered; the lock forbids it, which
 | WebRTC in a page of the extension's own | by the setting, unless something changes it | yes |
 | Names looked up without the proxy (DNS, preconnect) | not known | yes on macOS, where the system's resolver is locked too |
 | A mistake in Chromium, or an interface we don't know | no | yes |
+| Another app: an address opened in it (macOS), or the desktop's portals (Linux) | no | not tried. The lock has to refuse this too |
+| Pages where the user is signed in, read and sent to any server through the proxy | no: it is what the sites it names allow | **no.** Only the user's yes stands before this |
 | This computer and its network, through the proxy | the proxy refuses those itself | the proxy refuses those itself |
 
 The system's web view on macOS showed that this isn't theory: there [the background reached this computer and its network](../operations/security.md#websites-in-the-native-app), which is why extensions are
@@ -85,21 +87,22 @@ off.
    | Windows | None known that needs no administrator. | [Below](#what-could-work-on-windows) |
 
    Without its lock the engine doesn't start with extensions. It never falls back to rules alone.
-3. **Rules on the manifest,** decided in the engine, on a list of what is allowed: `storage`, `scripting`, `activeTab`, `alarms`, `unlimitedStorage`, and the sites it names. `proxy`,
+3. **Rules on the manifest,** decided in the engine, on a list of what is allowed: `storage`, `scripting`, `alarms`, `unlimitedStorage`, and the sites it names. `proxy`,
    `privacy`, `debugger`, `nativeMessaging`, `cookies`, `management`, `downloads`, `webRequest` and all we don't know are refused, not ignored, and optional ones too. An extension that needs one isn't added, and the
-   app says which it was.
+   app says which it was. `declarativeNetRequest`, which today's blockers use, is refused too: it can change headers and send requests elsewhere. `activeTab` needs a button, which there isn't.
 4. **The user's yes, as in the Electron app:** a folder picked in the system's dialog, copied before the question, no store, no updates by itself, no access to files, never on local pages.
-   The agent can't add one.
+   The agent can't add one. The question says that the extension can read the sites it names, with the user signed in, and send what it reads anywhere. "All sites" gets words of its own.
 5. **A profile and a password of its own.** Pages and extensions need the same profile, and what it keeps on the disk has to go when the engine ends, as pages keep nothing today. The background needs the proxy's
    password from the engine, and must not be able to read it.
-6. **The app's own checks stay in front.** Only the host names a folder, one of its own copies. The engine opens no debugging port: a folder is given at the start, or
-   over a pipe that no other program has.
+6. **What holds for pages is tried for an extension's own pages and background too:** permissions, questions for a password, addresses it may open, device names. Today's checks go by a page's site.
+7. **The app's own checks stay in front.** Only the host names a folder, one of its own copies. The engine opens no debugging port or pipe, as DevTools for the whole browser can do
+   far more than load a folder: the folder is given at the start.
 
 ## What an extension could do here
 
 - **Probably:** change pages with its scripts and styles, keep settings, and do work in its background.
 - **Probably not:** anything about tabs, a button, a menu, a side panel or a new-tab page, because our pages aren't windows of Chrome's.
-- **Not:** password managers that speak with a program of theirs, VPN and proxy extensions, and blockers that need `webRequest`.
+- **Not:** password managers that speak with a program of theirs, VPN and proxy extensions, and blockers, which need `webRequest` or `declarativeNetRequest`.
 
 Playing the missing interfaces ourselves (tabs and buttons) would be a large part to build and to keep in step with Chromium. It isn't in this plan. Whether what is left is worth it is the question before step 4.
 
@@ -110,10 +113,12 @@ Nothing here was tried. No Windows machine was used for this, and what Microsoft
 | Way | For it | Against it, or to find out |
 | --- | --- | --- |
 | **The firewall's own platform** (WFP), with filters for the engine's programs that block all but the proxy's port | It decides at [each connection and each first UDP packet](https://learn.microsoft.com/en-us/windows/win32/fwp/ale-layers), and [knows this computer's own traffic](https://learn.microsoft.com/en-us/windows/win32/fwp/filtering-condition-flags-), so other ports here can be blocked too. Chromium's sandbox stays as it is | Adding filters should need an administrator once. The proxy's port changes with each start, so it would have to be a fixed one, or a service adds the filter. Names are looked up by a service of Windows, not by the engine, so that has to be closed in another way |
-| **An AppContainer** without network rights around the engine | No administrator for the container itself | It [blocks this computer's own ports](https://learn.microsoft.com/en-us/windows/uwp/communication/interprocess-communication), so the proxy with them, and Microsoft gives the way around that for trying things out only, with an administrator. Whether Chromium's sandbox works inside is open |
+| **An AppContainer** with the engine and a small relay in it, and a pipe to the app as the only way out, as planned for Linux | Without the right for it a container [has no network](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer). No step in Microsoft's example asks for an administrator, but it doesn't say so either | To try first: whether two programs of one container reach each other on this computer, as Chromium takes a proxy by its port only, and whether Chromium's sandbox works inside. If not, this way is closed |
+| **An AppContainer** around the engine alone, with the proxy outside | No administrator for the container itself | It [blocks this computer's own ports](https://learn.microsoft.com/en-us/windows/uwp/communication/interprocess-communication), so the proxy with them, and Microsoft gives the way around that for trying things out only, with an administrator. Whether Chromium's sandbox works inside is open |
 | **A Chromium of our own** whose network part gets the proxy as a pipe from the app, and no network rights at all | No administrator, and the same everywhere | A change to Chromium to keep up with each version. Whether its network process runs in a container without network rights is open |
 
-The first is the nearest: the command sandbox already asks an administrator once for [its firewall rule](code.md#the-sandbox-on-windows).
+The container with a relay comes first, as it may need no administrator. The command sandbox's [firewall rule](code.md#the-sandbox-on-windows) isn't a model for the firewall's way: it is for an account of its own, not for a program,
+and holds only while Windows Firewall is on.
 
 **How CI would show it.** GitHub's Windows machines give their jobs an administrator, so `browser-engine.yml` can set the lock up. In this order, each a step that fails by itself:
 
@@ -131,7 +136,7 @@ Each ends with something to look at. Switching extensions on is the user's yes, 
 1. **The lock on macOS,** for the engine without extensions. Done (2026-12-26).
 2. **A try outside the app,** in a build that isn't kept: one extension with a script and a background, in pages without a window. Done on macOS (2026-12-26).
 3. **The proof.** Done by hand with the try's extension, on macOS (2026-12-26). It becomes a test when the engine can load one: `websites.mjs` has a mode with an extension (`trial extension`) already. The engine's proof gets the same: a background, a page of the extension's own and a script in a page
-   try every address, over HTTP, WebSocket, WebRTC and names, before any page was opened, after one, and after the proxy ended. Nothing may arrive anywhere but at the proxy.
+   try every address, over HTTP, WebSocket, WebRTC and names, and read the proxy's password, before any page was opened, after one, and after the proxy ended. Nothing may arrive anywhere but at the proxy.
 4. **A shared profile, the proxy's password for a background,** and rules and questions, with a table of manifests that are refused.
 5. **Linux,** with the same proof in CI. Then Windows, if there is a lock.
 6. **A security review** for each system, and the user's yes to switch it on.
