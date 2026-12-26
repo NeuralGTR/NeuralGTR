@@ -456,6 +456,10 @@ and send them away.
   address of each download; what stands in its place is the user's yes, the system's mark on the file, and that nothing is opened.
 - While that was tested, the engine turned out to ask Google what the fields of each form are for (`content-autofill.googleapis.com`, through the proxy). It has no setting that
   stops it, so the address it asks is one that leads nowhere. A test looks at everything the engine asked for.
+- **Permissions** (2026-12-26). The engine lets a website ask for the microphone and the clipboard, and nothing else. A yes counts for the number of that question, on the page that asked,
+  while that page is there. Its tests found that Chromium kept a no that the engine had given by itself, so a site was refused later without the user knowing; closed. **Not tried:** a yes on
+  a Mac, where the system would ask the person who runs the test. For the clipboard, CI tries it on Linux. For the microphone nothing does yet, and the engine's
+  `Info.plist` has no words for macOS's question about it, without which macOS ends a program that listens; that comes with packaging.
 - To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
   screen, accessibility), and the engine's main process has no sandbox.
 

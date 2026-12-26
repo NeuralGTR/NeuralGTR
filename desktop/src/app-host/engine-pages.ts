@@ -332,8 +332,9 @@ export function openEngine(notice: (o: EngineNotice) => void) {
       case "drop":
         p.loads.delete(o.n);
         return order(p, (page) => ({ drop: { page, n: o.n } }));
-      // The engine refuses permissions itself, and has no extensions.
       case "allow":
+        return order(p, (page) => ({ allow: { page, n: o.n, yes: o.yes } }));
+      // The engine has none.
       case "extensions":
         return;
     }
@@ -409,6 +410,8 @@ export function openEngine(notice: (o: EngineNotice) => void) {
         return say(p, "console", { level: m.level, text: tidy(p, text(m.text)), source: tidy(p, text(m.source)), line: m.line });
       case "found":
         return say(p, "found", { any: Number(m.matches) > 0, matches: m.matches, at: m.at });
+      case "asks":
+        return say(p, "asks", { n: m.n, what: m.what, from: m.from });
       case "download":
         p.loads.add(Number(m.n));
         return say(p, "download", { n: m.n, url, name: m.name, size: m.size });

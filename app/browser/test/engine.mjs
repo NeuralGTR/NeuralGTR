@@ -22,7 +22,7 @@ export async function until(what, ask, ms = 10_000) {
 }
 
 /** A way out that asks for a password and knows one website, `site.test`, also as `site.localhost`, which counts as
- *  safe enough to ask for a camera. It notes everything anyone asks it for. */
+ *  safe enough to ask for a camera, and another one, `other.localhost`. It notes everything anyone asks it for. */
 export async function startProxy(site) {
   const asked = [];
   const password = "p4ss-" + Math.random().toString(36).slice(2);
@@ -31,7 +31,7 @@ export async function startProxy(site) {
     if (q.headers["proxy-authorization"] !== right) return s.writeHead(407, { "proxy-authenticate": 'Basic realm="ngtr"' }).end();
     asked.push(q.url);
     const url = new URL(q.url);
-    if (!["site.test", "site.localhost"].includes(url.hostname)) return s.writeHead(403).end("refused");
+    if (!["site.test", "site.localhost", "other.localhost"].includes(url.hostname)) return s.writeHead(403).end("refused");
     site(url, s, q);
   });
   server.on("connect", (q, socket) => (asked.push(q.url), socket.end("HTTP/1.1 403 Forbidden\r\n\r\n")));

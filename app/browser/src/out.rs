@@ -106,6 +106,12 @@ pub enum Said<'a> {
         n: u32,
         worked: bool,
     },
+    /// A website wants something that the user is asked about, and waits.
+    Asks {
+        n: u32,
+        what: &'a [&'a str],
+        from: &'a str,
+    },
     /// Something the page asked for and didn't get.
     Refused {
         what: &'a str,

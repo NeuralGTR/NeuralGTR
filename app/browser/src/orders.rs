@@ -230,6 +230,12 @@ pub enum Order {
         page: i32,
         n: u32,
     },
+    /// The user's answer to what a website asked for.
+    Allow {
+        page: i32,
+        n: u32,
+        yes: bool,
+    },
     Close {
         page: i32,
     },

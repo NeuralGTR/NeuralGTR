@@ -38,6 +38,8 @@ const PAGES = {
   "/many-frames": `<title>many</title><body>${"<iframe src=/red></iframe>".repeat(100)}`,
   "/talk": `<body><script>console.warn("careful"); console.error("bad"); alert("stuck?"); onbeforeunload = (e) => e.preventDefault();</script>`,
   "/frames": `<body><iframe src="file:///etc/passwd"></iframe><iframe src="/red"></iframe>`,
+  "/around": `<iframe allow="microphone; clipboard-read" src="http://other.localhost/inside"></iframe>`,
+  "/inside": `<script>navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => 0)</script>`,
   "/form": `<body style='margin:0'><form id=f method=post action=/red><input name=name autocomplete=name style='width:200px'><input name=email type=email><input name=street autocomplete=street-address><input name=card autocomplete=cc-number><input name=p type=password></form>`,
   "/ask": `<body style='margin:0;height:100vh' onclick='todo()'>press<input type=file id=f hidden><script>function todo(){}</script>`,
 };
@@ -337,19 +339,106 @@ test("this computer's own servers are asked for through the proxy only", async (
   assert.equal(trap.reached.length, 0);
 });
 
-test("files, devices, permissions, and a website's password are refused", async () => {
+test("files, places, notifications, cameras, and a website's password are refused", async () => {
   const page = await e.open("http://site.localhost/ask");
   const refused = (what) => until(`the refusal of ${what}`, () => e.said.some((s) => s.page === page && s.said === "refused" && s.what === what));
   await e.js(page, "todo = () => f.click(), 1");
   await e.press(page, 50, 50);
   await refused("files");
-  assert.notEqual(await e.js(page, "navigator.mediaDevices.getUserMedia({ audio: true }).then(() => 'given', (e) => e.name)"), "given");
+  for (const what of ["getUserMedia({ video: true })", "getUserMedia({ audio: true, video: true })", "getDisplayMedia()"]) {
+    assert.notEqual(await e.js(page, `navigator.mediaDevices.${what}.then(() => 'given', (e) => e.name)`), "given", what);
+  }
   await refused("devices");
   assert.equal(await e.js(page, "new Promise((r) => navigator.geolocation.getCurrentPosition(() => r('given'), (e) => r(e.code)))"), 1);
   assert.notEqual(await e.js(page, "Notification.requestPermission()"), "granted");
   await refused("permission");
   await e.js(page, "fetch('/private').then((r) => r.status)");
   await refused("password");
+  assert.ok(!e.said.some((s) => s.page === page && s.said === "asks"), "the user is asked for none of it");
+});
+
+const MICROPHONE = "navigator.mediaDevices.getUserMedia({ audio: true })";
+const CLIPBOARD = "navigator.clipboard.readText()";
+/** Has a page ask for something. `got` is then "waits", "given" or the name of the refusal: never what was on the clipboard. */
+const wants = (engine, page, what) => engine.js(page, `got = "waits", ${what}.then(() => got = "given", (e) => got = e.name), 1`);
+
+test("a website waits for the user's answer about the microphone and the clipboard, and no is no", async () => {
+  // There is no yes here: on a Mac the system would then ask whoever runs this.
+  const page = await e.open("http://site.localhost/ask");
+  e.tell({ focus: { page, on: true } });
+  await e.press(page, 50, 50);
+  const asked = () => e.said.filter((s) => s.page === page && s.said === "asks");
+  const refused = () => e.said.filter((s) => s.page === page && s.said === "refused").length;
+  const got = () => e.js(page, "got");
+  let count = 0;
+  const ask = async (what) => {
+    await wants(e, page, what);
+    count++;
+    return until(`the question about ${what}`, () => asked()[count - 1]);
+  };
+  for (const [what, word, other] of [[MICROPHONE, "microphone", CLIPBOARD], [CLIPBOARD, "clipboard", MICROPHONE]]) {
+    const one = await ask(what);
+    assert.deepEqual([one.what, one.from], [[word], "http://site.localhost"]);
+    // One question at a time, and an answer that is for something else is none.
+    const before = refused();
+    await e.js(page, `${other}.catch(() => 0), 1`);
+    await until("the refusal of a second", () => refused() > before);
+    e.tell({ allow: { page: page + 1000, n: one.n, yes: false } });
+    e.tell({ allow: { page, n: one.n + 1000, yes: false } });
+    await wait(300);
+    assert.equal(await got(), "waits");
+    e.tell({ allow: { page, n: one.n, yes: false } });
+    await until("the refusal", async () => (await got()) === "NotAllowedError");
+    // A page that is left asks for nothing any more, and the next one is asked about anew.
+    await ask(what === CLIPBOARD ? MICROPHONE : what);
+    await e.js(page, "location.reload(), 1");
+    await until("the page again", () => e.js(page, "typeof got").then((t) => t === "undefined", () => false));
+    await e.press(page, 50, 50);
+  }
+  const last = await ask(CLIPBOARD);
+  e.tell({ allow: { page, n: last.n, yes: false } });
+  await until("the last refusal", async () => (await got()) === "NotAllowedError");
+  assert.equal(asked().length, count);
+});
+
+test("what is inside a website's page, and the user's own pages, ask for nothing", async () => {
+  const page = await e.open("http://site.localhost/around");
+  await until("the refusals", () => e.said.filter((s) => s.page === page && s.said === "refused").length >= 1);
+  await wait(500);
+  assert.ok(!e.said.some((s) => s.page === page && s.said === "asks"));
+  const mine = start(proxy, { pages: "local" });
+  await mine.heard("ready");
+  const own = await mine.open("http://site.localhost/ask");
+  await wants(mine, own, MICROPHONE);
+  await until("the refusal", async () => (await mine.js(own, "got")) === "NotAllowedError");
+  assert.ok(!mine.said.some((s) => s.said === "asks"));
+  mine.tell("quit");
+  await mine.ended;
+});
+
+// On Linux the engine has a clipboard of its own. Elsewhere it is that of whoever runs this.
+test("a yes is for the page that asked, until it is left", { skip: process.platform !== "linux" }, async () => {
+  const page = await e.open("http://site.localhost/ask");
+  e.tell({ focus: { page, on: true } });
+  await e.press(page, 50, 50);
+  const asked = () => e.said.filter((s) => s.page === page && s.said === "asks");
+  await wants(e, page, CLIPBOARD);
+  const left = await until("a question", () => asked()[0]);
+  await e.js(page, "location.reload(), 1");
+  await until("the page again", () => e.js(page, "typeof got").then((t) => t === "undefined", () => false));
+  await e.press(page, 50, 50);
+  await wants(e, page, CLIPBOARD);
+  const now = await until("another", () => asked()[1]);
+  e.tell({ allow: { page, n: left.n, yes: true } });
+  await wait(300);
+  assert.equal(await e.js(page, "got"), "waits", "a yes for the page before");
+  e.tell({ allow: { page, n: now.n, yes: true } });
+  await until("it", async () => (await e.js(page, "got")) === "given");
+  await e.js(page, "location.reload(), 1");
+  await until("the page again", () => e.js(page, "typeof got").then((t) => t === "undefined", () => false));
+  await e.press(page, 50, 50);
+  await wants(e, page, CLIPBOARD);
+  await until("a new question", () => asked()[2]);
 });
 
 test("a website's download is held until the app says yes, and is then a file only in the folder for them", async () => {
@@ -429,7 +518,7 @@ test("Chromium asks nobody about the pages, their forms and their downloads eith
   await e.js(page, "f.requestSubmit(), 1");
   await wait(3000);
   // All that the tests before this one did is in it: Google heard of each form's fields and each download.
-  const known = /^(http:\/\/)?(site\.(test|localhost)|p-1\.project\.invalid|xproject\.invalid|192\.168\.1\.1|127\.0\.0\.1|localhost|\[::1\])[:/]/;
+  const known = /^(http:\/\/)?((site|other)\.(test|localhost)|p-1\.project\.invalid|xproject\.invalid|192\.168\.1\.1|127\.0\.0\.1|localhost|\[::1\])[:/]/;
   assert.deepEqual(proxy.asked.filter((u) => !known.test(u)), []);
 });
 

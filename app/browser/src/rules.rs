@@ -106,6 +106,20 @@ impl Pages {
     }
 }
 
+/// The parts of Chromium's numbers for what a page wants that the user may be asked about.
+pub const SOUND: u32 = 1;
+pub const CLIPBOARD: u32 = 1 << 4;
+/// Something a website may want, by the app's word for it. What isn't here is refused, whatever the app would say: some of it nobody
+/// should give, and with some a yes isn't enough. Finding the place asks the system, or Google, in the engine's name, and Chromium
+/// shows a website's notifications by itself, where the app couldn't say whose they are. Two things at once are refused too.
+pub fn wants(media: bool, what: u32) -> Option<&'static str> {
+    match (media, what) {
+        (true, SOUND) => Some("microphone"),
+        (false, CLIPBOARD) => Some("clipboard"),
+        _ => None,
+    }
+}
+
 /// The worlds that were made in a page, by the numbers its developer tools gave them. Its own world has a number like theirs, so
 /// a script runs only in one of these. They go with the page: the next one may give the same number to its own world.
 #[derive(Default)]
@@ -192,6 +206,29 @@ mod tests {
                 Web.open(address, false),
             ];
             assert_eq!(got, may, "{address}");
+        }
+    }
+
+    #[test]
+    fn what_a_website_may_ask_the_user_for() {
+        for (media, what, word) in [
+            (true, 1, Some("microphone")),
+            // The camera, both, the computer's sound, its screen.
+            (true, 2, None),
+            (true, 3, None),
+            (true, 4, None),
+            (true, 8, None),
+            (true, 0, None),
+            (false, 1 << 4, Some("clipboard")),
+            // The place, the microphone in another way, notifications, and the clipboard with one of them.
+            (false, 1 << 8, None),
+            (false, 1 << 12, None),
+            (false, 1 << 15, None),
+            (false, 1 << 4 | 1 << 8, None),
+            (false, 0, None),
+            (false, u32::MAX, None),
+        ] {
+            assert_eq!(wants(media, what), word, "{media} {what}");
         }
     }
 

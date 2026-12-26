@@ -104,6 +104,33 @@ struct Load {
     stop: Option<DownloadItemCallback>,
 }
 
+/// Something a website wants, which waits for the user.
+struct Wish {
+    page: i32,
+    /// The site that asked. A yes is for it and no other.
+    site: String,
+    answer: Answer,
+}
+#[derive(Clone)]
+enum Answer {
+    Media(MediaAccessCallback),
+    /// With Chromium's number for it.
+    Prompt(PermissionPromptCallback, u64),
+}
+impl Answer {
+    fn say(self, yes: bool) {
+        match self {
+            Self::Media(c) if yes => c.cont(rules::SOUND),
+            Self::Media(c) => c.cancel(),
+            Self::Prompt(c, _) => c.cont(if yes {
+                PermissionRequestResult::ACCEPT
+            } else {
+                PermissionRequestResult::DENY
+            }),
+        }
+    }
+}
+
 thread_local! {
     static PAGES: RefCell<BTreeMap<i32, Open>> = const { RefCell::new(BTreeMap::new()) };
     /// The page that is being made: who asked, and how large it is.
@@ -118,6 +145,11 @@ thread_local! {
     static WORLDS: RefCell<BTreeMap<i32, Worlds>> = const { RefCell::new(BTreeMap::new()) };
     /// The downloads that aren't over, by Chromium's numbers.
     static LOADS: RefCell<BTreeMap<u32, Load>> = const { RefCell::new(BTreeMap::new()) };
+    /// What waits for the user, by the numbers that the app knows it by, and how many there were.
+    static WISHES: RefCell<BTreeMap<u32, Wish>> = const { RefCell::new(BTreeMap::new()) };
+    static WISHED: Cell<u32> = const { Cell::new(0) };
+    /// The sites whose answers Chromium has noted, with the page that got them.
+    static ANSWERED: RefCell<Vec<(i32, String)>> = const { RefCell::new(Vec::new()) };
     static QUITTING: Cell<bool> = const { Cell::new(false) };
     /// Where all pages keep what they store: in memory. Chromium's own first one writes to the disk, so no page opens in it.
     static MEMORY: RefCell<Option<RequestContext>> = const { RefCell::new(None) };
@@ -225,6 +257,70 @@ fn finish(n: u32) {
         let _ = std::fs::remove_file(&load.held);
     }
     OUT.say(load.page, &Said::Downloaded { n, worked });
+}
+
+/// Tells the app what a website wants, or refuses it.
+fn wish(browser: Option<&mut Browser>, origin: Option<&CefString>, what: Option<&'static str>, answer: Answer) {
+    let page = number(browser.as_deref().cloned().as_mut());
+    let site = rules::site(&words(origin));
+    // The page itself, not one inside it, and one thing at a time.
+    let fine = PAGES_ARE.get() == Some(&Pages::Web)
+        && main_frame(page, Some(&site)).is_some()
+        && WISHES.with_borrow(|w| w.values().all(|w| w.page != page));
+    let Some(what) = what.filter(|_| fine) else {
+        refuse(
+            browser,
+            if matches!(answer, Answer::Media(_)) {
+                "devices"
+            } else {
+                "permission"
+            },
+        );
+        return answered(page, site, answer, false);
+    };
+    let n = WISHED.get() + 1;
+    WISHED.set(n);
+    OUT.say(
+        page,
+        &Said::Asks {
+            n,
+            what: &[what],
+            from: &site,
+        },
+    );
+    counted(page, site.len());
+    WISHES.with_borrow_mut(|w| w.insert(n, Wish { page, site, answer }));
+}
+/// Gives Chromium the answer. It keeps one to a prompt for the site, a no that nobody gave too, so that is taken back when the page is
+/// left (`wishes_over`).
+fn answered(page: i32, site: String, answer: Answer, yes: bool) {
+    if matches!(answer, Answer::Prompt(..)) {
+        ANSWERED.with_borrow_mut(|a| {
+            if !a.iter().any(|(p, s)| (*p, s) == (page, &site)) {
+                a.push((page, site));
+            }
+        });
+    }
+    answer.say(yes);
+}
+/// Whatever the page wanted, it doesn't any more: another one is there, or none. Chromium keeps an answer for its site, and the app
+/// is to be asked again.
+fn wishes_over(page: i32) {
+    let all: Vec<Wish> = WISHES.with_borrow_mut(|w| w.extract_if(.., |_, w| w.page == page).map(|(_, w)| w).collect());
+    for wish in all {
+        answered(page, wish.site, wish.answer, false);
+    }
+    let sites: Vec<String> = ANSWERED.with_borrow_mut(|a| a.extract_if(.., |(of, _)| *of == page).map(|(_, site)| site).collect());
+    let Some(memory) = MEMORY.with_borrow(Clone::clone) else { return };
+    for site in sites {
+        let site = CefString::from(site.as_str());
+        memory.set_content_setting(
+            Some(&site),
+            Some(&site),
+            ContentSettingTypes::CLIPBOARD_READ_WRITE,
+            ContentSettingValues::DEFAULT,
+        );
+    }
 }
 
 /// Everything of Chromium's has to be let go of before it is shut down.
@@ -482,6 +578,13 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                 stop.resume();
             }
             finish(n);
+        }
+        Order::Allow { page, n, yes } => {
+            let Some(wish) = WISHES.with_borrow_mut(|w| w.get(&n).is_some_and(|w| w.page == page).then(|| w.remove(&n)).flatten()) else {
+                return;
+            };
+            let there = main_frame(page, Some(&wish.site)).is_some();
+            answered(page, wish.site, wish.answer, yes && there);
         }
         Order::Drop { page, n } => drop_loads(|of, number| of == page && number == n),
         Order::Close { page } => {
@@ -797,7 +900,9 @@ wrap_load_handler! {
         /// The page is another one now.
         fn on_load_start(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _transition_type: TransitionType) {
             if frame.is_some_and(|f| f.is_main() != 0) {
-                left(number(browser));
+                let page = number(browser);
+                left(page);
+                wishes_over(page);
             }
         }
         fn on_load_end(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, http_status_code: c_int) {
@@ -909,6 +1014,7 @@ wrap_life_span_handler! {
             drop(was);
             WORLDS.with_borrow_mut(|w| w.remove(&page));
             drop_loads(|of, _| of == page);
+            wishes_over(page);
             OUT.forget(page);
             OUT.say(page, &Said::Closed);
             if QUITTING.get() && PAGES.with_borrow(BTreeMap::is_empty) {
@@ -1059,29 +1165,31 @@ wrap_permission_handler! {
             &self,
             browser: Option<&mut Browser>,
             _frame: Option<&mut Frame>,
-            _requesting_origin: Option<&CefString>,
-            _requested_permissions: u32,
+            requesting_origin: Option<&CefString>,
+            requested_permissions: u32,
             callback: Option<&mut MediaAccessCallback>,
         ) -> c_int {
-            refuse(browser, "devices");
-            if let Some(c) = callback {
-                c.cancel();
+            if let Some(c) = callback.cloned() {
+                wish(browser, requesting_origin, rules::wants(true, requested_permissions), Answer::Media(c));
             }
             1
         }
         fn on_show_permission_prompt(
             &self,
             browser: Option<&mut Browser>,
-            _prompt_id: u64,
-            _requesting_origin: Option<&CefString>,
-            _requested_permissions: u32,
+            prompt_id: u64,
+            requesting_origin: Option<&CefString>,
+            requested_permissions: u32,
             callback: Option<&mut PermissionPromptCallback>,
         ) -> c_int {
-            refuse(browser, "permission");
-            if let Some(c) = callback {
-                c.cont(PermissionRequestResult::DENY);
+            if let Some(c) = callback.cloned() {
+                wish(browser, requesting_origin, rules::wants(false, requested_permissions), Answer::Prompt(c, prompt_id));
             }
             1
+        }
+        /// Chromium took it back by itself.
+        fn on_dismiss_permission_prompt(&self, _browser: Option<&mut Browser>, prompt_id: u64, _result: PermissionRequestResult) {
+            WISHES.with_borrow_mut(|w| w.retain(|_, w| !matches!(w.answer, Answer::Prompt(_, id) if id == prompt_id)));
         }
     }
 }

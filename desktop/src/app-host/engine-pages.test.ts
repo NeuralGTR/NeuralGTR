@@ -246,6 +246,9 @@ describe("pages in the engine", () => {
     webSays(4, { said: "opened", ask: last("open")!.ask, by: null, url: "" });
     for (const n of [1, 2, 3, 4]) webSays(4, { said: "download", n, url: "https://files.example/a.zip", name: "a.zip", size: 5 });
     expect(items.map((i) => [i.getFilename(), i.getURL(), i.getTotalBytes()])).toEqual(Array(4).fill(["a.zip", "https://files.example/a.zip", 5]));
+    // What a website wants comes to the profile, which has nobody to ask in this test: a no.
+    webSays(4, { said: "asks", n: 9, what: ["microphone"], from: "https://files.example" });
+    await vi.waitFor(() => expect(last("allow")).toEqual({ page: 4, n: 9, yes: false }));
     // Nobody has said yes yet.
     expect(last("save")).toBeUndefined();
     items[0].cancel();
