@@ -22,10 +22,21 @@ unsafe extern "C" {
     fn sandbox_init(profile: *const c_char, flags: u64, error: *mut *mut c_char) -> c_int;
 }
 
-/// Nothing but the proxy, and none of the system's services that would look up a name or sign in for it. A rule for all of the
+/// Nothing but the proxy, and none of the system's services that would look up a name, sign in, or fetch what a certificate names
+/// for it. Without the last, Chromium goes by its own list of whom to trust, and not by what the user added or took away. A rule for all of the
 /// network doesn't take back one before it that names a part, so each part is named.
 fn rules(port: u16) -> String {
-    let services = ["dnssd.service", "networkd", "AppSSO.service-xpc", "GSSCred"].map(|s| format!("(global-name \"com.apple.{s}\")"));
+    let services = [
+        "dnssd.service",
+        "networkd",
+        "AppSSO.service-xpc",
+        "GSSCred",
+        "nehelper",
+        "ocspd",
+        "trustd",
+        "trustd.agent",
+    ]
+    .map(|s| format!("(global-name \"com.apple.{s}\")"));
     format!(
         r#"
 (deny network*)
@@ -44,31 +55,43 @@ const SOCKETS: &str = "(deny network-outbound (remote unix-socket))\n(deny netwo
 
 /// All of the system's services that the engine's own process may ask. Others would do for it what the lock forbids: one downloads,
 /// one opens an address in another app. Found by trying: without the first two it doesn't start. The rest are for copying and
-/// pasting, for whether the user let it have the microphone, and for the certificates that the user added or doesn't trust.
-const SERVICES: [&str; 5] = [
+/// pasting, and for whether the user let it have the microphone.
+const SERVICES: [&str; 4] = [
     "com.apple.bsd.dirhelper",
     "com.apple.coreservices.launchservicesd",
     "com.apple.pasteboard.1",
     "com.apple.tccd",
-    "com.apple.trustd.agent",
 ];
 
+/// As a text in a rule.
+fn text(path: &Path) -> Result<String> {
+    let path = path.to_str().ok_or(ErrorKind::InvalidInput)?;
+    Ok(format!("\"{}\"", path.replace('\\', "\\\\").replace('"', "\\\"")))
+}
+
 /// The engine's own process: besides, it asks no service but those above, opens nothing in another app, and starts no program but
-/// Chromium's others, which are in `others`.
-fn profile(port: u16, others: &Path) -> Result<String> {
-    let others = others.canonicalize()?;
-    let others = others
-        .to_str()
-        .ok_or(ErrorKind::InvalidInput)?
-        .replace('\\', "\\\\")
-        .replace('"', "\\\"");
+/// Chromium's others, which are in `app`. As those start outside the lock, it can't change anything there, nor put another folder
+/// in its place.
+fn profile(port: u16, app: &Path) -> Result<String> {
+    let app = app.canonicalize()?;
+    let others = text(&app.join("Contents/Frameworks"))?;
+    let above = app
+        .ancestors()
+        .skip(1)
+        .map(|a| Ok(format!("(literal {})", text(a)?)))
+        .collect::<Result<String>>()?;
+    let app = text(&app)?;
     // By a socket of this name Chromium knows whether another one uses the same folder. Other programs made with it have one too,
     // so it opens its own and connects to none.
     let own = r#"(allow network-bind network-inbound (regex #"/com\.neuralgtr\.browser-engine\.[^/]+/SingletonSocket$"))"#;
     let services = SERVICES.map(|s| format!("(global-name \"{s}\")")).join(" ");
     let asks = format!("(deny lsopen appleevent-send job-creation mach-lookup)\n(allow mach-lookup {services})");
-    let start = format!("(deny process-exec*)\n(allow process-exec* (with no-sandbox) (subpath \"{others}\"))");
-    Ok(format!("(version 1)\n(allow default)\n{}{asks}\n{own}\n{start}\n", rules(port)))
+    let start = format!("(deny process-exec*)\n(allow process-exec* (with no-sandbox) (subpath {others}))");
+    let kept = format!("(deny file-write* file-link (subpath {app}))\n(deny file-write-unlink {above})");
+    Ok(format!(
+        "(version 1)\n(allow default)\n{}{asks}\n{own}\n{start}\n{kept}\n",
+        rules(port)
+    ))
 }
 
 fn take(profile: String) -> Result<()> {
@@ -91,8 +114,8 @@ fn holds() -> bool {
 }
 
 /// Locks the engine's own process, before Chromium is there.
-pub fn engine(port: u16, others: &Path) -> Result<()> {
-    take(profile(port, others)?)?;
+pub fn engine(port: u16, app: &Path) -> Result<()> {
+    take(profile(port, app)?)?;
     if holds() { Ok(()) } else { Err(ErrorKind::PermissionDenied.into()) }
 }
 
@@ -243,17 +266,23 @@ mod tests {
 (allow default)
 (allow network-outbound (literal "/private/var/run/mDNSResponder") (remote tcp) (remote udp))
 (allow network-bind network-inbound (local tcp) (local udp))
-(allow mach-lookup (global-name "com.apple.dnssd.service"))"#;
+(allow mach-lookup (global-name "com.apple.dnssd.service") (global-name "com.apple.trustd.agent"))"#;
 
     /// A lock is for good, so each is tried in a process of its own: this program again, with only `locked` to run.
     #[test]
     fn a_locked_process_reaches_the_proxy_and_nothing_else() {
         let (proxy, other) = (TcpListener::bind("127.0.0.1:0").unwrap(), TcpListener::bind("127.0.0.1:0").unwrap());
         let port = |l: &TcpListener| l.local_addr().unwrap().port().to_string();
+        // An app as the engine's is, in a folder that could be renamed.
+        let folder = std::env::temp_dir().join(format!("ngtr-lock-{}", std::process::id()));
+        let others = folder.join("above/an.app/Contents/Frameworks");
+        std::fs::create_dir_all(&others).unwrap();
+        std::fs::copy(std::env::current_exe().unwrap(), others.join("other")).unwrap();
         for whose in ["engine", "chromium"] {
             let done = Command::new(std::env::current_exe().unwrap())
                 .args(["--exact", "lock::tests::locked", "--ignored", "--nocapture"])
                 .env("LOCK", format!("{whose} {} {}", port(&proxy), port(&other)))
+                .current_dir(&folder)
                 .output()
                 .unwrap();
             let said = String::from_utf8_lossy(&done.stdout);
@@ -263,6 +292,7 @@ mod tests {
                 String::from_utf8_lossy(&done.stderr)
             );
         }
+        std::fs::remove_dir_all(&folder).unwrap();
     }
 
     #[test]
@@ -274,21 +304,24 @@ mod tests {
         };
         let (proxy, other): (u16, u16) = (proxy.parse().unwrap(), other.parse().unwrap());
         assert!(!holds());
-        // The first downloads for others, the next two open things in other apps.
+        // The first downloads for others, the next two open things in other apps, and the last fetches what a certificate names.
         let others = [
             "nsurlsessiond",
             "CoreServices.coreservicesd",
             "lsd.open",
             "dnssd.service",
             "SecurityServer",
+            "trustd.agent",
         ]
         .map(|s| format!("com.apple.{s}"));
         for service in &others {
             assert!(asks(service), "{service} isn't there without the lock either");
         }
-        let here = std::env::current_exe().unwrap();
+        let folder = std::env::current_dir().unwrap();
+        let app = folder.join("above/an.app");
+        let program = app.join("Contents/Frameworks/other");
         match whose {
-            "engine" => engine(proxy, here.parent().unwrap()).unwrap(),
+            "engine" => engine(proxy, &app).unwrap(),
             _ => take(CHROMIUMS.to_owned() + &rules(proxy) + SOCKETS).unwrap(),
         }
         assert!(holds());
@@ -300,6 +333,7 @@ mod tests {
         no("UDP", UdpSocket::bind("0.0.0.0:0").unwrap_err());
         no("the system's names", UnixStream::connect("/var/run/mDNSResponder").unwrap_err());
         assert!("neuralgtr.invalid:80".to_socket_addrs().is_err());
+        assert!(!asks("com.apple.trustd.agent"));
         if whose == "engine" {
             for service in &others {
                 assert!(!asks(service), "{service}");
@@ -307,12 +341,11 @@ mod tests {
             for service in SERVICES {
                 assert!(asks(service), "{service}");
             }
-            let folder = |name: &str| {
-                let folder = std::env::temp_dir().join(format!("{name}.{}", std::process::id()));
-                std::fs::create_dir(&folder).unwrap();
-                folder
-            };
-            let (own, another) = (folder("com.neuralgtr.browser-engine"), folder("ngtr-lock"));
+            // A socket's path has to be short.
+            let own = std::env::temp_dir().join(format!("com.neuralgtr.browser-engine.{}", std::process::id()));
+            let another = folder.join("another");
+            std::fs::create_dir(&own).unwrap();
+            std::fs::create_dir(&another).unwrap();
             let socket = own.join("SingletonSocket");
             let _open = UnixListener::bind(&socket).unwrap();
             no("a socket in a folder", UnixStream::connect(&socket).unwrap_err());
@@ -322,10 +355,35 @@ mod tests {
                 UnixListener::bind(another.join("SingletonSocket")).unwrap_err(),
             );
             std::fs::remove_dir_all(&own).unwrap();
-            std::fs::remove_dir_all(&another).unwrap();
             no("another program", Command::new("/usr/bin/true").status().unwrap_err());
-            // One of its own starts outside the lock, to take one of its own.
-            assert!(Command::new(&here).arg("--list").output().unwrap().status.success());
+            // One of its own starts outside the lock, to take one of its own. So none is put there or changed, by no way.
+            assert!(Command::new(&program).arg("--list").output().unwrap().status.success());
+            let mine = folder.join("mine");
+            std::fs::write(&mine, "").unwrap();
+            use std::fs::{hard_link, rename, write};
+            no("a new program", write(app.join("Contents/Frameworks/mine"), "").unwrap_err());
+            no(
+                "a program moved in",
+                rename(&mine, app.join("Contents/Frameworks/mine")).unwrap_err(),
+            );
+            no(
+                "a program linked in",
+                hard_link(&mine, app.join("Contents/Frameworks/mine")).unwrap_err(),
+            );
+            no(
+                "a changed program",
+                File::options().append(true).open(&program).map(drop).unwrap_err(),
+            );
+            no(
+                "a second name for one, to change it there",
+                hard_link(&program, folder.join("same")).unwrap_err(),
+            );
+            no("one more file in the app", write(app.join("Contents/mine"), "").unwrap_err());
+            no("another app in its place", rename(&app, folder.join("old.app")).unwrap_err());
+            no(
+                "another folder above it",
+                rename(folder.join("above"), folder.join("old")).unwrap_err(),
+            );
         }
     }
 }

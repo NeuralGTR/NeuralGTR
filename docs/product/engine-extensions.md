@@ -69,7 +69,7 @@ of the user's wasn't started, as none was registered; the lock forbids it, which
 | Names looked up without the proxy (DNS, preconnect) | not known | yes on macOS, where the system's resolver is locked too |
 | A mistake in Chromium, or an interface we don't know | no | yes |
 | Another app: an address opened in it (macOS), or the desktop's portals (Linux) | no | yes on macOS, tried with a small program. On Linux not tried: its lock has to refuse this too |
-| A service of the system's that connects for others, such as macOS's background downloads | no | yes on macOS, where the engine may ask five services only. Elsewhere not looked into |
+| A service of the system's that connects for others, such as macOS's background downloads | no | yes on macOS, where the engine may ask four services only. Elsewhere not looked into |
 | Pages where the user is signed in, read and sent to any server through the proxy | no: it is what the sites it names allow | **no.** Only the user's yes stands before this |
 | This computer and its network, through the proxy | the proxy refuses those itself | the proxy refuses those itself |
 

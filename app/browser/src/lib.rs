@@ -221,9 +221,11 @@ pub fn run(sandbox: *mut u8) -> u8 {
         let Ok(here) = std::env::current_exe() else {
             return failed("The program's own path isn't known.");
         };
-        // From here on the engine reaches nothing but the proxy.
-        let others = here.with_file_name("../Frameworks");
-        if let Err(why) = lock::engine(proxy.address.port(), &others) {
+        // It is in Contents/MacOS of its app. From here on the engine reaches nothing but the proxy.
+        let Some(app) = here.ancestors().nth(3) else {
+            return failed("The program isn't in an app.");
+        };
+        if let Err(why) = lock::engine(proxy.address.port(), app) {
             return failed(&format!("The system doesn't lock the engine in: {why}"));
         }
         let loader = library_loader::LibraryLoader::new(&here, false);
