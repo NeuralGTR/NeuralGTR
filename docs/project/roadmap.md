@@ -1192,7 +1192,8 @@ fix, until the last stage. In order:
     - [ ] Memory shared with the graphics card for them
     - [ ] Before a package has it: what macOS lets the engine do in the app's name (microphone, screen, accessibility), and a sandbox for its main process
   - [x] The agent's console, network and performance tools, with Chromium: only in tabs it uses, without secrets (2026-12-26)
-  - [ ] Extensions, with Chromium: the background of one must not get past the proxy
+  - [ ] Extensions, with Chromium: only behind a lock of the system's, as the background of one could get past the proxy
+        ([engine-extensions.md](../product/engine-extensions.md))
   - [x] Downloads of websites, with Chromium: held until the user says yes (2026-12-26)
   - [x] Permissions of websites, with Chromium: the microphone and the clipboard, asked for by the app (2026-12-26)
   - [x] Websites that ask for a name and a password themselves, and no way past a bad certificate, with Chromium (2026-12-26)
