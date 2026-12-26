@@ -639,6 +639,7 @@ fn a_dialog_of_the_hosts_is_answered_by_the_user_alone() {
         )]
     ));
     ask(&mut s, &stage, 8, "dialog.message", delete_dialog());
+    s.wait(0.6);
     s.click("button \"Delete\"").unwrap();
     assert!(matches!(
         answers(&stage)[..],

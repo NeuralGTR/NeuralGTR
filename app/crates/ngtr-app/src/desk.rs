@@ -500,6 +500,8 @@ pub struct Desk {
     pub(crate) others: Vec<Other>,
     /// The host's dialogs, the first in front, with its box ticked or not.
     pub(crate) asked: VecDeque<(u64, Asked, bool)>,
+    /// Since when the first of them is on the screen.
+    pub(crate) asked_since: f64,
     pub(crate) said: Option<String>,
     /// The model last picked, for sessions without one.
     model: Option<String>,
@@ -618,6 +620,7 @@ impl Desk {
             beside_main: false,
             others: Vec::new(),
             asked: VecDeque::new(),
+            asked_since: 0.0,
             said: None,
             model: None,
         }
@@ -1154,6 +1157,9 @@ impl Desk {
 
     /// What the host asks of the program with the window. No clear yes is a no: what isn't here is refused.
     fn asked(&mut self, id: u64, ask: Ask, cx: &mut Cx<Msg>) {
+        if self.asked.is_empty() {
+            self.asked_since = cx.now();
+        }
         match ask {
             Ask::Message(m) => {
                 let ticked = m.checkbox.as_ref().is_some_and(|c| c.checked);
@@ -1228,7 +1234,17 @@ impl Desk {
         }
     }
 
-    fn press(&mut self, button: Option<usize>) {
+    fn press(&mut self, button: Option<usize>, now: f64) {
+        // A press that was meant for what was there before: a page can cause a question at the moment somebody clicks.
+        let yes = |m: &MessageDialog| m.buttons.len() > 1 && button.is_some() && button != m.cancel;
+        if let Some((_, Asked::Message(m), _)) = self.asked.front()
+            && yes(m)
+            && now - self.asked_since < YES_AFTER
+        {
+            self.asked_since = now;
+            return;
+        }
+        self.asked_since = now;
         if let Some((id, question, checked)) = self.asked.pop_front() {
             let dialog = match question {
                 Asked::Message(dialog) => dialog,
@@ -1808,7 +1824,7 @@ impl App for Desk {
             Msg::Subagents(on) => self.bars.open = on,
             Msg::StopSubagent(call) => self.stop_subagent(call),
             Msg::Shell(act) => self.shell(act, cx),
-            Msg::Press(button) => self.press(button),
+            Msg::Press(button) => self.press(button, cx.now()),
             Msg::Login(id, password, typed) => {
                 // For the question that it was typed in, which may be gone by now.
                 if let Some((front, Asked::SignIn(_, name, word), _)) = self.asked.front_mut()

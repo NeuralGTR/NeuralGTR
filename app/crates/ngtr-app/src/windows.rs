@@ -414,7 +414,11 @@ impl Windows {
         if !asked.is_empty() {
             let to = self.seen();
             let at = self.at(&to).unwrap_or_default();
-            self.all[at].desk.asked.extend(asked);
+            let desk = &mut self.all[at].desk;
+            if desk.asked.is_empty() {
+                desk.asked_since = cx.now();
+            }
+            desk.asked.extend(asked);
             self.come(&to, cx);
         } else if self.away && self.all.len() == 1 && self.all[0].desk.life.ends_with_window() {
             cx.quit();

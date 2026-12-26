@@ -261,8 +261,8 @@ dropped refuses itself. Only a host the app started may ask: `Client::start`, fo
 | `open.*`, `clipboard.*`, `notify`, `beep`, `awake.*`, `proxy.resolve` | The system |
 
 **No clear yes is a no.** An error, a button that isn't there or an answer of the wrong shape counts as the cancel button, with
-the checkbox unticked. A file dialog gives nothing and a keychain keeps nothing. `dialog.message` is the user's decision: the app shows it in its own window and never answers it by itself,
-and nothing the agent reads or writes may press its buttons.
+the checkbox unticked. A file dialog gives nothing and a keychain keeps nothing. `dialog.message` is the user's decision: the app shows it in its own window, takes no yes
+in its first half second, and never answers it by itself, and nothing the agent reads or writes may press its buttons.
 
 ## The keychain
 

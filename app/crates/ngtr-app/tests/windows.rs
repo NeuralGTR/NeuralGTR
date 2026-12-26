@@ -62,6 +62,34 @@ fn question(id: u64) -> Msg {
 }
 
 #[test]
+fn a_yes_in_the_hosts_dialog_counts_only_once_it_could_be_read() {
+    let (mut s, stage, _) = open(Saved::default());
+    let answers = |stage: &Stage| {
+        let answer = |o: &Out| match o {
+            Out::Answer(id, a) => Some((*id, serde_json::to_value(a).unwrap()["button"].clone())),
+            _ => None,
+        };
+        stage.take().iter().filter_map(answer).collect::<Vec<_>>()
+    };
+    for id in [7, 8, 9] {
+        stage.say(question(id));
+    }
+    s.settle();
+    step(&mut s, "click \"Run\"");
+    assert_eq!(answers(&stage), []);
+    s.wait(0.6);
+    step(&mut s, "click \"Run\"");
+    assert_eq!(answers(&stage), [(7, json!(0))]);
+    // The second press of a double click meets the next question.
+    step(&mut s, "click \"Run\"");
+    assert_eq!(answers(&stage), []);
+    // A no is always taken.
+    step(&mut s, "click \"Cancel\"");
+    step(&mut s, "key escape");
+    assert_eq!(answers(&stage), [(8, json!(1)), (9, json!(1))]);
+}
+
+#[test]
 fn a_session_is_a_tab_of_one_window_only() {
     let (mut s, _stage, _) = two();
     assert!(has(&mut s, "#tab-s2") && !has(&mut s, "#tab-s1"), "{}", s.look());
