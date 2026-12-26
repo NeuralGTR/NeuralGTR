@@ -4219,6 +4219,7 @@ The two are as good as equal, and `line-tables-only` keeps the line numbers in a
   - Leave it so. Nothing gets past the proxy, those pages don't open, and what the user distrusted counts if Chromium trusts it.
   - Allow the service again. Then they count, and a taken-over engine can send a little out through it.
   - Have the app read them outside the lock and give them to the engine at its start. **Tried and built** (2026-12-26), and recommended: it gives both, and the lock stays as it is.
+  - **Not decided yet** (2026-12-26). The code has the third for now, so that it could be tried and reviewed. Websites stay off, and the owner may still pick another.
 - **How the third is built:** Chromium has settings for a company's authorities (`certificates.ca_certificates`, `certificates.ca_distrusted_certificates`), and CEF lets us set them before a page opens. Of the two ways to add one, ours
   is the one that keeps to the limits in the certificate. It doesn't ask that a certificate says it may sign others, as Chromium's reader on macOS does, so the app hands on only those. No check is switched off.
 - **The settings come from `security trust-settings-export`,** a command of macOS's, and only the certificates from the `security-framework` crate. That crate's own answer leaves out that a setting is for one program or one website,
