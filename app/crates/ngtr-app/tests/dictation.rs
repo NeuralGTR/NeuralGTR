@@ -106,6 +106,13 @@ fn it_works_in_code_too() {
     let mut s = everglass::test(desk);
     s.settle();
     stage.take();
+    s.step("hover #dictate").unwrap();
+    s.wait(2.0);
+    assert!(
+        s.look().contains("Voice input (on this device)"),
+        "it says what listens: {}",
+        s.look()
+    );
     start(&mut s, &stage);
     s.hear(MIC, &tone(1.0)).unwrap();
     assert!(s.audit_everywhere().is_empty(), "{:?}", s.audit_everywhere());

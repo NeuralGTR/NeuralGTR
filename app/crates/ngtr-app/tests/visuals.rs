@@ -268,6 +268,36 @@ fn an_illustration_is_drawn_once_it_is_whole_and_can_be_saved() {
 }
 
 #[test]
+fn a_drawing_opens_large_in_the_panel_beside_it() {
+    let drawing = "<svg viewBox=\"0 0 40 20\"><circle cx=\"20\" cy=\"10\" r=\"8\" fill=\"currentColor\"/></svg>";
+    for size in ["size 1280x860", "size 375x812, dark"] {
+        let (mut s, _stage) = open(view(&svg(drawing), false));
+        s.set(size).unwrap();
+        s.settle();
+        // Where there is no room beside the session, its own panel is over it.
+        let _ = s.click("#close-panel");
+        s.click("button \"Open large in the preview panel\"").unwrap();
+        s.settle();
+        let panel = s.find("#peek").unwrap().rect;
+        let nodes = s.nodes();
+        let inside = |name: &str| {
+            let mut all = nodes.iter().filter(|n| n.name == name && panel.contains(n.rect.center()));
+            all.next().map(|n| n.rect)
+        };
+        let shown = inside("Illustration").expect("the drawing is in the panel");
+        assert!(shown.width() > panel.width() * 0.6, "{size}: {shown:?} in {panel:?}");
+        if size.contains("1280") {
+            // It is there already, so the panel has no such button.
+            assert!(inside("Open large in the preview panel").is_none());
+        }
+        assert!(s.audit().is_empty(), "{size}: {:?}", s.audit());
+        s.click("#peek-close").unwrap();
+        s.settle();
+        assert!(s.find("#peek").is_err());
+    }
+}
+
+#[test]
 fn an_illustration_keeps_its_own_size_and_a_broken_one_says_why_with_its_code() {
     let (mut s, _stage) = open(view(
         &svg("<svg width='48' height='24'><rect width='48' height='24'/></svg>"),

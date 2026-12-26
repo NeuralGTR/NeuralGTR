@@ -1,8 +1,10 @@
 # Native app parity checklist
 
 Every feature of the [Electron app](desktop.md) and whether the [native app](desktop-core.md) has it. The native app replaces the Electron
-one only when nothing here is missing on macOS, Windows and Linux. Taken from the code on 2026-12-24: the calls and events a window may use
-(`desktop/src/bridge-calls.ts`), the components of the chats and Code, and the words each of them shows, looked for in `app/crates/`.
+one only when nothing here is missing on macOS, Windows and Linux. Taken from the code on 2026-12-24 and gone through again on 2026-12-26: the calls and events a window may use
+(`desktop/src/bridge-calls.ts`), the components of the chats and Code, the words each of them shows, looked for in `app/crates/`, and the menus,
+keys, right clicks, file pickers and system hooks of `desktop/src`. A test keeps the list of the words the native app doesn't show, each with its reason
+(`desktop/src/app-host/unused-texts.ts`).
 
 A change that closes or opens a gap changes its row in the same change.
 
@@ -27,7 +29,7 @@ A change that closes or opens a gap changes its row in the same change.
 | **-** | Read in the code only, with the reason | |
 
 Where **W** covers only a part, the row says which. `tests/whole/whole.test.mjs` repeats the main steps (a first start with a provider, a chat
-that breaks off, an edit that waits for the yes, a killed host, a restart, quitting) and is made for CI on macOS, Windows and Linux.
+that breaks off, an edit that waits for the yes, a killed host, a restart, quitting) in CI: it passed on Windows and Linux on 2026-12-26.
 
 No row was checked with a real provider's model, and none on a real screen by a person.
 
@@ -35,7 +37,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 
 | Feature | Native | Checked |
 | --- | --- | --- |
-| Sidebar: search, pinned, projects, days, rename, move, delete, dragging | Yes | T, W: all but dragging |
+| Sidebar: search, pinned, projects, days, rename, move, delete, dragging | Yes; a chat is renamed in its menu, not by a double click | T, W: all but dragging |
 | Messages: streaming, thinking, tool runs, sources, stop, regenerate, continue, edit, versions, quotes, folding | Yes | T, H, W: not sources and folding |
 | The line while a reply hasn't started: what it waits for, trying again. The dots fade without rising | Yes | T, H, P, W |
 | Message field: files, pictures, folders, videos, paste, drop, queue, skills, knowledge, private chat | Yes, but a video that doesn't say how long it is, such as one a browser recorded, can't be attached | T, H, W: files, queue, private chat |
@@ -44,7 +46,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Model menu: an id that isn't listed, a local model on offer to download or start, how open a model is (its tags) | Yes | T, P |
 | The button that shows which local models run, with **Stop** | Yes | T, P |
 | Charts, tables, choices, quizzes, flashcards, callouts, formulas | Yes | T, P, W |
-| Mermaid diagrams, HTML previews, running a canvas's page | Yes, not on Wayland without XWayland | T; diagrams P |
+| Mermaid diagrams, also opened large, HTML previews, running a canvas's page | Yes, not on Wayland without XWayland | T; diagrams P |
 | Pages of MCP apps | Yes, not on Wayland without XWayland | T |
 | Forms from MCP servers | Yes | T, H |
 | Made pictures | Yes | T |
@@ -76,8 +78,8 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Worktrees: make, merge, remove | Yes | T, W: also a merge refused for uncommitted work and for a conflict |
 | Automations | Yes | T, W: also a schedule that came due by itself |
 | Inspector: Overview, Files, Changes, Terminal, Skills | Yes | T, P, W |
-| Inspector: Browser | In part: the user's own servers and the project's pages; websites are built and off | T, H, P |
-| The agent's tools for the built-in browser | **No:** built and off, with websites ([what is missing](desktop-core.md#the-built-in-browser)) | T |
+| Inspector: Browser | **In part:** the user's own servers and the project's pages. Websites are built and off on every system | T, H, P |
+| The agent's tools for the built-in browser, on websites and on the user's own servers | **No:** built and off, with websites ([what is missing](desktop-core.md#the-built-in-browser)) | T |
 | File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P, W: not PowerPoint; a damaged Word file too |
 | Comments on lines, side questions | Yes | T, P, W |
 | Several folders in a project: picked or dropped one at a time, put in order | Yes | T, H, W: a folder picked and added |
@@ -91,7 +93,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Screen control and background apps: the live view | Yes | T |
 | Computer access and its questions | Yes | T, W: the terminal |
 | Opening in an editor | Yes | -: it opens a program on the user's screen |
-| Notifications when Code waits or is done; pressing one opens its session | Yes; whether they sound is up to the system | T, W: that one is sent |
+| Notifications when Code waits or is done; pressing one opens its session | Yes, but they sound as the system has it, also with **Sound when Code needs you** off | T, W: that one is sent |
 
 ### How close Code looks
 
@@ -171,9 +173,14 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 
 | Feature | Native | Checked |
 | --- | --- | --- |
-| Menus with the user's own keys | Yes; no page zoom, pasting without style, speech or Look Up | T |
+| Menus with the user's own keys | Yes, but for **Paste and Match Style**, **Delete** and **Speech** in **Edit** | T |
+| Making everything larger or smaller: **View → Zoom In**, **Zoom Out**, **Actual Size** (⌘+, ⌘-, ⌘0) | **No** | - : there is nothing to press |
+| Right click on text: cut, copy, paste, select all, what a word may have meant | Yes; no **Learn Spelling** and no **Look Up** | T |
+| Right click on a link: open it, copy its address | **No:** a press opens it | - : there is nothing to press |
 | Spelling: marks and suggestions while typing | In every field for prose, in chats and Code | T |
-| Tray, running on without a window | Yes | T |
+| Tray, running on without a window, the number on the Dock's icon | Yes | T |
+| **Help → Troubleshooting**: the logs, a bug report, profiles | Yes | T, H |
+| Chats or sessions that can't be saved, as on a full disk: said once, and tried again until it works | Yes | T, H: a file that refuses to be written |
 | Several windows, and their places at the next start | Yes | T, W: a session moved to a window of its own, used there and closed |
 | Links that open the app | Yes; not in the AppImage and the `.tar.xz` | T; opened by the system on CI's macOS, Windows and Linux (`.deb`) |
 | Starting at login (the Electron app has none) | Yes | T |

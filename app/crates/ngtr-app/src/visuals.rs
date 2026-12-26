@@ -921,7 +921,13 @@ impl Paper<'_> {
                 Msg::Save("diagram.svg".to_owned(), file),
             )
         });
+        // Large in the panel beside it, where it is already.
+        let large = (done && self.id != "peek").then(|| {
+            let press = crate::peek::open(if diagram { "mermaid" } else { "svg" }, source);
+            self.tool(None, Some(say("expand")), say("openLargeInThe"), press)
+        });
         let tools = std::iter::once(self.turned(say("code"), open, Visual::Flip(key.to_owned())))
+            .chain(large)
             .chain(save)
             .chain([self.copy(source.to_owned(), false)]);
         let inside = col().align(Align::Stretch).child(inside).maybe(code);

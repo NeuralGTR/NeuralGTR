@@ -47,12 +47,8 @@ export const UNUSED: { why: string; keys: string }[] = [
     keys: "updates.* settings.about.getItNow settings.about.details.*",
   },
   {
-    why: "Not built yet: a Code session that works in the cloud.",
+    why: "The browser's New cloud computer, which the desktop app doesn't offer (chat-app.tsx); its own sessions there use code.cloudSession.",
     keys: "code.cloudComputer.* code.cloudSession.startError",
-  },
-  {
-    why: "Not built yet: a diagram opened large.",
-    keys: "chat.diagramBlock.expand chat.diagramBlock.openLargeInThe",
   },
   {
     why: "What a commit or a branch does besides: the native card shows all that the call was given.",
@@ -75,11 +71,7 @@ export const UNUSED: { why: string; keys: string }[] = [
     keys: "code.toolCard.sharedDiffCut",
   },
   {
-    why: "Not built yet: the microphone's button naming what listens.",
-    keys: "composer.voice.inputTitle",
-  },
-  {
-    why: "Left out on purpose: a side question about words picked in a chat (docs/product/desktop-parity.md).",
+    why: "The web app shows it only for a chat's side question, and has those in Code only.",
     keys: "chat.sideQuestionPanel.askInChat",
   },
   {

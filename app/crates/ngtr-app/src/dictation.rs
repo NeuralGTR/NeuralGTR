@@ -136,10 +136,17 @@ impl Dictation {
         // Another field's words are being written, or this one's are.
         let busy = !on && !matches!(self.now, Now::Quiet);
         let name = w.t(if on { "composer.voice.stop" } else { "composer.voice.input" });
+        // A model or a Whisper server, both on this computer.
+        let tip = if on {
+            name.clone()
+        } else {
+            w.say("composer.voice.inputTitle", &[("engine", "device".into())])
+        };
         let mark = if on { Pic::Check } else { Pic::Mic };
         let button = round(t, mark, 18.0, name, Msg::Dictate(Do::Toggle))
             .key("dictate")
             .size(size, size)
+            .tooltip(tip)
             .checked(on)
             .when(on, |b| b.fill(t.accent).hover_fill(t.accent).color(t.on_accent));
         style::off(button, busy, 0.4)
