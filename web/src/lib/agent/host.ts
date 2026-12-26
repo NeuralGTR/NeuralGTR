@@ -107,6 +107,8 @@ export interface HostEnv {
     /** A full-text index of the sessions, when the store keeps one (lib/agent/node/search-index.ts); null: search in memory. */
     search?: (query: string, projectId: string, limit: number) => { id: string; field: HitField; snippet: string }[] | null;
   };
+  /** Told why sessions can't be saved (a full disk), once, and null when every one is saved again. */
+  unsaved?: (error: string | null) => void;
   /**
    * Continue turns the app stopped in the middle of (a crash or quit) when the sessions load
    * (docs/product/code.md#after-a-crash). Only for a host that is the one owner of its store: several `ngtr`
@@ -264,6 +266,9 @@ interface BackgroundRun {
   state: { sub: AgentItem[]; background: NonNullable<Extract<AgentItem, { kind: "tool" }>["background"]>; subagent?: Extract<AgentItem, { kind: "tool" }>["subagent"] };
 }
 
+/** How long after a save that failed the next one is tried. */
+const RETRY_MS = 5000;
+
 export function createHost(env: HostEnv): AgentHost {
   const sessions = new Map<string, CodeSession>();
   const runs = new Map<string, Run>();
@@ -272,6 +277,8 @@ export function createHost(env: HostEnv): AgentHost {
   const endings = new Map<string, string[]>();
   const listeners = new Set<(ev: HostEvent) => void>();
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Sessions whose last save failed: tried again until it works. */
+  const failing = new Set<string>();
   const writes = new Set<Promise<void>>();
   let closing = false;
   const mcpErrorsShown = new Map<string, string>();
@@ -304,6 +311,9 @@ export function createHost(env: HostEnv): AgentHost {
 
   /** Streaming flags aren't saved: a reloaded session isn't running. */
   const stored = (s: CodeSession): CodeSession => ({ ...s, items: s.items.map((it) => (it.kind === "assistant" ? { ...it, streaming: false } : it)) });
+  const settled = (id: string) => {
+    if (failing.delete(id) && !failing.size) env.unsaved?.(null);
+  };
   const save = (id: string) => {
     clearTimeout(saveTimers.get(id));
     saveTimers.delete(id);
@@ -311,7 +321,16 @@ export function createHost(env: HostEnv): AgentHost {
     if (!s || closing) return;
     const write = env.store
       .put(stored(s))
-      .catch(() => undefined)
+      .then(
+        () => settled(id),
+        (e: unknown) => {
+          // Deleted meanwhile, or the app is closing.
+          if (!sessions.has(id) || closing) return;
+          if (!failing.size) env.unsaved?.(e instanceof Error ? e.message : String(e));
+          failing.add(id);
+          if (!saveTimers.has(id)) saveTimers.set(id, setTimeout(() => save(id), RETRY_MS));
+        },
+      )
       .finally(() => writes.delete(write));
     writes.add(write);
   };
@@ -1686,6 +1705,7 @@ export function createHost(env: HostEnv): AgentHost {
         waits.get(cmd.id)?.done();
         if (!sessions.delete(cmd.id)) return;
         clearTimeout(saveTimers.get(cmd.id));
+        settled(cmd.id);
         emit({ type: "session.deleted", id: cmd.id });
         await env.store.delete(cmd.id).catch(() => undefined);
         return;

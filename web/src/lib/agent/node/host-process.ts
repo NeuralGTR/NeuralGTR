@@ -99,7 +99,9 @@ export type FromHost =
   /** A browser asked through the account: answered with `called`, the access the person chose or null. */
   | { t: "lobby-ask"; id: number; name: string; code: string; use: PairingUse }
   /** Requests other browsers have running on this computer's models (docs/product/local-anywhere.md): it stays awake for them. */
-  | { t: "anywhere"; working: number };
+  | { t: "anywhere"; working: number }
+  /** Why sessions can't be saved now, and null when they can again. */
+  | { t: "unsaved"; error: string | null };
 
 /** Electron's `process.parentPort` in a utility process. */
 export interface Port {
@@ -168,6 +170,7 @@ export function startHostProcess(port: Port): void {
         },
       },
       store: fileStore(path.join(m.dir, "code-sessions"), { log: m.sessionLog === true }),
+      unsaved: (error) => port.postMessage({ t: "unsaved", error }),
       // The app's one host owns this folder, so it continues turns a crash or quit cut off (ngtr's hosts share theirs).
       recover: true,
       automations: automationStore(path.join(m.dir, "code-automations.json")),

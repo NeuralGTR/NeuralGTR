@@ -10,6 +10,8 @@ const { DatabaseSync: Database } = process.getBuiltinModule("node:sqlite");
 
 /** A chat being written is saved many times a second: the file hears of it this often at most. */
 const FLUSH_MS = 300;
+/** How long after a save that failed the next one is tried. */
+const RETRY_MS = 5000;
 
 /** The file's tables, made when they aren't there. */
 export function openTables(file: string): DatabaseSync {
@@ -27,9 +29,10 @@ export function openTables(file: string): DatabaseSync {
 /** A record as its store reads it. */
 export const packRecord = (value: unknown): Uint8Array => serialize(value);
 
-export function openStorage(file: string) {
+/** `heard` is told why what changed can't be saved, once, and null when it is saved again. */
+export function openStorage(file: string, heard: (error: string | null) => void = () => undefined) {
   const db = openTables(file);
-  const local = keptLocally(db);
+  const local = keptLocally(db, heard);
   return {
     local: local.storage,
     indexedDB: indexedIn(db),
@@ -65,7 +68,7 @@ export function storageOver(kept: Map<string, string>, changed: (key: string) =>
   };
 }
 
-function keptLocally(db: DatabaseSync) {
+function keptLocally(db: DatabaseSync, heard: (error: string | null) => void) {
   const kept = new Map(db.prepare("SELECT key, value FROM local").all().map((r) => [String(r.key), String(r.value)]));
   const put = db.prepare("INSERT INTO local (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value");
   const drop = db.prepare("DELETE FROM local WHERE key = ?");
@@ -89,12 +92,20 @@ function keptLocally(db: DatabaseSync) {
       throw e;
     }
   };
-  /** A full disk or a locked file: said once here, and what is waiting is tried again with the next change. */
+  let failing = false;
+  /** A full disk or a locked file: said once, and what is waiting is tried again until it is saved. */
   const later = () => {
     try {
       flush();
+      if (failing) heard(null);
+      failing = false;
     } catch (e) {
-      console.error(`Chats and settings couldn't be saved: ${e instanceof Error ? e.message : String(e)}`);
+      timer = setTimeout(later, RETRY_MS);
+      if (failing) return;
+      failing = true;
+      const why = e instanceof Error ? e.message : String(e);
+      console.error(`Chats and settings couldn't be saved: ${why}`);
+      heard(why);
     }
   };
   const storage = storageOver(kept, (key) => {

@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { appLocale, chosenLanguage } from "../app-locale.js";
 import { CALLS } from "../bridge-calls.js";
+import { tellUnsaved } from "../unsaved.js";
 
 import { readFiles } from "./attachments.js";
 import { computerKeys } from "./computers.js";
@@ -43,6 +44,7 @@ export function openChats(o: { door: { origin: string; key: string }; settings: 
       return invoke(channel, arg);
     },
     notice: o.notice,
+    unsaved: (error) => tellUnsaved("chats", error),
     code: { get: () => ({ settings: o.settings.get().settings, skillsOff: o.settings.get().skillsOff }), change: (c) => o.settings.change(c) },
   });
   return {

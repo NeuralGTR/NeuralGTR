@@ -19,6 +19,8 @@ export interface WorkspaceHost {
   /** A call a window of the Electron app may make. */
   call: (channel: string, arg: unknown) => Promise<unknown>;
   notice: (channel: string, data: unknown) => void;
+  /** Why chats and settings can't be saved now, and null when they can again. */
+  unsaved: (error: string | null) => void;
   code: { get: () => CodePart; change: (c: CodePart) => Promise<unknown> };
 }
 
@@ -76,6 +78,8 @@ export function openWorkspace(o: WorkspaceHost) {
           return void mine.listens.add(m.channel);
         case "code":
           return void o.code.change(m.code).catch((e: unknown) => console.error(`Code's settings weren't saved: ${words(e)}`));
+        case "unsaved":
+          return o.unsaved(m.error);
         case "closed":
           again = m.again;
       }

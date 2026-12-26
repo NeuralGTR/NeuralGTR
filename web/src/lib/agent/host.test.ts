@@ -104,6 +104,41 @@ const session = (over: Partial<CodeSession> = {}): CodeSession => ({
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const kinds = (items: AgentItem[]) => items.map((it) => it.kind);
 
+describe("a session that can't be saved", () => {
+  afterEach(() => void vi.useRealTimers());
+
+  it("is said once, tried again until it works, and forgotten with the session", async () => {
+    vi.useFakeTimers();
+    let full = true;
+    const heard: (string | null)[] = [];
+    const saved: string[] = [];
+    const put = async (s: CodeSession) => {
+      if (full) throw new Error("ENOSPC: no space left on device");
+      saved.push(s.id);
+    };
+    const { host } = setup([], { store: { loadAll: async () => [], put, delete: async () => undefined }, unsaved: (e) => void heard.push(e) });
+    await host.handle({ type: "session.create", session: session() });
+    await host.handle({ type: "session.create", session: session({ id: "s2" }) });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(heard).toEqual(["ENOSPC: no space left on device"]);
+
+    full = false;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(saved.sort()).toEqual(["s1", "s2"]);
+    expect(heard).toEqual(["ENOSPC: no space left on device", null]);
+
+    // The only one that couldn't be saved is deleted: nothing is unsaved any more, and nothing is tried again.
+    full = true;
+    await host.handle({ type: "session.create", session: session({ id: "s3" }) });
+    await vi.advanceTimersByTimeAsync(1000);
+    await host.handle({ type: "session.delete", id: "s3" });
+    full = false;
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(heard.slice(2)).toEqual(["ENOSPC: no space left on device", null]);
+    expect(saved).not.toContain("s3");
+  });
+});
+
 describe("protocol", () => {
   it("finds the first changed item by reference", () => {
     const a: AgentItem = { kind: "error", id: "a", text: "a" };

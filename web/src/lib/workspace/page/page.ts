@@ -22,11 +22,13 @@ export interface PageOptions {
   languages: string[];
   /** The page asked to start again: signed in or out. Nothing after this reaches it. */
   reload: () => void;
+  /** Why nothing can be saved now, and null when it can again. */
+  unsaved?: (error: string | null) => void;
 }
 
 /** Makes this process a page. Once per process (a worker of its own); returns what ends it. */
 export function becomePage(o: PageOptions): { close(): void } {
-  const kept = openStorage(o.file);
+  const kept = openStorage(o.file, o.unsaved);
   const events = new EventTarget();
   const visible = new EventTarget();
   const cookies = new Map<string, string>();

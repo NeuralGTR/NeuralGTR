@@ -447,6 +447,8 @@
     "chatsRestarted": "Los chats se reiniciaron antes de responder a esto. Comprueba si se hizo.",
     "chatsFailed": "No se pudieron iniciar los chats ni los ajustes. Reinicia NeuralGTR; su registro dice qué pasó.",
     "noVoice": "No hay ninguna voz en este equipo. Instala eSpeak NG (el paquete espeak-ng) o elige un modelo que hable en Ajustes → Modelos → En este equipo.",
+    "unsavedTitle": "No se pueden guardar los chats ni las sesiones de Code",
+    "unsavedDetail": "NeuralGTR no pudo escribir en el disco de este equipo. Lo nuevo se perdería si cierras la aplicación ahora. Libera algo de espacio: seguirá intentándolo.\n\n{error}",
     "agentStopped": "El host del agente se detuvo. Envía el mensaje de nuevo.",
     "pairingKeychain": "Para vincular un teléfono hace falta el llavero del sistema, que no está disponible."
   },

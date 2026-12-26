@@ -201,7 +201,9 @@ With the background host, each session is one JSON file in `code-sessions/` in t
 host (`web/src/lib/agent/node/file-store.ts`): written to a temporary file and renamed into place, so a crash leaves the
 previous version, and only files named by a session id are read. A running turn's **claim** is written at once rather
 than after the usual 600 ms save delay, so the desktop app can continue a turn a crash cut off
-([After a crash](code.md#after-a-crash)). Quitting waits for the saves still held back, two seconds at most. Nothing is written to the project's `.neuralgtr/`,
+([After a crash](code.md#after-a-crash)). Quitting waits for the saves still held back, two seconds at most.
+A save that fails, as on a full disk, is tried again every five seconds, and the app says so in a dialog, once until it works again
+(`desktop/src/unsaved.ts`; the native app's chats do the same). Nothing is written to the project's `.neuralgtr/`,
 because a repo must not be able to grant itself anything. The window's IndexedDB sessions (from before the host) are
 copied over once (`sessions.import`). Automations are kept the same way in `code-automations.json`. Big tool outputs (`keepWhole`, for `read_output`) stay in the host's memory for now, so they last until the
 app quits rather than 7 days.

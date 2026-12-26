@@ -212,6 +212,26 @@ describe("the names of the keys typed for this device", () => {
   });
 });
 
+describe("sessions that can't be saved", () => {
+  it("are said once, and again only after it had worked", async () => {
+    await launch();
+    const say = async (error: string | null) => {
+      e.host!.emit("message", { t: "unsaved", error });
+      await new Promise((r) => setTimeout(r, 0));
+    };
+    e.asked.length = 0;
+    await say("ENOSPC: no space left on device");
+    await say("ENOSPC: no space left on device");
+    expect(e.asked).toHaveLength(1);
+    expect(e.asked[0]).toContain("can’t be saved");
+    expect(e.asked[0]).toContain("ENOSPC");
+    await say(null);
+    expect(e.asked).toHaveLength(1);
+    await say("EROFS: read-only file system");
+    expect(e.asked).toHaveLength(2);
+  });
+});
+
 describe("quitting", () => {
   it.each([
     ["once the sessions are written", true],

@@ -47,6 +47,8 @@ export type FromWorkspace =
   | { t: "call"; id: number; channel: string; arg: unknown }
   | { t: "listen"; channel: string }
   | { t: "code"; code: CodePart }
+  /** Why chats and settings can't be saved now, and null when they can again. */
+  | { t: "unsaved"; error: string | null }
   /** Everything is saved and it ends: the page asked to start again, or was told to stop. */
   | { t: "closed"; again: boolean };
 
@@ -78,6 +80,7 @@ async function run(): Promise<void> {
     // After what asked for it has finished, as a browser leaves a page.
     reload: () => void setTimeout(end, 0, true),
     request: throughDoor(o.door, o.locale),
+    unsaved: (error) => post({ t: "unsaved", error }),
     bridge: {
       platform: o.platform,
       window: "main",

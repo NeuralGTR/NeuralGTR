@@ -6,6 +6,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 import { build } from "esbuild";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -58,6 +59,8 @@ async function answer(req: Request): Promise<Response> {
   return Response.json({ error: "Not here." }, { status: 404 });
 }
 
+/** What was said about saving. */
+const unsaved: (string | null)[] = [];
 const open = () =>
   openWorkspace({
     script: path.join(dir, "worker.cjs"),
@@ -84,6 +87,7 @@ const open = () =>
       notices.push(channel);
       if (channel === "chat:event" && state) state = applyChatEvent(state, data as ChatEvent);
     },
+    unsaved: (error) => void unsaved.push(error),
     code: { get: () => code, change: async (c) => (code = c) },
   });
 const load = async () => (state = (await w.state()) as ChatState);
@@ -286,6 +290,19 @@ describe("the chats' worker", () => {
     await load();
     expect(Object.values(state!.chats).map((c) => c.title)).toContain(title);
     expect(state!.look.theme).toBe("dark");
+  });
+
+  it("says that nothing can be saved", async () => {
+    const other = new DatabaseSync(file);
+    other.exec("CREATE TRIGGER full BEFORE INSERT ON local BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END");
+    try {
+      await w.command({ type: "rename", id: Object.values(state!.chats).find((c) => !c.empty)!.id, title: "Not on disk yet" });
+      await until(() => unsaved.length === 1);
+      expect(unsaved).toEqual(["database or disk is full"]);
+    } finally {
+      other.exec("DROP TRIGGER full");
+      other.close();
+    }
   });
 
   it("saves as it stops, for the user alone", async () => {
