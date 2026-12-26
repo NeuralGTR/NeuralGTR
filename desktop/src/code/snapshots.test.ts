@@ -48,4 +48,11 @@ describe("checkpoints of a project", () => {
     expect(await projectFiles(out)).toEqual(["sub/b.txt"]);
     expect((await projectFiles(root)).sort()).toEqual([".gitignore", "a.txt"]);
   });
+
+  it("files are listed by their own names, and deleted ones aren't", async () => {
+    writeFileSync(path.join(root, "[id] grüße.txt"), "");
+    execFileSync("git", ["add", "-A"], { cwd: root });
+    rmSync(path.join(root, "a.txt"));
+    expect(await projectFiles(root)).toEqual(["[id] grüße.txt"]);
+  });
 });

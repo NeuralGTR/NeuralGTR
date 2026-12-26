@@ -1,6 +1,6 @@
 /**
- * The project's files for `@` mentions (docs/product/code.md#mentions), in the desktop app's composer (`code:files`)
- * and in `ngtr`.
+ * The project's files for `@` mentions (docs/product/code.md#mentions) and the Files tab (`code:files`), and for `@`
+ * in `ngtr`.
  */
 
 import { execFile } from "node:child_process";
@@ -14,11 +14,15 @@ const SKIP = new Set([".git", "node_modules", ".next", "dist", "build", "out", "
  * walk that skips the usual build folders and hidden ones. At most `max` files.
  */
 export async function projectFiles(root: string, max = 20_000): Promise<string[]> {
-  const fromGit = await new Promise<string[] | null>((resolve) =>
-    execFile("git", ["ls-files", "-co", "--exclude-standard"], { cwd: root, timeout: 5000, maxBuffer: 64 * 1024 * 1024 }, (err, stdout) =>
-      resolve(err ? null : stdout.split("\n").filter(Boolean).slice(0, max)),
-    ),
-  );
+  // -z: names as they are, without git's quotes around those that aren't plain letters.
+  const list = (...which: string[]) =>
+    new Promise<string[] | null>((resolve) =>
+      execFile("git", ["ls-files", "-z", ...which], { cwd: root, timeout: 5000, maxBuffer: 64 * 1024 * 1024 }, (err, stdout) => resolve(err ? null : stdout.split("\0").filter(Boolean))),
+    );
+  const [all, gone] = await Promise.all([list("-co", "--exclude-standard"), list("-d")]);
+  const deleted = new Set(gone);
+  // A file in a merge conflict is there once for each side.
+  const fromGit = all && [...new Set(all)].filter((f) => !deleted.has(f)).slice(0, max);
   // Nothing at all: a folder that the repository around it ignores (a build folder, a checkout inside another one).
   if (fromGit?.length) return fromGit;
   const out: string[] = [];
