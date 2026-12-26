@@ -180,7 +180,9 @@ describe("pages in the engine", () => {
 
   it("answer only for themselves, and a refusal is an error", async () => {
     const [a, b] = [await at("http://localhost:3000/", 1), await at("http://localhost:3001/", 2)];
+    expect(last("inspect")).toBeUndefined();
     a.debugger.attach();
+    expect(last("inspect")).toEqual({ page: 1, on: true });
     expect(() => a.debugger.attach()).toThrow();
     const asked = a.debugger.sendCommand("Network.enable");
     await vi.waitFor(() => expect(last("tools")).toMatchObject({ page: 1, message: { method: "Network.enable" } }));
@@ -194,6 +196,10 @@ describe("pages in the engine", () => {
     await expect(asked).rejects.toThrow("doesn't do that");
     expect(heard.mock.calls.map((c) => c[1] as string)).toEqual(["Network.loadingFinished"]);
     await expect(b.debugger.sendCommand("Network.enable")).rejects.toThrow("No developer tools");
+    b.debugger.detach();
+    expect(last("inspect")).toEqual({ page: 1, on: true });
+    a.debugger.detach();
+    expect(last("inspect")).toEqual({ page: 1, on: false });
   });
 
   it("that were closed before they were there are closed when they are, and so is a window nobody wanted", async () => {

@@ -14,7 +14,7 @@ use cef::*;
 use rules::OURS;
 use std::{
     cell::{Cell, RefCell},
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     os::raw::c_int,
     path::{Path, PathBuf},
     sync::{
@@ -147,6 +147,8 @@ thread_local! {
     /// The look in which a page was last stopped.
     static STOPPED: Cell<Option<u32>> = const { Cell::new(None) };
     /// The worlds that were made in each page.
+    /// The pages the agent uses. What their developer tools show is for these only.
+    static INSPECTED: RefCell<BTreeSet<i32>> = const { RefCell::new(BTreeSet::new()) };
     static WORLDS: RefCell<BTreeMap<i32, Worlds>> = const { RefCell::new(BTreeMap::new()) };
     /// The downloads that aren't over, by Chromium's numbers.
     static LOADS: RefCell<BTreeMap<u32, Load>> = const { RefCell::new(BTreeMap::new()) };
@@ -436,12 +438,28 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                 Move::Stop => b.stop_load(),
             }
         }
+        Order::Inspect { page, on } => {
+            let Some(h) = host(page) else { return };
+            if on && PAGES_ARE.get() == Some(&Pages::Local) {
+                INSPECTED.with_borrow_mut(|i| i.insert(page));
+            } else if INSPECTED.with_borrow_mut(|i| i.remove(&page)) {
+                for part in ["Network", "Profiler", "HeapProfiler", "Performance"] {
+                    h.send_dev_tools_message(Some(
+                        format!(r#"{{"id":{OURS},"method":"{part}.disable","params":{{}}}}"#).as_bytes(),
+                    ));
+                }
+            }
+        }
         Order::Tools { page, message, site } => {
             let no = |why: &str| {
                 let answer = serde_json::json!({ "id": message["id"], "error": { "code": -32000, "message": why } });
                 OUT.tools(page, answer.to_string().as_bytes());
             };
-            if let Err(why) = PAGES_ARE.get().ok_or("").and_then(|p| p.tool(&message)) {
+            if let Err(why) = PAGES_ARE
+                .get()
+                .ok_or("")
+                .and_then(|p| p.tool(&message, INSPECTED.with_borrow(|i| i.contains(&page))))
+            {
                 return no(why);
             }
             let Some(h) = host(page) else { return no("The page is closed.") };
@@ -701,7 +719,9 @@ wrap_dev_tools_message_observer! {
             // The answer to what the engine itself asked.
             if !message.starts_with(format!("{{\"id\":{OURS},").as_bytes()) {
                 WORLDS.with_borrow_mut(|w| w.entry(self.page).or_default().answered(message));
-                OUT.tools(self.page, message);
+                if rules::heard(message, INSPECTED.with_borrow(|i| i.contains(&self.page))) {
+                    OUT.tools(self.page, message);
+                }
             }
             1
         }
@@ -1072,6 +1092,7 @@ wrap_life_span_handler! {
             let was = PAGES.with_borrow_mut(|p| p.remove(&page));
             drop(was);
             WORLDS.with_borrow_mut(|w| w.remove(&page));
+            INSPECTED.with_borrow_mut(|i| i.remove(&page));
             drop_loads(|of, _| of == page);
             wishes_over(page);
             OUT.forget(page);

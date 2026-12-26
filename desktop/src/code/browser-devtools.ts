@@ -31,13 +31,11 @@ export const MAX_NET_ENTRIES = 500;
 /** How much of a response or request body the model gets. */
 export const BODY_CHARS = 20_000;
 
-/** Headers whose values are secrets (sign-in cookies, tokens): shown as "(hidden)", in the request and the response. */
-const SECRET_HEADERS = /^(cookie|set-cookie|authorization|proxy-authorization|x-api-key|x-auth-token|x-csrf-token|x-xsrf-token)$/i;
-
-export function redactHeaders(h: Record<string, unknown> | undefined): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [k, v] of Object.entries(h ?? {})) out[k] = SECRET_HEADERS.test(k) ? "(hidden)" : String(v).slice(0, 2000);
-  return out;
+/** The end of a text, by whole lines, so that the newest of a log is what stays. */
+export function newest(text: string, most: number): string {
+  if (text.length <= most) return text;
+  const end = text.slice(-most);
+  return `(older lines not shown)\n${end.slice(end.indexOf("\n") + 1)}`;
 }
 
 /** The network log, one line per request, newest last; `filter` keeps URLs containing it, `failed` only failures and 4xx/5xx. */

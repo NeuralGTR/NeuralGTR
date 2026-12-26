@@ -68,6 +68,8 @@ interface Page {
   number?: number;
   held: (() => void)[];
   closed: boolean;
+  /** The agent uses it, so its developer tools are on. */
+  inspected?: boolean;
   /** The project's file it was opened with, and the site that has the files for it. */
   files?: { host: string; first: string };
   /** Where it was sent and hasn't come to yet. */
@@ -278,6 +280,10 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     // Its engine ended. It gets a page in the next one.
     if ((o.do === "go" || o.do === "reload") && p.number === undefined && ![...asks.values()].includes(p)) {
       made(p);
+      if (p.inspected) {
+        order(p, (page) => ({ inspect: { page, on: true } }));
+        void ask(p, "Network.enable").catch(() => undefined);
+      }
       if (o.do === "reload") return void go(p, p.url);
     }
     switch (o.do) {
@@ -310,6 +316,9 @@ export function openEngine(notice: (o: EngineNotice) => void) {
         return answer(p, o.n, evaluate(p, `(async () => {${o.script}\n})()`).then((v) => ({ text: tidy(p, text(v)) })));
       case "picture":
         return answer(p, o.n, picture(p));
+      case "inspect":
+        p.inspected = o.on;
+        return order(p, (page) => ({ inspect: { page, on: o.on } }));
       case "tools":
         return answer(p, o.n, ask(p, o.method, o.params).then((result) => ({ result: NAMES_IT.test(o.method) ? tidied(p, result) : result })));
       case "press": {

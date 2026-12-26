@@ -143,6 +143,11 @@ pub enum Order {
         page: i32,
         to: Move,
     },
+    /// The agent uses this page, or no longer does. Until then its developer tools show nobody what the page asks for or holds.
+    Inspect {
+        page: i32,
+        on: bool,
+    },
     /// A message for the page's developer tools, if `Pages::tool` lets it. With `site`, only while the page is on that one.
     Tools {
         page: i32,

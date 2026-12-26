@@ -223,7 +223,7 @@ export function loadProblem(code: number): BrowserProblem {
 
 // ---------- what the agent sees ----------
 
-const SECRET_PARAM = /([?&#;]|^)((?:[a-z0-9_.~-]*(?:token|secret|passw|pwd|session|sid|auth|apikey|api_key|signature|assertion|ticket|credential|otp|jwt)[a-z0-9_.~-]*|code|key|sig|state|nonce))=[^&#;\s"'<>)]+/gi;
+const SECRET_PARAM = /([?&#;]|^)((?:[a-z0-9_.~-]*(?:token|secret|passw|pwd|session|sid|auth|apikey|api_key|signature|assertion|ticket|credential|otp|jwt)[a-z0-9_.~-]*|code|key|sig|state|nonce))=(?!\(hidden\))[^&#;\s"'<>)]+/gi;
 /** Text with the values of sign-in parameters in its addresses hidden (`?code=…`, `#access_token=…`). */
 export const hideTokens = (text: string) => text.replace(SECRET_PARAM, "$1$2=(hidden)");
 

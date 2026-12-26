@@ -8,8 +8,8 @@ import {
   heapSummary,
   networkDetail,
   networkList,
+  newest,
   profileSummary,
-  redactHeaders,
   type NetEntry,
   type PageFacts,
 } from "./browser-devtools.js";
@@ -50,16 +50,6 @@ const goodPage: PageFacts = {
 };
 
 describe("network log", () => {
-  it("hides secret headers in requests and responses, keeps the rest", () => {
-    expect(redactHeaders({ Cookie: "sid=1", "set-cookie": "a", Authorization: "Bearer x", "X-Api-Key": "k", Accept: "*/*" })).toEqual({
-      Cookie: "(hidden)",
-      "set-cookie": "(hidden)",
-      Authorization: "(hidden)",
-      "X-Api-Key": "(hidden)",
-      Accept: "*/*",
-    });
-  });
-
   it("lists requests newest last, filters by URL and by failure", () => {
     const log = [entry(1), entry(2, { url: "http://localhost:3000/img.png", type: "Image" }), entry(3, { status: 500 }), entry(4, { failed: "net::ERR_CONNECTION_REFUSED", status: undefined })];
     const all = networkList(log);
@@ -82,6 +72,11 @@ describe("network log", () => {
     expect(d).toMatch(/5000 more characters/);
     expect(networkDetail(e, { text: "AAAA", base64: true })).toMatch(/binary/);
   });
+});
+
+it("a long log keeps its newest lines, whole", () => {
+  expect(newest("one\ntwo\nthree", 100)).toBe("one\ntwo\nthree");
+  expect(newest("one\ntwo\nthree", 8)).toBe("(older lines not shown)\nthree");
 });
 
 describe("CPU profile", () => {

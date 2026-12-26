@@ -1440,7 +1440,7 @@ many dev servers print too) and its own name don't open as a website either: use
 | `browser_snapshot` | The page as an accessibility tree: headings, text and controls with their states, the controls with `browser_read`'s refs; `interactive` for controls only | local | No |
 | `browser_eval` | Runs a script in the page, an expression or statements, and returns the result as JSON | local | In **Ask first**, with the whole script and the page's address shown; never in an [automation](#automations) |
 | `browser_console` | The console: errors, warnings, logs, failed loads, blocked pages | local | No |
-| `browser_network` | The page's requests, filtered by URL or failures; with an `id`, one request's headers and body | local | No |
+| `browser_network` | The page's requests, filtered by URL or failures; with an `id`, one request's headers and body without their secrets | local | No |
 | `browser_performance` | Reloads the page (or waits a few seconds) while recording a CPU profile, then load timing, main-thread time by kind and the slowest functions | local | No |
 | `browser_heap` | Collects garbage, takes a heap snapshot, and reports memory by constructor and detached DOM nodes | local | No |
 | `browser_audit` | A Lighthouse-style audit: a score per category and each failed check with examples | local | No |
@@ -1454,8 +1454,16 @@ first time, which a page nobody sees doesn't do by itself, so the app has it dra
 
 ### Developer tools in the agent browser
 
-`browser_snapshot`, `browser_eval` and the last four tools reach the page through the Chrome DevTools Protocol (`webContents.debugger`, attached to the
-local page only; summaries in `desktop/src/code/browser-devtools.ts`):
+`browser_snapshot`, `browser_eval` and the last four tools reach the page through the Chrome DevTools Protocol (`webContents.debugger`; summaries in
+`desktop/src/code/browser-devtools.ts`). It is attached to a local page once the agent uses its tab, and never to a tab that only you use or to a website:
+
+- **Which tab:** `browser_console` and the last four tools take the tab's number, and say so when more than one is open and none was named. Each answer
+  starts with the tab's number and address.
+- **Secrets** show as `(hidden)` in all they give (`desktop/src/code/browser-secrets.ts`): the values of headers, fields, address parameters and JSON under the
+  name of a secret (cookies, tokens, passwords, keys, codes), signed tokens and well-known services' keys wherever they are, and what the page keeps as one
+  now (as for scripts, below). A value of 6 characters or more that was hidden once is hidden wherever else that tab shows it. That guards against accidents: a page
+  that means to can write a secret in another way.
+- **Length:** an answer has at most 45,000 characters, and a console or a list of requests the newest 24,000.
 
 - **Snapshot:** what a screen reader gets of the page itself, cut at 24,000 characters. Pages embedded in it aren't read. What a field for a password, a code
   or a card holds is left out, and so is what any field inside a web component holds, as the app can't tell there. The text is made by the
@@ -1469,8 +1477,7 @@ local page only; summaries in `desktop/src/code/browser-devtools.ts`):
   characters or more, and stored values of that length under a name such as `token` or `password`. That guards against accidents, not against a script that means to get them out:
   it can do what the page can. A script acts in the page, so plan mode and automations don't have it, a rule for `browser_*` covers it like a click, and
   a rule that denies `browser_click` or `browser_type` denies it too.
-- **Network:** recorded from the moment the page opens (the last 500 requests). Values of sign-in headers (`Cookie`,
-  `Set-Cookie`, `Authorization`, API-key and CSRF headers) are shown as `(hidden)`; bodies are cut at 20,000
+- **Network:** recorded from when the agent first uses the tab: from the first request in one it opened (the last 500 requests). Bodies are cut at 20,000
   characters and binary ones aren't shown.
 - **Performance:** a CPU profile of at most 30 seconds, summed by function (self time), with the page's own metrics
   (script, layout and style time, DOM nodes, JS heap) and web-vitals timing. Paint timings show as `?` while the page

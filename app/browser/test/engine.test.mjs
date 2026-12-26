@@ -261,6 +261,9 @@ test("the developer tools do what is on the list, on the site it was meant for",
   const no = (method, params) => assert.rejects(e.tools(page, method, params), /The browser doesn't do that/, method);
   await no("Runtime.evaluate", { expression: "1" });
   await no("Network.enable");
+  // Nor for a website that the app says the agent uses.
+  e.tell({ inspect: { page, on: true } });
+  await no("Network.enable");
   await no("Page.navigate", { url: at("/type") });
   await no("Storage.getCookies");
   // What one world of scripts keeps, the page's own never sees, and it is there for the next.
@@ -296,12 +299,26 @@ test("a local page stays on this computer, and shows what it asks for and does",
   for (const [engine, name, safe] of [[mine, "p-1.project.invalid", true], [e, "p-1.project.invalid", false], [e, "xproject.invalid", false]]) {
     assert.equal(await engine.js(await engine.open(`http://${name}/red`), "isSecureContext"), safe, `${name} ${safe}`);
   }
+  // Nothing of it before the agent uses the page.
+  for (const what of ["Network.enable", "Profiler.start", "HeapProfiler.takeHeapSnapshot", "Accessibility.getFullAXTree"]) await assert.rejects(mine.tools(page, what), /doesn't do that/, what);
+  const other = await mine.open("http://site.localhost/red");
+  mine.tell({ inspect: { page, on: true } });
+  await assert.rejects(mine.tools(other, "Network.enable"), /doesn't do that/);
   await mine.tools(page, "Network.enable");
   await mine.js(page, "fetch('/type').then((r) => r.text())");
   const got = await until("the request", () => mine.events.find((m) => m.method === "Network.responseReceived" && m.params.response.url.endsWith("/type")));
   await until("all of it", () => mine.events.some((m) => m.method === "Network.loadingFinished" && m.params.requestId === got.params.requestId));
   assert.match((await mine.tools(page, "Network.getResponseBody", { requestId: got.params.requestId })).body, /input id=t/);
   assert.ok((await mine.tools(page, "Runtime.getHeapUsage")).usedSize > 0);
+  // The headers with their cookies are news that the engine keeps to itself.
+  const news = new Set(mine.events.filter((m) => m.method).map((m) => m.method));
+  assert.deepEqual([...news].filter((n) => !/^Network\.(requestWillBeSent|responseReceived|loadingFinished|loadingFailed)$/.test(n)), []);
+  // And nothing more once the agent is done with it.
+  mine.tell({ inspect: { page, on: false } });
+  const so = mine.events.length;
+  await mine.js(page, "fetch('/type').then((r) => r.text())");
+  assert.deepEqual(mine.events.slice(so), []);
+  await assert.rejects(mine.tools(page, "Network.getResponseBody", { requestId: got.params.requestId }), /doesn't do that/);
   mine.tell("quit");
   await mine.ended;
   // Its folder goes with it, also when the app that made it is gone.

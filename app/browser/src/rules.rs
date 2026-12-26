@@ -48,8 +48,8 @@ impl Pages {
         }
     }
 
-    /// Whether a message may go to a page's developer tools, or why not.
-    pub fn tool(self, message: &Value) -> Result<(), &'static str> {
+    /// Whether a message may go to a page's developer tools, or why not. `inspected`: the agent uses the page (`Order::Inspect`).
+    pub fn tool(self, message: &Value, inspected: bool) -> Result<(), &'static str> {
         const NO: &str = "The browser doesn't do that.";
         let none = json!({});
         let (method, params) = (
@@ -68,7 +68,7 @@ impl Pages {
         let fine = match method {
             "Page.getFrameTree" | "Page.resetNavigationHistory" | "Page.captureScreenshot" | "Input.insertText" => true,
             "Page.createIsolatedWorld" => {
-                (params["worldName"] == WORLD || self == Self::Local && params["worldName"] == AGENT_WORLD)
+                (params["worldName"] == WORLD || inspected && self == Self::Local && params["worldName"] == AGENT_WORLD)
                     && without(&["grantUniveralAccess", "grantUniversalAccess"])
             }
             // Never in the page's own world, and never with what only a person's press gives a page.
@@ -83,27 +83,49 @@ impl Pages {
             "Input.dispatchKeyEvent" => {
                 params["key"] == "Enter" && params.get("modifiers").is_none_or(|m| m == 0) && params.get("commands").is_none()
             }
-            // What the agent sees of the user's own pages. On a website it would show their sign-ins.
-            "Network.enable"
-            | "Network.getResponseBody"
-            | "Performance.enable"
-            | "Performance.getMetrics"
-            | "Profiler.enable"
-            | "Profiler.setSamplingInterval"
-            | "Profiler.start"
-            | "Profiler.stop"
-            | "HeapProfiler.enable"
-            | "HeapProfiler.disable"
-            | "HeapProfiler.collectGarbage"
-            | "HeapProfiler.takeHeapSnapshot"
-            | "Runtime.getHeapUsage"
-            // Both only look, and leave nothing switched on in the page.
-            | "Accessibility.getFullAXTree"
-            | "DOM.describeNode" => self == Self::Local,
-            _ => false,
+            // What the agent sees of the user's own pages, once it uses them. On a website it would show their sign-ins.
+            _ => {
+                let with: Option<&[&str]> = match method {
+                    "Network.enable" => Some(&["maxTotalBufferSize", "maxResourceBufferSize"]),
+                    "Network.getResponseBody" => Some(&["requestId"]),
+                    "Performance.enable" | "Performance.disable" | "Performance.getMetrics" => Some(&[]),
+                    "Profiler.enable" | "Profiler.disable" | "Profiler.start" | "Profiler.stop" => Some(&[]),
+                    "Profiler.setSamplingInterval" => Some(&["interval"]),
+                    "HeapProfiler.enable" | "HeapProfiler.disable" | "HeapProfiler.collectGarbage" => Some(&[]),
+                    // Without the numbers and the insides that it could have more of.
+                    "HeapProfiler.takeHeapSnapshot" if without(&["reportProgress", "captureNumericValue"]) => {
+                        Some(&["reportProgress", "captureNumericValue"])
+                    }
+                    "Runtime.getHeapUsage" => Some(&[]),
+                    // Both only look, and leave nothing switched on in the page.
+                    "Accessibility.getFullAXTree" => Some(&[]),
+                    "DOM.describeNode" => Some(&["backendNodeId", "depth", "pierce"]),
+                    _ => None,
+                };
+                let known = |names: &[&str]| params.as_object().is_some_and(|p| p.keys().all(|k| names.contains(&k.as_str())));
+                inspected && self == Self::Local && with.is_some_and(known)
+            }
         };
         if fine { Ok(()) } else { Err(NO) }
     }
+}
+
+/// Whether the app hears this of a page's developer tools: the answer to a question, or news on this list of a page the agent uses.
+/// The headers as they were sent and came, cookies among them, are news of their own and not on it.
+pub fn heard(message: &[u8], inspected: bool) -> bool {
+    const NEWS: [&str; 5] = [
+        "Network.requestWillBeSent",
+        "Network.responseReceived",
+        "Network.loadingFinished",
+        "Network.loadingFailed",
+        "HeapProfiler.addHeapSnapshotChunk",
+    ];
+    if message.starts_with(b"{\"id\":") {
+        return true;
+    }
+    // Chromium writes the name first. The rest may be long, and isn't read here.
+    let name = message.strip_prefix(b"{\"method\":\"").and_then(|m| m.split(|b| *b == b'"').next());
+    inspected && name.is_some_and(|n| NEWS.iter().any(|w| w.as_bytes() == n))
 }
 
 /// The parts of Chromium's numbers for what a page wants that the user may be asked about.
@@ -261,7 +283,7 @@ mod tests {
 
     #[test]
     fn what_the_developer_tools_do() {
-        // The method and its details, then: on a local page, on a website.
+        // The method and its details, then: on a local page the agent uses, on a website.
         for (method, params, may) in [
             ("Page.captureScreenshot", json!({ "format": "jpeg" }), [true, true]),
             ("Page.resetNavigationHistory", json!({}), [true, true]),
@@ -330,6 +352,22 @@ mod tests {
             ),
             ("Network.enable", json!({}), [true, false]),
             ("Network.getResponseBody", json!({ "requestId": "1" }), [true, false]),
+            ("Network.enable", json!({ "maxTotalBufferSize": 5 }), [true, false]),
+            ("Network.enable", json!({ "reportDirectSocketTraffic": true }), [false; 2]),
+            ("Network.enable", json!([1]), [false; 2]),
+            (
+                "HeapProfiler.takeHeapSnapshot",
+                json!({ "reportProgress": false, "captureNumericValue": false }),
+                [true, false],
+            ),
+            ("HeapProfiler.takeHeapSnapshot", json!({ "captureNumericValue": true }), [false; 2]),
+            ("HeapProfiler.takeHeapSnapshot", json!({ "exposeInternals": true }), [false; 2]),
+            ("HeapProfiler.startTrackingHeapObjects", json!({}), [false; 2]),
+            ("Network.getRequestPostData", json!({ "requestId": "1" }), [false; 2]),
+            ("Network.getCookies", json!({}), [false; 2]),
+            ("Runtime.enable", json!({}), [false; 2]),
+            ("Debugger.enable", json!({}), [false; 2]),
+            ("Tracing.start", json!({}), [false; 2]),
             ("Network.getAllCookies", json!({}), [false; 2]),
             ("Network.setExtraHTTPHeaders", json!({}), [false; 2]),
             ("HeapProfiler.takeHeapSnapshot", json!({}), [true, false]),
@@ -347,15 +385,47 @@ mod tests {
             ("", json!({}), [false; 2]),
         ] {
             let m = json!({ "id": 1, "method": method, "params": params });
-            assert_eq!([Local.tool(&m).is_ok(), Web.tool(&m).is_ok()], may, "{m}");
+            assert_eq!([Local.tool(&m, true).is_ok(), Web.tool(&m, true).is_ok()], may, "{m}");
+            // A page the agent doesn't use has what a website has.
+            assert_eq!([Local.tool(&m, false).is_ok(), Web.tool(&m, false).is_ok()], [may[1]; 2], "{m}");
         }
         assert!(
             Local
-                .tool(&json!({ "id": 1, "method": "Page.captureScreenshot", "sessionId": "s" }))
+                .tool(&json!({ "id": 1, "method": "Page.captureScreenshot", "sessionId": "s" }), true)
                 .is_err()
         );
-        assert!(Local.tool(&json!({ "method": "Page.captureScreenshot" })).is_err());
-        assert!(Local.tool(&json!({ "id": OURS, "method": "Page.captureScreenshot" })).is_err());
+        assert!(Local.tool(&json!({ "method": "Page.captureScreenshot" }), true).is_err());
+        assert!(
+            Local
+                .tool(&json!({ "id": OURS, "method": "Page.captureScreenshot" }), true)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn what_the_app_hears_of_them() {
+        // The message, then: from a page the agent uses, from another.
+        for (message, may) in [
+            (r#"{"id":4,"result":{}}"#, [true, true]),
+            (r#"{"method":"Network.requestWillBeSent","params":{}}"#, [true, false]),
+            (
+                r#"{"method":"HeapProfiler.addHeapSnapshotChunk","params":{"chunk":"x"}}"#,
+                [true, false],
+            ),
+            // The real headers, with their cookies.
+            (r#"{"method":"Network.requestWillBeSentExtraInfo","params":{}}"#, [false; 2]),
+            (r#"{"method":"Network.responseReceivedExtraInfo","params":{}}"#, [false; 2]),
+            (r#"{"method":"Network.webSocketFrameReceived","params":{}}"#, [false; 2]),
+            (r#"{"method":"Runtime.consoleAPICalled","params":{}}"#, [false; 2]),
+            (r#"{"params":{},"method":"Network.loadingFinished"}"#, [false; 2]),
+            ("", [false; 2]),
+        ] {
+            assert_eq!(
+                [heard(message.as_bytes(), true), heard(message.as_bytes(), false)],
+                may,
+                "{message}"
+            );
+        }
     }
 
     #[test]

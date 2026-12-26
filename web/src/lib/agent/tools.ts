@@ -315,16 +315,17 @@ export const TOOL_DEFS: ToolDef[] = [
   {
     name: "browser_console",
     kind: "read",
-    description: "Read the console of the page open in your browser (errors, warnings, logs, failed loads, newest last).",
-    parameters: obj({ lines: int("How many of the last lines (default 100, at most 300)") }, []),
+    description: "Read the console of a tab in your browser (errors, warnings, logs, failed loads, newest last). Sign-in values are hidden.",
+    parameters: obj({ tab: int("The tab's number from browser_tabs. Needed when more than one is open"), lines: int("How many of the last lines (default 100, at most 300)") }, []),
   },
   {
     name: "browser_network",
     kind: "read",
     description:
-      "The requests the page open in your browser made (recorded since it opened): method, URL, status, type, size, time, failures. Pass id for one request's headers and body (sign-in cookies and tokens are hidden), filter to keep URLs containing a text, failed for failures and 4xx/5xx only. Use it to debug API calls the page makes.",
+      "The requests a tab in your browser made (recorded since you first used it; reload the page by opening its address again if one is missing): method, URL, status, type, size, time, failures. Pass id for one request's headers and body (cookies, tokens, passwords and other secrets are hidden), filter to keep URLs containing a text, failed for failures and 4xx/5xx only. Use it to debug API calls the page makes.",
     parameters: obj(
       {
+        tab: int("The tab's number from browser_tabs. Needed when more than one is open"),
         id: str("A request's id from the list, for its headers and body"),
         filter: str("Keep requests whose URL contains this"),
         failed: { type: "boolean", description: "Only failed requests and error statuses" },
@@ -337,22 +338,22 @@ export const TOOL_DEFS: ToolDef[] = [
     name: "browser_performance",
     kind: "read",
     description:
-      "Profile the page open in your browser: reloads it (unless reload is false) while recording a CPU profile, then reports load timing (first paint, largest paint, layout shift, long tasks), main-thread time by kind, and the functions that took the most time. Use it when the page is slow.",
-    parameters: obj({ reload: { type: "boolean", description: "Reload the page while recording (default true)" }, seconds: int("Seconds to record without a reload (default 5, at most 30)") }, []),
+      "Profile a tab in your browser: reloads it (unless reload is false) while recording a CPU profile, then reports load timing (first paint, largest paint, layout shift, long tasks), main-thread time by kind, and the functions that took the most time. Use it when the page is slow.",
+    parameters: obj({ tab: int("The tab's number from browser_tabs. Needed when more than one is open"), reload: { type: "boolean", description: "Reload the page while recording (default true)" }, seconds: int("Seconds to record without a reload (default 5, at most 30)") }, []),
   },
   {
     name: "browser_heap",
     kind: "read",
     description:
-      "Inspect the memory of the page open in your browser: collects garbage, takes a heap snapshot, and reports memory by constructor and detached DOM nodes (a sign of leaks). Run it before and after an action to see what grows.",
-    parameters: obj({}, []),
+      "Inspect the memory of a tab in your browser: collects garbage, takes a heap snapshot, and reports memory by constructor and detached DOM nodes (a sign of leaks). Run it before and after an action to see what grows.",
+    parameters: obj({ tab: int("The tab's number from browser_tabs. Needed when more than one is open") }, []),
   },
   {
     name: "browser_audit",
     kind: "read",
     description:
-      "Audit the page open in your browser like Lighthouse: performance (paint timing, layout shift, blocking, page weight, compression, image sizes), accessibility (alt text, labels, names, contrast, language, headings), best practices (console errors, failed requests) and SEO (title, description, viewport). Returns a score per category and each failed check with examples.",
-    parameters: obj({ categories: { type: "array", items: { type: "string", enum: ["performance", "accessibility", "best-practices", "seo"] }, description: "Only these categories (default all)" } }, []),
+      "Audit a tab in your browser like Lighthouse: performance (paint timing, layout shift, blocking, page weight, compression, image sizes), accessibility (alt text, labels, names, contrast, language, headings), best practices (console errors, failed requests) and SEO (title, description, viewport). Returns a score per category and each failed check with examples.",
+    parameters: obj({ tab: int("The tab's number from browser_tabs. Needed when more than one is open"), categories: { type: "array", items: { type: "string", enum: ["performance", "accessibility", "best-practices", "seo"] }, description: "Only these categories (default all)" } }, []),
   },
   {
     name: "browser_eval",

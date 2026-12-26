@@ -34,7 +34,7 @@ before(async () => {
     asked.push(`${q.method} ${q.url}`);
     // As Vite's dev server answers by default.
     if (/^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(q.headers.origin ?? "")) s.setHeader("access-control-allow-origin", q.headers.origin);
-    if (q.url === "/data.json") return s.writeHead(200, { "content-type": "application/json" }).end('{"n":1}');
+    if (q.url.split("?")[0] === "/data.json") return s.writeHead(200, { "content-type": "application/json" }).end('{"n":1}');
     if (q.url === "/broken") return s.writeHead(502, { "content-type": "text/html" }).end("<title>Bad gateway</title>from the server itself");
     if (q.url === "/away") return s.writeHead(302, { location: "https://example.com/" }).end();
     s.writeHead(200, { "content-type": "text/html" }).end(q.url === "/other" ? "<title>Other</title>elsewhere" : FORM);
@@ -70,6 +70,11 @@ function window(o) {
 }
 const view = (op) => app.browserView(p, win, op);
 const tool = async (name, a = {}) => (await app.browserTool(p, name, a)).output;
+/** The number of the tab that is shown, which the developer tools take when more than one is open. */
+const shown = async () => {
+  const { tabs, active } = await view({ op: "state" });
+  return { tab: tabs.findIndex((t) => t.id === active) + 1 };
+};
 
 test("the agent opens a dev server, reads it, types and clicks as a person would", async () => {
   await tool("browser_open", { url: `localhost:${port}/form` });
@@ -91,6 +96,27 @@ test("its developer tools show requests, speed and memory", async () => {
   assert.match(await tool("browser_network", { id }), /"n":1/);
   assert.match(await tool("browser_performance", { seconds: 1 }), /Main thread since the page opened/);
   assert.match(await tool("browser_heap"), /MB used of/);
+});
+
+test("they are off in a tab that only the user uses, and show no secret of one the agent uses", async () => {
+  await tool("browser_open", { url: `localhost:${port}/form` });
+  await view({ op: "open", url: `localhost:${port}/other`, newTab: true });
+  await until("the user's tab", async () => (await view({ op: "state" })).title === "Other");
+  await assert.rejects(tool("browser_network"), /Say which tab/);
+  // It was open before the agent looked, so what it asked for then isn't known.
+  assert.match(await tool("browser_network", { tab: 2 }), /^Tab 2, [^\n]*\/other [^\n]*\n\nNo requests yet/);
+  await tool("browser_eval", {
+    tab: 1,
+    script: `document.cookie = "session=cookie-words-0123456789"; const more = { method: "POST", headers: { "x-api-key": "key-words-01" }, body: JSON.stringify({ user: "ada", password: "posted-word" }) };
+      await fetch("/data.json?token=address-word&page=2", more).then((r) => r.text()); console.log("posted-word", document.cookie)`,
+  }).catch(() => undefined);
+  const list = await tool("browser_network", { tab: 1, filter: "page=2" });
+  assert.match(list, /^Tab 1, [\s\S]*POST http:\/\/localhost:\d+\/data\.json\?token=\(hidden\)&page=2/);
+  const one = await tool("browser_network", { tab: 1, id: /\[(\d+)\] POST/.exec(list)[1] });
+  assert.match(one, /x-api-key: \(hidden\)[\s\S]*"user":"ada","password":"\(hidden\)"[\s\S]*"n":1/);
+  const all = list + one + (await tool("browser_console", { tab: 1 }));
+  assert.doesNotMatch(all, /address-word|key-words|posted-word|cookie-words/);
+  await view({ op: "close" });
 });
 
 test("the agent sees a page as a screen reader does, with refs it can click and no secret", async () => {
@@ -207,8 +233,8 @@ test("a project's page has its files and no others, under its own address", asyn
   const state = await view({ op: "state" });
   assert.deepEqual([state.title, state.url, state.canGoBack], ["Mine", `${pathToFileURL(root)}/index.html`, false]);
   const read = await until("its words", async () => {
-    const out = await tool("browser_console");
-    return ["notes 404", "env 404", "up 404"].every((w) => out.includes(w)) && out + (await tool("browser_read")) + (await tool("browser_network"));
+    const out = await tool("browser_console", await shown());
+    return ["notes 404", "env 404", "up 404"].every((w) => out.includes(w)) && out + (await tool("browser_read")) + (await tool("browser_network", await shown()));
   });
   assert.match(read, /My page/);
   assert.doesNotMatch(read, /p-[0-9a-f]{32}|hidden words/);
@@ -227,7 +253,7 @@ test("a project's page can't read what dev servers have, and may use what files 
   );
   await tool("browser_open", { url: "reads.html" });
   const out = await until("its words", async () => {
-    const o = await tool("browser_console");
+    const o = await tool("browser_console", await shown());
     return /read |kept /.test(o) && /digest /.test(o) && o;
   });
   assert.match(out, /kept back/);

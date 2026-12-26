@@ -69,6 +69,7 @@ export type WebOrder =
   | { do: "zoom"; to: number }
   | { do: "mute"; on: boolean }
   // Only where there are developer tools (engine-pages.ts).
+  | { do: "inspect"; on: boolean }
   | { do: "tools"; n: number; method: string; params: object };
 
 /** Why a page can't be reached, with the code Chromium has for it (`loadProblem`). */
@@ -479,9 +480,11 @@ export class WebContents extends EventEmitter {
     attach: (): void => {
       if (!engine || this.#attached) throw new Error("No developer tools here.");
       this.#attached = true;
+      this.#tell({ do: "inspect", on: true });
     },
     isAttached: (): boolean => this.#attached,
     detach: (): void => {
+      if (this.#attached) this.#tell({ do: "inspect", on: false });
       this.#attached = false;
       this.#tools.removeAllListeners();
     },

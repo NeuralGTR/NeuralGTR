@@ -1191,7 +1191,7 @@ fix, until the last stage. In order:
           ([desktop-core.md](../product/desktop-core.md#the-engine-on-linux-and-windows))
     - [ ] Memory shared with the graphics card for them
     - [ ] Before a package has it: what macOS lets the engine do in the app's name (microphone, screen, accessibility), and a sandbox for its main process
-  - [ ] The agent's console, network and performance tools, with Chromium
+  - [x] The agent's console, network and performance tools, with Chromium: only in tabs it uses, without secrets (2026-12-26)
   - [ ] Extensions, with Chromium: the background of one must not get past the proxy
   - [x] Downloads of websites, with Chromium: held until the user says yes (2026-12-26)
   - [x] Permissions of websites, with Chromium: the microphone and the clipboard, asked for by the app (2026-12-26)
