@@ -56,7 +56,7 @@ function useServerNames(project: string | undefined): string[] {
  * A project's automations (docs/product/code.md#automations): prompts the agent runs on a schedule, on this
  * computer, while no one watches. `ctx` is the project with the model picked now; a new or edited automation keeps it.
  */
-export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open: boolean; onClose: () => void; ctx: RunContext | null; onOpenSession: (id: string) => void }) {
+export function AutomationsDialog({ open, onClose, ctx, modelName, onOpenSession }: { open: boolean; onClose: () => void; ctx: RunContext | null; modelName: (id: string) => string; onOpenSession: (id: string) => void }) {
   const t = useTranslations("code.automationsDialog");
   const modeText = useModeText();
   const format = useFormatter();
@@ -287,7 +287,7 @@ export function AutomationsDialog({ open, onClose, ctx, onOpenSession }: { open:
               </div>
               <Switch checked={draft.worktree} label={t("inItsOwnWorktree")} onChange={(worktree) => setDraft({ ...draft, worktree })} />
             </div>
-            {ctx && <p className="text-xs text-muted">{t("runsWith", { model: ctx.model })}{ctx.modelInfo?.provider ? ` (${ctx.modelInfo.provider.label})` : ""}{t("theModelPickedNow")}</p>}
+            {ctx && <p className="text-xs text-muted">{t("runsWith", { model: modelName(ctx.model) })}{ctx.modelInfo?.provider ? ` (${ctx.modelInfo.provider.label})` : ""}{t("theModelPickedNow")}</p>}
             <div className="flex flex-wrap justify-end gap-2 pt-1">
               <button type="button" className={secondaryBtn} onClick={() => (setDraft(null), setError(null))}>
                 {t("cancel")}

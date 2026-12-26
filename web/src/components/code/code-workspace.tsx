@@ -19,6 +19,7 @@ import { useElsewhere } from "@/lib/elsewhere/link";
 import { onDeviceConnections } from "@/lib/models/device-providers";
 import { afterDeleted, chooseModel } from "@/lib/models/model-choice";
 import { withCustomModels, type ModelOptions } from "@/lib/models/model-options";
+import { modelTitle } from "@/lib/models/model-strengths";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import {
   addSession,
@@ -584,6 +585,7 @@ export function CodeWorkspace({
         open={!!automationsFor}
         onClose={() => setAutomationsFor(null)}
         ctx={automationsCtx}
+        modelName={(id) => modelTitle({ id }, shell.modelOptions?.[id]?.alias)}
         onOpenSession={(sid) => {
           setAutomationsFor(null);
           if (automationsProject) setProjectId(automationsProject.id);

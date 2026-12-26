@@ -1190,7 +1190,7 @@ fn the_overview_shows_the_session_and_changes_it() {
     let look = s.look();
     for words in [
         "Done",
-        "gpt-oss-20b",
+        "label \"GPT-OSS 20B\"",
         "Found: read before every task",
         "A git repository",
         "None of yours",
@@ -1412,7 +1412,11 @@ fn an_automation_is_made_in_the_form() {
     let (mut s, stage) = automations();
     s.click("#new-automation").unwrap();
     s.settle();
-    assert!(s.look().contains("Thursday, December 24 at 9:00 AM"), "{}", s.look());
+    let look = s.look();
+    assert!(
+        look.contains("Thursday, December 24 at 9:00 AM") && look.contains("Runs with GPT-OSS 20B"),
+        "{look}"
+    );
     let found = s.audit_everywhere();
     assert!(found.is_empty(), "{found:#?}");
     s.fill("#automation-name", "Check for updates").unwrap();

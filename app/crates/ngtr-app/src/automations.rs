@@ -801,7 +801,7 @@ impl Desk {
         let with_model = self.model().filter(|_| ready).map(|m| {
             let whose = m.listing["provider"]["label"].as_str();
             let whose = whose.map(|w| format!(" ({w})")).unwrap_or_default();
-            let runs = self.auto_say("runsWith", &[("model", (&m.id).into())]);
+            let runs = self.auto_say("runsWith", &[("model", (&m.title).into())]);
             small(t, format!("{runs}{whose}{}", say("theModelPickedNow")))
         });
         let save = say(if d.id.is_some() { "save" } else { "addAutomation" });
