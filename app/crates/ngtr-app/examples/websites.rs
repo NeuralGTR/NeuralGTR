@@ -21,7 +21,7 @@ struct Trial {
 }
 
 /// As many as `websites.mjs` has windows to open, and how often it is pressed for them at most.
-const WINDOWS: u32 = 4;
+const WINDOWS: u32 = 5;
 const PRESSES: u32 = 20;
 
 #[derive(Clone)]

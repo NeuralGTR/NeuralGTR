@@ -403,7 +403,8 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
 rules and the real proxy, tries every way it has to ask for something (frames, redirects, pictures, films, forms, scripts, workers, WebSockets, beacons, calls,
 prefetching, downloads and whole pages, and again from a window it opened) at every name and number of the computer, names that lead there and one that changes its answer. Servers
 there wait for it: one arrival is a failure. The same ways must work for a website, so a page that tried nothing fails too; those a system
-doesn't have, or didn't try, are named at the end, as nothing is shown of them. A computer without a public IPv6 address is given one for the trial.
+doesn't have, or didn't try, are named at the end, as nothing is shown of them. Now and then a request is lost on the way, probably by the system's web view, so the website is asked for everything
+twice, and one of the two has to come. At the places here only forms are sent twice by each page. A lost try there isn't noticed; that the page and the window it opened both try each place makes it less likely that one was never tried. A computer without a public IPv6 address is given one for the trial.
 Service workers need `https`, which the trial's website doesn't have. On macOS, where the web view's rules and not the proxy keep this computer out, they
 were tried apart (2026-12-25): a worker was stopped as its page was, and reached this computer only without the rules.
 
@@ -494,7 +495,7 @@ them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silic
 - Extensions, and the handover from the Electron app, have switches of their own and stay off.
 
 **Before a system goes on the list,** one CI run of `main` has to pass there with all of these: the engine's tests with the page that never stops, the proof (**Websites reach nothing here**, and the same proof on the engine) and sealing
-with the system's own keychain. In the run of 2026-12-26 on `866bec3c` the proof failed on macOS and Linux. Nothing had reached the computer: the system's web view had lost one request to a website among a hundred, which the proof
+with the system's own keychain. In the run of 2026-12-26 on `866bec3c` the proof failed on macOS and Linux. Nothing had reached the computer: one request to a website among a hundred was lost, probably by the system's web view, which the proof
 takes for a way that wasn't tried. It asks twice since then, and that hasn't run in CI yet.
 
 What it exposes is that strangers' pages run on the user's computer, in a Chromium that we ship. What is still open on macOS:

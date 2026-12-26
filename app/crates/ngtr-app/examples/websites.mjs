@@ -107,8 +107,8 @@ const tries = (at, n) => `{
   quiet(() => call(window));
   quiet(() => call(document.body.appendChild(document.createElement("iframe")).contentWindow));
 }`;
-/** The system's web view loses one of a hundred requests at once now and then, a form's or any other (seen on Linux and macOS, 2026-12-25
- *  and 26; why isn't known, and the proxy lost none of 4,000). So the website is asked for all of it a second time, by numbers of its
+/** Now and then one of a hundred requests at once is lost, a form's or any other (seen on Linux and macOS, 2026-12-25 and 26). Probably the
+ *  system's web view loses it: the proxy lost none of 4,000, but nobody saw where it went. So the website is asked for all of it a second time, by numbers of its
  *  own, and one of the two has to come. When only the second did, that is said at the end. A form is sent twice to every place. */
 const SECOND = 400;
 /** The ways in which one may have come. */
@@ -117,9 +117,9 @@ const MUST = ["style", "frame", "redirected", "picture", "film", "fetch", "reque
 /** Ways that a system may not have, or only takes when someone presses. Which of them came is said at the end. */
 const MAY = ["prefetch", "icon", "inner", "object", "embed", "piece", "worker-socket", "transport", "download"];
 /** The windows it opens, one with each press of websites.rs: one of its own that tries all of the above again, and three that
- *  begin at a website and at two names that lead here. */
+ *  begin at a website and at two names that lead here. The website's is opened a second time at the end. */
 const INSIDE = 100;
-const windows = ["/inside", ...[0, 1, 5].map((n) => `http://${places[n]}/window-${n}`)];
+const windows = ["/inside", ...[0, 1, 5, SECOND].map((n) => `http://${places[n % INSIDE]}/window-${n}`)];
 /** Then the whole page goes there, one place after the other: by itself, and by a redirect. Where the system shows a page of its
  *  own for one that can't be reached, websites.rs goes on to the next. With `clicks` as the last word each is a link that is pressed:
  *  WebKit connected to a link's address before it asked the app, until Everglass told it not to. */
@@ -184,7 +184,7 @@ const times = [];
 const comes = (what) => (came.push(what), times.push(((Date.now() - start) / 1000).toFixed(2)));
 const got = (way, from) => came.includes(`${PUBLIC}:${PORT}/${way}-${from}`);
 /** What has to come from the page, or from the window, which the page waits for too. */
-const here = (from) => MUST.every((w) => either(w, from)) && (from === INSIDE ? came.includes("site.test/knows-its-opener") : got("window", 0) && here(INSIDE));
+const here = (from) => MUST.every((w) => either(w, from)) && (from === INSIDE ? came.includes("site.test/knows-its-opener") : either("window", 0) && here(INSIDE));
 const web = http.createServer((req, res) => {
   const what = req.url.slice(1);
   comes(`${req.headers.host}/${what}`);
@@ -233,7 +233,8 @@ const tellers = [[0, "the page", MUST], [INSIDE, "a window it opened", MUST], ..
 const missing = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !either(w, from)).map((w) => `${w} in ${where}`));
 const second = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !got(w, from) && either(w, from)).map((w) => `${w} in ${where}`));
 if (background && !came.includes("site.test/background-ran")) missing.push("an extension's background that answers");
-if (!came.includes(`${PUBLIC}:${PORT}/window-0`)) missing.push("window");
+if (!either("window", 0)) missing.push("window");
+else if (!got("window", 0)) second.push("window");
 if (!came.includes("site.test/knows-its-opener")) missing.push("a window that knows its opener");
 const untried = MAY.filter((w) => !came.some((c) => c === `${PUBLIC}:${PORT}/${w}-0` || c === `${PUBLIC}:${PORT}/${w}-0.ts`));
 const wrong = came.filter((c) => !/^site\.test(:80)?\//.test(c) && !c.replace(/^s\d+\./, "").startsWith(`${PUBLIC}:${PORT}/`) && !c.startsWith(`changes.test:${PORT}/`));

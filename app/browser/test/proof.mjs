@@ -25,8 +25,8 @@ for (let done = false, begun = false; !done; await wait(20)) {
     console.log("at", url);
     if (url === first && !begun) {
       begun = true;
-      // The page opens its window when somebody presses it.
-      for (let n = 0; n < 4; n++) setTimeout(() => void e.press(page, 5, 5).catch(() => undefined), 2000 + n * 700);
+      // The page opens a window each time somebody presses it, five in all.
+      for (let n = 0; n < 5; n++) setTimeout(() => void e.press(page, 5, 5).catch(() => undefined), 2000 + n * 700);
     }
     // A try to leave that was refused stays where it is, so the next step is taken for it.
     clearTimeout(stuck);
