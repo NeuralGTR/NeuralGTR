@@ -1185,6 +1185,28 @@ fn the_overview_is_beside_a_session_only_where_there_is_room() {
     assert!(!stage.take().iter().any(|o| matches!(o, Out::Call(Tag::Fact(..), ..))));
 }
 
+/// The hooks, tool servers and plugins of a project are asked about in a turn, so they may be on after it.
+#[test]
+fn what_a_turn_may_turn_on_is_read_again_when_it_ends() {
+    let (mut s, stage) = beside();
+    let mut view = sample::view();
+    view["running"]["s1"] = json!({ "pending": null, "queue": [] });
+    let read = |stage: &Stage| {
+        let out = stage.take();
+        ["code:hooks", "code:mcp-servers", "code:plugins"]
+            .map(|channel| out.iter().filter(|o| matches!(o, Out::Call(_, c, _) if *c == channel)).count())
+    };
+    read(&stage);
+    stage.say(Msg::View(std::sync::Arc::new(serde_json::from_value::<HostView>(view).unwrap())));
+    s.settle();
+    assert_eq!(read(&stage), [1, 1, 1], "a turn started");
+    stage.say(Msg::View(std::sync::Arc::new(
+        serde_json::from_value::<HostView>(sample::view()).unwrap(),
+    )));
+    s.settle();
+    assert_eq!(read(&stage), [1, 1, 1], "it ended");
+}
+
 #[test]
 fn the_overview_shows_the_session_and_changes_it() {
     let (mut s, stage) = beside();

@@ -156,7 +156,7 @@ export function SessionView(props: {
   const { policy } = useManagedPolicy();
   const { session, project } = props;
   // Composer buttons from turned-on plugins (docs/product/code.md#plugins): each fills in its prompt.
-  const { plugins } = usePlugins(project.id);
+  const { plugins } = usePlugins(project.id, props.running);
   // Cloud sessions (docs/product/cloud-coding.md#sessions-on-the-cloud-computer): this computer's own, never a paired one's.
   const cloud = useCloudSessions();
   const remoteCode = isRemoteCode();

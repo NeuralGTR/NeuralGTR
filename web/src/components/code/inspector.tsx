@@ -236,7 +236,8 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
     );
     loadHooks(project.id).then(setHooks, () => setHooks(null));
     loadMcpServers(project.id).then(setMcp, () => setMcp(null));
-  }, [project.id]);
+    // A turn may bring the project's hooks and tool servers, once the user says yes, and its files.
+  }, [project.id, props.running]);
 
   const share = props.contextTokens ? Math.min(1, stats.tokens / props.contextTokens) : 0;
   const status = props.waiting
@@ -468,7 +469,7 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
         <ProjectRules projectId={rulesOwner(project)} />
       </Section>
 
-      <PluginSections project={project} say={props.say} />
+      <PluginSections project={project} running={props.running} say={props.say} />
 
       <div className="flex flex-col items-start gap-1 px-4 py-4">
         <button
@@ -514,9 +515,9 @@ function Overview(props: Parameters<typeof Inspector>[0]) {
  * Plugins (docs/product/code.md#plugins): the panels turned-on plugins add here, and this project's own plugins
  * with whether each is on. Yours are managed in Settings → Code.
  */
-function PluginSections({ project, say }: { project: CodeProject; say?: (text: string) => void }) {
+function PluginSections({ project, running, say }: { project: CodeProject; running: boolean; say?: (text: string) => void }) {
   const t = useTranslations("code.inspector");
-  const { plugins, approve, forget } = usePlugins(project.id);
+  const { plugins, approve, forget } = usePlugins(project.id, running);
   const panels = (plugins ?? []).flatMap((p) => (p.slots ?? []).flatMap((sl) => (sl.slot === "inspector" ? [{ key: `${p.id}/${sl.title}`, title: sl.title, markdown: sl.markdown }] : [])));
   // Pages of the plugins' own, in a sandboxed frame that names the plugin (docs/product/code.md#panels).
   const pages = (plugins ?? []).flatMap((p) =>

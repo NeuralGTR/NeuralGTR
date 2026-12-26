@@ -139,12 +139,16 @@ impl Desk {
             self.facts.counted.clone_from(&of);
         }
         if !self.overview_shown() {
+            self.facts.of = None;
             return;
         }
         let news = self.facts.of != of;
+        // A turn may bring the project's hooks and tool servers, once the user says yes, and its files.
+        let turned = self.facts.of.as_ref().map(|o| (&o.0, o.2)) != of.as_ref().map(|o| (&o.0, o.2));
         self.facts.of = of;
         let Some(project) = self.work_project() else { return };
-        if self.facts.project != project {
+        let new = self.facts.project != project;
+        if new {
             self.facts = Facts {
                 project,
                 of: self.facts.of.take(),
@@ -154,6 +158,8 @@ impl Desk {
                 typed: self.facts.typed,
                 ..Facts::default()
             };
+        }
+        if turned || new {
             for fact in [Fact::Instructions, Fact::Git, Fact::Hooks, Fact::Servers, Fact::Rules] {
                 self.ask_fact(fact);
             }

@@ -15,8 +15,9 @@ const tell = () => changed.dispatchEvent(new Event("change"));
  * Plugins as the desktop app lists them (docs/product/code.md#plugins): yours, plus a project's when one is given.
  * Only approved ones carry their themes and slots. `approve` asks, in the app's native dialog, about each one not
  * approved yet; `forget` turns one off until it is approved again. Outside the desktop app there are none.
+ * They are read again when `running` changes: a turn asks about the project's.
  */
-export function usePlugins(project?: string) {
+export function usePlugins(project?: string, running = false) {
   const [plugins, setPlugins] = useState<PluginInfo[] | null>(() => (desktopBridge()?.call ? null : []));
   const load = useCallback(
     (ask = false) =>
@@ -33,7 +34,7 @@ export function usePlugins(project?: string) {
     again();
     changed.addEventListener("change", again);
     return () => changed.removeEventListener("change", again);
-  }, [load]);
+  }, [load, running]);
   return {
     plugins,
     approve: () => load(true).then(tell),

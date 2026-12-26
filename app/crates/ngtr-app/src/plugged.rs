@@ -53,6 +53,8 @@ enum Slot {
 pub(crate) struct Plugged {
     /// Whose list this is.
     project: Option<String>,
+    /// Whether a turn was running when it was read: one asks about the project's plugins.
+    running: bool,
     all: Vec<Plugin>,
 }
 
@@ -79,11 +81,18 @@ impl Plugged {
 }
 
 impl Desk {
-    /// Reads them when the open session's project is another one than before.
+    /// Reads them when the open session's project is another one than before, and when a turn starts or ends.
     pub(crate) fn plugins_changed(&mut self) {
         let project = self.work_project();
+        let running = self.running();
         if self.plugged.project != project {
-            self.plugged = Plugged { project, all: Vec::new() };
+            self.plugged = Plugged {
+                project,
+                running,
+                all: Vec::new(),
+            };
+            self.read_plugins(false);
+        } else if std::mem::replace(&mut self.plugged.running, running) != running {
             self.read_plugins(false);
         }
     }
