@@ -1066,7 +1066,7 @@ again. **Settings → Code → Plugins** lists yours with what each adds, where 
 Unknown keys are refused. `hooks` names a `.js` file in the plugin's folder (200 KB at most). A theme sets any of
 the app's color tokens (`background`, `foreground`, `sidebar`, `surface`, `hover`, `border`, `muted`, `accent`,
 `accent-foreground`, `accent-ink`, `accent-soft`, `danger`, `code`, `backdrop`) to a hex, `rgb()` or `hsl()`
-color, on a light or dark base; approved themes show under **Settings → Appearance**, after the [built-in ones](web.md#themes). At most 10 themes
+color, on a light or dark base; approved themes of your own plugins show under **Settings → Appearance**, after the [built-in ones](web.md#themes); a project's don't, as the theme is the whole app's. At most 10 themes
 and 20 slots per plugin, 5 of them panels.
 
 A `command` shows in the `/` menu as `/<plugin's folder>:<name>`, so it can't pass for one of yours, and sends its
