@@ -981,7 +981,9 @@ runtime the microphone also needs an entitlement of the engine's own, which it d
 
 - Windows and Linux: the code was type-checked for both on x64, and has never run there. Open questions are Chromium's sandbox reading the app's data folder on Windows, and on Linux the
   AppArmor profile for a program in there, Flatpak and Snap.
-- The engine is signed on macOS when `APPLE_SIGN_IDENTITY` is set, but not notarized, and nothing signs it on Windows.
+- The engine is signed on macOS when `APPLE_SIGN_IDENTITY` is set, but not notarized, and nothing signs it on Windows. With the hardened runtime it was tried without a developer's
+  signature only: it works, its lock included, when just the GPU, Renderer and Plugin helpers may compile code while they run. That trial had to allow libraries of other signers, which one
+  developer's signature on everything should make needless.
 - Another program of the same user can still change a file after the check on macOS and Linux, and Chromium starts its helpers from there for as long as the engine runs. On Windows it can
   put a new file beside the program, such as a DLL. It could as well change the app's own data. That the files are the user's isn't checked on Windows, where the app's usual data folder is the user's alone.
 - When the agent needs the browser while the panel is closed, nothing tells the user of the download.
