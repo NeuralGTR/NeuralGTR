@@ -36,8 +36,8 @@ import { LINK_PORTS } from "@/lib/browser/link";
 import { newId, type AgentItem } from "@/lib/agent/loop";
 import { fileStore } from "@/lib/agent/node/file-store";
 import { quickjs } from "@/lib/agent/node/script-engine";
-import { applyEvent, type Approval, type CodeSession, type RunContext } from "@/lib/agent/protocol";
-import type { Mode } from "@/lib/agent/tools";
+import { applyEvent, questionOf, type Approval, type CodeSession, type RunContext } from "@/lib/agent/protocol";
+import { alwaysKeeps, type Mode } from "@/lib/agent/tools";
 import { sessionStats } from "@/lib/agent/stats";
 import { serveHost } from "@/lib/agent/wire";
 import { bugReport, hostState, logTo, MAX_PROFILE_MS, tailLog } from "@/lib/agent/node/diagnostics";
@@ -920,22 +920,31 @@ async function main(): Promise<void> {
   const before = new Set((last?.items ?? []).map((it) => it.id));
   const printer = json ? jsonPrinter(before, emit) : itemPrinter(o.command === "print", before);
   let asking = false;
+  /** The question last put to the user: it is still in the view until the host has the answer. */
+  let put: string | null = null;
 
   host.subscribe((ev) => {
     view = applyEvent(view, ev);
     const s = view.sessions[session.id];
     if (!s) return;
     printer(s.items);
-    const pending = view.running[session.id]?.pending;
-    if (pending && !asking) {
-      asking = true;
-      const tool = s.items.find((it): it is Extract<AgentItem, { kind: "tool" }> => it.kind === "tool" && it.id === pending.toolId);
-      void answer(tool).then((approval) => {
-        asking = false;
-        return host.handle({ type: "session.answer", id: session.id, approval });
-      });
-    }
+    askPending();
   });
+
+  function askPending() {
+    const pending = view.running[session.id]?.pending;
+    if (!pending) put = null;
+    if (!pending || asking || put === questionOf(pending)) return;
+    asking = true;
+    put = questionOf(pending);
+    const tool = view.sessions[session.id]?.items.find((it): it is Extract<AgentItem, { kind: "tool" }> => it.kind === "tool" && it.id === pending.toolId);
+    void answer(tool).then(async (approval) => {
+      asking = false;
+      await host.handle({ type: "session.answer", id: session.id, ask: pending.ask, approval });
+      // Answered elsewhere meanwhile: the question that waits by now came while this one was still open here.
+      askPending();
+    });
+  }
 
   // After subscribing, so the view gets the new session's event.
   if (!last) await host.handle({ type: "session.create", session });
@@ -952,8 +961,9 @@ async function main(): Promise<void> {
       process.stderr.write(say("secretNeedsScreen", { name: String(tool.args.name ?? "") }));
       return "deny";
     }
-    const a = (await rl.question(say("allowYEsALways", { what }))).trim().toLowerCase();
-    return a === "y" || a === "yes" ? "once" : a === "a" || a === "always" ? "always" : "deny";
+    const keeps = tool && alwaysKeeps(tool.name, tool.args, tool.onceOnly);
+    const a = (await rl.question(keeps ? say("allowYEsALways", { what }) : say("allowYEsNO", { what }))).trim().toLowerCase();
+    return a === "y" || a === "yes" ? "once" : keeps && (a === "a" || a === "always") ? "always" : "deny";
   }
 
   let pending = files;

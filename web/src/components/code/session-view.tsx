@@ -9,6 +9,7 @@ import { codeCall, desktopBridge, isRemoteCode, onDesktopEvent, type CodeProject
 import { type ModelOptions } from "@/lib/models/model-options";
 import { imageDescriber } from "@/lib/chat/image-describe";
 import type { AgentItem } from "@/lib/agent/loop";
+import type { RunView } from "@/lib/agent/protocol";
 import { codeSettings, onCodeSettings } from "@/lib/agent/code-settings";
 import { limitState, type UsageLimits } from "@/lib/agent/limits";
 import {
@@ -118,7 +119,7 @@ export function SessionView(props: {
   onFindFolder?: (folder: string) => void;
   onWorktreeRemoved: () => void;
   running: boolean;
-  pendingTool: string | null;
+  pending: RunView["pending"];
   sidebarOpen: boolean;
   onOpenSidebar: () => void;
   ctx: RunContext | null;
@@ -444,7 +445,7 @@ export function SessionView(props: {
   const turnEnd = (id: string, last: boolean) =>
     changedByTurn.has(id) && !(props.running && last) && <TurnFiles key={`files-${id}`} project={project} files={changedByTurn.get(id) ?? []} onPreview={showFile} folded={id !== lastTurnEnd} />;
   const stats = useMemo(() => sessionStats(items), [items]);
-  const waiting = !!props.pendingTool;
+  const waiting = !!props.pending;
   // Where a task's messages go, always shown next to the model (docs/product/providers.md).
   const where = !selected
     ? ""
@@ -632,12 +633,12 @@ export function SessionView(props: {
                   prev={items[i - 1]}
                   app={{ project: project.id, session: session.id, say }}
                   running={props.running}
-                  pending={props.pendingTool === it.id}
+                  pending={props.pending?.toolId === it.id}
                   provider={selected?.provider?.label}
                   warm={it.kind === "assistant" && !!it.streaming && !!answeredAt && it.at - answeredAt < LOCAL_WARM_MS && isLocalLabel(selected?.provider?.label ?? "")}
                   isLastPlan={it === lastPlan}
                   onChoose={it === openAsk && !props.running && props.ctx ? (text) => props.ctx && void send(session.id, text, props.ctx, []) : undefined}
-                  onAnswer={(a) => answer(session.id, a)}
+                  onAnswer={(a) => answer(session.id, props.pending?.ask, a)}
                   onSecret={(tool, value) => offerSecret(project.id, session.id, tool, value)}
                   onRewind={(id, restore) => void doRewind(id, restore)}
                   onApprovePlan={() => props.ctx && void approvePlan(session.id, props.ctx)}
@@ -657,7 +658,7 @@ export function SessionView(props: {
             )}
             {/* The app the agent is using in the background, live while the turn runs (docs/product/code.md#the-live-view). */}
             <AppLiveView active={!!props.running} />
-            {props.running && !props.pendingTool && items.at(-1)?.kind !== "assistant" && items.at(-1)?.kind !== "compaction" && <p className="animate-pulse text-sm text-muted">{tr("working")}</p>}
+            {props.running && !props.pending && items.at(-1)?.kind !== "assistant" && items.at(-1)?.kind !== "compaction" && <p className="animate-pulse text-sm text-muted">{tr("working")}</p>}
           </div>
         </div>
 

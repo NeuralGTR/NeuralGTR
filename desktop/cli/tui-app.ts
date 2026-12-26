@@ -19,8 +19,8 @@ import { builtInSkill, matchCommands, parseCommand, skillMessage, slashCommands,
 import type { AgentHost } from "@/lib/agent/host";
 import { newId, type AgentItem } from "@/lib/agent/loop";
 import { attentionWatcher, worthAnnouncing, type AttentionSettings } from "@/lib/agent/attention";
-import { applyEvent, type Approval, type CodeSession, type CommandRun, type HostView, type RunContext } from "@/lib/agent/protocol";
-import type { Mode } from "@/lib/agent/tools";
+import { applyEvent, type Approval, type CodeSession, type CommandRun, questionOf, type HostView, type RunContext } from "@/lib/agent/protocol";
+import { alwaysKeeps, type Mode } from "@/lib/agent/tools";
 import { sessionAsMessages } from "@/lib/agent/transcript";
 import { identityBlock } from "@/lib/models/identity";
 import { shortTokens } from "@/lib/models/catalog";
@@ -164,7 +164,7 @@ export function runTui(o: TuiOptions): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   /** What is asked over the input box, one at a time: tool approvals and plugin questions. */
-  type Asking = { q: Question; answer: (choice: number | "cancel") => void; session?: string };
+  type Asking = { q: Question; answer: (choice: number | "cancel") => void; session?: string; /** The question of the host's it puts to the user. */ of?: string };
   const queue: Asking[] = [];
   const asking = () => queue[0] ?? null;
 
@@ -254,8 +254,8 @@ export function runTui(o: TuiOptions): Promise<void> {
     redraw();
   }, 90);
 
-  const ask = (q: Question, answer: Asking["answer"], session?: string) => {
-    queue.push({ q, answer, session });
+  const ask = (q: Question, answer: Asking["answer"], session?: string, of?: string) => {
+    queue.push({ q, answer, session, of });
     redraw();
   };
   const settle = (choice: number | "cancel") => {
@@ -265,8 +265,9 @@ export function runTui(o: TuiOptions): Promise<void> {
   };
 
   const toolChoices = (t: ToolItem | undefined) => {
-    const always = t && (t.name === "run_command" || ["edit_file", "write_file", "multi_edit", "move_file", "apply_patch"].includes(t.name));
-    return always ? ["Yes", t.name === "run_command" ? say("yesAndDonTAsk") : say("yesAndAllowAllEdits"), "No"] : ["Yes", "No"];
+    const keeps = t && alwaysKeeps(t.name, t.args, t.onceOnly);
+    if (!keeps) return ["Yes", "No"];
+    return ["Yes", keeps === "command" ? say("yesAndDonTAsk") : keeps === "tool" ? say("yesAndDonTAskTool") : say("yesAndAllowAllEdits"), "No"];
   };
 
   const askPlugin: AskPlugin = (q) =>
@@ -325,8 +326,14 @@ export function runTui(o: TuiOptions): Promise<void> {
 
     /** The current tab's tool approval, asked once; other tabs' wait (△ in the tab bar) until you switch to them. */
     const askPending = () => {
+      // Answered elsewhere, or stopped: its question goes, so that what is pressed next isn't for it.
+      for (let i = queue.length - 1; i >= 0; i--) {
+        const a = queue[i];
+        if (a.of && a.session && questionOf(view.running[a.session]?.pending) !== a.of) queue.splice(i, 1);
+      }
       const pending = view.running[sessionId]?.pending;
-      if (pending && !queue.some((a) => a.q.kind === "tool")) {
+      if (pending && !queue.some((a) => a.of)) {
+        const of = questionOf(pending) ?? undefined;
         const sid = sessionId;
         const items = session()?.items ?? [];
         const find = (list: readonly AgentItem[]): ToolItem | undefined => {
@@ -341,7 +348,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         // The box is the question: what is typed goes to the commands' side (secrets.ts), then the call is answered.
         if (tool?.name === "request_secret") {
           const q: Extract<Question, { kind: "secret" }> = { kind: "secret", name: String(tool.args.name ?? ""), reason: String(tool.args.reason ?? ""), value: "" };
-          const reply = (approval: Approval) => void o.host.handle({ type: "session.answer", id: sid, approval });
+          const reply = (approval: Approval) => void o.host.handle({ type: "session.answer", id: sid, ask: pending.ask, approval });
           const askSecret = () =>
             ask(q, (c) => {
               if (c === "cancel") return reply("deny");
@@ -352,7 +359,7 @@ export function runTui(o: TuiOptions): Promise<void> {
                   askSecret();
                 },
               ).finally(() => (q.value = ""));
-            }, sid);
+            }, sid, of);
           askSecret();
           return;
         }
@@ -361,9 +368,10 @@ export function runTui(o: TuiOptions): Promise<void> {
           { kind: "tool", tool, choices, selected: 0 },
           (c) => {
             const approval: Approval = c === "cancel" || c === choices.length - 1 ? "deny" : c === 0 ? "once" : "always";
-            void o.host.handle({ type: "session.answer", id: sid, approval });
+            void o.host.handle({ type: "session.answer", id: sid, ask: pending.ask, approval });
           },
           sid,
+          of,
         );
       }
     };

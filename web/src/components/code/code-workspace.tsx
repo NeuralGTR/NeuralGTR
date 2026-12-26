@@ -616,7 +616,7 @@ export function CodeWorkspace({
             onFindFolder={remote ? undefined : (folder) => void findFolder(project, folder)}
             onWorktreeRemoved={() => session.workProjectId && forgetWorktree(session.workProjectId)}
             running={!!code.running[session.id]}
-            pendingTool={code.running[session.id]?.pending?.toolId ?? null}
+            pending={code.running[session.id]?.pending ?? null}
             sidebarOpen={sidebar || tabbed}
             onOpenSidebar={() => setSidebar(true)}
             ctx={ctx}

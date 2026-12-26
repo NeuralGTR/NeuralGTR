@@ -39,24 +39,24 @@ pub(crate) fn asks(tool: &ToolItem) -> bool {
 
 impl Desk {
     /// The session and the call in it that waits for a secret now.
-    fn secret_asked(&self) -> Option<(String, ToolItem)> {
+    fn secret_asked(&self) -> Option<(String, ToolItem, Option<String>)> {
         let session = self.session()?;
-        let id = &self.view.running.get(&session.id)?.pending.as_ref()?.tool_id;
+        let pending = self.view.running.get(&session.id)?.pending.as_ref()?;
         session.items.iter().rev().find_map(|i| match &**i {
-            Item::Tool(t) if t.id == *id && asks(t) => Some((session.id.to_string(), (**t).clone())),
+            Item::Tool(t) if t.id == pending.tool_id && asks(t) => Some((session.id.to_string(), (**t).clone(), pending.ask.clone())),
             _ => None,
         })
     }
 
     /// What was typed is gone as soon as nothing asks for it: answered elsewhere, stopped, another session shown.
     pub(crate) fn secret_changed(&mut self) {
-        if !self.secret.of.is_empty() && self.secret_asked().is_none_or(|(_, t)| t.id != self.secret.of) {
+        if !self.secret.of.is_empty() && self.secret_asked().is_none_or(|(_, t, _)| t.id != self.secret.of) {
             self.secret = Default::default();
         }
     }
 
     pub(crate) fn secret_typed(&mut self, Typed(typed): Typed) {
-        let Some((_, tool)) = self.secret_asked().filter(|_| !self.secret.busy) else {
+        let Some((_, tool, _)) = self.secret_asked().filter(|_| !self.secret.busy) else {
             return;
         };
         self.secret = Secret {
@@ -69,7 +69,7 @@ impl Desk {
     }
 
     pub(crate) fn give_secret(&mut self) {
-        let Some((session, tool)) = self.secret_asked() else { return };
+        let Some((session, tool, _)) = self.secret_asked() else { return };
         if self.secret.busy || self.secret.of != tool.id || self.secret.typed.trim().is_empty() {
             return;
         }
@@ -98,12 +98,13 @@ impl Desk {
         match answer {
             Ok(()) => {
                 self.secret = Default::default();
-                if let Some((session, tool)) = self.secret_asked()
+                if let Some((session, tool, ask)) = self.secret_asked()
                     && tool.id == of
                 {
                     let approval = Approval::Once;
                     self.out(Out::Command(HostCommand::Answer {
                         id: session.into(),
+                        ask,
                         approval,
                     }));
                 }
@@ -122,7 +123,7 @@ impl Desk {
     }
 }
 
-pub(crate) fn card(t: &Theme, w: &Words, tool: &ToolItem, mine: &Secret) -> El<Msg> {
+pub(crate) fn card(t: &Theme, w: &Words, tool: &ToolItem, question: Option<&str>, mine: &Secret) -> El<Msg> {
     let word = |key: &str| w.t(&format!("code.toolCard.{key}"));
     let arg = |name: &str| tool.args.get(name).and_then(|v| v.as_str()).unwrap_or_default().to_owned();
     let name = arg("name");
@@ -154,7 +155,7 @@ pub(crate) fn card(t: &Theme, w: &Words, tool: &ToolItem, mine: &Secret) -> El<M
         .on_input(|s| Msg::Secret(Typed(s)))
         .on_submit(Msg::GiveSecret);
     let error = mine.error.clone().map(|e| say(e).color(t.danger).role(Role::Alert));
-    let decline = quiet(t, word("decline"), Msg::Answer(Approval::Deny))
+    let decline = quiet(t, word("decline"), Msg::Answer(question.map(str::to_owned), Approval::Deny))
         .key("decline")
         .min_h(40.0)
         .px(16.0);

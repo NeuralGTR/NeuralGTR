@@ -50,6 +50,8 @@ struct Look<'a> {
     small: &'a HashMap<String, Option<Image>>,
     /// The call that waits for the user's OK.
     asked: Option<&'a str>,
+    /// The question it waits with.
+    ask: Option<&'a str>,
     /// The plan that waits for it.
     plan: Option<&'a str>,
     /// The question that can be answered by a press.
@@ -79,7 +81,7 @@ impl Desk {
         let last = session.and_then(|s| s.items.last());
         let asked = session
             .and_then(|s| self.view.running.get(&s.id)?.pending.as_ref())
-            .map(|p| p.tool_id.clone());
+            .map(|p| (p.tool_id.clone(), p.ask.clone()));
         let plan = self.plan_waits().then(|| last.map(|i| i.id().to_owned())).flatten();
         let running = self.running();
         let question = last
@@ -103,7 +105,8 @@ impl Desk {
                 how: &how,
                 turned: &open,
                 small: &small,
-                asked: asked.as_deref(),
+                asked: asked.as_ref().map(|(tool, _)| tool.as_str()),
+                ask: asked.as_ref().and_then(|(_, ask)| ask.as_deref()),
                 plan: plan.as_deref(),
                 question: question.as_deref(),
                 waits: waits.as_ref(),
@@ -402,7 +405,7 @@ impl Look<'_> {
                 Some(shown) => crate::peek::artifact(t, w, shown),
                 None => self.card(tool, &read.diffs, tool.status.clone(), false),
             },
-            Said::Tool(tool) if self.asked == Some(&tool.id) && secret::asks(tool) => secret::card(t, w, tool, self.secret),
+            Said::Tool(tool) if self.asked == Some(&tool.id) && secret::asks(tool) => secret::card(t, w, tool, self.ask, self.secret),
             Said::Tool(tool) => {
                 // A call inside a script waits: it is what is asked about, on a card of its own.
                 let waits = |s: &&std::sync::Arc<Said>| matches!(&***s, Said::Tool(i) if i.status == ToolStatus::Waiting);
@@ -961,7 +964,7 @@ impl Look<'_> {
     fn answers(&self, tool: &ToolItem, command: bool) -> El<Msg> {
         let (t, w) = (self.t, self.w);
         let say = |key: &str| w.t(&format!("code.toolCard.{key}"));
-        let ask = match tool.name.as_str() {
+        let question = match tool.name.as_str() {
             "run_command" | "run_terminal" | "start_background" => "ask.command",
             "browser_eval" => "ask.script",
             "write_file" => "ask.writeFile",
@@ -988,6 +991,7 @@ impl Look<'_> {
             None if edits && !tool.once_only => Some((say("allowAllEdits"), say("switchThisSessionTo"))),
             None => None,
         };
+        let ask = || self.ask.map(str::to_owned);
         let small = |b: El<Msg>| b.min_h(36.0).radius(18.0);
         let run = if command || matches!(tool.name.as_str(), "start_background" | "browser_eval") {
             "run"
@@ -1001,20 +1005,20 @@ impl Look<'_> {
             .py(10.0)
             .role(Role::Group)
             .label(w.t("code.activity.waitingOk"))
-            .child(plain(say(ask)).grow().min_w(120.0))
+            .child(plain(say(question)).grow().min_w(120.0))
             .child(
-                small(style::plain_button(t, say("decline"), Msg::Answer(Approval::Deny)))
+                small(style::plain_button(t, say("decline"), Msg::Answer(ask(), Approval::Deny)))
                     .weight(400.0)
                     .px(12.0)
                     .key("decline"),
             )
             .maybe(always.map(|(name, hint)| {
-                small(style::button(t, name, Msg::Answer(Approval::Always)))
+                small(style::button(t, name, Msg::Answer(ask(), Approval::Always)))
                     .px(12.0)
                     .key("always")
                     .tooltip(hint)
             }))
-            .child(small(style::main_button(t, say(run), Msg::Answer(Approval::Once))).key("allow"))
+            .child(small(style::main_button(t, say(run), Msg::Answer(ask(), Approval::Once))).key("allow"))
     }
 
     /// A question of the agent's, with its choices as buttons while it is open.

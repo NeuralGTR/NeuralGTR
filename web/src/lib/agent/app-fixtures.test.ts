@@ -183,7 +183,7 @@ it("records the edges of folding events", async () => {
     { type: "session.changed", seq: 5, id: "s1", change: {}, items: { from: 1, items: [] } },
     { type: "session.changed", seq: 6, id: "s1", change: {}, items: { from: 40, items: [say("z", "past the end")] } },
     { type: "session.changed", seq: 7, id: "s1", change: { todos: [{ content: "x", status: "pending" }], mode: "plan", workMode: "auto-edit", goal: { status: "working", objective: "o", round: 1, quiet: 0 } } },
-    { type: "run.changed", seq: 8, id: "s1", run: { pending: { toolId: "t" }, queue: [{ kind: "user", id: "q", text: "later", at: 1, queued: true }] } },
+    { type: "run.changed", seq: 8, id: "s1", run: { pending: { toolId: "t", ask: "q1" }, queue: [{ kind: "user", id: "q", text: "later", at: 1, queued: true }] } },
     { type: "run.changed", seq: 9, id: "s2", run: null },
     // Events are left out for some clients, so a gap is normal.
     { type: "session.put", seq: 20, session: wide },
@@ -223,7 +223,7 @@ it("records one of every command", async () => {
     "session.stop": { type: "session.stop", id },
     "session.stop-subagent": { type: "session.stop-subagent", id, toolId: "t" },
     "session.mcp-app-call": { type: "session.mcp-app-call", id, toolId: "t", tool: "buy", args: { n: 1 } },
-    "session.answer": { type: "session.answer", id, approval: "always" },
+    "session.answer": { type: "session.answer", id, ask: "q1", approval: "always" },
     "session.approve-plan": { type: "session.approve-plan", id, ctx },
     "session.rewind": { type: "session.rewind", id, itemId: "i", project, restore: "conversation" },
     "session.redo": { type: "session.redo", id, project },

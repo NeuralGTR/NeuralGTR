@@ -119,16 +119,18 @@ fn what_an_approval_would_do_is_seen_before_it_is_given() {
     s.click("#decline").unwrap();
     let sent = commands(&stage);
     assert!(
-        matches!(&sent[..], [HostCommand::Answer { id, approval: Approval::Deny }] if &**id == "s2"),
+        matches!(&sent[..], [HostCommand::Answer { id, ask: Some(ask), approval: Approval::Deny }] if &**id == "s2" && ask == "q1"),
         "{sent:?}"
     );
     s.click("#allow").unwrap();
+    // It says which question it is for, so the host never takes it for the next one.
     assert!(matches!(
         &commands(&stage)[..],
         [HostCommand::Answer {
+            ask: Some(ask),
             approval: Approval::Once,
             ..
-        }]
+        }] if ask == "q1"
     ));
 }
 
@@ -2700,7 +2702,7 @@ fn asking(id: &str) -> Value {
     let args = json!({ "name": "NPM_TOKEN", "reason": "To publish the package." });
     view["sessions"]["s2"]["items"] = json!([{ "kind": "tool", "id": id, "callId": format!("call-{id}"), "name": "request_secret",
         "args": args, "status": "waiting", "output": "" }]);
-    view["running"]["s2"]["pending"]["toolId"] = json!(id);
+    view["running"]["s2"]["pending"] = json!({ "toolId": id, "ask": format!("ask-{id}") });
     view
 }
 
@@ -2782,7 +2784,9 @@ fn a_secret_goes_to_the_commands_alone_and_only_for_the_call_that_asked() {
     let (of, _) = given(&stage);
     stage.say(Msg::Reply(Tag::Secret(of.clone()), Ok(json!(true))));
     s.settle();
-    assert!(matches!(&commands(&stage)[..], [HostCommand::Answer { id, approval: Approval::Once }] if &**id == "s2"));
+    assert!(
+        matches!(&commands(&stage)[..], [HostCommand::Answer { id, ask: Some(ask), approval: Approval::Once }] if &**id == "s2" && ask == "ask-w1")
+    );
 
     // Another call waits by the time the host has it: that one isn't answered, and nothing typed is left for it.
     s.fill("#secret", VALUE).unwrap();
@@ -2800,9 +2804,10 @@ fn a_secret_goes_to_the_commands_alone_and_only_for_the_call_that_asked() {
     assert!(matches!(
         &commands(&stage)[..],
         [HostCommand::Answer {
+            ask: Some(ask),
             approval: Approval::Deny,
             ..
-        }]
+        }] if ask == "ask-w2"
     ));
 }
 

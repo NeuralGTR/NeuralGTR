@@ -129,11 +129,17 @@ export interface RunContext {
 
 /** A running turn, as clients see it. */
 export interface RunView {
-  /** The tool call waiting for the user's answer. */
-  pending: { toolId: string } | null;
+  /**
+   * The tool call waiting for the user's answer. `ask` names this one question: a `run_script` asks once per call inside it,
+   * each time as the same tool call. An older host doesn't send it.
+   */
+  pending: { toolId: string; ask?: string } | null;
   /** Messages sent while the turn runs, not yet taken by it (docs/product/code.md#steering). */
   queue: AgentItem[];
 }
+
+/** Which question waits, to tell it from the next; an older host names only the tool call. */
+export const questionOf = (p: RunView["pending"] | undefined): string | null => (p ? (p.ask ?? p.toolId) : null);
 
 /**
  * A custom command's front matter for the turn it sends (docs/product/code.md#custom-commands): the agent it runs
@@ -164,7 +170,8 @@ export type HostCommand =
   | { type: "session.stop-subagent"; id: string; toolId: string }
   /** A tool an MCP app asks its server for (docs/product/code.md#mcp-apps); `toolId`: the call that showed the app. */
   | { type: "session.mcp-app-call"; id: string; toolId: string; tool: string; args: Record<string, unknown> }
-  | { type: "session.answer"; id: string; approval: Approval }
+  /** `ask`: the question it is for (`RunView.pending`), so a late answer is dropped instead of answering the next one. */
+  | { type: "session.answer"; id: string; ask?: string; approval: Approval }
   | { type: "session.approve-plan"; id: string; ctx: RunContext }
   /** `itemId`: a checkpoint, or a user message (the checkpoint before it, if any, is used). `restore`: default "all". */
   | { type: "session.rewind"; id: string; itemId: string; project: CodeProject; restore?: RewindRestore }

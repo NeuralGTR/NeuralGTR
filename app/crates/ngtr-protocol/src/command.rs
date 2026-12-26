@@ -58,7 +58,13 @@ pub enum HostCommand {
         args: Extra,
     },
     #[serde(rename = "session.answer")]
-    Answer { id: Arc<str>, approval: Approval },
+    Answer {
+        id: Arc<str>,
+        /// The question it is for: the host drops an answer that comes too late.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        ask: Option<String>,
+        approval: Approval,
+    },
     #[serde(rename = "session.approve-plan")]
     ApprovePlan { id: Arc<str>, ctx: Box<RunContext> },
     #[serde(rename = "session.rewind")]

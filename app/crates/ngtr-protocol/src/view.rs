@@ -36,6 +36,9 @@ pub struct Run {
 #[serde(rename_all = "camelCase")]
 pub struct Pending {
     pub tool_id: String,
+    /// Names this one question: a script asks once per call inside it. An older host doesn't send it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ask: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

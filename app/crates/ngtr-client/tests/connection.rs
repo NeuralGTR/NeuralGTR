@@ -123,7 +123,7 @@ async fn the_view_has_a_change_before_the_command_that_made_it_is_answered() {
     host.say(json!({"t": "reply", "id": id, "ok": true, "value": false})).await;
     assert_eq!(steered.await, Ok(false));
 
-    let refused = client.answer("a", Approval::Once);
+    let refused = client.answer("a", None, Approval::Once);
     let id = host.hear().await["id"].clone();
     host.say(json!({"t": "reply", "id": id, "ok": false, "error": "Not here."})).await;
     assert_eq!(refused.await, Err(CommandError::Refused("Not here.".to_owned())));

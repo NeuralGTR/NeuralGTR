@@ -386,7 +386,7 @@ pub fn view() -> Value {
             ])),
             "s4": session("s4", "p2", "New session", 10, "ask", json!([])),
         },
-        "running": { "s2": { "pending": { "toolId": "w1" }, "queue": [] } },
+        "running": { "s2": { "pending": { "toolId": "w1", "ask": "q1" }, "queue": [] } },
     })
 }
 

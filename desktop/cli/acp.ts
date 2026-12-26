@@ -34,7 +34,7 @@ import { MODEL_VARIANTS } from "@/lib/agent/agents";
 import { builtInSkill, parseCommand, skillMessage, slashCommands, type CustomList } from "@/lib/agent/commands";
 import type { AgentHost } from "@/lib/agent/host";
 import { newId, type AgentItem } from "@/lib/agent/loop";
-import { applyEvent, type CodeSession, type CommandRun, type HostView, type RunContext } from "@/lib/agent/protocol";
+import { applyEvent, type CodeSession, type CommandRun, questionOf, type HostView, type RunContext, type RunView } from "@/lib/agent/protocol";
 import { alwaysKeeps, commandRule, type Mode } from "@/lib/agent/tools";
 import { modelTitle } from "@/lib/models/model-strengths";
 import type { Attachment } from "@/types/chat";
@@ -71,6 +71,8 @@ export interface AcpOptions {
   /** The servers an editor passed, by folder: `openFolders` reads it (cli/projects.ts). */
   mcp: Map<string, Record<string, McpServer>>;
 }
+
+type Waiting = NonNullable<RunView["pending"]>;
 
 /** A session an editor has open. */
 interface Open {
@@ -297,7 +299,8 @@ export async function serveAcp(stream: Stream, o: AcpOptions): Promise<void> {
   };
 
   /** Puts a waiting call to the editor. Only a plain yes is a yes: anything else, a broken reply included, denies it. */
-  const ask = async (s: Open, toolId: string) => {
+  const ask = async (s: Open, { toolId, ask }: Waiting) => {
+    const question = questionOf({ toolId, ask });
     const call = findCall(current(s).items, toolId);
     let approval: "once" | "always" | "deny" = "deny";
     if (call && call.name !== "request_secret" && client) {
@@ -309,8 +312,9 @@ export async function serveAcp(stream: Stream, o: AcpOptions): Promise<void> {
       if (offered.some((x) => x.optionId === chosen)) approval = chosen as typeof approval;
     }
     // The turn may have been stopped, or gone on to another call, while the editor was asked.
-    if (view.running[s.id]?.pending?.toolId === toolId && !s.turn?.cancelled) await host.handle({ type: "session.answer", id: s.id, approval });
-    if (s.asking === toolId) s.asking = null;
+    const now = view.running[s.id]?.pending;
+    if (questionOf(now) === question && !s.turn?.cancelled) await host.handle({ type: "session.answer", id: s.id, ask, approval });
+    if (s.asking === question) s.asking = null;
   };
 
   const unsubscribe = host.subscribe((ev) => {
@@ -322,9 +326,9 @@ export async function serveAcp(stream: Stream, o: AcpOptions): Promise<void> {
     if (run && s.turn?.cancelled) void host.handle({ type: "session.stop", id: s.id });
     void tell(s.id, s.updates.next(view.sessions[s.id]));
     tellSettings(s);
-    if (run?.pending && s.asking !== run.pending.toolId) {
-      s.asking = run.pending.toolId;
-      void ask(s, run.pending.toolId);
+    if (run?.pending && s.asking !== questionOf(run.pending)) {
+      s.asking = questionOf(run.pending);
+      void ask(s, run.pending);
     }
   });
 

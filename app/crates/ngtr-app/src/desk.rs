@@ -319,7 +319,8 @@ pub enum Msg {
     /// Sends what is typed when the turn that runs has ended.
     Later,
     Model(String),
-    Answer(Approval),
+    /// The question that was on the screen, and what was pressed.
+    Answer(Option<String>, Approval),
     ApprovePlan,
     Archive(Arc<str>, bool),
     Toggle(String),
@@ -1665,9 +1666,9 @@ impl App for Desk {
                 }
                 self.model = Some(model);
             }
-            Msg::Answer(approval) => {
+            Msg::Answer(ask, approval) => {
                 if let Some(id) = self.open.clone() {
-                    self.out(Out::Command(HostCommand::Answer { id, approval }));
+                    self.out(Out::Command(HostCommand::Answer { id, ask, approval }));
                 }
             }
             Msg::ApprovePlan => match (self.open.clone(), self.context()) {

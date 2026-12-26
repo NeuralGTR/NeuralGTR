@@ -12,7 +12,7 @@
  */
 
 import type { AgentItem } from "@/lib/agent/loop";
-import type { Approval, CodeSession, RunContext } from "@/lib/agent/protocol";
+import { questionOf, type Approval, type CodeSession, type RunContext, type RunView } from "@/lib/agent/protocol";
 import type { AgentClient } from "@/lib/agent/sdk";
 import type { Mode } from "@/lib/agent/tools";
 import type { ModelInfo } from "@/lib/chat/api-client";
@@ -146,11 +146,11 @@ export async function connect(o: ConnectOptions): Promise<Ngtr> {
             if (s.status === "refused") finish(new Error(s.error));
             else if (s.status === "closed") finish(new Error("The connection was closed. The turn goes on in ngtr serve."));
           };
-          const answer = async (toolId: string) => {
+          const answer = async ({ toolId, ask }: NonNullable<RunView["pending"]>) => {
             const question = get()?.items.find((it): it is Question => it.kind === "tool" && it.id === toolId);
             if (!opts.onQuestion || !question) return;
             const approval = await Promise.resolve(question).then(opts.onQuestion).catch((): Approval => "deny");
-            await client.command({ type: "session.answer", id, approval }).catch(() => undefined);
+            await client.command({ type: "session.answer", id, ask, approval }).catch(() => undefined);
           };
           const off = client.onChange((view) => {
             const s = view.sessions[id];
@@ -159,9 +159,10 @@ export async function connect(o: ConnectOptions): Promise<Ngtr> {
             const run = view.running[id];
             if (run) started = true;
             else if (started) return finish();
-            const pending = run?.pending?.toolId ?? null;
-            if (pending === asked) return;
-            asked = pending;
+            const pending = run?.pending ?? null;
+            const question = questionOf(pending);
+            if (question === asked) return;
+            asked = question;
             if (pending) void answer(pending);
           });
           watchers.add(lost);

@@ -83,7 +83,7 @@ host runs in the desktop app's utility process, in `ngtr`, and in tests.
 | `session.stop` | session id | none |
 | `session.stop-subagent` | session id, the subagent's `task` item id: ends it and what it started, the turn goes on ([The subagent tree](code.md#the-subagent-tree)) | false when it isn't running any more |
 | `session.mcp-app-call` | session id, the tool item's id, the tool and its arguments: a call an [MCP app](code.md#mcp-apps) makes, after the session's rules and the user's OK | the server's result |
-| `session.answer` | session id, decision (allow once, always, deny) | none |
+| `session.answer` | session id, `ask` (the question it is for, from the run's `pending`), decision (`once`, `always`, `deny`; anything else is a no). An answer for another question than the one that waits is dropped. Without `ask`, as older clients send it, it goes to whatever waits | none |
 | `session.approve-plan` | session id, run context | when the turn ends |
 | `session.rewind` | session id, checkpoint item id, project | the rewound message's text |
 | `session.redo` | session id, project | true, or false when the conversation came back but the files couldn't |
@@ -174,7 +174,7 @@ ngtr.close();
 | `client` | The protocol itself, for everything else |
 
 `onQuestion` answers `once`, `always` or `deny`. Without it a question waits until a connected client answers; if it
-throws, the answer is `deny`. The key gives full access to the served folders: keep it out of code and web pages.
+throws, or gives anything else, the answer is `deny`. The key gives full access to the served folders: keep it out of code and web pages.
 
 ## Model calls and keys
 

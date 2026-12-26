@@ -8,7 +8,7 @@ import { DEFAULT_CODE_SETTINGS } from "./code-settings";
 import type { Automation, AutomationSignal } from "./automations";
 import { MAX_RECOVERY_ATTEMPTS, RECOVERY_NOTE, UNATTENDED, createHost, type HostEnv } from "./host";
 import type { BrowserLink } from "./node/browser-link";
-import { quickjs } from "./node/script-engine";
+import { quickjs, runScriptInHost } from "./node/script-engine";
 import type { PluginInfo } from "./plugins";
 import { createClient, type Transport } from "./sdk";
 import { serveHost, type ServerMessage } from "./wire";
@@ -649,6 +649,39 @@ describe("agent host", () => {
     }
     await turn;
     expect([t.view().sessions.s1.mode, t.rules.p1 ?? []]).toEqual(["ask", []]);
+  });
+
+  // Any program may answer over a socket, so what isn't a plain yes is a no.
+  it.each([["deny"], ["no"], ["denied"], ["ALWAYS"], [""], [null], [undefined], [true], [{ kind: "once" }], [["once"]]])("takes %j as a no", async (approval) => {
+    const t = setup([{ calls: [{ name: "delete_file", args: { path: "a.ts" } }] }, { text: "Ok." }]);
+    await t.host.handle({ type: "session.create", session: session() });
+    const turn = t.host.handle({ type: "session.send", id: "s1", text: "go", ctx });
+    await vi.waitFor(() => expect(t.view().running.s1?.pending).toBeTruthy());
+    await t.host.handle({ type: "session.answer", id: "s1", approval } as never);
+    await turn;
+    expect(t.view().sessions.s1.items.find((it) => it.kind === "tool")).toMatchObject({ status: "denied" });
+    expect(t.calls.some((c) => c.channel === "code:tool")).toBe(false);
+  });
+
+  // A double tap, or a phone that still shows the question answered at the desk. A script asks as one tool call for all its calls.
+  it.each([
+    ["the next call", [{ name: "run_command", args: { command: "npm test" } }, { name: "run_command", args: { command: "git push --force" } }]],
+    ["the next call in the same script", [{ name: "run_script", args: { script: "await tools.run_command({ command: 'npm test' }); await tools.run_command({ command: 'git push --force' });" } }]],
+  ])("drops a late answer instead of giving it to %s", async (_, calls) => {
+    const t = setup([{ calls }, { text: "Done." }], { runScript: runScriptInHost });
+    await t.host.handle({ type: "session.create", session: session() });
+    const turn = t.host.handle({ type: "session.send", id: "s1", text: "go", ctx });
+    const waits = () => t.view().running.s1?.pending;
+    const ran = () => t.calls.filter((c) => c.channel === "code:tool").map((c) => (c.arg as { args: { command: string } }).args.command);
+    await vi.waitFor(() => expect(waits()).toBeTruthy());
+    const first = waits()!;
+    await t.host.handle({ type: "session.answer", id: "s1", ask: first.ask, approval: "always" });
+    await vi.waitFor(() => expect(waits() && waits()!.ask !== first.ask).toBe(true));
+    for (const ask of [first.ask, "", null as never]) await t.host.handle({ type: "session.answer", id: "s1", ask, approval: "always" });
+    expect([ran(), waits()]).toMatchObject([["npm test"], { ask: expect.any(String) }]);
+    await t.host.handle({ type: "session.answer", id: "s1", ask: waits()!.ask, approval: "once" });
+    await turn;
+    expect(ran()).toEqual(["npm test", "git push --force"]);
   });
 
   it("saves Always for a command as a project rule", async () => {

@@ -172,7 +172,7 @@ function SessionView({
   /** What would run, when that is what is asked. */
   const code = pending?.name === "browser_eval" ? String(pending.args.script ?? "") : pending && COMMAND_TOOLS.has(pending.name) ? String(pending.args.command ?? "") : null;
   const always = pending && alwaysKeeps(pending.name, pending.args, pending.onceOnly);
-  const answer = (approval: Approval) => void act({ type: "session.answer", id: session.id, approval });
+  const answer = (approval: Approval) => void act({ type: "session.answer", id: session.id, ask: running?.pending?.ask, approval });
   /** Steers the running turn, or with `queue` sends the message when it ends (docs/product/code.md#steering). */
   const steer = (queue: boolean) => {
     const t = text.trim();

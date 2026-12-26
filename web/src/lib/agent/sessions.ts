@@ -313,8 +313,8 @@ export const steer = (id: string, text: string, queue = false) => link.handle({ 
 export const queuedMessages = (id: string): readonly AgentItem[] => view.running[id]?.queue ?? NO_QUEUE;
 const NO_QUEUE: readonly AgentItem[] = [];
 
-/** The user's answer to the tool call waiting for approval. */
-export const answer = (id: string, approval: Approval) => void link.handle({ type: "session.answer", id, approval });
+/** The user's answer to the question they saw (`RunView.pending`). */
+export const answer = (id: string, ask: string | undefined, approval: Approval) => void link.handle({ type: "session.answer", id, ask, approval });
 
 /**
  * Sends a message and runs the agent until it finishes, stops or proposes a plan. `command`: the slash

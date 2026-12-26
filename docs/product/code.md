@@ -131,7 +131,8 @@ tries) instead of ending the turn with "You're sending messages quickly"; the da
 4. Every edit shows as a diff; commands show their output; a call that needs the user's OK waits
    with **Decline**, **Always allow** (a command prefix for this project, or all edits for the
    session; [permission rules](#permission-rules)) and **Run**/**Allow**. Anything else, such as a click or a script in a page,
-   has no **Always**: the yes is for that call, also on a paired phone.
+   has no **Always**: the yes is for that call, also on a paired phone. An answer counts only for the question it was given to:
+   one that comes late, after an answer elsewhere or a double tap, is dropped.
    While it works, the box stays open: a message sent then [steers the running turn](#steering).
 5. **Changes** (in the Inspector) shows every file changed in the session as a diff, **Undo all changes in this
    session**, and **Commit all** with the user's own message (the agent never commits). Before the session's first
@@ -1796,7 +1797,7 @@ ngtr ssh devbox ~/site             # on another computer; ngtr wsl on Windows (r
   tool, sandbox and approvals as the agent's `run_command`, and shows its output. The output stays in the session: it
   goes with your next message as an attachment named `$ npm test` (with the exit code when it failed), so you can ask
   about it without pasting it.
-- **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **a**lways, **n**o). **Always**
+- **Approvals:** in a terminal, `ngtr` asks before each call that needs it (**y**es, **n**o, and **a**lways where that is remembered). **Always**
   lasts for that run only: `ngtr` doesn't write the app's [permission rules](#permission-rules).
 - **What only the app does stays off:** computer access (its question lives in the app's native dialog) and a
   project's own hooks (they need the app's approval of the file). Your own hooks in `~/.neuralgtr/hooks.json` run.

@@ -144,9 +144,13 @@ impl Client {
         self.command(HostCommand::Stop { id: id.into() })
     }
 
-    /// Answers the tool call the session waits with.
-    pub fn answer(&self, id: &str, approval: Approval) -> Reply<()> {
-        self.command(HostCommand::Answer { id: id.into(), approval })
+    /// Answers the question the session waits with (`Pending::ask`).
+    pub fn answer(&self, id: &str, ask: Option<String>, approval: Approval) -> Reply<()> {
+        self.command(HostCommand::Answer {
+            id: id.into(),
+            ask,
+            approval,
+        })
     }
 
     /// Answered when the turn that carries the plan out ends.

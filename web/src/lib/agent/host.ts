@@ -196,7 +196,7 @@ export const UNATTENDED =
 
 interface Run {
   abort: AbortController;
-  pending: { toolId: string; resolve: (a: Approval) => void } | null;
+  pending: { toolId: string; ask: string; resolve: (a: Approval) => void } | null;
   queue: AgentItem[];
   /** The folder the turn works in, and where its items start: the files it edited from there on are held (team.ts). */
   ctx: RunContext;
@@ -366,7 +366,7 @@ export function createHost(env: HostEnv): AgentHost {
     persist(id);
   };
 
-  const view = (r: Run): RunView => ({ pending: r.pending ? { toolId: r.pending.toolId } : null, queue: r.queue });
+  const view = (r: Run): RunView => ({ pending: r.pending ? { toolId: r.pending.toolId, ask: r.pending.ask } : null, queue: r.queue });
   const setRun = (id: string, r: Run | null) => {
     if (r) runs.set(id, r);
     else runs.delete(id);
@@ -938,6 +938,7 @@ export function createHost(env: HostEnv): AgentHost {
               ...r,
               pending: {
                 toolId: tool.id,
+                ask: newId(),
                 resolve: (a) => {
                   // Whoever sends it: a client that offers "Always" where nothing is kept widens nothing.
                   const keeps = a === "always" ? alwaysKeeps(tool.name, tool.args, askedEveryTime(tool.name, tool.args, { mcpSkill: mcpSkill() })) : null;
@@ -1742,8 +1743,11 @@ export function createHost(env: HostEnv): AgentHost {
         const r = runs.get(cmd.id);
         if (!r?.pending) return;
         const p = r.pending;
+        // Meant for an earlier question: a double tap, or a client that hasn't heard that it was answered elsewhere.
+        if (cmd.ask !== undefined && cmd.ask !== p.ask) return;
         setRun(cmd.id, { ...r, pending: null });
-        p.resolve(cmd.approval);
+        // Any program may send this: only a plain yes is one.
+        p.resolve(cmd.approval === "once" || cmd.approval === "always" ? cmd.approval : "deny");
         return;
       }
       case "session.approve-plan": {
