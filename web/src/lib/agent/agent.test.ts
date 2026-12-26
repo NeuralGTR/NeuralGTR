@@ -393,6 +393,14 @@ describe("agent loop", () => {
     expect(sent).toContain("pick a model that reads images");
   });
 
+  it("says so when a message gets an empty reply, but not when the work before it was the answer", async () => {
+    const nothing = await runAgent(base({ complete: fakeModel([{ text: " " }]).complete }).opts);
+    expect(nothing.end).toBe("error");
+    expect(nothing.items.at(-1)).toMatchObject({ kind: "error", text: expect.stringContaining("empty answer") });
+    const worked = fakeModel([{ calls: [{ name: "read_file", args: { path: "a" } }] }, { text: "" }]);
+    expect((await runAgent(base({ complete: worked.complete }).opts)).end).toBe("done");
+  });
+
   it("asks first and respects a denial", async () => {
     let executed = false;
     const model = fakeModel([{ calls: [{ name: "run_command", args: { command: "rm -rf x" } }] }, { text: "OK, I won't." }]);

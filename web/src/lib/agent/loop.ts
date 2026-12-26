@@ -880,6 +880,11 @@ export async function runAgent(o: RunOptions): Promise<{ items: AgentItem[]; end
           set([...items, { kind: "user", id: newId(), text: FILE_NUDGE, at: Date.now(), auto: "file-nudge" }]);
           continue;
         }
+        // Nothing at all came back to the user's message: said, or the turn would just end without a word.
+        if (n === 0 && !text.trim()) {
+          set([...items, { kind: "error", id: newId(), text: translator("chat")("sideQuestionPanel.empty") }]);
+          return "error";
+        }
         return "done";
       }
 
