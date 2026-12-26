@@ -25,7 +25,9 @@ fn played() {
     match start["pages"].as_str().unwrap() {
         "repeats" => {
             let here = std::env::current_dir().unwrap();
-            say(&json!({ "start": start, "here": here, "environment": std::env::vars_os().count() }));
+            let mut names: Vec<_> = std::env::vars_os().map(|(name, _)| name.display().to_string()).collect();
+            names.sort();
+            say(&json!({ "start": start, "here": here, "environment": names }));
             lines.for_each(|order| say(&order));
         }
         "nonsense" => {
@@ -80,8 +82,13 @@ fn it_gets_its_orders_and_nothing_else_and_leaves_nothing() {
     let certificates = &first["start"]["certificates"];
     let lists = certificates["trusted"].is_array() && certificates["distrusted"].is_array();
     assert!(lists, "they are the computer's, not the caller's");
-    // macOS puts one of its own there.
-    assert!(first["environment"].as_u64().unwrap() <= 1, "{}", first["environment"]);
+    let names: Vec<&str> = first["environment"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
+    match std::env::consts::OS {
+        "windows" => assert_eq!(names, ["SystemRoot", "TEMP", "TMP"]),
+        "linux" => assert_eq!(names, ["HOME"]),
+        // macOS may put one of its own there.
+        _ => assert!(names.iter().all(|n| *n == "__CF_USER_TEXT_ENCODING"), "{names:?}"),
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
