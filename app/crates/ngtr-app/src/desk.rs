@@ -1434,7 +1434,14 @@ impl App for Desk {
             // The other channels belong to parts the window doesn't have yet, or to a newer host.
             Msg::Notice(channel, data) if channel == "chat:voice" => self.voice_told(&data, cx),
             Msg::Notice(channel, data) if ["chat:", "phone:", "plan:", "handover:"].iter().any(|p| channel.starts_with(p)) => {
+                let names = |desk: &Self| desk.chats.state.as_ref().map(|s| s.model_names.clone());
+                let before = names(self);
                 with_chats(self, |chats, out| chats.told(&channel, data, out, cx));
+                // Another provider, key, account or model on this computer: Code's list has it too.
+                let now = names(self);
+                if before.is_some() && now.is_some() && before != now {
+                    self.out(Out::Call(Tag::Models, "code:models", None));
+                }
                 self.hush_unseen(cx);
                 self.live_checked();
                 // The chats started again, and nothing of the conversation is left.

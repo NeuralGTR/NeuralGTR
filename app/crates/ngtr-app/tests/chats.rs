@@ -50,6 +50,28 @@ fn typed(s: &mut Session) -> String {
     s.find("#message").unwrap().value.unwrap_or_default()
 }
 
+/// Code has its own list, which the host gives when asked.
+#[test]
+fn a_provider_that_is_added_is_offered_in_code_too() {
+    let start = chats_sample::start();
+    let mut names = start["modelNames"].clone();
+    let (mut s, stage) = open(start);
+    let asked = |stage: &Stage| stage.take().iter().filter(|o| matches!(o, Out::Call(Tag::Models, ..))).count();
+    asked(&stage);
+    let told = |s: &mut Session, seq: u64, names: &Value| {
+        event(
+            s,
+            &stage,
+            json!({ "seq": seq, "type": "part", "name": "modelNames", "value": names }),
+        )
+    };
+    told(&mut s, 1, &names);
+    assert_eq!(asked(&stage), 0, "the same models as before");
+    names["made-up"] = names["gpt-oss-20b"].clone();
+    told(&mut s, 2, &names);
+    assert_eq!(asked(&stage), 1);
+}
+
 #[test]
 fn a_host_without_chats_shows_code_alone() {
     let (desk, _) = sample::desk("en", sample::view());
