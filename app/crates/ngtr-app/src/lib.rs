@@ -45,6 +45,7 @@ mod frames;
 mod handoff;
 mod handover;
 mod joins;
+mod kept_cookies;
 mod knowledge_settings;
 mod life;
 mod limits;

@@ -137,7 +137,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
     });
-    let engines = Engines::new(engine.clone());
+    let engines = Engines::new(engine.clone(), data);
     let connect = link::connect(client.clone(), to_window, None, Some(engines.clone()), runtime.handle().clone());
     let app = Windows::new("en", Desk::new("en", connect), Saved::default(), Box::new(|_| {}));
     let mut t = Trial {

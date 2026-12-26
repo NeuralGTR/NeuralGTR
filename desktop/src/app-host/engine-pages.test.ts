@@ -7,13 +7,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("electron", () => import("./electron"));
 
 const { configure } = await import("./electron");
 const { openEngine, transition } = await import("./engine-pages");
-const { fromPartition, setWebOrders, WebContents } = await import("./web-view");
+const { fromPartition, setProfileFolder, setWebOrders, WebContents } = await import("./web-view");
 type Notice = Parameters<Parameters<typeof openEngine>[0]>[0];
 type Life = Parameters<typeof transition>[0];
 type Item = Parameters<Parameters<ReturnType<typeof fromPartition>["on"]>[1]>[1];
@@ -77,7 +77,7 @@ it.each<[string, Life, Parameters<typeof transition>[1], ReturnType<typeof trans
 describe("pages in the engine", () => {
   it("start one for the user's own pages, with a proxy that asks for a password", async () => {
     await at("http://localhost:3000/");
-    expect(told.filter((o) => "start" in o)).toEqual([{ kind: "local", start: { pages: "local", proxy: { address: expect.stringMatching(/^127\.0\.0\.1:\d+$/) as string, user: "neuralgtr", password: expect.stringMatching(/^.{40,}$/) as string } } }]);
+    expect(told.filter((o) => "start" in o)).toEqual([{ kind: "local", start: { pages: "local", proxy: { address: expect.stringMatching(/^127\.0\.0\.1:\d+$/) as string, user: "neuralgtr", password: expect.stringMatching(/^.{40,}$/) as string }, languages: ["en-US"] } }]);
     expect(told).toContainEqual({ kind: "local", page: 1, view: open[0].id });
   });
 
@@ -301,5 +301,64 @@ describe("pages in the engine", () => {
     const before = told.length;
     engine.said((what ?? {}) as Record<string, unknown>);
     expect([told.length, wc.getURL()]).toEqual([before, "http://localhost:3000/"]);
+  });
+});
+
+describe("what websites keep", () => {
+  const web = fromPartition("persist:browser");
+  const from = (said: object, page = 0) => engine.said({ kind: "web", page, said });
+  const cookie = { url: "https://shop.example/", domain: ".shop.example", name: "s", value: "v", path: "/a", secure: true, httpOnly: true, sameSite: "lax", expirationDate: 9e9 };
+  const brought = async (n: number) => {
+    await vi.waitFor(() => expect(orders().filter((o) => "cookies" in o)).toHaveLength(n));
+    return last("cookies") as unknown as { n: number; all: object[] };
+  };
+  beforeAll(async () => {
+    setProfileFolder(() => data);
+    await web.setProxy();
+  });
+  afterAll(() => web.way?.close());
+
+  it("takes cookies from another browser, and says which were refused and why none can be kept", async () => {
+    const first = web.cookies.set(cookie);
+    await started();
+    // The app alone has those of last time: the host never sees them.
+    expect(JSON.stringify(told)).not.toContain("cookies");
+    from({ said: "ready" });
+    const { n, all } = await brought(1);
+    expect(all).toEqual([{ name: "s", value: "v", domain: ".shop.example", path: "/a", secure: true, httpOnly: true, sameSite: "Lax", expires: 9e9 }]);
+    from({ said: "took", n, refused: 0 });
+    await first;
+    const second = web.cookies.set({ url: "https://b.example/", name: "t", value: "w" });
+    const next = await brought(2);
+    expect(next.all).toEqual([{ name: "t", value: "w", domain: "b.example", path: "/", secure: false, httpOnly: false }]);
+    from({ said: "took", n: next.n, refused: 1 });
+    await expect(second).rejects.toThrow("Refused.");
+
+    const third = web.cookies.set(cookie);
+    const { n: last } = await brought(3);
+    engine.said({ kind: "web", unkept: "The keychain is locked." });
+    from({ said: "took", n: last, refused: 1 });
+    await expect(third).rejects.toThrow("The keychain is locked.");
+    const lost = web.cookies.set(cookie);
+    await brought(4);
+    engine.said({ kind: "web", ended: true });
+    await expect(lost).rejects.toThrow("process ended");
+  });
+
+  it("is forgotten with the engine, and not when the app couldn't", async () => {
+    const clear = async (error: string | null) => {
+      const before = told.length;
+      const done = web.clearData();
+      const notice = told.slice(before).find((o) => "clear" in o) as { clear: number };
+      engine.said({ kind: "web", cleared: notice.clear, error });
+      await done;
+    };
+    await clear(null);
+    await expect(clear("The disk can't be written.")).rejects.toThrow("The disk can't be written.");
+    // The next page has a new engine.
+    told = [];
+    void web.cookies.set(cookie).catch(() => undefined);
+    await started();
+    engine.said({ kind: "web", ended: true });
   });
 });

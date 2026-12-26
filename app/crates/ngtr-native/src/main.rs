@@ -261,7 +261,7 @@ fn window(
         }),
     };
     let engines = parts.engine.map(|from| match from {
-        FromWhere::Here(program) => Engines::new(program),
+        FromWhere::Here(program) => Engines::new(program, &engine_data),
         FromWhere::Fetched(config) => Engines::fetched(config, &engine_data, engine_waits),
     });
     let (client, from_host) = Client::start_own(

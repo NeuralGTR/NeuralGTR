@@ -372,6 +372,10 @@ jobs:
       # Linux packages that can't ask for libraries.
       - name: The packaging's own tests
         run: node --test "packaging/*.test.mjs"
+      # The key that seals the app's secrets and websites' cookies, in the machine's own keychain.
+      - name: The system's keychain
+        if: runner.os == 'macOS'
+        run: cargo test --locked -p ngtr-keychain -- --ignored works_with_the_systems_keychain
       # What ships must not let a program press an approval's buttons (docs/product/desktop-core.md#the-window).
       - name: No agent mode in the app
         shell: bash

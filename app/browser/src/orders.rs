@@ -1,6 +1,6 @@
 //! What the app tells the engine: one line of JSON each, on standard input. The first one is `Start`.
 use crate::{keys::Mods, rules::Pages};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{net::SocketAddr, path::PathBuf};
 
@@ -15,9 +15,57 @@ pub struct Start {
     /// Where websites' downloads are held, and nowhere else. Without it there are none.
     #[serde(default)]
     pub downloads: Option<PathBuf>,
+    /// What the user reads, first the one they like best ("de-DE"), for websites that are there in more than one.
+    #[serde(default)]
+    pub languages: Vec<String>,
     /// None are added later: no order has any, and a page has no way to.
     #[serde(default)]
     pub certificates: Certificates,
+    /// Websites' cookies of last time. Without it nothing is kept, and no cookie leaves the engine.
+    #[serde(default)]
+    pub cookies: Option<Vec<Cookie>>,
+}
+
+/// A cookie as Chromium's developer tools have it, with what says which sites get it.
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Cookie {
+    pub name: String,
+    pub value: String,
+    /// With a dot before it, the sites below it get the cookie too.
+    pub domain: String,
+    pub path: String,
+    #[serde(default = "never")]
+    pub expires: f64,
+    #[serde(default)]
+    pub http_only: bool,
+    #[serde(default)]
+    pub secure: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub same_site: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_scheme: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_port: Option<i32>,
+    /// It counts only below this site. Lost, another site's page could follow the user with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub partition_key: Option<Value>,
+    /// The same for a page without a site of its own, which there is no way to say.
+    #[serde(default, skip_serializing)]
+    pub partition_key_opaque: bool,
+}
+
+fn never() -> f64 {
+    -1.0
+}
+
+impl Cookie {
+    /// Whether it is there after the browser was closed, as its site wanted.
+    pub fn outlives(&self) -> bool {
+        self.expires > 0.0 && !self.partition_key_opaque
+    }
 }
 
 /// What the user's system says besides Chromium's own list of authorities, as the app read it: each a certificate in base64. Neither
@@ -66,6 +114,28 @@ impl Start {
             return Err("A certificate can't be read.");
         }
         Ok(start)
+    }
+
+    /// As Chromium wants them: a language of one country is followed by the language itself, for sites that have no other. What
+    /// isn't a language's name is left out.
+    pub fn languages(&self) -> String {
+        let mut all: Vec<&str> = Vec::new();
+        for l in self
+            .languages
+            .iter()
+            .filter(|l| l.len() <= 35 && l.split('-').all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_alphanumeric())))
+        {
+            let own = l.split('-').next().unwrap_or(l);
+            // Another country's of the same language goes between.
+            let at = all.iter().position(|a| *a == own).unwrap_or(all.len());
+            if !all.contains(&l.as_str()) {
+                all.insert(at, l);
+            }
+            if !all.contains(&own) {
+                all.push(own);
+            }
+        }
+        all.join(",")
     }
 }
 
@@ -144,6 +214,11 @@ pub enum Edit {
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Order {
+    /// Cookies from another browser. `n` comes back once they are in.
+    Cookies {
+        n: u32,
+        all: Vec<Cookie>,
+    },
     /// Opens an empty page. `ask` comes back with its number.
     Open {
         ask: u32,
@@ -185,8 +260,6 @@ pub enum Order {
         page: i32,
         text: String,
         back: bool,
-        /// The next place of the same words.
-        next: bool,
     },
     FindStop {
         page: i32,
@@ -308,6 +381,23 @@ mod tests {
         assert!(start("127.0.0.1:4000", "p", "x").is_err());
         assert!(Start::read(r#"{"folder":"/tmp/x"}"#).is_err());
         assert!(Start::read("").is_err());
+    }
+
+    #[test]
+    fn websites_hear_the_users_languages_and_nothing_else() {
+        for (given, want) in [
+            (r#"[]"#, ""),
+            (r#"["de-DE"]"#, "de-DE,de"),
+            (r#"["de-DE","en-GB","en-US"]"#, "de-DE,de,en-GB,en-US,en"),
+            (r#"["de","de-AT"]"#, "de-AT,de"),
+            (r#"["zh-Hans-CN","ja"]"#, "zh-Hans-CN,zh,ja"),
+            (r#"["en-US\r\nx: y","fr;q=2","","-","pt-BR"]"#, "pt-BR,pt"),
+        ] {
+            let line = format!(
+                r#"{{"pages":"web","proxy":{{"address":"127.0.0.1:4000","user":"u","password":"p"}},"folder":"{FOLDER}","languages":{given}}}"#
+            );
+            assert_eq!(Start::read(&line).ok().map(|s| s.languages()).as_deref(), Some(want), "{given}");
+        }
     }
 
     #[test]

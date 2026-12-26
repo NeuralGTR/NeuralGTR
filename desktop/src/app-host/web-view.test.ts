@@ -477,7 +477,7 @@ describe("what a website wants", () => {
     const { id } = orders[0];
     for (const words of ["The disk is full.\u202e", "again"]) say(id, "unkept", { words });
     await vi.waitFor(() => expect(asked).toHaveLength(1));
-    expect(asked[0]).toMatchObject({ message: "Websites can’t stay signed in", detail: expect.stringMatching(/tab closes\.\n\nThe disk is full\.$/) as string });
+    expect(asked[0]).toMatchObject({ message: "Websites can’t stay signed in", detail: expect.stringMatching(/sign-ins\.\n\nThe disk is full\.$/) as string });
     expect(states.at(-1)?.problem).toBeUndefined();
   });
 

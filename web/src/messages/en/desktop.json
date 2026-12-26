@@ -386,7 +386,7 @@
     "downloadTitle": "Save the download from {site}",
     "downloadUnknown": "an unknown source",
     "unkeptTitle": "Websites can’t stay signed in",
-    "unkeptDetail": "NeuralGTR couldn’t open the folder where its browser keeps cookies and site data. Until this is solved, websites forget your sign-ins when their tab closes.\n\n{error}",
+    "unkeptDetail": "NeuralGTR’s browser couldn’t keep its cookies and site data on this computer. Until this is solved, websites forget your sign-ins.\n\n{error}",
     "certificatesUnread": "NeuralGTR couldn’t read which certificates this computer trusts, so it didn’t open the page. Try again. If it happens again, restart the computer.",
     "clearTitle": "Clear the browser’s data?",
     "clearDetail": "This signs you out of every website in NeuralGTR’s browser and deletes its cookies, stored site data, cache, history and what you allowed the agent and websites. Website tabs close. Your extensions, downloaded files and other browsers stay as they are. This can’t be undone.",

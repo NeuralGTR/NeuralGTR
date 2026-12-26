@@ -390,10 +390,10 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
   that were meant for the one before. A picture is refused when what is secret on
   the page can't be covered.
 
-- What websites keep is outside the app's data folder, where the system's web view puts it: `~/Library/WebKit/com.neuralgtr.native` on macOS,
+- In the system's web view, what websites keep is outside the app's data folder: `~/Library/WebKit/com.neuralgtr.native` on macOS,
   `~/.local/share/neuralgtr-native` on Linux, `%LOCALAPPDATA%\NeuralGTR Native` on Windows. The agent's file tools and sandbox reach none of them
   (`PRIVATE_HOME_PATHS`).
-- Known gap: **cookies are not encrypted on macOS and Linux.** The system's web view writes them as plain text, as Safari's does, and offers no
+- Known gap of the system's web view, and one reason why websites open in the engine instead: **it doesn't encrypt cookies on macOS and Linux.** It writes them as plain text, as Safari's does, and offers no
   key. The Electron app encrypts its own with a key from the keychain. A program or a command without the sandbox that runs as the user can read
   sign-ins there without asking the keychain, and so can whoever gets a copy of the disk or a backup that isn't encrypted. On Windows WebView2 encrypts them for the
   user's Windows account.
@@ -452,6 +452,11 @@ and send them away.
   memory with large pictures, which now share one buffer; and that the engine's folder stayed when the app was killed, which the engine now removes. It stays
   only when the engine is killed too, or doesn't end by itself.
 - **Downloads** (2026-12-26). Chromium takes no pause before it knows where a file goes, and one that nobody had answered for filled the disk at the
+- **Cookies** (2026-12-26) are the only thing that outlives the engine, and only sealed: with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
+  agent's file tools and sandbox don't reach ([What websites keep](../product/desktop-core.md#what-websites-keep)). The engine itself has them in memory and writes none; a test looks for them in everything it left on the disk. It can't
+  reach the keychain, so the app seals them, outside the host and the window, and no log or message of the app's says one. Without a keychain, or with a locked one, none is kept and the user is told. What stays: a program that runs as the
+  user can ask the keychain, as with any browser, and somebody who has taken over the engine has the cookies in its memory. The key was tried with a stand-in only; a step in CI is there to try the system's own on macOS.
+- **Finding words** runs one script of the engine's in the page, as this release of CEF doesn't scroll to what it finds (`shown.js`). The page learns where it was scrolled to, and nothing of the words; it gets no press by it.
   server's speed. So the engine writes it into the app's folder for held downloads and stops it there: about 1 MB of it comes before a yes, and what one second brings at most. The
   engine takes no other folder, no name that is taken, and no download from the user's own pages, whatever the app says. Chromium's Safe Browsing is off, as it sends Google the
   address of each download; what stands in its place is the user's yes, the system's mark on the file, and that nothing is opened.

@@ -13,12 +13,15 @@ use aws_lc_rs::digest::{SHA256, digest};
 use everglass::Input;
 use everglass::agent::Session;
 use everglass::prelude::*;
+use keyring_core::CredentialStore;
+use keyring_core::mock::Store;
 use ngtr_app::address::Address;
 use ngtr_app::engine_pages::{Engines, FetchAsk, ToHost, ToWindow};
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::windows::{Saved, Windows};
 use ngtr_app::{Msg, Out};
 use ngtr_fetch::{Config, State as Fetched, Wait, Why};
+use ngtr_keychain::Keychain;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -35,9 +38,18 @@ fn frame(kind: u8, page: i32, body: &[u8]) {
 fn played() {
     let say = |page: i32, said: Value| frame(b's', page, said.to_string().as_bytes());
     let (mut pages, mut lingers) = (0, false);
-    say(0, json!({ "said": "ready" }));
-    for line in stdin().lock().lines().skip(1) {
+    let mut lines = stdin().lock().lines();
+    let start: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
+    say(0, json!({ "said": "ready", "cookies": start["cookies"] }));
+    let mut last = Value::Null;
+    for line in lines {
         let order: Value = serde_json::from_str(&line.unwrap()).unwrap();
+        if let Some(has) = order.get("has") {
+            say(0, json!({ "said": "cookies", "all": has }));
+        }
+        if let Some(ends) = order.get("ends-with") {
+            last = ends.clone();
+        }
         say(0, json!({ "said": "told", "order": order }));
         if order == "linger" {
             lingers = true;
@@ -70,6 +82,9 @@ fn played() {
     if lingers {
         std::thread::sleep(Duration::from_millis(500));
     }
+    if !last.is_null() {
+        say(0, json!({ "said": "cookies", "all": last }));
+    }
 }
 
 struct Trial {
@@ -85,6 +100,8 @@ struct Trial {
     heard: Vec<Value>,
     told: Vec<Value>,
     marks: u32,
+    kind: &'static str,
+    data: TempDir,
 }
 
 impl Trial {
@@ -101,11 +118,12 @@ impl Trial {
         });
         let ((said, to_host), (msg, to_window)) = (channel(), channel());
         let (said, msg) = (Mutex::new(said), Mutex::new(msg));
+        let data = tempfile::tempdir().unwrap();
         let mut t = Trial {
             s,
             stage,
             project: project.expect("it asks how the browser is"),
-            engines: Engines::new(std::env::current_exe().unwrap()),
+            engines: Engines::new(std::env::current_exe().unwrap(), data.path()),
             host: Arc::new(move |v| drop(said.lock().unwrap().send(v))),
             window: Arc::new(move |m| drop(msg.lock().unwrap().send(m))),
             to_host,
@@ -113,14 +131,25 @@ impl Trial {
             heard: Vec::new(),
             told: Vec::new(),
             marks: 0,
+            kind: "local",
+            data,
         };
         t.start();
+        t.ready();
         t
     }
 
     fn start(&mut self) {
         let proxy = json!({ "address": "127.0.0.1:9", "user": "u", "password": "p" });
-        self.notice(json!({ "kind": "local", "start": { "pages": "local", "proxy": proxy } }));
+        self.notice(json!({ "kind": self.kind, "start": { "pages": self.kind, "proxy": proxy } }));
+    }
+
+    /// The host tells an engine nothing before. Gives the cookies that it began with.
+    fn ready(&mut self) -> Value {
+        let is = |h: &Value| h["said"]["said"] == "ready";
+        self.until("the engine", |t| t.heard.iter().any(is));
+        let at = self.heard.iter().position(is).unwrap();
+        self.heard.remove(at)["said"]["cookies"].take()
     }
 
     fn notice(&mut self, notice: Value) {
@@ -128,7 +157,7 @@ impl Trial {
     }
 
     fn tell(&mut self, order: Value) {
-        self.notice(json!({ "kind": "local", "tell": order }));
+        self.notice(json!({ "kind": self.kind, "tell": order }));
     }
 
     /// Carries what came to where it goes.
@@ -137,7 +166,7 @@ impl Trial {
             self.stage.say(msg);
         }
         while let Ok(mut said) = self.to_host.try_recv() {
-            assert_eq!(said["kind"], "local");
+            assert_eq!(said["kind"], self.kind);
             match said.pointer_mut("/said/order").map(Value::take) {
                 None => self.heard.push(said),
                 Some(order) => self.told.push(order),
@@ -382,6 +411,7 @@ fn a_page_or_an_engine_that_is_gone_is_gone_from_the_window() {
     t.until("nothing to see", |t| t.s.find("#engine-page-v1").is_err());
     t.heard.clear();
     t.start();
+    t.ready();
     t.page(1, "v3");
     t.shows(Some("v3"));
     t.until("the new one's picture", Trial::painted);
@@ -408,9 +438,54 @@ fn the_app_waits_for_an_engine_that_was_told_to_end_before() {
     assert!(!folder.exists());
 }
 
+fn what_websites_keep_is_there_after_a_restart_until_it_is_cleared() {
+    let mut t = Trial::new();
+    t.engines.close();
+    t.pump();
+    t.heard.clear();
+    t.kind = "web";
+    let keys: Arc<CredentialStore> = Store::new().unwrap();
+    let again = |t: &mut Trial, keychain: bool| {
+        t.engines = Engines::new(std::env::current_exe().unwrap(), t.data.path());
+        t.engines
+            .sealed_with(keychain.then(|| Arc::new(Keychain::in_store(keys.clone(), "NeuralGTR test"))));
+        t.start();
+        t.ready()
+    };
+    let cookie = |value: &str| json!([{ "name": "session", "value": value }]);
+    assert_eq!(again(&mut t, true), json!([]));
+    t.tell(json!({ "has": cookie("one") }));
+    // What it says only as the app closes counts too.
+    t.tell(json!({ "ends-with": cookie("two") }));
+    t.engines.stop(&t.window);
+    t.engines.close();
+    t.pump();
+    // The host never sees them.
+    assert!(!t.heard.iter().any(|h| h["said"]["said"] == "cookies"), "{:?}", t.heard);
+
+    // Without a keychain none is kept, the host is told, and those of before stay.
+    assert_eq!(again(&mut t, false), Value::Null);
+    assert!(t.heard.iter().any(|h| h["unkept"].is_string()), "{:?}", t.heard);
+    t.engines.close();
+    t.heard.clear();
+    assert_eq!(again(&mut t, true), cookie("two"));
+
+    // Cleared, also of what the engine says as it ends.
+    t.tell(json!({ "ends-with": cookie("three") }));
+    t.notice(json!({ "kind": "web", "clear": 7 }));
+    t.until("cleared", |t| {
+        t.heard.contains(&json!({ "kind": "web", "cleared": 7, "error": null }))
+    });
+    t.start();
+    assert_eq!(t.ready(), json!([]));
+    t.engines.close();
+    assert_eq!(again(&mut t, true), json!([]));
+    t.engines.close();
+}
+
 fn an_engine_that_is_not_there_has_ended() {
     let mut t = Trial::new();
-    t.engines = Engines::new("/nothing/here".into());
+    t.engines = Engines::new("/nothing/here".into(), t.data.path());
     t.start();
     t.until("the end", |t| t.heard.contains(&json!({ "kind": "local", "ended": true })));
 }
@@ -451,7 +526,6 @@ fn an_engine_that_was_fetched_is_started_and_needs_nobody() {
     let mut t = Trial::new();
     let (engines, _data) = fetched(true);
     // What the usual one said doesn't count.
-    t.until("the usual one", |t| t.heard.iter().any(|h| h["said"]["said"] == "ready"));
     t.engines.close();
     t.engines = engines;
     t.pump();
@@ -534,10 +608,11 @@ fn main() {
         s.spawn(what_a_person_does_reaches_the_page);
         s.spawn(a_page_or_an_engine_that_is_gone_is_gone_from_the_window);
         s.spawn(the_app_waits_for_an_engine_that_was_told_to_end_before);
+        s.spawn(what_websites_keep_is_there_after_a_restart_until_it_is_cleared);
         s.spawn(an_engine_that_is_not_there_has_ended);
         s.spawn(an_engine_that_was_fetched_is_started_and_needs_nobody);
         s.spawn(one_that_cannot_be_fetched_has_ended_and_the_user_is_told_why);
         s.spawn(the_user_sees_the_download_and_may_end_it);
     });
-    println!("The browser engine's pages in the window: 9 tests passed");
+    println!("The browser engine's pages in the window: 10 tests passed");
 }

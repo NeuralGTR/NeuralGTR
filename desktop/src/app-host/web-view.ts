@@ -31,7 +31,7 @@ export interface Ground {
   extensions: string[];
 }
 /** `Cookie` of the app's framework. */
-interface Cookie {
+export interface Cookie {
   site: string;
   below: boolean;
   name: string;

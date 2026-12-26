@@ -3649,6 +3649,7 @@ dependencies = [
  "aws-lc-rs",
  "base64",
  "everglass",
+ "keyring-core",
  "ngtr-chat",
  "ngtr-client",
  "ngtr-engine",

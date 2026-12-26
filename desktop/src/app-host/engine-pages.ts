@@ -18,8 +18,9 @@ import { heldDownloads } from "../code/browser-store.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 import { pageFile, readPageFile } from "./page-files.js";
+import { app } from "./electron.js";
 import { startWebProxy, type WebProxy } from "./web-proxy.js";
-import { companyProxy, fromPartition, OWN, webSaid, type Ground, type WebOrder } from "./web-view.js";
+import { companyProxy, fromPartition, OWN, webSaid, type Cookie, type Ground, type WebOrder } from "./web-view.js";
 
 const t = translator("desktop.browser", appLocale);
 
@@ -28,9 +29,11 @@ type Said = Record<string, unknown>;
 
 /** What the window gets: an engine to start, something to tell it, or which of its pages a tab's is. */
 export type EngineNotice =
-  | { kind: Kind; start: { pages: Kind; proxy: { address: string; user: string; password: string }; downloads?: string } }
+  | { kind: Kind; start: { pages: Kind; proxy: { address: string; user: string; password: string }; languages: string[]; downloads?: string } }
   | { kind: Kind; tell: Record<string, unknown> }
-  | { kind: Kind; page: number; view: string };
+  | { kind: Kind; page: number; view: string }
+  /** Ends the engine and forgets what its pages kept. The number comes back. */
+  | { kind: Kind; clear: number };
 
 const WORLD = "neuralgtr";
 /** The developer tools whose answers may hold the address of a project's page. */
@@ -42,6 +45,10 @@ const SIDE = 1568;
 /** Chromium's number for a page that was left, stopped, or became a download. */
 const ABORTED = -3;
 const WORDS = { near: "ERR_BLOCKED_BY_CLIENT", name: "ERR_NAME_NOT_RESOLVED", refused: "ERR_CONNECTION_REFUSED", late: "ERR_CONNECTION_TIMED_OUT", missing: "ERR_FILE_NOT_FOUND" };
+
+const ACROSS = { always: "None", links: "Lax", never: "Strict" };
+/** A cookie as the engine takes it (`Cookie` in app/browser/src/orders.rs). */
+const engineCookie = (c: Cookie) => ({ name: c.name, value: c.value, domain: `${c.below ? "." : ""}${c.site}`, path: c.path, secure: c.secure, httpOnly: c.hidden, ...(c.across ? { sameSite: ACROSS[c.across] } : {}), ...(c.until === null ? {} : { expires: c.until }) });
 
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const siteOf = (url: string) => (URL.canParse(url) ? new URL(url).origin : "");
@@ -95,8 +102,6 @@ interface Page {
   loading: boolean;
   back: boolean;
   forward: boolean;
-  /** What is looked for. */
-  words: string;
   /** Its downloads that aren't over, by the engine's numbers. */
   loads: Set<number>;
 }
@@ -111,6 +116,11 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   let count = 0;
   let own: Promise<WebProxy> | undefined;
   let ownNow: WebProxy | undefined;
+  /** Who waits for cookies that were brought from another browser, and for all of them to be forgotten: the order that asked. */
+  const brought = new Map<number, { id: string; n: number }>();
+  const clears = new Map<number, { id: string; n: number }>();
+  /** Why nothing of websites is kept now. Empty when it is. */
+  let unkept = "";
 
   // ── The engines ──────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -131,9 +141,10 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   const step = (kind: Kind, s: Step) => {
     const next = transition(lives[kind], s);
     lives[kind] = next.life;
+    if (next.start && kind === "web") unkept = "";
     if (next.start)
       wayOf(kind).then(
-        (w) => notice({ kind, start: { pages: kind, proxy: { address: `${w.host}:${w.port}`, user: w.user, password: w.password }, ...(kind === "web" ? { downloads: heldDownloads() } : {}) } }),
+        (w) => notice({ kind, start: { pages: kind, proxy: { address: `${w.host}:${w.port}`, user: w.user, password: w.password }, languages: app.getPreferredSystemLanguages(), ...(kind === "web" ? { downloads: heldDownloads() } : {}) } }),
         (e: Error) => ended(kind, e.message),
       );
     for (const order of next.tell) notice({ kind, tell: order as Record<string, unknown> });
@@ -152,7 +163,13 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     }
     byNumber[kind].clear();
     for (const [ask, p] of asks) if (p.kind === kind) asks.delete(ask);
+    if (kind === "web") for (const n of brought.keys()) settled(brought, n, { error: words ?? "The browser's process ended." });
   }
+  /** Answers an order that waits. */
+  const settled = (from: typeof brought, n: number, more: Said) => {
+    const who = from.get(n);
+    if (who && from.delete(n)) webSaid({ id: who.id, is: "answer", n: who.n, ...more });
+  };
   const forget = (p: Page, why: string) => {
     for (const [id, c] of calls) {
       if (c.page !== p) continue;
@@ -262,23 +279,31 @@ export function openEngine(notice: (o: EngineNotice) => void) {
 
   function open(o: Extract<{ id: string } & WebOrder, { do: "open" | "opened" }>) {
     const kind = o.do === "open" ? o.kind : (pages.get(o.of)?.kind ?? "local");
-    const p: Page = { id: o.id, kind, root: o.root, held: [], closed: false, begun: false, fresh: false, url: "", failed: false, lost: "", came: false, loading: false, back: false, forward: false, words: "", loads: new Set() };
+    const p: Page = { id: o.id, kind, root: o.root, held: [], closed: false, begun: false, fresh: false, url: "", failed: false, lost: "", came: false, loading: false, back: false, forward: false, loads: new Set() };
     pages.set(p.id, p);
     if (o.do === "opened") {
       p.begun = true;
       return known(p, o.window);
     }
-    // Said to the user once: signing in again each time would look like a fault.
-    if (kind === "web") say(p, "unkept", { words: "The browser engine keeps nothing yet." });
+    if (kind === "web" && unkept) say(p, "unkept", { words: unkept });
     made(p);
     if (!blank(o.url)) void go(p, o.url);
   }
 
   function ordered(o: { id: string } & WebOrder): void {
     if (o.do === "open" || o.do === "opened") return open(o);
-    // The profile's own page. The engine has no profile yet.
+    // The profile's own page, which the engine doesn't need.
     if (o.do === "keep") return;
-    if (o.do === "cookies" || o.do === "clear") return void queueMicrotask(() => webSaid({ id: o.id, is: "answer", n: o.n, ...(o.do === "clear" ? {} : { error: "The browser engine keeps nothing yet." }) }));
+    if (o.do === "cookies") {
+      brought.set(++count, o);
+      return tell("web", { cookies: { n: count, all: o.cookies.map(engineCookie) } });
+    }
+    if (o.do === "clear") {
+      // All that websites keep is in the engine's memory, but for the cookies, which the app has.
+      ended("web");
+      clears.set(++count, o);
+      return notice({ kind: "web", clear: count });
+    }
     const p = pages.get(o.id);
     if (!p) return;
     // Its engine ended. It gets a page in the next one.
@@ -301,13 +326,9 @@ export function openEngine(notice: (o: EngineNotice) => void) {
       case "close":
         if (p.number !== undefined) order(p, (page) => ({ close: { page } }));
         return drop(p);
-      case "find": {
-        const next = p.words === o.words;
-        p.words = o.words;
-        return order(p, (page) => ({ find: { page, text: o.words, back: o.back, next } }));
-      }
+      case "find":
+        return order(p, (page) => ({ find: { page, text: o.words, back: o.back } }));
       case "find-stop":
-        p.words = "";
         return order(p, (page) => ({ "find-stop": { page } }));
       case "zoom":
         return order(p, (page) => ({ zoom: { page, to: o.to } }));
@@ -457,6 +478,12 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   function said(a: Record<string, unknown>): void {
     const kind: Kind = a.kind === "web" ? "web" : "local";
     if (a.ended === true) return ended(kind, a.why === "certificates" ? t("certificatesUnread") : undefined);
+    if (kind === "web" && typeof a.unkept === "string") {
+      unkept = text(a.unkept) || "They can't be kept.";
+      for (const p of pages.values()) if (p.kind === "web") say(p, "unkept", { words: unkept });
+      return;
+    }
+    if (typeof a.cleared === "number") return settled(clears, a.cleared, typeof a.error === "string" ? { error: a.error } : {});
     const number = Number(a.page);
     const tools = a.tools as { id?: number; method?: string; params?: Said; result?: Said; error?: { message?: string } } | undefined;
     if (tools && typeof tools === "object") {
@@ -473,6 +500,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     const m = a.said as Said | undefined;
     if (!m || typeof m !== "object") return;
     if (m.said === "ready") return step(kind, { type: "ready" });
+    if (m.said === "took") return settled(brought, Number(m.n), m.refused === 0 ? { refused: [] } : unkept ? { error: unkept } : { refused: [m.refused] });
     if (m.said === "opened") {
       const p = asks.get(Number(m.ask));
       if (p) {

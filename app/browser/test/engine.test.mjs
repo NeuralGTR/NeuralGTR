@@ -18,6 +18,9 @@ const PAGES = {
   "/red": "<body style='margin:0;background:rgb(255,0,0)'>",
   "/type": "<body style='margin:0'><input id=t style='width:200px;height:40px'><a href=/red style='position:absolute;left:0;top:100px;width:100px;height:50px;display:block'>go</a>",
   "/menu": "<body style='margin:0;background:rgb(0,0,255)'><select style='width:100px;height:30px'><option>1<option>2<option>3<option>4<option>5<option>6</select>",
+  // Words further down, in a box that scrolls by itself, and below it.
+  "/words": `<title>Words</title><body style='margin:0'><p style='margin-top:2000px'>a needle</p><div id=box style='height:200px;overflow:auto'><p style='margin-top:900px'>needle</p><p style='margin-top:900px'>end</p></div>
+    <p style='margin:2000px 0'>last needle</p>`,
   "/keys": `<title>Keys</title><body style='margin:0;height:3000px'><textarea id=t style='width:200px;height:60px'></textarea><p>one two one</p><script>
     const all = []; for (const n of ["keydown", "keypress", "keyup"]) addEventListener(n, (e) => all.push([n, e.key, e.code, e.keyCode, e.shiftKey, e.metaKey, e.repeat].join(" ")));
     for (const n of ["mousedown", "dblclick", "contextmenu", "wheel"]) addEventListener(n, (e) => all.push([n, e.button, e.clientX, e.clientY].join(" ")));</script>`,
@@ -48,6 +51,7 @@ const PAGES = {
   "/ask": `<body style='margin:0;height:100vh' onclick='todo()'>press<input type=file id=f hidden><script>function todo(){}</script>`,
 };
 const site = (url, s, q) => {
+  if (url.pathname === "/paper.pdf") return s.writeHead(200, { "content-type": "application/pdf" }).end("%PDF-1.4");
   if (url.pathname === "/file.zip") return s.writeHead(200, { "content-type": "application/zip", "content-disposition": "attachment" }).end("PK");
   if (url.pathname === "/endless") {
     s.writeHead(200, { "content-type": "application/zip", "content-disposition": 'attachment; filename="../../passwd.zip"' });
@@ -58,6 +62,9 @@ const site = (url, s, q) => {
     s.writeHead(200, { "content-type": "application/zip", "content-disposition": "attachment", "content-length": 50 }).write("PK");
     return setTimeout(() => s.destroy(), 500);
   }
+  if (url.pathname === "/language") return s.writeHead(200, { "content-type": "text/html" }).end(`<title>${q.headers["accept-language"]}</title>`);
+  if (url.pathname === "/got") return s.writeHead(200, { "content-type": "text/html" }).end(`<title>${q.headers.cookie ?? "none"}</title>`);
+  if (url.pathname === "/sign-in") return s.writeHead(200, { "content-type": "text/html", "set-cookie": ["new=n3w-5312; Max-Age=9000; HttpOnly; SameSite=Lax", "stay=changed; Max-Age=9000", "tab=until-closed"] }).end();
   if (url.pathname === "/green.mp4") return s.writeHead(200, { "content-type": "video/mp4", "content-length": FILM.length }).end(FILM);
   if (url.pathname === "/private" && q.headers.authorization === `Basic ${btoa("ada:engine-1843")}`) return s.writeHead(200, { "content-type": "text/html" }).end("<title>in</title>");
   if (url.pathname === "/private") return s.writeHead(401, { "www-authenticate": 'Basic realm="x"' }).end("no");
@@ -237,6 +244,24 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   await until("the page again", () => of(flood, "loaded").some((s) => s.url === at("/red")));
 });
 
+test("looking for words shows each place in turn, in a box that scrolls too, at any size, and gives the page no person's press", async () => {
+  const page = await e.open(at("/words"));
+  await e.heard("loaded", page);
+  const seen = `(() => { const all = [...document.querySelectorAll("p")].filter((p) => /needle/.test(p.textContent)); const b = box.getBoundingClientRect();
+    return all.flatMap((p, i) => { const r = p.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && (i !== 1 || (r.top >= b.top && r.bottom <= b.bottom)) ? [i + 1] : [] }) })()`;
+  for (const zoom of [1, 1.5]) {
+    e.tell({ zoom: { page, to: zoom } });
+    await until("its size", async () => (await e.js(page, "devicePixelRatio")) === zoom);
+    for (const [back, want] of [[false, 1], [false, 2], [false, 3], [false, 1], [true, 3]]) {
+      e.tell({ find: { page, text: "needle", back } });
+      await until(`place ${want} at ${zoom}`, async () => e.said.findLast((s) => s.page === page && s.said === "found")?.at === want && (await e.run(page, seen)).includes(want));
+    }
+    e.tell({ "find-stop": { page } });
+    await e.js(page, "(box.scrollTo(0, 0), scrollTo(0, 0), getSelection().removeAllRanges(), 1)");
+  }
+  assert.equal(await e.js(page, "navigator.userActivation.hasBeenActive"), false);
+});
+
 test("where a page is, what it is called and what it says come back, and it goes back, on and larger", async () => {
   const page = await e.open(at("/keys"));
   const last = (what) => e.said.findLast((s) => s.page === page && s.said === what);
@@ -246,8 +271,8 @@ test("where a page is, what it is called and what it says come back, and it goes
   await until("the second page", () => last("loaded").url === at("/red") && last("at").back);
   e.tell({ move: { page, to: "back" } });
   await until("the first again", () => last("arrived").url === at("/keys") && last("at").forward && !last("at").loading);
-  e.tell({ find: { page, text: "one", back: false, next: false } });
-  await until("both places", () => last("found")?.matches === 2);
+  e.tell({ find: { page, text: "one", back: false } });
+  await until("both places, and the first is chosen", () => last("found")?.matches === 2 && last("found").at === 1);
   e.tell({ "find-stop": { page } });
   e.tell({ zoom: { page, to: 2 } });
   await until("half as many points", async () => (await e.js(page, "innerWidth")) === 200);
@@ -735,6 +760,12 @@ test("a website's download is held until the app says yes, and is then a file on
   e.tell({ drop: { page, n: endless.n } });
   await until("nothing left", () => files().length === 0);
 
+  // There is no viewer for a PDF, so it is one too and not an empty page.
+  const paper = await ask("/paper.pdf");
+  assert.equal(paper.name, "paper.pdf");
+  e.tell({ drop: { page, n: paper.n } });
+  await until("nothing left again", () => files().length === 0);
+
   // After a no it takes a press to ask again.
   const before = said("refused").length;
   for (let i = 0; i < 2; i++) {
@@ -910,5 +941,75 @@ test("it doesn't start without a proxy on this computer", async () => {
     const other = start(proxy, { first });
     assert.equal(await other.ended, 2);
     assert.doesNotMatch(other.errors(), /hunter2/);
+  }
+});
+
+/** All files of a folder and those below it, as one text. */
+const written = (folder) =>
+  readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile())
+    .map((f) => readFileSync(path.join(f.parentPath, f.name), "latin1"))
+    .join("\n");
+
+test("websites' cookies outlive the engine through the app alone, and nothing of them is on the disk", { timeout: 60_000 }, async () => {
+  const later = Math.floor(Date.now() / 1000) + 9000;
+  const cookie = (name, more) => ({ name, value: `${name}-7215`, domain: "site.test", path: "/", expires: later, ...more });
+  const apart = cookie("apart", { domain: "site.localhost", secure: true, sameSite: "None", partitionKey: { topLevelSite: "http://other.localhost", hasCrossSiteAncestor: true } });
+  const cookies = [cookie("stay"), cookie("below", { domain: ".site.test", httpOnly: true, sameSite: "Strict" }), cookie("whole", { domain: "site.localhost", secure: true }), apart, cookie("old", { expires: 1000 })];
+  const values = (all) => all.map((c) => `${c.name}=${c.value}`).sort();
+  const last = (one) => one.said.findLast((s) => s.said === "cookies")?.all;
+  const first = start(proxy, { cookies });
+  await first.heard("ready");
+  const page = await first.open(at("/got"));
+  const got = (title) => title.split("; ").sort();
+  assert.deepEqual(got(await first.js(page, "document.title")), ["below=below-7215", "stay=stay-7215"]);
+  const other = await first.open("http://site.localhost/got");
+  assert.deepEqual(got(await first.js(other, "document.title")), ["whole=whole-7215"], "one that counts only below another site");
+  await first.open(at("/sign-in"));
+  await until("the new cookie", () => last(first)?.some((c) => c.name === "new"), 15_000);
+  // From another browser. Chromium doesn't take a cookie with such a name.
+  first.tell({ cookies: { n: 5, all: [cookie("brought"), cookie("no\r\nX: y")] } });
+  assert.equal((await first.heard("took")).refused, 1);
+  await until("the app has it", () => last(first).some((c) => c.name === "brought"), 15_000);
+  const its = written(first.folder);
+  // Chromium's own store covers the values, but not whose they are.
+  for (const secret of ["7215", "n3w-5312", "site.test"]) assert.ok(!its.includes(secret), "a cookie is on the disk");
+  // What changed just before the end is told too.
+  await first.js(page, `document.cookie = "end=here; max-age=9000"`);
+  first.child.stdin.end();
+  assert.equal(await first.ended, 0);
+  const all = last(first);
+  assert.deepEqual(values(all), ["apart=apart-7215", "below=below-7215", "brought=brought-7215", "end=here", "new=n3w-5312", "stay=changed", "whole=whole-7215"]);
+
+  const second = start(proxy, { cookies: all });
+  await second.heard("ready");
+  const back = await second.open(at("/got"));
+  assert.deepEqual(got(await second.js(back, "document.title")), ["below=below-7215", "brought=brought-7215", "end=here", "new=n3w-5312", "stay=changed"]);
+  assert.ok(!(await second.js(back, "document.cookie")).includes("n3w"), "a script reads what is only for the site's server");
+  second.child.stdin.end();
+  assert.equal(await second.ended, 0);
+  const same = (list) => list.map((c) => JSON.stringify(c)).sort();
+  assert.deepEqual(same(last(second)), same(all));
+});
+
+test("a website hears the languages the user reads, and a script the first", { timeout: 30_000 }, async () => {
+  const one = start(proxy, { languages: ["de-AT", "fr"] });
+  await one.heard("ready");
+  const page = await one.open(at("/language"));
+  assert.deepEqual([await one.js(page, "document.title"), await one.js(page, "navigator.language")], ["de-AT,de;q=0.9,fr;q=0.8", "de-AT"]);
+  one.child.stdin.end();
+  assert.equal(await one.ended, 0);
+});
+
+test("an engine that isn't to keep cookies says none, and neither does that of the user's own pages", { timeout: 40_000 }, async () => {
+  const cookies = [{ name: "stay", value: "x", domain: "site.test", path: "/", expires: 9e9 }];
+  for (const how of [{}, { pages: "local", cookies }]) {
+    const one = start(proxy, how);
+    await one.heard("ready");
+    one.tell({ cookies: { n: 1, all: cookies } });
+    assert.equal((await one.heard("took")).refused, 1);
+    one.child.stdin.end();
+    assert.equal(await one.ended, 0);
+    assert.ok(!one.said.some((s) => s.said === "cookies"));
   }
 });

@@ -39,6 +39,7 @@ ngtr-text.workspace = true
 percent-encoding.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+tempfile.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread"] }
 url.workspace = true
 uuid.workspace = true
@@ -46,5 +47,5 @@ uuid.workspace = true
 [dev-dependencies]
 aws-lc-rs.workspace = true
 everglass = { workspace = true, features = ["agent"] }
+keyring-core.workspace = true
 pretty_assertions.workspace = true
-tempfile.workspace = true

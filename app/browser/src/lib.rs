@@ -3,6 +3,7 @@
 //! command line, and every page goes out through the proxy that the app named (docs/product/desktop-core.md#the-browser-engine).
 mod engine;
 mod inside;
+mod keep;
 mod keys;
 #[cfg(any(target_os = "linux", test))]
 mod linux;
@@ -64,7 +65,8 @@ wrap_app! {
             for s in SWITCHES {
                 line.append_switch(Some(&s.into()));
             }
-            // Nothing is kept yet that would need the system's keychain, so it isn't asked for.
+            // Chromium itself keeps nothing, and the lock keeps it from the system's keychain, so it doesn't ask. The app seals the
+            // cookies (`keep.rs`).
             #[cfg(target_os = "macos")]
             line.append_switch(Some(&"use-mock-keychain".into()));
             #[cfg(target_os = "linux")]
@@ -200,18 +202,26 @@ pub fn run(sandbox: *mut u8) -> u8 {
         .map_err(|_| "Nothing said how to start.")
         .and_then(|_| Start::read(&first));
     drop(first);
+    let start = match start {
+        Ok(s) => s,
+        Err(why) => return failed(why),
+    };
+    let languages = start.languages();
     let Start {
         pages,
         proxy,
         folder,
         downloads,
         certificates,
-    } = match start {
-        Ok(s) => s,
-        Err(why) => return failed(why),
-    };
+        cookies,
+        ..
+    } = start;
     engine::PAGES_ARE.get_or_init(|| pages);
     engine::CERTIFICATES.get_or_init(|| certificates);
+    // Nor do the user's own pages keep anything.
+    if let Some(cookies) = cookies.filter(|_| pages == rules::Pages::Web) {
+        engine::COOKIES.get_or_init(|| Some(cookies).into());
+    }
     // The user's own pages download nothing.
     if let Some(downloads) = downloads.filter(|_| pages == rules::Pages::Web) {
         engine::DOWNLOADS.get_or_init(|| downloads);
@@ -255,6 +265,8 @@ pub fn run(sandbox: *mut u8) -> u8 {
         log_severity: LogSeverity::DISABLE,
         log_file: NOWHERE.into(),
         browser_subprocess_path: helper.as_str().into(),
+        // A script hears only the first: pages are in a private context, where Chromium says no more.
+        accept_language_list: languages.as_str().into(),
         ..Default::default()
     };
     if initialize(

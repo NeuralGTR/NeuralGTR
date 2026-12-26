@@ -11,11 +11,13 @@ use everglass::prelude::*;
 use everglass::{Feed, Frame, Order, Rect};
 use ngtr_engine::{Certificates, Engine, Heard};
 use ngtr_fetch::{Config, Fetch, Wait};
+use ngtr_keychain::Keychain;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::desk::Msg;
 use crate::engine_input::Hands;
+use crate::kept_cookies::Cookies;
 
 /// The size of a page that nobody sees (`UNSEEN` in `engine-pages.ts`).
 const UNSEEN: (u32, u32) = (1280, 860);
@@ -45,7 +47,15 @@ enum Notice {
         page: i32,
         view: Arc<str>,
     },
+    /// Ends the engine, and forgets all that its pages kept. The number comes back.
+    Clear {
+        kind: String,
+        clear: u64,
+    },
 }
+
+/// The engine whose pages may keep something.
+const WEB: &str = "web";
 
 /// A page as the window has it.
 #[derive(Clone)]
@@ -146,6 +156,8 @@ pub enum FetchAsk {
 
 struct Inner {
     program: Program,
+    /// What websites keep.
+    cookies: Arc<Cookies>,
     /// Where the download's progress goes: the window that the last engine was started for.
     window: Arc<Mutex<Option<ToWindow>>>,
     /// The app ends: nothing starts any more.
@@ -158,9 +170,14 @@ struct Inner {
 }
 
 impl Engines {
-    /// `program`: `ngtr-browser`, by its full path.
-    pub fn new(program: PathBuf) -> Engines {
-        Engines::of(Program::Here(program), Arc::default())
+    /// `program`: `ngtr-browser`, by its full path. `data`: the app's folder, where websites' cookies are, sealed.
+    pub fn new(program: PathBuf, data: &Path) -> Engines {
+        Engines::of(Program::Here(program), data, Arc::default())
+    }
+
+    /// What seals the cookies. Without a keychain none is kept.
+    pub fn sealed_with(&self, keychain: Option<Arc<Keychain>>) {
+        let _ = self.0.cookies.keychain.set(keychain);
     }
 
     /// The program is fetched into the app's data folder. `waits`: why a download should wait now.
@@ -173,12 +190,13 @@ impl Engines {
                 to(Msg::EngineFetch(state));
             }
         };
-        Engines::of(Program::Fetched(Fetch::new(config, data, waits, heard)), window)
+        Engines::of(Program::Fetched(Fetch::new(config, data, waits, heard)), data, window)
     }
 
-    fn of(program: Program, window: Arc<Mutex<Option<ToWindow>>>) -> Engines {
+    fn of(program: Program, data: &Path, window: Arc<Mutex<Option<ToWindow>>>) -> Engines {
         Engines(Arc::new(Inner {
             program,
+            cookies: Arc::new(Cookies::new(data)),
             window,
             closed: AtomicBool::new(false),
             wanted: Mutex::default(),
@@ -228,6 +246,20 @@ impl Engines {
                 shown.seen(false);
                 window(Msg::EnginePage(view, Some(shown)));
             }
+            Ok(Notice::Clear { kind, clear }) => {
+                if let Some(old) = held(&self.0.wanted).remove(&kind) {
+                    old.store(true, Ordering::Relaxed);
+                }
+                let was = held(&self.0.running).remove(&kind);
+                if let Some(was) = was {
+                    was.forgotten(window, &self.0.ending);
+                }
+                let (cookies, host) = (self.0.cookies.clone(), host.clone());
+                std::thread::spawn(move || {
+                    let error = cookies.clear().err();
+                    host(json!({ "kind": kind, "cleared": clear, "error": error }));
+                });
+            }
             // A newer host's.
             Err(_) => {}
         }
@@ -240,7 +272,12 @@ impl Engines {
             before.store(true, Ordering::Relaxed);
         }
         let fetch = match &self.0.program {
-            Program::Here(program) => return self.begin(program, |_| (), kind, start, &old, host, window),
+            Program::Here(program) => {
+                let (all, program, host, window) = (self.clone(), program.clone(), host.clone(), window.clone());
+                // It asks the system for certificates and the keychain, which may wait for the user.
+                std::thread::spawn(move || all.begin(&program, |_| (), kind, start, &old, &host, &window));
+                return;
+            }
             Program::Fetched(fetch) => fetch.clone(),
         };
         *held(&self.0.window) = Some(window.clone());
@@ -269,12 +306,24 @@ impl Engines {
         program: &Path,
         hears: impl Fn(&Value) + Send + 'static,
         kind: String,
-        start: Value,
+        mut start: Value,
         old: &Arc<AtomicBool>,
         host: &ToHost,
         window: &ToWindow,
     ) {
         let pages = Pages::default();
+        let mut turn = 0;
+        // The user's own pages keep nothing.
+        if kind == WEB {
+            let (its, kept) = self.0.cookies.begin();
+            turn = its;
+            match kept {
+                Ok(all) => start["cookies"] = all,
+                Err(why) if !old.load(Ordering::Relaxed) => host(json!({ "kind": kind, "unkept": why })),
+                Err(_) => return,
+            }
+        }
+        let cookies = self.0.cookies.clone();
         let heard = {
             let (kind, pages, old, host, window) = (kind.clone(), pages.clone(), old.clone(), host.clone(), window.clone());
             move |what: Heard<'_>| {
@@ -287,6 +336,11 @@ impl Engines {
                         return;
                     }
                     Heard::Tools(page, message) => json!({ "page": page, "tools": message }),
+                    // The host has no use for them. An engine that was replaced still says its last ones.
+                    Heard::Said(_, said) if said["said"] == "cookies" => match cookies.write(turn, &said["all"]) {
+                        Ok(()) => return,
+                        Err(why) => json!({ "unkept": why }),
+                    },
                     Heard::Said(page, said) => {
                         hears(&said);
                         if !news(&pages, page, &said, &window) {
@@ -309,8 +363,7 @@ impl Engines {
         // Before anything is locked, as it asks the system. Without it a page could trust what the user doesn't.
         let Ok(certificates) = Certificates::read() else {
             if !old.load(Ordering::Relaxed) {
-                let host = host.clone();
-                std::thread::spawn(move || host(json!({ "kind": kind, "ended": true, "why": "certificates" })));
+                host(json!({ "kind": kind, "ended": true, "why": "certificates" }));
             }
             return;
         };
@@ -338,8 +391,8 @@ impl Engines {
                 }
             }
             Err(_) => {
-                let host = host.clone();
-                std::thread::spawn(move || host(json!({ "kind": kind, "ended": true })));
+                drop(running);
+                host(json!({ "kind": kind, "ended": true }));
             }
         }
     }

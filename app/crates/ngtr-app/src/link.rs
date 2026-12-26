@@ -27,6 +27,10 @@ pub fn connect(
     engines: Option<Engines>,
     on: Handle,
 ) -> Connect {
+    let keychain = keychain.map(Arc::new);
+    if let Some(engines) = &engines {
+        engines.sealed_with(keychain.clone());
+    }
     Box::new(move |to| {
         let fetches = engines.clone();
         let mut views = client.watch_view();
@@ -58,7 +62,7 @@ pub fn connect(
             from_host,
             open.clone(),
             to.clone(),
-            keychain.map(Arc::new),
+            keychain,
             to_engines(engines, &client, &to, on.clone()),
         ));
         let (orders, answers, runs) = (client.clone(), to.clone(), on.clone());

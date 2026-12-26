@@ -4,8 +4,9 @@
 //! permissions, windows that nobody pressed for, other programs and pages with a bad certificate. A website's download, its wish for
 //! the microphone or the clipboard and its question for a password wait for the user's answer; the user's own pages get none of them.
 use crate::{
+    keep,
     keys::{self, Mods},
-    orders::{Button, Certificates, Edit, Mouse, Move, Order, Proxy, Size},
+    orders::{Button, Certificates, Cookie, Edit, Mouse, Move, Order, Proxy, Size},
     out::{Out, Said},
     picture::{Layer, Picture},
     rules::{self, Pages, Worlds},
@@ -18,7 +19,7 @@ use std::{
     os::raw::c_int,
     path::{Path, PathBuf},
     sync::{
-        LazyLock, OnceLock,
+        LazyLock, Mutex, OnceLock,
         atomic::{AtomicBool, AtomicU32, Ordering},
     },
     time::{Duration, Instant},
@@ -29,6 +30,8 @@ pub static OUT: LazyLock<Out> = LazyLock::new(Out::default);
 pub static PAGES_ARE: OnceLock<Pages> = OnceLock::new();
 /// What counts and what doesn't, besides Chromium's own list of authorities.
 pub static CERTIFICATES: OnceLock<Certificates> = OnceLock::new();
+/// Websites' cookies of last time, until they are in. Without it the engine keeps none for the app.
+pub static COOKIES: OnceLock<Mutex<Option<Vec<Cookie>>>> = OnceLock::new();
 /// Where websites' downloads are held. Said once too, and only for websites.
 pub static DOWNLOADS: OnceLock<PathBuf> = OnceLock::new();
 /// The longest address, title and line that are passed on. A page may say anything.
@@ -154,6 +157,8 @@ thread_local! {
     /// The pages the agent uses. What their developer tools show is for these only.
     static INSPECTED: RefCell<BTreeSet<i32>> = const { RefCell::new(BTreeSet::new()) };
     static WORLDS: RefCell<BTreeMap<i32, Worlds>> = const { RefCell::new(BTreeMap::new()) };
+    /// Pages in which somebody looks for words and hasn't been shown any yet.
+    static SOUGHT: RefCell<BTreeSet<i32>> = const { RefCell::new(BTreeSet::new()) };
     /// The downloads that aren't over, by Chromium's numbers.
     static LOADS: RefCell<BTreeMap<u32, Load>> = const { RefCell::new(BTreeMap::new()) };
     /// What waits for the user, by the numbers that the app knows it by, and how many there were.
@@ -213,11 +218,21 @@ fn certificates() -> Option<Vec<(&'static str, Value)>> {
     Some(all)
 }
 
+fn prefer(c: &mut RequestContext, name: &str, value: &mut Value) -> bool {
+    // Nothing is set without a place for the error's words.
+    let mut why = CefString::from("");
+    c.set_preference(Some(&name.into()), Some(value), Some(&mut why)) != 0
+}
+
 wrap_request_context_handler! {
     struct Memory { ready: fn() }
     impl RequestContextHandler {
         fn on_request_context_initialized(&self, request_context: Option<&mut RequestContext>) {
-            let set = request_context.is_some_and(|c| {
+            // Chromium's viewer for a PDF is an extension, and none is here. So a PDF is a download, which waits for the user's yes.
+            // This is looked for in Chromium's own first store, where the one in memory comes from.
+            let first_store = request_context_get_global_context().zip(value_create().filter(|v| v.set_bool(1) != 0));
+            let pdf = first_store.is_some_and(|(mut c, mut on)| prefer(&mut c, "plugins.always_open_pdf_externally", &mut on));
+            let set = pdf && request_context.is_some_and(|c| {
                 let others = SETTINGS.iter().map(|(name, to)| {
                     let value = value_create().filter(|v| match to {
                         Some(number) => v.set_int(*number) != 0,
@@ -229,14 +244,21 @@ wrap_request_context_handler! {
                     return false;
                 };
                 [all.0, all.1].into_iter().flatten().all(|(name, mut value)| {
-                    // Nothing is set without a place for the error's words.
-                    let mut why = CefString::from("");
-                    c.set_preference(Some(&name.into()), Some(&mut value), Some(&mut why)) != 0
+                    prefer(c, name, &mut value)
                 })
             });
-            if set {
-                (self.ready)();
-            } else {
+            // Last time's cookies are in before a page can open.
+            let first = COOKIES.get().and_then(|c| c.lock().ok()?.take());
+            let begun = set
+                && match (first, MEMORY.with_borrow(Clone::clone)) {
+                    (Some(first), Some(mut memory)) => keep::begin(first, &mut memory, self.ready),
+                    (Some(_), None) => false,
+                    (None, _) => {
+                        (self.ready)();
+                        true
+                    }
+                };
+            if !begun {
                 eprintln!("Chromium doesn't take a setting that its pages need.");
                 quit_message_loop();
             }
@@ -387,6 +409,12 @@ fn wishes_over(page: i32) {
 
 /// Everything of Chromium's has to be let go of before it is shut down.
 fn end() {
+    if !keep::leave() {
+        over();
+    }
+}
+/// The same, when there is no page left at all.
+pub fn over() {
     drop(MEMORY.take());
     quit_message_loop();
 }
@@ -397,7 +425,7 @@ type Pointer = *mut u8;
 #[cfg(not(target_os = "macos"))]
 type Pointer = sys::cef_cursor_handle_t;
 
-fn windowless() -> WindowInfo {
+pub fn windowless() -> WindowInfo {
     WindowInfo {
         windowless_rendering_enabled: 1,
         ..Default::default()
@@ -415,6 +443,21 @@ fn client(proxy: &Proxy) -> Client {
     Page::new(proxy.clone())
 }
 
+/// Scrolls a page to the words that were found. This release of CEF tells Chromium not to (fixed after branch 8127, and then this
+/// goes). It runs among the page's own scripts, which learn no more than where the page scrolls to.
+fn shown(page: i32, at: Option<&Rect>) {
+    let (Some(r), Some(h), Some(frame)) = (at.filter(|r| r.width > 0), host(page), main_frame(page, None)) else {
+        return;
+    };
+    // The rectangle is in the window's points, and a script counts in the page's.
+    let zoom = 1.2_f64.powf(h.zoom_level());
+    let (x, y) = (
+        (f64::from(r.x) + f64::from(r.width) / 2.0) / zoom,
+        (f64::from(r.y) + f64::from(r.height) / 2.0) / zoom,
+    );
+    frame.execute_java_script(Some(&format!("({})({x},{y})", include_str!("shown.js")).as_str().into()), None, 0);
+}
+
 /// Somebody does something on the page.
 fn used(page: i32) {
     PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| (o.may_load, o.may_sign, o.may_wish) = (true, true, true)));
@@ -422,6 +465,7 @@ fn used(page: i32) {
 
 pub fn carry_out(order: Order, proxy: &Proxy) {
     match order {
+        Order::Cookies { n, all } => keep::put(n, all),
         Order::Open { ask, size } => {
             NEXT.set((Some(ask), size.sound()));
             // Without it Chromium would take the one that writes to the disk.
@@ -519,9 +563,11 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
             }
             h.send_dev_tools_message(Some(message.to_string().as_bytes()));
         }
-        Order::Find { page, text, back, next } => {
+        Order::Find { page, text, back } => {
             if let Some(h) = host(page) {
-                h.find(Some(&text.as_str().into()), (!back).into(), 0, next.into());
+                SOUGHT.with_borrow_mut(|s| s.insert(page));
+                // The last one: go to a match, the first too. Chromium sees by itself whether the words are new.
+                h.find(Some(&text.as_str().into()), (!back).into(), 0, 1);
             }
         }
         Order::FindStop { page } => {
@@ -1049,8 +1095,13 @@ wrap_load_handler! {
 wrap_find_handler! {
     struct Finds;
     impl FindHandler {
-        fn on_find_result(&self, browser: Option<&mut Browser>, _identifier: c_int, count: c_int, _selection_rect: Option<&Rect>, active_match_ordinal: c_int, final_update: c_int) {
+        fn on_find_result(&self, browser: Option<&mut Browser>, _identifier: c_int, count: c_int, selection_rect: Option<&Rect>, active_match_ordinal: c_int, final_update: c_int) {
             if final_update != 0 {
+                // Once for each time somebody looks, as a page that changes is counted again.
+                let page = browser.as_ref().map_or(0, |b| b.identifier());
+                if active_match_ordinal > 0 && SOUGHT.with_borrow_mut(|s| s.remove(&page)) {
+                    shown(page, selection_rect);
+                }
                 OUT.say(number(browser), &Said::Found { matches: count, at: active_match_ordinal });
             }
         }

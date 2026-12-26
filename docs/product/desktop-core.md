@@ -850,8 +850,8 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
 
 | Way | What |
 | --- | --- |
-| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy, a folder and [the certificates of the user's own](#the-engine-on-linux-and-windows): without a proxy on this computer that asks for a password it doesn't start. Then `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `inspect` (the agent uses this page), `tools` (the developer tools), `save` and `drop` (a website's download), `allow` (the user's answer to what a website asked for), `sign-in` (the name and password for one, or none), `quit` |
-| Standard output (`out.rs`) | Where a page is and whether it loads, its title, console and pointer, what was found and what was refused, the developer tools' answers, and pictures. A slow app gets fewer pictures, only the newest of each page. So it is with a page's title, pointer and caret, said 20 times a second at most, and a page gets 1,000 console lines a second |
+| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy, a folder and [the certificates of the user's own](#the-engine-on-linux-and-windows): without a proxy on this computer that asks for a password it doesn't start. Also what the user reads, for websites that are there in more than one language, and [the cookies of last time](#what-websites-keep). Then `cookies` (from another browser), `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `inspect` (the agent uses this page), `tools` (the developer tools), `save` and `drop` (a website's download), `allow` (the user's answer to what a website asked for), `sign-in` (the name and password for one, or none), `quit` |
+| Standard output (`out.rs`) | Where a page is and whether it loads, its title, console and pointer, what was found and what was refused, the developer tools' answers, websites' cookies for the app to keep, and pictures. A slow app gets fewer pictures, only the newest of each page. So it is with a page's title, pointer and caret, said 20 times a second at most, and a page gets 1,000 console lines a second |
 
 - **One engine has one kind of page** (`rules.rs`): the user's own, or websites. Each has its own proxy, so a website never shares one with a page that
   may reach this computer. A page of the user's own, and any page inside it, goes to this computer's addresses only.
@@ -872,6 +872,7 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   picked. A no, an error, or the page's end leaves nothing of it. A page asks once for each press or address of the user's, and about one at a time, so it can't
   go on asking after a no. Nothing is opened. The name in the dialog is made safe first (`safeFileName` in `browser-web-rules.ts`): no folder, nothing invisible, no leading dot, no
   name that Windows keeps for itself, and the ending always in sight. The dialog names the site that the download is from, also for a file that a page or a frame in it made (`downloadSite`), and says so when that isn't known.
+- **A website's PDF is a download too,** as Chromium's viewer is an extension and the engine has none.
 - **A website may ask for the microphone and for reading the clipboard,** and waits until the app has asked the user in the system's own dialog, for that site only
   (`permissionAnswer` in `browser-profile.ts`). Only the page itself may ask, for one thing at a time, and a page that is left gets no late yes. A page inside it may not, nor
   one that the page hands its own right to: it would ask in the page's name. For the clipboard Chromium doesn't say who asks, so nobody may while the keyboard is in a page inside.
@@ -887,7 +888,8 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   knows it until the engine ends.
 - **A site whose certificate isn't valid isn't opened,** and nothing in a page comes from one. There is no way past it: Chromium's own page about it opens the site for some words typed on it, and a
   setting stops that, with a test that types them. The user is never named to a website by a certificate of theirs.
-- **What pages keep is in memory** and goes with the engine. Chromium writes no log.
+- **What pages keep is in memory** and goes with the engine, but for [websites' cookies](#what-websites-keep). Chromium writes no log.
+- **Finding words scrolls to them by a script of the engine's** (`shown.js`): CEF's branch 8127 tells Chromium not to. The branch after it does it itself, and then the script goes.
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
   of them are of pages that count as seen. The window hides them.
 - **Pages that never stop saying things are stopped.** Titles, icons, console lines, frames and refused addresses can come faster than Chromium takes them. They wait
@@ -896,6 +898,20 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   and at the next look the next, if that wasn't enough. One that says little over the whole time the engine is behind is never stopped, though what it
   said may come all at once. The console says why, and a stopped page can be loaded again.
 - **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC. `h264` in `chromium.json` says so, and a test holds the build to it.
+
+#### What websites keep
+
+A website's cookies outlive a restart of the app, so the user stays signed in. Everything else (`localStorage`, databases, caches, workers) is gone when the engine ends, and so are cookies that a site made for one visit. The Electron app keeps
+those files too, so a site that has its sign-in there and not in a cookie asks again in the native app.
+
+- The engine looks at its cookies every ten seconds, and once more before it ends, and tells the app all of them when one has changed (`keep.rs`). It asks through a page of its own that is never shown: Chromium's other way to them leads to a
+  store on the disk. After a crash the last ten seconds are lost.
+- The app seals them (XChaCha20-Poly1305) with a key from the system's keychain and writes them to `browser-cookies` in its data folder (`kept_cookies.rs`), as one file that is either the old or the new. The engine that starts next gets them
+  in its first line, before a page opens. The host and the window never have them.
+- Only the engine that was started last writes there. Clearing in Settings ends the engine, removes the file, and says so only once it is gone.
+- Without a keychain, or with a locked one, none is kept, a file that is there stays as it is, and the app says so once. A file that this computer's key doesn't open counts as empty.
+- Bringing sign-ins over from another browser puts them into the engine, and from there they go the same way.
+- The user's own pages keep nothing.
 
 **The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that was started with `--engine` or `--fetch-engine` sets it for its host, and it drops one from the user's environment.
 
