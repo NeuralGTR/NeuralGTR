@@ -66,6 +66,8 @@ pub enum Out {
     Refuse(u64, &'static str),
     /// Connect again now.
     Retry,
+    /// About the browser engine's download.
+    Engine(crate::engine_pages::FetchAsk),
 }
 
 impl Out {
@@ -278,6 +280,8 @@ pub enum Msg {
     Page(Arc<str>, u32, WebEvent),
     /// A page of the browser engine, by the host's name for it, or none any more.
     EnginePage(Arc<str>, Option<crate::engine_pages::EnginePage>),
+    /// How far the browser engine's download is.
+    EngineFetch(ngtr_fetch::State),
     /// The picture of a page, for the question with this number.
     PageShot(Arc<str>, u64, Result<Value, String>),
     Runs(crate::running::Runs),
@@ -479,6 +483,7 @@ pub struct Desk {
     pub(crate) pages: Vec<crate::web_pages::Page>,
     /// The pages of the browser engine, and the one that is seen in this window.
     pub(crate) engine_pages: HashMap<Arc<str>, crate::engine_pages::EnginePage>,
+    pub(crate) engine_fetch: ngtr_fetch::State,
     pub(crate) engine_here: Option<Arc<str>>,
     pub(crate) runs: crate::running::Running,
     pub(crate) forms: crate::server_form::Forms,
@@ -604,6 +609,7 @@ impl Desk {
             browser: Default::default(),
             pages: Vec::new(),
             engine_pages: HashMap::new(),
+            engine_fetch: ngtr_fetch::State::default(),
             engine_here: None,
             runs: Default::default(),
             forms: Default::default(),
@@ -1510,6 +1516,7 @@ impl App for Desk {
                     None => self.engine_pages.remove(&id),
                 };
             }
+            Msg::EngineFetch(state) => self.engine_fetch = state,
             Msg::PageShot(id, n, picture) => self.page_shot(&id, n, picture),
             Msg::Runs(what) => self.runs(what, cx),
             Msg::ServerForm(what) => self.form_answer(what),

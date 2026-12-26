@@ -4204,3 +4204,16 @@ The two are as good as equal, and `line-tables-only` keeps the line numbers in a
 - **The place and notifications are refused for now.** Chromium would ask the system or Google for the place in its own name, and show notifications by itself, without the app in between.
 - **There is no way past a bad certificate,** not even Chromium's own. Whoever needs such a site can open it in their usual browser.
 - **The password dialog is the native app's only.** Electron has no dialog with a text box, and a window of our own for it would be a new thing to protect in an app that is to be replaced.
+
+## 2026-12-26: The browser engine is fetched on first use
+
+- **It isn't in the packages.** It would add about 120 MB to each, also for people who never open the browser.
+- **Two parts, Chromium and ours.** Ours changes often and is 1 MB, so most updates are small.
+- **The app knows what it has to get.** Version, size and SHA-256 are in the program from its build, and so is the hash of every file. A server, or whoever took it over, can only
+  fail to deliver. That is why no signature of ours is on the parts: the app's own signature covers the pins.
+- **Checked at every start,** not only after the download, since the files lie where any program of the user can write. It takes about 0.1 s on a Mac with Apple silicon.
+- **No address in the code.** Where the files are served from is the owner's decision. Until then no build can fetch anything.
+- **A cancel holds** until the user takes it back. The host asks for the engine again by itself, and an agent may too.
+- **macOS lets the engine do what the app may.** The way to change that isn't public, so it is written down and not worked around.
+- **New packages:** `ruzstd` (MIT) unpacks in safe Rust, `tar` (MIT or Apache-2.0) only reads the entries, and the checks on them are ours; `fs4` (MIT or Apache-2.0) says how much of the disk is free; `windows` (MIT or
+  Apache-2.0) asks Windows about power and the network.

@@ -832,7 +832,7 @@ Not there yet, or not on every system:
 ### The browser engine
 
 `app/browser/` is Chromium without a window, in a program of its own: the CEF project's own build, pinned in `chromium.json` by its SHA-256, with
-`ngtr-browser` on top. **No package has it;** an app built from source starts it with `--engine`. It is made for macOS on Apple silicon, Linux and Windows, but
+`ngtr-browser` on top. **No package has it;** an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS on Apple silicon, Linux and Windows, but
 only macOS has been tried: [on Linux and Windows](#the-engine-on-linux-and-windows) it has never been linked or started. It is apart from
 the app's workspace, as it needs Chromium to build and has the `unsafe` for calling it.
 
@@ -887,7 +887,7 @@ The app starts it and speaks with it over its own pipes. It opens no port, takes
   said may come all at once. The console says why, and a stopped page can be loaded again.
 - **MP4 videos don't play:** the CEF project's builds have no H.264 and AAC. `h264` in `chromium.json` says so, and a test holds the build to it.
 
-**The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that was started with `--engine` sets it for its host, and it drops one from the user's environment.
+**The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that was started with `--engine` or `--fetch-engine` sets it for its host, and it drops one from the user's environment.
 
 - `code/browser.ts` and `web-view.ts` stay as they are for the system's web view. `engine-pages.ts` turns their orders into the engine's, and
   what the engine says into what a web view would have said. The agent gets its snapshot, script, console, network, performance and memory tools with it.
@@ -927,6 +927,54 @@ last one also when another failed.
 (cd desktop && npm run build) && (cd app && cargo build -p ngtr-native --example engine_host)   # for window.test.mjs; needs `npm ci` in desktop/ and web/
 cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # needs cmake and ninja; fetches Chromium once (141 MB)
 ```
+
+#### Fetching the engine
+
+No package brings the engine: it would add about 120 MB to each. The app can fetch it when a page first needs it. **That is built and off.** It takes the option
+`--fetch-engine` and a build that knows where to fetch from (`NGTR_ENGINE_FROM`). There is no address yet, so no build of ours can do it. Only macOS on Apple
+silicon has been tried, against a server on the same computer.
+
+`app/packaging/engine.mjs` packs what `app/browser/scripts/build.mjs` has built, for the system it runs on:
+
+| Part | Holds | Size on macOS | Changes with |
+| --- | --- | --- | --- |
+| Chromium | The CEF project's files | 120 MB, 360 MB unpacked | A new Chromium |
+| Engine | `ngtr-browser` and its helpers | 1 MB, 9 MB unpacked | Each version of the engine |
+
+Each part is a `.tar.zst` that begins with a list of its files, with the SHA-256 of each. The script also writes the **pins**: the version, size and SHA-256 of both parts
+and the SHA-256 of their lists. A package's build puts them into the program (`NGTR_ENGINE_PINS`), so an answer of the server never decides what is right.
+
+```bash
+node app/packaging/engine.mjs                                    # into app/packaging/build/engine/; NGTR_ENGINE_BUILT=1 packs what is built already
+NGTR_ENGINE_FROM=https://<address> node app/packaging/mac.mjs arm64   # a package that can fetch it; without the address it can't
+```
+
+`ngtr-fetch` does the rest, in the folder `browser-engine` of the app's data:
+
+- **Download:** over `https` only, with plain `http` for a server on this computer. It goes on where it was cut off, also after the app was closed. It waits on battery and on a
+  metered network until the user presses **Download now**. A Mac tells that of a phone's hotspot, Windows and NetworkManager of any network marked so; behind a VPN it may not be seen.
+  The panel shows how much is there, and **Cancel**. After a cancel nothing starts it but **Try again**, whoever asks for a page.
+- **Check:** the size and SHA-256 of a part are right before anything in it is read. What doesn't match is deleted.
+- **Unpack:** only files and folders that the part's list names, each with the size and SHA-256 in it. Links of any kind, absolute paths, `..`, names that Windows keeps for
+  itself and names that differ only in case are refused. It goes into a new folder that gets its name when it is whole.
+- **Each start:** every file is checked again, and that no other is there. On macOS and Linux the folder and all in it have to be this user's, and nobody else may write there. On
+  Windows the files are held open while the engine runs, so nobody can change them. What was changed is deleted and fetched again.
+- **Update:** a new version is fetched beside the old one, which goes when the new one has started.
+
+**What macOS lets the engine do.** macOS asks which program is responsible for another. For the engine and most of its helpers that is the app that started it, although it has a name and signature of its own. A
+trial with a small program, signed otherwise and started the same way, had what its starter had been allowed: the screen, accessibility and the microphone. So **what
+the user allows the app counts for the engine too.** Three things hold a website back: Chromium's sandbox around the page, what the engine refuses, and the app's question before a site gets the microphone. The engine's main process
+has no sandbox of the system's yet, so whoever took that over could look at the screen once the user has allowed the app that. macOS has a way to start a program that answers for itself, but not a public one, and the app doesn't use it. With the hardened
+runtime the microphone also needs an entitlement of the engine's own, which it doesn't have; that wasn't tried.
+
+**Not done, or not tried:**
+
+- Windows and Linux: the code was type-checked for both on x64, and has never run there. Open questions are Chromium's sandbox reading the app's data folder on Windows, and on Linux the
+  AppArmor profile for a program in there, Flatpak and Snap.
+- The engine is signed on macOS when `APPLE_SIGN_IDENTITY` is set, but not notarized, and nothing signs it on Windows.
+- Another program of the same user could change a file between the check and the start on macOS and Linux. It could as well change the app's own data.
+- When the agent needs the browser while the panel is closed, nothing tells the user of the download.
+- The [Privacy Policy](web.md#terms-and-privacy-policy) has to name the server before this is turned on.
 
 #### The engine on Linux and Windows
 

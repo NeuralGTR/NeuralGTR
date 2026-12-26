@@ -152,6 +152,22 @@
       "failed": "{site} didn’t load",
       "failedHint": "The site may be down, or it took too long to answer."
     },
+    "engine": {
+      "getting": "Getting the browser ready",
+      "once": "It is downloaded once, and again when a new version of the app brings a newer one.",
+      "unpacking": "Everything is here. It is being unpacked.",
+      "battery": "It waits until your computer is plugged in and no longer saving power.",
+      "metered": "It waits because your connection is metered. The download uses your data.",
+      "anyway": "Download now",
+      "failed": "The browser isn’t there yet",
+      "offline": "The download was interrupted. Check your internet connection and try again: it goes on where it stopped.",
+      "missing": "The server doesn’t have it right now. Try again later.",
+      "changed": "What was downloaded isn’t what this app was made for, so it was deleted. Try again.",
+      "full": "There isn’t enough space on your disk: {size} have to be free.",
+      "notOurs": "Someone else on this computer could change its folder, so nothing from it is started.",
+      "disk": "It couldn’t be saved on your disk.",
+      "cancelled": "You cancelled the download. It goes on where it stopped."
+    },
     "tryAgain": "Try again",
     "downloads": "Downloads",
     "downloadsRunning": "Downloads: {count, plural, one {# running} other {# running}}",

@@ -16,11 +16,12 @@ use ngtr_app::engine_pages::Engines;
 use ngtr_app::windows::Windows;
 use ngtr_app::{Desk, Msg};
 use ngtr_client::Client;
+use ngtr_fetch::Wait;
 use ngtr_host::{AppHost, HostProcess, Own};
 use ngtr_keychain::Keychain;
 use ngtr_package::{First, HOST_FILES, ID, NAME, Once, PACKAGED, Package, TEAM, VERSION, data_folder, electron_data_folder};
 use ngtr_protocol::Ask;
-use ngtr_system::Login;
+use ngtr_system::{Login, Saving, saving};
 use ngtr_update::{By, Config, Found, Ready, Restart, Updater, Updates};
 use serde_json::Value;
 use tokio::runtime::Runtime;
@@ -50,9 +51,12 @@ struct Cli {
     /// The app's host, by the full path of its app-host.js, for a program that isn't in a package
     #[arg(long, value_name = "FILE", requires = "node")]
     app_host: Option<PathBuf>,
-    /// The browser engine, `ngtr-browser` by its full path, in place of the system's web view, to try it. No package has it
+    /// The browser engine, `ngtr-browser` by its full path, in place of the system's web view, to try it
     #[arg(long, value_name = "PROGRAM", requires = "app_host")]
     engine: Option<PathBuf>,
+    /// The same with the engine this app was built to fetch, on first use, to try it
+    #[arg(long, conflicts_with = "engine")]
+    fetch_engine: bool,
     /// Open the window, wait until the host answers, and close it: 0 when it did. No secret is read or kept
     #[arg(long)]
     check: bool,
@@ -61,11 +65,17 @@ struct Cli {
     update: bool,
 }
 
+/// Where the browser engine comes from.
+enum FromWhere {
+    Here(PathBuf),
+    Fetched(ngtr_fetch::Config),
+}
+
 /// What the app runs: its host, and the package it came in.
 struct Parts {
     node: PathBuf,
     host: PathBuf,
-    engine: Option<PathBuf>,
+    engine: Option<FromWhere>,
     package: Option<Package>,
 }
 
@@ -134,9 +144,14 @@ fn run(cli: Cli, link: &str) -> Ended {
 }
 
 fn parts(cli: &Cli) -> Result<Parts, &'static str> {
+    let fetched = match ngtr_fetch::Config::built() {
+        _ if !cli.fetch_engine => None,
+        None => return Err("This build has no browser engine to fetch."),
+        Some(config) => Some(FromWhere::Fetched(config)),
+    };
     if let (Some(node), Some(host)) = (cli.node.clone(), cli.app_host.clone()) {
         own_host_allowed(PACKAGED)?;
-        let engine = cli.engine.clone();
+        let engine = cli.engine.clone().map(FromWhere::Here).or(fetched);
         return Ok(Parts {
             node,
             host,
@@ -148,7 +163,7 @@ fn parts(cli: &Cli) -> Result<Parts, &'static str> {
     Ok(Parts {
         node: package.node(),
         host: package.host(),
-        engine: None,
+        engine: fetched,
         package: Some(package),
     })
 }
@@ -227,6 +242,7 @@ fn window(
         .filter(|_| cli.data.is_none())
         .and_then(|p| Login::new(ID, NAME, &p.starts()?));
     let windows = data.join(places::FILE);
+    let engine_data = data.clone();
     let host = AppHost {
         node: parts.node,
         script: parts.host,
@@ -243,7 +259,10 @@ fn window(
             team: TEAM.map(str::to_owned),
         }),
     };
-    let engines = parts.engine.map(Engines::new);
+    let engines = parts.engine.map(|from| match from {
+        FromWhere::Here(program) => Engines::new(program),
+        FromWhere::Fetched(config) => Engines::fetched(config, &engine_data, engine_waits),
+    });
     let (client, from_host) = Client::start_own(
         host.process(environment(std::env::vars_os(), engines.is_some(), PACKAGED)),
         HostProcess::retry(),
@@ -321,6 +340,14 @@ fn window(
         _ => shown,
     };
     (update, shown)
+}
+
+/// Why the engine's download should wait now.
+fn engine_waits() -> Option<Wait> {
+    saving().map(|s| match s {
+        Saving::Battery => Wait::Battery,
+        Saving::Metered => Wait::Metered,
+    })
 }
 
 /// What the host gets of the app's environment. It gives its browser's pages to an engine only when the app starts one, and a

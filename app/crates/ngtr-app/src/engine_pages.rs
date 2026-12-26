@@ -3,13 +3,14 @@
 //! which only gets a picture to show and a way to tell a page what a person does on it.
 
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use everglass::prelude::*;
 use everglass::{Feed, Frame, Order, Rect};
 use ngtr_engine::{Engine, Heard};
+use ngtr_fetch::{Config, Fetch, Wait};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -126,8 +127,31 @@ fn held<T>(all: &Mutex<T>) -> MutexGuard<'_, T> {
 #[derive(Clone)]
 pub struct Engines(Arc<Inner>);
 
+/// Where the engines' program is.
+enum Program {
+    Here(PathBuf),
+    /// It is fetched when the first engine is to start (docs/product/desktop-core.md#fetching-the-engine).
+    Fetched(Fetch),
+}
+
+/// What the user wants of a download.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FetchAsk {
+    /// Nothing but `Again` starts it after that: not the host, and not an agent that tries once more.
+    Cancel,
+    /// Without waiting for power or another network.
+    Anyway,
+    Again,
+}
+
 struct Inner {
-    program: PathBuf,
+    program: Program,
+    /// Where the download's progress goes: the window that the last engine was started for.
+    window: Arc<Mutex<Option<ToWindow>>>,
+    /// The user cancelled the download.
+    refused: AtomicBool,
+    /// The starts whose program is still on its way, each with what says that nobody waits for it any more.
+    wanted: Mutex<HashMap<String, Arc<AtomicBool>>>,
     running: Mutex<HashMap<String, Running>>,
     /// Those that were told to end, for `close` to wait for.
     ending: Mutex<Vec<Arc<Engine>>>,
@@ -136,11 +160,49 @@ struct Inner {
 impl Engines {
     /// `program`: `ngtr-browser`, by its full path.
     pub fn new(program: PathBuf) -> Engines {
+        Engines::of(Program::Here(program), Arc::default())
+    }
+
+    /// The program is fetched into the app's data folder. `waits`: why a download should wait now.
+    pub fn fetched(config: Config, data: &Path, waits: impl Fn() -> Option<Wait> + Send + Sync + 'static) -> Engines {
+        let window: Arc<Mutex<Option<ToWindow>>> = Arc::default();
+        let to = window.clone();
+        let heard = move |state| {
+            let to = held(&to).clone();
+            if let Some(to) = to {
+                to(Msg::EngineFetch(state));
+            }
+        };
+        Engines::of(Program::Fetched(Fetch::new(config, data, waits, heard)), window)
+    }
+
+    fn of(program: Program, window: Arc<Mutex<Option<ToWindow>>>) -> Engines {
         Engines(Arc::new(Inner {
             program,
+            window,
+            refused: AtomicBool::new(false),
+            wanted: Mutex::default(),
             running: Mutex::default(),
             ending: Mutex::default(),
         }))
+    }
+
+    /// What the user says of the download.
+    pub fn asked(&self, what: FetchAsk) {
+        let Program::Fetched(fetch) = &self.0.program else { return };
+        match what {
+            FetchAsk::Cancel => {
+                self.0.refused.store(true, Ordering::Relaxed);
+                fetch.cancel();
+            }
+            FetchAsk::Anyway => fetch.anyway(),
+            FetchAsk::Again => {
+                self.0.refused.store(false, Ordering::Relaxed);
+                let fetch = fetch.clone();
+                // Also without a page that waits for it. The next start finds it there.
+                std::thread::spawn(move || drop(fetch.get()));
+            }
+        }
     }
 
     /// What the host says of its engines (`app:engine`).
@@ -175,7 +237,50 @@ impl Engines {
     }
 
     fn start(&self, kind: String, start: Value, host: &ToHost, window: &ToWindow) {
-        let (pages, old) = (Pages::default(), Arc::new(AtomicBool::new(false)));
+        let old = Arc::new(AtomicBool::new(false));
+        // The host is another one, or was told that the one before ended.
+        if let Some(before) = held(&self.0.wanted).insert(kind.clone(), old.clone()) {
+            before.store(true, Ordering::Relaxed);
+        }
+        let fetch = match &self.0.program {
+            Program::Here(program) => return self.begin(program, |_| (), kind, start, &old, host, window),
+            Program::Fetched(fetch) => fetch.clone(),
+        };
+        *held(&self.0.window) = Some(window.clone());
+        let (all, host, window) = (self.clone(), host.clone(), window.clone());
+        // It may take minutes. The host holds what it has for the engine until it is there.
+        let refused = self.0.refused.load(Ordering::Relaxed);
+        std::thread::spawn(
+            move || match if refused { Err(ngtr_fetch::Error::Cancelled) } else { fetch.get() } {
+                Ok(program) => {
+                    let path = program.path.clone();
+                    // It keeps the program's files as they are for as long as the engine runs.
+                    let ready = move |said: &Value| {
+                        let _kept = &program;
+                        if said["said"] == "ready" {
+                            fetch.runs();
+                        }
+                    };
+                    all.begin(&path, ready, kind, start, &old, &host, &window);
+                }
+                Err(_) if old.load(Ordering::Relaxed) => {}
+                Err(_) => host(json!({ "kind": kind, "ended": true })),
+            },
+        );
+    }
+
+    #[expect(clippy::too_many_arguments, reason = "what a start has, once its program is there")]
+    fn begin(
+        &self,
+        program: &Path,
+        hears: impl Fn(&Value) + Send + 'static,
+        kind: String,
+        start: Value,
+        old: &Arc<AtomicBool>,
+        host: &ToHost,
+        window: &ToWindow,
+    ) {
+        let pages = Pages::default();
         let heard = {
             let (kind, pages, old, host, window) = (kind.clone(), pages.clone(), old.clone(), host.clone(), window.clone());
             move |what: Heard<'_>| {
@@ -189,6 +294,7 @@ impl Engines {
                     }
                     Heard::Tools(page, message) => json!({ "page": page, "tools": message }),
                     Heard::Said(page, said) => {
+                        hears(&said);
                         if !news(&pages, page, &said, &window) {
                             return;
                         }
@@ -206,15 +312,25 @@ impl Engines {
                 }
             }
         };
-        match Engine::start(&self.0.program, start, heard) {
+        let mut running = held(&self.0.running);
+        // Locked, so that `stop` and `close` either come before this or find the engine.
+        {
+            // Under one lock, so that a newer start of this kind isn't taken for this one.
+            let mut wanted = held(&self.0.wanted);
+            if old.load(Ordering::Relaxed) {
+                return;
+            }
+            wanted.remove(&kind);
+        }
+        match Engine::start(program, start, heard) {
             Ok(engine) => {
                 let now = Running {
                     engine: Arc::new(engine),
                     pages,
-                    old,
+                    old: old.clone(),
                 };
-                // The host is another one, or was told that this one ended.
-                let before = held(&self.0.running).insert(kind, now);
+                let before = running.insert(kind, now);
+                drop(running);
                 if let Some(before) = before {
                     before.forgotten(window, &self.0.ending);
                 }
@@ -228,14 +344,24 @@ impl Engines {
 
     /// The host is gone, and what it had in them with it.
     pub fn stop(&self, window: &ToWindow) {
+        self.unwanted();
         let all: Vec<Running> = held(&self.0.running).drain().map(|(_, r)| r).collect();
         for r in all {
             r.forgotten(window, &self.0.ending);
         }
     }
 
+    /// Nobody waits any more for what is still being fetched. It goes on, for the next one.
+    fn unwanted(&self) {
+        for (_, old) in held(&self.0.wanted).drain() {
+            old.store(true, Ordering::Relaxed);
+        }
+    }
+
     /// Ends them all, and waits until they are gone, also those that were told to end before.
     pub fn close(&self) {
+        self.unwanted();
+        self.asked(FetchAsk::Cancel);
         let mut all: Vec<Arc<Engine>> = held(&self.0.running).drain().map(|(_, r)| r.engine).collect();
         all.append(&mut held(&self.0.ending));
         std::thread::scope(|s| {

@@ -14,6 +14,7 @@ ngtr-chat = { path = "crates/ngtr-chat" }
 ngtr-client = { path = "crates/ngtr-client" }
 ngtr-keychain = { path = "crates/ngtr-keychain" }
 ngtr-engine = { path = "crates/ngtr-engine" }
+ngtr-fetch = { path = "crates/ngtr-fetch" }
 ngtr-host = { path = "crates/ngtr-host" }
 ngtr-package = { path = "crates/ngtr-package" }
 ngtr-pictures = { path = "crates/ngtr-pictures" }
@@ -31,6 +32,7 @@ chacha20poly1305 = { version = "0.11.0", features = ["getrandom"] }
 everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "782d3c2fe3867d5b15ced3f824b5d0536761283d", default-features = false }
 clap = { version = "4.6.10", features = ["derive"] }
 comrak = { version = "1.4.0", default-features = false }
+fs4 = "1.1.1"
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 hayro = "0.10.0"
 image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "tiff", "webp"] }
@@ -41,11 +43,13 @@ opener = "0.9.0"
 pretty_assertions = "1.4.1"
 rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
 resvg = { version = "0.51.0", default-features = false, features = ["memmap-fonts", "raster-images", "system-fonts", "text"] }
+ruzstd = "0.9.1"
 semver = "1.0.28"
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 similar = "3.3.0"
 sys-locale = "0.3.2"
+tar = { version = "0.4.47", default-features = false }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
 tokio = { version = "1.55.0", features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
@@ -55,6 +59,7 @@ unicode-width = "0.2.3"
 percent-encoding = "2.3.2"
 url = "2.5.9"
 uuid = { version = "1.24.0", features = ["v4"] }
+windows = { version = "0.62.2", default-features = false }
 windows-native-keyring-store = { version = "1.1.0", default-features = false }
 windows-registry = "0.101.0"
 # Not 6: it has no blocking calls, and the window and the keychain build 5 anyway.

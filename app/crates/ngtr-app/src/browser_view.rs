@@ -4,6 +4,7 @@
 
 use everglass::Pointer;
 use everglass::prelude::*;
+use ngtr_fetch::{State as Fetched, Wait, Why};
 
 use crate::browser::{
     ADDRESS, Browse, Browser, Download, FIND, Found, Kind, Problem, Saving, Sheet, State, Visit, host, recent_sites, short, site,
@@ -11,6 +12,7 @@ use crate::browser::{
 use crate::chats_settings::{Section, Setting};
 use crate::chats_view::{action_line, action_menu};
 use crate::desk::{Desk, Msg};
+use crate::engine_pages::FetchAsk;
 use crate::style::{self, Pic, ROUND, hover, pic, soft};
 use crate::view::round;
 use crate::words::{Arg, Words};
@@ -932,6 +934,84 @@ impl Look<'_> {
             .child(inside)
     }
 
+    /// While the engine is fetched, and when that came to nothing. None: it is there, or nobody has asked for it.
+    fn fetch(&self, now: Fetched) -> Option<El<Msg>> {
+        let t = self.t;
+        let progress = |got: u64, of: u64| {
+            let words = self.w.say(
+                "code.browserPanel.download.running",
+                &[("done", (&self.w.bytes(got)).into()), ("total", (&self.w.bytes(of)).into())],
+            );
+            col()
+                .w_full()
+                .max_w(280.0)
+                .align(Align::Center)
+                .gap(6.0)
+                .child(ui::progress(
+                    t,
+                    self.t("code.browserPanel.engine.getting"),
+                    got as f64 / of.max(1) as f64,
+                ))
+                .child(tiny(words).color(t.muted))
+        };
+        let button = |name: String, does, key: &'static str| pill(t, name, does).key(key);
+        let cancel = || {
+            button(
+                self.t("code.browserPanel.cancel"),
+                Browse::Engine(FetchAsk::Cancel),
+                "engine-cancel",
+            )
+        };
+        let (hint, bar, buttons) = match now {
+            Fetched::Idle | Fetched::Checking | Fetched::Ready => return None,
+            Fetched::Downloading { got, of } => (self.t("code.browserPanel.engine.once"), Some(progress(got, of)), vec![cancel()]),
+            Fetched::Waiting { why, got, of } => {
+                let why = match why {
+                    Wait::Battery => self.t("code.browserPanel.engine.battery"),
+                    Wait::Metered => self.t("code.browserPanel.engine.metered"),
+                };
+                let anyway = button(
+                    self.t("code.browserPanel.engine.anyway"),
+                    Browse::Engine(FetchAsk::Anyway),
+                    "engine-anyway",
+                );
+                (why, Some(progress(got, of)), vec![anyway, cancel()])
+            }
+            Fetched::Unpacking => (self.t("code.browserPanel.engine.unpacking"), None, vec![cancel()]),
+            Fetched::Failed(why) => {
+                let hint = match why {
+                    Why::Offline => self.t("code.browserPanel.engine.offline"),
+                    Why::Missing => self.t("code.browserPanel.engine.missing"),
+                    Why::Changed => self.t("code.browserPanel.engine.changed"),
+                    Why::Full(need) => self.named("code.browserPanel.engine.full", "size", &self.w.bytes(need)),
+                    Why::NotOurs => self.t("code.browserPanel.engine.notOurs"),
+                    Why::Disk => self.t("code.browserPanel.engine.disk"),
+                    Why::Cancelled => self.t("code.browserPanel.engine.cancelled"),
+                };
+                let again = button(
+                    self.t("code.browserPanel.tryAgain"),
+                    Browse::Engine(FetchAsk::Again),
+                    "engine-again",
+                );
+                (hint, None, vec![again])
+            }
+        };
+        let failed = matches!(now, Fetched::Failed(_));
+        let title = self.t(if failed {
+            "code.browserPanel.engine.failed"
+        } else {
+            "code.browserPanel.engine.getting"
+        });
+        let sign = pic(if failed { Pic::Alert } else { Pic::Download }, 20.0);
+        let page = empty(t, sign, title, Some(hint)).key("browser-engine");
+        // Said once as it comes. The bar says how far it is.
+        let page = page.role(if failed { Role::Alert } else { Role::Status });
+        Some(
+            page.maybe(bar)
+                .child(row().fixed().gap(8.0).margin(4.0, 0.0, 0.0, 0.0).children(buttons)),
+        )
+    }
+
     /// `ProblemPage`: why a page didn't load. A certificate that isn't valid has no way past it, and says so.
     fn problem(&self, p: &Problem) -> El<Msg> {
         let t = self.t;
@@ -1251,6 +1331,7 @@ impl Desk {
                     .child(shut.color(t.danger)),
             )
         });
+        let fetch = look.fetch(self.engine_fetch);
         let instead = match b.sheet {
             Some(Sheet::Downloads) => Some(look.downloads(s)),
             Some(Sheet::History) => Some(look.history()),
@@ -1267,6 +1348,8 @@ impl Desk {
                     let page = empty(t, pic(Pic::Globe, 20.0), title, Some(hint)).key("browser-elsewhere");
                     Some(page.child(open.margin(4.0, 0.0, 0.0, 0.0)))
                 }
+                // Before the page that was asked for is there, the panel is still at its start.
+                _ if fetch.is_some() => fetch,
                 _ if starting => Some(look.start(s)),
                 (None, Some(problem)) => Some(look.problem(problem)),
                 (None, None) => None,

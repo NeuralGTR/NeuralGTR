@@ -3,20 +3,24 @@
 //! in `app/browser/test/window.test.mjs`.
 
 use std::io::{BufRead, Write, stdin, stdout};
+use std::net::TcpListener;
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use aws_lc_rs::digest::{SHA256, digest};
 use everglass::Input;
 use everglass::agent::Session;
 use everglass::prelude::*;
 use ngtr_app::address::Address;
-use ngtr_app::engine_pages::{Engines, ToHost, ToWindow};
+use ngtr_app::engine_pages::{Engines, FetchAsk, ToHost, ToWindow};
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::windows::{Saved, Windows};
 use ngtr_app::{Msg, Out};
+use ngtr_fetch::{Config, State as Fetched, Wait, Why};
 use serde_json::{Value, json};
+use tempfile::TempDir;
 
 /// Blue, green, red, as the engine sends it.
 const PAINT: [u8; 4] = [30, 160, 230, 0];
@@ -31,6 +35,7 @@ fn frame(kind: u8, page: i32, body: &[u8]) {
 fn played() {
     let say = |page: i32, said: Value| frame(b's', page, said.to_string().as_bytes());
     let (mut pages, mut lingers) = (0, false);
+    say(0, json!({ "said": "ready" }));
     for line in stdin().lock().lines().skip(1) {
         let order: Value = serde_json::from_str(&line.unwrap()).unwrap();
         say(0, json!({ "said": "told", "order": order }));
@@ -208,6 +213,12 @@ impl Trial {
         let first = ((at.y * scale) as usize * width as usize + (at.x * scale) as usize) * 4;
         let [b, g, r, _] = PAINT;
         rgba[first..first + 3].iter().zip([r, g, b]).all(|(is, was)| is.abs_diff(was) < 4)
+    }
+
+    /// These words are in the window.
+    fn reads(&mut self, words: &str) {
+        self.until(words, |t| t.s.look().to_string().contains(words));
+        assert_eq!(self.s.audit(), [], "{words}");
     }
 
     fn shown(&mut self) {
@@ -404,6 +415,115 @@ fn an_engine_that_is_not_there_has_ended() {
     t.until("the end", |t| t.heard.contains(&json!({ "kind": "local", "ended": true })));
 }
 
+/// What an app was built with, and its data folder with that engine in it already, or without.
+fn fetched(there: bool) -> (Engines, TempDir) {
+    let sum = |bytes: &[u8]| {
+        digest(&SHA256, bytes)
+            .as_ref()
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    };
+    let name = if cfg!(windows) { "engine.exe" } else { "engine" };
+    let program = std::fs::read(std::env::current_exe().unwrap()).unwrap();
+    let list = format!(
+        "{} {} x {name}
+",
+        sum(&program),
+        program.len()
+    );
+    let part = json!({ "name": "engine", "version": "1", "file": "engine", "size": 9, "sha256": "0".repeat(64), "unpacked": program.len(), "list": sum(list.as_bytes()) });
+    let pins = json!({ "program": name, "parts": [part] }).to_string();
+    // Nobody is there to ask.
+    let from = format!("http://{}", TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap());
+    let config = Config::new(&from, &pins).unwrap();
+    let data = tempfile::tempdir().unwrap();
+    if there {
+        let dir = data.path().join("browser-engine").join(config.id());
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::copy(std::env::current_exe().unwrap(), dir.join(name)).unwrap();
+        std::fs::write(dir.join("engine.txt"), list).unwrap();
+    }
+    (Engines::fetched(config, data.path(), || None), data)
+}
+
+fn an_engine_that_was_fetched_is_started_and_needs_nobody() {
+    let mut t = Trial::new();
+    let (engines, _data) = fetched(true);
+    // What the usual one said doesn't count.
+    t.until("the usual one", |t| t.heard.iter().any(|h| h["said"]["said"] == "ready"));
+    t.engines.close();
+    t.engines = engines;
+    t.pump();
+    t.heard.clear();
+    t.start();
+    t.until("the engine", |t| t.heard.iter().any(|h| h["said"]["said"] == "ready"));
+    t.page(1, "v1");
+    t.engines.close();
+}
+
+fn one_that_cannot_be_fetched_has_ended_and_the_user_is_told_why() {
+    let mut t = Trial::new();
+    let (engines, _data) = fetched(false);
+    t.engines = engines;
+    t.start();
+    t.until("the end", |t| t.heard.contains(&json!({ "kind": "local", "ended": true })));
+    t.shows(Some("v1"));
+    t.reads("Check your internet connection");
+    // The user's no holds until they take it back, whoever asks. Another reason has taken its place then.
+    t.engines.asked(FetchAsk::Cancel);
+    t.heard.clear();
+    t.stage.say(Msg::EngineFetch(Fetched::Failed(Why::Cancelled)));
+    t.start();
+    t.until("the end again", |t| t.heard.contains(&json!({ "kind": "local", "ended": true })));
+    t.reads("You cancelled the download");
+    t.engines.asked(FetchAsk::Again);
+    t.reads("Check your internet connection");
+    // Nobody waits for it any more once the host is another one.
+    t.heard.clear();
+    t.start();
+    t.engines.stop(&t.window);
+    std::thread::sleep(Duration::from_millis(500));
+    t.pump();
+    assert_eq!(t.heard, [] as [Value; 0]);
+}
+
+fn the_user_sees_the_download_and_may_end_it() {
+    let mut t = Trial::new();
+    t.shows(Some("v1"));
+    let mb = 1 << 20;
+    t.stage.say(Msg::EngineFetch(Fetched::Downloading {
+        got: 30 * mb,
+        of: 120 * mb,
+    }));
+    t.reads("30 MB of 120 MB");
+    t.s.click("#engine-cancel").unwrap();
+    t.s.settle();
+    assert!(t.stage.take().iter().any(|o| matches!(o, Out::Engine(FetchAsk::Cancel))));
+    t.stage.say(Msg::EngineFetch(Fetched::Waiting {
+        why: Wait::Metered,
+        got: 30 * mb,
+        of: 120 * mb,
+    }));
+    t.reads("metered");
+    t.s.click("#engine-anyway").unwrap();
+    t.s.settle();
+    assert!(t.stage.take().iter().any(|o| matches!(o, Out::Engine(FetchAsk::Anyway))));
+    t.stage.say(Msg::EngineFetch(Fetched::Failed(Why::Full(600 * mb))));
+    t.reads("600 MB have to be free");
+    t.s.click("#engine-again").unwrap();
+    t.s.settle();
+    let all = t.stage.take();
+    assert!(all.iter().any(|o| matches!(o, Out::Engine(FetchAsk::Again))));
+    assert!(
+        all.iter()
+            .any(|o| matches!(o, Out::Call(_, _, Some(arg)) if arg.to_string().contains("http://localhost:3000/")))
+    );
+    t.stage.say(Msg::EngineFetch(Fetched::Ready));
+    t.s.settle();
+    assert!(t.s.click("#engine-again").is_err());
+}
+
 fn main() {
     if std::env::var_os("PATH").is_none() {
         return played();
@@ -415,6 +535,9 @@ fn main() {
         s.spawn(a_page_or_an_engine_that_is_gone_is_gone_from_the_window);
         s.spawn(the_app_waits_for_an_engine_that_was_told_to_end_before);
         s.spawn(an_engine_that_is_not_there_has_ended);
+        s.spawn(an_engine_that_was_fetched_is_started_and_needs_nobody);
+        s.spawn(one_that_cannot_be_fetched_has_ended_and_the_user_is_told_why);
+        s.spawn(the_user_sees_the_download_and_may_end_it);
     });
-    println!("The browser engine's pages in the window: 6 tests passed");
+    println!("The browser engine's pages in the window: 9 tests passed");
 }

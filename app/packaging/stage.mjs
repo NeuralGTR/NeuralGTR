@@ -107,6 +107,14 @@ export async function resources(arch, to) {
   }
 }
 
+/** What the app is built with about its browser engine: what engine.mjs wrote, on one line. */
+function enginePins(arch) {
+  const system = { darwin: "macos", win32: "windows", linux: "linux" }[process.platform];
+  const file = path.join(out, "engine", `pins-${system}-${arch === "arm64" ? "aarch64" : "x86_64"}.json`);
+  if (!existsSync(file)) throw new Error(`NGTR_ENGINE_FROM is set, and ${file} isn't there. Run engine.mjs first.`);
+  return JSON.stringify(JSON.parse(readFileSync(file, "utf8")));
+}
+
 /** Builds the program, by its full path. `link`: more for the linker. `plain`: without web pages and sound. `built`: more that is fixed in it. */
 export function program(arch, { link = [], plain = false, built = {} } = {}) {
   // With it a program could press an approval's buttons (docs/product/desktop-core.md#the-window).
@@ -120,10 +128,14 @@ export function program(arch, { link = [], plain = false, built = {} } = {}) {
   // Only what a package's script says may be in it.
   for (const name of ["NGTR_HOST_FILES", "NGTR_APPLE_TEAM"]) delete env[name];
   Object.assign(env, built);
+  // The browser engine that the app may fetch, as engine.mjs packed it. The address has no default.
+  delete env.NGTR_ENGINE_PINS;
+  if (env.NGTR_ENGINE_FROM) env.NGTR_ENGINE_PINS = enginePins(arch);
+  else delete env.NGTR_ENGINE_FROM;
   for (const name of ["NGTR_UPDATE_FEED", "NGTR_UPDATE_KEYS", "NGTR_COUNT_FEED"]) if (!env[name]) delete env[name];
   const flags = link.flatMap((a) => ["-C", `link-arg=${a}`]);
   run("cargo", ["rustc", "--release", "--locked", "--target", TARGETS[arch], "-p", "ngtr-native", "--bin", "neuralgtr-native", ...(plain ? ["--no-default-features", "--features", "location"] : []), "--", ...flags], { cwd: app, env });
   const target = process.env.CARGO_TARGET_DIR ? path.resolve(app, process.env.CARGO_TARGET_DIR) : path.join(app, "target");
-  console.log(`updates: ${env.NGTR_UPDATE_FEED ?? "off"}, counted: ${env.NGTR_COUNT_FEED ?? "no"}`);
+  console.log(`updates: ${env.NGTR_UPDATE_FEED ?? "off"}, counted: ${env.NGTR_COUNT_FEED ?? "no"}, browser engine: ${env.NGTR_ENGINE_FROM ?? "none"}`);
   return path.join(target, TARGETS[arch], "release", exe(PROGRAM));
 }

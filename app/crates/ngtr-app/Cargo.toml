@@ -30,6 +30,7 @@ base64.workspace = true
 ngtr-chat.workspace = true
 ngtr-client.workspace = true
 ngtr-engine.workspace = true
+ngtr-fetch.workspace = true
 ngtr-keychain.workspace = true
 ngtr-pictures.workspace = true
 ngtr-protocol.workspace = true
@@ -43,5 +44,7 @@ url.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+aws-lc-rs.workspace = true
 everglass = { workspace = true, features = ["agent"] }
 pretty_assertions.workspace = true
+tempfile.workspace = true

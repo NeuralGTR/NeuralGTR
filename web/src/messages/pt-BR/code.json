@@ -152,6 +152,22 @@
       "failed": "{site} não carregou",
       "failedHint": "O site pode estar fora do ar ou demorou demais para responder."
     },
+    "engine": {
+      "getting": "Preparando o navegador",
+      "once": "Ele é baixado uma vez, e de novo quando uma nova versão do app traz um mais recente.",
+      "unpacking": "Já está tudo aqui. Descompactando.",
+      "battery": "O download espera até o computador estar na tomada e parar de economizar energia.",
+      "metered": "O download espera porque sua conexão é limitada. Ele usa seus dados.",
+      "anyway": "Baixar agora",
+      "failed": "O navegador ainda não está pronto",
+      "offline": "O download foi interrompido. Verifique sua conexão com a internet e tente de novo: ele continua de onde parou.",
+      "missing": "O servidor não tem o arquivo agora. Tente de novo mais tarde.",
+      "changed": "O que foi baixado não é o que este app espera, por isso foi apagado. Tente de novo.",
+      "full": "Não há espaço suficiente no disco: é preciso ter {size} livres.",
+      "notOurs": "Outra pessoa neste computador poderia alterar a pasta dele, por isso nada dela é iniciado.",
+      "disk": "Não foi possível salvar no disco.",
+      "cancelled": "Você cancelou o download. Ele continua de onde parou."
+    },
     "tryAgain": "Tentar de novo",
     "downloads": "Downloads",
     "downloadsRunning": "Downloads: {count, plural, one {# em andamento} other {# em andamento}}",

@@ -1190,7 +1190,10 @@ fix, until the last stage. In order:
     - [ ] The engine on Linux and Windows. Its code, pins, sandbox and CI workflow are made, and nothing of it was built or tried there yet
           ([desktop-core.md](../product/desktop-core.md#the-engine-on-linux-and-windows))
     - [ ] Memory shared with the graphics card for them
-    - [ ] Before a package has it: what macOS lets the engine do in the app's name (microphone, screen, accessibility), and a sandbox for its main process
+    - [x] Fetched on first use, checked at each start, switched off (2026-12-26; [desktop-core.md](../product/desktop-core.md#fetching-the-engine))
+    - [ ] Before it is fetched for everyone: where the files are served from, the Privacy Policy, notarizing on macOS and signing on Windows, a trial on Windows and Linux
+    - [x] What macOS lets the engine do in the app's name (microphone, screen, accessibility): what the app may (2026-12-26)
+    - [ ] A sandbox for the engine's main process
   - [x] The agent's console, network and performance tools, with Chromium: only in tabs it uses, without secrets (2026-12-26)
   - [ ] Extensions, with Chromium: only behind a lock of the system's, as the background of one could get past the proxy
         ([engine-extensions.md](../product/engine-extensions.md))

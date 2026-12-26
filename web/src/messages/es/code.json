@@ -152,6 +152,22 @@
       "failed": "{site} no se cargó",
       "failedHint": "Puede que el sitio esté caído o haya tardado demasiado en responder."
     },
+    "engine": {
+      "getting": "Preparando el navegador",
+      "once": "Se descarga una vez, y de nuevo cuando una versión nueva de la app trae otro más reciente.",
+      "unpacking": "Ya está todo aquí. Se está descomprimiendo.",
+      "battery": "Espera a que tu equipo esté enchufado y deje de ahorrar energía.",
+      "metered": "Espera porque tu conexión es de uso medido. La descarga consume tus datos.",
+      "anyway": "Descargar ahora",
+      "failed": "El navegador aún no está listo",
+      "offline": "La descarga se interrumpió. Revisa tu conexión a internet y reinténtalo: continúa donde se quedó.",
+      "missing": "El servidor no lo tiene en este momento. Inténtalo más tarde.",
+      "changed": "Lo que se descargó no es lo que esta app espera, así que se eliminó. Inténtalo de nuevo.",
+      "full": "No hay espacio suficiente en el disco: tiene que haber {size} libres.",
+      "notOurs": "Otra persona en este equipo podría cambiar su carpeta, así que no se inicia nada de ella.",
+      "disk": "No se pudo guardar en el disco.",
+      "cancelled": "Cancelaste la descarga. Continúa donde se quedó."
+    },
     "tryAgain": "Reintentar",
     "downloads": "Descargas",
     "downloadsRunning": "Descargas: {count, plural, one {# en curso} other {# en curso}}",

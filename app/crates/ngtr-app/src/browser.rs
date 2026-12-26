@@ -9,6 +9,7 @@ use url::Url;
 
 use crate::browser_settings::Info;
 use crate::desk::{Desk, Msg, Out, Panel, Tag};
+use crate::engine_pages::FetchAsk;
 use crate::joins::read;
 
 /// The address field, which shortcuts go to.
@@ -210,6 +211,8 @@ pub enum Browse {
         permission: Option<String>,
     },
     Dismiss,
+    /// About the engine's download.
+    Engine(FetchAsk),
 }
 
 #[derive(Default)]
@@ -618,6 +621,14 @@ impl Desk {
                 self.ask_browser(Asked::Site, op);
             }
             Browse::Dismiss => b.error = None,
+            Browse::Engine(what) => {
+                self.out(Out::Engine(what));
+                // The page that waited for it. Its engine never heard of the address, so there is nothing to load again.
+                let there = self.browser.state.as_ref().filter(|_| !self.browser.starting());
+                if let Some(url) = there.map(|s| s.url.clone()).filter(|u| what == FetchAsk::Again && !u.is_empty()) {
+                    self.browse(Browse::Open(url), cx);
+                }
+            }
         }
     }
 }

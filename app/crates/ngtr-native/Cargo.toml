@@ -26,6 +26,7 @@ everglass = { workspace = true, features = ["window"] }
 clap.workspace = true
 ngtr-app.workspace = true
 ngtr-client.workspace = true
+ngtr-fetch.workspace = true
 ngtr-host.workspace = true
 ngtr-keychain.workspace = true
 ngtr-package.workspace = true

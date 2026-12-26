@@ -28,6 +28,7 @@ pub fn connect(
     on: Handle,
 ) -> Connect {
     Box::new(move |to| {
+        let fetches = engines.clone();
         let mut views = client.watch_view();
         let mut states = client.watch_state();
         let (app, now, its) = (to.clone(), client.clone(), engines.clone());
@@ -108,6 +109,11 @@ pub fn connect(
                 }
             }
             Out::Retry => client.retry(),
+            Out::Engine(what) => {
+                if let Some(engines) = &fetches {
+                    engines.asked(what);
+                }
+            }
         })
     })
 }

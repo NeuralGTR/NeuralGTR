@@ -152,6 +152,22 @@
       "failed": "{site} wurde nicht geladen",
       "failedHint": "Die Website ist vielleicht nicht erreichbar oder hat zu lange nicht geantwortet."
     },
+    "engine": {
+      "getting": "Der Browser wird vorbereitet",
+      "once": "Er wird einmal geladen, und wieder, wenn eine neue Version der App einen neueren mitbringt.",
+      "unpacking": "Alles ist da und wird jetzt entpackt.",
+      "battery": "Der Download wartet, bis dein Computer am Strom hängt und keine Energie mehr spart.",
+      "metered": "Der Download wartet, weil deine Verbindung getaktet ist. Er verbraucht Datenvolumen.",
+      "anyway": "Jetzt laden",
+      "failed": "Der Browser ist noch nicht da",
+      "offline": "Der Download wurde unterbrochen. Prüfe deine Internetverbindung und versuche es erneut: Es geht dort weiter, wo er aufgehört hat.",
+      "missing": "Der Server hat ihn gerade nicht. Versuche es später erneut.",
+      "changed": "Was geladen wurde, ist nicht das, wofür diese App gemacht ist, und wurde gelöscht. Versuche es erneut.",
+      "full": "Auf deinem Datenträger ist nicht genug Platz: {size} müssen frei sein.",
+      "notOurs": "Jemand anderes auf diesem Computer könnte den Ordner ändern, deshalb wird nichts daraus gestartet.",
+      "disk": "Er konnte nicht auf deinem Datenträger gesichert werden.",
+      "cancelled": "Du hast den Download abgebrochen. Er geht dort weiter, wo er aufgehört hat."
+    },
     "tryAgain": "Erneut versuchen",
     "downloads": "Downloads",
     "downloadsRunning": "Downloads: {count, plural, one {# läuft} other {# laufen}}",

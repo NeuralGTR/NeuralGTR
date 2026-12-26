@@ -10,12 +10,14 @@ mod clipboard;
 mod files;
 mod login;
 mod proxy;
+mod saving;
 
 pub use awake::{Awake, Level};
 pub use clipboard::copied;
 pub use files::{beep, open, reveal};
 pub use login::Login;
 pub use proxy::proxy;
+pub use saving::{Saving, saving};
 
 #[cfg(target_os = "linux")]
 mod bus {

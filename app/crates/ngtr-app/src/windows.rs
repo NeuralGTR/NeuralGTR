@@ -283,7 +283,7 @@ impl Windows {
         let by_user = cx.window().is_some();
         match msg {
             // What the host says is for all of them.
-            Msg::View(_) | Msg::State(_) | Msg::Notice(..) | Msg::EnginePage(..) => self.all_told(&msg, cx),
+            Msg::View(_) | Msg::State(_) | Msg::Notice(..) | Msg::EnginePage(..) | Msg::EngineFetch(_) => self.all_told(&msg, cx),
             Msg::Reply(Tag::Of(of, tag), reply) => self.happened(&of, Msg::Reply(*tag, reply), cx),
             // What one of them read again is news to the others.
             Msg::Reply(Tag::Projects | Tag::Models | Tag::Settings | Tag::Editors, _) => self.all_told(&msg, cx),
@@ -361,11 +361,12 @@ impl Windows {
         let main = &self.all[0].desk;
         // The chats' state at once, so that it has the user's own keys from the start.
         let (view, state, chats) = (main.view.clone(), main.state.clone(), main.chats.state.clone());
-        let (pages, engine_pages) = (main.pages_elsewhere(), main.engine_pages.clone());
+        let (pages, engine_pages, engine_fetch) = (main.pages_elsewhere(), main.engine_pages.clone(), main.engine_fetch);
         let desk = &mut self.all[i].desk;
         desk.chats.state = chats;
         desk.pages = pages;
         desk.engine_pages = engine_pages;
+        desk.engine_fetch = engine_fetch;
         desk.link = Some(Box::new(move |out| link(out.of(&of))));
         self.tell(key, Msg::View(view), cx);
         self.tell(key, Msg::State(state), cx);

@@ -15,6 +15,7 @@ arboard.workspace = true
 [target.'cfg(windows)'.dependencies]
 keepawake.workspace = true
 opener = { workspace = true, features = ["reveal"] }
+windows = { workspace = true, features = ["Networking_Connectivity", "System_Power"] }
 windows-registry.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
