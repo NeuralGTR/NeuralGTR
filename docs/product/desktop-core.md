@@ -158,6 +158,22 @@ can take the keys without touching the app. The helpers, ripgrep and llama-serve
 What stays open on every system: a program of the user can change `~/.neuralgtr/network.json` or the `NEURALGTR_*` variables the app starts with, and so
 send its traffic through a proxy ([Corporate networks](../operations/corporate-networks.md#security)).
 
+### The whole app without a screen
+
+`app/crates/ngtr-native/examples/whole.rs` is the app without a screen: the window's own code, the real host with its web server and agent, and a
+made-up keychain. It is used a step a line from standard input (`click #send`, `/look`), and what would leave the app, such as a file opened by the
+system, is only noted down. It starts only with a home folder of its own. `tests/whole/provider.mjs` beside it is a made-up provider that streams,
+calls tools, and fails in the ways its message asks for: it breaks off, sends nonsense, hangs, or answers with a limit or an error.
+
+`tests/whole/whole.test.mjs` uses both as a person would: a first start with a provider added, a chat whose reply breaks off, a file that Code
+writes only after the yes, a host that is killed in the middle of a reply, a restart, and that no program runs on after quitting.
+`.github/workflows/native-whole.yml` runs it on macOS, Windows and Linux.
+
+```bash
+(cd web && npm ci) && (cd desktop && npm ci && npm run build && npm run web)
+cd app && cargo build --locked -p ngtr-native --example whole && node --test crates/ngtr-native/tests/whole/whole.test.mjs
+```
+
 ## What the app calls
 
 `client.call(channel, arg)` takes the channels a window of the Electron app has (`desktop/src/bridge-calls.ts`), checked by the

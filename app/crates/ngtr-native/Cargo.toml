@@ -39,4 +39,5 @@ tokio = { workspace = true, features = ["rt-multi-thread"] }
 
 [dev-dependencies]
 everglass = { workspace = true, features = ["agent"] }
+keyring-core.workspace = true
 tempfile.workspace = true

@@ -240,6 +240,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
                       desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget);
                       native-builds.yml (the native app's packages, started and updated; by hand and on pull requests);
                       browser-engine.yml (its browser engine on Linux and Windows, not in CI yet; by hand and on pull requests)
+                      native-whole.yml (the native app used without a screen, with its real host and a made-up provider; when its code changes, and by hand)
                       native-closing.yml (what an earlier run's Windows packages wait for while they close; by hand)
                       native-handover.yml (the handover between the two packaged desktop apps, with made-up data; by hand)
 .github/ISSUE_TEMPLATE/, DISCUSSION_TEMPLATE/, pull_request_template.md   issue forms, Discussions forms (Q&A, Ideas) and the PR checklist
@@ -665,6 +666,9 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   change them, never on a release, without secrets (docs/product/desktop-core.md#packages). `native-closing.yml` tries an earlier
   run's Windows packages again, by hand, to see what they wait for while they close. `native-handover.yml` tries the handover from the
   packaged Electron app to an earlier run's native packages, by hand (docs/product/desktop-core.md#packages).
+- `.github/workflows/native-whole.yml` uses the native app without a screen, with its real host and a made-up provider, on macOS, Windows and
+  Linux: on a push or pull request that changes the app or the host's code, and by hand
+  (docs/product/desktop-core.md#the-whole-app-without-a-screen).
 - `main` is branch-protected: **CI passed** (the last CI job: every job passed or was skipped because its area didn't
   change) and **cla** are the required checks for pull requests,
   and force-pushes and branch deletion are blocked. The owner (admin) can still

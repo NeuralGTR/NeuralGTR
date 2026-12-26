@@ -3768,6 +3768,7 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "everglass",
+ "keyring-core",
  "ngtr-app",
  "ngtr-client",
  "ngtr-fetch",
