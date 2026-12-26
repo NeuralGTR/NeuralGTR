@@ -9,7 +9,7 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 
@@ -70,26 +70,40 @@ export class Snapshots {
 
   private async ready(root: string): Promise<string> {
     const g = this.gitDir(root);
-    if (existsSync(path.join(g, "HEAD"))) return g;
-    // Made beside its place and moved there whole, as two first checkpoints at once would trip over each other's files.
+    if (!existsSync(path.join(g, "HEAD"))) await this.make(g, root);
+    // An app that was killed while it made the store left it without the list. What was kept meanwhile is let go: the next `add` goes by the list.
+    const list = path.join(g, "info", "exclude");
+    if ((await readFile(list, "utf8").catch(() => "")) !== `${EXCLUDE}\n`) {
+      await mkdir(path.dirname(list), { recursive: true });
+      await writeFile(list, `${EXCLUDE}\n`);
+      await gitIn(g, root, ["read-tree", "--empty"]);
+    }
+    return g;
+  }
+
+  /** The store, made beside its place and moved there whole, as two first checkpoints at once would trip over each other's files. */
+  private async make(g: string, root: string): Promise<void> {
     await mkdir(this.dir, { recursive: true });
     const made = await mkdtemp(`${g}-`);
     const init = async (dir: string) => {
       const r = await gitIn(dir, root, ["init", "--quiet"]);
       if (r.code !== 0) throw new Error(`Couldn't set up checkpoints: ${r.err.trim()}`);
-      await mkdir(path.join(dir, "info"), { recursive: true });
-      await writeFile(path.join(dir, "info", "exclude"), EXCLUDE + "\n");
     };
     try {
       await init(made);
-      await rename(made, g).catch(async () => {
-        // Another one came first, or an app that was killed left it half made: git finishes that.
-        if (!existsSync(path.join(g, "HEAD"))) await init(g);
-      });
+      await mkdir(path.join(made, "info"), { recursive: true });
+      await writeFile(path.join(made, "info", "exclude"), `${EXCLUDE}\n`);
+      // On Windows a virus scanner may hold a new folder for a moment.
+      for (let n = 0; n < 10 && !existsSync(path.join(g, "HEAD")); n++) {
+        const moved = await rename(made, g).then(() => true, () => false);
+        if (moved) return;
+        await sleep(50);
+      }
+      // Another one came first, or an app that was killed left it half made: git finishes that.
+      if (!existsSync(path.join(g, "HEAD"))) await init(g);
     } finally {
-      await rm(made, { recursive: true, force: true });
+      await rm(made, { recursive: true, force: true, maxRetries: 3 }).catch(() => {});
     }
-    return g;
   }
 
   /** Records the folder as it is now; returns the checkpoint id. */

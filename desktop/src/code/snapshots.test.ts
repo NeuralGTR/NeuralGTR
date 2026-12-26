@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -46,6 +46,21 @@ describe("checkpoints of a project", () => {
     rmSync(path.join(made, "HEAD"));
     expect(await new Snapshots(kept).take(root, "again")).toMatch(/^[0-9a-f]{40}$/);
     expect(readdirSync(kept)).toHaveLength(1);
+  });
+
+  it("leave out what is never kept, also when a killed app left the store without the list", async () => {
+    const snaps = new Snapshots(kept);
+    await snaps.take(root, "first");
+    const store = path.join(kept, readdirSync(kept)[0]!);
+    const list = path.join(store, "info", "exclude");
+    const ours = readFileSync(list, "utf8");
+    mkdirSync(path.join(root, "node_modules"));
+    writeFileSync(path.join(root, "node_modules", "x.js"), "");
+    const files = (id: string) => execFileSync("git", ["--git-dir", store, "ls-tree", "-r", "--name-only", id], { encoding: "utf8" }).trim();
+    rmSync(list);
+    execFileSync("git", ["--git-dir", store, "--work-tree", root, "add", "-A"], { cwd: root });
+    expect(files(await snaps.take(root, "second"))).toBe("a.txt");
+    expect(readFileSync(list, "utf8")).toBe(ours);
   });
 
   it("wait for a lock that is let go, and clear one a killed app left", async () => {
