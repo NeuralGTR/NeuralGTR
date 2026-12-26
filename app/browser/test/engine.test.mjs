@@ -1008,6 +1008,10 @@ test("websites' cookies outlive the engine through the app alone, and nothing of
   first.tell({ cookies: { n: 5, all: [cookie("brought"), cookie("no\r\nX: y")] } });
   assert.equal((await first.heard("took")).refused, 1);
   await until("the app has it", () => last(first).some((c) => c.name === "brought"), 15_000);
+  // The app couldn't write them down, and gets the same again.
+  const times = first.said.filter((s) => s.said === "cookies").length;
+  first.tell("cookies-again");
+  await until("them again", () => first.said.filter((s) => s.said === "cookies").length > times, 15_000);
   const its = written(first.folder);
   // Chromium's own store covers the values, but not whose they are.
   for (const secret of ["7215", "n3w-5312", "site.test"]) assert.ok(!its.includes(secret), "a cookie is on the disk");
@@ -1018,7 +1022,8 @@ test("websites' cookies outlive the engine through the app alone, and nothing of
   const all = last(first);
   assert.deepEqual(values(all), ["apart=apart-7215", "below=below-7215", "brought=brought-7215", "end=here", "new=n3w-5312", "stay=changed", "whole=whole-7215"]);
 
-  const second = start(proxy, { cookies: all });
+  // What can't be read is left out, and stops neither the engine nor the others.
+  const second = start(proxy, { cookies: [{ name: "half" }, "x", ...all] });
   await second.heard("ready");
   const back = await second.open(at("/got"));
   assert.deepEqual(got(await second.js(back, "document.title")), ["below=below-7215", "brought=brought-7215", "end=here", "new=n3w-5312", "stay=changed"]);

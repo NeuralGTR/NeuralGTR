@@ -1,6 +1,6 @@
 //! What the app tells the engine: one line of JSON each, on standard input. The first one is `Start`.
 use crate::{keys::Mods, rules::Pages};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use std::{net::SocketAddr, path::PathBuf};
 
@@ -22,8 +22,17 @@ pub struct Start {
     #[serde(default)]
     pub certificates: Certificates,
     /// Websites' cookies of last time. Without it nothing is kept, and no cookie leaves the engine.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "readable")]
     pub cookies: Option<Vec<Cookie>>,
+}
+
+/// One that can't be read is left out, and not the others, or an engine would never start again because of it.
+fn readable<'de, D: Deserializer<'de>>(from: D) -> Result<Option<Vec<Cookie>>, D::Error> {
+    Ok(match Value::deserialize(from)? {
+        Value::Null => None,
+        Value::Array(all) => Some(all.into_iter().filter_map(|c| serde_json::from_value(c).ok()).collect()),
+        _ => Some(vec![]),
+    })
 }
 
 /// A cookie as Chromium's developer tools have it, with what says which sites get it.
@@ -219,6 +228,8 @@ pub enum Order {
         n: u32,
         all: Vec<Cookie>,
     },
+    /// The app couldn't write down those it was told last, so it is told them again at the next look.
+    CookiesAgain,
     /// Opens an empty page. `ask` comes back with its number.
     Open {
         ask: u32,
@@ -381,6 +392,22 @@ mod tests {
         assert!(start("127.0.0.1:4000", "p", "x").is_err());
         assert!(Start::read(r#"{"folder":"/tmp/x"}"#).is_err());
         assert!(Start::read("").is_err());
+    }
+
+    #[test]
+    fn a_cookie_that_cannot_be_read_stops_neither_the_start_nor_the_others() {
+        let good = r#"{"name":"a","value":"b","domain":"x.test","path":"/","expires":9}"#;
+        for (cookies, want) in [
+            ("null".to_owned(), None),
+            ("[]".to_owned(), Some(0)),
+            (r#""x""#.to_owned(), Some(0)),
+            (format!(r#"["x",{{"name":"a"}},{good}]"#), Some(1)),
+        ] {
+            let line = format!(
+                r#"{{"pages":"web","proxy":{{"address":"127.0.0.1:1","user":"u","password":"p"}},"folder":"{FOLDER}","cookies":{cookies}}}"#
+            );
+            assert_eq!(Start::read(&line).ok().unwrap().cookies.map(|c| c.len()), want, "{cookies}");
+        }
     }
 
     #[test]

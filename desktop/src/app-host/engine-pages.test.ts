@@ -360,8 +360,14 @@ describe("what websites keep", () => {
     engine.said({ kind: "web", unkept: "The keychain is locked." });
     from({ said: "took", n: last, refused: 1 });
     await expect(third).rejects.toThrow("The keychain is locked.");
+    // It could be written down after all, so a refusal is the site's again.
+    engine.said({ kind: "web", kept: true });
+    const fourth = web.cookies.set(cookie);
+    const { n: after } = await brought(4);
+    from({ said: "took", n: after, refused: 1 });
+    await expect(fourth).rejects.toThrow("Refused.");
     const lost = web.cookies.set(cookie);
-    await brought(4);
+    await brought(5);
     engine.said({ kind: "web", ended: true });
     await expect(lost).rejects.toThrow("process ended");
   });

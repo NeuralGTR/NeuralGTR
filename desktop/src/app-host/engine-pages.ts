@@ -482,6 +482,8 @@ export function openEngine(notice: (o: EngineNotice) => void) {
       const never = kind === "web" && lives.web.is === "starting";
       return ended(kind, a.why === "certificates" ? t("certificatesUnread") : never ? t("websitesClosed") : undefined);
     }
+    // They are written down again, after a time when they weren't.
+    if (kind === "web" && a.kept === true) return void (unkept = "");
     if (kind === "web" && typeof a.unkept === "string") {
       unkept = text(a.unkept) || "They can't be kept.";
       for (const p of pages.values()) if (p.kind === "web") say(p, "unkept", { words: unkept });

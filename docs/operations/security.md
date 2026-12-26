@@ -457,8 +457,11 @@ and send them away.
   at once, and what they had asked for by then is dropped. Tried on a Mac at full speed and slowed (`taskpolicy -b`): eight pages that make frames were stopped within 5 and 10 seconds, and an honest one beside them stayed. The proof on CI's own Macs waits for its next run.
 - **Cookies** (2026-12-26) are the only thing that outlives the engine, and only sealed: with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
   agent's file tools and sandbox don't reach ([What websites keep](../product/desktop-core.md#what-websites-keep)). The engine itself has them in memory and writes none; a test looks for them in everything it left on the disk. It can't
-  reach the keychain, so the app seals them, outside the host and the window, and no log or message of the app's says one. Without a keychain, or with a locked one, none is kept and the user is told. What stays: a program that runs as the
+  reach the keychain, so the app seals them, outside the window and the host, and no log or message of the app's says one (read in the code, not tested). Only an import goes through the host, which reads those cookies from the other browser. Without a keychain, or with a locked one, none is kept and the user is told. What stays: a program that runs as the
   user can ask the keychain, as with any browser, and somebody who has taken over the engine has the cookies in its memory. The key was tried with a stand-in only; a step in CI is there to try the system's own on macOS.
+- **A review of the cookies** (2026-12-26) found three things, all closed with tests: the engine of the user's own pages could have replaced websites' cookies, had it been taken over; one that started right after the user cleared them could still
+  get the old ones; and one bad entry would have kept every later engine from starting. What can't be a cookie is now left out, at most 10,000 are kept, and a clear waits for nobody. An engine that takes another's place waits for
+  that one's last cookies, and what the disk had no room for is written later. What stays: a crash loses the last 10 seconds, and without the keychain's key all of them are lost, and new ones take their place.
 - **Finding words** runs one script of the engine's in the page, as this release of CEF doesn't scroll to what it finds (`shown.js`). The page learns where it was scrolled to, and nothing of the words; it gets no press by it.
 - **Downloads** (2026-12-26). Chromium takes no pause before it knows where a file goes, and one that nobody had answered for filled the disk at the
   server's speed. So the engine writes it into the app's folder for held downloads and stops it there: about 1 MB of it comes before a yes, and what one second brings at most. The
@@ -496,8 +499,8 @@ What it exposes is that strangers' pages run on the user's computer, in a Chromi
 | --- | --- | --- |
 | No package has an engine | There is no address to fetch one from, and no engine signed for release. The lock needs that signature | A place for the engine's files, and `APPLE_SIGN_IDENTITY` |
 | Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days | A routine for it, before the switch |
-| A taken-over engine | Its main process can't reach the network, but can read and write the user's files | Keeping it to its own folders |
-| The keychain | Sealing was never tried here with the system's own | The macOS step in CI |
+| A taken-over engine | Its main process can't reach the network, but can read and write the user's files. That of websites can also plant cookies for any site, or empty them, and what it leaves comes back at every start, until the user clears it | Keeping it to its own folders |
+| The keychain | Sealing was never tried here with the system's own | The macOS step in CI, before the switch |
 | Site data | `localStorage` and databases end with the engine, so a site that keeps its sign-in there asks again | Accepted for now |
 | Harmful sites and files | No Safe Browsing, as it sends addresses to Google. There is the user's yes and the system's mark on a file | Accepted for now |
 | The microphone | macOS ends a program that listens without words for its question, and the engine's `Info.plist` has none | Those words, with the packaging |

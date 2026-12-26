@@ -11,8 +11,24 @@ use serde_json::{Value, json};
 use tempfile::NamedTempFile;
 
 const FILE: &str = "browser-cookies";
-/// Far more than Chromium keeps, so an engine that was taken over can't fill the disk with them.
+/// Far more than Chromium keeps, so an engine that was taken over can't fill the disk with them, nor hold up the next one, which
+/// puts them in one by one.
 const MOST: usize = 32 << 20;
+const MANY: usize = 10_000;
+/// The longest that one may be. Chromium takes about 4,000 letters for its name and value.
+const LONG: usize = 16 << 10;
+
+/// What can be a cookie. The engine isn't trusted, and what it leaves here comes back at every start.
+fn whole(cookie: &Value) -> bool {
+    ["name", "value", "domain", "path"].iter().all(|n| cookie[n].is_string())
+        && cookie["expires"].is_number()
+        && cookie.to_string().len() <= LONG
+}
+
+/// Those of a list that can be cookies. None when it is no list.
+fn readable(all: &Value) -> Option<Value> {
+    Some(all.as_array()?.iter().filter(|c| whole(c)).take(MANY).cloned().collect())
+}
 
 pub(crate) struct Cookies {
     file: PathBuf,
@@ -39,15 +55,19 @@ impl Cookies {
     /// For an engine that starts: its turn, and the cookies of last time. An error says why none can be kept, and then what is
     /// there is left as it is: the keychain may be open the next time. It may wait for the user to unlock it.
     pub(crate) fn begin(&self) -> (u64, Result<Value, String>) {
-        // Read under the lock, so no engine from before writes in between.
-        let mut turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
-        *turn += 1;
-        (*turn, self.read())
+        let (turn, sealed) = {
+            // Read under the lock, so no engine from before writes in between. The keychain is asked without it, or clearing
+            // would wait for the user's answer too.
+            let mut turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
+            *turn += 1;
+            (*turn, std::fs::read_to_string(&self.file))
+        };
+        (turn, self.open(sealed))
     }
 
-    fn read(&self) -> Result<Value, String> {
+    fn open(&self, sealed: std::io::Result<String>) -> Result<Value, String> {
         let keychain = self.keychain()?;
-        let sealed = match std::fs::read_to_string(&self.file) {
+        let sealed = match sealed {
             Ok(sealed) => sealed,
             // The key has to be there for what comes.
             Err(e) if e.kind() == ErrorKind::NotFound => String::new(),
@@ -59,15 +79,19 @@ impl Cookies {
             keychain.open(&sealed)
         };
         match opened {
-            Ok(all) => Ok(serde_json::from_str(&all).unwrap_or_else(|_| json!([]))),
+            Ok(all) => Ok(serde_json::from_str(&all)
+                .ok()
+                .and_then(|all| readable(&all))
+                .unwrap_or_else(|| json!([]))),
             // Damaged, or from another computer: nobody can ever read it.
             Err(KeychainError::NotOurs) => Ok(json!([])),
             Err(e) => Err(e.to_string()),
         }
     }
 
-    /// What the engine of this turn has now. Another one's are left out.
+    /// What the engine of this turn has now. Another one's are left out, and so is what can't be a cookie.
     pub(crate) fn write(&self, turn: u64, all: &Value) -> Result<(), String> {
+        let all = readable(all).ok_or_else(|| "The browser gave no list of cookies.".to_owned())?;
         let text = all.to_string();
         if text.len() > MOST {
             return Err("The websites' cookies are too large.".to_owned());
@@ -90,7 +114,7 @@ impl Cookies {
         Ok(())
     }
 
-    /// Forgets them all, also those that an engine from before still says.
+    /// Forgets them all, also those that an engine from before still says. It waits for nobody.
     pub(crate) fn clear(&self) -> Result<(), String> {
         let mut turn = self.turn.lock().unwrap_or_else(PoisonError::into_inner);
         *turn += 1;
@@ -119,7 +143,7 @@ mod tests {
         Store::new().unwrap()
     }
     fn one(value: &str) -> Value {
-        json!([{ "name": "session", "value": value, "domain": "shop.test" }])
+        json!([{ "name": "session", "value": value, "domain": "shop.test", "path": "/", "expires": 9e9 }])
     }
 
     #[test]
@@ -198,11 +222,35 @@ mod tests {
     }
 
     #[test]
-    fn an_engine_cannot_fill_the_disk_with_them() {
-        let data = tempfile::tempdir().unwrap();
-        let its = cookies(data.path(), Some(&store()));
+    fn what_an_engine_leaves_cannot_stop_the_next_one_or_fill_the_disk() {
+        let (data, store) = (tempfile::tempdir().unwrap(), store());
+        let its = cookies(data.path(), Some(&store));
         let (turn, _) = its.begin();
-        assert!(its.write(turn, &one(&"x".repeat(MOST))).is_err());
-        assert_eq!(std::fs::read_dir(data.path()).unwrap().count(), 0);
+        its.write(turn, &one("mine")).unwrap();
+        // What is no list leaves those of before.
+        for all in [json!("x"), json!(null), json!({ "0": one("x") })] {
+            assert!(its.write(turn, &all).is_err(), "{all}");
+        }
+        let too_large = Value::from_iter(std::iter::repeat_n(one(&"x".repeat(LONG - 200))[0].clone(), 2100));
+        assert!(its.write(turn, &too_large).is_err());
+        assert_eq!(cookies(data.path(), Some(&store)).begin().1, Ok(one("mine")));
+        // Of a list, only what can be a cookie.
+        let good = one("good")[0].clone();
+        let without = |name: &str| {
+            let mut bad = good.clone();
+            bad.as_object_mut().unwrap().remove(name);
+            bad
+        };
+        let all = json!(["x", 7, without("path"), without("expires"), one(&"x".repeat(LONG))[0], good]);
+        its.write(turn, &all).unwrap();
+        assert_eq!(cookies(data.path(), Some(&store)).begin().1, Ok(one("good")));
+        its.write(turn, &Value::from_iter(std::iter::repeat_n(good, MANY + 5))).unwrap();
+        assert_eq!(
+            cookies(data.path(), Some(&store)).begin().1.unwrap().as_array().unwrap().len(),
+            MANY
+        );
+        // As a version before this one may have left it.
+        its.replace(&its.keychain().unwrap().seal("\"x\"").unwrap()).unwrap();
+        assert_eq!(cookies(data.path(), Some(&store)).begin().1, Ok(json!([])));
     }
 }

@@ -452,7 +452,7 @@ fn what_websites_keep_is_there_after_a_restart_until_it_is_cleared() {
         t.start();
         t.ready()
     };
-    let cookie = |value: &str| json!([{ "name": "session", "value": value }]);
+    let cookie = |value: &str| json!([{ "name": "session", "value": value, "domain": "shop.test", "path": "/", "expires": 9e9 }]);
     assert_eq!(again(&mut t, true), json!([]));
     t.tell(json!({ "has": cookie("one") }));
     // What it says only as the app closes counts too.
@@ -470,17 +470,50 @@ fn what_websites_keep_is_there_after_a_restart_until_it_is_cleared() {
     t.heard.clear();
     assert_eq!(again(&mut t, true), cookie("two"));
 
-    // Cleared, also of what the engine says as it ends.
+    // One that takes the place of another begins with what that one said last.
+    t.tell(json!("linger"));
+    t.tell(json!({ "ends-with": cookie("last") }));
+    t.start();
+    assert_eq!(t.ready(), cookie("last"));
+
+    // What couldn't be written down is asked for again, and the host hears when it could.
+    let file = t.data.path().join("browser-cookies");
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir(&file).unwrap();
+    t.heard.clear();
+    t.tell(json!({ "has": cookie("late") }));
+    t.until("why", |t| t.heard.iter().any(|h| h["unkept"].is_string()));
+    t.was_told(json!("cookies-again"));
+    std::fs::remove_dir(&file).unwrap();
+    t.tell(json!({ "has": cookie("late") }));
+    t.until("kept", |t| t.heard.contains(&json!({ "kind": "web", "kept": true })));
+
+    // Cleared, also of what the engine says as it ends, and for one that starts at once.
     t.tell(json!({ "ends-with": cookie("three") }));
     t.notice(json!({ "kind": "web", "clear": 7 }));
+    t.start();
+    assert_eq!(t.ready(), json!([]));
     t.until("cleared", |t| {
         t.heard.contains(&json!({ "kind": "web", "cleared": 7, "error": null }))
     });
-    t.start();
-    assert_eq!(t.ready(), json!([]));
     t.engines.close();
     assert_eq!(again(&mut t, true), json!([]));
     t.engines.close();
+}
+
+/// Its engine may have been taken over, and would write what websites get.
+fn the_engine_of_the_users_own_pages_writes_no_cookies() {
+    let mut t = Trial::new();
+    t.engines
+        .sealed_with(Some(Arc::new(Keychain::in_store(Store::new().unwrap(), "NeuralGTR test"))));
+    let its = json!([{ "name": "a", "value": "b", "domain": "shop.test", "path": "/", "expires": 9e9 }]);
+    t.tell(json!({ "has": its }));
+    t.tell(json!({ "ends-with": its }));
+    t.calm();
+    t.engines.close();
+    t.pump();
+    assert_eq!(std::fs::read_dir(t.data.path()).unwrap().count(), 0);
+    assert!(!t.heard.iter().any(|h| h["unkept"].is_string() || h["said"]["said"] == "cookies"));
 }
 
 fn an_engine_that_is_not_there_has_ended() {
@@ -609,10 +642,11 @@ fn main() {
         s.spawn(a_page_or_an_engine_that_is_gone_is_gone_from_the_window);
         s.spawn(the_app_waits_for_an_engine_that_was_told_to_end_before);
         s.spawn(what_websites_keep_is_there_after_a_restart_until_it_is_cleared);
+        s.spawn(the_engine_of_the_users_own_pages_writes_no_cookies);
         s.spawn(an_engine_that_is_not_there_has_ended);
         s.spawn(an_engine_that_was_fetched_is_started_and_needs_nobody);
         s.spawn(one_that_cannot_be_fetched_has_ended_and_the_user_is_told_why);
         s.spawn(the_user_sees_the_download_and_may_end_it);
     });
-    println!("The browser engine's pages in the window: 10 tests passed");
+    println!("The browser engine's pages in the window: 11 tests passed");
 }

@@ -93,6 +93,11 @@ pub fn put(n: u32, all: Vec<Cookie>) {
     }
 }
 
+/// The app has none of those it was told, as it couldn't write them down.
+pub fn again() {
+    KEEPER.with_borrow_mut(|k| k.as_mut().map(|k| k.told = None));
+}
+
 /// Tells the app the last ones, and then lets go of the page. False without one.
 pub fn leave() -> bool {
     let Some(before) = KEEPER.with_borrow_mut(|k| k.as_mut().map(|k| std::mem::replace(&mut k.leaving, true))) else {

@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
 
 use everglass::prelude::*;
 use everglass::{Feed, Frame, Order, Rect};
@@ -110,6 +111,8 @@ struct There {
 }
 
 type Pages = Arc<Mutex<HashMap<i32, There>>>;
+/// Engines that were told to end, each with its kind.
+type Ending = Vec<(String, Arc<Engine>)>;
 
 struct Running {
     engine: Arc<Engine>,
@@ -119,13 +122,13 @@ struct Running {
 }
 
 impl Running {
-    fn forgotten(self, window: &ToWindow, ending: &Mutex<Vec<Arc<Engine>>>) {
+    fn forgotten(self, kind: &str, window: &ToWindow, ending: &Mutex<Ending>) {
         self.old.store(true, Ordering::Relaxed);
         gone(&self.pages, window);
         self.engine.stop();
         let mut ending = held(ending);
-        ending.retain(|e| !e.gone());
-        ending.push(self.engine);
+        ending.retain(|(_, e)| !e.gone());
+        ending.push((kind.to_owned(), self.engine));
     }
 }
 
@@ -166,7 +169,7 @@ struct Inner {
     wanted: Mutex<HashMap<String, Arc<AtomicBool>>>,
     running: Mutex<HashMap<String, Running>>,
     /// Those that were told to end, for `close` to wait for.
-    ending: Mutex<Vec<Arc<Engine>>>,
+    ending: Mutex<Ending>,
 }
 
 impl Engines {
@@ -252,13 +255,12 @@ impl Engines {
                 }
                 let was = held(&self.0.running).remove(&kind);
                 if let Some(was) = was {
-                    was.forgotten(window, &self.0.ending);
+                    was.forgotten(&kind, window, &self.0.ending);
                 }
-                let (cookies, host) = (self.0.cookies.clone(), host.clone());
-                std::thread::spawn(move || {
-                    let error = cookies.clear().err();
-                    host(json!({ "kind": kind, "cleared": clear, "error": error }));
-                });
+                // Here and now: an engine that starts next must find none.
+                let error = self.0.cookies.clear().err();
+                let host = host.clone();
+                std::thread::spawn(move || host(json!({ "kind": kind, "cleared": clear, "error": error })));
             }
             // A newer host's.
             Err(_) => {}
@@ -312,18 +314,22 @@ impl Engines {
         window: &ToWindow,
     ) {
         let pages = Pages::default();
-        let mut turn = 0;
-        // The user's own pages keep nothing.
+        // The user's own pages keep nothing, whatever their engine says.
+        let mut turn = None;
         if kind == WEB {
+            if !self.last_heard(old, window) {
+                return;
+            }
             let (its, kept) = self.0.cookies.begin();
-            turn = its;
+            turn = Some(its);
             match kept {
                 Ok(all) => start["cookies"] = all,
                 Err(why) if !old.load(Ordering::Relaxed) => host(json!({ "kind": kind, "unkept": why })),
                 Err(_) => return,
             }
         }
-        let cookies = self.0.cookies.clone();
+        let (cookies, all) = (self.0.cookies.clone(), Arc::downgrade(&self.0));
+        let mut failed = false;
         let heard = {
             let (kind, pages, old, host, window) = (kind.clone(), pages.clone(), old.clone(), host.clone(), window.clone());
             move |what: Heard<'_>| {
@@ -337,10 +343,23 @@ impl Engines {
                     }
                     Heard::Tools(page, message) => json!({ "page": page, "tools": message }),
                     // The host has no use for them. An engine that was replaced still says its last ones.
-                    Heard::Said(_, said) if said["said"] == "cookies" => match cookies.write(turn, &said["all"]) {
-                        Ok(()) => return,
-                        Err(why) => json!({ "unkept": why }),
-                    },
+                    Heard::Said(_, said) if said["said"] == "cookies" => {
+                        let Some(turn) = turn else { return };
+                        match cookies.write(turn, &said["all"]) {
+                            Ok(()) if !std::mem::take(&mut failed) => return,
+                            Ok(()) => json!({ "kept": true }),
+                            Err(why) => {
+                                failed = true;
+                                // It says them only when one has changed, but the disk may have room again before that.
+                                if let Some(all) = all.upgrade()
+                                    && let Some(r) = held(&all.running).get(WEB)
+                                {
+                                    r.engine.tell(&json!("cookies-again"));
+                                }
+                                json!({ "unkept": why })
+                            }
+                        }
+                    }
                     Heard::Said(page, said) => {
                         hears(&said);
                         if !news(&pages, page, &said, &window) {
@@ -384,10 +403,10 @@ impl Engines {
                     pages,
                     old: old.clone(),
                 };
-                let before = running.insert(kind, now);
+                let before = running.insert(kind.clone(), now);
                 drop(running);
                 if let Some(before) = before {
-                    before.forgotten(window, &self.0.ending);
+                    before.forgotten(&kind, window, &self.0.ending);
                 }
             }
             Err(_) => {
@@ -397,12 +416,33 @@ impl Engines {
         }
     }
 
+    /// Ends the engine of websites that is there, and waits until its last cookies are written, so that the next one begins with
+    /// them. False when nobody waits for the next one any more.
+    fn last_heard(&self, old: &AtomicBool, window: &ToWindow) -> bool {
+        // One that was started later has taken this one's place.
+        if old.load(Ordering::Relaxed) {
+            return false;
+        }
+        let was = held(&self.0.running).remove(WEB);
+        if let Some(was) = was {
+            was.forgotten(WEB, window, &self.0.ending);
+        }
+        // It is ended when it takes too long (`Engine::stop`). It stays where it is, as `close` waits for it as well.
+        while held(&self.0.ending).iter().any(|(kind, e)| kind == WEB && !e.gone()) {
+            if old.load(Ordering::Relaxed) {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        true
+    }
+
     /// The host is gone, and what it had in them with it.
     pub fn stop(&self, window: &ToWindow) {
         self.unwanted();
-        let all: Vec<Running> = held(&self.0.running).drain().map(|(_, r)| r).collect();
-        for r in all {
-            r.forgotten(window, &self.0.ending);
+        let all: Vec<(String, Running)> = held(&self.0.running).drain().collect();
+        for (kind, r) in all {
+            r.forgotten(&kind, window, &self.0.ending);
         }
     }
 
@@ -419,7 +459,7 @@ impl Engines {
         self.unwanted();
         self.asked(FetchAsk::Cancel);
         let mut all: Vec<Arc<Engine>> = held(&self.0.running).drain().map(|(_, r)| r.engine).collect();
-        all.append(&mut held(&self.0.ending));
+        all.extend(held(&self.0.ending).drain(..).map(|(_, e)| e));
         std::thread::scope(|s| {
             for engine in &all {
                 s.spawn(|| engine.close());

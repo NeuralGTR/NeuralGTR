@@ -461,6 +461,7 @@ fn used(page: i32) {
 pub fn carry_out(order: Order, proxy: &Proxy) {
     match order {
         Order::Cookies { n, all } => keep::put(n, all),
+        Order::CookiesAgain => keep::again(),
         Order::Open { ask, size } => {
             NEXT.set((Some(ask), size.sound()));
             // Without it Chromium would take the one that writes to the disk.

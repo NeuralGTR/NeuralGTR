@@ -923,8 +923,9 @@ those files too, so a site that has its sign-in there and not in a cookie asks a
 - The engine looks at its cookies every ten seconds, and once more before it ends, and tells the app all of them when one has changed (`keep.rs`). It asks through a page of its own that is never shown: Chromium's other way to them leads to a
   store on the disk. After a crash the last ten seconds are lost.
 - The app seals them (XChaCha20-Poly1305) with a key from the system's keychain and writes them to `browser-cookies` in its data folder (`kept_cookies.rs`), as one file that is either the old or the new. The engine that starts next gets them
-  in its first line, before a page opens. The host and the window never have them.
-- Only the engine that was started last writes there. Clearing in Settings ends the engine, removes the file, and says so only once it is gone.
+  in its first line, before a page opens. The window never has them, and the host only those of an import.
+- Only websites' engine that was started last writes there, never that of the user's own pages. The next one waits until the last cookies of the one before are written. Clearing in Settings ends the engine, removes the file at once, and then says so.
+- The app takes only what can be a cookie, and at most 10,000. When it can't write them down, it asks the engine for them again (`cookies-again`), every ten seconds until it can.
 - Without a keychain, or with a locked one, none is kept, a file that is there stays as it is, and the app says so once. A file that this computer's key doesn't open counts as empty.
 - Bringing sign-ins over from another browser puts them into the engine, and from there they go the same way.
 - The user's own pages keep nothing.
