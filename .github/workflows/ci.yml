@@ -368,8 +368,8 @@ jobs:
       - name: Windows follows an automatic proxy file
         if: runner.os == 'Windows'
         run: cargo test --locked -p ngtr-system -- --ignored an_automatic_file_is_followed
-      # An engine without its signatures gets into no release (docs/product/desktop-core.md#fetching-the-engine), and what starts the
-      # Linux packages that can't ask for libraries.
+      # An engine without its signatures gets into no release (docs/product/desktop-core.md#fetching-the-engine), nor does a native app
+      # without its own or a package too few. And what starts the Linux packages that can't ask for libraries.
       - name: The packaging's own tests
         run: node --test "packaging/*.test.mjs"
       # The key that seals the app's secrets and websites' cookies, in the machine's own keychain.

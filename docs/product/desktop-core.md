@@ -1473,7 +1473,7 @@ calls) and `web/src/lib/handover/` (what the window has, and adding it to the ch
 closes. Restart Now in its dialog closes the app for it and opens it again. `--update` does all of it without the window.
 
 **A build updates itself only when it was given both** `NGTR_UPDATE_FEED` (an `https` address) and `NGTR_UPDATE_KEYS` (Ed25519 public keys,
-separated by commas). Neither can be changed later by a setting, a file or the environment. No feed is served yet, so updates are off.
+separated by commas). Neither can be changed later by a setting, a file or the environment. No build was given them outside of CI's trials, so updates are off.
 
 **A release is counted** when it was also given `NGTR_COUNT_FEED`, the Electron app's `NEURALGTR_UPDATE_FEED`: our server's `/updates/desktop`,
 over `https`. A build without updates is refused one, so test builds and CI's never [count](analytics.md#app-installs). CI's packages have
@@ -1513,6 +1513,39 @@ cargo run -p ngtr-follow -- --app-host /full/path/to/desktop/dist/app-host.js --
 `ngtr serve key` prints the key. With `--host` it starts a host of its own, which sees the sessions saved on disk.
 
 With `--app-host` it starts the app's own host (`npm run build` and `npm run web` in `desktop/` first) and shows its dialogs in
+### The served feed
+
+The website answers `/updates/native/latest.json` (`web/src/lib/changelog/native-feed.ts`), apart from the Electron app's `/updates/desktop`. It looks for
+the file `NeuralGTR-Native-latest.json` in the newest stable GitHub release that has one, and hands it out as it is: signed when the release was made, with a key the website doesn't have.
+**There is no such release, so the answer is 404,** and the app then says that it couldn't check.
+
+- Pre-releases, drafts and tags other than `vX.Y.Z` are passed over, so a beta is never offered as an update. A newer release without the native app is passed over too.
+- An answer that isn't its release's own gets a 404 as well: another version than the tag's, another app, no files, or a file that release doesn't have.
+- When GitHub can't be reached the answer is 503, and nothing keeps it. The website reads the list of releases once an hour, so a new one can take that long to show.
+
+### In a release
+
+`.github/workflows/desktop-builds.yml` can build the native app for the same tag as the Electron one, with the same version, and put it into the same draft. **That is off**, and a release is
+made as before, unless the repository variable `NEURALGTR_NATIVE_RELEASE` is `on`. Then a tag needs all of this, or there is no draft at all, for the Electron app either:
+
+| Name | Kind | What |
+| --- | --- | --- |
+| `NGTR_UPDATE_SIGNING_KEY` | secret | The private update key. Only the job that looks at the settings and the one that makes the draft get it |
+| `NGTR_UPDATE_KEYS` | variable | The public update key and that of a spare, with a comma between them |
+| `NGTR_UPDATE_FEED` | variable | `https://<the website>/updates/native/latest.json` |
+| The Apple, Azure and Linux ones | [as for the Electron app](desktop.md#publishing-a-release) | All of them. That release goes on without Windows signing or the Linux key; this one doesn't |
+
+- `draft.mjs ready` says what is missing before anything is built, and that the private key belongs to a public one.
+- Each system builds its packages, looks at the signatures in what it built (on macOS the notarization too, on Windows those of the installed programs) and starts them.
+- `draft.mjs gather` stops when one of the 14 packages is missing, signs the `.rpm` files and the update answer, checks that answer with the public keys, and writes the checksums again.
+
+**Not in it:** the Flatpak and the Snap, the [browser engine](#fetching-the-engine), and the Linux repositories, Homebrew and winget, which go on giving the Electron app. `.deb` files carry no
+signature of their own; the repository's covers them, and the native one is in none.
+
+**The seven days begin when the draft is made,** as the date is in the signed answer. A draft that waits three days before it is published reaches three sevenths of the copies at once.
+
+**Status (2026-12-26): never run on GitHub.** `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: real signing, and the Azure tool on Windows on ARM.
+
 the terminal. Give it a folder of its own, never one an app is using. `--keychain` lets it keep secrets, sealed with a key named
 `ngtr-follow` in your keychain.
 

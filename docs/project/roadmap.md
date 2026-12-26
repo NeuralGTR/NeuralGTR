@@ -1224,6 +1224,8 @@ fix, until the last stage. Every step of the change itself, who does it and how 
 - [ ] **Parity:** every row of [the checklist](../product/desktop-parity.md) on macOS, Windows and Linux, then a beta next to the Electron app
 - [ ] **Before the native app's first public build** (owner only): make its update key, choose the feed's address, connect the
       release workflow's signing secrets to its builds ([desktop-core.md](../product/desktop-core.md#updates))
+  - [x] Prepared, and off: the website's [feed](../product/desktop-core.md#the-served-feed), and the native packages in the
+        [release's draft](../product/desktop-core.md#in-a-release) (2026-12-26)
 - [ ] **Electron removed** once parity holds on all three
 - [x] Sooner, in the Electron app: leave the prerendered website and docs pages (about 290 MB) out of the desktop build
 

@@ -1,0 +1,96 @@
+// The native app's part of a release (docs/product/desktop-core.md#in-a-release), for .github/workflows/desktop-builds.yml while the
+// repository variable NEURALGTR_NATIVE_RELEASE is `on`:
+//   node app/packaging/draft.mjs ready                                     everything a signed release needs is set, else it lists what isn't
+//   node app/packaging/draft.mjs gather <artifacts> <release> <version> <address>
+// `gather` puts every package into the release's folder, signs the .rpm files and the update answer, and writes SHA256SUMS.txt again.
+import { execFileSync } from "node:child_process";
+import { createHash, createPrivateKey, createPublicKey, verify } from "node:crypto";
+import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+
+/** The name the website looks for (web/src/lib/changelog/native-feed.ts), and the address it answers at. */
+const ANSWER = "NeuralGTR-Native-latest.json";
+const FEED = "/updates/native/latest.json";
+/** Every package a release has. The Flatpak and the Snap go to stores, which it has no part in. */
+const PACKAGES = { macos: ["dmg", "zip"], windows: ["exe"], linux: ["deb", "rpm", "AppImage", "tar.xz"] };
+const PROCESSORS = ["aarch64", "x86_64"];
+/** What else must be set: by the signing steps and the release job. */
+const NEEDED = {
+  "a Mac certificate": ["APPLE_CERTIFICATE_P12", "APPLE_CERTIFICATE_PASSWORD"],
+  "Apple's notarization": ["APPLE_API_KEY_P8", "APPLE_API_KEY_ID", "APPLE_API_ISSUER"],
+  "Windows signing": ["AZURE_ARTIFACT_SIGNING_ENDPOINT", "AZURE_ARTIFACT_SIGNING_ACCOUNT", "AZURE_ARTIFACT_SIGNING_PROFILE", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"],
+  "the .rpm files' signature": ["LINUX_REPO_GPG_KEY"],
+};
+
+/** The public keys that builds are given: the one in use, and the spare for when that one is lost. */
+function publicKeys() {
+  const keys = (process.env.NGTR_UPDATE_KEYS ?? "").split(",").map((k) => k.trim()).filter(Boolean);
+  if (new Set(keys).size < 2 || keys.some((k) => Buffer.from(k, "base64").length !== 32)) throw new Error("NGTR_UPDATE_KEYS must be the public keys of the update key and of its spare, with a comma between them.");
+  return keys;
+}
+
+/** That the private key is one builds know. With another, no installed copy could ever update. */
+function updateKey() {
+  const known = publicKeys();
+  let ours;
+  try {
+    const key = createPrivateKey(process.env.NGTR_UPDATE_SIGNING_KEY ?? "");
+    if (key.asymmetricKeyType !== "ed25519") throw new Error();
+    ours = createPublicKey(key).export({ type: "spki", format: "der" }).subarray(-32).toString("base64");
+  } catch {
+    // Not why: a parser's message could quote the key.
+    throw new Error("NGTR_UPDATE_SIGNING_KEY must be the private update key, an Ed25519 one as PEM.");
+  }
+  if (!known.includes(ours)) throw new Error("NGTR_UPDATE_SIGNING_KEY isn't the private half of a key in NGTR_UPDATE_KEYS.");
+}
+
+function ready() {
+  const wrong = Object.entries(NEEDED).flatMap(([what, names]) => names.filter((n) => !process.env[n]).map((n) => `${n} is missing, for ${what}.`));
+  try {
+    updateKey();
+  } catch (e) {
+    wrong.push(e.message);
+  }
+  const feed = URL.parse(process.env.NGTR_UPDATE_FEED ?? "");
+  if (feed?.protocol !== "https:" || feed.pathname !== FEED || feed.search || feed.hash) wrong.push(`NGTR_UPDATE_FEED must be the website's https address with ${FEED}.`);
+  if (wrong.length) throw new Error(`The native app can't be released:\n${wrong.map((w) => `  ${w}`).join("\n")}`);
+  console.log("Everything a signed release of the native app needs is set.");
+}
+
+function gather(artifacts, release, version, address) {
+  updateKey();
+  const rpmKey = process.env.NEURALGTR_LINUX_REPO_KEY;
+  if (!rpmKey) throw new Error("NEURALGTR_LINUX_REPO_KEY isn't set, so the .rpm files can't be signed.");
+  const from = readdirSync(artifacts, { recursive: true }).map((f) => path.join(artifacts, f));
+  const names = Object.entries(PACKAGES).flatMap(([system, endings]) => PROCESSORS.flatMap((cpu) => endings.map((e) => `NeuralGTR-Native-${version}-${system}-${cpu}.${e}`)));
+  const missing = names.filter((n) => !from.some((f) => path.basename(f) === n));
+  if (missing.length) throw new Error(`The release would be without:\n${missing.map((n) => `  ${n}`).join("\n")}`);
+  for (const n of names) copyFileSync(from.find((f) => path.basename(f) === n), path.join(release, n));
+  // Before anything takes their checksum.
+  for (const n of names.filter((n) => n.endsWith(".rpm"))) execFileSync("rpmsign", ["--addsign", "--define", `_gpg_name ${rpmKey}`, path.join(release, n)], { stdio: "inherit" });
+
+  const answer = execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), release, address], { encoding: "utf8" });
+  const { signed, signatures } = JSON.parse(answer);
+  const bytes = Buffer.from(signed, "base64");
+  const message = Buffer.concat([Buffer.from("neuralgtr-native-update-v1\n"), bytes]);
+  const known = publicKeys().map((k) => createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: Buffer.from(k, "base64").toString("base64url") }, format: "jwk" }));
+  const systems = Object.keys(JSON.parse(bytes.toString()).files).length;
+  if (!known.some((k) => verify(null, message, k, Buffer.from(signatures[0], "base64"))) || systems !== 6) throw new Error("The update answer isn't whole.");
+  writeFileSync(path.join(release, ANSWER), answer);
+
+  const sums = path.join(release, "SHA256SUMS.txt");
+  if (!existsSync(sums)) throw new Error("Run desktop/scripts/release-assets.mjs first.");
+  const files = readdirSync(release).filter((f) => f !== "SHA256SUMS.txt").sort();
+  writeFileSync(sums, files.map((f) => `${createHash("sha256").update(readFileSync(path.join(release, f))).digest("hex")}  ${f}\n`).join(""));
+  console.log(`${names.length} native packages and ${ANSWER} are in ${release}.`);
+}
+
+const [what, ...args] = process.argv.slice(2);
+try {
+  if (what === "ready") ready();
+  else if (what === "gather" && args.length === 4) gather(...args);
+  else throw new Error("Say ready, or gather <artifacts> <release> <version> <address>.");
+} catch (e) {
+  console.error(process.env.GITHUB_ACTIONS ? `::error::${e.message.replaceAll("\n", "%0A")}` : e.message);
+  process.exitCode = 1;
+}

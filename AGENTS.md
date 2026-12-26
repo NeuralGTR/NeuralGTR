@@ -657,7 +657,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
 - `.github/workflows/desktop-builds.yml` builds every package (and installs the AUR one on Arch, and signs the Linux
   repositories' metadata with a throwaway key), then starts them on macOS, Windows and Linux and fails unless the first page
   shows (`desktop/scripts/start-package.mjs`, docs/product/desktop.md#builds); it runs by hand, on pull requests that change the packaging, and on a
-  version tag, where it signs everything and drafts the release. `.github/workflows/release-channels.yml` runs when a
+  version tag, where it signs everything and drafts the release, with the native app's packages only while the variable `NEURALGTR_NATIVE_RELEASE` is `on` (it isn't set; docs/product/desktop-core.md#in-a-release). `.github/workflows/release-channels.yml` runs when a
   release is published (npm, Homebrew, winget; each only with its secret).
 - `.github/workflows/browser-engine.yml` builds and tries the browser engine on Linux and Windows, x64 and ARM; by hand and on pull requests that
   change it. It hasn't passed yet; a system that does joins the macOS job in `ci.yml` (docs/product/desktop-core.md#the-engine-on-linux-and-windows).

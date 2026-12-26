@@ -617,6 +617,8 @@ The repository settings these use (**Settings → Secrets and variables → Acti
 A local build is still possible for testing ([Builds](#builds)); `npm run release:assets -- <artifacts folder>` gathers
 files the same way when a run's artifacts are downloaded by hand.
 
+The native app can go into the same draft. That is off, and has settings of its own ([In a release](desktop-core.md#in-a-release)).
+
 ## Signing in
 
 Status (2026-11-26): built. The app works as a guest with no account; signing in adds account sync and scheduled

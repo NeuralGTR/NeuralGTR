@@ -1,0 +1,101 @@
+// What keeps an unsigned or incomplete native app out of a release: node --test app/packaging/draft.test.mjs. Its keys are made here
+// and thrown away. rpmsign is played by a script (skipped on Windows, where no release is gathered).
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, test } from "node:test";
+
+const skip = process.platform === "win32";
+const folder = mkdtempSync(path.join(os.tmpdir(), "draft-test-"));
+after(() => rmSync(folder, { recursive: true, force: true }));
+
+const here = import.meta.dirname;
+const pair = (name) => {
+  const file = path.join(folder, name);
+  return { public: execFileSync(process.execPath, [path.join(here, "release.mjs"), "key", file], { encoding: "utf8" }).trim(), private: readFileSync(file, "utf8") };
+};
+const [inUse, spare, other] = ["in-use", "spare", "other"].map(pair);
+
+const SET = Object.fromEntries(
+  ["APPLE_CERTIFICATE_P12", "APPLE_CERTIFICATE_PASSWORD", "APPLE_API_KEY_P8", "APPLE_API_KEY_ID", "APPLE_API_ISSUER", "AZURE_ARTIFACT_SIGNING_ENDPOINT", "AZURE_ARTIFACT_SIGNING_ACCOUNT", "AZURE_ARTIFACT_SIGNING_PROFILE", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID", "LINUX_REPO_GPG_KEY"].map((n) => [n, "made up"]),
+);
+const env = {
+  ...SET,
+  NGTR_UPDATE_SIGNING_KEY: inUse.private,
+  NGTR_UPDATE_KEYS: `${inUse.public},${spare.public}`,
+  NGTR_UPDATE_FEED: "https://example.com/updates/native/latest.json",
+  NEURALGTR_LINUX_REPO_KEY: "made up",
+};
+const draft = (args, change = {}) => {
+  const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(here, "draft.mjs"), ...args], { encoding: "utf8", env: { PATH: `${folder}:${process.env.PATH}`, ...env, ...change } });
+  return { ok: status === 0, said: stdout + stderr };
+};
+
+test("with everything set it is ready, and with any one thing missing it isn't and names it", () => {
+  assert.ok(draft(["ready"]).ok);
+  for (const name of Object.keys(env).filter((n) => n !== "NEURALGTR_LINUX_REPO_KEY")) {
+    const { ok, said } = draft(["ready"], { [name]: "" });
+    assert.ok(!ok && said.includes(name), `${name}: ${said}`);
+  }
+});
+
+test("a key no build knows, no spare, and a feed that isn't ours are refused, and no key is printed", () => {
+  for (const change of [
+    { NGTR_UPDATE_SIGNING_KEY: other.private },
+    { NGTR_UPDATE_SIGNING_KEY: "not a key" },
+    { NGTR_UPDATE_KEYS: inUse.public },
+    { NGTR_UPDATE_KEYS: `${inUse.public},${inUse.public}` },
+    { NGTR_UPDATE_KEYS: `${inUse.public},short` },
+    { NGTR_UPDATE_FEED: "http://example.com/updates/native/latest.json" },
+    { NGTR_UPDATE_FEED: "https://example.com/updates/desktop" },
+  ]) {
+    const { ok, said } = draft(["ready"], change);
+    assert.ok(!ok, JSON.stringify(change));
+    assert.ok(!said.includes("PRIVATE") && !said.includes("not a key"));
+  }
+});
+
+const VERSION = "1.2.3";
+const SYSTEMS = { macos: ["dmg", "zip"], windows: ["exe"], linux: ["deb", "rpm", "AppImage", "tar.xz"] };
+const NAMES = Object.entries(SYSTEMS).flatMap(([s, endings]) => ["aarch64", "x86_64"].flatMap((cpu) => endings.map((e) => `NeuralGTR-Native-${VERSION}-${s}-${cpu}.${e}`)));
+
+/** Gathers made-up packages. */
+function gathered(names, change) {
+  const dir = mkdtempSync(path.join(folder, "release-"));
+  const [artifacts, release] = [path.join(dir, "artifacts"), path.join(dir, "release")];
+  mkdirSync(path.join(artifacts, "one"), { recursive: true });
+  mkdirSync(release);
+  for (const n of names) writeFileSync(path.join(artifacts, "one", n), n);
+  writeFileSync(path.join(release, "NeuralGTR-1.2.3-arm64.dmg"), "the Electron app");
+  writeFileSync(path.join(release, "SHA256SUMS.txt"), "");
+  writeFileSync(path.join(folder, "rpmsign"), '#!/bin/sh\nfor f; do :; done\nprintf " signed" >> "$f"\n', { mode: 0o755 });
+  return { release, ...draft(["gather", artifacts, release, VERSION, "https://example.com/v1.2.3"], change) };
+}
+
+test("a whole release has every package, the signed .rpm files, the answer and all checksums", { skip }, () => {
+  const { release, ok, said } = gathered(NAMES);
+  assert.ok(ok, said);
+  const files = readdirSync(release).filter((f) => f !== "SHA256SUMS.txt").sort();
+  assert.deepEqual(files, [...NAMES, "NeuralGTR-1.2.3-arm64.dmg", "NeuralGTR-Native-latest.json"].sort());
+  const sum = (f) => createHash("sha256").update(readFileSync(path.join(release, f))).digest("hex");
+  assert.equal(readFileSync(path.join(release, "SHA256SUMS.txt"), "utf8"), files.map((f) => `${sum(f)}  ${f}\n`).join(""));
+  for (const f of files.filter((f) => f.endsWith(".rpm"))) assert.match(readFileSync(path.join(release, f), "utf8"), / signed$/);
+  const answer = JSON.parse(Buffer.from(JSON.parse(readFileSync(path.join(release, "NeuralGTR-Native-latest.json"), "utf8")).signed, "base64"));
+  assert.equal(answer.version, VERSION);
+  assert.deepEqual(Object.keys(answer.files).sort(), ["linux-aarch64", "linux-x86_64", "macos-aarch64", "macos-x86_64", "windows-aarch64", "windows-x86_64"]);
+  const zip = `NeuralGTR-Native-${VERSION}-macos-aarch64.zip`;
+  assert.deepEqual(answer.files["macos-aarch64"], { url: `https://example.com/v1.2.3/${zip}`, size: zip.length, sha256: sum(zip) });
+});
+
+test("without any one package, with another version's, or without a key there is no release", { skip }, () => {
+  for (const n of NAMES) assert.ok(gathered(NAMES.filter((m) => m !== n)).said.includes(n));
+  assert.ok(!gathered(NAMES.map((n) => n.replace(VERSION, "1.2.2"))).ok);
+  for (const change of [{ NGTR_UPDATE_SIGNING_KEY: "" }, { NGTR_UPDATE_SIGNING_KEY: other.private }, { NEURALGTR_LINUX_REPO_KEY: "" }]) {
+    const { ok, release } = gathered(NAMES, change);
+    assert.ok(!ok);
+    assert.ok(!readdirSync(release).includes("NeuralGTR-Native-latest.json"));
+  }
+});

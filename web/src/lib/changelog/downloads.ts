@@ -73,8 +73,8 @@ export function downloadTarget(releases: Release[], p: DownloadPackage): string 
  */
 export function installerSystem(name: string): "mac" | "windows" | "linux" | null {
   if (/\.dmg$/.test(name)) return "mac";
-  if (/-Setup\.exe$/.test(name) || /^NeuralGTR-win32-.*\.zip$/.test(name)) return "windows";
-  if (/\.(?:deb|rpm|AppImage|flatpak|snap)$/.test(name) || /^NeuralGTR-linux-.*\.zip$/.test(name)) return "linux";
+  if (/-Setup\.exe$/.test(name) || /^NeuralGTR-win32-.*\.zip$/.test(name) || /^NeuralGTR-Native-.*\.exe$/.test(name)) return "windows";
+  if (/\.(?:deb|rpm|AppImage|flatpak|snap)$/.test(name) || /^NeuralGTR-linux-.*\.zip$/.test(name) || /^NeuralGTR-Native-.*\.tar\.xz$/.test(name)) return "linux";
   return null;
 }
 

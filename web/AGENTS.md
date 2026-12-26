@@ -128,7 +128,7 @@ web/                  browser chat UI (Next.js + TypeScript); see docs/product/w
                       lib/server/contributors.ts fetches and caches it; docs/product/web.md#contributors);
                       (site)/changelog/ the public changelog: the repository's GitHub Releases, fetched and cached by lib/server/changelog.ts
                       (NEURALGTR_GITHUB_TOKEN while the repo is private), lib/changelog/changelog.ts the reply's checks, summaries, RSS/Atom feeds
-                      and sitemap entries, json-ld.ts; each release at /changelog/<tag> with its own og.png (docs/product/web.md#changelog);
+                      and sitemap entries, json-ld.ts; each release at /changelog/<tag> with its own og.png (docs/product/web.md#changelog); native-feed.ts what updates/native/latest.json answers the native app (docs/product/desktop-core.md#the-served-feed);
                       docs/product/web.md#website;
                       docs/ the public docs site (docs.neuralgtr.com, docs/product/docs-site.md): pages from content/docs/ (+ the console's
                       docs_pages rows), its own robots.txt, sitemap.xml, llms.txt, llms-full.txt, search.json; logic in lib/docs/ (pages.ts

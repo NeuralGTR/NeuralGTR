@@ -1,0 +1,88 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
+
+/**
+ * Contracts of the native desktop app's update feed (docs/product/desktop-core.md#the-served-feed), asked through its route with
+ * GitHub's own reply: nothing without a native release, never a pre-release, and never an answer that isn't its release's own.
+ */
+vi.mock("server-only", () => ({}));
+vi.mock("next/cache", () => ({ cacheLife: () => undefined }));
+vi.mock("next/server", async (all) => ({ ...(await all<object>()), connection: async () => undefined }));
+
+const { GET } = await import("@/app/updates/native/latest.json/route");
+
+type Reply = { tag_name: string; draft?: boolean; prerelease?: boolean; published_at?: string; assets: object[] };
+const FILE = "NeuralGTR-Native-latest.json";
+const at = (tag: string, name: string) => `https://github.com/NeuralGTR/NeuralGTR/releases/download/${tag}/${name}`;
+const b64 = (v: unknown) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64");
+
+/** What release.mjs signs; the server can't tell a good signature, the app does. */
+const answer = (tag: string, change: object = {}) => {
+  const zip = `NeuralGTR-Native-${tag.slice(1)}-macos-aarch64.zip`;
+  const signed = { product: "neuralgtr-native", version: tag.slice(1), files: { "macos-aarch64": { url: at(tag, zip), size: 1, sha256: "0" } }, ...change };
+  return JSON.stringify({ signed: b64(signed), signatures: [b64("made up")] });
+};
+const native = (tag: string, more: object = {}): Reply => ({
+  ...(RELEASES_REPLY as unknown as Reply[])[0],
+  tag_name: tag,
+  draft: false,
+  prerelease: false,
+  published_at: "2027-01-02T00:00:00Z",
+  assets: [FILE, `NeuralGTR-Native-${tag.slice(1)}-macos-aarch64.zip`].map((name) => ({ name, state: "uploaded", browser_download_url: at(tag, name) })),
+  ...more,
+});
+
+/** Asks the feed while GitHub has these releases and these files. */
+async function ask(releases: unknown, files: Record<string, string> = {}, status = 200) {
+  vi.stubGlobal("fetch", async (url: string) => {
+    if (url.startsWith("https://api.github.com/")) return Response.json(releases, { status });
+    return url in files ? new Response(files[url]) : new Response("", { status: 404 });
+  });
+  const res = await GET();
+  return { status: res.status, text: await res.text(), cache: res.headers.get("cache-control") };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("GET /updates/native/latest.json", () => {
+  it("has nothing while no release has the native app", async () => {
+    expect((await ask(RELEASES_REPLY)).status).toBe(404);
+    expect((await ask([])).status).toBe(404);
+  });
+
+  it("gives the release's own signed answer, byte for byte", async () => {
+    const said = answer("v0.7.0");
+    expect(await ask([native("v0.7.0")], { [at("v0.7.0", FILE)]: said })).toMatchObject({ status: 200, text: said });
+  });
+
+  it("passes over drafts, pre-releases, other tags and later releases without the native app", async () => {
+    const later = { published_at: "2027-02-01T00:00:00Z" };
+    const files = Object.fromEntries(["v0.7.0", "v0.8.0", "v0.8.0-beta.1", "native-v0.8.0"].map((t) => [at(t, FILE), answer(t)]));
+    const others = [native("v0.8.0", { ...later, draft: true }), native("v0.8.0-beta.1", later), native("v0.8.0", { ...later, prerelease: true }), native("native-v0.8.0", later), native("v0.9.0", { ...later, assets: [] })];
+    for (const other of others) expect((await ask([other, native("v0.7.0")], files)).text).toBe(files[at("v0.7.0", FILE)]);
+    expect((await ask([native("v0.8.0", { prerelease: true })], files)).status).toBe(404);
+  });
+
+  it("gives no answer of another version, for another app, naming files the release lacks, or that can't be read", async () => {
+    const wrong = {
+      version: answer("v0.7.0", { version: "0.6.0" }),
+      app: answer("v0.7.0", { product: "neuralgtr" }),
+      elsewhere: answer("v0.7.0", { files: { "macos-aarch64": { url: "https://example.com/NeuralGTR-Native-0.7.0-macos-aarch64.zip" } } }),
+      missing: answer("v0.7.0", { files: { "linux-x86_64": { url: at("v0.7.0", "NeuralGTR-Native-0.7.0-linux-x86_64.AppImage") } } }),
+      empty: answer("v0.7.0", { files: {} }),
+      unsigned: JSON.stringify({ signed: b64("{}"), signatures: [] }),
+      page: "<html>",
+    };
+    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    for (const [name, text] of Object.entries(wrong)) expect((await ask([native("v0.7.0")], { [at("v0.7.0", FILE)]: text })).status, name).toBe(404);
+    quiet.mockRestore();
+  });
+
+  it("says that it can't tell, uncached, when GitHub or the file can't be read", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    expect(await ask([], {}, 500)).toMatchObject({ status: 503, cache: "no-store" });
+    expect(await ask([native("v0.7.0")])).toMatchObject({ status: 503, cache: "no-store" });
+    vi.restoreAllMocks();
+  });
+});

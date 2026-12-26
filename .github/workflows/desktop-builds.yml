@@ -10,6 +10,9 @@
 # the Linux repositories' metadata signed, and every file gathered into a draft GitHub Release for the owner to read and
 # publish
 # (docs/product/desktop.md#publishing-a-release). Publishing it starts release-channels.yml.
+#
+# The native app's packages go into the same draft only while the repository variable NEURALGTR_NATIVE_RELEASE is `on`
+# (docs/product/desktop-core.md#in-a-release). It isn't set, and then its two jobs are skipped.
 name: Desktop builds
 
 on:
@@ -116,7 +119,8 @@ jobs:
       - run: npm ci
       # Release builds only (a version tag). The Mac apps must be signed with the Developer ID every earlier version
       # was signed with, or Squirrel.Mac refuses the update, so a tag without the signing secrets fails here.
-      - name: Mac signing and notarization
+      - &mac-signing
+        name: Mac signing and notarization
         if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v')
         env:
           APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
@@ -150,7 +154,8 @@ jobs:
       # Azure Artifact Signing (Microsoft's signing service, formerly Trusted Signing): Microsoft's signtool plugin from
       # NuGet, a metadata file naming the account and profile, and the Windows SDK's signtool. Until the account is set up
       # (the repository variables below), a release's Windows packages are unsigned and Windows warns about them.
-      - name: Windows signing
+      - &windows-signing
+        name: Windows signing
         if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v') && vars.AZURE_ARTIFACT_SIGNING_ACCOUNT != ''
         shell: pwsh
         env:
@@ -404,13 +409,156 @@ jobs:
           path: desktop/build/neuralgtr-ngtr-*.tgz
           if-no-files-found: error
 
+  native-shared:
+    # First that everything a signed release needs is set: without it nothing is built, and there is no draft.
+    name: The native app's host and web app
+    needs: tested
+    if: startsWith(github.ref, 'refs/tags/v') && vars.NEURALGTR_NATIVE_RELEASE == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Its keys and signing are set
+        env:
+          NGTR_UPDATE_SIGNING_KEY: ${{ secrets.NGTR_UPDATE_SIGNING_KEY }}
+          NGTR_UPDATE_KEYS: ${{ vars.NGTR_UPDATE_KEYS }}
+          NGTR_UPDATE_FEED: ${{ vars.NGTR_UPDATE_FEED }}
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          LINUX_REPO_GPG_KEY: ${{ secrets.LINUX_REPO_GPG_KEY }}
+        run: node app/packaging/draft.mjs ready
+      - run: npm ci
+        working-directory: web
+      - run: npm ci --ignore-scripts
+        working-directory: desktop
+      - run: for s in main agent cli web; do node "scripts/build-$s.mjs"; done
+        working-directory: desktop
+      - run: tar -czf shared.tar.gz desktop/dist/app-host* desktop/build/web desktop/build/agent-host desktop/build/cli
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-shared
+          path: shared.tar.gz
+          retention-days: 1
+
+  native:
+    # On the same machines as native-builds.yml, which says why. The update key's private half is not here.
+    name: Native app, ${{ matrix.name }}
+    needs: native-shared
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "macOS (arm64, x64)", os: macos-latest, script: mac, arches: arm64 x64 }
+          - { name: Windows (x64), os: windows-latest, script: windows, arches: x64 }
+          - { name: Windows (arm64), os: windows-11-arm, script: windows, arches: arm64 }
+          - { name: Linux (x64), os: ubuntu-22.04, script: linux, arches: "" }
+          - { name: Linux (arm64), os: ubuntu-24.04-arm, script: linux, arches: "" }
+    defaults:
+      run:
+        shell: bash
+    env:
+      NGTR_SHARED_BUILT: "1"
+      NGTR_UPDATE_FEED: ${{ vars.NGTR_UPDATE_FEED }}
+      NGTR_UPDATE_KEYS: ${{ vars.NGTR_UPDATE_KEYS }}
+      # Released copies are counted as the Electron app's are (docs/product/analytics.md#app-installs).
+      NGTR_COUNT_FEED: ${{ vars.NEURALGTR_UPDATE_FEED }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-shared
+      - run: |
+          tar -xzf shared.tar.gz && rm shared.tar.gz
+          echo "NGTR_APP_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Targets
+        if: runner.os != 'Linux'
+        run: rustup target add ${{ matrix.script == 'mac' && 'x86_64-apple-darwin aarch64-apple-darwin' || (matrix.arches == 'x64' && 'x86_64-pc-windows-msvc' || 'aarch64-pc-windows-msvc') }}
+      - name: Linux tools
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add "$(uname -m)-unknown-linux-gnu"
+          sudo apt-get update && sudo apt-get install -y rpm squashfs-tools patchelf libatomic1 libgomp1 libwebkit2gtk-4.1-dev libasound2-dev xvfb mesa-vulkan-drivers libxkbcommon-x11-0
+      - *mac-signing
+      - *windows-signing
+      - name: Build the packages
+        run: node app/packaging/${{ matrix.script }}.mjs ${{ matrix.arches }}
+        env:
+          AZURE_CLIENT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_SECRET || '' }}
+          AZURE_TENANT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_TENANT_ID || '' }}
+      # What people would download is looked at, not the settings it was signed with. Then it is started.
+      - name: The Mac apps are signed, notarized and start
+        if: runner.os == 'macOS'
+        run: |
+          for arch in aarch64 x86_64; do
+            pack="app/packaging/build/packages/NeuralGTR-Native-$NGTR_APP_VERSION-macos-$arch"
+            xcrun stapler validate "$pack.dmg"
+            hdiutil attach -quiet -nobrowse -mountpoint /tmp/native "$pack.dmg"
+            for from in dmg zip; do
+              rm -rf "/tmp/NeuralGTR Native.app"
+              if [ "$from" = dmg ]; then ditto "/tmp/native/NeuralGTR Native.app" "/tmp/NeuralGTR Native.app"; else ditto -x -k "$pack.zip" /tmp; fi
+              codesign --verify --deep --strict "/tmp/NeuralGTR Native.app"
+              xcrun stapler validate "/tmp/NeuralGTR Native.app"
+              spctl --assess --type execute --verbose "/tmp/NeuralGTR Native.app"
+            done
+            hdiutil detach -quiet /tmp/native
+            node app/packaging/try.mjs start "/tmp/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"
+          done
+      - name: The Windows app is signed and starts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-Item app/packaging/build/packages/*.exe
+          $app = "$env:LOCALAPPDATA\Programs\NeuralGTR Native"
+          $p = Start-Process $setup -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+          foreach ($file in @($setup) + @(Get-ChildItem $app -Recurse -Include "NeuralGTR Native.exe", "ngtr-*.exe", "rg.exe")) {
+            $state = (Get-AuthenticodeSignature $file.FullName).Status
+            if ($state -ne "Valid") { throw "the signature of $($file.Name) is $state" }
+          }
+          node app/packaging/try.mjs start "$app\NeuralGTR Native.exe"
+          if ($LASTEXITCODE -ne 0) { throw "it didn't start" }
+      - name: The Linux packages start
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./app/packaging/build/packages/*.deb
+          xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+          xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.script }}-${{ runner.arch }}
+          path: app/packaging/build/packages/*
+          if-no-files-found: error
+
   release:
     # Every file under the names the update feed, the download links and the Linux repositories read
     # (scripts/release-assets.mjs), with SHA256SUMS.txt, as a draft release on the tag. Nothing reaches users until the
     # owner publishes it.
     name: Draft release
-    if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build, starts, snap, ngtr, aur]
+    # The native app's jobs are skipped while its variable isn't set. Once it is, they must have passed like the others.
+    if: >-
+      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v')
+      && needs.build.result == 'success' && needs.starts.result == 'success' && needs.snap.result == 'success'
+      && needs.ngtr.result == 'success' && needs.aur.result == 'success'
+      && (needs.native.result == 'success' || (needs.native.result == 'skipped' && vars.NEURALGTR_NATIVE_RELEASE != 'on')) }}
+    needs: [build, starts, snap, ngtr, aur, native]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -443,6 +591,14 @@ jobs:
           fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
           echo "NEURALGTR_LINUX_REPO_KEY=$fpr" >> "$GITHUB_ENV"
       - run: node scripts/release-assets.mjs "$RUNNER_TEMP/artifacts"
+      - name: The native app's packages and its signed update answer
+        if: vars.NEURALGTR_NATIVE_RELEASE == 'on'
+        env:
+          NGTR_UPDATE_SIGNING_KEY: ${{ secrets.NGTR_UPDATE_SIGNING_KEY }}
+          NGTR_UPDATE_KEYS: ${{ vars.NGTR_UPDATE_KEYS }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          node ../app/packaging/draft.mjs gather "$RUNNER_TEMP/artifacts" "out/release/$v" "$v" "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
