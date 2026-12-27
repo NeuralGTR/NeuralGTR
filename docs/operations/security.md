@@ -495,8 +495,9 @@ and send them away.
   until they are stopped: 3 to 11 seconds for two to four. Eight that set their titles without end are all stopped too, but the
   others wait for 10 to 20 seconds, with up to 2.4 GB in use: Chromium goes through what one page said before it comes to the next. It also found that a
   package let `NEURALGTR_NATIVE_WEBSITES` through from the user's environment, which it now drops; that a taken-over engine could make the app keep much
-  memory with large pictures, which now share one buffer; and that the engine's folder stayed when the app was killed, which the engine now removes. It stays
-  only when the engine is killed too, or doesn't end by itself.
+  memory with large pictures, which now share one buffer; and that the engine's folder stayed when the app was killed, which the engine now removes. When both
+  are killed it stays until the app starts the next time, which clears it (`app/crates/ngtr-engine/src/folder.rs`): the app keeps a file beside each folder locked, so none that is in use is cleared. The same goes for Windows when only the app is killed, as Chromium still has
+  files open there. Nothing that a website stores is ever in the folder: that is in memory only and gone with the engine, which a test checks for cookies and five other ways to store.
 - **That limit didn't hold on a slower computer** (found in CI and closed, 2026-12-26): it counted what the engine heard in a moment, and a slow one never hears much, so one page held up all others for two
   minutes. It now counts what waits in front of a question that the engine's main thread is asked again and again (`crowd.rs`), which grows without end whatever the speed. All pages that are clearly too much are stopped
   at once, and what they had asked for by then is dropped. Tried on a Mac at full speed and slowed (`taskpolicy -b`): eight pages that make frames were stopped within 5 and 10 seconds, and an honest one beside them stayed. The proof on CI's own Macs waits for its next run.
@@ -516,7 +517,8 @@ and send them away.
   **What stays:** those seconds, in which all websites' pages stand still and the app itself doesn't. When only the engine was slowed, to a fifth of its time, and not its pages, another page waited over 90 s before and up to 34 s now. Honest pages are held with the loud ones. An honest page that
   makes many frames can still be stopped when the engine has been held up for over a minute. **On Linux** it holds them too, which hasn't run there yet: only the choice of processes was tried, on a list as CI's Ubuntu
   showed it. **Windows** doesn't hold pages yet.
-  A held process can't see that the engine is gone. So the app gives the engine a group of processes of its own, and the system ends what is held in it when the engine crashes; tried with the real one.
+  A held process can't see that the engine is gone. So the app gives the engine a group of processes of its own, and ends what is left of it as soon as the engine is gone (2026-12-27). Before, it left that to the system, and on CI's Linux the test's held process stayed. It kept the pipe open,
+  so the app didn't hear of the crash either; the real engine's pages don't have that pipe, but could have stayed held for good. When the app crashes as well, only the system ends them. Tried on a Mac, not on Linux yet.
 - **Cookies** (2026-12-26) are the only thing that outlives the engine, and only sealed: with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
   agent's file tools and sandbox don't reach ([What websites keep](../product/desktop-core.md#what-websites-keep)). The engine itself has them in memory and writes none; a test looks for them in everything it left on the disk. It can't
   reach the keychain, so the app seals them, outside the window and the host, and no log or message of the app's says one (read in the code, not tested). Only an import goes through the host, which reads those cookies from the other browser. Without a keychain, or with a locked one, none is kept and the user is told. What stays: a program that runs as the
@@ -579,7 +581,7 @@ On Windows and Linux nothing of the engine has passed yet. Neither goes on the l
 | | Linux | Windows |
 | --- | --- | --- |
 | A passing run in CI | The fix for a page's process that ended when it logged a line hasn't run there | Those for the dictionary Chromium asked Google for, the folder that stayed and a project's own page haven't run there |
-| Nothing of a website on the disk | A test found something in the engine's folder. In which file isn't known yet | Passed |
+| Nothing of a website on the disk | What the test found was a checksum of Chromium's own (2026-12-27). Its next run has to pass | Passed |
 | A lock of the system's that lets the engine reach only the proxy | Not built. Chromium's settings alone hold it | The same |
 | Cookies sealed with the system's own keychain | Not tried | Not tried |
 | Certificates that the user or a company added | The engine finds none, neither trusted nor distrusted ones | Read in Chromium's code, not tried |

@@ -3,8 +3,8 @@
 //! answered in that time. A process that is held says nothing more, so what waits stays short.
 //!
 //! Which page is too loud stays `crowd`'s to say. A held process has to go on or end with the engine: `release` when the main thread is
-//! there again and before the engine ends. When it ended another way the system ends them: on macOS as the app
-//! gives the engine a group of its own (`ngtr-engine`), on Linux with Chromium's own room for processes.
+//! there again and before the engine ends. When it ended another way the app ends them, as
+//! the engine has a group of its own (`ngtr-engine`). When the app is gone too, only the system can.
 
 use rustix::process::{Pid, Signal, kill_process};
 use std::sync::Mutex;

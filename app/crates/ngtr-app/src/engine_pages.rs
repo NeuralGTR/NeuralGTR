@@ -197,6 +197,7 @@ impl Engines {
     }
 
     fn of(program: Program, data: &Path, window: Arc<Mutex<Option<ToWindow>>>) -> Engines {
+        std::thread::spawn(|| ngtr_engine::clear_left(&std::env::temp_dir()));
         Engines(Arc::new(Inner {
             program,
             cookies: Arc::new(Cookies::new(data)),

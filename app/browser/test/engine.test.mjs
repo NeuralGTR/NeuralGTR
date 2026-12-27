@@ -395,10 +395,16 @@ test("a local page stays on this computer, and shows what it asks for and does",
   await mine.js(page, "fetch('/type').then((r) => r.text())");
   assert.deepEqual(mine.events.slice(so), []);
   await assert.rejects(mine.tools(page, "Network.getResponseBody", { requestId: got.params.requestId }), /doesn't do that/);
+  // By this the app finds what is left after a crash (../../crates/ngtr-engine/src/folder.rs, whose tests do that).
+  const known = `${mine.folder}.in-use`;
+  writeFileSync(known, "");
   mine.tell("quit");
   await mine.ended;
-  // Its folder goes with it, also when the app that made it is gone.
-  assert.deepEqual(mine.left(), []);
+  // Its folder goes with it, also when the app that made it is gone. On Windows Chromium still has some of it open then, and the app
+  // removes that after the engine, as `ended` did here, or at its next start.
+  if (process.platform !== "win32") assert.deepEqual([mine.left(), existsSync(known)], [[], false]);
+  assert.ok(!existsSync(mine.folder));
+  rmSync(known, { force: true });
 });
 
 test("an open menu of a page is in its picture until it closes", async () => {
@@ -1002,7 +1008,7 @@ const written = (folder) =>
     .map((f) => path.join(f.parentPath, f.name))
     .map((file) => ({ file: path.relative(folder, file), text: held(file).toString("latin1") }));
 
-test("websites' cookies outlive the engine through the app alone, and nothing of them is on the disk", { timeout: 60_000 }, async () => {
+test("websites' cookies outlive the engine through the app alone, and nothing that websites store is on the disk", { timeout: 60_000 }, async () => {
   const later = Math.floor(Date.now() / 1000) + 9000;
   const cookie = (name, more) => ({ name, value: `${name}-in-memory-only`, domain: "site.test", path: "/", expires: later, ...more });
   const apart = cookie("apart", { domain: "site.localhost", secure: true, sameSite: "None", partitionKey: { topLevelSite: "http://other.localhost", hasCrossSiteAncestor: true } });
@@ -1016,6 +1022,19 @@ test("websites' cookies outlive the engine through the app alone, and nothing of
   assert.deepEqual(got(await first.js(page, "document.title")), ["below=below-in-memory-only", "stay=stay-in-memory-only"]);
   const other = await first.open("http://site.localhost/got");
   assert.deepEqual(got(await first.js(other, "document.title")), ["whole=whole-in-memory-only"], "one that counts only below another site");
+  // Nor does what a website stores in another way.
+  await first.js(other, `(async () => {
+    localStorage.a = sessionStorage.a = "in-memory-only";
+    await new Promise((done, no) => {
+      const o = indexedDB.open("in-memory-only");
+      o.onupgradeneeded = () => o.result.createObjectStore("s").put(new Blob(["in-memory-only".repeat(1e5)]), 1);
+      [o.onsuccess, o.onerror] = [done, no];
+    });
+    await (await caches.open("in-memory-only")).put("/in-memory-only", new Response("in-memory-only".repeat(1e5)));
+    const file = await (await (await navigator.storage.getDirectory()).getFileHandle("in-memory-only", { create: true })).createWritable();
+    await file.write("in-memory-only".repeat(1e5));
+    await file.close();
+  })()`);
   await first.open(at("/sign-in"));
   await until("the new cookie", () => last(first)?.some((c) => c.name === "new"), 15_000);
   // From another browser. Chromium doesn't take a cookie with such a name.
@@ -1030,7 +1049,7 @@ test("websites' cookies outlive the engine through the app alone, and nothing of
   // Chromium's own store covers the values, but not whose they are.
   // None of these comes about by itself: a few digits do, in Chromium's checksums of its settings, which are the same on every Linux.
   const secrets = ["in-memory-only", "n3w-5312", "site.test", "site.localhost"];
-  assert.deepEqual(its.flatMap(({ file, text }) => secrets.filter((s) => text.includes(s)).map((s) => `${s} in ${file}: ${JSON.stringify(text.slice(Math.max(0, text.indexOf(s) - 120), text.indexOf(s) + 120))}`)), [], "a cookie is on the disk");
+  assert.deepEqual(its.flatMap(({ file, text }) => secrets.filter((s) => text.includes(s)).map((s) => `${s} in ${file}: ${JSON.stringify(text.slice(Math.max(0, text.indexOf(s) - 120), text.indexOf(s) + 120))}`)), [], "something of a website is on the disk");
   // What changed just before the end is told too.
   await first.js(page, `document.cookie = "end=here; max-age=9000"`);
   first.child.stdin.end();

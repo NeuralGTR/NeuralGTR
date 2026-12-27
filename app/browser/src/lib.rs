@@ -155,6 +155,8 @@ fn leave(folder: &Path) {
     // On Windows nobody can remove what another program still has open, and Chromium's other processes end a moment later.
     for _ in 0..20 {
         if std::fs::remove_dir_all(folder).is_ok() || !folder.exists() {
+            // By this the app knows of a folder that was left (`crates/ngtr-engine/src/folder.rs`).
+            let _ = std::fs::remove_file(folder.with_extension("in-use"));
             return;
         }
         remove_all_but_open(folder);

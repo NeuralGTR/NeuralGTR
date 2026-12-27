@@ -1,6 +1,7 @@
 //! The browser engine, a program of its own (`app/browser/`): this starts it, tells it what to do and reads what it says and
 //! draws. It isn't trusted, as strangers' pages run in it: what it sends is checked, and one that hangs is ended.
 
+mod folder;
 #[cfg(target_os = "macos")]
 mod trust;
 
@@ -14,7 +15,9 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use tempfile::TempDir;
+
+use folder::Folder;
+pub use folder::clear_left;
 
 /// How many orders may wait. One that doesn't read for so long isn't coming back.
 const WAITING: usize = 10_000;
@@ -46,12 +49,61 @@ pub struct Picture<'a> {
 
 pub struct Engine {
     orders: Mutex<Option<SyncSender<String>>>,
-    child: Arc<Mutex<Child>>,
+    child: Arc<Mutex<Program>>,
     reading: Mutex<Option<JoinHandle<()>>>,
 }
 
 fn held<T>(all: &Mutex<T>) -> MutexGuard<'_, T> {
     all.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The engine's process, and those that it started.
+struct Program {
+    child: Child,
+    over: bool,
+}
+
+impl Program {
+    /// Whether the engine is gone, however it ended. The rest of its group is ended then: pages' processes that it held
+    /// (`app/browser/src/hold.rs`) can't see that it is gone. A system ends those only when they were already standing still at that
+    /// moment, and a process that is left could keep the pipe open, so that the end of the engine would never be heard.
+    fn gone(&mut self) -> bool {
+        if !self.over && self.has_ended() {
+            // Before anyone asks for how it ended: until then nobody else gets its number.
+            self.end_group();
+            let _ = self.child.wait();
+            self.over = true;
+        }
+        self.over
+    }
+
+    fn end(&mut self) {
+        if !self.gone() {
+            self.end_group();
+            let _ = self.child.kill();
+            let _ = self.child.wait();
+            self.over = true;
+        }
+    }
+
+    #[cfg(unix)]
+    fn has_ended(&self) -> bool {
+        use rustix::process::{WaitId, WaitIdOptions, waitid};
+        let how = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT | WaitIdOptions::NOHANG;
+        !matches!(waitid(WaitId::Pid(rustix::process::Pid::from_child(&self.child)), how), Ok(None))
+    }
+    #[cfg(not(unix))]
+    fn has_ended(&mut self) -> bool {
+        !matches!(self.child.try_wait(), Ok(None))
+    }
+
+    #[cfg(unix)]
+    fn end_group(&self) {
+        use rustix::process::{Pid, Signal, kill_process_group};
+        let _ = kill_process_group(Pid::from_child(&self.child), Signal::KILL);
+    }
+    #[cfg(not(unix))]
+    fn end_group(&self) {}
 }
 
 impl Engine {
@@ -63,7 +115,7 @@ impl Engine {
         certificates: Certificates,
         heard: impl FnMut(Heard) + Send + 'static,
     ) -> io::Result<Engine> {
-        let folder = folder()?;
+        let folder = Folder::new(&std::env::temp_dir())?;
         start["folder"] = folder.path().to_string_lossy().into();
         start["certificates"] = certificates.0;
         let mut command = Command::new(program);
@@ -75,15 +127,27 @@ impl Engine {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
-        // A group of its own. The engine holds pages' processes when it is behind (`app/browser/src/hold.rs`), and one that is held can't see
-        // that the engine is gone. When a group has lost the last one that was started from outside, the system ends those held in it.
+        // A group of its own, so that all of it can be ended (`Program::gone`).
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let mut child = command.spawn()?;
         let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(io::Error::other("it has no input and output"));
         };
-        let child = Arc::new(Mutex::new(child));
+        #[cfg(unix)]
+        let engine = rustix::process::Pid::from_child(&child);
+        let child = Arc::new(Mutex::new(Program { child, over: false }));
+        // The pipe says it only when nobody else has it any more.
+        #[cfg(unix)]
+        {
+            use rustix::process::{WaitId, WaitIdOptions, waitid};
+            let child = child.clone();
+            std::thread::spawn(move || {
+                let how = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT;
+                while waitid(WaitId::Pid(engine), how).is_err_and(|e| e == rustix::io::Errno::INTR) {}
+                held(&child).gone();
+            });
+        }
         let (orders, waiting) = sync_channel(WAITING);
         let _ = orders.try_send(start.to_string());
         std::thread::spawn(move || write(&waiting, stdin));
@@ -101,7 +165,7 @@ impl Engine {
         if let Some(orders) = &*held(&self.orders)
             && let Err(TrySendError::Full(_)) = orders.try_send(order.to_string())
         {
-            let _ = held(&self.child).kill();
+            held(&self.child).end();
         }
     }
 
@@ -149,18 +213,6 @@ impl Certificates {
     }
 }
 
-/// For its own files, which nobody else on this computer may read. On Windows the user's folder for such files is theirs alone.
-fn folder() -> io::Result<TempDir> {
-    let mut how = tempfile::Builder::new();
-    how.prefix("ngtr-browser-");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        how.permissions(std::fs::Permissions::from_mode(0o700));
-    }
-    how.tempdir()
-}
-
 /// All that it learns of the environment. A Mac needs nothing. Without a home folder Chromium on Linux would take `/tmp` for
 /// one, and trust the certificates that anyone on this computer puts there. Some of its processes there don't hear where the
 /// engine wants the log, which is nowhere, so they get it here. Nothing starts on Windows without its own folder.
@@ -186,7 +238,7 @@ fn write(orders: &Receiver<String>, mut to: ChildStdin) {
     }
 }
 
-fn read(mut from: impl Read, child: &Mutex<Child>, folder: TempDir, mut heard: impl FnMut(Heard)) {
+fn read(mut from: impl Read, child: &Mutex<Program>, folder: Folder, mut heard: impl FnMut(Heard)) {
     let mut grace = GRACE;
     // The same room for each, as the system doesn't take back at once what is let go.
     let mut rows = Vec::new();
@@ -203,31 +255,20 @@ fn read(mut from: impl Read, child: &Mutex<Child>, folder: TempDir, mut heard: i
     }
     drop(from);
     end(child, grace);
-    // Another process of Chromium's may still be writing there.
-    let folder = folder.keep();
-    for _ in 0..20 {
-        if std::fs::remove_dir_all(&folder).is_ok() || !folder.exists() {
-            break;
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
+    drop(folder);
     heard(Heard::Ended);
 }
 
 /// Waits until it is gone, and ends it when that takes too long.
-fn end(child: &Mutex<Child>, grace: Duration) {
+fn end(child: &Mutex<Program>, grace: Duration) {
     let since = Instant::now();
     loop {
         // Not while it is locked: `tell` needs it too.
-        match held(child).try_wait() {
-            Ok(None) => {}
-            _ => return,
+        if held(child).gone() {
+            return;
         }
         if since.elapsed() >= grace {
-            let mut child = held(child);
-            let _ = child.kill();
-            let _ = child.wait();
-            return;
+            return held(child).end();
         }
         std::thread::sleep(Duration::from_millis(20));
     }

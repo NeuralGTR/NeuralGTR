@@ -1079,7 +1079,7 @@ tried on either system yet**:
 
 - **On Ubuntu 26.04 a page's process was ended as soon as it logged a line.** The engine had Chromium's log go to `/dev/null`. The newer C library asks first whether that is a terminal, in a way that Chromium's sandbox doesn't know. The
   log now goes where no file can be. This is also what stopped the hostile page and a page with an MP4 video.
-- **On Linux something of a website or its cookies was in the engine's folder** after half a minute. Which file it is in isn't known: the test now says so. Until then websites can't be switched on there.
+- **On Linux something of a website or its cookies was in the engine's folder** after half a minute, the test said. It was a checksum of Chromium's own, as the third run showed (below).
 - **Windows still asked `redirector.gvt1.com` for a dictionary.** In a new profile there Chromium adds the first of the user's languages by itself. All of them are now on its list of those that are never loaded.
 - **Windows left the engine's whole folder** when one file in it was still open. Now all others are removed, and the test names what is left.
 - **A project's own page never opened on Windows,** in the Electron app's browser too: its address was read as a path with the drive in the wrong place (`browser-rules.ts`).
@@ -1090,7 +1090,7 @@ In the third run (2026-12-27) 36 or 37 of 41 passed on each machine, the hostile
 - **No cookie was on Linux's disk.** The test looked for four digits, and Chromium's checksum of one empty setting begins with them on every computer that has no id, as all with Linux. It now looks for words.
 - **Linux keeps up with each flooding page alone,** which the test took for impossible. Pages' processes now wait there too while the engine is behind; not tried there yet.
 - **Windows stopped honest pages** (closed as far as tried on a Mac): one with 100 frames while it opened, and a busy one beside it ([Security](../operations/security.md)).
-- **Open on Windows:** some of Chromium's databases stay in the engine's folder, as its own process still has them open when it removes the rest. The app removes them after it, so they stay only when the app is gone too. The cookie test found no cookie and no site's name in the folder on Windows. And
+- **Open on Windows:** some of Chromium's databases stay in the engine's folder, as its own process still has them open when it removes the rest. The app removes them after it, and when it is gone too, at its next start. The cookie test found no cookie and no site's name in the folder on Windows. And
   on x64 an engine ended with 1 instead of 0 once, which it does when it takes over five seconds; why isn't known. A test of the host's compared a short folder name of Windows with the long one.
 
 In the first run, before those:

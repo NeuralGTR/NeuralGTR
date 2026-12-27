@@ -39,6 +39,20 @@ fn played() {
             say(&json!({}));
             std::thread::sleep(Duration::from_secs(60));
         }
+        // A crash in which another process still has the pipe. It isn't held, so no system ends it.
+        #[cfg(unix)]
+        "leaves" => {
+            let mut one = std::process::Command::new("/bin/sleep").arg("60").spawn().unwrap();
+            say(&json!({ "held": one.id() }));
+            rustix::process::kill_process(rustix::process::getpid(), rustix::process::Signal::KILL).unwrap();
+            one.wait().unwrap();
+        }
+        // Until it is killed, as when it and the app crash together.
+        "stays" => {
+            say(&json!({ "folder": start["folder"] }));
+            // Ends when the app is gone, without a word to its folder.
+            lines.for_each(drop);
+        }
         #[cfg(unix)]
         "holds" => {
             use rustix::process::{Pid, Signal, kill_process};
@@ -76,7 +90,7 @@ fn start(pages: &str) -> (Engine, All) {
 }
 
 fn next(all: &All) -> Option<Value> {
-    all.recv_timeout(Duration::from_secs(20)).unwrap()
+    all.recv_timeout(Duration::from_secs(20)).expect("nothing was heard for 20 seconds")
 }
 
 fn it_gets_its_orders_and_nothing_else_and_leaves_nothing() {
@@ -146,14 +160,51 @@ fn one_that_talks_nonsense_or_does_not_listen_is_ended() {
 #[cfg(unix)]
 fn what_it_held_goes_with_it_in_a_crash() {
     use rustix::process::{Pid, test_kill_process};
-    let (_engine, all) = start("holds");
-    let held = next(&all).unwrap()["held"].as_i64().unwrap();
-    assert_eq!(next(&all), None);
-    let since = Instant::now();
-    while test_kill_process(Pid::from_raw(held as i32).unwrap()).is_ok() {
-        assert!(since.elapsed() < Duration::from_secs(5), "{held} is still there");
-        std::thread::sleep(Duration::from_millis(20));
+    for how in ["holds", "leaves"] {
+        let since = Instant::now();
+        let (_engine, all) = start(how);
+        let held = next(&all).unwrap()["held"].as_i64().unwrap();
+        println!("  {how}: it started one and crashed");
+        assert_eq!(next(&all), None);
+        println!("  {how}: the end was heard");
+        while test_kill_process(Pid::from_raw(held as i32).unwrap()).is_ok() {
+            assert!(since.elapsed() < Duration::from_secs(5), "{held} is still there");
+            std::thread::sleep(Duration::from_millis(20));
+        }
     }
+}
+
+/// This program once more is the app, which is killed with its engine while that has a file open.
+fn what_a_crash_of_both_left_is_cleared_at_the_next_start() {
+    let within = tempfile::tempdir().unwrap();
+    let mut app = std::process::Command::new(std::env::current_exe().unwrap())
+        .env("ENGINE_TEST_APP", "1")
+        .envs(["TMPDIR", "TEMP", "TMP"].map(|name| (name, within.path())))
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    std::io::BufReader::new(app.stdout.take().unwrap()).read_line(&mut line).unwrap();
+    let folder = PathBuf::from(line.trim());
+    assert!(folder.join("left").exists(), "{line}");
+    ngtr_engine::clear_left(within.path());
+    assert!(folder.exists(), "it was cleared while it is used");
+    app.kill().unwrap();
+    app.wait().unwrap();
+    println!("  the app is gone");
+    // The stand-in ends too, and leaves its folder. Until then it has that open, which on Windows keeps it.
+    let since = Instant::now();
+    while std::fs::read_dir(within.path()).unwrap().count() > 0 {
+        assert!(since.elapsed() < Duration::from_secs(20), "{} is still there", folder.display());
+        ngtr_engine::clear_left(within.path());
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+fn app() {
+    let (_engine, all) = start("stays");
+    println!("{}", next(&all).unwrap()["folder"].as_str().unwrap());
+    std::thread::sleep(Duration::from_secs(60));
 }
 
 fn one_that_is_not_there_is_an_error() {
@@ -164,11 +215,21 @@ fn main() {
     if std::env::var_os("PATH").is_none() {
         return played();
     }
-    it_gets_its_orders_and_nothing_else_and_leaves_nothing();
-    one_that_ends_is_said_to_have_ended();
-    one_that_talks_nonsense_or_does_not_listen_is_ended();
-    #[cfg(unix)]
-    what_it_held_goes_with_it_in_a_crash();
-    one_that_is_not_there_is_an_error();
+    if std::env::var_os("ENGINE_TEST_APP").is_some() {
+        return app();
+    }
+    let all: &[(&str, fn())] = &[
+        ("orders and folder", it_gets_its_orders_and_nothing_else_and_leaves_nothing),
+        ("one that ends", one_that_ends_is_said_to_have_ended),
+        ("nonsense and deaf", one_that_talks_nonsense_or_does_not_listen_is_ended),
+        #[cfg(unix)]
+        ("a crash", what_it_held_goes_with_it_in_a_crash),
+        ("a crash of both", what_a_crash_of_both_left_is_cleared_at_the_next_start),
+        ("not there", one_that_is_not_there_is_an_error),
+    ];
+    for (name, test) in all {
+        println!("{name}");
+        test();
+    }
     println!("The engine's process: all tests passed");
 }
