@@ -501,6 +501,10 @@
     "fileUncounted": "Eine Kopie vom {date} ist bereit. Hier hinzufügen?",
     "fileThen": "Die Kopie wird gelöscht, sobald sie hinzugefügt ist. Fügst du sie nicht hinzu, wird sie gelöscht, wenn nach 7 Tagen eine der beiden Apps geöffnet wird.",
     "add": "Hinzufügen",
-    "deleteCopy": "Kopie löschen"
+    "deleteCopy": "Kopie löschen",
+    "stillHere": "Deine früheren Chats sind noch auf diesem Computer",
+    "earlierGone": "Hast du die frühere App nicht mehr? Lade sie noch einmal. Was du darin hattest, ist noch da.",
+    "earlierOnMac": "Öffne sie aus deinem Ordner „Downloads“. Im Ordner „Programme“ würde sie diese App ersetzen.",
+    "getEarlier": "Frühere App laden"
   }
 }

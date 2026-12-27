@@ -501,6 +501,10 @@
     "fileUncounted": "Uma cópia de {date} está pronta. Adicioná-la aqui?",
     "fileThen": "A cópia é excluída assim que for adicionada. Se você não a adicionar, ela é excluída quando um dos dois apps for aberto depois de 7 dias.",
     "add": "Adicionar",
-    "deleteCopy": "Excluir a cópia"
+    "deleteCopy": "Excluir a cópia",
+    "stillHere": "Seus chats anteriores ainda estão neste computador",
+    "earlierGone": "Não tem mais o app anterior? Baixe-o de novo. O que você tinha nele ainda está lá.",
+    "earlierOnMac": "Abra-o da pasta Transferências. Em Aplicativos, ele tomaria o lugar deste app.",
+    "getEarlier": "Baixar o app anterior"
   }
 }

@@ -501,6 +501,10 @@
     "fileUncounted": "Une copie du {date} est prête. L’ajouter ici ?",
     "fileThen": "La copie est supprimée une fois ajoutée. Si vous ne l’ajoutez pas, elle est supprimée à l’ouverture de l’une des deux apps après 7 jours.",
     "add": "Ajouter",
-    "deleteCopy": "Supprimer la copie"
+    "deleteCopy": "Supprimer la copie",
+    "stillHere": "Vos anciens chats sont toujours sur cet ordinateur",
+    "earlierGone": "Vous n’avez plus l’ancienne app ? Téléchargez-la de nouveau. Ce que vous y aviez s’y trouve toujours.",
+    "earlierOnMac": "Ouvrez-la depuis votre dossier Téléchargements. Dans Applications, elle prendrait la place de cette app.",
+    "getEarlier": "Obtenir l’ancienne app"
   }
 }

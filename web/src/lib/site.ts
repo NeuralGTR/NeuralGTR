@@ -6,6 +6,9 @@
 /** The latest release on GitHub, with every file and checksum; set once the desktop app is out. The site's buttons start a download through /download/<package> (lib/changelog/downloads.ts). Null: "Coming soon". */
 export const DOWNLOAD_URL: string | null = "https://github.com/NeuralGTR/NeuralGTR/releases/latest";
 
+/** `/download/<this>`: the last desktop app before the native one, which the native app links to (lib/changelog/downloads.ts). */
+export const EARLIER = "earlier";
+
 /**
  * Whether a published desktop release has Local Anywhere (docs/product/local-anywhere.md). True since
  * 0.2.0; false makes the website, the comparison and the model say it comes with the next release.

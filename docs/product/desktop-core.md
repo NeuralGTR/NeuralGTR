@@ -1260,6 +1260,10 @@ Linux the Electron app's own question box isn't among that, so the trial reads i
 4. A copy that goes through. The trial looks for what came over, and that no key did.
 5. The native app's data is deleted and the Electron app started again. Its chats, files, sessions and checkpoints must be what they were.
 
+On a Mac it goes through [the copy in a file](#the-copy-on-a-mac): a no writes nothing, half a copy is never offered and goes at the Electron app's next
+start, nobody else can open a whole one, and it still waits after the native app was killed while adding it. It goes once it was added.
+**Status (2026-12-27): this way has not run yet.**
+
 It waits for two things: on Windows, that Chromium has written down what it encrypts the made-up keys with before that first start is ended, and that the
 result can be read whole, since a screen reader may get only a part of a window that is changing. `.github/workflows/native-handover.yml` runs it on macOS,
 Windows and Linux (the `.deb`, both Flatpaks and both Snaps): by hand, with the number of an earlier run whose native packages it takes.
@@ -1545,9 +1549,12 @@ these addresses anywhere yet.
 
 Until the user answers, the native app's window offers to bring over what the Electron app has (`desktop/src/app-host/handover.ts`).
 **Nothing waits for the answer:** chats, models and settings work meanwhile. After **Not now** it stays in Settings → Your data, and a second
-time adds only what is new. There are two ways, and the user starts both:
+time adds only what is new. The user starts all of it:
 
 - **Copy** brings everything, with the Electron app's help ([the whole handover](#the-whole-handover)).
+- **Whoever has that app's data and not the app any more** is told **Your earlier chats are still on this computer**, with **Get the earlier app**. The
+  website's `/download/earlier` leads to the last release that has it, also after later ones without it. On a Mac it is opened from Downloads: in
+  Applications it would take this app's place, and [it doesn't offer to move there](desktop.md#installing-on-a-mac).
 - **Copy only Code** needs no other app: it reads what Code keeps as files in the Electron app's data folder, also while that app
   runs, and changes nothing there. It is offered while there are such files.
 

@@ -19,6 +19,7 @@ import { staged } from "../handover/staging";
 
 import { addHandedOver, openHandover, type HandoverState } from "./handover";
 
+const EARLIER = "https://neuralgtr.com/download/earlier";
 let base: string, data: string, electronData: string, home: string;
 const real = Object.getOwnPropertyDescriptor(process, "platform")!;
 const system = (is: NodeJS.Platform) => void Object.defineProperty(process, "platform", { ...real, value: is });
@@ -54,7 +55,7 @@ const electronGives = async () => {
 
 it("brings the data over, waits for what is running, and shows the result until it was read", async () => {
   const app = open();
-  expect(app["handover:state"]()).toEqual({ status: "ready", offer: true, before: false, code: false });
+  expect(app["handover:state"]()).toEqual({ status: "ready", earlier: EARLIER, offer: true, before: false, code: false });
   busy = true;
   expect(app["handover:start"]()).toMatchObject({ status: "waiting" });
   await electronGives();
@@ -69,14 +70,14 @@ it("brings the data over, waits for what is running, and shows the result until 
   expect(await addHandedOver(data)).toBeNull();
   const next = open();
   expect(next["handover:state"]()).toEqual({ status: "done", result: { added: [{ kind: "code", count: 1 }], already: [], skipped: [], again: [{ what: "account", name: "" }] } });
-  expect(next["handover:seen"]()).toEqual({ status: "ready", offer: false, before: true, code: false });
-  expect(open()["handover:state"]()).toEqual({ status: "ready", offer: false, before: true, code: false });
+  expect(next["handover:seen"]()).toEqual({ status: "ready", earlier: EARLIER, offer: false, before: true, code: false });
+  expect(open()["handover:state"]()).toEqual({ status: "ready", earlier: EARLIER, offer: false, before: true, code: false });
 });
 
 it("goes back to where it was when the user stops it", async () => {
   const app = open();
   app["handover:start"]();
-  expect(app["handover:stop"]()).toEqual({ status: "ready", offer: false, before: false, code: false });
+  expect(app["handover:stop"]()).toEqual({ status: "ready", earlier: EARLIER, offer: false, before: false, code: false });
   await new Promise((r) => setTimeout(r, 50));
   expect(told.map((s) => s.status)).toEqual(["waiting", "ready"]);
 });
@@ -94,8 +95,8 @@ it("can be stopped while a reply is written, and leaves nothing", async () => {
 
 it("is offered by itself until the user answers it", () => {
   const app = open();
-  expect(app["handover:later"]()).toEqual({ status: "ready", offer: false, before: false, code: false });
-  expect(open()["handover:state"]()).toEqual({ status: "ready", offer: false, before: false, code: false });
+  expect(app["handover:later"]()).toEqual({ status: "ready", earlier: EARLIER, offer: false, before: false, code: false });
+  expect(open()["handover:state"]()).toEqual({ status: "ready", earlier: EARLIER, offer: false, before: false, code: false });
 });
 
 it("says when the app was closed before everything was here", async () => {
@@ -198,7 +199,7 @@ describe("without the other app, NeuralGTR Code's files", () => {
 
   it("are read without changing them, run nothing twice, and bring no secret or permission", async () => {
     const before = all(electronData);
-    expect(code()["handover:state"]()).toEqual({ status: "ready", offer: true, before: false, code: true });
+    expect(code()["handover:state"]()).toEqual({ status: "ready", earlier: EARLIER, offer: true, before: false, code: true });
     const done = await copied();
     // A project, two sessions and an automation; checkpoints belong to their session.
     expect(done.result).toEqual({ added: [{ kind: "code", count: 4 }], already: [], skipped: [], again: [] });
@@ -211,7 +212,7 @@ describe("without the other app, NeuralGTR Code's files", () => {
     expect(readdirSync(data).filter((f) => !f.startsWith("handover") && !f.startsWith("handed")).sort()).toEqual(["code-automations.json", "code-projects.json", "code-sessions", "snapshots"]);
     expect(all(electronData)).toEqual(before);
 
-    expect(code()["handover:seen"]()).toEqual({ status: "ready", offer: false, before: true, code: true });
+    expect(code()["handover:seen"]()).toEqual({ status: "ready", earlier: EARLIER, offer: false, before: true, code: true });
     expect((await copied()).result.added).toEqual([]);
   });
 
@@ -241,7 +242,7 @@ describe("without the other app, NeuralGTR Code's files", () => {
   it("can be stopped and started again at once", async () => {
     const app = code();
     app["handover:start"]();
-    expect(app["handover:stop"]()).toMatchObject({ status: "ready", offer: false });
+    expect(app["handover:stop"]()).toMatchObject({ status: "ready", earlier: EARLIER, offer: false });
     app["handover:start"]();
     await vi.waitFor(() => expect(restarts).toBe(1), 3000);
     expect(staged(data)).not.toBeNull();
@@ -259,7 +260,7 @@ describe.skipIf(process.platform === "win32")("on a Mac, from the copy in a file
     writeFileSync(file(), `${lines.join("\n")}\n`, { mode: 0o600 });
     return waitingCopy(electronData)!;
   };
-  const none = { status: "ready", offer: true, before: false, code: false, file: null };
+  const none = { status: "ready", earlier: EARLIER, offer: true, before: false, code: false, file: null };
   beforeEach(() => system("darwin"));
 
   it("offers nothing to press until there is one, then says its day and how many chats, and asks again for a later one", async () => {

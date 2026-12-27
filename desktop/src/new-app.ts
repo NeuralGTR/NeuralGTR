@@ -65,5 +65,17 @@ export function newAppHere(): boolean {
   return folders.some((f) => existsSync(path.join(f, data)));
 }
 
+/** Whether the new app is in one of the Mac's Applications folders. Both are NeuralGTR.app there, so its id says which one it is. */
+export function newAppInApplications(): boolean {
+  return ["/Applications", path.join(homedir(), "Applications")].some((folder) => {
+    try {
+      // Its text is the same in both kinds of property lists.
+      return readFileSync(path.join(folder, "NeuralGTR.app/Contents/Info.plist")).includes("com.neuralgtr.native");
+    } catch {
+      return false;
+    }
+  });
+}
+
 /** A window's name: on Windows and Linux both apps are in the menu as NeuralGTR, so this one says that it is the earlier one. */
 export const windowTitle = (title: string): string => (process.platform !== "darwin" && newApp() ? title.replace(/NeuralGTR$/, () => say("earlierName")) : title);

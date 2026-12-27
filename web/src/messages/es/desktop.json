@@ -501,6 +501,10 @@
     "fileUncounted": "Hay una copia del {date} lista. ¿Añadirla aquí?",
     "fileThen": "La copia se elimina en cuanto se añade. Si no la añades, se elimina cuando se abra cualquiera de las dos apps pasados 7 días.",
     "add": "Añadir",
-    "deleteCopy": "Eliminar la copia"
+    "deleteCopy": "Eliminar la copia",
+    "stillHere": "Tus chats anteriores siguen en este ordenador",
+    "earlierGone": "¿Ya no tienes la app anterior? Descárgala de nuevo. Lo que tenías en ella sigue ahí.",
+    "earlierOnMac": "Ábrela desde tu carpeta Descargas. En Aplicaciones ocuparía el lugar de esta app.",
+    "getEarlier": "Obtener la app anterior"
   }
 }

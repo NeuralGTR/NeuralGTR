@@ -501,6 +501,10 @@
     "fileUncounted": "A copy from {date} is ready. Add it here?",
     "fileThen": "The copy is deleted once it has been added. If you don't add it, it is deleted when either app is opened after 7 days.",
     "add": "Add",
-    "deleteCopy": "Delete the copy"
+    "deleteCopy": "Delete the copy",
+    "stillHere": "Your earlier chats are still on this computer",
+    "earlierGone": "Don't have the earlier app any more? Get it again. What you had in it is still there.",
+    "earlierOnMac": "Open it from your Downloads folder. In Applications it would take the place of this app.",
+    "getEarlier": "Get the earlier app"
   }
 }

@@ -8,6 +8,9 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { EARLIER } from "@/lib/site";
+import { absoluteUrl } from "@/lib/site-url";
+
 import { CODE_PROJECTS_FILE } from "../code/rules.js";
 import { byFile, deleteCopy, readCopy, sweepCopies, waitingCopy } from "../handover/copy-file.js";
 import { doorFolder, OPEN_MS } from "../handover/door.js";
@@ -34,8 +37,8 @@ type Waiting = {
 export type HandoverState =
   /** There is no Electron app on this computer. */
   | { status: "off" }
-  /** `offer` until the user answered it once; `before` when something was copied already; `code`: NeuralGTR Code's files can be read without the other app. */
-  | { status: "ready"; offer: boolean; before: boolean; code: boolean; file?: Waiting }
+  /** `offer` until the user answered it once; `before` when something was copied already; `code`: NeuralGTR Code's files can be read without the other app; `earlier`: its data is on this computer, and there is where to get that app. */
+  | { status: "ready"; offer: boolean; before: boolean; code: boolean; file?: Waiting; earlier?: string }
   /** For the yes in the Electron app. */
   | { status: "waiting"; until: number }
   | { status: "receiving"; kind: Kind; items: number; of: number; bytes: number }
@@ -141,7 +144,7 @@ export function openHandover(o: {
     if (!here()) return { status: "off" };
     const copy = waiting();
     const offer = copy ? !existsSync(answered) || readFileSync(answered, "utf8") !== copy.id : !was && !existsSync(answered);
-    return { status: "ready", offer, before: !!was, code: hasCode(), ...(byFile() && { file: copy && { at: copy.at - new Date(copy.at).getTimezoneOffset() * 60_000, chats: copy.chats } }) };
+    return { status: "ready", offer, before: !!was, code: hasCode(), ...(byFile() && { file: copy && { at: copy.at - new Date(copy.at).getTimezoneOffset() * 60_000, chats: copy.chats } }), ...(other && existsSync(other) && { earlier: absoluteUrl(`/download/${EARLIER}`) }) };
   };
   // Only once it says so in this app's data is a copy added, so it is deleted here and not while that is done.
   tidy();

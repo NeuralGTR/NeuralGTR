@@ -1,7 +1,8 @@
 // The whole handover between the two packaged apps, as a user does it (try.mjs handover): a large made-up install, a no, a copy that is broken off
-// from each side, one that goes through, and the Electron app again afterwards.
+// from each side, one that goes through, and the Electron app again afterwards. On a Mac the copy goes through a file
+// (docs/product/desktop-core.md#the-copy-on-a-mac), so there the way to it differs, and what has to be true of it doesn't.
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -11,6 +12,7 @@ import { OWN } from "./stage.mjs";
 import { APP, dataOf, holds, onlyForGitHub, programs, screen, tellLogs, uncounted } from "./trial.mjs";
 
 const windows = process.platform === "win32";
+const mac = process.platform === "darwin";
 const KEY = "sk-planted-never-to-be-seen";
 const CHATS = 3000;
 const FILES = 40;
@@ -163,50 +165,99 @@ export async function handsOver(all, folder) {
 
     let electron = openElectron();
     let app = own.start(ours);
-    await s.tap(NATIVE, "Copy", "Copy your data");
-    await s.sees(NATIVE, "Confirm it in the other app");
-    // Its first start asks this, over everything else.
-    await s.tap(ELECTRON, "Close where should your chats run?");
-    await toData();
-    const before = existsSync(door);
-    await s.tap(ELECTRON, "Copy\u2026", "Move to the new NeuralGTR");
-    await s.sees(ELECTRON, ASK);
-    if (before || existsSync(door)) throw new Error("The way was open before the yes.");
-    await answer("Cancel");
-    await wait(5000);
-    if (existsSync(door)) throw new Error("The way is open after a no.");
-    nothingHere();
-    await s.sees(NATIVE, "Confirm it in the other app");
-    step("After a no nothing is sent.");
+    const theEnd = async (from) => {
+      const over = /Everything is here\.|Almost everything is here\.|Nothing was copied/;
+      await until("The end of the copy", async () => over.test(await s.shows(NATIVE)), async () => `${await s.shows(NATIVE)}\n${await s.shows(ELECTRON)}\n${existsSync(meeting) ? readdirSync(meeting, { recursive: true }).join("\n") : "(they never met)"}`, 300);
+      return Math.round((Date.now() - from) / 1000);
+    };
+    let took;
+    if (mac) {
+      const file = path.join(other, "handover-copy", "copy");
+      const parts = () => (existsSync(path.dirname(file)) ? readdirSync(path.dirname(file)) : []);
+      await s.sees(NATIVE, "Your earlier chats are still on this computer");
+      await s.tap(ELECTRON, "Close where should your chats run?");
+      await toData();
+      await s.tap(ELECTRON, "Copy\u2026", "Move to the new NeuralGTR");
+      await s.sees(ELECTRON, ASK);
+      if (parts().length) throw new Error("Something was written before the yes.");
+      await answer("Cancel");
+      await wait(5000);
+      if (parts().length) throw new Error("Something was written after a no.");
+      step("After a no nothing is written.");
 
-    await gives();
-    await halfway();
-    await own.stop(app, "SIGKILL");
-    if (existsSync(path.join(native, "handover", "list.json"))) throw new Error("All of it came before the native app was ended.");
-    await s.sees(ELECTRON, "It was interrupted, so nothing was copied.");
-    app = own.start(ours);
-    await s.sees(NATIVE, "NeuralGTR was closed before everything was here.");
-    nothingHere();
-    step("The native app was ended in the middle: it says so at its next start, and nothing half done is left.");
+      await gives();
+      await until("Half a copy", () => parts().includes("copy.part"), () => parts().join(), 60);
+      await own.stop(electron, "SIGKILL");
+      if (parts().includes("copy")) throw new Error("All of it was written before the Electron app was ended.");
+      await wait(5000);
+      if ((await s.shows(NATIVE)).includes("is ready, with")) throw new Error("Half a copy is offered.");
+      electron = openElectron();
+      await toData();
+      await until("The half copy goes", () => !parts().length, () => parts().join(), 30);
+      step("The Electron app was ended in the middle: nothing is offered, and its next start leaves nothing of it.");
 
-    await s.tap(NATIVE, "Try again");
-    await s.sees(NATIVE, "Confirm it in the other app");
-    await gives();
-    await halfway();
-    await own.stop(electron, "SIGKILL");
-    await s.sees(NATIVE, "The other app was closed or stopped answering.");
-    nothingHere();
-    step("The Electron app was ended in the middle: the native app says so, and nothing half done is left.");
+      await gives();
+      await s.sees(ELECTRON, "Your copy is ready.");
+      if ((statSync(file).mode & 0o077) !== 0) throw new Error("Others can open the copy.");
+      if (holds(path.dirname(file), [KEY]).size) throw new Error("A key is in the copy.");
+      await s.sees(NATIVE, `with ${CHATS.toLocaleString("en")} chats. Add it here?`);
+      await s.tap(NATIVE, "Add", "Copy your data");
+      await halfway();
+      await own.stop(app, "SIGKILL");
+      app = own.start(ours);
+      await s.sees(NATIVE, "NeuralGTR was closed before everything was here.");
+      nothingHere();
+      if (!existsSync(file)) throw new Error("The copy is gone, and nothing of it was added.");
+      step("The native app was ended in the middle: it says so at its next start, and the copy still waits.");
 
-    electron = openElectron();
-    await s.tap(NATIVE, "Try again");
-    await s.sees(NATIVE, "Confirm it in the other app");
-    await toData();
-    const from = Date.now();
-    await gives();
-    const over = /Everything is here\.|Almost everything is here\.|Nothing was copied/;
-    await until("The end of the copy", async () => over.test(await s.shows(NATIVE)), async () => `${await s.shows(NATIVE)}\n${await s.shows(ELECTRON)}\n${existsSync(meeting) ? readdirSync(meeting, { recursive: true }).join("\n") : "(they never met)"}`, 300);
-    const took = Math.round((Date.now() - from) / 1000);
+      const from = Date.now();
+      await s.tap(NATIVE, "Try again");
+      took = await theEnd(from);
+      await until("The copy goes once it was added", () => !existsSync(file), () => parts().join(), 30);
+    } else {
+      await s.tap(NATIVE, "Copy", "Copy your data");
+      await s.sees(NATIVE, "Confirm it in the other app");
+      // Its first start asks this, over everything else.
+      await s.tap(ELECTRON, "Close where should your chats run?");
+      await toData();
+      const before = existsSync(door);
+      await s.tap(ELECTRON, "Copy\u2026", "Move to the new NeuralGTR");
+      await s.sees(ELECTRON, ASK);
+      if (before || existsSync(door)) throw new Error("The way was open before the yes.");
+      await answer("Cancel");
+      await wait(5000);
+      if (existsSync(door)) throw new Error("The way is open after a no.");
+      nothingHere();
+      await s.sees(NATIVE, "Confirm it in the other app");
+      step("After a no nothing is sent.");
+
+      await gives();
+      await halfway();
+      await own.stop(app, "SIGKILL");
+      if (existsSync(path.join(native, "handover", "list.json"))) throw new Error("All of it came before the native app was ended.");
+      await s.sees(ELECTRON, "It was interrupted, so nothing was copied.");
+      app = own.start(ours);
+      await s.sees(NATIVE, "NeuralGTR was closed before everything was here.");
+      nothingHere();
+      step("The native app was ended in the middle: it says so at its next start, and nothing half done is left.");
+
+      await s.tap(NATIVE, "Try again");
+      await s.sees(NATIVE, "Confirm it in the other app");
+      await gives();
+      await halfway();
+      await own.stop(electron, "SIGKILL");
+      await s.sees(NATIVE, "The other app was closed or stopped answering.");
+      nothingHere();
+      step("The Electron app was ended in the middle: the native app says so, and nothing half done is left.");
+
+      electron = openElectron();
+      await s.tap(NATIVE, "Try again");
+      await s.sees(NATIVE, "Confirm it in the other app");
+      await toData();
+      const from = Date.now();
+      await gives();
+      took = await theEnd(from);
+    }
     // The window still changes then, and a screen reader may get only the first part of it: what is missing is looked for again.
     let said = "";
     const lacks = () => [`${CHATS.toLocaleString("en")} chats`, "Anthropic", "Search engine"].filter((words) => !said.includes(words));

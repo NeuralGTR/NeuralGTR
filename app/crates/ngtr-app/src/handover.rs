@@ -39,6 +39,9 @@ pub(crate) enum Handover {
         /// Where the data comes in a file, and not from the other app itself: the one that waits, if there is one.
         #[serde(default, deserialize_with = "by_file")]
         file: Option<Option<Waiting>>,
+        /// The other app's data is on this computer, and this is where to get that app.
+        #[serde(default)]
+        earlier: Option<String>,
     },
     /// For the yes in the other app.
     Waiting,
@@ -304,20 +307,42 @@ impl Chats {
         let words = |key: &str| say(word(key)).color(t.muted);
         let (inside, no, yes, away) = match &self.handing.state {
             Handover::Off => return None,
-            Handover::Ready { offer, before, code, file } => {
+            Handover::Ready {
+                offer,
+                before,
+                code,
+                file,
+                earlier,
+            } => {
                 let later = if *offer { Hand::Later } else { Hand::Hide };
                 let first = if *before {
                     "desktop.handover.before"
                 } else {
                     "desktop.handover.intro"
                 };
+                // With a copy at hand the other app isn't needed, and Code's files are in it.
+                let at_hand = matches!(file, Some(Some(_)));
+                let earlier = earlier.as_ref().filter(|_| !at_hand);
+                let get = earlier.map(|url| {
+                    let get = style::plain_button(t, word("desktop.handover.getEarlier"), Msg::Link(url.clone())).key("handover-earlier");
+                    let from_downloads = file.is_some().then(|| words("desktop.handover.earlierOnMac"));
+                    col()
+                        .align(Align::Start)
+                        .gap(8.0)
+                        .child(words("desktop.handover.earlierGone"))
+                        .maybe(from_downloads)
+                        .child(get.border(1.0, t.border).color(t.text))
+                });
                 let inside = col()
                     .align(Align::Stretch)
                     .gap(12.0)
+                    .maybe((earlier.is_some() && !before).then(|| heading(word("desktop.handover.stillHere"))))
                     .maybe(file.as_ref().and_then(Option::as_ref).map(|f| f.draw(w)))
                     .child(words(first))
                     .child(words("desktop.handover.signIns"))
-                    .maybe(code.then(|| {
+                    .maybe(matches!(file, Some(None)).then(|| words("desktop.handover.confirmHint")))
+                    .maybe(get)
+                    .maybe((*code && !at_hand).then(|| {
                         let copy = style::plain_button(t, word("desktop.handover.copyCode"), go(Hand::StartCode)).key("handover-code");
                         col()
                             .align(Align::Start)
@@ -326,14 +351,13 @@ impl Chats {
                             .child(copy.border(1.0, t.border).color(t.text))
                     }));
                 let inside = match file {
-                    Some(None) => inside.child(words("desktop.handover.confirmHint")),
                     Some(Some(_)) => {
                         let gone = style::plain_button(t, word("desktop.handover.deleteCopy"), go(Hand::Drop)).key("handover-drop");
                         inside
                             .child(words("desktop.handover.fileThen"))
                             .child(row().child(gone.border(1.0, t.border).color(t.text)))
                     }
-                    None => inside,
+                    _ => inside,
                 };
                 let yes = match file {
                     None => Some(main("desktop.handover.copy", Hand::Start)),

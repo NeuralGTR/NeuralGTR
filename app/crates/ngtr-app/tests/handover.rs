@@ -272,9 +272,43 @@ fn a_copy_in_a_file_is_offered_with_its_day_and_can_be_deleted() {
     assert_eq!(asked(&stage), ["handover:drop"]);
 }
 
+/// Whoever has the other app's data and not that app any more is told where it is and where to get the app.
+#[test]
+fn the_earlier_app_can_be_had_again_while_its_data_waits() {
+    const EARLIER: &str = "https://neuralgtr.com/download/earlier";
+    const HEADING: &str = "Your earlier chats are still on this computer";
+    let with = |more: Value| {
+        let mut state = json!({ "status": "ready", "offer": true, "before": false, "code": false, "earlier": EARLIER });
+        state.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        state
+    };
+    for (more, mac) in [(json!({}), false), (json!({ "file": null }), true)] {
+        let (mut s, _stage) = open("en", with(more));
+        assert!(s.look().contains(HEADING));
+        assert_eq!(s.look().contains("from your Downloads folder"), mac);
+        press(&mut s, "button \"Get the earlier app\"");
+        assert_eq!(s.opened(), [EARLIER]);
+        // It is still shown: that app has to be opened first.
+        s.find(DIALOG).unwrap();
+    }
+    // Copied from before, or with a copy at hand, the chats aren't left over there.
+    let (mut s, _stage) = open("en", with(json!({ "before": true })));
+    assert!(!s.look().contains(HEADING) && s.find("#handover-earlier").is_ok());
+    let (mut s, _stage) = open(
+        "en",
+        with(json!({ "code": true, "file": { "at": 1_798_329_600_000_i64, "chats": 2 } })),
+    );
+    assert!(!s.look().contains(HEADING) && s.find("#handover-earlier").is_err() && s.find("#handover-code").is_err());
+    // Where nothing of it was seen, nothing is claimed.
+    let (mut s, _stage) = open("en", ready(true));
+    assert!(!s.look().contains(HEADING) && s.find("#handover-earlier").is_err());
+}
+
 #[test]
 fn it_fits_in_every_size_and_language() {
     let states = [
+        json!({ "status": "ready", "offer": true, "before": false, "code": true, "file": null, "earlier": "https://neuralgtr.com/download/earlier" }),
+        json!({ "status": "ready", "offer": true, "before": false, "code": true, "earlier": "https://neuralgtr.com/download/earlier" }),
         json!({ "status": "ready", "offer": true, "before": true, "code": true, "file": { "at": 1_798_329_600_000_i64, "chats": 4012 } }),
         json!({ "status": "ready", "offer": true, "before": false, "code": true, "file": null }),
         ready(true),

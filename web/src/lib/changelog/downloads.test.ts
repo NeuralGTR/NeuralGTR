@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
 
 import { parseReleases } from "./changelog";
-import { DOWNLOAD_PACKAGES, downloadTarget, installerDownloads, isDownloadPackage } from "./downloads";
+import { DOWNLOAD_PACKAGES, downloadTarget, earlierDownload, installerDownloads, isDownloadPackage } from "./downloads";
 
 /**
  * The website's one-click downloads (lib/changelog/downloads.ts): each package goes to its file of the latest stable
@@ -12,6 +12,18 @@ import { DOWNLOAD_PACKAGES, downloadTarget, installerDownloads, isDownloadPackag
 const RELEASES = parseReleases(RELEASES_REPLY);
 const DL = "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.2.0/";
 const PAGE = "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.2.0";
+
+describe("earlierDownload", () => {
+  const release = (tag: string, name: string, prerelease = false) => ({ ...RELEASES[0], tag, prerelease, url: `https://github.com/NeuralGTR/NeuralGTR/releases/tag/${tag}`, assets: [{ name, url: `${DL}${name}` }] });
+  const native = release("v0.9.0", "NeuralGTR-0.9.0-macos-aarch64.zip");
+
+  it("goes on naming the last release with that app, past later ones without it", () => {
+    const all = [native, release("v0.8.1-beta.1", "NeuralGTR-darwin-arm64-0.8.1.zip", true), release("v0.8.0", "NeuralGTR-darwin-arm64-0.8.0.zip"), release("v0.7.0", "NeuralGTR-darwin-arm64-0.7.0.zip")];
+    expect(earlierDownload(all)).toBe("https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.8.0");
+  });
+
+  it("names none when there is none", () => expect(earlierDownload([native])).toBeNull());
+});
 
 describe("downloadTarget", () => {
   it.each([

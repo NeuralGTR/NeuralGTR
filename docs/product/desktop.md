@@ -854,7 +854,8 @@ A Mac app opened from **Downloads** or a disk image runs from a read-only, rando
 and isn't in Launchpad. So the first time the packaged app opens outside **Applications**, it offers to move itself
 there (`desktop/src/install-place.ts`), as Mac apps downloaded from the web do. **Move** replaces an older copy in
 **Applications** (macOS asks for permission if the folder needs it) and opens the app again from there; **Not Now**
-is remembered and the app doesn't ask again.
+is remembered and the app doesn't ask again. It never replaces the native app, which is `NeuralGTR.app` too: once that is in **Applications**
+or was opened on this Mac, nothing is asked, and this app runs from Downloads.
 
 ## Phases
 

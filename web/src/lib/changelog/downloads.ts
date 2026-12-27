@@ -8,6 +8,7 @@
 import type { ReleaseDownloads } from "@/lib/analytics/installs";
 
 import { latestRelease, type Release } from "./changelog";
+import { electronRelease } from "./update-feed";
 
 export const DOWNLOAD_PACKAGES = [
   // Apple silicon; `mac-intel` the Intel build. Older releases had one universal app, which both fall back to.
@@ -66,6 +67,12 @@ export function downloadTarget(releases: Release[], p: DownloadPackage): string 
   }
   return release.url;
 }
+
+/**
+ * `/download/earlier` (EARLIER, lib/site.ts): the release page of the last desktop app before the native one, for who has data of it and not the app
+ * any more (docs/product/desktop-core.md#from-the-electron-app). Null while there is no release of it.
+ */
+export const earlierDownload = (releases: Release[]): string | null => electronRelease(releases)?.url ?? null;
 
 /**
  * Which system a release file installs the app on, or null for the files that aren't an install: the update feed's
