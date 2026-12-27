@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::account_settings::of_account;
 use crate::chats::{Act, Chats};
-use crate::chats_settings::{Field, Section, Setting, Setup, Typed};
+use crate::chats_settings::{Field, OnSystem, Section, Setting, Setup, Typed};
 use crate::chats_view::{label, say, tiny};
 use crate::desk::Msg;
 use crate::locating::For;
@@ -650,7 +650,11 @@ impl Page<'_> {
             Some(self.word("settings.page.smallHintsNextTo")),
             self.switch(on, tips, set(Setting::Tips(!on))).key("tips"),
         );
-        let computer: Vec<_> = [self.keep_awake(), self.at_login(), self.in_menu()].into_iter().flatten().collect();
+        let computer: Vec<_> = self
+            .keep_awake()
+            .into_iter()
+            .chain(OnSystem::ALL.iter().filter_map(|w| self.on_system(*w)))
+            .collect();
         let computer = (!computer.is_empty()).then(|| self.group(Some("settings.page.groups.computer"), false, computer));
 
         let place = self.setup().value(self.s, "location");
@@ -1457,29 +1461,18 @@ impl Page<'_> {
         Some(self.line(word("title"), Some(hint), pick))
     }
 
-    /// There once the app said how it is, which only an installed one does.
-    fn at_login(&self) -> Option<El<Msg>> {
-        let on = self.setup().at_login?;
-        let name = self.word("settings.startAtLogin.title");
-        let hint = self.word(if self.setup().not_at_login {
-            "settings.keepAwake.couldntSave"
-        } else {
-            "settings.startAtLogin.hint"
-        });
-        let switch = self.switch(on, name.clone(), set(Setting::AtLogin(!on))).key("at-login");
-        Some(self.line(name, Some(hint), switch))
-    }
-
-    /// There where nothing installed the app, so that the desktop doesn't know it.
-    fn in_menu(&self) -> Option<El<Msg>> {
-        let on = self.setup().in_menu?;
-        let name = self.word("settings.inMenu.title");
-        let hint = self.word(if self.setup().not_in_menu {
-            "settings.keepAwake.couldntSave"
-        } else {
-            "settings.inMenu.hint"
-        });
-        let switch = self.switch(on, name.clone(), set(Setting::InMenu(!on))).key("in-menu");
+    /// There once the app said how it is, which it does only where this copy needs it.
+    fn on_system(&self, what: OnSystem) -> Option<El<Msg>> {
+        let (on, failed) = self.setup().on_system[what as usize];
+        let on = on?;
+        let (key, name, hint) = match what {
+            OnSystem::Login => ("at-login", "settings.startAtLogin.title", "settings.startAtLogin.hint"),
+            OnSystem::Menu => ("in-menu", "settings.inMenu.title", "settings.inMenu.hint"),
+            OnSystem::EngineLock => ("engine-lock", "settings.engineLock.title", "settings.engineLock.hint"),
+        };
+        let hint = self.word(if failed { "settings.keepAwake.couldntSave" } else { hint });
+        let name = self.word(name);
+        let switch = self.switch(on, name.clone(), set(Setting::System(what, !on))).key(key);
         Some(self.line(name, Some(hint), switch))
     }
 

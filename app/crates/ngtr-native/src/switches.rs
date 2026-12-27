@@ -1,5 +1,7 @@
 //! Settings' switches for what the desktop has of the app, answered here: the host doesn't know how the app was installed.
 
+use std::sync::{Arc, Mutex, PoisonError};
+
 use ngtr_app::{Connect, Msg, Out};
 use ngtr_system::Login;
 use serde_json::{Value, json};
@@ -32,16 +34,21 @@ impl Switch for ngtr_system::Menu {
     }
 }
 
-/// The window's connection, with the calls `<name>:get` and `<name>:set` taken out of it. Without a `switch` the host refuses them,
+/// One change at a time, and not on the window's thread: the system may ask for a password first. The window's connection, with the calls `<name>:get` and `<name>:set` taken out of it. Without a `switch` the host refuses them,
 /// and the window shows none.
 pub fn connect(inner: Connect, name: &'static str, switch: Option<impl Switch>) -> Connect {
     Box::new(move |to| {
         let out = inner(to.clone());
+        let switch = switch.map(|s| Arc::new(Mutex::new(s)));
         Box::new(move |o| {
             if let (Out::Call(tag, channel, arg), Some(switch)) = (&o, &switch)
                 && let Some(call) = channel.strip_prefix(name).and_then(|c| c.strip_prefix(':'))
             {
-                to.send(Msg::Reply(tag.clone(), Ok(answer(switch, call, arg.as_ref()))));
+                let (switch, to, tag, call, arg) = (switch.clone(), to.clone(), tag.clone(), call.to_owned(), arg.clone());
+                std::thread::spawn(move || {
+                    let switch = switch.lock().unwrap_or_else(PoisonError::into_inner);
+                    to.send(Msg::Reply(tag, Ok(answer(&*switch, &call, arg.as_ref()))));
+                });
                 return;
             }
             out(o);

@@ -73,6 +73,30 @@ pub enum Field {
     Transcribe,
 }
 
+/// What the computer itself has of the app. The program answers these, not the host (`switches.rs` in ngtr-native), and only for a copy that
+/// needs them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OnSystem {
+    /// The app starts with it.
+    Login,
+    /// Its menu has the app, which opens its links.
+    Menu,
+    /// It lets the browser engine lock websites in.
+    EngineLock,
+}
+
+impl OnSystem {
+    pub const ALL: [Self; 3] = [Self::Login, Self::Menu, Self::EngineLock];
+
+    fn get(self) -> &'static str {
+        ["login:get", "menu:get", "engine-lock:get"][self as usize]
+    }
+
+    fn set(self) -> &'static str {
+        ["login:set", "menu:set", "engine-lock:set"][self as usize]
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum Setting {
     /// None closes Settings.
@@ -118,10 +142,7 @@ pub enum Setting {
     Account(Accounting),
     /// How long the computer is kept awake: "off", "working" or "display".
     Awake(&'static str),
-    /// Whether the app starts with the computer.
-    AtLogin(bool),
-    /// The app in the desktop's menu, opening its links.
-    InMenu(bool),
+    System(OnSystem, bool),
     /// Whether this copy is counted.
     Counted(bool),
     /// Be asked again about what has this key.
@@ -180,10 +201,8 @@ pub(crate) struct Setup {
     pub not_awake: bool,
     pub uncounted: bool,
     /// Whether the app starts with the computer; none where it can't, and whether that couldn't be changed.
-    pub at_login: Option<bool>,
-    pub not_at_login: bool,
-    pub in_menu: Option<bool>,
-    pub not_in_menu: bool,
+    /// By [`OnSystem`]: how each is once the app said so, and whether the last change came to nothing.
+    pub on_system: [(Option<bool>, bool); 3],
 }
 
 impl Setup {
@@ -300,14 +319,9 @@ impl Setup {
                 Err(()) if was.is_some() => (self.counted, self.uncounted) = (*was, true),
                 Err(()) => {}
             },
-            (Asked::InMenu(was), reply) => match answer(reply) {
-                Ok(v) => self.in_menu = v.as_bool(),
-                Err(()) if was.is_some() => (self.in_menu, self.not_in_menu) = (*was, true),
-                Err(()) => {}
-            },
-            (Asked::AtLogin(was), reply) => match answer(reply) {
-                Ok(v) => self.at_login = v.as_bool(),
-                Err(()) if was.is_some() => (self.at_login, self.not_at_login) = (*was, true),
+            (Asked::System(what, was), reply) => match answer(reply) {
+                Ok(v) => self.on_system[*what as usize].0 = v.as_bool(),
+                Err(()) if was.is_some() => self.on_system[*what as usize] = (*was, true),
                 Err(()) => {}
             },
             (Asked::Coding(asked), reply) => self.said = self.code.replied(*asked, reply).map(|e| (true, e)),
@@ -398,8 +412,9 @@ impl Setup {
                 }
                 if section == Section::General {
                     call(Asked::Awake(None), "keep-awake:get", None, out);
-                    call(Asked::AtLogin(None), "login:get", None, out);
-                    call(Asked::InMenu(None), "menu:get", None, out);
+                    for what in OnSystem::ALL {
+                        call(Asked::System(what, None), what.get(), None, out);
+                    }
                 }
                 if section == Section::Data {
                     call(Asked::Counting(None), "counting:get", None, out);
@@ -578,15 +593,9 @@ impl Setup {
                 let was = self.counted.replace(on);
                 call(Asked::Counting(was), "counting:set", Some(json!({ "on": on })), out);
             }
-            Setting::InMenu(on) => {
-                self.not_in_menu = false;
-                let was = self.in_menu.replace(on);
-                call(Asked::InMenu(was), "menu:set", Some(json!({ "on": on })), out);
-            }
-            Setting::AtLogin(on) => {
-                self.not_at_login = false;
-                let was = self.at_login.replace(on);
-                call(Asked::AtLogin(was), "login:set", Some(json!({ "on": on })), out);
+            Setting::System(what, on) => {
+                let was = std::mem::replace(&mut self.on_system[what as usize], (Some(on), false)).0;
+                call(Asked::System(what, was), what.set(), Some(json!({ "on": on })), out);
             }
             Setting::Forget(key) => self.control.forget(&key, out),
             Setting::Program(call) => crate::about_settings::program(call, out),

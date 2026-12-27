@@ -567,7 +567,8 @@ jobs:
         run: |
           sudo apt-get install -y ./app/packaging/build/packages/*.deb
           xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
-          NGTR_TRY_ENGINE=none xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
+          [ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
       - uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.script }}-${{ runner.arch }}

@@ -8,6 +8,8 @@ mod ask;
 mod awake;
 mod clipboard;
 mod files;
+#[cfg(target_os = "linux")]
+mod locked;
 mod login;
 #[cfg(target_os = "linux")]
 mod menu;
@@ -17,6 +19,8 @@ mod saving;
 pub use awake::{Awake, Level};
 pub use clipboard::copied;
 pub use files::{beep, open, reveal};
+#[cfg(target_os = "linux")]
+pub use locked::Locked;
 pub use login::Login;
 #[cfg(target_os = "linux")]
 pub use menu::Menu;

@@ -8,10 +8,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use everglass::Proxy;
 use ngtr_app::words::Words;
 use ngtr_app::{Connect, Msg, Out};
-use ngtr_protocol::{Answer, Ask, MessageDialog, MessageKind};
+use ngtr_protocol::{Answer, Ask, MessageKind};
 use ngtr_update::{Restart, Settle, Settled};
 
-use crate::OURS;
+use crate::{OURS, message};
 
 /// The number of its question, which no question of the host's or of the updates' has.
 const MOVE: u64 = OURS - 3;
@@ -53,29 +53,18 @@ impl Offer {
         if self.settle.earlier {
             detail = format!("{detail}\n\n{}", self.say("desktop.install.moveKeepsEarlier"));
         }
-        Ask::Message(MessageDialog {
-            kind: MessageKind::Question,
-            title: String::new(),
-            message: self.say("desktop.install.moveTitle"),
+        message(
+            MessageKind::Question,
+            self.say("desktop.install.moveTitle"),
             detail,
-            buttons: vec![self.say("desktop.install.move"), self.say("desktop.install.notNow")],
-            default: 0,
-            cancel: Some(1),
-            checkbox: None,
-        })
+            [self.say("desktop.install.move"), self.say("desktop.install.notNow")],
+            0,
+        )
     }
 
     fn failed(&self, detail: String) -> Ask {
-        Ask::Message(MessageDialog {
-            kind: MessageKind::Error,
-            title: String::new(),
-            message: self.say("desktop.install.moveFailed"),
-            detail,
-            buttons: vec![self.say("desktop.handover.close")],
-            default: 0,
-            cancel: Some(0),
-            checkbox: None,
-        })
+        let title = self.say("desktop.install.moveFailed");
+        message(MessageKind::Error, title, detail, [self.say("desktop.handover.close")], 0)
     }
 
     /// The window's connection, with this question asked and its answer taken out.

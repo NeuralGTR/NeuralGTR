@@ -918,6 +918,10 @@
     "title": "Mostrar en el menú de aplicaciones",
     "hint": "Añade NeuralGTR a las aplicaciones de este ordenador y abre con él los enlaces neuralgtr://. Desactívalo antes de eliminar la app."
   },
+  "engineLock": {
+    "title": "Navegador integrado",
+    "hint": "Tu sistema necesita una regla del administrador para que NeuralGTR pueda aislar los sitios web. Activarlo o desactivarlo pide tu contraseña y se aplica desde el próximo inicio."
+  },
   "browser": {
     "intro": "Los inicios de sesión, el historial y los ajustes se quedan en este equipo hasta que los borres.",
     "loading": "Cargando…",

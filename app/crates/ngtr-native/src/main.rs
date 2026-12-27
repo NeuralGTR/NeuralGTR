@@ -24,11 +24,15 @@ use ngtr_package::{
     ENGINE_FILES, First, HOST_FILES, ID, NAME, OWN, Once, PACKAGED, Package, TEAM, VERSION, data_folder, electron_data_folder,
 };
 use ngtr_protocol::Ask;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+use ngtr_protocol::{MessageDialog, MessageKind};
 use ngtr_system::{Login, Saving, saving};
 use ngtr_update::{By, Config, Found, Ready, Restart, Updater, Updates};
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
+#[cfg(target_os = "linux")]
+mod locked;
 mod notice;
 mod places;
 #[cfg(target_os = "macos")]
@@ -136,9 +140,9 @@ fn run(cli: Cli, link: &str) -> Ended {
         return update(updater, first);
     }
     let install = parts.package.as_ref().map(|p| p.install.clone());
-    let (update, moved, shown) = window(&cli, link, parts, data, updater, first, runtime);
-    // The copy in Applications looks for updates itself.
-    if let Some(again) = moved {
+    let (update, again, shown) = window(&cli, link, parts, data, updater, first, runtime);
+    // The copy it was moved to looks for updates itself, and one that starts again finds this one the next time.
+    if let Some(again) = again {
         again.start()?;
         return shown;
     }
@@ -176,16 +180,46 @@ fn parts(cli: &Cli) -> Result<Parts, Box<dyn std::error::Error>> {
         });
     }
     let package = Package::here().ok_or("Some of its files are missing. Install it again.")?;
+    #[cfg(not(target_os = "linux"))]
+    let place = package.engine();
+    #[cfg(target_os = "linux")]
+    let place = match to_lock(&package) {
+        Some(locked) if locked.on() => ngtr_system::Locked::home().to_owned(),
+        _ => package.engine(),
+    };
     Ok(Parts {
         node: package.node(),
         host: package.host(),
         // Packages of the same program can leave the engine out, where Chromium's sandbox isn't to be had (app/packaging/linux.mjs). Then
         // the web view shows the user's own pages, and no website opens. An engine that is there and was changed is never started.
         engine: ENGINE_FILES
-            .filter(|_| package.engine().is_dir())
-            .map(|list| FromWhere::Packed(Packed::new(package.engine(), list)))
+            .filter(|_| place.is_dir())
+            .map(|list| FromWhere::Packed(Packed::new(place, list)))
             .or(fetched),
         package: Some(package),
+    })
+}
+
+/// What the system wants before the engine of this package runs. A package that was installed has brought it.
+#[cfg(target_os = "linux")]
+fn to_lock(package: &Package) -> Option<ngtr_system::Locked> {
+    package.loose_share()?;
+    let engine = package.engine();
+    ngtr_system::Locked::needed(&engine, ENGINE_FILES.filter(|_| engine.is_dir())?)
+}
+
+/// A question or a message in the window. Enter presses `default`, Esc the last button.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn message<const N: usize>(kind: MessageKind, message: String, detail: String, buttons: [String; N], default: usize) -> Ask {
+    Ask::Message(MessageDialog {
+        kind,
+        title: String::new(),
+        message,
+        detail,
+        buttons: buttons.into(),
+        default,
+        cancel: Some(N - 1),
+        checkbox: None,
     })
 }
 
@@ -229,7 +263,7 @@ fn update(updater: Option<Updater>, first: First) -> Ended {
 }
 
 /// Shows the window until it is closed. Gives the update to install now, and whether the user wants the app back after it. The other one
-/// is the app where the user had it moved to.
+/// is the app where the user had it moved to, or itself to start once more.
 fn window(
     cli: &Cli,
     link: &str,
@@ -269,6 +303,13 @@ fn window(
         .as_ref()
         .filter(|_| cli.data.is_none())
         .and_then(|p| ngtr_system::Menu::new(ID, &p.loose_share()?, &p.starts()?));
+    // Without websites the engine isn't worth a password: the web view shows the user's own pages.
+    #[cfg(target_os = "linux")]
+    let locked = parts
+        .package
+        .as_ref()
+        .filter(|_| !cli.check && cli.data.is_none() && opens_websites())
+        .and_then(|p| Some((to_lock(p)?, p.install.clone())));
     // Nor does it ask to be moved.
     #[cfg(target_os = "macos")]
     let settle = parts
@@ -300,12 +341,7 @@ fn window(
         FromWhere::Fetched(config) => Engines::fetched(config, &engine_data, engine_waits),
     });
     let (client, from_host) = Client::start_own(
-        host.process(environment(
-            std::env::vars_os(),
-            engines.is_some(),
-            WEBSITES.contains(&(std::env::consts::OS, std::env::consts::ARCH)),
-            PACKAGED,
-        )),
+        host.process(environment(std::env::vars_os(), engines.is_some(), opens_websites(), PACKAGED)),
         HostProcess::retry(),
         runtime.handle(),
     );
@@ -316,13 +352,24 @@ fn window(
     };
     let to_window = Arc::new(OnceLock::new());
     let notice = Notice::new(Words::chosen(&chosen_in).unwrap_or(&language));
+    #[cfg(target_os = "linux")]
+    let locks = locked
+        .clone()
+        .map(|(l, install)| locked::Offer::new(l, install, &chosen_in, Words::chosen(&chosen_in).unwrap_or(&language)));
     #[cfg(target_os = "macos")]
     let offer = settle::Offer::new(settle, &chosen_in, Words::chosen(&chosen_in).unwrap_or(&language));
     let connect = {
         let inner = ngtr_app::link::connect(client.clone(), from_host, keychain, engines.clone(), runtime.handle().clone());
         let all = switches::connect(notice.connect(inner, to_window.clone(), updates.clone()), "login", at_login);
         #[cfg(target_os = "linux")]
-        let all = switches::connect(all, "menu", in_menu);
+        let all = {
+            let all = switches::connect(all, "menu", in_menu);
+            let all = switches::connect(all, "engine-lock", locked.map(|(l, _)| l));
+            match locks.clone() {
+                Some(offer) => offer.connect(all),
+                None => all,
+            }
+        };
         #[cfg(target_os = "macos")]
         let all = match offer.clone() {
             Some(offer) => offer.connect(all),
@@ -394,10 +441,12 @@ fn window(
         _ => shown,
     };
     #[cfg(target_os = "macos")]
-    let moved = offer.and_then(|o| o.take_moved());
-    #[cfg(not(target_os = "macos"))]
-    let moved = None;
-    (update, moved, shown)
+    let again = offer.and_then(|o| o.take_moved());
+    #[cfg(target_os = "linux")]
+    let again = locks.and_then(|o| o.take_again());
+    #[cfg(windows)]
+    let again = None;
+    (update, again, shown)
 }
 
 /// Why the engine's download should wait now.
@@ -411,6 +460,10 @@ fn engine_waits() -> Option<Wait> {
 /// The systems and processors on which the app's browser opens websites, as `std::env::consts` names them: `("macos", "aarch64")`.
 /// Each needs a trial of its own and the owner's yes (docs/operations/security.md#switching-websites-on).
 const WEBSITES: &[(&str, &str)] = &[];
+
+fn opens_websites() -> bool {
+    WEBSITES.contains(&(std::env::consts::OS, std::env::consts::ARCH))
+}
 
 /// What the host gets of the app's environment. It gives its browser's pages to an engine only when the app starts one. Websites
 /// open in the engine alone, where `WEBSITES` says so: the user's own environment has no say in a package, and from source it can

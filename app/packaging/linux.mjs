@@ -16,8 +16,6 @@ const root = path.join(out, "linux", "root");
 const files = path.join(here, "linux");
 const PLAIN = `${PROGRAM}-plain`;
 const lib = path.join(root, "usr", "lib", PROGRAM);
-/** The browser engine, for the packages that have it (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package). */
-const engine = path.join(out, "linux", "engine");
 const place = (from, ...to) => {
   const at = path.join(...to);
   mkdirSync(path.dirname(at), { recursive: true });
@@ -43,9 +41,8 @@ async function makeRoot() {
   rmSync(path.join(out, "linux"), { recursive: true, force: true });
   await resources(arch, path.join(lib, "resources"));
   ownLibraries(path.join(lib, "resources"));
-  await putEngine(engine, arch);
-  run("chmod", ["-R", "u+rwX,go+rX,go-w", engine]);
-  const built = listEngine(engine);
+  await putEngine(path.join(lib, "resources"), arch);
+  const built = listEngine(path.join(lib, "resources"));
   // The same file is built twice, so each is taken before the other. The whole one runs in packages with the engine and without.
   for (const [name, plain] of [[PROGRAM, false], [PLAIN, true]]) {
     copyFileSync(program(arch, { plain, ...(!plain && { built }) }), path.join(lib, name));
@@ -74,11 +71,6 @@ function onlyWhole(usr) {
   symlinkSync(`../lib/${PROGRAM}/${PROGRAM}`, link);
 }
 
-/** For the .deb, from which Arch's is made, and the .rpm. */
-function withEngine(usr) {
-  cpSync(path.join(engine, "browser"), path.join(usr, "lib", PROGRAM, "resources", "browser"), { recursive: true });
-}
-
 /**
  * For the .deb and the .rpm: the address of the repository that their scripts add, and its key. Only a release's feed is
  * at a website that has one, so a trial's package adds none.
@@ -101,7 +93,6 @@ function deb() {
   const dir = path.join(out, "linux", "deb");
   cpSync(root, dir, { recursive: true, verbatimSymlinks: true });
   onlyWhole(path.join(dir, "usr"));
-  withEngine(path.join(dir, "usr"));
   copyFileSync(path.join(files, "apparmor-browser"), path.join(dir, "usr", "lib", PROGRAM, "apparmor-browser"));
   ownRepository(path.join(dir, "usr"));
   const size = Number(String(run("du", ["-sk", dir], { stdio: "pipe" })).split("\t")[0]);
@@ -137,7 +128,6 @@ function rpm() {
   const inside = path.join(dir, "root");
   cpSync(root, inside, { recursive: true, verbatimSymlinks: true });
   onlyWhole(path.join(inside, "usr"));
-  withEngine(path.join(inside, "usr"));
   ownRepository(path.join(inside, "usr"));
   const script = (name) => readFileSync(path.join(files, name), "utf8");
   const spec = path.join(dir, "app.spec");
@@ -220,6 +210,8 @@ function flatpak() {
   mkdirSync(from, { recursive: true });
   cpSync(lib, path.join(from, PROGRAM), { recursive: true, verbatimSymlinks: true });
   for (const f of [PLAIN, "start"]) rmSync(path.join(from, PROGRAM, f));
+  // Flatpak gives Chromium's sandbox no user namespaces (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
+  rmSync(path.join(from, PROGRAM, "resources", "browser"), { recursive: true });
   copyFileSync(path.join(files, `${PROGRAM}.desktop`), path.join(from, `${ID}.desktop`));
   copyFileSync(path.join(files, `${ID}.metainfo.xml`), path.join(from, `${ID}.metainfo.xml`));
   copyFileSync(path.join(desktop, "assets", "icon-512.png"), path.join(from, "icon-512.png"));

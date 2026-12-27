@@ -101,6 +101,14 @@
     "notNow": "Nicht jetzt",
     "moveFailed": "NeuralGTR konnte nicht nach „Programme“ verschoben werden"
   },
+  "engineLock": {
+    "title": "Integrierten Browser einrichten?",
+    "detail": "Dein System lässt NeuralGTR Websites erst abschotten, wenn ein Administrator es erlaubt. Mit deinem Passwort kopiert NeuralGTR seinen Browser nach /opt/neuralgtr-native-browser und fügt eine Regel nur für diese Kopie hinzu. Bis dahin öffnen sich Websites in deinem eigenen Browser.\n\nDu kannst das unter Einstellungen → Allgemein rückgängig machen. Ein Update, das den Browser ändert, fragt erneut.",
+    "setUp": "Einrichten…",
+    "ready": "Der integrierte Browser ist eingerichtet",
+    "readyDetail": "Starte NeuralGTR neu, um ihn zu verwenden. Was noch läuft (eine Antwort, eine Coding-Aufgabe), stoppt beim Neustart.",
+    "failed": "Der integrierte Browser konnte nicht eingerichtet werden"
+  },
   "anywhere": {
     "ask": "„{name}“ die lokalen Modelle dieses Computers nutzen lassen?",
     "askDetail": "Ein Browser, der bei deinem NeuralGTR-Konto angemeldet ist, möchte mit den Modellen auf diesem Computer chatten. Erlaube es nur, wenn du gerade von dort aus gefragt hast, und prüfe, dass er den Code {code} zeigt.\n\nEr kann die lokalen Modelle nutzen und sonst nichts: keine Dateien, keine Code-Sitzungen, keine API-Schlüssel. Du kannst ihn unter Einstellungen → Modelle → Auf diesem Computer entfernen.",

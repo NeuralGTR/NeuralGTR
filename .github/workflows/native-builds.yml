@@ -195,7 +195,9 @@ jobs:
         run: |
           sudo apt-get install -y ./app/packaging/build/packages/*.deb
           xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
-          NGTR_TRY_ENGINE=none xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
+          # Where Ubuntu wants a profile for the engine is the business of the job for the Flatpak and the Snap.
+          [ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
           sudo apt-get install -y xdg-utils desktop-file-utils && sudo update-desktop-database
           xvfb-run -a dbus-run-session node app/packaging/try.mjs link /usr/lib/neuralgtr-native/neuralgtr-native
 
@@ -224,7 +226,7 @@ jobs:
             windows) node app/packaging/try.mjs update "$LOCALAPPDATA/Programs/NeuralGTR/neuralgtr-native.exe" "$next" 0.99.0 ;;
             linux)
               cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Native.AppImage"
-              NGTR_TRY_ENGINE=none xvfb-run -a node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
+              xvfb-run -a node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
           esac
       # For the packages that something else updates, in the jobs below.
       - uses: actions/upload-artifact@v7
@@ -333,7 +335,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 80
     env:
-      # Neither has the browser engine (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
+      # The Flatpak has no browser engine (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package), nor the program that the Snap
+      # starts without WebKitGTK.
       NGTR_TRY_ENGINE: none
     steps:
       - uses: actions/checkout@v7
@@ -376,8 +379,8 @@ jobs:
           sudo apt-get remove -y libwebkit2gtk-4.1-0 || true
           # Not in a session of its own: the desktop's portal doesn't answer here, and that mustn't hold up its pages.
           NGTR_TRY_PAGES=no xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
-          sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64
-          xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+          sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64 libnss3 libgbm1 libcups2t64 libxcomposite1 libxdamage1 libxrandr2
+          NGTR_TRY_ENGINE=there xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
           node app/packaging/try.mjs meet "$(command -v snap)" run --shell neuralgtr-native -c 'exec "$SNAP/usr/lib/neuralgtr-native/resources/bin/node" "$@"' node
           # And the computer's own here.
           sudo apt-get install -y hunspell hunspell-en-us
@@ -391,6 +394,35 @@ jobs:
             app/packaging/build/packages/*.flatpak
             app/packaging/build/packages/*.snap
           if-no-files-found: error
+      # As a press on the app's own switch does it, with a system that says yes in place of the password question.
+      - name: The archive's engine where Ubuntu wants a profile
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          sudo apt-get install -y pkexec polkitd
+          root="$PWD/app/packaging/build/linux/root/usr"
+          engine="$root/lib/neuralgtr-native/resources/browser"
+          list=$(sha256sum < "$engine/files.txt" | cut -d' ' -f1)
+          start() { NGTR_TRY_ENGINE=$1 xvfb-run -a node app/packaging/try.mjs start "$root/bin/neuralgtr-native"; }
+          lock() { cargo run --quiet --locked --manifest-path app/Cargo.toml -p ngtr-system --example locked -- "$1" "$engine" "$list"; }
+          start ended
+          echo 'polkit.addRule((action) => action.id === "org.freedesktop.policykit.exec" ? polkit.Result.YES : undefined);' | sudo tee /etc/polkit-1/rules.d/49-trial.rules
+          sudo systemctl restart polkit
+          # Another list than the engine's: nothing may stay.
+          ! (list=$(printf '%064d' 0); lock put)
+          test ! -e /opt/neuralgtr-native-browser && test ! -e /etc/apparmor.d/neuralgtr-native-browser-own
+          lock put
+          test -z "$(find /opt/neuralgtr-native-browser ! -user root -o -perm /022)"
+          start yes
+          lock take
+          test ! -e /opt/neuralgtr-native-browser && test ! -e /etc/apparmor.d/neuralgtr-native-browser-own
+          start ended
+      # Whether snapd's profile lets Chromium lock its pages in, with Ubuntu's rule on: only a yes brings the engine into a release's Snap.
+      - name: The Snap's engine with Ubuntu's rule on
+        if: ${{ !cancelled() }}
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
+          snap version
+          NGTR_TRY_ENGINE=yes xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
       - name: The next versions
         run: |
           mv app/packaging/build/packages app/packaging/build/first && mkdir app/packaging/build/packages
