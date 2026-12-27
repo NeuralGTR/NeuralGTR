@@ -104,6 +104,14 @@
     "notNow": "Not Now",
     "moveFailed": "Couldn't move NeuralGTR to Applications"
   },
+  "engineLock": {
+    "title": "Set up the built-in browser?",
+    "detail": "Your system lets NeuralGTR lock websites in only once an administrator allows it. With your password, NeuralGTR copies its browser to /opt/neuralgtr-native-browser and adds a rule for that copy alone. Until then, websites open in your own browser.\n\nYou can undo this in Settings → General. An update that changes the browser asks again.",
+    "setUp": "Set Up…",
+    "ready": "The built-in browser is set up",
+    "readyDetail": "Restart NeuralGTR to use it. Anything still running (a reply, a coding task) stops when it restarts.",
+    "failed": "Couldn't set up the built-in browser"
+  },
   "anywhere": {
     "ask": "Let “{name}” use this computer’s local models?",
     "askDetail": "A browser signed in to your NeuralGTR account asked to chat with the models on this computer. Allow it only if you just asked from it, and check that it shows the code {code}.\n\nIt can use the local models and nothing else: no files, no Code sessions, no API keys. You can remove it in Settings → Models → On this computer.",

@@ -104,6 +104,14 @@
     "notNow": "Pas maintenant",
     "moveFailed": "Impossible de déplacer NeuralGTR dans Applications"
   },
+  "engineLock": {
+    "title": "Configurer le navigateur intégré ?",
+    "detail": "Votre système ne laisse NeuralGTR isoler les sites web qu’une fois qu’un administrateur l’autorise. Avec votre mot de passe, NeuralGTR copie son navigateur dans /opt/neuralgtr-native-browser et ajoute une règle pour cette seule copie. D’ici là, les sites web s’ouvrent dans votre propre navigateur.\n\nVous pouvez annuler cela dans Réglages → Général. Une mise à jour qui modifie le navigateur redemande.",
+    "setUp": "Configurer…",
+    "ready": "Le navigateur intégré est configuré",
+    "readyDetail": "Redémarrez NeuralGTR pour l’utiliser. Ce qui est en cours (une réponse, une tâche de code) s’arrête au redémarrage.",
+    "failed": "Impossible de configurer le navigateur intégré"
+  },
   "anywhere": {
     "ask": "Laisser « {name} » utiliser les modèles locaux de cet ordinateur ?",
     "askDetail": "Un navigateur connecté à votre compte NeuralGTR a demandé à discuter avec les modèles de cet ordinateur. Autorisez-le uniquement si vous venez de le demander depuis ce navigateur, et vérifiez qu’il affiche le code {code}.\n\nIl peut utiliser les modèles locaux et rien d’autre : aucun fichier, aucune session Code, aucune clé API. Vous pouvez le retirer dans Paramètres → Modèles → Sur cet ordinateur.",

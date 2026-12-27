@@ -918,6 +918,10 @@
     "title": "Im App-Menü anzeigen",
     "hint": "Fügt NeuralGTR zu den Apps dieses Computers hinzu und öffnet neuralgtr://-Links damit. Schalte das aus, bevor du die App löschst."
   },
+  "engineLock": {
+    "title": "Integrierter Browser",
+    "hint": "Dein System braucht eine Regel des Administrators, bevor NeuralGTR Websites abschotten kann. Das Ein- oder Ausschalten fragt nach deinem Passwort und gilt ab dem nächsten Start."
+  },
   "browser": {
     "intro": "Anmeldungen, Verlauf und Einstellungen bleiben auf diesem Computer, bis du sie löschst.",
     "loading": "Wird geladen…",
