@@ -187,7 +187,7 @@ class Client {
     args: string[],
     env: Record<string, string>,
   ) {
-    this.proc = spawn(cmd, args, { cwd: root, env, stdio: ["pipe", "pipe", "pipe"], shell: process.platform === "win32" && /\.cmd$/i.test(cmd) });
+    this.proc = spawn(cmd, args, { cwd: root, env, stdio: ["pipe", "pipe", "pipe"] });
     // Never what keeps `ngtr` running: the servers end with it (their stdin closes, and the exit handler below).
     this.proc.unref();
     for (const s of [this.proc.stdin, this.proc.stdout, this.proc.stderr]) (s as { unref?: () => void } | null)?.unref?.();

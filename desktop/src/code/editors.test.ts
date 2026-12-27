@@ -29,7 +29,6 @@ describe("opening in your editor", () => {
     ["a line where the editor takes one", vscode, "/usr/bin/code", "/p/a.ts", 12, "linux", { file: "/usr/bin/code", args: ["--goto", "/p/a.ts:12"] }],
     ["no line where it doesn't", zed, "/usr/bin/zed", "/p/a.ts", 12, "linux", { file: "/usr/bin/zed", args: ["/p/a.ts"] }],
     ["a folder", vscode, "/usr/bin/code", "/p", null, "linux", { file: "/usr/bin/code", args: ["/p"] }],
-    ["a .cmd on Windows, through cmd.exe, quoted whole", vscode, "C:\\VS Code\\bin\\code.cmd", "C:\\p q\\a.ts", 3, "win32", { args: ["/d", "/s", "/c", '""C:\\VS Code\\bin\\code.cmd" "--goto" "C:\\p q\\a.ts:3""'], verbatim: true }],
-    ["an .exe on Windows, directly", zed, "C:\\Zed\\zed.exe", "C:\\p", null, "win32", { file: "C:\\Zed\\zed.exe", args: ["C:\\p"] }],
+    ["a program on Windows", zed, "C:\\Zed\\zed.exe", "C:\\p", null, "win32", { file: "C:\\Zed\\zed.exe", args: ["C:\\p"] }],
   ] as const)("%s", (_n, e, at, target, line, platform, want) => expect(editorLaunch(e, at, target, line, platform)).toMatchObject(want));
 });

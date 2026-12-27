@@ -30,7 +30,7 @@ import { translator } from "../src/i18n.js";
 import { ngtrLocale } from "./language.js";
 import { DEFAULT_PORT, keyOk } from "../src/local-api-rules.js";
 import { canPick, ordered, painted, pickTool, toolLines, type Entry } from "./launch-picker.js";
-import { childEnv, describe, pickModel, plan, tooOld, usable, windowsLaunch, type LaunchModel, type Plan } from "./launch-tools.js";
+import { childEnv, describe, pickModel, plan, tooOld, usable, type LaunchModel, type Plan } from "./launch-tools.js";
 import { defaultDataDir, keyFile } from "./local-models.js";
 
 const say = translator("ngtr.launch", ngtrLocale);
@@ -261,14 +261,13 @@ async function run(o: LaunchOptions, dir: string, readSecret: (prompt: string) =
 
 /** What the tool prints for a flag that only prints, or null. */
 function toolSays(at: string, args: string[]): string | null {
-  return spawnSync(at, args, { encoding: "utf8", timeout: 5000, shell: process.platform === "win32" && /\.(cmd|bat)$/i.test(at) }).stdout?.trim() || null;
+  return spawnSync(at, args, { encoding: "utf8", timeout: 5000 }).stdout?.trim() || null;
 }
 
 /** Runs the tool with this terminal; resolves to its exit code. */
 function start(t: Tool, file: string, p: Plan): Promise<number> {
-  const run = process.platform === "win32" ? windowsLaunch(file, p.args, process.env.ComSpec ?? "cmd.exe") : { file, args: p.args, verbatim: false };
   return new Promise<number>((resolve) => {
-    const child = spawn(run.file, run.args, { stdio: "inherit", env: childEnv(process.env, p), windowsVerbatimArguments: run.verbatim });
+    const child = spawn(file, p.args, { stdio: "inherit", env: childEnv(process.env, p) });
     // Ctrl+C reaches the tool from the terminal; ngtr waits for it to end instead of ending first.
     const ignore = () => undefined;
     process.on("SIGINT", ignore);

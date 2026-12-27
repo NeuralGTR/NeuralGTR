@@ -16,7 +16,7 @@ import type { Writable } from "node:stream";
 
 import { CHECK_FILES, projectChecks as checksFrom } from "@/lib/agent/project-checks";
 
-import { execFile, gitArgs, NOT_FROM_HERE, programFile, spawn, spawnSync, type ChildProcess } from "../start.js";
+import { execFile, gitArgs, NOT_FROM_HERE, programFile, spawn, spawnSync, withoutShim, type ChildProcess } from "../start.js";
 import { managedPolicy } from "../managed-policy.js";
 import { hostPath, onHost } from "./host-command.js";
 import { imageDataUrl, imageType, isPdf, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readPdf } from "./media-files.js";
@@ -616,7 +616,7 @@ export function sandboxArgv(policy: SandboxPolicy, argv: readonly string[]): [st
   if (!sb) throw new ToolError("This computer has no command sandbox.");
   if (sb.kind === "seatbelt") return [sb.path, ["-p", seatbeltProfile(policy), ...argv]];
   if (sb.kind === "bwrap") return [sb.path, [...bwrapArgs(policy, pathKind), "--", ...argv]];
-  return [sb.path, [...windowsArgs(policy), "--", ...argv]];
+  return [sb.path, [...windowsArgs(policy), "--", ...withoutShim(argv[0], argv.slice(1))]];
 }
 
 /** A shell running `command`: cmd.exe on Windows, bash elsewhere (shellArgv). */

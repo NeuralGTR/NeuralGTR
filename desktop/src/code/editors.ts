@@ -70,15 +70,13 @@ export const installedEditors = () => EDITORS.flatMap((e) => (findEditor(e) ? [{
 
 /**
  * The program and arguments that open `target` (a folder, or a file with an optional line) in the editor found at
- * `at`. A Windows command is a `.cmd` most of the time, which only runs through cmd.exe: the path is quoted whole, and
- * Windows paths can't hold a quote.
+ * `at`.
  */
-export function editorLaunch(e: Editor, at: string, target: string, line: number | null, platform: NodeJS.Platform): { file: string; args: string[]; verbatim?: boolean } {
+export function editorLaunch(e: Editor, at: string, target: string, line: number | null, platform: NodeJS.Platform): { file: string; args: string[] } {
   const where = line && e.goto ? ["--goto", `${target}:${line}`] : [target];
   // `open -a` hands the path to the app whether or not it is running (arguments after --args reach only a new launch),
   // so on macOS the file opens without its line.
   if (platform === "darwin") return { file: "open", args: ["-a", at, target] };
-  if (platform === "win32" && /\.(cmd|bat)$/i.test(at)) return { file: process.env.ComSpec ?? "cmd.exe", args: ["/d", "/s", "/c", `"${[at, ...where].map((a) => `"${a}"`).join(" ")}"`], verbatim: true };
   return { file: at, args: where };
 }
 
@@ -87,11 +85,11 @@ export function openInEditor(id: string, target: string, line: number | null): P
   const e = EDITORS.find((x) => x.id === id);
   const at = e ? findEditor(e) : null;
   if (!e || !at) return Promise.reject(new Error("That editor isn't installed on this computer."));
-  const { file, args, verbatim } = editorLaunch(e, at, target, line, process.platform);
+  const { file, args } = editorLaunch(e, at, target, line, process.platform);
   if (process.platform === "darwin")
     return new Promise((resolve, reject) => execFile(file, args, (err) => (err ? reject(new Error(`Couldn't open ${e.name}.`)) : resolve())));
   return new Promise((resolve, reject) => {
-    const child = spawn(file, args, { detached: true, stdio: "ignore", windowsHide: true, windowsVerbatimArguments: verbatim });
+    const child = spawn(file, args, { detached: true, stdio: "ignore", windowsHide: true });
     child.once("error", () => reject(new Error(`Couldn't open ${e.name}.`)));
     child.once("spawn", () => {
       child.unref();

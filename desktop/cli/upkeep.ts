@@ -37,11 +37,11 @@ export function installKind(script: string): Install {
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 
 function latestVersion(): Promise<string | null> {
-  return new Promise((resolve) => execFile(npm, ["view", PACKAGE, "version"], { timeout: 20_000, shell: process.platform === "win32" }, (err, out) => resolve(err ? null : out.trim() || null)));
+  return new Promise((resolve) => execFile(npm, ["view", PACKAGE, "version"], { timeout: 20_000 }, (err, out) => resolve(err ? null : out.trim() || null)));
 }
 
 const run = (args: string[]) =>
-  new Promise<number>((resolve) => spawn(npm, args, { stdio: "inherit", shell: process.platform === "win32" }).on("exit", (code) => resolve(code ?? 1)).on("error", () => resolve(1)));
+  new Promise<number>((resolve) => spawn(npm, args, { stdio: "inherit" }).on("exit", (code) => resolve(code ?? 1)).on("error", () => resolve(1)));
 
 /** `ngtr upgrade [--check]`: the npm package upgrades itself; Homebrew, the app and a checkout say what to do instead. */
 export async function upgrade(version: string, script: string, check: boolean): Promise<number> {

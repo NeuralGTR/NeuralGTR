@@ -3,12 +3,13 @@
  * imports `node:child_process`, which the linter checks, so what is guaranteed here holds everywhere:
  *
  * - on Windows, a program started by its name comes from PATH, never from the folder it starts in;
+ * - on Windows, a `.cmd` or `.bat` file gets its path and arguments as they are, whatever characters are in them;
  * - git starts only with its guards (`gitArgs`).
  */
 
 /* eslint-disable @typescript-eslint/no-restricted-imports -- the one place */
 import * as cp from "node:child_process";
-import { lstatSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -37,7 +38,7 @@ const variable = (env: NodeJS.ProcessEnv, name: string) => Object.entries(env).s
  */
 export function programFile(name: string, env: NodeJS.ProcessEnv, there: (file: string) => boolean = isFile): string {
   if (/[\\/:]/.test(name)) return name;
-  const names = /\.(com|exe)$/i.test(name) ? [name] : [`${name}.com`, `${name}.exe`];
+  const names = /\.(com|exe|cmd|bat)$/i.test(name) ? [name] : [`${name}.com`, `${name}.exe`];
   for (const entry of (variable(env, "path") ?? "").split(";")) {
     const dir = entry.trim().replace(/^["']|["']$/g, "");
     if (!/^([a-z]:[\\/]|\\\\)/i.test(dir)) continue;
@@ -45,6 +46,42 @@ export function programFile(name: string, env: NodeJS.ProcessEnv, there: (file: 
     if (found) return found;
   }
   return path.win32.join(variable(env, "systemroot") ?? "C:\\Windows", "System32", name);
+}
+
+/**
+ * What npm's `.cmd` for an installed program starts: Node with the program's script, both by path. Another program and
+ * its arguments come back as they are. cmd.exe is left out this way, and npm's file can't cope with an `&` in its path.
+ */
+export function withoutShim(file: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env): [string, ...string[]] {
+  const as: [string, ...string[]] = [file, ...args];
+  if (!/\.cmd$/i.test(file)) return as;
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch {
+    return as;
+  }
+  // One that sets variables for the program (`@SET`) has to do so itself.
+  const script = /(?:"%_prog%"|"%~dp0\\node\.exe"|\bnode) +"%(?:~dp0|dp0%)\\([^"%]+)" +%\*/i.exec(text)?.[1];
+  if (!script || /^@SET /im.test(text)) return as;
+  const dir = path.dirname(file);
+  const at = path.join(dir, ...script.split("\\"));
+  if (!isFile(at)) return as;
+  const node = path.join(dir, "node.exe");
+  return [isFile(node) ? node : programFile("node", env), at, ...args];
+}
+
+/**
+ * The program and arguments that start `file` on Windows. A `.cmd` or `.bat` runs only through cmd.exe, which reads the
+ * line twice for one that hands its arguments on: every argument is quoted and its special characters escaped twice, as
+ * cross-spawn does, so each reaches the program as it was.
+ */
+export function windowsLaunch(file: string, args: readonly string[], comspec: string): { file: string; args: string[]; verbatim: boolean } {
+  if (!/\.(cmd|bat)$/i.test(file)) return { file, args: [...args], verbatim: false };
+  const meta = /([()\][%!^"`<>&|;, *?])/g;
+  const quote = (a: string) => `"${a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, "$1$1")}"`;
+  const line = [file.replace(meta, "^$1").replaceAll("=", "^="), ...args.map((a) => quote(a).replace(meta, "^$1").replace(meta, "^$1"))].join(" ");
+  return { file: comspec, args: ["/d", "/s", "/c", `"${line}"`], verbatim: true };
 }
 
 const GUARD = ["-c", "core.fsmonitor=false"];
@@ -70,7 +107,14 @@ function checked(file: string, rest: Rest): [string, ...Rest] {
   const at = Array.isArray(rest[0]) ? 1 : 0;
   const given = rest[at] && typeof rest[at] === "object" ? (rest[at] as cp.SpawnOptions) : null;
   const env = given?.env ?? process.env;
-  if (!given?.shell) return [programFile(file, variable(env, "path") === undefined ? process.env : env), ...rest];
+  if (!given?.shell) {
+    const found = programFile(file, variable(env, "path") === undefined ? process.env : env);
+    if (!/\.(cmd|bat)$/i.test(found)) return [found, ...rest];
+    const [program, ...its] = withoutShim(found, args, env);
+    const run = windowsLaunch(program, its, programFile("cmd.exe", process.env));
+    const others = rest.slice(given || rest[at] === undefined ? at + 1 : at);
+    return [run.file, run.args, { ...given, env: { ...env, ...NOT_FROM_HERE }, windowsVerbatimArguments: run.verbatim }, ...others];
+  }
   const shell = typeof given.shell === "string" ? programFile(given.shell, env) : given.shell;
   return [file, ...rest.slice(0, at), { ...given, shell, env: { ...env, ...NOT_FROM_HERE } }, ...rest.slice(at + 1)];
 }

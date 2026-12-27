@@ -219,6 +219,7 @@ jobs:
         working-directory: web
       - run: npm ci --ignore-scripts
       - run: npx vitest run src/start.test.ts
+      - run: npx vitest run src/code/lsp.test.ts -t "diagnoseFile"
       - run: npx vitest run src/code/host.test.ts -t "starts the git of PATH"
 
   extension:

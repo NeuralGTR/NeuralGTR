@@ -259,19 +259,6 @@ export function describe(p: Plan, key: string): string {
   return `${masked(lines.join("\n"), key)}\n`;
 }
 
-/**
- * The program and arguments that start `file` on Windows. A `.cmd` or `.bat` (what npm installs) runs only through
- * cmd.exe, which reads the line twice for npm's shims: every argument is quoted and its special characters escaped
- * twice, as cross-spawn does, so a model id or a `-c` value reaches the tool as it was.
- */
-export function windowsLaunch(file: string, args: string[], comspec: string): { file: string; args: string[]; verbatim: boolean } {
-  if (!/\.(cmd|bat)$/i.test(file)) return { file, args, verbatim: false };
-  const meta = /([()\][%!^"`<>&|;, *?])/g;
-  const quote = (a: string) => `"${a.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, "$1$1")}"`;
-  const line = [file.replace(meta, "^$1"), ...args.map((a) => quote(a).replace(meta, "^$1").replace(meta, "^$1"))].join(" ");
-  return { file: comspec, args: ["/d", "/s", "/c", `"${line}"`], verbatim: true };
-}
-
 /** The models a tool can use: those that answer the path it sends to (an embedding model never; Codex not on MLX). */
 export const usable = (tool: Tool, models: LaunchModel[]) => models.filter((m) => !m.endpoints || m.endpoints.includes(tool.needs));
 

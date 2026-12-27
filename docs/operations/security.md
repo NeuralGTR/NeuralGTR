@@ -323,6 +323,9 @@ programs of an ordinary PATH. It guarantees:
 - **On Windows a program started by its name comes from PATH.** It is started by its full path, and folders that PATH
   doesn't name in full are passed over. What goes through `cmd.exe` by name doesn't look in the current folder either. The
   commands you or the agent type are a shell's own, and keep the shell's rules.
+- **On Windows a `.cmd` or `.bat` file gets its path and its arguments as they are,** also with a space, an `&` or a `%` in
+  them. What npm installed is started as Node with the program's script, without `cmd.exe`; for any other file every special
+  character is escaped. No caller puts a path into a shell's line for it.
 - **git has its guards** (`gitArgs`): it starts no monitor that a repository's settings name, and only the project's own git
   runs a project's hooks. A start of git that lacks them is refused, so that none is forgotten.
 

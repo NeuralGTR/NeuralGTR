@@ -7,7 +7,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { Framer, diagnoseFile, diagnosticsNote, encodeMessage, pickLanguageServer, stopLanguageServers, transition, type Diagnostic, type LspEvent, type LspState } from "./lsp.js";
 
 const project = (files: Record<string, string>) => {
-  const root = mkdtempSync(path.join(os.tmpdir(), "ngtr-lsp-"));
+  const root = mkdtempSync(path.join(os.tmpdir(), "ngtr-lsp a & b %PATH% "));
   for (const [rel, text] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
     writeFileSync(path.join(root, rel), text);
@@ -18,7 +18,7 @@ const project = (files: Record<string, string>) => {
 const roots: string[] = [];
 afterAll(() => {
   stopLanguageServers();
-  for (const r of roots) rmSync(r, { recursive: true, force: true });
+  for (const r of roots) rmSync(r, { recursive: true, force: true, maxRetries: 10 });
 });
 
 describe("framing", () => {
@@ -110,9 +110,16 @@ process.stdin.on("data", (c) => {
 });
 `;
 
-describe.skipIf(process.platform === "win32")("diagnoseFile", () => {
+const WIN = process.platform === "win32";
+/** The fake server as npm installs one: a link's stand-in on macOS and Linux, a `.cmd` beside a script on Windows. */
+const installed = (script: string): Record<string, string> =>
+  WIN
+    ? { "node_modules/.bin/typescript-language-server.cmd": '@echo off\r\n"%_prog%"  "%dp0%\\..\\server.js" %*\r\n', "node_modules/server.js": script }
+    : { "node_modules/.bin/typescript-language-server": script };
+
+describe("diagnoseFile", () => {
   it("adds the server's errors after an edit and nothing once the file is clean", async () => {
-    const root = project({ "package.json": "{}", "node_modules/.bin/typescript-language-server": FAKE, "a.ts": "ok\nconst BAD = 1\n" });
+    const root = project({ "package.json": "{}", ...installed(FAKE), "a.ts": "ok\nconst BAD = 1\n" });
     roots.push(root);
     const p = { root, network: false, id: "lsp-test" };
     const signal = new AbortController().signal;
@@ -123,7 +130,7 @@ describe.skipIf(process.platform === "win32")("diagnoseFile", () => {
   }, 15_000);
 
   it("says once why a server couldn't start, then leaves the file alone", async () => {
-    const root = project({ "package.json": "{}", "node_modules/.bin/typescript-language-server": `#!${process.execPath}\nprocess.exit(3)\n`, "a.ts": "x\n" });
+    const root = project({ "package.json": "{}", ...installed(`#!${process.execPath}\nprocess.exit(3)\n`), "a.ts": "x\n" });
     roots.push(root);
     const p = { root, network: false, id: "lsp-broken" };
     const signal = new AbortController().signal;

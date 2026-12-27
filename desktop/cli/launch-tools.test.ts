@@ -12,7 +12,7 @@ import { localOrigin, modelsFrom } from "@/lib/models/local-api";
 import type { LocalJob } from "@/lib/models/local-jobs";
 
 import { modelList } from "../src/local-api-rules";
-import { childEnv, describe as describePlan, masked, pickModel, plan, tooOld, usable, windowsLaunch, type LaunchModel } from "./launch-tools";
+import { childEnv, describe as describePlan, masked, pickModel, plan, tooOld, usable, type LaunchModel } from "./launch-tools";
 
 const KEY = "ngtr-local-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const ORIGIN = "http://127.0.0.1:11800";
@@ -234,20 +234,5 @@ describe("choosing the model", () => {
   it("offers every model when an older app's list doesn't say what each answers, and none when there are none", () => {
     expect(usable(tool("codex"), [{ id: "a" }, { id: "b" }]).map((m) => m.id)).toEqual(["a", "b"]);
     expect(pickModel(tool("claude"), [{ id: "e", endpoints: ["/v1/embeddings"] }], null, null)).toEqual({ error: "none" });
-  });
-});
-
-describe("starting a .cmd on Windows", () => {
-  it("runs an .exe as it is", () => {
-    expect(windowsLaunch("C:\\x\\aider.exe", ["--model", "openai/m"], "cmd.exe")).toEqual({ file: "C:\\x\\aider.exe", args: ["--model", "openai/m"], verbatim: false });
-  });
-
-  it("quotes every argument and escapes cmd.exe's characters twice for npm's shims", () => {
-    const r = windowsLaunch("C:\\npm\\codex.cmd", ["-c", 'model="a&b"'], "C:\\Windows\\cmd.exe");
-    expect(r.file).toBe("C:\\Windows\\cmd.exe");
-    expect(r.verbatim).toBe(true);
-    expect(r.args.slice(0, 3)).toEqual(["/d", "/s", "/c"]);
-    // The quote inside is escaped for the program (\"), and & and " can't end the command in either of cmd's passes.
-    expect(r.args[3]).toBe('"C:\\npm\\codex.cmd ^^^"-c^^^" ^^^"model=\\^^^"a^^^&b\\^^^"^^^""');
   });
 });

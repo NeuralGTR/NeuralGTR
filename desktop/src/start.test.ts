@@ -1,11 +1,11 @@
-import { copyFileSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { execFile, execFileSync, gitArgs, programFile, spawn, spawnSync } from "./start";
+import { execFile, execFileSync, gitArgs, programFile, spawn, spawnSync, windowsLaunch, withoutShim } from "./start";
 
 describe("programs started by name (docs/operations/security.md)", () => {
   const files = ["C:\\Program Files\\Git\\cmd\\git.exe", "C:\\tools\\git.exe", "C:\\tools\\node.com", "C:\\tools\\node.exe", "project\\git.exe", ".\\git.exe", "git.exe", "\\git.exe"];
@@ -51,6 +51,62 @@ describe("git", () => {
   });
 });
 
+describe("starting a .cmd on Windows", () => {
+  it("runs an .exe as it is", () => {
+    expect(windowsLaunch("C:\\x\\aider.exe", ["--model", "openai/m"], "cmd.exe")).toEqual({ file: "C:\\x\\aider.exe", args: ["--model", "openai/m"], verbatim: false });
+  });
+
+  it("quotes every argument and escapes cmd.exe's characters twice for npm's shims", () => {
+    const r = windowsLaunch("C:\\npm\\codex.cmd", ["-c", 'model="a&b"'], "C:\\Windows\\cmd.exe");
+    expect(r.file).toBe("C:\\Windows\\cmd.exe");
+    expect(r.verbatim).toBe(true);
+    expect(r.args.slice(0, 3)).toEqual(["/d", "/s", "/c"]);
+    // The quote inside is escaped for the program (\"), and & and " can't end the command in either of cmd's passes.
+    expect(r.args[3]).toBe('"C:\\npm\\codex.cmd ^^^"-c^^^" ^^^"model=\\^^^"a^^^&b\\^^^"^^^""');
+  });
+
+  it("escapes what cmd.exe reads in the program's path", () => {
+    expect(windowsLaunch("C:\\a b & %PATH%=(c)\\x.cmd", [], "cmd.exe").args[3]).toBe('"C:\\a^ b^ ^&^ ^%PATH^%^=^(c^)\\x.cmd"');
+  });
+});
+
+/** What npm 11 writes for an installed program. */
+const shim = (script: string) =>
+  ["@ECHO off", "GOTO start", ":find_dp0", "SET dp0=%~dp0", "EXIT /b", ":start", "SETLOCAL", "CALL :find_dp0", "", 'IF EXIST "%dp0%\\node.exe" (', '  SET "_prog=%dp0%\\node.exe"', ") ELSE (", '  SET "_prog=node"', "  SET PATHEXT=%PATHEXT:;.JS;=;%", ")", "", `endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\${script}" %*`, ""].join("\r\n");
+
+describe("a folder with a space, an & and a %", () => {
+  let dir: string;
+  const hard = ["a b", "&", "%PATH%", "^", 'say "hi"', "c:\\d\\", "x=1;y,z", "(!)"];
+  const SAYS = "process.stdout.write(JSON.stringify(process.argv.slice(2)))";
+  beforeEach(() => {
+    dir = path.join(mkdtempSync(path.join(tmpdir(), "ngtr-hard-")), "a & b %PATH% 100%");
+    mkdirSync(path.join(dir, "bin"), { recursive: true });
+    writeFileSync(path.join(dir, "says.js"), SAYS);
+  });
+  afterEach(() => rmSync(path.dirname(dir), { recursive: true, force: true, maxRetries: 5 }));
+
+  it("npm's file for a program there is started as Node with its script", () => {
+    const at = path.join(dir, "bin", "says.cmd");
+    writeFileSync(at, shim("..\\says.js"));
+    expect(withoutShim(at, ["--x"], { PATH: "", SystemRoot: "C:\\Windows" }).slice(1)).toEqual([path.join(dir, "says.js"), "--x"]);
+    // One that also sets variables, one for a script that isn't there, and another program's own file stay as they are.
+    for (const text of [`@SET A=1\r\n${shim("..\\says.js")}`, shim("..\\gone.js"), '@echo off\r\n"%~dp0..\\Code.exe" "%~dp0..\\cli.js" %*\r\n']) {
+      writeFileSync(at, text);
+      expect(withoutShim(at, ["--x"])).toEqual([at, "--x"]);
+    }
+  });
+
+  it.runIf(process.platform === "win32")("gives a .cmd there each argument as it was, npm's and any other", async () => {
+    const at = path.join(dir, "bin", "says.cmd");
+    for (const text of [shim("..\\says.js"), `@echo off\r\n"${process.execPath}" "%~dp0..\\says.js" %*\r\n`]) {
+      writeFileSync(at, text);
+      expect(spawnSync(at, hard, { cwd: dir, encoding: "utf8" }).stdout, text).toBe(JSON.stringify(hard));
+      expect((await promisify(execFile)(at, hard)).stdout, text).toBe(JSON.stringify(hard));
+      expect(spawnSync(at, { cwd: dir, encoding: "utf8" }).stdout, text).toBe("[]");
+    }
+  });
+});
+
 describe("what is given and what comes back stay Node's own", () => {
   it("gives both outputs when awaited", async () => {
     const script = "process.stdout.write('out'); process.stderr.write('err')";
@@ -81,6 +137,10 @@ describe.runIf(process.platform === "win32")("programs of an ordinary PATH", () 
       const r = spawnSync(name, args, { cwd: tmpdir(), env, timeout: 60_000 });
       expect([r.error, r.status], `${name} ${Object.keys(env ?? {}).find((k) => /^path$/i.test(k))}`).toEqual([undefined, 0]);
     }
+  });
+
+  it("starts npm.cmd without a shell", () => {
+    expect(spawnSync("npm.cmd", ["--version"], { cwd: tmpdir(), encoding: "utf8", timeout: 60_000 }).stdout).toMatch(/^\d+\./);
   });
 
   it.each(["npm", "npm.cmd", "npx"])("starts %s through a shell", (name) => {
