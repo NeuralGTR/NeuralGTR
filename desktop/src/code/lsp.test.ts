@@ -1,4 +1,5 @@
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
@@ -16,9 +17,10 @@ const project = (files: Record<string, string>) => {
   return root;
 };
 const roots: string[] = [];
-afterAll(() => {
+afterAll(async () => {
   stopLanguageServers();
-  for (const r of roots) rmSync(r, { recursive: true, force: true, maxRetries: 10 });
+  // Not rmSync: the servers are asked to end meanwhile, and Windows deletes no folder that one still runs in.
+  for (const r of roots) await rm(r, { recursive: true, force: true, maxRetries: 10 });
 });
 
 describe("framing", () => {
