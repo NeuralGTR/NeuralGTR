@@ -1,4 +1,5 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -73,6 +74,59 @@ describe("checkpoints of a project", () => {
     const long = new Date(Date.now() - 3_600_000);
     utimesSync(lock(), long, long);
     expect(await snaps.take(root, "third")).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  describe("a lock that says whose it is", () => {
+    /** What a checkpoint writes into its lock, caught while it is taken. */
+    const caught = async (snaps: Snapshots) => {
+      await snaps.take(root, "first");
+      const taking = snaps.take(root, "second");
+      let said = "";
+      while (!said) {
+        await new Promise((r) => setImmediate(r));
+        said = existsSync(lock()) ? readFileSync(lock(), "utf8") : "";
+      }
+      await taking;
+      return JSON.parse(said) as { id: string; pid: number; place: string };
+    };
+    const left = () => readdirSync(path.dirname(lock())).filter((f) => f.startsWith("index"));
+
+    it("is cleared at once when that app was killed, with the list it was making, also by several at a time", async () => {
+      const snaps = new Snapshots(kept);
+      const ours = await caught(snaps);
+      const killed = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+      killed.kill("SIGKILL");
+      await once(killed, "exit");
+      // An app started again can have the killed one's process id too.
+      for (const pid of [killed.pid!, process.pid]) {
+        writeFileSync(lock(), JSON.stringify({ ...ours, pid }));
+        writeFileSync(path.join(path.dirname(lock()), `index-${ours.id}`), "half");
+        const begun = Date.now();
+        const ids = await Promise.all([snaps, new Snapshots(kept), snaps].map((s, n) => s.take(root, `turn ${n}`)));
+        expect(new Set(ids).size).toBe(3);
+        expect(Date.now() - begun).toBeLessThan(10_000);
+        expect(left()).toEqual(["index"]);
+      }
+    });
+
+    it("is waited for while that app runs, or where its process id says nothing", async () => {
+      const snaps = new Snapshots(kept);
+      const ours = await caught(snaps);
+      const other = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+      try {
+        for (const owner of [{ ...ours, pid: other.pid! }, { ...ours, place: "another computer" }, { ...ours, place: null }]) {
+          writeFileSync(lock(), JSON.stringify(owner));
+          let done = false;
+          const taking = snaps.take(root, "third").finally(() => (done = true));
+          await new Promise((r) => setTimeout(r, 400));
+          expect([done, readFileSync(lock(), "utf8")]).toEqual([false, JSON.stringify(owner)]);
+          rmSync(lock());
+          await taking;
+        }
+      } finally {
+        other.kill();
+      }
+    });
   });
 
   it.skipIf(process.platform === "win32").each(["short", "log", "diff"])("go by no settings of a repository inside the folder, and keep its files as they are (diff.submodule %s)", async (shown) => {

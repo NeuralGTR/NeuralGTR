@@ -7,9 +7,10 @@
  */
 
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
-import { copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
+import { existsSync, readlinkSync } from "node:fs";
+import { copyFile, mkdir, mkdtemp, open, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { gitArgs, NOT_FROM_HERE, spawn } from "../start.js";
@@ -18,13 +19,68 @@ import { commandEnv } from "./rules.js";
 
 const EXCLUDE = ["node_modules/", ".next/", "dist/", "build/", "target/", ".venv/", "venv/", "__pycache__/", ".DS_Store", "*.gguf", "*.safetensors", "*.pt"].join("\n");
 
-/** How long a command waits for another one's lock on the same repository, and how old a lock a crash left behind is. */
+/** How long a command waits for another one's lock on the same repository, and how old a lock is that a crash left behind, where nothing says whose it was. */
 const LOCK_WAIT_MS = 15_000;
 const LOCK_STALE_MS = 10 * 60_000;
 /** What git says when HEAD is no longer what it was a moment ago. */
 const MOVED = /but expected|reference already exists/;
 
-const isStale = (lock: string) => stat(lock).then((s) => Date.now() - s.mtimeMs > LOCK_STALE_MS, () => false);
+/** Where a process id means the same process: this computer, and on Linux this container. */
+const PLACE = (() => {
+  if (process.platform !== "linux") return os.hostname();
+  try {
+    return `${os.hostname()} ${readlinkSync("/proc/self/ns/pid")}`;
+  } catch {
+    return null;
+  }
+})();
+
+/** Whose lock it is, as our own ones say in them: `id` is one checkpoint's. */
+type Owner = { id: string; pid: number; place: string | null };
+/** The locks this process holds now: an app started again may get the process id of the one that was killed. */
+const held = new Set<string>();
+
+async function ownerOf(lock: string): Promise<Owner | null> {
+  try {
+    const o = JSON.parse(await readFile(lock, "utf8")) as Partial<Owner> | null;
+    return typeof o?.id === "string" && /^[0-9a-f-]{36}$/.test(o.id) && Number.isSafeInteger(o.pid) && o.pid! > 0 ? { id: o.id, pid: o.pid!, place: o.place ?? null } : null;
+  } catch {
+    // Git's own, or one that is just being written or removed.
+    return null;
+  }
+}
+
+function isGone({ id, pid, place }: Owner): boolean {
+  if (PLACE === null || place !== PLACE) return false;
+  if (pid === process.pid) return !held.has(id);
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "ESRCH";
+  }
+}
+
+/** Removes a lock that a killed app left behind; says whether it did. */
+async function freed(lock: string): Promise<boolean> {
+  const owner = await ownerOf(lock);
+  if (owner && isGone(owner)) {
+    // One at a time, and only that very lock: another one may have cleared it and locked again since it was read.
+    const clearing = `${lock}-${owner.id}`;
+    if (!(await writeFile(clearing, "", { flag: "wx" }).then(() => true, () => false))) return false;
+    try {
+      if ((await ownerOf(lock))?.id !== owner.id) return false;
+      await rm(path.join(path.dirname(lock), `index-${owner.id}`), { force: true });
+      await rm(lock, { force: true });
+      return true;
+    } finally {
+      await rm(clearing, { force: true });
+    }
+  }
+  const old = await stat(lock).then((s) => Date.now() - s.mtimeMs > LOCK_STALE_MS, () => false);
+  if (old) await rm(lock, { force: true });
+  return old;
+}
 
 /**
  * A git command on a project's checkpoints. The app and the agent host both use them, and two sessions of one project
@@ -37,9 +93,9 @@ async function gitIn(gitDir: string, root: string, args: string[], more: Record<
     const r = await gitOnce(gitDir, root, args, more);
     const lock = /'([^']+\.lock)': File exists/.exec(r.err)?.[1];
     if (r.code === 0 || MOVED.test(r.err) || !(lock || r.err.includes("cannot lock ref"))) return r;
-    if (lock && (await isStale(lock))) await rm(lock, { force: true });
-    else if (Date.now() > until) return r;
-    else await sleep(100);
+    if (lock && (await freed(lock))) continue;
+    if (Date.now() > until) return r;
+    await sleep(100);
   }
 }
 
@@ -114,17 +170,29 @@ export class Snapshots {
   private async add(g: string, root: string): Promise<{ code: number | null; out: string; err: string }> {
     // In a list of its own that takes the store's place when done, with git's own lock on it meanwhile: another
     // checkpoint at the same time could put them back.
-    const [list, own, lock] = [path.join(g, "index"), path.join(g, `index-${randomUUID()}`), path.join(g, "index.lock")];
+    const id = randomUUID();
+    const [list, own, lock] = [path.join(g, "index"), path.join(g, `index-${id}`), path.join(g, "index.lock")];
     const index = { GIT_INDEX_FILE: own };
-    for (const until = Date.now() + LOCK_WAIT_MS; ; await sleep(50)) {
-      const e = await writeFile(lock, "", { flag: "wx" }).then(() => null, (x: NodeJS.ErrnoException) => x);
-      if (!e) break;
-      // On Windows a lock that is just being removed says EPERM.
-      if (e.code !== "EEXIST" && e.code !== "EPERM") throw e;
-      if (await isStale(lock)) await rm(lock, { force: true });
-      else if (Date.now() > until) return { code: 1, out: "", err: e.message };
+    let locked;
+    for (const until = Date.now() + LOCK_WAIT_MS; !locked; ) {
+      try {
+        locked = await open(lock, "wx");
+      } catch (x) {
+        const e = x as NodeJS.ErrnoException;
+        // On Windows a lock that is just being removed says EPERM.
+        if (e.code !== "EEXIST" && e.code !== "EPERM") throw e;
+        if (await freed(lock)) continue;
+        if (Date.now() > until) return { code: 1, out: "", err: e.message };
+        await sleep(50);
+      }
     }
+    held.add(id);
     try {
+      try {
+        await locked.writeFile(JSON.stringify({ id, pid: process.pid, place: PLACE } satisfies Owner));
+      } finally {
+        await locked.close();
+      }
       const was = await stat(list).catch(() => null);
       if (was) {
         await copyFile(list, own);
@@ -149,6 +217,7 @@ export class Snapshots {
     } finally {
       await rm(own, { force: true });
       await rm(lock, { force: true });
+      held.delete(id);
     }
   }
 

@@ -157,7 +157,9 @@ the Inspector's **Overview**. It opens a small menu (a sheet at the bottom on ph
 | **Files only** | back to before the message | stays; the agent gets a note that the files were put back, so it reads a file again before changing it |
 
 The file options need the checkpoint taken before that message (**Checkpoints** in [Settings](#settings));
-without one the menu offers only **Conversation only** and says why. Putting files back is refused while
+without one the menu offers only **Conversation only** and says why. Checkpoints of one folder are made one after the
+other. An app that is killed while it makes one doesn't hold up the next: its lock says which process it is of, and is cleared once that
+process is gone (after 10 minutes where that can't be told, as for a lock of git's own; `snapshots.ts`). Putting files back is refused while
 another session works in the same folder. Clicking a checkpoint's label in the Inspector scrolls to its
 message. The host does it (`session.rewind` with `restore`, `rewind` in `web/src/lib/agent/host.ts`;
 menu in `components/code/rewind-menu.tsx`), so a phone or `ngtr` gets the same three choices.
