@@ -20,7 +20,10 @@
     "repositoryDetail": "Die Softwareaktualisierung deines Systems installiert es mit deinen anderen Apps (oder führe sudo apt upgrade oder sudo dnf upgrade aus).",
     "storeDetail": "Es wird mit den Updates deiner anderen Apps aus dem Store installiert, aus dem du NeuralGTR hast.",
     "checksumMismatch": "Der Download passte nicht zur Prüfsumme des Releases und wurde daher nicht installiert.",
-    "notReady": "Kein Update wartet auf einen Neustart."
+    "notReady": "Kein Update wartet auf einen Neustart.",
+    "moved": "Du bist zum neuen NeuralGTR gewechselt",
+    "movedDetail": "Diese frühere Version bekommt keine Updates mehr. Was du hier hast, bleibt.",
+    "earlierName": "NeuralGTR (frühere Version)"
   },
   "localModels": {
     "gated": "Bei diesem Modell musst du zuerst seine Bedingungen auf Hugging Face akzeptieren, was die App nicht für dich tun kann. Wähle ein anderes Modell.",
@@ -197,7 +200,9 @@
     "detail": "Kopiert werden: Chats mit ihren Projekten, Anhänge, Canvas-Dokumente und erstellte Bilder, Erinnerungen, Wissensdatenbanken, Einstellungen und Tastenkürzel sowie die Projekte, Sitzungen, Prüfpunkte und Automatisierungen (ausgeschaltet) von NeuralGTR Code.\n\nNicht kopiert werden: deine Kontoanmeldung, Schlüssel, andere Anmeldungen, Genehmigungen sowie gekoppelte Telefone und Browser. Du richtest sie dort neu ein.\n\nHier wird nichts geändert oder gelöscht. In den nächsten 5 Minuten kann das neue NeuralGTR die Daten abholen. Andere deiner Programme könnten das auch, da sie diese Dateien schon jetzt lesen können.",
     "detailFile": "Kopiert werden: Chats mit ihren Projekten, Anhänge, Canvas-Dokumente und erstellte Bilder, Erinnerungen, Wissensdatenbanken, Einstellungen und Tastenkürzel sowie die Projekte, Sitzungen, Prüfpunkte und Automatisierungen (ausgeschaltet) von NeuralGTR Code.\n\nNicht kopiert werden: deine Kontoanmeldung, Schlüssel, andere Anmeldungen, Genehmigungen sowie gekoppelte Telefone und Browser. Du richtest sie dort neu ein.\n\nHier wird nichts geändert oder gelöscht. Die Kopie wartet in einer privaten Datei im Ordner dieser App, bis das neue NeuralGTR sie hinzugefügt hat. Dann wird sie gelöscht. Du kannst sie auch unter Einstellungen → Deine Daten löschen. Nach 7 Tagen löscht sie jede der beiden Apps, sobald sie wieder geöffnet wird. Öffnest du keine von beiden mehr, bleibt sie auf diesem Mac. Andere deiner Programme können sie lesen, so wie sie diese Dateien schon jetzt lesen können.",
     "copy": "Kopieren",
-    "cancel": "Abbrechen"
+    "cancel": "Abbrechen",
+    "after": "Nach „Kopieren“ bekommt diese frühere Version keine Updates mehr.",
+    "afterFile": "Nach „Kopieren“ bekommt diese frühere Version keine Updates mehr. Wenn die Kopie bereit ist, öffnet sich im Browser die Seite zum Herunterladen des neuen NeuralGTR."
   },
   "dialogs": {
     "allow": "Erlauben",

@@ -105,6 +105,7 @@ const SchedulesDialog = dynamic(() => import("./schedules-dialog").then((m) => m
 const VoiceMode = dynamic(() => import("./voice-mode").then((m) => m.VoiceMode), { ssr: false });
 const HandoffDialog = dynamic(() => import("./handoff-dialog").then((m) => m.HandoffDialog), { ssr: false });
 const TerminalHandoffDialog = dynamic(() => import("./terminal-handoff-dialog").then((m) => m.TerminalHandoffDialog), { ssr: false });
+const NewAppBanner = dynamic(() => import("./new-app-banner").then((m) => m.NewAppBanner), { ssr: false });
 const WhatsNewDialog = dynamic(() => import("./whats-new-dialog").then((m) => m.WhatsNewDialog), { ssr: false });
 const CanvasPanel = dynamic(() => import("./canvas-panel").then((m) => m.CanvasPanel), { ssr: false });
 const codeLoading = () => <div className="flex-1 bg-background" />;
@@ -998,6 +999,7 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 />
               )}
               <UpdateBanner busy={chat.isStreaming} />
+              {isDesktopApp && <NewAppBanner busy={chat.isStreaming} />}
               {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
               {chat.sync.typing && (
                 <p role="status" className="mb-2 px-2 text-xs text-muted">

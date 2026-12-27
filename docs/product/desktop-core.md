@@ -1577,8 +1577,8 @@ Everything else needs the Electron app's help, so here the Electron app gives it
 On macOS it goes through a file ([the copy on a Mac](#the-copy-on-a-mac)); on Windows and Linux like this:
 
 1. The user starts it in the native app, which waits for up to 5 minutes.
-2. In the Electron app they choose **Settings → Your data → Move to the new NeuralGTR** and say yes in a native dialog that names what is copied and
-   what isn't. Nothing else starts it: no other page, model, link or paired device.
+2. In the Electron app they press **Move to the new NeuralGTR**, in [the notice](desktop.md#moving-to-the-native-app) or in Settings → Your data, and say yes
+   in a native dialog that names what is copied and what isn't. Nothing else starts it: no other page, model, link or paired device.
 3. The data is streamed. Both apps show how far it is and can stop it.
 4. When all of it is there and no turn or reply is running, the native app starts its host again, which adds it before anything else reads the
    data. Then the window says what was added, what was there already, what couldn't be copied, and what to set up again.

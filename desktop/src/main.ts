@@ -28,12 +28,13 @@ import { dockBadge, startLife, trayShows, transition, type Life, type LifeEvent 
 import { logConsole } from "./log-file.js";
 import { syncRemotePolicy } from "./managed-policy.js";
 import { installAppMenu, installContextMenu } from "./menu.js";
+import { windowTitle } from "./new-app.js";
 import { useNetwork } from "./network-electron.js";
 import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, permissionAllowed, squirrelEvent } from "./policy.js";
 import { startServices, stopServices } from "./services.js";
 import { installShortcuts } from "./shortcuts.js";
 import { mainLogFile } from "./troubleshooting.js";
-import { installUpdates } from "./updates.js";
+import { installUpdates, movedAway, updating } from "./updates.js";
 import { envFileSettings, startWebServer, type WebServer } from "./web-server.js";
 import { appWindows, type AppWindows } from "./windows.js";
 import { parseSaved, placeOn, toSave, type WindowRecord, type Windows } from "./windows-machine.js";
@@ -158,7 +159,7 @@ function createWindow(origin: string, ready: Promise<void>, record: WindowRecord
     y: at.y,
     minWidth: 380,
     minHeight: 500,
-    title: "NeuralGTR",
+    title: windowTitle("NeuralGTR"),
     // A native Mac window: the traffic lights sit in the sidebar's top row (the page leaves room for
     // them, web/src/app/globals.css) and the sidebar shows the desktop through it (vibrancy).
     ...(mac
@@ -186,6 +187,10 @@ function createWindow(origin: string, ready: Promise<void>, record: WindowRecord
   lifeEvent({ type: "window-opened" });
   // Pinch-zoom is a web page thing; View -> Zoom still works.
   win.webContents.setVisualZoomLevelLimits(1, 1).catch(() => {});
+  win.on("page-title-updated", (event, title) => {
+    event.preventDefault();
+    win.setTitle(windowTitle(title));
+  });
   installContextMenu(win.webContents);
 
   // Links to other sites open in the user's browser; the window only ever shows the app.
@@ -254,7 +259,7 @@ async function start(): Promise<void> {
       ...typed.providers.map((name) => ({ what: "provider" as const, name })),
       ...(typed.search ? [{ what: "search" as const, name: "" }] : []),
     ];
-  });
+  }, { updating, moved: movedAway });
   markReady();
   app.on("activate", () => appWins.restore());
 }

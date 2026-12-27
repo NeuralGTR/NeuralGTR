@@ -882,7 +882,8 @@
       "ready": "Ein Update ist bereit",
       "readyVersion": "Version {version} ist bereit",
       "failed": "Suche nach Updates fehlgeschlagen",
-      "available": "Version {version} ist verfügbar"
+      "available": "Version {version} ist verfügbar",
+      "moved": "Du bist zum neuen NeuralGTR gewechselt"
     },
     "details": {
       "off": "Kopien, die aus dem Quellcode laufen oder ohne Update-Feed gebaut wurden, aktualisieren sich nicht selbst.",
@@ -894,7 +895,8 @@
       "rollingOut": "Neue Versionen erreichen alle im Lauf einiger Tage. Aktualisiere jetzt, um sie heute zu bekommen.",
       "systemUpdates": "Die Softwareupdates deines Systems installieren sie mit deinen anderen Apps.",
       "store": "Sie wird mit den Updates deiner anderen Apps aus dem Store installiert, aus dem du NeuralGTR hast.",
-      "download": "Diese Kopie kann sich nicht selbst aktualisieren. Lade die neue Version herunter und installiere sie über diese: Deine Chats und Einstellungen bleiben erhalten."
+      "download": "Diese Kopie kann sich nicht selbst aktualisieren. Lade die neue Version herunter und installiere sie über diese: Deine Chats und Einstellungen bleiben erhalten.",
+      "moved": "Diese frühere Version bekommt keine Updates mehr. Was du hier hast, bleibt."
     }
   },
   "keepAwake": {
@@ -973,8 +975,11 @@
     "open": "Öffne jetzt das neue NeuralGTR und wähle dort, deine Daten zu übernehmen. Es hat 5 Minuten Zeit.",
     "giving": "{items, plural, one {# Element kopiert} other {# Elemente kopiert}}. Lass NeuralGTR geöffnet, bis es fertig ist.",
     "done": "Alles wurde gesendet. Das neue NeuralGTR zeigt, was es hinzugefügt hat.",
-    "failed": "{why, select, expired {Das neue NeuralGTR hat die Daten nicht abgeholt. Nichts wurde kopiert. Versuche es noch einmal.} full {Der Speicherplatz ist voll. Nichts wurde kopiert.} version {Die Versionen der beiden Apps passen nicht zusammen. Aktualisiere beide und versuche es noch einmal.} other {Das Kopieren wurde unterbrochen, also wurde nichts kopiert. Versuche es noch einmal.}}",
+    "failed": "{why, select, updating {Ein Update dieser App ist noch nicht fertig. Starte NeuralGTR neu, wenn ein Update bereit ist, oder warte einen Moment und versuche es dann noch einmal.} expired {Das neue NeuralGTR hat die Daten nicht abgeholt. Nichts wurde kopiert. Versuche es noch einmal.} full {Der Speicherplatz ist voll. Nichts wurde kopiert.} version {Die Versionen der beiden Apps passen nicht zusammen. Aktualisiere beide und versuche es noch einmal.} other {Das Kopieren wurde unterbrochen, also wurde nichts kopiert. Versuche es noch einmal.}}",
     "kept": "Deine Kopie ist bereit. Öffne das neue NeuralGTR, um sie dort hinzuzufügen. Danach wird sie gelöscht, spätestens ab dem {date}.",
-    "deleteCopy": "Kopie löschen"
+    "deleteCopy": "Kopie löschen",
+    "here": "Das neue NeuralGTR ist da. Neue Funktionen und Korrekturen kommen jetzt dorthin, und deine Chats, Einstellungen und Code-Sitzungen kannst du mitnehmen.",
+    "install": "Lade das neue NeuralGTR herunter, installiere es und öffne es einmal. Wähle dann hier noch einmal „Zum neuen NeuralGTR wechseln“.",
+    "download": "Herunterladen"
   }
 }

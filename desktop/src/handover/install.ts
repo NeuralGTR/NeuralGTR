@@ -12,12 +12,13 @@
 
 import { homedir } from "node:os";
 
-import { BrowserWindow, app, dialog, ipcMain, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent, type WebContents } from "electron";
 
 import { ITEM_KINDS, WHYS, type ItemKind } from "@/lib/handover/items";
 
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
+import { moving, newApp, newAppHere } from "../new-app.js";
 import { isAppUrl } from "../policy.js";
 
 import { KEEP_MS, byFile, deleteCopy, hasRoom, sweepCopies, waitingCopy, writeCopy } from "./copy-file.js";
@@ -45,19 +46,27 @@ const isMissed = (v: unknown): v is Missed => {
   return !!m && (ITEM_KINDS as readonly unknown[]).includes(m.kind) && (WHYS as readonly unknown[]).includes(m.why) && (m.name === undefined || typeof m.name === "string");
 };
 
-/** `again`: what the user signs in to or types a key for in the other app, by name only. */
-export function installHandover(again: () => Promise<Again[]>): void {
+/**
+ * `again`: what the user signs in to or types a key for in the other app, by name only. `updating`: whether an update of this
+ * app may be about to be put in place; `moved`: the user said yes to moving.
+ */
+export function installHandover(again: () => Promise<Again[]>, updates: { updating: () => boolean; moved: () => void }): void {
   const data = app.getPath("userData");
   sweepDoor(doorFolder(homedir()));
   let state: GiveState = { status: "idle" };
   let stop = new AbortController();
   let reading: Reading | null = null;
 
+  /** Nothing is offered before there is an app to move to. */
+  const shown = (): GiveState => (state.status === "idle" && !newApp() && !newAppHere() ? { status: "off" } : state);
+  /** On a Mac an update is put where the new app may be by then. */
+  const inTheWay = () => byFile() && updates.updating();
+
   const move = (e: GiveEvent): boolean => {
     const next = giveNext(state, e);
     if (next === state) return false;
     state = next;
-    for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("give:changed", state);
+    for (const w of BrowserWindow.getAllWindows()) if (isAppUrl(w.webContents.getURL())) w.webContents.send("give:changed", shown());
     return true;
   };
 
@@ -85,7 +94,7 @@ export function installHandover(again: () => Promise<Again[]>): void {
 
   handle("give:state", () => {
     look();
-    return state;
+    return shown();
   });
   handle("give:delete", () => {
     if (!byFile() || state.status !== "kept") return;
@@ -96,11 +105,24 @@ export function installHandover(again: () => Promise<Again[]>): void {
     if (move({ type: "stopped" })) stop.abort();
   });
   handle("give:start", async (e) => {
+    if (shown().status === "off") return;
+    const to = newApp();
+    // Pressed again it goes on: this app doesn't see everywhere the new one can be.
+    if (!byFile() && to && state.status !== "install" && !newAppHere() && move({ type: "install" })) return void shell.openExternal(to.url);
     if (!move({ type: "asked" })) return;
     let yes = false;
     try {
+      if (inTheWay()) return void move({ type: "failed", why: "updating" });
       if (byFile() && !hasRoom(data)) return void move({ type: "failed", why: "full" });
       yes = await agreed(BrowserWindow.fromWebContents(e.sender));
+      if (yes && inTheWay()) {
+        yes = false;
+        return void move({ type: "failed", why: "updating" });
+      }
+      if (yes) {
+        moving();
+        updates.moved();
+      }
     } finally {
       move({ type: "answered", yes, until: byFile() ? undefined : Date.now() + OPEN_MS });
       // One from before is still there.
@@ -127,7 +149,9 @@ export function installHandover(again: () => Promise<Again[]>): void {
   });
 
   async function agreed(over: BrowserWindow | null): Promise<boolean> {
-    const o = { type: "question" as const, message: say("message"), detail: say(byFile() ? "detailFile" : "detail"), buttons: [say("copy"), say("cancel")], defaultId: 1, cancelId: 1, noLink: true };
+    const detail = byFile() ? [say("detailFile"), say("afterFile")] : [say("detail"), say("after")];
+    // Without a release to move to, the updates go on.
+    const o = { type: "question" as const, message: say("message"), detail: detail.slice(0, newApp() ? 2 : 1).join("\n\n"), buttons: [say("copy"), say("cancel")], defaultId: 1, cancelId: 1, noLink: true };
     return (over ? await dialog.showMessageBox(over, o) : await dialog.showMessageBox(o)).response === 0;
   }
 
@@ -143,7 +167,9 @@ export function installHandover(again: () => Promise<Again[]>): void {
         const source = await everything(page, signal);
         const made = await writeCopy(data, source, signal, (items) => mineIs({ type: "moved", items, of: source.count }));
         // Stopped at the very end: what was stopped isn't kept.
-        if (!mineIs({ type: "kept", until: made.at + KEEP_MS })) deleteCopy(data, made.id);
+        if (!mineIs({ type: "kept", until: made.at + KEEP_MS })) return deleteCopy(data, made.id);
+        const to = newApp();
+        if (to) void shell.openExternal(to.url);
         return;
       }
       const door = await openDoor(doorFolder(homedir()));

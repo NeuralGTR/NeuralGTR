@@ -882,7 +882,8 @@
       "ready": "An update is ready",
       "readyVersion": "Version {version} is ready",
       "failed": "Couldn't check for updates",
-      "available": "Version {version} is available"
+      "available": "Version {version} is available",
+      "moved": "You moved to the new NeuralGTR"
     },
     "details": {
       "off": "Copies run from source, or built without an update feed, don't update themselves.",
@@ -894,7 +895,8 @@
       "rollingOut": "New versions reach everyone over a few days. Update now to get it today.",
       "systemUpdates": "Your system's software updates install it with your other apps.",
       "store": "It installs with your other apps' updates from the store you got NeuralGTR from.",
-      "download": "This copy can't update itself. Download the new version and install it over this one: your chats and settings stay."
+      "download": "This copy can't update itself. Download the new version and install it over this one: your chats and settings stay.",
+      "moved": "This earlier version gets no more updates. What you have here stays."
     }
   },
   "keepAwake": {
@@ -973,8 +975,11 @@
     "open": "Now open the new NeuralGTR and choose to bring your data over. It has 5 minutes.",
     "giving": "{items, plural, one {# item copied} other {# items copied}}. Keep NeuralGTR open until it is done.",
     "done": "Everything was sent. The new NeuralGTR shows what it added.",
-    "failed": "{why, select, expired {The new NeuralGTR didn't come for it. Nothing was copied. Try again.} full {The disk is full. Nothing was copied.} version {The two apps are too far apart in version. Update both, then try again.} other {It was interrupted, so nothing was copied. Try again.}}",
+    "failed": "{why, select, updating {An update of this app isn''t finished. Restart NeuralGTR if an update is ready, or wait a moment, then try again.} expired {The new NeuralGTR didn't come for it. Nothing was copied. Try again.} full {The disk is full. Nothing was copied.} version {The two apps are too far apart in version. Update both, then try again.} other {It was interrupted, so nothing was copied. Try again.}}",
     "kept": "Your copy is ready. Open the new NeuralGTR to add it there. It is deleted after that, or from {date} on.",
-    "deleteCopy": "Delete the copy"
+    "deleteCopy": "Delete the copy",
+    "here": "The new NeuralGTR is here. New features and fixes now go to it, and your chats, settings and Code sessions can come with you.",
+    "install": "Download the new NeuralGTR, install it and open it once. Then choose Move to the new NeuralGTR here again.",
+    "download": "Download it"
   }
 }

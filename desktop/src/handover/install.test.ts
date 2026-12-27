@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { EventEmitter, once } from "node:events";
 import os from "node:os";
 import path from "node:path";
@@ -7,12 +7,13 @@ import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A stand-in for Electron with what the handover uses of it; the door, the files and the lines are the real ones. */
-const made = vi.hoisted(() => ({ home: "", data: "", handlers: new Map<string, (e: unknown, a: unknown) => Promise<{ ok: boolean; value?: unknown; error?: string }>>(), dialogs: [] as { buttons: string[]; defaultId: number; cancelId: number; detail: string }[], answer: () => Promise.resolve(1), sent: [] as [string, unknown][], free: null as number | null, windows: [] as { webContents: unknown }[] }));
+const made = vi.hoisted(() => ({ home: "", data: "", handlers: new Map<string, (e: unknown, a: unknown) => Promise<{ ok: boolean; value?: unknown; error?: string }>>(), dialogs: [] as { buttons: string[]; defaultId: number; cancelId: number; detail: string }[], answer: () => Promise.resolve(1), sent: [] as [string, unknown][], free: null as number | null, opened: [] as string[], updating: false, moved: 0, windows: [] as { webContents: unknown }[] }));
 vi.mock("node:os", async (real) => ({ ...(await real<typeof os>()), homedir: () => made.home }));
 vi.mock("electron", () => ({
-  app: { getPath: () => made.data, getPreferredSystemLanguages: () => ["en"], isPackaged: true },
+  app: { getPath: () => made.data, getVersion: () => "0.7.0", getPreferredSystemLanguages: () => ["en"], isPackaged: true },
   ipcMain: { handle: (c: string, fn: never) => made.handlers.set(c, fn) },
   dialog: { showMessageBox: async (...a: unknown[]) => (made.dialogs.push(a.at(-1) as never), { response: await made.answer() }) },
+  shell: { openExternal: async (url: string) => void made.opened.push(url) },
   BrowserWindow: { fromWebContents: () => made.windows[0], getAllWindows: () => made.windows },
 }));
 
@@ -40,13 +41,22 @@ let base: string, to: string, page: Page;
 const call = (channel: string, arg?: unknown, from = page, frame = from.mainFrame) => made.handlers.get(channel)!({ sender: from, senderFrame: frame }, arg);
 const state = async () => ((await call("give:state")).value as { status: string; why?: string }).status;
 const never = new AbortController().signal;
+const updates = { updating: () => made.updating, moved: () => void made.moved++ };
+const PAGE = "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.8.0";
+/** What the update feed said (updates.test.ts). */
+const released = () => {
+  mkdirSync(made.data, { recursive: true });
+  writeFileSync(path.join(made.data, "new-app.json"), JSON.stringify({ of: "0.7.0", app: { version: "0.8.0", url: PAGE }, moved: false }));
+};
+const nativeHere = () => mkdirSync(path.join(base, "NeuralGTR Native"));
+const hasMoved = () => (JSON.parse(readFileSync(path.join(made.data, "new-app.json"), "utf8")) as { moved: boolean }).moved;
 const doorIsOpen = () => existsSync(path.join(doorFolder(made.home), "door.json"));
 
 beforeEach(() => {
   base = mkdtempSync(path.join(os.tmpdir(), "ngtr-hi-"));
   [made.home, made.data, to] = ["home", "electron", "native"].map((n) => path.join(base, n));
   made.handlers.clear();
-  Object.assign(made, { dialogs: [], sent: [], answer: () => Promise.resolve(1) });
+  Object.assign(made, { dialogs: [], sent: [], opened: [], updating: false, moved: 0, answer: () => Promise.resolve(1) });
   made.free = null;
   page = new Page();
   made.windows = [{ webContents: page }];
@@ -61,7 +71,34 @@ describe("the Electron app's side", () => {
   beforeEach(() => {
     // A Mac's copy goes into a file, below.
     if (process.platform === "darwin") system("linux");
-    installHandover(async () => [{ what: "provider", name: "OpenAI" }]);
+    nativeHere();
+    installHandover(async () => [{ what: "provider", name: "OpenAI" }], updates);
+  });
+
+  it("offers nothing while there is no new app, neither released nor on this computer", async () => {
+    rmSync(path.join(base, "NeuralGTR Native"), { recursive: true });
+    made.answer = () => Promise.resolve(0);
+    await call("give:start");
+    expect([await state(), made.dialogs, made.opened, doorIsOpen()]).toEqual(["off", [], [], false]);
+    released();
+    expect(await state()).toBe("idle");
+  });
+
+  it("opens the page to download the new app when it isn't here yet, and asks when it is pressed again", async () => {
+    rmSync(path.join(base, "NeuralGTR Native"), { recursive: true });
+    released();
+    await call("give:start");
+    expect([await state(), made.opened, made.dialogs, hasMoved()]).toEqual(["install", [PAGE], [], false]);
+    // Also where this app can't see the other.
+    await call("give:start");
+    expect(made.dialogs[0].detail).toContain("gets no more updates");
+    expect([made.opened, hasMoved(), made.moved]).toEqual([[PAGE], false, 0]);
+    nativeHere();
+    made.answer = () => Promise.resolve(0);
+    await call("give:start");
+    await vi.waitFor(() => expect(doorIsOpen()).toBe(true));
+    expect([made.opened, hasMoved(), made.moved]).toEqual([[PAGE], true, 1]);
+    await call("give:stop");
   });
 
   it("does nothing by itself: no question, no way in, nothing read", async () => {
@@ -148,7 +185,7 @@ describe("the Electron app's side", () => {
 describe.skipIf(process.platform === "win32")("on a Mac, the copy in a file", () => {
   const start = () => {
     made.handlers.clear();
-    installHandover(async () => []);
+    installHandover(async () => [], updates);
   };
   const file = () => path.join(copyFolder(made.data), "copy");
   /** The window's part, after the yes. */
@@ -168,7 +205,32 @@ describe.skipIf(process.platform === "win32")("on a Mac, the copy in a file", ()
   beforeEach(() => {
     system("darwin");
     mkdirSync(made.data);
+    nativeHere();
     start();
+  });
+
+  it("opens the page to download the new app once the copy is there, and ends the updates at the yes", async () => {
+    released();
+    await call("give:start");
+    expect([made.opened, hasMoved()]).toEqual([[], false]);
+    expect(made.dialogs[0].detail).toContain("gets no more updates");
+    await gives();
+    expect([made.opened, hasMoved(), made.moved]).toEqual([[], true, 1]);
+    await call("give:read", { missed: [] });
+    await vi.waitFor(async () => expect(await state()).toBe("kept"));
+    expect(made.opened).toEqual([PAGE]);
+  });
+
+  it("waits for an update of this app, also for one that began while the question was open", async () => {
+    released();
+    made.updating = true;
+    await call("give:start");
+    expect([(await call("give:state")).value, made.dialogs]).toEqual([{ status: "failed", why: "updating" }, []]);
+    made.updating = false;
+    made.answer = async () => ((made.updating = true), 0);
+    await call("give:start");
+    expect([(await call("give:state")).value, made.dialogs.length, hasMoved()]).toEqual([{ status: "failed", why: "updating" }, 1, false]);
+    expect([existsSync(copyFolder(made.data)), made.sent.filter(([c]) => c === "give:read")]).toEqual([false, []]);
   });
 
   it("is written only after the yes, whose question says what becomes of it, and opens no way in", async () => {

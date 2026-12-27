@@ -101,6 +101,7 @@ const ICONS: Record<AboutLine, ReactNode> = {
   systemUpdates: <DownloadIcon size={16} />,
   store: <DownloadIcon size={16} />,
   download: <DownloadIcon size={16} />,
+  moved: <CheckIcon size={16} />,
 };
 
 /** The desktop app's updates: what is happening, in a line and a sentence, and the one thing to do about it. */
@@ -122,6 +123,7 @@ function UpdateLine({ view, refused, onCheck, onRestart }: { view: UpdateView; r
     systemUpdates: t("titles.available", { version: next }),
     store: t("titles.available", { version: next }),
     download: t("titles.available", { version: next }),
+    moved: t("titles.moved"),
   };
   const detail: Record<AboutLine, string> = {
     off: t("details.off"),
@@ -135,6 +137,7 @@ function UpdateLine({ view, refused, onCheck, onRestart }: { view: UpdateView; r
     systemUpdates: t("details.systemUpdates"),
     store: t("details.store"),
     download: t("details.download"),
+    moved: t("details.moved"),
   };
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">

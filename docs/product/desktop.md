@@ -506,7 +506,7 @@ How it works (`desktop/src/updates.ts`):
 
   | System | The app asks for | The feed answers |
   | --- | --- | --- |
-  | every system | `<platform>-<arch>/latest.json` | the newest version, its name, its release page and the day it was published; on Linux also the AppImage and `SHA256SUMS.txt` |
+  | every system | `<platform>-<arch>/latest.json` | the newest version, its name, its release page and the day it was published; once there is a release of the native app, its version and page (`native`); on Linux also the AppImage and `SHA256SUMS.txt` |
   | every system | `<platform>-<arch>/notes.json?v=<version>` | the notes of the newest stable releases up to that version, newest first ([What's new after an update](#whats-new-after-an-update)) |
   | macOS | `darwin-<arch>/RELEASES.json?v=<version>` | Squirrel.Mac's JSON, pointing at the release's `NeuralGTR-darwin-<arch>-<version>.zip` (the universal zip for releases that only have one) |
   | Windows | `win32-<arch>/RELEASES`, then the package it names | the release's `RELEASES-<arch>`, then a redirect to `NeuralGTR-<version>-<arch>-delta.nupkg` (only the changes) or `-full.nupkg` |
@@ -809,7 +809,20 @@ external models follow their providers' rules.
 
 ## Moving to the native app
 
-**Settings → Your data** has **Move to the new NeuralGTR**. A native dialog asks first and names what is copied; then this app gives its chats,
+Once the [update feed](#updates) names a release of the native app, the newest version of this app says above the message box that the new
+NeuralGTR is here, with one button, **Move to the new NeuralGTR** (`desktop/src/new-app.ts`). Before there is such a release, nothing of this shows,
+in any version. A version that has an update to take takes it first. What the feed said is kept in `new-app.json` in the app's data folder, so it holds
+without a network too, and a feed that no longer names one takes it back.
+
+- **On a Mac,** the copy is made first, then the release's page opens to download the new app, which can take this one's place. While an update of this
+  app is being checked for, downloaded or ready, the move waits, as that update would be put where the new app may be.
+- **On Windows and Linux** both apps stay, each in its own folder. The new one has to be there to take the data, so the first press opens the
+  release's page when it isn't seen on this computer, and the next press goes on. This app's windows are then named **NeuralGTR (earlier version)**
+  (`app.setName` stays as it is, as the data folder and the keychain's entry follow it).
+- **After the yes** this app checks for no updates any more, by itself or by hand, and says so in the dialog and in Settings → About. On Linux a
+  package's own repository or store still can. It never installs or removes an app.
+
+**Settings → Your data** has the same button, also while the new app is on this computer without a release. A native dialog asks first and names what is copied; then this app gives its chats,
 settings and Code sessions to the native one and keeps all of them. Nothing else starts it. On a Mac the copy waits in a private file in this
 app's data folder, until it was added, **Delete the copy** is pressed, or for 7 days
 ([desktop-core.md](desktop-core.md#the-whole-handover) has what is copied, how, and who could take part).

@@ -3,6 +3,8 @@
 import type { Failure } from "./format.js";
 
 export type GiveState =
+  /** There is no new app to give it to yet. */
+  | { status: "off" }
   | { status: "idle" }
   | { status: "asking" }
   /** The native app may come for it until then. */
@@ -11,7 +13,10 @@ export type GiveState =
   | { status: "done" }
   /** On a Mac: the copy is in a file and waits for the native app until then. */
   | { status: "kept"; until: number }
-  | { status: "failed"; why: Failure };
+  /** The new app isn't on this computer yet, and the page to download it was opened. */
+  | { status: "install" }
+  /** `updating`: an update of this app could take the new one's place. */
+  | { status: "failed"; why: Failure | "updating" };
 export type GiveEvent =
   | { type: "asked" }
   /** `until`: how long the way in is open; without it the copy is written to a file at once. */
@@ -23,7 +28,8 @@ export type GiveEvent =
   | { type: "kept"; until: number }
   /** It doesn't any more. */
   | { type: "gone" }
-  | { type: "failed"; why: Failure }
+  | { type: "install" }
+  | { type: "failed"; why: Failure | "updating" }
   | { type: "stopped" };
 
 export function giveNext(s: GiveState, e: GiveEvent): GiveState {
@@ -45,6 +51,8 @@ export function giveNext(s: GiveState, e: GiveEvent): GiveState {
       return s.status === "giving" || s.status === "idle" ? { status: "kept", until: e.until } : s;
     case "gone":
       return s.status === "kept" ? { status: "idle" } : s;
+    case "install":
+      return busy || s.status === "asking" ? s : { status: "install" };
     case "failed":
       return busy || s.status === "asking" ? { status: "failed", why: e.why } : s;
     case "stopped":

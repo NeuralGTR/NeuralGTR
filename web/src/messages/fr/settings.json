@@ -882,7 +882,8 @@
       "ready": "Une mise à jour est prête",
       "readyVersion": "La version {version} est prête",
       "failed": "Impossible de rechercher des mises à jour",
-      "available": "La version {version} est disponible"
+      "available": "La version {version} est disponible",
+      "moved": "Vous êtes passé au nouveau NeuralGTR"
     },
     "details": {
       "off": "Les copies lancées depuis les sources, ou compilées sans flux de mises à jour, ne se mettent pas à jour toutes seules.",
@@ -894,7 +895,8 @@
       "rollingOut": "Les nouvelles versions arrivent chez tout le monde en quelques jours. Mettez à jour maintenant pour l’avoir aujourd’hui.",
       "systemUpdates": "Les mises à jour logicielles de votre système l’installent avec vos autres applications.",
       "store": "Elle s’installe avec les mises à jour de vos autres applications depuis la boutique où vous avez obtenu NeuralGTR.",
-      "download": "Cette copie ne peut pas se mettre à jour toute seule. Téléchargez la nouvelle version et installez-la par-dessus celle-ci : vos conversations et paramètres sont conservés."
+      "download": "Cette copie ne peut pas se mettre à jour toute seule. Téléchargez la nouvelle version et installez-la par-dessus celle-ci : vos conversations et paramètres sont conservés.",
+      "moved": "Cette version précédente ne reçoit plus de mises à jour. Ce que vous avez ici reste."
     }
   },
   "keepAwake": {
@@ -973,8 +975,11 @@
     "open": "Ouvrez maintenant le nouveau NeuralGTR et choisissez d’y apporter vos données. Il a 5 minutes.",
     "giving": "{items, plural, one {# élément copié} other {# éléments copiés}}. Gardez NeuralGTR ouvert jusqu’à la fin.",
     "done": "Tout a été envoyé. Le nouveau NeuralGTR montre ce qu’il a ajouté.",
-    "failed": "{why, select, expired {Le nouveau NeuralGTR n’est pas venu chercher les données. Rien n’a été copié. Réessayez.} full {Le disque est plein. Rien n’a été copié.} version {Les versions des deux apps ne sont pas compatibles. Mettez-les à jour, puis réessayez.} other {La copie a été interrompue, donc rien n’a été copié. Réessayez.}}",
+    "failed": "{why, select, updating {Une mise à jour de cette app n’est pas terminée. Redémarrez NeuralGTR si une mise à jour est prête, ou patientez un instant, puis réessayez.} expired {Le nouveau NeuralGTR n’est pas venu chercher les données. Rien n’a été copié. Réessayez.} full {Le disque est plein. Rien n’a été copié.} version {Les versions des deux apps ne sont pas compatibles. Mettez-les à jour, puis réessayez.} other {La copie a été interrompue, donc rien n’a été copié. Réessayez.}}",
     "kept": "Votre copie est prête. Ouvrez le nouveau NeuralGTR pour l’y ajouter. Elle est supprimée ensuite, ou à partir du {date}.",
-    "deleteCopy": "Supprimer la copie"
+    "deleteCopy": "Supprimer la copie",
+    "here": "Le nouveau NeuralGTR est arrivé. Les nouveautés et les corrections y sont désormais ajoutées, et vos chats, vos paramètres et vos sessions Code peuvent vous suivre.",
+    "install": "Téléchargez le nouveau NeuralGTR, installez-le et ouvrez-le une fois. Choisissez ensuite de nouveau ici « Passer au nouveau NeuralGTR ».",
+    "download": "Le télécharger"
   }
 }

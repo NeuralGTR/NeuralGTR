@@ -10,6 +10,13 @@ export type UpdateHow = "auto" | "appimage" | "repository" | "store" | "package"
 export const UPDATE_STATUSES = ["off", "idle", "checking", "downloading", "ready", "error"] as const;
 export type UpdateStatus = (typeof UPDATE_STATUSES)[number];
 
+/** The new NeuralGTR, once there is a release of it to move to; `moved` after the user said yes to that. */
+export interface NewApp {
+  version: string;
+  url: string;
+  moved: boolean;
+}
+
 export interface UpdateView {
   /** The version running. */
   version: string;
@@ -21,6 +28,7 @@ export interface UpdateView {
   /** A newer release the feed named that this copy hasn't installed: still held by the rollout, or one it can't install itself. */
   newer: { version: string; name: string | null; url: string } | null;
   how: UpdateHow;
+  newApp: NewApp | null;
 }
 
 const HOWS: readonly UpdateHow[] = ["auto", "appimage", "repository", "store", "package"];
@@ -37,6 +45,9 @@ export function parseUpdateView(raw: unknown): UpdateView | null {
     n && typeof n === "object" && typeof n.version === "string" && VERSION.test(n.version) && typeof n.url === "string" && n.url.startsWith("https://github.com/")
       ? { version: n.version, name: typeof n.name === "string" && n.name ? n.name.slice(0, 100) : null, url: n.url }
       : null;
+  const a = o.newApp as Record<string, unknown> | null | undefined;
+  const newApp =
+    typeof a?.version === "string" && VERSION.test(a.version) && typeof a.url === "string" && a.url.startsWith("https://github.com/") ? { version: a.version, url: a.url, moved: a.moved === true } : null;
   return {
     version: o.version,
     status: o.status as UpdateStatus,
@@ -44,6 +55,7 @@ export function parseUpdateView(raw: unknown): UpdateView | null {
     checkedAt: typeof o.checkedAt === "number" && Number.isFinite(o.checkedAt) ? o.checkedAt : null,
     newer,
     how: o.how as UpdateHow,
+    newApp,
   };
 }
 
@@ -60,7 +72,9 @@ export type AboutLine =
   | "rollingOut"
   | "systemUpdates"
   | "store"
-  | "download";
+  | "download"
+  /** The user moved to the new app: this one checks for nothing any more. */
+  | "moved";
 
 /** The row's one button. */
 export type AboutAction = "check" | "restart" | "download" | null;
@@ -76,8 +90,10 @@ export function aboutUpdate(v: UpdateView): { line: AboutLine; action: AboutActi
     case "ready":
       return { line: "ready", action: "restart", busy: false };
     case "error":
+      if (v.newApp?.moved) return { line: "moved", action: null, busy: false };
       return { line: "failed", action: "check", busy: false };
     case "idle":
+      if (v.newApp?.moved) return { line: "moved", action: null, busy: false };
       if (v.newer) {
         if (v.how === "package") return { line: "download", action: "download", busy: false };
         if (v.how === "repository") return { line: "systemUpdates", action: "check", busy: false };

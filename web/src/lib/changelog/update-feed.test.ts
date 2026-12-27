@@ -47,7 +47,11 @@ describe("feedAnswer", () => {
     expect(electronRelease(LATER)?.tag).toBe("v0.2.0");
     const now = feedAnswer(RELEASES, target, file, "0.2.0");
     expect(now.kind).not.toBe("not-found");
-    expect(feedAnswer(LATER, target, file, "0.2.0")).toEqual(now);
+    const later = feedAnswer(LATER, target, file, "0.2.0");
+    // Only that there is a new app to move to is news.
+    if (file === "latest.json") expect(now).not.toHaveProperty("body.native");
+    const native = { native: { version: "0.9.0", url: LATER[0].url } };
+    expect(later).toEqual(file === "latest.json" ? { ...now, body: { ...(now as { body: object }).body, ...native } } : now);
   });
 
   // The admin console's rollout (lib/desktop/rollout.ts), in latest.json only; left out when the server has none.

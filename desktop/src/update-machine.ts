@@ -86,11 +86,17 @@ export function heldByRollout(group: number, date: string, now: number, days: nu
 
 /**
  * The feed's `latest.json` (web/src/lib/changelog/update-feed.ts), checked: every address must be on github.com.
- * `rolloutDays` is null when the feed doesn't say.
+ * `rolloutDays` is null when the feed doesn't say, `native` (the new app's newest release) while there is none.
  */
-export type Latest = { version: string; name: string | null; url: string; date: string; rolloutDays: number | null; appimage: string | null; sums: string | null };
+export type Latest = { version: string; name: string | null; url: string; date: string; rolloutDays: number | null; native: { version: string; url: string } | null; appimage: string | null; sums: string | null };
 
 const GITHUB = (v: unknown): v is string => typeof v === "string" && v.startsWith("https://github.com/");
+
+/** The new app's release, checked; null when it isn't one. */
+export function nativeOf(raw: unknown): { version: string; url: string } | null {
+  const o = raw as Record<string, unknown> | null | undefined;
+  return typeof o?.version === "string" && /^\d+\.\d+\.\d+$/.test(o.version) && GITHUB(o.url) ? { version: o.version, url: o.url } : null;
+}
 
 export function parseLatest(json: unknown): Latest | null {
   const o = json as Record<string, unknown> | null;
@@ -100,7 +106,7 @@ export function parseLatest(json: unknown): Latest | null {
   if (!version || !date || !GITHUB(o.url)) return null;
   const name = typeof o.name === "string" && o.name.trim() ? o.name.trim().slice(0, 100) : null;
   const both = GITHUB(o.appimage) && GITHUB(o.sums);
-  return { version, name, url: o.url, date, rolloutDays: rolloutDays(o.rolloutDays), appimage: both ? (o.appimage as string) : null, sums: both ? (o.sums as string) : null };
+  return { version, name, url: o.url, date, rolloutDays: rolloutDays(o.rolloutDays), native: nativeOf(o.native), appimage: both ? (o.appimage as string) : null, sums: both ? (o.sums as string) : null };
 }
 
 /** A file's SHA-256 in a SHA256SUMS.txt (`<hash>  <name>` lines), or null when it isn't listed. */

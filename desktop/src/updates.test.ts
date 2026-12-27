@@ -20,6 +20,7 @@ const electron = vi.hoisted(() => ({
   fetchFails: false,
   dialogs: [] as string[],
   sent: [] as { channel: string; data: unknown }[],
+  title: "",
 }));
 
 vi.mock("node:fs", async (importOriginal) => {
@@ -41,7 +42,9 @@ vi.mock("electron", () => ({
   },
   autoUpdater: { on: () => {}, setFeedURL: () => {}, checkForUpdates: () => {}, quitAndInstall: () => {} },
   BrowserWindow: {
-    getAllWindows: () => [{ webContents: { getURL: () => "neuralgtr://app/app", send: (channel: string, data: unknown) => electron.sent.push({ channel, data }) } }],
+    getAllWindows: () => [
+      { setTitle: (t: string) => (electron.title = t), webContents: { getURL: () => "neuralgtr://app/app", getTitle: () => "Code · NeuralGTR", send: (channel: string, data: unknown) => electron.sent.push({ channel, data }) } },
+    ],
   },
   dialog: {
     showMessageBox: async (o: { message: string }) => (electron.dialogs.push(o.message), { response: 1 }),
@@ -97,7 +100,7 @@ afterEach(() => {
 describe("Settings → About's update calls", () => {
   it("say a build without a feed is off, and refuse a check there", async () => {
     await start(null);
-    expect(invoke("updates:status")).toEqual({ ok: true, value: { version: "0.3.0", status: "off", error: null, checkedAt: null, newer: null, how: "auto" } });
+    expect(invoke("updates:status")).toEqual({ ok: true, value: { version: "0.3.0", status: "off", error: null, checkedAt: null, newer: null, how: "auto", newApp: null } });
     expect(invoke("updates:check")).toMatchObject({ ok: false });
     expect(invoke("updates:restart")).toMatchObject({ ok: false });
   });
@@ -135,6 +138,81 @@ describe("Settings → About's update calls", () => {
     updates.checkForUpdatesNow();
     await vi.waitFor(() => expect(electron.dialogs).toEqual(["NeuralGTR is up to date."]));
     expect(invoke("updates:status")).toMatchObject({ value: { status: "idle", newer: null } });
+  });
+});
+
+describe("the new NeuralGTR", () => {
+  const FEED = "https://neuralgtr.com/updates/desktop";
+  const NATIVE = { version: "0.9.0", url: "https://github.com/o/r/releases/tag/v0.9.0" };
+  const newApp = () => (invoke("updates:status") as { value: { newApp: unknown } }).value.newApp;
+  const asked = () => electron.fetched.filter((url) => url.includes("/latest.json")).length;
+  const check = async () => {
+    const n = asked();
+    invoke("updates:check");
+    await vi.waitFor(() => expect(invoke("updates:status")).toMatchObject({ value: { status: expect.stringMatching(/idle|error/) } }));
+    return asked() - n;
+  };
+  /** The user's yes, as the handover says it (handover/install.ts). */
+  const yes = async () => (await import("./new-app")).moving();
+
+  it.each([
+    ["there is no release of it", { ...RELEASE, version: "0.3.0" }],
+    ["this app has an update to take first", { ...RELEASE, native: NATIVE }],
+    ["the address isn't a release's", { ...RELEASE, version: "0.3.0", native: { ...NATIVE, url: "https://example.com/" } }],
+    ["it has no version", { ...RELEASE, version: "0.3.0", native: { url: NATIVE.url } }],
+  ])("isn't named while %s", async (_why, latest) => {
+    electron.latest = latest;
+    await start(FEED);
+    await check();
+    expect(newApp()).toBeNull();
+    expect(electron.title).toBe("Code · NeuralGTR");
+  });
+
+  it("is named to the newest version of this app, also at a start without a network, until the feed takes it back", async () => {
+    electron.latest = { ...RELEASE, version: "0.3.0", native: NATIVE };
+    await start(FEED);
+    await check();
+    expect(newApp()).toEqual({ ...NATIVE, moved: false });
+    expect(electron.title).toBe("Code · NeuralGTR (earlier version)");
+
+    electron.fetchFails = true;
+    await start(FEED);
+    expect(newApp()).toEqual({ ...NATIVE, moved: false });
+
+    electron.fetchFails = false;
+    electron.latest = { ...RELEASE, version: "0.3.0" };
+    await check();
+    expect(newApp()).toBeNull();
+    expect(electron.title).toBe("Code · NeuralGTR");
+  });
+
+  it("keeps its plain name on a Mac, where the new app takes its place", async () => {
+    electron.latest = { ...RELEASE, version: "0.3.0", native: NATIVE };
+    await start(FEED);
+    await check();
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    expect((await import("./new-app")).windowTitle("NeuralGTR")).toBe("NeuralGTR");
+  });
+
+  it("ends the updates once the user said yes to moving, however a check is started, also after a restart", async () => {
+    electron.latest = { ...RELEASE, version: "0.3.0", native: NATIVE };
+    let updates = await start(FEED);
+    await yes();
+    // Nothing is known of a new app yet, so there is nothing to have moved to.
+    expect(await check()).toBe(1);
+    await yes();
+    expect(newApp()).toEqual({ ...NATIVE, moved: true });
+    for (const again of [false, true]) {
+      if (again) updates = await start(FEED);
+      electron.latest = { ...RELEASE, native: NATIVE };
+      const n = asked();
+      expect(await check()).toBe(0);
+      await vi.advanceTimersByTimeAsync(5 * 60 * 60 * 1000);
+      expect(asked()).toBe(n);
+      electron.dialogs = [];
+      updates.checkForUpdatesNow();
+      expect(electron.dialogs).toEqual(["You moved to the new NeuralGTR"]);
+    }
   });
 });
 

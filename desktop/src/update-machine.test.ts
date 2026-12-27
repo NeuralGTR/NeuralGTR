@@ -73,7 +73,7 @@ describe("parseLatest", () => {
 
   const ok = { version: "0.3.0", name: "Faster", url: "https://github.com/o/r/releases/tag/v0.3.0", date: "2026-12-01" };
   it("keeps a valid answer, and the AppImage only with its checksums", () => {
-    expect(parseLatest(ok)).toEqual({ ...ok, rolloutDays: null, appimage: null, sums: null });
+    expect(parseLatest(ok)).toEqual({ ...ok, rolloutDays: null, native: null, appimage: null, sums: null });
     const full = { ...ok, appimage: "https://github.com/o/r/releases/download/v0.3.0/NeuralGTR-0.3.0-x64.AppImage", sums: "https://github.com/o/r/releases/download/v0.3.0/SHA256SUMS.txt" };
     expect(parseLatest(full)).toMatchObject({ appimage: full.appimage, sums: full.sums });
     expect(parseLatest({ ...ok, appimage: full.appimage })).toMatchObject({ appimage: null });

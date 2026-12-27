@@ -12,6 +12,8 @@ import { tellDeviceKeys } from "@/lib/desktop/device-keys";
  */
 
 export type GiveState =
+  /** There is no new app to move to yet. */
+  | { status: "off" }
   | { status: "idle" }
   | { status: "asking" }
   | { status: "open"; until: number }
@@ -19,7 +21,9 @@ export type GiveState =
   | { status: "done" }
   /** On a Mac: the copy waits in a file until then. */
   | { status: "kept"; until: number }
-  | { status: "failed"; why: "refused" | "expired" | "cut" | "changed" | "version" | "full" | "other" };
+  /** The page to download the new app was opened. */
+  | { status: "install" }
+  | { status: "failed"; why: "updating" | "refused" | "expired" | "cut" | "changed" | "version" | "full" | "other" };
 
 /** Reads everything, one item at a time, for as long as it is wanted. */
 async function readAll(): Promise<void> {

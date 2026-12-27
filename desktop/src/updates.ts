@@ -13,6 +13,9 @@
 the `updates:changed` event) and starts a check or the restart (`updates:check`, `updates:restart`); a check started
 there shows its outcome in the page instead of in dialogs.
  *
+ * Once the feed names the new NeuralGTR, the newest version of this app says so, and after the user's yes to moving
+ * there it checks for nothing any more (new-app.ts).
+ *
  * The feed's address is fixed at build time (`NEURALGTR_UPDATE_FEED` when running `npm run make`, written
  * to dist/build-info.json by scripts/build-info.mjs). Without one (local builds), updates are off. The
  * check sends only the app version and platform in the URL, nothing that identifies the user. Counting copies is a
@@ -36,6 +39,7 @@ import { newer } from "@/lib/semver";
 import { appLocale } from "./app-locale.js";
 import { translator } from "./i18n.js";
 import { installCounting } from "./install-count.js";
+import { heardOfNewApp, newApp, windowTitle } from "./new-app.js";
 import { isAppUrl, updateFeedUrl } from "./policy.js";
 import {
   answersInDialog,
@@ -77,6 +81,7 @@ function view(): UpdateView {
     checkedAt,
     newer: latest && newer(latest.version, version) ? { version: latest.version, name: latest.name, url: latest.url } : null,
     how,
+    newApp: newApp(),
   };
 }
 
@@ -133,6 +138,9 @@ async function fetchLatest(url: string): Promise<Latest> {
   const parsed = parseLatest(await res.json());
   if (!parsed) throw new Error(t("badAnswer"));
   latest = parsed;
+  // A version that isn't the newest is updated first, and moves from there.
+  heardOfNewApp(newer(parsed.version, app.getVersion()) ? null : parsed.native);
+  for (const w of BrowserWindow.getAllWindows()) w.setTitle(windowTitle(w.webContents.getTitle()));
   return parsed;
 }
 
@@ -180,9 +188,13 @@ async function whatsNew(): Promise<WhatsNew | null> {
 
 /** Whether updates are on in this build (Help → Troubleshooting). */
 export const updatesEnabled = () => state.status !== "off";
+/** Whether an update may be about to take this app's place. */
+export const updating = () => state.status === "checking" || state.status === "downloading" || state.status === "ready";
+/** After the user's yes to moving to the new app: the windows are told, and no check starts any more. */
+export const movedAway = broadcast;
 
 function start(by: CheckBy): void {
-  if (!canCheck(state)) return;
+  if (!canCheck(state) || newApp()?.moved) return;
   send({ type: "check", by });
   void run(by !== "auto");
 }
@@ -311,6 +323,10 @@ export function checkForUpdatesNow(): void {
   }
   if (state.status === "ready") {
     install();
+    return;
+  }
+  if (newApp()?.moved) {
+    void dialog.showMessageBox({ message: t("moved"), detail: t("movedDetail") });
     return;
   }
   if (state.status === "checking" || state.status === "downloading") {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { REALTIME_MODEL, REALTIME_VOICES, TRANSCRIBE_MODEL } from "@/lib/voice/realtime-request";
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -40,6 +40,7 @@ import { isAccountSection, type AccountSection, type GoogleResult } from "@/lib/
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { detectLocation } from "@/lib/chat/location";
+import { useHandoverWords } from "@/hooks/use-handover-words";
 import { deleteHandedOver, startHandover, stopHandover, useHandover } from "@/lib/desktop/handover";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { MAX_TOOL_ROUNDS, MAX_TOOL_ROUNDS_LIMIT } from "@/lib/tools/chat-tools";
@@ -916,28 +917,16 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
   );
 }
 
-/** Bringing everything to the native app. Shown only where the main process offers it. */
+/** Bringing everything to the native app. Shown once there is one to move to, which the main process says. */
 function HandoverGroup() {
   const tr = useTranslations("settings");
-  const format = useFormatter();
   const state = useHandover();
-  if (!state) return null;
+  const words = useHandoverWords();
+  if (!state || state.status === "off") return null;
   const going = state.status === "open" || state.status === "giving";
-  const hint =
-    state.status === "open"
-      ? tr("handover.open")
-      : state.status === "giving"
-        ? tr("handover.giving", { items: state.items })
-        : state.status === "done"
-          ? tr("handover.done")
-          : state.status === "failed"
-            ? tr("handover.failed", { why: state.why })
-            : state.status === "kept"
-              ? tr("handover.kept", { date: format.dateTime(state.until, { dateStyle: "medium" }) })
-              : tr("handover.hint");
   return (
     <Group title={tr("handover.group")}>
-      <Row title={tr("handover.title")} hint={<span role="status">{hint}</span>}>
+      <Row title={tr("handover.title")} hint={<span role="status">{words(state) ?? tr("handover.hint")}</span>}>
         {state.status === "kept" && (
           <button type="button" onClick={() => void deleteHandedOver()} className={secondaryBtn}>
             {tr("handover.deleteCopy")}

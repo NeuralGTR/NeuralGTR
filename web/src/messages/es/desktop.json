@@ -20,7 +20,10 @@
     "repositoryDetail": "Las actualizaciones de software de tu sistema la instalan junto con tus otras apps (o ejecuta sudo apt upgrade, o sudo dnf upgrade).",
     "storeDetail": "Se instala con las actualizaciones de tus otras apps desde la tienda de la que obtuviste NeuralGTR.",
     "checksumMismatch": "La descarga no coincidió con la suma de verificación de la versión, así que no se instaló.",
-    "notReady": "No hay ninguna actualización esperando un reinicio."
+    "notReady": "No hay ninguna actualización esperando un reinicio.",
+    "moved": "Te has pasado al nuevo NeuralGTR",
+    "movedDetail": "Esta versión anterior ya no recibe actualizaciones. Lo que tienes aquí se queda.",
+    "earlierName": "NeuralGTR (versión anterior)"
   },
   "localModels": {
     "gated": "Este modelo pide que primero aceptes sus condiciones en Hugging Face, algo que la app no puede hacer por ti. Elige otro modelo.",
@@ -197,7 +200,9 @@
     "detail": "Se copian: los chats y sus proyectos, archivos adjuntos, lienzos e imágenes creadas, recuerdos, bases de conocimiento, ajustes y atajos, y los proyectos, sesiones, puntos de control y automatizaciones (desactivadas) de NeuralGTR Code.\n\nNo se copian: el inicio de sesión de tu cuenta, las claves, otros inicios de sesión, las aprobaciones ni los teléfonos y navegadores vinculados. Allí los configuras de nuevo.\n\nAquí no se cambia ni se borra nada. Durante los próximos 5 minutos el nuevo NeuralGTR puede recoger los datos; otros programas tuyos también podrían, ya que ahora mismo pueden leer estos archivos.",
     "detailFile": "Se copian: los chats y sus proyectos, archivos adjuntos, lienzos e imágenes creadas, recuerdos, bases de conocimiento, ajustes y atajos, y los proyectos, sesiones, puntos de control y automatizaciones (desactivadas) de NeuralGTR Code.\n\nNo se copian: el inicio de sesión de tu cuenta, las claves, otros inicios de sesión, las aprobaciones ni los teléfonos y navegadores vinculados. Allí los configuras de nuevo.\n\nAquí no se cambia ni se elimina nada. La copia espera en un archivo privado en la carpeta de esta app hasta que el nuevo NeuralGTR la haya añadido; después se elimina. También puedes eliminarla en Ajustes → Tus datos. Pasados 7 días, cualquiera de las dos apps la elimina la próxima vez que se abra. Si no vuelves a abrir ninguna, se queda en este Mac. Otros programas tuyos pueden leerla, igual que ya pueden leer estos archivos.",
     "copy": "Copiar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "after": "Cuando elijas copiar, esta versión anterior dejará de recibir actualizaciones.",
+    "afterFile": "Cuando elijas copiar, esta versión anterior dejará de recibir actualizaciones. Cuando la copia esté lista, se abrirá en tu navegador la página para descargar el nuevo NeuralGTR."
   },
   "dialogs": {
     "allow": "Permitir",

@@ -17,6 +17,9 @@
  *   version, newest first, for the dialog after an update (lib/desktop/whats-new.ts). The app picks the ones since the
  *   version it ran before on its own, so that version never leaves the computer.
  *
+ * Once a release has the native app, `latest.json` names it too (`native`: its version and release page), so the last Electron
+ * version can say that it is there (desktop/src/new-app.ts).
+ *
  * Only the latest stable release that has the Electron app is ever offered (`electronRelease`): the native app's have a feed of
  * their own (native-feed.ts), and once releases carry that one alone, old copies go on getting the last Electron version
  * (docs/product/desktop-switch.md). Every address handed out is a file of that release on github.com.
@@ -27,6 +30,7 @@ import { WHATS_NEW_MAX_NOTES, WHATS_NEW_MAX_RELEASES, type WhatsNew } from "@/li
 import { newer } from "@/lib/semver";
 
 import { plainText, type Release } from "./changelog";
+import { nativeRelease } from "./native-feed";
 
 export type FeedAnswer =
   | { kind: "json"; body: unknown }
@@ -105,7 +109,9 @@ export function feedAnswer(
     const appimage = platform === "linux" ? asset(`NeuralGTR-${version}-${arch}.AppImage`) : undefined;
     const sums = asset("SHA256SUMS.txt");
     const days = rollout ? { rolloutDays: feedRolloutDays(rollout.days, rollout.releasedToAll, version) } : {};
-    return { kind: "json", body: { version, name: release.title, url: release.url, date: release.date, ...days, ...(appimage && sums ? { appimage, sums } : {}) } };
+    const next = nativeRelease(releases)?.release;
+    const native = next ? { native: { version: next.tag.slice(1), url: next.url } } : {};
+    return { kind: "json", body: { version, name: release.title, url: release.url, date: release.date, ...days, ...native, ...(appimage && sums ? { appimage, sums } : {}) } };
   }
   return { kind: "not-found" };
 }

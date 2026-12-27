@@ -20,7 +20,10 @@
     "repositoryDetail": "Your system's software updates install it with your other apps (or run sudo apt upgrade, or sudo dnf upgrade).",
     "storeDetail": "It installs with your other apps' updates from the store you got NeuralGTR from.",
     "checksumMismatch": "The download didn't match the release's checksum, so it wasn't installed.",
-    "notReady": "No update is waiting for a restart."
+    "notReady": "No update is waiting for a restart.",
+    "moved": "You moved to the new NeuralGTR",
+    "movedDetail": "This earlier version gets no more updates. What you have here stays.",
+    "earlierName": "NeuralGTR (earlier version)"
   },
   "localModels": {
     "gated": "This model asks you to accept its terms on Hugging Face first, which the app can't do for you. Pick another model.",
@@ -197,7 +200,9 @@
     "detail": "These are copied: chats and their projects, attachments, canvases and made pictures, memories, knowledge bases, settings and shortcuts, and NeuralGTR Code's projects, sessions, checkpoints and automations (turned off).\n\nThese aren't: your account sign-in, keys, other sign-ins, approvals, and paired phones and browsers. You set them up again there.\n\nNothing here is changed or deleted. For the next 5 minutes the new NeuralGTR can come for the data; other programs of yours could too, as they can already read these files.",
     "detailFile": "These are copied: chats and their projects, attachments, canvases and made pictures, memories, knowledge bases, settings and shortcuts, and NeuralGTR Code's projects, sessions, checkpoints and automations (turned off).\n\nThese aren't: your account sign-in, keys, other sign-ins, approvals, and paired phones and browsers. You set them up again there.\n\nNothing here is changed or deleted. The copy waits in a private file in this app's folder until the new NeuralGTR has added it; then it is deleted. You can also delete it in Settings → Your data. After 7 days, either app deletes it when it is next opened. If you open neither of them again, it stays on this Mac. Other programs of yours can read it, as they can already read these files.",
     "copy": "Copy",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "after": "After you choose Copy, this earlier version gets no more updates.",
+    "afterFile": "After you choose Copy, this earlier version gets no more updates. When the copy is ready, the page to download the new NeuralGTR opens in your browser."
   },
   "dialogs": {
     "allow": "Allow",
