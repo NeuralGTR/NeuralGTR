@@ -18,6 +18,8 @@ export interface Release {
   title: string;
   /** When it was published, YYYY-MM-DD (UTC). */
   date: string;
+  /** The same to the second, in seconds since 1970. */
+  published: number;
   /** The release notes as written on GitHub (Markdown); may be empty. */
   notes: string;
   /** The release on GitHub. */
@@ -52,7 +54,8 @@ export function parseReleases(json: unknown): Release[] {
   for (const r of json as Record<string, unknown>[]) {
     if (!r || typeof r !== "object" || r.draft === true) continue;
     const tag = str(r.tag_name);
-    const date = ISO.exec(str(r.published_at) ?? "")?.[1];
+    const at = str(r.published_at) ?? "";
+    const date = ISO.exec(at)?.[1];
     const url = str(r.html_url);
     if (!tag || !TAG.test(tag) || !date || !url?.startsWith("https://github.com/")) continue;
     if (out.some((x) => x.tag === tag)) continue;
@@ -62,7 +65,7 @@ export function parseReleases(json: unknown): Release[] {
       const href = str(a?.browser_download_url);
       if (name && href?.startsWith("https://github.com/") && a.state === "uploaded") assets.push({ name, url: href, ...(Number.isInteger(a.download_count) ? { downloads: a.download_count as number } : {}) });
     }
-    out.push({ tag, title: str(r.name)?.trim() || tag, date, notes: str(r.body)?.trim() ?? "", url, prerelease: r.prerelease === true, assets });
+    out.push({ tag, title: str(r.name)?.trim() || tag, date, published: Math.floor(Date.parse(at) / 1000), notes: str(r.body)?.trim() ?? "", url, prerelease: r.prerelease === true, assets });
   }
   return out.sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? 1 : -1));
 }

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -12,7 +12,12 @@ const skip = process.platform === "win32";
 const folder = mkdtempSync(path.join(os.tmpdir(), "draft-test-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
-const here = import.meta.dirname;
+// The scripts beside a rollout.json of the test's own.
+const here = path.join(folder, "packaging");
+mkdirSync(here);
+for (const f of ["draft.mjs", "release.mjs"]) copyFileSync(path.join(import.meta.dirname, f), path.join(here, f));
+const rollout = (days) => writeFileSync(path.join(here, "rollout.json"), typeof days === "string" ? days : JSON.stringify(days));
+rollout({});
 const pair = (name) => {
   const file = path.join(folder, name);
   return { public: execFileSync(process.execPath, [path.join(here, "release.mjs"), "key", file], { encoding: "utf8" }).trim(), private: readFileSync(file, "utf8") };
@@ -83,11 +88,38 @@ test("a whole release has every package, the signed .rpm files, the answer and a
   const sum = (f) => createHash("sha256").update(readFileSync(path.join(release, f))).digest("hex");
   assert.equal(readFileSync(path.join(release, "SHA256SUMS.txt"), "utf8"), files.map((f) => `${sum(f)}  ${f}\n`).join(""));
   for (const f of files.filter((f) => f.endsWith(".rpm"))) assert.match(readFileSync(path.join(release, f), "utf8"), / signed$/);
-  const answer = JSON.parse(Buffer.from(JSON.parse(readFileSync(path.join(release, "NeuralGTR-Native-latest.json"), "utf8")).signed, "base64"));
+  const answer = signedBy(release);
   assert.equal(answer.version, VERSION);
   assert.deepEqual(Object.keys(answer.files).sort(), ["linux-aarch64", "linux-x86_64", "macos-aarch64", "macos-x86_64", "windows-aarch64", "windows-x86_64"]);
   const zip = `NeuralGTR-Native-${VERSION}-macos-aarch64.zip`;
   assert.deepEqual(answer.files["macos-aarch64"], { url: `https://example.com/v1.2.3/${zip}`, size: zip.length, sha256: sum(zip) });
+});
+
+const signedBy = (release) => JSON.parse(Buffer.from(JSON.parse(readFileSync(path.join(release, "NeuralGTR-Native-latest.json"), "utf8")).signed, "base64"));
+
+test("a release takes a week to reach everyone, unless rollout.json says otherwise for its version", { skip }, () => {
+  for (const [days, want] of [
+    [{}, 7],
+    [{ [VERSION]: 0 }, 0],
+    [{ "1.2.2": 0, "1.2.4": 0 }, 7],
+    [{ [VERSION]: 3 }, 3],
+  ]) {
+    rollout(days);
+    const { release, ok, said } = gathered(NAMES);
+    assert.ok(ok, said);
+    assert.equal(signedBy(release).rolloutDays, want);
+    assert.match(said, want ? new RegExp(`over ${want} days`) : /everybody at once/);
+  }
+  rollout({});
+});
+
+test("a rollout.json that can't be meant is told before anything is built", () => {
+  for (const days of [{ "v1.2.3": 0 }, { "1.2": 0 }, { "1.2.3": -1 }, { "1.2.3": 15 }, { "1.2.3": "0" }, { "1.2.3": null }, "{"]) {
+    rollout(days);
+    assert.ok(!draft(["ready"]).ok, JSON.stringify(days));
+  }
+  rollout({});
+  assert.ok(draft(["ready"]).ok);
 });
 
 test("without any one package, with another version's, or without a key there is no release", { skip }, () => {

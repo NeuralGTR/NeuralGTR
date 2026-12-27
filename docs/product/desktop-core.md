@@ -1572,7 +1572,7 @@ finds nothing when given an old answer. A program that already runs as the user 
 ### The served feed
 
 The website answers `/updates/native/latest.json` (`web/src/lib/changelog/native-feed.ts`), apart from the Electron app's `/updates/desktop`. It looks for
-the file `NeuralGTR-Native-latest.json` in the newest stable GitHub release that has one, and hands it out as it is: signed when the release was made, with a key the website doesn't have.
+the file `NeuralGTR-Native-latest.json` in the newest stable GitHub release that has one, and hands out what is signed as it is: that was done when the release was made, with a key the website doesn't have. It adds only [when the release was published](#in-a-release).
 **There is no such release, so the answer is 404,** and the app then says that it couldn't check.
 
 - Pre-releases, drafts and tags other than `vX.Y.Z` are passed over, so a beta is never offered as an update. A newer release without the native app is passed over too.
@@ -1598,7 +1598,12 @@ made as before, unless the repository variable `NEURALGTR_NATIVE_RELEASE` is `on
 **Not in it:** the Flatpak and the Snap, the [browser engine](#fetching-the-engine), and the Linux repositories, Homebrew and winget, which go on giving the Electron app. `.deb` files carry no
 signature of their own; the repository's covers them, and the native one is in none.
 
-**The seven days begin when the draft is made,** as the date is in the signed answer. A draft that waits three days before it is published reaches three sevenths of the copies at once.
+**A release reaches everybody over seven days, or at once:** `app/packaging/rollout.json` names the versions that take another number of days, `{ "1.2.3": 0 }` for everybody at once. Write it before the version is tagged, as it is
+signed into the answer; the job that makes the draft says how many days it took. A copy only hears of the newest version, so when another release follows within days of a security fix, name that one too, or copies that
+don't have the fix yet wait for it again.
+
+**The days begin when the release is published.** The signed answer has the date of the draft, so the website adds when GitHub published it (`publishedAt`), and the app counts from the later of the two. Nobody signs that date. A false one can
+only make copies wait longer, never shorter, and whoever could send it could hold back the whole answer as well. A release for everybody at once waits for no date.
 
 **Status (2026-12-26): never run on GitHub.** `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: real signing, and the Azure tool on Windows on ARM.
 

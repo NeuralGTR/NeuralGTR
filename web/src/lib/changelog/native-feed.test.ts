@@ -23,6 +23,8 @@ const answer = (tag: string, change: object = {}) => {
   const signed = { product: "neuralgtr-native", version: tag.slice(1), files: { "macos-aarch64": { url: at(tag, zip), size: 1, sha256: "0" } }, ...change };
   return JSON.stringify({ signed: b64(signed), signatures: [b64("made up")] });
 };
+/** What the app gets of that file. */
+const given = (file: string, published: string) => JSON.stringify({ ...(JSON.parse(file) as object), publishedAt: Date.parse(published) / 1000 });
 const native = (tag: string, more: object = {}): Reply => ({
   ...(RELEASES_REPLY as unknown as Reply[])[0],
   tag_name: tag,
@@ -51,16 +53,16 @@ describe("GET /updates/native/latest.json", () => {
     expect((await ask([])).status).toBe(404);
   });
 
-  it("gives the release's own signed answer, byte for byte", async () => {
+  it("gives the release's own signed answer as it is, with when the release was published", async () => {
     const said = answer("v0.7.0");
-    expect(await ask([native("v0.7.0")], { [at("v0.7.0", FILE)]: said })).toMatchObject({ status: 200, text: said });
+    expect(await ask([native("v0.7.0")], { [at("v0.7.0", FILE)]: said })).toMatchObject({ status: 200, text: given(said, "2027-01-02T00:00:00Z") });
   });
 
   it("passes over drafts, pre-releases, other tags and later releases without the native app", async () => {
     const later = { published_at: "2027-02-01T00:00:00Z" };
     const files = Object.fromEntries(["v0.7.0", "v0.8.0", "v0.8.0-beta.1", "native-v0.8.0"].map((t) => [at(t, FILE), answer(t)]));
     const others = [native("v0.8.0", { ...later, draft: true }), native("v0.8.0-beta.1", later), native("v0.8.0", { ...later, prerelease: true }), native("native-v0.8.0", later), native("v0.9.0", { ...later, assets: [] })];
-    for (const other of others) expect((await ask([other, native("v0.7.0")], files)).text).toBe(files[at("v0.7.0", FILE)]);
+    for (const other of others) expect((await ask([other, native("v0.7.0")], files)).text).toBe(given(files[at("v0.7.0", FILE)], "2027-01-02T00:00:00Z"));
     expect((await ask([native("v0.8.0", { prerelease: true })], files)).status).toBe(404);
   });
 

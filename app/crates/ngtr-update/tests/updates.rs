@@ -188,6 +188,37 @@ fn the_rollout_holds_only_the_apps_own_checks() {
     assert!(matches!(u.check(By::User).unwrap(), Found::Update(_)));
 }
 
+/// A draft may wait for days before it is published, and only the website knows when that was.
+#[test]
+fn the_rollout_begins_when_the_release_is_published() {
+    const DAY: u64 = 24 * 60 * 60;
+    let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+    let s = Setup::new();
+    fs::write(s.data.path().join("update-group"), "3").unwrap();
+    let u = s.updater(&somewhere(s.data.path()));
+    // Days since the draft, days since it was published if the website says so, days of rollout, and whether the copy waits.
+    for (draft, published, days, waits) in [
+        (5, None, 7, false),
+        (5, Some(1), 7, true),
+        (5, Some(4), 7, false),
+        (1, Some(5), 7, true),
+        (5, Some(0), 0, false),
+    ] {
+        let mut release = s.release("1.1.0", b"new");
+        release["published"] = json!(now - draft * DAY);
+        release["rolloutDays"] = json!(days);
+        s.publish(&release);
+        if let Some(published) = published {
+            let mut pages = s.server.pages.lock().unwrap();
+            let mut envelope: Value = serde_json::from_slice(&pages["/latest.json"]).unwrap();
+            envelope["publishedAt"] = json!(now - published * DAY);
+            pages.insert("/latest.json".to_owned(), envelope.to_string().into_bytes());
+        }
+        let found = u.check(By::App).unwrap();
+        assert_eq!(matches!(found, Found::Nothing), waits, "{draft} {published:?} {days}");
+    }
+}
+
 #[test]
 fn a_copy_that_cant_replace_itself_is_told_where_the_new_one_is() {
     let s = Setup::new();

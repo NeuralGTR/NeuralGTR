@@ -39,6 +39,7 @@ describe("parseReleases", () => {
       tag: "v0.2.0",
       title: "Local models",
       date: "2026-02-01",
+      published: Date.UTC(2026, 1, 1, 12) / 1000,
       notes: "Run models on [your own computer](https://neuralgtr.com/local-models).\r\n\r\n### Fixed\r\n- A crash",
       url: "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.2.0",
       prerelease: false,

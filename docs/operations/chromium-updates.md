@@ -63,7 +63,8 @@ It goes on failing until the new pins are on `main`. GitHub stops schedules in a
    Linux. A new branch can bring new abilities for pages, so read what Chrome says is new, and look at [what the engine refuses](security.md#websites-in-the-native-app).
 5. **Release the app** with the next PATCH version ([In a release](../product/desktop-core.md#in-a-release)). The pins are compiled in, so an app never takes another Chromium than the one it was released with. The owner publishes.
 
-An installed app asks for a new version ten seconds after its start and every four hours, and installs it when it is restarted. A release with a security fix has to be for everybody at once, not over seven days.
+An installed app asks for a new version ten seconds after its start and every four hours, and installs it when it is restarted. A release with a security fix has to be for everybody at once, not over seven days: write its version into
+`app/packaging/rollout.json` with a 0 before it is tagged ([In a release](../product/desktop-core.md#in-a-release)).
 
 ## How long it takes
 
@@ -104,6 +105,5 @@ When a hole is already being used against people:
 
 ## What is missing
 
-- **A release for everybody at once.** `app/packaging/draft.mjs` always signs a rollout of seven days into the update answer. It needs a way to say none.
 - **A living branch,** as said above, and with its pins the workflow's daily schedule.
 - **The way as a whole,** from a new version of CEF to an installed app that has it. The move to 160 is the first chance to go through it.

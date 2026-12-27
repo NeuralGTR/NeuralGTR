@@ -17,9 +17,14 @@ const PRODUCT: &str = "neuralgtr-native";
 const LARGEST: u64 = 2 << 30;
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct Envelope {
     signed: String,
     signatures: Vec<String>,
+    /// When the release came out, as the website adds it: what is signed is made with the draft, which may wait for days. No one
+    /// signs this, so it only ever makes a copy wait longer, which whoever answers could do by not answering as well.
+    #[serde(default)]
+    published_at: u64,
 }
 
 /// A release, as signed.
@@ -28,7 +33,7 @@ struct Envelope {
 pub struct Release {
     product: String,
     pub version: Version,
-    /// When it was published, in seconds since 1970.
+    /// When it was published, in seconds since 1970: the later of what is signed and what the website says.
     pub published: u64,
     /// Over how many days it reaches everyone.
     #[serde(default)]
@@ -59,7 +64,7 @@ impl Release {
         if !ours {
             return Err(Error::Signature);
         }
-        let release: Self = serde_json::from_slice(&signed).map_err(|_| Error::Unreadable)?;
+        let mut release: Self = serde_json::from_slice(&signed).map_err(|_| Error::Unreadable)?;
         if release.product != PRODUCT {
             return Err(Error::OtherApp);
         }
@@ -67,6 +72,7 @@ impl Release {
         if !release.page.starts_with("https://") || !release.files.values().all(sound) {
             return Err(Error::Unreadable);
         }
+        release.published = release.published.max(envelope.published_at);
         Ok(release)
     }
 

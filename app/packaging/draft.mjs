@@ -14,6 +14,8 @@ const FEED = "/updates/native/latest.json";
 /** Every package a release has. The Flatpak and the Snap go to stores, which it has no part in. */
 const PACKAGES = { macos: ["dmg", "zip"], windows: ["exe"], linux: ["deb", "rpm", "AppImage", "tar.xz"] };
 const PROCESSORS = ["aarch64", "x86_64"];
+/** Over how many days a release reaches everyone, by version: 0 is everybody at once, for a security fix. The others take a week. */
+const ROLLOUT = path.join(import.meta.dirname, "rollout.json");
 /** What else must be set: by the signing steps and the release job. */
 const NEEDED = {
   "a Mac certificate": ["APPLE_CERTIFICATE_P12", "APPLE_CERTIFICATE_PASSWORD"],
@@ -27,6 +29,15 @@ function publicKeys() {
   const keys = (process.env.NGTR_UPDATE_KEYS ?? "").split(",").map((k) => k.trim()).filter(Boolean);
   if (new Set(keys).size < 2 || keys.some((k) => Buffer.from(k, "base64").length !== 32)) throw new Error("NGTR_UPDATE_KEYS must be the public keys of the update key and of its spare, with a comma between them.");
   return keys;
+}
+
+/** Read when the settings are looked at too, so that a mistake in it shows before anything is built. */
+function rollout(version) {
+  const all = JSON.parse(readFileSync(ROLLOUT, "utf8"));
+  for (const [v, days] of Object.entries(all)) {
+    if (!/^\d+\.\d+\.\d+$/.test(v) || !Number.isInteger(days) || days < 0 || days > 14) throw new Error(`rollout.json: "${v}" must be a version like 1.2.3, with a whole number of days from 0 to 14.`);
+  }
+  return all[version] ?? 7;
 }
 
 /** That the private key is one builds know. With another, no installed copy could ever update. */
@@ -46,10 +57,12 @@ function updateKey() {
 
 function ready() {
   const wrong = Object.entries(NEEDED).flatMap(([what, names]) => names.filter((n) => !process.env[n]).map((n) => `${n} is missing, for ${what}.`));
-  try {
-    updateKey();
-  } catch (e) {
-    wrong.push(e.message);
+  for (const check of [updateKey, rollout]) {
+    try {
+      check();
+    } catch (e) {
+      wrong.push(e.message);
+    }
   }
   const feed = URL.parse(process.env.NGTR_UPDATE_FEED ?? "");
   if (feed?.protocol !== "https:" || feed.pathname !== FEED || feed.search || feed.hash) wrong.push(`NGTR_UPDATE_FEED must be the website's https address with ${FEED}.`);
@@ -59,6 +72,7 @@ function ready() {
 
 function gather(artifacts, release, version, address) {
   updateKey();
+  const days = rollout(version);
   const rpmKey = process.env.NEURALGTR_LINUX_REPO_KEY;
   if (!rpmKey) throw new Error("NEURALGTR_LINUX_REPO_KEY isn't set, so the .rpm files can't be signed.");
   const from = readdirSync(artifacts, { recursive: true }).map((f) => path.join(artifacts, f));
@@ -69,13 +83,14 @@ function gather(artifacts, release, version, address) {
   // Before anything takes their checksum.
   for (const n of names.filter((n) => n.endsWith(".rpm"))) execFileSync("rpmsign", ["--addsign", "--define", `_gpg_name ${rpmKey}`, path.join(release, n)], { stdio: "inherit" });
 
-  const answer = execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), release, address], { encoding: "utf8" });
+  const answer = execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), release, address, String(days)], { encoding: "utf8" });
   const { signed, signatures } = JSON.parse(answer);
   const bytes = Buffer.from(signed, "base64");
   const message = Buffer.concat([Buffer.from("neuralgtr-native-update-v1\n"), bytes]);
   const known = publicKeys().map((k) => createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: Buffer.from(k, "base64").toString("base64url") }, format: "jwk" }));
-  const systems = Object.keys(JSON.parse(bytes.toString()).files).length;
-  if (!known.some((k) => verify(null, message, k, Buffer.from(signatures[0], "base64"))) || systems !== 6) throw new Error("The update answer isn't whole.");
+  const said = JSON.parse(bytes.toString());
+  const systems = Object.keys(said.files).length;
+  if (!known.some((k) => verify(null, message, k, Buffer.from(signatures[0], "base64"))) || systems !== 6 || said.rolloutDays !== days) throw new Error("The update answer isn't whole.");
   writeFileSync(path.join(release, ANSWER), answer);
 
   const sums = path.join(release, "SHA256SUMS.txt");
@@ -83,6 +98,8 @@ function gather(artifacts, release, version, address) {
   const files = readdirSync(release).filter((f) => f !== "SHA256SUMS.txt").sort();
   writeFileSync(sums, files.map((f) => `${createHash("sha256").update(readFileSync(path.join(release, f))).digest("hex")}  ${f}\n`).join(""));
   console.log(`${names.length} native packages and ${ANSWER} are in ${release}.`);
+  const reach = days ? `reaches everybody over ${days} days` : "is for everybody at once";
+  console.log(`${process.env.GITHUB_ACTIONS ? "::notice::" : ""}The native app's ${version} ${reach} (app/packaging/rollout.json).`);
 }
 
 const [what, ...args] = process.argv.slice(2);

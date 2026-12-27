@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 
-import { belongs, nativeRelease } from "@/lib/changelog/native-feed";
+import { nativeAnswer, nativeRelease } from "@/lib/changelog/native-feed";
 import { loadReleases, releaseFileText } from "@/lib/server/changelog";
 
 const unavailable = () => new Response("Updates are unavailable right now.", { status: 503, headers: { "Cache-Control": "no-store" } });
@@ -18,9 +18,10 @@ export async function GET() {
   if (!found) return new Response("Not found", { status: 404, headers: cache });
   const text = await releaseFileText(found.url);
   if (text === null) return unavailable();
-  if (!belongs(text, found.release)) {
+  const answer = nativeAnswer(text, found.release);
+  if (!answer) {
     console.error(`The native app's update answer in ${found.release.tag} isn't that release's own, so it isn't offered.`);
     return new Response("Not found", { status: 404, headers: cache });
   }
-  return new Response(text, { headers: { ...cache, "Content-Type": "application/json; charset=utf-8" } });
+  return Response.json(answer, { headers: cache });
 }
