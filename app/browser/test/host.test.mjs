@@ -267,7 +267,8 @@ test("back and on, places on the same page, and a window that becomes the tab", 
   await tool("browser_open", { url: `${url}/form` });
   await tool("browser_open", { url: `${url}/other` });
   await view({ op: "back" });
-  await until("the first", async () => (await at()) === `${url}/form`);
+  // The address is there a moment before one can go on, and until then the window's button for it does nothing.
+  await until("the first, and the way on", async () => (await at()) === `${url}/form` && (await view({ op: "state" })).canGoForward);
   await view({ op: "forward" });
   await until("the second", async () => (await at()) === `${url}/other`);
   await tool("browser_open", { url: `${url}/other#part` });

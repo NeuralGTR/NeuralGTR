@@ -201,7 +201,7 @@ test("a Mac's shortcuts for text are the page's first", { skip: process.platform
   assert.equal(await e.js(page, "t.value"), "two");
 });
 
-test("a page that says things without end doesn't fill the engine or stop the other pages", { timeout: 240_000 }, async () => {
+test("a page that says things without end doesn't fill the engine or stop the other pages", { timeout: 240_000 }, async (t) => {
   // One of its own, or what is left of the flood would slow the tests after it.
   const e = start(proxy);
   await e.heard("ready");
@@ -239,13 +239,15 @@ test("a page that says things without end doesn't fill the engine or stop the ot
     const [usual, slowest] = [took[took.length >> 1], took.at(-1)];
     const half = grown.length >> 1;
     const [first, most] = [Math.max(...grown.slice(0, half)), Math.max(...grown)];
+    const how = `${Math.round(first)} MB more and then ${Math.round(most)} MB, ${usual} ms for an answer and ${slowest} ms for one`;
+    t.diagnostic(`${what}: ${ended() ? "stopped" : "goes on"}, with ${how}`);
     if (!ended() && most < 500 && most - first < 50 && usual < 500 && slowest < 5000) continue;
-    await until(`the end of ${what}, with ${Math.round(first)} MB more and then ${Math.round(most)} MB, ${usual} ms for an answer and ${slowest} ms for one`, ended);
+    await until(`the end of ${what}, with ${how}`, ended);
     stopped++;
     assert.equal(await e.run(other, "1"), 1, what);
   }
-  // Those with frames are more than any engine keeps up with, so this has seen one stopped.
-  assert.ok(stopped > 0);
+  // A Mac doesn't keep up with one that makes frames. Linux in CI does with each of them, and eight at once are below.
+  if (process.platform === "darwin") assert.ok(stopped > 0);
   assert.ok(of(flood, "console").filter((s) => /never stopped saying things/.test(s.text)).length >= stopped);
   // Pages that are too much only together are stopped one by one, until the rest is no longer too much.
   // What an honest one said in the meantime comes all at once then, and is no reason to stop it.
@@ -254,19 +256,19 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   for (let i = 0; i < 8; i++) some.push(await e.open());
   for (const page of some) e.tell({ go: { page, url: at("/some-frames") } });
   const told = () => some.filter((page) => of(page, "console").some((s) => /never stopped saying things/.test(s.text))).length;
-  // While it is behind it holds the pages' processes, so that what waits doesn't go on growing (macOS so far, src/hold.rs).
+  // While it is behind it holds the pages' processes, so that what waits doesn't go on growing (not on Windows yet, src/hold.rs).
   let seen = 0;
   const gone = () => {
-    if (process.platform === "darwin") seen = Math.max(seen, paused(e.child.pid).length);
+    if (process.platform !== "win32") seen = Math.max(seen, paused(e.child.pid).length);
     return some.filter((page) => of(page, "crashed").length).length > 4;
   };
   await until("the end of most of them", gone, 30_000).catch((no) => Promise.reject(new Error(`${no.message}, ${told()} were told to stop`)));
-  if (process.platform === "darwin") assert.ok(seen > 0, "none was held");
+  if (process.platform !== "win32") assert.ok(seen > 0, "none was held");
   // Chromium first goes through what it had taken in from them (docs/operations/security.md).
   await until("an answer of another page", () => e.run(other, "1").then((n) => n === 1, () => false), 45_000);
   // Not the busy one's: it says thousands of things a second itself, and may be stopped with the others.
   assert.deepEqual([other, many, honest].flatMap((page) => of(page, "crashed")), []);
-  if (process.platform === "darwin") await until("all to go on", () => !paused(e.child.pid).length);
+  if (process.platform !== "win32") await until("all to go on", () => !paused(e.child.pid).length);
   // `ps` also counts what Chromium gave back and macOS hasn't taken yet, some of it from each flood.
   assert.ok(memory() < 2500, `${memory()} MB`);
   e.tell({ go: { page: flood, url: at("/red") } });
@@ -1002,7 +1004,7 @@ const written = (folder) =>
 
 test("websites' cookies outlive the engine through the app alone, and nothing of them is on the disk", { timeout: 60_000 }, async () => {
   const later = Math.floor(Date.now() / 1000) + 9000;
-  const cookie = (name, more) => ({ name, value: `${name}-7215`, domain: "site.test", path: "/", expires: later, ...more });
+  const cookie = (name, more) => ({ name, value: `${name}-in-memory-only`, domain: "site.test", path: "/", expires: later, ...more });
   const apart = cookie("apart", { domain: "site.localhost", secure: true, sameSite: "None", partitionKey: { topLevelSite: "http://other.localhost", hasCrossSiteAncestor: true } });
   const cookies = [cookie("stay"), cookie("below", { domain: ".site.test", httpOnly: true, sameSite: "Strict" }), cookie("whole", { domain: "site.localhost", secure: true }), apart, cookie("old", { expires: 1000 })];
   const values = (all) => all.map((c) => `${c.name}=${c.value}`).sort();
@@ -1011,9 +1013,9 @@ test("websites' cookies outlive the engine through the app alone, and nothing of
   await first.heard("ready");
   const page = await first.open(at("/got"));
   const got = (title) => title.split("; ").sort();
-  assert.deepEqual(got(await first.js(page, "document.title")), ["below=below-7215", "stay=stay-7215"]);
+  assert.deepEqual(got(await first.js(page, "document.title")), ["below=below-in-memory-only", "stay=stay-in-memory-only"]);
   const other = await first.open("http://site.localhost/got");
-  assert.deepEqual(got(await first.js(other, "document.title")), ["whole=whole-7215"], "one that counts only below another site");
+  assert.deepEqual(got(await first.js(other, "document.title")), ["whole=whole-in-memory-only"], "one that counts only below another site");
   await first.open(at("/sign-in"));
   await until("the new cookie", () => last(first)?.some((c) => c.name === "new"), 15_000);
   // From another browser. Chromium doesn't take a cookie with such a name.
@@ -1026,20 +1028,21 @@ test("websites' cookies outlive the engine through the app alone, and nothing of
   await until("them again", () => first.said.filter((s) => s.said === "cookies").length > times, 15_000);
   const its = written(first.folder);
   // Chromium's own store covers the values, but not whose they are.
-  const secrets = ["7215", "n3w-5312", "site.test"];
+  // None of these comes about by itself: a few digits do, in Chromium's checksums of its settings, which are the same on every Linux.
+  const secrets = ["in-memory-only", "n3w-5312", "site.test", "site.localhost"];
   assert.deepEqual(its.flatMap(({ file, text }) => secrets.filter((s) => text.includes(s)).map((s) => `${s} in ${file}`)), [], "a cookie is on the disk");
   // What changed just before the end is told too.
   await first.js(page, `document.cookie = "end=here; max-age=9000"`);
   first.child.stdin.end();
   assert.equal(await first.ended, 0);
   const all = last(first);
-  assert.deepEqual(values(all), ["apart=apart-7215", "below=below-7215", "brought=brought-7215", "end=here", "new=n3w-5312", "stay=changed", "whole=whole-7215"]);
+  assert.deepEqual(values(all), ["apart=apart-in-memory-only", "below=below-in-memory-only", "brought=brought-in-memory-only", "end=here", "new=n3w-5312", "stay=changed", "whole=whole-in-memory-only"]);
 
   // What can't be read is left out, and stops neither the engine nor the others.
   const second = start(proxy, { cookies: [{ name: "half" }, "x", ...all] });
   await second.heard("ready");
   const back = await second.open(at("/got"));
-  assert.deepEqual(got(await second.js(back, "document.title")), ["below=below-7215", "brought=brought-7215", "end=here", "new=n3w-5312", "stay=changed"]);
+  assert.deepEqual(got(await second.js(back, "document.title")), ["below=below-in-memory-only", "brought=brought-in-memory-only", "end=here", "new=n3w-5312", "stay=changed"]);
   assert.ok(!(await second.js(back, "document.cookie")).includes("n3w"), "a script reads what is only for the site's server");
   second.child.stdin.end();
   assert.equal(await second.ended, 0);

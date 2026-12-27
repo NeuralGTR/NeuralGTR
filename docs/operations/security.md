@@ -506,7 +506,8 @@ and send them away.
   | On its slow cores only | 4.5 to 6.9 s | 2.7 to 3.9 s |
 
   **What stays:** those seconds, in which all websites' pages stand still and the app itself doesn't. When only the engine was slowed, to a fifth of its time, and not its pages, another page waited over 90 s before and up to 34 s now. Honest pages are held with the loud ones. An honest page that
-  makes many frames can still be stopped when the engine has been held up for over a minute. **Linux and Windows** don't hold pages yet, so there the times before hold.
+  makes many frames can still be stopped when the engine has been held up for over a minute. **On Linux** it holds them too, which hasn't run there yet: only the choice of processes was tried, on a list as CI's Ubuntu
+  showed it. **Windows** doesn't hold pages yet.
   A held process can't see that the engine is gone. So the app gives the engine a group of processes of its own, and the system ends what is held in it when the engine crashes; tried with the real one.
 - **Cookies** (2026-12-26) are the only thing that outlives the engine, and only sealed: with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
   agent's file tools and sandbox don't reach ([What websites keep](../product/desktop-core.md#what-websites-keep)). The engine itself has them in memory and writes none; a test looks for them in everything it left on the disk. It can't

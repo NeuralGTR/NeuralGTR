@@ -18,7 +18,7 @@ export function processes(pid) {
   return ours;
 }
 
-/** Those that wait until they are told to go on, on macOS. */
+/** Those that wait until they are told to go on. `ps` says it, so not on Windows. */
 export const paused = (pid) => {
   const all = new Set(run("ps", "-axo", "pid=,stat=").split("\n").map((l) => l.trim().split(/\s+/)).filter(([, state]) => state?.startsWith("T")).map(([pid]) => Number(pid)));
   return processes(pid).filter((p) => all.has(p.pid));
