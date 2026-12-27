@@ -8,7 +8,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 const COMMIT = "a".repeat(40);
-const OTHERS = ["ubuntu-latest", "ubuntu-24.04-arm", "windows-latest", "windows-11-arm"].map((o) => `Browser engine (${o})`);
+const OTHERS = ["ubuntu-latest", "ubuntu-24.04-arm", "windows-latest", "windows-11-arm", "macos-26-intel"].map((o) => `Browser engine (${o})`);
 const MAC = "Browser engine (macOS)";
 const run = (id, jobs, more = {}) => ({ id, run_number: id, head_sha: COMMIT, event: "workflow_dispatch", jobs, ...more });
 const all = (names, conclusion) => names.map((name) => ({ name, conclusion }));
