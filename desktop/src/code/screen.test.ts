@@ -101,6 +101,9 @@ chmodSync(helper, 0o755);
 const textEdit = { pid: 501, name: "TextEdit", path: "/System/Applications/TextEdit.app/Contents/MacOS/TextEdit", window: 9 };
 const terminal = { pid: 502, name: "Terminal", path: "/System/Applications/Utilities/Terminal.app/Contents/MacOS/Terminal", window: 10 };
 const onePassword = { pid: 503, name: "1Password", path: "/Applications/1Password.app/Contents/MacOS/1Password", window: 11 };
+/** The other NeuralGTR desktop app, as each of the two sees the other: a program of its own, with its own process. */
+const electronApp = { pid: 504, name: "NeuralGTR", path: "/Applications/NeuralGTR.app/Contents/MacOS/NeuralGTR", window: 13 };
+const nativeApp = { pid: 505, name: "NeuralGTR Native", path: "/Applications/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native", window: 14 };
 const ownApp = { pid: process.pid, name: "NeuralGTR", path: process.execPath, window: 12 };
 
 const setup = (c: { left?: object; right?: object; front?: object | null; trusted?: boolean; background?: boolean; windows?: object[] }) => writeFileSync(config, JSON.stringify({ left: textEdit, right: terminal, front: textEdit, ...c }));
@@ -214,6 +217,8 @@ describe.skipIf(process.platform === "win32")("screen control in the main proces
     ["a terminal", { right: terminal }, "run_terminal"],
     ["a password manager", { right: onePassword }, "holds passwords"],
     ["NeuralGTR's own window (its own dialogs)", { right: ownApp }, "NeuralGTR's own window"],
+    ["the Electron app, from the native one", { right: electronApp }, "NeuralGTR's own window"],
+    ["the native app, from the Electron one", { right: nativeApp }, "NeuralGTR's own window"],
     ["no window", { right: null }, "no app window"],
   ])("refuses to click in %s, with or without the questions", async (_what, apps, why) => {
     setup(apps);
@@ -232,7 +237,12 @@ describe.skipIf(process.platform === "win32")("screen control in the main proces
     await expect(mod.screenTool("screen_key", { keys: "cmd+q" })).rejects.toThrow("read-only");
     setup({ front: onePassword });
     await expect(mod.screenTool("screen_screenshot", {})).rejects.toThrow("no screenshot was taken");
-    expect(sent("key")).toEqual([]);
+    for (const front of [electronApp, nativeApp]) {
+      setup({ front });
+      await expect(mod.screenTool("screen_type", { text: "yes" })).rejects.toThrow("NeuralGTR's own window");
+      await expect(mod.screenTool("screen_key", { keys: "Enter" })).rejects.toThrow("NeuralGTR's own window");
+    }
+    expect([...sent("key"), ...sent("type")]).toEqual([]);
   });
 
   it("needs a screenshot before a click, and a point inside it", async () => {
@@ -361,7 +371,7 @@ describe.skipIf(process.platform === "win32")("background app control in the mai
   beforeEach(() => {
     vi.stubEnv("WAYLAND_DISPLAY", "");
     vi.stubEnv("XDG_SESSION_TYPE", "");
-    setup({ windows: [win(ownApp, 12, "NeuralGTR"), win(notes, 21, "Shopping"), win(notes, 22, "Ideas"), win(textEdit, 9, "draft.txt"), win(terminal, 10, "zsh"), win(onePassword, 11, "Vault")] });
+    setup({ windows: [win(ownApp, 12, "NeuralGTR"), win(electronApp, 13, "NeuralGTR"), win(nativeApp, 14, "NeuralGTR Native"), win(notes, 21, "Shopping"), win(notes, 22, "Ideas"), win(textEdit, 9, "draft.txt"), win(terminal, 10, "zsh"), win(onePassword, 11, "Vault")] });
     ui.shared = [9, 10, 11, 12, 21, 22];
   });
   afterEach(() => vi.unstubAllEnvs());

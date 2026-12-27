@@ -119,6 +119,12 @@ function names(app: Pick<ScreenApp, "name" | "path">): string[] {
   return [app.name, file, bundle].map(norm).filter(Boolean);
 }
 
+/**
+ * One of NeuralGTR's desktop apps, by name: while both can be installed (docs/product/desktop-switch.md), a process id
+ * tells only this one apart. In the other one the model could answer its own questions just as well.
+ */
+export const isNeuralGtr = (app: Pick<ScreenApp, "name" | "path">) => names(app).some((n) => /^(com\.)?neuralgtr\b/.test(n));
+
 export function classifyApp(app: Pick<ScreenApp, "name" | "path">): { kind: AppClass; terminal?: boolean } {
   const n = names(app);
   if (n.some((x) => BLOCKED.includes(x))) return { kind: "blocked" };
@@ -130,9 +136,9 @@ export function classifyApp(app: Pick<ScreenApp, "name" | "path">): { kind: AppC
 /** The key an approval is kept under: the program's path when known, else its name. */
 export const appKey = (app: Pick<ScreenApp, "name" | "path">) => app.path || `name:${app.name.toLowerCase()}`;
 
-/** Why the app can't be used for this action, or null. `own`: it is NeuralGTR itself (its windows and dialogs). */
+/** Why the app can't be used for this action, or null. `own`: it is this NeuralGTR (its windows and dialogs), whatever the system calls it. */
 export function refusal(app: ScreenApp, action: "input" | "screenshot", own: boolean): string | null {
-  if (own) return action === "input" ? "That's NeuralGTR's own window: screen control can't click or type there." : null;
+  if (own || isNeuralGtr(app)) return action === "input" ? "That's NeuralGTR's own window: screen control can't click or type there." : null;
   const c = classifyApp(app);
   if (c.kind === "blocked")
     return action === "input"
@@ -351,7 +357,7 @@ export function findInstalled(apps: readonly InstalledApp[], name: string): Inst
 
 /** Why app_open won't start this app, or null: refused and read-only apps, and NeuralGTR itself, stay closed. */
 export function openRefusal(app: Pick<ScreenApp, "name" | "path">, own: boolean): string | null {
-  if (own) return "That's NeuralGTR itself: it's already open.";
+  if (own || isNeuralGtr(app)) return "That's NeuralGTR itself: screen control can't open or use it.";
   const c = classifyApp(app);
   if (c.kind === "blocked") return `${app.name} holds passwords or approvals, so screen control won't open it. Ask the user to do this step.`;
   if (c.kind === "read-only")

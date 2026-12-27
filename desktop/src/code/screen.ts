@@ -57,6 +57,7 @@ import {
   appKey,
   appQuestion,
   approved,
+  isNeuralGtr,
   isOn,
   isPaused,
   parseScreenCall,
@@ -97,7 +98,7 @@ export function useScreenControl(file: string): void {
  */
 export const screenStatus = () => ({ enabled: binary !== null && screenSettings().access !== "denied", installed: binary !== null, background: backgroundPossible() });
 
-/** NeuralGTR itself: its windows are never pictured, clicked or typed into. */
+/** This NeuralGTR: its windows are never pictured, clicked or typed into. Another NeuralGTR app is known by name (`isNeuralGtr`). */
 const own = (pid: number) => pid === process.pid || system.ownPids().includes(pid);
 
 /** Background app control needs a system that says which window is which: not Wayland (as `ngtr-input` decides). */
@@ -561,7 +562,7 @@ const NO_BACKGROUND = "Background app control isn't available on this system (Wa
 /** The apps' windows, front to back; NeuralGTR's own are never among them (the helper leaves them out too). */
 async function appWindows(h: Helper): Promise<AppWindow[]> {
   const list = ((await h.call({ op: "windows" })).windows as AppWindow[] | undefined) ?? [];
-  return list.filter((w) => !own(w.pid));
+  return list.filter((w) => !own(w.pid) && !isNeuralGtr(w));
 }
 
 /** May the model use this app? Refused apps throw; with "Ask before using each app" on, it is asked about once. */

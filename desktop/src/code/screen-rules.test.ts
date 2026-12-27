@@ -15,6 +15,7 @@ import {
   appKey,
   approved,
   classifyApp,
+  isNeuralGtr,
   isOn,
   isPaused,
   parseScreenCall,
@@ -83,6 +84,34 @@ describe("which apps screen control may use", () => {
   it("keeps approvals by program path, or by name when the path is unknown", () => {
     expect(appKey(app("TextEdit", "/x/TextEdit"))).toBe("/x/TextEdit");
     expect(appKey(app("Gedit"))).toBe("name:gedit");
+  });
+});
+
+describe("the other NeuralGTR app", () => {
+  // Both desktop apps can be installed at once: each has to know the other by what the system says of it.
+  it.each([
+    ["NeuralGTR", "/Applications/NeuralGTR.app/Contents/MacOS/NeuralGTR"],
+    ["NeuralGTR Native", "/Applications/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"],
+    ["NeuralGTR Native (copy)", "/Users/me/Applications/NeuralGTR Native (copy).app/"],
+    ["Renamed", "/Applications/Renamed.app/Contents/MacOS/neuralgtr-native"],
+    ["NeuralGTR", "C:\\Users\\me\\AppData\\Local\\NeuralGTR\\app-0.2.0\\NeuralGTR.exe"],
+    ["neuralgtr-native", "C:\\Users\\me\\AppData\\Local\\Programs\\NeuralGTR Native\\neuralgtr-native.exe"],
+    ["NeuralGTR", "/opt/NeuralGTR/NeuralGTR"],
+    ["", "/tmp/.mount_x/neuralgtr-native-plain"],
+    ["com.neuralgtr.native", ""],
+  ])("knows %s at %s: no input, not opened", (name, path) => {
+    expect(isNeuralGtr({ name, path })).toBe(true);
+    expect(refusal(app(name, path), "input", false)).toContain("NeuralGTR's own window");
+    expect(openRefusal({ name, path }, false)).toContain("NeuralGTR itself");
+  });
+
+  it.each([
+    ["TextEdit", "/System/Applications/TextEdit.app/Contents/MacOS/TextEdit"],
+    ["Code", "/home/me/neuralgtr/code"],
+    ["Notes on NeuralGTR", ""],
+    ["NeuralGTRees", ""],
+  ])("takes %s at %s for another app", (name, path) => {
+    expect(isNeuralGtr({ name, path })).toBe(false);
   });
 });
 

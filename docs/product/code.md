@@ -3215,7 +3215,8 @@ itself, so the screen tools go only to a model that reads images (`vision` in th
    - **Terminals** (Terminal, iTerm2, Windows Terminal, PowerShell, GNOME Terminal, Konsole, ...) and **system
      settings and process managers** (System Settings, Registry Editor, Task Manager, GNOME Settings, Activity Monitor,
      ...): read-only, so they show in screenshots but get no input. Commands go through `run_terminal`, asked one by one.
-   - **NeuralGTR's own windows and dialogs**, so the model can't answer its own questions.
+   - **NeuralGTR's own windows and dialogs**, so the model can't answer its own questions. Where both desktop apps are
+     installed ([desktop-switch.md](desktop-switch.md)), each refuses the other's too, known by name (`isNeuralGtr`).
 
 The input itself goes through `ngtr-input` (`desktop/native/input`), a small Rust helper that ships with the app. The main
 process asks it which app is under the point (or has the keyboard), checks that app (and asks about it, if that's on), then sends the
