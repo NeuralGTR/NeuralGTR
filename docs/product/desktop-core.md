@@ -1161,6 +1161,9 @@ In the third run (2026-12-27) 36 or 37 of 41 passed on each machine, the hostile
 - **Open on Windows:** some of Chromium's databases stay in the engine's folder, as its own process still has them open when it removes the rest. The app removes them after it, and when it is gone too, at its next start. The cookie test found no cookie and no site's name in the folder on Windows. And
   on x64 an engine ended with 1 instead of 0 once, which it does when it takes over five seconds; why isn't known. A test of the host's compared a short folder name of Windows with the long one.
 
+In the next run (2026-12-27) 39 of 40 passed on Linux, on x64 and ARM, with the host's tests and the hostile page's proof. One failed on both: pages that were told to stop didn't end. The engine now ends their processes from outside,
+not tried on Linux yet ([Security](../operations/security.md)).
+
 In the first run, before those:
 
 - **Linux asked `redirector.gvt1.com` by itself.** Chromium gets dictionaries for spelling from Google where the system has none for it, as soon as it starts. The engine now writes into Chromium's settings, before it

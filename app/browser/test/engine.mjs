@@ -232,10 +232,10 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
   /** What to know when a test failed. */
   const story = () => {
     const last = [...said.keys()].filter((i) => said[i].said !== "console" || said[i].level !== "info").slice(-40).map((i) => `${times[i]} ms ${JSON.stringify(said[i]).slice(0, 300)}`);
-    const all = child.exitCode === null ? processes(child.pid).map((p) => `${p.pid} of ${p.parent}, ${Math.round(p.memory)} MB: ${p.command.slice(0, 200)}`) : [`It ended with ${child.exitCode}.`];
+    const all = child.exitCode === null ? processes(child.pid).map((p) => `${p.pid} of ${p.parent}, ${p.doing ?? ""} ${Math.round(p.memory)} MB: ${p.command.slice(0, 200)}`) : [`It ended with ${child.exitCode}.`];
     return ["What the engine said last:", ...last, "Its errors:", errors.slice(-2000), "Its processes:", ...all].join("\n  ");
   };
-  const its = { child, folder, said, pictures, events, tell, heard, tools, run, js, open, press, color, ended, stop, kill, story, errors: () => errors, left: () => left };
+  const its = { child, folder, said, times, pictures, events, tell, heard, tools, run, js, open, press, color, ended, stop, kill, story, errors: () => errors, left: () => left };
   engines.add(its);
   return its;
 }

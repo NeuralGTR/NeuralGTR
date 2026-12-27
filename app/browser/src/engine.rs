@@ -1016,9 +1016,20 @@ fn stop(page: i32) {
         line: 0,
     };
     OUT.insist(page, &why);
-    if let Some(h) = host(page) {
+    if !kill(page)
+        && let Some(h) = host(page)
+    {
         h.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"Page.crash","params":{{}}}}"#).as_bytes()));
     }
+}
+
+/// Ends the page's process from outside, as Chromium's own task manager does. `Page.crash` asks the process to end itself, and
+/// Chromium doesn't even ask while the page is on its way to another. One that is held ends as soon as it is let go.
+/// The manager looks at every process again and again for as long as somebody has it, so nobody keeps it.
+fn kill(page: i32) -> bool {
+    let Some(tasks) = task_manager_get() else { return false };
+    let task = tasks.task_id_for_browser_id(page);
+    task >= 0 && tasks.kill_task(task) != 0
 }
 
 wrap_display_handler! {

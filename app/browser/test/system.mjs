@@ -7,13 +7,14 @@ const windows = process.platform === "win32";
 const run = (program, ...args) => execFileSync(program, args, { maxBuffer: 1 << 26 }).toString();
 const powershell = (script) => run("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script);
 
-/** The engine's processes, with all that they started: number, command line, and memory in use in MB. */
+/** The engine's processes, with all that they started: number, command line, and memory in use in MB. `doing` is what `ps` says of it,
+ *  as `T` for one that is held, and the time that it had the processor. */
 export function processes(pid) {
   const all = windows
     ? JSON.parse(powershell("ConvertTo-Json @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CommandLine, WorkingSetSize)"))
         .map((p) => ({ pid: p.ProcessId, parent: p.ParentProcessId, command: p.CommandLine ?? "", memory: Number(p.WorkingSetSize) / 2 ** 20 }))
-    : run("ps", "-axo", "pid=,ppid=,rss=,command=").split("\n").map((l) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean)
-        .map(([, pid, parent, rss, command]) => ({ pid: Number(pid), parent: Number(parent), command, memory: Number(rss) / 1024 }));
+    : run("ps", "-axo", "pid=,ppid=,rss=,stat=,time=,command=").split("\n").map((l) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+\s+\S+)\s+(.*)$/.exec(l)).filter(Boolean)
+        .map(([, pid, parent, rss, doing, command]) => ({ pid: Number(pid), parent: Number(parent), command, doing, memory: Number(rss) / 1024 }));
   const ours = all.filter((p) => p.pid === pid);
   for (const p of ours) ours.push(...all.filter((c) => c.parent === p.pid && !ours.includes(c)));
   return ours;
@@ -29,8 +30,7 @@ export async function paused(pid) {
     const { stdout } = await promisify(execFile)("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]);
     return stdout.trim().split(",").filter(Boolean).map((id) => ({ pid: Number(id) }));
   }
-  const all = new Set(run("ps", "-axo", "pid=,stat=").split("\n").map((l) => l.trim().split(/\s+/)).filter(([, state]) => state?.startsWith("T")).map(([pid]) => Number(pid)));
-  return processes(pid).filter((p) => all.has(p.pid));
+  return processes(pid).filter((p) => p.doing.startsWith("T"));
 }
 
 /** The memory that one process uses, in MB. */

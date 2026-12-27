@@ -46,6 +46,8 @@ const PAGES = {
   "/flood/frames": `<body><script>setInterval(() => { for (let i = 0; i < 20; i++) { const f = document.createElement("iframe"); f.src = "/empty"; document.body.append(f); setTimeout(() => f.remove(), 200); } }, 10)</script>`,
   // 300 in a second, on a slow computer too.
   "/some-frames": `<body><script>let n = 0; setInterval(() => { for (; n < performance.now() * 0.3; n++) { const f = document.createElement("iframe"); f.src = "/empty"; document.body.append(f); setTimeout(() => f.remove(), 200); } }, 10)</script>`,
+  // Always on its way to a page that never answers.
+  "/leaving": `<script>let n = 0; setInterval(() => { location.href = "/never?" + n; for (let i = 0; i < 300; i++) document.title = n++ + "y".repeat(300); }, 1)</script>`,
   "/new-frames": `<title>new</title><body><script>setInterval(() => document.body.replaceChildren(...Array.from({ length: 40 }, () => { const f = document.createElement("iframe"); f.src = "/empty"; return f; })), 2000)</script>`,
   "/many-frames": `<title>many</title><body>${"<iframe src=/red></iframe>".repeat(100)}`,
   "/talk": `<body><script>console.warn("careful"); console.error("bad"); alert("stuck?"); onbeforeunload = (e) => e.preventDefault();</script>`,
@@ -70,6 +72,7 @@ const site = (url, s, q) => {
     s.writeHead(200, { "content-type": "application/zip", "content-disposition": "attachment", "content-length": 50 }).write("PK");
     return setTimeout(() => s.destroy(), 500);
   }
+  if (url.pathname === "/never") return;
   if (url.pathname === "/language") return s.writeHead(200, { "content-type": "text/html" }).end(`<title>${q.headers["accept-language"]}</title>`);
   if (url.pathname === "/got") return s.writeHead(200, { "content-type": "text/html" }).end(`<title>${q.headers.cookie ?? "none"}</title>`);
   if (url.pathname === "/sign-in") return s.writeHead(200, { "content-type": "text/html", "set-cookie": ["new=n3w-5312; Max-Age=9000; HttpOnly; SameSite=Lax", "stay=changed; Max-Age=9000", "tab=until-closed"] }).end();
@@ -256,14 +259,23 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   const some = [];
   for (let i = 0; i < 8; i++) some.push(await e.open());
   for (const page of some) e.tell({ go: { page, url: at("/some-frames") } });
-  const told = () => some.filter((page) => of(page, "console").some((s) => /never stopped saying things/.test(s.text))).length;
+  // When the engine said so of a page, in ms after it was started.
+  const when = (page, is) => e.times[e.said.findIndex((s) => s.page === page && is(s))];
+  const told = (page) => when(page, (s) => s.said === "console" && /never stopped saying things/.test(s.text));
+  const crashed = (page) => when(page, (s) => s.said === "crashed");
   // While it is behind it holds the pages' processes, so that what waits doesn't go on growing (src/hold.rs).
   let seen = 0;
+  const story = [];
   const gone = async () => {
-    seen = Math.max(seen, (await paused(e.child.pid)).length);
-    return some.filter((page) => of(page, "crashed").length).length > 4;
+    const held = (await paused(e.child.pid)).length;
+    seen = Math.max(seen, held);
+    // Asking Windows for all processes takes long, and this program is the engine's website too.
+    const pages = process.platform === "win32" ? "some" : withPages(processes(e.child.pid)).length;
+    const now = `${held} held of ${pages} processes with pages`;
+    if (!story.at(-1)?.endsWith(now)) story.push(`${e.times.at(-1)} ms: ${now}`);
+    return some.filter(crashed).length > 4;
   };
-  await until("the end of most of them", gone, 30_000).catch((no) => Promise.reject(new Error(`${no.message}, ${told()} were told to stop`)));
+  await until("the end of most of them", gone, 30_000).catch((no) => Promise.reject(new Error([no.message, ...some.map((page) => `page ${page}: told at ${told(page)} ms, ended at ${crashed(page)} ms`), ...story.slice(-60)].join("\n  "))));
   assert.ok(seen > 0, "none was held");
   // Chromium first goes through what it had taken in from them (docs/operations/security.md).
   await until("an answer of another page", () => e.run(other, "1").then((n) => n === 1, () => false), 45_000);
@@ -274,6 +286,24 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   assert.ok(memory() < 2500, `${memory()} MB`);
   e.tell({ go: { page: flood, url: at("/red") } });
   await until("the page again", () => of(flood, "loaded").some((s) => s.url === at("/red")));
+});
+
+test("a page that is told to stop ends although it is on its way to another one", async (t) => {
+  // Chromium itself refuses to end such a page's process when it is asked for it as developer tools ask.
+  const e = start(proxy);
+  await e.heard("ready");
+  const pages = [];
+  for (let i = 0; i < 8; i++) pages.push(await e.open());
+  for (const page of pages) e.tell({ go: { page, url: at("/leaving") } });
+  const first = (page, is) => e.said.findIndex((s) => s.page === page && is(s));
+  const told = () => pages.filter((page) => first(page, (s) => s.said === "console" && /never stopped saying things/.test(s.text)) >= 0);
+  const ended = (page) => first(page, (s) => s.said === "crashed") >= 0;
+  // An engine that keeps up with them all tells none.
+  await until("the first to be told", () => told().length, 20_000).catch((no) => {
+    if (process.platform === "darwin") throw no;
+    t.diagnostic("none was told to stop");
+  });
+  await until("the end of all that were told", () => told().every(ended), 45_000).catch((no) => Promise.reject(new Error(`${no.message}: ${told().filter(ended).length} of ${told().length}`)));
 });
 
 test("inside another app, as in ours, it starts too", { skip: process.platform !== "darwin" }, async () => {
