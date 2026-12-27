@@ -1194,6 +1194,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
           ([desktop-core.md](../product/desktop-core.md#the-engine-on-linux-and-windows))
     - [x] How we learn of Chromium's security releases, and the way of one into the app, written (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md))
     - [ ] Chromium 160, as 158 gets no fixes any more, and that way gone through once with it
+    - [ ] With its pins, the daily schedule of `chromium-news.yml`, which is started by hand until then
     - [ ] Memory shared with the graphics card for them
     - [x] Fetched on first use, checked at each start, switched off (2026-12-26; [desktop-core.md](../product/desktop-core.md#fetching-the-engine))
     - [ ] Before it is fetched for everyone: where the files are served from, the Privacy Policy, notarizing on macOS and signing on Windows, a trial on Windows and Linux

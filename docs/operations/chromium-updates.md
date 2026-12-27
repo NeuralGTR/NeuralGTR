@@ -22,13 +22,19 @@ The CEF project builds Chromium for programs like ours, and we take its **stable
 A branch is only worth having while Chrome still gives it to its users. CEF builds every second one, and Chrome's **Extended Stable** channel keeps such a branch alive for about eight weeks longer. So the engine moves to the
 next branch about every eight weeks, and gets that branch's fixes in between.
 
-**The branch we pin now, 158, is dead.** Chrome gives it to nobody any more, so it gets no fixes. Chrome gives out 156 and 159 (2026-12-27). CEF had 160 as a beta by then. A release with websites on needs a branch that is alive: 160, once CEF has it as
-stable.
+**The branch we pin now, 158, is dead.** Chrome gives it to nobody any more, so it gets no fixes. Chrome gives out 156 and 159 (2026-12-27). A release with websites on needs a branch that is alive, and that is **160**:
+
+- Chrome's [schedule](https://chromiumdash.appspot.com/schedule) has it as stable on 2027-01-05, and CEF had it as a beta. CEF gives no day for its stable build. For 156 and 158 the first came two and three days after Chrome's date, and was still
+  a beta's version; the first of a stable Chrome came after three and eight days. The `cef` crate followed within one or two. So: CEF's build
+  between 2027-01-08 and 2027-01-13, and the crate by 2027-01-15. That is an estimate.
+- It lives longest: CEF counts it as Extended and as LTS, with a last refresh on 2027-09-01. For about its first eight weeks it gets all fixes, and after that only those that aren't about one system.
+- **156 isn't worth the way.** [CEF's page](https://chromiumembedded.github.io/cef/branches_and_building) names 2027-01-04 for its last refresh, and our own build takes a day. Tried on macOS with CEF's build (156.0.8078.149): the engine builds without a changed line and the
+  proof passes, but three of its tests fail. Chromium asks somebody by itself there, and finding words doesn't get to the second place.
 
 ## How we learn of one
 
-The workflow **Chromium's security releases** (`.github/workflows/chromium-news.yml`) looks twice a day. It reads two public lists, CEF's builds and Chrome's releases, without an account or a secret, and **fails** when somebody has to act. GitHub then
-writes to whoever last changed its schedule. The same by hand:
+The workflow **Chromium's security releases** (`.github/workflows/chromium-news.yml`) reads two public lists, CEF's builds and Chrome's releases, without an account or a secret, and **fails** when somebody has to act. **It is started by hand so far.** Its daily schedule comes with the first pins of a branch that gets fixes, as it would fail every day until
+then for a reason we know. GitHub then writes to whoever last changed the schedule. Until then the weekly update check runs the script:
 
 ```bash
 node app/browser/scripts/chromium-news.mjs
@@ -41,7 +47,7 @@ node app/browser/scripts/chromium-news.mjs
 | `… and CEF still hasn't built it` | Chrome has had a fix for over a week and CEF hasn't. Read what Chrome says it closes, and decide [whether to wait](#when-it-cant-wait) |
 | `The lists couldn't be read` | Run it again. If it stays so, a list has changed its form |
 
-It goes on failing until the new pins are on `main`. GitHub stops schedules in a public repository after 60 days without a commit, so the weekly update check runs the script too.
+It goes on failing until the new pins are on `main`. GitHub stops schedules in a public repository after 60 days without a commit, so the weekly update check goes on running the script.
 
 ## The steps
 
@@ -66,7 +72,7 @@ From the runs of November and December 2026. Only the build of ours was measured
 | Part | At best | Why |
 | --- | --- | --- |
 | Chrome's release to CEF's build | 2 days, up to 10 | Not in our hands |
-| Until we know | Up to 12 hours | The workflow looks twice a day |
+| Until we know | Up to a day | With the daily schedule. Until then up to a week |
 | Our build for the Mac | 17 hours | Measured: 17 h 14 min, in four parts on GitHub's free machines |
 | Pins, tests, the app's packages | 3 hours | An estimate |
 | Until the owner publishes | | Somebody has to be there |
@@ -99,5 +105,5 @@ When a hole is already being used against people:
 ## What is missing
 
 - **A release for everybody at once.** `app/packaging/draft.mjs` always signs a rollout of seven days into the update answer. It needs a way to say none.
-- **A living branch,** as said above.
+- **A living branch,** as said above, and with its pins the workflow's daily schedule.
 - **The way as a whole,** from a new version of CEF to an installed app that has it. The move to 160 is the first chance to go through it.
