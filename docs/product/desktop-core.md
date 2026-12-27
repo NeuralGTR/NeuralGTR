@@ -1038,7 +1038,7 @@ GitHub's Mac with Intel starts the package for Intel. On a Mac `try.mjs changed`
 
 ##### The engine in CI
 
-`native-builds.yml` and `desktop-builds.yml` call `engine-parts.yml`, which builds the engine once for each system and processor, on the machines that make the packages, and for Macs with Intel on one of those. The jobs have no secrets.
+`native-system.yml` (for one system) and `desktop-builds.yml` (for all) call `engine-parts.yml`, which builds the engine once for each system and processor, on the machines that make the packages, and for Macs with Intel on one of those. The jobs have no secrets.
 
 - **Chromium's archive** is checked against its SHA-256 in `chromium.json` before anything of it is unpacked.
 - **Only this run's engine is taken.** `engine-part.mjs` packs it, unsigned, and its SHA-256 goes on as the job's result, not beside the file. The package's script refuses another file, and one without a hash.
@@ -1056,7 +1056,7 @@ Chromium locks each website in with user namespaces. Not every system and packag
 | `.rpm`, Arch | Yes | Fedora and Arch give them to every program. The path is the same, so a profile could be added. Arch's package is made from the `.deb` |
 | AppImage, `.tar.xz` | Yes. Where the system wants a profile, once the user set it up | They lie at another path on each computer and install nothing. See below |
 | Snap | Yes, and it may refuse | A classic Snap runs under a profile of `snapd`'s, which doesn't name user namespaces. Whether Ubuntu then gives them is what `native-builds.yml` tries |
-| Flatpak | No | Flatpak's own filter forbids them to everything in it. Browsers there replace Chromium's sandbox with one of Flatpak's, by a library that is loaded into Chromium (`zypak`). That is another sandbox than the one we tested |
+| Flatpak | No | Flatpak's own filter forbids them to everything in it. Browsers there replace Chromium's sandbox with one of Flatpak's, by a library that is loaded into Chromium (`zypak`). Pages then belong to a process of Flatpak's in another process space, where the engine can neither see nor stop a single one, as its guard against loud pages has to (`app/browser/src/hold.rs`). Websites open in the user's own browser. Read, not tried |
 
 The profile allows the engine's two programs one thing more than others have, and takes nothing from them. `browser-engine.yml` runs all of the engine's tests under it on Ubuntu, with Ubuntu's rule on. **That hasn't run yet.**
 
@@ -1065,7 +1065,7 @@ allows to any program that puts itself there. So the profile names a place that 
 
 1. The app asks at its start whether to set the browser up, and says what that does. A no is kept. **Settings → General → Built-in browser** does the same later, and undoes it.
 2. After a yes the system asks for the password (`pkexec`), and root runs one script, `app/packaging/linux/engine-root.sh`. The app has it built in and hands over its text, not a file that could be changed.
-3. Root gets the engine's files from the app, as it can't read an AppImage's. It unpacks them into a new folder and checks them against the list whose SHA-256 the app was built with. One
+3. The script goes on only where nobody but root can write to `/opt`. Root gets the engine's files from the app, as it can't read an AppImage's. It unpacks them into a new folder and checks them against the list whose SHA-256 the app was built with. One
    file more, one less, a link or a changed one, and nothing is installed.
 4. The folder becomes `/opt/neuralgtr-native-browser`, and `/etc/apparmor.d/neuralgtr-native-browser-own` the profile for it. The app uses that copy from its next start, and checks it before each start as it does the one in its package.
 
@@ -1324,7 +1324,9 @@ app already has data, so use it on CI's machines.
 
 `.github/workflows/native-builds.yml` builds the packages, starts each one, opens a link to the installed app, runs an update on macOS, Windows and Linux, and
 [uses each package](#using-a-package). It runs by
-hand and on pull requests that change the packaging, never on a release, and reads no secrets.
+hand and on pull requests that change the packaging, never on a release, and reads no secrets. Each system goes by itself, in
+`native-system.yml`: its engine, then its packages. One that gets no machine or fails turns the run red and keeps no other waiting, and what would have
+used its packages is skipped.
 
 On every system the window ends within half a second of being told to close (2026-12-25, commit `cf0ba5a8`). On CI's Windows machines, which have no
 graphics card, that took about 9 s (x64) and 11 to 21 s (arm64) while Direct3D drew in software (WARP): the window's thread waited while

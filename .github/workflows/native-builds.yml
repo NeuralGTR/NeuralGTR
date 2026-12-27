@@ -17,6 +17,7 @@ on:
       - app/crates/ngtr-update/**
       - desktop/src/handover/**
       - .github/workflows/native-builds.yml
+      - .github/workflows/native-system.yml
       - .github/workflows/engine-parts.yml
 
 permissions:
@@ -60,229 +61,27 @@ jobs:
             update-key.pub
           retention-days: 1
 
-  engine:
-    uses: ./.github/workflows/engine-parts.yml
+  # Each system by itself. What comes after runs as soon as its packages are there, and is skipped when they weren't made.
+  mac:
+    name: macOS
+    needs: shared
+    uses: ./.github/workflows/native-system.yml
+    with:
+      system: macOS
 
-  build:
-    name: ${{ matrix.name }}
-    needs: [shared, engine]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 100
-    strategy:
-      fail-fast: false
-      matrix:
-        # Linux on the oldest system that runs it: a program runs on the C library it was built with, and newer. llama.cpp's
-        # arm64 build needs Ubuntu 24.04's, its x64 one runs from 22.04 on.
-        include:
-          - { name: "macOS (arm64, x64)", os: macos-latest, script: mac, arches: arm64 x64, update: arm64 }
-          - { name: Windows (x64), os: windows-latest, script: windows, arches: x64, update: x64 }
-          - { name: Windows (arm64), os: windows-11-arm, script: windows, arches: arm64, update: arm64 }
-          - { name: Linux (x64), os: ubuntu-22.04, script: linux, arches: "", update: "yes" }
-          - { name: Linux (arm64), os: ubuntu-24.04-arm, script: linux, arches: "", update: "yes" }
-    defaults:
-      run:
-        shell: bash
-    env:
-      NGTR_SHARED_BUILT: "1"
-      NGTR_UPDATE_FEED: http://127.0.0.1:47391/latest.json
-      CARGO_INCREMENTAL: "0"
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-      - uses: actions/download-artifact@v8
-        with:
-          name: shared
-      - run: |
-          tar -xzf shared.tar.gz && rm shared.tar.gz
-          echo "NGTR_UPDATE_KEYS=$(cat update-key.pub)" >> "$GITHUB_ENV"
-      # The browser engine that this run built, and no other: its hash came with that job's result.
-      - uses: actions/download-artifact@v8
-        with:
-          # A Mac makes the packages for both processors.
-          pattern: engine-${{ runner.os }}-*
-          merge-multiple: true
-          path: engine-part
-      - name: The engine for the packages
-        env:
-          SUMS: ${{ needs.engine.outputs.sums }}
-        run: |
-          echo "NGTR_ENGINE_PARTS=$(node -p 'path.resolve("engine-part")')" >> "$GITHUB_ENV"
-          echo "NGTR_ENGINE_SUMS=$(node -p 'JSON.stringify(JSON.parse(process.env.SUMS))')" >> "$GITHUB_ENV"
-      - name: Targets
-        if: matrix.script != 'linux'
-        run: |
-          rustup target add ${{ matrix.script == 'mac' && 'x86_64-apple-darwin aarch64-apple-darwin' || (matrix.arches == 'x64' && 'x86_64-pc-windows-msvc' || 'aarch64-pc-windows-msvc') }}
-      - name: Linux tools
-        if: matrix.script == 'linux'
-        # The two -dev ones for web pages and sound; the last three for its window: a screen, and a graphics card in software.
-        run: |
-          rustup target add "$(uname -m)-unknown-linux-gnu"
-          sudo apt-get update && sudo apt-get install -y rpm squashfs-tools patchelf libatomic1 libgomp1 libwebkit2gtk-4.1-dev libasound2-dev xvfb mesa-vulkan-drivers libxkbcommon-x11-0
-          # And for its use: what presses buttons, and what windows are minimized and closed with.
-          sudo apt-get install -y dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 imagemagick x11-utils xdotool wmctrl openbox libglib2.0-bin gdb
-      # Both versions are signed by the same one, as a release's are. It is made here, is in no other run and nobody trusts it.
-      - name: A certificate for this run
-        if: matrix.script == 'mac'
-        run: |
-          hash="$(node app/packaging/throwaway.mjs make)"
-          echo "NGTR_TRIAL_IDENTITY=$hash" >> "$GITHUB_ENV"
-      - name: Build the packages
-        run: node app/packaging/${{ matrix.script }}.mjs ${{ matrix.arches }}
+  windows:
+    name: Windows
+    needs: shared
+    uses: ./.github/workflows/native-system.yml
+    with:
+      system: Windows
 
-      # As the release job makes it, from this processor's .deb and .rpm and with a key of this run.
-      - name: The native app's Linux repositories (throwaway key)
-        if: matrix.script == 'linux'
-        run: |
-          sudo apt-get install -y apt-utils createrepo-c gnupg
-          gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key "NeuralGTR CI test <ci@example.invalid>" ed25519 sign never
-          fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
-          dir="$RUNNER_TEMP/repo-test"; mkdir -p "$dir"
-          cp app/packaging/build/packages/*.deb app/packaging/build/packages/*.rpm "$dir/"
-          NEURALGTR_LINUX_REPO_KEY="$fpr" node desktop/scripts/linux-repo.mjs "$dir" native
-          gpg --batch --verify "$dir/native-apt-InRelease"
-          gpg --batch --verify "$dir/native-rpm-repodata_repomd.xml.asc" "$dir/native-rpm-repodata_repomd.xml"
-          grep -hx "Package: neuralgtr-native" "$dir"/native-apt-main_binary-*_Packages
-          grep -h "^Filename: pool/main/n/neuralgtr-native/" "$dir"/native-apt-main_binary-*_Packages
-      - name: Start the Mac apps
-        if: matrix.script == 'mac'
-        run: |
-          for dmg in app/packaging/build/packages/*.dmg; do
-            hdiutil attach -quiet -nobrowse -mountpoint /tmp/native "$dmg"
-            rm -rf "/tmp/NeuralGTR.app" && ditto "/tmp/native/NeuralGTR.app" "/tmp/NeuralGTR.app"
-            hdiutil detach -quiet /tmp/native
-            codesign --verify --deep --strict "/tmp/NeuralGTR.app"
-            # Whether the one for Intel runs is seen on such a Mac, in the job below.
-            case "$dmg" in *-x86_64.dmg) export NGTR_TRY_ENGINE=there ;; *) export NGTR_TRY_ENGINE=yes ;; esac
-            node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
-            # It wrote nothing into itself.
-            codesign --verify --deep --strict "/tmp/NeuralGTR.app"
-          done
-          export NGTR_TRY_ENGINE=yes
-          # The one for this machine's processor, with one file of its host changed at a time, and one of its engine.
-          rm -rf "/tmp/NeuralGTR.app"
-          hdiutil attach -quiet -nobrowse -mountpoint /tmp/native app/packaging/build/packages/*-aarch64.dmg
-          ditto "/tmp/native/NeuralGTR.app" "/tmp/NeuralGTR.app"
-          # A link, once the app is where a user puts it.
-          ditto "/tmp/native/NeuralGTR.app" "/Applications/NeuralGTR.app"
-          hdiutil detach -quiet /tmp/native
-          node app/packaging/try.mjs changed "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
-          rm -rf "/tmp/NeuralGTR.app"
-          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/NeuralGTR.app"
-          node app/packaging/try.mjs link "/Applications/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
-          rm -rf "/Applications/NeuralGTR.app"
-      - name: Install and start the Windows app
-        if: matrix.script == 'windows'
-        shell: pwsh
-        run: |
-          $setup = Get-Item app/packaging/build/packages/*.exe
-          # As on a computer without WebView2, which the installer then gets from Microsoft.
-          $known = "HKLM\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
-          reg export $known "$env:RUNNER_TEMP\webview2.reg" /y
-          if ($LASTEXITCODE -eq 0) { reg delete $known /f }
-          $p = Start-Process $setup -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART, "/LOG=$env:RUNNER_TEMP\setup.log" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\setup.log"; throw "the installer ended with $($p.ExitCode)" }
-          Get-Content "$env:RUNNER_TEMP\setup.log" | Select-String WebView2
-          if (-not (Select-String -Quiet -SimpleMatch "WebView2 comes from Microsoft." "$env:RUNNER_TEMP\setup.log")) { throw "it didn't get WebView2" }
-          if (Test-Path "$env:RUNNER_TEMP\webview2.reg") { reg import "$env:RUNNER_TEMP\webview2.reg" }
-          node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"
-          if ($LASTEXITCODE -ne 0) { throw "it didn't start" }
-          node app/packaging/try.mjs link "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"
-          if ($LASTEXITCODE -ne 0) { throw "a link didn't open it" }
-      - name: Install and start the .deb, and start the AppImage
-        if: matrix.script == 'linux'
-        run: |
-          sudo apt-get install -y ./app/packaging/build/packages/*.deb
-          xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
-          # Where Ubuntu wants a profile for the engine is the business of the job for the Flatpak and the Snap.
-          [ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
-          sudo apt-get install -y xdg-utils desktop-file-utils && sudo update-desktop-database
-          xvfb-run -a dbus-run-session node app/packaging/try.mjs link /usr/lib/neuralgtr-native/neuralgtr-native
-
-      - name: Sizes
-        run: du -m app/packaging/build/packages/* | sort -n
-      - uses: actions/upload-artifact@v7
-        with:
-          name: native-${{ matrix.script }}-${{ matrix.arches == 'arm64 x64' && 'all' || runner.arch }}
-          path: app/packaging/build/packages/*
-          if-no-files-found: error
-
-      # The installed app finds the next version, refuses a changed file, installs the right one and starts.
-      - name: Update it to a next version
-        if: matrix.update != ''
-        run: |
-          mv app/packaging/build/packages app/packaging/build/first
-          export NGTR_APP_VERSION=0.99.0
-          node app/packaging/${{ matrix.script }}.mjs ${{ matrix.script != 'linux' && matrix.update || '' }}
-          NGTR_UPDATE_SIGNING_KEY="$(cat update-key.pem)"; export NGTR_UPDATE_SIGNING_KEY
-          next="$PWD/app/packaging/build/packages"
-          case ${{ matrix.script }} in
-            mac)
-              rm -rf "/tmp/NeuralGTR.app" && ditto -x -k app/packaging/build/first/*-aarch64.zip /tmp
-              node app/packaging/try.mjs update "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native" "$next" 0.99.0
-              codesign --verify --deep --strict "/tmp/NeuralGTR.app" ;;
-            windows) node app/packaging/try.mjs update "$LOCALAPPDATA/Programs/NeuralGTR/neuralgtr-native.exe" "$next" 0.99.0 ;;
-            linux)
-              cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Native.AppImage"
-              xvfb-run -a node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
-          esac
-      # For the packages that something else updates, in the jobs below.
-      - uses: actions/upload-artifact@v7
-        if: matrix.script == 'linux' && runner.arch == 'X64'
-        with:
-          name: native-linux-X64-next
-          path: |
-            app/packaging/build/packages/*.rpm
-            app/packaging/build/packages/*.tar.xz
-          retention-days: 1
-          if-no-files-found: error
-
-      # As a person has it: installed, used, closed, updated during a reply, uninstalled.
-      - name: Use the Mac app
-        if: matrix.script == 'mac'
-        run: |
-          NGTR_UPDATE_SIGNING_KEY="$(cat update-key.pem)"; export NGTR_UPDATE_SIGNING_KEY
-          app="/Applications/NeuralGTR.app"
-          hdiutil attach -quiet -nobrowse -mountpoint /tmp/native app/packaging/build/first/*-aarch64.dmg
-          ditto "/tmp/native/NeuralGTR.app" "$app"
-          hdiutil detach -quiet /tmp/native
-          node app/packaging/try.mjs use "$app/Contents/MacOS/neuralgtr-native" -- update "$PWD/app/packaging/build/packages" 0.99.0 remove "rm -rf '$app'"
-      - name: Use the Windows app
-        if: matrix.script == 'windows'
-        shell: pwsh
-        run: |
-          $env:NGTR_UPDATE_SIGNING_KEY = Get-Content -Raw update-key.pem
-          $app = "$env:LOCALAPPDATA\Programs\NeuralGTR"
-          $quiet = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
-          # The next version is there from the step above.
-          Start-Process "$app\unins000.exe" -ArgumentList $quiet -Wait
-          for ($i = 0; (Test-Path "$app\neuralgtr-native.exe") -and $i -lt 60; $i++) { Start-Sleep 1 }
-          $p = Start-Process (Get-Item app/packaging/build/first/*.exe) -ArgumentList $quiet -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-          node app/packaging/try.mjs use "$app\neuralgtr-native.exe" '--' update "$pwd\app\packaging\build\packages" 0.99.0 remove "`"$app\unins000.exe`" $quiet"
-          if ($LASTEXITCODE -ne 0) { throw "its use failed" }
-      - name: Use the .deb and the AppImage
-        if: matrix.script == 'linux'
-        run: |
-          NGTR_UPDATE_SIGNING_KEY="$(cat update-key.pem)"; export NGTR_UPDATE_SIGNING_KEY
-          next="$PWD/app/packaging/build/packages"
-          bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /usr/bin/neuralgtr-native -- \
-            replace "sudo apt-get install -y $(ls "$next"/*.deb)" 0.99.0 remove "sudo apt-get remove -y neuralgtr-native"
-          cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Used.AppImage"
-          bash app/packaging/press/desktop.sh node app/packaging/try.mjs use "$RUNNER_TEMP/Used.AppImage" -- \
-            update "$next" 0.99.0 remove "rm '$RUNNER_TEMP/Used.AppImage'"
-      - name: Delete the certificate
-        if: always() && env.NGTR_TRIAL_IDENTITY != ''
-        run: node app/packaging/throwaway.mjs remove
-      - name: Keep the screen of a trial that failed
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: screen of ${{ matrix.name }}
-          path: screen.png
-          if-no-files-found: ignore
+  linux:
+    name: Linux
+    needs: shared
+    uses: ./.github/workflows/native-system.yml
+    with:
+      system: Linux
 
   handover-windows:
     # Who can open the folder where the two desktop apps meet, and their pipe, can only be tried on Windows.
@@ -307,8 +106,8 @@ jobs:
 
   intel:
     name: Start the app on a Mac with Intel
-    needs: build
-    if: ${{ !cancelled() }}
+    needs: mac
+    if: ${{ !cancelled() && needs.mac.outputs.packages-ARM64 == 'made' }}
     runs-on: macos-26-intel
     timeout-minutes: 20
     steps:
@@ -330,16 +129,15 @@ jobs:
   other-linux:
     # From the archive the build made: the Flatpak, and the Snap, which snapcraft makes only on Ubuntu 24.04.
     name: Flatpak and Snap (${{ matrix.arch }})
-    needs: build
-    if: ${{ !cancelled() }}
-    runs-on: ${{ matrix.os }}
+    needs: linux
+    if: ${{ !cancelled() && (needs.linux.outputs.next-X64 == 'made' || needs.linux.outputs.packages-ARM64 == 'made') }}
+    runs-on: ${{ matrix.arch == 'X64' && 'ubuntu-24.04' || 'ubuntu-24.04-arm' }}
     strategy:
       fail-fast: false
       matrix:
         # The next version is made for x64 only, so on ARM they are started and not updated.
-        include:
-          - { arch: X64, os: ubuntu-24.04 }
-          - { arch: ARM64, os: ubuntu-24.04-arm }
+        arch: >-
+          ${{ fromJSON(needs.linux.outputs.next-X64 != 'made' && '["ARM64"]' || needs.linux.outputs.packages-ARM64 != 'made' && '["X64"]' || '["X64", "ARM64"]') }}
     timeout-minutes: 80
     env:
       # The Flatpak has no browser engine (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package), nor the program that the Snap
@@ -463,8 +261,8 @@ jobs:
 
   rpm:
     name: Fedora (.rpm)
-    needs: build
-    if: ${{ !cancelled() }}
+    needs: linux
+    if: ${{ !cancelled() && needs.linux.outputs.next-X64 == 'made' }}
     runs-on: ubuntu-latest
     container: fedora:latest
     timeout-minutes: 40
@@ -499,8 +297,8 @@ jobs:
 
   arch:
     name: Arch package
-    needs: build
-    if: ${{ !cancelled() }}
+    needs: linux
+    if: ${{ !cancelled() && needs.linux.outputs.packages-X64 == 'made' }}
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     timeout-minutes: 35

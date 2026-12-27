@@ -24,6 +24,8 @@ case "$1" in
   put)
     [ -e /etc/apparmor.d/abi/4.0 ] || { echo "This system has no AppArmor 4." >&2; exit 1; }
     mkdir -p /opt
+    # Whoever can write above the engine's folder could put another in its place.
+    [ -z "$(find / /opt -maxdepth 0 \( ! -user root -o -perm /022 \))" ] || { echo "Others than root can write to /opt." >&2; exit 1; }
     new=$(mktemp -d "$home.XXXXXXXX")
     trap 'rm -rf "$new"' EXIT
     tar -x -f - -C "$new" --no-same-owner --no-same-permissions

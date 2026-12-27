@@ -239,8 +239,9 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
 .github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test, the extensions, the SDK; deploy.yml (the web app to Heroku after CI passes on main);
                       desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget);
                       native-builds.yml (the native app's packages, started and updated; by hand and on pull requests);
+                      native-system.yml (those packages for one system, with its engine; called by native-builds.yml, once for each system)
                       browser-engine.yml (its browser engine on Linux, Windows and Macs with Intel, not in CI yet; by hand and on pull requests)
-                      engine-parts.yml (builds the browser engine for the packages; called by the two workflows that make them)
+                      engine-parts.yml (builds the browser engine for the packages; called by native-system.yml and desktop-builds.yml)
                       chromium-news.yml (fails when the browser engine's Chromium misses a security fix; by hand, daily once 158 is replaced)
                       native-whole.yml (the native app used without a screen, with its real host and a made-up provider; when its code changes, and by hand)
                       native-closing.yml (what an earlier run's Windows packages wait for while they close; by hand)
@@ -666,12 +667,12 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   release is published (npm, Homebrew, winget; each only with its secret).
 - `.github/workflows/browser-engine.yml` builds and tries the browser engine on Linux and Windows, x64 and ARM, and on Macs with Intel; by hand and on pull requests that
   change it. It hasn't passed yet; a system that does joins the macOS job in `ci.yml` (docs/product/desktop-core.md#the-engine-on-linux-and-windows).
-- `.github/workflows/engine-parts.yml` builds the browser engine for the packages, once for each system and processor, without secrets; `native-builds.yml` and
+- `.github/workflows/engine-parts.yml` builds the browser engine for the packages, once for each system and processor, without secrets; `native-system.yml` and
   `desktop-builds.yml` call it (docs/product/desktop-core.md#the-engine-in-ci).
 - `.github/workflows/chromium-news.yml` reads CEF's and Chrome's public lists, by hand until a branch that gets fixes is pinned and daily from then on, and fails when the browser engine's Chromium misses a security fix or
   gets none any more. That is no fault of a commit: go by docs/operations/chromium-updates.md.
 - `.github/workflows/native-builds.yml` builds the native app's packages, starts each and tries an update; by hand and on pull requests that
-  change them, never on a release, without secrets (docs/product/desktop-core.md#packages). `native-closing.yml` tries an earlier
+  change them, never on a release, without secrets (docs/product/desktop-core.md#packages). It calls `native-system.yml` once for each system, so that one without a machine keeps no other waiting. `native-closing.yml` tries an earlier
   run's Windows packages again, by hand, to see what they wait for while they close. `native-msix.yml` tries them in an MSIX package with a made-up name, by hand. `native-handover.yml` tries the handover from the
   packaged Electron app to an earlier run's native packages, by hand (docs/product/desktop-core.md#packages).
 - `.github/workflows/native-whole.yml` uses the native app without a screen, with its real host and a made-up provider, on macOS, Windows and

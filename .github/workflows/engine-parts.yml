@@ -1,10 +1,15 @@
 # The native app's browser engine, built once for each system and processor and handed to the jobs that make the packages
-# (docs/product/desktop-core.md#the-engine-in-ci). Called by native-builds.yml and desktop-builds.yml, never by itself. It gets no secret:
+# (docs/product/desktop-core.md#the-engine-in-ci). Called by native-system.yml and desktop-builds.yml, never by itself. It gets no secret:
 # what a release signs, it signs where the package is made. Its own tests are in browser-engine.yml and ci.yml.
 name: Browser engine for the packages
 
 on:
   workflow_call:
+    inputs:
+      system:
+        description: macOS, Windows or Linux; without it, all of them
+        type: string
+        default: ""
     outputs:
       # The SHA-256 of each, so that a package takes only what these jobs built.
       sums:
@@ -16,8 +21,14 @@ permissions:
 
 jobs:
   engine:
-    name: Browser engine, ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
+    name: Browser engine, ${{ matrix.system }} (${{ matrix.arch }})
+    # The machines that make the packages: on Linux a program runs with the C library it was built with, and newer.
+    runs-on: >-
+      ${{ fromJSON('{
+        "macOS arm64": "macos-latest", "macOS x64": "macos-26-intel",
+        "Windows arm64": "windows-11-arm", "Windows x64": "windows-latest",
+        "Linux arm64": "ubuntu-24.04-arm", "Linux x64": "ubuntu-22.04"
+      }')[format('{0} {1}', matrix.system, matrix.arch)] }}
     timeout-minutes: 60
     outputs:
       darwin-x64: ${{ steps.made.outputs.darwin-x64 }}
@@ -28,14 +39,8 @@ jobs:
       linux-arm64: ${{ steps.made.outputs.linux-arm64 }}
     strategy:
       matrix:
-        # The machines that make the packages: on Linux a program runs with the C library it was built with, and newer.
-        include:
-          - { name: macOS (arm64), os: macos-latest }
-          - { name: macOS (x64), os: macos-26-intel }
-          - { name: Windows (x64), os: windows-latest }
-          - { name: Windows (arm64), os: windows-11-arm }
-          - { name: Linux (x64), os: ubuntu-22.04 }
-          - { name: Linux (arm64), os: ubuntu-24.04-arm }
+        system: ${{ fromJSON(inputs.system != '' && format('["{0}"]', inputs.system) || '["macOS", "Windows", "Linux"]') }}
+        arch: [arm64, x64]
     env:
       CARGO_INCREMENTAL: "0"
     defaults:
