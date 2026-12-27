@@ -26,7 +26,6 @@ A change that closes or opens a gap changes its row in the same change.
 | **P** | A picture of the window with sample sessions was looked at | macOS |
 | **I** | Tried in an installed or packaged app | CI, on the systems named |
 | **W** | The whole app was used as a person would, without a screen: its window, its real host, web server and agent, and a made-up provider that also breaks off, hangs, sends nonsense and hits limits ([how](desktop-core.md#the-whole-app-without-a-screen)) | macOS (Apple silicon), 2026-12-26 |
-| **-** | Read in the code only, with the reason | |
 
 Where **W** covers only a part, the row says which. `tests/whole/whole.test.mjs` repeats the main steps (a first start with a provider, a chat
 that breaks off, an edit that waits for the yes, a killed host, a restart, quitting) in CI: on 2026-12-27 it passed on macOS and Linux. On Windows it failed at the killed host, which took longer there
@@ -85,7 +84,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Comments on lines, side questions | Yes | T, P, W |
 | Several folders in a project: picked or dropped one at a time, put in order | Yes | T, H, W: a folder picked and added |
 | Folders over SSH and in WSL | Yes | T, P |
-| Sessions on a cloud computer (behind a flag) | Yes | -: it needs an account |
+| Sessions on a cloud computer (behind a flag) | Yes | T, H: with a made-up account and the real worker; not tried on a provider's computer |
 | Plugins: installing, buttons, sections | Yes | T, W: one of the project's own, with a button, a section and a command |
 | Plugins: their own pages | Yes, not on Wayland without XWayland | T |
 | Plugins: themes | Yes | T, W: one from a plugin of your own is offered |
@@ -93,7 +92,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Screen control: the setup of macOS's permissions | Yes | T |
 | Screen control and background apps: the live view | Yes | T |
 | Computer access and its questions | Yes | T, W: the terminal |
-| Opening in an editor | Yes | -: it opens a program on the user's screen |
+| Opening in an editor | Yes | T, H: a stand-in editor is started on Linux and Windows; no real one was |
 | Notifications when Code waits or is done; pressing one opens its session | Yes, without a sound when **Sound when Code needs you** is off; the sound itself was never heard | T, W: that one is sent |
 
 ### Websites, once they are on
@@ -208,7 +207,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | Starting at login (the Electron app has none) | Yes | T |
 | One running copy, the lock on its data | Yes | T |
 | Updates | Yes, but no feed is set. A copy from a store or a Linux repository is told to download the new version, not that its system brings it | I: macOS, Windows, Linux (AppImage) |
-| The offer to move to **Applications**, when a Mac app is opened from Downloads or its disk image | **No:** such a copy can't update itself or start at login, and doesn't say so by itself | - |
+| The offer to move to **Applications**, when a Mac app is opened from Downloads or its disk image | Yes ([how](desktop-core.md#moving-to-applications)) | T: the question and the move; not tried from a real disk image |
 | Bringing over what the Electron app has, its downloaded models too, which take no space twice | Yes; with models not yet tried in packages | T |
 | What's new after an update | Yes, but no feed is set | T |
 | Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes; the Flatpak, the Snap and the AUR package are built in CI only and are in no release | I: each started, reached its host and showed a page on 2026-12-25. With the browser engine in it, only Windows' have started so far |
@@ -226,7 +225,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
   in about 100 sessions went through, with the host killed once: the window stayed under 60 MB and the host under 215 MB. Six more minutes
   with replies of up to 1,500 words, 163 turns, went through too: the window stayed under 70 MB, the host and the web server under 240 MB each.
 - **A real microphone** and sound: dictation, voice mode and reading aloud.
-- **Opening in an editor,** folders over SSH and in WSL on another computer, and sessions on a cloud computer.
+- **Opening in a real editor,** folders over SSH and in WSL on another computer, and sessions on a provider's cloud computer.
 - **Starting at login** by signing in to a computer.
 - **Wayland:** the app runs through XWayland there, which nobody has tried on a real desktop. Without XWayland it has no web pages, and doesn't end by
   itself when its last window closes; files can't be dropped on it either.

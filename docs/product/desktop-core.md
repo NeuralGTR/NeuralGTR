@@ -1965,7 +1965,6 @@ hangs or speaks another version.
 - **The rest of Code:** what the
   [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
 - **The rest of Settings** ([what is missing](#settings)).
-- **The offer to move to Applications,** which the [Electron app](desktop.md#installing-on-a-mac) makes when it is opened from Downloads.
 - **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **Websites in the built-in browser** are off, and the agent isn't offered the browser tools ([what is missing](#the-built-in-browser)).
