@@ -310,3 +310,47 @@ fn a_closed_window_stays_away_while_a_reply_is_written() {
     s.settle();
     assert!(s.ended() != cfg!(target_os = "macos"), "it ends with the reply, but for macOS");
 }
+
+#[test]
+fn the_user_brings_a_closed_window_back_in_every_way() {
+    let (mut s, stage, _) = open(Saved::default());
+    let work = json!({ "running": 1, "automations": 0, "sharing": false });
+    stage.say(Msg::Notice("app:work".to_owned(), work));
+    let notify = Ask::Notify {
+        title: "Done".to_owned(),
+        body: String::new(),
+        silent: true,
+    };
+    stage.say(Msg::Asked(1, notify));
+    s.settle();
+    step(&mut s, "close");
+    assert!(s.hidden());
+    step(&mut s, "tray Open NeuralGTR");
+    assert!(!s.hidden(), "the tray");
+
+    step(&mut s, "close");
+    stage.take();
+    s.press_notice("Done").unwrap();
+    assert!(!s.hidden(), "a notification");
+    let told = format!("{:?}", stage.take());
+    assert!(told.contains("clicked: true"), "{told}");
+
+    // What the host says to a pressed notification, a link while the app is open, and a second start.
+    let session = Some("s1".to_owned());
+    for (n, (what, msg)) in [
+        ("the host", Msg::Asked(2, Ask::ShowWindow { session })),
+        ("a link to a session", Msg::Address(Address::Session("s2".to_owned()))),
+        ("a second start", Msg::Asked(3, Ask::ShowWindow { session: None })),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        step(&mut s, "close");
+        assert!(s.hidden(), "before {what}");
+        stage.say(msg);
+        s.settle();
+        assert!(!s.hidden(), "{what}");
+        let shown = ["Fix the cart total", "Update the packages", "Update the packages"][n];
+        assert!(has(&mut s, &format!("heading \"{shown}\"")), "{what}: {}", s.look());
+    }
+}
