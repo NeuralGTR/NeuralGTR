@@ -59,25 +59,40 @@ if (process.platform !== "darwin") {
   process.exit(0);
 }
 
-const list = (name, id) => `<?xml version="1.0" encoding="UTF-8"?>
+// Why the microphone is wanted, by language: macOS ends a program that listens without such words. They are the app's own, as macOS
+// shows those of the app that started the engine (docs/product/desktop-core.md#fetching-the-engine).
+const messages = path.join(root, "../../web/src/messages");
+const why = readdirSync(messages, { withFileTypes: true }).filter((d) => d.isDirectory()).map(({ name }) => {
+  const words = JSON.parse(readFileSync(path.join(messages, name, "desktop.json"), "utf8")).permissions?.microphone;
+  if (!words) throw new Error(`desktop.permissions.microphone is missing in ${name}.`);
+  return [name, words];
+});
+const xml = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+const list = (name, id, more = "") => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>${name}</string><key>CFBundleIdentifier</key><string>${id}</string>
 <key>CFBundleName</key><string>${name}</string><key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleVersion</key><string>1</string><key>LSUIElement</key><string>1</string>
+<key>CFBundleVersion</key><string>1</string><key>LSUIElement</key><string>1</string>${more}
 </dict></plist>
 `;
-function bundle(at, name, id, program) {
+function bundle(at, name, id, program, more) {
   mkdirSync(path.join(at, "Contents/MacOS"), { recursive: true });
   cpSync(program, path.join(at, "Contents/MacOS", name));
-  writeFileSync(path.join(at, "Contents/Info.plist"), list(name, id));
+  writeFileSync(path.join(at, "Contents/Info.plist"), list(name, id, more));
 }
 // Signed for this computer only: a package signs it again.
 const sign = (what) => execFileSync("codesign", ["--sign", "-", "--force", what], { stdio: "ignore" });
 
 const app = path.join(build, "ngtr-browser.app");
 rmSync(app, { recursive: true, force: true });
-bundle(app, "ngtr-browser", "com.neuralgtr.browser-engine", path.join(target, "ngtr-browser"));
+bundle(app, "ngtr-browser", "com.neuralgtr.browser-engine", path.join(target, "ngtr-browser"), `
+<key>CFBundleDevelopmentRegion</key><string>en</string><key>NSMicrophoneUsageDescription</key><string>${xml(Object.fromEntries(why).en)}</string>`);
+for (const [locale, words] of why) {
+  const at = path.join(app, "Contents/Resources", `${locale}.lproj`);
+  mkdirSync(at, { recursive: true });
+  writeFileSync(path.join(at, "InfoPlist.strings"), `"NSMicrophoneUsageDescription" = ${JSON.stringify(words)};\n`);
+}
 const frameworks = path.join(app, "Contents/Frameworks");
 mkdirSync(frameworks);
 execFileSync("cp", ["-cR", path.join(chromium, "Chromium Embedded Framework.framework"), frameworks]);

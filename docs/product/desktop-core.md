@@ -917,8 +917,8 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   go on asking after a no. Nothing is opened. The name in the dialog is made safe first (`safeFileName` in `browser-web-rules.ts`): no folder, nothing invisible, no leading dot, no
   name that Windows keeps for itself, and the ending always in sight. The dialog names the site that the download is from, also for a file that a page or a frame in it made (`downloadSite`), and says so when that isn't known.
 - **A website's PDF is a download too,** as Chromium's viewer is an extension and the engine has none.
-- **A website may ask for the microphone (on macOS the host says no to it for now) and for reading the clipboard,** and waits until the app has asked the user in the system's own dialog, for that site only
-  (`permissionAnswer` in `browser-profile.ts`). Only the page itself may ask, for one thing at a time, and a page that is left gets no late yes. A page inside it may not, nor
+- **A website may ask for the microphone and for reading the clipboard,** and waits until the app has asked the user in the system's own dialog, for that site only
+  (`permissionAnswer` in `browser-profile.ts`). On macOS the system then asks too, the first time, whether the app may have the microphone. Only the page itself may ask, for one thing at a time, and a page that is left gets no late yes. A page inside it may not, nor
   one that the page hands its own right to: it would ask in the page's name. For the clipboard Chromium doesn't say who asks, so nobody may while the keyboard is in a page inside. On Linux Chromium refuses the clipboard by itself.
   After a question, the page can't ask another until the user does something, unless the answer was yes, so two sites that lead to each other ask once.
   Chromium would keep an answer for the site; the engine takes that back when the page is left, so the app decides each time. The user's own pages get neither. Refused
@@ -1112,8 +1112,9 @@ To try it with a server on this computer, build `ngtr-native` with both variable
 **What macOS lets the engine do.** macOS asks which program is responsible for another. For the engine and most of its helpers that is the app that started it, although it has a name and signature of its own. A
 trial with a small program, signed otherwise and started the same way, had what its starter had been allowed: the screen, accessibility and the microphone. So **what
 the user allows the app counts for the engine too.** Three things hold a website back: Chromium's sandbox around the page, what the engine refuses, and the app's question before a site gets the microphone. The engine's main process
-is only kept from the network and from starting programs, so whoever took that over could look at the screen once the user has allowed the app that. macOS has a way to start a program that answers for itself, but not a public one, and the app doesn't use it. With the hardened
-runtime the microphone also needs an entitlement of the engine's own, which it doesn't have; that wasn't tried.
+is only kept from the network and from starting programs, so whoever took that over could look at the screen once the user has allowed the app that. macOS has a way to start a program that answers for itself, but not a public one, and the app doesn't use it. The words
+macOS shows for the microphone are in the engine's app too, in every language of the app's (`desktop.permissions.microphone`), as macOS ends a program that listens without any. With the hardened runtime macOS may also want the entitlement
+`com.apple.security.device.audio-input` of the engine itself before it asks. The packages' scripts don't give it one yet, and without it a website may be refused in a release, but nothing ends. **No website was let listen on a Mac yet.**
 
 **Not done, or not tried:**
 

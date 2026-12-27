@@ -448,7 +448,7 @@
     "declined": "位置访问被拒绝。请在系统的隐私设置中允许访问，或手动输入地点。"
   },
   "permissions": {
-    "microphone": "你对 NeuralGTR 说话时，它会使用麦克风（语音输入和语音模式）。",
+    "microphone": "你对 NeuralGTR 说话时，它会使用麦克风。你在其中打开的网站，经你允许后也可以使用。",
     "location": "当你要求时，NeuralGTR 会查找你所在的城市，用于与你所在位置有关的回答。"
   },
   "host": {

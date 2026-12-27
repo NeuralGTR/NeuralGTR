@@ -448,7 +448,7 @@
     "declined": "Se rechazó el acceso a la ubicación. Permítelo en los ajustes de privacidad del sistema o escribe el lugar."
   },
   "permissions": {
-    "microphone": "NeuralGTR escucha cuando le hablas: entrada de voz y modo de voz.",
+    "microphone": "NeuralGTR escucha cuando le hablas. Un sitio web que abras en la app también puede escuchar, si se lo permites.",
     "location": "NeuralGTR busca tu ciudad cuando se lo pides, para respuestas que dependen de dónde estás."
   },
   "host": {

@@ -448,7 +448,7 @@
     "declined": "Location access was declined. Allow it in this computer''s privacy settings, or type the place instead."
   },
   "permissions": {
-    "microphone": "NeuralGTR listens when you talk to it: voice input and voice mode.",
+    "microphone": "NeuralGTR listens when you talk to it. A website you open in it can listen too, if you allow that site.",
     "location": "NeuralGTR finds your city when you ask it to, for answers that depend on where you are."
   },
   "host": {

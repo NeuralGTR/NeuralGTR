@@ -337,17 +337,18 @@ describe("pages in the engine", () => {
   });
 
   it.each([
+    ["darwin", ["microphone"], true],
     ["darwin", ["microphone"], false],
     ["darwin", ["clipboard"], true],
     ["linux", ["microphone"], true],
-  ])("on %s, a website that wants %j: the user may be asked: %s", async (system, what, asked) => {
+  ])("on %s, a website that wants %j: the user is asked, and the engine gets their answer: %s", async (system, what, yes) => {
     const real = Object.getOwnPropertyDescriptor(process, "platform")!;
     Object.defineProperty(process, "platform", { value: system });
     try {
       const web = fromPartition("persist:browser");
       await web.setProxy();
       const user = vi.fn();
-      web.setPermissionRequestHandler((_wc: unknown, _what: unknown, answer: (yes: boolean) => void) => (user(), answer(true)));
+      web.setPermissionRequestHandler((_wc: unknown, _what: unknown, answer: (yes: boolean) => void) => (user(), answer(yes)));
       const wc = new WebContents(web);
       open.push(wc);
       void wc.loadURL("https://example.com/").catch(() => undefined);
@@ -356,8 +357,8 @@ describe("pages in the engine", () => {
       webSays(0, { said: "ready" });
       webSays(6, { said: "opened", ask: last("open")!.ask, by: null, url: "" });
       webSays(6, { said: "asks", n: 3, what, from: "https://example.com" });
-      await vi.waitFor(() => expect(last("allow")).toEqual({ page: 6, n: 3, yes: asked }));
-      expect(user).toHaveBeenCalledTimes(asked ? 1 : 0);
+      await vi.waitFor(() => expect(last("allow")).toEqual({ page: 6, n: 3, yes }));
+      expect(user).toHaveBeenCalledTimes(1);
       web.setPermissionRequestHandler(null);
     } finally {
       Object.defineProperty(process, "platform", real);

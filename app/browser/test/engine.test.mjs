@@ -107,6 +107,18 @@ after(async () => {
   rmSync(loads, { recursive: true, force: true });
 });
 
+test("macOS can say why the microphone is wanted, in each of the app's languages", { skip: process.platform !== "darwin" }, () => {
+  // Without these words macOS ends the engine, with all its pages, as soon as one listens.
+  const contents = path.join(program, "../..");
+  const read = (file) => JSON.parse(execFileSync("/usr/bin/plutil", ["-convert", "json", "-o", "-", path.join(contents, file)], { encoding: "utf8" })).NSMicrophoneUsageDescription;
+  const messages = new URL("../../../web/src/messages/", import.meta.url);
+  const words = (locale) => JSON.parse(readFileSync(new URL(`${locale}/desktop.json`, messages), "utf8")).permissions.microphone;
+  assert.equal(read("Info.plist"), words("en"));
+  const all = readdirSync(messages, { withFileTypes: true }).filter((d) => d.isDirectory());
+  assert.ok(all.length > 1);
+  for (const { name } of all) assert.equal(read(`Resources/${name}.lproj/InfoPlist.strings`), words(name), name);
+});
+
 test("Chromium asks nobody for anything by itself", async () => {
   // Its own errands came within the first seconds after the start and after the first page.
   await e.open();

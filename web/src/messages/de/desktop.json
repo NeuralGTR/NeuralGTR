@@ -448,7 +448,7 @@
     "declined": "Der Zugriff auf den Standort wurde abgelehnt. Erlaube ihn in den Datenschutzeinstellungen deines Systems oder tippe den Ort ein."
   },
   "permissions": {
-    "microphone": "NeuralGTR hört zu, wenn du mit ihm sprichst: Spracheingabe und Sprachmodus.",
+    "microphone": "NeuralGTR hört zu, wenn du mit ihm sprichst. Auch eine Website, die du darin öffnest, kann zuhören, wenn du es ihr erlaubst.",
     "location": "NeuralGTR ermittelt deine Stadt, wenn du es möchtest, für Antworten, die von deinem Standort abhängen."
   },
   "host": {

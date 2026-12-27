@@ -544,8 +544,8 @@ and send them away.
   stops it, so the address it asks is one that leads nowhere. A test looks at everything the engine asked for.
 - **Permissions** (2026-12-26). The engine lets a website ask for the microphone and the clipboard, and nothing else. A yes counts for the number of that question, on the page that asked,
   while that page is there. Its tests found that Chromium kept a no that the engine had given by itself, so a site was refused later without the user knowing; closed. **Not tried:** a yes on
-  a Mac, where the system would ask the person who runs the test. For the microphone, the tests for Linux and Windows have one with Chromium's made-up device, which a release can't be built with; it hasn't run yet. The engine's
-  `Info.plist` has no words for macOS's question about it, without which macOS ends a program that listens; that comes with packaging.
+  a Mac, where the system would ask the person who runs the test. For the microphone, the tests for Linux and Windows have one with Chromium's made-up device, which a release can't be built with; it hasn't run yet. Since 2026-12-27 the engine's
+  `Info.plist` has the words for macOS's question, without which macOS ends a program that listens, and the host no longer says no by itself on macOS: the app asks per site, and only a yes counts.
 - **Certificates** (2026-12-26). A test with a site that made its own certificate found two things, both closed: the words "thisisunsafe", typed on Chromium's page about it, opened the site, and
   that page made Chromium ask Google whether the network has a sign-in page. The engine also answers no by itself when a website asks who the user is by a certificate; Chromium
   would have sent the first one it found. That one **isn't tested**, as it takes such a certificate in the system's own store.
@@ -563,7 +563,7 @@ them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silic
 - An engine that the system doesn't lock in doesn't start, and none starts without the proxy. The tab then says that the page wasn't opened and why. There is a test for each.
 - Settings gets **Browser**, with bringing sign-ins over from another browser, after two native questions.
 - The agent's `browser_*` tools may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
-- Websites may ask for the clipboard, downloads and a password, each answered by the user. On macOS the microphone is refused without a question for now (below).
+- Websites may ask for the clipboard, downloads and a password, each answered by the user. On macOS the system asks for the microphone too (below).
 - Extensions, and the handover from the Electron app, have switches of their own and stay off.
 
 **Before a system goes on the list,** one CI run of `main` has to pass there with all of these: the engine's tests with the page that never stops, the proof (**Websites reach nothing here**, and the same proof on the engine) and sealing
@@ -580,7 +580,7 @@ What it exposes is that strangers' pages run on the user's computer, in a Chromi
 | A taken-over engine | Its main process can't reach the network, but can read and write the user's files. That of websites can also plant cookies for any site, or empty them, and what it leaves comes back at every start, until the user clears it | Keeping it to its own folders |
 | Site data | `localStorage` and databases end with the engine, so a site that keeps its sign-in there asks again | Accepted for now |
 | Harmful sites and files | No Safe Browsing, as it sends addresses to Google. There is the user's yes and the system's mark on a file | Accepted for now |
-| The microphone | macOS ends a program that listens without words for its question, and the engine's `Info.plist` has none. So the host refuses it to websites on macOS (`engine-pages.ts`) | Those words, with the packaging |
+| The microphone | The app asks for each site, and macOS once for the app. Nobody has let a website listen on a Mac yet, and in a release macOS may refuse it, as the engine has no entitlement for it | That entitlement, and a trial in a signed package |
 | The Privacy Policy | It says that site data stays until it is cleared. In the engine only cookies do | That sentence, in every language, with a new `LEGAL_VERSION`, before the switch |
 | Patents | Our own Chromium plays H.264 and AAC, and HEVC with a decoder of the system. Patents hold on them in some countries | Decided by the owner on 2026-12-27: we ship them on every system, as other apps with their own Chromium do ([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). That isn't a finding that no licence is needed |
 | Near networks | Another subnet of the same home looks like the internet (above) | Accepted, as in the Electron app |
