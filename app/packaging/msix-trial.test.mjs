@@ -1,0 +1,17 @@
+// What the trial of an MSIX package says when a step fails: node --test app/packaging/msix-trial.test.mjs
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { must } from "./msix-trial.mjs";
+
+test("a program that fails is quoted with the end of what it said, also in its ordinary output, where makeappx gives its reasons", () => {
+  const says = "for (let i = 0; i < 100; i++) console.log('line ' + i); console.log('error: the manifest is not valid'); console.error('and more'); process.exit(1)";
+  assert.throws(() => must(process.execPath, ["-e", says]), (e) => {
+    assert.match(e.message, /ended with 1\./);
+    assert.match(e.message, /line 99\nerror: the manifest is not valid\nand more$/);
+    assert.doesNotMatch(e.message, /line 1\n/);
+    return true;
+  });
+  assert.throws(() => must("/no/such/program", []), /ENOENT/);
+  must(process.execPath, ["-e", "console.log('fine')"]);
+});

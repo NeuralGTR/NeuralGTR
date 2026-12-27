@@ -161,6 +161,14 @@ function sdk(name) {
   return found;
 }
 
+/** Runs a program that has to work. makeappx says why it didn't, and at which file, at the end of its ordinary output. */
+export function must(program, args) {
+  const r = spawnSync(program, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, windowsHide: true });
+  if (r.status === 0) return;
+  const last = `${r.stdout ?? ""}\n${r.stderr ?? ""}`.split(/\r?\n/).filter((l) => l.trim()).slice(-40);
+  throw new Error([`${path.basename(program)} ended with ${r.status ?? r.signal ?? r.error?.message}. Its last lines:`, ...last].join("\n"));
+}
+
 /** Makes the package, signs it with a certificate of this machine's own, installs it and gives its family's name. */
 function install(app, work) {
   const from = path.join(work, "package");
@@ -170,7 +178,7 @@ function install(app, work) {
   copyFileSync(path.join(path.dirname(me), "..", "..", "desktop", "assets", "icon.png"), path.join(from, "logo.png"));
   writeFileSync(path.join(from, "AppxManifest.xml"), manifest(process.arch));
   const file = path.join(work, "trial.msix");
-  execFileSync(sdk("makeappx.exe"), ["pack", "/o", "/d", from, "/p", file], { stdio: ["ignore", "ignore", "inherit"] });
+  must(sdk("makeappx.exe"), ["pack", "/o", "/v", "/d", from, "/p", file]);
   const thumb = powershell(
     `$c = New-SelfSignedCertificate -Type Custom -Subject '${PUBLISHER}' -KeyUsage DigitalSignature -CertStoreLocation Cert:\\CurrentUser\\My -NotAfter (Get-Date).AddDays(1) -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'; ` +
       `Export-Certificate -Cert $c -FilePath '${path.join(work, "trial.cer")}' | Out-Null; Import-Certificate -FilePath '${path.join(work, "trial.cer")}' -CertStoreLocation Cert:\\LocalMachine\\TrustedPeople | Out-Null; $c.Thumbprint`,
