@@ -5,7 +5,9 @@ pub fn sandbox(read: impl Fn(&str) -> Option<String>) -> bool {
     let is = |path, what| read(path).is_some_and(|s| s.trim() == what);
     // Ubuntu gives them only to programs that AppArmor has a profile for.
     let without_profile = is("/proc/sys/kernel/apparmor_restrict_unprivileged_userns", "1") && is("/proc/self/attr/current", "unconfined");
-    !is("/proc/sys/user/max_user_namespaces", "0") && !is("/proc/sys/kernel/unprivileged_userns_clone", "0") && !without_profile
+    // Its own filter refuses them, whatever the system allows.
+    let flatpak = read("/.flatpak-info").is_some();
+    !flatpak && !is("/proc/sys/user/max_user_namespaces", "0") && !is("/proc/sys/kernel/unprivileged_userns_clone", "0") && !without_profile
 }
 
 #[cfg(test)]
@@ -25,6 +27,7 @@ mod tests {
                 &[(MOST, "63000\n"), (DEBIAN, "1\n"), (UBUNTU, "0\n"), (PROFILE, "unconfined\n")],
                 true,
             ),
+            ("a Flatpak", &[(MOST, "63000\n"), ("/.flatpak-info", "[Application]\n")], false),
             ("none at all", &[(MOST, "0\n")], false),
             ("Debian's switch", &[(DEBIAN, "0\n")], false),
             ("Ubuntu, without a profile", &[(UBUNTU, "1\n"), (PROFILE, "unconfined\n")], false),

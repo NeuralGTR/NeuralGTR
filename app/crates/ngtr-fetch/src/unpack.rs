@@ -26,7 +26,7 @@ pub fn unpack(archive: &Path, part: &Part, into: &Path, go_on: &dyn Fn() -> Resu
     }
     let mut text = Vec::new();
     first.take(LONGEST_LIST + 1).read_to_end(&mut text).map_err(|_| Error::Changed)?;
-    let all = files::list(&text, part)?;
+    let all = files::list(&text, &part.list)?;
     files::new_file(&files::list_file(into, part), false)?.write_all(&text)?;
     let mut waiting: HashMap<&[u8], &Entry> = all.iter().map(|e| (e.path.as_bytes(), e)).collect();
     for entry in entries {

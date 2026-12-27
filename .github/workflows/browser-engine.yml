@@ -61,8 +61,8 @@ jobs:
       - name: Build
         id: engine
         run: node scripts/build.mjs --made-up-devices
-      # Ubuntu gives a program what the sandbox is made of only with an AppArmor profile, which a package installs. Until there is
-      # one, the engine has to refuse, and is then tried with the rule off.
+      # Ubuntu gives a program what the sandbox is made of only with an AppArmor profile. Without one the engine has to refuse. Then it gets
+      # the one that the .deb installs, for the folder it is in here, and all that follows runs with Ubuntu's rule on.
       - name: Without a sandbox it doesn't start
         if: runner.os == 'Linux'
         run: |
@@ -70,7 +70,8 @@ jobs:
           code=0; said=$(build/ngtr-browser/ngtr-browser < /dev/null 2>&1) || code=$?
           echo "$said"
           test "$code" = 2 && grep "lock its pages in" <<< "$said"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          sed "s,/usr/lib/neuralgtr-native/resources/browser,$PWD/build," ../packaging/linux/apparmor-browser | sudo tee /etc/apparmor.d/neuralgtr-native-browser
+          sudo apparmor_parser -r -T -W /etc/apparmor.d/neuralgtr-native-browser
       - name: The engine
         timeout-minutes: 20
         run: node --test --test-force-exit test/engine.test.mjs

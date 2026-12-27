@@ -9,7 +9,7 @@ use std::sync::{Mutex, PoisonError};
 
 use aws_lc_rs::digest::{Context, SHA256};
 
-use crate::{Error, Part, Pins};
+use crate::{Error, Part};
 
 /// Longer than any list.
 pub const LONGEST_LIST: u64 = 1 << 20;
@@ -69,8 +69,8 @@ pub struct Entry {
 }
 
 /// Reads a list whose own hash is the pinned one.
-pub fn list(text: &[u8], part: &Part) -> Result<Vec<Entry>, Error> {
-    if sum(text) != part.list {
+pub fn list(text: &[u8], pinned: &str) -> Result<Vec<Entry>, Error> {
+    if sum(text) != pinned {
         return Err(Error::Changed);
     }
     let one = |line: &str| {
@@ -100,13 +100,16 @@ pub fn list_file(dir: &Path, part: &Part) -> PathBuf {
 
 /// The list of a part that is in this folder; none when there is no such part, or another version of it.
 pub fn listed(dir: &Path, part: &Part) -> Option<Vec<Entry>> {
+    read_list(&list_file(dir, part), &part.list)
+}
+
+fn read_list(file: &Path, pinned: &str) -> Option<Vec<Entry>> {
     let mut text = Vec::new();
-    let file = list_file(dir, part);
-    if !fs::symlink_metadata(&file).ok()?.is_file() {
+    if !fs::symlink_metadata(file).ok()?.is_file() {
         return None;
     }
     File::open(file).ok()?.take(LONGEST_LIST + 1).read_to_end(&mut text).ok()?;
-    list(&text, part).ok()
+    list(&text, pinned).ok()
 }
 
 /// Whether only this user could have put it there. On Windows that is the folder's to say: a user's own data is theirs alone, and
@@ -171,20 +174,32 @@ pub fn right(dir: &Path, all: &[Entry]) -> Result<Vec<File>, Error> {
     Ok(open.into_inner().unwrap_or_else(PoisonError::into_inner))
 }
 
-/// Everything in the folder is what the pins say, nothing else is there, and it is this user's. Gives the files open.
-pub fn check(dir: &Path, pins: &Pins) -> Result<Vec<File>, Error> {
+/// Who may have put a folder there.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Whose {
+    /// This user, and nobody else can write to it.
+    Ours,
+    /// Whoever installed the app: the administrator, a store, or the user.
+    TheApps,
+}
+
+/// Everything in the folder is what its lists say, nothing else is there, and it is the right one's. Gives the files open. `lists`: each
+/// by its full path, with its SHA-256.
+pub fn check(dir: &Path, program: &str, lists: &[(PathBuf, &str)], whose: Whose) -> Result<Vec<File>, Error> {
     let mut all = Vec::new();
-    for part in &pins.parts {
-        all.extend(listed(dir, part).ok_or(Error::Changed)?);
+    for (file, pinned) in lists {
+        all.extend(read_list(file, pinned).ok_or(Error::Changed)?);
     }
     let mut wanted: HashMap<PathBuf, &Entry> = all.iter().map(|e| (dir.join(&e.path), e)).collect();
-    if wanted.len() != all.len() || !wanted.get(&dir.join(&pins.program)).is_some_and(|e| e.runs) {
+    if wanted.len() != all.len() || !wanted.get(&dir.join(program)).is_some_and(|e| e.runs) {
         return Err(Error::Changed);
     }
-    let lists: HashSet<PathBuf> = pins.parts.iter().map(|p| list_file(dir, p)).collect();
+    let lists: HashSet<&PathBuf> = lists.iter().map(|(file, _)| file).collect();
     let mut folders = vec![dir.to_owned()];
     while let Some(folder) = folders.pop() {
-        mine(&folder)?;
+        if whose == Whose::Ours {
+            mine(&folder)?;
+        }
         for entry in fs::read_dir(&folder)? {
             let path = entry?.path();
             let is = fs::symlink_metadata(&path)?;
@@ -197,7 +212,7 @@ pub fn check(dir: &Path, pins: &Pins) -> Result<Vec<File>, Error> {
             if !is.is_file() || !right {
                 return Err(Error::Changed);
             }
-            if !ours(&is) {
+            if whose == Whose::Ours && !ours(&is) {
                 return Err(Error::NotOurs(folder.display().to_string()));
             }
         }
@@ -279,18 +294,7 @@ mod tests {
     #[test]
     fn a_list_counts_only_when_it_is_the_pinned_one() {
         let hash = "a".repeat(64);
-        let read = |text: &str, pinned: &str| {
-            let part = Part {
-                name: "x".into(),
-                version: String::new(),
-                file: String::new(),
-                size: 1,
-                sha256: String::new(),
-                unpacked: 1,
-                list: sum(pinned.as_bytes()),
-            };
-            list(text.as_bytes(), &part)
-        };
+        let read = |text: &str, pinned: &str| list(text.as_bytes(), &sum(pinned.as_bytes()));
         let good = format!("{hash} 3 x bin/a b\n{hash} 0 - c\n");
         let all = read(&good, &good).unwrap();
         assert_eq!((&*all[0].path, all[0].size, all[0].runs, all[1].runs), ("bin/a b", 3, true, false));

@@ -17,10 +17,10 @@ use ngtr_app::windows::Windows;
 use ngtr_app::words::Words;
 use ngtr_app::{Desk, Msg};
 use ngtr_client::Client;
-use ngtr_fetch::Wait;
+use ngtr_fetch::{Packed, Wait};
 use ngtr_host::{AppHost, HostProcess, Own};
 use ngtr_keychain::Keychain;
-use ngtr_package::{First, HOST_FILES, ID, NAME, Once, PACKAGED, Package, TEAM, VERSION, data_folder, electron_data_folder};
+use ngtr_package::{ENGINE_FILES, First, HOST_FILES, ID, NAME, Once, PACKAGED, Package, TEAM, VERSION, data_folder, electron_data_folder};
 use ngtr_protocol::Ask;
 use ngtr_system::{Login, Saving, saving};
 use ngtr_update::{By, Config, Found, Ready, Restart, Updater, Updates};
@@ -55,7 +55,7 @@ struct Cli {
     /// The browser engine, `ngtr-browser` by its full path, in place of the system's web view, to try it
     #[arg(long, value_name = "PROGRAM", requires = "app_host")]
     engine: Option<PathBuf>,
-    /// The same with the engine this app was built to fetch, on first use, to try it
+    /// The same with the engine this app was built to fetch, on first use, to try it. An installed app never fetches one
     #[arg(long, conflicts_with = "engine")]
     fetch_engine: bool,
     /// Open the window, wait until the host answers, and close it: 0 when it did. No secret is read or kept
@@ -69,6 +69,8 @@ struct Cli {
 /// Where the browser engine comes from.
 enum FromWhere {
     Here(PathBuf),
+    /// In the app's own package.
+    Packed(Packed),
     Fetched(ngtr_fetch::Config),
 }
 
@@ -146,6 +148,9 @@ fn run(cli: Cli, link: &str) -> Ended {
 
 fn parts(cli: &Cli) -> Result<Parts, Box<dyn std::error::Error>> {
     let fetched = if cli.fetch_engine {
+        if PACKAGED {
+            return Err("An installed app uses only the browser engine it came with.".into());
+        }
         let config = ngtr_fetch::Config::built(PACKAGED)?.ok_or("This build has no browser engine to fetch.")?;
         Some(FromWhere::Fetched(config))
     } else {
@@ -165,7 +170,12 @@ fn parts(cli: &Cli) -> Result<Parts, Box<dyn std::error::Error>> {
     Ok(Parts {
         node: package.node(),
         host: package.host(),
-        engine: fetched,
+        // Packages of the same program can leave the engine out, where Chromium's sandbox isn't to be had (app/packaging/linux.mjs). Then
+        // the web view shows the user's own pages, and no website opens. An engine that is there and was changed is never started.
+        engine: ENGINE_FILES
+            .filter(|_| package.engine().is_dir())
+            .map(|list| FromWhere::Packed(Packed::new(package.engine(), list)))
+            .or(fetched),
         package: Some(package),
     })
 }
@@ -263,6 +273,7 @@ fn window(
     };
     let engines = parts.engine.map(|from| match from {
         FromWhere::Here(program) => Engines::new(program, &engine_data),
+        FromWhere::Packed(packed) => Engines::packed(packed, &engine_data),
         FromWhere::Fetched(config) => Engines::fetched(config, &engine_data, engine_waits),
     });
     let (client, from_host) = Client::start_own(

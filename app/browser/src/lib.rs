@@ -299,6 +299,17 @@ pub fn run(sandbox: *mut u8) -> u8 {
         return failed("Its folder can't be written.");
     }
 
+    // Inside another app, as in ours, Chromium would take that one for its own on macOS and look for its parts there.
+    let own = std::env::current_exe()
+        .ok()
+        .filter(|_| cfg!(target_os = "macos"))
+        .and_then(|here| here.ancestors().nth(3).map(Path::to_owned))
+        .unwrap_or_default();
+    let framework = if cfg!(target_os = "macos") {
+        own.join("Contents/Frameworks/Chromium Embedded Framework.framework")
+    } else {
+        own.clone()
+    };
     // On macOS and Windows Chromium finds it by itself.
     let helper = match std::env::current_exe() {
         Ok(here) if cfg!(target_os = "linux") => here.with_file_name("ngtr-browser-helper").to_string_lossy().into_owned(),
@@ -313,6 +324,8 @@ pub fn run(sandbox: *mut u8) -> u8 {
         log_severity: LogSeverity::DISABLE,
         log_file: LOG.into(),
         browser_subprocess_path: helper.as_str().into(),
+        main_bundle_path: own.to_string_lossy().as_ref().into(),
+        framework_dir_path: framework.to_string_lossy().as_ref().into(),
         // A script hears only the first: pages are in a private context, where Chromium says no more.
         accept_language_list: languages.as_str().into(),
         ..Default::default()

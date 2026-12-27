@@ -16,6 +16,8 @@ pub enum Why {
     Missing,
     /// It isn't the file that this app was built for. It is deleted.
     Changed,
+    /// The one in the app's own package isn't what the app was built with. Only installing it again helps.
+    Damaged,
     /// So many bytes have to be free.
     Full(u64),
     /// Another user can write where the engine belongs.

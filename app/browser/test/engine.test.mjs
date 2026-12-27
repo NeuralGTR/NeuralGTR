@@ -1,13 +1,14 @@
 // The built engine as the app uses it: what it shows, what it answers, and what it refuses. `node --test test/`, after
 // `node scripts/build.mjs`.
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, afterEach, before, test as plain } from "node:test";
 
-import { engines, listen, makeAuthority, start, startProxy, startSecure, startSigned, startTrap, startUnknown, stopAll, until, wait } from "./engine.mjs";
+import { engines, listen, makeAuthority, program, start, startProxy, startSecure, startSigned, startTrap, startUnknown, stopAll, until, wait } from "./engine.mjs";
 import { lockedIn, memoryOf, paused, ports, processes, shown, withPages } from "./system.mjs";
 
 /** One that hangs is over after two minutes, and the others go on. */
@@ -273,6 +274,24 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   assert.ok(memory() < 2500, `${memory()} MB`);
   e.tell({ go: { page: flood, url: at("/red") } });
   await until("the page again", () => of(flood, "loaded").some((s) => s.url === at("/red")));
+});
+
+test("inside another app, as in ours, it starts too", { skip: process.platform !== "darwin" }, async () => {
+  const folder = mkdtempSync(path.join(realpathSync(os.tmpdir()), "ngtr-inside-"));
+  try {
+    const resources = path.join(folder, "Another.app/Contents/Resources");
+    mkdirSync(resources, { recursive: true });
+    const [own, below] = [program.slice(0, program.indexOf("/Contents/")), program.slice(program.indexOf("/Contents/"))];
+    execFileSync("cp", ["-cR", own, resources]);
+    const one = start(proxy, { at: path.join(resources, path.basename(own)) + below });
+    await until("the engine", () => one.said.some((s) => s.said === "ready"), 30_000);
+    const page = await one.open();
+    one.tell({ go: { page, url: at("/red") } });
+    await until("the page's color", () => one.color(page, 5, 5) === "255,0,0");
+    await one.stop();
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 });
 
 test("a page that is held when the engine crashes doesn't stay", async () => {

@@ -983,6 +983,7 @@ impl Look<'_> {
                     Why::Offline => self.t("code.browserPanel.engine.offline"),
                     Why::Missing => self.t("code.browserPanel.engine.missing"),
                     Why::Changed => self.t("code.browserPanel.engine.changed"),
+                    Why::Damaged => self.t("code.browserPanel.engine.damaged"),
                     Why::Full(need) => self.named("code.browserPanel.engine.full", "size", &self.w.bytes(need)),
                     Why::NotOurs => self.t("code.browserPanel.engine.notOurs"),
                     Why::Disk => self.t("code.browserPanel.engine.disk"),
@@ -993,7 +994,8 @@ impl Look<'_> {
                     Browse::Engine(FetchAsk::Again),
                     "engine-again",
                 );
-                (hint, None, vec![again])
+                // Another try finds the same files.
+                (hint, None, if why == Why::Damaged { vec![] } else { vec![again] })
             }
         };
         let failed = matches!(now, Fetched::Failed(_));

@@ -1,6 +1,6 @@
 //! The engine's folder: what is there is checked, what is missing is fetched, and the version before goes when the new one runs.
 
-use std::fs::{self, File};
+use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -11,8 +11,8 @@ use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig};
 
 use crate::download::{self, Turn};
-use crate::files::{self, Entry};
-use crate::{Config, Error, Event, Part, State, Wait, Why, unpack};
+use crate::files::{self, Entry, Whose};
+use crate::{Config, Error, Event, Part, Program, State, Wait, Why, unpack};
 
 /// The folder in the app's data. Nothing else is in it.
 const FOLDER: &str = "browser-engine";
@@ -41,14 +41,6 @@ struct Inner {
     stopped: Mutex<Option<Why>>,
     /// The user wants it now, whatever it costs.
     anyway: AtomicBool,
-}
-
-/// The engine's program, right a moment ago. Start it at once, and keep this while it runs: on Windows nobody can change its files
-/// until this goes.
-#[derive(Debug)]
-pub struct Program {
-    pub path: PathBuf,
-    _held: Vec<File>,
 }
 
 fn held<T>(all: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -209,9 +201,13 @@ impl Run<'_> {
         let dir = home.join(pins.id());
         let program = |held| Program {
             path: dir.join(&pins.program),
-            _held: held,
+            held,
         };
-        match files::check(&dir, pins) {
+        let check = || {
+            let lists: Vec<_> = pins.parts.iter().map(|p| (files::list_file(&dir, p), &*p.list)).collect();
+            files::check(&dir, &pins.program, &lists, Whose::Ours)
+        };
+        match check() {
             Ok(held) => return Ok(program(held)),
             // Others could write to it, as after a backup was put back. Another takes its place, if this one can be put aside, with a
             // copy of each part that is still right. The copy is checked like everything else.
@@ -235,7 +231,7 @@ impl Run<'_> {
         self.fill(new.path())?;
         remove(&dir)?;
         fs::rename(new.keep(), &dir)?;
-        Ok(program(files::check(&dir, pins)?))
+        Ok(program(check()?))
     }
 
     /// Puts every part into this new folder: from another version that has it, or from the server.

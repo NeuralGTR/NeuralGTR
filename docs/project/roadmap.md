@@ -1198,6 +1198,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
     - [ ] Memory shared with the graphics card for them
     - [x] Fetched on first use, checked at each start, switched off (2026-12-26; [desktop-core.md](../product/desktop-core.md#fetching-the-engine))
     - [ ] Before it is fetched for everyone: where the files are served from, the Privacy Policy, notarizing on macOS and signing on Windows, a trial on Windows and Linux
+    - [ ] In the app's packages, checked at each start (2026-12-27: the app's side and what each Linux package can do; [desktop-core.md](../product/desktop-core.md#the-engine-in-the-package)). The packages' scripts don't take it yet
     - [x] What macOS lets the engine do in the app's name (microphone, screen, accessibility): what the app may (2026-12-26)
     - [x] On macOS the system lets the engine connect to the proxy only (2026-12-26)
     - [ ] The same on Linux and Windows, and the user's files out of reach of the engine's main process

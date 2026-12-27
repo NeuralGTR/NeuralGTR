@@ -8,13 +8,13 @@
 //
 // Chromium's archive is made once for each Chromium in chromium.json and used again while it lies there, so that a new engine
 // doesn't have everybody fetch Chromium again. Keep it, with its .json.
-import { createHash } from "node:crypto";
-import { constants, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { constants as zlib, zstdCompressSync } from "node:zlib";
 
-import { appleTeam, mayCompile, refuseUnsigned, unpack } from "./engine-signed.mjs";
-import { app, engineMadeOf, here, out, run } from "./stage.mjs";
+import { files, FRAMEWORK, hash, layEngine, listOf, signEngine } from "./engine-files.mjs";
+import { appleTeam, refuseUnsigned, unpack } from "./engine-signed.mjs";
+import { app, engineMadeOf, out } from "./stage.mjs";
 
 const system = { darwin: "macos", win32: "windows", linux: "linux" }[process.platform];
 const target = `${system}-${process.arch === "arm64" ? "aarch64" : "x86_64"}`;
@@ -34,25 +34,10 @@ const instead = "To try the engine on this computer, run it with --trial. No pac
 if (mac && !trial && !team) throw new Error(`There is no signing identity: APPLE_SIGN_IDENTITY isn't set. Without it nothing in the engine has the hardened runtime, and the lock that keeps it to the proxy can be got around. ${instead}`);
 if (windows && !trial) throw new Error(`Nothing signs the engine on Windows yet. ${instead}`);
 const folder = path.join(out, trial ? "engine-trial" : "engine");
-const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
-const slashes = (file) => file.split(path.sep).join("/");
-
-const FRAMEWORK = "ngtr-browser.app/Contents/Frameworks/Chromium Embedded Framework.framework";
 const PROGRAM = mac ? "ngtr-browser.app/Contents/MacOS/ngtr-browser" : `ngtr-browser/ngtr-browser${windows ? ".exe" : ""}`;
 /** What isn't Chromium's as it comes. On Windows our program is its starter, which carries our name. */
 const OURS = windows ? ["ngtr-browser/ngtr-browser.exe", "ngtr-browser/ngtr-browser.dll"] : ["ngtr-browser/ngtr-browser", "ngtr-browser/ngtr-browser-helper"];
 const isChromium = (file) => (mac ? file.startsWith(`${FRAMEWORK}/`) : !OURS.includes(file)) || file.startsWith("licenses/");
-
-function files(root, below = "") {
-  return readdirSync(path.join(root, below)).flatMap((name) => {
-    const file = path.join(below, name);
-    const is = lstatSync(path.join(root, file));
-    if (is.isDirectory()) return files(root, file);
-    // A link could be to anywhere, and the app takes none.
-    if (!is.isFile()) throw new Error(`${file} isn't a plain file.`);
-    return [{ path: slashes(file), at: path.join(root, file), runs: windows ? file.endsWith(".exe") : (is.mode & 0o100) !== 0 }];
-  });
-}
 
 /** One file of a tar archive, in the plain old format, with nothing of this computer in it. */
 function entry(name, body, runs) {
@@ -81,7 +66,7 @@ function entry(name, body, runs) {
 /** Makes a part's archive and gives its pin. Its first file is the list of the others: hash, size, whether it runs, path. */
 function pack(name, version, all) {
   const read = all.sort((a, b) => (a.path < b.path ? -1 : 1)).map((f) => ({ ...f, body: readFileSync(f.at) }));
-  const list = Buffer.from(read.map((f) => `${hash(f.body)} ${f.body.length} ${f.runs ? "x" : "-"} ${f.path}\n`).join(""));
+  const list = Buffer.from(listOf(read));
   const tar = Buffer.concat([...entry("files.txt", list, false), ...read.flatMap((f) => entry(f.path, f.body, f.runs)), Buffer.alloc(1024)]);
   const packed = zstdCompressSync(tar, { params: { [zlib.ZSTD_c_compressionLevel]: 19 }, pledgedSrcSize: tar.length });
   const sha256 = hash(packed);
@@ -92,13 +77,9 @@ function pack(name, version, all) {
 }
 
 const madeOf = engineMadeOf();
-run(process.execPath, [path.join(browser, "scripts", "build.mjs"), "--release"]);
 mkdirSync(folder, { recursive: true });
 const stage = mkdtempSync(path.join(folder, "stage-"));
-const top = PROGRAM.split("/")[0];
-cpSync(path.join(browser, "build", top), path.join(stage, top), { recursive: true, mode: constants.COPYFILE_FICLONE });
-mkdirSync(path.join(stage, "licenses"));
-for (const name of ["LICENSE.txt", "CREDITS.html"]) cpSync(path.join(browser, "build", "chromium", name), path.join(stage, "licenses", `chromium-${name}`));
+layEngine(stage);
 
 const chromiumFile = path.join(folder, `chromium-${target}.json`);
 const version = release.replaceAll("+", "-");
@@ -107,29 +88,16 @@ let chromium = existsSync(chromiumFile) ? JSON.parse(readFileSync(chromiumFile, 
 // Under the hardened runtime a framework of another signer isn't loaded.
 if (chromium && (chromium.version !== version || chromium.source !== source || chromium.signer !== signer || hash(readFileSync(path.join(folder, chromium.file))) !== chromium.sha256)) chromium = null;
 
-// The hardened runtime wants every library signed by the same team, which it is with an identity.
-const how = identity ? ["--sign", identity, "--timestamp", "--options", "runtime"] : ["--sign", "-"];
-const sign = (file, ...more) => run("/usr/bin/codesign", ["--force", ...how, ...more, file], { stdio: "ignore" });
-const framework = path.join(stage, FRAMEWORK);
-if (mac && chromium) {
-  // The app's signature covers the framework's, so it has to be the one that people have.
-  const kept = path.join(stage, "kept");
-  unpack([path.join(folder, chromium.file)], kept);
-  rmSync(framework, { recursive: true });
-  renameSync(path.join(kept, FRAMEWORK), framework);
-  rmSync(kept, { recursive: true });
-} else if (mac) {
-  // From the inside out. It comes with its linker's signature only, which covers none of its resources.
-  for (const name of readdirSync(path.join(framework, "Libraries")).filter((n) => n.endsWith(".dylib"))) sign(path.join(framework, "Libraries", name));
-  sign(framework);
-}
 if (mac) {
-  const helpers = path.dirname(framework);
-  // Pages' scripts are compiled while they run.
-  const jit = identity ? ["--entitlements", path.join(here, "entitlements.plist")] : [];
-  for (const name of readdirSync(helpers).filter((n) => n.endsWith(".app"))) sign(path.join(helpers, name), ...(mayCompile(name) ? jit : []));
-  sign(path.join(stage, top));
-  run("/usr/bin/codesign", ["--verify", "--deep", "--strict", path.join(stage, top)]);
+  if (chromium) {
+    // The app's signature covers the framework's, so it has to be the one that people have.
+    const [framework, kept] = [path.join(stage, FRAMEWORK), path.join(stage, "kept")];
+    unpack([path.join(folder, chromium.file)], kept);
+    rmSync(framework, { recursive: true });
+    renameSync(path.join(kept, FRAMEWORK), framework);
+    rmSync(kept, { recursive: true });
+  }
+  signEngine(stage, { framework: !chromium });
 }
 
 const all = files(stage);

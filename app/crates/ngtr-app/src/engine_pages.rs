@@ -11,7 +11,7 @@ use std::time::Duration;
 use everglass::prelude::*;
 use everglass::{Feed, Frame, Order, Rect};
 use ngtr_engine::{Certificates, Engine, Heard};
-use ngtr_fetch::{Config, Fetch, Wait};
+use ngtr_fetch::{Config, Fetch, Packed, State as Fetched, Wait, Why};
 use ngtr_keychain::Keychain;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -143,6 +143,8 @@ pub struct Engines(Arc<Inner>);
 /// Where the engines' program is.
 enum Program {
     Here(PathBuf),
+    /// It is in the app's package, and is checked before each start (docs/product/desktop-core.md#the-engine-in-the-package).
+    Packed(Packed),
     /// It is fetched when the first engine is to start (docs/product/desktop-core.md#fetching-the-engine).
     Fetched(Fetch),
 }
@@ -176,6 +178,11 @@ impl Engines {
     /// `program`: `ngtr-browser`, by its full path. `data`: the app's folder, where websites' cookies are, sealed.
     pub fn new(program: PathBuf, data: &Path) -> Engines {
         Engines::of(Program::Here(program), data, Arc::default())
+    }
+
+    /// The one in the app's own package. Nothing is fetched.
+    pub fn packed(packed: Packed, data: &Path) -> Engines {
+        Engines::of(Program::Packed(packed), data, Arc::default())
     }
 
     /// What seals the cookies. Without a keychain none is kept.
@@ -279,6 +286,25 @@ impl Engines {
                 let (all, program, host, window) = (self.clone(), program.clone(), host.clone(), window.clone());
                 // It asks the system for certificates and the keychain, which may wait for the user.
                 std::thread::spawn(move || all.begin(&program, |_| (), kind, start, &old, &host, &window));
+                return;
+            }
+            Program::Packed(packed) => {
+                let (all, packed, host, window) = (self.clone(), packed.clone(), host.clone(), window.clone());
+                std::thread::spawn(move || match packed.get() {
+                    Ok(program) => {
+                        let path = program.path.clone();
+                        // It keeps the program's files as they are for as long as the engine runs.
+                        let keep = move |_: &Value| {
+                            let _kept = &program;
+                        };
+                        all.begin(&path, keep, kind, start, &old, &host, &window);
+                    }
+                    Err(_) if old.load(Ordering::Relaxed) => {}
+                    Err(_) => {
+                        window(Msg::EngineFetch(Fetched::Failed(Why::Damaged)));
+                        host(json!({ "kind": kind, "ended": true }));
+                    }
+                });
                 return;
             }
             Program::Fetched(fetch) => fetch.clone(),

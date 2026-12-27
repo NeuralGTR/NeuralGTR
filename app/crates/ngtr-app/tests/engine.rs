@@ -20,7 +20,7 @@ use ngtr_app::engine_pages::{Engines, FetchAsk, ToHost, ToWindow};
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::windows::{Saved, Windows};
 use ngtr_app::{Msg, Out};
-use ngtr_fetch::{Config, State as Fetched, Wait, Why};
+use ngtr_fetch::{Config, Packed, State as Fetched, Wait, Why};
 use ngtr_keychain::Keychain;
 use serde_json::{Value, json};
 use tempfile::TempDir;
@@ -525,13 +525,6 @@ fn an_engine_that_is_not_there_has_ended() {
 
 /// What an app was built with, and its data folder with that engine in it already, or without.
 fn fetched(there: bool) -> (Engines, TempDir) {
-    let sum = |bytes: &[u8]| {
-        digest(&SHA256, bytes)
-            .as_ref()
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect::<String>()
-    };
     let name = if cfg!(windows) { "engine.exe" } else { "engine" };
     let program = std::fs::read(std::env::current_exe().unwrap()).unwrap();
     let list = format!(
@@ -567,6 +560,50 @@ fn an_engine_that_was_fetched_is_started_and_needs_nobody() {
     t.until("the engine", |t| t.heard.iter().any(|h| h["said"]["said"] == "ready"));
     t.page(1, "v1");
     t.engines.close();
+}
+
+/// The one in the package, as it was packed or changed since.
+fn an_engine_from_the_package_is_started_only_as_it_was_packed() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = if cfg!(target_os = "macos") {
+        "ngtr-browser.app/Contents/MacOS/ngtr-browser"
+    } else if cfg!(windows) {
+        "ngtr-browser/ngtr-browser.exe"
+    } else {
+        "ngtr-browser/ngtr-browser"
+    };
+    let program = dir.path().join(path);
+    std::fs::create_dir_all(program.parent().unwrap()).unwrap();
+    std::fs::copy(std::env::current_exe().unwrap(), &program).unwrap();
+    let bytes = std::fs::read(&program).unwrap();
+    let list = format!("{} {} x {path}\n", sum(&bytes), bytes.len());
+    std::fs::write(dir.path().join("files.txt"), &list).unwrap();
+    let packed = Packed::new(dir.path().to_owned(), &sum(list.as_bytes()));
+
+    let mut t = Trial::new();
+    // What the usual one said doesn't count.
+    t.engines.close();
+    t.engines = Engines::packed(packed, t.data.path());
+    t.pump();
+    t.heard.clear();
+    t.start();
+    t.until("the engine", |t| t.heard.iter().any(|h| h["said"]["said"] == "ready"));
+    t.page(1, "v1");
+
+    std::fs::write(program.with_file_name("another"), "").unwrap();
+    t.engines.stop(&t.window);
+    t.pump();
+    t.heard.clear();
+    t.start();
+    t.until("the end", |t| t.heard.contains(&json!({ "kind": "local", "ended": true })));
+    t.shows(Some("v1"));
+    t.reads("Install the app again");
+    assert!(t.s.click("#engine-again").is_err(), "another try finds the same files");
+    t.engines.close();
+}
+
+fn sum(bytes: &[u8]) -> String {
+    digest(&SHA256, bytes).as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn one_that_cannot_be_fetched_has_ended_and_the_user_is_told_why() {
@@ -645,8 +682,9 @@ fn main() {
         s.spawn(the_engine_of_the_users_own_pages_writes_no_cookies);
         s.spawn(an_engine_that_is_not_there_has_ended);
         s.spawn(an_engine_that_was_fetched_is_started_and_needs_nobody);
+        s.spawn(an_engine_from_the_package_is_started_only_as_it_was_packed);
         s.spawn(one_that_cannot_be_fetched_has_ended_and_the_user_is_told_why);
         s.spawn(the_user_sees_the_download_and_may_end_it);
     });
-    println!("The browser engine's pages in the window: 11 tests passed");
+    println!("The browser engine's pages in the window: 12 tests passed");
 }

@@ -26,6 +26,8 @@ pub const PACKAGED: bool = option_env!("NGTR_APP_VERSION").is_some();
 
 /// The SHA-256 of the list of the host's files, in a Mac package (`app/packaging/mac.mjs`).
 pub const HOST_FILES: Option<&str> = option_env!("NGTR_HOST_FILES");
+/// The SHA-256 of the list of the browser engine's files, in a package that has one (`app/packaging/engine-files.mjs`).
+pub const ENGINE_FILES: Option<&str> = option_env!("NGTR_ENGINE_FILES");
 /// The Apple team that signed this copy; none for one signed for the computer it was built on.
 pub const TEAM: Option<&str> = option_env!("NGTR_APPLE_TEAM");
 
@@ -93,6 +95,11 @@ impl Package {
     /// None for a copy that may be gone by then.
     pub fn starts(&self) -> Option<Vec<String>> {
         starts(&self.install, &std::env::current_exe().ok()?, |name| std::env::var_os(name))
+    }
+
+    /// The browser engine's folder.
+    pub fn engine(&self) -> PathBuf {
+        self.resources.join("browser")
     }
 
     pub fn host(&self) -> PathBuf {

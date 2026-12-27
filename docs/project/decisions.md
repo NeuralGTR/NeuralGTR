@@ -4286,6 +4286,8 @@ The owner's answers, so that the work before [the release](../product/desktop-sw
 - **The browser's engine is packed into the app,** not fetched on first use. A download is then about as large as the Electron app's. It works without a network, has one signature and one
   notarization with the app, brings no further host into the Privacy Policy, and lies at a fixed place that Linux's own locks can name. The cost: each update brings the engine again, about
   120 MB on a Mac, and a security release of Chromium is a release of the app.
+- **Without Chromium's own sandbox the engine doesn't run.** So the Flatpak and, for now, the Snap, the AppImage and the archive have none, and the `.deb` brings an AppArmor profile
+  ([which package has what](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package)). `zypak` would give the Flatpak another sandbox, by loading a library into Chromium; it isn't taken.
 - **Links that open the app start with `neuralgtr://`.** The Electron app never registered them with the system.
 - **Chats and settings move over,** without a hidden switch, when the person asks for it. On macOS the new app takes the old one's place and only the old one can read its chats, so the old one also
   writes a private copy into its own data folder. It is deleted once it was added, or after seven days.

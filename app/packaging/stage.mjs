@@ -114,7 +114,7 @@ export function engineMadeOf() {
   const sources = createHash("sha256");
   const src = readdirSync(path.join(app, "browser", "src"), { recursive: true }).map((f) => `browser/src/${f.replaceAll("\\", "/")}`).sort();
   const more = ["Cargo.toml", "Cargo.lock", "build.rs", "chromium.json", "scripts/build.mjs"].map((f) => `browser/${f}`);
-  for (const file of [...more, "packaging/engine.mjs", "packaging/engine-signed.mjs", "packaging/entitlements.plist", ...src]) {
+  for (const file of [...more, "packaging/engine.mjs", "packaging/engine-files.mjs", "packaging/engine-signed.mjs", "packaging/entitlements.plist", ...src]) {
     if (statSync(path.join(app, file)).isFile()) sources.update(`${file}\0`).update(readFileSync(path.join(app, file))).update("\0");
   }
   return { sources: sources.digest("hex"), signer: createHash("sha256").update(process.env.APPLE_SIGN_IDENTITY ?? "").digest("hex") };
@@ -141,7 +141,7 @@ export function program(arch, { link = [], plain = false, built = {} } = {}) {
   if (process.env.NGTR_COUNT_FEED && ![process.env.NGTR_COUNT_FEED, process.env.NGTR_UPDATE_FEED].every((u) => u?.startsWith("https://"))) throw new Error("NGTR_COUNT_FEED is for a release: it and NGTR_UPDATE_FEED must be https addresses.");
   const env = { ...process.env, NGTR_APP_VERSION: version };
   // Only what a package's script says may be in it.
-  for (const name of ["NGTR_HOST_FILES", "NGTR_APPLE_TEAM"]) delete env[name];
+  for (const name of ["NGTR_HOST_FILES", "NGTR_APPLE_TEAM", "NGTR_ENGINE_FILES"]) delete env[name];
   Object.assign(env, built);
   // The browser engine that the app may fetch, as engine.mjs packed it. The address has no default.
   delete env.NGTR_ENGINE_PINS;

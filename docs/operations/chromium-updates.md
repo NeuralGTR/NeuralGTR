@@ -61,7 +61,8 @@ It goes on failing until the new pins are on `main`. GitHub stops schedules in a
 3. **On a new branch, take the `cef` crate made for it,** in `app/browser/Cargo.toml`. Within a branch the crate can stay when it builds and the tests pass. That wasn't tried yet.
 4. **Try it.** The engine's own tests, the host's browser tools on it, its pages in the app's window, and the proof that a website reaches nothing: the job **Browser engine** in CI on macOS, and `browser-engine.yml` on Windows and
    Linux. A new branch can bring new abilities for pages, so read what Chrome says is new, and look at [what the engine refuses](security.md#websites-in-the-native-app).
-5. **Release the app** with the next PATCH version ([In a release](../product/desktop-core.md#in-a-release)). The pins are compiled in, so an app never takes another Chromium than the one it was released with. The owner publishes.
+5. **Release the app,** as the engine [is in its packages](../product/desktop-core.md#the-engine-in-the-package): with the next PATCH version ([In a release](../product/desktop-core.md#in-a-release)). An app never takes another Chromium than the one it was released with, and nothing brings a new one but a new version of the app, on every system at once. So a release for Chromium's sake is a whole one, with whatever else is on `main`: keep `main` fit to be
+   released. Everybody loads all of it again, about 240 to 280 MB on a Mac. The owner publishes.
 
 An installed app asks for a new version ten seconds after its start and every four hours, and installs it when it is restarted. A release with a security fix has to be for everybody at once, not over seven days: write its version into
 `app/packaging/rollout.json` with a 0 before it is tagged ([In a release](../product/desktop-core.md#in-a-release)).

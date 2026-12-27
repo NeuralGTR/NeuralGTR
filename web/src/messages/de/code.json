@@ -163,6 +163,7 @@
       "offline": "Der Download wurde unterbrochen. Prüfe deine Internetverbindung und versuche es erneut: Es geht dort weiter, wo er aufgehört hat.",
       "missing": "Der Server hat ihn gerade nicht. Versuche es später erneut.",
       "changed": "Was geladen wurde, ist nicht das, wofür diese App gemacht ist, und wurde gelöscht. Versuche es erneut.",
+      "damaged": "Einige seiner Dateien fehlen oder wurden verändert, deshalb wird er nicht gestartet. Installiere die App neu.",
       "full": "Auf deinem Datenträger ist nicht genug Platz: {size} müssen frei sein.",
       "notOurs": "Jemand anderes auf diesem Computer könnte den Ordner ändern, deshalb wird nichts daraus gestartet.",
       "disk": "Er konnte nicht auf deinem Datenträger gesichert werden.",

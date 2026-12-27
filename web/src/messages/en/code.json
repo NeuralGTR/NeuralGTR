@@ -163,6 +163,7 @@
       "offline": "The download was interrupted. Check your internet connection and try again: it goes on where it stopped.",
       "missing": "The server doesn’t have it right now. Try again later.",
       "changed": "What was downloaded isn’t what this app was made for, so it was deleted. Try again.",
+      "damaged": "Some of its files are missing or were changed, so it isn’t started. Install the app again.",
       "full": "There isn’t enough space on your disk: {size} have to be free.",
       "notOurs": "Someone else on this computer could change its folder, so nothing from it is started.",
       "disk": "It couldn’t be saved on your disk.",

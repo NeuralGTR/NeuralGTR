@@ -1000,9 +1000,51 @@ last one also when another failed.
 cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # needs cmake and ninja; fetches Chromium once (141 MB)
 ```
 
+#### The engine in the package
+
+The first release has the engine in the app's package ([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). The app starts it from there and never fetches one. It lies in `browser` in the app's
+`resources`, the same on every system:
+
+| | Folder |
+| --- | --- |
+| macOS | `NeuralGTR.app/Contents/Resources/browser/`, with `ngtr-browser.app` in it |
+| Windows | `%LOCALAPPDATA%\Programs\NeuralGTR\<version>\browser\`, with `ngtr-browser\ngtr-browser.exe` in it |
+| Linux | `/usr/lib/neuralgtr-native/resources/browser/`, with `ngtr-browser/ngtr-browser` in it |
+
+Beside it are `licenses/`, and `files.txt`: a line for each file with its SHA-256, its size and whether it runs. `app/packaging/engine-files.mjs` makes all of it for a package's script:
+
+1. `hasEngine(arch)`: whether there is a Chromium for this processor. There is none for Macs with Intel. The engine is built on its own kind of computer only.
+2. `putEngine(resources)` builds it and lays it out. On a Mac it signs it too, as the lock needs it. On Windows `ngtr-browser.exe` and `ngtr-browser.dll` are then signed with the app's own certificate.
+3. `listEngine(resources)` writes the list and gives the variable that the program is built with (`NGTR_ENGINE_FILES`). Nothing in the folder may change after it. With `APPLE_SIGN_IDENTITY` it refuses an engine in
+   which a program lacks the team's signature or the hardened runtime.
+
+- **Each start:** the app reads every file and starts the engine only when all of them are as they were packed and no other lies there. That takes 0.10 to 0.12 s on a Mac with Apple silicon, 0.15 s on its slow
+  cores. On Windows the files are held open while the engine runs. Whose the files are isn't asked, as with a fetched one: who may write there may replace the app too.
+- **When one was changed,** no engine starts, no page opens, and the panel says to install the app again.
+- **A package without the folder** has the system's web view as before, for the user's own pages. No website opens there.
+- **The real path:** macOS' lock goes by it, so the app finds it out first. It may have been started through a link.
+- **Inside another app Chromium took that one for its own** and never got ready, so the engine now tells it which is right (`main_bundle_path`). A test starts it that way.
+
+**Status (2026-12-27):** on macOS the finished engine was laid into a made-up app, signed for this computer only, zipped and unpacked. The app's signature held, the engine passed its tests there, and a changed file was refused.
+It makes the `.dmg` 156 MB larger as it is compressed now, or 119 MB with `ULMO`, and the `.zip` 156 MB. The packages' scripts don't take it yet. Nothing of this has run on Windows or Linux, nor with a developer's signature.
+
+##### The engine's sandbox in each Linux package
+
+Chromium locks each website in with user namespaces. Not every system and package gives them, and **without them the engine doesn't start** (`app/browser/src/linux.rs`); Chromium itself would end too. There is no switch around it.
+
+| Package | Has the engine | Why |
+| --- | --- | --- |
+| `.deb` | Yes, with an AppArmor profile (`app/packaging/linux/apparmor-browser`) | Ubuntu since 24.04 gives them only to programs with a profile, which names the program by its path. The package installs it as `/etc/apparmor.d/neuralgtr-native-browser` where `/etc/apparmor.d/abi/4.0` is there, as Chrome's does; older systems can't read it and don't need it |
+| `.rpm`, Arch | Yes | Fedora and Arch give them to every program. The path is the same, so a profile could be added |
+| AppImage, `.tar.xz` | Not in the first release | They lie at another path on each computer and install nothing, so there is no profile. On Ubuntu no page would open at all; the web view shows the user's own |
+| Flatpak | No | Flatpak's own filter forbids them to everything in it. Browsers there replace Chromium's sandbox with one of Flatpak's, by a library that is loaded into Chromium (`zypak`). That is another sandbox than the one we tested |
+| Snap | Not until it was tried | A classic Snap runs under a profile of `snapd`'s, which doesn't name user namespaces. Whether Ubuntu then gives them can only be seen there |
+
+The profile allows the engine's two programs one thing more than others have, and takes nothing from them. `browser-engine.yml` runs all of the engine's tests under it on Ubuntu, with Ubuntu's rule on. **That hasn't run yet.**
+
 #### Fetching the engine
 
-No package brings the engine: it would add about 120 MB to each. The app can fetch it when a page first needs it. **That is built and off.** It takes the option
+The app can also fetch the engine when a page first needs it. **That is built and off,** and stays so: an installed app refuses the option. It takes the option
 `--fetch-engine` and a build that knows where to fetch from (`NGTR_ENGINE_FROM`). There is no address yet, so no build of ours can do it. Only macOS on Apple
 silicon has been tried, against a server on the same computer.
 
@@ -1057,8 +1099,8 @@ runtime the microphone also needs an entitlement of the engine's own, which it d
 
 **Not done, or not tried:**
 
-- Windows and Linux: the code was type-checked for both on x64, and has never run there. Open questions are Chromium's sandbox reading the app's data folder on Windows, and on Linux the
-  AppArmor profile for a program in there, Flatpak and Snap.
+- Windows and Linux: the code was type-checked for both on x64, and has never run there. Open questions are Chromium's sandbox reading the app's data folder on Windows, and on Linux an
+  AppArmor profile for a program in there.
 - The engine is signed on macOS when `APPLE_SIGN_IDENTITY` is set, but not notarized, and nothing signs it on Windows. With the hardened runtime it was tried without a developer's
   signature only: it works, its lock included, when just the GPU, Renderer and Plugin helpers may compile code while they run. That trial had to allow libraries of other signers, which one
   developer's signature on everything should make needless.
@@ -1111,7 +1153,7 @@ A system joins the engine's job in `ci.yml` once it passes there.
 | | Linux | Windows |
 | --- | --- | --- |
 | Program | `ngtr-browser`, which finds `libcef.so` beside itself, and `ngtr-browser-helper` for Chromium's other processes | `ngtr-browser.exe` is Chromium's own starter (`bootstrap.exe`). It loads the engine, `ngtr-browser.dll`, and gives it the sandbox. The other processes are the same program |
-| Sandbox | User namespaces, set up by Chromium. Where the system doesn't allow them the engine says so and doesn't start (`linux.rs`). Ubuntu since 24.04 allows them only to programs with an AppArmor profile, so a package has to install one. The administrator's `chrome-sandbox` isn't used | The starter's. Without it the engine doesn't start (`windows.rs`) |
+| Sandbox | User namespaces, set up by Chromium. Where the system doesn't allow them the engine says so and doesn't start (`linux.rs`). Ubuntu since 24.04 allows them only to programs with an AppArmor profile ([what each package does](#the-engines-sandbox-in-each-linux-package)). The administrator's `chrome-sandbox` isn't used | The starter's. Without it the engine doesn't start (`windows.rs`) |
 | Pipes | Taken away from the usual places before Chromium starts, so its other processes have none of them, as on macOS | The same. The first handles stay open, as Chromium noted their numbers when it was loaded |
 | Environment | `HOME` is the engine's own folder. Without one Chromium would take `/tmp`, and trust certificates that anyone on the computer puts there. `CHROME_LOG_FILE` is a place where no file can be. With `/dev/null` a page's process was ended on Ubuntu 26.04 as soon as it logged a line | `TEMP` and `TMP` are the engine's own folder, and `SystemRoot` the system's |
 | Screen | None: `--ozone-platform=headless`, so it can't see or type in other programs through X11 | It opens no window; a test looks for one |

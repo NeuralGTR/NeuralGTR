@@ -163,6 +163,7 @@
       "offline": "La descarga se interrumpió. Revisa tu conexión a internet y reinténtalo: continúa donde se quedó.",
       "missing": "El servidor no lo tiene en este momento. Inténtalo más tarde.",
       "changed": "Lo que se descargó no es lo que esta app espera, así que se eliminó. Inténtalo de nuevo.",
+      "damaged": "Faltan algunos de sus archivos o se modificaron, así que no se inicia. Vuelve a instalar la app.",
       "full": "No hay espacio suficiente en el disco: tiene que haber {size} libres.",
       "notOurs": "Otra persona en este equipo podría cambiar su carpeta, así que no se inicia nada de ella.",
       "disk": "No se pudo guardar en el disco.",
