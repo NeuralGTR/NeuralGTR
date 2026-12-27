@@ -64,7 +64,8 @@ export function signEngine(folder, { identity = process.env.APPLE_SIGN_IDENTITY,
   // Pages' scripts are compiled while they run.
   const jit = identity ? ["--entitlements", path.join(here, "entitlements.plist")] : [];
   for (const name of readdirSync(helpers).filter((n) => n.endsWith(".app"))) sign(path.join(helpers, name), ...(mayCompile(name) ? jit : []));
-  sign(path.join(folder, TOP));
+  // Under the hardened runtime macOS asks for the microphone only for a program with this. It is the main one that opens it.
+  sign(path.join(folder, TOP), ...(identity ? ["--entitlements", path.join(here, "engine-entitlements.plist")] : []));
   run("/usr/bin/codesign", ["--verify", "--deep", "--strict", path.join(folder, TOP)]);
 }
 

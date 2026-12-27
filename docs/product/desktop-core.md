@@ -1103,7 +1103,7 @@ package. **A release on macOS is refused unless it is signed as the lock needs i
 
 - isn't signed with a Developer ID of that team, or was changed since;
 - lacks the hardened runtime;
-- has an entitlement. Only the GPU, Renderer and Plugin helpers may have one, `allow-jit`;
+- has an entitlement it doesn't need. The GPU, Renderer and Plugin helpers may have `allow-jit`, and the main program the microphone's;
 - holds code for several processors, as `codesign` shows only one of them, or can be run and isn't a program that macOS checks.
 
 `--trial` makes an engine that nobody signed. It says so, and so do the names of its archives and its pins (`"trial": true`). A package's build takes no such pins, and an app
@@ -1129,7 +1129,7 @@ trial with a small program, signed otherwise and started the same way, had what 
 the user allows the app counts for the engine too.** Three things hold a website back: Chromium's sandbox around the page, what the engine refuses, and the app's question before a site gets the microphone. The engine's main process
 is only kept from the network and from starting programs, so whoever took that over could look at the screen once the user has allowed the app that. macOS has a way to start a program that answers for itself, but not a public one, and the app doesn't use it. The words
 macOS shows for the microphone are in the engine's app too, in every language of the app's (`desktop.permissions.microphone`), as macOS ends a program that listens without any. With the hardened runtime macOS may also want the entitlement
-`com.apple.security.device.audio-input` of the engine itself before it asks. The packages' scripts don't give it one yet, and without it a website may be refused in a release, but nothing ends. **No website was let listen on a Mac yet.**
+`com.apple.security.device.audio-input` of the engine itself before it asks, so a release signs the engine's main program with it, and no helper. **No website was let listen on a Mac yet.**
 
 **Not done, or not tried:**
 

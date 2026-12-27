@@ -25,7 +25,7 @@ const plist = (inside) => `<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist
 
 let count = 0;
 /** An engine in small, signed from the inside out by nobody but with the hardened runtime. `soft`: a program without that. `may`: entitlements of a program. */
-function engine({ soft, may = { [RENDERER]: ["cs.allow-jit"] } } = {}) {
+function engine({ soft, may = { [RENDERER]: ["cs.allow-jit"], [MAIN]: ["device.audio-input"] } } = {}) {
   const root = path.join(folder, `engine-${count++}`);
   const built = path.join(folder, "built");
   if (!existsSync(built)) execFileSync("/usr/bin/cc", ["-x", "c", "-", "-o", built], { input: "int main(void) { return 0; }" });
@@ -59,6 +59,8 @@ test("any program without the hardened runtime is refused", mac, () => {
 test("an entitlement that isn't on the list for that program is refused", mac, () => {
   const has = (file, name) => `${file}: has the entitlement com.apple.security.${name}`;
   assert.deepEqual(besides(engine({ may: { [HELPER]: ["cs.allow-jit"] } })), [has(HELPER, "cs.allow-jit")]);
+  // The microphone is the main program's alone.
+  for (const helper of [HELPER, RENDERER]) assert.deepEqual(besides(engine({ may: { [helper]: ["device.audio-input"] } })), [has(helper, "device.audio-input")]);
   assert.deepEqual(besides(engine({ may: { [MAIN]: ["cs.allow-dyld-environment-variables"] } })), [has(MAIN, "cs.allow-dyld-environment-variables")]);
   assert.deepEqual(besides(engine({ may: { [RENDERER]: ["cs.allow-jit", "cs.disable-library-validation"] } })), [has(RENDERER, "cs.disable-library-validation")]);
 });

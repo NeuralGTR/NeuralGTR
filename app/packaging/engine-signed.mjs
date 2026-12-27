@@ -8,7 +8,9 @@ import { zstdDecompressSync } from "node:zlib";
 
 const BUNDLE = "ngtr-browser.app";
 const JIT = "com.apple.security.cs.allow-jit";
-/** What a program may have besides: only those that compile pages' scripts while they run have anything. */
+const MICROPHONE = "com.apple.security.device.audio-input";
+const MAIN = path.join(BUNDLE, "Contents", "MacOS", "ngtr-browser");
+/** Those that compile pages' scripts while they run. Besides them only the main program has an entitlement, for the microphone. */
 export const mayCompile = (name) => /^ngtr-browser Helper \((GPU|Renderer|Plugin)\)(\.app)?$/.test(name);
 
 /** The team's id at the end of "Developer ID Application: Name (TEAMID)", or nothing without an identity. */
@@ -80,7 +82,7 @@ export function problems(root, team) {
     if (!codesign("--verify", `-R=${ours}`, file).ok) wrong.push(`${name}: isn't signed with team ${team}'s Developer ID`);
     const flags = /^CodeDirectory .*flags=0x[0-9a-f]+\(([^)]*)\)/m.exec(codesign("-d", "--verbose", file).stderr)?.[1].split(",") ?? [];
     if (!flags.includes("runtime")) wrong.push(`${name}: lacks the hardened runtime`);
-    const allowed = mayCompile(path.basename(file)) ? [JIT] : [];
+    const allowed = name === MAIN ? [MICROPHONE] : mayCompile(path.basename(file)) ? [JIT] : [];
     for (const one of entitlements(file)) if (!allowed.includes(one)) wrong.push(`${name}: has the entitlement ${one}`);
   }
   if (!programs) wrong.push("There is no program in it");
