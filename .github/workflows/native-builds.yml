@@ -329,10 +329,17 @@ jobs:
 
   other-linux:
     # From the archive the build made: the Flatpak, and the Snap, which snapcraft makes only on Ubuntu 24.04.
-    name: Flatpak and Snap (x64)
+    name: Flatpak and Snap (${{ matrix.arch }})
     needs: build
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The next version is made for x64 only, so on ARM they are started and not updated.
+        include:
+          - { arch: X64, os: ubuntu-24.04 }
+          - { arch: ARM64, os: ubuntu-24.04-arm }
     timeout-minutes: 80
     env:
       # The Flatpak has no browser engine (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package), nor the program that the Snap
@@ -345,9 +352,10 @@ jobs:
           node-version: lts/*
       - uses: actions/download-artifact@v8
         with:
-          name: native-linux-X64
+          name: native-linux-${{ matrix.arch }}
           path: app/packaging/build/packages
       - uses: actions/download-artifact@v8
+        if: matrix.arch == 'X64'
         with:
           name: native-linux-X64-next
           path: next
@@ -389,7 +397,7 @@ jobs:
         run: du -m app/packaging/build/packages/*.flatpak app/packaging/build/packages/*.snap
       - uses: actions/upload-artifact@v7
         with:
-          name: native-linux-stores
+          name: native-linux-stores-${{ matrix.arch }}
           path: |
             app/packaging/build/packages/*.flatpak
             app/packaging/build/packages/*.snap
@@ -416,7 +424,7 @@ jobs:
           lock take
           test ! -e /opt/neuralgtr-native-browser && test ! -e /etc/apparmor.d/neuralgtr-native-browser-own
           start ended
-      # Whether snapd's profile lets Chromium lock its pages in, with Ubuntu's rule on: only a yes brings the engine into a release's Snap.
+      # Whether snapd's profile lets Chromium lock its pages in, with Ubuntu's rule on: without a yes it comes out of the Snap before a release.
       - name: The Snap's engine with Ubuntu's rule on
         if: ${{ !cancelled() }}
         run: |
@@ -424,6 +432,7 @@ jobs:
           snap version
           NGTR_TRY_ENGINE=yes xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
       - name: The next versions
+        if: matrix.arch == 'X64'
         run: |
           mv app/packaging/build/packages app/packaging/build/first && mkdir app/packaging/build/packages
           rm -rf app/packaging/build/linux/root && mkdir app/packaging/build/linux/root
@@ -433,11 +442,13 @@ jobs:
           node app/packaging/linux.mjs snap
       # What installed them updates them: here by hand, from a file.
       - name: Use the Flatpak
+        if: matrix.arch == 'X64'
         run: |
           flatpak="$(command -v flatpak)"
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs use "$flatpak" run com.neuralgtr.native -- \
             replace "flatpak install --user -y --or-update $(ls "$PWD"/app/packaging/build/packages/*.flatpak)" 0.99.0 remove "flatpak uninstall --user -y com.neuralgtr.native"
       - name: Use the Snap
+        if: matrix.arch == 'X64'
         # From a store, snapd waits until the app is closed. Told not to, it puts the new version beside the one that runs.
         run: |
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /snap/bin/neuralgtr-native -- \
@@ -508,6 +519,8 @@ jobs:
           (. app/packaging/build/aur/PKGBUILD && pacman -S --noconfirm --needed "${depends[@]}")
           useradd -m builder && chown -R builder app/packaging/build/aur
           cd app/packaging/build/aur
+          # makepkg takes the .deb that lies there instead of a release's, and checks its sum.
+          su builder -c "makepkg --printsrcinfo" | diff -u .SRCINFO -
           su builder -c "makepkg --nodeps --force"
           pacman -U --noconfirm neuralgtr-native-bin-*.pkg.tar.*
           cd - && xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native

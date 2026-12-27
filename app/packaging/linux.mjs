@@ -5,6 +5,7 @@
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { writeAur } from "./aur.mjs";
 import { listEngine, putEngine } from "./engine-files.mjs";
 import { ABOUT, buildShared, desktop, here, ID, NAME, out, packageName, packages, pinned, PROGRAM, program, resources, run, version } from "./stage.mjs";
 
@@ -201,7 +202,6 @@ async function appImage() {
 const needRoot = () => {
   if (!existsSync(path.join(lib, PROGRAM))) throw new Error("Run linux.mjs without a word after it first.");
 };
-const filled = (name, to) => writeFileSync(to, readFileSync(path.join(files, name), "utf8").replaceAll("@VERSION@", version));
 
 function flatpak() {
   needRoot();
@@ -227,7 +227,7 @@ function snap() {
   mkdirSync(dir, { recursive: true });
   cpSync(root, path.join(dir, "root"), { recursive: true, verbatimSymlinks: true });
   copyFileSync(path.join(desktop, "assets", "icon-512.png"), path.join(dir, "icon-512.png"));
-  filled("snapcraft.yaml", path.join(dir, "snapcraft.yaml"));
+  writeFileSync(path.join(dir, "snapcraft.yaml"), readFileSync(path.join(files, "snapcraft.yaml"), "utf8").replaceAll("@VERSION@", version));
   // It writes only below the folder it runs in.
   const file = packageName(arch, "snap");
   run("snapcraft", ["pack", "--destructive-mode", "--output", file], { cwd: dir });
@@ -239,7 +239,7 @@ function aur() {
   const dir = path.join(out, "aur");
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  filled("PKGBUILD", path.join(dir, "PKGBUILD"));
+  writeAur(dir, version, packages);
   copyFileSync(path.join(packages, packageName(arch, "deb")), path.join(dir, packageName(arch, "deb")));
   console.log(dir);
 }

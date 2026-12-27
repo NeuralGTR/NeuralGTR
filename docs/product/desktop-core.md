@@ -1829,10 +1829,10 @@ made as before, unless the repository variable `NEURALGTR_NATIVE_RELEASE` is `on
   before tagging: `ci.yml` skips the engine for a commit that didn't touch it, and skipped isn't passed. Nor is a run that isn't there or can't be read.
 - `draft.mjs ready` says what is missing before anything is built, and that the private key belongs to a public one.
 - Each system builds its packages, looks at the signatures in what it built (on macOS the notarization too, on Windows those of the installed programs) and starts them.
-- `draft.mjs gather` stops when one of the 14 packages is missing, signs the `.rpm` files, the [Linux repositories](#linux-repositories) and the update answer, checks that answer with the public keys, and writes the checksums again.
+- The Flatpak and the Snap are made from the archives of that run, for both processors, and installed and started. The Arch package is built from the run's `.deb` for x64, installed and started.
+- `draft.mjs gather` stops when one of the 18 packages is missing, writes [Arch's recipe](#flatpak-snap-and-arch), signs the `.rpm` files, the [Linux repositories](#linux-repositories) and the update answer, checks that answer with the public keys, and writes the checksums again.
 
-**Not in it:** the Flatpak and the Snap, the [browser engine](#fetching-the-engine), Homebrew and winget, which go on giving the Electron app. `.deb` files carry no
-signature of their own; the repository's covers them.
+`.deb` files carry no signature of their own; the repository's covers them. Nor do the Flatpak and the Snap: `SHA256SUMS.txt` has their sums.
 
 **A release reaches everybody over seven days, or at once:** `app/packaging/rollout.json` names the versions that take another number of days, `{ "1.2.3": 0 }` for everybody at once. Write it before the version is tagged, as it is
 signed into the answer; the job that makes the draft says how many days it took. A copy only hears of the newest version, so when another release follows within days of a security fix, name that one too, or copies that
@@ -1842,6 +1842,33 @@ don't have the fix yet wait for it again.
 only make copies wait longer, never shorter, and whoever could send it could hold back the whole answer as well. A release for everybody at once waits for no date.
 
 **Status (2026-12-26): never run on GitHub.** `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: real signing, and the Azure tool on Windows on ARM.
+
+### Flatpak, Snap and Arch
+
+A release has them as files. None is in a store: Flathub, the Snap Store and the AUR each need an account, and somebody who sends it in.
+
+| | From the release | An update, until it is in a store |
+| --- | --- | --- |
+| Flatpak | `flatpak install --user NeuralGTR-<version>-linux-<processor>.flatpak`. The runtime comes from Flathub | The same with the new file |
+| Snap | `sudo snap install --dangerous --classic NeuralGTR-<version>-linux-<processor>.snap`. `--dangerous` is `snapd`'s word for a Snap that no store signed | The same with the new file |
+| Arch | Unpack `NeuralGTR-<version>-linux-aur.tar.gz`, then `makepkg -si` in its folder | The same with the new one |
+
+- **The app says that a new version is out** and opens the release's page. It installs nothing over a package that something else put there.
+- **Arch's recipe** (`app/packaging/aur.mjs`, from `linux/PKGBUILD` and `linux/SRCINFO`) names the release's two `.deb` files with their SHA-256. It is what the AUR takes, as `neuralgtr-native-bin`. CI
+  compares `SRCINFO` with what `makepkg` says of the `PKGBUILD`.
+- **From the Electron app's Flatpak, Snap or Arch package:** install the native one beside it, start it and bring the data over ([the whole handover](#the-whole-handover)). They have different names, so neither replaces the
+  other. The Electron app says that the new one is there. Its Flatpak, and a Snap from a file, now hear of its own last version too: before, they were told to wait for a store that doesn't have it.
+- **Status (2026-12-28): the release's jobs for these three have never run.** `native-builds.yml` made and used the x64 ones before; the ones for ARM are new. `native-handover.yml` tries the handover between both Flatpaks and both Snaps, not on Arch.
+
+### Homebrew and winget
+
+`release-channels.yml` sends them when a release is published, and gives the native app when that release has it. Until then both go on with the Electron app.
+
+- **Homebrew:** the same cask, `neuralgtr/tap/neuralgtr`, from `app/packaging/neuralgtr.rb`. `brew upgrade` leaves it alone, as the app updates itself. `brew upgrade --greedy` puts the native app in the Electron app's place; that one's data stays,
+  and the cask says how to bring it over. `brew uninstall --zap` deletes the native app's data only.
+- **winget:** the same package, `NeuralGTR.NeuralGTR`. `app/packaging/winget.mjs` writes the whole entry, as `wingetcreate update` wants an earlier version with an installer of the same kind. `winget upgrade --all` passes it over; who names
+  it gets the native app beside the Electron one.
+- **Status (2026-12-28): never sent.** The cask passes `brew style`, and winget's entry Microsoft's own schemas, both with made-up sums. `brew audit` and winget's review need a release that is there.
 
 ### A rehearsal
 
@@ -1930,5 +1957,5 @@ hangs or speaks another version.
 - **Websites in the built-in browser** are off, and the agent isn't offered the browser tools ([what is missing](#the-built-in-browser)).
 - **Calls of the Electron app's window and package** (`windows:*`, `shortcuts:set`, `updates:check`, `updates:restart`, `updates:status`) are refused by the host: the app has its own windows, asks
   `ngtr-native` for updates, and its menus take the user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
-- **Around the package:** a served update feed, package repositories, Homebrew and winget.
+- **Around the package:** the stores: Flathub, the Snap Store and the AUR ([as files until then](#flatpak-snap-and-arch)).
 - **The Electron app's account and keys** never come over ([the whole handover](#the-whole-handover)): the user signs in and types them again.

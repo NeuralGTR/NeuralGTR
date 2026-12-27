@@ -575,6 +575,77 @@ jobs:
           path: app/packaging/build/packages/*
           if-no-files-found: error
 
+  native-stores:
+    # From the archives that `native` made and started, as in native-builds.yml, which also updates and removes them.
+    name: Native app, Flatpak and Snap (${{ matrix.arch }})
+    needs: native
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: X64, os: ubuntu-24.04 }
+          - { arch: ARM64, os: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-linux-${{ matrix.arch }}
+          path: made
+      - name: Tools
+        run: |
+          echo "NGTR_APP_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder xvfb dbus-x11 mesa-vulkan-drivers libxkbcommon-x11-0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          sudo snap install snapcraft --classic
+          mkdir -p app/packaging/build/linux/root
+          tar -xJf made/*.tar.xz --strip-components=1 -C app/packaging/build/linux/root
+      - name: Flatpak
+        run: |
+          node app/packaging/linux.mjs flatpak
+          flatpak install --user -y app/packaging/build/packages/*.flatpak
+          NGTR_TRY_ENGINE=none xvfb-run -a dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native
+      - name: Snap
+        run: |
+          node app/packaging/linux.mjs snap
+          sudo snap install --dangerous --classic app/packaging/build/packages/*.snap
+          sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64 libnss3 libgbm1 libcups2t64 libxcomposite1 libxdamage1 libxrandr2
+          NGTR_TRY_ENGINE=there xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-stores-${{ matrix.arch }}
+          path: app/packaging/build/packages/*
+          if-no-files-found: error
+
+  native-arch:
+    # The recipe that the release gets, tried with this run's .deb.
+    name: Native app, Arch package
+    needs: native
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-linux-X64
+          path: app/packaging/build/packages
+      - run: |
+          export NGTR_APP_VERSION="${GITHUB_REF_NAME#v}"
+          pacman -Syu --noconfirm --needed nodejs xorg-server-xvfb xorg-xauth vulkan-swrast
+          node app/packaging/linux.mjs aur
+          (. app/packaging/build/aur/PKGBUILD && pacman -S --noconfirm --needed "${depends[@]}")
+          useradd -m builder && chown -R builder app/packaging/build/aur
+          cd app/packaging/build/aur
+          su builder -c "makepkg --printsrcinfo" | diff -u .SRCINFO -
+          su builder -c "makepkg --nodeps --force"
+          pacman -U --noconfirm neuralgtr-native-bin-*.pkg.tar.*
+          cd - && NGTR_TRY_ENGINE=ended xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+
   release:
     # Every file under the names the update feed, the download links and the Linux repositories read
     # (scripts/release-assets.mjs), with SHA256SUMS.txt, as a draft release on the tag. Nothing reaches users until the
@@ -585,8 +656,9 @@ jobs:
       ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v')
       && needs.build.result == 'success' && needs.starts.result == 'success' && needs.snap.result == 'success'
       && needs.ngtr.result == 'success' && needs.aur.result == 'success'
-      && (needs.native.result == 'success' || (needs.native.result == 'skipped' && vars.NEURALGTR_NATIVE_RELEASE != 'on')) }}
-    needs: [build, starts, snap, ngtr, aur, native]
+      && ((needs.native.result == 'success' && needs.native-stores.result == 'success' && needs.native-arch.result == 'success')
+      || (needs.native.result == 'skipped' && vars.NEURALGTR_NATIVE_RELEASE != 'on')) }}
+    needs: [build, starts, snap, ngtr, aur, native, native-stores, native-arch]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:

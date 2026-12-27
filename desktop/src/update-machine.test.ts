@@ -104,8 +104,9 @@ describe("linuxInstall", () => {
   const none = () => false;
   it.each([
     [{ APPIMAGE: "/home/u/NeuralGTR.AppImage" }, none, "appimage"],
-    [{ SNAP: "/snap/neuralgtr/1" }, none, "store"],
-    [{ FLATPAK_ID: "com.neuralgtr.desktop" }, none, "store"],
+    [{ SNAP: "/snap/neuralgtr/12", SNAP_REVISION: "12" }, none, "store"],
+    [{ SNAP: "/snap/neuralgtr/x1", SNAP_REVISION: "x1" }, none, "package"],
+    [{ FLATPAK_ID: "com.neuralgtr.desktop" }, none, "package"],
     [{}, (p: string) => p === "/etc/apt/sources.list.d/neuralgtr.sources", "repository"],
     [{}, (p: string) => p === "/etc/yum.repos.d/neuralgtr.repo", "repository"],
     [{}, none, "package"],

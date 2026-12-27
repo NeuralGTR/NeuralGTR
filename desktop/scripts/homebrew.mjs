@@ -1,6 +1,6 @@
 // The Homebrew tap's formula and cask for a release (docs/product/desktop.md#homebrew), from the release's
 // SHA256SUMS.txt: `node scripts/homebrew.mjs <release folder> <tap folder>` writes <tap>/Formula/ngtr.rb and
-// <tap>/Casks/neuralgtr.rb from the copies in packaging/homebrew/, with this version, ngtr's .tgz checksum and the Mac
+// <tap>/Casks/neuralgtr.rb from the copies in packaging/homebrew/ (the cask from app/packaging/ once the release has the native app), with this version, ngtr's .tgz checksum and the Mac
 // zips' checksums (one per processor, Homebrew's `arch` form). The release-channels workflow runs it when a release is
 // published, pushes the tap and proposes the same files back to this repository.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,17 +31,13 @@ const formula = readFileSync(path.join(root, "packaging", "homebrew", "Formula",
   .replace(/^(\s*url "https:\/\/registry\.npmjs\.org\/@neuralgtr\/ngtr\/-\/ngtr-)[^"]+(\.tgz")$/m, `$1${version}$2`)
   .replace(/^(\s*sha256 )"[0-9a-f]{64}"$/m, `$1"${sum(`neuralgtr-ngtr-${version}.tgz`)}"`);
 
-let cask = readFileSync(path.join(root, "packaging", "homebrew", "Casks", "neuralgtr.rb"), "utf8");
-if (!/^\s*arch arm: "arm64", intel: "x64"$/m.test(cask)) cask = cask.replace(/^(\s*)version "/m, `$1arch arm: "arm64", intel: "x64"\n\n$1version "`);
-cask = cask
+/** A release with the native app gives that one, under the same name (docs/product/desktop-core.md#homebrew-and-winget). */
+const native = sums.has(`NeuralGTR-${version}-macos-aarch64.zip`);
+const zip = native ? (cpu) => `NeuralGTR-${version}-macos-${{ arm: "aarch64", intel: "x86_64" }[cpu]}.zip` : (cpu) => `NeuralGTR-darwin-${{ arm: "arm64", intel: "x64" }[cpu]}-${version}.zip`;
+const from = native ? path.join(root, "..", "app", "packaging") : path.join(root, "packaging", "homebrew", "Casks");
+const cask = readFileSync(path.join(from, "neuralgtr.rb"), "utf8")
   .replace(/^(\s*version )"[^"]+"$/m, `$1"${version}"`)
-  // The checksum line(s) and the url, whether they are the universal app's or already one per processor.
-  .replace(
-    /^([ \t]*)sha256 [\s\S]*?\n\s*?([ \t]*)url "[^"]+"/m,
-    (_m, i, j) =>
-      `${i}sha256 arm:   "${sum(`NeuralGTR-darwin-arm64-${version}.zip`)}",\n${i}       intel: "${sum(`NeuralGTR-darwin-x64-${version}.zip`)}"\n\n` +
-      `${j}url "https://github.com/NeuralGTR/NeuralGTR/releases/download/v#{version}/NeuralGTR-darwin-#{arch}-#{version}.zip"`,
-  );
+  .replace(/^([ \t]*)sha256 arm: .*\n\s*intel: .*$/m, (_m, i) => `${i}sha256 arm:   "${sum(zip("arm"))}",\n${i}       intel: "${sum(zip("intel"))}"`);
 
 for (const [dir, name, text] of [["Formula", "ngtr.rb", formula], ["Casks", "neuralgtr.rb", cask]]) {
   mkdirSync(path.join(tap, dir), { recursive: true });

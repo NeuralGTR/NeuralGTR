@@ -268,6 +268,7 @@ describe("the new NeuralGTR", () => {
 
   it("leaves it to the system's own updates where they still install this app", async () => {
     vi.stubEnv("SNAP", "/snap/neuralgtr/1");
+    vi.stubEnv("SNAP_REVISION", "1");
     electron.latest = { ...RELEASE, version: "0.3.0", native: NATIVE };
     await start(FEED);
     await check();

@@ -117,6 +117,20 @@ describe("the Homebrew tap", () => {
     expect(readFileSync(path.join(dir, "tap", "Formula", "ngtr.rb"), "utf8")).toContain(`sha256 "${c}"`);
     rmSync(dir, { recursive: true, force: true });
   });
+
+  it("the cask is the native app's once a release has it, and never deletes the earlier app's data", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "homebrew-"));
+    const [a, b, c] = ["a", "b", "c"].map((x) => x.repeat(64));
+    const electron = ["arm64", "x64"].map((cpu) => `${c}  NeuralGTR-darwin-${cpu}-${version}.zip\n`).join("");
+    writeFileSync(path.join(dir, "SHA256SUMS.txt"), `${electron}${a}  NeuralGTR-${version}-macos-aarch64.zip\n${b}  NeuralGTR-${version}-macos-x86_64.zip\n${c}  neuralgtr-ngtr-${version}.tgz\n`);
+    execFileSync(process.execPath, ["scripts/homebrew.mjs", dir, path.join(dir, "tap")]);
+    const cask = readFileSync(path.join(dir, "tap", "Casks", "neuralgtr.rb"), "utf8");
+    expect(cask).toContain(`version "${version}"`);
+    expect(cask).toContain(`sha256 arm:   "${a}",\n         intel: "${b}"\n`);
+    expect(cask).toContain('/v#{version}/NeuralGTR-#{version}-macos-#{arch}.zip"\n');
+    expect(cask).not.toContain('"~/Library/Application Support/NeuralGTR"');
+    rmSync(dir, { recursive: true, force: true });
+  });
 });
 
 describe("the bundled web server", () => {

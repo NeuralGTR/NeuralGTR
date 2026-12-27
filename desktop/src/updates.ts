@@ -4,8 +4,8 @@
  * in the background (on Windows only the changes, when the release has a delta package), then the app offers "Restart
  * to update"; it never restarts on its own. Squirrel.Mac installs only an update signed with the same Developer ID, so a
  * tampered zip is refused. On Linux an AppImage downloads its replacement, checks it against the release's
- * SHA256SUMS.txt and swaps itself; a `.deb` or `.rpm` with our repository updates with the system's own updates, the
- * Snap and Flatpak through their stores, and any other copy is told once per version that a new one is out.
+ * SHA256SUMS.txt and swaps itself; a `.deb` or `.rpm` with our repository updates with the system's own updates, a
+ * Snap from the store through it, and any other copy is told once per version that a new one is out.
  *
  * Updates go out in stages (update-machine.ts, `heldByRollout`): a copy's random group, kept on this computer, decides
  * when in the rollout it is offered (over the feed's `rolloutDays`, set in the admin console; a week when it doesn't say); "Check for Updates…" gets it at once. The lifecycle is

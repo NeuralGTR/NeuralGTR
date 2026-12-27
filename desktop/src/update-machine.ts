@@ -142,14 +142,15 @@ export function pickWhatsNew(notes: WhatsNew, since: string | null): WhatsNew | 
 export const REPO_FILES = ["/etc/apt/sources.list.d/neuralgtr.sources", "/etc/yum.repos.d/neuralgtr.repo"];
 
 /**
- * How this Linux copy updates: an AppImage replaces itself; the Snap and Flatpak update through their stores; a
- * `.deb` or `.rpm` with our repository through the system's updates; any other copy (a zip, a package whose repository
- * was removed) is told when a new version is out.
+ * How this Linux copy updates: an AppImage replaces itself; a Snap from the store updates through it; a `.deb` or `.rpm`
+ * with our repository through the system's updates; any other copy is told when a new version is out: a zip, a package whose
+ * repository was removed, a Snap installed from a file (its revision is x1, x2, ...), and a Flatpak, which is on no store yet.
  */
 export type LinuxInstall = "appimage" | "store" | "repository" | "package";
 
 export function linuxInstall(env: Record<string, string | undefined>, exists: (path: string) => boolean): LinuxInstall {
   if (env.APPIMAGE) return "appimage";
-  if (env.SNAP || env.FLATPAK_ID) return "store";
+  if (env.FLATPAK_ID) return "package";
+  if (env.SNAP) return /^\d+$/.test(env.SNAP_REVISION ?? "") ? "store" : "package";
   return REPO_FILES.some(exists) ? "repository" : "package";
 }

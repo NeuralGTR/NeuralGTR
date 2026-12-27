@@ -8,11 +8,13 @@ import { createHash, createPrivateKey, createPublicKey, verify } from "node:cryp
 import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { packAur } from "./aur.mjs";
+
 /** The name the website looks for (web/src/lib/changelog/native-feed.ts), and the address it answers at. */
 const ANSWER = "NeuralGTR-Native-latest.json";
 const FEED = "/updates/native/latest.json";
-/** Every package a release has. The Flatpak and the Snap go to stores, which it has no part in. */
-const PACKAGES = { macos: ["dmg", "zip"], windows: ["exe"], linux: ["deb", "rpm", "AppImage", "tar.xz"] };
+/** Every package a release has, and the Arch package's recipe besides. */
+const PACKAGES = { macos: ["dmg", "zip"], windows: ["exe"], linux: ["deb", "rpm", "AppImage", "tar.xz", "flatpak", "snap"] };
 const PROCESSORS = ["aarch64", "x86_64"];
 /** Over how many days a release reaches everyone, by version: 0 is everybody at once, for a security fix. The others take a week. */
 const ROLLOUT = path.join(import.meta.dirname, "rollout.json");
@@ -82,6 +84,8 @@ function gather(artifacts, release, version, address) {
   // It signs the .rpm files, so before anything takes their checksum.
   execFileSync(process.execPath, [path.join(import.meta.dirname, "..", "..", "desktop", "scripts", "linux-repo.mjs"), release, "native"], { stdio: "inherit" });
 
+  packAur(release, version);
+
   const answer = execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), release, address, String(days)], { encoding: "utf8" });
   const { signed, signatures } = JSON.parse(answer);
   const bytes = Buffer.from(signed, "base64");
@@ -96,7 +100,7 @@ function gather(artifacts, release, version, address) {
   if (!existsSync(sums)) throw new Error("Run desktop/scripts/release-assets.mjs first.");
   const files = readdirSync(release).filter((f) => f !== "SHA256SUMS.txt").sort();
   writeFileSync(sums, files.map((f) => `${createHash("sha256").update(readFileSync(path.join(release, f))).digest("hex")}  ${f}\n`).join(""));
-  console.log(`${names.length} native packages and ${ANSWER} are in ${release}.`);
+  console.log(`${names.length} native packages, the recipe for Arch and ${ANSWER} are in ${release}.`);
   const reach = days ? `reaches everybody over ${days} days` : "is for everybody at once";
   console.log(`${process.env.GITHUB_ACTIONS ? "::notice::" : ""}The native app's ${version} ${reach} (app/packaging/rollout.json).`);
 }

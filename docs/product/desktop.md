@@ -317,7 +317,7 @@ Both files are kept here, in `desktop/packaging/homebrew/` (`Formula/ngtr.rb`, `
 tap at each release by the **Release channels** workflow ([Publishing a release](#publishing-a-release)), which writes
 them with `desktop/scripts/homebrew.mjs` from the release's `SHA256SUMS.txt`, runs `brew style` and `brew audit
 --strict`, and pushes the tap with its deploy key. The copies here are the templates; the tap holds each release's
-checksums. `desktop/src/packaging.test.ts` checks they carry the app's version and a SHA-256, and that the script writes
+checksums. Once a release has the native app, the cask is that one's ([Homebrew and winget](desktop-core.md#homebrew-and-winget)). `desktop/src/packaging.test.ts` checks they carry the app's version and a SHA-256, and that the script writes
 them right. The formula points at npm's tarball
 (the release's own `.tgz`, published by the same workflow). The cask has one zip per Mac processor
 (`arch arm: "arm64", intel: "x64"`, `sha256 arm: ..., intel: ...`) and says `auto_updates true`, as Homebrew asks of
@@ -336,7 +336,7 @@ until a first version is in, the workflow's winget job fails):
 the x64 and arm64 `Setup.exe` as a per-user `exe` installer with `--silent`, product code `NeuralGTR`, written with
 `wingetcreate new` on Windows or [Komac](https://github.com/russellbanks/Komac) anywhere, which open a pull request
 there. After that the **Release channels** workflow
-submits each release with `wingetcreate update` (secret `WINGET_TOKEN`). The installed app still updates itself; winget
+submits each release with `wingetcreate update` (secret `WINGET_TOKEN`); a release with the native app gives that one ([Homebrew and winget](desktop-core.md#homebrew-and-winget)). The installed app still updates itself; winget
 sees the new version too.
 
 #### Linux repositories
@@ -530,8 +530,8 @@ How it works (`desktop/src/updates.ts`):
   | --- | --- |
   | AppImage | downloads the new AppImage beside itself, checks it against the release's `SHA256SUMS.txt`, swaps it in and offers **Restart Now**; when its folder can't be written to, it says a new version is out instead |
   | `.deb`, `.rpm` with our repository | the system's own updates ([Linux repositories](#linux-repositories)); **Check for Updates…** says so |
-  | Snap, Flatpak | their stores, once they're published there |
-  | anything else (a zip, a package without the repository) | the app says once per version that a new one is out, with **Download** opening its release page |
+  | Snap from the store | the store, once it's published there |
+  | anything else (a zip, a package without the repository, a Snap or Flatpak from a release's file, the AUR's) | the app says once per version that a new one is out, with **Download** opening its release page |
 - **Staged rollout:** a new version reaches the copies over its first days, as Chrome's and Sparkle's phased updates
   do. Each copy picks a random group from 0 to 6 once and keeps it in `update-group.json` in its data folder (never
   sent); group N is offered a release after N sevenths of the rollout (`heldByRollout`). The rollout's length comes from
