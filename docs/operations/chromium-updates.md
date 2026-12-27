@@ -28,6 +28,11 @@ next branch about every eight weeks, and gets that branch's fixes in between.
   a beta's version; the first of a stable Chrome came after three and eight days. The `cef` crate followed within one or two. So: CEF's build
   between 2027-01-08 and 2027-01-13, and the crate by 2027-01-15. That is an estimate.
 - It lives longest: CEF counts it as Extended and as LTS, with a last refresh on 2027-09-01. For about its first eight weeks it gets all fixes, and after that only those that aren't about one system.
+- **Tried as a beta** (2026-12-27, CEF's 160.1.0+chromium-160.0.8195.19, macOS on Apple silicon): the engine's tests, the host's on it, a person's steps in the app's window and the proof for websites all pass. One thing changes:
+  Chromium scrolls to found words by itself again, so `shown.js` and what calls it go. The `cef` crate made for 158 runs with 160's files, so the Mac's engine doesn't have to wait for the new one.
+  Windows and Linux weren't tried, nor MP4 videos, which CEF's build doesn't have.
+- **What is left for the day it is stable:** our build for the Mac, the pins, the crate when it is there, the script out, CI on every system. What Chrome says is new in 159 and 160 is mostly more of WebTransport, one more
+  setting of the Prompt API, and pages of another site loaded ahead in a frame. Those have to be looked at beside [what the engine refuses](security.md#websites-in-the-native-app); that wasn't done.
 - **156 isn't worth the way.** [CEF's page](https://chromiumembedded.github.io/cef/branches_and_building) names 2027-01-04 for its last refresh, and our own build takes a day. Tried on macOS with CEF's build (156.0.8078.149): the engine builds without a changed line and the
   proof passes, but three of its tests fail. Chromium asks somebody by itself there, and finding words doesn't get to the second place.
 
@@ -58,7 +63,7 @@ It goes on failing until the new pins are on `main`. GitHub stops schedules in a
    node app/browser/scripts/chromium-pin.mjs <version, as CEF names it>
    ```
 
-3. **On a new branch, take the `cef` crate made for it,** in `app/browser/Cargo.toml`. Within a branch the crate can stay when it builds and the tests pass. That wasn't tried yet.
+3. **On a new branch, take the `cef` crate made for it,** in `app/browser/Cargo.toml`. Within a branch the crate can stay when it builds and the tests pass. It asks CEF for the interface it was made for, which newer ones still have: 158's crate passed all tests with 160.
 4. **Try it.** The engine's own tests, the host's browser tools on it, its pages in the app's window, and the proof that a website reaches nothing: the job **Browser engine** in CI on macOS, and `browser-engine.yml` on Windows and
    Linux. A new branch can bring new abilities for pages, so read what Chrome says is new, and look at [what the engine refuses](security.md#websites-in-the-native-app).
 5. **Release the app,** as the engine [is in its packages](../product/desktop-core.md#the-engine-in-the-package): with the next PATCH version ([In a release](../product/desktop-core.md#in-a-release)). An app never takes another Chromium than the one it was released with, and nothing brings a new one but a new version of the app, on every system at once. So a release for Chromium's sake is a whole one, with whatever else is on `main`: keep `main` fit to be
