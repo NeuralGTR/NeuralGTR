@@ -499,6 +499,15 @@ describe("what comes in", () => {
     expect((read("code-projects.json") as { id: string }[]).map((p) => p.id)).toEqual(["p2"]);
   });
 
+  it("gives no other folder an automation whose project was removed here", async () => {
+    const automation = { id: "a1", name: "Nightly", prompt: "x", ctx: { project: { id: "p1", root: path.join(base, "one") }, model: "m", sandbox: true }, mode: "full-auto", schedule: { type: "daily", time: "03:00" }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } };
+    put("code-automations.json", [automation], to);
+    const project = (id: string) => jsonItem("code", `project/${id}`, { id, name: id, root: base, network: true, addedAt: 1 });
+    expect((await brought([project("p1"), project("p2")])).missed).toEqual([{ kind: "code", name: "p1", why: "unreadable" }]);
+    expect((read("code-projects.json") as { id: string }[]).map((p) => p.id)).toEqual(["p2"]);
+    expect(read("code-automations.json")).toEqual([automation]);
+  });
+
   describe("a worktree", () => {
     const code = (id: string, v: object) => jsonItem("code", id, v);
     const kinds = () => (read("code-projects.json") as { id: string }[]).map((p) => p.id);
@@ -559,7 +568,9 @@ describe("what comes in", () => {
         unknown: { ...good, worktreeOf: "p9" },
         itself: { ...good, worktreeOf: "itself" },
         option: { ...good, branch: "--upload-pack=x" },
+        ruled: good,
       };
+      put("code-settings.json", { rules: { ruled: ["allow command(npm test)"] } }, to);
       const done = await brought(Object.entries(bad).map(([id, v]) => code(`project/${id}`, { ...v, id })));
       expect(done.missed).toHaveLength(Object.keys(bad).length);
       expect(kinds()).toEqual(["p1"]);

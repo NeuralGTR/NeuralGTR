@@ -209,21 +209,22 @@ function addCode(r: Run): void {
 
   const projects = list(CODE_PROJECTS_FILE, "project/");
   const project = (id: unknown) => projects.all.find((p) => p.id === id) as StoredProject | undefined;
-  const ruled = rulesHere(data);
+  const automations = list(AUTOMATIONS, "automation/");
+  // Rules and automations of the user's stay after their project is removed. They mustn't count for another folder that brings its id.
+  const spokenFor = new Set([...rulesHere(data), ...automations.all.map((a) => (a.ctx as Automation["ctx"] | undefined)?.project?.id)]);
   let trees = projects.fresh.filter((i) => i.v?.worktreeOf !== undefined);
   for (const i of projects.fresh.filter((i) => !trees.includes(i))) {
-    const ok = i.v && typeof i.v.name === "string" && typeof i.v.root === "string" && path.isAbsolute(i.v.root) && !ruled.has(i.name);
+    const ok = i.v && typeof i.v.name === "string" && typeof i.v.root === "string" && path.isAbsolute(i.v.root) && !spokenFor.has(i.name);
     projects.add(i, ok ? projectHere(i.v!) : null);
   }
   // One can be made from another, in any order.
   for (let next = trees; next.length; trees = trees.filter((i) => !next.includes(i))) {
     next = trees.filter((i) => project(i.v!.worktreeOf));
-    for (const i of next) projects.add(i, worktreeHere(i.v!, project(i.v!.worktreeOf)!));
+    for (const i of next) projects.add(i, spokenFor.has(i.name) ? null : worktreeHere(i.v!, project(i.v!.worktreeOf)!));
   }
   for (const i of trees) projects.add(i, null);
   projects.keep();
 
-  const automations = list(AUTOMATIONS, "automation/");
   for (const i of automations.fresh) {
     const a = i.v && typeof i.v.name === "string" && isFields(i.v.ctx) && isFields(i.v.schedule) ? (i.v as unknown as Automation) : null;
     const where = project(a?.ctx.project?.id);
@@ -232,7 +233,7 @@ function addCode(r: Run): void {
   automations.keep();
 }
 
-/** Projects with rules of the user's here. They stay after a project is removed, and must not count for another folder that brings its id. */
+/** The projects the user made rules for here. */
 function rulesHere(data: string): Set<string> {
   try {
     return new Set(Object.keys((JSON.parse(readFileSync(path.join(data, CODE_SETTINGS), "utf8")) as { rules?: object }).rules ?? {}));
