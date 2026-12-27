@@ -252,6 +252,8 @@ pub(crate) struct Page<'a> {
     pub narrow: bool,
     /// The window's.
     pub size: (f64, f64),
+    /// What the window's own buttons cover at the start of its top edge.
+    pub start: f32,
 }
 
 impl Page<'_> {
@@ -346,6 +348,8 @@ impl Page<'_> {
             .h(56.0)
             .px(12.0)
             .gap(8.0)
+            .moves_window()
+            .when(self.start > 0.0, |r| r.child(row().fixed().w(self.start)))
             .child(
                 back.key("close-settings")
                     .tooltip(self.word("settings.page.backToChatEsc"))

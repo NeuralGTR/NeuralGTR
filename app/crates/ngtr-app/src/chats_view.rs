@@ -313,7 +313,10 @@ const GROUPS: [&str; 6] = [
 
 impl Look<'_> {
     pub(crate) fn settings(&self, env: &Env) -> Page<'_> {
-        self.settings_like((env.size.width, env.size.height))
+        Page {
+            start: env.title_room.width as f32,
+            ..self.settings_like((env.size.width, env.size.height))
+        }
     }
 
     /// The same for a window of this size.
@@ -326,6 +329,7 @@ impl Look<'_> {
             how: self.how,
             narrow: self.narrow,
             size,
+            start: 0.0,
         }
     }
 

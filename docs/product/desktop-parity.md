@@ -122,7 +122,6 @@ most 3 pixels apart. Not measured: a website in the browser, which is still off.
 
 | Difference | Why |
 | --- | --- |
-| Inline code at the start of a line has no room on its left | Everglass gives that room to the letter before it |
 | The columns of a table are shared out up to 15 pixels differently | A browser's own rule for the widths of a table |
 | Muted words and icons don't turn dark under the pointer; what is behind them does change | Everglass can't change the color of words there yet |
 | Buttons are taller where the screen is touched | A finger needs the room |
@@ -152,7 +151,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | Above a reply to someone else's message in a shared chat is only their name, without "Answering" | The web app has that word in English only, not in its catalogs |
 | Buttons are taller where the screen is touched | A finger needs the room |
 | A function's name in code has no color of its own | The two color code with different libraries |
-| In a narrow window the sidebar over a chat is solid and a little lighter | The web app's lets the dimmed chat show through, so words lie on words |
+| In a narrow window the sidebar over a chat is solid and a little lighter | The web app's lets the dimmed chat show through, so words lie on words, and in light mode the open chat's own grey is hardly to be seen on it |
 | Voice mode's circle stays behind the words when it is at its largest | The web app's covers part of them |
 | The arrow in "Settings → Code" is shorter | Ours is Geist's; the web app's font files leave it out, so a browser takes another font's |
 | Lists to choose from have our own arrow | A browser draws the system's |

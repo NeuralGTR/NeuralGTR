@@ -1,7 +1,7 @@
 //! The chats' screen, used without a screen and without a host (`sample.rs` and `chats_sample.rs` play it).
 
-use everglass::Located;
 use everglass::agent::Session;
+use everglass::{Env, Fonts, Located, Runtime, Size};
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::words::Words;
 use ngtr_app::{ChatAsked, Msg, Out, Tag, chats_sample};
@@ -3942,4 +3942,23 @@ fn a_dialog_on_a_phone_is_as_wide_as_in_a_browser() {
     s.settle();
     let dialog = s.find("dialog \"New project\"").unwrap().rect;
     assert!((dialog.width() - 337.0).abs() < 1.5, "{dialog:?}");
+}
+
+/// On a Mac they lie over the app at the start of its top edge.
+#[test]
+fn settings_in_a_narrow_window_leave_room_for_the_buttons_of_a_mac() {
+    let (desk, _) = sample::desk_with("en", sample::view(), Some(chats_sample::start()));
+    let room = Size::new(84.0, 50.0);
+    let env = Env {
+        size: Size::new(700.0, 700.0),
+        title_room: room,
+        ..Env::default()
+    };
+    let mut s = Session::new(Runtime::new(desk, env, Fonts::Bundled));
+    s.settle();
+    s.click("#to-settings").unwrap();
+    assert!(s.find("#close-settings").unwrap().rect.x0 >= room.width, "{}", s.look());
+    assert_eq!(s.audit(), []);
+    s.click("#close-settings").unwrap();
+    assert!(s.find("#close-settings").is_err());
 }
