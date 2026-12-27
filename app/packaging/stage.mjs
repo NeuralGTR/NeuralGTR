@@ -17,10 +17,14 @@ export const desktop = path.resolve(app, "..", "desktop");
 export const out = path.join(here, "build");
 export const packages = path.join(out, "packages");
 
-export const NAME = "NeuralGTR Native";
+/** The name people see: the Mac app's file, the installer and its folder, the menus. */
+export const NAME = "NeuralGTR";
+/** What nobody sees, and what never changes (names.test.mjs): the program and the Linux packages, the id, and the folder of the user's data with the
+ * keychain's entry (docs/product/desktop-core.md#its-name). */
 export const PROGRAM = "neuralgtr-native";
 export const ID = "com.neuralgtr.native";
-export const ABOUT = "A free AI workspace for local models, with a coding agent. The native app, in development.";
+export const OWN = "NeuralGTR Native";
+export const ABOUT = "A free AI workspace for local models, with a coding agent.";
 const cargo = readFileSync(path.join(app, "Cargo.toml"), "utf8");
 export const version = process.env.NGTR_APP_VERSION || /\[workspace\.package\]\nversion = "([^"]+)"/.exec(cargo.replaceAll("\r\n", "\n"))[1];
 
@@ -36,10 +40,10 @@ const TARGETS = {
 
 export const run = (program, args, o = {}) => execFileSync(program, args, { stdio: "inherit", ...o });
 
-/** A package's name, `NeuralGTR-Native-0.1.0-macos-aarch64.zip`: system and processor as the app names them (ngtr-update). */
+/** A package's name, `NeuralGTR-0.1.0-macos-aarch64.zip`: system and processor as the app names them (ngtr-update). */
 export function packageName(arch, ending) {
   const system = { darwin: "macos", win32: "windows", linux: "linux" }[process.platform];
-  return `NeuralGTR-Native-${version}-${system}-${arch === "arm64" ? "aarch64" : "x86_64"}.${ending}`;
+  return `NeuralGTR-${version}-${system}-${arch === "arm64" ? "aarch64" : "x86_64"}.${ending}`;
 }
 
 /** The processors asked for on the command line, else this one. */

@@ -8,12 +8,13 @@ import os from "node:os";
 import path from "node:path";
 
 import { requirementOf } from "./requirement.mjs";
+import { OWN } from "./stage.mjs";
 import { onlyForGitHub } from "./trial.mjs";
 
 /** Of keychains that are gone after the run, with nothing real in them. */
 const PASSWORD = "throwaway";
-/** As the app names its entry: NAME in ngtr-package, USER in ngtr-keychain. */
-const ENTRY = ["-s", "NeuralGTR Native", "-a", "sealing key"];
+/** As the app names its entry: OWN in ngtr-package, USER in ngtr-keychain. */
+const ENTRY = ["-s", OWN, "-a", "sealing key"];
 const certificates = path.join(os.homedir(), "Library", "Keychains", "ngtr-trial-certificate.keychain-db");
 
 const security = (...args) => execFileSync("/usr/bin/security", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });

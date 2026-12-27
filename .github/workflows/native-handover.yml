@@ -59,16 +59,16 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           hdiutil attach -quiet -nobrowse -mountpoint /tmp/native native/*-aarch64.dmg
-          ditto "/tmp/native/NeuralGTR Native.app" "/Applications/NeuralGTR Native.app"
+          ditto "/tmp/native/NeuralGTR.app" "/Applications/NeuralGTR.app"
           hdiutil detach -quiet /tmp/native
-          ditto desktop/out/NeuralGTR-darwin-arm64/NeuralGTR.app /Applications/NeuralGTR.app
-          node app/packaging/try.mjs handover "/Applications/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native" -- /Applications/NeuralGTR.app/Contents/MacOS/NeuralGTR
+          # Both have this name, so the earlier one is where it was made.
+          node app/packaging/try.mjs handover "/Applications/NeuralGTR.app/Contents/MacOS/neuralgtr-native" -- "$PWD/desktop/out/NeuralGTR-darwin-arm64/NeuralGTR.app/Contents/MacOS/NeuralGTR"
       - name: Try it on Windows
         if: runner.os == 'Windows'
         run: |
           $p = Start-Process (Get-Item native/*.exe) -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-          node app/packaging/try.mjs handover "$env:LOCALAPPDATA\Programs\NeuralGTR Native\NeuralGTR Native.exe" '--' "$pwd\desktop\out\NeuralGTR-win32-x64\NeuralGTR.exe"
+          node app/packaging/try.mjs handover "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe" '--' "$pwd\desktop\out\NeuralGTR-win32-x64\NeuralGTR.exe"
           if ($LASTEXITCODE -ne 0) { throw "the handover failed" }
       - name: What Linux's trial needs
         if: runner.os == 'Linux'

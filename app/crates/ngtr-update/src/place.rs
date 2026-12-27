@@ -164,7 +164,7 @@ mod mac {
             // Back where it was. If even that fails it must not go with the folder.
             if fs::rename(&old, app).is_err() {
                 let kept = stage.keep();
-                eprintln!("NeuralGTR Native is now in {}", kept.display());
+                eprintln!("{} is now in {}", ngtr_package::NAME, kept.display());
             }
             return Err(e.into());
         }

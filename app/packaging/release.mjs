@@ -17,7 +17,7 @@ if (dir === "key") {
   const key = createPrivateKey(process.env.NGTR_UPDATE_SIGNING_KEY ?? "");
   if (key.asymmetricKeyType !== "ed25519") throw new Error("NGTR_UPDATE_SIGNING_KEY must be an Ed25519 key.");
   // What each system replaces itself with: the zip, the installer, the AppImage.
-  const NAME = /^NeuralGTR-Native-(.+)-(macos-(?:aarch64|x86_64)(?=\.zip$)|windows-(?:aarch64|x86_64)(?=\.exe$)|linux-(?:aarch64|x86_64)(?=\.AppImage$))/;
+  const NAME = /^NeuralGTR-(.+)-(macos-(?:aarch64|x86_64)(?=\.zip$)|windows-(?:aarch64|x86_64)(?=\.exe$)|linux-(?:aarch64|x86_64)(?=\.AppImage$))/;
   const found = readdirSync(dir).flatMap((name) => {
     const m = NAME.exec(name);
     return m ? [{ name, version: m[1], system: m[2] }] : [];

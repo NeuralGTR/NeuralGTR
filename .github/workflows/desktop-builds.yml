@@ -515,33 +515,33 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           for arch in aarch64 x86_64; do
-            pack="app/packaging/build/packages/NeuralGTR-Native-$NGTR_APP_VERSION-macos-$arch"
+            pack="app/packaging/build/packages/NeuralGTR-$NGTR_APP_VERSION-macos-$arch"
             xcrun stapler validate "$pack.dmg"
             hdiutil attach -quiet -nobrowse -mountpoint /tmp/native "$pack.dmg"
             for from in dmg zip; do
-              rm -rf "/tmp/NeuralGTR Native.app"
-              if [ "$from" = dmg ]; then ditto "/tmp/native/NeuralGTR Native.app" "/tmp/NeuralGTR Native.app"; else ditto -x -k "$pack.zip" /tmp; fi
-              codesign --verify --deep --strict "/tmp/NeuralGTR Native.app"
-              node app/packaging/requirement.mjs "/tmp/NeuralGTR Native.app"
-              xcrun stapler validate "/tmp/NeuralGTR Native.app"
-              spctl --assess --type execute --verbose "/tmp/NeuralGTR Native.app"
+              rm -rf "/tmp/NeuralGTR.app"
+              if [ "$from" = dmg ]; then ditto "/tmp/native/NeuralGTR.app" "/tmp/NeuralGTR.app"; else ditto -x -k "$pack.zip" /tmp; fi
+              codesign --verify --deep --strict "/tmp/NeuralGTR.app"
+              node app/packaging/requirement.mjs "/tmp/NeuralGTR.app"
+              xcrun stapler validate "/tmp/NeuralGTR.app"
+              spctl --assess --type execute --verbose "/tmp/NeuralGTR.app"
             done
             hdiutil detach -quiet /tmp/native
-            node app/packaging/try.mjs start "/tmp/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"
+            node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
           done
       - name: The Windows app is signed and starts
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $setup = Get-Item app/packaging/build/packages/*.exe
-          $app = "$env:LOCALAPPDATA\Programs\NeuralGTR Native"
+          $app = "$env:LOCALAPPDATA\Programs\NeuralGTR"
           $p = Start-Process $setup -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-          foreach ($file in @($setup) + @(Get-ChildItem $app -Recurse -Include "NeuralGTR Native.exe", "ngtr-*.exe", "rg.exe")) {
+          foreach ($file in @($setup) + @(Get-ChildItem $app -Recurse -Include "neuralgtr-native.exe", "ngtr-*.exe", "rg.exe")) {
             $state = (Get-AuthenticodeSignature $file.FullName).Status
             if ($state -ne "Valid") { throw "the signature of $($file.Name) is $state" }
           }
-          node app/packaging/try.mjs start "$app\NeuralGTR Native.exe"
+          node app/packaging/try.mjs start "$app\neuralgtr-native.exe"
           if ($LASTEXITCODE -ne 0) { throw "it didn't start" }
       - name: The Linux packages start
         if: runner.os == 'Linux'

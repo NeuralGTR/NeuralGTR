@@ -37,9 +37,14 @@ mod file {
         pub words: String,
     }
 
+    /// Without the app's name on Linux: an entry from before the app was called something else still starts it.
+    fn nameless(words: &str) -> impl Iterator<Item = &str> {
+        words.split('\n').filter(|l| !(cfg!(target_os = "linux") && l.starts_with("Name=")))
+    }
+
     impl Entry {
         pub fn on(&self) -> bool {
-            fs::read_to_string(&self.file).is_ok_and(|w| w == self.words)
+            fs::read_to_string(&self.file).is_ok_and(|w| nameless(&w).eq(nameless(&self.words)))
         }
 
         pub fn set(&self, on: bool) -> Result<(), String> {
@@ -267,6 +272,22 @@ mod tests {
         let words = system::words("Notes", &start(&[r#"/home/a b/100%/$(x)`y`"\n"#, "run"]));
         let exec = words.lines().find(|l| l.starts_with("Exec=")).unwrap();
         assert_eq!(exec, r#"Exec="/home/a b/100%%/\\$(x)\\`y\\`\\"\\\\n" "run""#);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_entry_from_before_the_app_had_another_name_is_still_ours() {
+        let file = std::env::temp_dir().join(format!("ngtr-login-{}.desktop", std::process::id()));
+        let entry = |name: &str, program: &str| {
+            Login(system::Entry {
+                file: file.clone(),
+                words: system::words(name, &start(&[program])),
+            })
+        };
+        entry("Notes", "/a").set(true).unwrap();
+        assert!(entry("Better Notes", "/a").on());
+        assert!(!entry("Better Notes", "/b").on(), "it starts another program");
+        std::fs::remove_file(file).unwrap();
     }
 
     #[cfg(windows)]

@@ -7,14 +7,12 @@ import path from "node:path";
 
 import { until, wait } from "../../desktop/scripts/app-page.mjs";
 import { serve } from "./serve.mjs";
+import { ID, OWN, PROGRAM } from "./stage.mjs";
 import { ownKeychain, readyForNext } from "./throwaway.mjs";
-import { dataOf, flatpakOf, holds, onlyForGitHub, programs, run, screen, shell, stillThere, tellLogs } from "./trial.mjs";
+import { APP, dataOf, flatpakOf, holds, onlyForGitHub, programs, run, screen, shell, stillThere, tellLogs } from "./trial.mjs";
 
 const mac = process.platform === "darwin";
 const windows = process.platform === "win32";
-const ID = "com.neuralgtr.native";
-/** Screen readers get the program's own name on Linux. */
-const APP = process.platform === "linux" ? "neuralgtr-native" : "NeuralGTR Native";
 const FIELD = "Describe the task";
 /** Some of a long reply, past what the shorter ones had: its first words are soon out of sight. */
 const WORDS = /word(2[1-9]|[3-9]\d|\d{3,})/;
@@ -55,7 +53,7 @@ export async function uses(all, folder) {
     then[what] = what === "remove" ? [all[i++]] : [all[i++], all[i++]];
     if (then[what].includes(undefined)) throw new Error(`${what} needs more words.`);
   }
-  const data = dataOf(command, "NeuralGTR Native");
+  const data = dataOf(command, OWN);
   onlyForGitHub([data]);
   if (atLogin()) throw new Error("It starts at login already.");
 
@@ -75,7 +73,7 @@ export async function uses(all, folder) {
   };
   /** Why it may still be there: what runs, whether a reply is still being written, and whether a window of it is up. */
   const left = async () => {
-    const programs = await stillThere([ID, "neuralgtr-native", command[0]], path.basename(APP)).catch((e) => e.message);
+    const programs = await stillThere([ID, PROGRAM, command[0]], PROGRAM).catch((e) => e.message);
     const reply = model.open.size ? "A reply is still being written" : `No reply is being written${holds(data, ["word2000"]).size ? ", and the long one is kept" : ""}`;
     return `${programs}\n${reply}.\nIts windows:\n${await s.shows(APP).catch((e) => e.message)}`;
   };

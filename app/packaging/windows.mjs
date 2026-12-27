@@ -76,7 +76,7 @@ for (const arch of arches(["x64", "arm64"])) {
   const built = program(arch, { link: [programResources(dir)] });
   const folder = path.join(dir, "app");
   await resources(arch, path.join(folder, version));
-  const exe = path.join(folder, `${NAME}.exe`);
+  const exe = path.join(folder, `${PROGRAM}.exe`);
   copyFileSync(built, exe);
   const bin = path.join(folder, version, "bin");
   // Node has its makers' signature.

@@ -7,7 +7,8 @@ import path from "node:path";
 
 import { evaluate, until, wait } from "../../desktop/scripts/app-page.mjs";
 import { PORT } from "./serve.mjs";
-import { dataOf, holds, onlyForGitHub, programs, screen, tellLogs, uncounted } from "./trial.mjs";
+import { OWN } from "./stage.mjs";
+import { APP, dataOf, holds, onlyForGitHub, programs, screen, tellLogs, uncounted } from "./trial.mjs";
 
 const windows = process.platform === "win32";
 const KEY = "sk-planted-never-to-be-seen";
@@ -90,10 +91,9 @@ export async function handsOver(all, folder) {
   const middle = all.indexOf("--");
   const [ours, theirs] = [all.slice(0, middle), all.slice(middle + 1)];
   if (middle < 0 || !theirs.length) throw new Error("It needs both apps, with -- between them.");
-  const [native, other, meeting] = [dataOf(ours, "NeuralGTR Native"), dataOf(theirs, "NeuralGTR"), path.join(os.homedir(), ".neuralgtr")];
+  const [native, other, meeting] = [dataOf(ours, OWN), dataOf(theirs, "NeuralGTR"), path.join(os.homedir(), ".neuralgtr")];
   onlyForGitHub([native, other, meeting]);
-  // Screen readers get the program's own name on Linux.
-  const [NATIVE, ELECTRON] = [process.platform === "linux" ? "neuralgtr-native" : "NeuralGTR Native", "NeuralGTR"];
+  const [NATIVE, ELECTRON] = [APP, process.platform === "darwin" ? "com.neuralgtr.desktop" : "NeuralGTR"];
   const s = screen(folder);
   const own = programs({});
   const begun = Date.now();

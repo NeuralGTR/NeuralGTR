@@ -76,7 +76,7 @@ function gather(artifacts, release, version, address) {
   const rpmKey = process.env.NEURALGTR_LINUX_REPO_KEY;
   if (!rpmKey) throw new Error("NEURALGTR_LINUX_REPO_KEY isn't set, so the .rpm files can't be signed.");
   const from = readdirSync(artifacts, { recursive: true }).map((f) => path.join(artifacts, f));
-  const names = Object.entries(PACKAGES).flatMap(([system, endings]) => PROCESSORS.flatMap((cpu) => endings.map((e) => `NeuralGTR-Native-${version}-${system}-${cpu}.${e}`)));
+  const names = Object.entries(PACKAGES).flatMap(([system, endings]) => PROCESSORS.flatMap((cpu) => endings.map((e) => `NeuralGTR-${version}-${system}-${cpu}.${e}`)));
   const missing = names.filter((n) => !from.some((f) => path.basename(f) === n));
   if (missing.length) throw new Error(`The release would be without:\n${missing.map((n) => `  ${n}`).join("\n")}`);
   for (const n of names) copyFileSync(from.find((f) => path.basename(f) === n), path.join(release, n));

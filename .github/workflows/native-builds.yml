@@ -119,23 +119,23 @@ jobs:
         run: |
           for dmg in app/packaging/build/packages/*.dmg; do
             hdiutil attach -quiet -nobrowse -mountpoint /tmp/native "$dmg"
-            rm -rf "/tmp/NeuralGTR Native.app" && ditto "/tmp/native/NeuralGTR Native.app" "/tmp/NeuralGTR Native.app"
+            rm -rf "/tmp/NeuralGTR.app" && ditto "/tmp/native/NeuralGTR.app" "/tmp/NeuralGTR.app"
             hdiutil detach -quiet /tmp/native
-            codesign --verify --deep --strict "/tmp/NeuralGTR Native.app"
-            node app/packaging/try.mjs start "/tmp/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"
+            codesign --verify --deep --strict "/tmp/NeuralGTR.app"
+            node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
             # It wrote nothing into itself.
-            codesign --verify --deep --strict "/tmp/NeuralGTR Native.app"
+            codesign --verify --deep --strict "/tmp/NeuralGTR.app"
           done
           # The last of them, with one file of its host changed at a time.
-          node app/packaging/try.mjs changed "/tmp/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"
+          node app/packaging/try.mjs changed "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
           # A link, once the app is where a user puts it. The disk image for this machine's processor.
-          rm -rf "/tmp/NeuralGTR Native.app"
+          rm -rf "/tmp/NeuralGTR.app"
           hdiutil attach -quiet -nobrowse -mountpoint /tmp/native app/packaging/build/packages/*-aarch64.dmg
-          ditto "/tmp/native/NeuralGTR Native.app" "/Applications/NeuralGTR Native.app"
+          ditto "/tmp/native/NeuralGTR.app" "/Applications/NeuralGTR.app"
           hdiutil detach -quiet /tmp/native
-          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/NeuralGTR Native.app"
-          node app/packaging/try.mjs link "/Applications/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"
-          rm -rf "/Applications/NeuralGTR Native.app"
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/NeuralGTR.app"
+          node app/packaging/try.mjs link "/Applications/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
+          rm -rf "/Applications/NeuralGTR.app"
       - name: Install and start the Windows app
         if: matrix.script == 'windows'
         shell: pwsh
@@ -150,9 +150,9 @@ jobs:
           Get-Content "$env:RUNNER_TEMP\setup.log" | Select-String WebView2
           if (-not (Select-String -Quiet -SimpleMatch "WebView2 comes from Microsoft." "$env:RUNNER_TEMP\setup.log")) { throw "it didn't get WebView2" }
           if (Test-Path "$env:RUNNER_TEMP\webview2.reg") { reg import "$env:RUNNER_TEMP\webview2.reg" }
-          node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR Native\NeuralGTR Native.exe"
+          node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"
           if ($LASTEXITCODE -ne 0) { throw "it didn't start" }
-          node app/packaging/try.mjs link "$env:LOCALAPPDATA\Programs\NeuralGTR Native\NeuralGTR Native.exe"
+          node app/packaging/try.mjs link "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"
           if ($LASTEXITCODE -ne 0) { throw "a link didn't open it" }
       - name: Install and start the .deb, and start the AppImage
         if: matrix.script == 'linux'
@@ -182,10 +182,10 @@ jobs:
           next="$PWD/app/packaging/build/packages"
           case ${{ matrix.script }} in
             mac)
-              rm -rf "/tmp/NeuralGTR Native.app" && ditto -x -k app/packaging/build/first/*-aarch64.zip /tmp
-              node app/packaging/try.mjs update "/tmp/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native" "$next" 0.99.0
-              codesign --verify --deep --strict "/tmp/NeuralGTR Native.app" ;;
-            windows) node app/packaging/try.mjs update "$LOCALAPPDATA/Programs/NeuralGTR Native/NeuralGTR Native.exe" "$next" 0.99.0 ;;
+              rm -rf "/tmp/NeuralGTR.app" && ditto -x -k app/packaging/build/first/*-aarch64.zip /tmp
+              node app/packaging/try.mjs update "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native" "$next" 0.99.0
+              codesign --verify --deep --strict "/tmp/NeuralGTR.app" ;;
+            windows) node app/packaging/try.mjs update "$LOCALAPPDATA/Programs/NeuralGTR/neuralgtr-native.exe" "$next" 0.99.0 ;;
             linux)
               cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Native.AppImage"
               xvfb-run -a node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
@@ -206,9 +206,9 @@ jobs:
         if: matrix.script == 'mac'
         run: |
           NGTR_UPDATE_SIGNING_KEY="$(cat update-key.pem)"; export NGTR_UPDATE_SIGNING_KEY
-          app="/Applications/NeuralGTR Native.app"
+          app="/Applications/NeuralGTR.app"
           hdiutil attach -quiet -nobrowse -mountpoint /tmp/native app/packaging/build/first/*-aarch64.dmg
-          ditto "/tmp/native/NeuralGTR Native.app" "$app"
+          ditto "/tmp/native/NeuralGTR.app" "$app"
           hdiutil detach -quiet /tmp/native
           node app/packaging/try.mjs use "$app/Contents/MacOS/neuralgtr-native" -- update "$PWD/app/packaging/build/packages" 0.99.0 remove "rm -rf '$app'"
       - name: Use the Windows app
@@ -216,14 +216,14 @@ jobs:
         shell: pwsh
         run: |
           $env:NGTR_UPDATE_SIGNING_KEY = Get-Content -Raw update-key.pem
-          $app = "$env:LOCALAPPDATA\Programs\NeuralGTR Native"
+          $app = "$env:LOCALAPPDATA\Programs\NeuralGTR"
           $quiet = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
           # The next version is there from the step above.
           Start-Process "$app\unins000.exe" -ArgumentList $quiet -Wait
-          for ($i = 0; (Test-Path "$app\NeuralGTR Native.exe") -and $i -lt 60; $i++) { Start-Sleep 1 }
+          for ($i = 0; (Test-Path "$app\neuralgtr-native.exe") -and $i -lt 60; $i++) { Start-Sleep 1 }
           $p = Start-Process (Get-Item app/packaging/build/first/*.exe) -ArgumentList $quiet -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-          node app/packaging/try.mjs use "$app\NeuralGTR Native.exe" '--' update "$pwd\app\packaging\build\packages" 0.99.0 remove "`"$app\unins000.exe`" $quiet"
+          node app/packaging/try.mjs use "$app\neuralgtr-native.exe" '--' update "$pwd\app\packaging\build\packages" 0.99.0 remove "`"$app\unins000.exe`" $quiet"
           if ($LASTEXITCODE -ne 0) { throw "its use failed" }
       - name: Use the .deb and the AppImage
         if: matrix.script == 'linux'

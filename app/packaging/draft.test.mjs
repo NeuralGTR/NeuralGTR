@@ -65,7 +65,7 @@ test("a key no build knows, no spare, and a feed that isn't ours are refused, an
 
 const VERSION = "1.2.3";
 const SYSTEMS = { macos: ["dmg", "zip"], windows: ["exe"], linux: ["deb", "rpm", "AppImage", "tar.xz"] };
-const NAMES = Object.entries(SYSTEMS).flatMap(([s, endings]) => ["aarch64", "x86_64"].flatMap((cpu) => endings.map((e) => `NeuralGTR-Native-${VERSION}-${s}-${cpu}.${e}`)));
+const NAMES = Object.entries(SYSTEMS).flatMap(([s, endings]) => ["aarch64", "x86_64"].flatMap((cpu) => endings.map((e) => `NeuralGTR-${VERSION}-${s}-${cpu}.${e}`)));
 
 /** Gathers made-up packages. */
 function gathered(names, change) {
@@ -91,7 +91,7 @@ test("a whole release has every package, the signed .rpm files, the answer and a
   const answer = signedBy(release);
   assert.equal(answer.version, VERSION);
   assert.deepEqual(Object.keys(answer.files).sort(), ["linux-aarch64", "linux-x86_64", "macos-aarch64", "macos-x86_64", "windows-aarch64", "windows-x86_64"]);
-  const zip = `NeuralGTR-Native-${VERSION}-macos-aarch64.zip`;
+  const zip = `NeuralGTR-${VERSION}-macos-aarch64.zip`;
   assert.deepEqual(answer.files["macos-aarch64"], { url: `https://example.com/v1.2.3/${zip}`, size: zip.length, sha256: sum(zip) });
 });
 

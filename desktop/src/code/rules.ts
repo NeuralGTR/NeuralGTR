@@ -149,6 +149,8 @@ export const PRIVATE_HOME_PATHS = [
   // Windows's places for the same things.
   "AppData/Roaming/NeuralGTR",
   "AppData/Roaming/NeuralGTR Native",
+  "AppData/Local/neuralgtr-native",
+  // Of its builds before the first release.
   "AppData/Local/NeuralGTR Native",
   "AppData/Roaming/GitHub CLI",
   "AppData/Roaming/Mozilla",

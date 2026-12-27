@@ -19,7 +19,7 @@ const b64 = (v: unknown) => Buffer.from(typeof v === "string" ? v : JSON.stringi
 
 /** What release.mjs signs; the server can't tell a good signature, the app does. */
 const answer = (tag: string, change: object = {}) => {
-  const zip = `NeuralGTR-Native-${tag.slice(1)}-macos-aarch64.zip`;
+  const zip = `NeuralGTR-${tag.slice(1)}-macos-aarch64.zip`;
   const signed = { product: "neuralgtr-native", version: tag.slice(1), files: { "macos-aarch64": { url: at(tag, zip), size: 1, sha256: "0" } }, ...change };
   return JSON.stringify({ signed: b64(signed), signatures: [b64("made up")] });
 };
@@ -31,7 +31,7 @@ const native = (tag: string, more: object = {}): Reply => ({
   draft: false,
   prerelease: false,
   published_at: "2027-01-02T00:00:00Z",
-  assets: [FILE, `NeuralGTR-Native-${tag.slice(1)}-macos-aarch64.zip`].map((name) => ({ name, state: "uploaded", browser_download_url: at(tag, name) })),
+  assets: [FILE, `NeuralGTR-${tag.slice(1)}-macos-aarch64.zip`].map((name) => ({ name, state: "uploaded", browser_download_url: at(tag, name) })),
   ...more,
 });
 
@@ -70,8 +70,8 @@ describe("GET /updates/native/latest.json", () => {
     const wrong = {
       version: answer("v0.7.0", { version: "0.6.0" }),
       app: answer("v0.7.0", { product: "neuralgtr" }),
-      elsewhere: answer("v0.7.0", { files: { "macos-aarch64": { url: "https://example.com/NeuralGTR-Native-0.7.0-macos-aarch64.zip" } } }),
-      missing: answer("v0.7.0", { files: { "linux-x86_64": { url: at("v0.7.0", "NeuralGTR-Native-0.7.0-linux-x86_64.AppImage") } } }),
+      elsewhere: answer("v0.7.0", { files: { "macos-aarch64": { url: "https://example.com/NeuralGTR-0.7.0-macos-aarch64.zip" } } }),
+      missing: answer("v0.7.0", { files: { "linux-x86_64": { url: at("v0.7.0", "NeuralGTR-0.7.0-linux-x86_64.AppImage") } } }),
       empty: answer("v0.7.0", { files: {} }),
       unsigned: JSON.stringify({ signed: b64("{}"), signatures: [] }),
       page: "<html>",

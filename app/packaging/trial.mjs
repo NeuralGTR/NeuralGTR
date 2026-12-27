@@ -6,6 +6,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { until, wait } from "../../desktop/scripts/app-page.mjs";
+import { ID, OWN, PROGRAM } from "./stage.mjs";
 
 const mac = process.platform === "darwin";
 const windows = process.platform === "win32";
@@ -13,6 +14,9 @@ const windows = process.platform === "win32";
 /** A computer without Node, and without what this script was started with. */
 export const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(NODE|npm_|NGTR_|NEURALGTR_)/i.test(k)));
 if (!windows) env.PATH = "/usr/bin:/bin";
+
+/** How screen readers find the app: by its id on macOS, where the Electron app has the same name, else by its program. */
+export const APP = mac ? ID : PROGRAM;
 
 /** Words for the system's own shell, which on Windows takes them as they are. */
 export const shell = (words) => (windows ? ["cmd.exe", "/d", "/s", "/c", `"${words}"`] : ["bash", "-c", words]);
@@ -36,7 +40,7 @@ export function run(command, args, minutes = 4, more = {}) {
 }
 
 /** Where an installed app keeps its data (docs/product/desktop-core.md#packages). */
-export function usualData(name = "NeuralGTR Native") {
+export function usualData(name = OWN) {
   if (mac) return path.join(os.homedir(), "Library", "Application Support", name);
   if (windows) return path.join(process.env.APPDATA, name);
   return path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), name);

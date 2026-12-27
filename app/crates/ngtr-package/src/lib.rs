@@ -1,7 +1,7 @@
 //! The installed app: where its parts are, how it was installed, where its data goes, and that it runs once
 //! (docs/product/desktop-core.md#packages). `app/packaging/` makes the folders this reads.
 //!
-//! Its name, id and folders are its own: it is installed beside the Electron app and never uses anything of it.
+//! Its id and folders are its own: it is another app than the Electron one and never uses anything of it.
 
 mod once;
 
@@ -10,8 +10,11 @@ pub use once::{First, Once};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// The name people see, and of its data folder. The Electron app's is "NeuralGTR".
-pub const NAME: &str = "NeuralGTR Native";
+/// The name people see. The Electron app has the same.
+pub const NAME: &str = "NeuralGTR";
+/// The name of its data folder and of its entry in the keychain. It never changes, or an update would leave the user's data
+/// behind (docs/product/desktop-core.md#its-name). The Electron app's folder is "NeuralGTR".
+pub const OWN: &str = "NeuralGTR Native";
 /// Its bundle id on macOS.
 pub const ID: &str = "com.neuralgtr.native";
 /// The app's version. A build may be given another one, to try an update from one to the next.
@@ -146,7 +149,7 @@ fn data_in(env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     } else {
         full("XDG_CONFIG_HOME").or_else(|| Some(full("HOME")?.join(".config")))?
     };
-    Some(parent.join(NAME))
+    Some(parent.join(OWN))
 }
 
 #[cfg(test)]

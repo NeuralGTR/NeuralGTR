@@ -1,4 +1,4 @@
-// Presses a button of a running app, fills a field, or says what its windows show, the way a screen reader does (trial.mjs).
+// Presses a button of a running app, which is named by its id, fills a field, or says what its windows show, the way a screen reader does (trial.mjs).
 //   mac read <app>
 //   mac press <app> <the button's name> [words that stand near it]
 //   mac fill <app> <words of the field's name>   with NGTR_PRESS_WORDS
@@ -14,7 +14,7 @@ func stop(_ why: String) -> Never {
 let args = Array(CommandLine.arguments.dropFirst())
 guard args.count >= 2 else { stop("Say read or press, and the app.") }
 guard AXIsProcessTrusted() else { stop("This computer doesn't let programs read others' windows.") }
-let running = NSWorkspace.shared.runningApplications.filter { $0.localizedName == args[1] }
+let running = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier == args[1] }
 if running.isEmpty { stop("No app \(args[1])") }
 
 func value(_ e: AXUIElement, _ name: String) -> CFTypeRef? {

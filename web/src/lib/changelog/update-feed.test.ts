@@ -28,7 +28,7 @@ const LATER = [
     ...RELEASES.find((r) => r.tag === "v0.2.0")!,
     tag: "v0.9.0",
     date: "2027-03-01",
-    assets: ["NeuralGTR-Native-0.9.0-macos-aarch64.zip", "NeuralGTR-Native-0.9.0-linux-x86_64.AppImage", "NeuralGTR-Native-latest.json", "neuralgtr-ngtr-0.9.0.tgz", "SHA256SUMS.txt"].map((name) => ({
+    assets: ["NeuralGTR-0.9.0-macos-aarch64.zip", "NeuralGTR-0.9.0-linux-x86_64.AppImage", "NeuralGTR-Native-latest.json", "neuralgtr-ngtr-0.9.0.tgz", "SHA256SUMS.txt"].map((name) => ({
       name,
       url: `https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.9.0/${name}`,
     })),

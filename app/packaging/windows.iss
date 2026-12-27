@@ -18,7 +18,7 @@ ArchitecturesAllowed={#Arch}
 ArchitecturesInstallIn64BitMode={#Arch}
 MinVersion=10.0.17763
 SetupIconFile={#Icon}
-UninstallDisplayIcon={app}\{#Name}.exe
+UninstallDisplayIcon={app}\{#Program}.exe
 UninstallDisplayName={#Name}
 WizardStyle=modern
 Compression=lzma2
@@ -29,13 +29,13 @@ CloseApplications=no
 [Files]
 Source: "{#From}\{#Version}\*"; DestDir: "{app}\{#Version}"; Flags: recursesubdirs createallsubdirs ignoreversion
 ; Last.
-Source: "{#From}\{#Name}.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#From}\{#Program}.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Name}.exe"; AppUserModelID: "com.neuralgtr.native"
+Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Program}.exe"; AppUserModelID: "com.neuralgtr.native"
 
 [Run]
-Filename: "{app}\{#Name}.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#Program}.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 
 [Registry]
 ; Written by the app when the user has it start at login; only taken away here.
@@ -43,7 +43,7 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 ; Links that open the app. It takes one only when nothing is beside it in the command.
 Root: HKCU; Subkey: "Software\Classes\neuralgtr-native"; ValueType: string; ValueData: "URL:{#Name}"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\neuralgtr-native"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""
-Root: HKCU; Subkey: "Software\Classes\neuralgtr-native\shell\open\command"; ValueType: string; ValueData: """{app}\{#Name}.exe"" ""%1"""
+Root: HKCU; Subkey: "Software\Classes\neuralgtr-native\shell\open\command"; ValueType: string; ValueData: """{app}\{#Program}.exe"" ""%1"""
 
 [UninstallDelete]
 ; Only what installers put here: the user's data is elsewhere and stays.
@@ -98,7 +98,7 @@ end;
 
 function AppFile: String;
 begin
-  Result := ExpandConstant('{app}\{#Name}.exe');
+  Result := ExpandConstant('{app}\{#Program}.exe');
 end;
 
 { Windows lets no one write to a program that runs. }
@@ -166,6 +166,6 @@ procedure DeinitializeSetup;
 var
   Code: Integer;
 begin
-  if (ExpandConstant('{param:RESTARTAPP|0}') = '1') and FileExists(ExpandConstant('{localappdata}\Programs\{#Name}\{#Name}.exe')) then
-    Exec(ExpandConstant('{localappdata}\Programs\{#Name}\{#Name}.exe'), '', '', SW_SHOWNORMAL, ewNoWait, Code);
+  if (ExpandConstant('{param:RESTARTAPP|0}') = '1') and FileExists(ExpandConstant('{localappdata}\Programs\{#Name}\{#Program}.exe')) then
+    Exec(ExpandConstant('{localappdata}\Programs\{#Name}\{#Program}.exe'), '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;

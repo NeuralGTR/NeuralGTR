@@ -20,7 +20,9 @@ use ngtr_client::Client;
 use ngtr_fetch::{Packed, Wait};
 use ngtr_host::{AppHost, HostProcess, Own};
 use ngtr_keychain::Keychain;
-use ngtr_package::{ENGINE_FILES, First, HOST_FILES, ID, NAME, Once, PACKAGED, Package, TEAM, VERSION, data_folder, electron_data_folder};
+use ngtr_package::{
+    ENGINE_FILES, First, HOST_FILES, ID, NAME, OWN, Once, PACKAGED, Package, TEAM, VERSION, data_folder, electron_data_folder,
+};
 use ngtr_protocol::Ask;
 use ngtr_system::{Login, Saving, saving};
 use ngtr_update::{By, Config, Found, Ready, Restart, Updater, Updates};
@@ -236,7 +238,7 @@ fn window(
         .unwrap_or_else(|| "en".to_owned());
     let keychain = (!cli.check)
         .then(|| {
-            Keychain::system(NAME)
+            Keychain::system(OWN)
                 .inspect_err(|e| eprintln!("{NAME}: no keychain, so secrets are kept until it closes: {e}"))
                 .ok()
         })
