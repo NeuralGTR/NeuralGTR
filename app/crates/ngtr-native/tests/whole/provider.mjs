@@ -1,5 +1,5 @@
 // A made-up OpenAI-compatible server. What it does is written in the user's own last message:
-//   say 200            that many words, one every 5 ms (say 200 slowly: every 60)
+//   say 200            that many words, one every 5 ms (say 200 slowly: every 60; say 200 held: its end comes only with `finish()`)
 //   tool NAME {json}   calls that tool; with several lines (or ⏎), one call after another, then some words
 //   write TEXT         just that text (⏎ is a new line)
 //   half | garbage | hang | silent | empty | limit | broke | full    how it fails: cut off half way, nonsense, stops after some words, never
@@ -10,7 +10,7 @@ const text = (c) => (typeof c === "string" ? c : Array.isArray(c) ? c.map((p) =>
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
 export async function startProvider(port = 0) {
-  const asked = [], open = new Set(), tries = new Map();
+  const asked = [], open = new Set(), tries = new Map(), held = [];
   let offline = false;
   const server = http.createServer(async (q, s) => {
     if (offline) return q.socket.destroy();
@@ -69,12 +69,15 @@ export async function startProvider(port = 0) {
       if (i === 6 && fails === "half") return s.destroy();
       if (i === 6 && fails === "hang") return;
     }
+    if (/say \d+ held/.test(last)) await new Promise((done) => held.push(done));
     end("stop");
   });
   await new Promise((done) => server.listen(port, "127.0.0.1", done));
   return {
     url: `http://127.0.0.1:${server.address().port}/v1`,
     asked, open,
+    /** Ends the replies that are held. */
+    finish: () => held.splice(0).forEach((done) => done()),
     offline: (is) => ((offline = is), is && server.closeAllConnections()),
     stop: () => (server.closeAllConnections(), server.close()),
   };

@@ -11,7 +11,11 @@ import { startProvider } from "./provider.mjs";
 
 let app, provider, project;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const send = (words) => app.do(`fill #message = ${words}\nclick #send`);
+/** The last word is drawn before the reply's end has come; until then a message would only wait in line. */
+const send = async (words) => {
+  await app.step(`fill #message = ${words}`);
+  await app.press("#send");
+};
 /**
  * A question takes no yes in its first moment, so that a press meant for something else isn't one. That moment passes on the
  * app's clock, which goes slower than the real one here when the computer is slow: wait on that one.
@@ -48,8 +52,12 @@ test("a provider of the user's own is added on the first start, and its model ch
 });
 
 test("a chat streams, and says so when a reply breaks off", async () => {
-  await send("say 40");
+  await send("say 40 held");
   await app.sees("word40");
+  // Until its end comes, a message can only wait in line.
+  await app.step("fill #message = half");
+  await app.until("#queue");
+  provider.finish();
   await send("half");
   await app.sees('button "Continue"');
 });
@@ -70,20 +78,34 @@ test("Code edits a file once the user says yes, and not before", async () => {
   assert.equal(fs.readFileSync(path.join(project, "b.txt"), "utf8").trim(), "two");
 });
 
-test("the host is killed in the middle of a reply: the app gets another one, and goes on", async () => {
-  await send("say 2000");
+test("the host is killed in the middle of a reply: the app gets another one, and goes on", async (t) => {
+  // Two minutes of words: by itself this reply doesn't end while the test waits for its end.
+  await send("say 2000 slowly");
   await app.sees("word20 ");
+  // Where the time goes, as a slow machine isn't one to look at by hand.
+  let since = performance.now();
+  const took = (what) => {
+    t.diagnostic(`${what}: ${Math.round(performance.now() - since)} ms`);
+    since = performance.now();
+  };
   // The app's own command names it too.
   const running = () => app.processes().find((p) => p.pid !== app.child.pid && p.command.includes("app-host.js"));
   const host = running();
+  took("its processes listed");
   process.kill(host.pid, "SIGKILL");
   await wait(1000);
   await app.step("/live");
+  took("another host answers");
   assert.notEqual(running()?.pid, host.pid);
+  took("its processes listed");
   // The new host says that nothing runs any more.
   await app.gone("#stop");
+  took("nothing runs");
   await send("say 7");
   await app.sees(/word7"/);
+  took("the next reply");
+  const logs = path.join(app.data, "logs");
+  for (const f of fs.readdirSync(logs)) for (const [line] of fs.readFileSync(path.join(logs, f), "utf8").matchAll(/.*Start: .*/g)) t.diagnostic(line);
 });
 
 test("closed and started again it has the chat and the session, and quitting leaves nothing running", async () => {
