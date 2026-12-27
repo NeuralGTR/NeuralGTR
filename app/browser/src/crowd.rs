@@ -46,6 +46,8 @@ pub struct Talk {
     heard: u32,
     /// The question and the look in which it was stopped.
     stopped: Option<(u32, u32)>,
+    /// Its process is gone, and nothing of what it said still waits.
+    ended: bool,
 }
 
 impl Talk {
@@ -57,7 +59,16 @@ impl Talk {
         }
     }
 
+    /// Its process is gone, as Chromium says behind all that the page said.
+    pub fn ended(&mut self) {
+        self.ended = true;
+    }
+
     pub fn said(&mut self, now: Now, letters: usize) {
+        // It was loaded again.
+        if self.ended {
+            *self = Talk::new(now.look);
+        }
         if self.question != now.question {
             (self.question, self.waited) = (now.question, 0);
         }
@@ -86,9 +97,12 @@ pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -
     let mut pages: Vec<_> = pages.filter(|(_, t)| t.since >= now.since || t.question == now.question).collect();
     let everything: usize = pages.iter().map(|(_, t)| t.all).sum();
     // While those that were stopped before end, they are why there is no answer. One question later it is what the others said meanwhile.
+    // On a slow computer that takes half a minute. So once they have ended, the others are judged when more than half of all that was
+    // taken came from them: they alone hold the engine up then. What honest ones said meanwhile is less.
+    let others: usize = pages.iter().filter(|(_, t)| t.stopped.is_none()).map(|(_, t)| t.all).sum();
     let ending = pages.iter().any(|(_, t)| {
-        t.stopped
-            .is_some_and(|(question, look)| now.question <= question + 2 && look < now.look)
+        let before = |(question, look)| now.question <= question + 2 && look < now.look;
+        t.stopped.is_some_and(before) && !(t.ended && others > everything / 2)
     });
     // But one of which as much comes as of them is no better than they are, and would go on filling the queue until they have ended. That
     // is so only while theirs still comes: after it an honest page is heard with all it said in the meantime.
@@ -97,7 +111,7 @@ pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -
         .filter(|(_, t)| t.is_over(now) && now.look <= t.heard + 1)
         .map(|(_, t)| t.all)
         .max();
-    pages.retain(|(_, t)| t.question == now.question && !t.is_over(now));
+    pages.retain(|(_, t)| t.question == now.question && !t.is_over(now) && !t.ended);
     if pages.iter().map(|(_, t)| t.waited).sum::<usize>() <= MUCH {
         return None;
     }
@@ -166,11 +180,14 @@ mod tests {
                         slow = look - now.asked > 1;
                         now.there = true;
                     }
+                    // The end of its process, behind all that it said.
+                    Some(Some((page, 0))) => pages.get_mut(&page).unwrap().ended(),
                     Some(Some((page, letters))) => {
                         room = room.saturating_sub(letters + EACH);
                         pages.get_mut(&page).unwrap().said(now, letters);
                         while let Some(page) = loudest(now, pages.iter_mut().map(|(n, t)| (*n, t))) {
                             assert!(out.insert(page, look).is_none(), "page {page} was stopped twice");
+                            waiting.push_back(Some((page, 0)));
                         }
                     }
                 }
@@ -221,6 +238,27 @@ mod tests {
             let got = stopped(takes, &says, 400);
             assert!(got.keys().copied().eq(1..=loud as i32), "{takes}, {loud}: {got:?}");
             assert!(got.values().all(|look| *look <= within), "{takes}, {loud}: {got:?}");
+        }
+    }
+
+    /// As in CI on a Mac with Intel: a first page was stopped, and those that came after it only half a minute later or never.
+    #[test]
+    fn those_that_are_as_loud_after_the_first_has_ended_are_stopped_too() {
+        for (takes, within) in [(40_000, 130), (60_000, 70), (100_000, 55)] {
+            let says = |page, look| match page {
+                0 => 3_000,
+                1 => 195_000,
+                _ => 195_000 * usize::from(look >= 12),
+            };
+            let got = run(|_| takes, 10, says, 600);
+            assert!(got.keys().copied().eq(1..=9), "{takes}: {got:?}");
+            assert!(got.values().all(|look| *look <= within), "{takes}: {got:?}");
+        }
+        // What honest ones said until then comes all at once, and is less than what was taken of the loud one.
+        for (takes, honest) in [(40_000, 3), (60_000, 4), (100_000, 5)] {
+            let says = |page, _| if page == 0 { 195_000 } else { takes / 10 };
+            let got = run(|_| takes, honest + 1, says, 600);
+            assert!(got.keys().copied().eq([0]), "{takes}, {honest} honest: {got:?}");
         }
     }
 

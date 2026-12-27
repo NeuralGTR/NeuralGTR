@@ -524,6 +524,10 @@ and send them away.
   do it, and Chromium refuses it while the page is on its way to another address. So a page that keeps going to one that never answers couldn't be stopped at all: on a Mac none of eight had ended after 45 seconds. Now the engine ends the process from outside, through
   Chromium's own task manager, and one that is held ends once it is let go. All eight end within seconds, and a test asks for that. **Not known:** why Linux's pages didn't end, as those were on their way nowhere, and holding them alone doesn't do it on a Mac. The new way hasn't run on Linux or Windows
   yet. When it fails there, the test says when each page was told, held and ended, and what its process was doing.
+- **The rest were judged too late** (found on CI's Mac with Intel, 2026-12-27): four of eight loud pages were stopped with one honest one, and the other four weren't in the 20 seconds after. While pages that were stopped had yet to end, the engine judged no others, and it took them for ending until its main
+  thread had answered twice more. On a slow computer that is half a minute, long after they had ended. Now Chromium's word that a page's process is gone counts. The others are judged then if more than half of all that was taken came from them. Below that it waits as before, since what honest
+  pages said in the meantime comes all at once. On a Mac's slow cores all eight had ended within 30 seconds in five of five runs, and before in four of five. With the engine slowed further it was three of five, as before, but at least four of eight ended each time, where before it was none once. No honest page was stopped in those twenty runs. **What stays:** an honest page that makes many frames
+  can still be stopped with the loud ones, as it was on that Mac. Not tried in CI yet.
 - **Cookies** (2026-12-26) are the only thing that outlives the engine, and only sealed: with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
   agent's file tools and sandbox don't reach ([What websites keep](../product/desktop-core.md#what-websites-keep)). The engine itself has them in memory and writes none; a test looks for them in everything it left on the disk. It can't
   reach the keychain, so the app seals them, outside the window and the host, and no log or message of the app's says one (read in the code, not tested). Only an import goes through the host, which reads those cookies from the other browser. Without a keychain, or with a locked one, none is kept and the user is told. What stays: a program that runs as the
@@ -553,9 +557,9 @@ and send them away.
 #### Switching websites on
 
 One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems and processors, empty today. The user's environment has no say in a package, and from source it can only switch
-them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silicon, and nothing elsewhere. The engine was never tried on an Intel Mac, which needs a trial of its own:
+them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silicon, and nothing elsewhere. A Mac with Intel needs a trial of its own; in CI one of the engine's tests failed there (2026-12-27):
 
-- An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, so in a package nothing changes until it can [fetch one](../product/desktop-core.md#fetching-the-engine).
+- An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, as in the [packages for Linux that have none](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
 - An engine that the system doesn't lock in doesn't start, and none starts without the proxy. The tab then says that the page wasn't opened and why. There is a test for each.
 - Settings gets **Browser**, with bringing sign-ins over from another browser, after two native questions.
 - The agent's `browser_*` tools may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
@@ -571,7 +575,7 @@ What it exposes is that strangers' pages run on the user's computer, in a Chromi
 
 | Open | What it means | Closed by |
 | --- | --- | --- |
-| No package has an engine | There is no address to fetch one from, and no engine signed for release. The lock needs that signature | A place for the engine's files, and `APPLE_SIGN_IDENTITY` |
+| No signed package was tried | The packages have the engine, but none was built with a developer's signature yet, which the lock needs | A build with `APPLE_SIGN_IDENTITY`, tried on a Mac |
 | Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days, and on macOS a build of our own before it. At best that is four days after Chrome's, often a week or more. The branch pinned now gets no fixes any more | [The routine](chromium-updates.md), gone through once with a branch that is alive, before the switch |
 | A taken-over engine | Its main process can't reach the network, but can read and write the user's files. That of websites can also plant cookies for any site, or empty them, and what it leaves comes back at every start, until the user clears it | Keeping it to its own folders |
 | Site data | `localStorage` and databases end with the engine, so a site that keeps its sign-in there asks again | Accepted for now |
@@ -581,12 +585,12 @@ What it exposes is that strangers' pages run on the user's computer, in a Chromi
 | Patents | Our own Chromium plays H.264 and AAC, and HEVC with a decoder of the system. Patents hold on them in some countries | Decided by the owner on 2026-12-27: we ship them on every system, as other apps with their own Chromium do ([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). That isn't a finding that no licence is needed |
 | Near networks | Another subnet of the same home looks like the internet (above) | Accepted, as in the Electron app |
 
-On Windows and Linux nothing of the engine has passed yet. Neither goes on the list before its tests, the proof and a review have passed on it. What each still lacks for the same proof as on macOS:
+On Windows with x64 the engine's tests and the proof passed in CI (2026-12-27); on ARM and on Linux the proof did, and one or two tests failed. Neither goes on the list before its tests, the proof and a review have passed on it. What each still lacks for the same proof as on macOS:
 
 | | Linux | Windows |
 | --- | --- | --- |
-| A passing run in CI | The fix for a page's process that ended when it logged a line hasn't run there | Those for the dictionary Chromium asked Google for, the folder that stayed and a project's own page haven't run there |
-| Nothing of a website on the disk | What the test found was a checksum of Chromium's own (2026-12-27). Its next run has to pass | Passed |
+| A passing run in CI | One test failed on x64 and ARM: loud pages that were stopped didn't end. The fix hasn't run there | x64 passed. On ARM two tests looked too slowly for pages that are held, which is mended and hasn't run there |
+| Nothing of a website on the disk | Passed (2026-12-27) | Passed |
 | A lock of the system's that lets the engine reach only the proxy | Not built. Chromium's settings alone hold it | The same |
 | Cookies sealed with the system's own keychain | Not tried | Not tried |
 | Certificates that the user or a company added | The engine finds none, neither trusted nor distrusted ones | Read in Chromium's code, not tried |

@@ -1,18 +1,18 @@
 // What the system itself says about the engine's processes, each asked in its own way: for engine.test.mjs.
-import { execFile, execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { promisify } from "node:util";
+import { createInterface } from "node:readline";
 
 const windows = process.platform === "win32";
 const run = (program, ...args) => execFileSync(program, args, { maxBuffer: 1 << 26 }).toString();
 const powershell = (script) => run("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script);
 
 /** The engine's processes, with all that they started: number, command line, and memory in use in MB. `doing` is what `ps` says of it,
- *  as `T` for one that is held, and the time that it had the processor. */
+ *  as `T` for one that is held, and the time that it had the processor. On Windows it is when it was started. */
 export function processes(pid) {
   const all = windows
-    ? JSON.parse(powershell("ConvertTo-Json @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CommandLine, WorkingSetSize)"))
-        .map((p) => ({ pid: p.ProcessId, parent: p.ParentProcessId, command: p.CommandLine ?? "", memory: Number(p.WorkingSetSize) / 2 ** 20 }))
+    ? JSON.parse(powershell("ConvertTo-Json @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CommandLine, WorkingSetSize, @{ n = 'Since'; e = { $_.CreationDate.ToString('HH:mm:ss.fff') } })"))
+        .map((p) => ({ pid: p.ProcessId, parent: p.ParentProcessId, command: p.CommandLine ?? "", doing: `since ${p.Since}`, memory: Number(p.WorkingSetSize) / 2 ** 20 }))
     : run("ps", "-axo", "pid=,ppid=,rss=,stat=,time=,command=").split("\n").map((l) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+\s+\S+)\s+(.*)$/.exec(l)).filter(Boolean)
         .map(([, pid, parent, rss, doing, command]) => ({ pid: Number(pid), parent: Number(parent), command, doing, memory: Number(rss) / 1024 }));
   const ours = all.filter((p) => p.pid === pid);
@@ -20,17 +20,57 @@ export function processes(pid) {
   return ours;
 }
 
-/** Those that wait until they are told to go on. On Windows all threads of such a process say so, and it is looked for a second, as
- *  starting the program that looks takes about as long. It doesn't stop this program meanwhile, which is the engine's website too. */
-export async function paused(pid) {
-  if (windows) {
-    const look = `Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid}" | ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
-      | Where-Object { $_.Threads.Count -and -not ($_.Threads | Where-Object { $_.WaitReason -ne 'Suspended' }) } | ForEach-Object { $_.Id }`.replaceAll("\n", " ");
-    const script = `for ($i = 0; $i -lt 10; $i++) { $all = @(${look}); if ($all.Count) { break }; Start-Sleep -Milliseconds 50 }; $all -join ','`;
-    const { stdout } = await promisify(execFile)("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]);
-    return stdout.trim().split(",").filter(Boolean).map((id) => ({ pid: Number(id) }));
+/** Looks again and again at which processes with pages wait until they are told to go on. `paused` gives those of a new look, `ever` has
+ *  all that were seen so, and `story` what each look found when it was something new. On Windows all threads of such a process say so. One
+ *  program looks there for as long as the engine runs, as starting it can take longer than the pages are held: on ARM a look took a minute.
+ *  It doesn't stop this program meanwhile, which is the engine's website too. */
+export async function watching(pid) {
+  const ever = new Set(), story = [], began = Date.now();
+  let looks = 0, last = [];
+  const seen = (held, all, more = "") => {
+    looks++;
+    last = held;
+    held.forEach((id) => ever.add(id));
+    const what = `${held.length} held of ${all} processes with pages`;
+    if (!story.at(-1)?.includes(what)) story.push(`${Date.now() - began} ms after the first look: ${what}${more}`);
+    return held;
+  };
+  if (!windows) {
+    const paused = async () => {
+      const all = processes(pid);
+      return seen(all.filter((p) => p.doing.startsWith("T")).map((p) => p.pid), withPages(all).length);
+    };
+    await paused();
+    return { paused, ever, story };
   }
-  return processes(pid).filter((p) => p.doing.startsWith("T"));
+  const script = `$ProgressPreference = 'SilentlyContinue'; $known = @{}; $clock = [Diagnostics.Stopwatch]::StartNew()
+    while (Get-Process -Id ${pid} -ErrorAction SilentlyContinue) {
+      $clock.Restart()
+      $all = @(Get-Process -Name 'ngtr-browser*' -ErrorAction SilentlyContinue)
+      if ($all | Where-Object { -not $known.ContainsKey($_.Id) }) {
+        $ours = @(Get-CimInstance Win32_Process -Filter 'ParentProcessId=${pid}' | Where-Object { $_.CommandLine -match '--type=renderer' } | ForEach-Object { [int]$_.ProcessId })
+        foreach ($p in $all) { if (-not $known[$p.Id]) { $known[$p.Id] = $ours -contains $p.Id } }
+      }
+      $pages = @($all | Where-Object { $known[$_.Id] })
+      $held = @($pages | Where-Object { $_.Threads.Count -and -not ($_.Threads | Where-Object { $_.WaitReason -ne 'Suspended' }) } | ForEach-Object { $_.Id })
+      [Console]::Out.WriteLine("$($pages.Count) $($clock.ElapsedMilliseconds) $($held -join ',')")
+      Start-Sleep -Milliseconds 20
+    }`;
+  const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(script, "utf16le").toString("base64")], { stdio: ["ignore", "pipe", "inherit"] });
+  let over = false;
+  child.on("close", () => (over = true));
+  createInterface({ input: child.stdout }).on("line", (line) => {
+    const [all, took, held] = line.split(" ");
+    seen((held ?? "").split(",").filter(Boolean).map(Number), Number(all), `, in ${took} ms`);
+  });
+  /** Of a look that began after this was asked. */
+  const paused = async () => {
+    for (const from = looks; looks < from + 2 && !over; ) await new Promise((next) => setTimeout(next, 10));
+    if (over) throw new Error("Nobody looks for held processes any more.");
+    return last;
+  };
+  await paused();
+  return { paused, ever, story };
 }
 
 /** The memory that one process uses, in MB. */

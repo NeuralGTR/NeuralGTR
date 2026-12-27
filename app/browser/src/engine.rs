@@ -1300,7 +1300,12 @@ wrap_request_handler! {
         }
         fn on_render_process_terminated(&self, browser: Option<&mut Browser>, _status: TerminationStatus, _error_code: c_int, _error_string: Option<&CefString>) {
             let page = number(browser);
-            PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.ending = false));
+            PAGES.with_borrow_mut(|p| {
+                if let Some(o) = p.get_mut(&page) {
+                    o.ending = false;
+                    o.talk.ended();
+                }
+            });
             OUT.say(page, &Said::Crashed);
         }
     }

@@ -9,7 +9,7 @@ import path from "node:path";
 import { after, afterEach, before, test as plain } from "node:test";
 
 import { engines, listen, makeAuthority, program, start, startProxy, startSecure, startSigned, startTrap, startUnknown, stopAll, until, wait } from "./engine.mjs";
-import { lockedIn, memoryOf, paused, ports, processes, shown, withPages } from "./system.mjs";
+import { lockedIn, memoryOf, ports, processes, shown, watching, withPages } from "./system.mjs";
 
 /** One that hangs is over after two minutes, and the others go on. */
 const test = (name, how, run) => plain(name, { timeout: 120_000, ...(run ? how : {}) }, run ?? how);
@@ -258,30 +258,25 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   const honest = await e.open(at("/new-frames"));
   const some = [];
   for (let i = 0; i < 8; i++) some.push(await e.open());
+  const looks = await watching(e.child.pid);
   for (const page of some) e.tell({ go: { page, url: at("/some-frames") } });
   // When the engine said so of a page, in ms after it was started.
   const when = (page, is) => e.times[e.said.findIndex((s) => s.page === page && is(s))];
   const told = (page) => when(page, (s) => s.said === "console" && /never stopped saying things/.test(s.text));
   const crashed = (page) => when(page, (s) => s.said === "crashed");
   // While it is behind it holds the pages' processes, so that what waits doesn't go on growing (src/hold.rs).
-  let seen = 0;
-  const story = [];
   const gone = async () => {
-    const held = (await paused(e.child.pid)).length;
-    seen = Math.max(seen, held);
-    // Asking Windows for all processes takes long, and this program is the engine's website too.
-    const pages = process.platform === "win32" ? "some" : withPages(processes(e.child.pid)).length;
-    const now = `${held} held of ${pages} processes with pages`;
-    if (!story.at(-1)?.endsWith(now)) story.push(`${e.times.at(-1)} ms: ${now}`);
+    await looks.paused();
     return some.filter(crashed).length > 4;
   };
-  await until("the end of most of them", gone, 30_000).catch((no) => Promise.reject(new Error([no.message, ...some.map((page) => `page ${page}: told at ${told(page)} ms, ended at ${crashed(page)} ms`), ...story.slice(-60)].join("\n  "))));
-  assert.ok(seen > 0, "none was held");
+  const how = () => [...some.map((page) => `page ${page}: told at ${told(page)} ms, ended at ${crashed(page)} ms`), ...looks.story.slice(-60)].join("\n  ");
+  await until("the end of most of them", gone, 30_000).catch((no) => Promise.reject(new Error(`${no.message}\n  ${how()}`)));
+  assert.ok(looks.ever.size, `none was held\n  ${how()}`);
   // Chromium first goes through what it had taken in from them (docs/operations/security.md).
   await until("an answer of another page", () => e.run(other, "1").then((n) => n === 1, () => false), 45_000);
   // Not the busy one's: it says thousands of things a second itself, and may be stopped with the others.
   assert.deepEqual([other, many, honest].flatMap((page) => of(page, "crashed")), []);
-  await until("all to go on", async () => !(await paused(e.child.pid)).length);
+  await until("all to go on", async () => !(await looks.paused()).length);
   // `ps` also counts what Chromium gave back and macOS hasn't taken yet, some of it from each flood.
   assert.ok(memory() < 2500, `${memory()} MB`);
   e.tell({ go: { page: flood, url: at("/red") } });
@@ -329,8 +324,9 @@ test("a page that is held when the engine crashes doesn't stay", async () => {
   await one.heard("ready");
   const pages = [];
   for (let i = 0; i < 8; i++) pages.push(await one.open());
+  const looks = await watching(one.child.pid);
   for (const page of pages) one.tell({ go: { page, url: at("/some-frames") } });
-  const held = await until("one that is held", async () => (await paused(one.child.pid)).map((p) => p.pid).find(Boolean), 30_000);
+  const held = await until("one that is held", async () => (await looks.paused())[0], 30_000).catch((no) => Promise.reject(new Error([no.message, ...looks.story.slice(-60)].join("\n  "))));
   // The engine alone, as in a crash. Its app ends the rest of its group then, except on Windows, where the system has to do it.
   one.child.kill("SIGKILL");
   await one.ended;

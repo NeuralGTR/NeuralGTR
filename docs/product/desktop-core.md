@@ -1132,11 +1132,11 @@ runtime the microphone also needs an entitlement of the engine's own, which it d
 
 #### The engine on Macs with Intel
 
-**Status (2026-12-27): it builds, and has never been started.** `chromium.json` has the CEF project's own build for them, which needs macOS 13; the app asks for 13.5. CEF makes one of Chromium 160 too. Its code is the same as on Apple silicon, the
-system's lock included. It was linked on a Mac with Apple silicon, which can't run it without Rosetta.
+**Status (2026-12-27): it runs in CI, and one of its tests failed.** 41 of the engine's tests, the host's and the proof passed on GitHub's Mac with Intel. Of eight loud pages only four were stopped in time ([Security](../operations/security.md)); what was done about it hasn't run there yet. `chromium.json` has the CEF project's own build for them, which needs macOS 13; the app asks for 13.5. CEF makes one of Chromium 160 too. Its code is the same as on Apple silicon, the
+system's lock included. A Mac with Apple silicon can link it, but not run it without Rosetta.
 
-`browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. **That hasn't run yet.** Until the lock's tests and the
-proof have passed there, no website opens in it on those Macs: the app's list of where websites may open (`WEBSITES`) goes by system and processor. MP4 videos don't play there until our own build.
+`browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. Until all of them
+have passed there, no website opens in it on those Macs: the app's list of where websites may open (`WEBSITES`) goes by system and processor. MP4 videos don't play there until our own build.
 
 #### The engine on Linux and Windows
 
@@ -1162,7 +1162,8 @@ In the third run (2026-12-27) 36 or 37 of 41 passed on each machine, the hostile
   on x64 an engine ended with 1 instead of 0 once, which it does when it takes over five seconds; why isn't known. A test of the host's compared a short folder name of Windows with the long one.
 
 In the next run (2026-12-27) 39 of 40 passed on Linux, on x64 and ARM, with the host's tests and the hostile page's proof. One failed on both: pages that were told to stop didn't end. The engine now ends their processes from outside,
-not tried on Linux yet ([Security](../operations/security.md)).
+not tried on Linux yet ([Security](../operations/security.md)). Windows on x64 passed all. On ARM two tests found no page that was held, though the engine had been behind for seconds: each look started PowerShell anew, and one took longer than the whole flood. Now one program looks all
+the time and says how many pages it found, how many were held, and how long each look took. It hasn't run on Windows yet.
 
 In the first run, before those:
 
@@ -1863,7 +1864,7 @@ hangs or speaks another version.
 - **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **Websites in the built-in browser** are off, and the agent isn't offered the browser tools ([what is missing](#the-built-in-browser)).
-- **Calls of the Electron app's window and package** (`windows:*`, `shortcuts:set`, `updates:*`) are refused by the host: the app has its own windows, asks
+- **Calls of the Electron app's window and package** (`windows:*`, `shortcuts:set`, `updates:check`, `updates:restart`, `updates:status`) are refused by the host: the app has its own windows, asks
   `ngtr-native` for updates, and its menus take the user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
 - **Around the package:** a served update feed, package repositories, Homebrew and winget.
 - **The Electron app's account and keys** never come over ([the whole handover](#the-whole-handover)): the user signs in and types them again.
