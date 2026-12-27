@@ -123,6 +123,8 @@ pub enum Act {
     /// The first start, and the tips.
     First(First),
     Handover(Hand),
+    /// What's new was read.
+    NewsSeen,
     /// The user picked where a chat's file goes.
     Save(Vec<PathBuf>, String),
 }
@@ -186,6 +188,8 @@ pub enum Asked {
     Added,
     /// Bringing over what the Electron app has.
     Handover,
+    /// What's new since the version before.
+    News,
     /// A knowledge base was made, with the id it has.
     BaseMade,
     /// The built-in browser's settings.
@@ -331,6 +335,7 @@ pub(crate) struct Chats {
     /// The dialog that signs in, while it is open.
     pub signing: Option<Signing>,
     pub handing: Handing,
+    pub news: Option<crate::whats_new::News>,
     /// The tip on screen, and whether the sidebar is there and the window is a phone's, which decide what one can be about.
     pub tip: Option<Tip>,
     pub side: bool,
@@ -535,6 +540,10 @@ impl Chats {
             self.handing.replied(reply);
             return None;
         }
+        if asked == Asked::News {
+            self.have_news(reply);
+            return None;
+        }
         if let Asked::Town(what) = asked {
             self.town(what, reply, out, cx);
             return None;
@@ -684,6 +693,7 @@ impl Chats {
             Act::Attaches => {}
             Act::First(what) => self.first(what, out, cx),
             Act::Handover(what) => self.handing.press(what, out),
+            Act::NewsSeen => self.news_seen(out),
             Act::Show(chats) => {
                 self.code = !chats;
                 cx.focus("message");

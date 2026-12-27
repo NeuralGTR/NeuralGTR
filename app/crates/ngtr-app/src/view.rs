@@ -143,6 +143,7 @@ impl Desk {
             .fill(t.background)
             .child(page)
             .children(over.into_iter().flatten())
+            .maybe(if self.beside_main { None } else { self.news_dialog(t, size) })
             .maybe(handover)
             .maybe(self.large_frame(t))
             .maybe(self.sure_dialog(t))

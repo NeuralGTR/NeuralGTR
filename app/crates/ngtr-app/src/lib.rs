@@ -109,6 +109,7 @@ mod voice_settings;
 mod waiting;
 mod web_pages;
 pub mod websites;
+mod whats_new;
 pub mod windows;
 pub mod words;
 mod worktree;

@@ -209,7 +209,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | One running copy, the lock on its data | Yes | T |
 | Updates | Yes, but no feed is set. A copy from a store or a Linux repository is told to download the new version, not that its system brings it | I: macOS, Windows, Linux (AppImage) |
 | The offer to move to **Applications**, when a Mac app is opened from Downloads or its disk image | **No:** such a copy can't update itself or start at login, and doesn't say so by itself | - |
-| What's new after an update | **No:** comes with the feed | Nothing to try yet |
+| What's new after an update | Yes, but no feed is set | T |
 | Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes; the Flatpak, the Snap and the AUR package are built in CI only and are in no release | I: each started, reached its host and showed a page on 2026-12-25. With the browser engine in it, only Windows' have started so far |
 | Linux repositories | Made with a release only; none is published | T |
 | Homebrew, winget, stores | **No** | Nothing to try yet |

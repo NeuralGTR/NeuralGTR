@@ -277,6 +277,11 @@ impl Words {
         }
     }
 
+    /// [`Self::named_date`] of a day such as `2026-12-01`.
+    pub fn named_day(&self, iso: &str) -> String {
+        noon(iso).map_or_else(|| iso.to_owned(), |ms| self.named_date(ms))
+    }
+
     /// A day as the web app's `short` format writes it (`web/src/lib/i18n/formats.ts`), with the name of the month. The time
     /// has the time zone in it already.
     pub fn named_date(&self, ms: i64) -> String {
@@ -398,6 +403,20 @@ fn cases(text: &str) -> Vec<(String, Vec<char>)> {
     out
 }
 
+/// Noon of a day such as `2026-12-01`, in milliseconds: the other way round than [`day`].
+fn noon(iso: &str) -> Option<i64> {
+    let mut parts = iso.split('-').map(|p| p.parse::<i64>().ok());
+    let (y, m, d) = (parts.next()??, parts.next()??, parts.next()??);
+    if !(0..=9999).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    let year = y - i64::from(m <= 2);
+    let (era, of_era) = (year.div_euclid(400), year.rem_euclid(400));
+    let of_year = (153 * ((m + 9) % 12) + 2) / 5 + d - 1;
+    let days = era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719_468;
+    Some(days * 86_400_000 + 43_200_000)
+}
+
 /// The year, month and day of a time in milliseconds.
 fn day(ms: i64) -> (i64, i64, i64) {
     // Days since 0000-03-01 to a date, over eras of 400 years.
@@ -425,6 +444,15 @@ mod tests {
         std::fs::remove_dir_all(&data).unwrap();
         assert_eq!(reads, [Some("pt-BR"), None, None, None]);
         assert_eq!(Words::chosen(&data), None, "nothing kept yet");
+    }
+
+    #[test]
+    fn a_day_goes_to_its_time_and_back() {
+        for iso in ["1970-01-01", "2000-02-29", "2026-12-31", "2027-03-01", "2100-02-28"] {
+            let (y, m, d) = super::day(super::noon(iso).unwrap());
+            assert_eq!(format!("{y:04}-{m:02}-{d:02}"), iso);
+        }
+        assert_eq!([super::noon("soon"), super::noon("2026-13-01"), super::noon("2026-12")], [None; 3]);
     }
 
     #[test]

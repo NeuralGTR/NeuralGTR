@@ -1269,7 +1269,7 @@ message exists, or it is a call of the main process the window can already make.
 | **Settings: About** | Version, updates, what's new, devices | Yes | Yes |
 | **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | Yes |
 | **Other computers** | Local Anywhere: their models here, and this one's there | Yes | Yes, in Settings: Models |
-| **First start and notes** | Welcome, one-click local setup, tips, what's new, announcement, donate (the update banner is for browser tabs) | Yes, without what's new | Yes, without what's new (it comes with the update feed) |
+| **First start and notes** | Welcome, one-click local setup, tips, what's new, announcement, donate (the update banner is for browser tabs) | Yes | Yes |
 | **System** | Menus with the user's own keys, tray, several windows | Yes | Yes |
 
 ## To check later (not scheduled)

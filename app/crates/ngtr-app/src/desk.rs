@@ -1438,6 +1438,9 @@ impl App for Desk {
                     self.read_again();
                     self.ask_place();
                     with_chats(self, |chats, out| chats.ask(out));
+                    if !self.beside_main {
+                        with_chats(self, |_, out| crate::whats_new::ask(out));
+                    }
                     self.offer_python(crate::python::shows_pages());
                     self.forget_shells();
                     self.browser_again();

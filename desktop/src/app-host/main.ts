@@ -28,6 +28,7 @@ import { updateFeedUrl } from "../policy.js";
 import { startServices, stopServices } from "../services.js";
 import { mainLogFile } from "../troubleshooting.js";
 import { envFileSettings, startWebServer, type WebServer } from "../web-server.js";
+import { installWhatsNew } from "../whats-new.js";
 
 import { appCalls } from "./calls.js";
 import { openChats } from "./chats.js";
@@ -160,7 +161,10 @@ async function run(): Promise<void> {
       link.notice("app:work", w);
     },
   }, options.countFeed);
-  installCounting(updateFeedUrl(options.countFeed, process.platform, process.arch, options.version)?.count ?? null, options.electronData);
+  const feed = updateFeedUrl(options.countFeed, process.platform, process.arch, options.version);
+  installCounting(feed?.count ?? null, options.electronData);
+  // Every version of this app keeps which one was seen, so one without a record is new.
+  installWhatsNew(feed?.notes ?? null, false);
   reached("services");
   await invoke("agent:config", settings.get());
   door = await openDoor(server.answer);

@@ -44,7 +44,11 @@ export const UNUSED: { why: string; keys: string }[] = [
   },
   {
     why: "Not built yet: waits for the native app's own update feed.",
-    keys: "updates.* settings.about.getItNow settings.about.details.*",
+    keys: "settings.about.getItNow settings.about.details.*",
+  },
+  {
+    why: "A browser tab says it after the website was updated (update-banner.tsx).",
+    keys: "updates.updated",
   },
   {
     why: "The browser's New cloud computer, which the desktop app doesn't offer (chat-app.tsx); its own sessions there use code.cloudSession.",

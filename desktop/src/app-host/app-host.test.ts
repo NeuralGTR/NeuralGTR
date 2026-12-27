@@ -44,6 +44,7 @@ const { limitBrowser } = await import("../code/browser");
 const { followLanguage } = await import("../app-locale");
 const { CALLS } = await import("../bridge-calls");
 const { installCounting } = await import("../install-count");
+const { installWhatsNew } = await import("../whats-new");
 const { startServices, stopServices } = await import("../services");
 const { appCalls } = await import("./calls");
 const { answers, configure, invoke, onWindowMessage } = await import("./electron");
@@ -103,6 +104,7 @@ beforeAll(async () => {
   onWindowMessage((channel, d) => (channel === "agent:reset" ? link.restarted() : link.notice(channel, d)));
   await followLanguage(() => undefined);
   installCounting(null);
+  installWhatsNew(null, false);
   await startServices({ origin: "http://127.0.0.1:9", token: "the-servers-secret" }, { showMain: () => undefined, showSession: () => undefined, onWork: () => undefined }, null);
 }, 30_000);
 beforeEach(() => {
@@ -131,8 +133,6 @@ describe("calls", () => {
         "updates:check",
         "updates:restart",
         "updates:status",
-        "updates:whats-new",
-        "updates:whats-new-seen",
         "windows:close",
         "windows:look",
         "windows:main",
@@ -143,6 +143,11 @@ describe("calls", () => {
         "windows:tabs",
       ]
     `);
+  });
+
+  it("keeps the first version as seen, so that only an update shows what's new", async () => {
+    expect(JSON.parse(readFileSync(path.join(data, "whats-new.json"), "utf8"))).toEqual({ seen: "1.2.3" });
+    expect(await call("updates:whats-new")).toMatchObject({ ok: true, value: null });
   });
 
   it.each(["agent:command", "agent:snapshot", "agent:config", "windows:state", "constructor", "__proto__", ""])("refuses %j", async (channel) => {

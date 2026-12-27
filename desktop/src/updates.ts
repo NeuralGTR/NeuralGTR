@@ -33,7 +33,6 @@ import { fileURLToPath } from "node:url";
 import { app, autoUpdater, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent, net, shell } from "electron";
 
 import type { UpdateHow, UpdateView } from "@/lib/desktop/update-status";
-import { parseWhatsNew, type WhatsNew } from "@/lib/desktop/whats-new";
 import { newer } from "@/lib/semver";
 
 import { appLocale } from "./app-locale.js";
@@ -51,15 +50,14 @@ import {
   linuxInstall,
   type LinuxInstall,
   parseLatest,
-  pickWhatsNew,
   ROLLOUT_GROUPS,
   rolloutGroup,
   sumFor,
   transition,
   type UpdateEvent,
   type UpdateState,
-  whatsNewSince,
 } from "./update-machine.js";
+import { installWhatsNew } from "./whats-new.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const FOUR_HOURS = 4 * 60 * 60 * 1000;
@@ -149,44 +147,6 @@ async function fetchLatest(url: string): Promise<Latest> {
 const waits = (release: Latest, manual: boolean) =>
   !manual && newer(release.version, app.getVersion()) && heldByRollout(group(), release.date, Date.now(), release.rolloutDays ?? undefined);
 
-/** The feed's notes address for this version, set when updates are on; and whether this copy ran before this launch. */
-let notesUrl: string | null = null;
-let usedBefore = false;
-const seenFile = () => path.join(app.getPath("userData"), "whats-new.json");
-
-function readSeen(): unknown {
-  try {
-    return JSON.parse(readFileSync(seenFile(), "utf8"));
-  } catch {
-    return null;
-  }
-}
-
-function writeSeen(): void {
-  try {
-    writeFileSync(seenFile(), JSON.stringify({ seen: app.getVersion() }));
-  } catch {
-    // unwritable: the dialog may show again next launch
-  }
-}
-
-/** The notes to show once after an update, or null: nothing new, updates off, or the feed didn't answer (asked again next launch). */
-async function whatsNew(): Promise<WhatsNew | null> {
-  const ask = whatsNewSince(readSeen(), usedBefore, app.getVersion());
-  if (!ask || !notesUrl) return null;
-  try {
-    const res = await net.fetch(notesUrl, { signal: AbortSignal.timeout(15_000) });
-    if (!res.ok) return null;
-    const all = parseWhatsNew(await res.json());
-    const notes = all && pickWhatsNew(all, ask.since);
-    // The feed answered with no release to show: nothing will come for this version, so don't ask again.
-    if (!notes) writeSeen();
-    return notes;
-  } catch {
-    return null;
-  }
-}
-
 /** Whether updates are on in this build (Help → Troubleshooting). */
 export const updatesEnabled = () => state.status !== "off";
 /** Whether an update may be about to take this app's place. */
@@ -232,14 +192,6 @@ function handleCalls(): void {
     install();
     return { ok: true, value: null };
   });
-  ipcMain.handle("updates:whats-new", async (e: IpcMainInvokeEvent) => {
-    if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Only NeuralGTR's own page can do this.");
-    return { ok: true, value: await whatsNew() };
-  });
-  handle("updates:whats-new-seen", () => {
-    writeSeen();
-    return { ok: true, value: null };
-  });
 }
 
 export function installUpdates(): void {
@@ -249,13 +201,10 @@ export function installUpdates(): void {
   // it native. Only on macOS: Squirrel.Windows can't swap an x64 install for an arm64 one.
   const arch = process.platform === "darwin" && app.runningUnderARM64Translation ? "arm64" : process.arch;
   const feed = updateFeedUrl(buildFeed(), process.platform, arch, app.getVersion());
-  // Read before the first check makes the rollout group: a copy with one ran before. A fresh install records its
-  // version at once, so its first update shows what changed.
-  usedBefore = existsSync(path.join(app.getPath("userData"), "update-group.json"));
-  if (readSeen() === null && !usedBefore) writeSeen();
+  // Before the first check makes the rollout group: a copy with one ran before.
+  installWhatsNew(app.isPackaged ? (feed?.notes ?? null) : null, existsSync(path.join(app.getPath("userData"), "update-group.json")));
   handleCalls();
   if (!feed || !app.isPackaged) return;
-  notesUrl = feed.notes;
   look = (manual) => tellOfNewer(feed.latest, manual);
   if (process.platform === "linux") {
     const kind = linuxInstall(process.env, existsSync);

@@ -572,6 +572,8 @@ the version that ran before, newest first, each with its title, day and notes as
   app keeps the releases since the version it had before (`pickWhatsNew`), so that version never leaves the computer.
   Offline or a failed answer shows nothing and asks again at the next launch; an answer with no release to show is
   recorded as seen.
+- **In the native app** the same module (`desktop/src/whats-new.ts`) answers, from the notes beside the address its copies are
+  [counted](desktop-core.md#updates) at, and `ngtr-app/src/whats_new.rs` draws the dialog. It waits for the offer to copy the earlier app's data too.
 - **In the page:** it asks `updates:whats-new` when the window opens (`web/src/hooks/use-whats-new.ts`, the answer
   checked by `parseWhatsNew` in `web/src/lib/desktop/whats-new.ts`, which the main process uses for the feed's reply
   too), shows `components/chat/whats-new-dialog.tsx` (loaded only when there is something to show, notes drawn like a
