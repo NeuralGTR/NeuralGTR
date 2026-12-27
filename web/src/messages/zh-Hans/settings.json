@@ -971,8 +971,10 @@
     "start": "复制…",
     "stop": "停止",
     "open": "现在打开新版 NeuralGTR，选择导入你的数据。5 分钟内有效。",
-    "giving": "{items, plural, other {已发送 # 项}}。请保持两个应用都打开。",
+    "giving": "{items, plural, other {已复制 # 项}}。请保持 NeuralGTR 打开，直到完成。",
     "done": "已全部发送。新版 NeuralGTR会显示添加了哪些内容。",
-    "failed": "{why, select, expired {新版 NeuralGTR没有来取数据。未复制任何内容，请重试。} full {磁盘已满。未复制任何内容。} version {两个应用的版本不兼容。请都更新后重试。} other {过程被中断，因此未复制任何内容，请重试。}}"
+    "failed": "{why, select, expired {新版 NeuralGTR没有来取数据。未复制任何内容，请重试。} full {磁盘已满。未复制任何内容。} version {两个应用的版本不兼容。请都更新后重试。} other {过程被中断，因此未复制任何内容，请重试。}}",
+    "kept": "副本已准备好。打开新版 NeuralGTR 即可在那里添加。添加后或从 {date} 起，它会被删除。",
+    "deleteCopy": "删除副本"
   }
 }

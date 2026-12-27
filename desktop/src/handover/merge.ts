@@ -34,6 +34,8 @@ export interface HandedOver {
   ids: string[];
   result: Result;
   seen: boolean;
+  /** The copy in a file that it came from, which can be deleted now. */
+  copy?: string;
 }
 
 export function handedOver(data: string): HandedOver | null {
@@ -104,7 +106,7 @@ export async function mergeStaged(data: string): Promise<Result | null> {
     result.already.unshift(...done.already);
     result.missed.push(...done.missed);
   }
-  keepHandedOver(data, { ids: [...ids], result, seen: false });
+  keepHandedOver(data, { ids: [...ids], result, seen: false, copy: all.copy });
   dropStaged(data);
   return result;
 }

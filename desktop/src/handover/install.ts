@@ -3,6 +3,9 @@
  * with the user's yes in a native dialog of the main process and nothing else, only reads, and has nothing secret in it: a
  * provider or server with a key is only named.
  *
+ * On macOS the copy goes into a file that waits for the native app (copy-file.ts), elsewhere through a way in that is open for
+ * a few minutes (door.ts).
+ *
  * The window reads its own storage (web/src/lib/handover/read.ts) and gives it here item by item, only while a handover the
  * user agreed to is going on.
  */
@@ -17,6 +20,7 @@ import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 import { isAppUrl } from "../policy.js";
 
+import { KEEP_MS, byFile, deleteCopy, hasRoom, sweepCopies, waitingCopy, writeCopy } from "./copy-file.js";
 import { OPEN_MS, doorFolder, openDoor, sweepDoor } from "./door.js";
 import { feed, type Feed } from "./feed.js";
 import { filesData } from "./files-data.js";
@@ -33,7 +37,7 @@ interface Reading {
   page: WebContents;
   feed: Feed;
   missed: Missed[];
-  planned: (items: number) => void;
+  planned: (items: number, chats?: number) => void;
 }
 
 const isMissed = (v: unknown): v is Missed => {
@@ -43,6 +47,7 @@ const isMissed = (v: unknown): v is Missed => {
 
 /** `again`: what the user signs in to or types a key for in the other app, by name only. */
 export function installHandover(again: () => Promise<Again[]>): void {
+  const data = app.getPath("userData");
   sweepDoor(doorFolder(homedir()));
   let state: GiveState = { status: "idle" };
   let stop = new AbortController();
@@ -68,7 +73,25 @@ export function installHandover(again: () => Promise<Again[]>): void {
   /** From the window that was asked to read, while it is wanted. */
   const mine = (e: IpcMainInvokeEvent): Reading | null => (reading?.page === e.sender && e.senderFrame === e.sender.mainFrame ? reading : null);
 
-  handle("give:state", () => state);
+  /** What is in the file says it, as the native app deletes a copy it added. */
+  const look = () => {
+    if (!byFile() || state.status === "asking" || state.status === "giving") return;
+    sweepCopies(data, true);
+    const copy = waitingCopy(data);
+    move(copy ? { type: "kept", until: copy.at + KEEP_MS } : { type: "gone" });
+  };
+  look();
+  if (byFile()) setInterval(look, 60 * 60_000).unref();
+
+  handle("give:state", () => {
+    look();
+    return state;
+  });
+  handle("give:delete", () => {
+    if (!byFile() || state.status !== "kept") return;
+    deleteCopy(data);
+    look();
+  });
   handle("give:stop", () => {
     if (move({ type: "stopped" })) stop.abort();
   });
@@ -76,14 +99,17 @@ export function installHandover(again: () => Promise<Again[]>): void {
     if (!move({ type: "asked" })) return;
     let yes = false;
     try {
+      if (byFile() && !hasRoom(data)) return void move({ type: "failed", why: "full" });
       yes = await agreed(BrowserWindow.fromWebContents(e.sender));
     } finally {
-      move({ type: "answered", yes, until: Date.now() + OPEN_MS });
+      move({ type: "answered", yes, until: byFile() ? undefined : Date.now() + OPEN_MS });
+      // One from before is still there.
+      if (!yes) look();
     }
     if (yes) void run(e.sender);
   });
   handle("give:plan", (e, a) => {
-    if (typeof a.items === "number" && Number.isSafeInteger(a.items) && a.items >= 0) mine(e)?.planned(a.items);
+    if (typeof a.items === "number" && Number.isSafeInteger(a.items) && a.items >= 0) mine(e)?.planned(a.items, Number.isSafeInteger(a.chats) && (a.chats as number) >= 0 ? (a.chats as number) : undefined);
   });
   /** Answers when the next one is wanted; false when nothing more is. */
   handle("give:item", (e, a) => {
@@ -101,7 +127,7 @@ export function installHandover(again: () => Promise<Again[]>): void {
   });
 
   async function agreed(over: BrowserWindow | null): Promise<boolean> {
-    const o = { type: "question" as const, message: say("message"), detail: say("detail"), buttons: [say("copy"), say("cancel")], defaultId: 1, cancelId: 1, noLink: true };
+    const o = { type: "question" as const, message: say("message"), detail: say(byFile() ? "detailFile" : "detail"), buttons: [say("copy"), say("cancel")], defaultId: 1, cancelId: 1, noLink: true };
     return (over ? await dialog.showMessageBox(over, o) : await dialog.showMessageBox(o)).response === 0;
   }
 
@@ -111,6 +137,15 @@ export function installHandover(again: () => Promise<Again[]>): void {
     // One that was stopped says nothing about the next.
     const mineIs = (e: GiveEvent) => own === stop && !signal.aborted && move(e);
     try {
+      if (byFile()) {
+        // The one from before is out of date now, and its room is needed.
+        deleteCopy(data);
+        const source = await everything(page, signal);
+        const made = await writeCopy(data, source, signal, (items) => mineIs({ type: "moved", items, of: source.count }));
+        // Stopped at the very end: what was stopped isn't kept.
+        if (!mineIs({ type: "kept", until: made.at + KEEP_MS })) deleteCopy(data, made.id);
+        return;
+      }
       const door = await openDoor(doorFolder(homedir()));
       signal.addEventListener("abort", door.close);
       const { socket, lines } = await door.opened;
@@ -132,7 +167,7 @@ export function installHandover(again: () => Promise<Again[]>): void {
 
   /** The window's items as it reads them, then the files. */
   async function everything(page: WebContents, signal: AbortSignal): Promise<Source> {
-    const files = await filesData(app.getPath("userData"));
+    const files = await filesData(data);
     const typed = await again();
     if (signal.aborted || page.isDestroyed()) throw new HandoverError("cut");
     const f = feed();
@@ -147,15 +182,16 @@ export function installHandover(again: () => Promise<Again[]>): void {
     page.on("destroyed", gone).on("render-process-gone", gone).on("did-start-navigation", left);
     signal.addEventListener("abort", gone);
     let slow: NodeJS.Timeout | undefined;
-    const planned = new Promise<number>((resolve, reject) => {
+    const planned = new Promise<{ items: number; chats?: number }>((resolve, reject) => {
       noPlan = reject;
-      reading = { page, feed: f, missed: files.missed, planned: resolve };
+      reading = { page, feed: f, missed: files.missed, planned: (items, chats) => resolve({ items, chats }) };
       slow = setTimeout(() => reject(new HandoverError("other")), PLAN_MS);
     }).finally(() => clearTimeout(slow));
     page.send("give:read", null);
-    const count = (await planned) + files.count;
+    const { items, chats } = await planned;
     return {
-      count,
+      count: items + files.count,
+      chats,
       missed: files.missed,
       again: [...typed, ...files.again],
       items: (async function* () {

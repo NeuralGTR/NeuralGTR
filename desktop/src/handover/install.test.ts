@@ -1,12 +1,13 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { EventEmitter, once } from "node:events";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A stand-in for Electron with what the handover uses of it; the door, the files and the lines are the real ones. */
-const made = vi.hoisted(() => ({ home: "", data: "", handlers: new Map<string, (e: unknown, a: unknown) => Promise<{ ok: boolean; value?: unknown; error?: string }>>(), dialogs: [] as { buttons: string[]; defaultId: number; cancelId: number; detail: string }[], answer: () => Promise.resolve(1), sent: [] as [string, unknown][], windows: [] as { webContents: unknown }[] }));
+const made = vi.hoisted(() => ({ home: "", data: "", handlers: new Map<string, (e: unknown, a: unknown) => Promise<{ ok: boolean; value?: unknown; error?: string }>>(), dialogs: [] as { buttons: string[]; defaultId: number; cancelId: number; detail: string }[], answer: () => Promise.resolve(1), sent: [] as [string, unknown][], free: null as number | null, windows: [] as { webContents: unknown }[] }));
 vi.mock("node:os", async (real) => ({ ...(await real<typeof os>()), homedir: () => made.home }));
 vi.mock("electron", () => ({
   app: { getPath: () => made.data, getPreferredSystemLanguages: () => ["en"], isPackaged: true },
@@ -15,7 +16,16 @@ vi.mock("electron", () => ({
   BrowserWindow: { fromWebContents: () => made.windows[0], getAllWindows: () => made.windows },
 }));
 
+/** Its tool for the backup is a Mac's, and has its own test (copy-file.test.ts). */
+vi.mock("../start.js", async (real) => ({ ...(await real<object>()), execFile: Object.assign(() => undefined, { [promisify.custom]: async () => ({ stdout: "", stderr: "" }) }) }));
+/** How much is free on the disk, when the test says so. */
+vi.mock("node:fs", async (real) => {
+  const fs = await real<typeof import("node:fs")>();
+  return { ...fs, statfsSync: (at: string) => (made.free === null ? fs.statfsSync(at) : { bavail: made.free, bsize: 1 }) };
+});
+
 const { installHandover } = await import("./install");
+const { KEEP_MS, copyFolder, waitingCopy } = await import("./copy-file");
 const { doorFolder } = await import("./door");
 const { take } = await import("./take");
 const { staged } = await import("./staging");
@@ -37,13 +47,22 @@ beforeEach(() => {
   [made.home, made.data, to] = ["home", "electron", "native"].map((n) => path.join(base, n));
   made.handlers.clear();
   Object.assign(made, { dialogs: [], sent: [], answer: () => Promise.resolve(1) });
+  made.free = null;
   page = new Page();
   made.windows = [{ webContents: page }];
 });
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
+const real = Object.getOwnPropertyDescriptor(process, "platform")!;
+const system = (is: NodeJS.Platform) => void Object.defineProperty(process, "platform", { ...real, value: is });
+afterEach(() => void Object.defineProperty(process, "platform", real));
+
 describe("the Electron app's side", () => {
-  beforeEach(() => installHandover(async () => [{ what: "provider", name: "OpenAI" }]));
+  beforeEach(() => {
+    // A Mac's copy goes into a file, below.
+    if (process.platform === "darwin") system("linux");
+    installHandover(async () => [{ what: "provider", name: "OpenAI" }]);
+  });
 
   it("does nothing by itself: no question, no way in, nothing read", async () => {
     expect(await state()).toBe("idle");
@@ -123,5 +142,85 @@ describe("the Electron app's side", () => {
     expect(await taking).toBe("cut");
     expect(staged(to)).toBeNull();
     expect(await state()).toBe("failed");
+  });
+});
+
+describe.skipIf(process.platform === "win32")("on a Mac, the copy in a file", () => {
+  const start = () => {
+    made.handlers.clear();
+    installHandover(async () => []);
+  };
+  const file = () => path.join(copyFolder(made.data), "copy");
+  /** The window's part, after the yes. */
+  const gives = async () => {
+    made.answer = () => Promise.resolve(0);
+    const wanted = once(page, "sent:give:read");
+    await call("give:start");
+    await wanted;
+    await call("give:plan", { items: 1, chats: 1 });
+    await call("give:item", { kind: "chats", id: "a", json: '{"id":"a"}' });
+  };
+  const copied = async () => {
+    await gives();
+    await call("give:read", { missed: [] });
+    await vi.waitFor(async () => expect(await state()).toBe("kept"));
+  };
+  beforeEach(() => {
+    system("darwin");
+    mkdirSync(made.data);
+    start();
+  });
+
+  it("is written only after the yes, whose question says what becomes of it, and opens no way in", async () => {
+    await call("give:start");
+    expect([await state(), readdirSync(made.data)]).toEqual(["idle", []]);
+    for (const said of ["These are copied", "These aren't", "private file", "After 7 days", "stays on this Mac"]) expect(made.dialogs[0].detail).toContain(said);
+    await copied();
+    const copy = waitingCopy(made.data)!;
+    expect((await call("give:state")).value).toEqual({ status: "kept", until: copy.at + KEEP_MS });
+    expect([copy.chats, existsSync(doorFolder(made.home))]).toEqual([1, false]);
+    // Also after the app was closed.
+    start();
+    expect(await state()).toBe("kept");
+  });
+
+  it("goes when the user deletes it, and is no longer said to wait once it is gone", async () => {
+    await copied();
+    await call("give:delete");
+    expect([await state(), existsSync(copyFolder(made.data))]).toEqual(["idle", false]);
+    await copied();
+    rmSync(file());
+    expect(await state()).toBe("idle");
+    await copied();
+    utimesSync(file(), new Date(0), new Date(0));
+    expect([await state(), existsSync(file())]).toEqual(["idle", false]);
+  });
+
+  it("stays when a new one is asked for and then not wanted, and makes way for one that is", async () => {
+    await copied();
+    const before = waitingCopy(made.data)!.id;
+    made.answer = () => Promise.resolve(1);
+    await call("give:start");
+    expect([await state(), waitingCopy(made.data)?.id]).toEqual(["kept", before]);
+    await copied();
+    expect(waitingCopy(made.data)!.id).not.toBe(before);
+  });
+
+  it("leaves nothing when it is stopped, or when the app was closed halfway", async () => {
+    await gives();
+    await call("give:stop");
+    await vi.waitFor(() => expect(readdirSync(made.data)).toEqual([]));
+    expect(await state()).toBe("idle");
+    mkdirSync(copyFolder(made.data), { mode: 0o700 });
+    writeFileSync(path.join(copyFolder(made.data), "copy.part"), "half");
+    start();
+    expect(readdirSync(made.data)).toEqual([]);
+  });
+
+  it("says that the disk is too full before it asks anything", async () => {
+    made.free = 100 * 1024 * 1024;
+    await call("give:start");
+    expect((await call("give:state")).value).toEqual({ status: "failed", why: "full" });
+    expect(made.dialogs).toEqual([]);
   });
 });

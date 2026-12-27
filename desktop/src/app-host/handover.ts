@@ -1,13 +1,15 @@
 /**
  * What the native app takes over from the Electron app (docs/product/desktop-core.md#from-the-electron-app). It keeps what comes
  * and starts its host again, which adds it before anything else reads the data. The Electron app gives everything after the
- * user's yes over there. For who can't open it any more, the files of NeuralGTR Code are read from its folder.
+ * user's yes over there: through a way in between the two, or on macOS in a file that waits in its folder. For who can't open it
+ * any more, the files of NeuralGTR Code are read from its folder.
  */
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { CODE_PROJECTS_FILE } from "../code/rules.js";
+import { byFile, deleteCopy, readCopy, sweepCopies, waitingCopy } from "../handover/copy-file.js";
 import { doorFolder, OPEN_MS } from "../handover/door.js";
 import { filesData } from "../handover/files-data.js";
 import { HandoverError, linesFrom, type Failure, type Kind, type Source } from "../handover/format.js";
@@ -21,12 +23,19 @@ type Why = (typeof WHYS)[number];
 /** So many of a kind that have no name, or one by its name. */
 type Skipped = { kind: Kind; why: string } & ({ name: string } | { count: number });
 
+/** On macOS the data comes in a file: the one that waits, or null while the other app has written none. */
+type Waiting = {
+  /** With the time zone in it, as the window knows none. */
+  at: number;
+  chats: number | null;
+} | null;
+
 /** What the window draws (app/crates/ngtr-app/src/handover.rs). */
 export type HandoverState =
   /** There is no Electron app on this computer. */
   | { status: "off" }
   /** `offer` until the user answered it once; `before` when something was copied already; `code`: NeuralGTR Code's files can be read without the other app. */
-  | { status: "ready"; offer: boolean; before: boolean; code: boolean }
+  | { status: "ready"; offer: boolean; before: boolean; code: boolean; file?: Waiting }
   /** For the yes in the Electron app. */
   | { status: "waiting"; until: number }
   | { status: "receiving"; kind: Kind; items: number; of: number; bytes: number }
@@ -81,6 +90,8 @@ function keepFailed(data: string, why: Why | null): void {
 }
 
 const TELL_MS = 200;
+/** How often it is looked whether the other app has written its copy. */
+const LOOK_MS = 3_000;
 
 async function* stoppable(lines: AsyncIterable<string>, stop: AbortSignal): AsyncGenerator<string> {
   for await (const l of lines) {
@@ -101,18 +112,39 @@ export function openHandover(o: {
 }) {
   const other = o.electronData && path.resolve(o.electronData) !== path.resolve(o.data) ? o.electronData : null;
   // A Flatpak doesn't see another app's data folder, so there the whole one is offered to everyone.
-  const here = (!!other && existsSync(other)) || existsSync("/.flatpak-info");
+  const here = () => (!!other && existsSync(other)) || existsSync("/.flatpak-info");
   const hasCode = () => !!other && existsSync(path.join(other, CODE_PROJECTS_FILE));
+  /** The copy in a file, but for one that is added already and couldn't be deleted. */
+  const waiting = () => {
+    const copy = other && byFile() ? waitingCopy(other) : null;
+    return copy && copy.id !== handedOver(o.data)?.copy ? copy : null;
+  };
+  /** With the copy that was there then, as a later one is a new question. */
   const answered = path.join(o.data, "handover-answered");
   const answer = () => {
     mkdirSync(o.data, { recursive: true });
-    writeFileSync(answered, "");
+    writeFileSync(answered, waiting()?.id ?? "");
+  };
+  const tidy = () => {
+    if (!other || !byFile()) return;
+    try {
+      const added = handedOver(o.data)?.copy;
+      if (added) deleteCopy(other, added);
+    } catch (e) {
+      console.error("The copy that was added couldn't be deleted:", e);
+    }
+    sweepCopies(other);
   };
   const rest = (): HandoverState => {
     const was = handedOver(o.data);
     if (was && !was.seen) return { status: "done", result: shown(was.result) };
-    return here ? { status: "ready", offer: !was && !existsSync(answered), before: !!was, code: hasCode() } : { status: "off" };
+    if (!here()) return { status: "off" };
+    const copy = waiting();
+    const offer = copy ? !existsSync(answered) || readFileSync(answered, "utf8") !== copy.id : !was && !existsSync(answered);
+    return { status: "ready", offer, before: !!was, code: hasCode(), ...(byFile() && { file: copy && { at: copy.at - new Date(copy.at).getTimezoneOffset() * 60_000, chats: copy.chats } }) };
   };
+  // Only once it says so in this app's data is a copy added, so it is deleted here and not while that is done.
+  tidy();
   // What couldn't be added is tried again at each start, and says for itself how that went.
   if (o.failed === "closed") keepFailed(o.data, o.failed);
   const failed = o.failed ?? failedBefore(o.data);
@@ -130,6 +162,22 @@ export function openHandover(o: {
     o.notice("handover:state", s);
   };
 
+  if (other && byFile()) {
+    const now = () => `${here()} ${waiting()?.id}`;
+    let seen = now();
+    let tidied = Date.now();
+    setInterval(() => {
+      if (Date.now() - tidied >= 60 * 60_000) {
+        tidied = Date.now();
+        tidy();
+      }
+      const found = now();
+      if (found === seen || (state.status !== "ready" && state.status !== "off")) return;
+      seen = found;
+      is(rest());
+    }, LOOK_MS).unref();
+  }
+
   async function run(mine: AbortController, code: boolean): Promise<void> {
     if (stop !== mine) return;
     try {
@@ -137,7 +185,10 @@ export function openHandover(o: {
         if (p.kind && !mine.signal.aborted) is({ status: "receiving", ...p, kind: p.kind });
       };
       if (code) await stage(o.data, stoppable(linesFrom(await codeOf(other!)), mine.signal), tell);
-      else await take(doorFolder(o.home), o.data, mine.signal, tell);
+      else if (byFile()) {
+        const { id, lines } = readCopy(other!);
+        await stage(o.data, stoppable(lines, mine.signal), tell, id);
+      } else await take(doorFolder(o.home), o.data, mine.signal, tell);
       if (stop !== mine) return dropStaged(o.data);
       while (await o.busy()) {
         if (state.status !== "adding") is({ status: "adding", waits: true });
@@ -161,11 +212,17 @@ export function openHandover(o: {
       /** `code`: only NeuralGTR Code's files, without the other app. */
       "handover:start": (a: { code?: unknown } = {}) => {
         const code = a.code === true;
-        if (!here || (code && !hasCode()) || ["waiting", "receiving", "adding"].includes(state.status)) return state;
+        if (!here() || (code && !hasCode()) || ["waiting", "receiving", "adding"].includes(state.status)) return state;
+        const file = !code && byFile();
+        if (file && !waiting()) {
+          keepFailed(o.data, null);
+          is(rest());
+          return state;
+        }
         answer();
         keepFailed(o.data, null);
         stop = new AbortController();
-        is(code ? { status: "receiving", kind: "code", items: 0, of: 0, bytes: 0 } : { status: "waiting", until: Date.now() + OPEN_MS });
+        is(code || file ? { status: "receiving", kind: code ? "code" : "chats", items: 0, of: 0, bytes: 0 } : { status: "waiting", until: Date.now() + OPEN_MS });
         const mine = stop;
         last = last.then(() => run(mine, code));
         return state;
@@ -182,6 +239,14 @@ export function openHandover(o: {
         stop?.abort();
         stop = null;
         is(rest());
+        return state;
+      },
+      /** Deletes the copy that waits in the file, on the user's word. */
+      "handover:drop": () => {
+        if (other && byFile() && state.status === "ready") {
+          deleteCopy(other);
+          is(rest());
+        }
         return state;
       },
       /** The result, or that it failed, was read. */

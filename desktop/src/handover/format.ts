@@ -34,7 +34,8 @@ export interface Item {
 
 export type Line =
   | { t: "hello"; v: number }
-  | { t: "plan"; items: number }
+  /** `chats`: how many of them are chats, when it is known. */
+  | { t: "plan"; items: number; chats?: number }
   | { t: "part"; kind: Kind; id: string; last: boolean; data: string }
   | ({ t: "missed"; id: string } & Missed)
   | ({ t: "again" } & Again)
@@ -71,7 +72,7 @@ export function readLine(line: string): Line {
       ? v.t === "hello"
         ? whole(v.v)
         : v.t === "plan"
-          ? whole(v.items)
+          ? whole(v.items) && (v.chats === undefined || whole(v.chats))
           : v.t === "part"
             ? kind(v.kind) && text(v.id) && typeof v.last === "boolean" && typeof v.data === "string"
             : v.t === "missed"
@@ -122,6 +123,7 @@ export const shortName = (name: string | undefined): string | undefined => name?
 export interface Source {
   /** How many items there will be, for the progress; 0 when that isn't known. */
   count: number;
+  chats?: number;
   items: AsyncIterable<Item>;
   missed: Missed[];
   again: Again[];
@@ -136,7 +138,7 @@ export async function* linesFrom(source: Source): AsyncGenerator<string> {
     return line;
   };
   yield say({ t: "hello", v: HANDOVER_VERSION });
-  yield say({ t: "plan", items: source.count });
+  yield say({ t: "plan", items: source.count, chats: source.chats });
   for (const a of source.again) yield say({ t: "again", what: a.what, name: a.name.slice(0, MAX_NAME) });
   for await (const item of source.items) {
     // The other end takes no longer ones, and one odd item mustn't end everything.

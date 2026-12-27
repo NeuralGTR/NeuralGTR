@@ -253,9 +253,30 @@ fn every_way_it_can_fail_is_said_and_can_be_tried_again() {
     s.find("button \"Try again\"").unwrap();
 }
 
+/// On a Mac the other app writes a copy, which is offered with its day and what is in it.
+#[test]
+fn a_copy_in_a_file_is_offered_with_its_day_and_can_be_deleted() {
+    let with = |file: Value| json!({ "status": "ready", "offer": true, "before": false, "code": false, "file": file });
+    // While there is none, there is nothing to press but in the other app.
+    let (mut s, stage) = open("en", with(Value::Null));
+    assert!(s.look().contains("Move to the new NeuralGTR"));
+    assert!(s.find("#handover-yes").is_err() && s.find("#handover-drop").is_err());
+
+    tell(&mut s, &stage, with(json!({ "at": 1_798_329_600_000_i64, "chats": 1 })));
+    assert!(s.look().contains("A copy from Dec 27, 2026 is ready, with 1 chat."), "{}", s.look());
+    press(&mut s, "button \"Add\"");
+    assert_eq!(asked(&stage), ["handover:start"]);
+    tell(&mut s, &stage, with(json!({ "at": 1_798_329_600_000_i64, "chats": null })));
+    assert!(s.look().contains("A copy from Dec 27, 2026 is ready. Add it here?"));
+    press(&mut s, "button \"Delete the copy\"");
+    assert_eq!(asked(&stage), ["handover:drop"]);
+}
+
 #[test]
 fn it_fits_in_every_size_and_language() {
     let states = [
+        json!({ "status": "ready", "offer": true, "before": true, "code": true, "file": { "at": 1_798_329_600_000_i64, "chats": 4012 } }),
+        json!({ "status": "ready", "offer": true, "before": false, "code": true, "file": null }),
         ready(true),
         json!({ "status": "ready", "offer": true, "before": true, "code": true }),
         json!({ "status": "waiting" }),

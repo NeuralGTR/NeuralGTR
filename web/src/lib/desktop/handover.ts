@@ -17,6 +17,8 @@ export type GiveState =
   | { status: "open"; until: number }
   | { status: "giving"; items: number; of: number }
   | { status: "done" }
+  /** On a Mac: the copy waits in a file until then. */
+  | { status: "kept"; until: number }
   | { status: "failed"; why: "refused" | "expired" | "cut" | "changed" | "version" | "full" | "other" };
 
 /** Reads everything, one item at a time, for as long as it is wanted. */
@@ -25,7 +27,8 @@ async function readAll(): Promise<void> {
   try {
     const { planHandover, readHandover } = await import("@/lib/handover/read");
     const { nameOf } = await import("@/lib/handover/items");
-    await desktopCall("give:plan", { items: Object.values(await planHandover()).reduce((a, b) => a + b, 0) });
+    const plan = await planHandover();
+    await desktopCall("give:plan", { items: Object.values(plan).reduce((a, b) => a + b, 0), chats: plan.chats });
     for await (const { kind, id, value } of readHandover((m) => missed.push(m))) {
       const name = nameOf(value);
       let json: string;
@@ -76,3 +79,5 @@ export async function startHandover(): Promise<unknown> {
   return desktopCall("give:start");
 }
 export const stopHandover = (): Promise<unknown> => desktopCall("give:stop");
+/** Deletes the copy that waits. */
+export const deleteHandedOver = (): Promise<unknown> => desktopCall("give:delete");

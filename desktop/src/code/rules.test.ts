@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -32,6 +33,7 @@ import {
   verbatimArgs,
   windowsSandboxArgs,
 } from "./rules";
+import { copyFolder } from "../handover/copy-file";
 
 describe("opening files from Code", () => {
   it("opens pages, images, PDFs and text only", () => {
@@ -301,6 +303,28 @@ describe("computer access", () => {
     expect(isPrivatePath("/Users/me/Library/Application Support/NeuralGTR/x", home)).toBe(true);
     expect(isPrivatePath("/Users/me/.sshfoo", home)).toBe(false);
     expect(isPrivatePath("/Users/me/Documents/a.txt", home)).toBe(false);
+  });
+
+  it.skipIf(process.platform !== "darwin")("keeps sandboxed and computer commands from both apps' data, also from a copy that waits in it", () => {
+    const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-home-")));
+    try {
+      const apps = path.join(base, "Library/Application Support");
+      const copy = path.join(copyFolder(path.join(apps, "NeuralGTR")), "copy");
+      const theirs = [copy, path.join(apps, "NeuralGTR", "chats"), path.join(apps, "NeuralGTR Native", "chats.db")];
+      const free = path.join(apps, "Other", "notes");
+      for (const f of [...theirs, free]) {
+        mkdirSync(path.dirname(f), { recursive: true });
+        writeFileSync(f, "what is in it");
+      }
+      expect(theirs.map((f) => isPrivatePath(f, base))).toEqual([true, true, true]);
+      for (const policy of [computerPolicy(base), projectPolicy({ root: path.join(base, "p"), home: base, tmp: [], network: false })]) {
+        const said = (command: string) => spawnSync("/usr/bin/sandbox-exec", ["-p", seatbeltProfile(policy), "/bin/sh", "-c", command], { encoding: "utf8" }).stdout;
+        expect(said(`cat "${free}"`)).toBe("what is in it");
+        for (const f of theirs) expect(said(`cat "${f}"; ls "${path.dirname(f)}"; cp "${f}" "${base}/out" && cat "${base}/out"; ln "${f}" "${base}/link" && cat "${base}/link"`)).toBe("");
+      }
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
   });
 
   it("lets commands write and use the network, but not touch secrets", () => {

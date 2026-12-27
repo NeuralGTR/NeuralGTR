@@ -357,7 +357,8 @@ Rust code starts system tools by full path or through Rust's standard library, w
 
 The Electron app can give its data to the native app on the same computer, only after a press in its own window and a yes in the main process's
 dialog, which names what is copied. Another program of the same user can't be kept out of that channel, so nothing secret goes through it, and
-what arrives is treated as untrusted. The threat model is in [desktop-core.md](../product/desktop-core.md#who-can-take-part); the refusals are tested in
+what arrives is treated as untrusted. On macOS there is no channel but a file in the Electron app's data folder, for the user alone, out of the
+backup and deleted within a week when either app is opened ([The copy on a Mac](../product/desktop-core.md#the-copy-on-a-mac)). The threat model is in [desktop-core.md](../product/desktop-core.md#who-can-take-part); the refusals are tested in
 `desktop/src/handover/` and `desktop/src/app-host/handover.test.ts`.
 
 ## The built-in browser

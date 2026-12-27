@@ -36,6 +36,9 @@ pub(crate) enum Handover {
         /// NeuralGTR Code's files can be read without the other app.
         #[serde(default)]
         code: bool,
+        /// Where the data comes in a file, and not from the other app itself: the one that waits, if there is one.
+        #[serde(default, deserialize_with = "by_file")]
+        file: Option<Option<Waiting>>,
     },
     /// For the yes in the other app.
     Waiting,
@@ -56,6 +59,19 @@ pub(crate) enum Handover {
     Failed {
         why: String,
     },
+}
+
+/// A copy that the other app has written.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub(crate) struct Waiting {
+    /// When, in milliseconds, with the time zone in it already.
+    at: f64,
+    chats: Option<usize>,
+}
+
+/// `null` says that there is no copy, which is not the same as saying nothing.
+fn by_file<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Option<Waiting>>, D::Error> {
+    Option::deserialize(d).map(Some)
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
@@ -100,6 +116,8 @@ pub enum Hand {
     Start,
     /// Only NeuralGTR Code's files, without the other app.
     StartCode,
+    /// The copy in the file goes.
+    Drop,
     Stop,
     Seen,
 }
@@ -152,6 +170,10 @@ impl Handing {
             }
             Hand::Start => call("handover:start"),
             Hand::StartCode => ask("handover:start", Some(json!({ "code": true }))),
+            Hand::Drop => {
+                self.open = false;
+                call("handover:drop");
+            }
             Hand::Stop => call("handover:stop"),
             Hand::Seen => {
                 self.open = false;
@@ -254,6 +276,18 @@ impl Brought {
     }
 }
 
+impl Waiting {
+    #[expect(clippy::cast_possible_truncation, reason = "a time in milliseconds")]
+    fn draw(&self, w: &Words) -> El<Msg> {
+        let day = w.medium_date(self.at as i64);
+        let date = ("date", Arg::from(&day));
+        heading(match self.chats {
+            Some(n) => w.say("desktop.handover.file", &[date, ("chats", n.into())]),
+            None => w.say("desktop.handover.fileUncounted", &[date]),
+        })
+    }
+}
+
 fn part_of(title: String, lines: Vec<El<Msg>>) -> Option<El<Msg>> {
     (!lines.is_empty()).then(|| col().align(Align::Stretch).gap(6.0).child(heading(title)).children(lines))
 }
@@ -270,7 +304,7 @@ impl Chats {
         let words = |key: &str| say(word(key)).color(t.muted);
         let (inside, no, yes, away) = match &self.handing.state {
             Handover::Off => return None,
-            Handover::Ready { offer, before, code } => {
+            Handover::Ready { offer, before, code, file } => {
                 let later = if *offer { Hand::Later } else { Hand::Hide };
                 let first = if *before {
                     "desktop.handover.before"
@@ -280,6 +314,7 @@ impl Chats {
                 let inside = col()
                     .align(Align::Stretch)
                     .gap(12.0)
+                    .maybe(file.as_ref().and_then(Option::as_ref).map(|f| f.draw(w)))
                     .child(words(first))
                     .child(words("desktop.handover.signIns"))
                     .maybe(code.then(|| {
@@ -290,12 +325,23 @@ impl Chats {
                             .child(words("desktop.handover.withoutIt"))
                             .child(copy.border(1.0, t.border).color(t.text))
                     }));
-                (
-                    inside,
-                    Some(quiet("desktop.handover.notNow", later)),
-                    Some(main("desktop.handover.copy", Hand::Start)),
-                    later,
-                )
+                let inside = match file {
+                    Some(None) => inside.child(words("desktop.handover.confirmHint")),
+                    Some(Some(_)) => {
+                        let gone = style::plain_button(t, word("desktop.handover.deleteCopy"), go(Hand::Drop)).key("handover-drop");
+                        inside
+                            .child(words("desktop.handover.fileThen"))
+                            .child(row().child(gone.border(1.0, t.border).color(t.text)))
+                    }
+                    None => inside,
+                };
+                let yes = match file {
+                    None => Some(main("desktop.handover.copy", Hand::Start)),
+                    Some(Some(_)) => Some(main("desktop.handover.add", Hand::Start)),
+                    // Only the other app can write one.
+                    Some(None) => None,
+                };
+                (inside, Some(quiet("desktop.handover.notNow", later)), yes, later)
             }
             Handover::Waiting => {
                 let inside = col()

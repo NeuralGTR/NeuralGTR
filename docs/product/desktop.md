@@ -810,7 +810,8 @@ external models follow their providers' rules.
 ## Moving to the native app
 
 **Settings → Your data** has **Move to the new NeuralGTR**. A native dialog asks first and names what is copied; then this app gives its chats,
-settings and Code sessions to the native one and keeps all of them. Nothing else starts it
+settings and Code sessions to the native one and keeps all of them. Nothing else starts it. On a Mac the copy waits in a private file in this
+app's data folder, until it was added, **Delete the copy** is pressed, or for 7 days
 ([desktop-core.md](desktop-core.md#the-whole-handover) has what is copied, how, and who could take part).
 
 ## Privacy

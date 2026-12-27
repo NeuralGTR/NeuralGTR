@@ -971,8 +971,10 @@
     "start": "Copy…",
     "stop": "Stop",
     "open": "Now open the new NeuralGTR and choose to bring your data over. It has 5 minutes.",
-    "giving": "{items, plural, one {# item sent} other {# items sent}}. Keep both apps open.",
+    "giving": "{items, plural, one {# item copied} other {# items copied}}. Keep NeuralGTR open until it is done.",
     "done": "Everything was sent. The new NeuralGTR shows what it added.",
-    "failed": "{why, select, expired {The new NeuralGTR didn't come for it. Nothing was copied. Try again.} full {The disk is full. Nothing was copied.} version {The two apps are too far apart in version. Update both, then try again.} other {It was interrupted, so nothing was copied. Try again.}}"
+    "failed": "{why, select, expired {The new NeuralGTR didn't come for it. Nothing was copied. Try again.} full {The disk is full. Nothing was copied.} version {The two apps are too far apart in version. Update both, then try again.} other {It was interrupted, so nothing was copied. Try again.}}",
+    "kept": "Your copy is ready. Open the new NeuralGTR to add it there. It is deleted after that, or from {date} on.",
+    "deleteCopy": "Delete the copy"
   }
 }

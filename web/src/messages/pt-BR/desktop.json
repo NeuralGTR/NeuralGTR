@@ -195,6 +195,7 @@
   "giveOver": {
     "message": "Copiar seus dados para o novo NeuralGTR?",
     "detail": "São copiados: as conversas e seus projetos, anexos, telas e imagens criadas, memórias, bases de conhecimento, configurações e atalhos, e os projetos, sessões, pontos de verificação e automações (desativadas) do NeuralGTR Code.\n\nNão são copiados: o login da sua conta, chaves, outros logins, aprovações e celulares e navegadores pareados. Você configura tudo isso de novo lá.\n\nNada aqui é alterado nem apagado. Nos próximos 5 minutos, o novo NeuralGTR pode vir buscar os dados; outros programas seus também poderiam, já que hoje eles conseguem ler esses arquivos.",
+    "detailFile": "São copiados: as conversas e seus projetos, anexos, telas e imagens criadas, memórias, bases de conhecimento, configurações e atalhos, e os projetos, sessões, pontos de verificação e automações (desativadas) do NeuralGTR Code.\n\nNão são copiados: o login da sua conta, chaves, outros logins, aprovações e celulares e navegadores pareados. Você configura tudo isso de novo lá.\n\nNada é alterado ou excluído aqui. A cópia espera em um arquivo privado na pasta deste app até que o novo NeuralGTR a tenha adicionado; depois ela é excluída. Você também pode excluí-la em Configurações → Seus dados. Depois de 7 dias, qualquer um dos dois apps a exclui na próxima vez em que for aberto. Se você não abrir mais nenhum deles, ela fica neste Mac. Outros programas seus podem lê-la, como já podem ler estes arquivos.",
     "copy": "Copiar",
     "cancel": "Cancelar"
   },
@@ -490,6 +491,11 @@
     "rowHint": "Traz o que você tem no app NeuralGTR que usava antes.",
     "counted": "{kind, select, chats {{count, plural, one {# chat} other {# chats}}} projects {{count, plural, one {# projeto} other {# projetos}}} memories {{count, plural, one {# memória} other {# memórias}}} knowledge {{count, plural, one {# base de conhecimento} other {# bases de conhecimento}}} files {{count, plural, one {# arquivo} other {# arquivos}}} settings {Configurações} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# servidor MCP} other {# servidores MCP}}} code {{count, plural, one {NeuralGTR Code: # item} other {NeuralGTR Code: # itens}}} other {{count, plural, one {# item} other {# itens}}}}",
     "withoutIt": "Não consegue mais abrir o outro app? O que o NeuralGTR Code tem pode ser copiado sem ele: projetos, sessões, pontos de verificação e automações (desativadas).",
-    "copyCode": "Copiar só o Code"
+    "copyCode": "Copiar só o Code",
+    "file": "Uma cópia de {date} está pronta, com {chats, plural, one {# chat} other {# chats}}. Adicioná-la aqui?",
+    "fileUncounted": "Uma cópia de {date} está pronta. Adicioná-la aqui?",
+    "fileThen": "A cópia é excluída assim que for adicionada. Se você não a adicionar, ela é excluída quando um dos dois apps for aberto depois de 7 dias.",
+    "add": "Adicionar",
+    "deleteCopy": "Excluir a cópia"
   }
 }

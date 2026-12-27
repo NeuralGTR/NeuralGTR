@@ -1,7 +1,7 @@
 /** The native app's side as its window calls it; the Electron app's end is the real one, with a made-up source. */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -10,8 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { automationStore, fileStore } from "@/lib/agent/node/file-store";
 import type { CodeSession } from "@/lib/agent/protocol";
 
+import { KEEP_MS, copyFolder, waitingCopy } from "../handover/copy-file";
 import { doorFolder, openDoor } from "../handover/door";
-import { jsonItem, type Source } from "../handover/format";
+import { jsonItem, linesFrom, type Source } from "../handover/format";
 import { give } from "../handover/give";
 import { handedOver } from "../handover/merge";
 import { staged } from "../handover/staging";
@@ -19,14 +20,22 @@ import { staged } from "../handover/staging";
 import { addHandedOver, openHandover, type HandoverState } from "./handover";
 
 let base: string, data: string, electronData: string, home: string;
+const real = Object.getOwnPropertyDescriptor(process, "platform")!;
+const system = (is: NodeJS.Platform) => void Object.defineProperty(process, "platform", { ...real, value: is });
 let told: HandoverState[], restarts: number, busy: boolean;
 beforeEach(() => {
   base = mkdtempSync(path.join(os.tmpdir(), "ngtr-nh-"));
   [data, electronData, home] = ["native", "electron", "home"].map((n) => path.join(base, n));
   mkdirSync(electronData);
   [told, restarts, busy] = [[], 0, false];
+  // On a Mac it comes in a file, below.
+  if (process.platform === "darwin") system("linux");
 });
-afterEach(() => rmSync(base, { recursive: true, force: true }));
+afterEach(() => {
+  vi.useRealTimers();
+  Object.defineProperty(process, "platform", real);
+  rmSync(base, { recursive: true, force: true });
+});
 
 const open = (more: Partial<Parameters<typeof openHandover>[0]> = {}) => openHandover({ data, electronData, home, failed: null, notice: (_c, d) => void told.push(d as HandoverState), busy: async () => busy, restart: () => restarts++, ...more }).calls;
 const source = (): Source => ({
@@ -236,5 +245,99 @@ describe("without the other app, NeuralGTR Code's files", () => {
     app["handover:start"]();
     await vi.waitFor(() => expect(restarts).toBe(1), 3000);
     expect(staged(data)).not.toBeNull();
+  });
+});
+
+describe.skipIf(process.platform === "win32")("on a Mac, from the copy in a file", () => {
+  const file = () => path.join(copyFolder(electronData), "copy");
+  /** What the Electron app writes (its own part is tested in ../handover). */
+  const write = async (more: Partial<Source> = {}) => {
+    const lines: string[] = [];
+    for await (const l of linesFrom({ ...source(), chats: 12, ...more })) lines.push(l);
+    mkdirSync(copyFolder(electronData), { recursive: true, mode: 0o700 });
+    rmSync(file(), { force: true });
+    writeFileSync(file(), `${lines.join("\n")}\n`, { mode: 0o600 });
+    return waitingCopy(electronData)!;
+  };
+  const none = { status: "ready", offer: true, before: false, code: false, file: null };
+  beforeEach(() => system("darwin"));
+
+  it("offers nothing to press until there is one, then says its day and how many chats, and asks again for a later one", async () => {
+    vi.useFakeTimers({ now: Date.now() });
+    const app = open();
+    expect(app["handover:state"]()).toEqual(none);
+    expect(app["handover:start"]()).toEqual(none);
+    expect(app["handover:later"]()).toEqual({ ...none, offer: false });
+    told = [];
+    const copy = await write();
+    const at = copy.at - new Date(copy.at).getTimezoneOffset() * 60_000;
+    vi.advanceTimersByTime(3000);
+    expect(told).toEqual([{ ...none, file: { at, chats: 12 } }]);
+    expect(app["handover:later"]()).toMatchObject({ offer: false });
+    vi.advanceTimersByTime(9000);
+    expect(open()["handover:state"]()).toMatchObject({ offer: false, file: { chats: 12 } });
+    await write({ chats: 13 });
+    vi.advanceTimersByTime(3000);
+    expect(app["handover:state"]()).toMatchObject({ offer: true, file: { chats: 13 } });
+  });
+
+  it("adds it on the user's word and deletes it only once it is added", async () => {
+    await write();
+    const app = open();
+    app["handover:start"]();
+    await vi.waitFor(() => expect(restarts).toBe(1));
+    expect(existsSync(file())).toBe(true);
+    expect(await addHandedOver(data)).toBeNull();
+    expect(existsSync(file())).toBe(true);
+    const next = open();
+    expect(next["handover:state"]()).toMatchObject({ status: "done", result: { added: [{ kind: "code", count: 1 }] } });
+    expect(existsSync(copyFolder(electronData))).toBe(false);
+    expect(next["handover:seen"]()).toEqual({ ...none, offer: false, before: true });
+  });
+
+  it("keeps it when it couldn't be added, and a later one than was added", async () => {
+    await write();
+    open()["handover:start"]();
+    await vi.waitFor(() => expect(restarts).toBe(1));
+    mkdirSync(path.join(data, "code-projects.json"));
+    expect(await addHandedOver(data)).toBe("other");
+    open({ failed: "other" });
+    expect(existsSync(file())).toBe(true);
+    rmSync(path.join(data, "code-projects.json"), { recursive: true });
+    const later = await write({ chats: 14 });
+    expect(await addHandedOver(data)).toBeNull();
+    open();
+    expect(waitingCopy(electronData)).toEqual(later);
+  });
+
+  it("takes nothing from one that was cut or changed, and says so", async () => {
+    await write();
+    const whole = readFileSync(file(), "utf8");
+    for (const [text, why] of [[whole.slice(0, -100), "cut"], [whole.replace('"last":true', '"last":false'), "changed"], ["", "cut"], ["not a copy\n", "changed"]] as const) {
+      writeFileSync(file(), text);
+      const app = open();
+      app["handover:start"]();
+      await vi.waitFor(() => expect(app["handover:state"]()).toEqual({ status: "failed", why }));
+      expect([staged(data), restarts]).toEqual([null, 0]);
+      app["handover:seen"]();
+    }
+  });
+
+  it("goes when the user deletes it, and after a week", async () => {
+    await write();
+    expect(open()["handover:drop"]()).toEqual({ ...none });
+    expect(existsSync(copyFolder(electronData))).toBe(false);
+    await write();
+    utimesSync(file(), new Date(Date.now() - KEEP_MS), new Date(Date.now() - KEEP_MS));
+    expect(open()["handover:state"]()).toEqual(none);
+    expect(existsSync(copyFolder(electronData))).toBe(false);
+  });
+
+  it("opens no way in, and brings Code's files alone without one", async () => {
+    writeFileSync(path.join(electronData, "code-projects.json"), "[]");
+    const app = open();
+    expect(app["handover:start"]({ code: true })).toMatchObject({ status: "receiving", kind: "code" });
+    await vi.waitFor(() => expect(restarts).toBe(1));
+    expect(existsSync(doorFolder(home))).toBe(false);
   });
 });

@@ -971,8 +971,10 @@
     "start": "Copier…",
     "stop": "Arrêter",
     "open": "Ouvrez maintenant le nouveau NeuralGTR et choisissez d’y apporter vos données. Il a 5 minutes.",
-    "giving": "{items, plural, one {# élément envoyé} other {# éléments envoyés}}. Gardez les deux apps ouvertes.",
+    "giving": "{items, plural, one {# élément copié} other {# éléments copiés}}. Gardez NeuralGTR ouvert jusqu’à la fin.",
     "done": "Tout a été envoyé. Le nouveau NeuralGTR montre ce qu’il a ajouté.",
-    "failed": "{why, select, expired {Le nouveau NeuralGTR n’est pas venu chercher les données. Rien n’a été copié. Réessayez.} full {Le disque est plein. Rien n’a été copié.} version {Les versions des deux apps ne sont pas compatibles. Mettez-les à jour, puis réessayez.} other {La copie a été interrompue, donc rien n’a été copié. Réessayez.}}"
+    "failed": "{why, select, expired {Le nouveau NeuralGTR n’est pas venu chercher les données. Rien n’a été copié. Réessayez.} full {Le disque est plein. Rien n’a été copié.} version {Les versions des deux apps ne sont pas compatibles. Mettez-les à jour, puis réessayez.} other {La copie a été interrompue, donc rien n’a été copié. Réessayez.}}",
+    "kept": "Votre copie est prête. Ouvrez le nouveau NeuralGTR pour l’y ajouter. Elle est supprimée ensuite, ou à partir du {date}.",
+    "deleteCopy": "Supprimer la copie"
   }
 }

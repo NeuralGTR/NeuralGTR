@@ -202,6 +202,7 @@ export const CALLS: ReadonlySet<string> = new Set([
   // Giving everything to the native app: the main process asks the user first (src/handover/install.ts).
   "give:state",
   "give:start",
+  "give:delete",
   "give:stop",
   "give:plan",
   "give:item",

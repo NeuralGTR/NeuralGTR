@@ -1532,6 +1532,8 @@ it first. Of NeuralGTR Code, both bring the same:
 
 Everything else needs the Electron app's help, so here the Electron app gives its data and the native app takes it.
 
+On macOS it goes through a file ([the copy on a Mac](#the-copy-on-a-mac)); on Windows and Linux like this:
+
 1. The user starts it in the native app, which waits for up to 5 minutes.
 2. In the Electron app they choose **Settings → Your data → Move to the new NeuralGTR** and say yes in a native dialog that names what is copied and
    what isn't. Nothing else starts it: no other page, model, link or paired device.
@@ -1557,12 +1559,33 @@ Everything else needs the Electron app's help, so here the Electron app gives it
   the number of items and their SHA-256, matches. Adding it is one transaction for the chats and a rename for each file; when the app is closed
   meanwhile, the next start does it again. What a crash left half done is deleted at the next start of either app.
 - **A copy that failed is said until the user has read it,** also after the native app was closed (`handover-failed` in its data folder).
-- **On every system and in every package.** The two meet in `~/.neuralgtr/handover/`, which the Flatpaks reach too (`--filesystem=host`), and the Snaps, being classic. A Flatpak doesn't see whether
+- **On Windows and Linux, in every package.** The two meet in `~/.neuralgtr/handover/`, which the Flatpaks reach too (`--filesystem=host`), and the Snaps, being classic. A Flatpak doesn't see whether
   the other app is installed, so there it is always offered.
+
+#### The copy on a Mac
+
+On a Mac both apps are `NeuralGTR.app`, so putting the new one into Applications can take the earlier one's place, and then there is none to ask.
+So the Electron app writes its copy into a file, which waits for the native one (`desktop/src/handover/copy-file.ts`). It says what the stream
+would and has the same in it: no sign-in and no key.
+
+1. In the Electron app the user presses **Move to the new NeuralGTR** and says yes in a native dialog, which names what is copied and what
+   becomes of the file. When the disk is too full, that is said instead.
+2. The copy is written to `handover-copy/` in the Electron app's own data folder. Settings then says that it waits, and has **Delete the copy**.
+3. The native app looks every few seconds whether there is one, asks **Add it here?** with its day and the number of chats, and adds it like the stream.
+
+| | |
+| --- | --- |
+| Who can open it | Only the user: the folder and the file are theirs alone from the moment they are made. The native app takes no file that others can open, that belongs to someone else, or that has a second name |
+| Links | None is followed, for the folder or the file, by either app |
+| Half a copy | Has another name until all of it is on the disk, and is never offered. One that a crash left is deleted at the Electron app's next start |
+| Backups | The folder is taken out of Time Machine before anything is in it; if macOS refuses, there is no copy. A local snapshot of the whole disk can still have it for as long as macOS keeps that |
+| How long it stays | Until it was added and the native app's own data says so, until **Delete the copy** in either app, or for 7 days: then either app deletes it, at its start or within the hour while it runs. If neither is opened again it stays, which the dialog says |
+| The agent | The folder is in the Electron app's data, one of `PRIVATE_HOME_PATHS`: file tools refuse it, and sandboxed and computer-access commands can't read it. A command that the user allows in a project without the sandbox, or with their credentials, runs as the user and can, as it can the data itself |
+| Another program of the same user | Can read it, as it can the Electron app's data ([Who can take part](#who-can-take-part)). The dialog says so |
 
 #### Who can take part
 
-The Electron app opens a Unix socket (Windows: a named pipe with a random name) after the user's yes, for 5 minutes and one connection, and
+On macOS there is no such channel. Elsewhere the Electron app opens a Unix socket (Windows: a named pipe with a random name) after the user's yes, for 5 minutes and one connection, and
 leaves its address and a random 256-bit word in that folder, which only the user can open: by its mode, and on Windows by an access list with the user alone. Files there
 and in `handover/` are the user's only from the moment they are made, and no link is followed. Node can't set who may open a named pipe on Windows; its
 default lets others read at most, and without the word nothing is said. Whoever connects must say the word first; a wrong one

@@ -195,6 +195,7 @@
   "giveOver": {
     "message": "将你的数据复制到新版 NeuralGTR？",
     "detail": "会复制：对话及其项目、附件、画布和生成的图片、记忆、知识库、设置和快捷键，以及 NeuralGTR Code 的项目、会话、检查点和自动化（处于关闭状态）。\n\n不会复制：你的账户登录、密钥、其他登录、批准记录，以及已配对的手机和浏览器。你需要在那里重新设置。\n\n这里的内容不会被更改或删除。接下来 5 分钟内，新版 NeuralGTR 可以来取数据；你的其他程序也可以，因为它们现在就能读取这些文件。",
+    "detailFile": "会复制：对话及其项目、附件、画布和生成的图片、记忆、知识库、设置和快捷键，以及 NeuralGTR Code 的项目、会话、检查点和自动化（处于关闭状态）。\n\n不会复制：你的账户登录、密钥、其他登录、批准记录，以及已配对的手机和浏览器。你需要在那里重新设置。\n\n这里的内容不会被更改或删除。副本保存在此应用文件夹中的一个私密文件里，等新版 NeuralGTR 添加后即会删除。你也可以在“设置 → 你的数据”中删除它。7 天后，两个应用中的任何一个在下次打开时都会删除它。如果两个应用你都不再打开，它会留在这台 Mac 上。你的其他程序可以读取它，就像它们现在已经可以读取这些文件一样。",
     "copy": "复制",
     "cancel": "取消"
   },
@@ -490,6 +491,11 @@
     "rowHint": "把你之前使用的 NeuralGTR 应用里的内容带过来。",
     "counted": "{kind, select, chats {{count, plural, other {# 个对话}}} projects {{count, plural, other {# 个项目}}} memories {{count, plural, other {# 条记忆}}} knowledge {{count, plural, other {# 个知识库}}} files {{count, plural, other {# 个文件}}} settings {设置} skills {{count, plural, other {# 个技能}}} servers {{count, plural, other {# 个 MCP 服务器}}} code {{count, plural, other {NeuralGTR Code：# 项}}} other {{count, plural, other {# 项}}}}",
     "withoutIt": "无法再打开另一个应用？NeuralGTR Code 的内容可以不经它直接复制：项目、会话、检查点和自动化（处于关闭状态）。",
-    "copyCode": "仅复制 Code"
+    "copyCode": "仅复制 Code",
+    "file": "有一份 {date} 的副本，包含 {chats, plural, other {# 个聊天}}。要在这里添加吗？",
+    "fileUncounted": "有一份 {date} 的副本。要在这里添加吗？",
+    "fileThen": "副本在添加后即被删除。如果不添加，7 天后打开任一应用时会将其删除。",
+    "add": "添加",
+    "deleteCopy": "删除副本"
   }
 }
