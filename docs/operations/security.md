@@ -586,7 +586,7 @@ On Windows and Linux nothing of the engine has passed yet. Neither goes on the l
 | A lock of the system's that lets the engine reach only the proxy | Not built. Chromium's settings alone hold it | The same |
 | Cookies sealed with the system's own keychain | Not tried | Not tried |
 | Certificates that the user or a company added | The engine finds none, neither trusted nor distrusted ones | Read in Chromium's code, not tried |
-| Chromium's sandbox in a package | The `.deb` brings the AppArmor profile that Ubuntu since 24.04 needs; not tried. Without its sandbox the engine doesn't start, so the Flatpak, the Snap and the AppImage [have none](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package) | How the starter's own check takes our signature is open |
+| Chromium's sandbox in a package | The `.deb` brings the AppArmor profile that Ubuntu since 24.04 needs; not tried. Without its sandbox the engine doesn't start, so the Flatpak, the Snap and the AppImage [have none](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package) | The starter wants [three files signed alike](../product/desktop-core.md#the-engine-on-linux-and-windows). It looks at the certificate without the network, so a computer that doesn't know its issuer yet may refuse; not tried |
 | MP4 videos | Not in CEF's build | Not in CEF's build |
 | A review of websites, as on macOS | Not done | Not done |
 
