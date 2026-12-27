@@ -4290,3 +4290,8 @@ The owner's answers, so that the work before [the release](../product/desktop-sw
   writes a private copy into its own data folder. It is deleted once it was added, or after seven days.
 - **The Electron app has one more version,** the one that comes out with the native app and says that it is here.
 - A release is still published by the owner only, and Electron leaves the repository after it.
+- **The browser plays H.264, AAC and HEVC,** as other apps with their own Chromium do. So our own Chromium is built for Windows and Linux too, not only for Macs with Apple silicon; until then
+  MP4 videos don't play there. Patents on these formats hold in some countries; the owner knows that this isn't a finding that no licence is needed.
+- **On Windows the app also comes through the Microsoft Store,** once it is ready. The Store signs an MSIX package itself
+  ([its rules](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements), read on 2026-12-27), so that way needs no certificate of ours. An installer from
+  our website still does.
