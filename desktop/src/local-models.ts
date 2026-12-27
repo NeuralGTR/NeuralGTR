@@ -212,10 +212,11 @@ export function stopLocalModels(): void {
 
 /**
  * Answers the page's calls, opens the gateway the local models' connections point at, and keeps the recommended models
- * current (local-catalog.ts); `showWindow` brings the window forward when the user clicks a notification about them.
+ * current from what `feed` serves (local-catalog.ts); `showWindow` brings the window forward when the user clicks a notification about them.
  */
-export async function installLocalModels(showWindow: () => void): Promise<void> {
+export async function installLocalModels(showWindow: () => void, feed: string | null): Promise<void> {
   watchCatalog({
+    feed,
     changed: broadcast,
     better: async () => (await core.status()).better,
     open: () => {

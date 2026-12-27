@@ -16,7 +16,10 @@ export interface Options {
   electronData: string | null;
   /** The Apple team whose Node this is; the processes the host starts have to be the same (electron.ts). */
   nodeTeam: string | null;
-  /** The server this copy tells once a day that it was used (install-count.ts); null for one that isn't counted. */
+  /**
+   * Our server's `/updates/desktop`: this copy tells it once a day that it was used (install-count.ts) and asks it for newer
+   * recommended local models (local-catalog.ts). Null for one that does neither.
+   */
   countFeed: string | null;
   /** The system's languages, the preferred one first ("de-DE"). */
   languages: string[];

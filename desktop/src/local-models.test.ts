@@ -140,7 +140,7 @@ function fakeFetch(input: string | URL, init?: RequestInit): Promise<Response> {
 
 beforeAll(async () => {
   await startKeychain();
-  await installLocalModels(() => {});
+  await installLocalModels(() => {}, null);
 });
 beforeEach(() => {
   ipc.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-local-"));

@@ -125,3 +125,18 @@ fn it_fits_every_window() {
         }
     }
 }
+
+#[test]
+fn a_click_on_the_notice_about_a_better_model_opens_the_models_on_this_computer() {
+    for code in [false, true] {
+        let (mut s, stage) = open(chats_sample::local(), code, "size 1280x860");
+        assert!(s.find("#settings-section").is_err(), "code {code}: {}", s.look());
+        stage.say(Msg::Notice("command".to_owned(), json!("something-newer")));
+        s.settle();
+        assert!(!s.look().contains("On this computer"), "code {code}: {}", s.look());
+        stage.say(Msg::Notice("command".to_owned(), json!("local-models")));
+        s.settle();
+        assert!(s.look().contains("On this computer"), "code {code}: {}", s.look());
+        stage.take();
+    }
+}

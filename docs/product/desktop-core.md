@@ -1698,7 +1698,8 @@ closes. Restart Now in its dialog closes the app for it and opens it again. `--u
 separated by commas). Neither can be changed later by a setting, a file or the environment. No build was given them outside of CI's trials, so updates are off.
 
 **A release is counted** when it was also given `NGTR_COUNT_FEED`, the Electron app's `NEURALGTR_UPDATE_FEED`: our server's `/updates/desktop`,
-over `https`. A build without updates is refused one, so test builds and CI's never [count](analytics.md#app-installs). CI's packages have
+over `https`. The same address serves newer [recommended local models](local-models.md#the-recommended-list), asked for once a day. A build without
+updates is refused one, so test builds and CI's never [count](analytics.md#app-installs), and recommend what they came with. CI's packages have
 their updates from this computer, so they can't be given one either.
 
 | Installed as | How it updates |

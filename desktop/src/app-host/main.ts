@@ -110,7 +110,8 @@ async function run(): Promise<void> {
       const r = data as { projectId: string; rules: string[] };
       settings.keepRules(r.projectId, r.rules);
     }
-    if (EVENTS.has(channel)) link.notice(channel, data);
+    // "command" is a clicked notification's, which the preload hears apart from the others.
+    if (EVENTS.has(channel) || channel === "command") link.notice(channel, data);
   });
 
   const lines = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -158,7 +159,7 @@ async function run(): Promise<void> {
       working = w.running;
       link.notice("app:work", w);
     },
-  });
+  }, options.countFeed);
   installCounting(updateFeedUrl(options.countFeed, process.platform, process.arch, options.version)?.count ?? null, options.electronData);
   reached("services");
   await invoke("agent:config", settings.get());

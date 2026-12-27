@@ -34,7 +34,7 @@ import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, permissionAllowed, s
 import { startServices, stopServices } from "./services.js";
 import { installShortcuts } from "./shortcuts.js";
 import { mainLogFile } from "./troubleshooting.js";
-import { holdUpdates, installUpdates, movedAway, updating } from "./updates.js";
+import { buildFeed, holdUpdates, installUpdates, movedAway, updating } from "./updates.js";
 import { envFileSettings, startWebServer, type WebServer } from "./web-server.js";
 import { appWindows, type AppWindows } from "./windows.js";
 import { parseSaved, placeOn, toSave, type WindowRecord, type Windows } from "./windows-machine.js";
@@ -249,7 +249,7 @@ async function start(): Promise<void> {
     showMain: () => appWins.showMain(),
     showSession: (id) => (id ? appWins.showSession(id) : appWins.show()),
     onWork: (w) => lifeEvent({ type: "work", ...w }),
-  });
+  }, buildFeed());
   installUpdates();
   installHandover(async () => {
     const typed = deviceKeyNames();

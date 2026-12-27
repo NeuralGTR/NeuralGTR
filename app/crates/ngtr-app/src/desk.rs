@@ -1508,6 +1508,12 @@ impl App for Desk {
             Msg::Aloud(what) => self.aloud(what, cx),
             Msg::Reply(Tag::Voice, reply) => self.voice_replied(reply, cx),
             Msg::Voice(what) => self.voice(what, cx),
+            // The notification about a better local model was clicked; the host brings the app forward itself.
+            Msg::Notice(channel, data) if channel == "command" => {
+                if !self.beside_main && data == "local-models" {
+                    self.runs(crate::running::Runs::Manage, cx);
+                }
+            }
             Msg::Notice(channel, data) if channel == "app:work" => {
                 if serde_json::from_value(data).is_ok_and(|work| self.life.works(work)) {
                     cx.quit();

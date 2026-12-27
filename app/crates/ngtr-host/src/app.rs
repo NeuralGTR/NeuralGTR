@@ -23,8 +23,9 @@ pub struct AppHost {
     pub languages: Vec<String>,
     /// The Electron app's data folder, for the host to offer a copy of it. It only reads there.
     pub electron_data: Option<PathBuf>,
-    /// The server this copy tells once a day that it was used, without an id (docs/product/analytics.md#app-installs). None
-    /// for one that isn't counted.
+    /// The server this copy tells once a day that it was used, without an id (docs/product/analytics.md#app-installs), and
+    /// asks for newer recommended local models (docs/product/local-models.md#the-recommended-list). None for one that does
+    /// neither.
     pub count_feed: Option<String>,
     /// For an installed app whose keychain is its own; with `resources`.
     pub own: Option<Own>,

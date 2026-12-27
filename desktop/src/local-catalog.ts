@@ -17,7 +17,6 @@ import { BUNDLED_CATALOG, catalogFrom, newerCatalog, worthTelling, type Catalog 
 
 import { translator } from "./i18n.js";
 import { updateFeedUrl } from "./policy.js";
-import { buildFeed } from "./updates.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const file = () => path.join(app.getPath("userData"), "local-catalog.json");
@@ -52,8 +51,8 @@ const save = () => {
 export const currentCatalog = (): Catalog => newerCatalog(BUNDLED_CATALOG, state().catalog);
 
 /** Asks for the served list when the last ask is a day old; null when there is no feed or the answer wasn't a list. */
-async function fetchCatalog(): Promise<Catalog | null> {
-  const url = updateFeedUrl(buildFeed(), process.platform, process.arch, app.getVersion())?.catalog;
+async function fetchCatalog(feed: string | null): Promise<Catalog | null> {
+  const url = updateFeedUrl(feed, process.platform, process.arch, app.getVersion())?.catalog;
   if (!url) return null;
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(15_000), redirect: "error" });
@@ -64,16 +63,16 @@ async function fetchCatalog(): Promise<Catalog | null> {
 }
 
 /**
- * Checks for a newer list now and then once a day. `changed` refreshes the window; `better` reads the model that
+ * Checks for a newer list now and then once a day. `feed` is the address the list is served beside; `changed` refreshes the window; `better` reads the model that
  * would now beat every downloaded one (local-core's status), and `open` shows Settings → Models.
  */
-export function watchCatalog(o: { changed: () => void; better: () => Promise<{ repo: string; name: string } | null>; open: () => void }): void {
+export function watchCatalog(o: { feed: string | null; changed: () => void; better: () => Promise<{ repo: string; name: string } | null>; open: () => void }): void {
   const t = translator("desktop.localModels");
   const check = async () => {
     const s = state();
     if (Date.now() - s.checkedAt < DAY) return;
     const before = currentCatalog();
-    const served = await fetchCatalog();
+    const served = await fetchCatalog(o.feed);
     s.checkedAt = Date.now();
     if (served) s.catalog = served;
     save();
