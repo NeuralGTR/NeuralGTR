@@ -883,7 +883,8 @@
       "readyVersion": "Version {version} is ready",
       "failed": "Couldn't check for updates",
       "available": "Version {version} is available",
-      "moved": "You moved to the new NeuralGTR"
+      "moved": "You moved to the new NeuralGTR",
+      "movedNewer": "Version {version} of the earlier NeuralGTR is out"
     },
     "details": {
       "off": "Copies run from source, or built without an update feed, don't update themselves.",
@@ -896,7 +897,9 @@
       "systemUpdates": "Your system's software updates install it with your other apps.",
       "store": "It installs with your other apps' updates from the store you got NeuralGTR from.",
       "download": "This copy can't update itself. Download the new version and install it over this one: your chats and settings stay.",
-      "moved": "This earlier version gets no more updates. What you have here stays."
+      "moved": "This earlier version no longer updates itself. What you have here stays.",
+      "movedNewer": "You moved to the new NeuralGTR, so this earlier one no longer updates itself. If you still use it, download the newer version: what you have here stays.",
+      "movedNewerOnMac": "Open it from your Downloads folder. In Applications it would take the place of the new NeuralGTR."
     }
   },
   "keepAwake": {

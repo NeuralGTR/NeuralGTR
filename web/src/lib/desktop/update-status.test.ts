@@ -23,7 +23,10 @@ describe("aboutUpdate", () => {
     ["a copy that can't update itself offers the download", { newer, how: "package" }, { line: "download", action: "download", busy: false }],
     ["a package with our repository: the system's updates", { newer, how: "repository" }, { line: "systemUpdates", action: "check", busy: false }],
     ["a new app that is there changes nothing before the move", { newApp }, { line: "upToDate", action: "check", busy: false }],
-    ["after the move there is nothing to check for", { newApp: { ...newApp, moved: true }, newer }, { line: "moved", action: null, busy: false }],
+    ["after the move there is nothing to do", { newApp: { ...newApp, moved: true } }, { line: "moved", action: null, busy: false }],
+    ["after the move, a newer version can be downloaded", { newApp: { ...newApp, moved: true }, newer }, { line: "movedNewer", action: "download", busy: false }],
+    ["after the move, a newer version that was seen before a check failed", { newApp: { ...newApp, moved: true }, newer, status: "error", error: "offline" }, { line: "movedNewer", action: "download", busy: false }],
+    ["after the move, what the system still updates", { newApp: { ...newApp, moved: true }, newer, how: "repository" }, { line: "moved", action: null, busy: false }],
     ["after the move, once a check had failed", { newApp: { ...newApp, moved: true }, status: "error", error: "offline" }, { line: "moved", action: null, busy: false }],
     ["a store copy: nothing to press", { newer, how: "store" }, { line: "store", action: null, busy: false }],
   ])("%s", (_name, patch, expected) => expect(aboutUpdate({ ...base, ...patch })).toEqual(expected));

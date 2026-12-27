@@ -819,8 +819,10 @@ without a network too, and a feed that no longer names one takes it back.
 - **On Windows and Linux** both apps stay, each in its own folder. The new one has to be there to take the data, so the first press opens the
   release's page when it isn't seen on this computer, and the next press goes on. This app's windows are then named **NeuralGTR (earlier version)**
   (`app.setName` stays as it is, as the data folder and the keychain's entry follow it).
-- **Once everything is copied** this app checks for no updates any more, by itself or by hand; the dialog says so before, and Settings → About after. On
-  Linux a package's own repository or store still can. A copy that fails or is stopped changes nothing: updates go on. While one is made no check
+- **Once everything is copied** this app no longer updates itself; the dialog says so before, and Settings → About after. It goes on reading the feed, and
+  says when a newer version of itself is out (owner, 2026-12-27), as one may be a security fix: once per version and launch in a dialog, and in
+  Settings → About, both with **Download**. Nothing is downloaded or put in place without that press, and on a Mac it says to open it from Downloads. On
+  Linux a package's own repository or store still updates it. A feed that names no native release any more doesn't undo the move. A copy that fails or is stopped changes nothing: updates go on. While one is made no check
   starts, and one that was due runs afterwards. This app never installs or removes an app.
 - **The page it opens** is the native app's release of the version the feed names, in our own repository. Any other address counts as no release.
 

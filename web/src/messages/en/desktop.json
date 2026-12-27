@@ -22,8 +22,11 @@
     "checksumMismatch": "The download didn't match the release's checksum, so it wasn't installed.",
     "notReady": "No update is waiting for a restart.",
     "moved": "You moved to the new NeuralGTR",
-    "movedDetail": "This earlier version gets no more updates. What you have here stays.",
-    "earlierName": "NeuralGTR (earlier version)"
+    "movedDetail": "This earlier version no longer updates itself. What you have here stays.",
+    "earlierName": "NeuralGTR (earlier version)",
+    "earlierOut": "Version {version} of the earlier NeuralGTR is out",
+    "earlierOutDetail": "You moved to the new NeuralGTR, so this earlier one no longer updates itself. If you still use it, download the newer version: what you have here stays.",
+    "earlierOutOnMac": "Open it from your Downloads folder. In Applications it would take the place of the new NeuralGTR."
   },
   "localModels": {
     "gated": "This model asks you to accept its terms on Hugging Face first, which the app can't do for you. Pick another model.",
@@ -201,8 +204,8 @@
     "detailFile": "These are copied: chats and their projects, attachments, canvases and made pictures, memories, knowledge bases, settings and shortcuts, and NeuralGTR Code's projects, sessions, checkpoints and automations (turned off).\n\nThese aren't: your account sign-in, keys, other sign-ins, approvals, and paired phones and browsers. You set them up again there.\n\nNothing here is changed or deleted. The copy waits in a private file in this app's folder until the new NeuralGTR has added it; then it is deleted. You can also delete it in Settings → Your data. After 7 days, either app deletes it when it is next opened. If you open neither of them again, it stays on this Mac. Other programs of yours can read it, as they can already read these files.",
     "copy": "Copy",
     "cancel": "Cancel",
-    "after": "Once everything is copied, this earlier version gets no more updates.",
-    "afterFile": "Once the copy is ready, this earlier version gets no more updates, and the page to download the new NeuralGTR opens in your browser."
+    "after": "Once everything is copied, this earlier version no longer updates itself.",
+    "afterFile": "Once the copy is ready, this earlier version no longer updates itself, and the page to download the new NeuralGTR opens in your browser."
   },
   "dialogs": {
     "allow": "Allow",

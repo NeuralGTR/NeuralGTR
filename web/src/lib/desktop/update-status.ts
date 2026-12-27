@@ -73,11 +73,17 @@ export type AboutLine =
   | "systemUpdates"
   | "store"
   | "download"
-  /** The user moved to the new app: this one checks for nothing any more. */
-  | "moved";
+  /** The user moved to the new app: this one no longer updates itself. */
+  | "moved"
+  /** After the move there is a newer version of this one, for who still uses it. */
+  | "movedNewer";
 
 /** The row's one button. */
 export type AboutAction = "check" | "restart" | "download" | null;
+
+/** A system's own updates or a store still install what is newer, so there is nothing to download by hand. */
+const afterMove = (v: UpdateView): { line: AboutLine; action: AboutAction; busy: boolean } =>
+  v.newer && v.how !== "repository" && v.how !== "store" ? { line: "movedNewer", action: "download", busy: false } : { line: "moved", action: null, busy: false };
 
 export function aboutUpdate(v: UpdateView): { line: AboutLine; action: AboutAction; busy: boolean } {
   switch (v.status) {
@@ -90,10 +96,10 @@ export function aboutUpdate(v: UpdateView): { line: AboutLine; action: AboutActi
     case "ready":
       return { line: "ready", action: "restart", busy: false };
     case "error":
-      if (v.newApp?.moved) return { line: "moved", action: null, busy: false };
+      if (v.newApp?.moved) return afterMove(v);
       return { line: "failed", action: "check", busy: false };
     case "idle":
-      if (v.newApp?.moved) return { line: "moved", action: null, busy: false };
+      if (v.newApp?.moved) return afterMove(v);
       if (v.newer) {
         if (v.how === "package") return { line: "download", action: "download", busy: false };
         if (v.how === "repository") return { line: "systemUpdates", action: "check", busy: false };

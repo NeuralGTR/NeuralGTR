@@ -14,7 +14,7 @@ the `updates:changed` event) and starts a check or the restart (`updates:check`,
 there shows its outcome in the page instead of in dialogs.
  *
  * Once the feed names the new NeuralGTR, the newest version of this app says so, and once the user's data was given to it
- * this one checks for nothing any more (new-app.ts).
+ * this one installs nothing any more (new-app.ts): it only says when a newer version of itself is out (`tellOfNewer`).
  *
  * The feed's address is fixed at build time (`NEURALGTR_UPDATE_FEED` when running `npm run make`, written
  * to dist/build-info.json by scripts/build-info.mjs). Without one (local builds), updates are off. The
@@ -97,8 +97,9 @@ function send(e: UpdateEvent): void {
 }
 
 const reason = (err: unknown) => (err instanceof Error ? err.message : String(err));
-/** Runs one check for the platform's updater; set when updates are on. */
+/** Runs one check for the platform's updater, or after the move one that only tells; set when updates are on. */
 let run: (manual: boolean) => Promise<void> = async () => {};
+let look: (manual: boolean) => Promise<void> = async () => {};
 /** Installs what is ready: Squirrel's update, or the AppImage already swapped in. */
 let install: () => void = () => {};
 /** The version Linux was last told about, so the notice comes once per version unless asked for. */
@@ -189,8 +190,8 @@ async function whatsNew(): Promise<WhatsNew | null> {
 /** Whether updates are on in this build (Help → Troubleshooting). */
 export const updatesEnabled = () => state.status !== "off";
 /** Whether an update may be about to take this app's place. */
-export const updating = () => state.status === "checking" || state.status === "downloading" || state.status === "ready";
-/** Once the user moved to the new app: the windows are told, and no check starts any more. */
+export const updating = () => !newApp()?.moved && (state.status === "checking" || state.status === "downloading" || state.status === "ready");
+/** Once the user moved to the new app: the windows are told, and nothing is installed any more. */
 export const movedAway = broadcast;
 
 /** While the user's data is copied for the new app no check starts: an update could take the new one's place. One that was due runs after. */
@@ -204,13 +205,13 @@ export function holdUpdates(on: boolean): void {
 }
 
 function start(by: CheckBy): void {
-  if (!canCheck(state) || newApp()?.moved) return;
+  if (!canCheck(state)) return;
   if (held) {
     due = by;
     return;
   }
   send({ type: "check", by });
-  void run(by !== "auto");
+  void (newApp()?.moved ? look : run)(by !== "auto");
 }
 
 /** Settings → About's calls: the state, a check, the restart. Only NeuralGTR's own page may make them. */
@@ -255,6 +256,7 @@ export function installUpdates(): void {
   handleCalls();
   if (!feed || !app.isPackaged) return;
   notesUrl = feed.notes;
+  look = (manual) => tellOfNewer(feed.latest, manual);
   if (process.platform === "linux") {
     const kind = linuxInstall(process.env, existsSync);
     how = kind;
@@ -339,15 +341,42 @@ export function checkForUpdatesNow(): void {
     install();
     return;
   }
-  if (newApp()?.moved) {
-    void dialog.showMessageBox({ message: t("moved"), detail: t("movedDetail") });
-    return;
-  }
   if (state.status === "checking" || state.status === "downloading") {
     void dialog.showMessageBox({ message: state.status === "checking" ? t("checking") : t("downloading") });
     return;
   }
   start("menu");
+}
+
+/** Says that `release` is out, with its page to download it; on its own only once per version. */
+async function offerDownload(release: Latest, manual: boolean, message: string, detail: string): Promise<void> {
+  if (!manual && told === release.version) return;
+  told = release.version;
+  const { response } = await dialog.showMessageBox({ type: "info", message, detail, buttons: [t("download"), t("later")], defaultId: 0, cancelId: 1 });
+  if (response === 0) void shell.openExternal(release.url);
+}
+
+/** After the move, on every system: reads the feed and says when a newer version of this app is out. It installs nothing. */
+async function tellOfNewer(latestUrl: string, manual: boolean): Promise<void> {
+  const dialogs = answersInDialog(state);
+  let release: Latest;
+  try {
+    release = await fetchLatest(latestUrl);
+  } catch (err) {
+    send({ type: "failed", message: reason(err) });
+    if (dialogs) dialog.showErrorBox(t("checkFailed"), reason(err));
+    return;
+  }
+  send({ type: "none" });
+  // The system's updates still install it.
+  const others = how === "repository" || how === "store";
+  if (!newer(release.version, app.getVersion()) || others) {
+    if (dialogs) void dialog.showMessageBox({ message: t("moved"), detail: t("movedDetail") });
+    return;
+  }
+  if (waits(release, manual) || (manual && !dialogs)) return;
+  const detail = [t("earlierOutDetail"), ...(process.platform === "darwin" ? [t("earlierOutOnMac")] : [])].join("\n\n");
+  await offerDownload(release, manual, t("earlierOut", { version: release.version }), detail);
 }
 
 /**
@@ -428,15 +457,5 @@ async function linuxCheck(latestUrl: string, kind: LinuxInstall, manual: boolean
   }
   // Settings shows a Download button itself; the automatic notice still comes once per version.
   if (manual && !dialogs) return;
-  if (!manual && told === release.version) return;
-  told = release.version;
-  const { response } = await dialog.showMessageBox({
-    type: "info",
-    message: t("available", { name }),
-    detail: t("availableDetail", { version: app.getVersion() }),
-    buttons: [t("download"), t("later")],
-    defaultId: 0,
-    cancelId: 1,
-  });
-  if (response === 0) void shell.openExternal(release.url);
+  await offerDownload(release, manual, t("available", { name }), t("availableDetail", { version: app.getVersion() }));
 }

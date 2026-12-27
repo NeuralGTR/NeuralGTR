@@ -102,6 +102,7 @@ const ICONS: Record<AboutLine, ReactNode> = {
   store: <DownloadIcon size={16} />,
   download: <DownloadIcon size={16} />,
   moved: <CheckIcon size={16} />,
+  movedNewer: <DownloadIcon size={16} />,
 };
 
 /** The desktop app's updates: what is happening, in a line and a sentence, and the one thing to do about it. */
@@ -109,6 +110,7 @@ function UpdateLine({ view, refused, onCheck, onRestart }: { view: UpdateView; r
   const t = useTranslations("settings.about");
   const format = useFormatter();
   const { line, action } = aboutUpdate(view);
+  const mac = desktopBridge()?.platform === "darwin";
   const next = view.newer?.version ?? "";
   const when = view.checkedAt === null ? "" : format.relativeTime(new Date(view.checkedAt), new Date());
   const title: Record<AboutLine, string> = {
@@ -124,6 +126,7 @@ function UpdateLine({ view, refused, onCheck, onRestart }: { view: UpdateView; r
     store: t("titles.available", { version: next }),
     download: t("titles.available", { version: next }),
     moved: t("titles.moved"),
+    movedNewer: t("titles.movedNewer", { version: next }),
   };
   const detail: Record<AboutLine, string> = {
     off: t("details.off"),
@@ -138,6 +141,7 @@ function UpdateLine({ view, refused, onCheck, onRestart }: { view: UpdateView; r
     store: t("details.store"),
     download: t("details.download"),
     moved: t("details.moved"),
+    movedNewer: mac ? `${t("details.movedNewer")} ${t("details.movedNewerOnMac")}` : t("details.movedNewer"),
   };
   return (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-8">

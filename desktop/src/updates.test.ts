@@ -19,6 +19,8 @@ const electron = vi.hoisted(() => ({
   fetched: [] as string[],
   fetchFails: false,
   dialogs: [] as string[],
+  details: [] as string[],
+  squirrel: 0,
   sent: [] as { channel: string; data: unknown }[],
   title: "",
 }));
@@ -40,14 +42,14 @@ vi.mock("electron", () => ({
     relaunch: () => {},
     quit: () => {},
   },
-  autoUpdater: { on: () => {}, setFeedURL: () => {}, checkForUpdates: () => {}, quitAndInstall: () => {} },
+  autoUpdater: { on: () => {}, setFeedURL: () => {}, checkForUpdates: () => void electron.squirrel++, quitAndInstall: () => {} },
   BrowserWindow: {
     getAllWindows: () => [
       { setTitle: (t: string) => (electron.title = t), webContents: { getURL: () => "neuralgtr://app/app", getTitle: () => "Code · NeuralGTR", send: (channel: string, data: unknown) => electron.sent.push({ channel, data }) } },
     ],
   },
   dialog: {
-    showMessageBox: async (o: { message: string }) => (electron.dialogs.push(o.message), { response: 1 }),
+    showMessageBox: async (o: { message: string; detail?: string }) => (electron.dialogs.push(o.message), electron.details.push(o.detail ?? ""), { response: 1 }),
     showErrorBox: (title: string) => electron.dialogs.push(title),
   },
   ipcMain: { handle: (channel: string, fn: (e: unknown, arg?: unknown) => unknown) => electron.handlers.set(channel, fn) },
@@ -88,6 +90,8 @@ beforeEach(() => {
   electron.notes = null;
   electron.fetched = [];
   electron.dialogs = [];
+  electron.details = [];
+  electron.squirrel = 0;
   electron.sent = [];
 });
 afterEach(() => {
@@ -197,41 +201,80 @@ describe("the new NeuralGTR", () => {
     expect((await import("./new-app")).windowTitle("NeuralGTR")).toBe("NeuralGTR");
   });
 
-  it("starts no check while the user's data is copied, and the one that was due after it, unless the user moved", async () => {
+  it("starts no check while the user's data is copied, and the one that was due after it", async () => {
     electron.latest = { ...RELEASE, version: "0.3.0", native: NATIVE };
     const updates = await start(FEED);
     await check();
-    for (const [moves, more] of [[false, 1], [true, 0]] as const) {
+    for (const moves of [false, true]) {
       const n = asked();
       updates.holdUpdates(true);
       expect(await check()).toBe(0);
       expect(updates.updating()).toBe(false);
       if (moves) await gave();
       updates.holdUpdates(false);
-      await vi.waitFor(() => expect(asked() - n).toBe(more));
+      await vi.waitFor(() => expect(asked() - n).toBe(1));
       await vi.waitFor(() => expect(updates.updating()).toBe(false));
     }
   });
 
-  it("ends the updates once the user moved, however a check is started, also after a restart", async () => {
+  it("installs nothing once the user moved, and says once when a newer version of this app is out, also after a restart", async () => {
+    vi.stubEnv("APPIMAGE", path.join(electron.userData, "NeuralGTR.AppImage"));
+    const newest = { ...RELEASE, date: "2020-01-01", native: NATIVE, appimage: "https://github.com/o/r/releases/download/v0.4.0/a.AppImage", sums: "https://github.com/o/r/releases/download/v0.4.0/SHA256SUMS.txt" };
     electron.latest = { ...RELEASE, version: "0.3.0", native: NATIVE };
     let updates = await start(FEED);
     await gave();
     // Nothing is known of a new app yet, so there is nothing to have moved to.
-    expect(await check()).toBe(1);
+    expect(newApp()).toBeNull();
+    await check();
     await gave();
     expect(newApp()).toEqual({ ...NATIVE, moved: true });
+    updates.checkForUpdatesNow();
+    await vi.waitFor(() => expect(electron.dialogs).toEqual(["You moved to the new NeuralGTR"]));
+
+    electron.latest = newest;
     for (const again of [false, true]) {
       if (again) updates = await start(FEED);
-      electron.latest = { ...RELEASE, native: NATIVE };
-      const n = asked();
-      expect(await check()).toBe(0);
-      await vi.advanceTimersByTimeAsync(5 * 60 * 60 * 1000);
-      expect(asked()).toBe(n);
       electron.dialogs = [];
+      await vi.advanceTimersByTimeAsync(9 * 60 * 60 * 1000);
+      expect(electron.dialogs).toEqual(["Version 0.4.0 of the earlier NeuralGTR is out"]);
       updates.checkForUpdatesNow();
-      expect(electron.dialogs).toEqual(["You moved to the new NeuralGTR"]);
+      await vi.waitFor(() => expect(electron.dialogs).toHaveLength(2));
+      // Settings shows it itself.
+      await check();
+      expect(electron.dialogs).toHaveLength(2);
+      expect(invoke("updates:status")).toMatchObject({ value: { status: "idle", newer: { version: "0.4.0" }, newApp: { moved: true } } });
     }
+    // A feed without the new app doesn't bring the updates back.
+    electron.latest = { ...newest, native: undefined };
+    await check();
+    expect(newApp()).toEqual({ ...NATIVE, moved: true });
+    expect(electron.fetched.filter((url) => url.startsWith("https://github.com/"))).toEqual([]);
+  });
+
+  it.each(["darwin", "win32"])("never asks Squirrel once the user moved, on %s", async (system) => {
+    Object.defineProperty(process, "platform", { value: system });
+    electron.latest = { ...RELEASE, version: "0.3.0", native: NATIVE };
+    await start(FEED);
+    invoke("updates:check");
+    await vi.waitFor(() => expect(newApp()).not.toBeNull());
+    expect(electron.squirrel).toBe(1);
+    await gave();
+    await start(FEED);
+    electron.latest = { ...RELEASE, date: "2020-01-01", native: NATIVE };
+    await vi.advanceTimersByTimeAsync(5 * 60 * 60 * 1000);
+    expect([electron.squirrel, electron.dialogs]).toEqual([1, ["Version 0.4.0 of the earlier NeuralGTR is out"]]);
+    expect(electron.details[0].includes("Downloads folder")).toBe(system === "darwin");
+  });
+
+  it("leaves it to the system's own updates where they still install this app", async () => {
+    vi.stubEnv("SNAP", "/snap/neuralgtr/1");
+    electron.latest = { ...RELEASE, version: "0.3.0", native: NATIVE };
+    await start(FEED);
+    await check();
+    await gave();
+    electron.latest = { ...RELEASE, date: "2020-01-01", native: NATIVE };
+    await vi.advanceTimersByTimeAsync(5 * 60 * 60 * 1000);
+    expect(electron.dialogs).toEqual([]);
   });
 });
 

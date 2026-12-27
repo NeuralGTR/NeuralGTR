@@ -22,8 +22,11 @@
     "checksumMismatch": "Der Download passte nicht zur Prüfsumme des Releases und wurde daher nicht installiert.",
     "notReady": "Kein Update wartet auf einen Neustart.",
     "moved": "Du bist zum neuen NeuralGTR gewechselt",
-    "movedDetail": "Diese frühere Version bekommt keine Updates mehr. Was du hier hast, bleibt.",
-    "earlierName": "NeuralGTR (frühere Version)"
+    "movedDetail": "Diese frühere Version aktualisiert sich nicht mehr selbst. Was du hier hast, bleibt.",
+    "earlierName": "NeuralGTR (frühere Version)",
+    "earlierOut": "Version {version} des früheren NeuralGTR ist da",
+    "earlierOutDetail": "Du bist zum neuen NeuralGTR gewechselt, daher aktualisiert sich dieses frühere nicht mehr selbst. Wenn du es noch benutzt, lade die neuere Version herunter: Was du hier hast, bleibt.",
+    "earlierOutOnMac": "Öffne sie aus deinem Ordner „Downloads“. Im Ordner „Programme“ würde sie das neue NeuralGTR ersetzen."
   },
   "localModels": {
     "gated": "Bei diesem Modell musst du zuerst seine Bedingungen auf Hugging Face akzeptieren, was die App nicht für dich tun kann. Wähle ein anderes Modell.",
@@ -201,8 +204,8 @@
     "detailFile": "Kopiert werden: Chats mit ihren Projekten, Anhänge, Canvas-Dokumente und erstellte Bilder, Erinnerungen, Wissensdatenbanken, Einstellungen und Tastenkürzel sowie die Projekte, Sitzungen, Prüfpunkte und Automatisierungen (ausgeschaltet) von NeuralGTR Code.\n\nNicht kopiert werden: deine Kontoanmeldung, Schlüssel, andere Anmeldungen, Genehmigungen sowie gekoppelte Telefone und Browser. Du richtest sie dort neu ein.\n\nHier wird nichts geändert oder gelöscht. Die Kopie wartet in einer privaten Datei im Ordner dieser App, bis das neue NeuralGTR sie hinzugefügt hat. Dann wird sie gelöscht. Du kannst sie auch unter Einstellungen → Deine Daten löschen. Nach 7 Tagen löscht sie jede der beiden Apps, sobald sie wieder geöffnet wird. Öffnest du keine von beiden mehr, bleibt sie auf diesem Mac. Andere deiner Programme können sie lesen, so wie sie diese Dateien schon jetzt lesen können.",
     "copy": "Kopieren",
     "cancel": "Abbrechen",
-    "after": "Sobald alles kopiert ist, bekommt diese frühere Version keine Updates mehr.",
-    "afterFile": "Sobald die Kopie bereit ist, bekommt diese frühere Version keine Updates mehr, und im Browser öffnet sich die Seite zum Herunterladen des neuen NeuralGTR."
+    "after": "Sobald alles kopiert ist, aktualisiert sich diese frühere Version nicht mehr selbst.",
+    "afterFile": "Sobald die Kopie bereit ist, aktualisiert sich diese frühere Version nicht mehr selbst, und im Browser öffnet sich die Seite zum Herunterladen des neuen NeuralGTR."
   },
   "dialogs": {
     "allow": "Erlauben",

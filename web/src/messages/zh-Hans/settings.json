@@ -883,7 +883,8 @@
       "readyVersion": "版本 {version} 已就绪",
       "failed": "无法检查更新",
       "available": "版本 {version} 可用",
-      "moved": "你已迁移到新版 NeuralGTR"
+      "moved": "你已迁移到新版 NeuralGTR",
+      "movedNewer": "旧版 NeuralGTR 的 {version} 版本已发布"
     },
     "details": {
       "off": "从源代码运行或构建时没有更新源的副本不会自行更新。",
@@ -896,7 +897,9 @@
       "systemUpdates": "系统的软件更新会将它与你的其他应用一起安装。",
       "store": "它会随你从中获取 NeuralGTR 的应用商店中其他应用的更新一起安装。",
       "download": "此副本无法自行更新。请下载新版本并覆盖安装：你的对话和设置会保留。",
-      "moved": "此旧版本不再接收更新。这里的内容会保留。"
+      "moved": "此旧版本不再自动更新。这里的内容会保留。",
+      "movedNewer": "你已迁移到新版 NeuralGTR，因此此旧版本不再自动更新。如果你仍在使用它，请下载较新的版本：这里的内容会保留。",
+      "movedNewerOnMac": "请从“下载”文件夹中打开它。放进“应用程序”会取代新版 NeuralGTR。"
     }
   },
   "keepAwake": {

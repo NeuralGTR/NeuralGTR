@@ -91,7 +91,7 @@ describe("the Electron app's side", () => {
     expect([await state(), made.opened, made.dialogs, hasMoved()]).toEqual(["install", [PAGE], [], false]);
     // Also where this app can't see the other.
     await call("give:start");
-    expect(made.dialogs[0].detail).toContain("gets no more updates");
+    expect(made.dialogs[0].detail).toContain("no longer updates itself");
     expect([made.opened, hasMoved(), made.moved]).toEqual([[PAGE], false, 0]);
     nativeHere();
     made.answer = () => Promise.resolve(0);
@@ -233,7 +233,7 @@ describe.skipIf(process.platform === "win32")("on a Mac, the copy in a file", ()
     released();
     await call("give:start");
     expect([made.opened, hasMoved()]).toEqual([[], false]);
-    expect(made.dialogs[0].detail).toContain("gets no more updates");
+    expect(made.dialogs[0].detail).toContain("no longer updates itself");
     await gives();
     expect([made.opened, hasMoved(), made.moved, made.held]).toEqual([[], false, 0, true]);
     await call("give:read", { missed: [] });

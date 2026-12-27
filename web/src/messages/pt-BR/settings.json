@@ -883,7 +883,8 @@
       "readyVersion": "A versão {version} está pronta",
       "failed": "Não foi possível procurar atualizações",
       "available": "A versão {version} está disponível",
-      "moved": "Você mudou para o novo NeuralGTR"
+      "moved": "Você mudou para o novo NeuralGTR",
+      "movedNewer": "Saiu a versão {version} do NeuralGTR anterior"
     },
     "details": {
       "off": "Cópias rodadas a partir do código-fonte, ou compiladas sem um feed de atualizações, não se atualizam sozinhas.",
@@ -896,7 +897,9 @@
       "systemUpdates": "As atualizações de software do seu sistema a instalam junto com seus outros apps.",
       "store": "Ela é instalada com as atualizações dos seus outros apps, pela loja de onde você baixou o NeuralGTR.",
       "download": "Esta cópia não consegue se atualizar sozinha. Baixe a nova versão e instale-a por cima desta: seus chats e configurações continuam.",
-      "moved": "Esta versão anterior não recebe mais atualizações. O que você tem aqui permanece."
+      "moved": "Esta versão anterior não se atualiza mais sozinha. O que você tem aqui permanece.",
+      "movedNewer": "Você mudou para o novo NeuralGTR, então este anterior não se atualiza mais sozinho. Se ainda o usa, baixe a versão mais recente: o que você tem aqui permanece.",
+      "movedNewerOnMac": "Abra-a da pasta Transferências. Em Aplicativos, ela tomaria o lugar do novo NeuralGTR."
     }
   },
   "keepAwake": {

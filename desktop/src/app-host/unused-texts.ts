@@ -28,7 +28,7 @@ export const UNUSED: { why: string; keys: string }[] = [
   },
   {
     why: "The Electron app's half of handing its data over.",
-    keys: "settings.handover.* desktop.giveOver.* settings.about.titles.moved",
+    keys: "settings.handover.* desktop.giveOver.* settings.about.titles.moved settings.about.titles.movedNewer",
   },
   {
     why: "Said by Electron's own installer and start; here the system or the app's packages do it.",

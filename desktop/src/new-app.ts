@@ -1,7 +1,7 @@
 /**
  * The new NeuralGTR, as this app knows it (docs/product/desktop.md#moving-to-the-native-app): the update feed names the release
  * to move to, and only to the newest version of this app. That is kept in the app's data, so the notice and the window's name
- * are the same without a network. Once the user's data was given to it, this app gets no more updates: on a Mac both apps are
+ * are the same without a network. Once the user's data was given to it, this app no longer updates itself: on a Mac both apps are
  * NeuralGTR.app, and an update of this one could take the new one's place.
  */
 
@@ -39,15 +39,16 @@ function keep(k: Kept): void {
   }
 }
 
-/** The release to move to; null while there is none, and in a version that isn't the one it was named to. */
+/** The release to move to; null while there is none, and before the move in a version that isn't the one it was named to. */
 export function newApp(): NewApp | null {
   const k = kept();
-  return k.app && k.of === app.getVersion() ? { ...k.app, moved: k.moved } : null;
+  return k.app && (k.moved || k.of === app.getVersion()) ? { ...k.app, moved: k.moved } : null;
 }
 
-/** What the feed says now: `null` also takes back what it said before. */
+/** What the feed says now: `null` also takes back what it said before, but no move that was made. */
 export function heardOfNewApp(named: { version: string; url: string } | null): void {
   const k = kept();
+  if (!named && k.moved) return;
   if (JSON.stringify([k.app, k.of]) !== JSON.stringify([named, app.getVersion()])) keep({ of: app.getVersion(), app: named, moved: k.moved });
 }
 
