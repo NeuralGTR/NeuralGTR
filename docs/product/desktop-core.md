@@ -1266,14 +1266,11 @@ handover's trial, and runs on GitHub's machines only, as it uses the app's real 
 On no system is the computer really started again: the trial starts what the system would start at the login. `.deb`, AppImage and the Mac and Windows
 apps are used on both processors where GitHub has both, `.rpm`, Flatpak, Snap and Arch on x64.
 
-**Status (2026-12-27): the Flatpak, the Snap, the `.rpm` and the Arch package went through all of it** in CI on 2026-12-26 (commit `bc403e80`). The others didn't:
-
-| Package | What happened | Since then |
-| --- | --- | --- |
-| Windows, x64 and ARM | Steps 1 to 5 and the update went well. Then the window was closed during the reply, and came back at the reply's next line | A fault in the app, on every system: it took a list telling which rows are in sight for something the user did. Fixed, with a test in `ngtr-app/tests/windows.rs` |
-| Mac app, `.deb`, AppImage | It refused to begin, as a data folder was there already | The link trial had deleted its folder while the app's host still wrote to its log. It waits until both have ended now |
-
-Neither fix has run in CI yet. The trial also waits for the reply now: closed during one, the app must stay without its window until it is written, and then end.
+**Status (2026-12-27, commit `5ce50fae`): the Windows app on both processors, the Flatpak, the Snap, the `.rpm` and the Arch package went through all of it** in CI,
+and the `.deb` too. The Mac app got no machine to run on. **The AppImage doesn't end**, on both processors: closed during a reply after its update, it stays without its window
+as it should, but still ran 240 s later, when the reply should have been written after two minutes. No other Linux package is closed during a reply in the trial, so it
+may be all of them. Why isn't known yet. When an app doesn't end, the trial now says which programs are left, with what started them and their command lines,
+whether the reply is still being written, and on Linux what the app's threads wait for.
 
 **The Snap took 57 s to open on GitHub's machine, and 8 to 10 s since** `start.sh` takes `SNAP_NAME` and `SNAP_REVISION` away before it starts the app. WebKitGTK takes every program with a Snap's
 variables for a confined one, which ours isn't, and asks the desktop's portal about it, which didn't answer there: 25 s, twice. The same silent portal costs 5 s on every Linux package there, when the app asks

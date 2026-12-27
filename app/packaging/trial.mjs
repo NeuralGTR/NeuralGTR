@@ -124,6 +124,48 @@ export function screen(folder) {
   };
 }
 
+/** Of a list of programs (`{ pid, parent, words }`), those whose command has one of the names in it, with what started them and what they started. */
+export function related(all, names) {
+  const by = new Map(all.map((p) => [p.pid, p]));
+  const keep = new Set();
+  const add = (p, next) => {
+    for (const seen = new Set(); p && !seen.has(p.pid); p = next(p)) {
+      seen.add(p.pid);
+      keep.add(p.pid);
+    }
+  };
+  const own = all.filter((p) => names.some((n) => p.words.toLowerCase().includes(n.toLowerCase())));
+  for (const p of own) add(p, (one) => by.get(one.parent));
+  for (let more = own.map((p) => p.pid); more.length; ) {
+    more = all.filter((p) => more.includes(p.parent) && !keep.has(p.pid)).map((p) => p.pid);
+    for (const pid of more) keep.add(pid);
+  }
+  return all.filter((p) => keep.has(p.pid));
+}
+
+/** What still runs of an app that should have ended: each program with its parent and command line, and on Linux what the threads of the app itself,
+ * whose program is `name`, wait for. */
+export async function stillThere(names, name) {
+  let all;
+  if (windows) {
+    const ask = "Get-CimInstance Win32_Process | ForEach-Object { '{0} {1} {2} {3}' -f $_.ProcessId, $_.ParentProcessId, $_.CreationDate.ToString('HH:mm:ss'), $(if ($_.CommandLine) { $_.CommandLine } else { $_.Name }) }";
+    all = (await run("powershell.exe", ["-NoProfile", "-Command", ask], 1)).said;
+  } else all = (await run("ps", ["-ww", "-A", "-o", "pid=,ppid=,etime=,args="], 1)).said;
+  const listed = all.split("\n").flatMap((line) => {
+    const [, pid, parent, since, words] = /^\s*(\d+)\s+(\d+)\s+(\S+)\s+(.*?)\s*$/.exec(line) ?? [];
+    return pid ? [{ pid, parent, since, words }] : [];
+  });
+  const left = related(listed, names);
+  const said = left.map((p) => `${p.pid} (from ${p.parent}, ${p.since}) ${p.words.slice(0, 400)}`);
+  if (process.platform !== "linux") return said.join("\n");
+  for (const { pid } of left.filter((p) => path.basename(p.words.split(" ")[0]) === name)) {
+    // One that waits for the next event is fine; one that waits for a lock or an answer is stuck.
+    const threads = 'for t in /proc/$0/task/*; do echo "$(cat $t/comm): $(cat $t/wchan)"; done; command -v gdb > /dev/null && sudo -n gdb -p $0 -batch -ex "thread apply all backtrace 25" 2>&1 | grep -E "^(Thread|#)"';
+    said.push(`The threads of ${pid}:`, (await run("bash", ["-c", threads, pid], 1).catch((e) => ({ said: e.message }))).said);
+  }
+  return said.join("\n");
+}
+
 /** The end of each app's own log, for a trial that failed. */
 export function tellLogs(folders) {
   for (const f of folders) {

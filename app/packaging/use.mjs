@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { until, wait } from "../../desktop/scripts/app-page.mjs";
 import { serve } from "./serve.mjs";
-import { dataOf, flatpakOf, holds, onlyForGitHub, programs, run, screen, shell, tellLogs } from "./trial.mjs";
+import { dataOf, flatpakOf, holds, onlyForGitHub, programs, run, screen, shell, stillThere, tellLogs } from "./trial.mjs";
 
 const mac = process.platform === "darwin";
 const windows = process.platform === "win32";
@@ -72,8 +72,14 @@ export async function uses(all, folder) {
     const { code, said } = await run(first, rest, 10, { PATH: process.env.PATH });
     if (code !== 0) throw new Error(`${words} ended with ${code}:\n${said}`);
   };
+  /** Why it may still be there: what runs, whether a reply is still being written, and whether a window of it is up. */
+  const left = async () => {
+    const programs = await stillThere([ID, "neuralgtr-native", command[0]], path.basename(APP)).catch((e) => e.message);
+    const reply = model.open.size ? "A reply is still being written" : `No reply is being written${holds(data, ["word2000"]).size ? ", and the long one is kept" : ""}`;
+    return `${programs}\n${reply}.\nIts windows:\n${await s.shows(APP).catch((e) => e.message)}`;
+  };
   const ended = async (child, seconds) => {
-    await until("The program ends", () => child.exitCode !== null || child.signalCode, () => s.shows(APP), seconds);
+    await until("The program ends", () => child.exitCode !== null || child.signalCode, left, seconds);
     if (child.exitCode !== 0) throw new Error(`It ended with ${child.exitCode ?? child.signalCode}.`);
   };
   /** Closes it as a user does. The next start would only bring back one that is still closing. */
@@ -85,7 +91,7 @@ export async function uses(all, folder) {
       if (windows) return (await run("tasklist", ["/FI", `IMAGENAME eq ${name}`, "/NH"], 1)).said.includes(name);
       return (await run("pgrep", ["-f", mac ? `^${command[0]}` : "^([^ ]*/)?neuralgtr-native( |$)"], 1)).code === 0;
     };
-    await until("No program of it is left", async () => !(await runs()), () => "", seconds);
+    await until("No program of it is left", async () => !(await runs()), left, seconds);
   };
   /** Sends a message in the open session. */
   const tell = async (words) => {
