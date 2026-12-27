@@ -72,7 +72,7 @@ All of it must be true. The order is ours to change, but for the last three.
 | 4 | The handover is on without `NEURALGTR_HANDOVER=1`, in both apps, after a security review. A user who replaced the Electron app first is told how to get their chats | We; the owner says yes | Off again in both, in the next version of each |
 | 5 | The Electron app's last version is ready: it says that the new app is here and offers the copy, in every language. It never installs or deletes anything by itself | We | Not released yet: nothing to undo |
 | 6 | The Terms of Service, the Privacy Policy and the promises in [direction.md](direction.md) are true of the native app | We draft; the owner says yes to the text | The older text again, with a new `LEGAL_VERSION` |
-| 7 | The website goes on serving Electron copies after a release without Electron files: their update feed and the Linux repositories give the newest release that has theirs, not the newest of all. Otherwise `apt update` fails on users' computers | We; the owner allows the push, which deploys the website | Revert |
+| 7 | The website goes on serving Electron copies after a release without Electron files: their update feed and the Linux repositories give the newest release that has theirs, not the newest of all. Otherwise `apt update` fails on users' computers. [It is written](desktop.md#updates) and tested, not deployed | We; the owner allows the push, which deploys the website | Revert |
 | 8 | The server answers the native app's feed. [It is written](desktop-core.md#the-served-feed), not deployed | We; the owner allows the push | Revert. While no build has the address, nobody asks for it |
 | 9 | A pair of update keys is made (`release.mjs key`), and a second pair as a spare. The private ones are kept in two safe places | The owner | Before the release: make others. After it: sign with the spare, and leave the lost one out of the next version |
 | 10 | `NGTR_UPDATE_SIGNING_KEY` is in the repository's secrets, `NGTR_UPDATE_FEED` and `NGTR_UPDATE_KEYS` are in its variables | The owner | Delete them; no release can be made then |
@@ -98,7 +98,7 @@ All of it must be true. The order is ours to change, but for the last three.
 | --- | --- | --- | --- |
 | 21 | Faults users report are fixed in the next version | We; the owner publishes | The next version |
 | 22 | Electron leaves the repository: its window, preload, packaging, workflows and docs. What the native app's host runs (`desktop/src/app-host/` and what it uses) and `ngtr` stay | We; the owner says yes | Revert the commit. The last packages stay on GitHub |
-| 23 | The Electron feed and the Linux repositories go on answering old copies with the last Electron version, so that they find it and its message | We | Not turned off while copies still ask |
+| 23 | The Electron feed and the Linux repositories go on answering old copies with the last Electron version, so that they find it and its message. The website reads the newest 100 releases, so before that many came after the last Electron one, it has to read further back | We | Not turned off while copies still ask |
 
 **After step 22 a serious security fault in the Electron app has no fix.** Its users are told so in its last version, and the answer is to move to the new
 app. Until step 22 a fixed Electron version can still be made.

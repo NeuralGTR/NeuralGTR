@@ -1,5 +1,5 @@
 import type { AdminSettings } from "@/lib/accounts/types";
-import { latestRelease } from "@/lib/changelog/changelog";
+import { electronRelease } from "@/lib/changelog/update-feed";
 import { accountsMode, adminHandler, body, json } from "@/lib/server/accounts/http";
 import { audit, getSettings, updateSettings } from "@/lib/server/accounts/store";
 import { loadReleases } from "@/lib/server/changelog";
@@ -10,7 +10,7 @@ import { loadReleases } from "@/lib/server/changelog";
  */
 export const GET = adminHandler("settings.view", async () => {
   const list = await loadReleases();
-  const tag = list.status === "ok" ? latestRelease(list.releases)?.tag : undefined;
+  const tag = list.status === "ok" ? electronRelease(list.releases)?.tag : undefined;
   const release = tag && /^v?(\d+\.\d+\.\d+)$/.exec(tag)?.[1];
   return json({ settings: await getSettings(), release: release || null, env: { mode: accountsMode(), adminEmails: Boolean(process.env.NEURALGTR_ADMIN_EMAILS?.trim()) } });
 });

@@ -354,7 +354,7 @@ new versions.
   `Packages`, `Release`, `InRelease`; `createrepo_c`: `repodata/`, with `repomd.xml.asc`) and the `.rpm` files
   themselves (`rpmsign`), and puts the metadata in the GitHub Release as `apt-…` and `rpm-repodata_…` files
   (`desktop/scripts/linux-repo.mjs`). The website answers every repository path with a redirect to that file of the
-  latest stable release (`web/src/app/linux/`, `web/src/lib/changelog/linux-repo.ts`, tested). apt and dnf follow the
+  latest stable release that has a repository (`web/src/app/linux/`, `web/src/lib/changelog/linux-repo.ts`, tested). apt and dnf follow the
   redirects and check the signature and every checksum themselves, so the website never holds the key.
 - **The key:** an OpenPGP signing key without a passphrase, made once by the owner
   (`gpg --quick-gen-key "NeuralGTR packages" ed25519 sign never`). Its public half is committed as
@@ -495,7 +495,8 @@ was built without a feed and doesn't update itself: its users download a newer v
 
 How it works (`desktop/src/updates.ts`):
 
-- **Feed:** the website serves it, built from the latest stable GitHub Release (`web/src/app/updates/desktop/`, the
+- **Feed:** the website serves it, built from the latest stable GitHub Release that has this app's update files, so that copies
+  still find the last version once releases carry only the native app ([desktop-switch.md](desktop-switch.md)) (`web/src/app/updates/desktop/`, the
   rules in `web/src/lib/changelog/update-feed.ts`, tested): no storage bucket, nothing to upload besides the release
   itself. The feed's address is fixed when the app is built, `NEURALGTR_UPDATE_FEED=https://neuralgtr.com/updates/desktop`
   (written to `dist/build-info.json` by `scripts/build-info.mjs`, the repository variable of the same name for the

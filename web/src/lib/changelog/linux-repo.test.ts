@@ -32,6 +32,12 @@ describe("linuxRepoAnswer", () => {
     ["yum", "repodata/repomd.xml"],
   ])("%s %s is not found", (repo, path) => expect(linuxRepoAnswer(RELEASES, repo, path.split("/"))).toEqual({ kind: "not-found" }));
 
+  it("stays at the last release that has the repository once later ones don't", () => {
+    const later = [{ ...RELEASES.find((r) => r.tag === "v0.2.0")!, tag: "v0.9.0", assets: [{ name: "NeuralGTR-Native-0.9.0-linux-x86_64.deb", url: `${DL}x` }] }, ...RELEASES];
+    for (const [repo, path] of [["apt", "dists/stable/InRelease"], ["apt", "pool/main/n/neuralgtr/neuralgtr_0.2.0_amd64.deb"], ["rpm", "repodata/repomd.xml"], ["rpm", "neuralgtr-0.2.0-1.x86_64.rpm"]])
+      expect(linuxRepoAnswer(later, repo, path.split("/")), path).toEqual(linuxRepoAnswer(RELEASES, repo, path.split("/")));
+  });
+
   it("only the latest stable release", () => {
     expect(linuxRepoAnswer(RELEASES.filter((r) => r.prerelease), "apt", ["dists", "stable", "InRelease"])).toEqual({ kind: "not-found" });
   });

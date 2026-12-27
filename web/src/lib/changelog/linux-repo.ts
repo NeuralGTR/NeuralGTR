@@ -2,7 +2,8 @@
  * The Linux package repositories (docs/product/desktop.md#linux-repositories): an apt repository at `/linux/apt` and a
  * dnf/yum repository at `/linux/rpm`, so the `.deb` and `.rpm` update with the system's own updates, as Chrome's and
  * VS Code's do. Nothing is stored on the website: the release job (desktop/scripts/linux-repo.mjs) writes the signed
- * metadata as files of the GitHub Release, and every path here redirects to a file of the latest stable release. The
+ * metadata as files of the GitHub Release, and every path here redirects to a file of the latest stable release that has
+ * the repository. One without it (docs/product/desktop-switch.md) is passed over, or every `apt update` would fail. The
  * signing key never leaves CI; apt and dnf check the metadata's signature and the packages' checksums themselves.
  *
  * - apt: `dists/stable/<path>` → the release file `apt-<path with / as _>`; `pool/main/n/neuralgtr/<file>.deb` → that
@@ -10,7 +11,7 @@
  * - rpm: `repodata/<file>` → the release file `rpm-repodata_<file>`; `<file>.rpm` → that `.rpm`.
  */
 
-import { latestRelease, type Release } from "./changelog";
+import type { Release } from "./changelog";
 
 export type RepoAnswer = { kind: "redirect"; url: string } | { kind: "not-found" };
 
@@ -33,9 +34,14 @@ function releaseFile(repo: string, path: string[]): string | null {
   return null;
 }
 
-/** Where `/linux/<repo>/<path>` sends apt or dnf: a file of the latest stable release, else not found. */
+/** What a repository begins with: a release without it has no repository. */
+const INDEX: Record<string, string> = { apt: "apt-InRelease", rpm: "rpm-repodata_repomd.xml" };
+
+/** Where `/linux/<repo>/<path>` sends apt or dnf: a file of the latest stable release with that repository, else not found. */
 export function linuxRepoAnswer(releases: Release[], repo: string, path: string[]): RepoAnswer {
   const name = releaseFile(repo, path);
-  const url = name ? latestRelease(releases)?.assets.find((a) => a.name === name)?.url : undefined;
+  const has = (r: Release, file: string) => r.assets.find((a) => a.name === file);
+  const release = releases.find((r) => !r.prerelease && has(r, INDEX[repo]));
+  const url = name && release ? has(release, name)?.url : undefined;
   return url ? { kind: "redirect", url } : { kind: "not-found" };
 }

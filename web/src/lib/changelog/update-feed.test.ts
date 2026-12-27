@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
 
 import { parseReleases } from "./changelog";
-import { feedAnswer } from "./update-feed";
+import { electronRelease, feedAnswer } from "./update-feed";
 
 /**
  * Contracts of the desktop app's update feed (docs/product/desktop.md#updates), from a GitHub releases reply: only the
@@ -22,7 +22,34 @@ describe("parseReleases keeps a release's files", () => {
   });
 });
 
+/** A later release with the native app and ngtr only (docs/product/desktop-switch.md). */
+const LATER = [
+  {
+    ...RELEASES.find((r) => r.tag === "v0.2.0")!,
+    tag: "v0.9.0",
+    date: "2027-03-01",
+    assets: ["NeuralGTR-Native-0.9.0-macos-aarch64.zip", "NeuralGTR-Native-0.9.0-linux-x86_64.AppImage", "NeuralGTR-Native-latest.json", "neuralgtr-ngtr-0.9.0.tgz", "SHA256SUMS.txt"].map((name) => ({
+      name,
+      url: `https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.9.0/${name}`,
+    })),
+  },
+  ...RELEASES,
+];
+
 describe("feedAnswer", () => {
+  it.each([
+    ["darwin-arm64", "RELEASES.json"],
+    ["win32-x64", "RELEASES"],
+    ["win32-x64", "NeuralGTR-0.2.0-full.nupkg"],
+    ["linux-x64", "latest.json"],
+    ["linux-x64", "notes.json"],
+  ])("%s %s stays at the last release with the Electron app once later ones don't have it", (target, file) => {
+    expect(electronRelease(LATER)?.tag).toBe("v0.2.0");
+    const now = feedAnswer(RELEASES, target, file, "0.2.0");
+    expect(now.kind).not.toBe("not-found");
+    expect(feedAnswer(LATER, target, file, "0.2.0")).toEqual(now);
+  });
+
   // The admin console's rollout (lib/desktop/rollout.ts), in latest.json only; left out when the server has none.
   it("sends the rollout length, 0 once the release went to everyone", () => {
     const body = (rollout?: { days: number; releasedToAll: string | null }) => (feedAnswer(RELEASES, "linux-x64", "latest.json", null, rollout) as { body: object }).body;

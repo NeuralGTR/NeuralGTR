@@ -17,14 +17,16 @@
  *   version, newest first, for the dialog after an update (lib/desktop/whats-new.ts). The app picks the ones since the
  *   version it ran before on its own, so that version never leaves the computer.
  *
- * Only the latest stable release is ever offered. Every address handed out is a file of that release on github.com.
+ * Only the latest stable release that has the Electron app is ever offered (`electronRelease`): the native app's have a feed of
+ * their own (native-feed.ts), and once releases carry that one alone, old copies go on getting the last Electron version
+ * (docs/product/desktop-switch.md). Every address handed out is a file of that release on github.com.
  */
 
 import { feedRolloutDays } from "@/lib/desktop/rollout";
 import { WHATS_NEW_MAX_NOTES, WHATS_NEW_MAX_RELEASES, type WhatsNew } from "@/lib/desktop/whats-new";
 import { newer } from "@/lib/semver";
 
-import { latestRelease, plainText, type Release } from "./changelog";
+import { plainText, type Release } from "./changelog";
 
 export type FeedAnswer =
   | { kind: "json"; body: unknown }
@@ -35,6 +37,12 @@ export type FeedAnswer =
 
 const TARGET = /^(darwin|win32|linux)-(x64|arm64)$/;
 const VERSION = /^v?(\d+\.\d+\.\d+)$/;
+
+/** The files a copy of the Electron app updates from. */
+const ELECTRON = /^(?:RELEASES-(?:x64|arm64)|NeuralGTR-darwin-(?:x64|arm64|universal)-[\d.]+\.zip|NeuralGTR-[\d.]+-(?:x64|arm64)\.AppImage)$/;
+
+/** The newest stable release with the Electron app in it. */
+export const electronRelease = (releases: Release[]) => releases.find((r) => !r.prerelease && r.assets.some((a) => ELECTRON.test(a.name)));
 
 /**
  * What the feed answers for one request. `current` is the version the app says it runs (macOS sends it, and every
@@ -50,7 +58,7 @@ export function feedAnswer(
   const m = TARGET.exec(target);
   if (!m) return { kind: "not-found" };
   const [, platform, arch] = m;
-  const release = latestRelease(releases);
+  const release = electronRelease(releases);
   const version = release && VERSION.exec(release.tag)?.[1];
   const asset = (name: string) => release?.assets.find((a) => a.name === name)?.url;
 
