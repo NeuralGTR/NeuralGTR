@@ -126,7 +126,7 @@ export async function startTrap() {
 export function start(proxy, { first, inside = [], args = [], pages = "web", downloads, certificates, cookies, languages, heard: carry = () => undefined } = {}) {
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
   const [command, ...options] = [...inside, program, ...args];
-  const child = spawn(command, options, { stdio: ["pipe", "pipe", "pipe"], cwd: folder, env: environment(folder) });
+  const child = spawn(command, options, { stdio: ["pipe", "pipe", "pipe"], cwd: folder, env: environment(folder), detached: process.platform !== "win32" });
   const said = [], pictures = new Map(), answers = new Map(), events = [];
   let rest = Buffer.alloc(0), errors = "", id = 0, left;
   child.stderr.on("data", (d) => (errors += d));
@@ -212,11 +212,13 @@ export function start(proxy, { first, inside = [], args = [], pages = "web", dow
     const at = (y * p.width + x) * 4;
     return [p.rows[at + 2], p.rows[at + 1], p.rows[at]].join();
   };
+  /** With all its processes, as the app does it: one that it holds would stay for good. */
+  const kill = () => (process.platform === "win32" ? child.kill("SIGKILL") : process.kill(-child.pid, "SIGKILL"));
   /** It has as long as in the app (crates/ngtr-engine), which then ends it. */
   const stop = noted(async () => {
     tell("quit");
     if (await Promise.race([ended.then(() => false), wait(6000).then(() => true)])) {
-      child.kill("SIGKILL");
+      kill();
       await ended;
       throw new Error("The engine didn't end by itself.");
     }
@@ -227,7 +229,7 @@ export function start(proxy, { first, inside = [], args = [], pages = "web", dow
     const all = child.exitCode === null ? processes(child.pid).map((p) => `${p.pid} of ${p.parent}, ${Math.round(p.memory)} MB: ${p.command.slice(0, 200)}`) : [`It ended with ${child.exitCode}.`];
     return ["What the engine said last:", ...last, "Its errors:", errors.slice(-2000), "Its processes:", ...all].join("\n  ");
   };
-  const its = { child, folder, said, pictures, events, tell, heard, tools, run, js, open, press, color, ended, stop, story, errors: () => errors, left: () => left };
+  const its = { child, folder, said, pictures, events, tell, heard, tools, run, js, open, press, color, ended, stop, kill, story, errors: () => errors, left: () => left };
   engines.add(its);
   return its;
 }

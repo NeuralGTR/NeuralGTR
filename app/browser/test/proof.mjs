@@ -49,5 +49,5 @@ for (let done = false, begun = false; !done; await wait(20)) {
 clearTimeout(stuck);
 console.log("ended");
 e.tell("quit");
-await until("the end", () => Promise.race([e.ended.then(() => true), wait(100)]), 8000).catch(() => e.child.kill());
+await until("the end", () => Promise.race([e.ended.then(() => true), wait(100)]), 8000).catch(() => e.kill());
 process.exit(0);

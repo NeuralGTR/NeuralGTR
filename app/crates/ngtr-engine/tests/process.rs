@@ -39,6 +39,16 @@ fn played() {
             say(&json!({}));
             std::thread::sleep(Duration::from_secs(60));
         }
+        #[cfg(unix)]
+        "holds" => {
+            use rustix::process::{Pid, Signal, kill_process};
+            let mut one = std::process::Command::new("/bin/sleep").arg("60").spawn().unwrap();
+            kill_process(Pid::from_child(&one), Signal::STOP).unwrap();
+            say(&json!({ "held": one.id() }));
+            // As in a crash.
+            kill_process(rustix::process::getpid(), Signal::KILL).unwrap();
+            one.wait().unwrap();
+        }
         _ => {}
     }
 }
@@ -132,6 +142,20 @@ fn one_that_talks_nonsense_or_does_not_listen_is_ended() {
     assert!(since.elapsed() < Duration::from_secs(5), "it doesn't wait for them");
 }
 
+/// A process that is held can't see that the engine is gone, so it would stay until the computer is turned off.
+#[cfg(unix)]
+fn what_it_held_goes_with_it_in_a_crash() {
+    use rustix::process::{Pid, test_kill_process};
+    let (_engine, all) = start("holds");
+    let held = next(&all).unwrap()["held"].as_i64().unwrap();
+    assert_eq!(next(&all), None);
+    let since = Instant::now();
+    while test_kill_process(Pid::from_raw(held as i32).unwrap()).is_ok() {
+        assert!(since.elapsed() < Duration::from_secs(5), "{held} is still there");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 fn one_that_is_not_there_is_an_error() {
     assert!(Engine::start(Path::new("/nothing/here"), json!({}), Certificates::read().unwrap(), |_| ()).is_err());
 }
@@ -143,6 +167,8 @@ fn main() {
     it_gets_its_orders_and_nothing_else_and_leaves_nothing();
     one_that_ends_is_said_to_have_ended();
     one_that_talks_nonsense_or_does_not_listen_is_ended();
+    #[cfg(unix)]
+    what_it_held_goes_with_it_in_a_crash();
     one_that_is_not_there_is_an_error();
-    println!("The engine's process: 4 tests passed");
+    println!("The engine's process: all tests passed");
 }

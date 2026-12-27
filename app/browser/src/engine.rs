@@ -44,6 +44,10 @@ const LINE: usize = 4000;
 const LOOK: Duration = Duration::from_millis(250);
 const ROOM: usize = 600 << 20;
 const BEHIND: Duration = Duration::from_millis(500);
+/// So long pages are held at a time, should the main thread ever wait for one of them, and so often it is looked whether it is there.
+#[cfg(target_os = "macos")]
+const HOLD: u32 = 8;
+const GLANCE: Duration = Duration::from_millis(25);
 /// An answer that took so long makes the other pages feel slow.
 const SLOW: Duration = Duration::from_millis(200);
 /// A frame that goes somewhere is far more work than its address: with 80 waiting there are too many (`crowd.rs`).
@@ -943,6 +947,8 @@ pub fn watch() {
     std::thread::spawn(|| {
         let mut since = Instant::now();
         let mut calm = 0;
+        #[cfg(target_os = "macos")]
+        let mut held = 0;
         loop {
             if THERE.swap(false, Ordering::Relaxed) {
                 since = Instant::now();
@@ -950,9 +956,25 @@ pub fn watch() {
                 QUESTION.fetch_add(1, Ordering::Relaxed);
                 post_task(ThreadId::UI, Some(&mut Here::new(since)));
             }
-            std::thread::sleep(LOOK);
+            let look = Instant::now();
+            while look.elapsed() < LOOK {
+                std::thread::sleep(GLANCE);
+                #[cfg(target_os = "macos")]
+                if held > 0 && THERE.load(Ordering::Relaxed) {
+                    crate::hold::release();
+                    held = 0;
+                }
+            }
             // Memory alone says nothing: Chromium keeps some of what it once needed.
             let behind = !THERE.load(Ordering::Relaxed);
+            #[cfg(target_os = "macos")]
+            if behind && held < HOLD {
+                crate::hold::hold();
+                held += 1;
+            } else if held > 0 {
+                crate::hold::release();
+                held = 0;
+            }
             let much = || memory_stats::memory_stats().is_some_and(|m| m.physical_mem > ROOM);
             let late = behind && since.elapsed() > BEHIND;
             LATE.store(late || behind && much(), Ordering::Relaxed);

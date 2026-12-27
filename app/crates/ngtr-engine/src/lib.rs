@@ -75,6 +75,10 @@ impl Engine {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null());
+        // A group of its own. The engine holds pages' processes when it is behind (`app/browser/src/hold.rs`), and one that is held can't see
+        // that the engine is gone. When a group has lost the last one that was started from outside, the system ends those held in it.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let mut child = command.spawn()?;
         let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(io::Error::other("it has no input and output"));

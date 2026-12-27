@@ -18,6 +18,12 @@ export function processes(pid) {
   return ours;
 }
 
+/** Those that wait until they are told to go on, on macOS. */
+export const paused = (pid) => {
+  const all = new Set(run("ps", "-axo", "pid=,stat=").split("\n").map((l) => l.trim().split(/\s+/)).filter(([, state]) => state?.startsWith("T")).map(([pid]) => Number(pid)));
+  return processes(pid).filter((p) => all.has(p.pid));
+};
+
 /** The memory that one process uses, in MB. */
 export const memoryOf = (pid) =>
   windows ? Number(run("tasklist.exe", "/FI", `PID eq ${pid}`, "/FO", "CSV", "/NH").trim().split('","').at(-1).replace(/\D/g, "")) / 1024 : Number(run("ps", "-o", "rss=", "-p", String(pid))) / 1024;

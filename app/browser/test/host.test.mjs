@@ -290,7 +290,7 @@ test("a server that isn't there is told from one that says so itself, and a page
 test("a tab goes on in a new engine when the old one ends", async () => {
   await tool("browser_open", { url: `localhost:${port}/form` });
   const [had, old] = [engines.length, engines.at(-1)];
-  old.child.kill("SIGKILL");
+  old.kill();
   await old.ended;
   await tool("browser_open", { url: `localhost:${port}/other` });
   assert.equal(engines.length, had + 1);

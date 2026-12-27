@@ -3700,6 +3700,7 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "plist",
+ "rustix 1.1.7",
  "security-framework",
  "serde_json",
  "sha1",

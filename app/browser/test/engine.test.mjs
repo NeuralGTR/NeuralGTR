@@ -8,7 +8,7 @@ import path from "node:path";
 import { after, afterEach, before, test as plain } from "node:test";
 
 import { engines, listen, makeAuthority, start, startProxy, startSecure, startSigned, startTrap, startUnknown, stopAll, until, wait } from "./engine.mjs";
-import { lockedIn, memoryOf, ports, processes, shown, withPages } from "./system.mjs";
+import { lockedIn, memoryOf, paused, ports, processes, shown, withPages } from "./system.mjs";
 
 /** One that hangs is over after two minutes, and the others go on. */
 const test = (name, how, run) => plain(name, { timeout: 120_000, ...(run ? how : {}) }, run ?? how);
@@ -253,15 +253,20 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   const some = [];
   for (let i = 0; i < 8; i++) some.push(await e.open());
   for (const page of some) e.tell({ go: { page, url: at("/some-frames") } });
-  // The guard's part is fast on any computer: they are told to stop, and their processes end.
   const told = () => some.filter((page) => of(page, "console").some((s) => /never stopped saying things/.test(s.text))).length;
-  await until("the stop of most of them", () => told() > 4, 30_000);
-  // Chromium then goes through what it had taken in by then, before it says that they ended and answers for other pages. With
-  // the engine slowed to a tenth, most had ended 20 seconds after their start and all after 45 (docs/operations/security.md).
-  await until(`the end of most of them, with ${told()} told to stop`, () => some.filter((page) => of(page, "crashed").length).length > 4, 60_000);
+  // While it is behind it holds the pages' processes, so that what waits doesn't go on growing (macOS so far, src/hold.rs).
+  let seen = 0;
+  const gone = () => {
+    if (process.platform === "darwin") seen = Math.max(seen, paused(e.child.pid).length);
+    return some.filter((page) => of(page, "crashed").length).length > 4;
+  };
+  await until("the end of most of them", gone, 30_000).catch((no) => Promise.reject(new Error(`${no.message}, ${told()} were told to stop`)));
+  if (process.platform === "darwin") assert.ok(seen > 0, "none was held");
+  // Chromium first goes through what it had taken in from them (docs/operations/security.md).
   await until("an answer of another page", () => e.run(other, "1").then((n) => n === 1, () => false), 45_000);
   // Not the busy one's: it says thousands of things a second itself, and may be stopped with the others.
   assert.deepEqual([other, many, honest].flatMap((page) => of(page, "crashed")), []);
+  if (process.platform === "darwin") await until("all to go on", () => !paused(e.child.pid).length);
   // `ps` also counts what Chromium gave back and macOS hasn't taken yet, some of it from each flood.
   assert.ok(memory() < 2500, `${memory()} MB`);
   e.tell({ go: { page: flood, url: at("/red") } });

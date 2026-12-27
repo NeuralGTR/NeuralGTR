@@ -458,8 +458,17 @@ and send them away.
   at once, and what they had asked for by then is dropped. Tried on a Mac at full speed and slowed (`taskpolicy -b`): eight pages that make frames were stopped within 5 and 10 seconds, and an honest one beside them stayed. The proof on CI's own Macs waits for its next run.
 - **It still let some go on** (found on CI's Mac and closed, 2026-12-27): while pages that were stopped had yet to end, it judged no other that seemed to say little, and on a slow computer they all seem to. In a simulation one to four of
   eight equally loud pages were stopped a minute later or never, and went on filling the queue. Now a page of which as much comes as of those that were stopped is stopped too, and on a slow computer the first are judged after two seconds instead of three.
-  **What stays:** once a page is stopped, Chromium still goes through all it had taken in, and the other pages wait for that. Measured with eight pages on an engine that got a tenth of its time: all were told to stop within 8 seconds, and the last
-  had ended after 45, with 720 MB in use. Pausing the pages' processes while the engine is behind would keep that queue short; it isn't built. An honest page that makes many frames can still be stopped when the engine has been held up for over a minute.
+- **Other pages hung meanwhile** (closed on macOS as far as measured, 2026-12-27): Chromium goes through all it has taken in, also from pages that were told to stop, and nothing else is answered until then. Now, whenever its main thread hasn't answered
+  for a quarter of a second, the engine holds the processes of all pages until it does (`app/browser/src/hold.rs`), for two seconds at most at a time. What waits stays shorter so. How long another page gave no answer with eight pages flooding, on one Mac with Apple silicon, three or four runs each:
+
+  | | Before | Now |
+  | --- | --- | --- |
+  | At full speed | 1.3 to 1.4 s | 1.3 to 1.6 s |
+  | On its slow cores only | 4.5 to 6.9 s | 2.7 to 3.7 s |
+
+  **What stays:** those seconds, in which all websites' pages stand still and the app itself doesn't. When only the engine was slowed, to a fifth of its time, and not its pages, another page waited over 90 s before and up to 34 s now. Honest pages are held with the loud ones. An honest page that
+  makes many frames can still be stopped when the engine has been held up for over a minute. **Linux and Windows** don't hold pages yet, so there the times before hold.
+  A held process can't see that the engine is gone. So the app gives the engine a group of processes of its own, and the system ends what is held in it when the engine crashes; tried with the real one.
 - **Cookies** (2026-12-26) are the only thing that outlives the engine, and only sealed: with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
   agent's file tools and sandbox don't reach ([What websites keep](../product/desktop-core.md#what-websites-keep)). The engine itself has them in memory and writes none; a test looks for them in everything it left on the disk. It can't
   reach the keychain, so the app seals them, outside the window and the host, and no log or message of the app's says one (read in the code, not tested). Only an import goes through the host, which reads those cookies from the other browser. Without a keychain, or with a locked one, none is kept and the user is told. What stays: a program that runs as the
