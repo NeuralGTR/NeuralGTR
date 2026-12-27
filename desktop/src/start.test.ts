@@ -128,7 +128,8 @@ describe.runIf(process.platform === "win32")("programs of an ordinary PATH", () 
     ["pwsh", ["-NoProfile", "-Command", "exit 0"]],
     ["tar", ["--version"]],
     ["ssh", ["-V"]],
-    ["where", ["git"]],
+    // Told where to look, as it doesn't read quotes in PATH itself.
+    ["where", [`${process.env.SystemRoot}\\System32:where.exe`]],
   ])("starts %s, also with a variable called Path and one with quotes", (name, args) => {
     const given = Object.entries(process.env).find(([k]) => k.toLowerCase() === "path")![1]!;
     const rest = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toLowerCase() !== "path"));
