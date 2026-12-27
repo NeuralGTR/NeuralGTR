@@ -8,7 +8,7 @@ import type { Automation } from "@/lib/agent/automations";
 
 import { CODE_PROJECTS_FILE } from "../code/rules.js";
 
-import { AUTOMATIONS, SESSIONS, SNAPSHOT, SNAPSHOTS, readSession, sessionFiles, turnedOff } from "./code-data.js";
+import { AUTOMATIONS, SESSIONS, SNAPSHOT, SNAPSHOTS, ofStore, readSession, sessionFiles, turnedOff } from "./code-data.js";
 import { jsonItem, type Again, type Item, type Source } from "./format.js";
 
 /** Where MCP servers usually are; any other path may have been made for this user. */
@@ -51,8 +51,8 @@ export async function filesData(from: string, only?: "code"): Promise<Source> {
     }
     for (const f of files) {
       const parts = f.split(path.sep);
-      // A lock is of a git that runs now, and hooks are programs.
-      if (f.endsWith(".lock") || parts[0] === "hooks") continue;
+      // A lock is of a git that runs now. What the other app wouldn't take isn't sent.
+      if (f.endsWith(".lock") || !(f === "config" || ofStore(parts))) continue;
       items.push({ kind: "code", id: `snapshot/${name}/${parts.join("/")}`, name, bytes: () => createReadStream(path.join(root, f)) });
     }
   }

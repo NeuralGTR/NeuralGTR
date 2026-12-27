@@ -15,7 +15,7 @@ import { mergeHandover } from "@/lib/handover/merge";
 import { parseServer, type McpServer } from "../code/mcp.js";
 import { CODE_PROJECTS_FILE } from "../code/rules.js";
 
-import { AUTOMATIONS, SESSIONS, SESSION_ID, SNAPSHOT, SNAPSHOTS, turnedOff } from "./code-data.js";
+import { AUTOMATIONS, SESSIONS, SESSION_ID, SNAPSHOT, SNAPSHOTS, ofStore, projectHere, sessionHere, storeConfig, turnedOff } from "./code-data.js";
 import type { Again, Kind, Missed } from "./format.js";
 import { dropStaged, staged, stagedBytes, stagedPath, type Staged } from "./staging.js";
 
@@ -136,7 +136,7 @@ function addCode(r: Run): void {
       continue;
     }
     mkdirSync(folder, { recursive: true, mode: 0o700 });
-    write(path.join(folder, `${s.name}.json`), JSON.stringify({ ...v, claim: undefined, redo: undefined }));
+    write(path.join(folder, `${s.name}.json`), JSON.stringify(sessionHere(v)));
     r.count("code", s.id, "added");
   }
 
@@ -153,18 +153,21 @@ function addCode(r: Run): void {
     const half = `${made}.tmp`;
     rmSync(half, { recursive: true, force: true });
     for (const empty of ["objects", "refs"]) mkdirSync(path.join(half, empty), { recursive: true, mode: 0o700 });
+    let config = storeConfig("");
     let whole = true;
     for (const f of files) {
       const parts = f.name.split("/").slice(1);
-      // Names git gives its own files; a hook would be a program.
-      if (!parts.length || parts[0] === "hooks" || parts.some((p) => !/^[\w@{}+=%~-][\w.@{}+=%~-]*$/.test(p) || p.endsWith("."))) whole = false;
-      else {
+      // Names git gives its own files.
+      if (!parts.length || parts.some((p) => !/^[\w@{}+=%~-][\w.@{}+=%~-]*$/.test(p) || p.endsWith("."))) whole = false;
+      else if (parts.join("/") === "config") config = storeConfig(stagedBytes(data, f.file).toString("utf8"));
+      else if (ofStore(parts)) {
         const to = path.join(half, ...parts);
         mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
         copyFileSync(stagedPath(data, f.file), to);
       }
     }
-    if (whole) {
+    if (whole && config && existsSync(path.join(half, "HEAD"))) {
+      writeFileSync(path.join(half, "config"), config, { mode: 0o600 });
       renameSync(half, made);
       r.count("code", `snapshot/${name}`, "added", false);
     } else {
@@ -192,7 +195,7 @@ function addCode(r: Run): void {
     if (fresh.length) write(at, JSON.stringify([...mine, ...fresh]));
   };
   list(AUTOMATIONS, "automation/", (v) => (typeof v.name === "string" && isFields(v.ctx) && isFields(v.schedule) ? (turnedOff(v as unknown as Automation) as unknown as Fields) : null));
-  list(CODE_PROJECTS_FILE, "project/", (v) => (typeof v.name === "string" && typeof v.root === "string" && path.isAbsolute(v.root) ? v : null));
+  list(CODE_PROJECTS_FILE, "project/", (v) => (typeof v.name === "string" && typeof v.root === "string" && path.isAbsolute(v.root) ? projectHere(v) : null));
 }
 
 const MOST_SERVERS = 20;

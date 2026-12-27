@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -10,6 +10,10 @@ import { fileStore } from "@/lib/agent/node/file-store";
 import type { CodeSession } from "@/lib/agent/protocol";
 import { readHandover } from "@/lib/handover/read";
 import { openStorage } from "@/lib/workspace/page/storage";
+
+import { Snapshots } from "../code/snapshots";
+
+import type { Item } from "./format";
 
 vi.mock("electron", () => import("../app-host/electron"));
 
@@ -163,7 +167,7 @@ describe("the whole way", () => {
     expect(local("neuralgtr.settings.v1")).toMatchObject({ temperature: 0.2, systemPrompt: "Be kind" });
     expect(read("code-sessions/logged.json")).toEqual({ ...session("logged") });
     expect(read("code-automations.json")).toMatchObject([{ id: "a1", enabled: false, nextAt: null }]);
-    expect(readdirSync(path.join(to, "snapshots", GIT)).sort()).toEqual(["HEAD", "objects", "refs"]);
+    expect(readdirSync(path.join(to, "snapshots", GIT)).sort()).toEqual(["HEAD", "config", "objects", "refs"]);
     // The Electron app's own files are as they were.
     expect(all(from)).toEqual(before);
   });
@@ -440,5 +444,70 @@ describe("what comes in", () => {
     expect(readdirSync(base).sort()).toEqual(["electron", "native"]);
     expect(readdirSync(to, { recursive: true, encoding: "utf8" }).filter((f) => /evil|hooks|mcp-servers|code-projects|\.tmp/.test(f))).toEqual([]);
     expect(local("neuralgtr.providers.v1")).toBeNull();
+  });
+
+  const brought = async (items: Item[]) => {
+    const lines: string[] = [];
+    for await (const l of linesFrom({ count: items.length, missed: [], again: [], items: (async function* () { yield* items; })() })) lines.push(l);
+    expect(await staging(lines)).toBe("nothing went wrong");
+    return (await mergeStaged(to))!;
+  };
+
+  it("runs nothing through a checkpoint's own git settings, and the checkpoint still works", async () => {
+    const root = path.join(base, "one");
+    const ran = path.join(base, "ran").replaceAll("\\", "/");
+    mkdirSync(root);
+    writeFileSync(path.join(root, "a.txt"), "first");
+    const theirs = path.join(from, "snapshots");
+    const id = await new Snapshots(theirs).take(root, "one");
+    const name = readdirSync(theirs).find((n) => n.endsWith(".git") && n !== GIT)!;
+    const store = path.join(theirs, name);
+    const command = `touch '${ran}'; cat`;
+    appendFileSync(path.join(store, "config"), `[filter "x"]\n\tclean = "${command}"\n\tsmudge = "${command}"\n[core]\n\tfsmonitor = "${command}"\n[include]\n\tpath = ${ran}-more\n`);
+    writeFileSync(`${ran}-more`, `[filter "x"]\n\tclean = "${command}"\n`);
+    const others = { "info/attributes": "* filter=x\n", "config.worktree": "[x]\n", commondir: `${ran}-common\n`, "objects/info/alternates": `${ran}-objects\n`, "objects/INFO/alternates": `${ran}-objects\n`, "Config": "[x]\n", "hooks/post-checkout": "a program" };
+    const items = readdirSync(store, { recursive: true, encoding: "utf8" })
+      .filter((f) => statSync(path.join(store, f)).isFile())
+      .map((f): Item => ({ kind: "code", id: `snapshot/${name}/${f.replaceAll("\\", "/")}`, bytes: () => [readFileSync(path.join(store, f))] }));
+    for (const [f, text] of Object.entries(others)) items.push({ kind: "code", id: `snapshot/${name}/${f}`, bytes: () => [Buffer.from(text)] });
+    expect((await brought(items)).missed).toEqual([]);
+
+    const here = path.join(to, "snapshots", name);
+    expect(readFileSync(path.join(here, "config"), "utf8")).not.toMatch(/filter|fsmonitor|include|touch|worktree/);
+    for (const f of Object.keys(others).filter((f) => f !== "Config")) expect(existsSync(path.join(here, f)), f).toBe(false);
+    writeFileSync(path.join(root, "a.txt"), "second");
+    const mine = new Snapshots(path.join(to, "snapshots"));
+    await mine.take(root, "two");
+    expect(await mine.diffSince(root, id)).toContain("+second");
+    await mine.restore(root, id);
+    expect(readFileSync(path.join(root, "a.txt"), "utf8")).toBe("first");
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it("leaves a checkpoint of another kind of git store, and says so", async () => {
+    const file = (f: string, text: string): Item => ({ kind: "code", id: `snapshot/${GIT}/${f}`, bytes: () => [Buffer.from(text)] });
+    const done = await brought([file("HEAD", "ref: refs/heads/main\n"), file("config", "[core]\n\trepositoryformatversion = 1\n[extensions]\n\tobjectformat = sha256\n")]);
+    expect(done.missed).toEqual([{ kind: "code", name: GIT, why: "unreadable" }]);
+    expect(existsSync(path.join(to, "snapshots", GIT))).toBe(false);
+  });
+
+  it("gives no session, project or automation more than the user allows here", async () => {
+    const goal = { status: "working", objective: "x", round: 1, quiet: 0 };
+    const granted = { mode: "full-auto", workMode: "full-auto", computer: true, pluginContext: "planted", instructionBaseline: { x: 1 }, projectMap: { text: "planted", compaction: null }, projectChecks: { text: "planted", compaction: null }, goal, claim: { attempts: 0 }, redo: 1, later: "unknown" };
+    const kept = { local: true, mcpSkills: ["s"], cloud: { repo: "a/b", commit: "c" }, workProjectId: "p2", branch: "b", archived: true };
+    const ended = { ...goal, status: "done", reason: "met" };
+    const project = { id: "p1", name: "One", root: path.join(base, "one"), network: true, sandbox: true, addedAt: 1 };
+    const automation = { id: "a1", name: "Nightly", prompt: "x", ctx: { project: { id: "p1" }, model: "m" }, mode: "full-auto", schedule: { type: "daily", time: "03:00" }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } };
+    const done = await brought([
+      jsonItem("code", "session/s1", session("s1", { ...granted, ...kept })),
+      jsonItem("code", "session/s2", session("s2", { goal: ended })),
+      jsonItem("code", "project/p1", { ...project, gitCommonDir: path.join(base, "elsewhere"), secrets: { A: "b" }, later: "unknown" }),
+      jsonItem("code", "automation/a1", automation),
+    ]);
+    expect(done.missed).toEqual([]);
+    expect(read("code-sessions/s1.json")).toEqual({ ...session("s1", kept) });
+    expect(read("code-sessions/s2.json")).toEqual({ ...session("s2", { goal: ended }) });
+    expect(read("code-projects.json")).toEqual([project]);
+    expect(read("code-automations.json")).toMatchObject([{ id: "a1", mode: "ask", enabled: false, nextAt: null }]);
   });
 });

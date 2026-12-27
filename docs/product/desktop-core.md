@@ -1458,9 +1458,9 @@ once all of it is there and no turn or reply is running, the app starts its host
 | Copied | How |
 | --- | --- |
 | Projects | As they are, with the sandbox on where it was on |
-| Sessions | Without the mark of a running turn, so the Electron app's turn isn't run a second time here |
-| Checkpoints | So a copied session can still be rewound |
-| Automations | Turned off, so none runs in both apps |
+| Sessions | What was said and where they work, in **Ask** mode. Without a running turn or goal, computer access, and what plugins and the project's instructions had put into the prompt, which the app makes anew |
+| Checkpoints | So a copied session can still be rewound. Only git's own data: its settings are written anew, as they can name a program for git to run. A store that isn't in git's usual format is left out and named |
+| Automations | Turned off, so none runs in both apps, and in **Ask** mode |
 
 - **Not copied on purpose:** remembered approvals, trusted hooks, screen control's permission, paired phones and browsers, and the
   computer's id. The app asks again.
@@ -1495,7 +1495,7 @@ copies only Code's files, as above. With it, this takes that offer's place.
   a computer without a keychain; no key is in what is sent.
 - **What the user wrote comes as it is.** A key that they put into a chat, a session or an automation's words is in the copy too.
 - **Left in the account:** chats shared with others. They are back once the user signs in, and the result names them.
-- **Asked anew:** permission modes, rules, remembered approvals, trusted hooks, screen control, paired phones and browsers.
+- **Asked anew:** permission modes (sessions and automations come in **Ask**), computer access, rules, remembered approvals, trusted hooks, screen control, paired phones and browsers.
 - **The Electron app only reads its data.** Both apps go on side by side, and what is deleted later in one stays in the other.
 - **Nothing here is replaced, and a second time adds only what is new.** What was brought over once and deleted here doesn't come back.
 - **An interruption leaves nothing half done.** What arrives waits in `handover/` in the native app's data folder, and counts only once its last line, with
@@ -1517,7 +1517,7 @@ closes the door.
 | --- | --- |
 | Another user of the computer | The folder's permissions, and the word |
 | A web page, a model's reply, a link, a paired device | The calls answer only the app's own window, and the dialog is the main process's |
-| Something that pretends to be the Electron app | What arrives is treated as a backup of unknown origin: checked, never over what is there, no path from it is used, and nothing in it can run (no hooks, automations off, no MCP server that is a command) |
+| Something that pretends to be the Electron app | What arrives is treated as a backup of unknown origin: checked, never over what is there, no path from it is used, and nothing in it can run (only git's data of a checkpoint and none of its settings or hooks, sessions and automations in **Ask** mode, automations off, no MCP server that is a command) |
 | **Another program of the same user** | **Nothing.** It can read the word. It could already read the same data from the Electron app's folder, except where a package keeps that folder from it (Flatpak), and there only in the minutes after a yes |
 
 The last row is why no key goes this way. A program can't soundly prove which app it is to another one of the same user on Windows (DPAPI opens

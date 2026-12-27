@@ -6,8 +6,11 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import type { Automation } from "@/lib/agent/automations";
+import { goalActive } from "@/lib/agent/goal";
 import { replayLog } from "@/lib/agent/node/session-log";
 import type { CodeSession } from "@/lib/agent/protocol";
+
+import type { StoredProject } from "../code/host.js";
 
 export const SESSIONS = "code-sessions";
 export const AUTOMATIONS = "code-automations.json";
@@ -33,4 +36,36 @@ export async function readSession(file: string): Promise<CodeSession> {
   return { ...s, claim: undefined, redo: undefined };
 }
 
-export const turnedOff = (a: Automation): Automation => ({ ...a, enabled: false, nextAt: null });
+/** Its permission mode is chosen anew too, by who turns it on here. */
+export const turnedOff = (a: Automation): Automation => ({ ...a, mode: "ask", enabled: false, nextAt: null });
+
+type Fields = Record<string, unknown>;
+const pick = <T>(v: Fields, names: readonly (keyof T & string)[]): Fields => Object.fromEntries(names.filter((n) => v[n] !== undefined).map((n) => [n, v[n]]));
+
+/**
+ * What a session brings: what was said and where it works. Not what the user allowed in it, nor what goes into its instructions,
+ * which the host puts together anew. `automation`, `local`, `mcpSkills` and `cloud` only hold a session back, so they stay.
+ */
+const OF_SESSION = ["id", "projectId", "title", "createdAt", "updatedAt", "items", "todos", "model", "variant", "agent", "workProjectId", "branch", "lead", "automation", "local", "mcpSkills", "cloud", "unread", "archived"] as const satisfies readonly (keyof CodeSession)[];
+export function sessionHere(v: CodeSession): Fields {
+  // A goal that is still going would send messages by itself.
+  const goal = v.goal && !goalActive(v.goal) ? { goal: v.goal } : {};
+  return { ...pick<CodeSession>(v as unknown as Fields, OF_SESSION), ...goal, mode: "ask" };
+}
+
+const OF_PROJECT = ["id", "name", "root", "folders", "network", "sandbox", "addedAt", "scratch"] as const satisfies readonly (keyof StoredProject)[];
+/** Commands may write to `gitCommonDir`, and only a worktree has one. */
+const OF_WORKTREE = ["worktreeOf", "branch", "baseBranch", "gitCommonDir", "task", "helper"] as const satisfies readonly (keyof StoredProject)[];
+export const projectHere = (v: Fields): Fields => pick<StoredProject>(v, typeof v.worktreeOf === "string" ? [...OF_PROJECT, ...OF_WORKTREE] : OF_PROJECT);
+
+/** The files of a checkpoint store that hold checkpoints. Others can name a program for git to run, or another folder to read. */
+export const ofStore = ([first, second]: string[]): boolean =>
+  second === undefined ? ["HEAD", "packed-refs", "index"].includes(first) : first === "refs" || first === "logs" || (first === "objects" && /^([0-9a-f]{2}|pack)$/.test(second));
+
+/** A store's settings, written anew: of `theirs` only how the disk works. Null for a store of a kind these files don't make up alone. */
+export function storeConfig(theirs: string): string | null {
+  const lines = theirs.split(/\r?\n/);
+  if (lines.some((l) => /^\s*repositoryformatversion\b/i.test(l) && !/^\s*repositoryformatversion\s*=\s*0\s*$/i.test(l))) return null;
+  const disk = lines.flatMap((l) => /^\s*((?:filemode|ignorecase|precomposeunicode|symlinks)\s*=\s*(?:true|false))\s*$/i.exec(l)?.[1] ?? []);
+  return ["[core]", "repositoryformatversion = 0", "bare = false", ...disk].join("\n\t") + "\n";
+}
