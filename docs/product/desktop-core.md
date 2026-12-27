@@ -577,7 +577,9 @@ the cloud computer, as the Electron app's main process does.
 
 **The menu bar** (`menus.rs`) has the items, words and keys of the [Electron app's](desktop.md#native-feel), the user's own keys
 included. An item does what its key does, in the chats or in Code, whichever is in front, and is grey when that is nothing. On Windows
-and Linux the bar stays away until **Alt** is pressed, and its keys work without it. Left out: what Chromium does to a page (zoom, pasting without style, speech).
+and Linux the bar stays away until **Alt** is pressed, and its keys work without it.
+**Speech** is there on macOS only, as in the Electron app. **View → Zoom In** and the two beside it make everything larger in all windows, in the
+steps Chromium has, and `native-windows.json` keeps how large (`windows.rs`).
 
 **Without the window** (`life.rs`) the app follows the rules of `desktop/src/lifecycle.ts`, from the host's `app:work`:
 

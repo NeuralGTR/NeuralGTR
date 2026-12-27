@@ -11,7 +11,7 @@ use ngtr_session::TabsEvent;
 use crate::chats::{Act, Chats};
 use crate::chats_settings::{Section, Setting};
 use crate::desk::{Desk, Msg};
-use crate::windows::Go;
+use crate::windows::{Go, Zoom};
 
 /// `mod+shift+k` as Everglass writes it.
 fn keys(combo: &str) -> String {
@@ -146,16 +146,30 @@ impl Desk {
                 .item(does(Does::Quit, "desktop.app.quit"));
             help = help.line().item(item("desktop.menu.about", "about", None));
         }
-        let edit = menu("desktop.menu.edit")
+        let mut edit = menu("desktop.menu.edit")
             .item(does(Does::Undo, "desktop.menu.undo"))
             .item(does(Does::Redo, "desktop.menu.redo"))
             .line()
             .item(does(Does::Cut, "desktop.menu.cut"))
             .item(does(Does::Copy, "desktop.menu.copy"))
             .item(does(Does::Paste, "desktop.menu.paste"))
+            .item(does(Does::PastePlain, "desktop.menu.pasteMatchStyle"))
+            .item(does(Does::Delete, "desktop.menu.delete"))
             .item(does(Does::SelectAll, "desktop.menu.selectAll"));
+        // Only macOS reads a text aloud.
+        if mac {
+            let speech = menu("desktop.menu.speech")
+                .item(does(Does::Speak, "desktop.menu.startSpeaking"))
+                .item(does(Does::StopSpeaking, "desktop.menu.stopSpeaking"));
+            edit = edit.line().more(speech);
+        }
+        let zoom = |label, to, keys| Item::new(self.words.t(label), Msg::Zoom(to)).keys(keys);
         let view = menu("desktop.menu.view")
             .item(item("desktop.menu.toggleSidebar", "sidebar", None))
+            .line()
+            .item(zoom("desktop.menu.actualSize", Zoom::Usual, "primary+0"))
+            .item(zoom("desktop.menu.zoomIn", Zoom::In, "primary++"))
+            .item(zoom("desktop.menu.zoomOut", Zoom::Out, "primary+-"))
             .line()
             .item(does(Does::FullScreen, "desktop.menu.fullScreen"));
         vec![file, edit, view, window, help]

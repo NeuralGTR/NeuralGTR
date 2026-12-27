@@ -37,7 +37,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 
 | Feature | Native | Checked |
 | --- | --- | --- |
-| Sidebar: search, pinned, projects, days, rename, move, delete, dragging | Yes; a chat is renamed in its menu, not by a double click | T, W: all but dragging |
+| Sidebar: search, pinned, projects, days, rename, move, delete, dragging | Yes; a chat is also renamed by a double click | T, W: all but dragging |
 | Messages: streaming, thinking, tool runs, sources, stop, regenerate, continue, edit, versions, quotes, folding | Yes | T, H, W: not sources and folding |
 | The line while a reply hasn't started: what it waits for, trying again. The dots fade without rising | Yes | T, H, P, W |
 | Message field: files, pictures, folders, videos, paste, drop, queue, skills, knowledge, private chat | Yes, but a video that doesn't say how long it is, such as one a browser recorded, can't be attached | T, H, W: files, queue, private chat |
@@ -93,7 +93,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Screen control and background apps: the live view | Yes | T |
 | Computer access and its questions | Yes | T, W: the terminal |
 | Opening in an editor | Yes | -: it opens a program on the user's screen |
-| Notifications when Code waits or is done; pressing one opens its session | Yes, but they sound as the system has it, also with **Sound when Code needs you** off | T, W: that one is sent |
+| Notifications when Code waits or is done; pressing one opens its session | Yes, without a sound when **Sound when Code needs you** is off; the sound itself was never heard | T, W: that one is sent |
 
 ### How close Code looks
 
@@ -173,10 +173,10 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 
 | Feature | Native | Checked |
 | --- | --- | --- |
-| Menus with the user's own keys | Yes, but for **Paste and Match Style**, **Delete** and **Speech** in **Edit** | T |
-| Making everything larger or smaller: **View → Zoom In**, **Zoom Out**, **Actual Size** (⌘+, ⌘-, ⌘0) | **No** | - : there is nothing to press |
-| Right click on text: cut, copy, paste, select all, what a word may have meant | Yes; no **Learn Spelling** and no **Look Up** | T |
-| Right click on a link: open it, copy its address | **No:** a press opens it | - : there is nothing to press |
+| Menus with the user's own keys | Yes; the voice behind **Speech** was never heard | T |
+| Making everything larger or smaller: **View → Zoom In**, **Zoom Out**, **Actual Size** (⌘+, ⌘-, ⌘0) | Yes, in all windows and kept for the next start; not tried on a real screen | T |
+| Right click on text: cut, copy, paste, select all, what a word may have meant | Yes, with **Learn Spelling**, and **Look Up** on macOS; neither was tried with the system's own dictionary | T |
+| Right click on a link: open it, copy its address | Yes | T |
 | Spelling: marks and suggestions while typing | In every field for prose, in chats and Code | T |
 | Tray, running on without a window, the number on the Dock's icon | Yes | T |
 | **Help → Troubleshooting**: the logs, a bug report, profiles | Yes | T, H |

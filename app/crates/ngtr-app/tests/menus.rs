@@ -159,3 +159,27 @@ fn updates_are_looked_for_in_about() {
     assert!(out.contains("updates:check"), "{out}");
     assert!(s.look().contains("0.3.0"), "{}", s.look());
 }
+
+#[test]
+fn the_edit_menu_pastes_plainly_deletes_and_reads_aloud() {
+    let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats_sample::start()));
+    let mut s = everglass::test(desk);
+    s.settle();
+    s.fill("#message", "one two").unwrap();
+    s.step("choose Edit > Select All").unwrap();
+    s.step("choose Edit > Copy").unwrap();
+    s.step("choose Edit > Delete").unwrap();
+    assert_eq!(s.find("#message").unwrap().value.as_deref(), Some(""));
+    s.step("choose Edit > Paste and Match Style").unwrap();
+    assert_eq!(s.find("#message").unwrap().value.as_deref(), Some("one two"));
+    let mac = cfg!(target_os = "macos");
+    assert_eq!(s.step("choose Edit > Speech > Start Speaking").is_ok(), mac);
+    assert_eq!(s.said().len(), usize::from(mac));
+    // The host says whether a notification makes a sound.
+    for (id, silent) in [(1, false), (2, true)] {
+        let (title, body) = (format!("Note {id}"), "Done.".to_owned());
+        stage.say(Msg::Asked(id, Ask::Notify { title, body, silent }));
+        s.settle();
+        assert_eq!(s.notices().last().unwrap().quiet, silent);
+    }
+}

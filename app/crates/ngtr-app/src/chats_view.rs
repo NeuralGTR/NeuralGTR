@@ -690,6 +690,9 @@ impl Look<'_> {
             .hover_fill(hover(t))
             .target()
             .on_press(run(ChatCommand::Open { id: c.id.clone() }))
+            .when(may_rename(c), |r| {
+                r.on_double_press(act(Act::Naming(Some((c.id.clone(), c.title.clone())))))
+            })
             .group()
             .child(
                 row()
@@ -759,7 +762,7 @@ impl Look<'_> {
                 let pin = w.say("sidebar.chat.pin", &[("pinned", if c.pinned { "true" } else { "false" }.into())]);
                 let pin = menu_line(t, Pic::Pin, pin, run(ChatCommand::Pin { id: id(), on: !c.pinned }));
                 let rename =
-                    (role != "member").then(|| line(Pic::Edit, "common.actions.rename", act(Act::Naming(Some((id(), c.title.clone()))))));
+                    may_rename(&c).then(|| line(Pic::Edit, "common.actions.rename", act(Act::Naming(Some((id(), c.title.clone()))))));
                 let delete = if sure {
                     let words = w.say("sidebar.chat.confirmDelete", &[("role", role.into())]);
                     menu_line(t, Pic::Trash, words, run(ChatCommand::Delete { id: id() }))
@@ -3606,4 +3609,9 @@ fn money(dollars: f64) -> String {
 fn onto(what: &str, place: Onto) -> Option<Msg> {
     let id = what.strip_prefix("chat:")?;
     Some(act(Act::Dropped(id.to_owned(), place)))
+}
+
+/// A chat that someone else shares keeps the name they gave it.
+fn may_rename(c: &ChatInfo) -> bool {
+    c.shared.as_ref().is_none_or(|s| s.role != "member")
 }

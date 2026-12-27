@@ -31,8 +31,8 @@ export const UNUSED: { why: string; keys: string }[] = [
     keys: "settings.handover.* desktop.giveOver.*",
   },
   {
-    why: "Said by Electron's own menus, installer and start; here the system or the app's packages do it.",
-    keys: "desktop.menu.* desktop.install.* desktop.app.*",
+    why: "Said by Electron's own installer and start; here the system or the app's packages do it.",
+    keys: "desktop.install.* desktop.app.*",
   },
   {
     why: "Settings has the Browser section only once what it shows is known, so it can't fail to load there.",

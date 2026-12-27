@@ -40,6 +40,17 @@ pub enum Go {
     To(Arc<str>, Arc<str>),
 }
 
+/// How large everything is shown, in all windows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Zoom {
+    In,
+    Out,
+    Usual,
+}
+
+/// The steps from the smallest to the largest, two of them for each of a browser's levels.
+const ZOOMS: std::ops::RangeInclusive<i32> = -7..=12;
+
 /// Told whether a page came, or why not.
 pub type Report = Arc<dyn Fn(Result<(), String>) + Send + Sync>;
 
@@ -67,6 +78,8 @@ pub(crate) struct Other {
 #[serde(default)]
 pub struct Saved {
     windows: Vec<Kept>,
+    /// How many steps larger than usual everything is.
+    zoom: i32,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
@@ -97,6 +110,7 @@ impl Saved {
     pub fn read(words: &str) -> Saved {
         let mut saved: Saved = serde_json::from_str(words).unwrap_or_default();
         saved.windows.truncate(MOST);
+        saved.zoom = saved.zoom.clamp(*ZOOMS.start(), *ZOOMS.end());
         let mut seen = HashSet::new();
         for w in &mut saved.windows {
             if let Some(tabs) = &mut w.tabs {
@@ -169,6 +183,7 @@ pub struct Windows {
     /// How many were opened, for their keys.
     opened: usize,
     language: String,
+    zoom: i32,
     link: Option<Rc<dyn Fn(Out)>>,
     saved: Saved,
     save: Box<dyn Fn(&Saved)>,
@@ -189,6 +204,7 @@ impl Windows {
             front: "".into(),
             opened: 0,
             language: language.to_owned(),
+            zoom: saved.zoom,
             link: None,
             saved: Saved::default(),
             save,
@@ -315,6 +331,14 @@ impl Windows {
                 self.front = "".into();
             }
             Msg::Back => {}
+            Msg::Zoom(to) => {
+                let zoom = match to {
+                    Zoom::In => self.zoom + 1,
+                    Zoom::Out => self.zoom - 1,
+                    Zoom::Usual => 0,
+                };
+                self.zoom = zoom.clamp(*ZOOMS.start(), *ZOOMS.end());
+            }
             Msg::Windows(Go::New(session)) => self.open(key, session, cx),
             Msg::Windows(Go::To(session, to)) => self.take(key, &session, &to, cx),
             Msg::Away | Msg::CloseWindow if key.is_empty() => {
@@ -555,6 +579,7 @@ impl Windows {
         }
         let now = Saved {
             windows: self.all.iter().map(One::kept).collect(),
+            zoom: self.zoom,
         };
         if now != self.saved {
             (self.save)(&now);
@@ -778,6 +803,10 @@ impl App for Windows {
 
     fn menu_bar_waits(&self) -> bool {
         self.all[0].desk.menu_bar_waits()
+    }
+
+    fn zoom(&self) -> f64 {
+        1.2_f64.powf(f64::from(self.zoom) / 2.0)
     }
 
     fn text_menu(&self, env: &Env) -> TextMenu {

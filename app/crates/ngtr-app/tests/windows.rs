@@ -376,3 +376,37 @@ fn the_user_brings_a_closed_window_back_in_every_way() {
         assert!(has(&mut s, &format!("heading \"{shown}\"")), "{what}: {}", s.look());
     }
 }
+
+#[test]
+fn everything_is_shown_larger_in_all_windows_and_at_the_next_start() {
+    let (mut s, _stage, kept) = two();
+    let wide = s.app().env().size.width;
+    let zoom = |s: &mut Session| (s.app().env().size.width, (s.app().env().zoom * 1000.0).round());
+    step(&mut s, "choose View > Zoom In");
+    step(&mut s, "choose View > Zoom In");
+    assert_eq!(zoom(&mut s).1, 1200.0);
+    assert!((zoom(&mut s).0 - wide / 1.2).abs() < 0.01);
+    step(&mut s, "window main");
+    assert_eq!(zoom(&mut s).1, 1200.0, "the other window too");
+    s.wait(1.0);
+    let saved = Saved::read(&kept.lock().unwrap().words());
+    let (mut again, ..) = open(saved);
+    assert_eq!(zoom(&mut again).1, 1200.0);
+    // Its keys work in a message field, and the one with Shift or without.
+    for (key, now) in [
+        ("primary+-", 1095.0),
+        ("primary+0", 1000.0),
+        ("primary+=", 1095.0),
+        ("primary+shift++", 1200.0),
+    ] {
+        again.key(key).unwrap();
+        again.settle();
+        assert_eq!(zoom(&mut again).1, now, "{key}");
+    }
+    for _ in 0..40 {
+        again.key("primary+-").unwrap();
+    }
+    assert_eq!(zoom(&mut again).1, 528.0);
+    again.key("primary+=").unwrap();
+    assert_eq!(zoom(&mut again).1, 579.0, "no step is lost at the end");
+}

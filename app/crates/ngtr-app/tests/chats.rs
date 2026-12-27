@@ -423,6 +423,24 @@ fn a_chat_is_deleted_only_with_a_second_press() {
 }
 
 #[test]
+fn a_chat_is_renamed_by_a_double_click_unless_it_is_someone_elses() {
+    let (mut s, stage) = open(chats_sample::start());
+    s.step("double-click #chat-c5").unwrap();
+    s.settle();
+    commands(&stage);
+    s.fill("#chat-name", "Leaves").unwrap();
+    s.key("enter").unwrap();
+    s.settle();
+    assert_eq!(one(&stage), json!({ "type": "rename", "id": "c5", "title": "Leaves" }));
+    let mut all = chats_sample::start();
+    all["chats"]["c4"]["shared"]["role"] = json!("member");
+    let (mut s, _) = open(all);
+    s.step("double-click #chat-c4").unwrap();
+    s.settle();
+    assert!(s.find("#chat-c4").is_ok() && s.find("#chat-name").is_err(), "{}", s.look());
+}
+
+#[test]
 fn a_chats_menu_ends_where_its_button_ends() {
     let (mut s, _stage) = open(chats_sample::start());
     let button = s.find("#options-c5").unwrap().rect;

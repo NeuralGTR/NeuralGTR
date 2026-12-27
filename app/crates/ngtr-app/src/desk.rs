@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use everglass::prelude::*;
-use everglass::{Proxy, TextMenu};
+use everglass::{Notice, Proxy, TextMenu};
 use ngtr_client::State;
 use ngtr_protocol::{
     Answer, Approval, Ask, CommandRun, HostCommand, HostView, Item as Said, Login, MessageDialog, Mode, PlanStatus, Project, RewindRestore,
@@ -40,7 +40,7 @@ use crate::slash::{Move, Slash};
 use crate::talk::Talk;
 use crate::terminal::{Act, Does, Terminals};
 use crate::visuals::Visual;
-use crate::windows::{Go, Other, Report};
+use crate::windows::{Go, Other, Report, Zoom};
 use crate::words::Words;
 use crate::worktree::{Branch, Trees};
 
@@ -385,6 +385,7 @@ pub enum Msg {
     CloseWindow,
     /// For what holds all windows.
     Windows(Go),
+    Zoom(Zoom),
     /// Loads a page that nobody sees, to find out whether this computer shows any.
     TryPage(Report),
     /// The app was opened by an address.
@@ -1239,10 +1240,11 @@ impl Desk {
                 cx.copy(text);
                 self.out(Out::Answer(id, Answer::Done));
             }
-            Ask::Notify { title, body, .. } => {
+            Ask::Notify { title, body, silent } => {
                 // The host waits for the press, and then says which session to show. The system doesn't tell when one is gone,
                 // so the oldest counts as gone when there are many.
-                cx.notify_then(title, body, Msg::Noticed(id));
+                let notice = Notice::new(title, body);
+                cx.notify_as(if silent { notice.quiet() } else { notice }, Some(Msg::Noticed(id)));
                 self.notices.push_back(id);
                 if self.notices.len() > NOTICES
                     && let Some(id) = self.notices.pop_front()
@@ -1368,6 +1370,11 @@ impl App for Desk {
             copy: w("desktop.menu.copy"),
             paste: w("desktop.menu.paste"),
             all: w("desktop.menu.selectAll"),
+            open_link: w("desktop.menu.openLink"),
+            copy_link: w("desktop.menu.copyLink"),
+            learn: w("desktop.menu.learnSpelling"),
+            // Everglass puts what is selected there.
+            look_up: self.words.say("desktop.menu.lookUp", &[("text", "{text}".into())]),
         }
     }
 
@@ -1662,7 +1669,7 @@ impl App for Desk {
                 Some(stays) => self.update(stays, cx),
                 None => cx.quit(),
             },
-            Msg::Windows(_) | Msg::TryPage(_) => {}
+            Msg::Windows(_) | Msg::Zoom(_) | Msg::TryPage(_) => {}
             Msg::Troubleshoot(what) => self.out(Out::Call(Tag::Done, "app:troubleshoot", Some(json!({ "do": what })))),
             // The canvas comes in the preview's place, and one that was open under it is seen again.
             Msg::Chat(chats::Act::Canvas(what @ (Draw::Put { .. } | Draw::Toggle(_)))) if self.peeked.is_some() => {
@@ -1907,6 +1914,10 @@ impl App for Desk {
     }
 
     fn key(&self, key: &Key, mods: Mods) -> Option<Msg> {
+        // The menu has the plus by itself. On many keyboards it is the equals sign with Shift, which not everyone holds.
+        if matches!(key, Key::Char('=' | '+')) && mods.primary() && !mods.alt && !self.chats.setup.keys.listening() {
+            return Some(Msg::Zoom(Zoom::In));
+        }
         if self.chats.shown() {
             return self.chats.key(key, mods, self.sidebar_shown());
         }
