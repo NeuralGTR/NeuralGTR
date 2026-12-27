@@ -40,6 +40,8 @@ pub type Report = Arc<dyn Fn(Result<(), String>) + Send + Sync>;
 #[derive(Clone)]
 pub enum Happened {
     In(Arc<str>, Msg),
+    /// Chosen in a menu. On macOS the main window's are there while it is closed.
+    Chosen(Arc<str>, Msg),
     Closed(Arc<str>),
     Placed(Arc<str>, Place),
     Tried(WebEvent),
@@ -316,8 +318,8 @@ impl Windows {
                 cx.in_window("", Cx::hide);
             }
             Msg::Away | Msg::CloseWindow => self.close(key, cx),
-            // Only the main window has chats and Settings, and on macOS its menus are there while it is closed.
-            _ if by_user && if key.is_empty() { self.away } else { of_main(&msg) } => {
+            // Only the main window has chats and Settings.
+            _ if by_user && !key.is_empty() && of_main(&msg) => {
                 self.come(&"".into(), cx);
                 self.tell("", msg, cx);
             }
@@ -585,7 +587,7 @@ fn items(all: Vec<Item<Msg>>, key: &Arc<str>) -> Vec<Item<Happened>> {
         } => Item::Choice {
             label,
             keys,
-            message: Happened::In(key.clone(), message),
+            message: Happened::Chosen(key.clone(), message),
             enabled,
             checked,
         },
@@ -619,6 +621,13 @@ impl App for Windows {
         }
         match msg {
             Happened::In(key, msg) => self.happened(&key, msg, cx),
+            Happened::Chosen(key, msg) => {
+                // Nothing else in a closed window is the user's: a list there still tells which rows are in sight while a reply is written.
+                if key.is_empty() && self.away && cx.window().is_some() && !matches!(msg, Msg::Away | Msg::CloseWindow | Msg::Windows(_)) {
+                    self.come(&key, cx);
+                }
+                self.happened(&key, msg, cx);
+            }
             Happened::Closed(key) => self.close(&key, cx),
             Happened::Tried(event) => {
                 let came = match event {

@@ -26,6 +26,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
+import { until } from "../../desktop/scripts/app-page.mjs";
 import { handsOver } from "./handover.mjs";
 import { answer, serve } from "./serve.mjs";
 import { env, run, uncounted, usualData } from "./trial.mjs";
@@ -71,14 +72,24 @@ function press(link) {
   spawn(command, args, { env, stdio: "inherit", detached: true }).unref();
 }
 
-function end() {
-  try {
-    if (process.platform === "win32") execFileSync("taskkill", ["/F", "/T", "/IM", path.basename(program)], { stdio: "ignore" });
-    // Not this script, whose own command names the program too. On Linux it is started by its name alone.
-    else execFileSync("pkill", ["-f", process.platform === "darwin" ? `^${program}` : `^([^ ]*/)?${path.basename(program)}( |$)`], { stdio: "ignore" });
-  } catch {
-    // It isn't running.
-  }
+/** Ends the app, and waits until its host has ended too: that one still writes to the log then, and would make a deleted folder again. */
+async function end() {
+  const windows = process.platform === "win32";
+  // Not this script, whose own command names the program too. On Linux it is started by its name alone.
+  const own = process.platform === "darwin" ? `^${program}` : `^([^ ]*/)?${path.basename(program)}( |$)`;
+  const quiet = (command, args) => {
+    try {
+      execFileSync(command, args, { stdio: "ignore" });
+      return true;
+    } catch {
+      // There is none.
+      return false;
+    }
+  };
+  if (windows) return void quiet("taskkill", ["/F", "/T", "/IM", path.basename(program)]);
+  quiet("pkill", ["-f", own]);
+  const folder = process.platform === "darwin" ? program.replace(/\/MacOS\/.*/, "") : path.dirname(program);
+  await until("The app and its host end", () => !quiet("pgrep", ["-f", own]) && !quiet("pgrep", ["-f", `^${folder}/`]), () => "", 30);
 }
 
 async function links() {
@@ -109,7 +120,7 @@ async function links() {
       console.log(`The system opened the app at ${id}.`);
     }
   } finally {
-    end();
+    await end();
     rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 }

@@ -49,7 +49,9 @@ export const dataOf = (command, name) => (flatpakOf(command) ? path.join(os.home
 /** These trials use the folders and settings an installed app uses, and delete them at the end: never where someone may have some. */
 export function onlyForGitHub(folders) {
   if (process.env.GITHUB_ACTIONS !== "true") throw new Error("This is only for GitHub's machines.");
-  for (const f of folders) if (existsSync(f)) throw new Error(`${f} is there already. This is for a computer that never had the app.`);
+  for (const f of folders) {
+    if (existsSync(f)) throw new Error(`${f} is there already, with ${readdirSync(f).join(", ") || "nothing in it"}. This is for a computer that never had the app.`);
+  }
 }
 
 /** Nobody uses this copy, so it mustn't be counted (docs/product/analytics.md#app-installs). */
@@ -107,7 +109,7 @@ export function screen(folder) {
     /** Closes it as a user does, and waits until no window of it is left. */
     async quit(app) {
       await done("quitting", app, ["quit", app]);
-      await until(`${app} ends`, async () => (await does(["read", app])).code !== 0, () => shows(app), 60);
+      await until(`${app} ends`, async () => (await does(["front", app])).code !== 0, () => shows(app), 60);
     },
     /** What was on the screen, for the workflow to keep. There is only made-up data on it. */
     async picture(file) {

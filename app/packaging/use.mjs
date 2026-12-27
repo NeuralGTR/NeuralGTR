@@ -77,15 +77,15 @@ export async function uses(all, folder) {
     if (child.exitCode !== 0) throw new Error(`It ended with ${child.exitCode ?? child.signalCode}.`);
   };
   /** Closes it as a user does. The next start would only bring back one that is still closing. */
-  const closes = async (child) => {
+  const closes = async (child, seconds = 60) => {
     await s.quit(APP);
-    if (child) return ended(child, 60);
+    if (child) return ended(child, seconds);
     const name = path.basename(command[0]);
     const runs = async () => {
       if (windows) return (await run("tasklist", ["/FI", `IMAGENAME eq ${name}`, "/NH"], 1)).said.includes(name);
       return (await run("pgrep", ["-f", mac ? `^${command[0]}` : "^([^ ]*/)?neuralgtr-native( |$)"], 1)).code === 0;
     };
-    await until("No program of it is left", async () => !(await runs()), () => "", 60);
+    await until("No program of it is left", async () => !(await runs()), () => "", seconds);
   };
   /** Sends a message in the open session. */
   const tell = async (words) => {
@@ -218,7 +218,9 @@ export async function uses(all, folder) {
       await s.tap(APP, "Code");
       await s.sees(APP, WORDS);
       if (!holds(data, ["say 2000 slowly"]).size) throw new Error("The last message isn't kept.");
-      await closes();
+      // The reply goes on by itself (2000 words take two minutes), and so does the app without its window, until it is written. On macOS quitting ends both.
+      await closes(null, 240);
+      if (!mac && !holds(data, ["word2000"]).size) throw new Error("The app ended before the reply did.");
     } finally {
       letGo();
       server.closeAllConnections();

@@ -570,6 +570,7 @@ and Linux the bar stays away until **Alt** is pressed, and its keys work without
 | --- | --- |
 | The window is closed while turns run, automations are on or Local Anywhere is on | The window goes, the app stays, and the tray says why |
 | The last of these ends with the window closed | The app quits. On macOS it stays, as Mac apps do |
+| A reply is written with the window closed | It stays closed. Only the user, a notification or a question of the host brings it back |
 | The window is closed with none of them | The app quits; on macOS it stays |
 | The user quits, from a menu, its keys or the tray | What runs is stopped, and its sessions are saved |
 | Turns run | The tray says how many, and so does the icon in the Dock of macOS |
@@ -1230,12 +1231,18 @@ handover's trial, and runs on GitHub's machines only, as it uses the app's real 
 On no system is the computer really started again: the trial starts what the system would start at the login. `.deb`, AppImage and the Mac and Windows
 apps are used on both processors where GitHub has both, `.rpm`, Flatpak, Snap and Arch on x64.
 
-**Status (2026-12-26): written, and not run in CI yet.** On a Mac, the app's own window with its real host and a made-up keychain went through steps 1 to 3, the
-replacing in step 6 and step 7.
+**Status (2026-12-27): the Flatpak, the Snap, the `.rpm` and the Arch package went through all of it** in CI on 2026-12-26 (commit `bc403e80`). The others didn't:
 
-**The Snap took 57 s to open on GitHub's machine.** WebKitGTK takes every program with a Snap's variables for a confined one and asks the desktop's portal
-about it, which didn't answer there: 25 s, twice. Ours isn't confined, so `start.sh` takes `SNAP_NAME` and `SNAP_REVISION` away before it starts the app. The next run in CI has to
-confirm it. The same silent portal costs 5 s on every Linux package there, when the app asks for the proxy; that wait stays, as a slow answer may name a company's proxy.
+| Package | What happened | Since then |
+| --- | --- | --- |
+| Windows, x64 and ARM | Steps 1 to 5 and the update went well. Then the window was closed during the reply, and came back at the reply's next line | A fault in the app, on every system: it took a list telling which rows are in sight for something the user did. Fixed, with a test in `ngtr-app/tests/windows.rs` |
+| Mac app, `.deb`, AppImage | It refused to begin, as a data folder was there already | The link trial had deleted its folder while the app's host still wrote to its log. It waits until both have ended now |
+
+Neither fix has run in CI yet. The trial also waits for the reply now: closed during one, the app must stay without its window until it is written, and then end.
+
+**The Snap took 57 s to open on GitHub's machine, and 8 to 10 s since** `start.sh` takes `SNAP_NAME` and `SNAP_REVISION` away before it starts the app. WebKitGTK takes every program with a Snap's
+variables for a confined one, which ours isn't, and asks the desktop's portal about it, which didn't answer there: 25 s, twice. The same silent portal costs 5 s on every Linux package there, when the app asks
+for the proxy; that wait stays, as a slow answer may name a company's proxy.
 
 ### Web pages and sound
 

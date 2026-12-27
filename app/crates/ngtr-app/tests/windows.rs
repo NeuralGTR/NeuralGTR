@@ -277,3 +277,36 @@ fn the_host_knows_whose_browser_is_in_sight() {
     step(&mut s, "click #side-files");
     assert_eq!(told(), []);
 }
+
+/// The list tells by itself which rows are in sight, and that is nothing the user did.
+#[test]
+fn a_closed_window_stays_away_while_a_reply_is_written() {
+    let (mut s, stage, _) = open(Saved::default());
+    step(&mut s, "choose File > Open Code");
+    stage.say(Msg::Address(Address::Session("s1".to_owned())));
+    s.settle();
+    let work = |running: u32| {
+        let work = json!({ "running": running, "automations": 0, "sharing": false });
+        stage.say(Msg::Notice("app:work".to_owned(), work));
+    };
+    work(1);
+    s.settle();
+    step(&mut s, "close");
+    assert!(s.hidden() && !s.ended());
+    let mut view = sample::view();
+    for n in 0..40 {
+        let more =
+            json!({ "kind": "assistant", "id": format!("more-{n}"), "text": format!("Line {n} of the reply."), "calls": [], "at": 9 });
+        view["sessions"]["s1"]["items"].as_array_mut().unwrap().push(more);
+        stage.say(Msg::View(Arc::new(serde_json::from_value(view.clone()).unwrap())));
+        s.settle();
+        assert!(s.hidden(), "it came back at line {n}");
+    }
+    // A menu that is there without the window does bring it back.
+    step(&mut s, "choose File > New Chat");
+    assert!(!s.hidden());
+    step(&mut s, "close");
+    work(0);
+    s.settle();
+    assert!(s.ended() != cfg!(target_os = "macos"), "it ends with the reply, but for macOS");
+}
