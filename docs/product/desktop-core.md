@@ -288,7 +288,21 @@ and seals each text with it (XChaCha20-Poly1305). The host writes the sealed tex
 - A key that can't be read now, because the keychain is locked, is never replaced: that would lose every secret.
 - Without a keychain, sign-ins and keys last until the app quits, as in the Electron app.
 - Calls may wait for the user to unlock the keychain, so they never go on the thread that draws.
-- Texts the Electron app sealed can't be opened with this key. Carrying them over is part of moving installs to the native app.
+- Texts the Electron app sealed can't be opened with this key, and the native app never asks for the Electron app's (**NeuralGTR Safe Storage**): macOS would ask the user for their password.
+  So no key and no sign-in is carried over ([the whole handover](#the-whole-handover)).
+
+**On macOS the entry opens without a question only for the app that made it.** macOS knows that app by the requirement in its signature:
+
+| Signed | macOS knows it by | An update |
+| --- | --- | --- |
+| For a release, with a Developer ID | The app's id and the team | Opens the entry without a question |
+| For one computer only, such as a test copy | The hash of that one build | Counts as another program: macOS asks for the user's password |
+
+- **A new user is never asked:** the app makes the entry itself at its first start.
+- **A test copy is asked about once,** each new one, when an older copy made the entry. **Always Allow** is the answer that lasts for that copy. After a no, sign-ins and keys last until the app quits, and what was kept stays closed. The first signed
+  version asks once more on a computer that had a test copy.
+- **A release's requirement is checked** (`app/packaging/requirement.mjs`): `mac.mjs` stops when a signed app is known by anything but its id and the team, and the release's build looks at the finished downloads again.
+- **The id and the team can't change without asking every user.** The app's name can.
 
 ## The session models
 
@@ -1588,8 +1602,11 @@ NGTR_APP_VERSION=0.90.0 node app/packaging/mac.mjs arm64                        
 NGTR_UPDATE_SIGNING_KEY="$(cat key.pem)" node app/packaging/try.mjs update "<the older app>/Contents/MacOS/neuralgtr-native" <folder> 0.91.0
 ```
 
+**With real signatures it also has to show that macOS asks nothing,** on a Mac that never had the app: save a provider's key in the older version, let it update itself, and use that key in the newer one. No question
+about the keychain may come up, neither at the first start nor after the update ([why](#the-keychain)).
+
 **Status (2026-12-26):** passed on a Mac with Apple silicon, with the key in use and again with only the spare's signature. The packages were signed for that computer only, and the feed was
-the trial's own. The answer that `draft.mjs` makes was given to the website's check too, which took it, and not for another version. **Not tried:** a developer's signature and notarization, Windows and Linux
+the trial's own. The answer that `draft.mjs` makes was given to the website's check too, which took it, and not for another version. **Not tried:** a developer's signature and notarization, the keychain after an update, Windows and Linux
 with these new refusals, and the website itself in between.
 
 ## ngtr-follow

@@ -515,6 +515,7 @@ jobs:
               rm -rf "/tmp/NeuralGTR Native.app"
               if [ "$from" = dmg ]; then ditto "/tmp/native/NeuralGTR Native.app" "/tmp/NeuralGTR Native.app"; else ditto -x -k "$pack.zip" /tmp; fi
               codesign --verify --deep --strict "/tmp/NeuralGTR Native.app"
+              node app/packaging/requirement.mjs "/tmp/NeuralGTR Native.app"
               xcrun stapler validate "/tmp/NeuralGTR Native.app"
               spctl --assess --type execute --verbose "/tmp/NeuralGTR Native.app"
             done

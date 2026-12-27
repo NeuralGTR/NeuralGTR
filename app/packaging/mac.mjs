@@ -6,6 +6,7 @@ import { copyFileSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync
 import path from "node:path";
 
 import { appleTeam } from "./engine-signed.mjs";
+import { refuseUnlasting } from "./requirement.mjs";
 import { app, arches, buildShared, desktop, here, ID, NAME, out, packageName, packages, PROGRAM, program, resources, run, version } from "./stage.mjs";
 
 const identity = process.env.APPLE_SIGN_IDENTITY;
@@ -136,6 +137,7 @@ for (const arch of arches(["arm64", "x64"])) {
   for (const f of inside) sign(f, ...(path.basename(f) === "node" && identity ? ["--entitlements", path.join(here, "entitlements.plist")] : []));
   sign(bundle, ...(identity ? ["--entitlements", path.join(here, "app-entitlements.plist")] : []));
   run("/usr/bin/codesign", ["--verify", "--deep", "--strict", bundle]);
+  if (team) refuseUnlasting(bundle, team);
 
   const zip = path.join(packages, packageName(arch, "zip"));
   const pack = () => {

@@ -32,7 +32,7 @@ Open, and the owner's to decide:
 | --- | --- | --- |
 | One version and tag for both apps, or one each? | **One.** The Electron app's last version and the native app's first one have the same number and come out under the same tag. After it, a tag has the native app and `ngtr` only | Electron stops, so there is nothing to version apart. The workflow is built that way, and users see one row of versions |
 | The address of the update feed | The website's `/updates/native/latest.json` | It is fixed in every build, so changing it later means installing again by hand |
-| What keeps its own identity under the new name | The bundle id, the data folder, the keychain entry and the names of the Linux packages stay as they are | The two apps' data must never mix, and a later change would need a move of users' data that isn't built |
+| What keeps its own identity under the new name | The bundle id, the team that signs the Mac app, the data folder, the keychain entry and the names of the Linux packages stay as they are | The two apps' data must never mix, and a later change would need a move of users' data that isn't built. With another id or team macOS would ask every user for their password ([the keychain](desktop-core.md#the-keychain)) |
 
 ## What can't be undone
 
@@ -79,7 +79,7 @@ All of it must be true. The order is ours to change, but for the last three.
 | 11 | Signing is there: the Mac certificate and the notarization key the Electron app uses, and one for Windows, which [isn't set up yet](desktop.md#signing-on-windows) | The owner | Withdraw a certificate with whoever gave it. What it signed may stop opening |
 | 12 | The download page, the docs, the README and the release notes are written for the new app, in every language, and wait | We; the owner approves them | Nothing is public yet |
 | 13 | Every trial is green on the commit that will be released ([Using a package](desktop-core.md#using-a-package)) | The owner allows the push, CI runs them, we fix | Nothing to undo |
-| 14 | The release is rehearsed on every system with the real signatures and a feed of its own: built, signed, updated, drafted. [Without them it passed](desktop-core.md#a-rehearsal) on a Mac | We and CI; the owner for the signing | Delete the draft. A tag that was pushed for it isn't used again |
+| 14 | The release is rehearsed on every system with the real signatures and a feed of its own: built, signed, updated, drafted. [Without them it passed](desktop-core.md#a-rehearsal) on a Mac. On a Mac that never had the app, macOS asks nothing about the keychain: not at the first start, not after the update, not after the handover | We and CI; the owner for the signing | Delete the draft. A tag that was pushed for it isn't used again |
 | 15 | The owner has used the finished packages, moved their own chats over with them, and says yes | The owner | Nothing to undo |
 
 ## The release
