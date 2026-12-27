@@ -1,10 +1,10 @@
 # Native app parity checklist
 
-Every feature of the [Electron app](desktop.md) and whether the [native app](desktop-core.md) has it. The native app replaces the Electron
-one only when nothing here is missing on macOS, Windows and Linux. Taken from the code on 2026-12-24 and gone through again on 2026-12-26: the calls and events a window may use
-(`desktop/src/bridge-calls.ts`), the components of the chats and Code, the words each of them shows, looked for in `app/crates/`, and the menus,
-keys, right clicks, file pickers and system hooks of `desktop/src`. A test keeps the list of the words the native app doesn't show, each with its reason
-(`desktop/src/app-host/unused-texts.ts`).
+Every feature of the [Electron app](desktop.md) and whether the [native app](desktop-core.md) has it. The native app replaces the Electron one only
+when nothing here is missing on macOS, Windows and Linux. Taken from the code on 2026-12-24 and gone through again on 2026-12-26 and 2026-12-27: the
+calls and events a window may use (`desktop/src/bridge-calls.ts`), the components of the chats and Code, the words each of them shows, looked for in
+`app/crates/`, and the menus, keys, right clicks, file pickers and system hooks of `desktop/src`, and what a page gets from Chromium without a word in
+the code. A test keeps the list of the words the native app doesn't show, each with its reason (`desktop/src/app-host/unused-texts.ts`).
 
 A change that closes or opens a gap changes its row in the same change.
 
@@ -29,7 +29,8 @@ A change that closes or opens a gap changes its row in the same change.
 | **-** | Read in the code only, with the reason | |
 
 Where **W** covers only a part, the row says which. `tests/whole/whole.test.mjs` repeats the main steps (a first start with a provider, a chat
-that breaks off, an edit that waits for the yes, a killed host, a restart, quitting) in CI: it passed on Windows and Linux on 2026-12-26.
+that breaks off, an edit that waits for the yes, a killed host, a restart, quitting) in CI: on 2026-12-27 it passed on macOS and Linux. On Windows it failed at the killed host, which took longer there
+than the test allows; it passed there on 2026-12-26.
 
 No row was checked with a real provider's model, and none on a real screen by a person.
 
@@ -40,7 +41,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Sidebar: search, pinned, projects, days, rename, move, delete, dragging | Yes; a chat is also renamed by a double click | T, W: all but dragging |
 | Messages: streaming, thinking, tool runs, sources, stop, regenerate, continue, edit, versions, quotes, folding | Yes | T, H, W: not sources and folding |
 | The line while a reply hasn't started: what it waits for, trying again. The dots fade without rising | Yes | T, H, P, W |
-| Message field: files, pictures, folders, videos, paste, drop, queue, skills, knowledge, private chat | Yes, but a video that doesn't say how long it is, such as one a browser recorded, can't be attached | T, H, W: files, queue, private chat |
+| Message field: files, pictures, folders, videos, paste, drop, queue, skills, knowledge, private chat | Yes, also an MP4 written while it was recorded. A WebM that doesn't say how long it is can't be attached, in the Electron app neither | T, H, W: files, queue, private chat |
 | Context meter, cost, spending limit, the note after a change of model | Yes | T, W: the meter |
 | Model menu: search, where each runs, what it is good at, presets | Yes | T, P, W: choosing a model |
 | Model menu: an id that isn't listed, a local model on offer to download or start, how open a model is (its tags) | Yes | T, P |
@@ -78,7 +79,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Worktrees: make, merge, remove | Yes | T, W: also a merge refused for uncommitted work and for a conflict |
 | Automations | Yes | T, W: also a schedule that came due by itself |
 | Inspector: Overview, Files, Changes, Terminal, Skills | Yes | T, P, W |
-| Inspector: Browser | **In part:** the user's own servers and the project's pages. Websites are built and off on every system | T, H, P |
+| Inspector: Browser | **In part:** the user's own servers and the project's pages. Websites are built and off on every system; [what stays different once they are on](#websites-once-they-are-on) | T, H, P |
 | The agent's tools for the built-in browser, on websites and on the user's own servers | **No:** built and off, with websites ([what is missing](desktop-core.md#the-built-in-browser)) | T |
 | File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P, W: not PowerPoint; a damaged Word file too |
 | Comments on lines, side questions | Yes | T, P, W |
@@ -94,6 +95,20 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Computer access and its questions | Yes | T, W: the terminal |
 | Opening in an editor | Yes | -: it opens a program on the user's screen |
 | Notifications when Code waits or is done; pressing one opens its session | Yes, without a sound when **Sound when Code needs you** is off; the sound itself was never heard | T, W: that one is sent |
+
+### Websites, once they are on
+
+They open in the app's own Chromium only ([the engine](desktop-core.md#the-browser-engine)). Read in the code and in its tests on 2026-12-27.
+
+| What the Electron app does | Native | Where |
+| --- | --- | --- |
+| Opens websites | Not in the AppImage, the `.tar.xz`, the Flatpak and the Snap, which have [no engine](desktop-core.md#the-engines-sandbox-in-each-linux-package) | Linux |
+| Plays MP4 videos | On Macs with Apple silicon only, until our own Chromium is built for the others | Windows, Linux, Macs with Intel |
+| Keeps all that a site stores | Its cookies only. A site that keeps its sign-in elsewhere asks again after a restart | All |
+| Asks whether a site may have the microphone | No without a question | macOS |
+| Asks whether a site may read the clipboard | No without a question | Linux |
+| Asks whether a site may know the place or show notifications | No without a question | All |
+| Runs unpacked extensions | No | All |
 
 ### How close Code looks
 
@@ -152,6 +167,13 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | What isn't set yet on a project's page has the usual grey, not a paler one | The web app's is hard to read: 3.3 to 1, and 4.5 is what text needs |
 | Voice mode says at the bottom where the recording goes | Only the native app says it there |
 
+### The window itself
+
+| Difference | Why |
+| --- | --- |
+| On a Mac the desktop doesn't show through the sidebar, which has one solid color | Everglass has no such material yet |
+| On Windows and Linux the system's title bar is above the app; the Electron app draws its own top row, with the system's buttons in it | Everglass draws behind the title bar on macOS only |
+
 ## Settings
 
 | Feature | Native | Checked |
@@ -164,7 +186,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | Finding the user's place | Yes; not tried on a real screen | T |
 | Remembered approvals: seeing and removing them | Yes | T, H |
 | Screen control's switches | Yes | T |
-| The built-in browser's settings | Yes, hidden until websites open; extensions off, and only on macOS ([why](desktop-core.md#the-built-in-browser)) | T, H |
+| The built-in browser's settings | Yes, hidden until websites open; extensions stay off then ([why](desktop-core.md#the-built-in-browser)) | T, H |
 | Managed by your organization: what the policy fixes, and why it can't be read | Yes | T, H |
 | The usage statistics switch | Yes; counted from the first release that is built for it | T |
 | The Admin label and its link | Yes | T |
@@ -177,7 +199,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | Making everything larger or smaller: **View → Zoom In**, **Zoom Out**, **Actual Size** (⌘+, ⌘-, ⌘0) | Yes, in all windows and kept for the next start; not tried on a real screen | T |
 | Right click on text: cut, copy, paste, select all, what a word may have meant | Yes, with **Learn Spelling**, and **Look Up** on macOS; neither was tried with the system's own dictionary | T |
 | Right click on a link: open it, copy its address | Yes | T |
-| Spelling: marks and suggestions while typing | In every field for prose, in chats and Code | T |
+| Spelling: marks and suggestions while typing | In every field for prose, in chats and Code. On Linux only with `hunspell` or `aspell` on the computer, which the `.deb` and `.rpm` recommend | T |
 | Tray, running on without a window, the number on the Dock's icon | Yes | T |
 | **Help → Troubleshooting**: the logs, a bug report, profiles | Yes | T, H |
 | Chats or sessions that can't be saved, as on a full disk: said once, and tried again until it works | Yes | T, H: a file that refuses to be written |
@@ -185,11 +207,13 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | Links that open the app | Yes; not in the AppImage and the `.tar.xz` | T; opened by the system on CI's macOS, Windows and Linux (`.deb`) |
 | Starting at login (the Electron app has none) | Yes | T |
 | One running copy, the lock on its data | Yes | T |
-| Updates | Yes, but no feed is set | I: macOS, Windows, Linux (AppImage) |
+| Updates | Yes, but no feed is set. A copy from a store or a Linux repository is told to download the new version, not that its system brings it | I: macOS, Windows, Linux (AppImage) |
+| The offer to move to **Applications**, when a Mac app is opened from Downloads or its disk image | **No:** such a copy can't update itself or start at login, and doesn't say so by itself | - |
 | What's new after an update | **No:** comes with the feed | Nothing to try yet |
 | Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes | I: each starts, reaches its host and shows a page |
-| Homebrew, winget, Linux repositories, stores | **No** | Nothing to try yet |
-| The Electron app's data | Everything but sign-ins and keys, when the user asks for it in both apps | H |
+| Linux repositories | Built with a release; none is published | T |
+| Homebrew, winget, stores | **No** | Nothing to try yet |
+| The Electron app's data | Everything but sign-ins and keys, when the user asks for it in both apps; on a Mac through a file that waits | H; I on Windows and Linux; on a Mac on 2026-12-25, before it went through a file |
 | Proxies, corporate certificates, PAC files | Yes | T; I on Windows |
 | Keeping the computer awake, one lock however many ask | Yes | T |
 
@@ -204,5 +228,5 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 - **Opening in an editor,** folders over SSH and in WSL on another computer, and sessions on a cloud computer.
 - **Starting at login** by signing in to a computer.
 - **Wayland:** the app runs through XWayland there, which nobody has tried on a real desktop. Without XWayland it has no web pages, and doesn't end by
-  itself when its last window closes.
-- **An Intel Mac** beyond building for it.
+  itself when its last window closes; files can't be dropped on it either.
+- **An Intel Mac** in anybody's hands: CI starts the app and its browser engine on one.
