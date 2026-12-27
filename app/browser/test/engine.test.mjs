@@ -1030,7 +1030,7 @@ test("websites' cookies outlive the engine through the app alone, and nothing of
   // Chromium's own store covers the values, but not whose they are.
   // None of these comes about by itself: a few digits do, in Chromium's checksums of its settings, which are the same on every Linux.
   const secrets = ["in-memory-only", "n3w-5312", "site.test", "site.localhost"];
-  assert.deepEqual(its.flatMap(({ file, text }) => secrets.filter((s) => text.includes(s)).map((s) => `${s} in ${file}`)), [], "a cookie is on the disk");
+  assert.deepEqual(its.flatMap(({ file, text }) => secrets.filter((s) => text.includes(s)).map((s) => `${s} in ${file}: ${JSON.stringify(text.slice(Math.max(0, text.indexOf(s) - 120), text.indexOf(s) + 120))}`)), [], "a cookie is on the disk");
   // What changed just before the end is told too.
   await first.js(page, `document.cookie = "end=here; max-age=9000"`);
   first.child.stdin.end();

@@ -127,6 +127,7 @@ export function start(proxy, { first, inside = [], args = [], pages = "web", dow
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
   const [command, ...options] = [...inside, program, ...args];
   const child = spawn(command, options, { stdio: ["pipe", "pipe", "pipe"], cwd: folder, env: environment(folder), detached: process.platform !== "win32" });
+  const began = Date.now(), times = [];
   const said = [], pictures = new Map(), answers = new Map(), events = [];
   let rest = Buffer.alloc(0), errors = "", id = 0, left;
   child.stderr.on("data", (d) => (errors += d));
@@ -140,6 +141,7 @@ export function start(proxy, { first, inside = [], args = [], pages = "web", dow
       else if (kind === "s") {
         const m = JSON.parse(body);
         said.push({ page, ...m });
+        times.push(Date.now() - began);
         // Nobody hears a test. Whether a video has sound is asked of the page.
         if (m.said === "opened") tell({ mute: { page, on: true } });
         carry({ page, said: m });
@@ -196,7 +198,11 @@ export function start(proxy, { first, inside = [], args = [], pages = "web", dow
     const { page } = await until("the page", () => said.find((s) => s.said === "opened" && s.ask === ask));
     if (url) {
       tell({ go: { page, url } });
-      await until(url, () => js(page, `location.href === ${JSON.stringify(url)} && document.readyState === "complete"`).catch(() => false));
+      const gone = () => said.some((s) => s.page === page && s.said === "crashed");
+      await until(url, () => {
+        if (gone()) throw new Error(`${url} was stopped while it opened, or its process ended`);
+        return js(page, `location.href === ${JSON.stringify(url)} && document.readyState === "complete"`).catch(() => false);
+      });
       // Chromium passes over presses on a page that nobody has seen yet.
       await js(page, "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => 1)");
     }
@@ -225,7 +231,7 @@ export function start(proxy, { first, inside = [], args = [], pages = "web", dow
   });
   /** What to know when a test failed. */
   const story = () => {
-    const last = said.slice(-30).map((s) => JSON.stringify(s).slice(0, 300));
+    const last = [...said.keys()].filter((i) => said[i].said !== "console" || said[i].level !== "info").slice(-40).map((i) => `${times[i]} ms ${JSON.stringify(said[i]).slice(0, 300)}`);
     const all = child.exitCode === null ? processes(child.pid).map((p) => `${p.pid} of ${p.parent}, ${Math.round(p.memory)} MB: ${p.command.slice(0, 200)}`) : [`It ended with ${child.exitCode}.`];
     return ["What the engine said last:", ...last, "Its errors:", errors.slice(-2000), "Its processes:", ...all].join("\n  ");
   };

@@ -11,6 +11,8 @@ const EACH: usize = 100;
 /// A page that says less than this in a look, over the whole time the engine has been behind, isn't stopped at once: what it said in
 /// that time may come all at once.
 const LITTLE: usize = MUCH / 8;
+/// That time counts as so many looks at least: a page says much once, when it opens. 100 frames are more than `MUCH`.
+const OPENS: usize = 12;
 /// So many looks in a row in which the answers came, but slowly, and a page that says more than `MUCH` in each is stopped too.
 const TIRED: u32 = 16;
 /// So many looks without an answer, and it may be stopped too. On a very slow computer nobody is heard to say more.
@@ -29,6 +31,8 @@ pub struct Now {
     pub since: u32,
     /// The answer is overdue, or there is too much to keep.
     pub late: bool,
+    /// It has come, and the next question isn't asked yet. What is heard now waited behind it.
+    pub there: bool,
 }
 
 /// What a page has said since the question was asked, and since the engine is behind or the page was opened.
@@ -61,7 +65,9 @@ impl Talk {
             (self.since, self.all) = (now.since, 0);
         }
         self.heard = now.look;
-        self.waited += letters + EACH;
+        if !now.there {
+            self.waited += letters + EACH;
+        }
         self.all += letters + EACH;
     }
 
@@ -74,7 +80,7 @@ impl Talk {
 /// The page to stop: the one of which the most waits. To be asked again until there is none, as each second in which one goes on
 /// fills the queue for several.
 pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -> Option<i32> {
-    if !now.late && now.look.saturating_sub(now.since) < TIRED {
+    if now.there || !now.late && now.look.saturating_sub(now.since) < TIRED {
         return None;
     }
     let mut pages: Vec<_> = pages.filter(|(_, t)| t.since >= now.since || t.question == now.question).collect();
@@ -97,7 +103,7 @@ pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -
     }
     let long = !ending && now.look.saturating_sub(now.asked) >= LONG;
     let honest = |t: &Talk| {
-        let looks = now.look.saturating_sub(t.since) as usize + 1;
+        let looks = (now.look.saturating_sub(t.since) as usize + 1).max(OPENS);
         let little = if now.late { LITTLE } else { MUCH };
         let like_them = t.waited > MUCH && loud.is_some_and(|l| t.all > l / 2);
         t.all / looks < little && !long && !like_them || t.all < everything / PART
@@ -114,14 +120,24 @@ mod tests {
 
     /// Pages that say so much in each look, on an engine that takes so much in one. Gives the look in which each was stopped.
     fn stopped(takes: usize, says: &[usize], looks: u32) -> BTreeMap<i32, u32> {
+        run(|_| takes, says.len(), |page, _| says[page], looks)
+    }
+
+    /// The same, where both change from look to look.
+    fn run(takes: impl Fn(u32) -> usize, count: usize, says: impl Fn(usize, u32) -> usize, looks: u32) -> BTreeMap<i32, u32> {
         let (mut now, mut calm, mut slow) = (Now::default(), 0, false);
-        let mut pages: BTreeMap<i32, Talk> = (0..says.len()).map(|n| (n as i32, Talk::new(0))).collect();
+        let mut pages: BTreeMap<i32, Talk> = (0..count).map(|n| (n as i32, Talk::new(0))).collect();
         let mut waiting = std::collections::VecDeque::from([None]);
         let mut out = BTreeMap::new();
         for look in 1..=looks {
             now.look = look;
+            // The next question is asked in the look after the answer, behind all that waits by then.
+            if std::mem::take(&mut now.there) {
+                (now.question, now.asked) = (now.question + 1, look);
+                waiting.push_back(None);
+            }
             // They speak in turns, 500 letters at a time.
-            let mut left = says.to_vec();
+            let mut left: Vec<usize> = (0..count).map(|page| says(page, look)).collect();
             while left.iter().any(|l| *l > 0) {
                 for (page, left) in left
                     .iter_mut()
@@ -142,18 +158,13 @@ mod tests {
             if calm >= 4 {
                 now.since = look;
             }
-            let mut room = takes;
+            let mut room = takes(look);
             while room > 0 {
                 match waiting.pop_front() {
                     None => break,
-                    // The question is answered, and the next one is asked in the look after.
                     Some(None) => {
                         slow = look - now.asked > 1;
-                        (now.question, now.asked, now.late) = (now.question + 1, look, false);
-                        waiting.push_back(None);
-                        if waiting.len() == 1 {
-                            break;
-                        }
+                        now.there = true;
                     }
                     Some(Some((page, letters))) => {
                         room = room.saturating_sub(letters + EACH);
@@ -186,8 +197,9 @@ mod tests {
             (FAST, vec![10_000, 9_000_000], vec![1], 5),
             (SLOW, vec![3_000, 9_000_000], vec![1], 6),
             (SLOWEST, vec![300, 9_000_000], vec![1], 20),
-            // Too much only together. What the others said still waits when one goes, so it may be one more than needed.
-            (SLOW, vec![30_000, 30_000, 30_000, 30_000], vec![0, 1, 2], 40),
+            // Too much only together. What the others said still waits when they go, so on a slow computer the last one goes too.
+            (SLOW, vec![30_000, 30_000, 30_000, 30_000], vec![0, 1, 2, 3], 40),
+            (FAST, vec![600_000, 600_000, 600_000, 600_000], vec![0, 1, 2, 3], 40),
         ] {
             let got = stopped(takes, &says, 100);
             assert!(got.keys().copied().eq(want), "{takes} {says:?}: {got:?}");
@@ -210,5 +222,28 @@ mod tests {
             assert!(got.keys().copied().eq(1..=loud as i32), "{takes}, {loud}: {got:?}");
             assert!(got.values().all(|look| *look <= within), "{takes}, {loud}: {got:?}");
         }
+    }
+
+    /// A page with 100 frames was stopped on slow computers while it opened, and one that writes 2000 lines a second beside it, which
+    /// the engine had kept up with.
+    #[test]
+    fn what_a_page_says_once_and_what_was_always_taken_are_no_reason() {
+        const TAKEN: usize = 100_000;
+        for held_up in 3..=7 {
+            // For so many looks the engine does something else, such as starting the processes of a page.
+            let takes = |look| if (20..20 + held_up).contains(&look) { 0 } else { 1_000_000 };
+            let busy = run(takes, 1, |_, _| TAKEN, 100);
+            assert!(busy.is_empty(), "{held_up}, alone: {busy:?}");
+            let both = run(
+                takes,
+                2,
+                |page, look| if page == 0 { TAKEN } else { 262_000 * usize::from(look == 20) },
+                100,
+            );
+            assert!(both.is_empty(), "{held_up}, with one that opens: {both:?}");
+        }
+        // One that was taken and then says much more is stopped as before.
+        let more = run(|_| 1_000_000, 1, |_, look| if look < 20 { TAKEN } else { 9_000_000 }, 100);
+        assert!(more.get(&0).is_some_and(|look| *look <= 25), "{more:?}");
     }
 }

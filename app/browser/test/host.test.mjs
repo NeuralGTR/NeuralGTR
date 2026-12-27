@@ -12,7 +12,7 @@ import { pathToFileURL } from "node:url";
 import { start, stopAll, until } from "./engine.mjs";
 import { bundle } from "./host.mjs";
 
-const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-host-")));
+const base = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), "ngtr-host-")));
 const root = path.join(base, "site");
 const engines = [];
 const views = new Map();

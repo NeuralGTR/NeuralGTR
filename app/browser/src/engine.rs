@@ -996,6 +996,7 @@ fn counted(page: i32, letters: usize) {
         asked,
         since,
         late: LATE.load(Ordering::Relaxed),
+        there: THERE.load(Ordering::Relaxed),
     };
     let too_much = PAGES.with_borrow_mut(|p| {
         let Some(open) = p.get_mut(&page) else { return vec![] };

@@ -1087,8 +1087,9 @@ In the third run (2026-12-27) 36 or 37 of 41 passed on each machine, the hostile
 
 - **No cookie was on Linux's disk.** The test looked for four digits, and Chromium's checksum of one empty setting begins with them on every computer that has no id, as all with Linux. It now looks for words.
 - **Linux keeps up with each flooding page alone,** which the test took for impossible. Pages' processes now wait there too while the engine is behind; not tried there yet.
-- **Open on Windows:** a page that says 2000 things a second is stopped while one with 100 frames opens, and that one doesn't open either; some of Chromium's databases stay in the engine's folder; on x64 an engine ended with 1 instead of 0
-  once, which it does when it takes over five seconds. A test of the host's compares a short folder name of Windows with the long one.
+- **Windows stopped honest pages** (closed as far as tried on a Mac): one with 100 frames while it opened, and a busy one beside it ([Security](../operations/security.md)).
+- **Open on Windows:** some of Chromium's databases stay in the engine's folder, as its own process still has them open when it removes the rest. The app removes them after it, so they stay only when the app is gone too. The cookie test found no cookie and no site's name in the folder on Windows. And
+  on x64 an engine ended with 1 instead of 0 once, which it does when it takes over five seconds; why isn't known. A test of the host's compared a short folder name of Windows with the long one.
 
 In the first run, before those:
 
