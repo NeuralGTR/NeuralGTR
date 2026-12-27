@@ -94,7 +94,9 @@
   },
   "install": {
     "moveTitle": "Déplacer NeuralGTR dans votre dossier Applications ?",
-    "moveDetail": "Il s’exécute actuellement depuis votre dossier Téléchargements. Dans Applications, il peut se mettre à jour lui-même et vous le trouverez dans Launchpad.",
+    "moveDetail": "Dans Applications, il peut se mettre à jour lui-même et vous le trouverez avec vos autres apps.",
+    "moveKeepsEarlier": "L’ancien NeuralGTR qui s’y trouve est conservé, sous le nom « NeuralGTR (earlier version) ».",
+    "moveOpen": "NeuralGTR est ouvert depuis votre dossier Applications. Quittez-le, puis ouvrez à nouveau cette copie.",
     "move": "Déplacer dans Applications",
     "notNow": "Pas maintenant",
     "moveFailed": "Impossible de déplacer NeuralGTR dans Applications"

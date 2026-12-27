@@ -29,9 +29,11 @@ use ngtr_update::{By, Config, Found, Ready, Restart, Updater, Updates};
 use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
-mod login;
 mod notice;
 mod places;
+#[cfg(target_os = "macos")]
+mod settle;
+mod switches;
 mod system;
 
 use notice::Notice;
@@ -134,7 +136,12 @@ fn run(cli: Cli, link: &str) -> Ended {
         return update(updater, first);
     }
     let install = parts.package.as_ref().map(|p| p.install.clone());
-    let (update, shown) = window(&cli, link, parts, data, updater, first, runtime);
+    let (update, moved, shown) = window(&cli, link, parts, data, updater, first, runtime);
+    // The copy in Applications looks for updates itself.
+    if let Some(again) = moved {
+        again.start()?;
+        return shown;
+    }
     // The host has ended and the data folder is free: only now may the app's files change.
     if let (Some((ready, restart)), Some(install)) = (update, install) {
         let again = ready.install(restart).unwrap_or_else(|e| {
@@ -221,7 +228,8 @@ fn update(updater: Option<Updater>, first: First) -> Ended {
     Ok(())
 }
 
-/// Shows the window until it is closed. Gives the update to install now, and whether the user wants the app back after it.
+/// Shows the window until it is closed. Gives the update to install now, and whether the user wants the app back after it. The other one
+/// is the app where the user had it moved to.
 fn window(
     cli: &Cli,
     link: &str,
@@ -230,7 +238,7 @@ fn window(
     updater: Option<Updater>,
     mut first: First,
     runtime: Runtime,
-) -> (Option<(Ready, bool)>, Ended) {
+) -> (Option<(Ready, bool)>, Option<Restart>, Ended) {
     let language = cli
         .language
         .clone()
@@ -255,6 +263,19 @@ fn window(
         .as_ref()
         .filter(|_| cli.data.is_none())
         .and_then(|p| Login::new(ID, NAME, &p.starts()?));
+    #[cfg(target_os = "linux")]
+    let in_menu = parts
+        .package
+        .as_ref()
+        .filter(|_| cli.data.is_none())
+        .and_then(|p| ngtr_system::Menu::new(ID, &p.loose_share()?, &p.starts()?));
+    // Nor does it ask to be moved.
+    #[cfg(target_os = "macos")]
+    let settle = parts
+        .package
+        .as_ref()
+        .filter(|_| !cli.check && cli.data.is_none())
+        .and_then(|p| ngtr_update::Settle::offered(&p.install));
     let windows = data.join(places::FILE);
     let (engine_data, chosen_in) = (data.clone(), data.clone());
     let host = AppHost {
@@ -295,9 +316,19 @@ fn window(
     };
     let to_window = Arc::new(OnceLock::new());
     let notice = Notice::new(Words::chosen(&chosen_in).unwrap_or(&language));
+    #[cfg(target_os = "macos")]
+    let offer = settle::Offer::new(settle, &chosen_in, Words::chosen(&chosen_in).unwrap_or(&language));
     let connect = {
         let inner = ngtr_app::link::connect(client.clone(), from_host, keychain, engines.clone(), runtime.handle().clone());
-        login::connect(notice.connect(inner, to_window.clone(), updates.clone()), at_login)
+        let all = switches::connect(notice.connect(inner, to_window.clone(), updates.clone()), "login", at_login);
+        #[cfg(target_os = "linux")]
+        let all = switches::connect(all, "menu", in_menu);
+        #[cfg(target_os = "macos")]
+        let all = match offer.clone() {
+            Some(offer) => offer.connect(all),
+            None => all,
+        };
+        all
     };
     runtime.spawn(notice.clone().follow(updates.watch(), to_window.clone()));
 
@@ -362,7 +393,11 @@ fn window(
         None if cli.check => Err("The window closed before the host answered.".into()),
         _ => shown,
     };
-    (update, shown)
+    #[cfg(target_os = "macos")]
+    let moved = offer.and_then(|o| o.take_moved());
+    #[cfg(not(target_os = "macos"))]
+    let moved = None;
+    (update, moved, shown)
 }
 
 /// Why the engine's download should wait now.

@@ -650,7 +650,7 @@ impl Page<'_> {
             Some(self.word("settings.page.smallHintsNextTo")),
             self.switch(on, tips, set(Setting::Tips(!on))).key("tips"),
         );
-        let computer: Vec<_> = [self.keep_awake(), self.at_login()].into_iter().flatten().collect();
+        let computer: Vec<_> = [self.keep_awake(), self.at_login(), self.in_menu()].into_iter().flatten().collect();
         let computer = (!computer.is_empty()).then(|| self.group(Some("settings.page.groups.computer"), false, computer));
 
         let place = self.setup().value(self.s, "location");
@@ -1467,6 +1467,19 @@ impl Page<'_> {
             "settings.startAtLogin.hint"
         });
         let switch = self.switch(on, name.clone(), set(Setting::AtLogin(!on))).key("at-login");
+        Some(self.line(name, Some(hint), switch))
+    }
+
+    /// There where nothing installed the app, so that the desktop doesn't know it.
+    fn in_menu(&self) -> Option<El<Msg>> {
+        let on = self.setup().in_menu?;
+        let name = self.word("settings.inMenu.title");
+        let hint = self.word(if self.setup().not_in_menu {
+            "settings.keepAwake.couldntSave"
+        } else {
+            "settings.inMenu.hint"
+        });
+        let switch = self.switch(on, name.clone(), set(Setting::InMenu(!on))).key("in-menu");
         Some(self.line(name, Some(hint), switch))
     }
 

@@ -1459,8 +1459,21 @@ Electron app has none. What the system has is the setting, with no copy of ours,
 - **It starts what an update leaves in place:** the `.app` through `open`, the installed program, the AppImage, or the Flatpak's or Snap's own
   command (`starts` in `ngtr-package`). An entry for another copy counts as off; turning it on writes this one's.
 - **The switch isn't there** for a program that isn't in a package, one with a `--data` folder of its own, or one opened from its disk image.
-- `ngtr-native` answers the switch (`login:get`, `login:set`), since the host doesn't know how the app was installed.
+- `ngtr-native` answers the switch (`login:get`, `login:set`; `switches.rs`), since the host doesn't know how the app was installed.
 - **Uninstalling** takes the entry away on Windows. On macOS and Linux it stays and starts nothing, so turn it off first.
+
+### Moving to Applications
+
+A Mac app opened from its disk image, from Downloads or from the copy macOS makes of a download can't update itself or start at login.
+Such a copy offers once, at its start, to move to Applications (`settle.rs` in `ngtr-update` and `ngtr-native`), as the Electron app does. One the user
+put into another folder isn't asked about. **Not Now** is kept in the data folder.
+
+- **It goes to** `/Applications`, or to `~/Applications` for a user who can't write there.
+- **A copy is made and checked first,** signature and signer, then changed over in one step. The one it was opened from stays.
+- **What is there already:** an older or the same version is replaced. For a newer one, or an app that isn't ours, there is no offer. The Electron
+  app, which has the same file name, becomes **NeuralGTR (earlier version)** beside it, and the question says so. If that name is taken too, nothing moves.
+- **An app that is open there** is left alone, and the user is told to quit it first.
+- **The copy isn't marked as a download,** since the user has opened this app and asked for the move. Otherwise macOS would go on running it from a copy.
 
 ### Dictation
 
@@ -1579,8 +1592,12 @@ Any web page can hold such a link, so it can only show things (`address.rs` in `
   `--node`. The program refuses to start with a link and anything beside it.
 - **From a second copy** at most 512 bytes are read, and checked again by the first.
 
-The packages register the address with the system, apart from the AppImage and the `.tar.xz`, which install nothing. The app doesn't show or copy
-these addresses anywhere yet.
+The packages register the address with the system. The AppImage and the `.tar.xz` install nothing, so there the user turns it on: **Settings →
+General → Show in the apps menu** (`menu.rs` in `ngtr-system`) writes the package's own menu entry, with this copy's path, and its icon to
+`~/.local/share`, and makes the app the one that opens these links. Turning it off takes the files and that choice away. The entry is the setting: one
+for another copy counts as off, so after moving the app it is turned on again. It names the program in `TryExec`, so desktops stop showing it once the app is deleted.
+
+The app doesn't show or copy these addresses anywhere yet.
 
 ## From the Electron app
 

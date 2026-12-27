@@ -914,6 +914,10 @@
     "title": "Beim Anmelden starten",
     "hint": "NeuralGTR öffnet sich, wenn du dich an diesem Computer anmeldest, sodass Automatisierungen laufen, ohne dass du es startest."
   },
+  "inMenu": {
+    "title": "Im App-Menü anzeigen",
+    "hint": "Fügt NeuralGTR zu den Apps dieses Computers hinzu und öffnet neuralgtr://-Links damit. Schalte das aus, bevor du die App löschst."
+  },
   "browser": {
     "intro": "Anmeldungen, Verlauf und Einstellungen bleiben auf diesem Computer, bis du sie löschst.",
     "loading": "Wird geladen…",

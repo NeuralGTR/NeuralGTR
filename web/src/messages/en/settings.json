@@ -914,6 +914,10 @@
     "title": "Start at login",
     "hint": "NeuralGTR opens when you sign in to this computer, so automations run without you starting it."
   },
+  "inMenu": {
+    "title": "Show in the apps menu",
+    "hint": "Adds NeuralGTR to this computer's apps and opens neuralgtr:// links with it. Turn this off before you delete the app."
+  },
   "browser": {
     "intro": "Sign-ins, history and settings stay on this computer until you clear them.",
     "loading": "Loading…",

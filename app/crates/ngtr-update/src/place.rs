@@ -86,7 +86,7 @@ fn app_image(file: &Path, update: &Path) -> Result<(), Error> {
 }
 
 #[cfg(target_os = "macos")]
-mod mac {
+pub mod mac {
     use std::fs;
 
     use super::*;
@@ -121,7 +121,7 @@ mod mac {
         }
     }
 
-    fn said(app: &Path, key: &str) -> Result<String, Error> {
+    pub fn said(app: &Path, key: &str) -> Result<String, Error> {
         let out = Command::new("/usr/bin/plutil")
             .args(["-extract", key, "raw", "-o", "-"])
             .arg(app.join("Contents/Info.plist"))
@@ -158,16 +158,57 @@ mod mac {
             return Err(Error::NotTheApp("it has another version"));
         }
         verify(&new, signer(app)?)?;
-        let old = stage.path().join("old");
-        fs::rename(app, &old)?;
-        if let Err(e) = fs::rename(&new, app) {
-            // Back where it was. If even that fails it must not go with the folder.
-            if fs::rename(&old, app).is_err() {
-                let kept = stage.keep();
-                eprintln!("{} is now in {}", ngtr_package::NAME, kept.display());
+        change_over(&new, app, &stage.path().join("old")).inspect_err(|_| keep(stage))
+    }
+
+    /// `new` in the place of `app`, which goes to `old`. When it can't, everything is as it was.
+    fn change_over(new: &Path, app: &Path, old: &Path) -> Result<(), Error> {
+        let was = app.exists();
+        if was {
+            fs::rename(app, old)?;
+        }
+        if let Err(e) = fs::rename(new, app) {
+            if was {
+                fs::rename(old, app)?;
             }
             return Err(e.into());
         }
         Ok(())
+    }
+
+    /// If even going back failed, the app that was there must not go with the folder.
+    fn keep(stage: tempfile::TempDir) {
+        if stage.path().join("old").exists() {
+            eprintln!("{} is now in {}", ngtr_package::NAME, stage.keep().display());
+        }
+    }
+
+    /// Whether something runs from this app.
+    pub fn is_open(app: &Path) -> Result<bool, Error> {
+        let out = Command::new("/bin/ps").args(["-axww", "-o", "comm="]).output()?;
+        if !out.status.success() {
+            return Err(Error::Place);
+        }
+        Ok(String::from_utf8_lossy(&out.stdout).lines().any(|l| Path::new(l).starts_with(app)))
+    }
+
+    /// A checked copy of the app at `from`, the running one, put at `to`. `old` says where what is there goes, given a folder that is
+    /// deleted afterwards. The user has opened this app and asked for the move, so the copy isn't marked as a download again:
+    /// macOS would go on running it from a copy of its own.
+    pub fn put(from: &Path, to: &Path, old: impl Fn(&Path) -> Result<PathBuf, Error>) -> Result<(), Error> {
+        let folder = to.parent().ok_or(Error::Place)?;
+        let stage = tempfile::Builder::new().prefix(".neuralgtr-native-").tempdir_in(folder)?;
+        let new = stage.path().join("new");
+        let old = old(stage.path())?;
+        let ok = Command::new("/usr/bin/ditto")
+            .arg("--noqtn")
+            .args([from, &new])
+            .stderr(Stdio::null())
+            .status()?;
+        if !ok.success() {
+            return Err(Error::NotTheApp("it can't be copied"));
+        }
+        verify(&new, signer(from)?)?;
+        change_over(&new, to, &old).inspect_err(|_| keep(stage))
     }
 }

@@ -914,6 +914,10 @@
     "title": "Abrir al iniciar sesión",
     "hint": "NeuralGTR se abre cuando inicias sesión en este equipo, así las automatizaciones se ejecutan sin que tengas que abrirlo."
   },
+  "inMenu": {
+    "title": "Mostrar en el menú de aplicaciones",
+    "hint": "Añade NeuralGTR a las aplicaciones de este ordenador y abre con él los enlaces neuralgtr://. Desactívalo antes de eliminar la app."
+  },
   "browser": {
     "intro": "Los inicios de sesión, el historial y los ajustes se quedan en este equipo hasta que los borres.",
     "loading": "Cargando…",

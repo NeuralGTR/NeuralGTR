@@ -100,6 +100,12 @@ impl Package {
         starts(&self.install, &std::env::current_exe().ok()?, |name| std::env::var_os(name))
     }
 
+    /// The folder with the menu entry and the icon, for a copy on Linux that nothing installed them from: an AppImage or an unpacked
+    /// archive. A package, a Flatpak or a Snap has put them where the desktop finds them.
+    pub fn loose_share(&self) -> Option<PathBuf> {
+        loose_share(self, |name| std::env::var_os(name))
+    }
+
     /// The browser engine's folder.
     pub fn engine(&self) -> PathBuf {
         self.resources.join("browser")
@@ -108,6 +114,14 @@ impl Package {
     pub fn host(&self) -> PathBuf {
         self.resources.join("host").join("app-host.js")
     }
+}
+
+fn loose_share(package: &Package, env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    // usr/lib/neuralgtr-native/resources
+    let usr = package.resources.ancestors().nth(3)?;
+    let installed =
+        usr == Path::new("/usr") || env("FLATPAK_ID").is_some_and(|id| id == ID) || env("SNAP").is_some_and(|dir| usr.starts_with(dir));
+    (cfg!(target_os = "linux") && !installed).then(|| usr.join("share"))
 }
 
 fn starts(install: &Install, program: &Path, env: impl Fn(&str) -> Option<OsString>) -> Option<Vec<String>> {
@@ -245,6 +259,34 @@ mod tests {
             assert_eq!(within("SNAP", "/snap/code/1"), "/snap/neuralgtr-native/7/usr/lib/a");
             assert_eq!(within("FLATPAK_ID", ID), format!("flatpak run {ID}"));
         }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn only_a_copy_that_nothing_installed_puts_itself_in_the_menu() {
+        let of = |resources: &str, name: &'static str, value: &'static str| {
+            let package = Package {
+                resources: resources.into(),
+                install: Install::Other,
+            };
+            loose_share(&package, move |n| (n == name).then(|| value.into()))
+        };
+        let unpacked = "/home/a/neuralgtr-native-1.2.3/usr/lib/neuralgtr-native/resources";
+        assert_eq!(of(unpacked, "", ""), Some("/home/a/neuralgtr-native-1.2.3/usr/share".into()));
+        assert_eq!(
+            of(unpacked, "SNAP", "/snap/code/1"),
+            Some("/home/a/neuralgtr-native-1.2.3/usr/share".into())
+        );
+        assert_eq!(of("/usr/lib/neuralgtr-native/resources", "", ""), None);
+        assert_eq!(
+            of(
+                "/snap/neuralgtr-native/7/usr/lib/neuralgtr-native/resources",
+                "SNAP",
+                "/snap/neuralgtr-native/7"
+            ),
+            None
+        );
+        assert_eq!(of("/app/lib/neuralgtr-native/resources", "FLATPAK_ID", ID), None);
     }
 
     #[test]

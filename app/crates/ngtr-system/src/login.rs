@@ -24,6 +24,9 @@ impl Login {
     }
 }
 
+#[cfg(target_os = "linux")]
+pub(crate) use {file::folder, system::quoted};
+
 /// A file that is there, with these words, or isn't.
 #[cfg(unix)]
 mod file {
@@ -137,7 +140,7 @@ mod system {
     }
 
     /// As the Desktop Entry Specification has it: quoted for the command, then again for the file, where `\` is special too.
-    fn quoted(word: &str) -> String {
+    pub fn quoted(word: &str) -> String {
         let mut said = String::from('"');
         for c in word.chars() {
             match c {

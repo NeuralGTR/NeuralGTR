@@ -94,7 +94,9 @@
   },
   "install": {
     "moveTitle": "将 NeuralGTR 移到“应用程序”文件夹？",
-    "moveDetail": "它目前从“下载”文件夹运行。放在“应用程序”中，它可以自动保持最新，你也能在启动台中找到它。",
+    "moveDetail": "放在“应用程序”中，它可以自动保持最新，你也能在其他应用旁边找到它。",
+    "moveKeepsEarlier": "那里的旧版 NeuralGTR 会保留，并改名为“NeuralGTR (earlier version)”。",
+    "moveOpen": "NeuralGTR 已从“应用程序”文件夹打开。请先在那里退出它，再重新打开这个副本。",
     "move": "移到“应用程序”",
     "notNow": "暂不",
     "moveFailed": "无法将 NeuralGTR 移到“应用程序”"

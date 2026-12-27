@@ -9,6 +9,8 @@ mod awake;
 mod clipboard;
 mod files;
 mod login;
+#[cfg(target_os = "linux")]
+mod menu;
 mod proxy;
 mod saving;
 
@@ -16,6 +18,8 @@ pub use awake::{Awake, Level};
 pub use clipboard::copied;
 pub use files::{beep, open, reveal};
 pub use login::Login;
+#[cfg(target_os = "linux")]
+pub use menu::Menu;
 pub use proxy::proxy;
 pub use saving::{Saving, saving};
 

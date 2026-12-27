@@ -1384,7 +1384,7 @@ fn the_accounts_sections_are_there_once_signed_in() {
 }
 
 #[test]
-fn keeping_awake_starting_at_login_and_counting_go_back_when_they_cant_be_saved() {
+fn keeping_awake_starting_at_login_the_menu_and_counting_go_back_when_they_cant_be_saved() {
     let (mut s, stage) = settings("General");
     s.click("#keep-awake").unwrap();
     s.click("list-box-option \"Off\"").unwrap();
@@ -1409,6 +1409,12 @@ fn keeping_awake_starting_at_login_and_counting_go_back_when_they_cant_be_saved(
     answer(&mut s, &stage, tag, Ok(json!({ "ok": false, "error": "read-only" })));
     assert_eq!(s.find("#at-login").unwrap().checked, Some(true));
     assert_eq!(s.look().matches("Couldn't save the setting.").count(), 2);
+    s.click("#in-menu").unwrap();
+    let (tag, channel, arg) = call(&stage);
+    assert_eq!((channel, arg), ("menu:set", json!({ "on": false })));
+    answer(&mut s, &stage, tag, Ok(json!({ "ok": false, "error": "read-only" })));
+    assert_eq!(s.find("#in-menu").unwrap().checked, Some(true));
+    assert_eq!(s.look().matches("Couldn't save the setting.").count(), 3);
     s.click("tab \"Your data\"").unwrap();
     stage.take();
     s.click("#counting").unwrap();

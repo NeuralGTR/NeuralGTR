@@ -94,7 +94,9 @@
   },
   "install": {
     "moveTitle": "NeuralGTR をアプリケーションフォルダーに移動しますか？",
-    "moveDetail": "現在はダウンロードフォルダーから実行されています。アプリケーションフォルダーにあれば、自動で最新の状態を保ち、Launchpad にも表示されます。",
+    "moveDetail": "アプリケーションフォルダーにあれば、自動で最新の状態を保ち、ほかのアプリと同じ場所で見つけられます。",
+    "moveKeepsEarlier": "そこにある以前の NeuralGTR は「NeuralGTR (earlier version)」という名前で残ります。",
+    "moveOpen": "NeuralGTR がアプリケーションフォルダーから開かれています。そちらを終了してから、このコピーをもう一度開いてください。",
     "move": "アプリケーションに移動",
     "notNow": "後で",
     "moveFailed": "NeuralGTR をアプリケーションに移動できませんでした"

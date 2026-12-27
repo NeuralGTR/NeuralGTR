@@ -120,6 +120,8 @@ pub enum Setting {
     Awake(&'static str),
     /// Whether the app starts with the computer.
     AtLogin(bool),
+    /// The app in the desktop's menu, opening its links.
+    InMenu(bool),
     /// Whether this copy is counted.
     Counted(bool),
     /// Be asked again about what has this key.
@@ -180,6 +182,8 @@ pub(crate) struct Setup {
     /// Whether the app starts with the computer; none where it can't, and whether that couldn't be changed.
     pub at_login: Option<bool>,
     pub not_at_login: bool,
+    pub in_menu: Option<bool>,
+    pub not_in_menu: bool,
 }
 
 impl Setup {
@@ -296,6 +300,11 @@ impl Setup {
                 Err(()) if was.is_some() => (self.counted, self.uncounted) = (*was, true),
                 Err(()) => {}
             },
+            (Asked::InMenu(was), reply) => match answer(reply) {
+                Ok(v) => self.in_menu = v.as_bool(),
+                Err(()) if was.is_some() => (self.in_menu, self.not_in_menu) = (*was, true),
+                Err(()) => {}
+            },
             (Asked::AtLogin(was), reply) => match answer(reply) {
                 Ok(v) => self.at_login = v.as_bool(),
                 Err(()) if was.is_some() => (self.at_login, self.not_at_login) = (*was, true),
@@ -390,6 +399,7 @@ impl Setup {
                 if section == Section::General {
                     call(Asked::Awake(None), "keep-awake:get", None, out);
                     call(Asked::AtLogin(None), "login:get", None, out);
+                    call(Asked::InMenu(None), "menu:get", None, out);
                 }
                 if section == Section::Data {
                     call(Asked::Counting(None), "counting:get", None, out);
@@ -567,6 +577,11 @@ impl Setup {
                 self.uncounted = false;
                 let was = self.counted.replace(on);
                 call(Asked::Counting(was), "counting:set", Some(json!({ "on": on })), out);
+            }
+            Setting::InMenu(on) => {
+                self.not_in_menu = false;
+                let was = self.in_menu.replace(on);
+                call(Asked::InMenu(was), "menu:set", Some(json!({ "on": on })), out);
             }
             Setting::AtLogin(on) => {
                 self.not_at_login = false;

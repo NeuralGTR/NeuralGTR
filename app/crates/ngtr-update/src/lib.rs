@@ -6,6 +6,8 @@
 
 mod place;
 mod release;
+#[cfg(target_os = "macos")]
+mod settle;
 mod state;
 mod updater;
 
@@ -15,6 +17,8 @@ pub use updater::{Config, Found, Ready, Updater, Updates};
 
 /// Starts the app again, once this one has let go of its data folder.
 pub use place::Restart;
+#[cfg(target_os = "macos")]
+pub use settle::{Settle, Settled};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
