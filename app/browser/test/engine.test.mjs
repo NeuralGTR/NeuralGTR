@@ -253,8 +253,12 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   const some = [];
   for (let i = 0; i < 8; i++) some.push(await e.open());
   for (const page of some) e.tell({ go: { page, url: at("/some-frames") } });
-  await until("the end of most of them", () => some.filter((page) => of(page, "crashed").length).length > 4, 30_000);
-  // On a slow computer the engine is still at what they said.
+  // The guard's part is fast on any computer: they are told to stop, and their processes end.
+  const told = () => some.filter((page) => of(page, "console").some((s) => /never stopped saying things/.test(s.text))).length;
+  await until("the stop of most of them", () => told() > 4, 30_000);
+  // Chromium then goes through what it had taken in by then, before it says that they ended and answers for other pages. With
+  // the engine slowed to a tenth, most had ended 20 seconds after their start and all after 45 (docs/operations/security.md).
+  await until(`the end of most of them, with ${told()} told to stop`, () => some.filter((page) => of(page, "crashed").length).length > 4, 60_000);
   await until("an answer of another page", () => e.run(other, "1").then((n) => n === 1, () => false), 45_000);
   // Not the busy one's: it says thousands of things a second itself, and may be stopped with the others.
   assert.deepEqual([other, many, honest].flatMap((page) => of(page, "crashed")), []);

@@ -14,7 +14,7 @@ const LITTLE: usize = MUCH / 8;
 /// So many looks in a row in which the answers came, but slowly, and a page that says more than `MUCH` in each is stopped too.
 const TIRED: u32 = 16;
 /// So many looks without an answer, and it may be stopped too. On a very slow computer nobody is heard to say more.
-const LONG: u32 = 12;
+const LONG: u32 = 8;
 /// A page that says less than this part of what all say isn't what holds the engine up.
 const PART: usize = 20;
 
@@ -38,6 +38,8 @@ pub struct Talk {
     waited: usize,
     since: u32,
     all: usize,
+    /// The look in which it was last heard.
+    heard: u32,
     /// The question and the look in which it was stopped.
     stopped: Option<(u32, u32)>,
 }
@@ -58,6 +60,7 @@ impl Talk {
         if self.since < now.since {
             (self.since, self.all) = (now.since, 0);
         }
+        self.heard = now.look;
         self.waited += letters + EACH;
         self.all += letters + EACH;
     }
@@ -76,10 +79,18 @@ pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -
     }
     let mut pages: Vec<_> = pages.filter(|(_, t)| t.since >= now.since || t.question == now.question).collect();
     let everything: usize = pages.iter().map(|(_, t)| t.all).sum();
-    // While those that were stopped before end, they are why there is no answer.
-    let ending = pages
+    // While those that were stopped before end, they are why there is no answer. One question later it is what the others said meanwhile.
+    let ending = pages.iter().any(|(_, t)| {
+        t.stopped
+            .is_some_and(|(question, look)| now.question <= question + 2 && look < now.look)
+    });
+    // But one of which as much comes as of them is no better than they are, and would go on filling the queue until they have ended. That
+    // is so only while theirs still comes: after it an honest page is heard with all it said in the meantime.
+    let loud = pages
         .iter()
-        .any(|(_, t)| t.is_over(now) && t.stopped.is_some_and(|(_, at)| at < now.look));
+        .filter(|(_, t)| t.is_over(now) && now.look <= t.heard + 1)
+        .map(|(_, t)| t.all)
+        .max();
     pages.retain(|(_, t)| t.question == now.question && !t.is_over(now));
     if pages.iter().map(|(_, t)| t.waited).sum::<usize>() <= MUCH {
         return None;
@@ -88,7 +99,8 @@ pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -
     let honest = |t: &Talk| {
         let looks = now.look.saturating_sub(t.since) as usize + 1;
         let little = if now.late { LITTLE } else { MUCH };
-        t.all / looks < little && !long || t.all < everything / PART
+        let like_them = t.waited > MUCH && loud.is_some_and(|l| t.all > l / 2);
+        t.all / looks < little && !long && !like_them || t.all < everything / PART
     };
     let (page, talk) = pages.into_iter().filter(|(_, t)| !honest(t)).max_by_key(|(_, t)| t.waited)?;
     talk.stopped = Some((now.question, now.look));
@@ -180,6 +192,23 @@ mod tests {
             let got = stopped(takes, &says, 100);
             assert!(got.keys().copied().eq(want), "{takes} {says:?}: {got:?}");
             assert!(got.values().all(|look| *look <= within), "{takes} {says:?}: {got:?}");
+        }
+    }
+
+    /// As eight pages that make frames did on a slow Mac in CI: some were never stopped, as the guard waited for the others to end.
+    #[test]
+    fn all_that_are_as_loud_are_stopped_while_the_first_ones_still_end() {
+        for (takes, loud, within) in [
+            (30_000, 8, 60),
+            (50_000, 8, 40),
+            (100_000, 8, 20),
+            (100_000, 12, 30),
+            (150_000, 8, 15),
+        ] {
+            let says: Vec<usize> = std::iter::once(13_000).chain(std::iter::repeat_n(195_000, loud)).collect();
+            let got = stopped(takes, &says, 400);
+            assert!(got.keys().copied().eq(1..=loud as i32), "{takes}, {loud}: {got:?}");
+            assert!(got.values().all(|look| *look <= within), "{takes}, {loud}: {got:?}");
         }
     }
 }

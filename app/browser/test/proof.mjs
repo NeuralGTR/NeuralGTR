@@ -14,6 +14,18 @@ await e.heard("ready");
 const page = await e.open();
 const go = (url) => e.tell({ go: { page, url } });
 
+/** The page opens a window each time somebody presses it, five in all. It has much to do at first, and Chromium passes over a press on a
+ *  page that nobody has seen yet, so it is pressed as a person would: again when nothing opened, and never while the last press is under way. */
+async function presses() {
+  const opened = () => e.said.filter((s) => s.said === "opened" && s.by === page).length;
+  await wait(2000);
+  for (let n = opened(); n < 5 && last === first; n = opened()) {
+    await e.press(page, 5, 5).catch(() => undefined);
+    await until("a window", () => opened() > n, 1500).catch(() => undefined);
+    await wait(300);
+  }
+}
+
 let stuck, last;
 let read = 0;
 go(first);
@@ -25,8 +37,7 @@ for (let done = false, begun = false; !done; await wait(20)) {
     console.log("at", url);
     if (url === first && !begun) {
       begun = true;
-      // The page opens a window each time somebody presses it, five in all.
-      for (let n = 0; n < 5; n++) setTimeout(() => void e.press(page, 5, 5).catch(() => undefined), 2000 + n * 700);
+      void presses();
     }
     // A try to leave that was refused stays where it is, so the next step is taken for it.
     clearTimeout(stuck);
