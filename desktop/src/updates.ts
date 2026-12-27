@@ -13,8 +13,8 @@
 the `updates:changed` event) and starts a check or the restart (`updates:check`, `updates:restart`); a check started
 there shows its outcome in the page instead of in dialogs.
  *
- * Once the feed names the new NeuralGTR, the newest version of this app says so, and after the user's yes to moving
- * there it checks for nothing any more (new-app.ts).
+ * Once the feed names the new NeuralGTR, the newest version of this app says so, and once the user's data was given to it
+ * this one checks for nothing any more (new-app.ts).
  *
  * The feed's address is fixed at build time (`NEURALGTR_UPDATE_FEED` when running `npm run make`, written
  * to dist/build-info.json by scripts/build-info.mjs). Without one (local builds), updates are off. The
@@ -190,11 +190,25 @@ async function whatsNew(): Promise<WhatsNew | null> {
 export const updatesEnabled = () => state.status !== "off";
 /** Whether an update may be about to take this app's place. */
 export const updating = () => state.status === "checking" || state.status === "downloading" || state.status === "ready";
-/** After the user's yes to moving to the new app: the windows are told, and no check starts any more. */
+/** Once the user moved to the new app: the windows are told, and no check starts any more. */
 export const movedAway = broadcast;
+
+/** While the user's data is copied for the new app no check starts: an update could take the new one's place. One that was due runs after. */
+let held = false;
+let due: CheckBy | null = null;
+export function holdUpdates(on: boolean): void {
+  held = on;
+  const by = due;
+  due = null;
+  if (!on && by) start(by);
+}
 
 function start(by: CheckBy): void {
   if (!canCheck(state) || newApp()?.moved) return;
+  if (held) {
+    due = by;
+    return;
+  }
   send({ type: "check", by });
   void run(by !== "auto");
 }

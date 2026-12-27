@@ -134,7 +134,7 @@ export function hasRoom(electronData: string): boolean {
   }
 }
 
-/** Writes all that `source` has. Whatever goes wrong, nothing of it is left. */
+/** Writes all that `source` has. Whatever goes wrong, nothing of it is left. One at a time: the half copy has one name. */
 export async function writeCopy(electronData: string, source: Source, stop: AbortSignal, tell: (items: number) => void): Promise<Copy> {
   const folder = copyFolder(electronData);
   const [whole, part] = [path.join(folder, WHOLE), path.join(folder, PART)];
@@ -142,7 +142,7 @@ export async function writeCopy(electronData: string, source: Source, stop: Abor
   let fd: number | null = null;
   try {
     // Before there is anything in it. If the system won't, there is no copy. It can take ten seconds and more.
-    await promisify(execFile)("/usr/bin/tmutil", ["addexclusion", folder], { timeout: 60_000 });
+    await promisify(execFile)("/usr/bin/tmutil", ["addexclusion", folder], { timeout: 60_000, signal: stop });
     rmSync(part, { force: true });
     fd = openSync(part, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
     let items = 0;
@@ -164,6 +164,7 @@ export async function writeCopy(electronData: string, source: Source, stop: Abor
     if (fd !== null) closeSync(fd);
     rmSync(part, { force: true });
     if (existsSync(folder)) tidy(folder);
+    if (stop.aborted) throw new HandoverError("cut");
     if (["ENOSPC", "EDQUOT"].includes((e as NodeJS.ErrnoException).code ?? "")) throw new HandoverError("full");
     throw e;
   }

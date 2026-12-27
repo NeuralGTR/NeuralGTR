@@ -143,7 +143,7 @@ describe("Settings → About's update calls", () => {
 
 describe("the new NeuralGTR", () => {
   const FEED = "https://neuralgtr.com/updates/desktop";
-  const NATIVE = { version: "0.9.0", url: "https://github.com/o/r/releases/tag/v0.9.0" };
+  const NATIVE = { version: "0.9.0", url: "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.9.0" };
   const newApp = () => (invoke("updates:status") as { value: { newApp: unknown } }).value.newApp;
   const asked = () => electron.fetched.filter((url) => url.includes("/latest.json")).length;
   const check = async () => {
@@ -152,13 +152,16 @@ describe("the new NeuralGTR", () => {
     await vi.waitFor(() => expect(invoke("updates:status")).toMatchObject({ value: { status: expect.stringMatching(/idle|error/) } }));
     return asked() - n;
   };
-  /** The user's yes, as the handover says it (handover/install.ts). */
-  const yes = async () => (await import("./new-app")).moving();
+  /** What the handover says once all was given (handover/install.ts). */
+  const gave = async () => (await import("./new-app")).moving();
 
   it.each([
     ["there is no release of it", { ...RELEASE, version: "0.3.0" }],
     ["this app has an update to take first", { ...RELEASE, native: NATIVE }],
     ["the address isn't a release's", { ...RELEASE, version: "0.3.0", native: { ...NATIVE, url: "https://example.com/" } }],
+    ["the address is another repository's", { ...RELEASE, version: "0.3.0", native: { ...NATIVE, url: "https://github.com/o/r/releases/tag/v0.9.0" } }],
+    ["the address is another version's", { ...RELEASE, version: "0.3.0", native: { ...NATIVE, url: NATIVE.url.replace("0.9.0", "0.8.0") } }],
+    ["the address is a file's", { ...RELEASE, version: "0.3.0", native: { ...NATIVE, url: "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.9.0/a.zip" } }],
     ["it has no version", { ...RELEASE, version: "0.3.0", native: { url: NATIVE.url } }],
   ])("isn't named while %s", async (_why, latest) => {
     electron.latest = latest;
@@ -194,13 +197,29 @@ describe("the new NeuralGTR", () => {
     expect((await import("./new-app")).windowTitle("NeuralGTR")).toBe("NeuralGTR");
   });
 
-  it("ends the updates once the user said yes to moving, however a check is started, also after a restart", async () => {
+  it("starts no check while the user's data is copied, and the one that was due after it, unless the user moved", async () => {
+    electron.latest = { ...RELEASE, version: "0.3.0", native: NATIVE };
+    const updates = await start(FEED);
+    await check();
+    for (const [moves, more] of [[false, 1], [true, 0]] as const) {
+      const n = asked();
+      updates.holdUpdates(true);
+      expect(await check()).toBe(0);
+      expect(updates.updating()).toBe(false);
+      if (moves) await gave();
+      updates.holdUpdates(false);
+      await vi.waitFor(() => expect(asked() - n).toBe(more));
+      await vi.waitFor(() => expect(updates.updating()).toBe(false));
+    }
+  });
+
+  it("ends the updates once the user moved, however a check is started, also after a restart", async () => {
     electron.latest = { ...RELEASE, version: "0.3.0", native: NATIVE };
     let updates = await start(FEED);
-    await yes();
+    await gave();
     // Nothing is known of a new app yet, so there is nothing to have moved to.
     expect(await check()).toBe(1);
-    await yes();
+    await gave();
     expect(newApp()).toEqual({ ...NATIVE, moved: true });
     for (const again of [false, true]) {
       if (again) updates = await start(FEED);

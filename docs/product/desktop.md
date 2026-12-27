@@ -819,8 +819,10 @@ without a network too, and a feed that no longer names one takes it back.
 - **On Windows and Linux** both apps stay, each in its own folder. The new one has to be there to take the data, so the first press opens the
   release's page when it isn't seen on this computer, and the next press goes on. This app's windows are then named **NeuralGTR (earlier version)**
   (`app.setName` stays as it is, as the data folder and the keychain's entry follow it).
-- **After the yes** this app checks for no updates any more, by itself or by hand, and says so in the dialog and in Settings → About. On Linux a
-  package's own repository or store still can. It never installs or removes an app.
+- **Once everything is copied** this app checks for no updates any more, by itself or by hand; the dialog says so before, and Settings → About after. On
+  Linux a package's own repository or store still can. A copy that fails or is stopped changes nothing: updates go on. While one is made no check
+  starts, and one that was due runs afterwards. This app never installs or removes an app.
+- **The page it opens** is the native app's release of the version the feed names, in our own repository. Any other address counts as no release.
 
 **Settings → Your data** has the same button, also while the new app is on this computer without a release. A native dialog asks first and names what is copied; then this app gives its chats,
 settings and Code sessions to the native one and keeps all of them. Nothing else starts it. On a Mac the copy waits in a private file in this

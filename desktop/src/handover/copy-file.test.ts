@@ -83,6 +83,13 @@ describe.skipIf(process.platform === "win32")("the copy in a file", () => {
   it("leaves nothing when it is stopped or the disk is full", async () => {
     const stop = new AbortController();
     await expect(write(source(() => stop.abort()), stop.signal)).rejects.toMatchObject({ why: "cut" });
+    // Also before anything was written: the system's tool isn't waited for.
+    asked.real = mac;
+    const early = new AbortController();
+    const writing = write(source(), early.signal);
+    early.abort();
+    await expect(writing).rejects.toMatchObject({ why: "cut" });
+    asked.real = false;
     const full = source(() => {
       throw Object.assign(new Error("full"), { code: "ENOSPC" });
     });

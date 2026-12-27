@@ -48,14 +48,16 @@ const isMissed = (v: unknown): v is Missed => {
 
 /**
  * `again`: what the user signs in to or types a key for in the other app, by name only. `updating`: whether an update of this
- * app may be about to be put in place; `moved`: the user said yes to moving.
+ * app may be about to be put in place; `hold`: no check may start while a copy is made; `moved`: the user's data was given.
  */
-export function installHandover(again: () => Promise<Again[]>, updates: { updating: () => boolean; moved: () => void }): void {
+export function installHandover(again: () => Promise<Again[]>, updates: { updating: () => boolean; hold: (on: boolean) => void; moved: () => void }): void {
   const data = app.getPath("userData");
   sweepDoor(doorFolder(homedir()));
   let state: GiveState = { status: "idle" };
   let stop = new AbortController();
   let reading: Reading | null = null;
+  /** One after the other: one that was stopped may still have to clear away what it wrote. */
+  let last: Promise<void> = Promise.resolve();
 
   /** Nothing is offered before there is an app to move to. */
   const shown = (): GiveState => (state.status === "idle" && !newApp() && !newAppHere() ? { status: "off" } : state);
@@ -119,16 +121,15 @@ export function installHandover(again: () => Promise<Again[]>, updates: { updati
         yes = false;
         return void move({ type: "failed", why: "updating" });
       }
-      if (yes) {
-        moving();
-        updates.moved();
-      }
+      if (yes) updates.hold(true);
     } finally {
       move({ type: "answered", yes, until: byFile() ? undefined : Date.now() + OPEN_MS });
       // One from before is still there.
       if (!yes) look();
     }
-    if (yes) void run(e.sender);
+    if (!yes) return;
+    const own = (stop = new AbortController());
+    last = last.then(() => run(e.sender, own));
   });
   handle("give:plan", (e, a) => {
     if (typeof a.items === "number" && Number.isSafeInteger(a.items) && a.items >= 0) mine(e)?.planned(a.items, Number.isSafeInteger(a.chats) && (a.chats as number) >= 0 ? (a.chats as number) : undefined);
@@ -155,12 +156,18 @@ export function installHandover(again: () => Promise<Again[]>, updates: { updati
     return (over ? await dialog.showMessageBox(over, o) : await dialog.showMessageBox(o)).response === 0;
   }
 
-  async function run(page: WebContents): Promise<void> {
-    const own = (stop = new AbortController());
+  /** All of it was given: from here on the new app is the one that gets updates. */
+  const gave = () => {
+    moving();
+    updates.moved();
+  };
+
+  async function run(page: WebContents, own: AbortController): Promise<void> {
     const { signal } = own;
     // One that was stopped says nothing about the next.
     const mineIs = (e: GiveEvent) => own === stop && !signal.aborted && move(e);
     try {
+      if (signal.aborted) return;
       if (byFile()) {
         // The one from before is out of date now, and its room is needed.
         deleteCopy(data);
@@ -168,6 +175,7 @@ export function installHandover(again: () => Promise<Again[]>, updates: { updati
         const made = await writeCopy(data, source, signal, (items) => mineIs({ type: "moved", items, of: source.count }));
         // Stopped at the very end: what was stopped isn't kept.
         if (!mineIs({ type: "kept", until: made.at + KEEP_MS })) return deleteCopy(data, made.id);
+        gave();
         const to = newApp();
         if (to) void shell.openExternal(to.url);
         return;
@@ -178,16 +186,16 @@ export function installHandover(again: () => Promise<Again[]>, updates: { updati
       mineIs({ type: "entered" });
       const source = await everything(page, signal);
       await give(socket, lines, source, signal, (items) => mineIs({ type: "moved", items, of: source.count }));
-      mineIs({ type: "finished" });
+      if (mineIs({ type: "finished" })) gave();
     } catch (e) {
       const why = e instanceof HandoverError ? e.why : "other";
       if (why === "other") console.error("The handover failed:", e);
       mineIs({ type: "failed", why });
     } finally {
-      if (own === stop) {
-        reading?.feed.end(new HandoverError("cut"));
-        reading = null;
-      }
+      reading?.feed.end(new HandoverError("cut"));
+      reading = null;
+      // Another one may be next.
+      if (own === stop) updates.hold(false);
     }
   }
 

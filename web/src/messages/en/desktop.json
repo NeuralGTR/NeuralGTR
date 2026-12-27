@@ -201,8 +201,8 @@
     "detailFile": "These are copied: chats and their projects, attachments, canvases and made pictures, memories, knowledge bases, settings and shortcuts, and NeuralGTR Code's projects, sessions, checkpoints and automations (turned off).\n\nThese aren't: your account sign-in, keys, other sign-ins, approvals, and paired phones and browsers. You set them up again there.\n\nNothing here is changed or deleted. The copy waits in a private file in this app's folder until the new NeuralGTR has added it; then it is deleted. You can also delete it in Settings → Your data. After 7 days, either app deletes it when it is next opened. If you open neither of them again, it stays on this Mac. Other programs of yours can read it, as they can already read these files.",
     "copy": "Copy",
     "cancel": "Cancel",
-    "after": "After you choose Copy, this earlier version gets no more updates.",
-    "afterFile": "After you choose Copy, this earlier version gets no more updates. When the copy is ready, the page to download the new NeuralGTR opens in your browser."
+    "after": "Once everything is copied, this earlier version gets no more updates.",
+    "afterFile": "Once the copy is ready, this earlier version gets no more updates, and the page to download the new NeuralGTR opens in your browser."
   },
   "dialogs": {
     "allow": "Allow",

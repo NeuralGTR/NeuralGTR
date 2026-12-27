@@ -201,8 +201,8 @@
     "detailFile": "Sont copiés : les discussions et leurs projets, les pièces jointes, les canevas et les images créées, les souvenirs, les bases de connaissances, les réglages et raccourcis, ainsi que les projets, sessions, points de contrôle et automatisations (désactivées) de NeuralGTR Code.\n\nNe sont pas copiés : la connexion à votre compte, les clés, les autres connexions, les autorisations, ni les téléphones et navigateurs associés. Vous les configurez à nouveau là-bas.\n\nRien n’est modifié ni supprimé ici. La copie attend dans un fichier privé du dossier de cette app jusqu’à ce que le nouveau NeuralGTR l’ait ajoutée, puis elle est supprimée. Vous pouvez aussi la supprimer dans Paramètres → Vos données. Après 7 jours, l’une ou l’autre app la supprime à sa prochaine ouverture. Si vous n’ouvrez plus aucune des deux, elle reste sur ce Mac. Vos autres programmes peuvent la lire, comme ils peuvent déjà lire ces fichiers.",
     "copy": "Copier",
     "cancel": "Annuler",
-    "after": "Une fois la copie choisie, cette version précédente ne reçoit plus de mises à jour.",
-    "afterFile": "Une fois la copie choisie, cette version précédente ne reçoit plus de mises à jour. Quand la copie est prête, la page de téléchargement du nouveau NeuralGTR s’ouvre dans votre navigateur."
+    "after": "Une fois tout copié, cette version précédente ne reçoit plus de mises à jour.",
+    "afterFile": "Une fois la copie prête, cette version précédente ne reçoit plus de mises à jour et la page de téléchargement du nouveau NeuralGTR s’ouvre dans votre navigateur."
   },
   "dialogs": {
     "allow": "Autoriser",

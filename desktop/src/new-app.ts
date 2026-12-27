@@ -1,7 +1,7 @@
 /**
  * The new NeuralGTR, as this app knows it (docs/product/desktop.md#moving-to-the-native-app): the update feed names the release
  * to move to, and only to the newest version of this app. That is kept in the app's data, so the notice and the window's name
- * are the same without a network. After the user said yes to moving, this app gets no more updates: on a Mac both apps are
+ * are the same without a network. Once the user's data was given to it, this app gets no more updates: on a Mac both apps are
  * NeuralGTR.app, and an update of this one could take the new one's place.
  */
 
@@ -51,7 +51,7 @@ export function heardOfNewApp(named: { version: string; url: string } | null): v
   if (JSON.stringify([k.app, k.of]) !== JSON.stringify([named, app.getVersion()])) keep({ of: app.getVersion(), app: named, moved: k.moved });
 }
 
-/** The user said yes to moving to it. */
+/** The user's data was given to it. */
 export function moving(): void {
   const k = kept();
   if (newApp() && !k.moved) keep({ ...k, moved: true });

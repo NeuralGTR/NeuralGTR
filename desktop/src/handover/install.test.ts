@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** A stand-in for Electron with what the handover uses of it; the door, the files and the lines are the real ones. */
-const made = vi.hoisted(() => ({ home: "", data: "", handlers: new Map<string, (e: unknown, a: unknown) => Promise<{ ok: boolean; value?: unknown; error?: string }>>(), dialogs: [] as { buttons: string[]; defaultId: number; cancelId: number; detail: string }[], answer: () => Promise.resolve(1), sent: [] as [string, unknown][], free: null as number | null, opened: [] as string[], updating: false, moved: 0, windows: [] as { webContents: unknown }[] }));
+const made = vi.hoisted(() => ({ home: "", data: "", handlers: new Map<string, (e: unknown, a: unknown) => Promise<{ ok: boolean; value?: unknown; error?: string }>>(), dialogs: [] as { buttons: string[]; defaultId: number; cancelId: number; detail: string }[], answer: () => Promise.resolve(1), sent: [] as [string, unknown][], free: null as number | null, opened: [] as string[], updating: false, held: false, moved: 0, backup: () => Promise.resolve(), windows: [] as { webContents: unknown }[] }));
 vi.mock("node:os", async (real) => ({ ...(await real<typeof os>()), homedir: () => made.home }));
 vi.mock("electron", () => ({
   app: { getPath: () => made.data, getVersion: () => "0.7.0", getPreferredSystemLanguages: () => ["en"], isPackaged: true },
@@ -18,7 +18,7 @@ vi.mock("electron", () => ({
 }));
 
 /** Its tool for the backup is a Mac's, and has its own test (copy-file.test.ts). */
-vi.mock("../start.js", async (real) => ({ ...(await real<object>()), execFile: Object.assign(() => undefined, { [promisify.custom]: async () => ({ stdout: "", stderr: "" }) }) }));
+vi.mock("../start.js", async (real) => ({ ...(await real<object>()), execFile: Object.assign(() => undefined, { [promisify.custom]: async () => (await made.backup(), { stdout: "", stderr: "" }) }) }));
 /** How much is free on the disk, when the test says so. */
 vi.mock("node:fs", async (real) => {
   const fs = await real<typeof import("node:fs")>();
@@ -41,7 +41,7 @@ let base: string, to: string, page: Page;
 const call = (channel: string, arg?: unknown, from = page, frame = from.mainFrame) => made.handlers.get(channel)!({ sender: from, senderFrame: frame }, arg);
 const state = async () => ((await call("give:state")).value as { status: string; why?: string }).status;
 const never = new AbortController().signal;
-const updates = { updating: () => made.updating, moved: () => void made.moved++ };
+const updates = { updating: () => made.updating, hold: (on: boolean) => void (made.held = on), moved: () => void made.moved++ };
 const PAGE = "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.8.0";
 /** What the update feed said (updates.test.ts). */
 const released = () => {
@@ -56,7 +56,7 @@ beforeEach(() => {
   base = mkdtempSync(path.join(os.tmpdir(), "ngtr-hi-"));
   [made.home, made.data, to] = ["home", "electron", "native"].map((n) => path.join(base, n));
   made.handlers.clear();
-  Object.assign(made, { dialogs: [], sent: [], opened: [], updating: false, moved: 0, answer: () => Promise.resolve(1) });
+  Object.assign(made, { dialogs: [], sent: [], opened: [], updating: false, held: false, moved: 0, backup: () => Promise.resolve(), answer: () => Promise.resolve(1) });
   made.free = null;
   page = new Page();
   made.windows = [{ webContents: page }];
@@ -97,8 +97,14 @@ describe("the Electron app's side", () => {
     made.answer = () => Promise.resolve(0);
     await call("give:start");
     await vi.waitFor(() => expect(doorIsOpen()).toBe(true));
-    expect([made.opened, hasMoved(), made.moved]).toEqual([[PAGE], true, 1]);
-    await call("give:stop");
+    // Only once everything was given.
+    expect([made.opened, hasMoved(), made.moved, made.held]).toEqual([[PAGE], false, 0, true]);
+    const taking = take(doorFolder(made.home), to, never, () => undefined);
+    await once(page, "sent:give:read");
+    await call("give:plan", { items: 0 });
+    await call("give:read", { missed: [] });
+    await taking;
+    await vi.waitFor(() => expect([hasMoved(), made.moved, made.held]).toEqual([true, 1, false]));
   });
 
   it("does nothing by itself: no question, no way in, nothing read", async () => {
@@ -162,9 +168,11 @@ describe("the Electron app's side", () => {
     await call("give:stop");
     await vi.waitFor(() => expect(doorIsOpen()).toBe(false));
     expect(await state()).toBe("idle");
+    await vi.waitFor(() => expect(made.held).toBe(false));
     await call("give:start");
     await vi.waitFor(() => expect(doorIsOpen()).toBe(true));
     await call("give:stop");
+    expect(made.moved).toBe(0);
   });
 
   it("ends when the window that reads is loaded again, and leaves nothing over there", async () => {
@@ -209,16 +217,54 @@ describe.skipIf(process.platform === "win32")("on a Mac, the copy in a file", ()
     start();
   });
 
-  it("opens the page to download the new app once the copy is there, and ends the updates at the yes", async () => {
+  it("opens the page to download the new app and ends the updates, once the copy is there", async () => {
     released();
     await call("give:start");
     expect([made.opened, hasMoved()]).toEqual([[], false]);
     expect(made.dialogs[0].detail).toContain("gets no more updates");
     await gives();
-    expect([made.opened, hasMoved(), made.moved]).toEqual([[], true, 1]);
+    expect([made.opened, hasMoved(), made.moved, made.held]).toEqual([[], false, 0, true]);
     await call("give:read", { missed: [] });
     await vi.waitFor(async () => expect(await state()).toBe("kept"));
-    expect(made.opened).toEqual([PAGE]);
+    expect([made.opened, hasMoved(), made.moved, made.held]).toEqual([[PAGE], true, 1, false]);
+  });
+
+  it("goes on with the updates when the copy fails or is stopped", async () => {
+    released();
+    await gives();
+    await call("give:read", { failed: true });
+    await vi.waitFor(async () => expect(await state()).toBe("failed"));
+    await gives();
+    await call("give:stop");
+    await vi.waitFor(() => expect(made.held).toBe(false));
+    expect([hasMoved(), made.moved, made.opened]).toEqual([false, 0, []]);
+  });
+
+  it("is whole when another one was stopped right before it, however long that takes to end", async () => {
+    let end: () => void = () => undefined;
+    made.backup = () => new Promise((r) => (end = r));
+    const asked = vi.spyOn(made, "backup");
+    made.answer = () => Promise.resolve(0);
+    await call("give:start");
+    await vi.waitFor(() => expect(made.sent.map(([c]) => c)).toContain("give:read"));
+    await call("give:plan", { items: 1 });
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+    await call("give:stop");
+    // The next one, while the one before still waits for the system.
+    const wanted = once(page, "sent:give:read");
+    made.backup = () => Promise.resolve();
+    await call("give:start");
+    // It begins only once the other has cleared away what it wrote, which has the same name.
+    const first = await Promise.race([wanted.then(() => "the next"), new Promise((r) => setTimeout(r, 300, "nothing"))]);
+    expect(first).toBe("nothing");
+    end();
+    await wanted;
+    expect([await state(), made.held]).toEqual(["giving", true]);
+    await call("give:plan", { items: 1, chats: 7 });
+    await call("give:item", { kind: "chats", id: "b", json: '{"id":"b"}' });
+    await call("give:read", { missed: [] });
+    await vi.waitFor(async () => expect(await state()).toBe("kept"));
+    expect([waitingCopy(made.data)?.chats, readdirSync(copyFolder(made.data))]).toEqual([7, ["copy"]]);
   });
 
   it("waits for an update of this app, also for one that began while the question was open", async () => {

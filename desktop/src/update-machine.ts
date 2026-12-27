@@ -1,6 +1,7 @@
 import { ROLLOUT_DEFAULT_DAYS, rolloutDays } from "@/lib/desktop/rollout";
 import type { WhatsNew } from "@/lib/desktop/whats-new";
 import { newer } from "@/lib/semver";
+import { SOURCE_URL } from "@/lib/site";
 
 /**
  * The update check's lifecycle and rules (docs/product/desktop.md#updates), pure so they are tested as tables; the
@@ -92,10 +93,10 @@ export type Latest = { version: string; name: string | null; url: string; date: 
 
 const GITHUB = (v: unknown): v is string => typeof v === "string" && v.startsWith("https://github.com/");
 
-/** The new app's release, checked; null when it isn't one. */
+/** The new app's release, checked: its page is that version's in our own repository. Null when it isn't one. */
 export function nativeOf(raw: unknown): { version: string; url: string } | null {
   const o = raw as Record<string, unknown> | null | undefined;
-  return typeof o?.version === "string" && /^\d+\.\d+\.\d+$/.test(o.version) && GITHUB(o.url) ? { version: o.version, url: o.url } : null;
+  return typeof o?.version === "string" && /^\d+\.\d+\.\d+$/.test(o.version) && SOURCE_URL && o.url === `${SOURCE_URL}/releases/tag/v${o.version}` ? { version: o.version, url: o.url } : null;
 }
 
 export function parseLatest(json: unknown): Latest | null {

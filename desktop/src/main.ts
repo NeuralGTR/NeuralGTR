@@ -34,7 +34,7 @@ import { APP_ORIGIN, APP_SCHEME, isAppUrl, opensExternally, permissionAllowed, s
 import { startServices, stopServices } from "./services.js";
 import { installShortcuts } from "./shortcuts.js";
 import { mainLogFile } from "./troubleshooting.js";
-import { installUpdates, movedAway, updating } from "./updates.js";
+import { holdUpdates, installUpdates, movedAway, updating } from "./updates.js";
 import { envFileSettings, startWebServer, type WebServer } from "./web-server.js";
 import { appWindows, type AppWindows } from "./windows.js";
 import { parseSaved, placeOn, toSave, type WindowRecord, type Windows } from "./windows-machine.js";
@@ -259,7 +259,7 @@ async function start(): Promise<void> {
       ...typed.providers.map((name) => ({ what: "provider" as const, name })),
       ...(typed.search ? [{ what: "search" as const, name: "" }] : []),
     ];
-  }, { updating, moved: movedAway });
+  }, { updating, hold: holdUpdates, moved: movedAway });
   markReady();
   app.on("activate", () => appWins.restore());
 }

@@ -201,8 +201,8 @@
     "detailFile": "São copiados: as conversas e seus projetos, anexos, telas e imagens criadas, memórias, bases de conhecimento, configurações e atalhos, e os projetos, sessões, pontos de verificação e automações (desativadas) do NeuralGTR Code.\n\nNão são copiados: o login da sua conta, chaves, outros logins, aprovações e celulares e navegadores pareados. Você configura tudo isso de novo lá.\n\nNada é alterado ou excluído aqui. A cópia espera em um arquivo privado na pasta deste app até que o novo NeuralGTR a tenha adicionado; depois ela é excluída. Você também pode excluí-la em Configurações → Seus dados. Depois de 7 dias, qualquer um dos dois apps a exclui na próxima vez em que for aberto. Se você não abrir mais nenhum deles, ela fica neste Mac. Outros programas seus podem lê-la, como já podem ler estes arquivos.",
     "copy": "Copiar",
     "cancel": "Cancelar",
-    "after": "Depois que você escolher copiar, esta versão anterior não receberá mais atualizações.",
-    "afterFile": "Depois que você escolher copiar, esta versão anterior não receberá mais atualizações. Quando a cópia estiver pronta, a página para baixar o novo NeuralGTR abrirá no navegador."
+    "after": "Quando tudo estiver copiado, esta versão anterior não receberá mais atualizações.",
+    "afterFile": "Quando a cópia estiver pronta, esta versão anterior não receberá mais atualizações, e a página para baixar o novo NeuralGTR abrirá no navegador."
   },
   "dialogs": {
     "allow": "Permitir",
