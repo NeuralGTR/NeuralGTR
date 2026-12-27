@@ -12,10 +12,13 @@ import { startProvider } from "./provider.mjs";
 let app, provider, project;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const send = (words) => app.do(`fill #message = ${words}\nclick #send`);
-/** A question takes no yes in its first moment, so that a press meant for something else isn't one. */
+/**
+ * A question takes no yes in its first moment, so that a press meant for something else isn't one. That moment passes on the
+ * app's clock, which goes slower than the real one here when the computer is slow: wait on that one.
+ */
 const allow = async (button) => {
   await app.until(button);
-  await wait(1200);
+  await app.step("wait 1.2");
   await app.step(`click ${button}`);
 };
 
