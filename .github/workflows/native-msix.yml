@@ -1,0 +1,47 @@
+# What of the native app works in an MSIX package, as the Microsoft Store takes it (docs/product/desktop-core.md#packages): makes one from the
+# installer of an earlier "Native app builds" run, with a made-up name, installs it on the machine and has its programs try the sandbox, their
+# files, the terminal and more. The answers are a table in the run's summary; a "no" there doesn't fail it.
+# By hand from the Actions tab. It keeps, signs and releases nothing, and reads no secret.
+name: Native app in an MSIX package
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the "Native app builds" run whose installer to take
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  windows:
+    name: Windows (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: X64, os: windows-latest }
+          - { arch: ARM64, os: windows-11-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-windows-${{ matrix.arch }}
+          path: package
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Install it
+        shell: pwsh
+        run: |
+          $p = Start-Process (Get-Item package/*.exe) -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+      - name: Try it in a package
+        shell: pwsh
+        run: node app/packaging/msix-trial.mjs "$env:LOCALAPPDATA\Programs\NeuralGTR"

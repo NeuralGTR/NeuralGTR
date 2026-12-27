@@ -1314,6 +1314,10 @@ working graphics card wasn't tried.
 `.github/workflows/native-closing.yml` shows what closing waits for: by hand, with the number of an earlier run, it starts that run's Windows packages
 and prints every two seconds what each thread is doing.
 
+`.github/workflows/native-msix.yml` tries the Windows app in an MSIX package, as the Microsoft Store takes it: by hand, with the number of an earlier run. It makes a package from that run's installer with a made-up name, installs it on
+the machine, and `msix-trial.mjs` has its programs try the command sandbox, their files, the keychain, the terminal, screen control and the browser engine, beside the same from our own installer. The answers are a table in the run's
+summary. There is no such package to download, and **this hasn't run yet**.
+
 Sizes in MB (millions of bytes), as downloaded: version 0.1.0 (2026-12-25, commit `fb3b62a`) beside the
 Electron app 0.6.1. Each run says them in its **Sizes** steps, in MiB.
 
