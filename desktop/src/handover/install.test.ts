@@ -175,6 +175,18 @@ describe("the Electron app's side", () => {
     expect(made.moved).toBe(0);
   });
 
+  it("hears a stop that comes while the way in is being opened", async () => {
+    made.answer = () => Promise.resolve(0);
+    await call("give:start");
+    expect(doorIsOpen()).toBe(false);
+    await call("give:stop");
+    await vi.waitFor(() => expect([made.held, doorIsOpen()]).toEqual([false, false]));
+    // The next one doesn't wait for it.
+    await call("give:start");
+    await vi.waitFor(() => expect(doorIsOpen()).toBe(true));
+    await call("give:stop");
+  });
+
   it("ends when the window that reads is loaded again, and leaves nothing over there", async () => {
     made.answer = () => Promise.resolve(0);
     await call("give:start");

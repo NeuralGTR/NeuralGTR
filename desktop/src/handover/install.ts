@@ -182,6 +182,8 @@ export function installHandover(again: () => Promise<Again[]>, updates: { updati
       }
       const door = await openDoor(doorFolder(homedir()));
       signal.addEventListener("abort", door.close);
+      // Stopped while it was being opened.
+      if (signal.aborted) door.close();
       const { socket, lines } = await door.opened;
       mineIs({ type: "entered" });
       const source = await everything(page, signal);
