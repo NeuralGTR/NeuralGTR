@@ -3,7 +3,7 @@
 The native app's built-in browser is [an engine on Chromium](../product/desktop-core.md#the-browser-engine). Chrome closes security holes in Chromium about every week, and tells the world which. This page covers how we
 learn of such a release, how it gets into the app, and how long that takes.
 
-**Status (2026-12-27):** the script that looks was tried on the real lists, but its workflow never ran on GitHub. The one that writes the pins gave the present ones again, byte for byte. Our build for Macs was made and published once. The whole way was never
+**Status (2026-12-27):** the script that looks was tried on the real lists, but its workflow never ran on GitHub. The one that writes the pins gave the present ones again, byte for byte. Our build for Macs with Apple silicon was made and published once; those for the other systems were never started. The whole way was never
 gone, as no release of the app has the engine yet.
 
 ## Contents
@@ -17,7 +17,8 @@ gone, as no release of the app has the engine yet.
 
 ## Which Chromium we take
 
-The CEF project builds Chromium for programs like ours, and we take its **stable** builds for Windows and Linux. For Macs with Apple silicon we [build the same sources ourselves](https://github.com/NeuralGTR/cef-builds), with H.264 and AAC.
+The CEF project builds Chromium for programs like ours, and we take its **stable** builds. They play no MP4 videos, so for Macs with Apple silicon we [build the same sources ourselves](https://github.com/NeuralGTR/cef-builds), with H.264 and AAC, and from 160 on for every system
+([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). HEVC plays where the system has a decoder, on all of them: Chromium has none of its own, and none is added.
 
 A branch is only worth having while Chrome still gives it to its users. CEF builds every second one, and Chrome's **Extended Stable** channel keeps such a branch alive for about eight weeks longer. So the engine moves to the
 next branch about every eight weeks, and gets that branch's fixes in between.
@@ -31,7 +32,7 @@ next branch about every eight weeks, and gets that branch's fixes in between.
 - **Tried as a beta** (2026-12-27, CEF's 160.1.0+chromium-160.0.8195.19, macOS on Apple silicon): the engine's tests, the host's on it, a person's steps in the app's window and the proof for websites all pass. One thing changes:
   Chromium scrolls to found words by itself again, so `shown.js` and what calls it go. The `cef` crate made for 158 runs with 160's files, so the Mac's engine doesn't have to wait for the new one.
   Windows and Linux weren't tried, nor MP4 videos, which CEF's build doesn't have.
-- **What is left for the day it is stable:** our build for the Mac, the pins, the crate when it is there, the script out, CI on every system. What Chrome says is new in 159 and 160 is mostly more of WebTransport, one more
+- **What is left for the day it is stable:** our builds for all six systems, the pins, the crate when it is there, the script out, CI on every system. What Chrome says is new in 159 and 160 is mostly more of WebTransport, one more
   setting of the Prompt API, and pages of another site loaded ahead in a frame. Those have to be looked at beside [what the engine refuses](security.md#websites-in-the-native-app); that wasn't done.
 - **156 isn't worth the way.** [CEF's page](https://chromiumembedded.github.io/cef/branches_and_building) names 2027-01-04 for its last refresh, and our own build takes a day. Tried on macOS with CEF's build (156.0.8078.149): the engine builds without a changed line and the
   proof passes, but three of its tests fail. Chromium asks somebody by itself there, and finding words doesn't get to the second place.
@@ -56,16 +57,19 @@ It goes on failing until the new pins are on `main`. GitHub stops schedules in a
 
 ## The steps
 
-1. **Build ours for the Mac.** In [cef-builds](https://github.com/NeuralGTR/cef-builds), write the version into `VERSION` as CEF names it, and start **Build**. A new branch can need another Xcode. Try the archive, then start **Publish** with that run's number.
+1. **Build ours.** In [cef-builds](https://github.com/NeuralGTR/cef-builds), write the version into `VERSION` as CEF names it, and start **Build** once for each system; they run beside each other. A new branch can need another Xcode or Windows SDK. Try
+   each archive, then start **Publish** with its system and that run's number.
 2. **Write the new pins.** The script reads every archive once, over 1 GB, and compares CEF's with the checksums in its list. The pins are the SHA-256 of what it read.
 
    ```bash
    node app/browser/scripts/chromium-pin.mjs <version, as CEF names it>
    ```
 
+   A system keeps the kind of build it has. The first time that ours are there for all, add `--ours`.
+
 3. **On a new branch, take the `cef` crate made for it,** in `app/browser/Cargo.toml`. Within a branch the crate can stay when it builds and the tests pass. It asks CEF for the interface it was made for, which newer ones still have: 158's crate passed all tests with 160.
-4. **Try it.** The engine's own tests, the host's browser tools on it, its pages in the app's window, and the proof that a website reaches nothing: the job **Browser engine** in CI on macOS, and `browser-engine.yml` on Windows and
-   Linux. A new branch can bring new abilities for pages, so read what Chrome says is new, and look at [what the engine refuses](security.md#websites-in-the-native-app).
+4. **Try it.** The engine's own tests, the host's browser tools on it, its pages in the app's window, and the proof that a website reaches nothing: the job **Browser engine** in CI on macOS, and `browser-engine.yml` on Windows,
+   Linux and Macs with Intel. A new branch can bring new abilities for pages, so read what Chrome says is new, and look at [what the engine refuses](security.md#websites-in-the-native-app).
 5. **Release the app,** as the engine [is in its packages](../product/desktop-core.md#the-engine-in-the-package): with the next PATCH version ([In a release](../product/desktop-core.md#in-a-release)). An app never takes another Chromium than the one it was released with, and nothing brings a new one but a new version of the app, on every system at once. So a release for Chromium's sake is a whole one, with whatever else is on `main`: keep `main` fit to be
    released. Everybody loads all of it again, about 240 to 280 MB on a Mac. The owner publishes.
 
@@ -74,34 +78,48 @@ An installed app asks for a new version ten seconds after its start and every fo
 
 ## How long it takes
 
-From the runs of November and December 2026. Only the build of ours was measured; what comes after it is an estimate.
+From the runs of November and December 2026. Only our build for Macs with Apple silicon was measured; all else is an estimate.
 
 | Part | At best | Why |
 | --- | --- | --- |
 | Chrome's release to CEF's build | 2 days, up to 10 | Not in our hands |
 | Until we know | Up to a day | With the daily schedule. Until then up to a week |
-| Our build for the Mac | 17 hours | Measured: 17 h 14 min, in four parts on GitHub's free machines |
-| Pins, tests, the app's packages | 3 hours | An estimate |
+| Our builds | 50 to 60 hours | As long as the slowest, which is Windows on ARM (below) |
+| Pins, tests, the app's packages | 3 hours | |
 | Until the owner publishes | | Somebody has to be there |
 | Until a running app knows | 5 hours | The website reads the releases every hour, the app asks every four |
 
-So at best **two days after CEF's build, and four after Chrome's release**. More often it will be a week, and up to twelve days. Chrome's own users have it within days. In between, holes that everybody can read about are open in our
+Each of our builds is a chain of jobs of under six hours on GitHub's free machines:
+
+| For | Hours | Where the number is from |
+| --- | --- | --- |
+| Macs with Apple silicon | 17 | Measured: 17 h 14 min, in four parts |
+| Macs with Intel | About 17 | The same machine and the same work |
+| Linux on x64 | 8 to 12 | A public build of Chromium on the same machines took about 7.5 |
+| Linux on ARM | 13 to 18 | The same, about 12.3 |
+| Windows on x64 | 32 to 40 | The same, about 32 |
+| Windows on ARM | 50 to 60 | The same, about 50 |
+
+What is for ARM on Linux and Windows is built on x64, as Google gives out no compiler for those machines. Windows is built on Windows: elsewhere it would take Microsoft's files, which we may not give out. A part that fails can be gone on from.
+
+So at best **three to four days after CEF's build, and five to six after Chrome's release**, as every system gets the same version of the app. More often it will be over a week, and up to two. Chrome's own users have it within days. In between, holes that everybody can read about are open in our
 browser.
 
 **What would make it shorter:**
 
 | Way | Saves | Costs |
 | --- | --- | --- |
-| Keep a finished build's tree and compile only what changed | Perhaps most of the 17 hours on the same branch. Not tried | Nothing |
+| Keep a finished build's tree and compile only what changed | Perhaps most of the hours on the same branch. Not tried | Nothing |
+| CEF's own builds for Windows first, ours with the next release | About two days | MP4 videos don't play there in between |
 | Start our build by itself when CEF has a new one | Up to a day of waiting for somebody | A token that may start it |
 | A larger Mac at GitHub (`xcode-27-xlarge`) | About 7 hours, an estimate | $0.102 a minute, so about $60 a build, and a paid plan with a spending limit ([prices](https://docs.github.com/en/billing/reference/actions-runner-pricing), 2026-12-26) |
-| CEF's own build for the Mac too | All 17 hours | No MP4 videos on Macs |
+| CEF's own builds everywhere | All of the hours | No MP4 videos |
 
 ## When it can't wait
 
 When a hole is already being used against people:
 
-- **Take CEF's own build for the Mac too,** and give H.264 back with the next release. That is about a day from CEF's build to the release:
+- **Take CEF's own builds for every system,** and give H.264 back with the next release. That is about a day from CEF's build to the release:
 
   ```bash
   node app/browser/scripts/chromium-pin.mjs <version> --cef

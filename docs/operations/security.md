@@ -574,7 +574,7 @@ What it exposes is that strangers' pages run on the user's computer, in a Chromi
 | Harmful sites and files | No Safe Browsing, as it sends addresses to Google. There is the user's yes and the system's mark on a file | Accepted for now |
 | The microphone | macOS ends a program that listens without words for its question, and the engine's `Info.plist` has none. So the host refuses it to websites on macOS (`engine-pages.ts`) | Those words, with the packaging |
 | The Privacy Policy | It says that site data stays until it is cleared. In the engine only cookies do | That sentence, in every language, with a new `LEGAL_VERSION`, before the switch |
-| Patents | Our own Chromium plays H.264 and AAC, which are covered by patents in some countries. Whether a licence is needed isn't settled | The owner, before the first package with an engine |
+| Patents | Our own Chromium plays H.264 and AAC, and HEVC with a decoder of the system. Patents hold on them in some countries | Decided by the owner on 2026-12-27: we ship them on every system, as other apps with their own Chromium do ([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). That isn't a finding that no licence is needed |
 | Near networks | Another subnet of the same home looks like the internet (above) | Accepted, as in the Electron app |
 
 On Windows and Linux nothing of the engine has passed yet. Neither goes on the list before its tests, the proof and a review have passed on it. What each still lacks for the same proof as on macOS:
@@ -590,7 +590,7 @@ On Windows and Linux nothing of the engine has passed yet. Neither goes on the l
 | MP4 videos | Not in CEF's build | Not in CEF's build |
 | A review of websites, as on macOS | Not done | Not done |
 
-On ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. Macs with Intel have no engine at all: none is pinned for them.
+On ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel the engine was built and never started, so none of its tests, the lock's and the proof included, has passed [there](../product/desktop-core.md#the-engine-on-macs-with-intel).
 
 **Tried on real websites** (2026-12-26, macOS, by script, through the app's real proxy, without signing in anywhere): 24 well-known sites, a long article, going back to where one was, new tabs and windows, forms, accents and an
 input method, a map that is dragged, 3D, two videos (WebM), a saved download, 25 tabs at once (3.7 GB, and 60 to 480 ms to show one again), a killed page and a stopped engine. Nothing crashed by itself. It found three faults, all

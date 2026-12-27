@@ -239,7 +239,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
 .github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test, the extensions, the SDK; deploy.yml (the web app to Heroku after CI passes on main);
                       desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget);
                       native-builds.yml (the native app's packages, started and updated; by hand and on pull requests);
-                      browser-engine.yml (its browser engine on Linux and Windows, not in CI yet; by hand and on pull requests)
+                      browser-engine.yml (its browser engine on Linux, Windows and Macs with Intel, not in CI yet; by hand and on pull requests)
                       engine-parts.yml (builds the browser engine for the packages; called by the two workflows that make them)
                       chromium-news.yml (fails when the browser engine's Chromium misses a security fix; by hand, daily once 158 is replaced)
                       native-whole.yml (the native app used without a screen, with its real host and a made-up provider; when its code changes, and by hand)
@@ -663,7 +663,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   shows (`desktop/scripts/start-package.mjs`, docs/product/desktop.md#builds); it runs by hand, on pull requests that change the packaging, and on a
   version tag, where it signs everything and drafts the release, with the native app's packages only while the variable `NEURALGTR_NATIVE_RELEASE` is `on` (it isn't set; docs/product/desktop-core.md#in-a-release). `.github/workflows/release-channels.yml` runs when a
   release is published (npm, Homebrew, winget; each only with its secret).
-- `.github/workflows/browser-engine.yml` builds and tries the browser engine on Linux and Windows, x64 and ARM; by hand and on pull requests that
+- `.github/workflows/browser-engine.yml` builds and tries the browser engine on Linux and Windows, x64 and ARM, and on Macs with Intel; by hand and on pull requests that
   change it. It hasn't passed yet; a system that does joins the macOS job in `ci.yml` (docs/product/desktop-core.md#the-engine-on-linux-and-windows).
 - `.github/workflows/engine-parts.yml` builds the browser engine for the packages, once for each system and processor, without secrets; `native-builds.yml` and
   `desktop-builds.yml` call it (docs/product/desktop-core.md#the-engine-in-ci).

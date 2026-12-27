@@ -1192,6 +1192,8 @@ fix, until the last stage. Every step of the change itself, who does it and how 
     - [x] Its pages in the app's window with plain pixels, for apps from source (`--engine`; 2026-12-26)
     - [ ] The engine on Linux and Windows. It is built and starts on both, and its own tests don't pass there yet (2026-12-26)
           ([desktop-core.md](../product/desktop-core.md#the-engine-on-linux-and-windows))
+    - [ ] The engine on Macs with Intel: pinned and built (2026-12-27), never started ([desktop-core.md](../product/desktop-core.md#the-engine-on-macs-with-intel))
+    - [ ] MP4 videos on every system, with Chromium builds of our own. The workflows for them are written and were never started (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md#how-long-it-takes))
     - [x] How we learn of Chromium's security releases, and the way of one into the app, written (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md))
     - [ ] Chromium 160, as 158 gets no fixes any more, and that way gone through once with it
     - [ ] With its pins, the daily schedule of `chromium-news.yml`, which is started by hand until then

@@ -1,7 +1,7 @@
-# The native app's browser engine (docs/product/desktop-core.md#the-browser-engine) on Linux and Windows: built, tried, and shown to
+# The native app's browser engine (docs/product/desktop-core.md#the-browser-engine) on Linux, Windows and Macs with Intel: built, tried, and shown to
 # keep a website away from the computer. By hand from the Actions tab, and on pull requests that change it. Once it passes on a
 # system, that system joins the macOS job in ci.yml, whose result decides whether the website is deployed.
-name: Browser engine on Linux and Windows
+name: Browser engine on Linux, Windows and Intel Macs
 
 on:
   workflow_dispatch:
@@ -27,7 +27,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
+        # ci.yml has the Mac with Apple silicon.
+        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-26-intel]
     env:
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -50,6 +51,9 @@ jobs:
       - name: Windows tools
         if: runner.os == 'Windows'
         run: for tool in cmake ninja; do command -v $tool || choco install -y --no-progress $tool; done
+      - name: macOS tools
+        if: runner.os == 'macOS'
+        run: for tool in cmake ninja; do command -v $tool || brew install $tool; done
       - name: Chromium
         run: node scripts/build.mjs --fetch
       - name: Lint and tests
@@ -57,10 +61,10 @@ jobs:
           export CEF_PATH="$PWD/build/chromium"
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
-      # These machines have no microphone, and a page is only asked about one that is there.
+      # These machines have no microphone, and a page is only asked about one that is there. On macOS no test asks.
       - name: Build
         id: engine
-        run: node scripts/build.mjs --made-up-devices
+        run: node scripts/build.mjs ${{ runner.os != 'macOS' && '--made-up-devices' || '' }}
       # Ubuntu gives a program what the sandbox is made of only with an AppArmor profile. Without one the engine has to refuse. Then it gets
       # the one that the .deb installs, for the folder it is in here, and all that follows runs with Ubuntu's rule on.
       - name: Without a sandbox it doesn't start

@@ -1,8 +1,8 @@
 // Writes the pins of another build of CEF into chromium.json:
 //   node scripts/chromium-pin.mjs 158.0.7+g8900448+chromium-158.0.8127.108
 // It reads every archive once, over 1 GB in all, and keeps none. Those of the CEF project have to match the checksum in its list.
-// A system whose file is ours keeps ours, which has to be published first. With --cef it takes the CEF project's for all systems, which
-// is there sooner and plays no H.264. docs/operations/chromium-updates.md has the whole way.
+// A system whose file is ours keeps ours, which has to be published first, and with --ours every system gets ours. With --cef all get the
+// CEF project's, which is there sooner and plays no H.264. docs/operations/chromium-updates.md has the whole way.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { SYSTEMS } from "./chromium-news.mjs";
@@ -31,8 +31,8 @@ async function hashed(address, { sha1, size } = {}) {
 }
 
 const [release, ...options] = process.argv.slice(2);
-if (!/^[\d.]+\+g[0-9a-f]+\+chromium-[\d.]+$/.test(release ?? "") || options.some((o) => o !== "--cef")) {
-  console.error("Which build? node scripts/chromium-pin.mjs <version, as the CEF project names it> [--cef]");
+if (!/^[\d.]+\+g[0-9a-f]+\+chromium-[\d.]+$/.test(release ?? "") || options.length > 1 || options.some((o) => !["--cef", "--ours"].includes(o))) {
+  console.error("Which build? node scripts/chromium-pin.mjs <version, as the CEF project names it> [--cef | --ours]");
   process.exit(2);
 }
 const text = readFileSync(file, "utf8");
@@ -42,7 +42,7 @@ const list = await (await get(`${CEF}index.json`)).json();
 const lines = [];
 for (const [system, { from }] of Object.entries(pinned.archives)) {
   let pin;
-  if (from.startsWith(OURS) && !options.includes("--cef")) {
+  if (options.includes("--ours") || (from.startsWith(OURS) && !options.includes("--cef"))) {
     const name = `cef_binary_${release}_${SYSTEMS[system]}_minimal.tar.bz2`;
     const at = `${OURS}${encodeURIComponent(release)}/`;
     pin = { from: at, file: name, sha256: await hashed(at + encodeURIComponent(name)), h264: true };

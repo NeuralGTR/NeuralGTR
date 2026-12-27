@@ -876,8 +876,8 @@ Not there yet, or not on every system:
 ### The browser engine
 
 `app/browser/` is Chromium without a window, in a program of its own: pinned in `chromium.json` by its SHA-256, with
-`ngtr-browser` on top. On Windows and Linux it is the CEF project's own build. For Macs with Apple silicon it is [ours](https://github.com/NeuralGTR/cef-builds), of the same sources, with H.264 and AAC. **No package has it;** an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS on Apple silicon, Linux and Windows, but
-only macOS has been tried: [on Linux and Windows](#the-engine-on-linux-and-windows) it has never been linked or started. It is apart from
+`ngtr-browser` on top. On Windows, Linux and Macs with Intel it is the CEF project's own build. For Macs with Apple silicon it is [ours](https://github.com/NeuralGTR/cef-builds), of the same sources, with H.264 and AAC. **No package has it;** an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS, Linux and Windows, and has
+passed its tests only on Macs with Apple silicon: see [Linux and Windows](#the-engine-on-linux-and-windows) and [Macs with Intel](#the-engine-on-macs-with-intel). It is apart from
 the app's workspace, as it needs Chromium to build and has the `unsafe` for calling it.
 
 The app starts it and speaks with it over its own pipes. It opens no port, takes no options from its command line, and writes no log.
@@ -941,8 +941,10 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   behind, or behind at all with more than 600 MB in use, and all pages together say much, the one that says the most has its process ended,
   and at the next look the next, if that wasn't enough. One that says little over the whole time the engine is behind is never stopped, though what it
   said may come all at once. The console says why, and a stopped page can be loaded again.
-- **MP4 videos play on Macs with Apple silicon only.** The CEF project's builds, which Windows and Linux have, come without H.264 and AAC; our own has them. `h264` in `chromium.json` says it for each system, and a test holds the build to it. Ours
-  also plays HEVC where macOS can decode it; no decoder for it is in our files. H.264, AAC and HEVC are covered by patents in some countries, and whether a licence is needed isn't settled.
+- **MP4 videos play on Macs with Apple silicon only.** The CEF project's builds, which all others have, come without H.264 and AAC; our own has them. `h264` in `chromium.json` says it for each system, and a test holds the build to it. Ours
+  also plays HEVC where macOS can decode it; no decoder for it is in our files.
+  The other systems get builds of our own [with Chromium 160](../operations/chromium-updates.md#the-steps), with the same formats. Patents hold on them in some countries
+  ([what was decided](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)).
 
 #### What websites keep
 
@@ -1129,9 +1131,17 @@ runtime the microphone also needs an entitlement of the engine's own, which it d
 - The [Privacy Policy](web.md#terms-and-privacy-policy) has to name the server before this is turned on, and every other one that it sends the app on to. They see the IP address, `NeuralGTR-Native`, and
   the file's name with the engine's version, the system and the processor. No account and no id is sent.
 
+#### The engine on Macs with Intel
+
+**Status (2026-12-27): it builds, and has never been started.** `chromium.json` has the CEF project's own build for them, which needs macOS 13; the app asks for 13.5. CEF makes one of Chromium 160 too. Its code is the same as on Apple silicon, the
+system's lock included. It was linked on a Mac with Apple silicon, which can't run it without Rosetta.
+
+`browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. **That hasn't run yet.** Until the lock's tests and the
+proof have passed there, no website opens in it on those Macs: the app's list of where websites may open (`WEBSITES`) goes by system and processor. MP4 videos don't play there until our own build.
+
 #### The engine on Linux and Windows
 
-**Status (2026-12-26): it starts, and hasn't passed yet.** The workflow **Browser engine on Linux and Windows** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
+**Status (2026-12-26): it starts, and hasn't passed yet.** The workflow **Browser engine on Linux, Windows and Intel Macs** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
 pull requests that change the engine. In its second run 35 to 37 of its 41 own tests passed on each of the four machines, and two to four failed. Pages are in Chromium's sandbox on Linux, the engine's pages in the app's
 window passed everywhere, and the hostile page reached nothing on the computer or its network on three of them. On the fourth, Ubuntu 26.04 on x64, it never got to its end. What was found then, and what was done about it, **not
 tried on either system yet**:
