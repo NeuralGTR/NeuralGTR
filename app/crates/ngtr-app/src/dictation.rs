@@ -8,11 +8,12 @@ use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use everglass::prelude::*;
 use everglass::{Heard, Sound};
-use ngtr_chat::{COMMAND, ChatCommand};
+use ngtr_chat::{COMMAND, ChatCommand, ChatState};
 use serde_json::{Value, json};
 
 use crate::chats_view::tiny;
 use crate::desk::{Desk, Msg, Out, Tag};
+use crate::local_offer::{Offers, Speech};
 use crate::style::{self, Pic, hover};
 use crate::view::round;
 use crate::words::Words;
@@ -153,19 +154,28 @@ impl Dictation {
     }
 
     /// How it goes, over that row: that it listens and for how long, where the recording goes, and what went wrong.
-    pub fn line(&self, t: &Theme, w: &Words, field: &Field) -> Option<El<Msg>> {
+    /// Without a model that writes it down, it offers one.
+    pub fn line(&self, t: &Theme, w: &Words, field: &Field, s: Option<&ChatState>, gets: &Offers) -> Option<El<Msg>> {
         if !self.is_for(field) {
             return None;
         }
         let row = |role| row().key("dictation").role(role).gap(8.0).px(8.0).py(4.0).align(Align::Center);
         let close = |name: &str, press| round(t, Pic::Close, 14.0, w.t(name), Msg::Dictate(press)).size(36.0, 36.0);
         if let Some(why) = &self.trouble {
+            let read = close("chat.chatApp.dismiss", Do::Read).key("dictate-read");
+            // In the host's words for it, which are this catalog's too.
+            let none = *why == w.t("composer.errors.noTranscriber");
+            if none && s.and_then(|s| s.local.as_ref()).is_some_and(|l| Speech::Listen.picked(l).is_some()) {
+                let words = tiny(t, w.t("composer.voice.ready")).color(t.text).grow().min_w(0.0);
+                return Some(row(Role::Status).child(words).child(read));
+            }
             let words = tiny(t, why.clone()).color(t.danger).grow().min_w(0.0);
-            return Some(
-                row(Role::Alert)
-                    .child(words)
-                    .child(close("chat.chatApp.dismiss", Do::Read).key("dictate-read")),
-            );
+            let line = row(Role::Alert).child(words).child(read);
+            let offer = s.filter(|_| none).and_then(|s| gets.speech(t, w, s, Speech::Listen));
+            return Some(match offer {
+                Some(offer) => col().align(Align::Stretch).child(line).child(offer.px(8.0).pb(8.0)),
+                None => line,
+            });
         }
         let cancel = close("composer.voice.cancel", Do::Cancel).key("dictate-cancel");
         Some(match &self.now {

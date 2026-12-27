@@ -392,6 +392,9 @@ async function localMain(channel: string, a: { id?: string; on?: boolean; name?:
     }
     case "status":
       return local;
+    case "settings":
+      changed({ settings: { ...local.settings, ...a } });
+      return local;
     case "install-engine":
       changed({ engines: { ...local.engines!, using: "cuda-13", engines: [{ ...local.engines!.engines[0], installed: true }] } });
       return local;
@@ -1189,6 +1192,42 @@ describe("chats without a page", () => {
     changed({ settings: { ...local.settings, listenWith: null } });
   });
 
+  it("gets a recommended model for the voice and uses it, and no other", async () => {
+    const before = local;
+    const get = async (job: string, repo: string, id: string | null) => {
+      downloaded = null;
+      const got = w.command({ type: "voice.get", job, repo });
+      await until(() => downloaded);
+      const model = { ...small, id: id ?? "", repo };
+      changed({ download: { status: "idle" }, ...(id ? { models: [...local.models, model] } : {}) });
+      downloaded!(id);
+      await got;
+    };
+    const kokoro = "ggml-org/Kokoro-82M-GGUF";
+    await get("listen", "ggml-org/Qwen3-ASR-0.6B-GGUF", null);
+    expect(local.settings.listenWith).toBeNull();
+    await get("listen", "ggml-org/Qwen3-ASR-0.6B-GGUF", "asr");
+    expect(await w.command({ type: "voice.ready" })).toBeNull();
+    await get("speak", kokoro, "kokoro");
+    expect(local.settings).toMatchObject({ listenWith: "asr", speakWith: "kokoro" });
+    downloaded = null;
+    await expect(w.command({ type: "voice.get", job: "listen", repo: kokoro })).rejects.toThrow("repo");
+    await expect(w.command({ type: "voice.get", job: "speak", repo: "someone/else-GGUF" })).rejects.toThrow("repo");
+    await expect(w.command({ type: "voice.get", job: "chat", repo: kokoro })).rejects.toThrow("job");
+    expect(downloaded).toBeNull();
+
+    // Kokoro reads English only: anything else is left to the computer's own voice.
+    const read = async (reply: string) => {
+      spoken.length = 0;
+      const pieces = (await w.command({ type: "voice.sentences", text: reply })) as string[];
+      for (const text of pieces) await w.command({ type: "voice.speak", text });
+      return spoken.map((s) => s.text);
+    };
+    expect(await read("The tide is high at noon.")).toEqual([]);
+    expect(await read("Die Flut ist mittags am höchsten.")).toEqual(["Die Flut ist mittags am höchsten."]);
+    changed(before);
+  });
+
   it("makes a Code session's link from its stripped copy, sends it again, replaces and deletes it", async () => {
     expect(await w.command({ type: "session-link", id: "s1" })).toBeNull();
     const made = await answer({ type: "session-link.share", id: "s1", diffs: true });
@@ -1603,6 +1642,27 @@ describe("chats without a page", () => {
       await w.command({ type: "voice.end" });
       await until(() => !voice());
       mute = false;
+
+      // The computer's own voice reads when Settings → Voice has the natural one off, also with a model that could.
+      const model = { ...small, id: "speaker", repo: "acme/speaker" };
+      changed({ models: [...local.models, model], settings: { ...local.settings, speakWith: "speaker" } });
+      for (const [naturalVoice, by] of [[false, 1], [true, 0]] as const) {
+        await w.command({ type: "settings", change: { naturalVoice } });
+        await start();
+        await w.command({ type: "voice.mic" });
+        await now("listening");
+        const n = replies.length;
+        await hear(6, 0.3);
+        await hear(10, 0);
+        const r = await next(n);
+        r.say("Hello there.");
+        r.end();
+        await plays(1);
+        expect(spoken).toHaveLength(by);
+        await w.command({ type: "voice.end" });
+        await idle();
+      }
+      changed({ models: local.models.filter((m) => m.id !== "speaker"), settings: { ...local.settings, speakWith: null } });
 
       // Nothing listens: the microphone isn't even asked for.
       changed({ settings: { ...local.settings, listenWith: null } });

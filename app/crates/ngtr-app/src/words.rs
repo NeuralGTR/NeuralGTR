@@ -111,6 +111,11 @@ impl Words {
         message.map_or_else(|| key.to_owned(), |m| self.format(m, args))
     }
 
+    /// The language they are in.
+    pub fn locale(&self) -> &str {
+        self.locale
+    }
+
     pub fn t(&self, key: &str) -> String {
         self.say(key, &[])
     }

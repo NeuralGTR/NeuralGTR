@@ -61,6 +61,7 @@
     "modeTitle": "Modo de voz: converse sem usar as mãos",
     "cancel": "Cancelar entrada de voz",
     "turningOn": "Ativando o microfone…",
+    "ready": "A entrada de voz está pronta. Pressione o microfone e fale.",
     "staysHere": "A gravação fica neste computador.",
     "goesToOpenai": "O que você diz vai para a OpenAI, com a sua própria chave."
   },

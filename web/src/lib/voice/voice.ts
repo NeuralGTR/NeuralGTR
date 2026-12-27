@@ -340,3 +340,19 @@ export function languageLabel(code: string): string {
     return code;
   }
 }
+
+/** Short words that are common in one and rare in the other. */
+const ENGLISH = new Set("the and is are was of to that it you for with this not have be can your from they will".split(" "));
+const OTHERS = new Set(
+  "der die das und ist nicht ein eine mit für auf zu von sie ich wir le les des et est une dans pour que vous pas avec el los las es una por con para del se não uma os em com il lo gli che di per non sono het een van niet ve bir bu için".split(" "),
+);
+
+/** Whether a text is in English, for a voice that reads nothing else. Too few words to tell count as English. */
+export function looksEnglish(text: string): boolean {
+  const letters = text.match(/\p{L}/gu)?.length ?? 0;
+  const latin = text.match(/\p{Script=Latin}/gu)?.length ?? 0;
+  if (latin < letters / 2) return false;
+  let sum = 0;
+  for (const w of text.toLowerCase().match(/\p{L}+/gu) ?? []) sum += ENGLISH.has(w) ? 1 : OTHERS.has(w) ? -1 : 0;
+  return sum >= 0;
+}

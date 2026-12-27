@@ -8,6 +8,7 @@ use serde_json::json;
 use crate::chats_settings::{Field, Setting, Typed};
 use crate::chats_settings_view::{Page, set};
 use crate::desk::Msg;
+use crate::local_offer::Speech;
 
 /// The voice used when none was chosen (`realtimeVoiceName`).
 const VOICE: &str = "marin";
@@ -24,10 +25,13 @@ impl Page<'_> {
     pub(crate) fn voice(&self) -> Vec<El<Msg>> {
         let natural = self.toggle(
             "settings.page.naturalVoice",
-            "settings.page.theNaturalVoiceKokoro",
+            "settings.page.theNaturalVoiceHere",
             "settings.page.naturalVoice",
             "naturalVoice",
         );
+        let speaker = self.c.gets.speech(self.t, self.w, self.s, Speech::Speak);
+        let speaker = speaker.filter(|_| self.setup().on(self.s, "naturalVoice"));
+        let natural = col().align(Align::Stretch).gap(12.0).child(natural).maybe(speaker);
         let realtime = self.toggle(
             "settings.page.realtimeVoice",
             "settings.page.withAModelFrom",

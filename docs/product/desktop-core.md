@@ -744,6 +744,8 @@ The host already turns a recording into words (`web/src/lib/workspace/voice-comm
 or the user's own Whisper server ([web.md](web.md#voice-input)). `voice.ready` is asked before the microphone is turned on, and its error says
 what is missing; `voice.transcribe` takes a WAV file of up to about ten minutes. The recording is in memory only and never leaves the
 computer, unless the Whisper server is set to run elsewhere. The web app's third way, Whisper in the browser, isn't there: it needs a page.
+In its place `voice.get` downloads one of the recommended models that transcribe or speak ([local-models.md](local-models.md#speech-transcription-and-decisions)) and
+picks it for that. It takes no other model.
 
 **Knowledge** has the collections, what is in each and where it is kept ([web.md](web.md#knowledge-bases)). The window gives the
 host the paths of the files or the folder picked; the host reads them whole, by the web app's own rules, and never follows a link
@@ -1510,7 +1512,9 @@ The microphone beside **Send**, in chats and in Code (`dictation.rs`), writes wh
   system asks the user the first time; after a no, the window says how to allow it. It goes off when the chat or session is left,
   Settings opens or the window is hidden, and after ten minutes.
 - **Send** waits for the words, which go to the chat or session they were said in, also when another is open by then.
-- Not there: the web app's Whisper that runs in the page, which needs a browser. Without a model or a server, the button says how to get one.
+- **Without a model or a server,** the line offers one: a model that is here and only transcribes, or the smallest recommended one with the size of its download (`Offers::speech` in
+  `local_offer.rs`). One press gets it and picks it, the line shows how far it is, and then says that voice input is ready. Nothing downloads before the press. It takes the place of the web app's Whisper that runs in the
+  page. That one is smaller (about 80 MB, against 1.2 GB), but would need a page, which not every desktop shows.
 - The tests use made-up sound (`tests/dictation.rs`); no test turns a microphone on.
 
 ### Reading aloud
@@ -1523,7 +1527,8 @@ window plays them, with the next one made while one is heard.
   computer's own (`desktop/src/app-host/system-voice.ts`): `say` on macOS, the speech engine on Windows, and eSpeak NG on Linux when it
   is installed (the Flatpak brings it). The text goes to them through stdin, and nothing leaves the computer.
 - It stops when its chat is left, Code is shown, another reply is read or the microphone is turned on, which would hear it.
-- Not there: the web app's natural voice (Kokoro), which runs in a page. A speech model on this computer takes its place.
+- **The natural voice** is Kokoro as in the web app, but run by the bundled engine and not in a page. Settings → Voice offers it (270 MB) while no model is picked to speak and the app is in English, the only language it reads.
+  A reply in another language is left to the computer's own voice, also with Kokoro picked: its short words and its letters tell (`looksEnglish` in `web/src/lib/voice/voice.ts`), once for the whole reply.
 - On Linux without eSpeak NG and without such a model, the window says how to get either.
 
 ### Voice mode
@@ -1543,6 +1548,7 @@ loudspeaker (`web/src/lib/workspace/voice-sound.ts`, `voice_mode.rs`):
   takes what the window plays out of what it hears. It needs a second or two of a reply to know the room; what is left of the reply until
   then is told from the user by the web app's own echo gate, for which the host works out how loud each piece it sends is.
 - The circle grows with what is louder, the user or the piece of the reply that plays.
+- **What is missing is offered on its screen:** a model that transcribes, or one that speaks where the computer has no voice. With **Natural voice** off in Settings → Voice, the computer's own voice reads the replies.
 - Not there: Silero's speech detection, which needs a page. Loudness decides when a turn begins and ends, so a noisy room starts turns
   more easily than in the web app.
 - Nobody has tried it with a real microphone yet; the tests use made-up sound (`tests/voice_mode.rs`, `headless.test.ts`). How well

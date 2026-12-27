@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::chats_view::{Look, say, tiny};
 use crate::desk::{Desk, Msg, Out, Tag};
+use crate::local_offer::Speech;
 use crate::style::{self, Pic, hover, pic};
 
 /// What the sound has in the window; every window has its own.
@@ -302,6 +303,13 @@ impl Look<'_> {
             .maybe(tap)
             .maybe(voice.note.clone().map(|n| middle(n).max_w(384.0)))
             .maybe(heard.map(|h| middle(format!("“{}”", short(h)))));
+        // What was missing for it to start, or to be heard, in the host's words.
+        let lacks = [
+            ("composer.errors.noTranscriber", Speech::Listen),
+            ("desktop.host.noVoice", Speech::Speak),
+        ];
+        let lacks = lacks.into_iter().find(|(why, _)| voice.failed && voice.title == w.t(why));
+        let offer = lacks.and_then(|(_, job)| self.c.gets.speech(t, w, self.s, job));
         let end = row()
             .key("voice-end")
             .fixed()
@@ -339,7 +347,7 @@ impl Look<'_> {
                 .glass(16.0)
                 .on_dismiss(Msg::Voice(Do::End))
                 .child(room)
-                .child(col().align(Align::Center).gap(32.0).child(words).child(end))
+                .child(col().align(Align::Center).gap(32.0).child(words).maybe(offer).child(end))
                 .maybe(place),
         )
     }

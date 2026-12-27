@@ -6,6 +6,7 @@ import {
   createSentenceStream,
   isNonSpeech,
   languageCode,
+  looksEnglish,
   looksUnfinished,
   rms,
   sentences,
@@ -195,5 +196,12 @@ describe("Whisper output", () => {
     expect(languageCode("de")).toBe("de");
     expect(languageCode("klingon")).toBeUndefined();
     expect(languageCode(undefined)).toBeUndefined();
+  });
+});
+
+describe("looksEnglish", () => {
+  it("tells English from other languages, and takes a few words for English", () => {
+    for (const t of ["The tide is high at noon.", "Hello there.", "42", "", "Try the café on Rue de la Paix, it is the best of them."]) expect(looksEnglish(t), t).toBe(true);
+    for (const t of ["Die Flut ist mittags am höchsten.", "La marée est haute à midi.", "La marea es alta a mediodía.", "A maré é alta ao meio-dia em Lisboa.", "正午に満潮になります。", "中午涨潮。", "Прилив в полдень."]) expect(looksEnglish(t), t).toBe(false);
   });
 });

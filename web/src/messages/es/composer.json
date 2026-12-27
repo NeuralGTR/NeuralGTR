@@ -61,6 +61,7 @@
     "modeTitle": "Modo de voz: habla sin usar las manos",
     "cancel": "Cancelar la entrada de voz",
     "turningOn": "Activando el micrófono…",
+    "ready": "La entrada de voz está lista. Pulsa el micrófono y habla.",
     "staysHere": "La grabación se queda en este equipo.",
     "goesToOpenai": "Lo que dices va a OpenAI, con tu propia clave."
   },

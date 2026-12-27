@@ -54,8 +54,8 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Made videos | Yes, in the system's web view; named only on Wayland without XWayland | T |
 | Canvas | Yes | T, W |
 | Python in chats | Yes, not on Wayland without XWayland | T |
-| Dictation | Yes, with a local model or a Whisper server; not tried with a real microphone | T |
-| Read aloud | Yes, with a model that speaks or the computer's own voice; the natural voice (Kokoro) needs a page | T |
+| Dictation | Yes, with a local model, which it offers to get when there is none, or a Whisper server; not tried with a real microphone | T |
+| Read aloud, and the natural voice (Kokoro) | Yes, with a model that speaks, which Settings → Voice offers to get, or the computer's own voice | T |
 | Voice mode | Yes, talking over the reply too; not tried with a real microphone | T |
 | Realtime voice | Yes, over a WebSocket, with a key kept on this computer; not tried with OpenAI itself | T |
 | Projects: page, files, instructions, memories, sharing | Yes | T, W: made, and a chat in it |

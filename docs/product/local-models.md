@@ -269,7 +269,8 @@ and run on the bundled llama-server on every system:
   the model has; record or choose a file and read it; or give a text and questions and see each answer's probability.
 - **NeuralGTR's own voice features** can use them, each by a switch under **Try it**: **Read aloud and talk with this
   voice** ([voice mode](web.md#voice-mode) and **Read aloud**), and **Use it for voice input**
-  ([voice input](web.md#voice-input)). Without one, the small built-in engines do it. Removing the model goes back to them.
+  ([voice input](web.md#voice-input)). Without one, the small built-in engines do it. Removing the model goes back to them. A recommended model that reads only English (Kokoro) leaves
+  replies in other languages to the system's voice (`reads` in `SPECIALISTS`).
 - **In the local API**, a voice the model doesn't have is an error, except OpenAI's own names (`alloy` and the rest),
   which many tools send by default: the model's own voice speaks then. Speech comes as `wav` (the default) or `pcm`, since
   the engine writes no MP3.

@@ -172,6 +172,7 @@
   { "type": "approvals.forget", "kind": "commands", "value": { "command": "npm test", "cwd": "/made-up/app" } },
   { "type": "policy" },
   { "type": "voice.choices" },
+  { "type": "voice.get", "job": "listen", "repo": "ggml-org/Qwen3-ASR-0.6B-GGUF" },
   { "type": "voice.ready" },
   { "type": "voice.transcribe", "audio": "UklGRg==" },
   { "type": "voice.sentences", "text": "Boil the water. Wait." },

@@ -7,12 +7,12 @@
 
 import { desktopCall } from "@/lib/desktop/desktop-bridge";
 import { translator } from "@/lib/i18n/core";
-import { localVoice, speechOf } from "@/lib/voice/local-voice";
+import { localVoice, readsAloud, speechOf } from "@/lib/voice/local-voice";
 import { keepSound } from "@/lib/voice/kept-sound";
 import type { Mic } from "@/lib/voice/mic";
 import type { VoiceSound } from "@/lib/voice/sound";
 import { installedEngine } from "@/lib/voice/transcribe";
-import { rms } from "@/lib/voice/voice";
+import { looksEnglish, rms } from "@/lib/voice/voice";
 
 import { openSocketCall } from "./realtime-socket";
 
@@ -42,10 +42,16 @@ export async function nativeEngine(): Promise<"local" | "server"> {
   return found;
 }
 
-/** Text as a WAV file; a model that fails leaves it to the computer's own voice (lib/voice/tts.ts). */
-export async function soundOf(text: string, language?: string): Promise<Uint8Array> {
+/** What a reply is in, for a model that reads only English: "en" or any other. Its first words tell when nothing else does. */
+export const replyLanguage = (text: string): string => (looksEnglish(text) ? "en" : "other");
+
+/**
+ * Text as a WAV file; a model that fails, or doesn't read the reply's language, leaves it to the computer's own voice (lib/voice/tts.ts).
+ * `reply`: `replyLanguage`, when the language itself isn't known.
+ */
+export async function soundOf(text: string, { language, reply, natural = true }: { language?: string; reply?: string; natural?: boolean } = {}): Promise<Uint8Array> {
   const system = () => desktopCall<Uint8Array>("voice:system", { text, language });
-  return (await localVoice()).speakWith ? speechOf(text).catch(system) : system();
+  return natural && readsAloud(await localVoice(), language ?? reply) ? speechOf(text).catch(system) : system();
 }
 
 const tell = (what: VoiceTell) => desktopCall<void>("voice:tell", what);
@@ -163,7 +169,9 @@ async function openMic(): Promise<Mic> {
   };
 }
 
-const createSpeaker: VoiceSound["createSpeaker"] = ({ lang, signal, onStart }) => {
+const createSpeaker: VoiceSound["createSpeaker"] = ({ natural, lang, signal, onStart }) => {
+  // One voice for the whole reply.
+  let reply: string | undefined;
   let made: Promise<void> = Promise.resolve();
   let trouble: Error | null = null;
   let started = false;
@@ -177,7 +185,8 @@ const createSpeaker: VoiceSound["createSpeaker"] = ({ lang, signal, onStart }) =
   );
   const play = async (text: string) => {
     if (signal.aborted || trouble) return;
-    const wav = await soundOf(text, lang);
+    reply ??= replyLanguage(text);
+    const wav = await soundOf(text, { language: lang, reply, natural });
     if (signal.aborted) return;
     over.push(
       new Promise((resolve) => {

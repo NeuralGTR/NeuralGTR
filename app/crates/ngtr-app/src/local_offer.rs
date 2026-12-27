@@ -3,7 +3,7 @@
 //! none, and what Hugging Face has for the words typed in the menu's search field.
 
 use everglass::prelude::*;
-use ngtr_chat::{COMMAND, ChatCommand, ChatState, Download, FitLevel, HubModel, Local, Tiles};
+use ngtr_chat::{COMMAND, ChatCommand, ChatState, Download, FitLevel, HubModel, Local, Specialist, Tiles};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -27,8 +27,37 @@ pub enum Offered {
     Start(String, ChatCommand),
     /// A download, which has its own line to say how it goes.
     Get(String),
+    /// Downloads this one and uses it for what it does.
+    Speech(Speech, String),
     /// Typing has paused since this try.
     Look(u32),
+}
+
+/// What a model can do for the voice.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Speech {
+    /// Writes down what is said.
+    Listen,
+    /// Reads replies aloud.
+    Speak,
+}
+
+impl Speech {
+    /// As the host names it.
+    fn job(self) -> &'static str {
+        match self {
+            Speech::Listen => "listen",
+            Speech::Speak => "speak",
+        }
+    }
+
+    /// The model picked for it.
+    pub fn picked(self, l: &Local) -> Option<&String> {
+        match self {
+            Speech::Listen => l.settings.listen_with.as_ref(),
+            Speech::Speak => l.settings.speak_with.as_ref(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,6 +115,11 @@ impl Offers {
                 let engine = "llama".to_owned();
                 call(OfferAsk::Got, ChatCommand::LocalGet { repo, file: None, engine }, out);
             }
+            Offered::Speech(job, repo) => {
+                self.trouble = None;
+                let job = job.job().to_owned();
+                call(OfferAsk::Got, ChatCommand::VoiceGet { job, repo }, out);
+            }
             Offered::Look(attempt) if attempt == self.attempt => {
                 self.search = Arc::new(Search::Searching);
                 let command = ChatCommand::LocalSearch {
@@ -117,6 +151,38 @@ impl Offers {
                 }
             }
         }
+    }
+
+    /// Where the voice needs a model and none is picked: one that is here, or the smallest there is to download.
+    pub fn speech(&self, t: &Theme, w: &Words, s: &ChatState, job: Speech) -> Option<El<Msg>> {
+        let l = s.local.as_ref().filter(|l| l.server.is_some() && job.picked(l).is_none())?;
+        let all = |inside: Vec<El<Msg>>| col().key("speech-offer").align(Align::Stretch).gap(6.0).children(inside);
+        if s.local_download.busy() {
+            let words = w.say(
+                "localModels.picker.downloading",
+                &[("name", downloading(&s.local_download).0.into())],
+            );
+            let bar = track(t, s.local_download.share(), words.clone(), 4.0);
+            return Some(all(vec![small(t, words).truncate(), bar]));
+        }
+        let here = l.models.iter().find(|m| m.jobs == [job.job()] && m.fit.level != FitLevel::TooBig);
+        let (words, size, press) = if let Some(m) = here {
+            let (name, id) = (format!("{}With", job.job()), json!(m.id));
+            let change = [(name, id)].into_iter().collect();
+            let words = w.say("localModels.found.useName", &[("name", (&m.name).into())]);
+            (words, None, Offered::Start(m.id.clone(), ChatCommand::LocalSettings { change }))
+        } else {
+            // One that doesn't read the user's language is only in Settings, Models.
+            let fits = |m: &&Specialist| m.job == job.job() && m.reads.as_deref().is_none_or(|r| w.locale().starts_with(r));
+            let get = l.specialists.iter().find(fits)?;
+            let words = w.say("localModels.picker.get", &[("name", (&get.name).into())]);
+            let size = w.say("localModels.suggested.download", &[("size", gigabytes(w, get.size))]);
+            (words, Some(size), Offered::Speech(job, get.repo.clone()))
+        };
+        let button = style::off(style::outline(t, words, go(press)).key("speech-get"), self.starting.is_some(), 0.5);
+        let line = row().wrap().gap(10.0).child(button).maybe(size.map(|s| small(t, s)));
+        let trouble = self.trouble.clone().map(|e| small(t, e).color(t.danger).role(Role::Alert));
+        Some(all([Some(line), trouble].into_iter().flatten().collect()))
     }
 
     /// What the menu draws it from; none while the host hasn't said what is here.

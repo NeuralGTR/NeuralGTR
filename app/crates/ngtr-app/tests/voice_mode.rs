@@ -188,3 +188,41 @@ fn the_circle_follows_the_user_and_the_reply() {
     s.settle();
     assert_eq!(side(&mut s), 160.0, "stopped");
 }
+
+#[test]
+fn what_is_missing_for_it_is_offered_where_it_says_so() {
+    let mut chats = chats_sample::talk();
+    chats["local"]["specialists"] = json!([{ "repo": "ggml-org/Qwen3-ASR-0.6B-GGUF", "name": "Qwen3-ASR 0.6B", "job": "listen", "size": 1.2e9, "license": "Apache 2.0" }]);
+    for size in ["size 1280x860", "size 375x812, dark"] {
+        let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats.clone()));
+        let mut s = everglass::test(desk);
+        s.set(size).unwrap();
+        s.settle();
+        s.click("#voice").unwrap();
+        shows(
+            &mut s,
+            &stage,
+            1,
+            "off",
+            json!({ "failed": true, "title": "The connection was lost." }),
+        );
+        assert!(s.find("#speech-get").is_err());
+        let none = "Voice input needs a model that transcribes. Get one in Settings → Models → On this computer, and turn on “Use it for voice input” there.";
+        shows(&mut s, &stage, 2, "off", json!({ "failed": true, "title": none }));
+        assert!(s.look().contains("Get Qwen3-ASR 0.6B"), "{}", s.look());
+        assert!(s.audit_everywhere().is_empty(), "{size}: {:?}", s.audit_everywhere());
+        // The computer has no voice: the model here that speaks is used.
+        let none = "There is no voice on this computer. Install eSpeak NG (the package espeak-ng), or pick a model that speaks in Settings → Models → On this computer.";
+        shows(&mut s, &stage, 3, "off", json!({ "failed": true, "title": none }));
+        stage.take();
+        s.click("#speech-get").unwrap();
+        let used = stage.take().into_iter().find_map(|o| match o {
+            Out::Call(_, _, arg) => arg,
+            _ => None,
+        });
+        assert_eq!(
+            used,
+            Some(json!({ "type": "local.settings", "change": { "speakWith": "kokoro-82m" } }))
+        );
+    }
+}

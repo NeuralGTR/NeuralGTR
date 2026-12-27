@@ -495,6 +495,9 @@ pub struct Specialist {
     pub repo: String,
     pub name: String,
     pub job: String,
+    /// The only language it reads aloud, when it can't read others.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reads: Option<String>,
     pub size: f64,
     pub license: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

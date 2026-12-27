@@ -2031,7 +2031,7 @@ impl Look<'_> {
             .maybe(
                 self.c
                     .dictation
-                    .line(t, w, &self.c.field())
+                    .line(t, w, &self.c.field(), Some(self.s), &self.c.gets)
                     .map(|l| col().align(Align::Stretch).px(8.0).pb(4.0).child(l)),
             )
             .child(

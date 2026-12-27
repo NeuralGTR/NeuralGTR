@@ -61,6 +61,7 @@
     "modeTitle": "Sprachmodus: freihändig sprechen",
     "cancel": "Spracheingabe abbrechen",
     "turningOn": "Mikrofon wird eingeschaltet …",
+    "ready": "Die Spracheingabe ist bereit. Drück auf das Mikrofon und sprich.",
     "staysHere": "Die Aufnahme bleibt auf diesem Computer.",
     "goesToOpenai": "Was du sagst, geht mit deinem eigenen Schlüssel an OpenAI."
   },

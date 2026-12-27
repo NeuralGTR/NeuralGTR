@@ -19,6 +19,8 @@ export interface Specialist {
   job: SpecialistJob;
   /** The download at the size the app picks, its second file included, bytes. */
   size: number;
+  /** The only language it reads aloud (ISO 639-1), when it can't read others. */
+  reads?: string;
   /** Shown as it is: licenses keep their names in every language. */
   license: string;
 }
@@ -28,7 +30,7 @@ export interface Specialist {
  * bundled llama-server). Only ones whose license allows any use, or says its limits in a file of its own.
  */
 export const SPECIALISTS: readonly Specialist[] = [
-  { repo: "ggml-org/Kokoro-82M-GGUF", name: "Kokoro 82M", job: "speak", size: 270_230_752, license: "Apache 2.0" },
+  { repo: "ggml-org/Kokoro-82M-GGUF", name: "Kokoro 82M", job: "speak", reads: "en", size: 270_230_752, license: "Apache 2.0" },
   { repo: "ggml-org/Qwen3-ASR-0.6B-GGUF", name: "Qwen3-ASR 0.6B", job: "listen", size: 1_183_325_120, license: "Apache 2.0" },
   { repo: "ggml-org/Qwen3-ASR-1.7B-GGUF", name: "Qwen3-ASR 1.7B", job: "listen", size: 2_806_809_248, license: "Apache 2.0" },
   { repo: "ggml-org/d1-Omni-2B-GGUF", name: "d1 Omni 2B", job: "decide", size: 2_456_198_496, license: "LFM 1.0" },

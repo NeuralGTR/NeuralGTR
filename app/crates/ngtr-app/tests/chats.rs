@@ -3312,6 +3312,37 @@ fn the_voice_settings_name_a_voice_a_model_and_a_language() {
     assert_eq!(changed(&stage), json!({ "realtimeModel": "gptrealtime2.1" }));
 }
 
+#[test]
+fn a_model_that_reads_aloud_is_offered_to_those_whose_language_it_reads() {
+    let offer = |language: &str, natural: bool| {
+        let mut chats = chats_sample::start();
+        let models = chats["local"]["models"].as_array_mut().unwrap();
+        models.retain(|m| m["id"] != "kokoro-82m");
+        chats["local"]["specialists"] = json!([{ "repo": "ggml-org/Kokoro-82M-GGUF", "name": "Kokoro 82M", "job": "speak", "reads": "en", "size": 270e6, "license": "Apache 2.0" }]);
+        chats["settings"]["naturalVoice"] = json!(natural);
+        let (desk, stage) = sample::desk_with(language, sample::view(), Some(chats));
+        let mut s = everglass::test(desk);
+        s.settle();
+        s.click("#to-settings").unwrap();
+        s.click(&format!("tab \"{}\"", if language == "en" { "Voice" } else { "Stimme" }))
+            .unwrap();
+        stage.take();
+        (s, stage)
+    };
+    let (mut s, stage) = offer("en", true);
+    assert!(!s.look().contains("runs in this browser"), "{}", s.look());
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:?}");
+    s.click("#speech-get").unwrap();
+    let wants = json!({ "type": "voice.get", "job": "speak", "repo": "ggml-org/Kokoro-82M-GGUF" });
+    assert_eq!(commands(&stage).pop().unwrap().1, wants);
+    assert!(offer("de", true).0.find("#speech-get").is_err());
+    assert!(
+        offer("en", false).0.find("#speech-get").is_err(),
+        "the user wants the computer's own voice"
+    );
+}
+
 fn plan(s: &mut Session, stage: &Stage, view: Value) {
     stage.say(Msg::Notice("plan:changed".to_owned(), view));
     s.settle();

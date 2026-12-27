@@ -161,7 +161,10 @@ impl Desk {
             .maybe(self.plugin_prompts(t))
             .maybe(self.chips(t))
             .child(words)
-            .maybe(said.as_ref().and_then(|f| self.chats.dictation.line(t, w, f)))
+            .maybe(
+                said.as_ref()
+                    .and_then(|f| self.chats.dictation.line(t, w, f, self.chats.state.as_ref(), &self.chats.gets)),
+            )
             .when(narrow, |c| {
                 c.child(
                     everglass::prelude::row()

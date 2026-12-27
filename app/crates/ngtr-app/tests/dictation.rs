@@ -142,6 +142,84 @@ fn the_microphone_stays_off_without_a_model_and_a_no_is_explained() {
     s.hear(MIC, &tone(0.5)).unwrap();
 }
 
+/// The host says again what runs on this computer.
+fn local(s: &mut Session, stage: &Stage, seq: u64, change: impl Fn(&mut Value)) {
+    let mut now = chats_sample::talk()["local"].clone();
+    change(&mut now);
+    let ev = json!({ "type": "part", "name": "local", "seq": seq, "value": now });
+    stage.say(Msg::Notice("chat:event".into(), ev));
+    s.settle();
+}
+
+#[test]
+fn a_model_that_transcribes_is_one_press_away() {
+    let transcriber = json!({ "repo": "ggml-org/Qwen3-ASR-0.6B-GGUF", "name": "Qwen3-ASR 0.6B", "job": "listen", "size": 1.2e9, "license": "Apache 2.0" });
+    let other = json!({ "repo": "ggml-org/Kokoro-82M-GGUF", "name": "Kokoro 82M", "job": "speak", "size": 0.3e9, "license": "Apache 2.0" });
+    let none = "Voice input needs a model that transcribes. Get one in Settings → Models → On this computer, and turn on “Use it for voice input” there.";
+    for size in ["size 1280x860", "size 375x812, dark"] {
+        let (mut s, stage) = chats(size);
+        let offers = |now: &mut Value| now["specialists"] = json!([other, transcriber]);
+        local(&mut s, &stage, 1, offers);
+        s.click("#dictate").unwrap();
+        let of = asked(&stage)[0].0;
+        answer(&mut s, &stage, of, Err("Whisper answered 500.".into()));
+        assert!(s.find("#speech-get").is_err(), "another reason has nothing to do with it");
+        s.click("#dictate-read").unwrap();
+
+        s.click("#dictate").unwrap();
+        let of = asked(&stage)[0].0;
+        answer(&mut s, &stage, of, Err(none.into()));
+        let look = s.look();
+        assert!(look.contains("Get Qwen3-ASR 0.6B") && look.contains("1.2 GB download"), "{look}");
+        assert!(s.audit_everywhere().is_empty(), "{size}: {:?}", s.audit_everywhere());
+        s.click("#speech-get").unwrap();
+        let all = stage.take().into_iter();
+        let sent: Vec<Value> = all
+            .filter_map(|o| match o {
+                Out::Call(_, _, arg) => arg,
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            sent,
+            [json!({ "type": "voice.get", "job": "listen", "repo": "ggml-org/Qwen3-ASR-0.6B-GGUF" })]
+        );
+
+        let going = json!({ "status": "downloading", "id": 1, "label": "Qwen3-ASR-0.6B", "quant": "Q8_0", "done": 3e8, "total": 12e8 });
+        let ev = json!({ "type": "part", "name": "localDownload", "seq": 2, "value": going });
+        stage.say(Msg::Notice("chat:event".into(), ev));
+        s.settle();
+        assert!(s.look().contains("Downloading Qwen3-ASR-0.6B"), "{}", s.look());
+        assert!(s.find("#speech-get").is_err());
+        assert!(s.audit_everywhere().is_empty(), "{size}: {:?}", s.audit_everywhere());
+
+        // One that is here is used as it is.
+        let ev = json!({ "type": "part", "name": "localDownload", "seq": 3, "value": { "status": "idle" } });
+        stage.say(Msg::Notice("chat:event".into(), ev));
+        local(&mut s, &stage, 4, |now| {
+            for m in now["models"].as_array_mut().unwrap() {
+                if m["id"] == "kokoro-82m" {
+                    m["jobs"] = json!(["listen"]);
+                }
+            }
+        });
+        stage.take();
+        s.click("#speech-get").unwrap();
+        let used = stage.take().into_iter().find_map(|o| match o {
+            Out::Call(_, _, arg) => arg,
+            _ => None,
+        });
+        assert_eq!(
+            used,
+            Some(json!({ "type": "local.settings", "change": { "listenWith": "kokoro-82m" } }))
+        );
+        local(&mut s, &stage, 5, |now| now["settings"]["listenWith"] = json!("kokoro-82m"));
+        assert!(s.look().contains("Voice input is ready"), "{}", s.look());
+        start(&mut s, &stage);
+        s.hear(MIC, &tone(0.5)).unwrap();
+    }
+}
+
 #[test]
 fn nothing_is_kept_of_one_that_was_cancelled_or_only_a_press() {
     let (mut s, stage) = chats("size 1280x860");

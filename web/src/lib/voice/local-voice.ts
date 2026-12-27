@@ -5,14 +5,17 @@
  */
 
 import { desktopBridge, desktopCall, onDesktopEvent } from "@/lib/desktop/desktop-bridge";
+import { SPECIALISTS } from "@/lib/models/local-jobs";
 import type { LocalStatus } from "@/lib/models/local-models";
 
 interface Picked {
   speakWith: string | null;
   speakVoice: string | null;
   listenWith: string | null;
+  /** The only language `speakWith` reads, when it can't read others. */
+  reads: string | null;
 }
-const NONE: Picked = { speakWith: null, speakVoice: null, listenWith: null };
+const NONE: Picked = { speakWith: null, speakVoice: null, listenWith: null, reads: null };
 
 let picked: Picked = NONE;
 let read: Promise<Picked> | null = null;
@@ -23,7 +26,11 @@ export function localVoice(): Promise<Picked> {
   if (!read) {
     const load = () =>
       desktopCall<LocalStatus>("local-models:status").then(
-        ({ settings: { speakWith, speakVoice, listenWith } }) => (picked = { speakWith, speakVoice, listenWith }),
+        ({ settings: { speakWith, speakVoice, listenWith }, models }) => {
+          const repo = models.find((m) => m.id === speakWith)?.repo;
+          const reads = SPECIALISTS.find((s) => s.repo === repo)?.reads ?? null;
+          return (picked = { speakWith, speakVoice, listenWith, reads });
+        },
         () => picked,
       );
     read = load();
@@ -34,6 +41,9 @@ export function localVoice(): Promise<Picked> {
 
 /** The same without waiting: nothing until `localVoice` answered once. */
 export const localVoiceNow = (): Picked => picked;
+
+/** Whether the picked model reads this language aloud; one that isn't known counts as its own. */
+export const readsAloud = ({ speakWith, reads }: Picked, lang: string | undefined): boolean => !!speakWith && (!reads || !lang || lang.toLowerCase().split("-")[0] === reads);
 
 /** Text as a WAV file, in the picked model's voice. */
 export async function speechOf(text: string): Promise<Uint8Array> {

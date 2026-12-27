@@ -681,6 +681,10 @@ pub enum ChatCommand {
     /// What the Voice settings offer. Answers [`VoiceChoices`](crate::VoiceChoices).
     #[serde(rename = "voice.choices")]
     VoiceChoices,
+    /// Downloads this one of the recommended models for `job` ("listen" or "speak") and uses it for that. Answered once it is
+    /// here; how the download goes is in `local_download`.
+    #[serde(rename = "voice.get")]
+    VoiceGet { job: String, repo: String },
     /// Whether what is said can become words here; the error says what is missing.
     #[serde(rename = "voice.ready")]
     VoiceReady,

@@ -15,7 +15,7 @@
 
 import { cdnUrl } from "@/lib/cdn";
 import { desktopCall } from "@/lib/desktop/desktop-bridge";
-import { localVoice, localVoiceNow, speakLocally } from "@/lib/voice/local-voice";
+import { localVoice, localVoiceNow, readsAloud, speakLocally } from "@/lib/voice/local-voice";
 import { rms } from "@/lib/voice/voice";
 
 export const KOKORO_URL = cdnUrl("npm/kokoro-js@1.2.1/dist/kokoro.web.js");
@@ -236,7 +236,7 @@ export interface Speaker {
  */
 export function createSpeaker({ natural, lang, signal, onStart }: { natural: boolean; lang?: string; signal: AbortSignal; onStart?: () => void }): Speaker {
   const english = !lang || lang.toLowerCase().startsWith("en");
-  const local = !!localVoiceNow().speakWith;
+  const local = readsAloud(localVoiceNow(), lang);
   const engine = natural && (local || (english && load.state === "ready")) ? "natural" : "system";
   const clipOf = local ? speakLocally : kokoro;
   let started = false;

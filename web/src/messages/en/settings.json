@@ -520,6 +520,7 @@
     "theModelCanRun": "The model can run commands in the terminal and read, list and write files on this computer when you ask. The app asks you before every one (a folder to read, an exact command or file can be allowed without asking, below); keys and credentials (~/.ssh, ~/.aws, ...) stay blocked. Not in shared chats.",
     "naturalVoice": "Natural voice",
     "theNaturalVoiceKokoro": "The natural voice (Kokoro) runs in this browser and speaks English; the first use downloads its model once (326 MB with WebGPU, 92 MB without), and your system's voice speaks until it is ready. Off, or for other languages, your system's voice speaks.",
+    "theNaturalVoiceHere": "In voice mode, a model on this computer reads the replies. When this is off, without such a model, or in a language it doesn't read, your system's voice does.",
     "realtimeVoice": "Realtime voice",
     "withAModelFrom": "With a model from your OpenAI connection, voice mode talks to OpenAI's realtime model directly, speech to speech: quicker turns, and you can talk over it. It's billed to your OpenAI key by the minute, and calls end after 30 minutes. What you both say is kept in the chat as text. Tools and web search aren't used in a realtime call. With other models, voice mode works as before.",
     "realtimeVoiceSVoice": "Realtime voice's voice",
