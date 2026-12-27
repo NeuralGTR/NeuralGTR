@@ -15,8 +15,10 @@ import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { NOT_FORMATTED } from "@/lib/agent/tools";
+
 import { clip, commandEnv } from "./rules.js";
-import { commandPolicy, sandboxArgv, sandboxed, type Project } from "./tools.js";
+import { commandPolicy, outsideAlone, sandboxArgv, sandboxed, type Project } from "./tools.js";
 
 export interface ServerSpec {
   /** Shown in notes, and the pool's key with the project. */
@@ -354,6 +356,8 @@ const RETRY_MS = 5 * 60_000;
 export async function diagnoseFile(p: Project & { id?: string }, rel: string, signal: AbortSignal): Promise<string | null> {
   const spec = pickLanguageServer(p.root, rel);
   if (!spec) return null;
+  // It is the project's own program, and some run the project's code (a Rust crate's build script).
+  if (outsideAlone(p)) return `[${spec.name} didn't check this file: ${NOT_FORMATTED}]`;
   const key = `${p.id ?? p.root}\u0000${spec.name}`;
   const failedAt = failed.get(key);
   if (failedAt && Date.now() - failedAt < RETRY_MS) return null;
@@ -385,10 +389,14 @@ function startFailed(key: string, spec: ServerSpec, why: string): string {
   return `[${spec.name} didn't check this file: ${clip(why, 300)}. Diagnostics are off for it for a few minutes.]`;
 }
 
-/** Stops every language server (the app quits). */
-export function stopLanguageServers(): void {
-  for (const c of [...pool.values()]) c.stop();
-  pool.clear();
+/** Stops a project's language servers (its sandbox was turned on or off), or every one (the app quits). */
+export function stopLanguageServers(projectId?: string): void {
+  // Another folder of a project has its own, under an id that begins with the project's (run-tool.ts).
+  for (const [k, c] of [...pool]) {
+    if (projectId && !k.startsWith(`${projectId}\u0000`)) continue;
+    pool.delete(k);
+    c.stop();
+  }
 }
 
 // On exit only synchronous work runs: kill whatever is left.

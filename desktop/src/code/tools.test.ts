@@ -177,6 +177,17 @@ describe("file tools", () => {
     await expect(writeFileTool(p, { path: "link/new", content: "x" })).rejects.toThrow(/outside/);
     await expect(globTool(p, { pattern: "../*" })).rejects.toThrow();
   });
+  it("follows links for a file in folders that don't exist yet, and refuses a link to nothing", async () => {
+    // As a project's folder usually is: the same path with its links followed.
+    const root = realpathSync(p.root);
+    const outside = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-out-")));
+    symlinkSync(outside, path.join(root, "away"), "junction");
+    symlinkSync(path.join(outside, "none"), path.join(root, "nothing"), "junction");
+    await expect(writeFileTool({ ...p, root }, { path: "away/new/file", content: "x" })).rejects.toThrow(/outside/);
+    await expect(writeFileTool({ ...p, root }, { path: "nothing", content: "x" })).rejects.toThrow(/link/);
+    await expect(writeFileTool({ ...p, root }, { path: "nothing/new/file", content: "x" })).rejects.toThrow(/link/);
+    expect(readdirSync(outside)).toEqual([]);
+  });
 });
 
 describe("write_media", () => {

@@ -1116,6 +1116,7 @@
   },
   "hostErrors": {
     "automationNoSandbox": "El sandbox está desactivado en este proyecto, así que los comandos del agente no se ejecutaron. Actívalo o dale a la automatización un comando propio.",
+    "automationNotFormatted": "Los archivos editados no se formatearon ni se comprobaron, ya que aquí las herramientas del proyecto solo se ejecutan en el sandbox.",
     "scriptPage": "En la página {url}",
     "appGone": "Esta app ya no forma parte de la sesión.",
     "mcpOff": "Los servidores MCP están desactivados en los ajustes.",

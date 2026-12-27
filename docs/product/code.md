@@ -965,7 +965,7 @@ runs on that file (`desktop/src/code/format.ts`), so the agent's code matches th
 It runs like the agent's commands (in the sandbox without network when the project has it on), for at most 20 seconds. When it changed the file, the tool
 result tells the agent to read it again before editing the same lines, and the diff shows what is on
 disk; when it fails (a syntax error, say), its message is added to the result and the edit stays as
-written. **Settings → Code → Format after edits** turns it off; a formatter of your own still goes in a
+written. In an [automation](#what-a-run-starts-by-itself) it runs only with the sandbox on. **Settings → Code → Format after edits** turns it off; a formatter of your own still goes in a
 [hook](#hooks).
 
 ## Diagnostics after edits
@@ -990,7 +990,8 @@ when the project has it on). A server that won't start isn't tried again for 5 m
 never fails the edit.
 
 The note lists at most 20 problems, errors first, as `line:column severity: message (code)`; hints and
-information are left out. **Settings → Code → Check after edits** turns it off.
+information are left out. In an [automation](#what-a-run-starts-by-itself) files are checked only with the sandbox on.
+**Settings → Code → Check after edits** turns it off.
 
 ## Hooks
 
@@ -1634,7 +1635,8 @@ the agent host). Open one from a project's menu → **Automations…**
   and the agent is told so. Computer access is always off. A run takes at most 60 steps. The agent runs commands only
   while the project's [sandbox](#turning-the-sandbox-on-or-off) is on. That is looked up when each command starts
   (`desktop/src/code/run-tool.ts`), so turning it off counts at once, also in the middle of a run, and nothing runs when
-  the project can't be read. The run's result then says that its commands didn't run.
+  the project can't be read. The run's result then says that its commands didn't run. The rest of the project that could
+  run by itself is held back too ([What a run starts by itself](#what-a-run-starts-by-itself)).
 - **Model and cost:** it runs with the model picked when it was saved. On your own provider key each run costs
   tokens, so there are caps: 24 runs per automation per day, 100 for all automations together, and 50 automations.
 - **Making one:** the form asks what to run first (nothing, a command or a script) and when (a time of day, every so many
@@ -1657,6 +1659,25 @@ zone (`web/src/lib/agent/cron.ts`):
 - The time is read in the zone you pick, wherever the computer is. A time the clocks skip in spring runs right after the
   change; one that comes twice in autumn runs once.
 - A schedule that would run more often than every 15 minutes, or never (February 30th), isn't saved.
+
+### What a run starts by itself
+
+With the sandbox on, all of this runs inside it. With the sandbox off, an automation's agent starts nothing of the
+project that you didn't allow (`outsideAlone` in `desktop/src/code/tools.ts`):
+
+| | Runs code of the project | In an automation with the sandbox off |
+| --- | --- | --- |
+| [Formatters](#formatters) | yes: a settings file such as `.prettierrc.js` is code | don't run; the edit's result says so, and so does **Last run** |
+| [Language servers](#diagnostics-after-edits) | yes: they come from the project's own install, and some run build scripts | the same |
+| git's hooks, for the branch of a [run in a worktree](#automations-in-a-worktree) | yes, where `core.hooksPath` names a folder of the project, as Husky does | don't run |
+| git's filters and converters | only what git's own settings name, which you wrote | run. git isn't used at all while its settings come from a file of the project (`include.path`), and the agent can't change files in `.git` |
+| [Hooks](#hooks) | what the approved command starts | run: you allowed that exact file. A changed one is asked about again |
+| [MCP servers](#mcp-servers) | what the approved command starts | run, in their own sandbox where the system has one: you allowed those exact files |
+| [Plugins](#plugins) | their own code | only plugins you approved |
+| [Checkpoints](#undo-and-review) | no: they use a git folder of the app, without hooks and without the project's git settings | run |
+
+An approval covers the command and not the files it starts: a hook with `npm test` runs the project's tests as the agent
+left them. If you don't want that, turn the sandbox on.
 
 ### Automations that run a command
 
@@ -1720,7 +1741,8 @@ Turn on **In its own worktree** for an automation and each run works in a fresh 
 on a new branch from the branch the project is on), not in the project folder:
 
 - The folder isn't touched, so a run isn't skipped while another session works there.
-- When the run ends, everything it changed is committed on its branch (unsigned, as a subagent's work is), the
+- When the run ends, everything it changed is committed on its branch (unsigned, as a subagent's work is, and with the
+  sandbox off without the repository's git hooks), the
   checkout is removed and the branch stays for you to review and merge (`git merge ngtr/task-…`). A run that changed
   nothing leaves no branch.
 - The run's session is archived, with a last line that names the branch; **Last run** says it too. Search finds
@@ -2819,8 +2841,8 @@ or the conversation goes with it.
 The sandbox is off by default (owner's decision, 2026-11-26): commands run as you, like in your own terminal.
 Turn it on for a project with **Sandbox for commands** in the project's **⋯** menu, or the **Sandbox** switch
 in the Inspector. Turning it off again is asked in the desktop app's own dialog, so neither the page nor the
-agent can do it alone; turning it on doesn't ask. A project's worktree sessions follow it, and its terminal
-restarts with the new setting. In `ngtr`, pass `--sandbox`.
+agent can do it alone; turning it on doesn't ask. A project's worktree sessions follow it, and its terminal and
+language servers start again with the new setting. In `ngtr`, pass `--sandbox`.
 
 | | Sandbox off (default) | Sandbox on |
 | --- | --- | --- |

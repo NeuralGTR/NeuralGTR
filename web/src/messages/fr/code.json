@@ -1116,6 +1116,7 @@
   },
   "hostErrors": {
     "automationNoSandbox": "Le bac à sable est désactivé pour ce projet : les commandes de l’agent n’ont donc pas été exécutées. Activez-le ou donnez à l’automatisation sa propre commande.",
+    "automationNotFormatted": "Les fichiers modifiés n’ont été ni formatés ni vérifiés : ici, les outils du projet ne s’exécutent que dans le bac à sable.",
     "scriptPage": "Dans la page {url}",
     "appGone": "Cette app ne fait plus partie de la session.",
     "mcpOff": "Les serveurs MCP sont désactivés dans les réglages.",

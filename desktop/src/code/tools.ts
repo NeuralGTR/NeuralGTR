@@ -67,6 +67,11 @@ export interface Project {
    * every command.
    */
   sandbox?: boolean;
+  /**
+   * An automation works in it, with no one watching (set for one call, never kept). While the sandbox is off nothing of the
+   * project runs by itself then: `outsideAlone`.
+   */
+  unattended?: boolean;
 }
 
 /** Whether this project's commands run in the sandbox: only when the user turned it on, where the platform has one. */
@@ -78,6 +83,9 @@ export const sandboxed = (p: Project): boolean => {
   if (required) throw new ToolError("Your organization's policy requires the command sandbox, and this computer has none, so commands, hooks and the terminal can't run here.");
   return false;
 };
+
+/** No one is watching and there is no sandbox: only what the user allowed word for word may run code of the project. */
+export const outsideAlone = (p: Project): boolean => p.unattended === true && !sandboxed(p);
 
 /** Every folder of the project, the main one first. */
 export const projectRoots = (p: Project): string[] => [p.root, ...(p.folders ?? [])];
@@ -120,11 +128,39 @@ const SKIP_DIRS = new Set([".git", "node_modules", ".next", "dist", "build", "ta
 
 /** `rel` inside the project, also after following symlinks. */
 async function safePath(p: Project, rel: string): Promise<string> {
+  return (await placed(p, rel)).abs;
+}
+
+/** `safePath`'s path, and where it is once links are followed (a new file: by the deepest of its folders that exists). */
+async function placed(p: Project, rel: string): Promise<{ root: string; abs: string; real: string }> {
   const { root, abs } = locate(p, rel);
-  const real = await realpath(abs).catch(() => null);
-  // A new file: check its folder instead.
-  const check = real ?? (await realpath(path.dirname(abs)).catch(() => path.dirname(abs)));
-  if (!isInside(await realpath(root), check)) throw new ToolError(`${rel} points outside the project folder.`);
+  const realRoot = await realpath(root);
+  let at = abs;
+  let real = await realpath(at).catch(() => null);
+  while (real === null) {
+    // A link to something that isn't there: writing to it would make it, wherever it is.
+    if (await lstat(at).then((s) => s.isSymbolicLink(), () => false)) throw new ToolError(`${rel} goes through a link to something that doesn't exist.`);
+    if (path.dirname(at) === at) break;
+    at = path.dirname(at);
+    real = await realpath(at).catch(() => null);
+  }
+  const full = path.join(real ?? at, path.relative(at, abs));
+  if (!isInside(realRoot, full)) throw new ToolError(`${rel} points outside the project folder.`);
+  return { root, abs, real: path.relative(realRoot, full) };
+}
+
+/** A name that a file system takes for git's own folder: any case, and what macOS and Windows leave out or shorten. */
+const GIT_NAME = /^(\.git|git~\d+)[. ]*(:.*)?$/i;
+const isGits = (file: string) => file.split(/[\\/]/).some((x) => GIT_NAME.test(x.replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, "")));
+
+/**
+ * `safePath` for a file that is written, moved or deleted. git runs what its own files say (hooks, filters, converters), so
+ * an agent no one watches may not change them while there is no sandbox.
+ */
+async function writePath(p: Project, rel: string): Promise<string> {
+  const { root, abs, real } = await placed(p, rel);
+  if ((isGits(path.relative(root, abs)) || isGits(real)) && outsideAlone(p))
+    throw new ToolError(`${rel} is one of git's own files, which can make git run code. The sandbox is off for this project, so an automation can't change it.`);
   return abs;
 }
 
@@ -241,7 +277,7 @@ export async function writeMedia(p: Project, a: { path: string; data: string }):
   if (typeof a.data !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(a.data)) throw new ToolError("The file isn't base64.");
   const bytes = Buffer.from(a.data, "base64");
   if (!bytes.length || bytes.length > MAX_MEDIA) throw new ToolError("The file is empty or larger than 60 MB.");
-  const abs = await safePath(p, a.path);
+  const abs = await writePath(p, a.path);
   await mkdir(path.dirname(abs), { recursive: true });
   await writeFile(abs, bytes);
   return { output: `Saved ${rel(p, abs)} (${Math.round(bytes.length / 1000)} KB).` };
@@ -406,7 +442,7 @@ const NO_CHANGE = (file: string) =>
   `No change needed: ${file} already has this text (old_string and new_string are the same). Go on with the next step; to change it, put the new text in new_string.`;
 
 export async function editFile(p: Project, a: { path: string; old_string: string; new_string: string; replace_all?: boolean }): Promise<ToolResult> {
-  const abs = await safePath(p, a.path);
+  const abs = await writePath(p, a.path);
   const before = await readText(abs);
   const after = replaceExact(before, a.old_string, a.new_string, a.replace_all);
   if (after === before) return { output: NO_CHANGE(rel(p, abs)) };
@@ -420,7 +456,7 @@ export async function writeFileTool(p: Project, a: { path: string; content: stri
   // (Mistral, probe 2026-11-26). A file meant to hold a patch keeps its .patch/.diff name.
   if (/^\s*\*\*\* Begin Patch\s*\n\*\*\* (Add|Update|Delete) File: /.test(a.content) && !/\.(patch|diff)$/i.test(a.path))
     throw new ToolError(`That content is a patch, not the text of ${a.path}: nothing was written. Send the patch to apply_patch, or give write_file the whole new file.`);
-  const abs = await safePath(p, a.path);
+  const abs = await writePath(p, a.path);
   const before = existsSync(abs) ? await readText(abs) : "";
   await mkdir(path.dirname(abs), { recursive: true });
   await writeFile(abs, a.content);
@@ -688,17 +724,37 @@ export async function runCommand(
 /**
  * git in the project, with a fixed argument list (no shell) and in the same sandbox as the agent's
  * commands: the agent can write to .git (hooks, config), so hooks and git config from the repo must never
- * run outside it when the project's sandbox is on. The repo's fsmonitor setting is ignored. `write`: folders it may write besides the project's
+ * run outside it when the project's sandbox is on. Without it, an automation's git runs no hooks and takes no settings
+ * from the project's files (`outsideAlone`). The repo's fsmonitor setting is ignored. `write`: folders it may write besides the project's
  * (a worktree's folder while it is made or removed, worktrees.ts). `more`: variables for git itself.
  */
 export async function git(p: Project, args: string[], timeoutMs = 60_000, write: readonly string[] = [], more: Record<string, string> = {}): Promise<RunResult> {
   const env = { ...commandEnv(process.env, p.root), ...more };
-  const full = ["-c", "core.fsmonitor=false", ...args];
+  const alone = outsideAlone(p);
+  if (alone) await ownSettingsOnly(p, env);
+  // A repository's own folder is only what is called .git: the project's files can't pass for one.
+  const full = ["-c", "core.fsmonitor=false", ...(alone ? ["-c", "core.hooksPath=/dev/null", "-c", "safe.bareRepository=explicit"] : []), ...args];
   if (!sandboxed(p)) return run("git", full, { cwd: p.root, env, timeoutMs });
   const realRoot = await realpath(p.root);
   // The app's own git calls need no network; on Windows, until network off is set up, they keep it (as commands did).
   const [cmd, sargs] = sandboxArgv(await commandPolicy(p, realRoot, !networkOffReady(), write), byName("git", full));
   return run(cmd, sargs, { cwd: realRoot, env, timeoutMs });
+}
+
+/** Refuses git while it would take settings from a file of the project (`include.path`): the agent can write that one. */
+async function ownSettingsOnly(p: Project, env: Record<string, string>): Promise<void> {
+  const r = await run("git", ["-c", "safe.bareRepository=explicit", "config", "--list", "--includes", "--show-origin", "--name-only", "-z"], { cwd: p.root, env, timeoutMs: 15_000 });
+  if (r.code !== 0) throw new ToolError(`git's settings couldn't be read: ${clip(r.stderr.trim() || "no answer", 300)}`);
+  const roots = await Promise.all([p.root, ...(p.folders ?? [])].map((x) => realpath(x)));
+  // Origin and name take turns.
+  for (const origin of new Set(r.stdout.split("\0").filter((_, i) => i % 2 === 0))) {
+    if (!origin.startsWith("file:")) continue;
+    const named = path.resolve(roots[0], origin.slice("file:".length));
+    const file = await realpath(named).catch(() => named);
+    const root = roots.find((x) => isInside(x, file));
+    if (root && !isGits(path.relative(root, file)))
+      throw new ToolError(`git takes settings from ${path.relative(root, file)}, a file of the project, and they can make it run code. The sandbox is off for this project, so an automation doesn't use git here.`);
+  }
 }
 
 /** Porcelain codes of a file with a merge conflict (both sides changed it, or one deleted what the other changed). */
@@ -849,7 +905,7 @@ export async function projectChecks(p: Project): Promise<string | null> {
 /** Several exact replacements in one file, all or none (one bad edit leaves the file unchanged). */
 export async function multiEdit(p: Project, a: { path: string; edits: { old_string: string; new_string: string; replace_all?: boolean }[] }): Promise<ToolResult> {
   if (!Array.isArray(a.edits) || !a.edits.length) throw new ToolError("edits must be a list of {old_string, new_string}.");
-  const abs = await safePath(p, a.path);
+  const abs = await writePath(p, a.path);
   const before = await readText(abs);
   let after = before;
   a.edits.forEach((e, i) => {
@@ -883,7 +939,7 @@ export async function applyPatch(p: Project, a: { patch: string }): Promise<Tool
     touched.add(abs);
   };
   for (const op of ops) {
-    const abs = await safePath(p, op.path);
+    const abs = await writePath(p, op.path);
     const shown = rel(p, abs);
     if (shown === ".") throw new ToolError("The patch names the project folder itself, not a file.");
     claim(abs, shown);
@@ -902,7 +958,7 @@ export async function applyPatch(p: Project, a: { patch: string }): Promise<Tool
       const after = op.hunks.length ? applyHunks(before, op.hunks, shown) : before;
       let to: string | undefined;
       if (op.moveTo) {
-        to = await safePath(p, op.moveTo);
+        to = await writePath(p, op.moveTo);
         if (existsSync(to)) throw new ToolError(`${op.moveTo} already exists, so ${shown} can't move there. No files were changed.`);
         claim(to, rel(p, to));
       }
@@ -927,8 +983,8 @@ export async function applyPatch(p: Project, a: { patch: string }): Promise<Tool
 
 /** Moves or renames a file or folder inside the project; never over an existing path. */
 export async function moveFile(p: Project, a: { from: string; to: string }): Promise<ToolResult> {
-  const from = await safePath(p, a.from);
-  const to = await safePath(p, a.to);
+  const from = await writePath(p, a.from);
+  const to = await writePath(p, a.to);
   if (!existsSync(from)) throw new ToolError(`No such file or folder: ${a.from}`);
   if (existsSync(to)) throw new ToolError(`${a.to} already exists. Pick another name, or delete it first.`);
   if (projectRoots(p).some((r) => path.resolve(r) === from)) throw new ToolError("The project folder itself can't be moved.");
@@ -939,7 +995,7 @@ export async function moveFile(p: Project, a: { from: string; to: string }): Pro
 
 /** Deletes a file, or an empty folder. A folder with files in it is refused (delete its files first, or ask the user). */
 export async function deleteFile(p: Project, a: { path: string }): Promise<ToolResult> {
-  const abs = await safePath(p, a.path);
+  const abs = await writePath(p, a.path);
   if (projectRoots(p).some((r) => path.resolve(r) === abs)) throw new ToolError("The project folder itself can't be deleted.");
   const s = await lstat(abs).catch(() => null);
   if (!s) throw new ToolError(`No such file or folder: ${a.path}`);

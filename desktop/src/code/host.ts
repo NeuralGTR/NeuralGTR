@@ -661,7 +661,7 @@ export function installCodeHost(): void {
   const TASK_BRANCH = /^ngtr\/task-[a-z0-9-]{1,40}$/;
   handle("code:task-worktree", async (_e, a) => {
     // From the session's folder, a worktree session's too (its branch is then the base).
-    const from = project(a.project);
+    const from = { ...project(a.project), unattended: a.unattended === true };
     // A resumed editing subagent goes on on its own branch, and only a subagent's branch can be named.
     const existing = a.branch === undefined ? undefined : String(a.branch);
     if (existing !== undefined && !TASK_BRANCH.test(existing)) throw new ToolError("Only a subagent's branch (ngtr/task-...) can be continued.");
@@ -719,11 +719,12 @@ export function installCodeHost(): void {
   handle("code:task-worktree-done", async (_e, a) => {
     const wt = project(a.project);
     if (!wt.task || !wt.worktreeOf || !wt.branch || !wt.baseBranch) throw new ToolError("This isn't a subagent's worktree.");
-    const main = { ...project(wt.worktreeOf), gitCommonDir: wt.gitCommonDir };
+    const unattended = a.unattended === true;
+    const main = { ...project(wt.worktreeOf), gitCommonDir: wt.gitCommonDir, unattended };
     const message = String(a.message ?? "").trim().slice(0, 200) || "Subagent's work";
     void closeTerminal(wt.id);
     closeConnections(wt.id);
-    const r = await finishTaskWorktree(main, { ...wt, branch: wt.branch, baseBranch: wt.baseBranch }, message);
+    const r = await finishTaskWorktree(main, { ...wt, branch: wt.branch, baseBranch: wt.baseBranch, unattended }, message);
     save(load().filter((p) => p.id !== wt.id));
     return r;
   });
@@ -775,7 +776,7 @@ export function installCodeHost(): void {
   // The sandbox for a project's commands (docs/product/code.md#turning-the-sandbox-on-or-off), off until turned on.
   // Turning it off again is asked here in a native dialog, so only the user at this window can do it, never the page
   // or the agent on its own.
-  // Its worktree sessions follow it; the terminal restarts with the new setting.
+  // Its worktree sessions follow it; the terminal and the language servers start again with the new setting.
   handle("code:set-sandbox", async (e, a) => {
     const list = load();
     const p = list.find((x) => x.id === a.project);
@@ -799,6 +800,7 @@ export function installCodeHost(): void {
       if (on) x.sandbox = true;
       else delete x.sandbox;
       void closeTerminal(x.id);
+      stopLanguageServers(x.id);
     }
     save(list);
     return p;
@@ -975,7 +977,7 @@ export function installCodeHost(): void {
     try {
       // Hooks (docs/product/code.md#hooks), unless turned off in Settings → Code.
       const hooks = a.hooks === false ? [] : await activeHooks(e, p);
-      return await runTool({ ...p, secrets: secrets.env(a.session) }, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false, unattended: a.unattended === true });
+      return await runTool({ ...p, secrets: secrets.env(a.session), unattended: a.unattended === true }, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
     } finally {
       running.delete(callId);
     }

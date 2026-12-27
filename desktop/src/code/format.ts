@@ -9,8 +9,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 
+import { NOT_FORMATTED } from "@/lib/agent/tools";
+
 import { clip, commandEnv } from "./rules.js";
-import { commandPolicy, run, sandboxArgv, sandboxed, type Project } from "./tools.js";
+import { commandPolicy, run, outsideAlone, sandboxArgv, sandboxed, type Project } from "./tools.js";
 
 export interface Formatter {
   name: string;
@@ -86,6 +88,8 @@ export function pickFormatter(root: string, rel: string): Formatter | null {
 export async function formatFile(p: Project, rel: string): Promise<string | null> {
   const f = pickFormatter(p.root, rel);
   if (!f) return null;
+  // Its settings can be code (`.prettierrc.js`), and so can the program itself, in the project's own folder.
+  if (outsideAlone(p)) return `[${f.name} didn't run: ${NOT_FORMATTED}]`;
   const root = await realpath(p.root);
   const abs = path.join(root, rel);
   const before = await readFile(abs, "utf8").catch(() => null);

@@ -749,6 +749,8 @@ export const COMMAND_TOOLS = new Set(["run_command", "start_background"]);
 /** Why an automation's command didn't run. Checked where commands start (desktop/src/code/run-tool.ts), by the project's setting at that moment. */
 export const NO_SANDBOX =
   "This command didn't run: the sandbox is off for this project, and an automation runs commands only inside it, since no one is watching. Do what you can without commands, and say in your final answer what didn't run and why.";
+/** In the result of an automation's edit whose file the project's formatter or language server would have looked at (`desktop/src/code/format.ts`, `lsp.ts`). */
+export const NOT_FORMATTED = "the sandbox is off for this project, and in an automation the project's own tools run only inside it. The file is as you wrote it.";
 
 /**
  * What a session on a cloud computer is offered (docs/product/cloud-coding.md#sessions-on-the-cloud-computer): the

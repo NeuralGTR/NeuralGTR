@@ -1116,6 +1116,7 @@
   },
   "hostErrors": {
     "automationNoSandbox": "Die Sandbox ist für dieses Projekt ausgeschaltet, deshalb liefen die Befehle des Agenten nicht. Schalte sie ein oder gib der Automatisierung einen eigenen Befehl.",
+    "automationNotFormatted": "Die bearbeiteten Dateien wurden nicht formatiert oder geprüft, da die eigenen Werkzeuge des Projekts hier nur in der Sandbox laufen.",
     "scriptPage": "Auf der Seite {url}",
     "appGone": "Diese App gehört nicht mehr zur Sitzung.",
     "mcpOff": "MCP-Server sind in den Einstellungen ausgeschaltet.",

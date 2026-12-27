@@ -78,7 +78,7 @@ import type { ScriptEngine } from "./script";
 import { subagentTree } from "./subagent-tree";
 import { cacheWarmer } from "./cache-warm";
 import { cacheLifetime } from "./cache-warm-machine";
-import { CLOUD_SESSION_TOOLS, NO_SANDBOX, SESSION_TOOLS, TEAM_TOOLS, alwaysKeeps, askedEveryTime, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
+import { CLOUD_SESSION_TOOLS, NOT_FORMATTED, NO_SANDBOX, SESSION_TOOLS, TEAM_TOOLS, alwaysKeeps, askedEveryTime, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
 
 /** A picture made in Code is also kept on its card up to this size, like a shared artifact (desktop/src/code/tools.ts). */
 const ARTIFACT_IMAGE_BYTES = 4_000_000;
@@ -1055,9 +1055,10 @@ export function createHost(env: HostEnv): AgentHost {
           const r = await env
             .call<ToolRunResult>("code:tool", { project, session: id, name, args, callId, hooks: prefs.hooks, format: prefs.format, diagnostics: prefs.diagnostics, ...(s0.automation ? { unattended: true } : {}) })
             .catch((e: unknown) => {
-              if (e instanceof Error && e.message.includes(NO_SANDBOX)) unsandboxed.add(id);
+              if (e instanceof Error && e.message.includes(NO_SANDBOX)) heldBack(id, "commands");
               throw e;
             });
+          if (s0.automation && r?.output.includes(NOT_FORMATTED)) heldBack(id, "edits");
           // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
           // hasn't seen it then, so it isn't marked as shown.
           const paths = prefs.nestedInstructions ? touchedPaths(name, args) : [];
@@ -1467,8 +1468,9 @@ export function createHost(env: HostEnv): AgentHost {
 
   // ---- automations ----
 
-  /** Sessions whose run had a command refused because the project's sandbox is off: its result says so. */
-  const unsandboxed = new Set<string>();
+  /** What a session's run was kept from because the project's sandbox is off: its result says so. */
+  const unsandboxed = new Map<string, { commands?: true; edits?: true }>();
+  const heldBack = (id: string, what: "commands" | "edits") => void unsandboxed.set(id, { ...unsandboxed.get(id), [what]: true });
 
   const saveAutomations = (list: Automation[]) => {
     automations = list;
@@ -1611,7 +1613,9 @@ export function createHost(env: HostEnv): AgentHost {
   async function runAutomation(a: Automation, id: string, now: number, note?: string): Promise<Omit<AutomationRun, "at" | "sessionId">> {
     const outcome = (): Omit<AutomationRun, "at" | "sessionId"> => {
       const last = sessions.get(id)?.items.at(-1);
-      const refused = unsandboxed.delete(id) ? say("hostErrors.automationNoSandbox") : undefined;
+      const held = unsandboxed.get(id);
+      unsandboxed.delete(id);
+      const refused = [held?.commands ? say("hostErrors.automationNoSandbox") : "", held?.edits ? say("hostErrors.automationNotFormatted") : ""].filter(Boolean).join(" ");
       if (last?.kind === "error") return { status: "failed", note: [refused, last.text.slice(0, 300)].filter(Boolean).join(" ") };
       return { status: "done", ...(refused ? { note: refused } : {}) };
     };
@@ -1630,7 +1634,7 @@ export function createHost(env: HostEnv): AgentHost {
     if (!a.worktree) return work(ctx);
     let wt: { project: string; branch: string; root: string };
     try {
-      wt = await env.call<{ project: string; branch: string; root: string }>("code:task-worktree", { project: a.ctx.project.id });
+      wt = await env.call<{ project: string; branch: string; root: string }>("code:task-worktree", { project: a.ctx.project.id, unattended: true });
     } catch (e) {
       const note = `Couldn't make its worktree: ${e instanceof Error ? e.message : String(e)}`;
       patch(id, { items: [{ kind: "error", id: newId(), text: note }], archived: true });
@@ -1641,7 +1645,7 @@ export function createHost(env: HostEnv): AgentHost {
     const result: Omit<AutomationRun, "at" | "sessionId"> = await work({ ...ctx, project });
     const day = new Date(now).toISOString().slice(0, 16).replace("T", " ");
     try {
-      const done = await env.call<{ branch: string; baseBranch: string; files: string[] }>("code:task-worktree-done", { project: wt.project, message: `${a.name} (automation, ${day})` });
+      const done = await env.call<{ branch: string; baseBranch: string; files: string[] }>("code:task-worktree-done", { project: wt.project, message: `${a.name} (automation, ${day})`, unattended: true });
       const saved = done.files.length
         ? `${done.files.length} ${done.files.length === 1 ? "file" : "files"} changed, committed on ${done.branch} (from ${done.baseBranch}).`
         : "Nothing changed; its branch was removed.";

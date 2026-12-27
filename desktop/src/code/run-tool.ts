@@ -38,7 +38,7 @@ import {
   readFilesTool,
   outlineTool,
   runCommand,
-  sandboxed,
+  outsideAlone,
   showArtifact,
   startBackground,
   stopBackground,
@@ -95,8 +95,6 @@ export interface CallOptions {
   /** After an edit, from Settings → Code: the project's formatter, and its language server's diagnostics. */
   format: boolean;
   diagnostics: boolean;
-  /** An automation's agent asks: no one is watching, so its commands run only in the sandbox. */
-  unattended?: boolean;
 }
 
 /** One tool call. A before_tool hook that exits 2 blocks it; other hook output is added to the result. */
@@ -108,7 +106,7 @@ export async function runTool(p: ProjectWithId, hooks: Hook[], name: string, arg
   const refused = policyRefusal(managedPolicy(), name, args);
   if (refused) throw new ToolError(refused);
   // By the project this very command runs in: what the automation or its session remembers may be older than the user's switch.
-  if (o.unattended && COMMAND_TOOLS.has(name) && !sandboxed(p)) throw new ToolError(NO_SANDBOX);
+  if (COMMAND_TOOLS.has(name) && outsideAlone(p)) throw new ToolError(NO_SANDBOX);
   const notes: string[] = [];
   for (const r of await runHooks(p, hooks, "before_tool", { tool: name, args }, signal)) {
     if (blocks(r)) throw new ToolError(`A hook blocked this call.\n${hookNote(r)}`);

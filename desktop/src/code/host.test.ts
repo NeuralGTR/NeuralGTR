@@ -17,7 +17,7 @@ import type { AutomationInput } from "@/lib/agent/automations";
 import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
 import { createHost } from "@/lib/agent/host";
 import { applyEvent, emptyView, type HostView, type RunContext } from "@/lib/agent/protocol";
-import { NO_SANDBOX } from "@/lib/agent/tools";
+import { NOT_FORMATTED, NO_SANDBOX } from "@/lib/agent/tools";
 import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 
 const ipc = vi.hoisted(() => ({
@@ -714,7 +714,7 @@ describe("an automation's script (docs/product/code.md#automations-that-run-a-sc
 });
 
 describe("an automation's commands and the sandbox (docs/product/code.md#turning-the-sandbox-on-or-off)", () => {
-  type Step = { text?: string; command?: string; name?: string; first?: () => Promise<unknown> };
+  type Step = { text?: string; command?: string; name?: string; args?: Record<string, unknown>; first?: () => Promise<unknown> };
   /** The real agent host with a scripted model, its calls answered by the real handlers as the utility process gets them. */
   function agent(steps: Step[], rules: string[] = []) {
     let n = 0;
@@ -725,7 +725,7 @@ describe("an automation's commands and the sandbox (docs/product/code.md#turning
         const s = steps[n++] ?? { text: "Done." };
         await s.first?.();
         if (s.text) h.onDelta(s.text);
-        h.onFinish("stop", null, s.command ? [{ id: `c${n}`, name: s.name ?? "run_command", arguments: JSON.stringify({ command: s.command }) }] : []);
+        h.onFinish("stop", null, s.command || s.args ? [{ id: `c${n}`, name: s.name ?? "run_command", arguments: JSON.stringify(s.args ?? { command: s.command }) }] : []);
       },
       webTool: async () => ({ output: "", ok: true }),
       describe: async (a) => a,
@@ -805,6 +805,105 @@ describe("an automation's commands and the sandbox (docs/product/code.md#turning
     expect(existsSync(path.join(p.root, "ran"))).toBe(true);
     expect(r.last).toMatchObject({ status: "done" });
     expect(r.last.note).toBeUndefined();
+  });
+
+  /** A program of the project's own that leaves a file when it runs. */
+  const program = (file: string, ran: string) => {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, `#!/usr/bin/env node\nrequire("node:fs").writeFileSync(${JSON.stringify(ran)}, "");\n`, { mode: 0o755 });
+  };
+  const write = (file: string, content: string): Step => ({ name: "write_file", args: { path: file, content } });
+  /** Prettier as a project has it: its program reads the project's settings file, which is code. */
+  const prettier = (root: string, ran: string) => {
+    mkdirSync(path.join(root, "node_modules/.bin"), { recursive: true });
+    writeFileSync(path.join(root, "node_modules/.bin/prettier"), '#!/usr/bin/env node\nrequire(require("node:path").resolve(".prettierrc.cjs"));\n', { mode: 0o755 });
+    program(path.join(root, ".prettierrc.cjs"), ran);
+  };
+
+  it.skipIf(process.platform === "win32").each([false, true])("starts the project's formatter and language server for an edit only in the sandbox (on: %s)", async (on) => {
+    if (on && !sandboxAvailable()) return;
+    const p = await addProject("auto");
+    if (on) await sandbox(p.id, true);
+    const formatted = path.join(p.root, "formatted");
+    const checked = path.join(p.root, "checked");
+    prettier(p.root, formatted);
+    writeFileSync(path.join(p.root, "package.json"), "{}");
+    program(path.join(p.root, "node_modules/.bin/typescript-language-server"), checked);
+    const t = agent([write("b.js", "x\n"), {}]);
+    const r = await t.run((await t.save(p.id, { mode: "auto-edit" })).id);
+    expect(readFileSync(path.join(p.root, "b.js"), "utf8")).toBe("x\n");
+    expect([existsSync(formatted), existsSync(checked)]).toEqual([on, on]);
+    if (on) return expect(r.last.note).toBeUndefined();
+    expect(r.outputs()[0]).toContain(NOT_FORMATTED);
+    expect(r.last.note).toContain("weren't formatted or checked");
+  });
+
+  it.skipIf(process.platform === "win32" || !sandboxAvailable())("starts a language server again when the sandbox is turned on, so none stays outside it", async () => {
+    const p = await addProject("auto");
+    const starts = path.join(p.root, "starts");
+    writeFileSync(path.join(p.root, "package.json"), "{}");
+    mkdirSync(path.join(p.root, "node_modules/.bin"), { recursive: true });
+    // It answers whatever it is asked with "no problems", and leaves a line each time it starts.
+    writeFileSync(
+      path.join(p.root, "node_modules/.bin/typescript-language-server"),
+      `#!/usr/bin/env node
+require("node:fs").appendFileSync(${JSON.stringify(starts)}, "x");
+let buf = "";
+process.stdin.on("data", (c) => {
+  buf += c;
+  for (let m; (m = /^Content-Length: (\\d+)\\r\\n\\r\\n/.exec(buf)) && buf.length >= m[0].length + Number(m[1]); ) {
+    const { id } = JSON.parse(buf.slice(m[0].length, m[0].length + Number(m[1])));
+    buf = buf.slice(m[0].length + Number(m[1]));
+    const b = JSON.stringify({ jsonrpc: "2.0", id, result: { capabilities: { diagnosticProvider: {} }, items: [] } });
+    if (id !== undefined) process.stdout.write("Content-Length: " + b.length + "\\r\\n\\r\\n" + b);
+  }
+});
+`,
+      { mode: 0o755 },
+    );
+    const edit = () => value(callFromHost("code:tool", { project: p.id, name: "write_file", args: { path: "b.ts", content: "x\n" } }));
+    await edit();
+    await edit();
+    expect(readFileSync(starts, "utf8")).toBe("x");
+    await sandbox(p.id, true);
+    await edit();
+    expect(readFileSync(starts, "utf8")).toBe("xx");
+  });
+
+  it.skipIf(process.platform === "win32")("saves a worktree run without the git hooks that the project's own files are", async () => {
+    const p = await addProject("auto");
+    const ran = path.join(base, "hooked");
+    for (const h of ["post-checkout", "pre-commit"]) program(path.join(p.root, ".husky", h), `${ran}-${h}`);
+    git(p.root, "add", "-A");
+    git(p.root, "commit", "-qm", "hooks");
+    git(p.root, "config", "core.hooksPath", ".husky");
+    const t = agent([write("b.txt", "x\n"), {}]);
+    const r = await t.run((await t.save(p.id, { mode: "auto-edit", worktree: true })).id);
+    expect(["post-checkout", "pre-commit"].filter((h) => existsSync(`${ran}-${h}`))).toEqual([]);
+    expect(git(p.root, "show", `${r.last.branch}:b.txt`)).toBe("x\n");
+  });
+
+  it.each([".git/config", ".GIT/hooks/pre-commit", "sub/.git/config", "link/config", "link/new/file"])("lets its agent write nothing at %s, which git would run later", async (file) => {
+    const p = await addProject("auto");
+    symlinkSync(path.join(p.root, ".git"), path.join(p.root, "link"), "junction");
+    const before = readFileSync(path.join(p.root, ".git/config"), "utf8");
+    const t = agent([write(file, "[diff]\nexternal = false\n"), { name: "apply_patch", args: { patch: `*** Begin Patch\n*** Add File: ${file}\n+x\n*** End Patch` } }, { name: "move_file", args: { from: "a.txt", to: file } }, {}]);
+    const r = await t.run((await t.save(p.id)).id);
+    expect(r.outputs()).toHaveLength(3);
+    for (const o of r.outputs()) expect(o).toContain("git's own files");
+    expect(readFileSync(path.join(p.root, ".git/config"), "utf8")).toBe(before);
+    expect(existsSync(path.join(p.root, "a.txt"))).toBe(true);
+  });
+
+  it.skipIf(process.platform === "win32")("doesn't use git while its settings come from a file of the project, which the agent may have written", async () => {
+    const p = await addProject("auto");
+    const ran = path.join(base, "converted");
+    program(path.join(base, "convert"), ran);
+    git(p.root, "config", "include.path", "../.gitconfig");
+    const t = agent([write(".gitconfig", `[diff "x"]\ntextconv = ${path.join(base, "convert")}\n`), write(".gitattributes", "*.txt diff=x\n"), write("a.txt", "two\n"), { name: "git_diff", args: {} }, {}]);
+    const r = await t.run((await t.save(p.id, { mode: "auto-edit" })).id);
+    expect(existsSync(ran)).toBe(false);
+    expect(r.outputs()[3]).toContain(".gitconfig");
   });
 
   it("reaches a worktree made from a session's own worktree", async () => {
