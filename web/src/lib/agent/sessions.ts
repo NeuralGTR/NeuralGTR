@@ -425,6 +425,8 @@ export interface HookList {
   user: CodeHook[];
   userError: string | null;
   project: { hooks: CodeHook[]; error: string | null; trusted: boolean } | null;
+  /** The user approved the project's hooks, and the file is another one now, or gone: automations wait for them. */
+  changed?: boolean;
 }
 /** Your hooks, and a project's when one is given. */
 export const loadHooks = (projectId?: string) => desktopCall<HookList>("code:hooks", { project: projectId });

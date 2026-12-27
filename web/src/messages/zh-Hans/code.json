@@ -491,6 +491,8 @@
     "neuralgtrHooksJson": ".neuralgtr/hooks.json：{error}",
     "inNeuralgtrHooksJson": ".neuralgtr/hooks.json 中有 {length, number} 个，{trusted, select, true {已批准} other {首次运行前会询问}}",
     "askAgainBeforeThey2": "运行前再次询问",
+    "hooksChanged": "在你批准后被更改或删除。自动化会等待，直到你在会话中批准它们，或撤销该批准。",
+    "forgetApproval": "撤销批准",
     "ofYours": "你的 {count, number} 条",
     "noneYetAlwaysAllow": "还没有。在命令上点击“始终允许”会在这里添加一条。",
     "sessionStatus": {
@@ -1118,6 +1120,7 @@
     "automationNoSandbox": "此项目的沙盒已关闭，因此智能体的命令没有运行。请开启沙盒，或为该自动化设置它自己的命令。",
     "automationNotFormatted": "编辑过的文件没有格式化，也没有检查，因为在这里项目自带的工具只在沙盒中运行。",
     "automationHooks": "项目的钩子",
+    "automationHooksChanged": "自项目的钩子（.neuralgtr/hooks.json）获得你的批准后，它们被更改或删除，因此这次自动化没有继续。要批准它们，请在该项目中打开一个会话并交给它一项任务，应用会询问你。如果自动化应在没有它们的情况下运行，请在检查器的钩子一栏选择“撤销批准”。在工作树中运行时，以已提交的文件为准。",
     "automationServers": "{count, plural, other {MCP 服务器 {names}}}",
     "automationReferences": "{count, plural, other {参考 {names}}}",
     "automationNotApproved": "本次运行没有使用以下内容，因为你尚未批准，或批准后有改动：{what}。要批准它们，请在该项目中打开一个会话并交给它一项任务，应用会逐一询问你。",

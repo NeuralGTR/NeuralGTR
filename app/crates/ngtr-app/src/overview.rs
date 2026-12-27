@@ -69,6 +69,9 @@ pub enum About {
 struct Extras {
     user: Vec<Extra>,
     project: Option<Theirs>,
+    /// The approved hooks are others now, or gone: automations wait for the user.
+    #[serde(default)]
+    changed: bool,
 }
 #[derive(Deserialize)]
 struct Theirs {
@@ -577,14 +580,27 @@ impl Desk {
         };
         let count = [("count", all.user.len().into())];
         let own = (!all.user.is_empty()).then(|| w.say("code.inspector.ofYours", &count));
+        let changed = || {
+            all.changed.then(|| {
+                let forget = self.link(t, "forgetApproval", About::Forget(Fact::Hooks));
+                col()
+                    .align(Align::Stretch)
+                    .gap(4.0)
+                    .child(body(self.say("hooksChanged")))
+                    .child(forget)
+            })
+        };
+        let list = || col().align(Align::Stretch).gap(4.0);
         let Some(p) = &all.project else {
-            return body(own.map_or_else(
+            let own = own.map_or_else(
                 || self.say("none"),
                 |own| w.say("code.inspector.settingsCode", &[("own", own.as_str().into())]),
-            ));
+            );
+            return list().child(body(own)).maybe(changed());
         };
         if let Some(e) = &p.error {
-            return body(w.say("code.inspector.neuralgtrHooksJson", &[("error", e.into())])).color(t.danger);
+            let error = body(w.say("code.inspector.neuralgtrHooksJson", &[("error", e.into())])).color(t.danger);
+            return list().child(error).maybe(changed());
         }
         let there = [("length", p.all.len().into()), ("trusted", trusted(p))];
         let there = [Some(w.say("code.inspector.inNeuralgtrHooksJson", &there)), own]
@@ -592,12 +608,11 @@ impl Desk {
             .flatten();
         let lines = p.all.iter().map(|h| code(format!("{}: {}", h.event, h.command)));
         let again = p.trusted.then(|| self.link(t, "askAgainBeforeThey2", About::Forget(Fact::Hooks)));
-        col()
-            .align(Align::Stretch)
-            .gap(4.0)
+        list()
             .child(body(there.collect::<Vec<_>>().join("; ")).color(t.muted))
             .children(lines)
             .maybe(again)
+            .maybe(changed())
     }
 
     fn servers(&self, t: &Theme) -> El<Msg> {

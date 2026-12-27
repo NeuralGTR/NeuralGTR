@@ -491,6 +491,8 @@
     "neuralgtrHooksJson": ".neuralgtr/hooks.json：{error}",
     "inNeuralgtrHooksJson": ".neuralgtr/hooks.json に {length, number} 個、{trusted, select, true {承認済み} other {初回実行前に確認}}",
     "askAgainBeforeThey2": "実行前にもう一度確認する",
+    "hooksChanged": "承認後に変更または削除されました。セッションで承認するか、承認を取り消すまで、自動化は待機します。",
+    "forgetApproval": "承認を取り消す",
     "ofYours": "あなたのもの {count, number} 個",
     "noneYetAlwaysAllow": "まだありません。コマンドで「常に許可」を選ぶとここに追加されます。",
     "sessionStatus": {
@@ -1118,6 +1120,7 @@
     "automationNoSandbox": "このプロジェクトのサンドボックスがオフのため、エージェントのコマンドは実行されませんでした。サンドボックスをオンにするか、オートメーションに専用のコマンドを設定してください。",
     "automationNotFormatted": "プロジェクト自身のツールはここではサンドボックス内でしか動かないため、編集したファイルは整形もチェックもされていません。",
     "automationHooks": "プロジェクトのフック",
+    "automationHooksChanged": "承認後にプロジェクトのフック (.neuralgtr/hooks.json) が変更または削除されたため、この自動化は続行しませんでした。承認するには、プロジェクトでセッションを開いてタスクを与えてください。アプリが確認します。フックなしで自動化を実行する場合は、インスペクターのフックの項目で「承認を取り消す」を選んでください。ワークツリーでの実行は、コミットされたファイルに従います。",
     "automationServers": "{count, plural, other {MCP サーバー {names}}}",
     "automationReferences": "{count, plural, other {参照 {names}}}",
     "automationNotApproved": "まだ承認されていないか、承認後に変更されたため、次のものは使わずに実行しました: {what}。承認するには、プロジェクトでセッションを開いてタスクを与えてください。アプリがそれぞれについて確認します。",

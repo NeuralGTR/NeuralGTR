@@ -630,8 +630,21 @@ function HooksSummary({ hooks, onForget }: { hooks: HookList | null; onForget: (
   if (!hooks) return <>…</>;
   const own = hooks.user.length ? t("ofYours", { count: hooks.user.length }) : "";
   const p = hooks.project;
-  if (!p) return <>{own ? t("settingsCode", { own }) : t("none")}</>;
-  if (p.error) return <span className="text-danger">{t("neuralgtrHooksJson", { error: p.error })}</span>;
+  const changed = hooks.changed && (
+    <>
+      <span>{t("hooksChanged")}</span>
+      <button type="button" onClick={onForget} className="self-start text-xs text-muted underline hover:text-foreground">
+        {t("forgetApproval")}
+      </button>
+    </>
+  );
+  if (!p || p.error)
+    return (
+      <span className="flex flex-col gap-1">
+        {p?.error ? <span className="text-danger">{t("neuralgtrHooksJson", { error: p.error })}</span> : <span>{own ? t("settingsCode", { own }) : t("none")}</span>}
+        {changed}
+      </span>
+    );
   return (
     <span className="flex flex-col gap-1">
       <span className="text-muted">
@@ -648,6 +661,7 @@ function HooksSummary({ hooks, onForget }: { hooks: HookList | null; onForget: (
           {t("askAgainBeforeThey2")}
         </button>
       )}
+      {changed}
     </span>
   );
 }

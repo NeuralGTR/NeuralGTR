@@ -491,6 +491,8 @@
     "neuralgtrHooksJson": ".neuralgtr/hooks.json: {error}",
     "inNeuralgtrHooksJson": "{length, number} in .neuralgtr/hooks.json, {trusted, select, true {approved} other {asked about before they first run}}",
     "askAgainBeforeThey2": "Ask again before they run",
+    "hooksChanged": "Changed or removed since you approved them. Automations wait until you approve them in a session or forget the approval.",
+    "forgetApproval": "Forget the approval",
     "ofYours": "{count, number} of yours",
     "noneYetAlwaysAllow": "None yet. “Always allow” on a command adds one here.",
     "sessionStatus": {
@@ -1118,6 +1120,7 @@
     "automationNoSandbox": "The sandbox is off for this project, so the agent''s commands didn''t run. Turn it on, or give the automation a command of its own.",
     "automationNotFormatted": "The files it edited weren''t formatted or checked, as the project''s own tools run only in the sandbox here.",
     "automationHooks": "the project''s hooks",
+    "automationHooksChanged": "This automation didn''t go on, as the project''s hooks were changed or removed since you approved them (.neuralgtr/hooks.json). To approve them, open a session in the project and give it a task. The app then asks you. If automations should run without them, choose “Forget the approval” in the Inspector, next to the hooks. A run in a worktree goes by the file as it is committed.",
     "automationServers": "{count, plural, one {the MCP server {names}} other {the MCP servers {names}}}",
     "automationReferences": "{count, plural, one {the reference {names}} other {the references {names}}}",
     "automationNotApproved": "The run went without these, as you haven''t approved them or they changed since: {what}. To approve them, open a session in the project and give it a task. The app then asks you about each.",

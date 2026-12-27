@@ -1011,7 +1011,8 @@ Exit 0 is silent. Hooks come from two files, read fresh before every call:
 - **The project's:** `.neuralgtr/hooks.json`. It comes with the repo, so its hooks run only after you approve
   that exact file in a native dialog (the main process remembers the file's hash per project; a changed file is
   asked about again, and **Don't run** holds until the app quits). **Inspector → Project → Hooks** shows them and
-  **Ask again before they run** forgets the approval.
+  **Ask again before they run** forgets the approval; once the file was changed or removed it is **Forget the approval**
+  ([automations wait](#what-a-run-starts-by-itself) until then).
 
 ```json
 {
@@ -1676,11 +1677,18 @@ project that you didn't allow (`outsideAlone` in `desktop/src/code/tools.ts`):
 | [Plugins](#plugins) | their own code | only plugins you approved |
 | [Checkpoints](#undo-and-review) | no: they use a git folder of the app, without hooks and without the project's git settings, or those of a repository inside it | run |
 
-**No one is asked during a run.** Whatever the sandbox, the project's hooks, MCP servers and [references](#references) are left
-out when you haven't approved their file, or it changed since. **Last run** names them. To approve them, open a session in
+**No one is asked during a run.** Whatever the sandbox, the project's MCP servers and [references](#references) are left
+out when you haven't approved their file, or it changed since, and its hooks when you never approved them. **Last run** names them. To approve them, open a session in
 the project and give it a task: the app asks about each. A run in a worktree goes by the project's approval of the very
-same file, as it is committed on the branch. If the approved hooks change during a run, no more tools run in it, since the
-agent could have changed them itself. Later runs go on without them and say so, until you approve the file again.
+same file, as it is committed on the branch.
+
+**Hooks you approved hold for automations.** When `.neuralgtr/hooks.json` was changed or removed since, no automation starts in the
+project or a worktree of it, and in one that is running no more tools run, since the hooks may be what watches its agent. **Last run** says why. You decide
+how it goes on:
+
+- approve the new file: open a session in the project and give it a task;
+- go without them: **Forget the approval** under **Inspector → Project → Hooks**, also when the file is gone;
+- or turn **Settings → Code → Hooks** off, for every project.
 
 An approval covers the command and not the files it starts: a hook with `npm test` runs the project's tests as the agent
 left them. If you don't want that, turn the sandbox on.

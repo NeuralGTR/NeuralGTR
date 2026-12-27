@@ -1113,12 +1113,91 @@ describe("what comes with a project and isn't approved, in an automation (docs/p
   it.each(ways)("leaves a file out again %s when it changed since", async (_how, over) => {
     const p = await brings();
     await p.approve();
-    p.files(`mkdir "${p.hooked}" && true`, [SERVER, "more"], "../docs2");
+    p.files(undefined, [SERVER, "more"], "../docs2");
     const r = await run(p.id, over);
     expect(ipc.asked).toEqual([]);
-    expect(existsSync(p.hooked)).toBe(false);
+    expect(existsSync(p.hooked)).toBe(true);
     expect(r.prompts[0]).not.toMatch(/team__|handbook/);
-    expect(r.last.note).toMatch(/hooks.*MCP server team.*handbook/);
+    expect(r.last.note).toMatch(/without these.*MCP server team.*handbook/);
+    expect(r.last.note).not.toMatch(/hooks/);
+  });
+
+  describe("once the approved hooks are changed or gone", () => {
+    type P = Awaited<ReturnType<typeof brings>>;
+    const file = (p: P) => path.join(p.root, ".neuralgtr/hooks.json");
+    const save = (p: P) => (git(p.root, "add", "-A"), git(p.root, "commit", "-qm", "hooks"));
+    const changes: [string, (p: P) => void][] = [
+      ["changed", (p) => p.files(`mkdir "${p.hooked}" && true`)],
+      ["emptied", (p) => (writeFileSync(file(p), '{"hooks":[]}'), save(p))],
+      ["broken", (p) => (writeFileSync(file(p), "{"), save(p))],
+      ["removed", (p) => (rmSync(file(p)), save(p))],
+    ];
+    const both = changes.flatMap(([what, change]) => ways.map(([how, over]) => [what, how, change, over] as const));
+    const step: Step[] = [{ name: "write_file", args: { path: "after.txt", content: "x" } }, {}];
+
+    it.each(both)("(%s) doesn't start %s, and says why and what the user can do", async (_what, _how, change, over) => {
+      const p = await brings();
+      await p.approve();
+      change(p);
+      const branches = git(p.root, "branch", "--list");
+      const r = await run(p.id, over, step);
+      expect(ipc.asked).toEqual([]);
+      expect(r.prompts).toEqual([]);
+      expect(r.last.status).toBe("failed");
+      expect(r.last.note).toMatch(/hooks.*changed or removed.*open a session.*Forget the approval/s);
+      expect([existsSync(p.hooked), existsSync(path.join(p.root, "after.txt"))]).toEqual([false, false]);
+      expect(git(p.root, "branch", "--list")).toBe(branches);
+      expect(await value(invoke("code:hooks", { project: p.id }))).toMatchObject({ changed: true });
+    });
+
+    it.each(changes)("(%s) runs no command of an automation either", async (_what, change) => {
+      const p = await brings();
+      await p.approve();
+      const t = agent([], [], { mcp: true, hooks: true });
+      const a = await t.save(p.id, { prompt: "", command: "echo hi > after.txt" });
+      change(p);
+      expect((await t.run(a.id)).last.status).toBe("failed");
+      expect(await callFromHost("code:automation-run", { project: p.id, automation: a.id, command: "echo hi > after.txt", hooks: true })).toMatchObject({ ok: false, error: expect.stringContaining("hooks") });
+      expect(existsSync(path.join(p.root, "after.txt"))).toBe(false);
+    });
+
+    it("starts again with them once the user approved the new ones", async () => {
+      const p = await brings();
+      await p.approve();
+      p.files(`mkdir "${p.hooked}" && true`);
+      ipc.answer = 0;
+      await value(callFromHost("code:tool", { project: p.id, name: "list_dir", args: {} }));
+      expect(ipc.asked).toHaveLength(1);
+      rmSync(p.hooked, { recursive: true });
+      const r = await run(p.id);
+      expect(r.last).toMatchObject({ status: "done" });
+      expect(existsSync(p.hooked)).toBe(true);
+      expect(await value(invoke("code:hooks", { project: p.id }))).toMatchObject({ changed: false });
+    });
+
+    it.each(changes)("(%s) starts without them once the user forgot the approval, which only the window can", async (what, change) => {
+      const p = await brings();
+      await p.approve();
+      change(p);
+      for (const from of [callFromHost, callFromRemote]) expect((await from("code:hooks-untrust", { project: p.id })).ok).toBe(false);
+      await value(invoke("code:hooks-untrust", { project: p.id }));
+      const r = await run(p.id, {}, step);
+      expect(r.last.status).toBe("done");
+      expect(r.last.note ?? "").toMatch(what === "changed" ? /without these.*hooks/ : /^((?!hooks).)*$/);
+      expect([existsSync(p.hooked), existsSync(path.join(p.root, "after.txt"))]).toEqual([false, true]);
+      expect(await value(invoke("code:hooks", { project: p.id }))).toMatchObject({ changed: false });
+    });
+
+    it.each(changes)("(%s) starts without them while the user has hooks turned off", async (_what, change) => {
+      const p = await brings();
+      await p.approve();
+      change(p);
+      const t = agent(step, [], { mcp: true, hooks: false });
+      const r = await t.run((await t.save(p.id, { mode: "auto-edit" })).id);
+      expect(r.last.status).toBe("done");
+      expect(r.last.note ?? "").not.toMatch(/hooks/);
+      expect(existsSync(p.hooked)).toBe(false);
+    });
   });
 
   it("names only what the run would have used: a command alone has hooks, but no servers or references", async () => {
@@ -1138,7 +1217,7 @@ describe("what comes with a project and isn't approved, in an automation (docs/p
     await p.approve();
     const r = await run(p.id, { mode: "full-auto" }, [step, { name: "write_file", args: { path: "after.txt", content: "x" } }, {}]);
     expect(ipc.asked).toEqual([]);
-    expect(r.outputs()[1]).toContain("hooks changed during this run");
+    expect(r.outputs()[1]).toContain("hooks aren't the ones");
     expect(existsSync(path.join(p.root, "after.txt"))).toBe(false);
   });
 
@@ -1149,7 +1228,7 @@ describe("what comes with a project and isn't approved, in an automation (docs/p
     await value(callFromHost("code:tool", { ...at, name: "list_dir", args: {} }));
     p.files("true");
     for (const [channel, name] of [["code:browser", "browser_open"], ["code:mcp-skill", "team:release"]])
-      expect(await callFromHost(channel, { ...at, present: false, name, args: { url: "http://localhost:1" } })).toMatchObject({ ok: false, error: expect.stringContaining("hooks changed during this run") });
+      expect(await callFromHost(channel, { ...at, present: false, name, args: { url: "http://localhost:1" } })).toMatchObject({ ok: false, error: expect.stringContaining("hooks aren't the ones") });
     expect(ipc.asked).toEqual([]);
   });
 

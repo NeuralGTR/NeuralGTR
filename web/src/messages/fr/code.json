@@ -491,6 +491,8 @@
     "neuralgtrHooksJson": ".neuralgtr/hooks.json : {error}",
     "inNeuralgtrHooksJson": "{length, number} dans .neuralgtr/hooks.json, {trusted, select, true {approuvés} other {soumis à votre accord avant leur première exécution}}",
     "askAgainBeforeThey2": "Redemander avant qu’ils s’exécutent",
+    "hooksChanged": "Modifiés ou supprimés depuis votre approbation. Les automatisations attendent que vous les approuviez dans une session ou que vous oubliiez l’approbation.",
+    "forgetApproval": "Oublier l’approbation",
     "ofYours": "{count, number} des vôtres",
     "noneYetAlwaysAllow": "Aucune pour l’instant. « Toujours autoriser » sur une commande en ajoute une ici.",
     "sessionStatus": {
@@ -1118,6 +1120,7 @@
     "automationNoSandbox": "Le bac à sable est désactivé pour ce projet : les commandes de l’agent n’ont donc pas été exécutées. Activez-le ou donnez à l’automatisation sa propre commande.",
     "automationNotFormatted": "Les fichiers modifiés n’ont été ni formatés ni vérifiés : ici, les outils du projet ne s’exécutent que dans le bac à sable.",
     "automationHooks": "les hooks du projet",
+    "automationHooksChanged": "Cette automatisation ne s’est pas poursuivie, car les hooks du projet ont été modifiés ou supprimés depuis votre approbation (.neuralgtr/hooks.json). Pour les approuver, ouvrez une session dans le projet et donnez-lui une tâche. L’application vous interroge alors. Si les automatisations doivent s’exécuter sans eux, choisissez « Oublier l’approbation » dans l’inspecteur, à côté des hooks. Une exécution dans un worktree suit le fichier tel qu’il est dans le commit.",
     "automationServers": "{count, plural, one {le serveur MCP {names}} other {les serveurs MCP {names}}}",
     "automationReferences": "{count, plural, one {la référence {names}} other {les références {names}}}",
     "automationNotApproved": "L’exécution s’est passée de ces éléments, car vous ne les avez pas approuvés ou ils ont changé depuis : {what}. Pour les approuver, ouvrez une session dans le projet et donnez-lui une tâche. L’application vous interroge alors sur chacun.",

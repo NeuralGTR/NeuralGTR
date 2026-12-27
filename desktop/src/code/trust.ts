@@ -32,6 +32,9 @@ function read(): Record<string, string> {
 
 export const isTrusted = (kind: TrustKind, projectId: string, hash: string) => read()[key(kind, projectId)] === hash;
 
+/** Whether the user approved another file than this one, or than none (`null`), and hasn't taken it back. */
+export const isChanged = (kind: TrustKind, projectId: string, hash: string | null) => ![undefined, hash].includes(read()[key(kind, projectId)]);
+
 /** Records what the user just allowed in a question of its own (installing a plugin), once its files are in place. */
 export const trust = (kind: TrustKind, projectId: string, hash: string): void => writeFileSync(file(), JSON.stringify({ ...read(), [key(kind, projectId)]: hash }, null, 2));
 

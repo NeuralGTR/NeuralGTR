@@ -1311,6 +1311,34 @@ fn the_projects_own_hooks_and_servers_can_be_asked_about_again() {
     );
 }
 
+#[test]
+fn approved_hooks_that_changed_or_are_gone_can_be_forgotten() {
+    let (mut s, stage) = beside();
+    let hook = json!([{ "event": "after_tool", "command": "npx" }]);
+    for project in [
+        json!(null),
+        json!({ "hooks": [], "error": "broken", "trusted": false }),
+        json!({ "hooks": hook, "error": null, "trusted": false }),
+    ] {
+        let facts = |changed: bool| Ok(json!({ "user": [], "project": project, "changed": changed }));
+        stage.say(Msg::Reply(Tag::Fact(Fact::Hooks, "p1".into()), facts(true)));
+        s.settle();
+        assert!(s.look().contains("Changed or removed since you approved them"), "{project}");
+        stage.take();
+        s.click("button \"Forget the approval\"").unwrap();
+        let asked = stage.take();
+        assert!(
+            asked
+                .iter()
+                .any(|o| matches!(o, Out::Call(_, "code:hooks-untrust", Some(a)) if a["project"] == "p1")),
+            "{asked:?}"
+        );
+        stage.say(Msg::Reply(Tag::Fact(Fact::Hooks, "p1".into()), facts(false)));
+        s.settle();
+        assert!(!s.look().contains("Forget the approval"), "{project}");
+    }
+}
+
 /// Before the first checkpoint the list is what "Commit all" takes, so new files are asked for too.
 #[test]
 fn a_session_without_checkpoints_lists_everything_uncommitted() {

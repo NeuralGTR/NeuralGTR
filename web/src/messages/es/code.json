@@ -491,6 +491,8 @@
     "neuralgtrHooksJson": ".neuralgtr/hooks.json: {error}",
     "inNeuralgtrHooksJson": "{length, number} en .neuralgtr/hooks.json, {trusted, select, true {aprobados} other {se pregunta antes de su primera ejecución}}",
     "askAgainBeforeThey2": "Volver a preguntar antes de que se ejecuten",
+    "hooksChanged": "Cambiaron o se eliminaron desde que los aprobaste. Las automatizaciones esperan a que los apruebes en una sesión u olvides la aprobación.",
+    "forgetApproval": "Olvidar la aprobación",
     "ofYours": "{count, number} tuyas",
     "noneYetAlwaysAllow": "Ninguna todavía. «Permitir siempre» en un comando añade una aquí.",
     "sessionStatus": {
@@ -1118,6 +1120,7 @@
     "automationNoSandbox": "El sandbox está desactivado en este proyecto, así que los comandos del agente no se ejecutaron. Actívalo o dale a la automatización un comando propio.",
     "automationNotFormatted": "Los archivos editados no se formatearon ni se comprobaron, ya que aquí las herramientas del proyecto solo se ejecutan en el sandbox.",
     "automationHooks": "los hooks del proyecto",
+    "automationHooksChanged": "Esta automatización no continuó, porque los hooks del proyecto cambiaron o se eliminaron desde que los aprobaste (.neuralgtr/hooks.json). Para aprobarlos, abre una sesión en el proyecto y dale una tarea. La aplicación te preguntará. Si las automatizaciones deben ejecutarse sin ellos, elige «Olvidar la aprobación» en el inspector, junto a los hooks. Una ejecución en un worktree se guía por el archivo tal como está en el commit.",
     "automationServers": "{count, plural, one {el servidor MCP {names}} other {los servidores MCP {names}}}",
     "automationReferences": "{count, plural, one {la referencia {names}} other {las referencias {names}}}",
     "automationNotApproved": "La ejecución prescindió de esto, porque no lo has aprobado o ha cambiado desde entonces: {what}. Para aprobarlo, abre una sesión en el proyecto y dale una tarea. La aplicación te preguntará por cada elemento.",

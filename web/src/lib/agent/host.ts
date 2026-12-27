@@ -1607,12 +1607,13 @@ export function createHost(env: HostEnv): AgentHost {
     }
   }
 
-  type NotApproved = { hooks: boolean; servers: string[]; references: string[] };
+  type NotApproved = { hooks: boolean; hooksChanged: boolean; servers: string[]; references: string[] };
   /** What comes with the project and a run goes without, as the user hasn't approved it. A command alone uses only hooks. */
   async function notApproved(project: string, agent: boolean): Promise<NotApproved> {
     const { hooks, mcp } = env.settings();
     const r = await env.call<NotApproved | null>("code:unapproved", { project }).catch(() => null);
-    return { hooks: hooks && !!r?.hooks, servers: agent && mcp ? (r?.servers ?? []) : [], references: agent ? (r?.references ?? []) : [] };
+    const changed = hooks && !!r?.hooksChanged;
+    return { hooks: hooks && !!r?.hooks && !changed, hooksChanged: changed, servers: agent && mcp ? (r?.servers ?? []) : [], references: agent ? (r?.references ?? []) : [] };
   }
   /** That in words, with what the user can do; empty when it went without nothing. */
   function withoutNote(all: NotApproved[]): string {
@@ -1624,7 +1625,7 @@ export function createHost(env: HostEnv): AgentHost {
       ...(servers.length ? [say("hostErrors.automationServers", { count: servers.length, names: list(servers) })] : []),
       ...(references.length ? [say("hostErrors.automationReferences", { count: references.length, names: list(references) })] : []),
     ];
-    return what.length ? say("hostErrors.automationNotApproved", { what: list(what) }) : "";
+    return [all.some((x) => x.hooksChanged) ? say("hostErrors.automationHooksChanged") : "", what.length ? say("hostErrors.automationNotApproved", { what: list(what) }) : ""].filter(Boolean).join(" ");
   }
 
   /**
@@ -1645,6 +1646,13 @@ export function createHost(env: HostEnv): AgentHost {
     const ctx: RunContext = workspaces ? { ...a.ctx, workspace: workspaces[a.ctx.project.id] } : a.ctx;
     const work = async (ctx: RunContext) => {
       const without = await notApproved(ctx.project.id, !!a.prompt);
+      // The hooks may be what watches this agent, so without the approved ones it waits for the user.
+      if (without.hooksChanged) {
+        const text = say("hostErrors.automationHooksChanged");
+        patch(id, { items: [{ kind: "error", id: newId(), text }], unread: true });
+        save(id);
+        return { status: "failed" as const, note: text };
+      }
       const result = await steps(ctx);
       // Asked again at the end: what the run itself changed isn't approved either.
       const note = withoutNote([without, await notApproved(ctx.project.id, !!a.prompt)]);

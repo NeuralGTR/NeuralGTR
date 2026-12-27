@@ -491,6 +491,8 @@
     "neuralgtrHooksJson": ".neuralgtr/hooks.json: {error}",
     "inNeuralgtrHooksJson": "{length, number} in .neuralgtr/hooks.json, {trusted, select, true {freigegeben} other {vor dem ersten Lauf wird gefragt}}",
     "askAgainBeforeThey2": "Vor dem Ausführen wieder fragen",
+    "hooksChanged": "Seit deiner Freigabe geändert oder entfernt. Automatisierungen warten, bis du sie in einer Sitzung freigibst oder die Freigabe vergessen lässt.",
+    "forgetApproval": "Freigabe vergessen",
     "ofYours": "{count, number} eigene",
     "noneYetAlwaysAllow": "Noch keine. „Immer erlauben“ bei einem Befehl fügt hier eine hinzu.",
     "sessionStatus": {
@@ -1118,6 +1120,7 @@
     "automationNoSandbox": "Die Sandbox ist für dieses Projekt ausgeschaltet, deshalb liefen die Befehle des Agenten nicht. Schalte sie ein oder gib der Automatisierung einen eigenen Befehl.",
     "automationNotFormatted": "Die bearbeiteten Dateien wurden nicht formatiert oder geprüft, da die eigenen Werkzeuge des Projekts hier nur in der Sandbox laufen.",
     "automationHooks": "die Hooks des Projekts",
+    "automationHooksChanged": "Diese Automatisierung lief nicht weiter, weil die Hooks des Projekts seit deiner Freigabe geändert oder entfernt wurden (.neuralgtr/hooks.json). Öffne zum Freigeben eine Sitzung im Projekt und gib ihr eine Aufgabe. Die App fragt dich dann. Sollen Automatisierungen ohne sie laufen, wähle im Inspector neben den Hooks „Freigabe vergessen“. Ein Lauf in einem Worktree richtet sich nach der Datei, wie sie committet ist.",
     "automationServers": "{count, plural, one {der MCP-Server {names}} other {die MCP-Server {names}}}",
     "automationReferences": "{count, plural, one {die Referenz {names}} other {die Referenzen {names}}}",
     "automationNotApproved": "Der Lauf kam ohne Folgendes aus, weil du es nicht freigegeben hast oder es sich seitdem geändert hat: {what}. Öffne zum Freigeben eine Sitzung im Projekt und gib ihr eine Aufgabe. Die App fragt dich dann jeweils.",

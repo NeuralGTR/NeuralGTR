@@ -48,7 +48,7 @@ import { readZip } from "./zip.js";
 import { projectFiles } from "./project-files.js";
 import { projectMap } from "./project-map.js";
 import { approvalDetail, listReferences, referencesForPrompt, setReferenceApproval } from "./references.js";
-import { approveFile, forget, isTrusted, trust } from "./trust.js";
+import { approveFile, forget, isChanged, isTrusted, trust } from "./trust.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
 import { browserSettings, browserTool, browserView, closeBrowser, scriptPage, setBrowserEmitter } from "./browser.js";
 import { parseViewOp } from "./browser-rules.js";
@@ -288,26 +288,21 @@ const approvedAs = (p: StoredProject): string => {
 };
 const forMcp = (p: StoredProject, unattended = false) => ({ ...p, approvedAs: approvedAs(p), unattended });
 
-/** The project's hooks an unattended session began with, by session: they watch its agent, which can change the file. */
-const beganWith = new Map<string, string>();
-
-/** For what an automation starts that no hook watches: also not once the hooks it began with changed. */
+/** For what an automation starts that no hook watches: also not while the approved hooks are changed or gone. */
 async function sameHooks(a: Record<string, unknown>): Promise<void> {
-  if (a.unattended === true && a.hooks !== false) await activeHooks(null, { ...project(a.project), unattended: true }, a.session);
+  if (a.unattended === true && a.hooks !== false) await activeHooks(null, { ...project(a.project), unattended: true });
 }
 
 /**
  * The hooks that apply to a project now: yours, plus the project's when the user approved that exact file (trust.ts). An
- * automation asks nothing: it goes without hooks that aren't approved, and no further once the approved ones changed.
+ * automation asks nothing: it goes without hooks that were never approved, and nothing runs in it while the approved ones
+ * are changed or gone, as they may be what watches it.
  */
-async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject & { unattended?: boolean }, session?: unknown): Promise<Hook[]> {
+async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject & { unattended?: boolean }): Promise<Hook[]> {
   const files = await loadHooks(p.root);
   const proj = files.project;
-  if (p.unattended && typeof session === "string") {
-    const began = beganWith.get(session);
-    if (began && began !== proj?.hash) throw new ToolError("The project's hooks changed during this run, so nothing more runs in it: no one is at the computer to approve them. End here, and say so in your final answer.");
-    if (proj?.hash && isTrusted("hooks", approvedAs(p), proj.hash)) beganWith.set(session, proj.hash);
-  }
+  if (p.unattended && isChanged("hooks", approvedAs(p), proj?.hash ?? null))
+    throw new ToolError("The project's hooks aren't the ones the user approved: .neuralgtr/hooks.json was changed or removed. Nothing more runs in this automation, as no one is at the computer to approve them. End here, and say so in your final answer.");
   if (!proj || proj.error || !proj.hooks.length) return files.user;
   if (p.unattended) return isTrusted("hooks", approvedAs(p), proj.hash) ? [...files.user, ...proj.hooks] : files.user;
   const list = proj.hooks.map((h) => `• ${h.event}${h.tools ? ` (${h.tools.join(", ")})` : ""}: ${h.command}`).join("\n");
@@ -895,6 +890,7 @@ export function installCodeHost(): void {
     const { project: hooks } = await loadHooks(p.root);
     return {
       hooks: !!hooks && !hooks.error && hooks.hooks.length > 0 && !isTrusted("hooks", approvedAs(p), hooks.hash),
+      hooksChanged: isChanged("hooks", approvedAs(p), hooks?.hash ?? null),
       servers: await unapprovedServers(forMcp(p)),
       references: (await listReferences(p)).unapproved,
     };
@@ -1024,7 +1020,7 @@ export function installCodeHost(): void {
     try {
       // Hooks (docs/product/code.md#hooks), unless turned off in Settings → Code.
       const at = { ...p, secrets: secrets.env(a.session), unattended: a.unattended === true, approvedRoot: approver(p).root };
-      const hooks = a.hooks === false ? [] : await activeHooks(e, at, a.session);
+      const hooks = a.hooks === false ? [] : await activeHooks(e, at);
       return await runTool(at, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
     } finally {
       running.delete(callId);
@@ -1134,7 +1130,7 @@ export function installCodeHost(): void {
   // turn_end hooks, when the agent ends its turn. One that exits 2 sends its output back to the agent, which goes on.
   handle("code:hooks-turn-end", async (e, a) => {
     const p = { ...project(a.project), unattended: a.unattended === true };
-    return turnEndHooks(p, await activeHooks(e, p, a.session), String(a.reply ?? ""));
+    return turnEndHooks(p, await activeHooks(e, p), String(a.reply ?? ""));
   });
 
   // Hooks for Settings → Code (yours, saved to ~/.neuralgtr/hooks.json) and the Inspector (a project's, read only here).
@@ -1145,6 +1141,7 @@ export function installCodeHost(): void {
       user: files.user,
       userError: files.userError ?? null,
       project: files.project ? { hooks: files.project.hooks, error: files.project.error ?? null, trusted: !!p && isTrusted("hooks", approvedAs(p), files.project.hash) } : null,
+      changed: !!p && isChanged("hooks", approvedAs(p), files.project?.hash ?? null),
     };
   });
   handle("code:hooks-save-user", async (_e, a) => {
@@ -1170,7 +1167,7 @@ export function installCodeHost(): void {
     const ctl = new AbortController();
     running.set(callId, ctl);
     try {
-      const hooks = a.hooks === false ? [] : await activeHooks(e, { ...p, unattended: a.present === false }, a.session);
+      const hooks = a.hooks === false ? [] : await activeHooks(e, { ...p, unattended: a.present === false });
       const notes: string[] = [];
       for (const r of await runHooks(p, hooks, "before_tool", { tool: name, args }, ctl.signal)) {
         if (blocks(r)) throw new ToolError(`A hook blocked this call.\n${hookNote(r)}`);
