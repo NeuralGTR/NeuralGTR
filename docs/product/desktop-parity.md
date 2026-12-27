@@ -189,7 +189,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | What's new after an update | **No:** comes with the feed | Nothing to try yet |
 | Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes | I: each starts, reaches its host and shows a page |
 | Homebrew, winget, Linux repositories, stores | **No** | Nothing to try yet |
-| The Electron app's data | Code's sessions and projects; everything but sign-ins and keys behind `NEURALGTR_HANDOVER=1` | H |
+| The Electron app's data | Everything but sign-ins and keys, when the user asks for it in both apps | H |
 | Proxies, corporate certificates, PAC files | Yes | T; I on Windows |
 | Keeping the computer awake, one lock however many ask | Yes | T |
 

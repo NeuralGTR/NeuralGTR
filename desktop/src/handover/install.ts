@@ -1,7 +1,7 @@
 /**
- * The Electron app's side of handing its data to the native app (docs/product/desktop-core.md#from-the-electron-app). Off
- * without `NEURALGTR_HANDOVER=1`: then none of its calls exist. It starts with the user's yes in a native dialog of the main
- * process and nothing else, only reads, and has nothing secret in it: a provider or server with a key is only named.
+ * The Electron app's side of handing its data to the native app (docs/product/desktop-core.md#from-the-electron-app). It starts
+ * with the user's yes in a native dialog of the main process and nothing else, only reads, and has nothing secret in it: a
+ * provider or server with a key is only named.
  *
  * The window reads its own storage (web/src/lib/handover/read.ts) and gives it here item by item, only while a handover the
  * user agreed to is going on.
@@ -17,7 +17,7 @@ import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 import { isAppUrl } from "../policy.js";
 
-import { OPEN_MS, doorFolder, handoverOn, openDoor, sweepDoor } from "./door.js";
+import { OPEN_MS, doorFolder, openDoor, sweepDoor } from "./door.js";
 import { feed, type Feed } from "./feed.js";
 import { filesData } from "./files-data.js";
 import { HandoverError, type Again, type Missed, type Source } from "./format.js";
@@ -42,9 +42,8 @@ const isMissed = (v: unknown): v is Missed => {
 };
 
 /** `again`: what the user signs in to or types a key for in the other app, by name only. */
-export function installHandover(again: () => Promise<Again[]>, on = handoverOn()): void {
+export function installHandover(again: () => Promise<Again[]>): void {
   sweepDoor(doorFolder(homedir()));
-  if (!on) return;
   let state: GiveState = { status: "idle" };
   let stop = new AbortController();
   let reading: Reading | null = null;

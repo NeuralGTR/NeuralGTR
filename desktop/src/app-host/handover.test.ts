@@ -28,7 +28,7 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
-const open = (more: Partial<Parameters<typeof openHandover>[0]> = {}) => openHandover({ data, electronData, home, failed: null, notice: (_c, d) => void told.push(d as HandoverState), busy: async () => busy, restart: () => restarts++, on: true, ...more }).calls;
+const open = (more: Partial<Parameters<typeof openHandover>[0]> = {}) => openHandover({ data, electronData, home, failed: null, notice: (_c, d) => void told.push(d as HandoverState), busy: async () => busy, restart: () => restarts++, ...more }).calls;
 const source = (): Source => ({
   count: 1,
   missed: [],
@@ -145,8 +145,12 @@ it("keeps what came when it can't be added, says so, and adds it at the next sta
   expect(JSON.parse(readFileSync(projects, "utf8"))).toMatchObject([{ id: "p1" }]);
 });
 
-describe("without the flag, NeuralGTR Code's files", () => {
-  const code = (more: Parameters<typeof open>[0] = {}) => open({ on: undefined, ...more });
+describe("without the other app, NeuralGTR Code's files", () => {
+  /** Its window asks for Code's files only. */
+  const code = (more: Parameters<typeof open>[0] = {}) => {
+    const app = open(more);
+    return { ...app, "handover:start": () => app["handover:start"]({ code: true }) };
+  };
   const put = (name: string, v: unknown) => {
     mkdirSync(path.dirname(path.join(electronData, name)), { recursive: true });
     writeFileSync(path.join(electronData, name), typeof v === "string" ? v : JSON.stringify(v));
@@ -217,23 +221,11 @@ describe("without the flag, NeuralGTR Code's files", () => {
     expect([restarts, staged(data), existsSync(path.join(data, "code-projects.json"))]).toEqual([0, null, false]);
   });
 
-  it("are offered once, and not to who has projects here or answered the question of before", () => {
-    code()["handover:later"]();
-    expect(code()["handover:state"]()).toMatchObject({ status: "ready", offer: false });
-    rmSync(data, { recursive: true });
-    mkdirSync(data);
-    writeFileSync(path.join(data, "carried-over.json"), JSON.stringify({ at: 1, copied: true }));
-    expect(code()["handover:state"]()).toEqual({ status: "ready", offer: false, before: true, code: true });
-    rmSync(path.join(data, "carried-over.json"));
-    writeFileSync(path.join(data, "code-projects.json"), "[]");
-    expect(code()["handover:state"]()).toEqual({ status: "ready", offer: false, before: false, code: true });
-  });
-
   it("aren't offered where there are none, or from the app's own folder", () => {
     expect(code({ electronData: null })["handover:start"]()).toEqual({ status: "off" });
     expect(code({ data: electronData })["handover:start"]()).toEqual({ status: "off" });
     rmSync(path.join(electronData, "code-projects.json"));
-    expect(code()["handover:start"]()).toEqual({ status: "off" });
+    expect(code()["handover:start"]()).toMatchObject({ status: "ready", code: false });
     expect(told).toEqual([]);
   });
 

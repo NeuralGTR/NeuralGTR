@@ -16,7 +16,7 @@ vi.mock("electron", () => ({
 }));
 
 const { installHandover } = await import("./install");
-const { doorFolder, handoverOn } = await import("./door");
+const { doorFolder } = await import("./door");
 const { take } = await import("./take");
 const { staged } = await import("./staging");
 
@@ -42,17 +42,13 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(base, { recursive: true, force: true }));
 
-describe("the flag", () => {
-  it("is off unless it says 1, and nothing of the handover is there then", () => {
-    expect([{}, { NEURALGTR_HANDOVER: "" }, { NEURALGTR_HANDOVER: "true" }, { NEURALGTR_HANDOVER: "0" }].map((e) => handoverOn(e))).toEqual([false, false, false, false]);
-    expect(handoverOn({ NEURALGTR_HANDOVER: "1" })).toBe(true);
-    installHandover(async () => []);
-    expect([...made.handlers.keys()]).toEqual([]);
-  });
-});
-
 describe("the Electron app's side", () => {
-  beforeEach(() => installHandover(async () => [{ what: "provider", name: "OpenAI" }], true));
+  beforeEach(() => installHandover(async () => [{ what: "provider", name: "OpenAI" }]));
+
+  it("does nothing by itself: no question, no way in, nothing read", async () => {
+    expect(await state()).toBe("idle");
+    expect([made.dialogs, made.sent, existsSync(doorFolder(made.home))]).toEqual([[], [], false]);
+  });
 
   it("opens nothing without a yes, and Enter and Esc both mean no", async () => {
     await call("give:start");

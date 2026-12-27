@@ -965,14 +965,14 @@
     "cleared": "Cleared."
   },
   "handover": {
-    "group": "Native app",
-    "title": "Copy to the native app",
-    "hint": "Copies your chats, projects, files, memories, knowledge bases, settings and Code sessions to the native NeuralGTR app. Nothing changes here.",
+    "group": "The new NeuralGTR",
+    "title": "Move to the new NeuralGTR",
+    "hint": "Copies your chats, projects, files, memories, knowledge bases, settings and Code sessions to the new NeuralGTR app. Nothing changes here.",
     "start": "Copy…",
     "stop": "Stop",
-    "open": "Now open the native app and choose to bring your data over. It has 5 minutes.",
+    "open": "Now open the new NeuralGTR and choose to bring your data over. It has 5 minutes.",
     "giving": "{items, plural, one {# item sent} other {# items sent}}. Keep both apps open.",
-    "done": "Everything was sent. The native app shows what it added.",
-    "failed": "{why, select, expired {The native app didn't come for it. Nothing was copied. Try again.} full {The disk is full. Nothing was copied.} version {The two apps are too far apart in version. Update both, then try again.} other {It was interrupted, so nothing was copied. Try again.}}"
+    "done": "Everything was sent. The new NeuralGTR shows what it added.",
+    "failed": "{why, select, expired {The new NeuralGTR didn't come for it. Nothing was copied. Try again.} full {The disk is full. Nothing was copied.} version {The two apps are too far apart in version. Update both, then try again.} other {It was interrupted, so nothing was copied. Try again.}}"
   }
 }

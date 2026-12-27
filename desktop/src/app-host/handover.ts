@@ -1,14 +1,14 @@
 /**
  * What the native app takes over from the Electron app (docs/product/desktop-core.md#from-the-electron-app). It keeps what comes
- * and starts its host again, which adds it before anything else reads the data. With the whole handover on, the Electron app
- * gives everything after the user's yes over there; without it, the files of NeuralGTR Code are read from its folder.
+ * and starts its host again, which adds it before anything else reads the data. The Electron app gives everything after the
+ * user's yes over there. For who can't open it any more, the files of NeuralGTR Code are read from its folder.
  */
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { CODE_PROJECTS_FILE } from "../code/rules.js";
-import { doorFolder, handoverOn, OPEN_MS } from "../handover/door.js";
+import { doorFolder, OPEN_MS } from "../handover/door.js";
 import { filesData } from "../handover/files-data.js";
 import { HandoverError, linesFrom, type Failure, type Kind, type Source } from "../handover/format.js";
 import { handedOver, keepHandedOver, mergeStaged, type Result } from "../handover/merge.js";
@@ -25,7 +25,7 @@ type Skipped = { kind: Kind; why: string } & ({ name: string } | { count: number
 export type HandoverState =
   /** There is no Electron app on this computer. */
   | { status: "off" }
-  /** `offer` until the user answered it once; `before` when something was copied already; `code`: only NeuralGTR Code's files. */
+  /** `offer` until the user answered it once; `before` when something was copied already; `code`: NeuralGTR Code's files can be read without the other app. */
   | { status: "ready"; offer: boolean; before: boolean; code: boolean }
   /** For the yes in the Electron app. */
   | { status: "waiting"; until: number }
@@ -58,15 +58,6 @@ async function codeOf(electronData: string): Promise<Source> {
   const all = await filesData(electronData, "code");
   if (all.missed.some((m) => m.name === CODE_PROJECTS_FILE)) throw new Error(`${CODE_PROJECTS_FILE} can't be read.`);
   return all;
-}
-
-/** Until 2026-12-25 a question at the first start copied Code's files; this is where its answer was kept. */
-function answeredBefore(data: string): { copied: boolean } | null {
-  try {
-    return { copied: (JSON.parse(readFileSync(path.join(data, "carried-over.json"), "utf8")) as { copied?: unknown }).copied === true };
-  } catch {
-    return null;
-  }
 }
 
 /** A copy that failed with nothing left to try again, kept until the user read it: the app may be closed before that. */
@@ -103,19 +94,15 @@ export function openHandover(o: {
   electronData: string | null;
   home: string;
   failed: Why | null;
-  on?: boolean;
   notice: (channel: string, data: unknown) => void;
   /** Whether a turn or a reply is running, which a new start would end. */
   busy: () => Promise<boolean>;
   restart: () => void;
 }) {
-  const code = !(o.on ?? handoverOn());
   const other = o.electronData && path.resolve(o.electronData) !== path.resolve(o.data) ? o.electronData : null;
   // A Flatpak doesn't see another app's data folder, so there the whole one is offered to everyone.
-  const here = code ? !!other && existsSync(path.join(other, CODE_PROJECTS_FILE)) : (!!other && existsSync(other)) || existsSync("/.flatpak-info");
-  const old = answeredBefore(o.data);
-  // Who has projects here already isn't asked about Code's; Settings still has it.
-  const settled = code && (!!old || existsSync(path.join(o.data, CODE_PROJECTS_FILE)));
+  const here = (!!other && existsSync(other)) || existsSync("/.flatpak-info");
+  const hasCode = () => !!other && existsSync(path.join(other, CODE_PROJECTS_FILE));
   const answered = path.join(o.data, "handover-answered");
   const answer = () => {
     mkdirSync(o.data, { recursive: true });
@@ -124,7 +111,7 @@ export function openHandover(o: {
   const rest = (): HandoverState => {
     const was = handedOver(o.data);
     if (was && !was.seen) return { status: "done", result: shown(was.result) };
-    return here ? { status: "ready", offer: !was && !settled && !existsSync(answered), before: !!was || !!old?.copied, code } : { status: "off" };
+    return here ? { status: "ready", offer: !was && !existsSync(answered), before: !!was, code: hasCode() } : { status: "off" };
   };
   // What couldn't be added is tried again at each start, and says for itself how that went.
   if (o.failed === "closed") keepFailed(o.data, o.failed);
@@ -143,7 +130,7 @@ export function openHandover(o: {
     o.notice("handover:state", s);
   };
 
-  async function run(mine: AbortController): Promise<void> {
+  async function run(mine: AbortController, code: boolean): Promise<void> {
     if (stop !== mine) return;
     try {
       const tell = (p: Progress) => {
@@ -171,14 +158,16 @@ export function openHandover(o: {
   return {
     calls: {
       "handover:state": () => state,
-      "handover:start": () => {
-        if (!here || ["waiting", "receiving", "adding"].includes(state.status)) return state;
+      /** `code`: only NeuralGTR Code's files, without the other app. */
+      "handover:start": (a: { code?: unknown } = {}) => {
+        const code = a.code === true;
+        if (!here || (code && !hasCode()) || ["waiting", "receiving", "adding"].includes(state.status)) return state;
         answer();
         keepFailed(o.data, null);
         stop = new AbortController();
         is(code ? { status: "receiving", kind: "code", items: 0, of: 0, bytes: 0 } : { status: "waiting", until: Date.now() + OPEN_MS });
         const mine = stop;
-        last = last.then(() => run(mine));
+        last = last.then(() => run(mine, code));
         return state;
       },
       /** "Not now": it isn't offered again by itself. */

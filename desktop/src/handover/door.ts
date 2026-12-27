@@ -15,9 +15,6 @@ import path from "node:path";
 import { ownFolder, readOwn, usersAlone } from "./access.js";
 import { HANDOVER_VERSION, HandoverError, linesOf } from "./format.js";
 
-/** Both apps' part of it is off without this (docs/product/desktop-core.md#from-the-electron-app). */
-export const handoverOn = (env: NodeJS.ProcessEnv = process.env): boolean => env.NEURALGTR_HANDOVER === "1";
-
 export const OPEN_MS = 5 * 60_000;
 const WORD_MS = 5_000;
 /** The shortest limit of a socket's path on our systems, macOS's, with its end. */

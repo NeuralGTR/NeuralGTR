@@ -95,11 +95,11 @@ export async function handsOver(all, folder) {
   // Screen readers get the program's own name on Linux.
   const [NATIVE, ELECTRON] = [process.platform === "linux" ? "neuralgtr-native" : "NeuralGTR Native", "NeuralGTR"];
   const s = screen(folder);
-  const own = programs({ NEURALGTR_HANDOVER: "1" });
+  const own = programs({});
   const begun = Date.now();
   const step = (words) => console.log(`${String(Math.round((Date.now() - begun) / 1000)).padStart(4)} s  ${words}`);
   const door = path.join(meeting, "handover", "door.json");
-  const ASK = "Copy your data to the native NeuralGTR app?";
+  const ASK = "Copy your data to the new NeuralGTR?";
 
   /** Answers the system's own question box, and sees it go. */
   const answer = async (button) => {
@@ -126,7 +126,7 @@ export async function handsOver(all, folder) {
     await s.tap(ELECTRON, "Your data");
   };
   const gives = async () => {
-    await s.tap(ELECTRON, "Copy\u2026", "Copy to the native app");
+    await s.tap(ELECTRON, "Copy\u2026", "Move to the new NeuralGTR");
     await answer("Copy");
   };
 
@@ -169,7 +169,7 @@ export async function handsOver(all, folder) {
     await s.tap(ELECTRON, "Close where should your chats run?");
     await toData();
     const before = existsSync(door);
-    await s.tap(ELECTRON, "Copy\u2026", "Copy to the native app");
+    await s.tap(ELECTRON, "Copy\u2026", "Move to the new NeuralGTR");
     await s.sees(ELECTRON, ASK);
     if (before || existsSync(door)) throw new Error("The way was open before the yes.");
     await answer("Cancel");

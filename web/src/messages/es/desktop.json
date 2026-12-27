@@ -193,8 +193,8 @@
     "fallback": "{message}\n\nNeuralGTR continúa con los ajustes de red del sistema. Corrige ~/.neuralgtr/network.json o las variables NEURALGTR_* y reinicia."
   },
   "giveOver": {
-    "message": "¿Copiar tus datos a la app nativa de NeuralGTR?",
-    "detail": "Se copian: los chats y sus proyectos, archivos adjuntos, lienzos e imágenes creadas, recuerdos, bases de conocimiento, ajustes y atajos, y los proyectos, sesiones, puntos de control y automatizaciones (desactivadas) de NeuralGTR Code.\n\nNo se copian: el inicio de sesión de tu cuenta, las claves, otros inicios de sesión, las aprobaciones ni los teléfonos y navegadores vinculados. Allí los configuras de nuevo.\n\nAquí no se cambia ni se borra nada. Durante los próximos 5 minutos la app nativa puede recoger los datos; otros programas tuyos también podrían, ya que ahora mismo pueden leer estos archivos.",
+    "message": "¿Copiar tus datos al nuevo NeuralGTR?",
+    "detail": "Se copian: los chats y sus proyectos, archivos adjuntos, lienzos e imágenes creadas, recuerdos, bases de conocimiento, ajustes y atajos, y los proyectos, sesiones, puntos de control y automatizaciones (desactivadas) de NeuralGTR Code.\n\nNo se copian: el inicio de sesión de tu cuenta, las claves, otros inicios de sesión, las aprobaciones ni los teléfonos y navegadores vinculados. Allí los configuras de nuevo.\n\nAquí no se cambia ni se borra nada. Durante los próximos 5 minutos el nuevo NeuralGTR puede recoger los datos; otros programas tuyos también podrían, ya que ahora mismo pueden leer estos archivos.",
     "copy": "Copiar",
     "cancel": "Cancelar"
   },
@@ -460,7 +460,6 @@
     "dialog": "Copiar tus datos",
     "title": "Copiar de la otra app de NeuralGTR",
     "intro": "Tus chats, proyectos, recuerdos, conocimientos, ajustes y sesiones de Code pueden venir de la app de NeuralGTR que has usado hasta ahora. Allí no cambia nada, y aquí no se reemplaza nada.",
-    "introCode": "Se copian tus proyectos, sus sesiones y puntos de control, y tus automatizaciones. Nada cambia en la otra app. Las automatizaciones llegan desactivadas para que no se ejecuten dos veces. Los chats, los ajustes, tu cuenta y tus claves aún no se copian.",
     "before": "Ya copiaste de ella antes. Esta vez solo viene lo nuevo.",
     "signIns": "Tu cuenta y las claves de tus proveedores no se copian. Las configuras aquí de nuevo.",
     "copy": "Copiar",
@@ -472,7 +471,7 @@
     "done": "Listo",
     "again": "Reintentar",
     "confirm": "Confírmalo en la otra app",
-    "confirmHint": "Abre la otra app de NeuralGTR, ve a Ajustes → Tus datos y permite allí la copia. Se pregunta allí para que nada pueda iniciar la copia sin ti.",
+    "confirmHint": "Abre la otra app de NeuralGTR, ve a Ajustes → Tus datos → Pasarte al nuevo NeuralGTR y permite allí la copia. Se pregunta allí para que nada pueda iniciar la copia sin ti.",
     "copying": "{kind, select, chats {Copiando chats} projects {Copiando proyectos} memories {Copiando recuerdos} knowledge {Copiando conocimientos} files {Copiando archivos e imágenes} settings {Copiando ajustes} skills {Copiando skills} servers {Copiando servidores MCP} code {Copiando proyectos y sesiones de Code} other {Copiando}}",
     "part": "{items} de {all}",
     "goOn": "Puedes cerrar esto y seguir usando NeuralGTR.",
@@ -489,6 +488,8 @@
     "failed": "No se copió nada",
     "failedWhy": "{why, select, refused {La copia no se permitió en la otra app.} expired {No se confirmó a tiempo en la otra app.} cut {La otra app se cerró o dejó de responder.} changed {Lo que llegó no estaba completo.} version {Las versiones de las dos apps son demasiado distintas. Actualiza ambas e inténtalo de nuevo.} full {El disco está lleno. Libera espacio e inténtalo de nuevo.} closed {NeuralGTR se cerró antes de que todo estuviera aquí.} other {Algo salió mal.}} Lo que tienes aquí sigue como estaba, y la otra app también.",
     "rowHint": "Trae lo que tienes en la app de NeuralGTR que usabas antes.",
-    "counted": "{kind, select, chats {{count, plural, one {# chat} other {# chats}}} projects {{count, plural, one {# proyecto} other {# proyectos}}} memories {{count, plural, one {# recuerdo} other {# recuerdos}}} knowledge {{count, plural, one {# base de conocimientos} other {# bases de conocimientos}}} files {{count, plural, one {# archivo} other {# archivos}}} settings {Ajustes} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# servidor MCP} other {# servidores MCP}}} code {{count, plural, one {NeuralGTR Code: # elemento} other {NeuralGTR Code: # elementos}}} other {{count, plural, one {# elemento} other {# elementos}}}}"
+    "counted": "{kind, select, chats {{count, plural, one {# chat} other {# chats}}} projects {{count, plural, one {# proyecto} other {# proyectos}}} memories {{count, plural, one {# recuerdo} other {# recuerdos}}} knowledge {{count, plural, one {# base de conocimientos} other {# bases de conocimientos}}} files {{count, plural, one {# archivo} other {# archivos}}} settings {Ajustes} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# servidor MCP} other {# servidores MCP}}} code {{count, plural, one {NeuralGTR Code: # elemento} other {NeuralGTR Code: # elementos}}} other {{count, plural, one {# elemento} other {# elementos}}}}",
+    "withoutIt": "¿Ya no puedes abrir la otra app? Lo que tiene NeuralGTR Code se puede copiar sin ella: proyectos, sesiones, puntos de control y automatizaciones (desactivadas).",
+    "copyCode": "Copiar solo Code"
   }
 }

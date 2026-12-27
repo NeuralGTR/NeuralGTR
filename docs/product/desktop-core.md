@@ -1143,13 +1143,28 @@ Different from the web app: its shortcut can't be changed.
 
 ## Packages
 
-`ngtr-native` is the app as it is installed: `ngtr-app`'s window with what a package needs around it. It is **NeuralGTR Native**, a
-separate app beside the Electron one, with a name, id, data folder, keychain entry and update feed of its own.
+`ngtr-native` is the app as it is installed: `ngtr-app`'s window with what a package needs around it. It is called **NeuralGTR**, as
+the Electron app is, and is another app than that one, with an id, data folder, keychain entry and update feed of its own.
+
+### Its name
+
+What people see can change. What identifies the app and its data can't, or an update would leave the user's data behind, so the two are apart (`NAME` and `OWN` in `ngtr-package`, `stage.mjs`):
+
+| People see **NeuralGTR** | Never changes |
+| --- | --- |
+| `NeuralGTR.app`, the window, the menus, notifications, the Linux menu entry | The id `com.neuralgtr.native`, and the installer's own on Windows |
+| The Windows installer and its folder, `%LOCALAPPDATA%\Programs\NeuralGTR` (the Electron app's is `%LOCALAPPDATA%\NeuralGTR`) | The program `neuralgtr-native`, `neuralgtr-native.exe` on Windows, whose name the web view's folder has there and on Linux |
+| Downloads: `NeuralGTR-<version>-<system>-<processor>.<ending>`, none of which is a name of the Electron app's | The data folder and the keychain's entry, both `NeuralGTR Native` |
+| | The Linux packages `neuralgtr-native`: as `neuralgtr` they would take the Electron app's place at the next system update |
+| | The update's product name and what its signature covers, and the feed's file `NeuralGTR-Native-latest.json` |
+
+- `app/packaging/names.test.mjs` holds the right column, in the app and the packages, and that the agent may read none of its folders.
+- **The inner name is seen** in macOS' question about the keychain, in Linux package lists and in folder names.
+- **On a Mac both apps are `NeuralGTR.app`,** so in one folder one replaces the other. On Windows and Linux both can be installed.
+- **Status (2026-12-27):** not tried in CI since the change. Under Wayland the window doesn't say which app it is, so a desktop may show it without its icon; that is Everglass's to add.
 
 | | |
 | --- | --- |
-| Id | `com.neuralgtr.native` |
-| Program | `neuralgtr-native`; `NeuralGTR Native.exe` on Windows |
 | Data on macOS | `~/Library/Application Support/NeuralGTR Native` |
 | Data on Windows | `%APPDATA%\NeuralGTR Native` |
 | Data on Linux | `$XDG_CONFIG_HOME/NeuralGTR Native`, or `~/.config/NeuralGTR Native` |
@@ -1186,15 +1201,15 @@ The installed program takes `--data` and `--language` as [the window](#the-windo
 host to answer and closes it again. `try.mjs` uses it to try a package with a data folder of its own and no Node in reach:
 
 ```bash
-node app/packaging/try.mjs start "/path/to/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native"
+node app/packaging/try.mjs start "/path/to/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
 ```
 
 `try.mjs changed` alters one file of a Mac app's host at a time and expects the app to refuse each, and `try.mjs meet` checks that a Flatpak or a Snap
 reaches the folder of [the whole handover](#the-whole-handover).
 
 `try.mjs handover` tries that handover between the two packaged apps, on GitHub's machines only, since it deletes both apps' data at the end.
-It gives the Electron app a large made-up install: 3,000 chats, 40 files of 1 MB, 300 sessions and 400 MB of checkpoints. It starts both apps with
-`NEURALGTR_HANDOVER=1` and presses the buttons a user would, by name, through what the system offers screen readers (`app/packaging/press/`). On
+It gives the Electron app a large made-up install: 3,000 chats, 40 files of 1 MB, 300 sessions and 400 MB of checkpoints. It starts both apps
+and presses the buttons a user would, by name, through what the system offers screen readers (`app/packaging/press/`). On
 Linux the Electron app's own question box isn't among that, so the trial reads it from the screen. Neither app has a way around its questions. In order:
 
 1. A no in the Electron app, after which nothing may be sent.
@@ -1486,11 +1501,16 @@ these addresses anywhere yet.
 
 ## From the Electron app
 
-Until there are projects here or the user answers, the native app's window offers to copy what NeuralGTR Code keeps as files in the Electron
-app's data folder (`desktop/src/app-host/handover.ts`). **Nothing waits for the answer:** chats, models and settings work meanwhile. After
-**Not now** it stays in Settings → Your data, and a second time adds only what is new. It only reads there, also while the Electron app runs,
-and both can be used side by side. The copy shows how far it is and can be stopped. It is added like the [whole handover](#the-whole-handover):
-once all of it is there and no turn or reply is running, the app starts its host again, which adds it first.
+Until the user answers, the native app's window offers to bring over what the Electron app has (`desktop/src/app-host/handover.ts`).
+**Nothing waits for the answer:** chats, models and settings work meanwhile. After **Not now** it stays in Settings → Your data, and a second
+time adds only what is new. There are two ways, and the user starts both:
+
+- **Copy** brings everything, with the Electron app's help ([the whole handover](#the-whole-handover)).
+- **Copy only Code** needs no other app: it reads what Code keeps as files in the Electron app's data folder, also while that app
+  runs, and changes nothing there. It is offered while there are such files.
+
+Both show how far they are and can be stopped. Once all of it is there and no turn or reply is running, the app starts its host again, which adds
+it first. Of NeuralGTR Code, both bring the same:
 
 | Copied | How |
 | --- | --- |
@@ -1502,8 +1522,7 @@ once all of it is there and no turn or reply is running, the app starts its host
 
 - **Not copied on purpose:** remembered approvals, trusted hooks, screen control's permission, paired phones and browsers, and the
   computer's id. The app asks again.
-- **Not copied by this offer:** chats, settings, memories and knowledge bases, which the Electron window keeps in Chromium's own storage. The
-  [handover](#the-whole-handover) brings them; until it is on, a backup made there (Settings → Your data) can be imported here.
+- **Only with the Electron app's help:** chats, settings, memories and knowledge bases, which its window keeps in Chromium's own storage.
 - **What can't be read** is left out and named in the window. If the projects can't be read or the disk is full, nothing is copied, the app
   says so and the user can try again.
 - **A session's worktree is shared:** it is a folder in `~/NeuralGTR Code`, not in either app's data, so removing it in one app removes it for
@@ -1511,12 +1530,10 @@ once all of it is there and no turn or reply is running, the app starts its host
 
 ### The whole handover
 
-Everything else needs the Electron app's help, so there the Electron app gives its data and the native app takes it. **Both parts are off** unless
-the app was started with `NEURALGTR_HANDOVER=1`: without it the Electron app has no button and answers no call for it, and the native app
-copies only Code's files, as above. With it, this takes that offer's place.
+Everything else needs the Electron app's help, so here the Electron app gives its data and the native app takes it.
 
 1. The user starts it in the native app, which waits for up to 5 minutes.
-2. In the Electron app they choose **Settings → Your data → Copy to the native app** and say yes in a native dialog that names what is copied and
+2. In the Electron app they choose **Settings → Your data → Move to the new NeuralGTR** and say yes in a native dialog that names what is copied and
    what isn't. Nothing else starts it: no other page, model, link or paired device.
 3. The data is streamed. Both apps show how far it is and can stop it.
 4. When all of it is there and no turn or reply is running, the native app starts its host again, which adds it before anything else reads the
@@ -1720,5 +1737,4 @@ hangs or speaks another version.
 - **Calls of the Electron app's window and package** (`windows:*`, `shortcuts:set`, `updates:*`) are refused by the host: the app has its own windows, asks
   `ngtr-native` for updates, and its menus take the user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
 - **Around the package:** a served update feed, package repositories, Homebrew and winget.
-- **The rest of the Electron app's data:** chats and settings come over only with `NEURALGTR_HANDOVER=1` ([the whole handover](#the-whole-handover)), the
-  account and keys never: the user signs in and types them again.
+- **The Electron app's account and keys** never come over ([the whole handover](#the-whole-handover)): the user signs in and types them again.

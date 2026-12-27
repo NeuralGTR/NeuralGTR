@@ -44,7 +44,7 @@ async function readAll(): Promise<void> {
   }
 }
 
-/** Where it stands; null while it isn't offered (the main process answers only with NEURALGTR_HANDOVER=1). */
+/** Where it stands; null outside the desktop app, and until it answered. */
 export function useHandover(): GiveState | null {
   const [state, setState] = useState<GiveState | null>(null);
   useEffect(() => {

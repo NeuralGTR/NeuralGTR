@@ -199,7 +199,7 @@ export const CALLS: ReadonlySet<string> = new Set([
   "elsewhere:retry",
   "elsewhere:close",
   "elsewhere:command",
-  // Only with NEURALGTR_HANDOVER=1 is anyone there to answer these.
+  // Giving everything to the native app: the main process asks the user first (src/handover/install.ts).
   "give:state",
   "give:start",
   "give:stop",

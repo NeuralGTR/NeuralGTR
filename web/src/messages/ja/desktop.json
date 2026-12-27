@@ -193,8 +193,8 @@
     "fallback": "{message}\n\nNeuralGTR はシステムのネットワーク設定で続行します。~/.neuralgtr/network.json または NEURALGTR_* 変数を修正して、再起動してください。"
   },
   "giveOver": {
-    "message": "データをネイティブ版 NeuralGTR アプリにコピーしますか？",
-    "detail": "コピーされるもの: チャットとそのプロジェクト、添付ファイル、キャンバス、作成した画像、メモリ、ナレッジベース、設定とショートカット、NeuralGTR Code のプロジェクト、セッション、チェックポイント、オートメーション（オフの状態）。\n\nコピーされないもの: アカウントのサインイン、キー、その他のサインイン、承認、ペアリングしたスマートフォンとブラウザー。コピー先でもう一度設定してください。\n\nここにあるものは変更も削除もされません。これから 5 分間、ネイティブアプリがデータを受け取れます。ほかのプログラムも受け取れますが、それらは今でもこれらのファイルを読み取れます。",
+    "message": "データを新しい NeuralGTR にコピーしますか？",
+    "detail": "コピーされるもの: チャットとそのプロジェクト、添付ファイル、キャンバス、作成した画像、メモリ、ナレッジベース、設定とショートカット、NeuralGTR Code のプロジェクト、セッション、チェックポイント、オートメーション（オフの状態）。\n\nコピーされないもの: アカウントのサインイン、キー、その他のサインイン、承認、ペアリングしたスマートフォンとブラウザー。コピー先でもう一度設定してください。\n\nここにあるものは変更も削除もされません。これから 5 分間、新しい NeuralGTR がデータを受け取れます。ほかのプログラムも受け取れますが、それらは今でもこれらのファイルを読み取れます。",
     "copy": "コピー",
     "cancel": "キャンセル"
   },
@@ -460,7 +460,6 @@
     "dialog": "データをコピー",
     "title": "もう一つの NeuralGTR アプリからコピー",
     "intro": "これまで使っていた NeuralGTR アプリから、チャット、プロジェクト、メモリー、ナレッジ、設定、Code のセッションを持ってこられます。元のアプリでは何も変わらず、ここにあるものが置き換えられることもありません。",
-    "introCode": "プロジェクト、そのセッションとチェックポイント、オートメーションをコピーします。もう一つのアプリは何も変わりません。オートメーションは二重に実行されないよう、オフの状態で入ります。チャット、設定、アカウント、キーはまだコピーされません。",
     "before": "以前にもコピーしています。今回は新しいものだけがコピーされます。",
     "signIns": "アカウントとプロバイダーのキーはコピーされません。ここで設定し直してください。",
     "copy": "コピー",
@@ -472,7 +471,7 @@
     "done": "完了",
     "again": "もう一度試す",
     "confirm": "もう一つのアプリで確認してください",
-    "confirmHint": "もう一つの NeuralGTR アプリを開き、設定 → あなたのデータ でコピーを許可してください。あなたの許可なしにコピーが始まらないように、そちらで確認します。",
+    "confirmHint": "もう一つの NeuralGTR アプリを開き、設定 → あなたのデータ → 新しい NeuralGTR に移る でコピーを許可してください。あなたの許可なしにコピーが始まらないように、そちらで確認します。",
     "copying": "{kind, select, chats {チャットをコピー中} projects {プロジェクトをコピー中} memories {メモリーをコピー中} knowledge {ナレッジをコピー中} files {ファイルと画像をコピー中} settings {設定をコピー中} skills {スキルをコピー中} servers {MCP サーバーをコピー中} code {Code のプロジェクトとセッションをコピー中} other {コピー中}}",
     "part": "{all} 件中 {items} 件",
     "goOn": "これを閉じて、NeuralGTR を使い続けられます。",
@@ -489,6 +488,8 @@
     "failed": "何もコピーされませんでした",
     "failedWhy": "{why, select, refused {もう一つのアプリでコピーが許可されませんでした。} expired {時間内にもう一つのアプリで確認されませんでした。} cut {もう一つのアプリが閉じられたか、応答しなくなりました。} changed {届いたデータが完全ではありませんでした。} version {2 つのアプリのバージョンが離れすぎています。両方を更新してから、もう一度お試しください。} full {ディスクがいっぱいです。空き容量を増やしてから、もう一度お試しください。} closed {すべてが届く前に NeuralGTR が閉じられました。} other {問題が発生しました。}} ここにあるものも、もう一つのアプリも元のままです。",
     "rowHint": "以前使っていた NeuralGTR アプリにあるものを持ってきます。",
-    "counted": "{kind, select, chats {{count, plural, other {チャット # 件}}} projects {{count, plural, other {プロジェクト # 件}}} memories {{count, plural, other {メモリー # 件}}} knowledge {{count, plural, other {ナレッジベース # 件}}} files {{count, plural, other {ファイル # 件}}} settings {設定} skills {{count, plural, other {スキル # 件}}} servers {{count, plural, other {MCP サーバー # 件}}} code {{count, plural, other {NeuralGTR Code: # 件}}} other {{count, plural, other {# 件}}}}"
+    "counted": "{kind, select, chats {{count, plural, other {チャット # 件}}} projects {{count, plural, other {プロジェクト # 件}}} memories {{count, plural, other {メモリー # 件}}} knowledge {{count, plural, other {ナレッジベース # 件}}} files {{count, plural, other {ファイル # 件}}} settings {設定} skills {{count, plural, other {スキル # 件}}} servers {{count, plural, other {MCP サーバー # 件}}} code {{count, plural, other {NeuralGTR Code: # 件}}} other {{count, plural, other {# 件}}}}",
+    "withoutIt": "もう一つのアプリを開けなくなりましたか？NeuralGTR Code のプロジェクト、セッション、チェックポイント、オートメーション（オフの状態）は、そのアプリがなくてもコピーできます。",
+    "copyCode": "Code だけをコピー"
   }
 }

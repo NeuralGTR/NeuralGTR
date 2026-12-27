@@ -809,8 +809,8 @@ external models follow their providers' rules.
 
 ## Moving to the native app
 
-Behind `NEURALGTR_HANDOVER=1`, off by default, **Settings → Your data** has **Copy to the native app**. A native dialog asks first; then this app
-gives its chats, settings and Code sessions to the native one and keeps all of them. Without the variable neither the row nor its calls exist
+**Settings → Your data** has **Move to the new NeuralGTR**. A native dialog asks first and names what is copied; then this app gives its chats,
+settings and Code sessions to the native one and keeps all of them. Nothing else starts it
 ([desktop-core.md](desktop-core.md#the-whole-handover) has what is copied, how, and who could take part).
 
 ## Privacy

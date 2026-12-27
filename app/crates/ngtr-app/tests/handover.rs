@@ -100,17 +100,27 @@ fn a_press_reaches_it_when_the_chats_come_after_it() {
 }
 
 #[test]
-fn code_alone_says_what_it_copies() {
-    for before in [false, true] {
-        let (mut s, _) = open("en", json!({ "status": "ready", "offer": true, "before": before, "code": true }));
-        let look = s.look();
-        assert!(
-            look.contains("Automations arrive turned off") && look.contains("aren't copied yet"),
-            "{look}"
-        );
-        assert!(!look.contains("Your chats, projects, memories"), "{look}");
-        assert_eq!(look.contains("only what is new"), before, "{look}");
-    }
+fn code_alone_can_come_without_the_other_app() {
+    let (mut s, stage) = open("en", json!({ "status": "ready", "offer": true, "before": false, "code": true }));
+    let look = s.look();
+    assert!(
+        look.contains("Your chats, projects, memories") && look.contains("can be copied without it"),
+        "{look}"
+    );
+    press(&mut s, "button \"Copy only Code\"");
+    let asked: Vec<_> = stage
+        .take()
+        .into_iter()
+        .filter_map(|o| match o {
+            Out::Call(Tag::Chat(ChatAsked::Handover), channel, arg) => Some((channel, arg)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(asked, [("handover:start", Some(json!({ "code": true })))]);
+
+    // Where there is nothing of it to read, it isn't offered.
+    let (mut s, _) = open("en", json!({ "status": "ready", "offer": true, "before": false, "code": false }));
+    assert!(s.find("#handover-code").is_err());
 }
 
 #[test]

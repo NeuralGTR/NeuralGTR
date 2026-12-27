@@ -193,8 +193,8 @@
     "fallback": "{message}\n\nNeuralGTR continue avec les paramètres réseau du système. Corrigez ~/.neuralgtr/network.json ou les variables NEURALGTR_* et redémarrez."
   },
   "giveOver": {
-    "message": "Copier vos données vers l’app native NeuralGTR ?",
-    "detail": "Sont copiés : les discussions et leurs projets, les pièces jointes, les canevas et les images créées, les souvenirs, les bases de connaissances, les réglages et raccourcis, ainsi que les projets, sessions, points de contrôle et automatisations (désactivées) de NeuralGTR Code.\n\nNe sont pas copiés : la connexion à votre compte, les clés, les autres connexions, les autorisations, ni les téléphones et navigateurs associés. Vous les configurez à nouveau là-bas.\n\nRien n’est modifié ni supprimé ici. Pendant les 5 prochaines minutes, l’app native peut venir chercher les données ; vos autres programmes le pourraient aussi, car ils peuvent déjà lire ces fichiers.",
+    "message": "Copier vos données vers le nouveau NeuralGTR ?",
+    "detail": "Sont copiés : les discussions et leurs projets, les pièces jointes, les canevas et les images créées, les souvenirs, les bases de connaissances, les réglages et raccourcis, ainsi que les projets, sessions, points de contrôle et automatisations (désactivées) de NeuralGTR Code.\n\nNe sont pas copiés : la connexion à votre compte, les clés, les autres connexions, les autorisations, ni les téléphones et navigateurs associés. Vous les configurez à nouveau là-bas.\n\nRien n’est modifié ni supprimé ici. Pendant les 5 prochaines minutes, le nouveau NeuralGTR peut venir chercher les données ; vos autres programmes le pourraient aussi, car ils peuvent déjà lire ces fichiers.",
     "copy": "Copier",
     "cancel": "Annuler"
   },
@@ -460,7 +460,6 @@
     "dialog": "Copier vos données",
     "title": "Copier depuis l’autre app NeuralGTR",
     "intro": "Vos conversations, projets, souvenirs, connaissances, paramètres et sessions Code peuvent venir de l’app NeuralGTR que vous utilisiez jusqu’ici. Rien n’y change, et rien de ce que vous avez ici n’est remplacé.",
-    "introCode": "Vos projets, leurs sessions et points de contrôle, et vos automatisations sont copiés. Rien ne change dans l’autre app. Les automatisations arrivent désactivées pour ne pas s’exécuter deux fois. Les conversations, les réglages, votre compte et vos clés ne sont pas encore copiés.",
     "before": "Vous avez déjà copié depuis cette app. Cette fois, seul ce qui est nouveau arrive.",
     "signIns": "Votre compte et les clés de vos fournisseurs ne sont pas copiés. Vous les configurez de nouveau ici.",
     "copy": "Copier",
@@ -472,7 +471,7 @@
     "done": "Terminé",
     "again": "Réessayer",
     "confirm": "Confirmez dans l’autre app",
-    "confirmHint": "Ouvrez l’autre app NeuralGTR, allez dans Paramètres → Vos données et autorisez-y la copie. La question est posée là-bas pour que rien ne puisse lancer la copie sans vous.",
+    "confirmHint": "Ouvrez l’autre app NeuralGTR, allez dans Paramètres → Vos données → Passer au nouveau NeuralGTR et autorisez-y la copie. La question est posée là-bas pour que rien ne puisse lancer la copie sans vous.",
     "copying": "{kind, select, chats {Copie des conversations} projects {Copie des projets} memories {Copie des souvenirs} knowledge {Copie des connaissances} files {Copie des fichiers et des images} settings {Copie des paramètres} skills {Copie des skills} servers {Copie des serveurs MCP} code {Copie des projets et sessions Code} other {Copie en cours}}",
     "part": "{items} sur {all}",
     "goOn": "Vous pouvez fermer ceci et continuer à utiliser NeuralGTR.",
@@ -489,6 +488,8 @@
     "failed": "Rien n’a été copié",
     "failedWhy": "{why, select, refused {La copie n’a pas été autorisée dans l’autre app.} expired {La copie n’a pas été confirmée à temps dans l’autre app.} cut {L’autre app a été fermée ou ne répond plus.} changed {Ce qui est arrivé n’était pas complet.} version {Les versions des deux apps sont trop éloignées. Mettez les deux à jour, puis réessayez.} full {Le disque est plein. Libérez de l’espace, puis réessayez.} closed {NeuralGTR a été fermé avant que tout soit ici.} other {Une erreur est survenue.}} Ce que vous avez ici est resté tel quel, tout comme l’autre app.",
     "rowHint": "Fait venir ce que vous avez dans l’app NeuralGTR que vous utilisiez avant.",
-    "counted": "{kind, select, chats {{count, plural, one {# conversation} other {# conversations}}} projects {{count, plural, one {# projet} other {# projets}}} memories {{count, plural, one {# souvenir} other {# souvenirs}}} knowledge {{count, plural, one {# base de connaissances} other {# bases de connaissances}}} files {{count, plural, one {# fichier} other {# fichiers}}} settings {Paramètres} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# serveur MCP} other {# serveurs MCP}}} code {{count, plural, one {NeuralGTR Code : # élément} other {NeuralGTR Code : # éléments}}} other {{count, plural, one {# élément} other {# éléments}}}}"
+    "counted": "{kind, select, chats {{count, plural, one {# conversation} other {# conversations}}} projects {{count, plural, one {# projet} other {# projets}}} memories {{count, plural, one {# souvenir} other {# souvenirs}}} knowledge {{count, plural, one {# base de connaissances} other {# bases de connaissances}}} files {{count, plural, one {# fichier} other {# fichiers}}} settings {Paramètres} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# serveur MCP} other {# serveurs MCP}}} code {{count, plural, one {NeuralGTR Code : # élément} other {NeuralGTR Code : # éléments}}} other {{count, plural, one {# élément} other {# éléments}}}}",
+    "withoutIt": "Vous ne pouvez plus ouvrir l’autre app ? Ce que contient NeuralGTR Code peut être copié sans elle : projets, sessions, points de contrôle et automatisations (désactivées).",
+    "copyCode": "Copier seulement Code"
   }
 }

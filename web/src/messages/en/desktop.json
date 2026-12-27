@@ -193,8 +193,8 @@
     "fallback": "{message}\n\nNeuralGTR goes on with the system's network settings. Fix ~/.neuralgtr/network.json or the NEURALGTR_* variables and restart."
   },
   "giveOver": {
-    "message": "Copy your data to the native NeuralGTR app?",
-    "detail": "These are copied: chats and their projects, attachments, canvases and made pictures, memories, knowledge bases, settings and shortcuts, and NeuralGTR Code's projects, sessions, checkpoints and automations (turned off).\n\nThese aren't: your account sign-in, keys, other sign-ins, approvals, and paired phones and browsers. You set them up again there.\n\nNothing here is changed or deleted. For the next 5 minutes the native app can come for the data; other programs of yours could too, as they can already read these files.",
+    "message": "Copy your data to the new NeuralGTR?",
+    "detail": "These are copied: chats and their projects, attachments, canvases and made pictures, memories, knowledge bases, settings and shortcuts, and NeuralGTR Code's projects, sessions, checkpoints and automations (turned off).\n\nThese aren't: your account sign-in, keys, other sign-ins, approvals, and paired phones and browsers. You set them up again there.\n\nNothing here is changed or deleted. For the next 5 minutes the new NeuralGTR can come for the data; other programs of yours could too, as they can already read these files.",
     "copy": "Copy",
     "cancel": "Cancel"
   },
@@ -460,7 +460,6 @@
     "dialog": "Copy your data",
     "title": "Copy from the other NeuralGTR app",
     "intro": "Your chats, projects, memories, knowledge, settings and Code sessions can come over from the NeuralGTR app you have used so far. Nothing changes there, and nothing you have here is replaced.",
-    "introCode": "Your projects, their sessions and checkpoints, and your automations are copied. Nothing changes in the other app. Automations arrive turned off, so they don't run twice. Chats, settings, your account and your keys aren't copied yet.",
     "before": "You copied from it before. This time only what is new comes over.",
     "signIns": "Your account and the keys of your providers aren't copied. You set them up here again.",
     "copy": "Copy",
@@ -472,7 +471,7 @@
     "done": "Done",
     "again": "Try again",
     "confirm": "Confirm it in the other app",
-    "confirmHint": "Open the other NeuralGTR app, go to Settings → Your data and allow the copy there. It is asked there so that nothing can start the copy without you.",
+    "confirmHint": "Open the other NeuralGTR app, go to Settings → Your data → Move to the new NeuralGTR and allow the copy there. It is asked there so that nothing can start the copy without you.",
     "copying": "{kind, select, chats {Copying chats} projects {Copying projects} memories {Copying memories} knowledge {Copying knowledge} files {Copying files and pictures} settings {Copying settings} skills {Copying skills} servers {Copying MCP servers} code {Copying Code projects and sessions} other {Copying}}",
     "part": "{items} of {all}",
     "goOn": "You can close this and keep using NeuralGTR.",
@@ -489,6 +488,8 @@
     "failed": "Nothing was copied",
     "failedWhy": "{why, select, refused {The copy wasn''t allowed in the other app.} expired {It wasn''t confirmed in the other app in time.} cut {The other app was closed or stopped answering.} changed {What arrived wasn''t complete.} version {The two apps are too far apart in version. Update both, then try again.} full {The disk is full. Free up some space, then try again.} closed {NeuralGTR was closed before everything was here.} other {Something went wrong.}} What you have here is as it was, and so is the other app.",
     "rowHint": "Brings over what you have in the NeuralGTR app you used before.",
-    "counted": "{kind, select, chats {{count, plural, one {# chat} other {# chats}}} projects {{count, plural, one {# project} other {# projects}}} memories {{count, plural, one {# memory} other {# memories}}} knowledge {{count, plural, one {# knowledge base} other {# knowledge bases}}} files {{count, plural, one {# file} other {# files}}} settings {Settings} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# MCP server} other {# MCP servers}}} code {{count, plural, one {NeuralGTR Code: # item} other {NeuralGTR Code: # items}}} other {{count, plural, one {# item} other {# items}}}}"
+    "counted": "{kind, select, chats {{count, plural, one {# chat} other {# chats}}} projects {{count, plural, one {# project} other {# projects}}} memories {{count, plural, one {# memory} other {# memories}}} knowledge {{count, plural, one {# knowledge base} other {# knowledge bases}}} files {{count, plural, one {# file} other {# files}}} settings {Settings} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# MCP server} other {# MCP servers}}} code {{count, plural, one {NeuralGTR Code: # item} other {NeuralGTR Code: # items}}} other {{count, plural, one {# item} other {# items}}}}",
+    "withoutIt": "Can't open the other app any more? What NeuralGTR Code has can be copied without it: projects, sessions, checkpoints and automations (turned off).",
+    "copyCode": "Copy only Code"
   }
 }

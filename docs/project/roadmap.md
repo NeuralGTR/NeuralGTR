@@ -1216,9 +1216,9 @@ fix, until the last stage. Every step of the change itself, who does it and how 
   - [ ] The update key and a served feed, signed and notarized packages, the Linux repositories, Homebrew, winget and the stores
   - [x] Carrying an Electron install over: Code's projects, sessions, checkpoints and automations (2026-12-23;
         [desktop-core.md](../product/desktop-core.md#from-the-electron-app))
-  - [ ] Carrying an Electron install over: chats, projects, memories, knowledge bases and settings. Built behind `NEURALGTR_HANDOVER=1`
+  - [ ] Carrying an Electron install over: chats, projects, memories, knowledge bases and settings, on since 2026-12-27
         ([desktop-core.md](../product/desktop-core.md#the-whole-handover)); the trial with a large install, copies that break off and the way back is written, to pass
-        in CI on each system, then turned on
+        in CI on each system
   - [ ] Each package used in CI as a person would, from the first start to uninstalling: written, to pass on each system ([desktop-core.md](../product/desktop-core.md#using-a-package))
   - [x] Keys typed in the Electron app are typed again on every system; the native app lists them (2026-12-24;
         [decision](decisions.md#2026-12-24-the-electron-app-hands-its-data-over-without-keys))

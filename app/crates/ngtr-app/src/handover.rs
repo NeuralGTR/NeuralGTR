@@ -4,7 +4,7 @@
 
 use everglass::prelude::*;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 use crate::chats::{Act, Asked, Chats};
 use crate::chats_settings_view::Page;
@@ -33,7 +33,7 @@ pub(crate) enum Handover {
         offer: bool,
         #[serde(default)]
         before: bool,
-        /// Only NeuralGTR Code's files, which this app reads itself.
+        /// NeuralGTR Code's files can be read without the other app.
         #[serde(default)]
         code: bool,
     },
@@ -98,6 +98,8 @@ pub enum Hand {
     Hide,
     Later,
     Start,
+    /// Only NeuralGTR Code's files, without the other app.
+    StartCode,
     Stop,
     Seen,
 }
@@ -139,7 +141,8 @@ impl Handing {
     }
 
     pub fn press(&mut self, what: Hand, out: &dyn Fn(Out)) {
-        let call = |channel| out(Out::Call(Tag::Chat(Asked::Handover), channel, None));
+        let ask = |channel, arg| out(Out::Call(Tag::Chat(Asked::Handover), channel, arg));
+        let call = |channel| ask(channel, None);
         match what {
             Hand::Open => self.open = true,
             Hand::Hide => self.open = false,
@@ -148,6 +151,7 @@ impl Handing {
                 call("handover:later");
             }
             Hand::Start => call("handover:start"),
+            Hand::StartCode => ask("handover:start", Some(json!({ "code": true }))),
             Hand::Stop => call("handover:stop"),
             Hand::Seen => {
                 self.open = false;
@@ -270,8 +274,6 @@ impl Chats {
                 let later = if *offer { Hand::Later } else { Hand::Hide };
                 let first = if *before {
                     "desktop.handover.before"
-                } else if *code {
-                    "desktop.handover.introCode"
                 } else {
                     "desktop.handover.intro"
                 };
@@ -279,8 +281,15 @@ impl Chats {
                     .align(Align::Stretch)
                     .gap(12.0)
                     .child(words(first))
-                    .maybe((!*code).then(|| words("desktop.handover.signIns")))
-                    .maybe((*code && *before).then(|| words("desktop.handover.introCode")));
+                    .child(words("desktop.handover.signIns"))
+                    .maybe(code.then(|| {
+                        let copy = style::plain_button(t, word("desktop.handover.copyCode"), go(Hand::StartCode)).key("handover-code");
+                        col()
+                            .align(Align::Start)
+                            .gap(8.0)
+                            .child(words("desktop.handover.withoutIt"))
+                            .child(copy.border(1.0, t.border).color(t.text))
+                    }));
                 (
                     inside,
                     Some(quiet("desktop.handover.notNow", later)),
