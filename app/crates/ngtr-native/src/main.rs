@@ -523,13 +523,13 @@ mod tests {
     #[test]
     fn a_link_brings_no_options_with_it() {
         let words = |w: &[&str]| w.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();
-        assert_eq!(link(&words(&["neuralgtr-native://chat/a"])), Ok(Some("neuralgtr-native://chat/a")));
+        assert_eq!(link(&words(&["neuralgtr://chat/a"])), Ok(Some("neuralgtr://chat/a")));
         assert_eq!(link(&words(&["--check"])), Ok(None));
         // `…chat/a" --node C:\evil.exe --app-host "x`, as Windows puts it in the command.
         for added in [
-            &["neuralgtr-native://chat/a", "--node", "/evil", "--app-host", "/x"][..],
-            &["--data", "/x", "NEURALGTR-NATIVE:x"],
-            &["neuralgtr-native:a", "neuralgtr-native:b"],
+            &["neuralgtr://chat/a", "--node", "/evil", "--app-host", "/x"][..],
+            &["--data", "/x", "NEURALGTR:x"],
+            &["neuralgtr:a", "neuralgtr:b"],
         ] {
             assert!(link(&words(added)).is_err(), "{added:?}");
         }

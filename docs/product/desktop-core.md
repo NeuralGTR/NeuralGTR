@@ -1522,12 +1522,12 @@ on Windows), hands it the link it was started with, if any, and ends. The first 
 
 ### Links that open the app
 
-An address of the app shows something that is already in it, for a note, a script or another program:
+An address of the app carries an id and nothing else, and shows something that is already in it, for a note, a script or another program:
 
 | Address | Shows |
 | --- | --- |
-| `neuralgtr-native://session/<id>` | A Code session |
-| `neuralgtr-native://chat/<id>` | A chat |
+| `neuralgtr://session/<id>` | A Code session |
+| `neuralgtr://chat/<id>` | A chat |
 
 Any web page can hold such a link, so it can only show things (`address.rs` in `ngtr-app`):
 

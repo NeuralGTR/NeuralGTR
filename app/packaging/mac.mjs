@@ -57,7 +57,7 @@ ${Object.entries({
       <string>${ID}</string>
       <key>CFBundleURLSchemes</key>
       <array>
-        <string>neuralgtr-native</string>
+        <string>neuralgtr</string>
       </array>
     </dict>
   </array>

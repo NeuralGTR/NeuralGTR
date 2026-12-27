@@ -34,18 +34,18 @@ fn a_chat() -> String {
 fn a_link_shows_a_session_or_a_chat_that_is_there() {
     let (mut s, stage) = open(chats_sample::start());
     let id = sample::view()["sessions"].as_object().unwrap().keys().next().unwrap().clone();
-    go(&mut s, &stage, &format!("neuralgtr-native://session/{id}"));
+    go(&mut s, &stage, &format!("neuralgtr://session/{id}"));
     assert!(s.find("#to-chats").is_ok(), "Code is shown: {}", s.look());
     let chat = a_chat();
-    let sent = go(&mut s, &stage, &format!("neuralgtr-native://chat/{chat}"));
+    let sent = go(&mut s, &stage, &format!("neuralgtr://chat/{chat}"));
     assert!(sent.contains("\"open\"") && sent.contains(&chat), "{sent}");
     assert!(s.find("#to-code").is_ok(), "{}", s.look());
 
     let before = s.look();
     for nothing in [
-        "neuralgtr-native://chat/gone",
-        "neuralgtr-native://session/gone",
-        "neuralgtr-native://send/x",
+        "neuralgtr://chat/gone",
+        "neuralgtr://session/gone",
+        "neuralgtr://send/x",
         "notes.txt",
     ] {
         let sent = go(&mut s, &stage, nothing);
@@ -69,7 +69,7 @@ fn a_link_waits_for_the_host_and_never_changes_what_a_question_is_about() {
     };
     stage.say(Msg::Asked(7, Ask::Message(ask)));
     s.settle();
-    let link = format!("neuralgtr-native://chat/{}", a_chat());
+    let link = format!("neuralgtr://chat/{}", a_chat());
     // The window asks for a tip by itself, which is a command too.
     let opened = |sent: String| sent.contains("\"open\"");
     let sent = go(&mut s, &stage, &link);

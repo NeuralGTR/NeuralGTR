@@ -41,6 +41,15 @@ test("the packages are known to each system by the same names", () => {
   assert.ok(!setup.includes("{#Name}.exe"), "the program's file has its inner name");
 });
 
+test("every package gives the system the app's own links", () => {
+  assert.equal(rust("app/crates/ngtr-app/src/address.rs", "SCHEME"), "neuralgtr");
+  assert.match(read("app/packaging/mac.mjs"), /<key>CFBundleURLSchemes<\/key>\s*<array>\s*<string>neuralgtr<\/string>\s*<\/array>/);
+  assert.match(read("app/packaging/linux/neuralgtr-native.desktop"), /^Exec=neuralgtr-native %u$[^]*^MimeType=x-scheme-handler\/neuralgtr;$/m);
+  const setup = read("app/packaging/windows.iss");
+  assert.ok(setup.includes('"Software\\Classes\\neuralgtr"; ValueType: string; ValueName: "URL Protocol"'));
+  assert.ok(setup.includes('"Software\\Classes\\neuralgtr\\shell\\open\\command"; ValueType: string; ValueData: """{app}\\{#Program}.exe"" ""%1"""'));
+});
+
 test("the agent may read neither app's folders", () => {
   const paths = read("desktop/src/code/rules.ts");
   for (const folder of ["Library/Application Support/", ".config/", "AppData/Roaming/"]) for (const app of [OWN, "NeuralGTR"]) assert.ok(paths.includes(`"${folder}${app}"`), folder + app);

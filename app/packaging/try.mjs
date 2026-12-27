@@ -109,7 +109,7 @@ async function links() {
   const shown = () => (existsSync(kept) ? JSON.parse(readFileSync(kept, "utf8")).windows?.[0]?.active : undefined);
   try {
     for (const id of ids) {
-      press(`neuralgtr-native://session/${id}`);
+      press(`neuralgtr://session/${id}`);
       for (let i = 0; shown() !== id; i++) {
         if (i === 120) {
           const log = path.join(folder, "logs", "main.log");

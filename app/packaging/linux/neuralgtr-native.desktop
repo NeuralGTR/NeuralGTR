@@ -6,6 +6,6 @@ Comment=A free AI workspace for local models, with a coding agent
 Exec=neuralgtr-native %u
 Icon=com.neuralgtr.native
 Categories=Utility;Development;
-MimeType=x-scheme-handler/neuralgtr-native;
+MimeType=x-scheme-handler/neuralgtr;
 StartupWMClass=neuralgtr-native
 Terminal=false

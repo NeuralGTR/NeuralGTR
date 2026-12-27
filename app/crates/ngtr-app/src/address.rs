@@ -1,4 +1,4 @@
-//! The addresses that open the app, `neuralgtr-native://session/…` (docs/product/desktop-core.md#links-that-open-the-app). Any web
+//! The addresses that open the app, `neuralgtr://session/…` (docs/product/desktop-core.md#links-that-open-the-app). Any web
 //! page or program can make one, so an address only says what to show, of what is there: it never writes, sends, runs or
 //! approves anything, and one that isn't known word for word opens the app and no more.
 
@@ -8,8 +8,8 @@ use ngtr_chat::ChatCommand;
 use crate::chats::Act;
 use crate::desk::{Desk, Msg};
 
-/// Its own, as its name and id are: the Electron app has none.
-pub const SCHEME: &str = "neuralgtr-native";
+/// Every package that installs something registers it. The Electron app never did: its `neuralgtr://app` is only inside its window.
+pub const SCHEME: &str = "neuralgtr";
 
 /// What to show.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -79,31 +79,36 @@ mod tests {
     #[test]
     fn only_what_it_knows_word_for_word_is_an_address() {
         let session = Some(Address::Session("a_B-9".to_owned()));
-        assert_eq!(Address::read("neuralgtr-native://session/a_B-9"), session);
-        assert_eq!(Address::read("NeuralGTR-Native://session/a_B-9/"), session);
-        assert_eq!(Address::read("neuralgtr-native://chat/c1"), Some(Address::Chat("c1".to_owned())));
-        let long = format!("neuralgtr-native://chat/{}", "a".repeat(65));
+        assert_eq!(Address::read("neuralgtr://session/a_B-9"), session);
+        assert_eq!(Address::read("NeuralGTR://session/a_B-9/"), session);
+        assert_eq!(Address::read("neuralgtr://chat/c1"), Some(Address::Chat("c1".to_owned())));
+        let long = format!("neuralgtr://chat/{}", "a".repeat(65));
         for bad in [
             "",
-            "neuralgtr-native",
-            "neuralgtr-native:session/a",
-            "neuralgtr-native://",
-            "neuralgtr-native://session",
-            "neuralgtr-native://session/",
-            "neuralgtr-native://session/a/b",
-            "neuralgtr-native://session/a?send=1",
-            "neuralgtr-native://session/a#b",
-            "neuralgtr-native://session/../a",
-            "neuralgtr-native://session/%61",
-            "neuralgtr-native://Session/a",
-            "neuralgtr-native://run/a",
-            "neuralgtr://session/a",
+            "neuralgtr",
+            "neuralgtr:session/a",
+            "neuralgtr://",
+            "neuralgtr://session",
+            "neuralgtr://session/",
+            "neuralgtr://session/a/b",
+            "neuralgtr://session/a?send=1",
+            "neuralgtr://session/a#b",
+            "neuralgtr://chat/a b",
+            "neuralgtr://chat/a\" --node",
+            "neuralgtr://chat/a&prompt=x",
+            "neuralgtr://me@chat/a",
+            "neuralgtr://app/app",
+            "neuralgtr://session/../a",
+            "neuralgtr://session/%61",
+            "neuralgtr://Session/a",
+            "neuralgtr://run/a",
+            "neuralgtr-native://session/a",
             "https://session/a",
-            " neuralgtr-native://session/a",
+            " neuralgtr://session/a",
             &long,
         ] {
             assert_eq!(Address::read(bad), None, "{bad}");
         }
-        assert!(Address::ours("NEURALGTR-native:anything") && !Address::ours("neuralgtr-natives://x"));
+        assert!(Address::ours("NEURALgtr:anything") && !Address::ours("neuralgtr-native://x"));
     }
 }
