@@ -1634,6 +1634,8 @@ made as before, unless the repository variable `NEURALGTR_NATIVE_RELEASE` is `on
 | `NGTR_UPDATE_FEED` | variable | `https://<the website>/updates/native/latest.json` |
 | The Apple, Azure and Linux ones | [as for the Electron app](desktop.md#publishing-a-release) | All of them. That release goes on without Windows signing or the Linux key; this one doesn't |
 
+- `engine-passed.mjs` refuses when the [browser engine](#the-browser-engine)'s own tests didn't pass on the very commit of the tag: `browser-engine.yml` on Linux and Windows, `ci.yml` on macOS. Start both by hand on it
+  before tagging: `ci.yml` skips the engine for a commit that didn't touch it, and skipped isn't passed. Nor is a run that isn't there or can't be read.
 - `draft.mjs ready` says what is missing before anything is built, and that the private key belongs to a public one.
 - Each system builds its packages, looks at the signatures in what it built (on macOS the notarization too, on Windows those of the installed programs) and starts them.
 - `draft.mjs gather` stops when one of the 14 packages is missing, signs the `.rpm` files and the update answer, checks that answer with the public keys, and writes the checksums again.

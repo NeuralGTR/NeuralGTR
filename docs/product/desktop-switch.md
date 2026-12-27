@@ -92,7 +92,7 @@ All of it must be true. The order is ours to change, but for the last three.
 
 | # | Step | Who | How it is undone |
 | --- | --- | --- | --- |
-| 16 | The variable `NEURALGTR_NATIVE_RELEASE` is set to `on`, and the version's tag is pushed. CI makes one draft with [the native packages](desktop-core.md#in-a-release), the last Electron version and `ngtr` | The owner sets the variable and allows the tag | Delete the draft and the variable. The number isn't used again |
+| 16 | `ci.yml` and `browser-engine.yml` are started by hand on the commit and pass, or [the release is refused](desktop-core.md#in-a-release). The variable `NEURALGTR_NATIVE_RELEASE` is set to `on`, and the version's tag is pushed. CI makes one draft with [the native packages](desktop-core.md#in-a-release), the last Electron version and `ngtr` | The owner sets the variable and allows the tag | Delete the draft and the variable. The number isn't used again |
 | 17 | The draft is checked: every file is there, signed, and starts on a clean computer | We and the owner | As above |
 | 18 | It is published | The owner | Mark it **Pre-release**, then a higher version. Everyone's Electron app and its data are still there |
 | 19 | The website, the docs and the README give the native app | We; the owner allows the push | Revert |
