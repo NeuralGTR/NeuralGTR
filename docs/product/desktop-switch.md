@@ -1,7 +1,7 @@
 # Switching the desktop app from Electron
 
 Every step that takes NeuralGTR Desktop from the Electron app to the native one ([desktop-core.md](desktop-core.md)), in order, with who does it and how it
-is undone. **Status (2026-12-26): not switched.** The Electron app ships and gets every fix, and the native app has no release. The served feed, the
+is undone. **Status (2026-12-27): not switched, and being finished.** The Electron app ships and gets every fix, and the native app has no release. The served feed, the
 release workflow and the update trial are prepared, and off.
 
 **We** are those who work on the code. **CI** is GitHub Actions. **The owner** alone can do what needs an account, a key, money, a release or a decision.
@@ -25,6 +25,12 @@ By the owner on 2026-12-26 ([decision](../project/decisions.md#2026-12-26-the-na
 - **Electron ends when the native app is ready.** It isn't kept beside it with fixes.
 - **There is no beta.** The first native release is a stable one for everyone.
 - **The built-in browser's engine is in the first version,** so its open steps come before the release.
+
+And on 2026-12-27 ([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)):
+
+- **The engine is packed into the app,** not fetched on first use.
+- **Links start with `neuralgtr://`.**
+- **Chats and settings move over when the person asks for it.** On macOS the Electron app also writes a private copy into its own data folder, as the new app takes its place there.
 
 Open, and the owner's to decide:
 
@@ -68,7 +74,7 @@ All of it must be true. The order is ours to change, but for the last three.
 | --- | --- | --- | --- |
 | 1 | Every row of [the checklist](desktop-parity.md) matches on macOS, Windows and Linux, or is a gap the owner accepts | We; the owner accepts gaps | Nothing to undo |
 | 2 | The app is called NeuralGTR everywhere a user sees it, and what identifies its data hasn't changed, held by a test | We; the owner says yes to the design | Before the release: revert. After it: the shown name can change again, what identifies it can't |
-| 3 | The browser's engine is ready: a routine for Chromium's security releases, a place to download it from, the question of patents, and websites switched on where the proof passes ([what is open](../operations/security.md#switching-websites-on)) | We; the owner for the place, the patents and the switch | The switch off again, in the next version |
+| 3 | The browser's engine is ready: packed into every package, a Chromium that gets security fixes and a routine for them, the question of patents, and websites switched on where the proof passes ([what is open](../operations/security.md#switching-websites-on)) | We; the owner for the patents and the switch | The switch off again, in the next version |
 | 4 | The handover is on without `NEURALGTR_HANDOVER=1`, in both apps, after a security review. A user who replaced the Electron app first is told how to get their chats | We; the owner says yes | Off again in both, in the next version of each |
 | 5 | The Electron app's last version is ready: it says that the new app is here and offers the copy, in every language. It never installs or deletes anything by itself | We | Not released yet: nothing to undo |
 | 6 | The Terms of Service, the Privacy Policy and the promises in [direction.md](direction.md) are true of the native app | We draft; the owner says yes to the text | The older text again, with a new `LEGAL_VERSION` |

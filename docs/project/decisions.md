@@ -4231,6 +4231,8 @@ The two are as good as equal, and `line-tables-only` keeps the line numbers in a
 
 ## 2026-12-26: The browser engine is fetched on first use
 
+**Changed 2026-12-27:** the first release has it packed in ([decision](#2026-12-27-the-switch-from-electron-begins)). The code that fetches it stays, switched off.
+
 - **It isn't in the packages.** It would add about 120 MB to each, also for people who never open the browser.
 - **Two parts, Chromium and ours.** Ours changes often and is under 1 MB, so most updates are small.
 - **The app knows what it has to get.** Version, size and SHA-256 are in the program from its build, and so is the hash of every file. A server, or whoever took it over, can only
@@ -4275,3 +4277,16 @@ The owner's decisions on [the switch from Electron](../product/desktop-switch.md
 - **The built-in browser's engine is in the first version.** So its open steps come before that release and not after: a routine for Chromium's security releases, where the engine is
   downloaded from, the Privacy Policy's sentence on site data, and the question of patents on H.264, AAC and HEVC.
 - A release is still published by the owner only.
+
+## 2026-12-27: The switch from Electron begins
+
+The owner's answers, so that the work before [the release](../product/desktop-switch.md#before-the-release) can be finished:
+
+- **The browser's engine is packed into the app,** not fetched on first use. A download is then about as large as the Electron app's. It works without a network, has one signature and one
+  notarization with the app, brings no further host into the Privacy Policy, and lies at a fixed place that Linux's own locks can name. The cost: each update brings the engine again, about
+  120 MB on a Mac, and a security release of Chromium is a release of the app.
+- **Links that open the app start with `neuralgtr://`.** The Electron app never registered them with the system.
+- **Chats and settings move over,** without a hidden switch, when the person asks for it. On macOS the new app takes the old one's place and only the old one can read its chats, so the old one also
+  writes a private copy into its own data folder. It is deleted once it was added, or after seven days.
+- **The Electron app has one more version,** the one that comes out with the native app and says that it is here.
+- A release is still published by the owner only, and Electron leaves the repository after it.
