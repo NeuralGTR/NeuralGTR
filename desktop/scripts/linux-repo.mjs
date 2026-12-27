@@ -11,6 +11,9 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { gunzipSync, zstdDecompressSync } from "node:zlib";
+
+import { checkRpms, debLists } from "./linux-repo-lists.mjs";
 
 const [out, whose] = process.argv.slice(2);
 const native = whose === "native";
@@ -38,10 +41,10 @@ try {
   mkdirSync(pool, { recursive: true });
   for (const f of debs) copyFileSync(path.join(out, f), path.join(pool, f));
   const stable = path.join(work, "apt", "dists", "stable");
-  for (const arch of ["amd64", "arm64"]) {
+  const lists = debLists(String(run("apt-ftparchive", ["packages", "pool"], { cwd: path.join(work, "apt") })), debs, program, ["amd64", "arm64"]);
+  for (const [arch, packages] of Object.entries(lists)) {
     const dir = path.join(stable, "main", `binary-${arch}`);
     mkdirSync(dir, { recursive: true });
-    const packages = run("apt-ftparchive", ["--arch", arch, "packages", "pool"], { cwd: path.join(work, "apt") });
     writeFileSync(path.join(dir, "Packages"), packages);
     run("gzip", ["-9n", "-k", path.join(dir, "Packages")]);
   }
@@ -67,6 +70,10 @@ try {
   for (const f of rpms) copyFileSync(path.join(out, f), path.join(rpmDir, f));
   run("createrepo_c", ["--simple-md-filenames", "--no-database", rpmDir], { stdio: "inherit" });
   const repodata = path.join(rpmDir, "repodata");
+  // How it is packed depends on createrepo_c's version.
+  const primary = readdirSync(repodata).find((f) => f.startsWith("primary.xml"));
+  const packed = readFileSync(path.join(repodata, primary));
+  checkRpms(String(primary.endsWith(".zst") ? zstdDecompressSync(packed) : gunzipSync(packed)), rpms, program);
   run("gpg", [...gpg, "--armor", "--detach-sign", "--output", path.join(repodata, "repomd.xml.asc"), path.join(repodata, "repomd.xml")]);
   for (const f of readdirSync(repodata)) copyFileSync(path.join(repodata, f), path.join(out, `${before}rpm-repodata_${f}`));
   // A file named in repomd.xml but missing would break every dnf: check they all made it.

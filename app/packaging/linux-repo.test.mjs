@@ -7,6 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
+import { checkRpms, debLists } from "../../desktop/scripts/linux-repo-lists.mjs";
+
 const skip = process.platform === "win32";
 const root = path.join(import.meta.dirname, "..", "..");
 const NATIVE = path.join(root, "app/packaging/linux");
@@ -106,4 +108,23 @@ test("the browser engine's profile is loaded where the system knows such ones, a
   const older = system();
   older.script(NATIVE, "deb-postinst", "configure");
   assert.ok(!older.has(profile) && older.has(KINDS.deb.file));
+});
+
+test("the signed lists have every package, whatever its file is called, and none is left out without a word", () => {
+  const deb = (file, arch, name = "neuralgtr-native") => `Package: ${name}\nArchitecture: ${arch}\nVersion: 0.7.0\nFilename: pool/main/n/neuralgtr-native/${file}\nSize: 1\nDescription: The app\n More of it.\n\n`;
+  const [x64, arm64] = ["NeuralGTR-0.7.0-linux-x86_64.deb", "NeuralGTR-0.7.0-linux-aarch64.deb"];
+  const lists = (all, files = [x64, arm64]) => debLists(all, files, "neuralgtr-native", ["amd64", "arm64"]);
+  assert.deepEqual(lists(deb(arm64, "arm64") + deb(x64, "amd64")), { amd64: deb(x64, "amd64"), arm64: deb(arm64, "arm64") });
+  // A trial of one processor's has an empty list for the other.
+  assert.deepEqual(lists(deb(x64, "amd64"), [x64]), { amd64: deb(x64, "amd64"), arm64: "" });
+  assert.throws(() => lists(""), /without NeuralGTR-0\.7\.0-linux-x86_64\.deb, NeuralGTR-0\.7\.0-linux-aarch64\.deb/);
+  assert.throws(() => lists(deb(x64, "amd64")), /without NeuralGTR-0\.7\.0-linux-aarch64\.deb/);
+  assert.throws(() => lists(deb(x64, "amd64") + deb(arm64, "arm64", "neuralgtr")), /has .*aarch64\.deb \(neuralgtr\)/);
+  assert.throws(() => lists(deb(x64, "amd64") + deb(arm64, "riscv64")), /no list for .*riscv64/);
+
+  const rpm = (file) => `<package type="rpm">\n  <name>neuralgtr-native</name>\n  <arch>x86_64</arch>\n  <location href="${file}"/>\n</package>\n`;
+  const primary = (...files) => `<metadata packages="${files.length}">\n${files.map(rpm).join("")}</metadata>`;
+  checkRpms(primary("a.rpm", "b.rpm"), ["a.rpm", "b.rpm"], "neuralgtr-native");
+  assert.throws(() => checkRpms(primary("a.rpm"), ["a.rpm", "b.rpm"], "neuralgtr-native"), /dnf list is without b\.rpm/);
+  assert.throws(() => checkRpms(primary("a.rpm"), ["a.rpm"], "neuralgtr"), /has a\.rpm \(neuralgtr-native\)/);
 });

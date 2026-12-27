@@ -356,6 +356,9 @@ new versions.
   (`desktop/scripts/linux-repo.mjs`). The website answers every repository path with a redirect to that file of the
   latest stable release that has a repository (`web/src/app/linux/`, `web/src/lib/changelog/linux-repo.ts`, tested). apt and dnf follow the
   redirects and check the signature and every checksum themselves, so the website never holds the key.
+- **No package is left out without a word.** apt's lists go by the processor that each package names, not by its file's name, which
+  `apt-ftparchive --arch` would want to end in `_amd64.deb`. The script fails when a `.deb` or `.rpm` of the release isn't in its list
+  (`desktop/scripts/linux-repo-lists.mjs`).
 - **The key:** an OpenPGP signing key without a passphrase, made once by the owner
   (`gpg --quick-gen-key "NeuralGTR packages" ed25519 sign never`). Its public half is committed as
   `desktop/packaging/linux/neuralgtr.asc`, so every package carries it; its secret half (`gpg --armor

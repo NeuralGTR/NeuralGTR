@@ -1028,8 +1028,9 @@ Beside it are `licenses/`, and `files.txt`: a line for each file with its SHA-25
 - **Inside another app Chromium took that one for its own** and never got ready, so the engine now tells it which is right (`main_bundle_path`). A test starts it that way.
 
 **Status (2026-12-27):** on macOS the finished engine was laid into a made-up app, signed for this computer only, zipped and unpacked. The app's signature held, the engine passed its tests there, and a changed file was refused.
-It makes the `.zip` 156 MB larger, and the `.dmg` 119 MB, which is compressed with `ULMO` for that. The packages' scripts take it now, but **no package has been built with it**: nothing of this has run on Windows or Linux, nor with a
-developer's signature.
+It makes the `.zip` 156 MB larger, and the `.dmg` 119 MB, which is compressed with `ULMO` for that. The packages' scripts take it now. On
+Windows both packages were built with it, and it loaded a page there (2026-12-27); they are 198 and 217 MB. On Fedora, on ARM, the engine built for the packages loaded a page with only what the `.rpm` asks for, and in a container
+without user namespaces it refused. On Arch, on x64, no library was missing. **No package with it was tried yet on a Mac, on Linux as a whole, or with a developer's signature.**
 
 **What tries it:** `--check` starts the package's own engine and has it load an empty page. It says `engine: yes`, or `none`, `damaged`, `ended`, `crashed` or `late`. `try.mjs start` expects a yes unless `NGTR_TRY_ENGINE` says
 otherwise: `none` for packages without one, `there` for the app for Intel on a Mac with Apple silicon, which can't say how it runs, and `ended` in the containers of Fedora and Arch, which give Chromium no sandbox, so that the engine has to refuse. So **on Fedora and Arch only the refusal is tried in CI**.
@@ -1043,7 +1044,7 @@ GitHub's Mac with Intel starts the package for Intel. On a Mac `try.mjs changed`
 - **Only this run's engine is taken.** `engine-part.mjs` packs it, unsigned, and its SHA-256 goes on as the job's result, not beside the file. The package's script refuses another file, and one without a hash.
 - **It is signed where the package is made,** with the app's own certificate.
 - **A release needs the engine's own tests too,** passed on the same commit ([In a release](#in-a-release)).
-- **How long it takes isn't known yet.** Fetching Chromium took 21 to 127 s in an earlier run. The build for a release was never timed.
+- **How long it takes** (2026-12-27, one run, the whole job): Linux 3 minutes, a Mac with Apple silicon 3, Windows 6 on ARM and 7 on x64, a Mac with Intel 15, of which 13 are the build.
 
 ##### The engine's sandbox in each Linux package
 
@@ -1729,8 +1730,9 @@ GitHub Release, to which the website redirects. **It is another one than the Ele
 - **Why files of its own:** purging the Electron app's `.deb`, or removing its `.rpm`, deletes that app's file and key. A shared one would go too, and the native app would never hear of an update again.
 - **Why an address of its own:** apt refuses one address that two files give different keys for, and then no update of the whole system works.
 - **Only a release's package adds it,** one built with an `https` update feed. `add_repository=false` in `/etc/default/neuralgtr` keeps both apps' out. The scripts are in `app/packaging/linux/`.
-- **Status (2026-12-27): no release has it, so the address answers 404.** `linux-repo.test.mjs` runs the scripts of both apps on a made-up system. `native-builds.yml` makes the lists with a throwaway key; that hasn't run yet, and neither
-  apt nor dnf has read them.
+- **Status (2026-12-27): no release has it, so the address answers 404.** `linux-repo.test.mjs` runs the scripts of both apps on a made-up system. `native-builds.yml` makes the lists with a throwaway key.
+  In its first run apt's were empty, as they went by the files' names; since then [every package has to be in them](desktop.md#linux-repositories). With that, small made-up packages under the real names were
+  installed by apt on Ubuntu 24.04 and dnf on Fedora, both on ARM, through the website's redirects and from the repository that the packages' own scripts add. The app's real packages weren't tried that way.
 
 ### The served feed
 
