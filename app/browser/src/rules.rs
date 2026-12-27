@@ -131,14 +131,67 @@ pub fn heard(message: &[u8], inspected: bool) -> bool {
 /// The parts of Chromium's numbers for what a page wants that the user may be asked about.
 pub const SOUND: u32 = 1;
 pub const CLIPBOARD: u32 = 1 << 4;
-/// Something a website may want, by the app's word for it. What isn't here is refused, whatever the app would say: some of it nobody
-/// should give, and with some a yes isn't enough. Finding the place asks the system, or Google, in the engine's name, and Chromium
-/// shows a website's notifications by itself, where the app couldn't say whose they are. Two things at once are refused too.
+/// Something a website may want of Chromium, by the app's word for it. What isn't here is refused, whatever the app would say: some of
+/// it nobody should give, and with some a yes isn't enough. Finding the place asks the system, or Google, in the engine's name, and
+/// Chromium shows a website's notifications by itself, where the app couldn't say whose they are. Both are asked for in another way
+/// (`Question`). Two things at once are refused too.
 pub fn wants(media: bool, what: u32) -> Option<&'static str> {
     match (media, what) {
         (true, SOUND) => Some("microphone"),
         (false, CLIPBOARD) => Some("clipboard"),
         _ => None,
+    }
+}
+
+/// What a page's own functions ask for (`asks.js`). It comes out of the page's process, so nothing in it is believed: whose page it is
+/// says Chromium.
+#[derive(Debug, Deserialize)]
+pub struct Question {
+    /// The page's own number for it, which it gets back.
+    pub id: u32,
+    #[serde(flatten)]
+    pub what: Want,
+}
+#[derive(Clone, Debug, Deserialize)]
+#[serde(tag = "what", rename_all = "kebab-case")]
+pub enum Want {
+    Location,
+    Notifications,
+    Clipboard,
+    /// A notification. Only a page that the user allowed them shows one.
+    Show {
+        title: String,
+        body: String,
+        silent: bool,
+    },
+}
+impl Want {
+    /// The app's word for what the user is asked. None for what needs no question.
+    pub fn word(&self) -> Option<&'static str> {
+        Some(match self {
+            Self::Location => "location",
+            Self::Notifications => "notifications",
+            Self::Clipboard => "clipboard",
+            Self::Show { .. } => return None,
+        })
+    }
+}
+/// The longest question of a page: a notification with a long text.
+const QUESTION: usize = 16 << 10;
+impl Question {
+    pub fn read(line: &str) -> Option<Self> {
+        serde_json::from_str(line).ok().filter(|_| line.len() <= QUESTION)
+    }
+}
+/// Whether what a page of `site` hears and says can't be read or changed on its way: what others may ask for either.
+pub fn safe(site: &str) -> bool {
+    let Ok(url) = Url::parse(site) else { return false };
+    match (url.scheme(), url.host()) {
+        ("https", Some(_)) => true,
+        ("http", Some(Host::Domain(name))) => name == "localhost" || name.ends_with(".localhost"),
+        ("http", Some(Host::Ipv4(ip))) => ip.is_loopback(),
+        ("http", Some(Host::Ipv6(ip))) => ip.is_loopback(),
+        _ => false,
     }
 }
 
@@ -283,6 +336,38 @@ mod tests {
             (false, u32::MAX, None),
         ] {
             assert_eq!(wants(media, what), word, "{media} {what}");
+        }
+    }
+
+    #[test]
+    fn what_a_page_asks_by_itself() {
+        for (line, fine) in [
+            (r#"{"id":1,"what":"location"}"#, true),
+            (r#"{"id":4294967295,"what":"notifications"}"#, true),
+            (r#"{"id":1,"what":"show","title":"a","body":"b","silent":false}"#, true),
+            (r#"{"id":1,"what":"show","title":"a"}"#, false),
+            (r#"{"id":-1,"what":"location"}"#, false),
+            (r#"{"id":1,"what":"microphone"}"#, false),
+            (r#"{"what":"location"}"#, false),
+            ("", false),
+        ] {
+            assert_eq!(Question::read(line).is_some(), fine, "{line}");
+        }
+        let long = "x".repeat(QUESTION);
+        assert!(Question::read(&format!(r#"{{"id":1,"what":"show","title":"{long}","body":"","silent":false}}"#)).is_none());
+        for (site, fine) in [
+            ("https://example.com", true),
+            ("http://localhost:3000", true),
+            ("http://site.localhost", true),
+            ("http://127.0.0.1", true),
+            ("http://[::1]:80", true),
+            ("http://example.com", false),
+            ("http://localhost.example.com", false),
+            ("http://192.168.1.1", false),
+            ("null", false),
+            ("", false),
+        ] {
+            assert_eq!(safe(site), fine, "{site}");
         }
     }
 

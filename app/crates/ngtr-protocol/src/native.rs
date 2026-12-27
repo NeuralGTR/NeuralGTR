@@ -40,6 +40,9 @@ pub enum Ask {
     /// Answered with [`Answer::Text`].
     #[serde(rename = "clipboard.read")]
     ReadClipboard {},
+    /// Where the user is, for a website that they let know. Answered with [`Answer::Place`].
+    #[serde(rename = "place.find")]
+    FindPlace {},
     #[serde(rename = "clipboard.write")]
     WriteClipboard { text: String },
     /// Answered with [`Answer::Clicked`] once the notification is gone.
@@ -174,6 +177,13 @@ impl std::fmt::Debug for Secret {
     }
 }
 
+/// In degrees, about a kilometre exact.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Place {
+    pub latitude: f64,
+    pub longitude: f64,
+}
+
 /// The answer to an [`Ask`]; each one says which it wants, and the host takes any other as a no.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(untagged)]
@@ -198,6 +208,10 @@ pub enum Answer {
     },
     Text {
         text: Secret,
+    },
+    /// None when the system doesn't say.
+    Place {
+        place: Option<Place>,
     },
     Clicked {
         clicked: bool,

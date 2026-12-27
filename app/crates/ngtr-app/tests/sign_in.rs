@@ -1,5 +1,6 @@
-//! A website that wants a name and a password: the dialog, and that only what was typed in it answers.
+//! What a website wants of the user in the app's own window: a name and a password, where only what was typed answers, and the place.
 
+use everglass::Located;
 use everglass::agent::Session;
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::{Msg, Out, chats_sample};
@@ -79,5 +80,29 @@ fn it_fits_a_small_window_and_every_theme() {
         s.set(size).unwrap();
         s.settle();
         assert!(s.audit_everywhere().is_empty(), "{size}: {:?}", s.audit_everywhere());
+    }
+}
+
+#[test]
+fn the_place_goes_to_the_host_only_when_the_system_gives_it() {
+    let (mut s, stage) = window(&[]);
+    for (id, place, answer) in [
+        (
+            1,
+            Located::Found {
+                latitude: 52.5,
+                longitude: 13.25,
+            },
+            r#"1 {"place":{"latitude":52.5,"longitude":13.25}}"#,
+        ),
+        (2, Located::Refused, r#"2 {"place":null}"#),
+        (3, Located::Failed("off".to_owned()), r#"3 {"place":null}"#),
+    ] {
+        stage.say(Msg::Asked(id, Ask::FindPlace {}));
+        s.settle();
+        assert!(sent(&stage).is_empty());
+        s.locate(place).unwrap();
+        s.settle();
+        assert_eq!(sent(&stage), [answer]);
     }
 }

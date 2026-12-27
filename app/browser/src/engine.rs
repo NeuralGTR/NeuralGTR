@@ -2,18 +2,19 @@
 //!
 //! What a page may not have is refused here, whatever the app or the proxy would say: files of the user, most devices and
 //! permissions, windows that nobody pressed for, other programs and pages with a bad certificate. A website's download, its wish for
-//! the microphone or the clipboard and its question for a password wait for the user's answer; the user's own pages get none of them.
+//! the microphone, the clipboard, the place or notifications and its question for a password wait for the user's answer; the user's own pages get none of them.
 use crate::{
     crowd::{self, Now, Talk},
-    keep,
+    inside, keep,
     keys::{self, Mods},
     orders::{Button, Certificates, Cookie, Edit, Mouse, Move, Order, Proxy, Size},
     out::{Out, Said},
     picture::{Layer, Picture},
-    rules::{self, Pages, Worlds},
+    rules::{self, Pages, Question, Want, Worlds},
 };
 use cef::*;
 use rules::OURS;
+use serde_json::json;
 use std::{
     cell::{Cell, RefCell},
     collections::{BTreeMap, BTreeSet},
@@ -99,6 +100,9 @@ struct Open {
     may_sign: bool,
     /// And for what else it may want of the user (`wants`).
     may_wish: bool,
+    /// The site that the user allowed notifications here, and when it showed the last ones.
+    notifies: String,
+    noticed: Vec<Instant>,
     /// Where it is going, until it is there.
     next: String,
     /// Its developer tools are heard as long as this is kept.
@@ -116,6 +120,9 @@ struct Load {
     stop: Option<DownloadItemCallback>,
 }
 
+/// More than these from one page are too many for anybody.
+const NOTICES_A_MINUTE: usize = 10;
+
 /// Something a website wants, which waits for the user.
 struct Wish {
     page: i32,
@@ -128,10 +135,13 @@ enum Answer {
     Media(MediaAccessCallback),
     /// With Chromium's number for it.
     Prompt(PermissionPromptCallback, u64),
+    /// For the page's own functions (`asks.js`), with their number for it.
+    Own(u32, Want),
 }
 impl Answer {
-    fn say(self, yes: bool) {
+    fn say(self, page: i32, site: &str, yes: bool) {
         match self {
+            Self::Own(id, _) => tell(page, site, json!({ "id": id, "yes": yes })),
             Self::Media(c) if yes => c.cont(rules::SOUND),
             Self::Media(c) => c.cancel(),
             Self::Prompt(c, _) => c.cont(if yes {
@@ -163,6 +173,8 @@ thread_local! {
     static WISHES: RefCell<BTreeMap<u32, Wish>> = const { RefCell::new(BTreeMap::new()) };
     /// The websites that wait for a name and a password.
     static SIGNING: RefCell<BTreeMap<u32, (i32, AuthCallback)>> = const { RefCell::new(BTreeMap::new()) };
+    /// The notifications that are shown, by the same numbers: the page, its site and the page's own number.
+    static NOTICES: RefCell<BTreeMap<u32, (i32, String, u32)>> = const { RefCell::new(BTreeMap::new()) };
     static WISHED: Cell<u32> = const { Cell::new(0) };
     /// The sites whose answers Chromium has noted, with the page that got them.
     static ANSWERED: RefCell<Vec<(i32, String)>> = const { RefCell::new(Vec::new()) };
@@ -329,13 +341,54 @@ fn finish(n: u32) {
     OUT.say(load.page, &Said::Downloaded { n, worked });
 }
 
+/// Tells the page's own functions something, as long as the page is of this site.
+fn tell(page: i32, site: &str, mut what: serde_json::Value) {
+    if let Some(frame) = main_frame(page, Some(site)) {
+        what["site"] = site.into();
+        inside::send(&frame, ProcessId::RENDERER, inside::ANSWERS, &what.to_string());
+    }
+}
+/// What a page's own functions ask for. The page is the one that Chromium says it came from.
+fn asked(mut browser: Browser, frame: &Frame, line: &str) {
+    let page = browser.identifier();
+    counted(page, line.len());
+    let Some(Question { id, what }) = Question::read(line).filter(|_| frame.is_main() != 0) else {
+        return refuse(Some(&mut browser), "permission");
+    };
+    let site = rules::site(&address(Some(frame)));
+    let Want::Show { title, body, silent } = &what else {
+        let word = what.word().filter(|_| rules::safe(&site));
+        return wish(Some(&mut browser), Some(&site.as_str().into()), word, Answer::Own(id, what));
+    };
+    let may = PAGES.with_borrow_mut(|p| {
+        p.get_mut(&page).is_some_and(|o| {
+            o.noticed.retain(|at| at.elapsed() < Duration::from_secs(60));
+            let may = !site.is_empty() && o.notifies == site && o.noticed.len() < NOTICES_A_MINUTE;
+            if may {
+                o.noticed.push(Instant::now());
+            }
+            may
+        })
+    });
+    tell(page, &site, json!({ "id": id, "shown": may }));
+    if !may {
+        return refuse(Some(&mut browser), "permission");
+    }
+    let n = WISHED.get() + 1;
+    WISHED.set(n);
+    NOTICES.with_borrow_mut(|all| all.insert(n, (page, site.clone(), id)));
+    let from = &site;
+    #[rustfmt::skip]
+    OUT.say(page, &Said::Notice { n, title, body, silent: *silent, from });
+}
+
 /// Tells the app what a website wants, or refuses it.
 fn wish(browser: Option<&mut Browser>, origin: Option<&CefString>, what: Option<&'static str>, answer: Answer) {
     let page = number(browser.as_deref().cloned().as_mut());
     let site = rules::site(&words(origin));
     // The page itself, not one inside it, and one thing at a time. The clipboard is only for the frame with the keyboard, and one that a
     // page hands that right to asks in the page's name: then the keyboard says which it is.
-    let itself = !matches!(answer, Answer::Prompt(..))
+    let itself = !matches!(answer, Answer::Prompt(..) | Answer::Own(_, Want::Clipboard))
         || self::browser(page)
             .and_then(|b| b.focused_frame())
             .is_some_and(|f| f.is_main() != 0);
@@ -372,14 +425,15 @@ fn wish(browser: Option<&mut Browser>, origin: Option<&CefString>, what: Option<
 /// Gives Chromium the answer. It keeps one to a prompt for the site, a no that nobody gave too, so that is taken back when the page is
 /// left (`wishes_over`).
 fn answered(page: i32, site: String, answer: Answer, yes: bool) {
-    if matches!(answer, Answer::Prompt(..)) {
+    let prompt = matches!(answer, Answer::Prompt(..));
+    answer.say(page, &site, yes);
+    if prompt {
         ANSWERED.with_borrow_mut(|a| {
             if !a.iter().any(|(p, s)| (*p, s) == (page, &site)) {
                 a.push((page, site));
             }
         });
     }
-    answer.say(yes);
 }
 /// Whatever the page wanted, it doesn't any more: another one is there, or none. Chromium keeps an answer for its site, and the app
 /// is to be asked again.
@@ -392,6 +446,7 @@ fn wishes_over(page: i32) {
     for wish in all {
         answered(page, wish.site, wish.answer, false);
     }
+    NOTICES.with_borrow_mut(|n| n.retain(|_, (of, ..)| *of != page));
     let sites: Vec<String> = ANSWERED.with_borrow_mut(|a| a.extract_if(.., |(of, _)| *of == page).map(|(_, site)| site).collect());
     let Some(memory) = MEMORY.with_borrow(Clone::clone) else { return };
     for site in sites {
@@ -540,7 +595,7 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
         }
         Order::Tools { page, message, site } => {
             let no = |why: &str| {
-                let answer = serde_json::json!({ "id": message["id"], "error": { "code": -32000, "message": why } });
+                let answer = json!({ "id": message["id"], "error": { "code": -32000, "message": why } });
                 OUT.tools(page, answer.to_string().as_bytes());
             };
             if let Err(why) = PAGES_ARE
@@ -703,7 +758,19 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
             }
             finish(n);
         }
-        Order::Allow { page, n, yes } => {
+        Order::Notifies { page, site } => {
+            if main_frame(page, Some(&site)).is_some() {
+                tell(page, &site, json!({ "known": true }));
+                PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.notifies = site));
+            }
+        }
+        Order::Noticed { page, n, clicked } => {
+            let its = NOTICES.with_borrow_mut(|all| all.get(&n).is_some_and(|(of, ..)| *of == page).then(|| all.remove(&n)).flatten());
+            if let Some((_, site, id)) = its {
+                tell(page, &site, json!({ "id": id, "clicked": clicked }));
+            }
+        }
+        Order::Allow { page, n, yes, place, text } => {
             let Some(wish) = WISHES.with_borrow_mut(|w| w.get(&n).is_some_and(|w| w.page == page).then(|| w.remove(&n)).flatten()) else {
                 return;
             };
@@ -712,7 +779,21 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                 // What it has, it may ask for again: a call that changes its microphone does.
                 PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.may_wish = true));
             }
-            answered(page, wish.site, wish.answer, yes && there);
+            let yes = yes && there;
+            let Answer::Own(id, what) = wish.answer else {
+                return answered(page, wish.site, wish.answer, yes);
+            };
+            // It gets what it asked for and nothing else.
+            let mut line = json!({ "id": id, "yes": yes, "asked": true });
+            match what {
+                Want::Location if yes => line["place"] = json!(place),
+                Want::Clipboard if yes => line["text"] = json!(text),
+                Want::Notifications if yes => {
+                    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.notifies.clone_from(&wish.site)));
+                }
+                _ => {}
+            }
+            tell(page, &wish.site, line);
         }
         Order::SignIn { page, n, given } => {
             let Some((_, answer)) =
@@ -798,7 +879,7 @@ fn shortcut(host: &BrowserHost, code: &str, again: bool, letter: &str, mods: Mod
     let Some(k) = keys::key(code, mods, again) else { return };
     let name = if letter.is_empty() { code } else { letter };
     let held = u8::from(mods.alt) | u8::from(mods.ctrl) << 1 | u8::from(mods.meta) << 2 | u8::from(mods.shift) << 3;
-    let message = serde_json::json!({ "id": OURS, "method": "Input.dispatchKeyEvent", "params": {
+    let message = json!({ "id": OURS, "method": "Input.dispatchKeyEvent", "params": {
         "type": "rawKeyDown", "key": name, "code": code, "windowsVirtualKeyCode": k.windows, "nativeVirtualKeyCode": k.native,
         "modifiers": held, "autoRepeat": again, "commands": [command],
     } });
@@ -1190,7 +1271,7 @@ wrap_life_span_handler! {
             // Passkeys ask in a window of Chromium's own, which nobody could tell from the app's. With keys that are only played,
             // of which there are none, it shows nothing and gives nothing.
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
-            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), talk: Talk::new(LOOKS.load(Ordering::Relaxed)), ending: false, may_load: true, may_sign: true, may_wish: true, next: String::new(), _tools: tools }));
+            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), talk: Talk::new(LOOKS.load(Ordering::Relaxed)), ending: false, may_load: true, may_sign: true, may_wish: true, notifies: String::new(), noticed: vec![], next: String::new(), _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {
@@ -1465,6 +1546,12 @@ wrap_client! {
         }
         fn permission_handler(&self) -> Option<PermissionHandler> {
             Some(Permissions::new())
+        }
+        fn on_process_message_received(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _source: ProcessId, message: Option<&mut ProcessMessage>) -> c_int {
+            if let (Some(b), Some(f), Some(line)) = (browser, frame, inside::line(message, inside::ASKS)) {
+                asked(b.clone(), f, &line);
+            }
+            1
         }
     }
 }

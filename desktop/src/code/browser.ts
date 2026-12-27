@@ -355,6 +355,7 @@ function wrap(project: string, kind: Kind, root: string, view: WebContentsView, 
   const wc = view.webContents;
   // The native app serves a project's files to its page itself, from this folder (src/app-host/web-view.ts).
   if ("root" in wc) wc.root = root;
+  if ("onNotice" in wc) wc.onNotice = () => !wc.isDestroyed() && show(tab);
   const changed = () => tabs.has(tab.id) && emit(stateOf(project));
   // Every page it goes to, by a link, a redirect or a script, stays in its kind: this computer and the project, or the web.
   const guard = (e: { preventDefault: () => void }, url: string) => {

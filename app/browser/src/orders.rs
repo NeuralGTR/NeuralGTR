@@ -97,6 +97,14 @@ fn certificate(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b"+/".contains(&b))
 }
 
+/// In degrees, about a kilometre exact.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Place {
+    pub latitude: f64,
+    pub longitude: f64,
+}
+
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Proxy {
@@ -357,6 +365,23 @@ pub enum Order {
         page: i32,
         n: u32,
         yes: bool,
+        /// Where the user is, when that is what they allowed and the system knows it.
+        #[serde(default)]
+        place: Option<Place>,
+        /// What was copied, where Chromium can't read it itself.
+        #[serde(default)]
+        text: Option<String>,
+    },
+    /// The user allowed this site notifications before, so its page is told before it asks.
+    Notifies {
+        page: i32,
+        site: String,
+    },
+    /// A page's notification is gone.
+    Noticed {
+        page: i32,
+        n: u32,
+        clicked: bool,
     },
     /// The name and password that the user gave for a website, or none.
     SignIn {

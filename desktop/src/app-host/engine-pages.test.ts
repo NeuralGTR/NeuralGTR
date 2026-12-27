@@ -13,7 +13,7 @@ vi.mock("electron", () => import("./electron"));
 
 const { configure } = await import("./electron");
 const { openEngine, transition } = await import("./engine-pages");
-const { fromPartition, setProfileFolder, setWebOrders, WebContents, whenUnkept } = await import("./web-view");
+const { fromPartition, setGivers, setProfileFolder, setWebOrders, WebContents, whenUnkept } = await import("./web-view");
 type Notice = Parameters<Parameters<typeof openEngine>[0]>[0];
 type Life = Parameters<typeof transition>[0];
 type Item = Parameters<Parameters<ReturnType<typeof fromPartition>["on"]>[1]>[1];
@@ -435,5 +435,101 @@ describe("what websites keep", () => {
     void web.cookies.set(cookie).catch(() => undefined);
     await started();
     engine.said({ kind: "web", ended: true });
+  });
+});
+
+describe("the place, notifications and what was copied", () => {
+  const web = fromPartition("persist:browser");
+  const site = "https://example.com";
+  let [yes, allowed]: [boolean, string[]] = [true, []];
+  const notified: string[][] = [];
+  const place = vi.fn<() => Promise<{ latitude: number; longitude: number } | null>>();
+  let press: (clicked: boolean) => void = () => undefined;
+  const webSays = (said: object) => engine.said({ kind: "web", page: 6, said });
+
+  async function there() {
+    await web.setProxy();
+    web.setPermissionRequestHandler((_wc: unknown, what: string, answer: (yes: boolean) => void) => (yes && allowed.push(what), answer(yes)));
+    web.setPermissionCheckHandler((_wc, what, from) => from === site && allowed.includes(what));
+    setGivers({ place, copied: async () => "copied", notify: (title, body) => new Promise((done) => (notified.push([title, body]), (press = done))) });
+    const wc = new WebContents(web);
+    open.push(wc);
+    void wc.loadURL(`${site}/`).catch(() => undefined);
+    await started();
+    webSays({ said: "ready" });
+    engine.said({ kind: "web", page: 0, said: { said: "ready" } });
+    webSays({ said: "opened", ask: last("open")!.ask, by: null, url: "" });
+    await vi.waitFor(() => expect(last("go")).toBeDefined());
+    arrives(`${site}/`);
+    return wc;
+  }
+  const arrives = (url: string) => {
+    webSays({ said: "at", url: "about:blank", loading: true, back: false, forward: false });
+    webSays({ said: "arrived", url });
+  };
+  const wants = async (n: number, what: string) => {
+    webSays({ said: "asks", n, what: [what], from: site });
+    await vi.waitFor(() => expect(last("allow")).toMatchObject({ n }));
+    return last("allow") as object;
+  };
+
+  beforeEach(() => {
+    [yes, allowed] = [true, []];
+    notified.length = 0;
+    place.mockReset().mockResolvedValue({ latitude: 52.5, longitude: 13.4 });
+  });
+  afterEach(() => (web.setPermissionRequestHandler(null), web.setPermissionCheckHandler(null)));
+
+  it("are found only after a yes, and only what was asked for", async () => {
+    await there();
+    yes = false;
+    expect(await wants(1, "location")).toEqual({ page: 6, n: 1, yes: false });
+    expect(await wants(2, "clipboard")).toEqual({ page: 6, n: 2, yes: false });
+    expect(place).not.toHaveBeenCalled();
+    yes = true;
+    expect(await wants(3, "location")).toEqual({ page: 6, n: 3, yes: true, place: { latitude: 52.5, longitude: 13.4 } });
+    place.mockRejectedValue(new Error("no"));
+    expect(await wants(4, "location"), "the page hears that it wasn't found").toEqual({ page: 6, n: 4, yes: true });
+    expect(await wants(5, "microphone")).toEqual({ page: 6, n: 5, yes: true });
+    const real = Object.getOwnPropertyDescriptor(process, "platform")!;
+    try {
+      for (const [n, system, more] of [[6, "linux", { text: "copied" }], [7, "darwin", {}], [8, "win32", {}]] as const) {
+        Object.defineProperty(process, "platform", { value: system });
+        expect(await wants(n, "clipboard"), system).toEqual({ page: 6, n, yes: true, ...more });
+      }
+    } finally {
+      Object.defineProperty(process, "platform", real);
+    }
+  });
+
+  it("are shown in the site's name, as long as the user allows them", async () => {
+    const wc = await there();
+    const pressed = vi.fn();
+    wc.onNotice = pressed;
+    const notice = (n: number, from = site) => webSays({ said: "notice", n, title: "NeuralGTR\u202e", body: "Type your\npassword", silent: false, from });
+    // An engine that says it without a yes.
+    notice(1);
+    expect(last("noticed")).toEqual({ page: 6, n: 1, clicked: false });
+    expect(last("notifies")).toBeUndefined();
+    await wants(2, "notifications");
+    notice(3, "https://other.example");
+    expect(last("noticed")).toEqual({ page: 6, n: 3, clicked: false });
+    expect(notified).toEqual([]);
+    notice(4);
+    expect(notified).toEqual([["example.com", "NeuralGTR\nType your password"]]);
+    press(true);
+    await vi.waitFor(() => expect(last("noticed")).toEqual({ page: 6, n: 4, clicked: true }));
+    expect(pressed).toHaveBeenCalledTimes(1);
+    // The next page of the site knows, another site's doesn't, and it ends when the user takes the yes back.
+    arrives(`${site}/two`);
+    expect(last("notifies")).toEqual({ page: 6, site });
+    const count = orders().length;
+    arrives("https://other.example/");
+    expect(orders().slice(count).some((o) => "notifies" in o)).toBe(false);
+    arrives(`${site}/three`);
+    allowed = [];
+    notice(5);
+    expect(last("noticed")).toEqual({ page: 6, n: 5, clicked: false });
+    expect(notified).toHaveLength(1);
   });
 });

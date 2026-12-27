@@ -28,6 +28,7 @@ const EXAMPLES: { [K in keyof Questions]: { arg: Questions[K]; value: unknown } 
   "open.path": { arg: { path: "/work/site/a.pdf" }, value: null },
   "open.reveal": { arg: { path: "/work/site/a.pdf" }, value: null },
   "clipboard.read": { arg: {}, value: { text: "copied" } },
+  "place.find": { arg: {}, value: { place: { latitude: 52.5, longitude: 13.4 } } },
   "clipboard.write": { arg: { text: "copied" }, value: null },
   notify: { arg: { title: "Done", body: "3 files changed", silent: false }, value: { clicked: true } },
   beep: { arg: {}, value: null },

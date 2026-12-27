@@ -113,6 +113,14 @@ pub enum Said<'a> {
         what: &'a [&'a str],
         from: &'a str,
     },
+    /// A website that may shows a notification: its words, and whose they are.
+    Notice {
+        n: u32,
+        title: &'a str,
+        body: &'a str,
+        silent: bool,
+        from: &'a str,
+    },
     /// A website wants a name and a password in the browser's own way, and waits for the user.
     SignIn {
         n: u32,

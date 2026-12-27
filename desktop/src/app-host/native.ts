@@ -38,6 +38,8 @@ export interface Questions {
   "open.path": { path: string };
   "open.reveal": { path: string };
   "clipboard.read": Record<string, never>;
+  /** Where the user is, from the system, which asks them too the first time. Only after they said yes to whoever wants it. */
+  "place.find": Record<string, never>;
   "clipboard.write": { text: string };
   /** Answered when the notification is gone. */
   notify: { title: string; body: string; silent: boolean };
@@ -81,6 +83,7 @@ const ANSWERS = {
   "open.path": nothing,
   "open.reveal": nothing,
   "clipboard.read": (v) => ({ text: text(v.text) }),
+  "place.find": (v) => ({ place: v.place === null ? null : { latitude: num(fields(v.place).latitude), longitude: num(fields(v.place).longitude) } }),
   "clipboard.write": nothing,
   notify: (v) => ({ clicked: bool(v.clicked) }),
   beep: nothing,

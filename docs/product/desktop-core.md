@@ -275,6 +275,7 @@ dropped refuses itself. Only a host the app started may ask: `Client::start`, fo
 | `keychain.available`, `keychain.seal`, `keychain.open` | Secrets ([The keychain](#the-keychain)) |
 | `picture.fit`, `pdf.draw` | A picture as a JPEG no larger than asked, a scanned PDF's pages as pictures: Node has nothing to draw with |
 | `window.show`, `app.quit` | The app itself |
+| `place.find` | Where the user is, for a website that they let know. The system may ask them too, the first time |
 | `open.*`, `clipboard.*`, `notify`, `beep`, `awake.*`, `proxy.resolve` | The system |
 
 **No clear yes is a no.** An error, a button that isn't there or an answer of the wrong shape counts as the cancel button, with
@@ -917,12 +918,17 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   go on asking after a no. Nothing is opened. The name in the dialog is made safe first (`safeFileName` in `browser-web-rules.ts`): no folder, nothing invisible, no leading dot, no
   name that Windows keeps for itself, and the ending always in sight. The dialog names the site that the download is from, also for a file that a page or a frame in it made (`downloadSite`), and says so when that isn't known.
 - **A website's PDF is a download too,** as Chromium's viewer is an extension and the engine has none.
-- **A website may ask for the microphone and for reading the clipboard,** and waits until the app has asked the user in the system's own dialog, for that site only
+- **A website may ask for the microphone, for reading the clipboard, for the place and to show notifications,** and waits until the app has asked the user in the system's own dialog, for that site only
   (`permissionAnswer` in `browser-profile.ts`). On macOS the system then asks too, the first time, whether the app may have the microphone. Only the page itself may ask, for one thing at a time, and a page that is left gets no late yes. A page inside it may not, nor
-  one that the page hands its own right to: it would ask in the page's name. For the clipboard Chromium doesn't say who asks, so nobody may while the keyboard is in a page inside. On Linux Chromium refuses the clipboard by itself.
+  one that the page hands its own right to: it would ask in the page's name. For the clipboard Chromium doesn't say who asks, so nobody may while the keyboard is in a page inside.
   After a question, the page can't ask another until the user does something, unless the answer was yes, so two sites that lead to each other ask once.
-  Chromium would keep an answer for the site; the engine takes that back when the page is left, so the app decides each time. The user's own pages get neither. Refused
-  without a question, for now: the place, as Chromium would ask the system or Google for it in its own name, and notifications, which it would show by itself.
+  Chromium would keep an answer for the site; the engine takes that back when the page is left, so the app decides each time. The user's own pages get none of it.
+- **The place and notifications go through the app, not through Chromium.** Chromium would ask the system or Google for the place in its own name, and show notifications by itself, where nobody could say whose they are. So the engine
+  gives the page itself other functions for them before its scripts run (`asks.js`): `navigator.geolocation`, `Notification` and what `navigator.permissions` says of the two. They only carry the question. The engine decides who may ask, by the address
+  that Chromium has for the page, and only a page with a certificate or on this computer may. Pages inside a page, workers and Chromium's own ways stay refused.
+  After a yes the app asks the system for the place (`place.find`), to about a kilometre. When the system doesn't say, the page hears that it wasn't found.
+  A notification begins with the site's name, so a page can't pass for the app. The host looks at the user's answer again before each one, so a yes that was taken back counts at once. The engine takes ten a minute from a page.
+  A press shows the tab. Notifications come only from pages that are open: there is no push from a site's server. On Linux, where Chromium can't read the clipboard without a screen, `navigator.clipboard` asks in the same way, and the host hands over the text.
 - **A website learns no names of microphones, cameras and loudspeakers** before the user has let it have the microphone. Chromium's own check for that says yes to every page here, and no setting changes
   it. So the engine puts other functions into each page and each page inside it before the page's own scripts run (`inside.rs`). Until a yes they say what other browsers say then, that there is a microphone and a loudspeaker,
   and ask Chromium for nothing.
@@ -1185,7 +1191,7 @@ In the first run, before those:
 
 - **Linux asked `redirector.gvt1.com` by itself.** Chromium gets dictionaries for spelling from Google where the system has none for it, as soon as it starts. The engine now writes into Chromium's settings, before it
   starts, that there are no languages to check, on Linux and Windows. So nothing marks misspelled words on a page there.
-- **Linux asks nobody but for the microphone.** Without a screen, Chromium says no by itself to reading the clipboard, places and notifications. So a website never gets to read the clipboard on Linux, and the user isn't asked.
+- **Linux asks nobody but for the microphone.** Without a screen, Chromium says no by itself to reading the clipboard, places and notifications. The engine asks for these in its own way (`asks.js`).
 - **Windows' keys had no place** (`KeyboardEvent.code` was empty): Chromium counts them in its own way, not as Windows' messages do.
 - **Linux had a line in Chromium's log,** though the engine sends the log nowhere. It now says so in the environment too, which all of its processes read. Whether that was the reason isn't known.
 - **Windows left the engine's folder,** as other processes still had files in it open. The engine now tries for two seconds, as the app does.

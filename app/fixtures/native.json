@@ -8,6 +8,7 @@
 {"ask":{"t":"ask","id":7,"what":"open.path","arg":{"path":"/work/site/a.pdf"}},"answer":{"t":"answer","id":7,"ok":true,"value":null}},
 {"ask":{"t":"ask","id":7,"what":"open.reveal","arg":{"path":"/work/site/a.pdf"}},"answer":{"t":"answer","id":7,"ok":true,"value":null}},
 {"ask":{"t":"ask","id":7,"what":"clipboard.read","arg":{}},"answer":{"t":"answer","id":7,"ok":true,"value":{"text":"copied"}}},
+{"ask":{"t":"ask","id":7,"what":"place.find","arg":{}},"answer":{"t":"answer","id":7,"ok":true,"value":{"place":{"latitude":52.5,"longitude":13.4}}}},
 {"ask":{"t":"ask","id":7,"what":"clipboard.write","arg":{"text":"copied"}},"answer":{"t":"answer","id":7,"ok":true,"value":null}},
 {"ask":{"t":"ask","id":7,"what":"notify","arg":{"title":"Done","body":"3 files changed","silent":false}},"answer":{"t":"answer","id":7,"ok":true,"value":{"clicked":true}}},
 {"ask":{"t":"ask","id":7,"what":"beep","arg":{}},"answer":{"t":"answer","id":7,"ok":true,"value":null}},

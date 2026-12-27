@@ -20,7 +20,7 @@ import { APP_ORIGIN } from "../policy.js";
 
 import { ask, tell, type FileFilter, type Questions } from "./native.js";
 import type { Options } from "./options.js";
-import { BaseWindow, fromPartition, setMailer, setProfileFolder, setProxyFinder, WebContentsView } from "./web-view.js";
+import { BaseWindow, fromPartition, setGivers, setMailer, setProfileFolder, setProxyFinder, WebContentsView } from "./web-view.js";
 
 // Bundled, so this is dist/.
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -254,6 +254,11 @@ export const session = {
 setProxyFinder(session.defaultSession.resolveProxy);
 setProfileFolder(() => path.join(app.getPath("userData"), "browser-profile"));
 setMailer((url) => shell.openExternal(url));
+setGivers({
+  place: async () => (await ask("place.find", {})).place,
+  copied: clipboard.readText,
+  notify: async (title, body, silent) => (await ask("notify", { title, body, silent })).clicked,
+});
 export { BaseWindow, WebContentsView };
 
 /** Updates are the native app's own (docs/project/roadmap.md); src/updates.ts is only asked whether they are on. */

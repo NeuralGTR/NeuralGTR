@@ -19,6 +19,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { loadNetworkSettings } from "@/lib/network/corporate";
 
 import { startWebProxy, type WebProxy } from "./web-proxy.js";
+import { plain, siteLabel } from "../code/browser-web-rules.js";
 import { proxyFromResolved } from "../network.js";
 
 /** What every page of the websites' profile has: the proxy it goes through, the folder that keeps it, its extensions. */
@@ -53,7 +54,10 @@ export type WebOrder =
   | { do: "clear"; n: number }
   | { do: "extensions"; all: string[] }
   // The answer to a permission or a download that waits.
-  | { do: "allow"; n: number; yes: boolean }
+  | ({ do: "allow"; n: number; yes: boolean } & Given)
+  // Only for the engine: this site may show notifications, as the user said earlier; and one of its notifications is gone.
+  | { do: "notifies"; site: string }
+  | { do: "noticed"; n: number; clicked: boolean }
   | { do: "sign-in"; n: number; given: { name: string; password: string } | null }
   | { do: "save"; n: number; to: string }
   | { do: "drop"; n: number }
@@ -71,6 +75,28 @@ export type WebOrder =
   // Only where there are developer tools (engine-pages.ts).
   | { do: "inspect"; on: boolean }
   | { do: "tools"; n: number; method: string; params: object };
+
+/** What goes with a yes that the browser engine has no way to by itself. */
+interface Given {
+  place?: { latitude: number; longitude: number } | null;
+  text?: string;
+}
+interface Givers {
+  place: () => Promise<Given["place"]>;
+  copied: () => Promise<string>;
+  /** Whether it was pressed, once it is gone. */
+  notify: (title: string, body: string, silent: boolean) => Promise<boolean>;
+}
+let givers: Givers | null = null;
+export const setGivers = (g: Givers): void => void (givers = g);
+/** What the user let a website have. A system's web view finds it itself. What can't be had is left out, and the page hears so. */
+async function given(what: string[]): Promise<Given> {
+  if (!engine || !givers) return {};
+  if (what.includes("location")) return { place: await givers.place().catch(() => null) };
+  // Elsewhere Chromium reads it. On Linux it can't without a screen.
+  if (what.includes("clipboard") && process.platform === "linux") return givers.copied().then((text) => ({ text }), () => ({}));
+  return {};
+}
 
 /** Why a page can't be reached, with the code Chromium has for it (`loadProblem`). */
 const CODES: Record<string, number> = { name: -105, refused: -102, late: -118, certificate: -200, offline: -106, missing: -6 };
@@ -132,6 +158,8 @@ export class WebContents extends EventEmitter {
   readonly id = randomUUID();
   /** Only local pages in the app's own shape need it. */
   root = "/";
+  /** One of its notifications was pressed. The app's window comes forward by itself. */
+  onNotice: () => void = () => undefined;
   #session: Session;
   /** The page that is seen, also while it still loads. */
   #here = "";
@@ -201,7 +229,7 @@ export class WebContents extends EventEmitter {
     this.#begin();
   }
   /** Says something to the page's view, for what waits in it. */
-  tell(order: Extract<WebOrder, { do: "allow" | "sign-in" | "save" | "drop" | "extensions" }>): void {
+  tell(order: Extract<WebOrder, { do: "allow" | "notifies" | "noticed" | "sign-in" | "save" | "drop" | "extensions" }>): void {
     if (!this.#gone && this.#opened) this.#tell(order);
   }
 
@@ -297,7 +325,9 @@ export class WebContents extends EventEmitter {
       }
       case "arrived":
         // A page can keep "loaded" from ever coming, so its address counts from here on.
-        return this.#arrived(url);
+        this.#arrived(url);
+        if (engine && this.#session.may("notifications", siteOf(url))) this.tell({ do: "notifies", site: siteOf(url) });
+        return;
       case "loaded":
         this.#next = "";
         this.#end();
@@ -348,7 +378,27 @@ export class WebContents extends EventEmitter {
       case "asks": {
         const n = number(e.n);
         const no = () => this.tell({ do: "allow", n, yes: false });
-        return void this.#session.asks(this, strings(e.what), text(e.from, 2000)).then((yes) => this.tell({ do: "allow", n, yes }), no);
+        const what = strings(e.what);
+        return void this.#session
+          .asks(this, what, text(e.from, 2000))
+          .then(async (yes) => this.tell({ do: "allow", n, yes, ...(yes ? await given(what) : {}) }))
+          .catch(no);
+      }
+      case "notice": {
+        const n = number(e.n);
+        const from = text(e.from, 2000);
+        const gone = (clicked: boolean) => this.tell({ do: "noticed", n, clicked });
+        // Asked again for each one, as the user may have taken their yes back.
+        if (!givers || from !== siteOf(this.getURL()) || !this.#session.may("notifications", from)) return gone(false);
+        // The site's name leads, where no words of the page can push it away or stand for the app's own.
+        const words = [text(e.title, 200), text(e.body, 1000)].map((w) => plain(w, 1000)).filter(Boolean);
+        return void givers.notify(plain(siteLabel(from), 200), words.join("\n"), e.silent === true).then(
+          (clicked) => {
+            if (clicked) this.onNotice();
+            gone(clicked);
+          },
+          () => gone(false),
+        );
       }
       case "sign-in": {
         // As Electron does it: nobody who takes it on is a no, and so is an answer without both.
@@ -616,6 +666,7 @@ class Keeper {
 const PERMISSIONS: Record<string, string> = { location: "geolocation", notifications: "notifications", clipboard: "clipboard-read", mail: "openExternal" };
 
 type Asker = (wc: WebContents, permission: string, answer: (yes: boolean) => void, details: object) => void;
+type Checker = (wc: WebContents | null, permission: string, site: string, details: object) => boolean;
 type Downloader = (e: { preventDefault: () => void }, item: DownloadItem, wc: WebContents) => void;
 interface SetCookie {
   url: string;
@@ -633,6 +684,7 @@ const ACROSS: Record<string, Cookie["across"]> = { no_restriction: "always", lax
 export class Session {
   way: WebProxy | null = null;
   #ask: Asker | null = null;
+  #check: Checker | null = null;
   #downloader: Downloader | null = null;
   #keeper: Keeper | null = null;
   #extensions: string[] = [];
@@ -653,6 +705,9 @@ export class Session {
   // ── What a page wants ────────────────────────────────────────────────────────────────────────────────────────────
 
   setPermissionRequestHandler = (fn: Asker): void => void (this.#ask = fn);
+  setPermissionCheckHandler = (fn: Checker | null): void => void (this.#check = fn);
+  /** Whether the user said yes to it for this site earlier. */
+  may = (permission: string, site: string): boolean => !!site && this.#check?.(null, permission, site, {}) === true;
   on = (_what: "will-download", fn: Downloader): void => void (this.#downloader = fn);
   /** Everything it wants at once, or none of it. */
   async asks(wc: WebContents, what: string[], from: string, mail?: string): Promise<boolean> {
@@ -683,7 +738,6 @@ export class Session {
   }
 
   // The app asks before every permission and keeps none, no device is offered, and the proxy judges each request.
-  setPermissionCheckHandler = (): void => undefined;
   setDevicePermissionHandler = (): void => undefined;
   setDisplayMediaRequestHandler = (): void => undefined;
   webRequest = { onBeforeRequest: (): void => undefined };

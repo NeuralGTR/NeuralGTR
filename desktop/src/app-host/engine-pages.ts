@@ -367,7 +367,11 @@ export function openEngine(notice: (o: EngineNotice) => void) {
         p.loads.delete(o.n);
         return order(p, (page) => ({ drop: { page, n: o.n } }));
       case "allow":
-        return order(p, (page) => ({ allow: { page, n: o.n, yes: o.yes } }));
+        return order(p, (page) => ({ allow: { page, n: o.n, yes: o.yes, ...(o.place ? { place: o.place } : {}), ...(o.text === undefined ? {} : { text: o.text }) } }));
+      case "notifies":
+        return order(p, (page) => ({ notifies: { page, site: o.site } }));
+      case "noticed":
+        return order(p, (page) => ({ noticed: { page, n: o.n, clicked: o.clicked } }));
       case "sign-in":
         return order(p, (page) => ({ "sign-in": { page, n: o.n, given: o.given } }));
       // The engine has none.
@@ -448,6 +452,8 @@ export function openEngine(notice: (o: EngineNotice) => void) {
         return say(p, "found", { any: Number(m.matches) > 0, matches: m.matches, at: m.at });
       case "asks":
         return say(p, "asks", { n: m.n, what: m.what, from: m.from });
+      case "notice":
+        return say(p, "notice", { n: m.n, title: m.title, body: m.body, silent: m.silent, from: m.from });
       case "sign-in":
         return say(p, "sign-in", { n: m.n, from: m.from });
       case "download":

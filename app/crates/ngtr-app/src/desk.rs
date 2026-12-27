@@ -7,11 +7,11 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use everglass::prelude::*;
-use everglass::{Notice, Proxy, TextMenu};
+use everglass::{Located, Notice, Proxy, TextMenu};
 use ngtr_client::State;
 use ngtr_protocol::{
-    Answer, Approval, Ask, CommandRun, HostCommand, HostView, Item as Said, Login, MessageDialog, Mode, PlanStatus, Project, RewindRestore,
-    RunContext, Session, SessionSettings, SignInDialog,
+    Answer, Approval, Ask, CommandRun, HostCommand, HostView, Item as Said, Login, MessageDialog, Mode, Place, PlanStatus, Project,
+    RewindRestore, RunContext, Session, SessionSettings, SignInDialog,
 };
 use ngtr_session::{Tabs, TabsEvent, session_list};
 use serde_json::{Value, json};
@@ -353,6 +353,8 @@ pub enum Msg {
     Redo,
     /// The notification the host asked for with this number was pressed.
     Noticed(u64),
+    /// Where the user is, for the host's question.
+    Placed(u64, Located),
     /// More is to be said of the open session's reply that hasn't started.
     Waited,
     /// An answer the agent offered.
@@ -1240,6 +1242,8 @@ impl Desk {
                 cx.copy(text);
                 self.out(Out::Answer(id, Answer::Done));
             }
+            // The user said yes to the website. The system may still ask them whether the app may know.
+            Ask::FindPlace {} => cx.locate(format!("place for the host {id}"), move |place| Msg::Placed(id, place)),
             Ask::Notify { title, body, silent } => {
                 // The host waits for the press, and then says which session to show. The system doesn't tell when one is gone,
                 // so the oldest counts as gone when there are many.
@@ -1450,6 +1454,13 @@ impl App for Desk {
             // Without an answer the dots are all that is said.
             Msg::Reply(Tag::Waits(ask), reply) => self.wait_answered(ask, reply.unwrap_or_default(), cx),
             Msg::Waited => self.waited(cx),
+            Msg::Placed(id, place) => {
+                let place = match place {
+                    Located::Found { latitude, longitude } => Some(Place { latitude, longitude }),
+                    _ => None,
+                };
+                self.out(Out::Answer(id, Answer::Place { place }));
+            }
             Msg::Noticed(id) => {
                 if let Some(at) = self.notices.iter().position(|n| *n == id) {
                     self.notices.remove(at);

@@ -57,6 +57,11 @@ const PAGES = {
   "/hands-on": `<body style='margin:0'><iframe style='border:0;width:400px;height:300px' allow="microphone *; clipboard-read *" src="http://other.localhost/reads"></iframe>`,
   "/reads": `<body style='margin:0;height:100vh'>in<script>onclick = () => navigator.clipboard.readText().then(() => "given", (e) => e.name).then((w) => parent.postMessage(w, "*"))</script>`,
   "/to-and-fro": `<script>navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => { location = (location.hostname === "site.localhost" ? "http://other.localhost" : "http://site.localhost") + "/to-and-fro"; })</script>`,
+  "/own": `<body style='margin:0'>press<iframe style='border:0;width:400px;height:300px;margin-top:100px' allow="geolocation *" src="http://other.localhost/own-inside"></iframe>`,
+  "/own-inside": `<body><script>
+    const heard = []; addEventListener("message", () => parent.postMessage(heard.join(" "), "*"));
+    navigator.geolocation.getCurrentPosition(() => heard.push("place"), (e) => heard.push("no" + e.code));
+    Notification.requestPermission().then((w) => heard.push(w, Notification.permission));</script>`,
   "/form": `<body style='margin:0'><form id=f method=post action=/red><input name=name autocomplete=name style='width:200px'><input name=email type=email><input name=street autocomplete=street-address><input name=card autocomplete=cc-number><input name=p type=password></form>`,
   "/ask": `<body style='margin:0;height:100vh' onclick='todo()'>press<input type=file id=f hidden><script>function todo(){}</script>`,
 };
@@ -522,7 +527,7 @@ test("this computer's own servers are asked for through the proxy only", async (
   assert.equal(trap.reached.length, 0);
 });
 
-test("files, places, notifications and cameras are refused", async () => {
+test("files, cameras and Chromium's own ways to places and notifications are refused", async () => {
   const page = await e.open("http://site.localhost/ask");
   const refused = (what) => until(`the refusal of ${what}`, () => e.said.some((s) => s.page === page && s.said === "refused" && s.what === what));
   await e.js(page, "todo = () => f.click(), 1");
@@ -532,8 +537,12 @@ test("files, places, notifications and cameras are refused", async () => {
     assert.notEqual(await e.js(page, `navigator.mediaDevices.${what}.then(() => 'given', (e) => e.name)`), "given", what);
   }
   await refused("devices");
-  assert.equal(await e.js(page, "new Promise((r) => navigator.geolocation.getCurrentPosition(() => r('given'), (e) => r(e.code)))"), 1);
-  assert.notEqual(await e.js(page, "Notification.requestPermission()"), "granted");
+  // The page's own functions ask the app (the test below). Chromium's own ways to the same are closed: those of a page inside it that
+  // shares its site, and a worker's.
+  await e.js(page, "inside = document.body.appendChild(document.createElement('iframe')).contentWindow, 1");
+  assert.equal(await e.js(page, "new Promise((r) => inside.navigator.geolocation.getCurrentPosition(() => r('given'), (e) => r(e.code)))"), 1);
+  assert.notEqual(await e.js(page, "inside.Notification.requestPermission()"), "granted");
+  assert.notEqual(await e.js(page, "new Promise((r) => new Worker(URL.createObjectURL(new Blob(['postMessage(Notification.permission)']))).onmessage = (m) => r(m.data))"), "granted");
   if (!silent) await refused("permission");
   assert.ok(!e.said.some((s) => s.page === page && s.said === "asks"), "the user is asked for none of it");
 });
@@ -703,6 +712,105 @@ test("a website's own question for a password waits for the user, and is asked f
   assert.ok(!JSON.stringify(e.said).includes("engine-1843"));
 });
 
+const PLACE = `new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no)).then((p) => JSON.stringify(p), (e) => "no" + e.code + (e instanceof GeolocationPositionError))`;
+const NOTICES = "Notification.requestPermission()";
+const DONE = "new Notification('Done', { body: '3 files', tag: 'a' })";
+
+test("a website gets the place and shows notifications only after the user's yes, and only its own page", async () => {
+  const page = await e.open("http://site.localhost/ask");
+  const said = (what, of = page) => e.said.filter((s) => s.page === of && s.said === what);
+  let count = 0;
+  const ask = async (what) => {
+    await e.press(page, 50, 50);
+    await e.js(page, `got = "waits", ${what}.then((v) => got = v, (e) => got = e.name), 1`);
+    count++;
+    return until(`the question about ${what}`, () => said("asks")[count - 1]);
+  };
+  const got = (what) => until(what, async () => (await e.js(page, "got")) === what);
+  const answer = (n, yes, more = {}) => e.tell({ allow: { page, n, yes, ...more } });
+  const place = { latitude: 52.5, longitude: 13.4 };
+
+  // A no, with a place that somebody sent along by mistake.
+  let one = await ask(PLACE);
+  assert.deepEqual([one.what, one.from], [["location"], "http://site.localhost"]);
+  assert.equal(await e.js(page, "got"), "waits");
+  answer(one.n + 1000, true, { place });
+  answer(one.n, false, { place });
+  await got("no1true");
+  // Nobody pressed anything since: it isn't asked about again.
+  await e.js(page, `got = "waits", ${PLACE}.then((v) => got = v), 1`);
+  await got("no1true");
+  assert.equal(said("asks").length, count);
+  // A yes, for two at once; and one that the system couldn't find.
+  one = await ask(`Promise.all([${PLACE}, ${PLACE}]).then((all) => all.map((p) => JSON.parse(p).coords).map((c) => [c.latitude, c.longitude, c.accuracy].join(" ")).join(", "))`);
+  answer(one.n, true, { place });
+  await got("52.5 13.4 1000, 52.5 13.4 1000");
+  assert.equal(await e.js(page, "navigator.permissions.query({ name: 'geolocation' }).then((p) => p.state)"), "granted");
+  one = await ask(PLACE);
+  answer(one.n, true);
+  await got("no2true");
+  // Looking all the time asks once, and ends.
+  await e.press(page, 50, 50);
+  await e.js(page, "got = '', id = navigator.geolocation.watchPosition((p) => got += p.coords.latitude + ';'), 1");
+  one = await until("the question of a watch", () => said("asks")[count]);
+  count++;
+  answer(one.n, true, { place });
+  await got("52.5;");
+  await e.js(page, "navigator.geolocation.clearWatch(id), 1");
+
+  // Notifications: none before the yes, whatever the page does.
+  assert.equal(await e.js(page, "Notification.permission"), "default");
+  await e.js(page, `got = "", n = ${DONE}, n.onerror = () => got = "none", 1`);
+  await got("none");
+  one = await ask(NOTICES);
+  assert.deepEqual(one.what, ["notifications"]);
+  assert.equal(said("notice").length, 0);
+  answer(one.n, true, { place, text: "copied" });
+  await got("granted");
+  await e.js(page, `got = "", n = ${DONE}, n.onshow = () => got += "shown ", n.onclick = () => got += "clicked", 1`);
+  const notice = await until("the notification", () => said("notice")[0]);
+  assert.deepEqual([notice.title, notice.body, notice.silent, notice.from], ["Done", "3 files", false, "http://site.localhost"]);
+  e.tell({ noticed: { page: page + 1000, n: notice.n, clicked: true } });
+  e.tell({ noticed: { page, n: notice.n, clicked: true } });
+  e.tell({ noticed: { page, n: notice.n, clicked: true } });
+  await got("shown clicked");
+  // Not as many as it likes.
+  await e.js(page, `got = 0, Array.from({ length: 30 }, () => ${DONE}.onerror = () => got++), 1`);
+  await until("the end of them", async () => (await e.js(page, "got")) === 21);
+  assert.equal(said("notice").length, 10);
+
+  // The next page is told what the app knows, and only if it is that site's.
+  e.tell({ go: { page, url: "http://other.localhost/ask" } });
+  await until("another site", () => said("loaded").at(-1).url === "http://other.localhost/ask");
+  e.tell({ notifies: { page, site: "http://site.localhost" } });
+  await wait(300);
+  assert.equal(await e.js(page, "Notification.permission"), "default");
+  e.tell({ notifies: { page, site: "http://other.localhost" } });
+  await until("what the app knows", async () => (await e.js(page, "Notification.permission")) === "granted");
+
+  // One inside a page asks for nothing, whatever the page hands it, and neither does a page that others can change on its way.
+  const outer = await e.open("http://site.localhost/own");
+  await e.press(outer, 100, 200);
+  await e.js(outer, "got = '', onmessage = (m) => got = m.data, 1");
+  await until("the refusals inside", async () => (await e.js(outer, "frames[0].postMessage(1, '*'), got")) === "no1 denied denied");
+  assert.equal(said("asks", outer).length, 0);
+  const plain = await e.open("http://site.test/ask");
+  await e.press(plain, 50, 50);
+  assert.equal(await e.js(plain, PLACE), "no1true");
+  assert.equal(await e.js(plain, NOTICES), "default");
+  assert.equal(said("asks", plain).length, 0);
+});
+
+test("the user's own pages get neither the place nor notifications", async () => {
+  const own = start(proxy, { pages: "local" });
+  const page = await own.open("http://site.localhost/ask");
+  await own.press(page, 50, 50);
+  assert.equal(await own.js(page, PLACE), "no1true");
+  assert.equal(await own.js(page, NOTICES), "default");
+  own.tell({ notifies: { page, site: "http://site.localhost" } });
+  assert.ok(!own.said.some((s) => s.said === "asks" || s.said === "notice"));
+});
+
 const MICROPHONE = "navigator.mediaDevices.getUserMedia({ audio: true })";
 const CLIPBOARD = "navigator.clipboard.readText()";
 /** Has a page ask for something. `got` is then "waits", "given" or the name of the refusal: never what was on the clipboard. */
@@ -723,14 +831,14 @@ test("a website waits for the user's answer about the microphone and the clipboa
     count++;
     return until(`the question about ${what}`, () => asked()[count - 1]);
   };
-  const kinds = [[MICROPHONE, "microphone", CLIPBOARD], [CLIPBOARD, "clipboard", MICROPHONE]].slice(0, silent ? 1 : 2);
+  const kinds = [[MICROPHONE, "microphone", CLIPBOARD], [CLIPBOARD, "clipboard", MICROPHONE]];
   for (const [what, word, other] of kinds) {
     const one = await ask(what);
     assert.deepEqual([one.what, one.from], [[word], "http://site.localhost"]);
     // One question at a time, and an answer that is for something else is none.
     const before = refused();
     await e.js(page, `${other}.catch(() => 0), 1`);
-    if (!silent) await until("the refusal of a second", () => refused() > before);
+    await until("the refusal of a second", () => refused() > before);
     e.tell({ allow: { page: page + 1000, n: one.n, yes: false } });
     e.tell({ allow: { page, n: one.n + 1000, yes: false } });
     await wait(300);
@@ -743,13 +851,7 @@ test("a website waits for the user's answer about the microphone and the clipboa
     await until("the page again", () => e.js(page, "typeof got").then((t) => t === "undefined", () => false));
     await e.press(page, 50, 50);
   }
-  if (silent) {
-    await e.press(page, 50, 50);
-    await wants(e, page, CLIPBOARD);
-    await until("Chromium's own no", async () => (await got()) === "NotAllowedError");
-    assert.equal(asked().length, count);
-  }
-  const last = await ask(silent ? MICROPHONE : CLIPBOARD);
+  const last = await ask(CLIPBOARD);
   e.tell({ allow: { page, n: last.n, yes: false } });
   await until("the last refusal", async () => (await got()) === "NotAllowedError");
   // After a no, the page can't ask again until somebody does something.

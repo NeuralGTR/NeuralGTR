@@ -9,14 +9,11 @@ import { BrowserWindow, dialog, type BaseWindow } from "electron";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 import { isAppUrl } from "../policy.js";
+import { plain } from "./browser-web-rules.js";
+
+export { plain };
 
 const t = translator("desktop.browser", appLocale);
-
-/** Someone else's words, fit for a native dialog: no control, invisible or direction characters, one line, cut. */
-export const plain = (s: string, max = 120): string => {
-  const one = s.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, " ").replace(/\s+/g, " ").trim();
-  return one.length > max ? `${one.slice(0, max - 1)}…` : one;
-};
 
 /** The window a question belongs to: the app's own, in front if one is; none when the app runs without a window. */
 export function appWindow(): BrowserWindow | null {

@@ -1,6 +1,6 @@
 //! The questions of the app's own host, as `desktop/src/app-host/native.test.ts` recorded them, with the answers it takes.
 
-use ngtr_protocol::{Answer, Ask, Bytes, ClientMessage, Login, Secret, ServerMessage, parse_message};
+use ngtr_protocol::{Answer, Ask, Bytes, ClientMessage, Login, Place, Secret, ServerMessage, parse_message};
 use pretty_assertions::assert_eq;
 use serde_json::{Value, json};
 
@@ -34,6 +34,12 @@ fn answer(ask: &Ask, recorded: &Value) -> Answer {
         Ask::SaveDialog { .. } => Answer::Path { path: None },
         Ask::ReadClipboard {} | Ask::Unseal { .. } => Answer::Text {
             text: Secret(text("text")),
+        },
+        Ask::FindPlace {} => Answer::Place {
+            place: Some(Place {
+                latitude: 52.5,
+                longitude: 13.4,
+            }),
         },
         Ask::Notify { .. } => Answer::Clicked { clicked: true },
         Ask::KeychainAvailable {} => Answer::Available { available: true },
@@ -72,7 +78,7 @@ fn answer(ask: &Ask, recorded: &Value) -> Answer {
 #[test]
 fn reads_every_question_and_answers_as_the_host_takes_it() {
     let rows: Vec<Value> = serde_json::from_str(include_str!("../../../fixtures/native.json")).unwrap();
-    assert_eq!(rows.len(), 21);
+    assert_eq!(rows.len(), 22);
     for row in rows {
         let ServerMessage::Ask { id, what, arg } = parse_message(&row["ask"].to_string()).unwrap() else {
             panic!("{row}")

@@ -1212,7 +1212,8 @@ fix, until the last stage. Every step of the change itself, who does it and how 
   - [x] Permissions of websites, with Chromium: the microphone and the clipboard, asked for by the app (2026-12-26)
   - [x] Websites that ask for a name and a password themselves, and no way past a bad certificate, with Chromium (2026-12-26)
   - [x] Certificates that the user, a company or a developer added or distrusted on macOS, with Chromium, read by the app outside the engine's lock (2026-12-26)
-  - [ ] Their notifications and the place, which Chromium can't leave to the app yet; a yes to the microphone tried in a package on macOS
+  - [x] Their notifications, the place, and the clipboard on Linux, asked for by the app (2026-12-28)
+  - [ ] A yes to the microphone, a place and a notification tried in a package, on each system
 - [ ] **The system around it:**
   - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;
         [desktop-core.md](../product/desktop-core.md#packages))

@@ -542,10 +542,15 @@ and send them away.
   address of each download; what stands in its place is the user's yes, the system's mark on the file, and that nothing is opened.
 - While that was tested, the engine turned out to ask Google what the fields of each form are for (`content-autofill.googleapis.com`, through the proxy). It has no setting that
   stops it, so the address it asks is one that leads nowhere. A test looks at everything the engine asked for.
-- **Permissions** (2026-12-26). The engine lets a website ask for the microphone and the clipboard, and nothing else. A yes counts for the number of that question, on the page that asked,
+- **Permissions** (2026-12-26). The engine lets a website ask Chromium for the microphone and the clipboard, and nothing else. A yes counts for the number of that question, on the page that asked,
   while that page is there. Its tests found that Chromium kept a no that the engine had given by itself, so a site was refused later without the user knowing; closed. **Not tried:** a yes on
   a Mac, where the system would ask the person who runs the test. For the microphone, the tests for Linux and Windows have one with Chromium's made-up device, which a release can't be built with; it hasn't run yet. Since 2026-12-27 the engine's
   `Info.plist` has the words for macOS's question, without which macOS ends a program that listens, and the host no longer says no by itself on macOS: the app asks per site, and only a yes counts.
+- **The place, notifications, and the clipboard on Linux** (2026-12-28). Chromium's own ways to them stay refused, so the page's functions for them are the engine's, and a message brings the question from the page's process to the engine.
+  Whoever breaks into that process can send any message, so nothing in one is believed: the page and its site are those that Chromium names, only the main page of a safe address may ask, one question at a time and one for each thing the user does. The answer goes back only
+  while that page is of that site, with only what it asked for. A notification needs the user's yes for that site in the engine and again in the host, is cut in length, carries the site's name first, and there are ten a minute at most.
+  Tested: a no with a place sent along by mistake, answers for other pages and numbers, a page inside another, a page without a certificate, the user's own pages, workers, a yes that was taken back, and a site that says it is another one.
+  **Not tried:** a real place or notification on any system, and the clipboard on a real Linux desktop.
 - **Certificates** (2026-12-26). A test with a site that made its own certificate found two things, both closed: the words "thisisunsafe", typed on Chromium's page about it, opened the site, and
   that page made Chromium ask Google whether the network has a sign-in page. The engine also answers no by itself when a website asks who the user is by a certificate; Chromium
   would have sent the first one it found. That one **isn't tested**, as it takes such a certificate in the system's own store.
@@ -563,7 +568,7 @@ them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silic
 - An engine that the system doesn't lock in doesn't start, and none starts without the proxy. The tab then says that the page wasn't opened and why. There is a test for each.
 - Settings gets **Browser**, with bringing sign-ins over from another browser, after two native questions.
 - The agent's `browser_*` tools may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
-- Websites may ask for the clipboard, downloads and a password, each answered by the user. On macOS the system asks for the microphone too (below).
+- Websites may ask for the clipboard, the place, notifications, downloads and a password, each answered by the user. On macOS the system asks for the microphone too (below).
 - Extensions, and the handover from the Electron app, have switches of their own and stay off.
 
 **Before a system goes on the list,** one CI run of `main` has to pass there with all of these: the engine's tests with the page that never stops, the proof (**Websites reach nothing here**, and the same proof on the engine) and sealing
