@@ -210,8 +210,8 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | Updates | Yes, but no feed is set. A copy from a store or a Linux repository is told to download the new version, not that its system brings it | I: macOS, Windows, Linux (AppImage) |
 | The offer to move to **Applications**, when a Mac app is opened from Downloads or its disk image | **No:** such a copy can't update itself or start at login, and doesn't say so by itself | - |
 | What's new after an update | **No:** comes with the feed | Nothing to try yet |
-| Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes | I: each starts, reaches its host and shows a page |
-| Linux repositories | Built with a release; none is published | T |
+| Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes; the Flatpak, the Snap and the AUR package are built in CI only and are in no release | I: each started, reached its host and showed a page on 2026-12-25. With the browser engine in it, only Windows' have started so far |
+| Linux repositories | Made with a release only; none is published | T |
 | Homebrew, winget, stores | **No** | Nothing to try yet |
 | The Electron app's data | Everything but sign-ins and keys, when the user asks for it in both apps; on a Mac through a file that waits | H; I on Windows and Linux; on a Mac on 2026-12-25, before it went through a file |
 | Proxies, corporate certificates, PAC files | Yes | T; I on Windows |
@@ -229,4 +229,4 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 - **Starting at login** by signing in to a computer.
 - **Wayland:** the app runs through XWayland there, which nobody has tried on a real desktop. Without XWayland it has no web pages, and doesn't end by
   itself when its last window closes; files can't be dropped on it either.
-- **An Intel Mac** in anybody's hands: CI starts the app and its browser engine on one.
+- **An Intel Mac:** CI has a job for the app and one for its browser engine on such a Mac; neither has passed yet.
