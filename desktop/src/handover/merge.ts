@@ -12,10 +12,12 @@ import type { CodeSession } from "@/lib/agent/protocol";
 import { ITEM_KINDS, type Item, type ItemKind } from "@/lib/handover/items";
 import { mergeHandover } from "@/lib/handover/merge";
 
+import { CODE_SETTINGS } from "../app-host/settings.js";
+import type { StoredProject } from "../code/host.js";
 import { parseServer, type McpServer } from "../code/mcp.js";
 import { CODE_PROJECTS_FILE } from "../code/rules.js";
 
-import { AUTOMATIONS, SESSIONS, SESSION_ID, SNAPSHOT, SNAPSHOTS, ofStore, projectHere, sessionHere, storeConfig, turnedOff } from "./code-data.js";
+import { AUTOMATIONS, SESSIONS, SESSION_ID, SNAPSHOT, SNAPSHOTS, automationHere, ofStore, projectHere, sessionHere, storeConfig, worktreeHere } from "./code-data.js";
 import type { Again, Kind, Missed } from "./format.js";
 import { dropStaged, staged, stagedBytes, stagedPath, type Staged } from "./staging.js";
 
@@ -117,7 +119,7 @@ interface Run {
   leave(kind: Kind, name: string): void;
 }
 
-/** Projects come last: a session without its project is only not shown. */
+/** Projects come after the sessions, as one without its project is only not shown, and before the automations, which run in one. */
 function addCode(r: Run): void {
   const { data } = r;
   const code = r.all.items.filter((i) => i.kind === "code");
@@ -176,26 +178,67 @@ function addCode(r: Run): void {
     }
   }
 
-  const list = (file: string, start: string, make: (v: Fields) => Fields | null) => {
-    const isList = (v: unknown): v is Fields[] => Array.isArray(v);
+  const isList = (v: unknown): v is Fields[] => Array.isArray(v);
+  const list = (file: string, start: string) => {
     const at = path.join(data, file);
-    const mine = own(at, isList) ?? [];
-    const had = new Set(mine.map((x) => x.id));
-    const fresh: Fields[] = [];
-    for (const i of inFolder(start)) {
-      const v = r.value(i.file);
-      const made = isFields(v) && v.id === i.name ? make(v) : null;
-      if (!made) r.leave("code", isFields(v) && typeof v.name === "string" ? v.name : i.name);
-      else if (had.has(i.name) || r.known("code", i.id)) r.count("code", i.id, "already");
-      else {
-        fresh.push(made);
-        r.count("code", i.id, "added");
+    const all = own(at, isList) ?? [];
+    const before = all.length;
+    const had = new Set(all.map((x) => x.id));
+    // What is here already is counted, whatever it brings.
+    const fresh = inFolder(start).flatMap((i) => {
+      if (had.has(i.name) || r.known("code", i.id)) {
+        r.count("code", i.id, "already");
+        return [];
       }
-    }
-    if (fresh.length) write(at, JSON.stringify([...mine, ...fresh]));
+      const v = r.value(i.file);
+      return [{ ...i, v: isFields(v) && v.id === i.name ? v : null }];
+    });
+    type Fresh = (typeof fresh)[number];
+    return {
+      all,
+      fresh,
+      add: (i: Fresh, made: Fields | null) => {
+        if (made) {
+          all.push(made);
+          r.count("code", i.id, "added");
+        } else r.leave("code", typeof i.v?.name === "string" ? i.v.name : i.name);
+      },
+      keep: () => all.length > before && write(at, JSON.stringify(all)),
+    };
   };
-  list(AUTOMATIONS, "automation/", (v) => (typeof v.name === "string" && isFields(v.ctx) && isFields(v.schedule) ? (turnedOff(v as unknown as Automation) as unknown as Fields) : null));
-  list(CODE_PROJECTS_FILE, "project/", (v) => (typeof v.name === "string" && typeof v.root === "string" && path.isAbsolute(v.root) ? projectHere(v) : null));
+
+  const projects = list(CODE_PROJECTS_FILE, "project/");
+  const project = (id: unknown) => projects.all.find((p) => p.id === id) as StoredProject | undefined;
+  const ruled = rulesHere(data);
+  let trees = projects.fresh.filter((i) => i.v?.worktreeOf !== undefined);
+  for (const i of projects.fresh.filter((i) => !trees.includes(i))) {
+    const ok = i.v && typeof i.v.name === "string" && typeof i.v.root === "string" && path.isAbsolute(i.v.root) && !ruled.has(i.name);
+    projects.add(i, ok ? projectHere(i.v!) : null);
+  }
+  // One can be made from another, in any order.
+  for (let next = trees; next.length; trees = trees.filter((i) => !next.includes(i))) {
+    next = trees.filter((i) => project(i.v!.worktreeOf));
+    for (const i of next) projects.add(i, worktreeHere(i.v!, project(i.v!.worktreeOf)!));
+  }
+  for (const i of trees) projects.add(i, null);
+  projects.keep();
+
+  const automations = list(AUTOMATIONS, "automation/");
+  for (const i of automations.fresh) {
+    const a = i.v && typeof i.v.name === "string" && isFields(i.v.ctx) && isFields(i.v.schedule) ? (i.v as unknown as Automation) : null;
+    const where = project(a?.ctx.project?.id);
+    automations.add(i, a && where ? (automationHere(a, where) as unknown as Fields) : null);
+  }
+  automations.keep();
+}
+
+/** Projects with rules of the user's here. They stay after a project is removed, and must not count for another folder that brings its id. */
+function rulesHere(data: string): Set<string> {
+  try {
+    return new Set(Object.keys((JSON.parse(readFileSync(path.join(data, CODE_SETTINGS), "utf8")) as { rules?: object }).rules ?? {}));
+  } catch {
+    return new Set();
+  }
 }
 
 const MOST_SERVERS = 20;

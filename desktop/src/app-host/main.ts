@@ -40,7 +40,7 @@ import { readOptions } from "./options.js";
 import { openPython } from "./python.js";
 import { refresh } from "./screen-system.js";
 import { serveApp } from "./serve.js";
-import { codeSettingsIn } from "./settings.js";
+import { CODE_SETTINGS, codeSettingsIn } from "./settings.js";
 
 async function run(): Promise<void> {
   // stdout is the connection: whatever else prints goes to stderr, which the app keeps for its error.
@@ -75,7 +75,7 @@ async function run(): Promise<void> {
   const started = new Promise<void>((resolve) => (ready = resolve));
   let working = 0;
   let door: { origin: string; key: string } | null = null;
-  const settings = codeSettingsIn(path.join(app.getPath("userData"), "code-settings.json"), (c: HostConfig) => invoke("agent:config", c));
+  const settings = codeSettingsIn(path.join(app.getPath("userData"), CODE_SETTINGS), (c: HostConfig) => invoke("agent:config", c));
 
   const notice = (channel: string, data: unknown) => link.notice(channel, data);
   const python = openPython(notice, (is) => chats?.event("python:able", is));

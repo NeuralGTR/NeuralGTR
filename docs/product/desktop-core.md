@@ -1469,9 +1469,10 @@ once all of it is there and no turn or reply is running, the app starts its host
 | Copied | How |
 | --- | --- |
 | Projects | As they are, with the sandbox on where it was on |
+| Worktrees | Only what git itself knows as a worktree of a project that is here or in the copy, in `~/NeuralGTR Code/.worktrees`. The sandbox, network and other folders are its project's here, as the user's rules for that project hold in it too |
 | Sessions | What was said and where they work, in **Ask** mode. Without a running turn or goal, computer access, and what plugins and the project's instructions had put into the prompt, which the app makes anew |
 | Checkpoints | So a copied session can still be rewound. Only git's own data: its settings are written anew, as they can name a program for git to run. A store that isn't in git's usual format is left out and named |
-| Automations | Turned off, so none runs in both apps, and in **Ask** mode |
+| Automations | Turned off, so none runs in both apps, in **Ask** mode, and with the project as it is here. One without its project is left out and named |
 
 - **Not copied on purpose:** remembered approvals, trusted hooks, screen control's permission, paired phones and browsers, and the
   computer's id. The app asks again.
@@ -1528,7 +1529,7 @@ closes the door.
 | --- | --- |
 | Another user of the computer | The folder's permissions, and the word |
 | A web page, a model's reply, a link, a paired device | The calls answer only the app's own window, and the dialog is the main process's |
-| Something that pretends to be the Electron app | What arrives is treated as a backup of unknown origin: checked, never over what is there, no path from it is used, and nothing in it can run (only git's data of a checkpoint and none of its settings or hooks, sessions and automations in **Ask** mode, automations off, no MCP server that is a command) |
+| Something that pretends to be the Electron app | What arrives is treated as a backup of unknown origin: checked, never over what is there, no path from it is used, and nothing in it can run (only git's data of a checkpoint and none of its settings or hooks, sessions and automations in **Ask** mode, automations off, no folder that takes a project's rules for itself, no MCP server that is a command) |
 | **Another program of the same user** | **Nothing.** It can read the word. It could already read the same data from the Electron app's folder, except where a package keeps that folder from it (Flatpak), and there only in the minutes after a yes |
 
 The last row is why no key goes this way. A program can't soundly prove which app it is to another one of the same user on Windows (DPAPI opens

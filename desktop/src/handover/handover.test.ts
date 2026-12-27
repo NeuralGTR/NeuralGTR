@@ -1,5 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -489,6 +490,95 @@ describe("what comes in", () => {
     const done = await brought([file("HEAD", "ref: refs/heads/main\n"), file("config", "[core]\n\trepositoryformatversion = 1\n[extensions]\n\tobjectformat = sha256\n")]);
     expect(done.missed).toEqual([{ kind: "code", name: GIT, why: "unreadable" }]);
     expect(existsSync(path.join(to, "snapshots", GIT))).toBe(false);
+  });
+
+  it("gives no other folder the rules of a project that was removed here", async () => {
+    put("code-settings.json", { rules: { p1: ["allow command(npm test)"] } }, to);
+    const project = (id: string) => jsonItem("code", `project/${id}`, { id, name: id, root: base, network: true, addedAt: 1 });
+    expect((await brought([project("p1"), project("p2")])).missed).toEqual([{ kind: "code", name: "p1", why: "unreadable" }]);
+    expect((read("code-projects.json") as { id: string }[]).map((p) => p.id)).toEqual(["p2"]);
+  });
+
+  describe("a worktree", () => {
+    const code = (id: string, v: object) => jsonItem("code", id, v);
+    const kinds = () => (read("code-projects.json") as { id: string }[]).map((p) => p.id);
+    const git = (at: string, ...args: string[]) => execFileSync("git", ["-C", at, "-c", "user.name=T", "-c", "user.email=t@t.invalid", ...args], { encoding: "utf8" });
+    let trees: string, root: string;
+    /** As the app makes one (code/worktrees.ts). */
+    const worktree = (name: string, at = path.join(trees, "One-p1", name)) => {
+      git(root, "worktree", "add", "--quiet", "-b", `ngtr/${name}`, at, "HEAD");
+      return { id: name, name: "Theirs", root: at, network: true, addedAt: 2, worktreeOf: "p1", branch: `ngtr/${name}`, baseBranch: "main", gitCommonDir: path.join(root, ".git") };
+    };
+    const real = (f: string) => realpathSync.native(f);
+
+    beforeEach(() => {
+      for (const home of ["HOME", "USERPROFILE"]) vi.stubEnv(home, base);
+      trees = path.join(base, "NeuralGTR Code", ".worktrees");
+      root = path.join(base, "one");
+      mkdirSync(trees, { recursive: true });
+      execFileSync("git", ["init", "--quiet", "-b", "main", root]);
+      git(root, "commit", "--quiet", "--allow-empty", "-m", "first");
+      put("code-projects.json", [{ id: "p1", name: "One", root, network: false, sandbox: true, folders: [path.join(base, "more")], addedAt: 1 }], to);
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it("has the permissions of its project here, never its own", async () => {
+      const mine = worktree("session-1");
+      const theirs = { ...worktree("helper-1"), worktreeOf: "session-1", helper: true };
+      const loose = { sandbox: false, folders: [base], gitCommonDir: base };
+      // The one made from another worktree comes first: the order is the sender's.
+      const done = await brought([code("project/helper-1", { ...theirs, ...loose }), code("project/session-1", { ...mine, ...loose })]);
+      expect(done.missed).toEqual([]);
+      const here = { name: "One", network: false, sandbox: true, addedAt: 2, baseBranch: "main", gitCommonDir: real(path.join(root, ".git")) };
+      expect((read("code-projects.json") as object[]).slice(1)).toEqual([
+        { ...here, id: "session-1", root: real(mine.root), folders: [path.join(base, "more")], worktreeOf: "p1", branch: "ngtr/session-1" },
+        { ...here, id: "helper-1", root: real(theirs.root), worktreeOf: "session-1", branch: "ngtr/helper-1", helper: true },
+      ]);
+    });
+
+    it("is left out and named unless git made it, for that project, where the app makes them", async () => {
+      const good = worktree("session-1");
+      const outside = worktree("outside", path.join(base, "outside"));
+      const plain = path.join(trees, "One-p1", "plain");
+      mkdirSync(plain);
+      // A folder that says it is the worktree git knows by another place.
+      const passing = path.join(trees, "One-p1", "passing");
+      mkdirSync(passing);
+      writeFileSync(path.join(passing, ".git"), readFileSync(path.join(good.root, ".git")));
+      const other = path.join(trees, "One-p1", "other");
+      execFileSync("git", ["init", "--quiet", other]);
+      const linked = path.join(trees, "One-p1", "linked");
+      symlinkSync(outside.root, linked, "junction");
+      const bad = {
+        outside,
+        plain: { ...good, root: plain },
+        passing: { ...good, root: passing },
+        other: { ...good, root: other },
+        linked: { ...outside, root: linked },
+        gone: { ...good, root: path.join(trees, "One-p1", "gone") },
+        unknown: { ...good, worktreeOf: "p9" },
+        itself: { ...good, worktreeOf: "itself" },
+        option: { ...good, branch: "--upload-pack=x" },
+      };
+      const done = await brought(Object.entries(bad).map(([id, v]) => code(`project/${id}`, { ...v, id })));
+      expect(done.missed).toHaveLength(Object.keys(bad).length);
+      expect(kinds()).toEqual(["p1"]);
+    });
+
+    it("isn't what an automation runs with: that is the project as it is here", async () => {
+      const automation = (id: string, ctx: object) => code(`automation/${id}`, { id, name: id, prompt: "x", ctx: { model: "m", sandbox: true, ...ctx }, mode: "ask", schedule: { type: "daily", time: "03:00" }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } });
+      const plain = { id: "p2", name: "Two", root: path.join(base, "two"), network: true, addedAt: 1 };
+      const done = await brought([
+        automation("a1", { project: { id: "p1", root: base, sandbox: false, folders: [base], worktreeOf: "p2" } }),
+        automation("a2", { project: { id: "p2", root: base, worktreeOf: "p1" } }),
+        automation("a3", { project: { id: "p9", root: base, worktreeOf: "p1" } }),
+        code("project/p2", plain),
+      ]);
+      const [p1] = read("code-projects.json") as object[];
+      const made = read("code-automations.json") as { id: string; ctx: object }[];
+      expect(made.map((a) => [a.id, a.ctx])).toEqual([["a1", { model: "m", sandbox: true, project: p1 }], ["a2", { model: "m", sandbox: false, project: plain }]]);
+      expect(done.missed).toEqual([{ kind: "code", name: "a3", why: "unreadable" }]);
+    });
   });
 
   it("gives no session, project or automation more than the user allows here", async () => {

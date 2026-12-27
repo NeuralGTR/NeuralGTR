@@ -32,6 +32,9 @@ export interface SettingsChange {
   rules?: Record<string, string[]>;
 }
 
+/** In the app's data folder. */
+export const CODE_SETTINGS = "code-settings.json";
+
 /** `use` hears the settings each time they change, before the change is answered. */
 export function codeSettingsIn(file: string, use: (c: HostConfig) => Promise<unknown>) {
   let now: HostConfig;

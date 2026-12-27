@@ -12,6 +12,8 @@ import type { CodeSession } from "@/lib/agent/protocol";
 
 import type { StoredProject } from "../code/host.js";
 
+import { worktreeAt } from "./worktree.js";
+
 export const SESSIONS = "code-sessions";
 export const AUTOMATIONS = "code-automations.json";
 export const SNAPSHOTS = "snapshots";
@@ -54,13 +56,34 @@ export function sessionHere(v: CodeSession): Fields {
 }
 
 const OF_PROJECT = ["id", "name", "root", "folders", "network", "sandbox", "addedAt", "scratch"] as const satisfies readonly (keyof StoredProject)[];
-/** Commands may write to `gitCommonDir`, and only a worktree has one. */
-const OF_WORKTREE = ["worktreeOf", "branch", "baseBranch", "gitCommonDir", "task", "helper"] as const satisfies readonly (keyof StoredProject)[];
-export const projectHere = (v: Fields): Fields => pick<StoredProject>(v, typeof v.worktreeOf === "string" ? [...OF_PROJECT, ...OF_WORKTREE] : OF_PROJECT);
+export const projectHere = (v: Fields): Fields => pick<StoredProject>(v, OF_PROJECT);
 
-/** The files of a checkpoint store that hold checkpoints. Others can name a program for git to run, or another folder to read. */
+const isBranch = (v: unknown): v is string => typeof v === "string" && /^[^-\s]\S*$/.test(v);
+
+/** A session's, subagent's or helper's worktree of `main`, a project here: with that one's permissions, as when it is made (code/host.ts). */
+export function worktreeHere(v: Fields, main: StoredProject): Fields | null {
+  const { id, root, addedAt, branch, baseBranch } = v;
+  const lent = v.task === true || v.helper === true;
+  // Only those are made from another worktree.
+  if ((main.worktreeOf && !lent) || typeof root !== "string" || !path.isAbsolute(root) || !isBranch(branch) || !isBranch(baseBranch)) return null;
+  const at = worktreeAt(root, main.root);
+  if (!at) return null;
+  return {
+    ...at,
+    ...{ id, name: main.name, network: main.network, addedAt, worktreeOf: main.id, branch, baseBranch },
+    ...(main.sandbox === true ? { sandbox: true } : {}),
+    ...(main.folders?.length && !lent ? { folders: main.folders } : {}),
+    ...(v.task === true ? { task: true } : {}),
+    ...(v.helper === true ? { helper: true } : {}),
+  };
+}
+
+/** It runs in the project as it is here. `sandbox` lets its commands run with no one there to ask, so it needs both. */
+export const automationHere = (a: Automation, project: StoredProject): Automation => ({ ...turnedOff(a), ctx: { ...a.ctx, project, sandbox: a.ctx.sandbox === true && project.sandbox === true } });
+
+/** The files of a checkpoint store that hold checkpoints. Others can name a program for git to run, or another folder to read. Its `index` is made anew at the next checkpoint. */
 export const ofStore = ([first, second]: string[]): boolean =>
-  second === undefined ? ["HEAD", "packed-refs", "index"].includes(first) : first === "refs" || first === "logs" || (first === "objects" && /^([0-9a-f]{2}|pack)$/.test(second));
+  second === undefined ? ["HEAD", "packed-refs"].includes(first) : first === "refs" || first === "logs" || (first === "objects" && /^([0-9a-f]{2}|pack)$/.test(second));
 
 /** A store's settings, written anew: of `theirs` only how the disk works. Null for a store of a kind these files don't make up alone. */
 export function storeConfig(theirs: string): string | null {
