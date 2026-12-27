@@ -45,7 +45,8 @@ fn fake_host() {
                 // It has this one's output and errors, as whatever a host starts could.
                 let mut left = std::process::Command::new(std::env::current_exe().unwrap());
                 left.args(["fake_host", "--exact", "--nocapture"]).env("FAKE_HOST", "left");
-                left.stdin(std::process::Stdio::null()).spawn().unwrap();
+                #[expect(clippy::zombie_processes, reason = "this host ends before it, which is what is tried")]
+                let _left = left.stdin(std::process::Stdio::null()).spawn().unwrap();
             }
             std::process::exit(3);
         }
