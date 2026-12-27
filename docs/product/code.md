@@ -1631,7 +1631,10 @@ the agent host). Open one from a project's menu → **Automations…**
   running in the project is skipped, with the reason in its run history, so two turns never edit the same files at once.
 - **What it may do:** the mode you pick (**Ask first**, **Auto-edit** or **Full auto**; plan mode doesn't apply). No
   one is there to answer, so only [permission rules](#permission-rules) apply: a call that would need asking is denied,
-  and the agent is told so. Computer access is always off. A run takes at most 60 steps.
+  and the agent is told so. Computer access is always off. A run takes at most 60 steps. The agent runs commands only
+  while the project's [sandbox](#turning-the-sandbox-on-or-off) is on. That is looked up when each command starts
+  (`desktop/src/code/run-tool.ts`), so turning it off counts at once, also in the middle of a run, and nothing runs when
+  the project can't be read. The run's result then says that its commands didn't run.
 - **Model and cost:** it runs with the model picked when it was saved. On your own provider key each run costs
   tokens, so there are caps: 24 runs per automation per day, 100 for all automations together, and 50 automations.
 - **Making one:** the form asks what to run first (nothing, a command or a script) and when (a time of day, every so many
@@ -2830,7 +2833,7 @@ restarts with the new setting. In `ngtr`, pass `--sandbox`.
 Commands get the trimmed environment either way (no app or provider keys), and MCP servers keep their own
 sandbox. With the sandbox off, **Auto-edit** and **Full auto** run any command without asking, so a prompt
 injection in a file or web page could run one as you; pick **Ask first** or turn the sandbox on for code you
-don't trust. Automations never run commands in a project with the sandbox off, and never a script in a page of the agent browser, since no one is watching.
+don't trust. In an automation the agent never runs commands in a project with the sandbox off, by the setting as each command starts, and never a script in a page of the agent browser, since no one is watching.
 
 ## The sandbox on Linux
 

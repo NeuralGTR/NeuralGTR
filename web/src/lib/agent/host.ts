@@ -78,7 +78,7 @@ import type { ScriptEngine } from "./script";
 import { subagentTree } from "./subagent-tree";
 import { cacheWarmer } from "./cache-warm";
 import { cacheLifetime } from "./cache-warm-machine";
-import { CLOUD_SESSION_TOOLS, COMMAND_TOOLS, SESSION_TOOLS, TEAM_TOOLS, alwaysKeeps, askedEveryTime, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
+import { CLOUD_SESSION_TOOLS, NO_SANDBOX, SESSION_TOOLS, TEAM_TOOLS, alwaysKeeps, askedEveryTime, commandRule, isBrowserTool, isMcpTool, needsApproval, toolKind, type McpToolInfo } from "./tools";
 
 /** A picture made in Code is also kept on its card up to this size, like a shared artifact (desktop/src/code/tools.ts). */
 const ARTIFACT_IMAGE_BYTES = 4_000_000;
@@ -921,12 +921,13 @@ export function createHost(env: HostEnv): AgentHost {
         hidden: (name) => !!policy?.error || !!hiddenBy(rulesList(), name) || (!!cloud && !CLOUD_SESSION_TOOLS.has(name)),
         // A deny rule that decides a call refuses it, whatever the mode.
         // An automation run has no one to ask: a call that would need asking is refused, and the agent is told why.
-        // Nor does it run commands outside the sandbox or scripts in a page, whatever its mode: no one is watching what they do.
+        // Nor does it run scripts in a page, whatever its mode, as no one is watching what they do. Nor commands outside the
+        // sandbox: whether it is on is asked where the command starts (`unattended`), never taken from what `ctx` remembers.
         blocked: (name, args) => {
           if (policy?.error) return policy.error;
           const rule = decide(rulesList(), name, args);
           if (rule?.effect === "deny") return refusalText(rule, name);
-          return s0.automation && ((!ctx.sandbox && COMMAND_TOOLS.has(name)) || name === "browser_eval" || needsApproval(name, args, mode(), { allowed: rule?.effect === "allow", mcp: mcp.tools, mcpSkill: mcpSkill() }))
+          return s0.automation && (name === "browser_eval" || needsApproval(name, args, mode(), { allowed: rule?.effect === "allow", mcp: mcp.tools, mcpSkill: mcpSkill() }))
             ? UNATTENDED
             : null;
         },
@@ -1051,7 +1052,12 @@ export function createHost(env: HostEnv): AgentHost {
           if (isBrowserTool(name)) return env.call<ToolRunResult>("code:browser", { project: ctx.project.id, name, args, page: askedPages.get(args) });
           // An automation run has no one to fill in a server's form: it is declined (desktop/src/code/mcp-host.ts).
           if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, present: !s0.automation, session: id });
-          const r = await env.call<ToolRunResult>("code:tool", { project, session: id, name, args, callId, hooks: prefs.hooks, format: prefs.format, diagnostics: prefs.diagnostics });
+          const r = await env
+            .call<ToolRunResult>("code:tool", { project, session: id, name, args, callId, hooks: prefs.hooks, format: prefs.format, diagnostics: prefs.diagnostics, ...(s0.automation ? { unattended: true } : {}) })
+            .catch((e: unknown) => {
+              if (e instanceof Error && e.message.includes(NO_SANDBOX)) unsandboxed.add(id);
+              throw e;
+            });
           // A subfolder's AGENTS.md, the first time the agent works below it. A subagent gets it too, but the main agent
           // hasn't seen it then, so it isn't marked as shown.
           const paths = prefs.nestedInstructions ? touchedPaths(name, args) : [];
@@ -1461,6 +1467,9 @@ export function createHost(env: HostEnv): AgentHost {
 
   // ---- automations ----
 
+  /** Sessions whose run had a command refused because the project's sandbox is off: its result says so. */
+  const unsandboxed = new Set<string>();
+
   const saveAutomations = (list: Automation[]) => {
     automations = list;
     emit({ type: "automations.changed", automations: list });
@@ -1602,7 +1611,9 @@ export function createHost(env: HostEnv): AgentHost {
   async function runAutomation(a: Automation, id: string, now: number, note?: string): Promise<Omit<AutomationRun, "at" | "sessionId">> {
     const outcome = (): Omit<AutomationRun, "at" | "sessionId"> => {
       const last = sessions.get(id)?.items.at(-1);
-      return last?.kind === "error" ? { status: "failed", note: last.text.slice(0, 300) } : { status: "done" };
+      const refused = unsandboxed.delete(id) ? say("hostErrors.automationNoSandbox") : undefined;
+      if (last?.kind === "error") return { status: "failed", note: [refused, last.text.slice(0, 300)].filter(Boolean).join(" ") };
+      return { status: "done", ...(refused ? { note: refused } : {}) };
     };
     // The project's instructions and memories as they are now, not as they were when the automation was saved.
     const ctx: RunContext = workspaces ? { ...a.ctx, workspace: workspaces[a.ctx.project.id] } : a.ctx;
@@ -1636,7 +1647,7 @@ export function createHost(env: HostEnv): AgentHost {
         : "Nothing changed; its branch was removed.";
       const s = sessions.get(id);
       if (s) patch(id, { items: [...s.items, { kind: "user", id: newId(), text: `(Sent by NeuralGTR Code, not the user.) Automation run ended. ${saved}`, at: Date.now(), auto: "background" }], archived: true });
-      return { ...result, ...(done.files.length ? { branch: done.branch } : {}), note: result.note ?? saved };
+      return { ...result, ...(done.files.length ? { branch: done.branch } : {}), note: [result.note, saved].filter(Boolean).join(" ") };
     } catch (e) {
       const note = `Its work couldn't be saved on its branch: ${e instanceof Error ? e.message : String(e)}`;
       const s = sessions.get(id);

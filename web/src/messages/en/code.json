@@ -1115,6 +1115,7 @@
     "copyConfig": "Copy configuration"
   },
   "hostErrors": {
+    "automationNoSandbox": "The sandbox is off for this project, so the agent''s commands didn''t run. Turn it on, or give the automation a command of its own.",
     "scriptPage": "In the page {url}",
     "appGone": "This app isn''t part of the session any more.",
     "mcpOff": "MCP servers are turned off in Settings.",

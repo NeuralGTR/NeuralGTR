@@ -1617,7 +1617,6 @@ describe("automations", () => {
 
   it.each<[string, Step, Record<string, unknown>]>([
     ["a call that would need asking", { calls: [{ name: "write_file", args: { path: "a.ts", content: "x" } }] }, { mode: "ask" }],
-    ["a command without the sandbox, even in full auto", { calls: [{ name: "run_command", args: { command: "npm test" } }] }, { mode: "full-auto", ctx: { ...ctx, sandbox: false } }],
   ])("refuses %s, and tells the agent why", async (_name, step, over) => {
     vi.useFakeTimers({ now: new Date(2026, 10, 26, 10, 0) });
     const t = withAutomations([step, { text: "Couldn't." }]);

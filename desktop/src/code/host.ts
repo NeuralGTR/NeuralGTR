@@ -270,6 +270,9 @@ async function guarded<T>(fn: () => Promise<T>): Promise<{ ok: true; value: T } 
   }
 }
 
+/** A project and every worktree of it, also those made from another worktree (a subagent's or helper's). */
+const withWorktrees = (list: StoredProject[], id: string): StoredProject[] => list.flatMap((x) => (x.id === id ? [x] : x.worktreeOf === id ? withWorktrees(list, x.id) : []));
+
 /** The hooks that apply to a project now: yours, plus the project's when the user approved that exact file (trust.ts). */
 async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject): Promise<Hook[]> {
   const files = await loadHooks(p.root);
@@ -764,7 +767,7 @@ export function installCodeHost(): void {
       if (error) throw new ToolError(`Network off couldn't be set up: ${error}`);
     }
     // Its worktree sessions follow it.
-    for (const x of list) if (x.id === p.id || x.worktreeOf === p.id) x.network = on;
+    for (const x of withWorktrees(list, p.id)) x.network = on;
     save(list);
     return p;
   });
@@ -792,8 +795,7 @@ export function installCodeHost(): void {
       const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
       if (r.response !== 0) return p;
     }
-    for (const x of list) {
-      if (x.id !== p.id && x.worktreeOf !== p.id) continue;
+    for (const x of withWorktrees(list, p.id)) {
       if (on) x.sandbox = true;
       else delete x.sandbox;
       void closeTerminal(x.id);
@@ -973,7 +975,7 @@ export function installCodeHost(): void {
     try {
       // Hooks (docs/product/code.md#hooks), unless turned off in Settings → Code.
       const hooks = a.hooks === false ? [] : await activeHooks(e, p);
-      return await runTool({ ...p, secrets: secrets.env(a.session) }, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
+      return await runTool({ ...p, secrets: secrets.env(a.session) }, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false, unattended: a.unattended === true });
     } finally {
       running.delete(callId);
     }

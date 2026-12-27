@@ -280,7 +280,8 @@ agent. The boundary is not the model but the sandbox and the bridge:
   turned on per project; turning it off again is confirmed in a native dialog): writes only in the project
   and temp, no reads of key and credential folders, no network beyond loopback unless the user allows it for
   that project. Without it, commands run as the user and the permission mode decides what is asked;
-  the agent in an automation never runs commands without it. An automation's own fixed command runs only while it is
+  the agent in an automation never runs commands without it, which the main process checks by the project's setting as each
+  command starts, not by what the automation remembers. An automation's own fixed command runs only while it is
   exactly what the user allowed in a native dialog ([code.md](../product/code.md#automations-that-run-a-command));
 - a secret typed for a session's commands goes from the window to the main process, stays in memory and is replaced in
   what commands print; a command that has it can still send it ([code.md](../product/code.md#secrets));

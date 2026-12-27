@@ -746,6 +746,9 @@ export function cleanRule(text: string): string | null {
 
 /** Tools that run a shell command from `args.command` in the project. */
 export const COMMAND_TOOLS = new Set(["run_command", "start_background"]);
+/** Why an automation's command didn't run. Checked where commands start (desktop/src/code/run-tool.ts), by the project's setting at that moment. */
+export const NO_SANDBOX =
+  "This command didn't run: the sandbox is off for this project, and an automation runs commands only inside it, since no one is watching. Do what you can without commands, and say in your final answer what didn't run and why.";
 
 /**
  * What a session on a cloud computer is offered (docs/product/cloud-coding.md#sessions-on-the-cloud-computer): the

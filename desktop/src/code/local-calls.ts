@@ -174,7 +174,7 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
       running.set(callId, ctl);
       try {
         const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
-        return await runTool({ ...p, secrets: secrets.env(a.session) }, await userHooks(a.hooks), name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
+        return await runTool({ ...p, secrets: secrets.env(a.session) }, await userHooks(a.hooks), name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false, unattended: a.unattended === true });
       } finally {
         running.delete(callId);
       }

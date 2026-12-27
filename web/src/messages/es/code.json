@@ -1115,6 +1115,7 @@
     "copyConfig": "Copiar configuración"
   },
   "hostErrors": {
+    "automationNoSandbox": "El sandbox está desactivado en este proyecto, así que los comandos del agente no se ejecutaron. Actívalo o dale a la automatización un comando propio.",
     "scriptPage": "En la página {url}",
     "appGone": "Esta app ya no forma parte de la sesión.",
     "mcpOff": "Los servidores MCP están desactivados en los ajustes.",

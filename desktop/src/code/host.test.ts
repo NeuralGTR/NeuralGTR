@@ -13,6 +13,13 @@ import { createHash } from "node:crypto";
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { AutomationInput } from "@/lib/agent/automations";
+import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
+import { createHost } from "@/lib/agent/host";
+import { applyEvent, emptyView, type HostView, type RunContext } from "@/lib/agent/protocol";
+import { NO_SANDBOX } from "@/lib/agent/tools";
+import type { CodeProject } from "@/lib/desktop/desktop-bridge";
+
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, (e: unknown, arg: unknown) => unknown>(),
   userData: "",
@@ -703,6 +710,110 @@ describe("an automation's script (docs/product/code.md#automations-that-run-a-sc
     for (const script of ["a.sh", "b.sh", "c.sh", "d.exe", "../out.sh", "link.sh", "gone.sh", "", 5])
       expect((await callFromHost("code:automation-approve", { project: p.id, automation: "s1", name: "N", script })).ok, String(script)).toBe(false);
     expect(ipc.asked).toEqual([]);
+  });
+});
+
+describe("an automation's commands and the sandbox (docs/product/code.md#turning-the-sandbox-on-or-off)", () => {
+  type Step = { text?: string; command?: string; name?: string; first?: () => Promise<unknown> };
+  /** The real agent host with a scripted model, its calls answered by the real handlers as the utility process gets them. */
+  function agent(steps: Step[], rules: string[] = []) {
+    let n = 0;
+    let view: HostView = emptyView();
+    const host = createHost({
+      call: <T,>(channel: string, arg?: unknown) => value<T>(callFromHost(channel, arg)),
+      complete: async (_body, h) => {
+        const s = steps[n++] ?? { text: "Done." };
+        await s.first?.();
+        if (s.text) h.onDelta(s.text);
+        h.onFinish("stop", null, s.command ? [{ id: `c${n}`, name: s.name ?? "run_command", arguments: JSON.stringify({ command: s.command }) }] : []);
+      },
+      webTool: async () => ({ output: "", ok: true }),
+      describe: async (a) => a,
+      settings: () => ({ ...DEFAULT_CODE_SETTINGS, mcp: false, hooks: false, checkpoints: false }),
+      skillsOff: () => new Set(),
+      rules: { read: () => rules, write: () => undefined },
+      store: { loadAll: async () => [], put: async () => undefined, delete: async () => undefined },
+      automations: { load: async () => [], save: async () => undefined },
+    });
+    host.subscribe((ev) => (view = applyEvent(view, ev)));
+    return {
+      host,
+      save: async (project: string, over: Partial<AutomationInput> = {}) => {
+        await host.load();
+        const at = (await value<CodeProject[]>(invoke("code:projects", {}))).find((p) => p.id === project)!;
+        const ctx: RunContext = { project: at, model: "m", contextTokens: 32_000, sandbox: at.sandbox === true, platform: process.platform };
+        return host.handle({ type: "automation.save", automation: { name: "Nightly", prompt: "Test it", ctx, mode: "full-auto", schedule: { kind: "every", minutes: 60 }, enabled: true, ...over } });
+      },
+      run: async (id: string) => {
+        const session = (await host.handle({ type: "automation.run", id }))!;
+        await vi.waitFor(() => expect(view.automations[0].lastRun?.status).not.toBe("started"), 20_000);
+        const outputs = () => view.sessions[session].items.flatMap((it) => (it.kind === "tool" ? [it.output] : []));
+        return { session, outputs, last: view.automations[0].lastRun! };
+      },
+    };
+  }
+  const sandbox = (project: string, on: boolean) => {
+    ipc.answer = 0; // Turning it off is asked in a native dialog.
+    return value(invoke("code:set-sandbox", { project, sandbox: on }));
+  };
+  const MAKE = "mkdir ran";
+
+  it.each<[string, Partial<AutomationInput>, string[], string]>([
+    ["in full auto", {}, [], "run_command"],
+    ["by a rule that allows it", { mode: "ask" }, ["allow command(mkdir ran)"], "run_command"],
+    ["in the background", {}, [], "start_background"],
+    ["in a worktree of its own", { worktree: true }, [], "run_command"],
+  ])("runs none %s once the sandbox was turned off after it was saved, and its result says why", async (_how, over, rules, name) => {
+    const p = await addProject("auto");
+    await sandbox(p.id, true);
+    const t = agent([{ command: MAKE, name }, { text: "Couldn't." }], rules);
+    const a = await t.save(p.id, over);
+    await sandbox(p.id, false);
+    const r = await t.run(a.id);
+    expect(r.outputs()).toEqual([NO_SANDBOX]);
+    expect(existsSync(path.join(p.root, "ran"))).toBe(false);
+    expect(r.last.note).toContain("The sandbox is off for this project");
+  });
+
+  it("goes by the setting when each command starts: off in the middle of a run, and in a message sent to its session later", async () => {
+    const p = await addProject("auto");
+    await sandbox(p.id, true);
+    const t = agent([{ command: MAKE, first: () => sandbox(p.id, false) }, {}, { command: MAKE }, {}]);
+    const a = await t.save(p.id);
+    const r = await t.run(a.id);
+    expect(r.outputs()).toEqual([NO_SANDBOX]);
+    await t.host.handle({ type: "session.send", id: r.session, text: "again", ctx: a.ctx });
+    await vi.waitFor(() => expect(r.outputs()).toEqual([NO_SANDBOX, NO_SANDBOX]));
+    expect(existsSync(path.join(p.root, "ran"))).toBe(false);
+  });
+
+  it("runs none when the project can't be read", async () => {
+    const p = await addProject("auto");
+    await sandbox(p.id, true);
+    const t = agent([{ command: MAKE, first: () => value(invoke("code:remove-project", { project: p.id })) }]);
+    const r = await t.run((await t.save(p.id)).id);
+    expect(r.outputs()).toHaveLength(1);
+    expect(existsSync(path.join(p.root, "ran"))).toBe(false);
+  });
+
+  it.runIf(sandboxAvailable())("runs them in the sandbox when it is on now, also when it was off as the automation was saved", async () => {
+    const p = await addProject("auto");
+    const t = agent([{ command: MAKE }, {}]);
+    const a = await t.save(p.id);
+    await sandbox(p.id, true);
+    const r = await t.run(a.id);
+    expect(existsSync(path.join(p.root, "ran"))).toBe(true);
+    expect(r.last).toMatchObject({ status: "done" });
+    expect(r.last.note).toBeUndefined();
+  });
+
+  it("reaches a worktree made from a session's own worktree", async () => {
+    const p = await addProject("auto");
+    const session = await value<{ id: string }>(invoke("code:worktree-create", { project: p.id }));
+    const helper = await value<{ id: string }>(callFromHost("code:helper-worktree", { project: session.id }));
+    await sandbox(p.id, true);
+    const list = await value<{ id: string; sandbox?: boolean }[]>(invoke("code:projects", {}));
+    for (const id of [p.id, session.id, helper.id]) expect(list.find((x) => x.id === id)?.sandbox, id).toBe(true);
   });
 });
 

@@ -7,6 +7,8 @@
 
 import { readFileSync } from "node:fs";
 
+import { COMMAND_TOOLS, NO_SANDBOX } from "@/lib/agent/tools";
+
 import { managedPolicy, policyRefusal } from "../managed-policy.js";
 import { blocks, hookMatches, hookNote, runHook, type Hook, type HookEvent } from "./hooks.js";
 import { formatFile } from "./format.js";
@@ -36,6 +38,7 @@ import {
   readFilesTool,
   outlineTool,
   runCommand,
+  sandboxed,
   showArtifact,
   startBackground,
   stopBackground,
@@ -88,20 +91,24 @@ export async function runHooks(p: Project, hooks: Hook[], event: HookEvent, payl
   return out;
 }
 
-/** What runs after an edit, from Settings → Code: the project's formatter, and its language server's diagnostics. */
-export interface AfterEdit {
+export interface CallOptions {
+  /** After an edit, from Settings → Code: the project's formatter, and its language server's diagnostics. */
   format: boolean;
   diagnostics: boolean;
+  /** An automation's agent asks: no one is watching, so its commands run only in the sandbox. */
+  unattended?: boolean;
 }
 
 /** One tool call. A before_tool hook that exits 2 blocks it; other hook output is added to the result. */
-export async function runTool(p: ProjectWithId, hooks: Hook[], name: string, args: Args, signal: AbortSignal, after: AfterEdit): Promise<ToolResult> {
+export async function runTool(p: ProjectWithId, hooks: Hook[], name: string, args: Args, signal: AbortSignal, o: CallOptions): Promise<ToolResult> {
   const tool = TOOLS[name];
   if (!tool) throw new ToolError(`Unknown tool ${name}.`);
   // Your organization's managed policy (docs/product/code.md#managed-policy), checked here where the call runs, so
   // neither the page nor the agent host can skip it.
   const refused = policyRefusal(managedPolicy(), name, args);
   if (refused) throw new ToolError(refused);
+  // By the project this very command runs in: what the automation or its session remembers may be older than the user's switch.
+  if (o.unattended && COMMAND_TOOLS.has(name) && !sandboxed(p)) throw new ToolError(NO_SANDBOX);
   const notes: string[] = [];
   for (const r of await runHooks(p, hooks, "before_tool", { tool: name, args }, signal)) {
     if (blocks(r)) throw new ToolError(`A hook blocked this call.\n${hookNote(r)}`);
@@ -117,13 +124,13 @@ export async function runTool(p: ProjectWithId, hooks: Hook[], name: string, arg
     const at = locate(p, e.path);
     return { p: at.root === p.root ? p : { ...p, root: at.root, id: `${p.id}\u0000${at.root}` }, rel: at.rel };
   };
-  if (after.format) for (const e of written) {
+  if (o.format) for (const e of written) {
     const f = inFolder(e);
     const note = await formatFile(f.p, f.rel);
     if (note) notes.push(note);
   }
   // Then the language server checks what is there now (lsp.ts), so the agent sees a type error right away.
-  if (after.diagnostics) for (const e of written) {
+  if (o.diagnostics) for (const e of written) {
     const f = inFolder(e);
     const note = await diagnoseFile(f.p, f.rel, signal);
     if (note) notes.push(note);

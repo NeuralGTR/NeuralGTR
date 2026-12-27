@@ -1115,6 +1115,7 @@
     "copyConfig": "Copier la configuration"
   },
   "hostErrors": {
+    "automationNoSandbox": "Le bac à sable est désactivé pour ce projet : les commandes de l’agent n’ont donc pas été exécutées. Activez-le ou donnez à l’automatisation sa propre commande.",
     "scriptPage": "Dans la page {url}",
     "appGone": "Cette app ne fait plus partie de la session.",
     "mcpOff": "Les serveurs MCP sont désactivés dans les réglages.",
