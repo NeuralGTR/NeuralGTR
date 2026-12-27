@@ -1,0 +1,30 @@
+name: Chromium's security releases
+
+# Fails when the built-in browser's Chromium misses a security fix or gets none any more, so that GitHub tells the maintainers.
+# What to do then: docs/operations/chromium-updates.md. It only reads two public lists.
+on:
+  schedule:
+    - cron: "43 6,18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chromium-news
+  cancel-in-progress: true
+
+jobs:
+  look:
+    name: Is ours the newest?
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { persist-credentials: false, sparse-checkout: app/browser }
+      - uses: actions/setup-node@v7
+        with: { node-version: lts/* }
+      - run: node --test test/chromium-news.test.mjs
+        working-directory: app/browser
+      - run: node scripts/chromium-news.mjs
+        working-directory: app/browser

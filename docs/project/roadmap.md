@@ -1192,6 +1192,8 @@ fix, until the last stage. Every step of the change itself, who does it and how 
     - [x] Its pages in the app's window with plain pixels, for apps from source (`--engine`; 2026-12-26)
     - [ ] The engine on Linux and Windows. It is built and starts on both, and its own tests don't pass there yet (2026-12-26)
           ([desktop-core.md](../product/desktop-core.md#the-engine-on-linux-and-windows))
+    - [x] How we learn of Chromium's security releases, and the way of one into the app, written (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md))
+    - [ ] Chromium 160, as 158 gets no fixes any more, and that way gone through once with it
     - [ ] Memory shared with the graphics card for them
     - [x] Fetched on first use, checked at each start, switched off (2026-12-26; [desktop-core.md](../product/desktop-core.md#fetching-the-engine))
     - [ ] Before it is fetched for everyone: where the files are served from, the Privacy Policy, notarizing on macOS and signing on Windows, a trial on Windows and Linux

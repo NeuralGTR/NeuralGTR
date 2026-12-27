@@ -500,14 +500,15 @@ them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silic
 
 **Before a system goes on the list,** one CI run of `main` has to pass there with all of these: the engine's tests with the page that never stops, the proof (**Websites reach nothing here**, and the same proof on the engine) and sealing
 with the system's own keychain. In the run of 2026-12-26 on `866bec3c` the proof failed on macOS and Linux. Nothing had reached the computer: one request to a website among a hundred was lost, probably by the system's web view, which the proof
-takes for a way that wasn't tried. It asks twice since then, and that hasn't run in CI yet.
+takes for a way that wasn't tried. It asks twice since then. In the run on `bc403e80` macOS failed again, and again nothing had reached the computer: the engine's page was still busy when it was pressed, so it opened no window, and eight loud
+pages took too long to end. Sealing passed there. Both faults are closed (2026-12-27), and that hasn't run in CI yet.
 
 What it exposes is that strangers' pages run on the user's computer, in a Chromium that we ship. What is still open on macOS:
 
 | Open | What it means | Closed by |
 | --- | --- | --- |
 | No package has an engine | There is no address to fetch one from, and no engine signed for release. The lock needs that signature | A place for the engine's files, and `APPLE_SIGN_IDENTITY` |
-| Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days, and on macOS a build of our own before it | A routine for it, before the switch |
+| Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days, and on macOS a build of our own before it. At best that is four days after Chrome's, often a week or more. The branch pinned now gets no fixes any more | [The routine](chromium-updates.md), gone through once with a branch that is alive, before the switch |
 | A taken-over engine | Its main process can't reach the network, but can read and write the user's files. That of websites can also plant cookies for any site, or empty them, and what it leaves comes back at every start, until the user clears it | Keeping it to its own folders |
 | Site data | `localStorage` and databases end with the engine, so a site that keeps its sign-in there asks again | Accepted for now |
 | Harmful sites and files | No Safe Browsing, as it sends addresses to Google. There is the user's yes and the system's mark on a file | Accepted for now |
@@ -516,7 +517,20 @@ What it exposes is that strangers' pages run on the user's computer, in a Chromi
 | Patents | Our own Chromium plays H.264 and AAC, which are covered by patents in some countries. Whether a licence is needed isn't settled | The owner, before the first package with an engine |
 | Near networks | Another subnet of the same home looks like the internet (above) | Accepted, as in the Electron app |
 
-On Windows and Linux nothing of the engine has passed yet, and no lock keeps it to the proxy there. Neither goes on the list before its tests, the proof and a review have passed on it.
+On Windows and Linux nothing of the engine has passed yet. Neither goes on the list before its tests, the proof and a review have passed on it. What each still lacks for the same proof as on macOS:
+
+| | Linux | Windows |
+| --- | --- | --- |
+| A passing run in CI | The fix for a page's process that ended when it logged a line hasn't run there | Those for the dictionary Chromium asked Google for, the folder that stayed and a project's own page haven't run there |
+| Nothing of a website on the disk | A test found something in the engine's folder. In which file isn't known yet | Passed |
+| A lock of the system's that lets the engine reach only the proxy | Not built. Chromium's settings alone hold it | The same |
+| Cookies sealed with the system's own keychain | Not tried | Not tried |
+| Certificates that the user or a company added | The engine finds none, neither trusted nor distrusted ones | Read in Chromium's code, not tried |
+| Chromium's sandbox in a package | Ubuntu since 24.04 needs an AppArmor profile, which a package has to install. Flatpak and Snap are open | How the starter's own check takes our signature is open |
+| MP4 videos | Not in CEF's build | Not in CEF's build |
+| A review of websites, as on macOS | Not done | Not done |
+
+On ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. Macs with Intel have no engine at all: none is pinned for them.
 
 **Tried on real websites** (2026-12-26, macOS, by script, through the app's real proxy, without signing in anywhere): 24 well-known sites, a long article, going back to where one was, new tabs and windows, forms, accents and an
 input method, a map that is dragged, 3D, two videos (WebM), a saved download, 25 tabs at once (3.7 GB, and 60 to 480 ms to show one again), a killed page and a stopped engine. Nothing crashed by itself. It found three faults, all

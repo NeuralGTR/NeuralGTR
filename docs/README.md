@@ -60,6 +60,7 @@ How the running system is split up, hosted and protected.
 | [Services](operations/services.md) | The product, admin console, model and search services, and why there aren't more |
 | [Hosting](operations/hosting.md) | Free hosting on Modal: web and search container, scale-to-zero GPU, hosted Postgres |
 | [Security](operations/security.md) | Threat model, headers, network isolation, SSRF guard, audit results, known gaps |
+| [Chromium's security releases](operations/chromium-updates.md) | How we learn of one, how it gets into the native app's browser, how long that takes |
 | [Corporate networks](operations/corporate-networks.md) | Company proxies, HTTPS inspection and client certificates for the desktop app and `ngtr` |
 | [Troubleshooting](operations/troubleshooting.md) | Logs, the agent host's state, CPU profiles, heap snapshots and private bug reports |
 

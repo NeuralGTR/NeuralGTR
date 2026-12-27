@@ -240,6 +240,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
                       desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget);
                       native-builds.yml (the native app's packages, started and updated; by hand and on pull requests);
                       browser-engine.yml (its browser engine on Linux and Windows, not in CI yet; by hand and on pull requests)
+                      chromium-news.yml (fails when the browser engine's Chromium misses a security fix; twice a day)
                       native-whole.yml (the native app used without a screen, with its real host and a made-up provider; when its code changes, and by hand)
                       native-closing.yml (what an earlier run's Windows packages wait for while they close; by hand)
                       native-handover.yml (the handover between the two packaged desktop apps, with made-up data; by hand)
@@ -510,7 +511,8 @@ consistent:
   the newest stable release's build and its archives' SHA-256, the optional GPU engines' `engines` with it, docs/product/local-models.md#the-bundled-llama-server), the bundled ripgrep
   (`desktop/ripgrep.json`: the newest release and its archives' SHA-256, docs/product/code.md#search), the native app's
   Node and packaging tools (`app/packaging/pins.json`: the newest Node LTS and each archive's SHA-256), its browser engine's Chromium
-  (`app/browser/chromium.json`, with the `cef` crate made for it), and the MLX engine
+  (`app/browser/chromium.json`, with the `cef` crate made for it; `node app/browser/scripts/chromium-news.mjs` says whether it is due,
+  docs/operations/chromium-updates.md), and the MLX engine
   (`node desktop/scripts/pin-mlx.mjs`, docs/product/local-models.md#the-mlx-engine). Then run every check (pytest, ruff,
   web lint/test/build, `npm audit`, `pip-audit`) and fix what breaks.
   - In the same run, go through the same list against the code as it is now, even if nothing changed,
@@ -662,6 +664,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   release is published (npm, Homebrew, winget; each only with its secret).
 - `.github/workflows/browser-engine.yml` builds and tries the browser engine on Linux and Windows, x64 and ARM; by hand and on pull requests that
   change it. It hasn't passed yet; a system that does joins the macOS job in `ci.yml` (docs/product/desktop-core.md#the-engine-on-linux-and-windows).
+- `.github/workflows/chromium-news.yml` reads CEF's and Chrome's public lists twice a day and fails when the browser engine's Chromium misses a security fix or
+  gets none any more. That is no fault of a commit: go by docs/operations/chromium-updates.md.
 - `.github/workflows/native-builds.yml` builds the native app's packages, starts each and tries an update; by hand and on pull requests that
   change them, never on a release, without secrets (docs/product/desktop-core.md#packages). `native-closing.yml` tries an earlier
   run's Windows packages again, by hand, to see what they wait for while they close. `native-handover.yml` tries the handover from the
