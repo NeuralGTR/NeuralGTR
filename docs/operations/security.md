@@ -355,8 +355,8 @@ Rust code starts system tools by full path or through Rust's standard library, w
 
 ### Handing data to the native app
 
-The Electron app can give its data to the native app on the same computer, after a yes in the main process's dialog, and only when it was
-started with `NEURALGTR_HANDOVER=1`. Another program of the same user can't be kept out of that channel, so nothing secret goes through it, and
+The Electron app can give its data to the native app on the same computer, only after a press in its own window and a yes in the main process's
+dialog, which names what is copied. Another program of the same user can't be kept out of that channel, so nothing secret goes through it, and
 what arrives is treated as untrusted. The threat model is in [desktop-core.md](../product/desktop-core.md#who-can-take-part); the refusals are tested in
 `desktop/src/handover/` and `desktop/src/app-host/handover.test.ts`.
 
@@ -436,7 +436,7 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
   the page can't be covered.
 
 - In the system's web view, what websites keep is outside the app's data folder: `~/Library/WebKit/com.neuralgtr.native` on macOS,
-  `~/.local/share/neuralgtr-native` on Linux, `%LOCALAPPDATA%\NeuralGTR Native` on Windows. The agent's file tools and sandbox reach none of them
+  `~/.local/share/neuralgtr-native` on Linux, `%LOCALAPPDATA%\neuralgtr-native` on Windows. The agent's file tools and sandbox reach none of them
   (`PRIVATE_HOME_PATHS`).
 - Known gap of the system's web view, and one reason why websites open in the engine instead: **it doesn't encrypt cookies on macOS and Linux.** It writes them as plain text, as Safari's does, and offers no
   key. The Electron app encrypts its own with a key from the keychain. A program or a command without the sandbox that runs as the user can read
@@ -516,9 +516,9 @@ and send them away.
 
   **What stays:** those seconds, in which all websites' pages stand still and the app itself doesn't. When only the engine was slowed, to a fifth of its time, and not its pages, another page waited over 90 s before and up to 34 s now. Honest pages are held with the loud ones. An honest page that
   makes many frames can still be stopped when the engine has been held up for over a minute. **On Linux** it holds them too, which hasn't run there yet: only the choice of processes was tried, on a list as CI's Ubuntu
-  showed it. **Windows** doesn't hold pages yet.
+  showed it. **On Windows** it does so since 2026-12-27, not tried there yet either: only children of the engine that say they have pages, looked at again once their handle is open, so that none of them can be another program by then. Each is held once and gets one word to go on, by the same handle.
   A held process can't see that the engine is gone. So the app gives the engine a group of processes of its own, and ends what is left of it as soon as the engine is gone (2026-12-27). Before, it left that to the system, and on CI's Linux the test's held process stayed. It kept the pipe open,
-  so the app didn't hear of the crash either; the real engine's pages don't have that pipe, but could have stayed held for good. When the app crashes as well, only the system ends them. Tried on a Mac, not on Linux yet.
+  so the app didn't hear of the crash either; the real engine's pages don't have that pipe, but could have stayed held for good. When the app crashes as well, only the system ends them. Tried on a Mac, not on Linux yet. On Windows Chromium's job for each page's process should end it with the engine, and a test asks for that.
 - **Cookies** (2026-12-26) are the only thing that outlives the engine, and only sealed: with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
   agent's file tools and sandbox don't reach ([What websites keep](../product/desktop-core.md#what-websites-keep)). The engine itself has them in memory and writes none; a test looks for them in everything it left on the disk. It can't
   reach the keychain, so the app seals them, outside the window and the host, and no log or message of the app's says one (read in the code, not tested). Only an import goes through the host, which reads those cookies from the other browser. Without a keychain, or with a locked one, none is kept and the user is told. What stays: a program that runs as the

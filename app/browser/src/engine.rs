@@ -45,7 +45,6 @@ const LOOK: Duration = Duration::from_millis(250);
 const ROOM: usize = 600 << 20;
 const BEHIND: Duration = Duration::from_millis(500);
 /// So long pages are held at a time, should the main thread ever wait for one of them, and so often it is looked whether it is there.
-#[cfg(unix)]
 const HOLD: u32 = 8;
 const GLANCE: Duration = Duration::from_millis(25);
 /// An answer that took so long makes the other pages feel slow.
@@ -947,7 +946,6 @@ pub fn watch() {
     std::thread::spawn(|| {
         let mut since = Instant::now();
         let mut calm = 0;
-        #[cfg(unix)]
         let mut held = 0;
         loop {
             if THERE.swap(false, Ordering::Relaxed) {
@@ -959,7 +957,6 @@ pub fn watch() {
             let look = Instant::now();
             while look.elapsed() < LOOK {
                 std::thread::sleep(GLANCE);
-                #[cfg(unix)]
                 if held > 0 && THERE.load(Ordering::Relaxed) {
                     crate::hold::release();
                     held = 0;
@@ -967,7 +964,6 @@ pub fn watch() {
             }
             // Memory alone says nothing: Chromium keeps some of what it once needed.
             let behind = !THERE.load(Ordering::Relaxed);
-            #[cfg(unix)]
             if behind && held < HOLD {
                 crate::hold::hold();
                 held += 1;

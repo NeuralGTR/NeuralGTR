@@ -256,23 +256,49 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   for (let i = 0; i < 8; i++) some.push(await e.open());
   for (const page of some) e.tell({ go: { page, url: at("/some-frames") } });
   const told = () => some.filter((page) => of(page, "console").some((s) => /never stopped saying things/.test(s.text))).length;
-  // While it is behind it holds the pages' processes, so that what waits doesn't go on growing (not on Windows yet, src/hold.rs).
+  // While it is behind it holds the pages' processes, so that what waits doesn't go on growing (src/hold.rs).
   let seen = 0;
-  const gone = () => {
-    if (process.platform !== "win32") seen = Math.max(seen, paused(e.child.pid).length);
+  const gone = async () => {
+    seen = Math.max(seen, (await paused(e.child.pid)).length);
     return some.filter((page) => of(page, "crashed").length).length > 4;
   };
   await until("the end of most of them", gone, 30_000).catch((no) => Promise.reject(new Error(`${no.message}, ${told()} were told to stop`)));
-  if (process.platform !== "win32") assert.ok(seen > 0, "none was held");
+  assert.ok(seen > 0, "none was held");
   // Chromium first goes through what it had taken in from them (docs/operations/security.md).
   await until("an answer of another page", () => e.run(other, "1").then((n) => n === 1, () => false), 45_000);
   // Not the busy one's: it says thousands of things a second itself, and may be stopped with the others.
   assert.deepEqual([other, many, honest].flatMap((page) => of(page, "crashed")), []);
-  if (process.platform !== "win32") await until("all to go on", () => !paused(e.child.pid).length);
+  await until("all to go on", async () => !(await paused(e.child.pid)).length);
   // `ps` also counts what Chromium gave back and macOS hasn't taken yet, some of it from each flood.
   assert.ok(memory() < 2500, `${memory()} MB`);
   e.tell({ go: { page: flood, url: at("/red") } });
   await until("the page again", () => of(flood, "loaded").some((s) => s.url === at("/red")));
+});
+
+test("a page that is held when the engine crashes doesn't stay", async () => {
+  const one = start(proxy);
+  await one.heard("ready");
+  const pages = [];
+  for (let i = 0; i < 8; i++) pages.push(await one.open());
+  for (const page of pages) one.tell({ go: { page, url: at("/some-frames") } });
+  const held = await until("one that is held", async () => (await paused(one.child.pid)).map((p) => p.pid).find(Boolean), 30_000);
+  // The engine alone, as in a crash. Its app ends the rest of its group then, except on Windows, where the system has to do it.
+  one.child.kill("SIGKILL");
+  await one.ended;
+  try {
+    if (process.platform !== "win32") one.kill();
+  } catch (e) {
+    // macOS has ended all of it by itself.
+    assert.equal(e.code, "ESRCH");
+  }
+  const there = () => {
+    try {
+      return process.kill(held, 0);
+    } catch (e) {
+      return e.code === "EPERM";
+    }
+  };
+  await until("the end of the held one", () => !there());
 });
 
 test("looking for words shows each place in turn, in a box that scrolls too, at any size, and gives the page no person's press", async () => {

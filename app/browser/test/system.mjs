@@ -1,6 +1,7 @@
 // What the system itself says about the engine's processes, each asked in its own way: for engine.test.mjs.
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { promisify } from "node:util";
 
 const windows = process.platform === "win32";
 const run = (program, ...args) => execFileSync(program, args, { maxBuffer: 1 << 26 }).toString();
@@ -18,11 +19,19 @@ export function processes(pid) {
   return ours;
 }
 
-/** Those that wait until they are told to go on. `ps` says it, so not on Windows. */
-export const paused = (pid) => {
+/** Those that wait until they are told to go on. On Windows all threads of such a process say so, and it is looked for a second, as
+ *  starting the program that looks takes about as long. It doesn't stop this program meanwhile, which is the engine's website too. */
+export async function paused(pid) {
+  if (windows) {
+    const look = `Get-CimInstance Win32_Process -Filter "ParentProcessId=${pid}" | ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
+      | Where-Object { $_.Threads.Count -and -not ($_.Threads | Where-Object { $_.WaitReason -ne 'Suspended' }) } | ForEach-Object { $_.Id }`.replaceAll("\n", " ");
+    const script = `for ($i = 0; $i -lt 10; $i++) { $all = @(${look}); if ($all.Count) { break }; Start-Sleep -Milliseconds 50 }; $all -join ','`;
+    const { stdout } = await promisify(execFile)("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script]);
+    return stdout.trim().split(",").filter(Boolean).map((id) => ({ pid: Number(id) }));
+  }
   const all = new Set(run("ps", "-axo", "pid=,stat=").split("\n").map((l) => l.trim().split(/\s+/)).filter(([, state]) => state?.startsWith("T")).map(([pid]) => Number(pid)));
   return processes(pid).filter((p) => all.has(p.pid));
-};
+}
 
 /** The memory that one process uses, in MB. */
 export const memoryOf = (pid) =>

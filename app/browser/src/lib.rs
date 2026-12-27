@@ -3,7 +3,6 @@
 //! command line, and every page goes out through the proxy that the app named (docs/product/desktop-core.md#the-browser-engine).
 mod crowd;
 mod engine;
-#[cfg(unix)]
 mod hold;
 mod inside;
 mod keep;
@@ -345,7 +344,6 @@ pub fn run(sandbox: *mut u8) -> u8 {
         quit(&proxy, &its);
     });
     run_message_loop();
-    #[cfg(unix)]
     hold::over();
     shutdown();
     OUT.end();
