@@ -10,6 +10,7 @@
 import * as cp from "node:child_process";
 import { lstatSync, statSync } from "node:fs";
 import path from "node:path";
+import { promisify } from "node:util";
 
 export type { ChildProcess, ChildProcessWithoutNullStreams, ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
 
@@ -27,17 +28,18 @@ const isFile = (file: string): boolean => {
   return false;
 };
 
-const variable = (env: NodeJS.ProcessEnv, name: string) => Object.entries(env).find(([k, v]) => k.toLowerCase() === name && v !== undefined)?.[1];
+/** As Node hands it on: of names that differ only in case, the first in order counts. */
+const variable = (env: NodeJS.ProcessEnv, name: string) => Object.entries(env).sort(([a], [b]) => (a < b ? -1 : 1)).find(([k, v]) => k.toLowerCase() === name && v !== undefined)?.[1];
 
 /**
  * The full path of a program on Windows, whose own search begins in the folder the program starts in. A path stays as
- * it is; a name that PATH doesn't have becomes a file that isn't there, so starting it fails like any missing program.
+ * it is; a name that PATH doesn't have is looked for in the system's own folder, so starting it fails like any missing program.
  */
 export function programFile(name: string, env: NodeJS.ProcessEnv, there: (file: string) => boolean = isFile): string {
   if (/[\\/:]/.test(name)) return name;
   const names = /\.(com|exe)$/i.test(name) ? [name] : [`${name}.com`, `${name}.exe`];
   for (const entry of (variable(env, "path") ?? "").split(";")) {
-    const dir = entry.trim().replace(/^"(.*)"$/, "$1");
+    const dir = entry.trim().replace(/^["']|["']$/g, "");
     if (!/^([a-z]:[\\/]|\\\\)/i.test(dir)) continue;
     const found = names.map((n) => path.win32.join(dir, n)).find(there);
     if (found) return found;
@@ -61,6 +63,7 @@ type Rest = unknown[];
 
 /** What is really started for a program and the rest of what a start is given. */
 function checked(file: string, rest: Rest): [string, ...Rest] {
+  if (rest[0] === undefined) rest = [[], ...rest.slice(1)];
   const args = Array.isArray(rest[0]) ? (rest[0] as string[]) : [];
   if (/(^|[\\/])git(\.exe)?$/i.test(file) && !GUARD.every((a, i) => args[i] === a)) throw new Error("git is started with its guards only (gitArgs in start.ts).");
   if (process.platform !== "win32") return [file, ...rest];
@@ -68,7 +71,8 @@ function checked(file: string, rest: Rest): [string, ...Rest] {
   const given = rest[at] && typeof rest[at] === "object" ? (rest[at] as cp.SpawnOptions) : null;
   const env = given?.env ?? process.env;
   if (!given?.shell) return [programFile(file, variable(env, "path") === undefined ? process.env : env), ...rest];
-  return [file, ...rest.slice(0, at), { ...given, env: { ...env, ...NOT_FROM_HERE } }, ...rest.slice(at + 1)];
+  const shell = typeof given.shell === "string" ? programFile(given.shell, env) : given.shell;
+  return [file, ...rest.slice(0, at), { ...given, shell, env: { ...env, ...NOT_FROM_HERE } }, ...rest.slice(at + 1)];
 }
 
 /** One of Node's own, which starts only what was checked. */
@@ -76,7 +80,8 @@ const only = <F>(start: F): F => ((file: string, ...rest: Rest) => (start as (..
 
 export const spawn = only(cp.spawn);
 export const spawnSync = only(cp.spawnSync);
-export const execFile = only(cp.execFile);
+/** With Node's own way to await it, which gives `{ stdout, stderr }`. */
+export const execFile = Object.assign(only(cp.execFile), { [promisify.custom]: only(promisify(cp.execFile)) }) as typeof cp.execFile;
 export const execFileSync = only(cp.execFileSync);
 /** Another process of this program itself, never looked up. */
 export const fork = cp.fork;

@@ -1,6 +1,7 @@
 import { copyFileSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
@@ -14,6 +15,12 @@ describe("programs started by name (docs/operations/security.md)", () => {
     expect(find("git", '"C:\\Program Files\\Git\\cmd";C:\\tools')).toBe("C:\\Program Files\\Git\\cmd\\git.exe");
     expect(find("git.exe", "C:\\none;C:\\tools\\")).toBe("C:\\tools\\git.exe");
     expect(find("node", "C:\\tools")).toBe("C:\\tools\\node.com");
+    for (const PATH of ['"C:\\tools', 'C:\\tools"', "'C:\\tools'", ' "C:\\tools" ']) expect(find("git", PATH), PATH).toBe("C:\\tools\\git.exe");
+  });
+
+  it("on Windows are looked for in the PATH that the program gets, when an environment has it twice", () => {
+    const env = { Path: "C:\\Program Files\\Git\\cmd", PATH: "C:\\tools" };
+    expect(programFile("git", env, (f) => files.includes(f))).toBe("C:\\tools\\git.exe");
   });
 
   it("on Windows never come from a folder that PATH doesn't name in full", () => {
@@ -34,12 +41,24 @@ describe("git", () => {
       expect(() => execFileSync(git, ["status"])).toThrow(/guards/);
     }
     expect(() => spawnSync("git")).toThrow(/guards/);
+    expect(() => promisify(execFile)("git", ["status"])).toThrow(/guards/);
   });
 
   it("starts with them, and what is given with it stays as it was", () => {
     expect(execFileSync("git", gitArgs(["config", "core.fsmonitor"]), { encoding: "utf8" }).trim()).toBe("false");
     const none = execFileSync("git", gitArgs(["config", "core.hooksPath"], { hooks: false }), { encoding: "utf8" }).trim();
     expect(none).toBe(path.join(process.execPath, "none"));
+  });
+});
+
+describe("what is given and what comes back stay Node's own", () => {
+  it("gives both outputs when awaited", async () => {
+    const script = "process.stdout.write('out'); process.stderr.write('err')";
+    expect(await promisify(execFile)(process.execPath, ["-e", script])).toEqual({ stdout: "out", stderr: "err" });
+  });
+
+  it("takes options behind arguments that were left out", () => {
+    expect(spawnSync(process.execPath, undefined, { input: "process.stdout.write(process.env.NGTR_GIVEN)", env: { ...process.env, NGTR_GIVEN: "yes" }, encoding: "utf8" }).stdout).toBe("yes");
   });
 });
 

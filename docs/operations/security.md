@@ -324,7 +324,7 @@ programs of an ordinary PATH. It guarantees:
   doesn't name in full are passed over. What goes through `cmd.exe` by name doesn't look in the current folder either. The
   commands you or the agent type are a shell's own, and keep the shell's rules.
 - **git has its guards** (`gitArgs`): it starts no monitor that a repository's settings name, and only the project's own git
-  runs a project's hooks. git without them isn't started at all.
+  runs a project's hooks. A start of git that lacks them is refused, so that none is forgotten.
 
 | Where | What it starts | How |
 | --- | --- | --- |
@@ -344,8 +344,10 @@ programs of an ordinary PATH. It guarantees:
 | `main.ts` | the Windows installer's updater | by path |
 | `cli/` | npm for `ngtr upgrade`, the tools of `ngtr launch`, your editor, the browser, the clipboard, `ssh` | by name, or the full path from PATH |
 
-Two places are outside it: the web app's test provider for cloud sessions (`web/src/lib/server/cloud/local-provider.ts`), which
-works in the server's own folder, and Electron's `utilityProcess`, which starts only the app's own scripts. The native app's
+Outside it are the web app's test provider for cloud sessions (`web/src/lib/server/cloud/local-provider.ts`), which
+works in the server's own folder, and three parts of Electron: `utilityProcess`, which starts only the app's own scripts,
+`app.relaunch`, which starts the app again, and `shell.openPath`, which opens a file, a folder or an app by its full path the way the
+system does. The linter refuses `node:child_process` in the rest of the web app's code too, which the app and `ngtr` share. The native app's
 Rust code starts system tools by full path or through Rust's standard library, which doesn't look in the current folder.
 
 ### Handing data to the native app
