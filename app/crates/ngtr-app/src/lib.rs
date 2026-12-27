@@ -126,7 +126,7 @@ pub use cloud::{CloudAsk, Clouding};
 pub use code_settings::{Coding, CodingAsk};
 pub use code_share::Linking;
 pub use desk::Panel;
-pub use desk::{Connect, Desk, Msg, Out, Tag};
+pub use desk::{Connect, Desk, Msg, Out, Tag, Unlocking};
 pub use dictation::{Asked as DictationAsked, Do as Dictate};
 pub use elsewhere::{Away, AwayAsk};
 pub use knowledge_settings::Shelf;

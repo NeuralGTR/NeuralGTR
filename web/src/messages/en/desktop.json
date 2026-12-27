@@ -452,6 +452,10 @@
     "agentStopped": "The agent host stopped. Send the message again.",
     "pairingKeychain": "Pairing a phone needs the system keychain, which isn't available."
   },
+  "start": {
+    "keychain": "Your computer is asking about its keychain",
+    "keychainWhy": "NeuralGTR keeps the key to your saved sign-ins and API keys there. If you say no, it starts anyway: what you saved stays locked, and new sign-ins and keys are forgotten when you close the app."
+  },
   "handover": {
     "dialog": "Copy your data",
     "title": "Copy from the other NeuralGTR app",

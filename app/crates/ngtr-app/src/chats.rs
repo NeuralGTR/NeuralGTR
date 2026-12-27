@@ -267,8 +267,10 @@ pub(crate) struct Chats {
     pub talk: crate::voice_mode::Talk,
     /// The reply of the open chat that hasn't started.
     pub waiting: crate::waiting::Waiting,
-    /// None until the host has said it: without its chats there is only Code.
+    /// None until the host has said it.
     pub state: Option<ChatState>,
+    /// The host has none: there is only Code.
+    pub none: bool,
     /// What came while the state was on its way.
     early: Vec<ChatEvent>,
     /// Code is shown.
@@ -563,9 +565,12 @@ impl Chats {
         };
         let value = match (reply, &asked) {
             (Ok(value), _) => value,
-            // A host without chats: Code is all there is.
+            (Err(_), Asked::State) => {
+                self.none = true;
+                return None;
+            }
             // About shows them when it can, as the website does.
-            (Err(_), Asked::State | Asked::Devices) => return None,
+            (Err(_), Asked::Devices) => return None,
             (Err(error), Asked::Sent(chat)) => {
                 self.back(chat);
                 self.trouble = Some(error);

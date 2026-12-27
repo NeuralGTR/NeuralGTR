@@ -96,3 +96,18 @@ test("closed and started again it has the chat and the session, and quitting lea
   const { left } = await app.quit();
   assert.deepEqual(left.map((p) => p.command), []);
 });
+
+for (const [keychain, how] of [["late", "answers late"], ["no", "is refused"]]) {
+  test(`a keychain that ${how}: the window says what it waits for, never shows Code, and starts`, async () => {
+    const asked = startApp({ env: { NGTR_KEYCHAIN: keychain } });
+    try {
+      const look = await asked.sees("If you say no, it starts anyway");
+      assert.doesNotMatch(look, /What do you want to build|#open-folder/);
+      await asked.until("#message");
+      assert.doesNotMatch(await asked.look(), /asking about its keychain/);
+      await asked.quit();
+    } finally {
+      asked.child.kill();
+    }
+  });
+}

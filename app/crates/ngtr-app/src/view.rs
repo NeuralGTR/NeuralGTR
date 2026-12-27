@@ -6,7 +6,7 @@ use ngtr_protocol::{Project, Session, SignInDialog};
 use ngtr_session::{TabsEvent, display_path};
 
 use crate::chats_settings::Typed;
-use crate::desk::{Asked, Desk, Msg, Panel};
+use crate::desk::{Asked, Desk, Msg, Panel, Unlocking};
 use crate::foot::MODES;
 use crate::sidebar::{Do, WIDTH, missing};
 use crate::style::{self, Pic, ROUND, hover, pic};
@@ -29,6 +29,9 @@ impl Desk {
                     [self.side_host(env, None), self.screen_dialog(env), self.donate_dialog(env)],
                 )
                 .maybe(self.server_form(env));
+        }
+        if self.arrives() {
+            return self.whole(env, self.arriving(env), [self.screen_dialog(env)]);
         }
         let (wide, narrow) = (self.panel_beside(env), env.size.width < 768.0);
         let peek = self.peek_panel(env, !phone && self.beside, wide).or_else(|| self.canvas_panel(env));
@@ -72,8 +75,60 @@ impl Desk {
             .maybe(self.server_form(env))
     }
 
-    /// The page with what lies over it, whichever page it is. The offer to bring the Electron app's data over comes before the
-    /// chats do, which then take Code's place: it is drawn here for both, or a press on its button would be on one that is gone.
+    /// The host hasn't said its chats yet, so the window can't show them, and Code isn't what the user goes to.
+    pub(crate) fn arrives(&self) -> bool {
+        self.chats.state.is_none() && !self.chats.code && !self.chats.none
+    }
+
+    /// The chats' page before there are any: its sidebar and its room, and nothing to press that can't work yet.
+    fn arriving(&self, env: &Env) -> El<Msg> {
+        let t = &env.theme;
+        let lost = matches!(self.state, State::Lost { .. } | State::Failed { .. });
+        let starting = self.words.t("code.toolCard.starting");
+        let said = if self.unlocking == Unlocking::Waits {
+            col()
+                .gap(8.0)
+                .max_w(416.0)
+                .child(heading(self.words.t("desktop.start.keychain")).text_center())
+                .child(
+                    text(self.words.t("desktop.start.keychainWhy"))
+                        .font_size(14.0)
+                        .line_height(20.0 / 14.0)
+                        .color(t.muted)
+                        .text_center(),
+                )
+        } else {
+            row()
+                .gap(10.0)
+                .child(ui::spinner(t, starting.clone()))
+                .child(text(starting).font_size(14.0).color(t.muted))
+        };
+        let side = (env.size.width >= 768.0 && self.beside).then(|| {
+            row()
+                .fixed()
+                .w(280.0)
+                .align(Align::Stretch)
+                .child(col().grow().align(Align::Stretch).fill(style::sidebar(t)).child(top(env, 64.0)))
+                .child(row().fixed().w(1.0).fill(t.border))
+        });
+        let main = col()
+            .grow()
+            .align(Align::Stretch)
+            .child(row().fixed().h(64.0).moves_window())
+            .maybe(self.trouble(t).filter(|_| lost))
+            .child(
+                col()
+                    .grow()
+                    .center()
+                    .px(24.0)
+                    .pb(64.0)
+                    .maybe((!lost).then(|| said.role(Role::Status))),
+            );
+        row().w_full().h_full().align(Align::Stretch).maybe(side).child(main)
+    }
+
+    /// The page with what lies over it, whichever page it is. The offer to bring the Electron app's data over may come before
+    /// the chats do: it is drawn here for all, or a press on its button would be on one that is gone.
     fn whole(&self, env: &Env, page: El<Msg>, over: impl IntoIterator<Item = Option<El<Msg>>>) -> El<Msg> {
         let t = &env.theme;
         let size = (env.size.width, env.size.height);

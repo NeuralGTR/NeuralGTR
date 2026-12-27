@@ -398,6 +398,18 @@ pub enum Msg {
     Link(String),
     Retry,
     Quiet,
+    /// How the system's keychain is doing with the host's first question.
+    Keychain(Unlocking),
+}
+
+/// Whether the start waits for the system's keychain, which may be asking the user.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Unlocking {
+    #[default]
+    No,
+    Asked,
+    /// So long that the system is surely asking the user.
+    Waits,
 }
 
 pub struct Desk {
@@ -406,6 +418,7 @@ pub struct Desk {
     pub(crate) link: Option<Box<dyn Fn(Out)>>,
     pub(crate) view: Arc<HostView>,
     pub(crate) state: State,
+    pub(crate) unlocking: Unlocking,
     pub(crate) projects: Vec<Project>,
     pub(crate) models: Vec<Model>,
     /// Whether this computer has a sandbox, and its name for Node.
@@ -556,6 +569,7 @@ impl Desk {
             link: None,
             view: Arc::default(),
             state: State::Connecting { attempt: 0 },
+            unlocking: Unlocking::No,
             projects: Vec::new(),
             models: Vec::new(),
             sandbox: false,
@@ -1310,6 +1324,9 @@ fn with_chats<T>(desk: &mut Desk, f: impl FnOnce(&mut Chats, &dyn Fn(Out)) -> T)
     given
 }
 
+/// How long the system's keychain takes, in seconds, before the user is told that it waits for them.
+const KEYCHAIN_ASKS_AFTER: f64 = 1.5;
+
 /// How long a question has to be on the screen before a yes to it counts, in seconds.
 const YES_AFTER: f64 = 0.5;
 
@@ -1498,6 +1515,8 @@ impl App for Desk {
             }
             Msg::Reply(Tag::Chat(chats::Asked::HandedOff), Ok(answer)) => self.handed_off(answer, cx),
             Msg::Reply(Tag::Chat(chats::Asked::Stopped(id)), reply) => self.run_stopped(&id, reply),
+            // Cut off with the connection: whether the host has chats is asked again with the next one.
+            Msg::Reply(Tag::Chat(chats::Asked::State), Err(_)) if !self.state.is_live() => {}
             Msg::Reply(Tag::Chat(asked), reply) => {
                 if matches!(asked, chats::Asked::Join(JoinAsk::Plugin(PlugAsk::Off | PlugAsk::Done(_)))) {
                     self.read_plugins(false);
@@ -1629,6 +1648,15 @@ impl App for Desk {
                 self.follow_address(cx);
             }
             Msg::Back => self.life.window(true),
+            Msg::Keychain(now) => {
+                // An answer that came first stands.
+                if now != Unlocking::Waits || self.unlocking == Unlocking::Asked {
+                    self.unlocking = now;
+                }
+                if now == Unlocking::Asked {
+                    cx.after(KEYCHAIN_ASKS_AFTER, Msg::Keychain(Unlocking::Waits));
+                }
+            }
             Msg::Leave => cx.quit(),
             Msg::CloseWindow => match self.closing() {
                 Some(stays) => self.update(stays, cx),

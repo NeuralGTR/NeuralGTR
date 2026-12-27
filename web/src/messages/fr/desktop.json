@@ -452,6 +452,10 @@
     "agentStopped": "L’hôte de l’agent s’est arrêté. Envoyez de nouveau le message.",
     "pairingKeychain": "L’association d’un téléphone nécessite le trousseau du système, qui n’est pas disponible."
   },
+  "start": {
+    "keychain": "Votre ordinateur pose une question sur son trousseau",
+    "keychainWhy": "NeuralGTR y garde la clé de vos connexions et clés d’API enregistrées. Si vous refusez, l’app démarre quand même : ce qui est enregistré reste verrouillé, et les nouvelles connexions et clés sont oubliées à la fermeture de l’app."
+  },
   "handover": {
     "dialog": "Copier vos données",
     "title": "Copier depuis l’autre app NeuralGTR",

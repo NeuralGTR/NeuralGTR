@@ -14,7 +14,7 @@ use tokio::runtime::Handle;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::attach::Handed;
-use crate::desk::{Connect, Msg, Out, Tag};
+use crate::desk::{Connect, Msg, Out, Tag, Unlocking};
 use crate::engine_pages::{Engines, ToHost, ToWindow};
 
 type Open = Arc<Mutex<HashMap<u64, Question>>>;
@@ -220,11 +220,23 @@ async fn questions(
         };
         match &q.ask {
             Ask::KeychainAvailable {} | Ask::Seal { .. } | Ask::Unseal { .. } => {
-                let keychain = keychain.clone();
+                let (keychain, to) = (keychain.clone(), to.clone());
+                // The host asks this at its start, and goes on only with the answer.
+                let starts = matches!(q.ask, Ask::KeychainAvailable {});
+                let tell = move |now| {
+                    if starts {
+                        to.send(Msg::Keychain(now));
+                    }
+                };
+                tell(Unlocking::Asked);
                 // It may wait for the user to unlock the keychain.
-                tokio::task::spawn_blocking(move || match sealed(&q.ask, keychain.as_deref()) {
-                    Ok(answer) => q.answer(answer),
-                    Err(why) => q.refuse(&why),
+                tokio::task::spawn_blocking(move || {
+                    let answer = sealed(&q.ask, keychain.as_deref());
+                    tell(Unlocking::No);
+                    match answer {
+                        Ok(answer) => q.answer(answer),
+                        Err(why) => q.refuse(&why),
+                    }
                 });
             }
             // The window has a page that reads AVIF; there is no reader for it here.

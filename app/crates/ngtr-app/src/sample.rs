@@ -75,6 +75,9 @@ pub fn desk_with(language: &str, view: Value, chats: Option<Value>) -> (Desk, St
         let (asked, links, visuals) = (mine.asked, mine.links, mine.visuals);
         Box::new(move |mut out: Out| {
             let window = asked_by(&mut out);
+            if chats.is_none() && matches!(out, Out::Call(Tag::Chat(Asked::State), ..)) {
+                to.send(Msg::Reply(Tag::Chat(Asked::State), Err("This host has no chats.".to_owned())));
+            }
             let reply = match &out {
                 Out::Call(Tag::Chat(Asked::State), ..) => chats.clone().map(|c| (Tag::Chat(Asked::State), c)),
                 Out::Call(Tag::Chat(Asked::Offers), ..) => Some((Tag::Chat(Asked::Offers), crate::chats_sample::answered("skills"))),

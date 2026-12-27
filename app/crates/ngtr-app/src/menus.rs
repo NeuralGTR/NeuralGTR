@@ -50,6 +50,9 @@ impl Desk {
         if self.chats.shown() {
             return self.chats.does(action, self.sidebar_shown());
         }
+        if self.arrives() {
+            return (action == "closeTab").then_some(Msg::CloseWindow);
+        }
         match action {
             "newChat" => Some(Msg::NewHere),
             "searchChats" => Some(Msg::Search(Some(self.search.clone().unwrap_or_default()))),

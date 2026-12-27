@@ -166,7 +166,8 @@ system, is only noted down. It starts only with a home folder of its own. `tests
 calls tools, and fails in the ways its message asks for: it breaks off, sends nonsense, hangs, or answers with a limit or an error.
 
 `tests/whole/whole.test.mjs` uses both as a person would: a first start with a provider added, a chat whose reply breaks off, a file that Code
-writes only after the yes, a host that is killed in the middle of a reply, a restart, and that no program runs on after quitting.
+writes only after the yes, a host that is killed in the middle of a reply, a restart, that no program runs on after quitting, and a keychain that answers
+late or is refused.
 `.github/workflows/native-whole.yml` runs it on macOS, Windows and Linux.
 
 ```bash
@@ -592,6 +593,16 @@ and Linux the bar stays away until **Alt** is pressed, and its keys work without
 The tray's **Open NeuralGTR**, a notification, and starting the app a second time bring the window back. Wayland can't hide a window or
 bring one to the front: where the app's windows are [Wayland's own](#web-pages-and-sound), closing makes it small, and the app doesn't quit by itself, since nobody has tried whether it notices there that
 the user has the window open again. **Quit** in the Dock's own menu ends the app without asking it first. Neither app registers file types. Only the native one can [start at login](#starting-at-login) and be opened by [links](#links-that-open-the-app).
+
+### The first moments
+
+The window is there before the host is, which takes about a second. Until the host has said its chats, the window has the chats' empty page
+with **Starting…** in it (`Desk::arriving`), without anything to press, and never Code's page on the way. It always opens on the chats, as the
+Electron app does; a [link](#links-that-open-the-app) to a session goes to Code without waiting for them. A host that has no chats shows Code.
+
+The host asks once whether the [keychain](#the-keychain) can be used and goes on only with the answer, so a question of the system's holds the start up. After 1.5 seconds
+the window says that the computer is asking, and what a no means: the app starts anyway, what was saved stays locked in its files, and new sign-ins and keys
+last until the app is closed. macOS' **Deny** and closing its question are the same no. `tests/whole/` tries a late answer and a no with the real host; the real question of macOS wasn't tried.
 
 ### Several windows
 

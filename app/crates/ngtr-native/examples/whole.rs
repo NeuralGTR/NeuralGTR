@@ -6,6 +6,8 @@
 //! `/live` (until its host answers), `/picture FILE`, `/audit`, `/notices`, `/links`, `/windows`, `/outside` (what would have left), `/again`
 //! (closes the app and starts it), `/quit`. Each is answered with lines that end with one of `ok` or `no: WHY`.
 
+use std::any::Any;
+use std::collections::HashMap;
 use std::error::Error;
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -14,6 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use everglass::agent::Session;
+use keyring_core::api::CredentialStoreApi;
 use keyring_core::{CredentialStore, Entry};
 use ngtr_app::windows::{Saved, Windows};
 use ngtr_app::words::Words;
@@ -47,6 +50,45 @@ fn key(keys: &Arc<CredentialStore>, file: &std::path::Path) -> Result<(), Box<dy
         _ => {}
     }
     Ok(())
+}
+
+/// The keychain as `NGTR_KEYCHAIN` has it at the start: `late` answers after some seconds, as when the system asks the user first, and
+/// `no` is what the app gets when they refuse.
+#[derive(Debug)]
+struct Asking {
+    keys: Arc<CredentialStore>,
+    refused: bool,
+}
+
+impl CredentialStoreApi for Asking {
+    fn vendor(&self) -> String {
+        self.keys.vendor()
+    }
+
+    fn id(&self) -> String {
+        self.keys.id()
+    }
+
+    fn build(&self, service: &str, user: &str, modifiers: Option<&HashMap<&str, &str>>) -> keyring_core::Result<Entry> {
+        std::thread::sleep(Duration::from_secs(5));
+        if self.refused {
+            return Err(keyring_core::Error::NoStorageAccess("The user said no.".into()));
+        }
+        self.keys.build(service, user, modifiers)
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+fn keychain(keys: Arc<CredentialStore>) -> Keychain {
+    let refused = match std::env::var("NGTR_KEYCHAIN").as_deref() {
+        Ok("late") => false,
+        Ok("no") => true,
+        _ => return Keychain::in_store(keys, SERVICE),
+    };
+    Keychain::in_store(Arc::new(Asking { keys, refused }), SERVICE)
 }
 
 /// What the installed app answers with the system (`src/system.rs`). None is for the window.
@@ -86,8 +128,8 @@ impl Whole {
                 }
             }
         });
-        let keychain = Keychain::in_store(self.keys.clone(), SERVICE);
-        let connect = link::connect(client.clone(), to_window, Some(keychain), None, self.runtime.handle().clone());
+        let keychain = Some(keychain(self.keys.clone()));
+        let connect = link::connect(client.clone(), to_window, keychain, None, self.runtime.handle().clone());
         let (kept, places) = (self.kept.clone(), self.kept.lock().unwrap().clone());
         let language = Words::chosen(&self.host.data).unwrap_or("en");
         let app = Windows::new(

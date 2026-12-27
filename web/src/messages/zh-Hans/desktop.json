@@ -452,6 +452,10 @@
     "agentStopped": "智能体主机已停止。请重新发送消息。",
     "pairingKeychain": "配对手机需要系统钥匙串，但它不可用。"
   },
+  "start": {
+    "keychain": "你的电脑正在询问钥匙串权限",
+    "keychainWhy": "NeuralGTR 把解锁已保存的登录信息和 API 密钥所需的钥匙存放在钥匙串中。如果你拒绝，应用仍会启动：已保存的内容会保持锁定，新的登录信息和密钥会在关闭应用后丢失。"
+  },
   "handover": {
     "dialog": "复制你的数据",
     "title": "从另一个 NeuralGTR 应用复制",

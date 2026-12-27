@@ -452,6 +452,10 @@
     "agentStopped": "Der Agent-Host wurde beendet. Sende die Nachricht noch mal.",
     "pairingKeychain": "Zum Koppeln eines Handys wird der Schlüsselbund des Systems gebraucht, und der ist nicht verfügbar."
   },
+  "start": {
+    "keychain": "Dein Computer fragt nach dem Schlüsselbund",
+    "keychainWhy": "Dort bewahrt NeuralGTR den Schlüssel zu deinen gespeicherten Anmeldungen und API-Schlüsseln auf. Wenn du ablehnst, startet es trotzdem: Gespeichertes bleibt gesperrt, und neue Anmeldungen und Schlüssel sind vergessen, sobald du die App schließt."
+  },
   "handover": {
     "dialog": "Deine Daten kopieren",
     "title": "Aus der anderen NeuralGTR-App kopieren",
