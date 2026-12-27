@@ -19,13 +19,16 @@ import { CODE_PROJECTS_FILE } from "../code/rules.js";
 
 import { AUTOMATIONS, SESSIONS, SESSION_ID, SNAPSHOT, SNAPSHOTS, automationHere, ofStore, projectHere, sessionHere, storeConfig, worktreeHere } from "./code-data.js";
 import type { Again, Kind, Missed } from "./format.js";
+import { addModels } from "./models.js";
 import { dropStaged, staged, stagedBytes, stagedPath, type Staged } from "./staging.js";
 
 export const HANDED_OVER = "handed-over.json";
+/** Local models aren't sent: this app takes them from the other one's folder. */
+type Counted = Kind | "models";
 export interface Result {
-  added: { kind: Kind; count: number }[];
+  added: { kind: Counted; count: number }[];
   /** Here before, or brought over earlier: left as they are. */
-  already: { kind: Kind; count: number }[];
+  already: { kind: Counted; count: number }[];
   missed: Missed[];
   again: Again[];
 }
@@ -63,12 +66,12 @@ function own<T>(file: string, is: (v: unknown) => v is T): T | null {
   return v;
 }
 
-/** Adds what is staged, if anything is. Gives what it did. */
-export async function mergeStaged(data: string): Promise<Result | null> {
+/** Adds what is staged, if anything is. Gives what it did. `electronData`: where the other app has its own, when that is known. */
+export async function mergeStaged(data: string, electronData: string | null = null): Promise<Result | null> {
   const all = staged(data);
   if (!all) return null;
   const ids = new Set(handedOver(data)?.ids);
-  const counts = { added: new Map<Kind, number>(), already: new Map<Kind, number>() };
+  const counts = { added: new Map<Counted, number>(), already: new Map<Counted, number>() };
   const missed: Missed[] = all.missed.map(({ kind, name, why }) => ({ kind, name, why }));
   const value = (file: string): unknown => {
     try {
@@ -90,9 +93,10 @@ export async function mergeStaged(data: string): Promise<Result | null> {
   };
   addCode(run);
   addServers(run);
+  const again = all.models ? addModels(run, electronData, all.again) : all.again;
   const ofWindow = all.items.filter((i): i is typeof i & { kind: ItemKind } => (ITEM_KINDS as readonly string[]).includes(i.kind));
-  const list = (m: Map<Kind, number>) => [...m].map(([kind, count]) => ({ kind, count }));
-  const result: Result = { added: list(counts.added), already: list(counts.already), missed, again: all.again };
+  const list = (m: Map<Counted, number>) => [...m].map(([kind, count]) => ({ kind, count }));
+  const result: Result = { added: list(counts.added), already: list(counts.already), missed, again };
   if (ofWindow.length) {
     const file = path.join(data, "chats.db");
     // Chats are the user's alone, whatever the folder allows.
@@ -111,13 +115,13 @@ export async function mergeStaged(data: string): Promise<Result | null> {
   return result;
 }
 
-interface Run {
+export interface Run {
   data: string;
   all: Staged;
   value(file: string): unknown;
-  known(kind: Kind, id: string): boolean;
+  known(kind: Counted, id: string): boolean;
   /** `counted`: false for a part of something the user counts as one. */
-  count(kind: Kind, id: string, was: "added" | "already", counted?: boolean): void;
+  count(kind: Counted, id: string, was: "added" | "already", counted?: boolean): void;
   leave(kind: Kind, name: string): void;
 }
 

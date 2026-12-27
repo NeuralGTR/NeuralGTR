@@ -18,9 +18,13 @@ export interface Missed {
   name?: string;
   why: Why;
 }
-/** What the user signs in to, or types a key for, again. */
+const WHATS = ["account", "plan", "provider", "search", "server", "model", "own", "engine", "mlx"] as const;
+/**
+ * What the user signs in to, types a key for or gets again. `model`: a local model, `own`: one of the user's own on top of
+ * another, `engine`: a GPU engine for them, `mlx`: Apple's.
+ */
 export interface Again {
-  what: "account" | "plan" | "provider" | "search" | "server";
+  what: (typeof WHATS)[number];
   name: string;
 }
 
@@ -57,7 +61,6 @@ const MAX_NAME = 300;
 const text = (v: unknown, most = MAX_NAME): v is string => typeof v === "string" && v.length > 0 && v.length <= most;
 const kind = (v: unknown): v is Kind => (KINDS as readonly unknown[]).includes(v);
 const whole = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
-const WHATS: readonly unknown[] = ["account", "plan", "provider", "search", "server"] satisfies Again["what"][];
 
 /** A line as it is meant, or an error: it may be from any program of the user's. */
 export function readLine(line: string): Line {
@@ -78,7 +81,7 @@ export function readLine(line: string): Line {
             : v.t === "missed"
               ? kind(v.kind) && text(v.id) && (v.name === undefined || text(v.name)) && (WHYS as readonly unknown[]).includes(v.why)
               : v.t === "again"
-                ? WHATS.includes(v.what) && typeof v.name === "string" && v.name.length <= MAX_NAME
+                ? (WHATS as readonly unknown[]).includes(v.what) && typeof v.name === "string" && v.name.length <= MAX_NAME
                 : v.t === "end" && whole(v.items) && text(v.sha256)
       : false;
   if (!ok) throw new HandoverError("changed");

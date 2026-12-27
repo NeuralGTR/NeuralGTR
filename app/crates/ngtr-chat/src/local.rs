@@ -103,6 +103,9 @@ pub struct LocalModel {
     pub size: f64,
     /// The app downloaded it: removing it deletes the file.
     pub managed: bool,
+    /// The other app has the same file: deleting it here frees no space.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub shared: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub maker: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

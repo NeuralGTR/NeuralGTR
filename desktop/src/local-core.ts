@@ -26,6 +26,7 @@ import { commandEnv } from "./code/rules.js";
 import { readGguf, type GgufInfo } from "./gguf.js";
 import { translator } from "./i18n.js";
 import { IDLE, busy, transition, type DownloadEvent, type DownloadState } from "./local-download-machine.js";
+import { earlierFound, foundId, sharedFile, takeModel } from "./local-earlier.js";
 import { findModels, type FoundModel } from "./local-found.js";
 import { MLX_BYTES, MLX_ENV, diskCacheEnv, mlxArgs, mlxFiles, mlxFolder, mlxFolderName } from "./local-mlx-rules.js";
 import { BUNDLED_CATALOG, betterPick, type Catalog } from "@/lib/models/local-catalog";
@@ -159,6 +160,21 @@ export interface LocalSettings {
 /** The choices Settings offers. */
 export const IDLE_MINUTES = [5, 15, 30, 60, 0];
 
+/** Settings as they were saved; what isn't one of the choices is the default. */
+export function settingsFrom(saved: unknown): LocalSettings {
+  const out: LocalSettings = { idleMinutes: 30, loadWhen: "open", loadIn: "both", context: 0, folder: null, folders: [], speakWith: null, speakVoice: null, listenWith: null, cacheGb: 0 };
+  const s = (saved && typeof saved === "object" ? saved : {}) as Partial<LocalSettings>;
+  if (IDLE_MINUTES.includes(s.idleMinutes!)) out.idleMinutes = s.idleMinutes!;
+  if (CACHE_GB.includes(s.cacheGb!)) out.cacheGb = s.cacheGb!;
+  if (LOAD_WHEN.includes(s.loadWhen!)) out.loadWhen = s.loadWhen!;
+  if (LOAD_IN.includes(s.loadIn!)) out.loadIn = s.loadIn!;
+  if (CONTEXT_CHOICES.includes(s.context!)) out.context = s.context!;
+  if (typeof s.folder === "string" && path.isAbsolute(s.folder)) out.folder = s.folder;
+  if (Array.isArray(s.folders)) out.folders = s.folders.filter((f): f is string => typeof f === "string" && path.isAbsolute(f));
+  for (const k of ["speakWith", "speakVoice", "listenWith"] as const) if (typeof s[k] === "string") out[k] = s[k];
+  return out;
+}
+
 /** The MLX engine (local-mlx.ts), which only the desktop app on Apple silicon has. */
 export interface MlxEngine {
   available: () => boolean;
@@ -188,6 +204,8 @@ export interface CoreOptions {
   askTooBig: (q: { name: string; size: number; fit: Fit }) => Promise<boolean>;
   /** Overrides the saved idle setting (the server's `--idle-minutes`). */
   idleMinutes?: number;
+  /** The data folder of the app that this one takes the place of, whose downloads are offered here (local-earlier.ts). */
+  earlier?: () => string | null;
   /** The recommended models (web/src/lib/models/local-catalog.ts): a newer list the app fetched, else the bundled one. */
   catalog?: () => Catalog;
   /** Whether a model is loading or answering, or a download is running: the app keeps the computer awake for it. */
@@ -339,21 +357,11 @@ export function createLocalCore(o: CoreOptions) {
   };
 
   function settings(): LocalSettings {
-    const out: LocalSettings = { idleMinutes: 30, loadWhen: "open", loadIn: "both", context: 0, folder: null, folders: [], speakWith: null, speakVoice: null, listenWith: null, cacheGb: 0 };
     try {
-      const s = JSON.parse(readFileSync(settingsFile(), "utf8")) as Partial<LocalSettings>;
-      if (IDLE_MINUTES.includes(s.idleMinutes!)) out.idleMinutes = s.idleMinutes!;
-      if (CACHE_GB.includes(s.cacheGb!)) out.cacheGb = s.cacheGb!;
-      if (LOAD_WHEN.includes(s.loadWhen!)) out.loadWhen = s.loadWhen!;
-      if (LOAD_IN.includes(s.loadIn!)) out.loadIn = s.loadIn!;
-      if (CONTEXT_CHOICES.includes(s.context!)) out.context = s.context!;
-      if (typeof s.folder === "string" && path.isAbsolute(s.folder)) out.folder = s.folder;
-      if (Array.isArray(s.folders)) out.folders = s.folders.filter((f): f is string => typeof f === "string" && path.isAbsolute(f));
-      for (const k of ["speakWith", "speakVoice", "listenWith"] as const) if (typeof s[k] === "string") out[k] = s[k];
+      return settingsFrom(JSON.parse(readFileSync(settingsFile(), "utf8")));
     } catch {
-      // not set yet
+      return settingsFrom(null);
     }
-    return out;
   }
 
   /** Headers already read, by path and size: the list is read on every change, a header only once. */
@@ -551,6 +559,7 @@ export function createLocalCore(o: CoreOptions) {
           encoder: undefined,
           images: images(m),
           custom: customInfo(m, list),
+          shared: sharedFile(m) || undefined,
           engine: m.engine ?? "llama",
           fit: fitOf(p.weight, { ...hw, freeDisk: null }),
           context: p.ctx,
@@ -561,9 +570,12 @@ export function createLocalCore(o: CoreOptions) {
           running: state && { ready: state === "ready" },
         };
       }),
-      // Ollama's and LM Studio's, minus the ones already added.
-      found: findModels({ home: os.homedir(), platform: process.platform, env: process.env })
-        .filter((f) => !list.some((m) => m.path === f.path) && (f.engine !== "mlx" || mlxOn()))
+      // The earlier app's, Ollama's and LM Studio's, minus the ones already added.
+      found: [
+        ...ofEarlier(list).map((m) => ({ id: foundId(m), name: m.name, size: m.size, app: t("earlierApp"), engine: m.engine ?? ("llama" as const) })),
+        ...findModels({ home: os.homedir(), platform: process.platform, env: process.env }).filter((f) => !list.some((m) => m.path === f.path)),
+      ]
+        .filter((f) => f.engine !== "mlx" || mlxOn())
         .map((f) => ({ id: f.id, name: f.name, size: f.size, app: f.app, engine: f.engine, fit: fitOf({ size: f.size }, { ...hw, freeDisk: null }) })),
       mlx: { available: mlxOn(), installed: !!o.mlx?.python(), outdated: mlxOn() && !!o.mlx?.outdated() },
       engines: o.engines ? await o.engines.status() : null,
@@ -840,11 +852,26 @@ export function createLocalCore(o: CoreOptions) {
     return encoder ? { path: path.join(at, encoder.path), size: encoder.size } : undefined;
   }
 
-  /** Adds one of Ollama's or LM Studio's models, used in place. */
-  function useFound(foundId: unknown): string {
-    const f = findModels({ home: os.homedir(), platform: process.platform, env: process.env }).find((x) => x.id === foundId);
-    if (!f) throw new Error(t("unknown"));
+  /** The earlier app's downloads that aren't here; those that it uses from Ollama and LM Studio are found there. */
+  const ofEarlier = (list: LocalModel[]) => {
+    const from = o.earlier?.();
+    return from ? earlierFound(from, list).filter((m) => !m.app) : [];
+  };
+
+  /** Adds one of Ollama's or LM Studio's models, used in place, or one of the earlier app's, whose file both apps have then. */
+  function useFound(wanted: unknown): string {
     const list = load();
+    const theirs = ofEarlier(list).find((m) => foundId(m) === wanted);
+    if (theirs) {
+      const taken = takeModel(o.earlier!()!, theirs, defaultDir());
+      if (!taken) throw new Error(t("notTaken", { name: theirs.name }));
+      const id = list.some((m) => m.id === theirs.id) ? modelIdFromName(theirs.id, list.map((m) => m.id)) : theirs.id;
+      save([...list, { id, ...taken }]);
+      o.changed();
+      return id;
+    }
+    const f = findModels({ home: os.homedir(), platform: process.platform, env: process.env }).find((x) => x.id === wanted);
+    if (!f) throw new Error(t("unknown"));
     const had = list.find((m) => m.path === f.path);
     if (had) return had.id;
     if (f.engine === "llama" && !readGguf(f.path)) throw new Error(t("unreadable", { name: f.name }));
@@ -1186,7 +1213,13 @@ export function createLocalCore(o: CoreOptions) {
       const at = path.dirname(m.path);
       const split = /^(.*)-0*1-of-(\d+)\.gguf$/i.exec(path.basename(m.path));
       const parts = split ? Array.from({ length: Number(split[2]) }, (_, i) => path.join(at, `${split[1]}-${String(i + 1).padStart(5, "0")}-of-${split[2]}.gguf`)) : [m.path];
-      for (const p of m.engine === "mlx" ? [m.path] : parts) await rm(p, { recursive: m.engine === "mlx", force: true });
+      try {
+        for (const p of m.engine === "mlx" ? [m.path] : parts) await rm(p, { recursive: m.engine === "mlx", force: true });
+      } catch (e) {
+        // Windows deletes no file that a program has open, also when it is open under its other name (local-earlier.ts).
+        if (["EBUSY", "EPERM", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "") && sharedFile(m)) throw new Error(t("openElsewhere", { name: m.name }), { cause: e });
+        throw e;
+      }
       // The draft model and the encoder go too, unless another size of the same model uses them.
       for (const add of ["draft", "encoder"] as const) {
         const file = m[add]?.path;

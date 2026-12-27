@@ -837,6 +837,8 @@ impl Page<'_> {
         let sure = w.say(
             if m.custom.is_some() {
                 "localModels.custom.confirmDelete"
+            } else if m.shared {
+                "localModels.installed.confirmDeleteShared"
             } else if m.managed {
                 "localModels.installed.confirmDelete"
             } else {

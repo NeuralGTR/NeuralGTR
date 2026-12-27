@@ -31,6 +31,7 @@
     "stop": "Parar",
     "remove": "Remover {name}",
     "confirmDelete": "Excluir {name}? O arquivo baixado é removido.",
+    "confirmDeleteShared": "Excluir {name} aqui? O outro app NeuralGTR ainda o tem, então nenhum espaço é liberado.",
     "confirmForget": "Remover {name} da lista? O arquivo continua onde está.",
     "context": "Contexto de {tokens, number} mil",
     "contextTip": "Quanto de um chat ele consegue ler de uma vez: o máximo que cabe na memória deste computador.",
@@ -231,7 +232,7 @@
   },
   "found": {
     "title": "Já neste computador",
-    "hint": "Modelos que o Ollama ou o LM Studio baixaram. O NeuralGTR usa os mesmos arquivos, então nada é baixado ou copiado de novo.",
+    "hint": "Modelos que o Ollama, o LM Studio ou o app NeuralGTR anterior baixaram. O NeuralGTR usa os mesmos arquivos, então nada é baixado ou copiado de novo.",
     "use": "Usar",
     "useName": "Usar {name}",
     "mlx": "Do {app}, MLX"

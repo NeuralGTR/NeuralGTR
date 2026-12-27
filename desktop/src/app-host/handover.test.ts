@@ -17,6 +17,8 @@ import { give } from "../handover/give";
 import { handedOver } from "../handover/merge";
 import { staged } from "../handover/staging";
 
+import { ggufFile } from "../test/gguf-file";
+
 import { addHandedOver, openHandover, type HandoverState } from "./handover";
 
 const EARLIER = "https://neuralgtr.com/download/earlier";
@@ -72,6 +74,27 @@ it("brings the data over, waits for what is running, and shows the result until 
   expect(next["handover:state"]()).toEqual({ status: "done", result: { added: [{ kind: "code", count: 1 }], already: [], skipped: [], again: [{ what: "account", name: "" }] } });
   expect(next["handover:seen"]()).toEqual({ status: "ready", earlier: EARLIER, offer: false, before: true, code: false });
   expect(open()["handover:state"]()).toEqual({ status: "ready", earlier: EARLIER, offer: false, before: true, code: false });
+});
+
+it("takes the local models with everything, and leaves them with only Code", async () => {
+  const model = path.join(electronData, "models", "tiny.gguf");
+  mkdirSync(path.dirname(model));
+  writeFileSync(model, ggufFile({ "general.architecture": "llama" }, {}));
+  writeFileSync(path.join(electronData, "local-models.json"), JSON.stringify([{ id: "tiny", name: "Tiny", path: model, size: 1, managed: true }]));
+  writeFileSync(path.join(electronData, "code-projects.json"), "[]");
+  const here = path.join(data, "models", "tiny.gguf");
+
+  open()["handover:start"]({ code: true });
+  await vi.waitFor(() => expect(restarts).toBe(1), 3000);
+  expect(await addHandedOver(data, electronData)).toBeNull();
+  expect(existsSync(here)).toBe(false);
+
+  open()["handover:start"]();
+  await electronGives();
+  await vi.waitFor(() => expect(restarts).toBe(2), 3000);
+  expect(await addHandedOver(data, electronData)).toBeNull();
+  expect(statSync(here).ino).toBe(statSync(model).ino);
+  expect(open()["handover:state"]()).toMatchObject({ status: "done", result: { added: [{ kind: "code", count: 1 }, { kind: "models", count: 1 }], again: [{ what: "account", name: "" }] } });
 });
 
 it("goes back to where it was when the user stops it", async () => {

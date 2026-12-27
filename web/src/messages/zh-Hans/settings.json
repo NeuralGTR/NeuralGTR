@@ -918,10 +918,6 @@
     "title": "在应用菜单中显示",
     "hint": "将 NeuralGTR 添加到这台电脑的应用中，并用它打开 neuralgtr:// 链接。删除应用前请先关闭此项。"
   },
-  "engineLock": {
-    "title": "内置浏览器",
-    "hint": "你的系统需要一条管理员规则，NeuralGTR 才能隔离网站。打开或关闭此项会要求输入密码，并从下次启动起生效。"
-  },
   "browser": {
     "intro": "登录状态、历史记录和设置保存在这台电脑上，直到你清除为止。",
     "loading": "正在加载…",
@@ -980,7 +976,7 @@
   "handover": {
     "group": "新版 NeuralGTR",
     "title": "迁移到新版 NeuralGTR",
-    "hint": "将你的对话、项目、文件、记忆、知识库、设置和 Code 会话复制到新版 NeuralGTR 应用。这里的内容不会改变。",
+    "hint": "将你的对话、项目、文件、记忆、知识库、设置、已下载的模型和 Code 会话复制到新版 NeuralGTR 应用。这里的内容不会改变。",
     "start": "复制…",
     "stop": "停止",
     "open": "现在打开新版 NeuralGTR，选择导入你的数据。5 分钟内有效。",

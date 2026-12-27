@@ -19,6 +19,8 @@ export interface Staged {
   again: Again[];
   /** Which copy in a file it is from. */
   copy?: string;
+  /** The other app's local models come with it (models.ts). */
+  models?: boolean;
 }
 export interface Progress {
   kind: Kind | null;
@@ -53,13 +55,13 @@ export const stagedPath = (data: string, file: string): string => path.join(fold
 const isFull = (e: unknown) => ["ENOSPC", "EDQUOT"].includes((e as NodeJS.ErrnoException).code ?? "");
 
 /** Keeps all that `lines` say. Whatever goes wrong, nothing of it is left. */
-export async function stage(data: string, lines: AsyncIterable<string>, tell: (p: Progress) => void, copy?: string): Promise<void> {
+export async function stage(data: string, lines: AsyncIterable<string>, tell: (p: Progress) => void, more: Pick<Staged, "copy" | "models"> = {}): Promise<void> {
   dropStaged(data);
   mkdirSync(data, { recursive: true });
   ownFolder(folderIn(data));
   let writing: { kind: Kind; id: string; file: string; size: number; to: FileHandle } | null = null;
   try {
-    const all: Staged = { items: [], missed: [], again: [], copy };
+    const all: Staged = { items: [], missed: [], again: [], ...more };
     const ids = new Set<string>();
     const sealed = seal();
     let of = 0;

@@ -311,7 +311,8 @@ export async function runImport(o: RunImport): Promise<{ file: string; size: num
     try {
       renameSync(made, file);
     } catch {
-      copyFileSync(made, file);
+      copyFileSync(made, `${file}.part`);
+      renameSync(`${file}.part`, file);
     }
     return { file, size: statSync(file).size };
   } finally {

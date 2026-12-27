@@ -832,7 +832,8 @@ without a network too, and a feed that no longer names one takes it back.
 - **The page it opens** is the native app's release of the version the feed names, in our own repository. Any other address counts as no release.
 
 **Settings → Your data** has the same button, also while the new app is on this computer without a release. A native dialog asks first and names what is copied; then this app gives its chats,
-settings and Code sessions to the native one and keeps all of them. Nothing else starts it. On a Mac the copy waits in a private file in this
+settings and Code sessions to the native one and keeps all of them. Nothing else starts it. The native app then takes the downloaded models from this app's
+folder, as the same files ([desktop-core.md](desktop-core.md#models)). On a Mac the copy waits in a private file in this
 app's data folder, until it was added, **Delete the copy** is pressed, or for 7 days
 ([desktop-core.md](desktop-core.md#the-whole-handover) has what is copied, how, and who could take part).
 

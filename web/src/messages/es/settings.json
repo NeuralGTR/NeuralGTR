@@ -918,10 +918,6 @@
     "title": "Mostrar en el menú de aplicaciones",
     "hint": "Añade NeuralGTR a las aplicaciones de este ordenador y abre con él los enlaces neuralgtr://. Desactívalo antes de eliminar la app."
   },
-  "engineLock": {
-    "title": "Navegador integrado",
-    "hint": "Tu sistema necesita una regla del administrador para que NeuralGTR pueda aislar los sitios web. Activarlo o desactivarlo pide tu contraseña y se aplica desde el próximo inicio."
-  },
   "browser": {
     "intro": "Los inicios de sesión, el historial y los ajustes se quedan en este equipo hasta que los borres.",
     "loading": "Cargando…",
@@ -980,7 +976,7 @@
   "handover": {
     "group": "El nuevo NeuralGTR",
     "title": "Pasarte al nuevo NeuralGTR",
-    "hint": "Copia tus chats, proyectos, archivos, recuerdos, bases de conocimiento, ajustes y sesiones de Code a la nueva app de NeuralGTR. Aquí no cambia nada.",
+    "hint": "Copia tus chats, proyectos, archivos, recuerdos, bases de conocimiento, ajustes, modelos descargados y sesiones de Code a la nueva app de NeuralGTR. Aquí no cambia nada.",
     "start": "Copiar…",
     "stop": "Detener",
     "open": "Ahora abre el nuevo NeuralGTR y elige traer tus datos. Tiene 5 minutos.",

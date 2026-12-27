@@ -31,6 +31,7 @@
     "stop": "停止",
     "remove": "移除 {name}",
     "confirmDelete": "要删除 {name} 吗？已下载的文件将被移除。",
+    "confirmDeleteShared": "要在这里删除 {name} 吗？另一个 NeuralGTR 应用仍在使用它，因此不会释放空间。",
     "confirmForget": "要从列表中移除 {name} 吗？文件会保留在原处。",
     "context": "{tokens, number}K 上下文",
     "contextTip": "它一次能读取对话的多少内容：这台电脑内存所能容纳的最大值。",
@@ -231,7 +232,7 @@
   },
   "found": {
     "title": "已在这台电脑上",
-    "hint": "Ollama 或 LM Studio 下载的模型。NeuralGTR 使用相同的文件，因此不会重新下载或复制。",
+    "hint": "Ollama、LM Studio 或旧版 NeuralGTR 应用下载的模型。NeuralGTR 使用相同的文件，因此不会重新下载或复制。",
     "use": "使用",
     "useName": "使用 {name}",
     "mlx": "来自 {app}，MLX"

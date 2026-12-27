@@ -511,7 +511,7 @@ export function LocalModelsSettings({ onChanged }: { onChanged: () => void }) {
                     type="button"
                     disabled={!!busy}
                     onClick={() =>
-                      window.confirm(m.custom ? t("custom.confirmDelete", { name: m.name }) : m.managed ? t("installed.confirmDelete", { name: m.name }) : t("installed.confirmForget", { name: m.name })) &&
+                      window.confirm(m.custom ? t("custom.confirmDelete", { name: m.name }) : m.shared ? t("installed.confirmDeleteShared", { name: m.name }) : m.managed ? t("installed.confirmDelete", { name: m.name }) : t("installed.confirmForget", { name: m.name })) &&
                       void act(m.id, "local-models:remove", { id: m.id })
                     }
                     aria-label={t("installed.remove", { name: m.name })}

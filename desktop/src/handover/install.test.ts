@@ -156,7 +156,7 @@ describe("the Electron app's side", () => {
     expect(await call("give:item", { kind: "chats", id: "a", name: "A", json: '{"id":"a"}' })).toEqual({ ok: true, value: true });
     await call("give:read", { missed: [{ kind: "chats", name: "Ours", why: "shared" }, { kind: "nonsense" }] });
     await taking;
-    expect(staged(to)).toEqual({ items: [{ kind: "chats", id: "a", file: "0" }], missed: [{ kind: "chats", id: "-", name: "Ours", why: "shared" }], again: [{ what: "provider", name: "OpenAI" }] });
+    expect(staged(to)).toEqual({ items: [{ kind: "chats", id: "a", file: "0" }], missed: [{ kind: "chats", id: "-", name: "Ours", why: "shared" }], again: [{ what: "provider", name: "OpenAI" }], models: true });
     await vi.waitFor(async () => expect(await state()).toBe("done"));
     expect(readdirSync(doorFolder(made.home))).toEqual([]);
   });

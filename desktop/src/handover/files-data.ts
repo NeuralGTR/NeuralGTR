@@ -7,6 +7,7 @@ import path from "node:path";
 import type { Automation } from "@/lib/agent/automations";
 
 import { CODE_PROJECTS_FILE } from "../code/rules.js";
+import { earlierModels, earlierOwn } from "../local-earlier.js";
 
 import { AUTOMATIONS, SESSIONS, SNAPSHOT, SNAPSHOTS, ofStore, readSession, sessionFiles, turnedOff } from "./code-data.js";
 import { jsonItem, type Again, type Item, type Source } from "./format.js";
@@ -71,6 +72,12 @@ export async function filesData(from: string, only?: "code"): Promise<Source> {
     const plain = url && !url.search && !url.hash && !url.username && !url.password && PLAIN_PATHS.test(url.pathname);
     if (plain && !Object.keys(s?.headers ?? {}).length) items.push(jsonItem("servers", name, { type: "http", url: url.href }, name));
     else again.push({ what: "server", name });
+  }
+
+  // The native app takes these from this folder itself and names those that it can't. Where it doesn't see the folder, it has this.
+  if (!only) {
+    for (const m of earlierModels(from) ?? []) again.push({ what: "model", name: m.name });
+    for (const m of earlierOwn(from)) again.push({ what: "own", name: m.name });
   }
 
   return {

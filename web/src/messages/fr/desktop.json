@@ -66,6 +66,9 @@
     "noImages": "{name} n'a pas d'encodeur d'images sur Hugging Face et ne lit donc que du texte.",
     "isAdapter": "Ce fichier est un adaptateur (LoRA), pas un modèle. Utilisez-le dans Réglages → Modèles → Créer votre modèle.",
     "usedByCustom": "{names} repose sur {name}. Supprimez-le d’abord ou donnez-lui une autre base.",
+    "earlierApp": "NeuralGTR (version précédente)",
+    "notTaken": "{name} n’a pas pu être repris de l’ancienne app. Téléchargez-le plutôt ici.",
+    "openElsewhere": "{name} est en cours d’exécution dans l’autre app NeuralGTR. Arrêtez-le là-bas, puis supprimez-le ici.",
     "notAnAdapter": "{name} n’est pas un adaptateur utilisable par l’app. Choisissez un LoRA au format GGUF.",
     "adapterGone": "Choisissez à nouveau le fichier de l’adaptateur.",
     "adapterMismatch": "{adapter} a été créé pour un autre type de modèle que {name}. Choisissez la base sur laquelle il a été entraîné.",
@@ -100,14 +103,6 @@
     "move": "Déplacer dans Applications",
     "notNow": "Pas maintenant",
     "moveFailed": "Impossible de déplacer NeuralGTR dans Applications"
-  },
-  "engineLock": {
-    "title": "Configurer le navigateur intégré ?",
-    "detail": "Votre système ne laisse NeuralGTR isoler les sites web qu’une fois qu’un administrateur l’autorise. Avec votre mot de passe, NeuralGTR copie son navigateur dans /opt/neuralgtr-native-browser et ajoute une règle pour cette seule copie. D’ici là, les sites web s’ouvrent dans votre propre navigateur.\n\nVous pouvez annuler cela dans Réglages → Général. Une mise à jour qui modifie le navigateur redemande.",
-    "setUp": "Configurer…",
-    "ready": "Le navigateur intégré est configuré",
-    "readyDetail": "Redémarrez NeuralGTR pour l’utiliser. Ce qui est en cours (une réponse, une tâche de code) s’arrête au redémarrage.",
-    "failed": "Impossible de configurer le navigateur intégré"
   },
   "anywhere": {
     "ask": "Laisser « {name} » utiliser les modèles locaux de cet ordinateur ?",
@@ -210,8 +205,8 @@
   },
   "giveOver": {
     "message": "Copier vos données vers le nouveau NeuralGTR ?",
-    "detail": "Sont copiés : les discussions et leurs projets, les pièces jointes, les canevas et les images créées, les souvenirs, les bases de connaissances, les réglages et raccourcis, ainsi que les projets, sessions, points de contrôle et automatisations (désactivées) de NeuralGTR Code.\n\nNe sont pas copiés : la connexion à votre compte, les clés, les autres connexions, les autorisations, ni les téléphones et navigateurs associés. Vous les configurez à nouveau là-bas.\n\nRien n’est modifié ni supprimé ici. Pendant les 5 prochaines minutes, le nouveau NeuralGTR peut venir chercher les données ; vos autres programmes le pourraient aussi, car ils peuvent déjà lire ces fichiers.",
-    "detailFile": "Sont copiés : les discussions et leurs projets, les pièces jointes, les canevas et les images créées, les souvenirs, les bases de connaissances, les réglages et raccourcis, ainsi que les projets, sessions, points de contrôle et automatisations (désactivées) de NeuralGTR Code.\n\nNe sont pas copiés : la connexion à votre compte, les clés, les autres connexions, les autorisations, ni les téléphones et navigateurs associés. Vous les configurez à nouveau là-bas.\n\nRien n’est modifié ni supprimé ici. La copie attend dans un fichier privé du dossier de cette app jusqu’à ce que le nouveau NeuralGTR l’ait ajoutée, puis elle est supprimée. Vous pouvez aussi la supprimer dans Paramètres → Vos données. Après 7 jours, l’une ou l’autre app la supprime à sa prochaine ouverture. Si vous n’ouvrez plus aucune des deux, elle reste sur ce Mac. Vos autres programmes peuvent la lire, comme ils peuvent déjà lire ces fichiers.",
+    "detail": "Sont copiés : les discussions et leurs projets, les pièces jointes, les canevas et les images créées, les souvenirs, les bases de connaissances, les réglages et raccourcis, ainsi que les projets, sessions, points de contrôle et automatisations (désactivées) de NeuralGTR Code. Les modèles téléchargés viennent aussi, sans occuper deux fois l’espace.\n\nNe sont pas copiés : la connexion à votre compte, les clés, les autres connexions, les autorisations, ni les téléphones et navigateurs associés. Vous les configurez à nouveau là-bas.\n\nRien n’est modifié ni supprimé ici. Pendant les 5 prochaines minutes, le nouveau NeuralGTR peut venir chercher les données ; vos autres programmes le pourraient aussi, car ils peuvent déjà lire ces fichiers.",
+    "detailFile": "Sont copiés : les discussions et leurs projets, les pièces jointes, les canevas et les images créées, les souvenirs, les bases de connaissances, les réglages et raccourcis, ainsi que les projets, sessions, points de contrôle et automatisations (désactivées) de NeuralGTR Code. Les modèles téléchargés viennent aussi, sans occuper deux fois l’espace.\n\nNe sont pas copiés : la connexion à votre compte, les clés, les autres connexions, les autorisations, ni les téléphones et navigateurs associés. Vous les configurez à nouveau là-bas.\n\nRien n’est modifié ni supprimé ici. La copie attend dans un fichier privé du dossier de cette app jusqu’à ce que le nouveau NeuralGTR l’ait ajoutée, puis elle est supprimée. Vous pouvez aussi la supprimer dans Paramètres → Vos données. Après 7 jours, l’une ou l’autre app la supprime à sa prochaine ouverture. Si vous n’ouvrez plus aucune des deux, elle reste sur ce Mac. Vos autres programmes peuvent la lire, comme ils peuvent déjà lire ces fichiers.",
     "copy": "Copier",
     "cancel": "Annuler",
     "after": "Une fois tout copié, cette version précédente ne se met plus à jour elle-même.",
@@ -478,7 +473,7 @@
   "handover": {
     "dialog": "Copier vos données",
     "title": "Copier depuis l’autre app NeuralGTR",
-    "intro": "Vos conversations, projets, souvenirs, connaissances, paramètres et sessions Code peuvent venir de l’app NeuralGTR que vous utilisiez jusqu’ici. Rien n’y change, et rien de ce que vous avez ici n’est remplacé.",
+    "intro": "Vos conversations, projets, souvenirs, connaissances, paramètres, modèles téléchargés et sessions Code peuvent venir de l’app NeuralGTR que vous utilisiez jusqu’ici. Rien n’y change, et rien de ce que vous avez ici n’est remplacé.",
     "before": "Vous avez déjà copié depuis cette app. Cette fois, seul ce qui est nouveau arrive.",
     "signIns": "Votre compte et les clés de vos fournisseurs ne sont pas copiés. Vous les configurez de nouveau ici.",
     "copy": "Copier",
@@ -503,11 +498,11 @@
     "skipped": "Non copié",
     "why": "{why, select, tooLarge {trop volumineux} shared {partagé avec d’autres : de retour dès que vous vous connectez} full {plus de place ici} other {illisible}}",
     "toDo": "Reste à configurer ici",
-    "toDoItem": "{what, select, account {Connectez-vous à votre compte} plan {Connectez votre abonnement} provider {{name} : saisissez de nouveau sa clé} search {Moteur de recherche : saisissez de nouveau sa clé} server {{name} : vérifiez ce serveur MCP et activez-le} other {{name}}}",
+    "toDoItem": "{what, select, account {Connectez-vous à votre compte} plan {Connectez votre abonnement} provider {{name} : saisissez de nouveau sa clé} search {Moteur de recherche : saisissez de nouveau sa clé} server {{name} : vérifiez ce serveur MCP et activez-le} model {{name} : récupérez-le de nouveau dans Paramètres → Modèles} own {{name} : créez de nouveau ce modèle} mlx {Moteur MLX : installez-le dans Paramètres → Modèles} engine {Moteur {name} : récupérez-le dans Paramètres → Modèles} other {{name}}}",
     "failed": "Rien n’a été copié",
     "failedWhy": "{why, select, refused {La copie n’a pas été autorisée dans l’autre app.} expired {La copie n’a pas été confirmée à temps dans l’autre app.} cut {L’autre app a été fermée ou ne répond plus.} changed {Ce qui est arrivé n’était pas complet.} version {Les versions des deux apps sont trop éloignées. Mettez les deux à jour, puis réessayez.} full {Le disque est plein. Libérez de l’espace, puis réessayez.} closed {NeuralGTR a été fermé avant que tout soit ici.} other {Une erreur est survenue.}} Ce que vous avez ici est resté tel quel, tout comme l’autre app.",
     "rowHint": "Fait venir ce que vous avez dans l’app NeuralGTR que vous utilisiez avant.",
-    "counted": "{kind, select, chats {{count, plural, one {# conversation} other {# conversations}}} projects {{count, plural, one {# projet} other {# projets}}} memories {{count, plural, one {# souvenir} other {# souvenirs}}} knowledge {{count, plural, one {# base de connaissances} other {# bases de connaissances}}} files {{count, plural, one {# fichier} other {# fichiers}}} settings {Paramètres} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# serveur MCP} other {# serveurs MCP}}} code {{count, plural, one {NeuralGTR Code : # élément} other {NeuralGTR Code : # éléments}}} other {{count, plural, one {# élément} other {# éléments}}}}",
+    "counted": "{kind, select, chats {{count, plural, one {# conversation} other {# conversations}}} projects {{count, plural, one {# projet} other {# projets}}} memories {{count, plural, one {# souvenir} other {# souvenirs}}} knowledge {{count, plural, one {# base de connaissances} other {# bases de connaissances}}} files {{count, plural, one {# fichier} other {# fichiers}}} settings {Paramètres} skills {{count, plural, one {# skill} other {# skills}}} servers {{count, plural, one {# serveur MCP} other {# serveurs MCP}}} models {{count, plural, one {# modèle local} other {# modèles locaux}}} code {{count, plural, one {NeuralGTR Code : # élément} other {NeuralGTR Code : # éléments}}} other {{count, plural, one {# élément} other {# éléments}}}}",
     "withoutIt": "Vous ne pouvez plus ouvrir l’autre app ? Ce que contient NeuralGTR Code peut être copié sans elle : projets, sessions, points de contrôle et automatisations (désactivées).",
     "copyCode": "Copier seulement Code",
     "file": "Une copie du {date} est prête, avec {chats, plural, one {# chat} other {# chats}}. L’ajouter ici ?",

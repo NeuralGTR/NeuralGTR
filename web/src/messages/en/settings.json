@@ -918,10 +918,6 @@
     "title": "Show in the apps menu",
     "hint": "Adds NeuralGTR to this computer's apps and opens neuralgtr:// links with it. Turn this off before you delete the app."
   },
-  "engineLock": {
-    "title": "Built-in browser",
-    "hint": "Your system needs an administrator's rule before NeuralGTR can lock websites in. Turning this on or off asks for your password, and counts from the next start."
-  },
   "browser": {
     "intro": "Sign-ins, history and settings stay on this computer until you clear them.",
     "loading": "Loading…",
@@ -980,7 +976,7 @@
   "handover": {
     "group": "The new NeuralGTR",
     "title": "Move to the new NeuralGTR",
-    "hint": "Copies your chats, projects, files, memories, knowledge bases, settings and Code sessions to the new NeuralGTR app. Nothing changes here.",
+    "hint": "Copies your chats, projects, files, memories, knowledge bases, settings, downloaded models and Code sessions to the new NeuralGTR app. Nothing changes here.",
     "start": "Copy…",
     "stop": "Stop",
     "open": "Now open the new NeuralGTR and choose to bring your data over. It has 5 minutes.",

@@ -64,7 +64,7 @@ describe.skipIf(process.platform === "win32")("the copy in a file", () => {
     expect(made).toMatchObject({ chats: 1, at: lstatSync(file).mtimeMs });
 
     const { id, lines } = readCopy(electron);
-    await stage(native, lines, () => undefined, id);
+    await stage(native, lines, () => undefined, { copy: id });
     expect(staged(native)).toMatchObject({ copy: made.id, items: [{ kind: "chats", id: "a" }, { kind: "settings", id: "setup" }] });
   });
 

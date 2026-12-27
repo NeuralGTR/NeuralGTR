@@ -73,8 +73,12 @@ async function askTooBig({ name, size, fit }: { name: string; size: number; fit:
   return response === 0;
 }
 
+/** The Electron app's data folder, for the native app. */
+let earlier: string | null = null;
+
 const core = createLocalCore({
   dataDir: () => app.getPath("userData"),
+  earlier: () => earlier,
   locale,
   llamaServer,
   engines: enginesIn(() => path.join(app.getPath("userData"), "engines"), locale),
@@ -213,8 +217,10 @@ export function stopLocalModels(): void {
 /**
  * Answers the page's calls, opens the gateway the local models' connections point at, and keeps the recommended models
  * current from what `feed` serves (local-catalog.ts); `showWindow` brings the window forward when the user clicks a notification about them.
+ * `earlierData` is the data folder of the app that this one takes the place of.
  */
-export async function installLocalModels(showWindow: () => void, feed: string | null): Promise<void> {
+export async function installLocalModels(showWindow: () => void, feed: string | null, earlierData: string | null = null): Promise<void> {
+  earlier = earlierData && path.resolve(earlierData) !== path.resolve(app.getPath("userData")) ? earlierData : null;
   watchCatalog({
     feed,
     changed: broadcast,

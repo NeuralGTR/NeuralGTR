@@ -63,6 +63,8 @@ export interface LocalModel {
   /** Reading images: on, turned off, its image encoder can be downloaded ("get"), or it can't (docs/product/local-models.md#images). */
   images: "on" | "off" | "get" | null;
   running: { ready: boolean } | null;
+  /** The other NeuralGTR app has the same file, so deleting it here frees no space (docs/product/desktop-core.md#models). */
+  shared?: boolean;
   /**
    * The last speed check here, tokens a second (docs/product/local-models.md#speed-check), when it ran and on which
    * engine ("bundled", a GPU engine's name, or "mlx").
@@ -79,7 +81,8 @@ export interface FoundModel {
   id: string;
   name: string;
   size: number;
-  app: "Ollama" | "LM Studio";
+  /** The app's name, in the user's language. */
+  app: string;
   engine: Engine;
   fit: Fit;
 }

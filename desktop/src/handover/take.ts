@@ -10,7 +10,7 @@ export async function take(folder: string, data: string, stop: AbortSignal, tell
   stop.addEventListener("abort", end);
   try {
     // Kept open after the last line: the other app waits to hear that all of it is here.
-    await stage(data, linesOf(socket.iterator({ destroyOnReturn: false })), tell);
+    await stage(data, linesOf(socket.iterator({ destroyOnReturn: false })), tell, { models: true });
     await new Promise<void>((resolve) => socket.end("taken\n", () => resolve()));
   } finally {
     stop.removeEventListener("abort", end);

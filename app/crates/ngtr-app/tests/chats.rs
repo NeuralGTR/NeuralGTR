@@ -1384,7 +1384,7 @@ fn the_accounts_sections_are_there_once_signed_in() {
 }
 
 #[test]
-fn keeping_awake_what_the_system_has_and_counting_go_back_when_they_cant_be_saved() {
+fn keeping_awake_starting_at_login_the_menu_and_counting_go_back_when_they_cant_be_saved() {
     let (mut s, stage) = settings("General");
     s.click("#keep-awake").unwrap();
     s.click("list-box-option \"Off\"").unwrap();
@@ -1403,21 +1403,18 @@ fn keeping_awake_what_the_system_has_and_counting_go_back_when_they_cant_be_save
         look.contains("Couldn't save the setting.") && look.contains("While NeuralGTR works"),
         "{look}"
     );
-    for (n, (switch, sent)) in [
-        ("#at-login", "login:set"),
-        ("#in-menu", "menu:set"),
-        ("#engine-lock", "engine-lock:set"),
-    ]
-    .into_iter()
-    .enumerate()
-    {
-        s.click(switch).unwrap();
-        let (tag, channel, arg) = call(&stage);
-        assert_eq!((channel, arg), (sent, json!({ "on": false })));
-        answer(&mut s, &stage, tag, Ok(json!({ "ok": false, "error": "read-only" })));
-        assert_eq!(s.find(switch).unwrap().checked, Some(true));
-        assert_eq!(s.look().matches("Couldn't save the setting.").count(), n + 2);
-    }
+    s.click("#at-login").unwrap();
+    let (tag, channel, arg) = call(&stage);
+    assert_eq!((channel, arg), ("login:set", json!({ "on": false })));
+    answer(&mut s, &stage, tag, Ok(json!({ "ok": false, "error": "read-only" })));
+    assert_eq!(s.find("#at-login").unwrap().checked, Some(true));
+    assert_eq!(s.look().matches("Couldn't save the setting.").count(), 2);
+    s.click("#in-menu").unwrap();
+    let (tag, channel, arg) = call(&stage);
+    assert_eq!((channel, arg), ("menu:set", json!({ "on": false })));
+    answer(&mut s, &stage, tag, Ok(json!({ "ok": false, "error": "read-only" })));
+    assert_eq!(s.find("#in-menu").unwrap().checked, Some(true));
+    assert_eq!(s.look().matches("Couldn't save the setting.").count(), 3);
     s.click("tab \"Your data\"").unwrap();
     stage.take();
     s.click("#counting").unwrap();
@@ -1885,6 +1882,23 @@ fn a_model_is_started_changed_and_removed_after_a_question() {
     assert!(s.look().contains("The file stays where it is."), "{}", s.look());
     s.click("#sure").unwrap();
     assert_eq!(one(&stage), json!({ "type": "local.remove", "id": "gpt-oss-20b-local" }));
+}
+
+#[test]
+fn deleting_a_model_that_the_other_app_has_too_promises_no_space() {
+    let mut chats = chats_sample::start();
+    let models = chats["local"]["models"].as_array_mut().unwrap();
+    models.iter_mut().find(|m| m["id"] == "qwen3.8-9b").unwrap()["shared"] = json!(true);
+    let (mut s, _) = open(chats);
+    s.click("#to-settings").unwrap();
+    s.click("tab \"Models\"").unwrap();
+    s.click("#remove-qwen3.8-9b").unwrap();
+    let look = s.look();
+    assert!(
+        look.contains("The other NeuralGTR app still has it, so this frees no space."),
+        "{look}"
+    );
+    assert!(!look.contains("The downloaded file is removed."), "{look}");
 }
 
 #[test]

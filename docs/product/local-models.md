@@ -341,6 +341,8 @@ only takes it off the list.
   it is readable. Models whose weights aren't one GGUF file are left out. Some are packed for Ollama's own engine and
   llama.cpp can't read them; starting one says so.
 - **LM Studio:** the folder set in its settings, `~/.lmstudio/models` and `~/.cache/lm-studio/models`, GGUF and MLX.
+- **The earlier NeuralGTR app** (in the native app): what it downloaded. Both apps then have the same file, each under a name of its own, so deleting it in
+  one leaves it in the other ([desktop-core.md](desktop-core.md#models)).
 - The page gets an id for each, never its path.
 - The first run and the picker offer them before a download.
 

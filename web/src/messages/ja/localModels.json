@@ -31,6 +31,7 @@
     "stop": "停止",
     "remove": "{name} を削除",
     "confirmDelete": "{name} を削除しますか？ダウンロードしたファイルは削除されます。",
+    "confirmDeleteShared": "{name} をここから削除しますか？もう一方の NeuralGTR アプリにまだあるため、空き容量は増えません。",
     "confirmForget": "{name} を一覧から削除しますか？ファイルはそのまま残ります。",
     "context": "{tokens, number}K コンテキスト",
     "contextTip": "チャットを一度に読める量です。このコンピューターのメモリーに収まる最大量です。",
@@ -231,7 +232,7 @@
   },
   "found": {
     "title": "このコンピューターにすでにあるもの",
-    "hint": "Ollama や LM Studio がダウンロードしたモデルです。NeuralGTR は同じファイルを使うため、再ダウンロードやコピーは行いません。",
+    "hint": "Ollama、LM Studio、以前の NeuralGTR アプリがダウンロードしたモデルです。NeuralGTR は同じファイルを使うため、再ダウンロードやコピーは行いません。",
     "use": "使う",
     "useName": "{name} を使う",
     "mlx": "{app} から、MLX"

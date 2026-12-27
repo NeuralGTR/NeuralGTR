@@ -1053,27 +1053,12 @@ Chromium locks each website in with user namespaces. Not every system and packag
 | Package | Has the engine | Why |
 | --- | --- | --- |
 | `.deb` | Yes, with an AppArmor profile (`app/packaging/linux/apparmor-browser`) | Ubuntu since 24.04 gives them only to programs with a profile, which names the program by its path. The package installs it as `/etc/apparmor.d/neuralgtr-native-browser` where `/etc/apparmor.d/abi/4.0` is there, as Chrome's does; older systems can't read it and don't need it |
-| `.rpm`, Arch | Yes | Fedora and Arch give them to every program. The path is the same, so a profile could be added. Arch's package is made from the `.deb` |
-| AppImage, `.tar.xz` | Yes. Where the system wants a profile, once the user set it up | They lie at another path on each computer and install nothing. See below |
-| Snap | Yes, and it may refuse | A classic Snap runs under a profile of `snapd`'s, which doesn't name user namespaces. Whether Ubuntu then gives them is what `native-builds.yml` tries |
+| `.rpm`, Arch | Yes | Fedora and Arch give them to every program. The path is the same, so a profile could be added. Arch's package is made from the `.deb`, as the `.tar.xz` has no engine |
+| AppImage, `.tar.xz` | Not in the first release | They lie at another path on each computer and install nothing, so there is no profile. On Ubuntu no page would open at all; the web view shows the user's own |
 | Flatpak | No | Flatpak's own filter forbids them to everything in it. Browsers there replace Chromium's sandbox with one of Flatpak's, by a library that is loaded into Chromium (`zypak`). That is another sandbox than the one we tested |
+| Snap | Not until it was tried | A classic Snap runs under a profile of `snapd`'s, which doesn't name user namespaces. Whether Ubuntu then gives them can only be seen there |
 
 The profile allows the engine's two programs one thing more than others have, and takes nothing from them. `browser-engine.yml` runs all of the engine's tests under it on Ubuntu, with Ubuntu's rule on. **That hasn't run yet.**
-
-**An AppImage or archive on Ubuntu** (`locked.rs` in `ngtr-system` and `ngtr-native`). A profile names a program by its path, and one for a file in the user's home would give what it
-allows to any program that puts itself there. So the profile names a place that only root writes to:
-
-1. The app asks at its start whether to set the browser up, and says what that does. A no is kept. **Settings → General → Built-in browser** does the same later, and undoes it.
-2. After a yes the system asks for the password (`pkexec`), and root runs one script, `app/packaging/linux/engine-root.sh`. The app has it built in and hands over its text, not a file that could be changed.
-3. Root gets the engine's files from the app, as it can't read an AppImage's. It unpacks them into a new folder and checks them against the list whose SHA-256 the app was built with. One
-   file more, one less, a link or a changed one, and nothing is installed.
-4. The folder becomes `/opt/neuralgtr-native-browser`, and `/etc/apparmor.d/neuralgtr-native-browser-own` the profile for it. The app uses that copy from its next start, and checks it before each start as it does the one in its package.
-
-- **An update of the app that changes the engine asks again.** An older copy in `/opt` is never started; until then websites open in the user's own browser.
-- **What it opens to other programs** is what the `.deb`'s and Chrome's profile do: a program of the user's can start the engine, but not replace it.
-- **Uninstalling:** turn the switch off first. The files in `/opt` and the profile stay otherwise, and do nothing by themselves.
-- **It isn't asked yet,** as no website opens in the app so far (`WEBSITES` in `ngtr-native`).
-- **Tried:** the script with made-up files. `native-builds.yml` sets up a real engine on Ubuntu with its rule on, starts it and takes it away. **That hasn't run yet.**
 
 #### Fetching the engine
 
@@ -1663,6 +1648,7 @@ On macOS it goes through a file ([the copy on a Mac](#the-copy-on-a-mac)); on Wi
 | --- | --- |
 | Chats, projects, memories, knowledge bases, attachments, canvases, made pictures and videos | Read by the Electron app's own window (`web/src/lib/handover/read.ts`), one item at a time |
 | Settings, shortcuts, presets, skills, theme and language | Taken only where the native app still has the default |
+| Local models, and your own on top of them | The same files, without taking space twice ([Models](#models)) |
 | Code's projects, sessions, checkpoints and automations | As in the table above |
 | MCP servers with a plain web address | Only its scheme and host, with no path, `/mcp` or `/sse`. Any other part may hold a key, so a server with more in its address, with a header or with a command is named, to be set up again |
 
@@ -1719,6 +1705,36 @@ closes the door.
 The last row is why no key goes this way. A program can't soundly prove which app it is to another one of the same user on Windows (DPAPI opens
 for every program of the user) or Linux (nor does the keyring tell programs apart). On macOS it can, between two apps signed by
 the same team, with a keychain group both are in; that isn't built ([decision](../project/decisions.md#2026-12-24-the-electron-app-hands-its-data-over-without-keys)).
+
+#### Models
+
+The Electron app's downloaded models aren't sent. While the rest is added, the native app reads that app's list itself and gives each file a second name (a
+hard link) in its own `models` folder (`desktop/src/handover/models.ts`, `desktop/src/local-earlier.ts`). There is one file on the disk, which each app has
+under a name of its own.
+
+- **Only after the user's Copy or Add of everything.** Whoever copied only Code, or said no, finds these models in **Settings → Models → On this computer →
+  Already on this computer** and takes them one at a time.
+- **Neither app changes a finished file.** A download, an import and a conversion write a new file and rename it, so what one app downloads or deletes
+  leaves the other's file whole, also while it runs. Windows deletes no file that a program has open: the app then says to stop the model in the other app first.
+- **Deleting a model in one app frees no space while the other has it.** The question before says so, in both apps.
+- **Kept elsewhere:** a file of the user's own, one in a folder they chose for downloads, and Ollama's and LM Studio's are used where they are, and this
+  app never deletes them.
+- **The user's own models** come with their instructions, settings and adapter. The instructions are text for the model; nothing in them runs or
+  turns a tool on. How models are run (idle time, context, what speaks and listens) comes too while nothing was set here. The downloads folder and the conversations
+  kept on disk don't, and a model that was too big for the computer's memory has to be started by hand again.
+- **Not the engines.** A GPU engine and the MLX engine are programs, which this app downloads and checks for itself. The result says when one is needed.
+- **What can't come is named** under **Still to set up here**: on another disk, on one without hard links (exFAT), or where a package doesn't see the other
+  app's folder (Flatpak). Nothing is copied in full instead.
+
+The list and the files count as being of unknown origin:
+
+| Checked | How |
+| --- | --- |
+| The list | At most 16 MB and 1,000 models. One that can't be read means no models, and the rest is added all the same |
+| Names | Only a plain name directly in that app's `models` or `adapters` folder. The size in the list isn't believed |
+| Files | Only a regular file of the same user, opened without following a link. After it has its second name, that must be the very file that was opened (device and file number); otherwise the new name goes again |
+| Content | Read under the new name, as for **Add from a file**: a GGUF model, all parts of a split one, or a whole MLX folder |
+| What is here | Never replaced: another file of that name makes the new one `name-2` |
 
 The code is in `desktop/src/handover/` (the channel, the format and both ends), `desktop/src/app-host/handover.ts` (the native app's state and
 calls) and `web/src/lib/handover/` (what the window has, and adding it to the chats' file).

@@ -54,10 +54,10 @@ function shown({ added, already, missed, again }: Result): Extract<HandoverState
 }
 
 /** The first thing the host does with its data. A failure is told, and what came is tried again at the next start. */
-export async function addHandedOver(data: string): Promise<Why | null> {
+export async function addHandedOver(data: string, electronData: string | null = null): Promise<Why | null> {
   try {
     const begun = isBegun(data);
-    return (await mergeStaged(data)) || !begun ? null : "closed";
+    return (await mergeStaged(data, electronData)) || !begun ? null : "closed";
   } catch (e) {
     console.error("What the other app handed over couldn't be added:", e);
     const { why, code } = e as { why?: unknown; code?: unknown };
@@ -190,7 +190,7 @@ export function openHandover(o: {
       if (code) await stage(o.data, stoppable(linesFrom(await codeOf(other!)), mine.signal), tell);
       else if (byFile()) {
         const { id, lines } = readCopy(other!);
-        await stage(o.data, stoppable(lines, mine.signal), tell, id);
+        await stage(o.data, stoppable(lines, mine.signal), tell, { copy: id, models: true });
       } else await take(doorFolder(o.home), o.data, mine.signal, tell);
       if (stop !== mine) return dropStaged(o.data);
       while (await o.busy()) {

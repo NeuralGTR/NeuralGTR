@@ -125,7 +125,7 @@ async function run(): Promise<void> {
   await followLanguage(() => undefined);
   // Before anything has these files open, and after the hello, which the app waits for only so long: gigabytes take a while.
   sweepDoor(doorFolder(homedir()));
-  const failed = await addHandedOver(options.data);
+  const failed = await addHandedOver(options.data, options.electronData);
   const handover = openHandover({
     data: options.data,
     electronData: options.electronData,
@@ -160,7 +160,7 @@ async function run(): Promise<void> {
       working = w.running;
       link.notice("app:work", w);
     },
-  }, options.countFeed);
+  }, options.countFeed, options.electronData);
   const feed = updateFeedUrl(options.countFeed, process.platform, process.arch, options.version);
   installCounting(feed?.count ?? null, options.electronData);
   // Every version of this app keeps which one was seen, so one without a record is new.
