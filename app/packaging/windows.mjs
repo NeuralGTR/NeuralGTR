@@ -4,9 +4,9 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { hasEngine, listEngine, putEngine } from "./engine-files.mjs";
+import { listEngine, putEngine } from "./engine-files.mjs";
 import { ABOUT, arches, buildShared, desktop, here, NAME, out, packageName, packages, pinned, PROGRAM, program, resources, run, version } from "./stage.mjs";
-import { unsigned } from "./windows-signed.mjs";
+import { signer, unsigned } from "./windows-signed.mjs";
 
 const { AZURE_ARTIFACT_SIGNING_DLIB: dlib, AZURE_ARTIFACT_SIGNING_METADATA: metadata, WINDOWS_CERTIFICATE_FILE: pfx, WINDOWS_CERTIFICATE_PASSWORD: password, WINDOWS_SIGNTOOL_PATH: signtool } = process.env;
 const how =
@@ -78,13 +78,16 @@ for (const arch of arches(["x64", "arm64"])) {
   const folder = path.join(dir, "app");
   const inside = path.join(folder, version);
   await resources(arch, inside);
-  if (hasEngine(arch)) await putEngine(inside, arch);
+  await putEngine(inside, arch);
   const engine = path.join(inside, "browser");
   if (how) {
     // Some of Chromium's have their makers' signature.
     sign(...unsigned(engine));
     const left = unsigned(engine);
     if (left.length) throw new Error(`The engine isn't fit for a release. Not signed:\n${left.join("\n")}`);
+    // Chromium's starter ends at once when these three aren't from one certificate, and a signing service may change its own between two files.
+    const starts = ["ngtr-browser.exe", "ngtr-browser.dll", "chrome_elf.dll"].map((f) => signer(path.join(engine, "ngtr-browser", f)));
+    if (!starts[0] || starts.some((s) => s !== starts[0])) throw new Error(`The engine wouldn't start: its programs are signed with different certificates (${starts.join(", ")}). Build the package again.`);
   }
   const built = program(arch, { link: [programResources(dir)], built: listEngine(inside) });
   const exe = path.join(folder, `${PROGRAM}.exe`);

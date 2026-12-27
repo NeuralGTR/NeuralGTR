@@ -2,7 +2,7 @@
 // in a release's first job (docs/product/desktop-core.md#in-a-release). It reads GitHub's list of runs with GITHUB_TOKEN, which needs `actions: read`.
 // A job that was skipped, still runs, can't be read or isn't there didn't pass.
 const WHERE = {
-  "browser-engine.yml": ["Browser engine (ubuntu-latest)", "Browser engine (ubuntu-24.04-arm)", "Browser engine (windows-latest)", "Browser engine (windows-11-arm)"],
+  "browser-engine.yml": ["Browser engine (ubuntu-latest)", "Browser engine (ubuntu-24.04-arm)", "Browser engine (windows-latest)", "Browser engine (windows-11-arm)", "Browser engine (macos-26-intel)"],
   // Skipped there when a commit changed nothing of the engine's. A run by hand has every job.
   "ci.yml": ["Browser engine (macOS)"],
 };

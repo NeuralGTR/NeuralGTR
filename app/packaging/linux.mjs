@@ -5,7 +5,7 @@
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { hasEngine, listEngine, putEngine } from "./engine-files.mjs";
+import { listEngine, putEngine } from "./engine-files.mjs";
 import { ABOUT, buildShared, desktop, here, ID, NAME, out, packageName, packages, pinned, PROGRAM, program, resources, run, version } from "./stage.mjs";
 
 const arch = process.arch;
@@ -43,7 +43,7 @@ async function makeRoot() {
   rmSync(path.join(out, "linux"), { recursive: true, force: true });
   await resources(arch, path.join(lib, "resources"));
   ownLibraries(path.join(lib, "resources"));
-  if (hasEngine(arch)) await putEngine(engine, arch);
+  await putEngine(engine, arch);
   run("chmod", ["-R", "u+rwX,go+rX,go-w", engine]);
   const built = listEngine(engine);
   // The same file is built twice, so each is taken before the other. The whole one runs in packages with the engine and without.

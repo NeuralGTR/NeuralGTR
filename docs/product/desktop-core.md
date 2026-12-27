@@ -1015,11 +1015,9 @@ The first release has the engine in the app's package ([decision](../project/dec
 
 Beside it are `licenses/`, and `files.txt`: a line for each file with its SHA-256, its size and whether it runs. `app/packaging/engine-files.mjs` makes all of it for a package's script:
 
-1. `hasEngine(arch)`: whether the package gets an engine. Only the one for Macs with Intel may go without (`WITHOUT`), as no Chromium is pinned for them. Any other package that can't have one isn't built, and once there is a
-   Chromium for those Macs a test asks for the exception to go.
-2. `putEngine(resources, arch)` builds it, or takes [the one built for this run](#the-engine-in-ci), and lays it out. On a Mac it signs it too, as the lock needs it. On Windows every `.exe` and `.dll` of it that has no valid
-   signature is then signed with the app's own certificate, and the package isn't built while one has none (`windows-signed.mjs`).
-3. `listEngine(resources)` writes the list and gives the variable that the program is built with (`NGTR_ENGINE_FILES`). Nothing in the folder may change after it. With `APPLE_SIGN_IDENTITY` it refuses an engine in
+1. `putEngine(resources, arch)` builds it, or takes [the one built for this run](#the-engine-in-ci), and lays it out. On a Mac it signs it too, as the lock needs it. On Windows every `.exe` and `.dll` of it that has no valid
+   signature is then signed with the app's own certificate, and the package isn't built while one has none (`windows-signed.mjs`), nor when the three files that Chromium's starter compares are signed with different certificates. A package that can't have an engine isn't built.
+2. `listEngine(resources)` writes the list and gives the variable that the program is built with (`NGTR_ENGINE_FILES`). Nothing in the folder may change after it. With `APPLE_SIGN_IDENTITY` it refuses an engine in
    which a program lacks the team's signature or the hardened runtime.
 
 - **Each start:** the app reads every file and starts the engine only when all of them are as they were packed and no other lies there. That takes 0.10 to 0.12 s on a Mac with Apple silicon, 0.15 s on its slow
@@ -1034,12 +1032,12 @@ It makes the `.zip` 156 MB larger, and the `.dmg` 119 MB, which is compressed wi
 developer's signature.
 
 **What tries it:** `--check` starts the package's own engine and has it load an empty page. It says `engine: yes`, or `none`, `damaged`, `ended`, `crashed` or `late`. `try.mjs start` expects a yes unless `NGTR_TRY_ENGINE` says
-otherwise: `none` for packages without one, and `ended` in the containers of Fedora and Arch, which give Chromium no sandbox, so that the engine has to refuse. So **on Fedora and Arch only the refusal is tried in CI**.
-On a Mac `try.mjs changed` also changes a file of the engine, which must then not start.
+otherwise: `none` for packages without one, `there` for the app for Intel on a Mac with Apple silicon, which can't say how it runs, and `ended` in the containers of Fedora and Arch, which give Chromium no sandbox, so that the engine has to refuse. So **on Fedora and Arch only the refusal is tried in CI**.
+GitHub's Mac with Intel starts the package for Intel. On a Mac `try.mjs changed` also changes a file of the engine, which must then not start.
 
 ##### The engine in CI
 
-`native-builds.yml` and `desktop-builds.yml` call `engine-parts.yml`, which builds the engine once for each system and processor, on the machines that make the packages. The jobs have no secrets.
+`native-builds.yml` and `desktop-builds.yml` call `engine-parts.yml`, which builds the engine once for each system and processor, on the machines that make the packages, and for Macs with Intel on one of those. The jobs have no secrets.
 
 - **Chromium's archive** is checked against its SHA-256 in `chromium.json` before anything of it is unpacked.
 - **Only this run's engine is taken.** `engine-part.mjs` packs it, unsigned, and its SHA-256 goes on as the job's result, not beside the file. The package's script refuses another file, and one without a hash.

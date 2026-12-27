@@ -20,6 +20,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     outputs:
+      darwin-x64: ${{ steps.made.outputs.darwin-x64 }}
       darwin-arm64: ${{ steps.made.outputs.darwin-arm64 }}
       win32-x64: ${{ steps.made.outputs.win32-x64 }}
       win32-arm64: ${{ steps.made.outputs.win32-arm64 }}
@@ -28,9 +29,9 @@ jobs:
     strategy:
       matrix:
         # The machines that make the packages: on Linux a program runs with the C library it was built with, and newer.
-        # There is no Chromium for Macs with Intel yet (engine-files.mjs).
         include:
           - { name: macOS (arm64), os: macos-latest }
+          - { name: macOS (x64), os: macos-26-intel }
           - { name: Windows (x64), os: windows-latest }
           - { name: Windows (arm64), os: windows-11-arm }
           - { name: Linux (x64), os: ubuntu-22.04 }

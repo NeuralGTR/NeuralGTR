@@ -100,7 +100,9 @@ jobs:
       # The browser engine that this run built, and no other: its hash came with that job's result.
       - uses: actions/download-artifact@v8
         with:
-          name: engine-${{ runner.os }}-${{ runner.arch }}
+          # A Mac makes the packages for both processors.
+          pattern: engine-${{ runner.os }}-*
+          merge-multiple: true
           path: engine-part
       - name: The engine for the packages
         env:
@@ -151,8 +153,8 @@ jobs:
             rm -rf "/tmp/NeuralGTR.app" && ditto "/tmp/native/NeuralGTR.app" "/tmp/NeuralGTR.app"
             hdiutil detach -quiet /tmp/native
             codesign --verify --deep --strict "/tmp/NeuralGTR.app"
-            # There is no engine for Macs with Intel yet.
-            case "$dmg" in *-x86_64.dmg) export NGTR_TRY_ENGINE=none ;; *) export NGTR_TRY_ENGINE=yes ;; esac
+            # Whether the one for Intel runs is seen on such a Mac, in the job below.
+            case "$dmg" in *-x86_64.dmg) export NGTR_TRY_ENGINE=there ;; *) export NGTR_TRY_ENGINE=yes ;; esac
             node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
             # It wrote nothing into itself.
             codesign --verify --deep --strict "/tmp/NeuralGTR.app"
@@ -300,6 +302,28 @@ jobs:
         working-directory: desktop
       - run: npx vitest run src/handover src/app-host/handover.test.ts src/app-host/own-files.test.ts
         working-directory: desktop
+
+  intel:
+    name: Start the app on a Mac with Intel
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-mac-all
+          path: package
+      - name: Start it, with its browser engine
+        run: |
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/native package/*-x86_64.dmg
+          ditto "/tmp/native/NeuralGTR.app" "/tmp/NeuralGTR.app"
+          hdiutil detach -quiet /tmp/native
+          node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
 
   other-linux:
     # From the archive the build made: the Flatpak, and the Snap, which snapcraft makes only on Ubuntu 24.04.

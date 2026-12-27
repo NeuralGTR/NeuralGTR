@@ -31,19 +31,13 @@ export function files(root, below = "") {
   });
 }
 
-/** The only packages that may come without an engine: there is no Chromium for them yet. Once there is one, a test wants them off this list. */
-export const WITHOUT = ["darwin-x64"];
 export const pinned = () => Object.keys(JSON.parse(readFileSync(path.join(browser, "chromium.json"), "utf8")).archives);
 
-/** Whether the package for this processor gets an engine. One that should and can't is an error, and no package without it. */
-export function hasEngine(arch, system = process.platform) {
+/** An error when the package for this processor couldn't get its engine: none is made without. */
+export function mustHave(arch, system = process.platform) {
   const key = `${system}-${arch}`;
-  if (!pinned().includes(key)) {
-    if (WITHOUT.includes(key)) return false;
-    throw new Error(`There is no Chromium for ${key} in chromium.json, and its package can't do without.`);
-  }
+  if (!pinned().includes(key)) throw new Error(`There is no Chromium for ${key} in chromium.json, and its package can't do without.`);
   if (arch !== process.arch && !handedOver()) throw new Error(`The engine for ${key} is built on that kind of computer only: hand it over (engine-part.mjs).`);
-  return true;
 }
 
 /** Puts the engine into `folder` with its licenses, unsigned: the one that another machine built for this run, or one built here. */
@@ -79,6 +73,7 @@ export function signEngine(folder, { identity = process.env.APPLE_SIGN_IDENTITY,
  * certificate, before `listEngine`. `trial`: a Mac's own certificate for trials.
  */
 export async function putEngine(resources, arch, trial) {
+  mustHave(arch);
   const folder = path.join(resources, "browser");
   rmSync(folder, { recursive: true, force: true });
   await layEngine(folder, arch);

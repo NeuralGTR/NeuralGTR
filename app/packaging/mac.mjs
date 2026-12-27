@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, closeSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { hasEngine, listEngine, putEngine } from "./engine-files.mjs";
+import { listEngine, putEngine } from "./engine-files.mjs";
 import { appleTeam } from "./engine-signed.mjs";
 import { refuseUnlasting } from "./requirement.mjs";
 import { app, arches, buildShared, desktop, here, ID, NAME, out, packageName, packages, PROGRAM, program, resources, run, version } from "./stage.mjs";
@@ -127,9 +127,8 @@ for (const arch of arches(["arm64", "x64"])) {
   const contents = path.join(bundle, "Contents");
   mkdirSync(path.join(contents, "MacOS"), { recursive: true });
   await resources(arch, path.join(contents, "Resources"));
-  const engine = hasEngine(arch);
-  if (engine) await putEngine(path.join(contents, "Resources"), arch, trial);
-  const engineFiles = engine ? listEngine(path.join(contents, "Resources")) : {};
+  await putEngine(path.join(contents, "Resources"), arch, trial);
+  const engineFiles = listEngine(path.join(contents, "Resources"));
   copyFileSync(path.join(desktop, "assets", "icon.icns"), path.join(contents, "Resources", "icon.icns"));
   languages(path.join(contents, "Resources"));
   writeFileSync(path.join(contents, "Info.plist"), plist);

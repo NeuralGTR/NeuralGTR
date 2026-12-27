@@ -7,8 +7,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, afterEach, test } from "node:test";
 
-import { hasEngine, layEngine, pinned, WITHOUT } from "./engine-files.mjs";
-import { unsigned } from "./windows-signed.mjs";
+import { layEngine, mustHave, pinned } from "./engine-files.mjs";
+import { signer, unsigned } from "./windows-signed.mjs";
 
 const folder = mkdtempSync(path.join(os.tmpdir(), "engine-part-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
@@ -44,18 +44,12 @@ test("the engine that this run built is taken, and no other", async () => {
   await assert.rejects(layEngine(`${to}2`), /There is no/);
 });
 
-test("every package has an engine, but for those that are named", () => {
-  for (const [system, name] of [["darwin", "macos"], ["win32", "windows"], ["linux", "linux"]]) {
-    for (const arch of ["x64", "arm64"]) {
-      if (WITHOUT.includes(`${system}-${arch}`)) {
-        assert.equal(hasEngine(arch, system), false);
-        assert.ok(!pinned().includes(`${system}-${arch}`), `${name} ${arch} has a Chromium now: take it off WITHOUT`);
-      } else assert.ok(pinned().includes(`${system}-${arch}`), `${name} ${arch}`);
-    }
-  }
-  assert.throws(() => hasEngine("riscv64", "linux"), /can't do without/);
-  const other = process.arch === "x64" ? "arm64" : "x64";
-  assert.throws(() => hasEngine(other, "linux"), /on that kind of computer only/);
+test("there is a Chromium for every package, and none is made without", () => {
+  assert.deepEqual(pinned().sort(), ["darwin", "linux", "win32"].flatMap((s) => [`${s}-arm64`, `${s}-x64`]));
+  assert.throws(() => mustHave("riscv64", "linux"), /can't do without/);
+  assert.throws(() => mustHave(process.arch === "x64" ? "arm64" : "x64", "linux"), /on that kind of computer only/);
+  handOver();
+  mustHave(process.arch === "x64" ? "arm64" : "x64", "linux");
 });
 
 test("a program or library that isn't signed is found", { skip: process.platform !== "win32" && "Windows only" }, () => {
@@ -66,10 +60,13 @@ test("a program or library that isn't signed is found", { skip: process.platform
   copyFileSync(process.execPath, at("whole.exe"));
   writeFileSync(at("words.txt"), "not a program");
   assert.deepEqual(unsigned(path.dirname(dir)), []);
+  assert.match(signer(at("whole.exe")), /^[0-9A-F]{40}$/);
+  assert.equal(signer(at("whole.exe")), signer(process.execPath));
   copyFileSync(process.execPath, at("changed's.exe"));
   const bytes = readFileSync(at("changed's.exe"));
   bytes[bytes.length >> 1] ^= 1;
   writeFileSync(at("changed's.exe"), bytes);
   writeFileSync(at("nobody's.dll"), "MZ");
+  assert.equal(signer(at("nobody's.dll")), undefined);
   assert.deepEqual(unsigned(path.dirname(dir)).map((f) => path.basename(f)).sort(), ["changed's.exe", "nobody's.dll"]);
 });
