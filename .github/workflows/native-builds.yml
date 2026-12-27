@@ -105,6 +105,12 @@ jobs:
           sudo apt-get update && sudo apt-get install -y rpm squashfs-tools patchelf libatomic1 libgomp1 libwebkit2gtk-4.1-dev libasound2-dev xvfb mesa-vulkan-drivers libxkbcommon-x11-0
           # And for its use: what presses buttons, and what windows are minimized and closed with.
           sudo apt-get install -y dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 imagemagick x11-utils xdotool wmctrl openbox libglib2.0-bin gdb
+      # Both versions are signed by the same one, as a release's are. It is made here, is in no other run and nobody trusts it.
+      - name: A certificate for this run
+        if: matrix.script == 'mac'
+        run: |
+          hash="$(node app/packaging/throwaway.mjs make)"
+          echo "NGTR_TRIAL_IDENTITY=$hash" >> "$GITHUB_ENV"
       - name: Build the packages
         run: node app/packaging/${{ matrix.script }}.mjs ${{ matrix.arches }}
 
@@ -229,6 +235,9 @@ jobs:
           cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Used.AppImage"
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs use "$RUNNER_TEMP/Used.AppImage" -- \
             update "$next" 0.99.0 remove "rm '$RUNNER_TEMP/Used.AppImage'"
+      - name: Delete the certificate
+        if: always() && env.NGTR_TRIAL_IDENTITY != ''
+        run: node app/packaging/throwaway.mjs remove
       - name: Keep the screen of a trial that failed
         if: failure()
         uses: actions/upload-artifact@v7

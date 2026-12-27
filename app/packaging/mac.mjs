@@ -1,6 +1,6 @@
 // The Mac app and its packages, one per processor: `node app/packaging/mac.mjs arm64 x64`. The .dmg is the download, the
 // .zip is for updates. Signed with APPLE_SIGN_IDENTITY and notarized with the settings of desktop/forge.config.js; without
-// them it is signed for this computer only, for trying it.
+// them it is signed for this computer only, for trying it, or with the trial's own certificate (NGTR_TRIAL_IDENTITY, throwaway.mjs).
 import { execFileSync } from "node:child_process";
 import { copyFileSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, closeSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -10,6 +10,8 @@ import { refuseUnlasting } from "./requirement.mjs";
 import { app, arches, buildShared, desktop, here, ID, NAME, out, packageName, packages, PROGRAM, program, resources, run, version } from "./stage.mjs";
 
 const identity = process.env.APPLE_SIGN_IDENTITY;
+const trial = process.env.NGTR_TRIAL_IDENTITY;
+if (identity && trial) throw new Error("A release isn't signed with a trial's certificate: APPLE_SIGN_IDENTITY and NGTR_TRIAL_IDENTITY are both set.");
 // "Developer ID Application: Name (TEAMID)": the program is told its team, to know its own Node by.
 const team = appleTeam(identity);
 const { APPLE_API_KEY: key, APPLE_API_KEY_ID: keyId, APPLE_API_ISSUER: issuer, APPLE_KEYCHAIN_PROFILE: profile } = process.env;
@@ -105,7 +107,7 @@ function files(dir) {
 
 function sign(file, ...more) {
   // Signed for this computer only, the hardened runtime would refuse the app's own libraries.
-  const how = identity ? ["--sign", identity, "--timestamp", "--options", "runtime"] : ["--sign", "-"];
+  const how = identity ? ["--sign", identity, "--timestamp", "--options", "runtime"] : ["--sign", trial || "-"];
   run("/usr/bin/codesign", ["--force", ...how, ...more, file]);
 }
 

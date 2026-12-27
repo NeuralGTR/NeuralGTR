@@ -7,6 +7,7 @@ import path from "node:path";
 
 import { until, wait } from "../../desktop/scripts/app-page.mjs";
 import { serve } from "./serve.mjs";
+import { ownKeychain, readyForNext } from "./throwaway.mjs";
 import { dataOf, flatpakOf, holds, onlyForGitHub, programs, run, screen, shell, stillThere, tellLogs } from "./trial.mjs";
 
 const mac = process.platform === "darwin";
@@ -113,6 +114,7 @@ export async function uses(all, folder) {
   };
 
   let app = null;
+  const keychain = mac ? ownKeychain() : null;
   try {
     app = own.start(command);
     await s.tap(APP, HOSTED);
@@ -201,6 +203,7 @@ export async function uses(all, folder) {
     if (windows) await run("taskkill", ["/F", "/T", "/IM", path.basename(command[0])], 1).catch(() => undefined);
     else if (mac) await run("/usr/bin/pkill", ["-f", `^${command[0]}`], 1).catch(() => undefined);
     model.stop();
+    keychain?.remove();
     for (const f of [data, garden]) rmSync(f, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 
@@ -218,6 +221,7 @@ export async function uses(all, folder) {
       await s.sees(APP, `${next} is ready`, 180);
       if ((await version()) !== before) throw new Error("It was put in place before the user said so.");
       if (!model.open.size) throw new Error("The reply had ended by then.");
+      if (mac) step(readyForNext(command[0].replace(/\.app\/.*/, ".app"), packages, keychain));
       await s.tap(APP, "Restart Now");
       await until(`${next} is in place`, async () => (await version().catch(() => null)) === next, () => s.shows(APP), 240);
       // It opens again by itself.

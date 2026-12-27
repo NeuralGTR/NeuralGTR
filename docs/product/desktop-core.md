@@ -1267,7 +1267,7 @@ On no system is the computer really started again: the trial starts what the sys
 apps are used on both processors where GitHub has both, `.rpm`, Flatpak, Snap and Arch on x64.
 
 **Status (2026-12-27, commit `5ce50fae`): the Windows app on both processors, the Flatpak, the Snap, the `.rpm` and the Arch package went through all of it** in CI,
-and the `.deb` too. The Mac app got no machine to run on. **The AppImage doesn't end**, on both processors: closed during a reply after its update, it stays without its window
+and the `.deb` too. **The Mac app** went through steps 1 to 5 and then waited for an answer about the keychain after its update ([since then](#the-keychain-in-the-trial)). **The AppImage doesn't end**, on both processors: closed during a reply after its update, it stays without its window
 as it should, but still ran 240 s later, when the reply should have been written after two minutes. No other Linux package is closed during a reply in the trial, so it
 may be all of them. Why isn't known yet. When an app doesn't end, the trial now says which programs are left, with what started them and their command lines,
 whether the reply is still being written, and on Linux what the app's threads wait for.
@@ -1275,6 +1275,25 @@ whether the reply is still being written, and on Linux what the app's threads wa
 **The Snap took 57 s to open on GitHub's machine, and 8 to 10 s since** `start.sh` takes `SNAP_NAME` and `SNAP_REVISION` away before it starts the app. WebKitGTK takes every program with a Snap's
 variables for a confined one, which ours isn't, and asks the desktop's portal about it, which didn't answer there: 25 s, twice. The same silent portal costs 5 s on every Linux package there, when the app asks
 for the proxy; that wait stays, as a slow answer may name a company's proxy.
+
+#### The keychain in the trial
+
+The Mac trial's two versions were signed for that computer only, so each was another program to the [keychain](#the-keychain), and macOS asked after the update. For a release it must not, and macOS looks at two things before
+it opens an entry without a question:
+
+| What macOS looks at | With a certificate from Apple | With any other |
+| --- | --- | --- |
+| The requirement of the app that made the entry | The app's id and the team | The app's id and that certificate |
+| The entry's list of who may open it ([Apple's source](https://github.com/apple-oss-distributions/Security/blob/main/securityd/src/clientid.cpp)) | The team | The hash of one build |
+
+So the trial shows the first and can't show the second:
+
+- `throwaway.mjs` makes a certificate for one run, in a keychain of its own that is deleted at the end, and `mac.mjs` signs both versions with it (`NGTR_TRIAL_IDENTITY`). What the app keeps goes to a fresh keychain too.
+- Before the update the trial compares the requirements in the two signatures. It fails when they differ, or when one names a build's hash.
+- It then writes the next version's hash into the entry's list itself, which a team makes unnecessary, and says so in its output. Any question that still comes up stops the trial.
+- **Only versions with real signatures can show that an update asks nothing.** That is part of [the rehearsal](#a-rehearsal).
+
+**Status (2026-12-27): not run yet.** It works on GitHub's machines only, so no keychain has been touched with it so far.
 
 ### Web pages and sound
 
@@ -1627,7 +1646,7 @@ NGTR_UPDATE_SIGNING_KEY="$(cat key.pem)" node app/packaging/try.mjs update "<the
 ```
 
 **With real signatures it also has to show that macOS asks nothing,** on a Mac that never had the app: save a provider's key in the older version, let it update itself, and use that key in the newer one. No question
-about the keychain may come up, neither at the first start nor after the update ([why](#the-keychain)).
+about the keychain may come up, neither at the first start nor after the update ([why](#the-keychain)). Nothing else shows this: [the packages' trial can't](#the-keychain-in-the-trial).
 
 **Status (2026-12-26):** passed on a Mac with Apple silicon, with the key in use and again with only the spare's signature. The packages were signed for that computer only, and the feed was
 the trial's own. The answer that `draft.mjs` makes was given to the website's check too, which took it, and not for another version. **Not tried:** a developer's signature and notarization, the keychain after an update, Windows and Linux
