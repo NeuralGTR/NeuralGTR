@@ -1,5 +1,5 @@
 // What keeps an unsigned or incomplete native app out of a release: node --test app/packaging/draft.test.mjs. Its keys are made here
-// and thrown away. rpmsign is played by a script (skipped on Windows, where no release is gathered).
+// and thrown away. What signs the Linux files is played by a script (skipped on Windows, where no release is gathered).
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -13,8 +13,18 @@ const folder = mkdtempSync(path.join(os.tmpdir(), "draft-test-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
 // The scripts beside a rollout.json of the test's own.
-const here = path.join(folder, "packaging");
-mkdirSync(here);
+const here = path.join(folder, "app", "packaging");
+const theirs = path.join(folder, "desktop", "scripts");
+for (const d of [here, theirs]) mkdirSync(d, { recursive: true });
+writeFileSync(
+  path.join(theirs, "linux-repo.mjs"),
+  `import { appendFileSync, readdirSync, writeFileSync } from "node:fs";
+const [out, whose] = process.argv.slice(2);
+if (whose !== "native" || !process.env.NEURALGTR_LINUX_REPO_KEY) throw new Error("not the native app's");
+for (const f of readdirSync(out)) if (f.endsWith(".rpm")) appendFileSync(out + "/" + f, " signed");
+writeFileSync(out + "/native-apt-InRelease", "signed");
+`,
+);
 for (const f of ["draft.mjs", "release.mjs"]) copyFileSync(path.join(import.meta.dirname, f), path.join(here, f));
 const rollout = (days) => writeFileSync(path.join(here, "rollout.json"), typeof days === "string" ? days : JSON.stringify(days));
 rollout({});
@@ -35,7 +45,7 @@ const env = {
   NEURALGTR_LINUX_REPO_KEY: "made up",
 };
 const draft = (args, change = {}) => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(here, "draft.mjs"), ...args], { encoding: "utf8", env: { PATH: `${folder}:${process.env.PATH}`, ...env, ...change } });
+  const { status, stdout, stderr } = spawnSync(process.execPath, [path.join(here, "draft.mjs"), ...args], { encoding: "utf8", env: { PATH: process.env.PATH, ...env, ...change } });
   return { ok: status === 0, said: stdout + stderr };
 };
 
@@ -76,7 +86,6 @@ function gathered(names, change) {
   for (const n of names) writeFileSync(path.join(artifacts, "one", n), n);
   writeFileSync(path.join(release, "NeuralGTR-1.2.3-arm64.dmg"), "the Electron app");
   writeFileSync(path.join(release, "SHA256SUMS.txt"), "");
-  writeFileSync(path.join(folder, "rpmsign"), '#!/bin/sh\nfor f; do :; done\nprintf " signed" >> "$f"\n', { mode: 0o755 });
   return { release, ...draft(["gather", artifacts, release, VERSION, "https://example.com/v1.2.3"], change) };
 }
 
@@ -84,7 +93,7 @@ test("a whole release has every package, the signed .rpm files, the answer and a
   const { release, ok, said } = gathered(NAMES);
   assert.ok(ok, said);
   const files = readdirSync(release).filter((f) => f !== "SHA256SUMS.txt").sort();
-  assert.deepEqual(files, [...NAMES, "NeuralGTR-1.2.3-arm64.dmg", "NeuralGTR-Native-latest.json"].sort());
+  assert.deepEqual(files, [...NAMES, "NeuralGTR-1.2.3-arm64.dmg", "NeuralGTR-Native-latest.json", "native-apt-InRelease"].sort());
   const sum = (f) => createHash("sha256").update(readFileSync(path.join(release, f))).digest("hex");
   assert.equal(readFileSync(path.join(release, "SHA256SUMS.txt"), "utf8"), files.map((f) => `${sum(f)}  ${f}\n`).join(""));
   for (const f of files.filter((f) => f.endsWith(".rpm"))) assert.match(readFileSync(path.join(release, f), "utf8"), / signed$/);

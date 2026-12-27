@@ -68,6 +68,19 @@ function onlyWhole(usr) {
   symlinkSync(`../lib/${PROGRAM}/${PROGRAM}`, link);
 }
 
+/**
+ * For the .deb and the .rpm: the address of the repository that their scripts add, and its key. Only a release's feed is
+ * at a website that has one, so a trial's package adds none.
+ */
+function ownRepository(usr) {
+  const feed = process.env.NGTR_UPDATE_FEED;
+  if (!feed?.startsWith("https://")) return;
+  const to = path.join(usr, "lib", PROGRAM, "linux-repo");
+  mkdirSync(to);
+  copyFileSync(path.join(desktop, "packaging", "linux", "neuralgtr.asc"), path.join(to, "key.asc"));
+  writeFileSync(path.join(to, "origin"), new URL(feed).origin + "\n");
+}
+
 function tar() {
   // xz: gzip looks back only 32 KB and misses what repeats across such large files.
   run("tar", ["-cJf", path.join(packages, packageName(arch, "tar.xz")), "--owner=0", "--group=0", `--transform=s,^\\.,${PROGRAM}-${version},S`, "-C", root, "."]);
@@ -77,6 +90,7 @@ function deb() {
   const dir = path.join(out, "linux", "deb");
   cpSync(root, dir, { recursive: true, verbatimSymlinks: true });
   onlyWhole(path.join(dir, "usr"));
+  ownRepository(path.join(dir, "usr"));
   const size = Number(String(run("du", ["-sk", dir], { stdio: "pipe" })).split("\t")[0]);
   mkdirSync(path.join(dir, "DEBIAN"));
   writeFileSync(
@@ -95,6 +109,10 @@ Description: ${NAME}
  ${ABOUT}
 `,
   );
+  for (const script of ["postinst", "postrm"]) {
+    copyFileSync(path.join(files, `deb-${script}`), path.join(dir, "DEBIAN", script));
+    chmodSync(path.join(dir, "DEBIAN", script), 0o755);
+  }
   run("chmod", ["-R", "go-w", dir]);
   run("dpkg-deb", ["--root-owner-group", "--build", dir, path.join(packages, packageName(arch, "deb"))]);
   rmSync(dir, { recursive: true, force: true });
@@ -103,9 +121,11 @@ Description: ${NAME}
 function rpm() {
   const dir = path.join(out, "linux", "rpm");
   mkdirSync(dir, { recursive: true });
-  const files = path.join(dir, "root");
-  cpSync(root, files, { recursive: true, verbatimSymlinks: true });
-  onlyWhole(path.join(files, "usr"));
+  const inside = path.join(dir, "root");
+  cpSync(root, inside, { recursive: true, verbatimSymlinks: true });
+  onlyWhole(path.join(inside, "usr"));
+  ownRepository(path.join(inside, "usr"));
+  const script = (name) => readFileSync(path.join(files, name), "utf8");
   const spec = path.join(dir, "app.spec");
   const machine = arch === "arm64" ? "aarch64" : "x86_64";
   writeFileSync(
@@ -132,8 +152,12 @@ Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell, 
 ${ABOUT}
 
 %install
-cp -a ${files}/. %{buildroot}/
+cp -a ${inside}/. %{buildroot}/
 
+%post
+${script("rpm-post")}
+%postun
+${script("rpm-postun")}
 %files
 %defattr(-,root,root)
 /usr/bin/${PROGRAM}

@@ -2,7 +2,7 @@
 // repository variable NEURALGTR_NATIVE_RELEASE is `on`:
 //   node app/packaging/draft.mjs ready                                     everything a signed release needs is set, else it lists what isn't
 //   node app/packaging/draft.mjs gather <artifacts> <release> <version> <address>
-// `gather` puts every package into the release's folder, signs the .rpm files and the update answer, and writes SHA256SUMS.txt again.
+// `gather` puts every package into the release's folder, signs the .rpm files, the Linux repositories and the update answer, and writes SHA256SUMS.txt again.
 import { execFileSync } from "node:child_process";
 import { createHash, createPrivateKey, createPublicKey, verify } from "node:crypto";
 import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -21,7 +21,7 @@ const NEEDED = {
   "a Mac certificate": ["APPLE_CERTIFICATE_P12", "APPLE_CERTIFICATE_PASSWORD"],
   "Apple's notarization": ["APPLE_API_KEY_P8", "APPLE_API_KEY_ID", "APPLE_API_ISSUER"],
   "Windows signing": ["AZURE_ARTIFACT_SIGNING_ENDPOINT", "AZURE_ARTIFACT_SIGNING_ACCOUNT", "AZURE_ARTIFACT_SIGNING_PROFILE", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"],
-  "the .rpm files' signature": ["LINUX_REPO_GPG_KEY"],
+  "the .rpm files' and the Linux repositories' signature": ["LINUX_REPO_GPG_KEY"],
 };
 
 /** The public keys that builds are given: the one in use, and the spare for when that one is lost. */
@@ -73,15 +73,14 @@ function ready() {
 function gather(artifacts, release, version, address) {
   updateKey();
   const days = rollout(version);
-  const rpmKey = process.env.NEURALGTR_LINUX_REPO_KEY;
-  if (!rpmKey) throw new Error("NEURALGTR_LINUX_REPO_KEY isn't set, so the .rpm files can't be signed.");
+  if (!process.env.NEURALGTR_LINUX_REPO_KEY) throw new Error("NEURALGTR_LINUX_REPO_KEY isn't set, so the .rpm files and the Linux repositories can't be signed.");
   const from = readdirSync(artifacts, { recursive: true }).map((f) => path.join(artifacts, f));
   const names = Object.entries(PACKAGES).flatMap(([system, endings]) => PROCESSORS.flatMap((cpu) => endings.map((e) => `NeuralGTR-${version}-${system}-${cpu}.${e}`)));
   const missing = names.filter((n) => !from.some((f) => path.basename(f) === n));
   if (missing.length) throw new Error(`The release would be without:\n${missing.map((n) => `  ${n}`).join("\n")}`);
   for (const n of names) copyFileSync(from.find((f) => path.basename(f) === n), path.join(release, n));
-  // Before anything takes their checksum.
-  for (const n of names.filter((n) => n.endsWith(".rpm"))) execFileSync("rpmsign", ["--addsign", "--define", `_gpg_name ${rpmKey}`, path.join(release, n)], { stdio: "inherit" });
+  // It signs the .rpm files, so before anything takes their checksum.
+  execFileSync(process.execPath, [path.join(import.meta.dirname, "..", "..", "desktop", "scripts", "linux-repo.mjs"), release, "native"], { stdio: "inherit" });
 
   const answer = execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), release, address, String(days)], { encoding: "utf8" });
   const { signed, signatures } = JSON.parse(answer);

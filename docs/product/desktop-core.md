@@ -1664,7 +1664,8 @@ their updates from this computer, so they can't be given one either.
 | The Mac app | Unpacked beside the old one, checked, then swapped by renaming |
 | Windows | The new installer runs without a window once the app has closed |
 | AppImage | The file is replaced in one step |
-| `.deb`, `.rpm`, Flatpak, Snap, Arch, `.tar.xz` | By what installed it; the app only says that a new version is out |
+| `.deb`, `.rpm` | With the system's updates, from [our repositories](#linux-repositories); the app only says that a new version is out |
+| Flatpak, Snap, Arch, `.tar.xz` | By what installed it; the app only says that a new version is out |
 
 `release.mjs` makes the feed's answer, signed with the private key in `NGTR_UPDATE_SIGNING_KEY`, and `release.mjs key FILE` makes a pair of
 keys. A release reaches everyone over some days (seven by default); a check the user asks for doesn't wait.
@@ -1676,6 +1677,22 @@ the app it replaces when that one has a developer's. After a refusal the app tha
 
 **What this can't prevent:** someone who controls the network can hold back the feed, and the app then only says it couldn't check, or
 finds nothing when given an old answer. A program that already runs as the user can change the user's files, this app's too.
+
+### Linux repositories
+
+The `.deb` and the `.rpm` add a repository when they are installed, as [the Electron app's](desktop.md#linux-repositories) do, and it works the same way: signed lists as files of the
+GitHub Release, to which the website redirects. **It is another one than the Electron app's**, with files of its own:
+
+| | Address | Added as |
+| --- | --- | --- |
+| apt | `https://<site>/linux/native/apt` | `/etc/apt/sources.list.d/neuralgtr-native.sources`, key in `/usr/share/keyrings/neuralgtr-native.asc` |
+| dnf | `https://<site>/linux/native/rpm` | `/etc/yum.repos.d/neuralgtr-native.repo`, key in `/etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-native` |
+
+- **Why files of its own:** purging the Electron app's `.deb`, or removing its `.rpm`, deletes that app's file and key. A shared one would go too, and the native app would never hear of an update again.
+- **Why an address of its own:** apt refuses one address that two files give different keys for, and then no update of the whole system works.
+- **Only a release's package adds it,** one built with an `https` update feed. `add_repository=false` in `/etc/default/neuralgtr` keeps both apps' out. The scripts are in `app/packaging/linux/`.
+- **Status (2026-12-27): no release has it, so the address answers 404.** `linux-repo.test.mjs` runs the scripts of both apps on a made-up system. `native-builds.yml` makes the lists with a throwaway key; that hasn't run yet, and neither
+  apt nor dnf has read them.
 
 ### The served feed
 
@@ -1703,10 +1720,10 @@ made as before, unless the repository variable `NEURALGTR_NATIVE_RELEASE` is `on
   before tagging: `ci.yml` skips the engine for a commit that didn't touch it, and skipped isn't passed. Nor is a run that isn't there or can't be read.
 - `draft.mjs ready` says what is missing before anything is built, and that the private key belongs to a public one.
 - Each system builds its packages, looks at the signatures in what it built (on macOS the notarization too, on Windows those of the installed programs) and starts them.
-- `draft.mjs gather` stops when one of the 14 packages is missing, signs the `.rpm` files and the update answer, checks that answer with the public keys, and writes the checksums again.
+- `draft.mjs gather` stops when one of the 14 packages is missing, signs the `.rpm` files, the [Linux repositories](#linux-repositories) and the update answer, checks that answer with the public keys, and writes the checksums again.
 
-**Not in it:** the Flatpak and the Snap, the [browser engine](#fetching-the-engine), and the Linux repositories, Homebrew and winget, which go on giving the Electron app. `.deb` files carry no
-signature of their own; the repository's covers them, and the native one is in none.
+**Not in it:** the Flatpak and the Snap, the [browser engine](#fetching-the-engine), Homebrew and winget, which go on giving the Electron app. `.deb` files carry no
+signature of their own; the repository's covers them.
 
 **A release reaches everybody over seven days, or at once:** `app/packaging/rollout.json` names the versions that take another number of days, `{ "1.2.3": 0 }` for everybody at once. Write it before the version is tagged, as it is
 signed into the answer; the job that makes the draft says how many days it took. A copy only hears of the newest version, so when another release follows within days of a security fix, name that one too, or copies that

@@ -1,0 +1,7 @@
+#!/bin/sh
+# The native app's .deb, on purge: removes the apt repository and key that its postinst added, and nothing of the Electron app's.
+set -e
+if [ "$1" = purge ]; then
+  rm -f /etc/apt/sources.list.d/neuralgtr-native.sources /usr/share/keyrings/neuralgtr-native.asc
+fi
+exit 0

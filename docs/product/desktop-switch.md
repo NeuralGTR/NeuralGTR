@@ -96,7 +96,7 @@ All of it must be true. The order is ours to change, but for the last three.
 | 17 | The draft is checked: every file is there, signed, and starts on a clean computer | We and the owner | As above |
 | 18 | It is published | The owner | Mark it **Pre-release**, then a higher version. Everyone's Electron app and its data are still there |
 | 19 | The website, the docs and the README give the native app | We; the owner allows the push | Revert |
-| 20 | Homebrew's cask, winget and the Linux repositories have it. winget's request and store entries need an account | `release-channels.yml` sends them; the owner for the accounts and stores | Homebrew and the repositories: the older entry again. winget and the stores: a request to them, which takes days |
+| 20 | Homebrew's cask and winget have it, and its own [Linux repositories](desktop-core.md#linux-repositories) came with the release. winget's request and store entries need an account | `release-channels.yml` sends them; the owner for the accounts and stores | Homebrew: the older entry again. The repositories: with the release itself. winget and the stores: a request to them, which takes days |
 
 ## After the release
 
