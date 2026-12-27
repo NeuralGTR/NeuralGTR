@@ -7,13 +7,13 @@
  */
 
 import { spawn } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 
-import { onHost } from "./host-command.js";
+import { NO_HOOKS, NOT_FROM_HERE, onHost } from "./host-command.js";
 import { commandEnv } from "./rules.js";
 
 const EXCLUDE = ["node_modules/", ".next/", "dist/", "build/", "target/", ".venv/", "venv/", "__pycache__/", ".DS_Store", "*.gguf", "*.safetensors", "*.pt"].join("\n");
@@ -24,38 +24,39 @@ const LOCK_STALE_MS = 10 * 60_000;
 /** What git says when HEAD is no longer what it was a moment ago. */
 const MOVED = /but expected|reference already exists/;
 
+const isStale = (lock: string) => stat(lock).then((s) => Date.now() - s.mtimeMs > LOCK_STALE_MS, () => false);
+
 /**
  * A git command on a project's checkpoints. The app and the agent host both use them, and two sessions of one project
  * at once: git lets only one of them write at a time, so the others wait. What an app that was killed left locked is
  * unlocked.
  */
-async function gitIn(gitDir: string, root: string, args: string[]): Promise<{ code: number | null; out: string; err: string }> {
+async function gitIn(gitDir: string, root: string, args: string[], more: Record<string, string> = {}): Promise<{ code: number | null; out: string; err: string }> {
   const until = Date.now() + LOCK_WAIT_MS;
   for (;;) {
-    const r = await gitOnce(gitDir, root, args);
+    const r = await gitOnce(gitDir, root, args, more);
     const lock = /'([^']+\.lock)': File exists/.exec(r.err)?.[1];
     if (r.code === 0 || MOVED.test(r.err) || !(lock || r.err.includes("cannot lock ref"))) return r;
-    const age = lock ? await stat(lock).then((s) => Date.now() - s.mtimeMs, () => 0) : 0;
-    if (lock && age > LOCK_STALE_MS) await rm(lock, { force: true });
+    if (lock && (await isStale(lock))) await rm(lock, { force: true });
     else if (Date.now() > until) return r;
     else await sleep(100);
   }
 }
 
-function gitOnce(gitDir: string, root: string, args: string[]): Promise<{ code: number | null; out: string; err: string }> {
+function gitOnce(gitDir: string, root: string, args: string[], more: Record<string, string> = {}): Promise<{ code: number | null; out: string; err: string }> {
   return new Promise((resolve, reject) => {
     const [cmd, argv, env] = onHost(
       "git",
-      ["--git-dir", gitDir, "--work-tree", root, "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null", "-c", "user.name=NeuralGTR", "-c", "user.email=checkpoint@neuralgtr.local", "-c", "commit.gpgsign=false", ...args],
+      ["--git-dir", gitDir, "--work-tree", root, "-c", "core.fsmonitor=false", "-c", `core.hooksPath=${NO_HOOKS}`, "-c", "user.name=NeuralGTR", "-c", "user.email=checkpoint@neuralgtr.local", "-c", "commit.gpgsign=false", ...args],
       root,
       // Its messages in English: gitIn reads them.
-      { ...commandEnv(process.env, root), LC_ALL: "C" },
+      { ...commandEnv(process.env, root), ...NOT_FROM_HERE, LC_ALL: "C", ...more },
     );
     const child = spawn(cmd, argv, { cwd: root, env, windowsHide: true });
     let out = "";
     let err = "";
-    child.stdout.on("data", (d: Buffer) => (out += d));
-    child.stderr.on("data", (d: Buffer) => (err += d));
+    child.stdout.setEncoding("utf8").on("data", (d: string) => (out += d));
+    child.stderr.setEncoding("utf8").on("data", (d: string) => (err += d));
     child.on("error", reject);
     child.on("close", (code) => resolve({ code, out, err }));
   });
@@ -106,10 +107,56 @@ export class Snapshots {
     }
   }
 
+  /**
+   * Takes in the folder as it is now. git would look for changes in a repository inside the folder with that one's own
+   * settings, which can start a command, and this git runs outside the sandbox. It doesn't for one that is new to it, so
+   * those are forgotten first; a checkpoint keeps only which commit they are at.
+   */
+  private async add(g: string, root: string): Promise<{ code: number | null; out: string; err: string }> {
+    // In a list of its own that takes the store's place when done, with git's own lock on it meanwhile: another
+    // checkpoint at the same time could put them back.
+    const [list, own, lock] = [path.join(g, "index"), path.join(g, `index-${randomUUID()}`), path.join(g, "index.lock")];
+    const index = { GIT_INDEX_FILE: own };
+    for (const until = Date.now() + LOCK_WAIT_MS; ; await sleep(50)) {
+      const e = await writeFile(lock, "", { flag: "wx" }).then(() => null, (x: NodeJS.ErrnoException) => x);
+      if (!e) break;
+      // On Windows a lock that is just being removed says EPERM.
+      if (e.code !== "EEXIST" && e.code !== "EPERM") throw e;
+      if (await isStale(lock)) await rm(lock, { force: true });
+      else if (Date.now() > until) return { code: 1, out: "", err: e.message };
+    }
+    try {
+      const was = await stat(list).catch(() => null);
+      if (was) {
+        await copyFile(list, own);
+        // git looks again at files that changed when the list was written, so it needs to know when that was.
+        await utimes(own, was.atime, was.mtime);
+      }
+      const known = await gitIn(g, root, ["ls-files", "-s", "-z"], index);
+      if (known.code !== 0) return known;
+      const inner = known.out.split("\0").flatMap((e) => (e.startsWith("160000 ") ? [e.slice(e.indexOf("\t") + 1)] : []));
+      if (inner.length) {
+        const r = await gitIn(g, root, ["update-index", "--force-remove", "--", ...inner], index);
+        if (r.code !== 0) return r;
+      }
+      const r = await gitIn(g, root, ["add", "-A"], index);
+      // An empty folder has no list. On Windows it can't be replaced while another git reads it.
+      for (let n = 0; r.code === 0 && existsSync(own); n++) {
+        const e = await rename(own, list).then(() => null, (x: unknown) => x);
+        if (e && n >= 50) throw e;
+        if (e) await sleep(50);
+      }
+      return r;
+    } finally {
+      await rm(own, { force: true });
+      await rm(lock, { force: true });
+    }
+  }
+
   /** Records the folder as it is now; returns the checkpoint id. */
   async take(root: string, label: string): Promise<string> {
     const g = await this.ready(root);
-    const add = await gitIn(g, root, ["add", "-A"]);
+    const add = await this.add(g, root);
     if (add.code !== 0) throw new Error(`Checkpoint failed: ${add.err.trim()}`);
     // Not `git commit`: that writes its message into one file of the repository, where two at once read each other's, or none.
     const said = async (args: string[]) => {
@@ -136,7 +183,7 @@ export class Snapshots {
   async restore(root: string, id: string): Promise<string[]> {
     if (!/^[0-9a-f]{40,64}$/.test(id)) throw new Error("Unknown checkpoint.");
     const g = await this.ready(root);
-    await gitIn(g, root, ["add", "-A"]);
+    await this.add(g, root);
     const added = await gitIn(g, root, ["diff", "--cached", "--name-only", "--diff-filter=A", "-z", id]);
     if (added.code !== 0) throw new Error(`Restore failed: ${added.err.trim()}`);
     const made = added.out.split("\0").filter(Boolean);
@@ -160,7 +207,7 @@ export class Snapshots {
     const base = `${path.resolve(root).replaceAll("\\", "/")}/`;
     const prefix = full ? [`--src-prefix=a/${base}`, `--dst-prefix=b/${base}`] : [];
     const g = await this.ready(root);
-    await gitIn(g, root, ["add", "-A"]);
+    await this.add(g, root);
     const d = await gitIn(g, root, ["diff", "--cached", "--no-color", id, ...prefix]);
     return d.out;
   }

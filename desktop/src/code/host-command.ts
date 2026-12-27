@@ -5,8 +5,19 @@
  */
 
 import { existsSync } from "node:fs";
+import path from "node:path";
 
 import { flatpakSpawnArgs } from "./rules.js";
+
+/**
+ * On Windows a program started by its name is looked for in the folder it starts in before PATH, so a project could
+ * bring its own `git.exe`. This variable turns that off: for what this process starts, and in the environment of git.
+ */
+export const NOT_FROM_HERE: Record<string, string> = process.platform === "win32" ? { NoDefaultCurrentDirectoryInExePath: "1" } : {};
+Object.assign(process.env, NOT_FROM_HERE);
+
+/** `core.hooksPath` for git without hooks: below a file, so no hook can ever be there (on Windows `/dev/null` is a folder one can make). */
+export const NO_HOOKS = path.join(process.execPath, "none");
 
 export const insideFlatpak = process.platform === "linux" && existsSync("/.flatpak-info");
 

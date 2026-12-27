@@ -582,10 +582,12 @@ export function createHost(env: HostEnv): AgentHost {
           });
         }
       // References outside the project (docs/product/code.md#references), read fresh each turn; `@name` attaches one.
+      // An automation: no one is at the computer to be asked.
+      const alone = s0.automation ? { unattended: true } : {};
       type Refs = { references: { name: string; source: string; use: string }[]; notes: string[] };
       const refs: Refs = cloud
         ? { references: [], notes: [] }
-        : await env.call<Refs | null>("code:references", { project: ctx.project.id, ...(s0.automation ? { unattended: true } : {}) }).then(
+        : await env.call<Refs | null>("code:references", { project: ctx.project.id, ...alone }).then(
         (r) => (Array.isArray(r?.references) && Array.isArray(r.notes) ? r : { references: [], notes: [] }),
         () => ({ references: [], notes: [] }),
       );
@@ -820,7 +822,7 @@ export function createHost(env: HostEnv): AgentHost {
       const lastCompaction = items.findLast((it) => it.kind === "compaction" && it.status === "done")?.id ?? null;
       let projectMap = prefs.projectMap ? sessions.get(id)?.projectMap : undefined;
       if (prefs.projectMap && (!projectMap || projectMap.compaction !== lastCompaction)) {
-        projectMap = { text: await env.call<string | null>("code:project-map", { project: ctx.project.id }).catch(() => null), compaction: lastCompaction };
+        projectMap = { text: await env.call<string | null>("code:project-map", { project: ctx.project.id, ...alone }).catch(() => null), compaction: lastCompaction };
         patch(id, { projectMap });
       }
       // The project's own test, lint and build commands (docs/product/code.md#project-checks), kept like the map.
@@ -992,7 +994,7 @@ export function createHost(env: HostEnv): AgentHost {
             // Named by its server, so it never stands in for one of the project's or the user's own.
             if (served.includes(":")) {
               if (cloud || !skills.some((k) => k.name === served)) throw new Error(`There is no skill ${served} here. Skills: ${skills.map((k) => k.name).join(", ")}.`);
-              const r = await env.call<ToolRunResult>("code:mcp-skill", { project: ctx.project.id, name: served, file: args.file, present: !s0.automation });
+              const r = await env.call<ToolRunResult>("code:mcp-skill", { project: ctx.project.id, name: served, file: args.file, present: !s0.automation, session: id, hooks: prefs.hooks, ...alone });
               // Before the model sees any of it.
               patch(id, { mcpSkills: [...new Set([...(sessions.get(id)?.mcpSkills ?? []), served])] });
               return r;
@@ -1031,7 +1033,7 @@ export function createHost(env: HostEnv): AgentHost {
           if (isMediaTool(name)) {
             const made = await generateMedia(name, args, { connection: parseExternalId(ctx.model)?.connectionId ?? null, signal: abort.signal });
             const path = mediaPath(args.path, String(args.prompt ?? ""), made.mime, newId().slice(-4));
-            await env.call<ToolRunResult>("code:tool", { project, name: "write_media", args: { path, data: made.data }, callId, hooks: prefs.hooks, format: false, diagnostics: false });
+            await env.call<ToolRunResult>("code:tool", { project, session: id, ...alone, name: "write_media", args: { path, data: made.data }, callId, hooks: prefs.hooks, format: false, diagnostics: false });
             const card = made.mime.startsWith("image/") && made.data.length * 0.75 <= ARTIFACT_IMAGE_BYTES;
             const title = String(args.prompt ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || path;
             return {
@@ -1049,11 +1051,11 @@ export function createHost(env: HostEnv): AgentHost {
             if (!r.ok) throw new Error(r.output);
             return { output: r.output, ...(r.image ? { image: r.image } : {}) };
           }
-          if (isBrowserTool(name)) return env.call<ToolRunResult>("code:browser", { project: ctx.project.id, name, args, page: askedPages.get(args) });
+          if (isBrowserTool(name)) return env.call<ToolRunResult>("code:browser", { project: ctx.project.id, session: id, name, args, hooks: prefs.hooks, ...alone, page: askedPages.get(args) });
           // An automation run has no one to fill in a server's form: it is declined (desktop/src/code/mcp-host.ts).
           if (isMcpTool(name)) return env.call<ToolRunResult>("code:mcp-call", { project: ctx.project.id, name, args, callId, hooks: prefs.hooks, present: !s0.automation, session: id });
           const r = await env
-            .call<ToolRunResult>("code:tool", { project, session: id, name, args, callId, hooks: prefs.hooks, format: prefs.format, diagnostics: prefs.diagnostics, ...(s0.automation ? { unattended: true } : {}) })
+            .call<ToolRunResult>("code:tool", { project, session: id, name, args, callId, hooks: prefs.hooks, format: prefs.format, diagnostics: prefs.diagnostics, ...alone })
             .catch((e: unknown) => {
               if (e instanceof Error && e.message.includes(NO_SANDBOX)) heldBack(id, "commands");
               throw e;
@@ -1083,7 +1085,7 @@ export function createHost(env: HostEnv): AgentHost {
       options.permission = async (name, args) => {
         if (name !== "browser_eval") return null;
         try {
-          const page = await env.call<ScriptPage>("code:browser", { project: ctx.project.id, name, args, find: true });
+          const page = await env.call<ScriptPage>("code:browser", { project: ctx.project.id, session: id, name, args, hooks: prefs.hooks, ...alone, find: true });
           askedPages.set(args, page);
           return { note: say("hostErrors.scriptPage", { url: page.url }) };
         } catch (e) {
@@ -1143,7 +1145,7 @@ export function createHost(env: HostEnv): AgentHost {
         const reply = last?.kind === "assistant" ? last.text : "";
         const hooked = prefs.hooks
           ? await env
-              .call<{ feedback: string | null; notes: string[] }>("code:hooks-turn-end", { project: ctx.project.id, session: id, reply, ...(s0.automation ? { unattended: true } : {}) })
+              .call<{ feedback: string | null; notes: string[] }>("code:hooks-turn-end", { project: ctx.project.id, session: id, reply, ...alone })
               .catch((e: unknown) => ({ feedback: null, notes: [`turn_end hooks didn't run: ${e instanceof Error ? e.message : String(e)}`] }))
           : { feedback: null, notes: [] };
         const fromPlugins = plugins.any ? await plugins.run("turnEnd", { reply: reply.slice(0, 20_000) }, abort.signal) : [];

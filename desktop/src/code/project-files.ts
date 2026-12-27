@@ -3,9 +3,10 @@
  * in `ngtr`.
  */
 
-import { execFile } from "node:child_process";
 import { readdir } from "node:fs/promises";
 import path from "node:path";
+
+import { git, type Project } from "./tools.js";
 
 const SKIP = new Set([".git", "node_modules", ".next", "dist", "build", "out", "target", ".venv", "__pycache__", ".cache"]);
 
@@ -13,12 +14,10 @@ const SKIP = new Set([".git", "node_modules", ".next", "dist", "build", "out", "
  * Relative paths with `/`: `git ls-files` (tracked and untracked, minus what is ignored) where it is a repository, else a
  * walk that skips the usual build folders and hidden ones. At most `max` files.
  */
-export async function projectFiles(root: string, max = 20_000): Promise<string[]> {
+export async function projectFiles(p: Project, max = 20_000): Promise<string[]> {
   // -z: names as they are, without git's quotes around those that aren't plain letters.
   const list = (...which: string[]) =>
-    new Promise<string[] | null>((resolve) =>
-      execFile("git", ["ls-files", "-z", ...which], { cwd: root, timeout: 5000, maxBuffer: 64 * 1024 * 1024 }, (err, stdout) => resolve(err ? null : stdout.split("\0").filter(Boolean))),
-    );
+    git(p, ["ls-files", "-z", ...which], 5000, [], {}, 64_000_000).then((r) => (r.code === 0 ? r.stdout.split("\0").slice(0, -1) : null), () => null);
   const [all, gone] = await Promise.all([list("-co", "--exclude-standard"), list("-d")]);
   const deleted = new Set(gone);
   // A file in a merge conflict is there once for each side.
@@ -36,6 +35,6 @@ export async function projectFiles(root: string, max = 20_000): Promise<string[]
       } else if (e.isFile()) out.push(`${rel}${e.name}`);
     }
   };
-  await walk(root, "");
+  await walk(p.root, "");
   return out;
 }

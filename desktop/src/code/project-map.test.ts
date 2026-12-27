@@ -32,7 +32,7 @@ const BASE = {
 
 describe("projectMap", () => {
   it("lists the most-used file first, with declaration lines, and leaves out tests, local helpers and prose", async () => {
-    const map = (await projectMap(repo(BASE)))!;
+    const map = (await projectMap({ root: repo(BASE), network: true }))!;
     const files = [...map.matchAll(/^(\S+):$/gm)].map((m) => m[1]);
     expect(files[0]).toBe("src/store.ts");
     expect(map).toContain("src/store.ts:\n  1: export class SessionStore {\n  2: load(id: string) {\n  6: export function openSessionStore() {");
@@ -45,7 +45,7 @@ describe("projectMap", () => {
 
   it("tilts toward files with uncommitted changes", async () => {
     const root = repo({ ...BASE, "src/a.ts": "export function alphaWidget() {}\n", "src/b.ts": "export function betaWidget() {}\n" });
-    const order = async () => [...(await projectMap(root))!.matchAll(/^(src\/[ab]\.ts):$/gm)].map((m) => m[1]);
+    const order = async () => [...(await projectMap({ root, network: true }))!.matchAll(/^(src\/[ab]\.ts):$/gm)].map((m) => m[1]);
     expect(await order()).toEqual(["src/a.ts", "src/b.ts"]);
     writeFileSync(path.join(root, "src/b.ts"), "export function betaWidget() {\n  return 2;\n}\n");
     expect(await order()).toEqual(["src/b.ts", "src/a.ts"]);
@@ -57,12 +57,12 @@ describe("projectMap", () => {
     const root = repo(BASE);
     symlinkSync(path.join(outside, "secret.ts"), path.join(root, "src", "linked.ts"));
     symlinkSync(outside, path.join(root, "elsewhere"));
-    expect(await projectMap(root)).not.toContain("privateKeyLoader");
+    expect(await projectMap({ root, network: true })).not.toContain("privateKeyLoader");
   });
 
   it("stays within its size and answers null for a project without code", async () => {
     const many = Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`src/m${i}.ts`, `export function moduleNumber${i}Handler() {}\nexport function moduleNumber${i}Builder() {}\n`]));
-    expect((await projectMap(repo(many)))!.length).toBeLessThanOrEqual(6000);
-    expect(await projectMap(repo({ "notes.md": "# Notes\n" }))).toBeNull();
+    expect((await projectMap({ root: repo(many), network: true }))!.length).toBeLessThanOrEqual(6000);
+    expect(await projectMap({ root: repo({ "notes.md": "# Notes\n" }), network: true })).toBeNull();
   });
 });

@@ -11,11 +11,11 @@
  * whose folder resolves outside it, nothing git ignores.
  */
 
-import { execFile } from "node:child_process";
 import { lstat, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { outlineLang, outlineOf } from "./outline.js";
 import { projectFiles } from "./project-files.js";
+import { git, type Project } from "./tools.js";
 
 /** Languages with code in them; Markdown headings and CSS selectors aren't declarations other files use. */
 const CODE = new Set(["js", "py", "go", "rs", "jvm", "rb", "c", "php", "sh", "sql"]);
@@ -173,26 +173,25 @@ function renderMap(files: ReadonlyMap<string, FileFacts>, focus: ReadonlySet<str
 }
 
 /** Files with uncommitted changes, relative with `/`: what the user is working on now. */
-const changedFiles = (root: string) =>
-  new Promise<Set<string>>((resolve) =>
-    execFile("git", ["status", "--porcelain", "-z", "--untracked-files=normal"], { cwd: root, timeout: 5000, maxBuffer: 16 * 1024 * 1024 }, (err, stdout) =>
-      resolve(err ? new Set() : new Set(stdout.split("\0").filter((e) => e.length > 3).map((e) => e.slice(3)))),
-    ),
+const changedFiles = (p: Project) =>
+  git(p, ["status", "--porcelain", "-z", "--untracked-files=normal", "--ignore-submodules=dirty"], 5000).then(
+    (r) => new Set(r.code === 0 ? r.stdout.split("\0").slice(0, -1).filter((e) => e.length > 3).map((e) => e.slice(3)) : []),
+    () => new Set<string>(),
   );
 
-/** The project map of the project at `root`, or null when it has no code we can outline. */
-export async function projectMap(root: string): Promise<string | null> {
-  const real = await realpath(root);
-  const listed = (await projectFiles(root)).filter((f) => CODE.has(outlineLang(f) ?? "") && !SKIP_DIR.test(f) && !SKIP_FILE.test(f)).slice(0, MAX_FILES);
+/** The project map of a project, or null when it has no code we can outline. */
+export async function projectMap(p: Project): Promise<string | null> {
+  const real = await realpath(p.root);
+  const listed = (await projectFiles(p)).filter((f) => CODE.has(outlineLang(f) ?? "") && !SKIP_DIR.test(f) && !SKIP_FILE.test(f)).slice(0, MAX_FILES);
   const known = cache.get(real) ?? new Map<string, FileFacts>();
   const dirOk = new Map<string, Promise<boolean>>();
   const inside = (dir: string) => {
-    let p = dirOk.get(dir);
-    if (!p) {
-      p = realpath(path.join(real, dir)).then((r) => r === real || r.startsWith(real + path.sep), () => false);
-      dirOk.set(dir, p);
+    let ok = dirOk.get(dir);
+    if (!ok) {
+      ok = realpath(path.join(real, dir)).then((r) => r === real || r.startsWith(real + path.sep), () => false);
+      dirOk.set(dir, ok);
     }
-    return p;
+    return ok;
   };
   const files = new Map<string, FileFacts>();
   for (let i = 0; i < listed.length; i += 64) {
@@ -211,5 +210,5 @@ export async function projectMap(root: string): Promise<string | null> {
     );
   }
   cache.set(real, files);
-  return renderMap(files, await changedFiles(real));
+  return renderMap(files, await changedFiles(p));
 }

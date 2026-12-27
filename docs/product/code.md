@@ -1670,20 +1670,32 @@ project that you didn't allow (`outsideAlone` in `desktop/src/code/tools.ts`):
 | [Formatters](#formatters) | yes: a settings file such as `.prettierrc.js` is code | don't run; the edit's result says so, and so does **Last run** |
 | [Language servers](#diagnostics-after-edits) | yes: they come from the project's own install, and some run build scripts | the same |
 | git's hooks, for the branch of a [run in a worktree](#automations-in-a-worktree) | yes, where `core.hooksPath` names a folder of the project, as Husky does | don't run |
-| git's filters and converters | only what git's own settings name, which you wrote | run. git isn't used at all while its settings come from a file of the project (`include.path`), and the agent can't change files in `.git` |
+| git's filters and converters | yes, where git's settings name a script of the project | only programs of the computer and Git LFS run ([git in an automation](#git-in-an-automation)) |
 | [Hooks](#hooks) | what the approved command starts | run once you approved that exact file |
 | [MCP servers](#mcp-servers) | what the approved command starts | run once you approved those exact files, in their own sandbox where the system has one |
 | [Plugins](#plugins) | their own code | only plugins you approved |
-| [Checkpoints](#undo-and-review) | no: they use a git folder of the app, without hooks and without the project's git settings | run |
+| [Checkpoints](#undo-and-review) | no: they use a git folder of the app, without hooks and without the project's git settings, or those of a repository inside it | run |
 
 **No one is asked during a run.** Whatever the sandbox, the project's hooks, MCP servers and [references](#references) are left
 out when you haven't approved their file, or it changed since. **Last run** names them. To approve them, open a session in
 the project and give it a task: the app asks about each. A run in a worktree goes by the project's approval of the very
 same file, as it is committed on the branch. If the approved hooks change during a run, no more tools run in it, since the
-agent could have changed them itself.
+agent could have changed them itself. Later runs go on without them and say so, until you approve the file again.
 
 An approval covers the command and not the files it starts: a hook with `npm test` runs the project's tests as the agent
 left them. If you don't want that, turn the sandbox on.
+
+### Git in an automation
+
+With the sandbox off, an automation doesn't use git while its settings could start something
+the agent wrote. The agent can't change files in `.git`, but it can change what they point to. So git is refused when:
+
+- a setting comes from a file of the project (`include.path`);
+- a filter, converter, merge driver or hook in git's settings is more than the name or full path of one program outside
+  the project: `git-crypt` or `git-lfs clean -- %f` is fine, `sh tools/clean.sh` or `npx x` isn't;
+- either is true of a repository inside the project, since git looks into it too.
+
+The result names the setting. Turn the sandbox on for the project to use git with it.
 
 ### Automations that run a command
 
@@ -2271,7 +2283,7 @@ project paths and the computer-access question are not settings: they stay fixed
   with **Network for commands** turned off, only loopback (on Windows, after a one-time setup by an administrator, [The sandbox on Windows](#the-sandbox-on-windows)). With the sandbox off (and on Linux without bubblewrap) commands run
   as you; the [mode](#permissions) decides what is asked.
 - **git inside the sandbox too** (when it is on): the agent can write `.git/hooks` and `.git/config`, so the app's
-  own git calls (status, diff, checkpoints, commit) run sandboxed with `core.fsmonitor=false`; a hook
+  own git calls (status, diff, the lists of files and changes, commit) run sandboxed with `core.fsmonitor=false`; a hook
   planted by the agent can't escape.
 - **Checkpoints** (`desktop/src/code/snapshots.ts`): before each message, a snapshot of the working
   tree in a separate git folder under the app's data (`<userData>/snapshots/`), never in the user's

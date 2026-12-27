@@ -35,6 +35,7 @@ import { insertMentions, pictureName } from "@/lib/chat/image-mentions";
 import { completeMention, matchFiles, mentionAt } from "@/lib/agent/mentions";
 
 import { projectFiles } from "../src/code/project-files.js";
+import { git as projectGit } from "../src/code/tools.js";
 import { cleanPaste, clipboardImage, fileAttachment, mentionAttachments, pastedImagePath, resolvePath, shellAttachment } from "./attach.js";
 
 import { filterPalette, lastUndoable, sessionChoices } from "./commands.js";
@@ -533,7 +534,7 @@ export function runTui(o: TuiOptions): Promise<void> {
     /** /diff: the folder's changes against the last commit, untracked files too, in the viewer. */
     const openDiff = async (keep = false) => {
       const root = ctx.project.root;
-      const git = (args: string[]) => new Promise<string | null>((resolve) => execFile("git", args, { cwd: root, timeout: 15_000, maxBuffer: 32 * 1024 * 1024 }, (err, stdout) => resolve(err ? null : stdout)));
+      const git = (args: string[]) => projectGit(ctx.project, args, 15_000, [], {}, 32_000_000).then((r) => (r.code === 0 ? r.stdout : null), () => null);
       if ((await git(["rev-parse", "--is-inside-work-tree"]))?.trim() !== "true") return void (note = say("diffShowsGitSChanges"));
       const hasHead = (await git(["rev-parse", "--verify", "-q", "HEAD"])) !== null;
       const diff = await git(["diff", ...(hasHead ? ["HEAD"] : ["--cached"]), "--no-color", "--no-ext-diff", "-M", "--"]);
@@ -1267,7 +1268,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       out.on("resize", redraw);
       // Alternate screen, focus reports, bracketed paste (a pasted image path is attached, not typed) and the wheel.
       out.write(SCREEN_ON);
-      void projectFiles(ctx.project.root).then((f) => (files = f));
+      void projectFiles(ctx.project).then((f) => (files = f));
       o.setPluginAsker(askPlugin);
       o.setConfirmAsker((title, text) => new Promise<boolean>((resolve) => ask({ kind: "confirm", title, text, selected: 0 }, (c) => resolve(c === 0))));
       // Starts on the last answer (the "no"), so a stray Enter lets nothing in.
@@ -1283,7 +1284,7 @@ export function runTui(o: TuiOptions): Promise<void> {
         void useLanguage(prefs.language).then(redraw);
         themes = loadThemes();
         colors = themeColors(depth, process.env, prefs.theme, themes.themes, bgReply);
-        void projectFiles(ctx.project.root).then((f) => (files = f));
+        void projectFiles(ctx.project).then((f) => (files = f));
         refreshCustom();
         refreshPlugins();
         note = say("reloadedModelsSkillsCommandsAnd");

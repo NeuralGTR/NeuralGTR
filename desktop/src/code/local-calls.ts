@@ -199,7 +199,7 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
     "code:checkpoint": async (a) => snaps.take(p.root, String(a.label ?? "checkpoint")),
     "code:restore": async (a) => snaps.restore(p.root, String(a.id)),
     // What a paired device's or a served browser's Code view asks for beside the agent (lib/pairing/pairing.ts REMOTE_CALLS).
-    "code:files": async () => projectFiles(p.root),
+    "code:files": async () => projectFiles(p),
     "code:diff-since": async (a) => snaps.diffSinceAll(projectRoots(p), String(a.id)),
     "code:commit": async (a) => gitCommit(p, String(a.message ?? "")),
     "code:skill-get": async (a) => getSkill(p, String(a.name ?? ""), o.home),
@@ -209,7 +209,7 @@ export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: (
     },
     "code:agents": async () => listAgents(p, o.home),
     "code:instructions": async () => projectInstructions(p),
-    "code:project-map": async () => projectMap(p.root),
+    "code:project-map": async (a) => projectMap({ ...p, unattended: a.unattended === true }),
     "code:project-checks": async () => projectChecks(p),
     // Yours only: a project's references.json needs the app's approval dialog (docs/product/code.md#references).
     "code:references": async () => referencesForPrompt({ root: p.root }),

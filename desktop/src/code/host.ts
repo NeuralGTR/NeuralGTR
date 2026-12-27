@@ -291,6 +291,11 @@ const forMcp = (p: StoredProject, unattended = false) => ({ ...p, approvedAs: ap
 /** The project's hooks an unattended session began with, by session: they watch its agent, which can change the file. */
 const beganWith = new Map<string, string>();
 
+/** For what an automation starts that no hook watches: also not once the hooks it began with changed. */
+async function sameHooks(a: Record<string, unknown>): Promise<void> {
+  if (a.unattended === true && a.hooks !== false) await activeHooks(null, { ...project(a.project), unattended: true }, a.session);
+}
+
 /**
  * The hooks that apply to a project now: yours, plus the project's when the user approved that exact file (trust.ts). An
  * automation asks nothing: it goes without hooks that aren't approved, and no further once the approved ones changed.
@@ -867,7 +872,7 @@ export function installCodeHost(): void {
   });
 
   handle("code:instructions", async (_e, a) => projectInstructions(project(a.project)));
-  handle("code:project-map", async (_e, a) => projectMap(project(a.project).root));
+  handle("code:project-map", async (_e, a) => projectMap({ ...project(a.project), unattended: a.unattended === true }));
   handle("code:project-checks", async (_e, a) => projectChecks(project(a.project)));
   // A project's .neuralgtr/references.json is approved like its hooks (a worktree shares the approval); yours isn't asked.
   setReferenceApproval(async (at, hash, _text, refs) => {
@@ -895,7 +900,7 @@ export function installCodeHost(): void {
     };
   });
   // The project's files for the composer's `@` menu (docs/product/code.md#mentions).
-  handle("code:files", async (_e, a) => projectFiles(project(a.project).root));
+  handle("code:files", async (_e, a) => projectFiles(project(a.project)));
   // Skills and custom slash commands (docs/product/code.md#skills-and-slash-commands), read fresh each time.
   // Without a project (chats, Settings → Skills) only your own skills count: ~/.neuralgtr/skills and ~/.agents/skills.
   const skillHost = (a: Args): Project => (a.project ? project(a.project) : { root: path.join(app.getPath("userData"), "no-project"), network: false });
@@ -1184,6 +1189,7 @@ export function installCodeHost(): void {
   // A skill of one of the project's MCP servers (docs/product/code.md#skills-from-mcp-servers), approved here first.
   handle("code:mcp-skill", async (e, a) => {
     checkPolicy("skill", { name: a.name });
+    await sameHooks(a);
     return mcpSkill(e, forMcp(project(a.project)), a.name, typeof a.file === "string" && a.file ? a.file : undefined, a.present !== false);
   });
   // Your MCP servers in chats (docs/product/code.md#mcp-servers-in-chats): no project, no hooks. A tool the server
@@ -1294,6 +1300,7 @@ export function installCodeHost(): void {
     const p = project(a.project);
     const args = (a.args && typeof a.args === "object" && !Array.isArray(a.args) ? a.args : {}) as Args;
     checkPolicy(String(a.name ?? ""), args);
+    await sameHooks(a);
     if (a.find === true) return scriptPage(p, args);
     const asked = a.page as { tab?: unknown; url?: unknown } | undefined;
     return browserTool(p, String(a.name ?? ""), args, asked ? { tab: String(asked.tab), url: String(asked.url) } : undefined);

@@ -18,7 +18,7 @@ import type { Writable } from "node:stream";
 import { CHECK_FILES, projectChecks as checksFrom } from "@/lib/agent/project-checks";
 
 import { managedPolicy } from "../managed-policy.js";
-import { hostPath, onHost } from "./host-command.js";
+import { hostPath, NO_HOOKS, NOT_FROM_HERE, onHost } from "./host-command.js";
 import { imageDataUrl, imageType, isPdf, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readPdf } from "./media-files.js";
 import { outlineOf } from "./outline.js";
 import { applyHunks, parsePatch } from "./patch.js";
@@ -480,7 +480,7 @@ export interface RunResult {
 export function run(
   cmd: string,
   args: string[],
-  opts: { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal; input?: string; verbatim?: boolean; here?: boolean },
+  opts: { cwd: string; env: Record<string, string>; timeoutMs: number; signal?: AbortSignal; input?: string; verbatim?: boolean; here?: boolean; max?: number },
 ): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     const [c, a, env] = opts.here ? [cmd, args, opts.env] : onHost(cmd, args, opts.cwd, opts.env);
@@ -488,9 +488,10 @@ export function run(
     let stdout = "";
     let stderr = "";
     let timedOut = false;
-    const cap = (s: string, d: Buffer) => (s.length > 4_000_000 ? s : s + d.toString("utf8"));
-    child.stdout.on("data", (d: Buffer) => (stdout = cap(stdout, d)));
-    child.stderr.on("data", (d: Buffer) => (stderr = cap(stderr, d)));
+    const cap = (s: string, d: string) => (s.length > (opts.max ?? 4_000_000) ? s : s + d);
+    // Decoded by the stream, so a letter cut between two pieces stays whole.
+    child.stdout.setEncoding("utf8").on("data", (d: string) => (stdout = cap(stdout, d)));
+    child.stderr.setEncoding("utf8").on("data", (d: string) => (stderr = cap(stderr, d)));
     // The whole process group, so a test runner's children stop too.
     const kill = () => {
       try {
@@ -726,37 +727,93 @@ export async function runCommand(
 /**
  * git in the project, with a fixed argument list (no shell) and in the same sandbox as the agent's
  * commands: the agent can write to .git (hooks, config), so hooks and git config from the repo must never
- * run outside it when the project's sandbox is on. Without it, an automation's git runs no hooks and takes no settings
- * from the project's files (`outsideAlone`). The repo's fsmonitor setting is ignored. `write`: folders it may write besides the project's
- * (a worktree's folder while it is made or removed, worktrees.ts). `more`: variables for git itself.
+ * run outside it when the project's sandbox is on. Without it, an automation's git runs no hooks, and doesn't run at all
+ * while its settings could make it run the project's files (`outsideAlone`). The repo's fsmonitor setting is ignored. `write`: folders it may write besides the project's
+ * (a worktree's folder while it is made or removed, worktrees.ts). `more`: variables for git itself. `max`: how much of its output is read.
  */
-export async function git(p: Project, args: string[], timeoutMs = 60_000, write: readonly string[] = [], more: Record<string, string> = {}): Promise<RunResult> {
-  const env = { ...commandEnv(process.env, p.root), ...more };
+export async function git(p: Project, args: string[], timeoutMs = 60_000, write: readonly string[] = [], more: Record<string, string> = {}, max?: number): Promise<RunResult> {
+  const env = { ...commandEnv(process.env, p.root), ...NOT_FROM_HERE, ...more };
   const alone = outsideAlone(p);
   if (alone) await ownSettingsOnly(p, env);
   // A repository's own folder is only what is called .git: the project's files can't pass for one.
-  const full = ["-c", "core.fsmonitor=false", ...(alone ? ["-c", "core.hooksPath=/dev/null", "-c", "safe.bareRepository=explicit"] : []), ...args];
-  if (!sandboxed(p)) return run("git", full, { cwd: p.root, env, timeoutMs });
+  const full = ["-c", "core.fsmonitor=false", ...(alone ? ["-c", `core.hooksPath=${NO_HOOKS}`, "-c", "safe.bareRepository=explicit"] : []), ...args];
+  if (!sandboxed(p)) return run("git", full, { cwd: p.root, env, timeoutMs, max });
   const realRoot = await realpath(p.root);
   // The app's own git calls need no network; on Windows, until network off is set up, they keep it (as commands did).
   const [cmd, sargs] = sandboxArgv(await commandPolicy(p, realRoot, !networkOffReady(), write), byName("git", full));
-  return run(cmd, sargs, { cwd: realRoot, env, timeoutMs });
+  return run(cmd, sargs, { cwd: realRoot, env, timeoutMs, max });
 }
 
-/** Refuses git while it would take settings from a file of the project (`include.path`): the agent can write that one. */
+/** git's settings that name a command which the calls here can start. */
+const GIT_STARTS = /^(filter\..+\.(clean|smudge|process)|diff\.external|diff\..+\.(command|textconv)|merge\..+\.driver|gpg\.ssh\.defaultkeycommand|hook\..+\.command)$/;
+const GIT_LFS = /^git-lfs (clean( --skip)? -- %f|smudge( --skip)? -- %f|filter-process( --skip)?)$/;
+/** More than any list of files that is read whole. */
+const WHOLE_LIST = 256_000_000;
+
+/**
+ * Whether a command in git's settings is one program of the computer, given at most git's placeholders. Anything more
+ * (`sh tools/clean.sh`, `npx x`, `python -m x`) may be the project's code, which the agent can write.
+ */
+async function computersOwn(command: string, inProject: (file: string) => Promise<boolean>): Promise<boolean> {
+  if (!command.trim() || GIT_LFS.test(command)) return true;
+  const [program, ...rest] = command.trim().split(/\s+/);
+  if (!/^[\w@%+:.,/\\-]+$/.test(program) || rest.some((x) => !/^(--|%[a-zA-Z])$/.test(x))) return false;
+  return /[/\\]/.test(program) ? path.isAbsolute(program) && !(await inProject(program)) : true;
+}
+
+/**
+ * Refuses git while its settings could make it run what the agent wrote: they come from a file of the project
+ * (`include.path`), or start more than a program of the computer. A repository inside the project counts too, as git
+ * looks into it with its own settings.
+ */
 async function ownSettingsOnly(p: Project, env: Record<string, string>): Promise<void> {
-  const r = await run("git", ["-c", "safe.bareRepository=explicit", "config", "--list", "--includes", "--show-origin", "--name-only", "-z"], { cwd: p.root, env, timeoutMs: 15_000 });
-  if (r.code !== 0) throw new ToolError(`git's settings couldn't be read: ${clip(r.stderr.trim() || "no answer", 300)}`);
-  const roots = await Promise.all([p.root, ...(p.folders ?? [])].map((x) => realpath(x)));
-  // Origin and name take turns.
-  for (const origin of new Set(r.stdout.split("\0").filter((_, i) => i % 2 === 0))) {
-    if (!origin.startsWith("file:")) continue;
-    const named = path.resolve(roots[0], origin.slice("file:".length));
-    const file = await realpath(named).catch(() => named);
-    const root = roots.find((x) => isInside(x, file));
-    if (root && !isGits(path.relative(root, file)))
-      throw new ToolError(`git takes settings from ${path.relative(root, file)}, a file of the project, and they can make it run code. The sandbox is off for this project, so an automation doesn't use git here.`);
-  }
+  const ask = async (cwd: string, args: string[]) => {
+    const r = await run("git", ["-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit", ...args], { cwd, env, timeoutMs: 30_000, max: WHOLE_LIST });
+    if (r.code !== 0 || r.stdout.length >= WHOLE_LIST) throw new ToolError(`git's settings couldn't be read: ${clip(r.stderr.trim() || "no answer", 300)}`);
+    return r.stdout;
+  };
+  const real = (file: string) => realpath(file).catch(() => file);
+  const roots = await Promise.all(projectRoots(p).map(real));
+  // A worktree takes its settings from the project it was made from, whose files an earlier run may have changed.
+  if (p.gitCommonDir && path.basename(p.gitCommonDir) === ".git") roots.push(await real(path.dirname(p.gitCommonDir)));
+  const inProject = async (file: string) => {
+    const at = await real(file);
+    return roots.some((x) => isInside(x, at) || isInside(x, path.resolve(file)));
+  };
+  const refuse = (why: string) => new ToolError(`${why} The sandbox is off for this project, so an automation doesn't use git here.`);
+  const seen = new Set<string>();
+  const check = async (dir: string): Promise<void> => {
+    if (seen.has(dir)) return;
+    seen.add(dir);
+    // Origin and setting take turns; a setting is its name, a line break and its value.
+    const list = (await ask(dir, ["config", "--list", "--includes", "--show-origin", "-z"])).split("\0");
+    const origins = new Map<string, string | null>();
+    for (let i = 0; i + 1 < list.length; i += 2) {
+      const origin = list[i];
+      if (origin.startsWith("file:") && !origins.has(origin)) {
+        const file = await real(path.resolve(dir, origin.slice("file:".length)));
+        const root = roots.find((x) => isInside(x, file));
+        origins.set(origin, root && !isGits(path.relative(root, file)) ? path.relative(root, file) : null);
+      }
+      const own = origins.get(origin);
+      if (own) throw refuse(`git takes settings from ${own}, a file of the project, and they can make it run code.`);
+      const at = list[i + 1].indexOf("\n");
+      const name = at < 0 ? list[i + 1] : list[i + 1].slice(0, at);
+      const value = at < 0 ? "" : list[i + 1].slice(at + 1);
+      // gpg's program is started as it is, without a shell: a name or a path, which may have spaces.
+      const ok = /^gpg\.(.+\.)?program$/i.test(name) ? !/[/\\]/.test(value) || (path.isAbsolute(value) && !(await inProject(value))) : !GIT_STARTS.test(name.toLowerCase()) || (await computersOwn(value, inProject));
+      if (!ok) throw refuse(`git's setting ${name} starts "${clip(value, 200)}", which may run files of the project.`);
+    }
+    const files = await ask(dir, ["ls-files", "-s", "-z"]).catch((e: Error) => {
+      if (e.message.includes("not a git repository")) return "";
+      throw e;
+    });
+    for (const e of files.split("\0")) {
+      const inner = e.startsWith("160000 ") ? path.join(dir, e.slice(e.indexOf("\t") + 1)) : null;
+      if (inner && existsSync(path.join(inner, ".git"))) await check(await real(inner));
+    }
+  };
+  await check(roots[0]);
 }
 
 /** Porcelain codes of a file with a merge conflict (both sides changed it, or one deleted what the other changed). */

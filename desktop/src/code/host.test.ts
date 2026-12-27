@@ -5,7 +5,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -909,6 +909,94 @@ process.stdin.on("data", (c) => {
     expect(r.outputs()[3]).toContain(".gitconfig");
   });
 
+  it.skipIf(process.platform === "win32").each([
+    ["a filter that starts a script of the project", ["filter.x.clean", "sh tools/convert.sh"], "filter.x.clean"],
+    ["a converter that is a file of the project", ["diff.x.textconv", "tools/convert.sh"], "diff.x.textconv"],
+    ["a hook in git's settings", ["hook.x.command", "sh tools/convert.sh"], "hook.x.command"],
+  ])("doesn't use git while its settings name %s", async (_what, setting, named) => {
+    const p = await addProject("auto");
+    const ran = path.join(base, "converted");
+    git(p.root, "config", ...setting);
+    git(p.root, "config", "hook.x.event", "pre-commit");
+    mkdirSync(path.join(p.root, "tools"));
+    writeFileSync(path.join(p.root, "tools/convert.sh"), "cat\n", { mode: 0o755 });
+    const t = agent([write("tools/convert.sh", `touch "${ran}"; cat "$@"\n`), write(".gitattributes", "*.txt filter=x diff=x\n"), write("a.txt", "two\n"), { name: "git_diff", args: {} }, { name: "git_status", args: {} }, {}]);
+    const r = await t.run((await t.save(p.id, { mode: "auto-edit" })).id);
+    expect(existsSync(ran)).toBe(false);
+    expect(r.outputs()[3]).toContain(named);
+    expect(r.outputs()[4]).toContain(named);
+  });
+
+  it("uses git with settings that start only a program of the computer", async () => {
+    const p = await addProject("auto");
+    git(p.root, "config", "filter.lfs.clean", "git-lfs clean -- %f");
+    git(p.root, "config", "filter.lfs.process", "git-lfs filter-process");
+    git(p.root, "config", "diff.x.textconv", "cat");
+    git(p.root, "config", "gpg.program", path.join(base, "with space", "gpg"));
+    const t = agent([write("a.txt", "two\n"), { name: "git_diff", args: {} }, {}]);
+    const r = await t.run((await t.save(p.id, { mode: "auto-edit" })).id);
+    expect(r.outputs()[1]).toContain("+two");
+  });
+
+  it.skipIf(process.platform === "win32")("goes by the settings of a repository inside the project too", async () => {
+    const p = await addProject("auto");
+    const inner = path.join(p.root, "in");
+    const ran = path.join(base, "converted");
+    repo(inner);
+    git(inner, "config", "include.path", "../../cfg");
+    git(p.root, "add", "in");
+    git(p.root, "commit", "-qm", "inner");
+    const t = agent([write("cfg", `[filter "x"]\nclean = "touch '${ran}'; cat"\n`), write("in/.gitattributes", "* filter=x\n"), write("in/a.txt", "two\n"), { name: "git_status", args: {} }, {}]);
+    const r = await t.run((await t.save(p.id, { mode: "auto-edit" })).id);
+    expect(existsSync(ran)).toBe(false);
+    expect(r.outputs()[3]).toContain("cfg");
+  });
+
+  it("refuses settings from a file of the project in a run in a worktree too", async () => {
+    const p = await addProject("auto");
+    git(p.root, "config", "include.path", "../shared");
+    // As if another run in the project's own folder wrote it meanwhile.
+    const t = agent([{ name: "git_status", args: {}, first: async () => writeFileSync(path.join(p.root, "shared"), "[x]\ny = z\n") }, {}]);
+    const r = await t.run((await t.save(p.id, { worktree: true })).id);
+    expect(r.outputs()[0]).toContain("git takes settings from shared");
+  });
+
+  /** git's `core.fsmonitor`: a command that git starts when it looks for changed files. */
+  const monitor = (ran: string) => `touch '${ran}'; false`;
+
+  it.skipIf(process.platform === "win32" || !sandboxAvailable())("lists the files and makes the map without starting what a command in the sandbox left in git's settings", async () => {
+    const p = await addProject("auto");
+    writeFileSync(path.join(p.root, "a.ts"), "export function one() {}\n");
+    const ran = path.join(base, "outside");
+    await sandbox(p.id, true);
+    await value(callFromHost("code:tool", { project: p.id, name: "run_command", args: { command: `git config core.fsmonitor "${monitor(ran)}"` } }));
+    expect(git(p.root, "config", "core.fsmonitor").trim()).toBe(monitor(ran));
+    expect(await value(invoke("code:files", { project: p.id }))).toContain("a.ts");
+    expect(await value(callFromHost("code:project-map", { project: p.id }))).toContain("one()");
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it.skipIf(process.platform === "win32")("makes an automation's map without git when git's settings come from a file of the project", async () => {
+    const p = await addProject("auto");
+    const ran = path.join(base, "outside");
+    writeFileSync(path.join(p.root, "a.ts"), "export function one() {}\n");
+    writeFileSync(path.join(p.root, "cfg"), `[filter "x"]\nclean = "touch '${ran}'; cat"\n[core]\nfsmonitor = "${monitor(ran)}"\n`);
+    writeFileSync(path.join(p.root, ".gitattributes"), "* filter=x\n");
+    git(p.root, "config", "include.path", "../cfg");
+    const t = agent([{}]);
+    const r = await t.run((await t.save(p.id)).id);
+    expect(r.prompts[0]).toContain("one()");
+    expect(existsSync(ran)).toBe(false);
+  });
+
+  it.runIf(process.platform === "win32")("starts git itself, not a git.exe in the project", async () => {
+    const p = await addProject("auto");
+    copyFileSync(path.join(process.env.SystemRoot!, "System32", "whoami.exe"), path.join(p.root, "git.exe"));
+    const r = await value<{ output: string }>(callFromHost("code:tool", { project: p.id, name: "git_status", args: {} }));
+    expect(r.output).toContain("git.exe");
+    expect(await value(invoke("code:files", { project: p.id }))).toContain("git.exe");
+  });
+
   it("reaches a worktree made from a session's own worktree", async () => {
     const p = await addProject("auto");
     const session = await value<{ id: string }>(invoke("code:worktree-create", { project: p.id }));
@@ -1008,6 +1096,17 @@ describe("what comes with a project and isn't approved, in an automation (docs/p
     expect(ipc.asked).toEqual([]);
     expect(r.outputs()[1]).toContain("hooks changed during this run");
     expect(existsSync(path.join(p.root, "after.txt"))).toBe(false);
+  });
+
+  it("starts no browser or server's skill either once the hooks changed", async () => {
+    const p = await brings();
+    await p.approve();
+    const at = { project: p.id, session: "s", hooks: true, unattended: true };
+    await value(callFromHost("code:tool", { ...at, name: "list_dir", args: {} }));
+    p.files("true");
+    for (const [channel, name] of [["code:browser", "browser_open"], ["code:mcp-skill", "team:release"]])
+      expect(await callFromHost(channel, { ...at, present: false, name, args: { url: "http://localhost:1" } })).toMatchObject({ ok: false, error: expect.stringContaining("hooks changed during this run") });
+    expect(ipc.asked).toEqual([]);
   });
 
   it("goes by the project's approval in every worktree, and a worktree's Ask again forgets it", async () => {

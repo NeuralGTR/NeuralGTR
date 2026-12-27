@@ -282,14 +282,18 @@ agent. The boundary is not the model but the sandbox and the bridge:
   that project. Without it, commands run as the user and the permission mode decides what is asked;
   the agent in an automation never runs commands without it, which the main process checks by the project's setting as each
   command starts, not by what the automation remembers. Nor does it start the project's formatters, language servers or git
-  hooks, or change git's own files ([code.md](../product/code.md#what-a-run-starts-by-itself)). It asks no one: what comes with the project and isn't approved
+  hooks, or change git's own files, or use git while its settings could start a file of the project ([code.md](../product/code.md#what-a-run-starts-by-itself)). It asks no one: what comes with the project and isn't approved
   is left out and named in its result. An automation's own fixed command runs only while it is
   exactly what the user allowed in a native dialog ([code.md](../product/code.md#automations-that-run-a-command));
 - a secret typed for a session's commands goes from the window to the main process, stays in memory and is replaced in
   what commands print; a command that has it can still send it ([code.md](../product/code.md#secrets));
 - commands get an allowlisted environment, so provider keys and `NEURALGTR_*` values never reach
   them;
-- the agent never commits; checkpoints live outside the user's repository.
+- the agent never commits; checkpoints live outside the user's repository. Their git runs outside the sandbox, so it
+  takes nothing from the project's git settings and never looks for changes in a repository inside the project, whose own settings
+  could start a command (`Snapshots.add` in `desktop/src/code/snapshots.ts`);
+- on Windows, a program started by its name is never taken from the project's folder (`NOT_FROM_HERE` in
+  `desktop/src/code/host-command.ts`).
 
 Three ways open the agent to another client, each failing closed, with tests of its refusals:
 

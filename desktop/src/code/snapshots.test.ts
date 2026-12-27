@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -75,18 +75,40 @@ describe("checkpoints of a project", () => {
     expect(await snaps.take(root, "third")).toMatch(/^[0-9a-f]{40}$/);
   });
 
+  it.skipIf(process.platform === "win32")("starts nothing that a repository inside the folder names in its settings", async () => {
+    const snaps = new Snapshots(kept);
+    const inner = path.join(root, "in");
+    const ran = path.join(dir, "ran");
+    const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: inner });
+    execFileSync("git", ["init", "-q", inner]);
+    writeFileSync(path.join(inner, ".gitattributes"), "* filter=x\n");
+    writeFileSync(path.join(inner, "ü.txt"), "1");
+    git("add", "-A");
+    git("commit", "-qm", "one");
+    git("config", "filter.x.clean", `touch '${ran}'; cat`);
+    const first = await snaps.take(root, "first");
+    // Another time than the one git remembers, so it has to look at what is in the file.
+    writeFileSync(path.join(inner, "ü.txt"), "22");
+    await Promise.all(["second", "third", "fourth"].map((l) => snaps.take(root, l)));
+    await snaps.diffSince(root, first);
+    await snaps.restore(root, first);
+    expect(readdirSync(path.join(kept, readdirSync(kept)[0]!)).filter((f) => f.startsWith("index"))).toEqual(["index"]);
+    expect(existsSync(ran)).toBe(false);
+    expect(readFileSync(path.join(inner, "ü.txt"), "utf8")).toBe("22");
+  });
+
   it("a folder that the repository around it ignores still has files", async () => {
     writeFileSync(path.join(root, ".gitignore"), "out/\n");
     const out = path.join(root, "out");
     execFileSync("node", ["-e", "require('fs').mkdirSync(process.argv[1] + '/sub', { recursive: true }); require('fs').writeFileSync(process.argv[1] + '/sub/b.txt', '')", out]);
-    expect(await projectFiles(out)).toEqual(["sub/b.txt"]);
-    expect((await projectFiles(root)).sort()).toEqual([".gitignore", "a.txt"]);
+    expect(await projectFiles({ root: out, network: true })).toEqual(["sub/b.txt"]);
+    expect((await projectFiles({ root: root, network: true })).sort()).toEqual([".gitignore", "a.txt"]);
   });
 
   it("files are listed by their own names, and deleted ones aren't", async () => {
     writeFileSync(path.join(root, "[id] grüße.txt"), "");
     execFileSync("git", ["add", "-A"], { cwd: root });
     rmSync(path.join(root, "a.txt"));
-    expect(await projectFiles(root)).toEqual(["[id] grüße.txt"]);
+    expect(await projectFiles({ root: root, network: true })).toEqual(["[id] grüße.txt"]);
   });
 });
