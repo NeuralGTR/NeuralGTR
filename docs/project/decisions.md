@@ -4213,6 +4213,8 @@ The two are as good as equal, and `line-tables-only` keeps the line numbers in a
 - **Our rules go at the end of Chromium's** for its network process. The other way was to move that part into the engine's own process, where it would have lost Chromium's sandbox.
 - **It depends on Chromium's inner workings,** which may change with any version. Then the engine doesn't start, and the tests say so before a release.
 - **One more use of `unsafe`:** the call that takes the sandbox (`sandbox_init`), which Chromium uses too. Apple calls it out of date, and has nothing in its place for a program that isn't in an app sandbox.
+- **`sysinfo`** (MIT; brings `objc2-io-kit`, MIT, Zlib or Apache-2.0) finds the processes of pages, which wait while the engine is behind (2026-12-27). macOS' own two calls would be fewer lines and faster, but `unsafe`. `libproc`, which wraps
+  them, needs `bindgen` and a C compiler's library to be built. `sysinfo` lists all of the computer's processes, 900 in about 10 ms and in up to 80 ms on slow cores, at most four times a second and only while the engine is behind.
 - **Only the system's services that it needs** (four of them). Reviews found that others connect for whoever asks: one downloads, one opens apps, and the one for certificates fetches the address that a certificate names.
 - **Certificates of the user's own count** (owner, 2026-12-26). Without that last service the engine doesn't know those that the user, a company or a developer (`mkcert`) added, nor those that the
   user chose not to trust. The choices:

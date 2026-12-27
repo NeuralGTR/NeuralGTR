@@ -465,7 +465,7 @@ and send them away.
   | | Before | Now |
   | --- | --- | --- |
   | At full speed | 1.3 to 1.4 s | 1.3 to 1.6 s |
-  | On its slow cores only | 4.5 to 6.9 s | 2.7 to 3.7 s |
+  | On its slow cores only | 4.5 to 6.9 s | 2.7 to 3.9 s |
 
   **What stays:** those seconds, in which all websites' pages stand still and the app itself doesn't. When only the engine was slowed, to a fifth of its time, and not its pages, another page waited over 90 s before and up to 34 s now. Honest pages are held with the loud ones. An honest page that
   makes many frames can still be stopped when the engine has been held up for over a minute. **Linux and Windows** don't hold pages yet, so there the times before hold.

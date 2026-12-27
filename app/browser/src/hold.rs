@@ -7,7 +7,8 @@
 //! (`ngtr-engine`).
 
 use rustix::process::{Pid, Signal, kill_process};
-use std::{ffi::CStr, sync::Mutex};
+use std::sync::Mutex;
+use sysinfo::{Process, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 static HELD: Mutex<Held> = Mutex::new(Held {
     all: Vec::new(),
@@ -52,21 +53,11 @@ pub fn over() {
 
 /// The engine's own children that Chromium started for pages. They are known by their program, which only pages have.
 fn pages() -> Vec<Pid> {
-    let me = std::process::id().cast_signed();
-    let mut all = [0; 1024];
-    // SAFETY: it writes as many numbers as fit into the size given, which is that of `all`.
-    let count = unsafe { libc::proc_listchildpids(me, all.as_mut_ptr().cast(), size_of_val(&all) as i32) };
-    let count = usize::try_from(count).unwrap_or(0).min(all.len());
-    all[..count]
-        .iter()
-        .filter(|pid| for_pages(**pid))
-        .filter_map(|pid| Pid::from_raw(*pid))
-        .collect()
-}
-
-fn for_pages(pid: i32) -> bool {
-    let mut path = [0u8; libc::PROC_PIDPATHINFO_MAXSIZE as usize];
-    // SAFETY: it writes no more than the size given, which is that of `path`, and ends it with a zero that is looked for below.
-    let length = unsafe { libc::proc_pidpath(pid, path.as_mut_ptr().cast(), path.len() as u32) };
-    length > 0 && CStr::from_bytes_until_nul(&path).is_ok_and(|p| p.to_bytes().ends_with(b" Helper (Renderer)"))
+    let me = sysinfo::Pid::from_u32(std::process::id());
+    let Ok(mut all) = System::new() else { return vec![] };
+    let what = ProcessRefreshKind::nothing().without_tasks().with_exe(UpdateKind::Always);
+    all.refresh_processes_specifics(ProcessesToUpdate::All, true, what);
+    let for_pages = |p: &&Process| p.parent() == Some(me) && p.exe().is_some_and(|e| e.to_string_lossy().ends_with(" Helper (Renderer)"));
+    let number = |p: &Process| Pid::from_raw(p.pid().as_u32().cast_signed());
+    all.processes().values().filter(for_pages).filter_map(number).collect()
 }
