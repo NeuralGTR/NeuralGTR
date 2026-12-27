@@ -278,6 +278,28 @@ fn the_host_knows_whose_browser_is_in_sight() {
     assert_eq!(told(), []);
 }
 
+/// What another window's lists and pages say by themselves is nothing the user did there.
+#[test]
+fn a_question_comes_where_the_user_is_while_another_window_writes() {
+    let (mut s, stage, _) = two();
+    step(&mut s, "click #message");
+    let mut view = sample::view();
+    for n in 0..40 {
+        let more =
+            json!({ "kind": "assistant", "id": format!("more-{n}"), "text": format!("Line {n} of the reply."), "calls": [], "at": 9 });
+        view["sessions"]["s1"]["items"].as_array_mut().unwrap().push(more);
+        stage.say(Msg::View(Arc::new(serde_json::from_value(view.clone()).unwrap())));
+        s.settle();
+    }
+    // Drawn here only when it is looked at; a click would be the user's.
+    step(&mut s, "window main");
+    stage.say(question(8));
+    s.settle();
+    assert!(!s.look().contains("Run this?"), "{}", s.look());
+    step(&mut s, "window code-1");
+    assert!(s.look().contains("Run this?"), "{}", s.look());
+}
+
 /// The list tells by itself which rows are in sight, and that is nothing the user did.
 #[test]
 fn a_closed_window_stays_away_while_a_reply_is_written() {

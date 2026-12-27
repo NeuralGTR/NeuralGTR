@@ -17,6 +17,13 @@ use serde_json::{Value, json};
 use crate::address::Address;
 use crate::chats::Act;
 use crate::desk::{Desk, Msg, Out, Tag};
+use crate::diagrams::Heard;
+use crate::folders::Gather;
+use crate::frames::Framing;
+use crate::peek::Peek;
+use crate::python::Pythoning;
+use crate::terminal;
+use crate::visuals::Visual;
 
 /// The windows there can be.
 const MOST: usize = 10;
@@ -556,6 +563,23 @@ impl Windows {
     }
 }
 
+/// Whether a window says this without the user being in it: the pointer goes over it, a list tells which rows are in sight, a
+/// terminal how much room it has, a page what became of it.
+fn by_itself(msg: &Msg) -> bool {
+    match msg {
+        Msg::Over(..) | Msg::Page(..) | Msg::PdfRows(..) => true,
+        Msg::Chat(act) => matches!(act, Act::Over(..) | Act::Seen(_) | Act::Played(..)),
+        Msg::Frame(f) => matches!(f, Framing::Seen(_) | Framing::Page(..)),
+        Msg::Shell(act) => matches!(act, terminal::Act::Room(..)),
+        Msg::Visual(v) => matches!(v, Visual::Over(..)),
+        Msg::Gather(g) => matches!(g, Gather::Over(_)),
+        Msg::Diagram(d) => matches!(d, Heard::Page(_)),
+        Msg::Python(p) => matches!(p, Pythoning::Page(_)),
+        Msg::Peek(p) => matches!(p, Peek::Page(_)),
+        _ => false,
+    }
+}
+
 /// Whether this is about chats or Settings, which only the main window shows.
 fn of_main(msg: &Msg) -> bool {
     match msg {
@@ -614,8 +638,11 @@ impl App for Windows {
     }
 
     fn update(&mut self, msg: Happened, cx: &mut Cx<Happened>) {
-        // The pointer also goes over windows the user isn't in.
-        let passing = matches!(msg, Happened::In(_, Msg::Over(..)) | Happened::Placed(..));
+        let passing = match &msg {
+            Happened::In(_, msg) => by_itself(msg),
+            Happened::Placed(..) | Happened::Tried(_) => true,
+            Happened::Chosen(..) | Happened::Closed(_) => false,
+        };
         if let Some(key) = cx.window().filter(|k| !passing && self.at(k).is_some()) {
             self.front = key.into();
         }
