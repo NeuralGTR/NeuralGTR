@@ -4,7 +4,9 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { hasEngine, listEngine, putEngine } from "./engine-files.mjs";
 import { ABOUT, arches, buildShared, desktop, here, NAME, out, packageName, packages, pinned, PROGRAM, program, resources, run, version } from "./stage.mjs";
+import { unsigned } from "./windows-signed.mjs";
 
 const { AZURE_ARTIFACT_SIGNING_DLIB: dlib, AZURE_ARTIFACT_SIGNING_METADATA: metadata, WINDOWS_CERTIFICATE_FILE: pfx, WINDOWS_CERTIFICATE_PASSWORD: password, WINDOWS_SIGNTOOL_PATH: signtool } = process.env;
 const how =
@@ -73,12 +75,21 @@ for (const arch of arches(["x64", "arm64"])) {
   const dir = path.join(out, `windows-${arch}`);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  const built = program(arch, { link: [programResources(dir)] });
   const folder = path.join(dir, "app");
-  await resources(arch, path.join(folder, version));
+  const inside = path.join(folder, version);
+  await resources(arch, inside);
+  if (hasEngine(arch)) await putEngine(inside, arch);
+  const engine = path.join(inside, "browser");
+  if (how) {
+    // Some of Chromium's have their makers' signature.
+    sign(...unsigned(engine));
+    const left = unsigned(engine);
+    if (left.length) throw new Error(`The engine isn't fit for a release. Not signed:\n${left.join("\n")}`);
+  }
+  const built = program(arch, { link: [programResources(dir)], built: listEngine(inside) });
   const exe = path.join(folder, `${PROGRAM}.exe`);
   copyFileSync(built, exe);
-  const bin = path.join(folder, version, "bin");
+  const bin = path.join(inside, "bin");
   // Node has its makers' signature.
   sign(exe, ...readdirSync(bin).filter((f) => f.endsWith(".exe") && f !== "node.exe").map((f) => path.join(bin, f)));
   const setup = packageName(arch, "exe");

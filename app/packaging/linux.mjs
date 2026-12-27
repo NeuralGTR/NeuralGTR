@@ -5,6 +5,7 @@
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { hasEngine, listEngine, putEngine } from "./engine-files.mjs";
 import { ABOUT, buildShared, desktop, here, ID, NAME, out, packageName, packages, pinned, PROGRAM, program, resources, run, version } from "./stage.mjs";
 
 const arch = process.arch;
@@ -15,6 +16,8 @@ const root = path.join(out, "linux", "root");
 const files = path.join(here, "linux");
 const PLAIN = `${PROGRAM}-plain`;
 const lib = path.join(root, "usr", "lib", PROGRAM);
+/** The browser engine, for the packages that have it (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package). */
+const engine = path.join(out, "linux", "engine");
 const place = (from, ...to) => {
   const at = path.join(...to);
   mkdirSync(path.dirname(at), { recursive: true });
@@ -40,9 +43,12 @@ async function makeRoot() {
   rmSync(path.join(out, "linux"), { recursive: true, force: true });
   await resources(arch, path.join(lib, "resources"));
   ownLibraries(path.join(lib, "resources"));
-  // The same file is built twice, so each is taken before the other.
+  if (hasEngine(arch)) await putEngine(engine, arch);
+  run("chmod", ["-R", "u+rwX,go+rX,go-w", engine]);
+  const built = listEngine(engine);
+  // The same file is built twice, so each is taken before the other. The whole one runs in packages with the engine and without.
   for (const [name, plain] of [[PROGRAM, false], [PLAIN, true]]) {
-    copyFileSync(program(arch, { plain }), path.join(lib, name));
+    copyFileSync(program(arch, { plain, ...(!plain && { built }) }), path.join(lib, name));
     chmodSync(path.join(lib, name), 0o755);
   }
   copyFileSync(path.join(files, "start.sh"), path.join(lib, "start"));
@@ -68,6 +74,11 @@ function onlyWhole(usr) {
   symlinkSync(`../lib/${PROGRAM}/${PROGRAM}`, link);
 }
 
+/** For the .deb, from which Arch's is made, and the .rpm. */
+function withEngine(usr) {
+  cpSync(path.join(engine, "browser"), path.join(usr, "lib", PROGRAM, "resources", "browser"), { recursive: true });
+}
+
 /**
  * For the .deb and the .rpm: the address of the repository that their scripts add, and its key. Only a release's feed is
  * at a website that has one, so a trial's package adds none.
@@ -90,6 +101,8 @@ function deb() {
   const dir = path.join(out, "linux", "deb");
   cpSync(root, dir, { recursive: true, verbatimSymlinks: true });
   onlyWhole(path.join(dir, "usr"));
+  withEngine(path.join(dir, "usr"));
+  copyFileSync(path.join(files, "apparmor-browser"), path.join(dir, "usr", "lib", PROGRAM, "apparmor-browser"));
   ownRepository(path.join(dir, "usr"));
   const size = Number(String(run("du", ["-sk", dir], { stdio: "pipe" })).split("\t")[0]);
   mkdirSync(path.join(dir, "DEBIAN"));
@@ -103,7 +116,7 @@ Installed-Size: ${size}
 Section: utils
 Priority: optional
 Homepage: https://github.com/NeuralGTR/NeuralGTR
-Depends: libc6 (>= ${glibc}), libgcc-s1, libstdc++6 (>= ${libstdcxx}), libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0, libasound2t64 | libasound2, libvulkan1 | libgl1
+Depends: libc6 (>= ${glibc}), libgcc-s1, libstdc++6 (>= ${libstdcxx}), libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0, libasound2t64 | libasound2, libvulkan1 | libgl1, libnss3, libnspr4, libatk1.0-0t64 | libatk1.0-0, libatk-bridge2.0-0t64 | libatk-bridge2.0-0, libatspi2.0-0t64 | libatspi2.0-0, libcups2t64 | libcups2, libdbus-1-3, libexpat1, libgbm1, libcairo2, libpango-1.0-0, libudev1, libxcb1, libxcomposite1, libxdamage1, libxext6, libxfixes3, libxrandr2
 Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell | aspell, espeak-ng
 Description: ${NAME}
  ${ABOUT}
@@ -124,6 +137,7 @@ function rpm() {
   const inside = path.join(dir, "root");
   cpSync(root, inside, { recursive: true, verbatimSymlinks: true });
   onlyWhole(path.join(inside, "usr"));
+  withEngine(path.join(inside, "usr"));
   ownRepository(path.join(inside, "usr"));
   const script = (name) => readFileSync(path.join(files, name), "utf8");
   const spec = path.join(dir, "app.spec");
@@ -141,6 +155,8 @@ AutoReqProv: no
 Requires: glibc >= ${glibc}, libgcc, libstdc++ >= ${libstdcxx}, libX11, libX11-xcb, libXcursor, libXi, libxkbcommon, libxkbcommon-x11, libwayland-client
 # By the libraries' own names: each distribution calls the packages something else.
 Requires: libwebkit2gtk-4.1.so.0()(64bit), libgtk-3.so.0()(64bit), libasound.so.2()(64bit)
+# Chromium's.
+Requires: libnss3.so()(64bit), libnspr4.so()(64bit), libatk-1.0.so.0()(64bit), libatk-bridge-2.0.so.0()(64bit), libatspi.so.0()(64bit), libcups.so.2()(64bit), libdbus-1.so.3()(64bit), libexpat.so.1()(64bit), libgbm.so.1()(64bit), libcairo.so.2()(64bit), libpango-1.0.so.0()(64bit), libudev.so.1()(64bit), libxcb.so.1()(64bit), libXcomposite.so.1()(64bit), libXdamage.so.1()(64bit), libXext.so.6()(64bit), libXfixes.so.3()(64bit), libXrandr.so.2()(64bit)
 Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell, espeak-ng
 %global __os_install_post %{nil}
 %global debug_package %{nil}
@@ -226,13 +242,13 @@ function snap() {
   copyFileSync(path.join(dir, file), path.join(packages, file));
 }
 
-/** The folder makepkg runs in, with the archive beside its PKGBUILD. */
+/** The folder makepkg runs in, with the .deb beside its PKGBUILD. */
 function aur() {
   const dir = path.join(out, "aur");
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   filled("PKGBUILD", path.join(dir, "PKGBUILD"));
-  copyFileSync(path.join(packages, packageName(arch, "tar.xz")), path.join(dir, packageName(arch, "tar.xz")));
+  copyFileSync(path.join(packages, packageName(arch, "deb")), path.join(dir, packageName(arch, "deb")));
   console.log(dir);
 }
 

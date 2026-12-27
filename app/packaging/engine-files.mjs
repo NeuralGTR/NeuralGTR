@@ -6,6 +6,7 @@ import { constants, cpSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmS
 import path from "node:path";
 
 import { appleTeam, mayCompile, problems } from "./engine-signed.mjs";
+import { handedOver, takePart } from "./engine-part.mjs";
 import { app, here, run } from "./stage.mjs";
 
 const mac = process.platform === "darwin";
@@ -30,13 +31,24 @@ export function files(root, below = "") {
   });
 }
 
-/** Whether there is a Chromium for this processor. The engine is built on its own kind of computer only. */
-export function hasEngine(arch) {
-  return arch === process.arch && !!JSON.parse(readFileSync(path.join(browser, "chromium.json"), "utf8")).archives[`${process.platform}-${arch}`];
+/** The only packages that may come without an engine: there is no Chromium for them yet. Once there is one, a test wants them off this list. */
+export const WITHOUT = ["darwin-x64"];
+export const pinned = () => Object.keys(JSON.parse(readFileSync(path.join(browser, "chromium.json"), "utf8")).archives);
+
+/** Whether the package for this processor gets an engine. One that should and can't is an error, and no package without it. */
+export function hasEngine(arch, system = process.platform) {
+  const key = `${system}-${arch}`;
+  if (!pinned().includes(key)) {
+    if (WITHOUT.includes(key)) return false;
+    throw new Error(`There is no Chromium for ${key} in chromium.json, and its package can't do without.`);
+  }
+  if (arch !== process.arch && !handedOver()) throw new Error(`The engine for ${key} is built on that kind of computer only: hand it over (engine-part.mjs).`);
+  return true;
 }
 
-/** Builds the engine and puts it into `folder` with its licenses, unsigned. */
-export function layEngine(folder) {
+/** Puts the engine into `folder` with its licenses, unsigned: the one that another machine built for this run, or one built here. */
+export async function layEngine(folder, arch = process.arch) {
+  if (handedOver()) return takePart(arch, folder);
   run(process.execPath, [path.join(browser, "scripts", "build.mjs"), "--release"]);
   mkdirSync(path.join(folder, "licenses"), { recursive: true });
   cpSync(path.join(browser, "build", TOP), path.join(folder, TOP), { recursive: true, mode: constants.COPYFILE_FICLONE });
@@ -63,13 +75,13 @@ export function signEngine(folder, { identity = process.env.APPLE_SIGN_IDENTITY,
 }
 
 /**
- * Puts the engine into `resources`/browser. On Windows its `ngtr-browser.exe` and `ngtr-browser.dll` are then signed like the app, with the
- * same certificate, before `listEngine`. `trial`: a Mac's own certificate for trials.
+ * Puts the engine into `resources`/browser. On Windows its programs and libraries are then signed like the app, with the same
+ * certificate, before `listEngine`. `trial`: a Mac's own certificate for trials.
  */
-export function putEngine(resources, trial) {
+export async function putEngine(resources, arch, trial) {
   const folder = path.join(resources, "browser");
   rmSync(folder, { recursive: true, force: true });
-  layEngine(folder);
+  await layEngine(folder, arch);
   if (mac) signEngine(folder, { trial: trial || "-" });
 }
 

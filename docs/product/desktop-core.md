@@ -1013,8 +1013,10 @@ The first release has the engine in the app's package ([decision](../project/dec
 
 Beside it are `licenses/`, and `files.txt`: a line for each file with its SHA-256, its size and whether it runs. `app/packaging/engine-files.mjs` makes all of it for a package's script:
 
-1. `hasEngine(arch)`: whether there is a Chromium for this processor. There is none for Macs with Intel. The engine is built on its own kind of computer only.
-2. `putEngine(resources)` builds it and lays it out. On a Mac it signs it too, as the lock needs it. On Windows `ngtr-browser.exe` and `ngtr-browser.dll` are then signed with the app's own certificate.
+1. `hasEngine(arch)`: whether the package gets an engine. Only the one for Macs with Intel may go without (`WITHOUT`), as no Chromium is pinned for them. Any other package that can't have one isn't built, and once there is a
+   Chromium for those Macs a test asks for the exception to go.
+2. `putEngine(resources, arch)` builds it, or takes [the one built for this run](#the-engine-in-ci), and lays it out. On a Mac it signs it too, as the lock needs it. On Windows every `.exe` and `.dll` of it that has no valid
+   signature is then signed with the app's own certificate, and the package isn't built while one has none (`windows-signed.mjs`).
 3. `listEngine(resources)` writes the list and gives the variable that the program is built with (`NGTR_ENGINE_FILES`). Nothing in the folder may change after it. With `APPLE_SIGN_IDENTITY` it refuses an engine in
    which a program lacks the team's signature or the hardened runtime.
 
@@ -1026,7 +1028,22 @@ Beside it are `licenses/`, and `files.txt`: a line for each file with its SHA-25
 - **Inside another app Chromium took that one for its own** and never got ready, so the engine now tells it which is right (`main_bundle_path`). A test starts it that way.
 
 **Status (2026-12-27):** on macOS the finished engine was laid into a made-up app, signed for this computer only, zipped and unpacked. The app's signature held, the engine passed its tests there, and a changed file was refused.
-It makes the `.dmg` 156 MB larger as it is compressed now, or 119 MB with `ULMO`, and the `.zip` 156 MB. The packages' scripts don't take it yet. Nothing of this has run on Windows or Linux, nor with a developer's signature.
+It makes the `.zip` 156 MB larger, and the `.dmg` 119 MB, which is compressed with `ULMO` for that. The packages' scripts take it now, but **no package has been built with it**: nothing of this has run on Windows or Linux, nor with a
+developer's signature.
+
+**What tries it:** `--check` starts the package's own engine and has it load an empty page. It says `engine: yes`, or `none`, `damaged`, `ended`, `crashed` or `late`. `try.mjs start` expects a yes unless `NGTR_TRY_ENGINE` says
+otherwise: `none` for packages without one, and `ended` in the containers of Fedora and Arch, which give Chromium no sandbox, so that the engine has to refuse. So **on Fedora and Arch only the refusal is tried in CI**.
+On a Mac `try.mjs changed` also changes a file of the engine, which must then not start.
+
+##### The engine in CI
+
+`native-builds.yml` and `desktop-builds.yml` call `engine-parts.yml`, which builds the engine once for each system and processor, on the machines that make the packages. The jobs have no secrets.
+
+- **Chromium's archive** is checked against its SHA-256 in `chromium.json` before anything of it is unpacked.
+- **Only this run's engine is taken.** `engine-part.mjs` packs it, unsigned, and its SHA-256 goes on as the job's result, not beside the file. The package's script refuses another file, and one without a hash.
+- **It is signed where the package is made,** with the app's own certificate.
+- **A release needs the engine's own tests too,** passed on the same commit ([In a release](#in-a-release)).
+- **How long it takes isn't known yet.** Fetching Chromium took 21 to 127 s in an earlier run. The build for a release was never timed.
 
 ##### The engine's sandbox in each Linux package
 
@@ -1035,7 +1052,7 @@ Chromium locks each website in with user namespaces. Not every system and packag
 | Package | Has the engine | Why |
 | --- | --- | --- |
 | `.deb` | Yes, with an AppArmor profile (`app/packaging/linux/apparmor-browser`) | Ubuntu since 24.04 gives them only to programs with a profile, which names the program by its path. The package installs it as `/etc/apparmor.d/neuralgtr-native-browser` where `/etc/apparmor.d/abi/4.0` is there, as Chrome's does; older systems can't read it and don't need it |
-| `.rpm`, Arch | Yes | Fedora and Arch give them to every program. The path is the same, so a profile could be added |
+| `.rpm`, Arch | Yes | Fedora and Arch give them to every program. The path is the same, so a profile could be added. Arch's package is made from the `.deb`, as the `.tar.xz` has no engine |
 | AppImage, `.tar.xz` | Not in the first release | They lie at another path on each computer and install nothing, so there is no profile. On Ubuntu no page would open at all; the web view shows the user's own |
 | Flatpak | No | Flatpak's own filter forbids them to everything in it. Browsers there replace Chromium's sandbox with one of Flatpak's, by a library that is loaded into Chromium (`zypak`). That is another sandbox than the one we tested |
 | Snap | Not until it was tried | A classic Snap runs under a profile of `snapd`'s, which doesn't name user namespaces. Whether Ubuntu then gives them can only be seen there |
@@ -1219,6 +1236,8 @@ node app/packaging/windows.mjs x64       # the installer; arm64 too
 node app/packaging/linux.mjs             # .deb, .rpm, AppImage and .tar.xz for this processor
 node app/packaging/linux.mjs flatpak     # from the same files; snap and aur too
 ```
+
+They build the [browser engine](#the-engine-in-the-package) too, which needs cmake and ninja, and fetch Chromium once.
 
 - **Every package brings its own Node,** never one from `PATH`, with the host, the web app, the agent's host, `ngtr`, the Rust helpers,
   ripgrep and llama-server beside it. Node, the Windows installer's compiler and the AppImage runtime are pinned by version and

@@ -7,9 +7,11 @@
 //   node app/packaging/try.mjs use <program> [words before its options...] -- update <folder> <version> | replace <command> <version> | remove <command>
 //   node app/packaging/try.mjs update <program> <folder of the newer version's packages> <newer version>
 // NGTR_TRY_PAGES=no expects a computer without a web view, where the app starts all the same; otherwise it must draw a page.
+// NGTR_TRY_ENGINE says what is expected of the browser engine in the package: yes when nothing is said, none for a package without one, or ended
+// where the machine gives Chromium no sandbox, so that it has to refuse.
 // `link` is for an installed app on a computer that never had it, such as CI's: it puts two sessions into the app's usual data
 // folder and has the system open a link to each, first with the app closed and then with it open. It ends the app and takes the folder away.
-// `changed` is for a copy of a Mac app: it changes one file of the host at a time, and the app mustn't reach its host.
+// `changed` is for a copy of a Mac app: it changes one file of the host at a time, and the app mustn't reach its host. Then one of the browser engine, which mustn't start.
 // `meet` is for a Flatpak or a Snap: that what runs in it reaches ~/.neuralgtr/handover, where the two desktop apps meet.
 // `handover` and `use` run on GitHub's machines only, as they use an installed app's own folders and delete them at the end. They press the buttons a
 // user would, by name, through what the system offers screen readers (press/).
@@ -57,6 +59,9 @@ async function starts(command = program, before = []) {
   if (code !== 0) throw new Error(`It ended with ${code}:\n${said}\n${log}`);
   const wanted = process.env.NGTR_TRY_PAGES === "no" ? "no" : "yes";
   if (!said.split(/\r?\n/).some((l) => l.startsWith(`pages: ${wanted}`))) throw new Error(`Expected "pages: ${wanted}":\n${said}`);
+  // What it says of the browser engine it came with: that it loads a page, or why not (`engine_runs` in crates/ngtr-native).
+  const engine = process.env.NGTR_TRY_ENGINE ?? "yes";
+  if (!said.split(/\r?\n/).includes(`engine: ${engine}`)) throw new Error(`Expected "engine: ${engine}":\n${said}`);
   console.log(`It opened, reached its host and closed in ${((Date.now() - begun) / 1000).toFixed(1)} s. ${said}`);
   for (const line of log.split("\n")) if (/ (Start|Stop): /.test(line)) console.log(line);
 }
@@ -160,6 +165,15 @@ async function changed() {
     if (!/isn't the app's own/.test(all)) throw new Error(`Nothing refused a changed ${name} (${code}):\n${all}`);
     console.log(`A changed ${name} is refused.`);
   }
+  // Of the engine a file that isn't a program: it is looked at all the same.
+  const file = path.join(resources, "browser", "licenses", "chromium-LICENSE.txt");
+  const was = readFileSync(file);
+  writeFileSync(file, Buffer.concat([was, Buffer.from("\n")]));
+  const { said } = await run(program, ["--check", "--data", data]);
+  writeFileSync(file, was);
+  rmSync(data, { recursive: true, force: true });
+  if (!said.split(/\r?\n/).includes("engine: damaged")) throw new Error(`A changed browser engine wasn't refused:\n${said}`);
+  console.log("A changed browser engine is refused.");
   await starts();
 }
 

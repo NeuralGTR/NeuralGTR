@@ -1,0 +1,68 @@
+# The native app's browser engine, built once for each system and processor and handed to the jobs that make the packages
+# (docs/product/desktop-core.md#the-engine-in-ci). Called by native-builds.yml and desktop-builds.yml, never by itself. It gets no secret:
+# what a release signs, it signs where the package is made. Its own tests are in browser-engine.yml and ci.yml.
+name: Browser engine for the packages
+
+on:
+  workflow_call:
+    outputs:
+      # The SHA-256 of each, so that a package takes only what these jobs built.
+      sums:
+        description: As JSON, by system and processor
+        value: ${{ toJSON(jobs.engine.outputs) }}
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Browser engine, ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    outputs:
+      darwin-arm64: ${{ steps.made.outputs.darwin-arm64 }}
+      win32-x64: ${{ steps.made.outputs.win32-x64 }}
+      win32-arm64: ${{ steps.made.outputs.win32-arm64 }}
+      linux-x64: ${{ steps.made.outputs.linux-x64 }}
+      linux-arm64: ${{ steps.made.outputs.linux-arm64 }}
+    strategy:
+      matrix:
+        # The machines that make the packages: on Linux a program runs with the C library it was built with, and newer.
+        # There is no Chromium for Macs with Intel yet (engine-files.mjs).
+        include:
+          - { name: macOS (arm64), os: macos-latest }
+          - { name: Windows (x64), os: windows-latest }
+          - { name: Windows (arm64), os: windows-11-arm }
+          - { name: Linux (x64), os: ubuntu-22.04 }
+          - { name: Linux (arm64), os: ubuntu-24.04-arm }
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y cmake ninja-build libnss3 libatk-bridge2.0-0 libcups2 libgbm1 libxcomposite1 libxdamage1 libxrandr2 \
+            libpango-1.0-0 libcairo2 libasound2-dev libxkbcommon0
+      - name: Tools
+        if: runner.os != 'Linux'
+        run: for tool in cmake ninja; do command -v $tool || ${{ runner.os == 'Windows' && 'choco install -y --no-progress' || 'brew install' }} $tool; done
+      # As pinned in chromium.json: its archive is checked against its SHA-256 before anything of it is unpacked.
+      - name: Chromium
+        run: node app/browser/scripts/build.mjs --fetch
+      - name: Build it for a release
+        id: made
+        run: node app/packaging/engine-part.mjs engine-part
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-${{ runner.os }}-${{ runner.arch }}
+          path: engine-part/*.tar
+          retention-days: 1
+          if-no-files-found: error

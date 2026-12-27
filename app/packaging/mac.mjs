@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { copyFileSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, closeSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { hasEngine, listEngine, putEngine } from "./engine-files.mjs";
 import { appleTeam } from "./engine-signed.mjs";
 import { refuseUnlasting } from "./requirement.mjs";
 import { app, arches, buildShared, desktop, here, ID, NAME, out, packageName, packages, PROGRAM, program, resources, run, version } from "./stage.mjs";
@@ -126,16 +127,20 @@ for (const arch of arches(["arm64", "x64"])) {
   const contents = path.join(bundle, "Contents");
   mkdirSync(path.join(contents, "MacOS"), { recursive: true });
   await resources(arch, path.join(contents, "Resources"));
+  const engine = hasEngine(arch);
+  if (engine) await putEngine(path.join(contents, "Resources"), arch, trial);
+  const engineFiles = engine ? listEngine(path.join(contents, "Resources")) : {};
   copyFileSync(path.join(desktop, "assets", "icon.icns"), path.join(contents, "Resources", "icon.icns"));
   languages(path.join(contents, "Resources"));
   writeFileSync(path.join(contents, "Info.plist"), plist);
 
   // The program runs no other host than this one. Node's scripts aren't signed one by one, so they are listed.
   const list = execFileSync(process.execPath, [path.join(here, "host-files.mjs"), path.join(contents, "Resources"), "host", "web", "agent-host"], { encoding: "utf8" }).trim();
-  copyFileSync(program(arch, { built: { NGTR_HOST_FILES: list, ...(team && { NGTR_APPLE_TEAM: team }) } }), path.join(contents, "MacOS", PROGRAM));
+  copyFileSync(program(arch, { built: { NGTR_HOST_FILES: list, ...engineFiles, ...(team && { NGTR_APPLE_TEAM: team }) } }), path.join(contents, "MacOS", PROGRAM));
 
-  // From the inside out: the app's own signature covers the others.
-  const inside = files(path.join(contents, "Resources")).filter(isCode);
+  // From the inside out: the app's own signature covers the others. The engine is signed, with rights of its own, and its files are listed.
+  const engineIn = path.join(contents, "Resources", "browser") + path.sep;
+  const inside = files(path.join(contents, "Resources")).filter((f) => !f.startsWith(engineIn) && isCode(f));
   for (const f of inside) sign(f, ...(path.basename(f) === "node" && identity ? ["--entitlements", path.join(here, "entitlements.plist")] : []));
   sign(bundle, ...(identity ? ["--entitlements", path.join(here, "app-entitlements.plist")] : []));
   run("/usr/bin/codesign", ["--verify", "--deep", "--strict", bundle]);
@@ -158,7 +163,7 @@ for (const arch of arches(["arm64", "x64"])) {
   mkdirSync(stage);
   run("/usr/bin/ditto", [bundle, path.join(stage, `${NAME}.app`)]);
   symlinkSync("/Applications", path.join(stage, "Applications"));
-  run("/usr/bin/hdiutil", ["create", "-quiet", "-volname", NAME, "-srcfolder", stage, "-fs", "HFS+", "-format", "ULFO", "-ov", dmg]);
+  run("/usr/bin/hdiutil", ["create", "-quiet", "-volname", NAME, "-srcfolder", stage, "-fs", "HFS+", "-format", "ULMO", "-ov", dmg]);
   rmSync(stage, { recursive: true, force: true });
   if (identity) run("/usr/bin/codesign", ["--sign", identity, "--timestamp", dmg]);
   notarize(dmg);

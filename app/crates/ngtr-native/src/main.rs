@@ -26,7 +26,7 @@ use ngtr_package::{
 use ngtr_protocol::Ask;
 use ngtr_system::{Login, Saving, saving};
 use ngtr_update::{By, Config, Found, Ready, Restart, Updater, Updates};
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
 mod login;
@@ -304,7 +304,7 @@ fn window(
     let checked = Arc::new(OnceLock::new());
     let took = Took::from_now();
     if cli.check {
-        let (client, to, result) = (client.clone(), to_window.clone(), checked.clone());
+        let (client, to, result, tried) = (client.clone(), to_window.clone(), checked.clone(), engines.clone());
         runtime.spawn(async move {
             opened(&to).await;
             took.say("window");
@@ -316,6 +316,8 @@ fn window(
                     Ok(()) => println!("pages: yes"),
                     Err(why) => println!("pages: no ({why})"),
                 }
+                println!("engine: {}", engine_runs(tried.as_ref()).await);
+                took.say("engine");
             }
             let _ = result.set(host);
             close(&to).await;
@@ -426,6 +428,44 @@ async fn shows_pages(to: &ToWindow) -> Result<(), String> {
     let came = tokio::time::timeout(Duration::from_secs(60), told).await;
     came.map_err(|_| "it took too long".to_owned())?
         .unwrap_or_else(|_| Err("the window closed".to_owned()))
+}
+
+/// Whether the app's browser engine starts, which it does only with its sandbox, and loads a page in a process of the page's own: `yes`, or
+/// what is wrong. The page is empty, so nothing is asked of the network, and the proxy isn't there.
+async fn engine_runs(engines: Option<&Engines>) -> &'static str {
+    let Some(engines) = engines else { return "none" };
+    let (say, mut heard) = tokio::sync::mpsc::unbounded_channel();
+    let damaged = say.clone();
+    let host: ngtr_app::engine_pages::ToHost = Arc::new(move |v| drop(say.send(v)));
+    let window: ngtr_app::engine_pages::ToWindow = Arc::new(move |m| {
+        if matches!(m, Msg::EngineFetch(_)) {
+            let _ = damaged.send(json!({ "damaged": true }));
+        }
+    });
+    let proxy = json!({ "address": "127.0.0.1:9", "user": "check", "password": "check" });
+    engines.told(
+        json!({ "kind": "local", "start": { "pages": "local", "proxy": proxy } }),
+        &host,
+        &window,
+    );
+    let all = async {
+        while let Some(v) = heard.recv().await {
+            if v["damaged"] == true {
+                return "damaged";
+            } else if v["ended"] == true {
+                return "ended";
+            } else if v["said"]["said"] == "ready" {
+                let open = json!({ "ask": 1, "size": { "width": 200, "height": 100, "scale": 1 } });
+                engines.told(json!({ "kind": "local", "tell": { "open": open } }), &host, &window);
+            } else if v["said"]["said"] == "crashed" {
+                return "crashed";
+            } else if v["said"]["said"] == "loaded" {
+                return "yes";
+            }
+        }
+        "ended"
+    };
+    tokio::time::timeout(Duration::from_secs(60), all).await.unwrap_or("late")
 }
 
 /// Says how long after the start each part of it was there, and gone again: a package that is slow shows where.

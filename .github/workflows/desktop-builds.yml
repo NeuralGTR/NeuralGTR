@@ -459,10 +459,15 @@ jobs:
           path: shared.tar.gz
           retention-days: 1
 
+  native-engine:
+    # Without secrets: `native` signs what it takes from here.
+    needs: native-shared
+    uses: ./.github/workflows/engine-parts.yml
+
   native:
     # On the same machines as native-builds.yml, which says why. The update key's private half is not here.
     name: Native app, ${{ matrix.name }}
-    needs: native-shared
+    needs: [native-shared, native-engine]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     strategy:
@@ -494,6 +499,17 @@ jobs:
       - run: |
           tar -xzf shared.tar.gz && rm shared.tar.gz
           echo "NGTR_APP_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      # The browser engine that this run built, and no other: its hash came with that job's result.
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-${{ runner.os }}-${{ runner.arch }}
+          path: engine-part
+      - name: The engine for the packages
+        env:
+          SUMS: ${{ needs.native-engine.outputs.sums }}
+        run: |
+          echo "NGTR_ENGINE_PARTS=$(node -p 'path.resolve("engine-part")')" >> "$GITHUB_ENV"
+          echo "NGTR_ENGINE_SUMS=$(node -p 'JSON.stringify(JSON.parse(process.env.SUMS))')" >> "$GITHUB_ENV"
       - name: Targets
         if: runner.os != 'Linux'
         run: rustup target add ${{ matrix.script == 'mac' && 'x86_64-apple-darwin aarch64-apple-darwin' || (matrix.arches == 'x64' && 'x86_64-pc-windows-msvc' || 'aarch64-pc-windows-msvc') }}
@@ -527,7 +543,8 @@ jobs:
               spctl --assess --type execute --verbose "/tmp/NeuralGTR.app"
             done
             hdiutil detach -quiet /tmp/native
-            node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
+            # There is no engine for Macs with Intel yet.
+            NGTR_TRY_ENGINE=$([ "$arch" = aarch64 ] && echo yes || echo none) node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
           done
       - name: The Windows app is signed and starts
         if: runner.os == 'Windows'
@@ -537,7 +554,7 @@ jobs:
           $app = "$env:LOCALAPPDATA\Programs\NeuralGTR"
           $p = Start-Process $setup -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-          foreach ($file in @($setup) + @(Get-ChildItem $app -Recurse -Include "neuralgtr-native.exe", "ngtr-*.exe", "rg.exe")) {
+          foreach ($file in @($setup) + @(Get-ChildItem $app -Recurse -Include "neuralgtr-native.exe", "ngtr-*.exe", "rg.exe") + @(Get-ChildItem "$app\*\browser" -Recurse -Include "*.exe", "*.dll")) {
             $state = (Get-AuthenticodeSignature $file.FullName).Status
             if ($state -ne "Valid") { throw "the signature of $($file.Name) is $state" }
           }
@@ -548,7 +565,7 @@ jobs:
         run: |
           sudo apt-get install -y ./app/packaging/build/packages/*.deb
           xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
-          xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
+          NGTR_TRY_ENGINE=none xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
       - uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.script }}-${{ runner.arch }}

@@ -240,6 +240,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
                       desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget);
                       native-builds.yml (the native app's packages, started and updated; by hand and on pull requests);
                       browser-engine.yml (its browser engine on Linux and Windows, not in CI yet; by hand and on pull requests)
+                      engine-parts.yml (builds the browser engine for the packages; called by the two workflows that make them)
                       chromium-news.yml (fails when the browser engine's Chromium misses a security fix; by hand, daily once 158 is replaced)
                       native-whole.yml (the native app used without a screen, with its real host and a made-up provider; when its code changes, and by hand)
                       native-closing.yml (what an earlier run's Windows packages wait for while they close; by hand)
@@ -664,6 +665,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   release is published (npm, Homebrew, winget; each only with its secret).
 - `.github/workflows/browser-engine.yml` builds and tries the browser engine on Linux and Windows, x64 and ARM; by hand and on pull requests that
   change it. It hasn't passed yet; a system that does joins the macOS job in `ci.yml` (docs/product/desktop-core.md#the-engine-on-linux-and-windows).
+- `.github/workflows/engine-parts.yml` builds the browser engine for the packages, once for each system and processor, without secrets; `native-builds.yml` and
+  `desktop-builds.yml` call it (docs/product/desktop-core.md#the-engine-in-ci).
 - `.github/workflows/chromium-news.yml` reads CEF's and Chrome's public lists, by hand until a branch that gets fixes is pinned and daily from then on, and fails when the browser engine's Chromium misses a security fix or
   gets none any more. That is no fault of a commit: go by docs/operations/chromium-updates.md.
 - `.github/workflows/native-builds.yml` builds the native app's packages, starts each and tries an update; by hand and on pull requests that

@@ -1,8 +1,8 @@
-// What the Linux packages' scripts add to the system and take away, beside the Electron app's: node --test app/packaging/linux-repo.test.mjs.
+// What the Linux packages' scripts add to the system and take away, beside the Electron app's, and the browser engine's profile: node --test app/packaging/linux-repo.test.mjs.
 // The scripts run as they are, but for a folder put before every path (skipped on Windows).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -22,13 +22,14 @@ function system() {
     mkdirSync(path.dirname(path.join(at, file)), { recursive: true });
     writeFileSync(path.join(at, file), words);
   };
+  put("usr/lib/neuralgtr-native/apparmor-browser", "the profile");
   put("usr/lib/neuralgtr-native/linux-repo/key.asc", "the key");
   put("usr/lib/neuralgtr-native/linux-repo/origin", "https://example.com\n");
   // What the Electron app's packages have added.
   const electron = ["etc/apt/sources.list.d/neuralgtr.sources", "usr/share/keyrings/neuralgtr.asc", "etc/yum.repos.d/neuralgtr.repo", "etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr"];
   for (const f of electron) put(f, "Electron's");
   const script = (folder, name, ...args) => {
-    const words = readFileSync(path.join(folder, name), "utf8").replaceAll(/(?<=[\s"=])\/(?=etc|usr)/g, `${at}/`);
+    const words = readFileSync(path.join(folder, name), "utf8").replaceAll(/(?<=[\s"=])\/(?=etc|usr|sbin)/g, `${at}/`);
     execFileSync("sh", ["-c", words, name, ...args]);
   };
   return { at, put, electron, script, has: (f) => existsSync(path.join(at, f)), read: (f) => readFileSync(path.join(at, f), "utf8") };
@@ -76,3 +77,33 @@ for (const [kind, k] of Object.entries(KINDS)) {
     assert.ok(!trial.has(k.file) && !trial.has(k.key));
   });
 }
+
+test("the browser engine's profile is loaded where the system knows such ones, and is gone with the app", { skip }, () => {
+  const profile = "etc/apparmor.d/neuralgtr-native-browser";
+  const with4 = (parser = "") => {
+    const s = system();
+    s.put("etc/apparmor.d/abi/4.0", "");
+    s.put("sbin/apparmor_parser", `#!/bin/sh\necho "$@" >> "${s.at}/asked"\n${parser}`);
+    chmodSync(path.join(s.at, "sbin/apparmor_parser"), 0o755);
+    return s;
+  };
+  const s = with4();
+  s.script(NATIVE, "deb-postinst", "configure");
+  assert.equal(s.read(profile), "the profile");
+  // An update calls the old package's script too, after the new one's files are there.
+  s.script(NATIVE, "deb-postrm", "upgrade");
+  assert.ok(s.has(profile));
+  s.script(NATIVE, "deb-postrm", "remove");
+  assert.ok(!s.has(profile));
+  assert.deepEqual(s.read("asked").trim().split("\n"), [`-r -T -W ${s.at}/${profile}`, `-R ${s.at}/${profile}`]);
+  // Nothing of AppArmor's keeps the package from being installed or removed.
+  const refused = with4("exit 1");
+  refused.script(NATIVE, "deb-postinst", "configure");
+  assert.ok(refused.has(profile) && refused.has(KINDS.deb.file));
+  refused.script(NATIVE, "deb-postrm", "purge");
+  assert.ok(!refused.has(profile) && !refused.has(KINDS.deb.file));
+  // Without AppArmor 4 there is none.
+  const older = system();
+  older.script(NATIVE, "deb-postinst", "configure");
+  assert.ok(!older.has(profile) && older.has(KINDS.deb.file));
+});

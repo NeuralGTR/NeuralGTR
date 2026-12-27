@@ -79,7 +79,7 @@ function pack(name, version, all) {
 const madeOf = engineMadeOf();
 mkdirSync(folder, { recursive: true });
 const stage = mkdtempSync(path.join(folder, "stage-"));
-layEngine(stage);
+await layEngine(stage);
 
 const chromiumFile = path.join(folder, `chromium-${target}.json`);
 const version = release.replaceAll("+", "-");

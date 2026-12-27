@@ -17,6 +17,7 @@ on:
       - app/crates/ngtr-update/**
       - desktop/src/handover/**
       - .github/workflows/native-builds.yml
+      - .github/workflows/engine-parts.yml
 
 permissions:
   contents: read
@@ -59,9 +60,12 @@ jobs:
             update-key.pub
           retention-days: 1
 
+  engine:
+    uses: ./.github/workflows/engine-parts.yml
+
   build:
     name: ${{ matrix.name }}
-    needs: shared
+    needs: [shared, engine]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 100
     strategy:
@@ -93,6 +97,17 @@ jobs:
       - run: |
           tar -xzf shared.tar.gz && rm shared.tar.gz
           echo "NGTR_UPDATE_KEYS=$(cat update-key.pub)" >> "$GITHUB_ENV"
+      # The browser engine that this run built, and no other: its hash came with that job's result.
+      - uses: actions/download-artifact@v8
+        with:
+          name: engine-${{ runner.os }}-${{ runner.arch }}
+          path: engine-part
+      - name: The engine for the packages
+        env:
+          SUMS: ${{ needs.engine.outputs.sums }}
+        run: |
+          echo "NGTR_ENGINE_PARTS=$(node -p 'path.resolve("engine-part")')" >> "$GITHUB_ENV"
+          echo "NGTR_ENGINE_SUMS=$(node -p 'JSON.stringify(JSON.parse(process.env.SUMS))')" >> "$GITHUB_ENV"
       - name: Targets
         if: matrix.script != 'linux'
         run: |
@@ -136,17 +151,22 @@ jobs:
             rm -rf "/tmp/NeuralGTR.app" && ditto "/tmp/native/NeuralGTR.app" "/tmp/NeuralGTR.app"
             hdiutil detach -quiet /tmp/native
             codesign --verify --deep --strict "/tmp/NeuralGTR.app"
+            # There is no engine for Macs with Intel yet.
+            case "$dmg" in *-x86_64.dmg) export NGTR_TRY_ENGINE=none ;; *) export NGTR_TRY_ENGINE=yes ;; esac
             node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
             # It wrote nothing into itself.
             codesign --verify --deep --strict "/tmp/NeuralGTR.app"
           done
-          # The last of them, with one file of its host changed at a time.
-          node app/packaging/try.mjs changed "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
-          # A link, once the app is where a user puts it. The disk image for this machine's processor.
+          export NGTR_TRY_ENGINE=yes
+          # The one for this machine's processor, with one file of its host changed at a time, and one of its engine.
           rm -rf "/tmp/NeuralGTR.app"
           hdiutil attach -quiet -nobrowse -mountpoint /tmp/native app/packaging/build/packages/*-aarch64.dmg
+          ditto "/tmp/native/NeuralGTR.app" "/tmp/NeuralGTR.app"
+          # A link, once the app is where a user puts it.
           ditto "/tmp/native/NeuralGTR.app" "/Applications/NeuralGTR.app"
           hdiutil detach -quiet /tmp/native
+          node app/packaging/try.mjs changed "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
+          rm -rf "/tmp/NeuralGTR.app"
           /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/NeuralGTR.app"
           node app/packaging/try.mjs link "/Applications/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
           rm -rf "/Applications/NeuralGTR.app"
@@ -173,7 +193,7 @@ jobs:
         run: |
           sudo apt-get install -y ./app/packaging/build/packages/*.deb
           xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
-          xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
+          NGTR_TRY_ENGINE=none xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
           sudo apt-get install -y xdg-utils desktop-file-utils && sudo update-desktop-database
           xvfb-run -a dbus-run-session node app/packaging/try.mjs link /usr/lib/neuralgtr-native/neuralgtr-native
 
@@ -202,7 +222,7 @@ jobs:
             windows) node app/packaging/try.mjs update "$LOCALAPPDATA/Programs/NeuralGTR/neuralgtr-native.exe" "$next" 0.99.0 ;;
             linux)
               cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Native.AppImage"
-              xvfb-run -a node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
+              NGTR_TRY_ENGINE=none xvfb-run -a node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
           esac
       # For the packages that something else updates, in the jobs below.
       - uses: actions/upload-artifact@v7
@@ -288,6 +308,9 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 80
+    env:
+      # Neither has the browser engine (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
+      NGTR_TRY_ENGINE: none
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -378,6 +401,9 @@ jobs:
     runs-on: ubuntu-latest
     container: fedora:latest
     timeout-minutes: 40
+    env:
+      # The engine is there, but this container gives it no sandbox, and then it has to refuse.
+      NGTR_TRY_ENGINE: ended
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -411,6 +437,9 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:base-devel
     timeout-minutes: 35
+    env:
+      # As in the job for Fedora.
+      NGTR_TRY_ENGINE: ended
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

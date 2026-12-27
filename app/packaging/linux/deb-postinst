@@ -1,8 +1,18 @@
 #!/bin/sh
-# The native app's .deb, after install or upgrade: adds its own apt repository (docs/product/desktop-core.md#linux-repositories), so
-# that the system's updates bring new versions. A package built without a release's feed carries no address and adds nothing, and
-# add_repository=false in /etc/default/neuralgtr keeps it out. A file that is there already is left as it is.
+# The native app's .deb, after install or upgrade: gives the browser engine the profile that Ubuntu wants for its sandbox, and adds the app's
+# own apt repository (docs/product/desktop-core.md#linux-repositories), so that the system's updates bring new versions. A package built
+# without a release's feed carries no address and adds none, and add_repository=false in /etc/default/neuralgtr keeps it out. A repository's
+# file that is there already is left as it is.
 set -e
+# As Chrome's package does. AppArmor before 4.0 can't read it, and asks for none.
+# Your own changes go into /etc/apparmor.d/local/neuralgtr-native-browser.
+PROFILE=/etc/apparmor.d/neuralgtr-native-browser
+if [ -e /etc/apparmor.d/abi/4.0 ] && [ -x /sbin/apparmor_parser ]; then
+  cp /usr/lib/neuralgtr-native/apparmor-browser "$PROFILE"
+  chmod 644 "$PROFILE"
+  # In a container it may not be let to. The system reads the file at its next start.
+  /sbin/apparmor_parser -r -T -W "$PROFILE" || true
+fi
 DIR=/usr/lib/neuralgtr-native/linux-repo
 [ -f "$DIR/key.asc" ] && [ -f "$DIR/origin" ] || exit 0
 if [ -f /etc/default/neuralgtr ] && grep -qx 'add_repository=false' /etc/default/neuralgtr; then exit 0; fi
