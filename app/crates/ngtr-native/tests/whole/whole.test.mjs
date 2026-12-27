@@ -101,8 +101,15 @@ for (const [keychain, how] of [["late", "answers late"], ["no", "is refused"]]) 
   test(`a keychain that ${how}: the window says what it waits for, never shows Code, and starts`, async () => {
     const asked = startApp({ env: { NGTR_KEYCHAIN: keychain } });
     try {
-      const look = await asked.sees("If you say no, it starts anyway");
+      await asked.step("/asked");
+      // By the app's clock, which goes slower than the real one on a busy machine.
+      await asked.step("wait 1");
+      assert.doesNotMatch(await asked.look(), /asking about its keychain/);
+      await asked.step("wait 1");
+      const look = await asked.look();
+      assert.match(look, /If you say no, it starts anyway/);
       assert.doesNotMatch(look, /What do you want to build|#open-folder/);
+      await asked.step("/answer");
       await asked.until("#message");
       assert.doesNotMatch(await asked.look(), /asking about its keychain/);
       await asked.quit();

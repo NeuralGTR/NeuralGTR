@@ -4,7 +4,7 @@
 //!
 //! A line is a step of Everglass (`click #send`), or one of these: `/look`, `/until SELECTOR` and `/gone SELECTOR` (30 seconds at most),
 //! `/live` (until its host answers), `/picture FILE`, `/audit`, `/notices`, `/links`, `/windows`, `/outside` (what would have left), `/again`
-//! (closes the app and starts it), `/quit`. Each is answered with lines that end with one of `ok` or `no: WHY`.
+//! (closes the app and starts it), `/asked` (until the keychain that `NGTR_KEYCHAIN` makes is asked) and `/answer` (it answers), `/quit`. Each is answered with lines that end with one of `ok` or `no: WHY`.
 
 use std::any::Any;
 use std::collections::HashMap;
@@ -35,6 +35,7 @@ struct Whole {
     runtime: Runtime,
     host: AppHost,
     keys: Arc<CredentialStore>,
+    answer: Arc<Mutex<Its>>,
     outside: Outside,
     kept: Kept,
 }
@@ -52,12 +53,19 @@ fn key(keys: &Arc<CredentialStore>, file: &std::path::Path) -> Result<(), Box<dy
     Ok(())
 }
 
-/// The keychain as `NGTR_KEYCHAIN` has it at the start: `late` answers after some seconds, as when the system asks the user first, and
-/// `no` is what the app gets when they refuse.
+/// The keychain as `NGTR_KEYCHAIN` has it at the start: `late` answers once `/answer` says so, as when the system asks the user first, and
+/// `no` is what the app gets when they refuse. No time is counted: the app's clock here goes slower than the real one on a busy machine.
 #[derive(Debug)]
 struct Asking {
     keys: Arc<CredentialStore>,
     refused: bool,
+    answer: Arc<Mutex<Its>>,
+}
+
+#[derive(Debug, Default)]
+struct Its {
+    asked: bool,
+    given: bool,
 }
 
 impl CredentialStoreApi for Asking {
@@ -70,7 +78,10 @@ impl CredentialStoreApi for Asking {
     }
 
     fn build(&self, service: &str, user: &str, modifiers: Option<&HashMap<&str, &str>>) -> keyring_core::Result<Entry> {
-        std::thread::sleep(Duration::from_secs(5));
+        self.answer.lock().unwrap().asked = true;
+        while !self.answer.lock().unwrap().given {
+            std::thread::sleep(Duration::from_millis(10));
+        }
         if self.refused {
             return Err(keyring_core::Error::NoStorageAccess("The user said no.".into()));
         }
@@ -82,13 +93,13 @@ impl CredentialStoreApi for Asking {
     }
 }
 
-fn keychain(keys: Arc<CredentialStore>) -> Keychain {
+fn keychain(keys: Arc<CredentialStore>, answer: Arc<Mutex<Its>>) -> Keychain {
     let refused = match std::env::var("NGTR_KEYCHAIN").as_deref() {
         Ok("late") => false,
         Ok("no") => true,
         _ => return Keychain::in_store(keys, SERVICE),
     };
-    Keychain::in_store(Arc::new(Asking { keys, refused }), SERVICE)
+    Keychain::in_store(Arc::new(Asking { keys, refused, answer }), SERVICE)
 }
 
 /// What the installed app answers with the system (`src/system.rs`). None is for the window.
@@ -128,7 +139,7 @@ impl Whole {
                 }
             }
         });
-        let keychain = Some(keychain(self.keys.clone()));
+        let keychain = Some(keychain(self.keys.clone(), self.answer.clone()));
         let connect = link::connect(client.clone(), to_window, keychain, None, self.runtime.handle().clone());
         let (kept, places) = (self.kept.clone(), self.kept.lock().unwrap().clone());
         let language = Words::chosen(&self.host.data).unwrap_or("en");
@@ -188,6 +199,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             own: None,
         },
         keys: keyring_core::mock::Store::new()?,
+        answer: Arc::default(),
         outside: Outside::default(),
         kept: Kept::default(),
     };
@@ -218,6 +230,11 @@ fn main() -> Result<(), Box<dyn Error>> {
                 Ok(format!("{:?} ended {ended} hidden {}", s.windows(), s.hidden()))
             }
             "/outside" => Ok(whole.outside.lock().unwrap().drain(..).map(|o| o + "\n").collect()),
+            "/asked" => wait(&mut s, |_| whole.answer.lock().unwrap().asked),
+            "/answer" => {
+                whole.answer.lock().unwrap().given = true;
+                Ok(String::new())
+            }
             "/again" => {
                 let took = whole.close(&client);
                 (client, s) = whole.open();
