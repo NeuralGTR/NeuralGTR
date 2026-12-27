@@ -102,10 +102,10 @@ They open in the app's own Chromium only ([the engine](desktop-core.md#the-brows
 
 | What the Electron app does | Native | Where |
 | --- | --- | --- |
-| Opens websites | Not in the AppImage, the `.tar.xz`, the Flatpak and the Snap, which have [no engine](desktop-core.md#the-engines-sandbox-in-each-linux-package) | Linux |
+| Opens websites | Not in the Flatpak, which has [no engine](desktop-core.md#the-engines-sandbox-in-each-linux-package). The AppImage and the `.tar.xz` set it up first on Ubuntu, with the user's password. The Snap may refuse | Linux |
 | Plays MP4 videos | On Macs with Apple silicon only, until our own Chromium is built for the others | Windows, Linux, Macs with Intel |
 | Keeps all that a site stores | Its cookies only. A site that keeps its sign-in elsewhere asks again after a restart | All |
-| Asks whether a site may have the microphone | No without a question | macOS |
+| Asks whether a site may have the microphone | Yes, for each site, and macOS asks once for the app. No website has listened with a real microphone yet, and it wasn't tried in a signed package | macOS |
 | Asks whether a site may read the clipboard | No without a question | Linux |
 | Asks whether a site may know the place or show notifications | No without a question | All |
 | Runs unpacked extensions | No | All |
