@@ -15,7 +15,6 @@
  * are deleted when the tool ends.
  */
 
-import { spawn, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -25,6 +24,7 @@ import { TOOLS, toolOf, type Tool } from "@/lib/models/launch-tools";
 import { localOrigin, modelsFrom } from "@/lib/models/local-api";
 import type { ResolvedConnection } from "@/lib/models/providers";
 
+import { spawn, spawnSync } from "../src/start.js";
 import { onPath } from "../src/code/editors.js";
 import { translator } from "../src/i18n.js";
 import { ngtrLocale } from "./language.js";

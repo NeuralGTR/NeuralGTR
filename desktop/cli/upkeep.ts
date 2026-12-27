@@ -4,7 +4,6 @@
  * `ngtr` (each full-screen or plain `ngtr` registers itself in `<state>/run/<pid>.json` and watches `<pid>.cmd`).
  */
 
-import { execFile, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -13,6 +12,7 @@ import v8 from "node:v8";
 import { cpuProfile } from "@/lib/agent/node/diagnostics";
 import { NGTR_PACKAGE } from "@/lib/ngtr-package";
 import { newer } from "@/lib/semver";
+import { execFile, spawn } from "../src/start.js";
 import { translator } from "../src/i18n.js";
 import { ngtrLocale } from "./language.js";
 

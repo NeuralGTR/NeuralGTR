@@ -11,7 +11,6 @@
  * and model ids, never paths or file addresses they made up; the rules are in local-rules.ts.
  */
 
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { createWriteStream, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, rm, statfs, writeFile } from "node:fs/promises";
@@ -22,6 +21,7 @@ import { pipeline } from "node:stream/promises";
 
 import type { Locale } from "@/messages";
 
+import { execFile } from "./start.js";
 import { commandEnv } from "./code/rules.js";
 import { readGguf, type GgufInfo } from "./gguf.js";
 import { translator } from "./i18n.js";

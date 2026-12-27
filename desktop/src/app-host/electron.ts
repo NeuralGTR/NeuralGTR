@@ -7,7 +7,6 @@
  * A question without an answer is a no: the cancel button, no folder, no keychain.
  */
 
-import { fork, spawnSync, type ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
 import { mkdirSync } from "node:fs";
 import os from "node:os";
@@ -16,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { MessageBoxOptions, MessageBoxReturnValue, OpenDialogOptions, OpenDialogReturnValue, SaveDialogOptions, SaveDialogReturnValue } from "electron";
 
+import { fork, spawnSync, type ChildProcess } from "../start.js";
 import { APP_ORIGIN } from "../policy.js";
 
 import { ask, tell, type FileFilter, type Questions } from "./native.js";

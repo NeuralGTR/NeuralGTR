@@ -5,7 +5,6 @@
  * The rules are in local-engines-rules.ts. Used by local-core.ts, so by the app and `ngtr models` alike; no Electron.
  */
 
-import { execFile, execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -16,6 +15,7 @@ import { pipeline } from "node:stream/promises";
 
 import type { Locale } from "@/messages";
 
+import { execFile, execFileSync } from "./start.js";
 import { translator } from "./i18n.js";
 import {
   BUILD,

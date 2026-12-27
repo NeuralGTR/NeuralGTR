@@ -4,13 +4,13 @@
  * programs, and nothing leaves the computer.
  */
 
-import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
 import { translator } from "@/lib/i18n/core";
 
+import { spawn } from "../start.js";
 import { commandEnv } from "../code/rules.js";
 
 /** Far more than a sentence, which is what is asked for at a time. */

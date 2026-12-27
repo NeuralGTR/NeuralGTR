@@ -5,7 +5,6 @@
  * like the app's.
  */
 
-import { execFile } from "node:child_process";
 import { readFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -13,6 +12,7 @@ import path from "node:path";
 import { findMentions, mentionName } from "@/lib/agent/mentions";
 import type { Attachment } from "@/types/chat";
 
+import { execFile } from "../src/start.js";
 import { imageDataUrl, imageType, isPdf, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readPdf } from "../src/code/media-files.js";
 
 const MAX_TEXT_BYTES = 2 * 1024 * 1024;

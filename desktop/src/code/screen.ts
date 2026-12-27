@@ -21,7 +21,6 @@
  * moves. The chat's own Stop ends the turn; it ends by itself after IDLE_MS without a call.
  */
 
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,6 +28,7 @@ import readline from "node:readline";
 
 import { BrowserWindow, app, dialog, shell } from "electron";
 
+import { spawn, type ChildProcessWithoutNullStreams } from "../start.js";
 import { isAppUrl } from "../policy.js";
 import { lastWindow } from "../windows.js";
 

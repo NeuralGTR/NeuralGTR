@@ -3,12 +3,13 @@
  * user's own SSH config, read as text, and this PC's WSL distributions. Nothing is connected to here.
  */
 
-import { execFile } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import { sshConfigHosts, wslDistros } from "@/lib/elsewhere/target";
+
+import { execFile } from "../start.js";
 
 const MAX_FILES = 50;
 

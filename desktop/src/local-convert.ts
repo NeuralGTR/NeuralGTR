@@ -11,7 +11,6 @@
  *   failed or was stopped. Only the finished GGUF moves to `outDir`.
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readSync, closeSync, readdirSync, renameSync, rmSync, statSync, statfsSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -19,6 +18,7 @@ import path from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
+import { spawn, type ChildProcess } from "./start.js";
 import pin from "../llama-convert.json";
 import { onPath } from "./code/editors.js";
 import { convertCommand, paramsFromApi, paramsOf, progressOf, quantizeCommand, resultName, sourceFiles, unsupported, type ImportError, type ImportQuant, type SourceFile } from "./local-convert-rules.js";

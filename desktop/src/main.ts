@@ -10,13 +10,13 @@
  * (src/account.ts).
  */
 
-import { spawn } from "node:child_process";
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { BrowserWindow, Menu, Tray, app, dialog, nativeImage, nativeTheme, protocol, screen, session, shell } from "electron";
 
+import { spawn } from "./start.js";
 import { signedInService } from "./account.js";
 import { appLocale, followLanguage } from "./app-locale.js";
 import { planConnection } from "./chatgpt-plan.js";

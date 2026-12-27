@@ -11,7 +11,6 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
 import { chmodSync, closeSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { connect, createServer, type Socket } from "node:net";
 import os from "node:os";
@@ -23,6 +22,7 @@ import { ELSEWHERE_CLOSE, ELSEWHERE_LOOK, ELSEWHERE_OPEN, type FolderList } from
 import { fullAccess } from "@/lib/pairing/full-access";
 import type { ServeHello } from "@/lib/pairing/serve-protocol";
 
+import { spawn } from "../src/start.js";
 import { ToolError } from "../src/code/rules.js";
 import { sandboxAvailable } from "../src/code/tools.js";
 

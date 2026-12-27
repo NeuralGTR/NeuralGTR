@@ -7,7 +7,6 @@
  * (nothing to this computer, the local network only for its own pages), permissions, downloads and clearing it.
  */
 
-import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -19,6 +18,7 @@ import type { BrowserDownload } from "@/lib/browser/state";
 import { siteOf } from "@/lib/browser/policy";
 import { loadNetworkSettings } from "@/lib/network/corporate";
 
+import { execFile } from "../start.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 import { chromiumProxy } from "../network.js";

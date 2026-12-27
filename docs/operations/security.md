@@ -289,11 +289,9 @@ agent. The boundary is not the model but the sandbox and the bridge:
   what commands print; a command that has it can still send it ([code.md](../product/code.md#secrets));
 - commands get an allowlisted environment, so provider keys and `NEURALGTR_*` values never reach
   them;
-- the agent never commits; checkpoints live outside the user's repository. Their git runs outside the sandbox, so it
-  takes nothing from the project's git settings and never looks for changes in a repository inside the project, whose own settings
-  could start a command (`Snapshots.add` in `desktop/src/code/snapshots.ts`);
-- on Windows, a program started by its name is never taken from the project's folder (`NOT_FROM_HERE` in
-  `desktop/src/code/host-command.ts`).
+- the agent never commits; checkpoints live outside the user's repository. Their git goes by none of
+  the project's git settings, nor those of a repository inside it (`Snapshots.add` in `desktop/src/code/snapshots.ts`);
+- every program is started through one module, with its guards ([Starting programs](#starting-programs)).
 
 Three ways open the agent to another client, each failing closed, with tests of its refusals:
 
@@ -315,6 +313,40 @@ A plugin's hooks run in QuickJS with no files or network. Installing a plugin ru
 hash or the commit is checked in memory, and a native question shows what it adds before anything is written
 ([code.md](../product/code.md#installing-plugins)). What an MCP server sends with an event never reaches a command,
 and a skill it offers makes every later command in that session ask ([code.md](../product/code.md#skills-from-mcp-servers)).
+
+### Starting programs
+
+The desktop app, the native app's host and `ngtr` start other programs through `desktop/src/start.ts` and nowhere else; the
+linter refuses `node:child_process` in any other file. CI tries it on Windows too, with the
+programs of an ordinary PATH. It guarantees:
+
+- **On Windows a program started by its name comes from PATH.** It is started by its full path, and folders that PATH
+  doesn't name in full are passed over. What goes through `cmd.exe` by name doesn't look in the current folder either. The
+  commands you or the agent type are a shell's own, and keep the shell's rules.
+- **git has its guards** (`gitArgs`): it starts no monitor that a repository's settings name, and only the project's own git
+  runs a project's hooks. git without them isn't started at all.
+
+| Where | What it starts | How |
+| --- | --- | --- |
+| `code/tools.ts` `git` | the project's git, for status, diff, commits, branches, worktrees, the list of files, the project map, `/diff` and the branch in `ngtr`, cloud checkouts | `gitArgs`, in the project's sandbox when it is on; in an automation, [these rules too](../product/code.md#git-in-an-automation) |
+| `code/snapshots.ts` | git, for checkpoints | `gitArgs` without hooks, on the app's own repository |
+| `code/references.ts`, `code/plugin-install.ts` | git, for clones of references and plugins | `gitArgs` without hooks, https only |
+| `scoreboard/run.ts` | git and `ngtr`, for the scoreboard | `gitArgs` without hooks; by path |
+| `code/tools.ts` `run`, `spawnCommand` | the agent's commands, hooks, formatters, ripgrep | by the shell's full path, or by name; in the sandbox when it is on |
+| `code/tools.ts` | bubblewrap, the Windows sandbox and its setup | by path |
+| `code/mcp.ts`, `code/lsp.ts` | MCP servers and language servers | by name or path, as their settings say |
+| `code/terminal.ts`, `code/terminal-service.ts` | the project's terminal, `mkfifo`, `ps` | by name or path |
+| `code/screen.ts`, `app-host/screen-system.ts` | the input helper, `open`, `gio`, `tccutil` | by path; `gio` by name |
+| `code/editors.ts`, `code/elsewhere.ts`, `code/elsewhere-hosts.ts` | editors, `ssh`, `docker`, `wsl.exe` | the full path from PATH, or by name |
+| `code/browser-import.ts`, `code/browser-profile.ts`, `handover/access.ts`, `app-host/electron.ts` | the keychain's tool, `xattr`, `whoami`, `icacls`, `codesign`, the host's own processes | by path; Linux's `secret-tool` by name |
+| `app-host/system-voice.ts` | the system's voice | by name or path |
+| `local-*.ts` | llama-server, MLX, converters, `tar`, the graphics card's tools | by path, or by name |
+| `main.ts` | the Windows installer's updater | by path |
+| `cli/` | npm for `ngtr upgrade`, the tools of `ngtr launch`, your editor, the browser, the clipboard, `ssh` | by name, or the full path from PATH |
+
+Two places are outside it: the web app's test provider for cloud sessions (`web/src/lib/server/cloud/local-provider.ts`), which
+works in the server's own folder, and Electron's `utilityProcess`, which starts only the app's own scripts. The native app's
+Rust code starts system tools by full path or through Rust's standard library, which doesn't look in the current folder.
 
 ### Handing data to the native app
 

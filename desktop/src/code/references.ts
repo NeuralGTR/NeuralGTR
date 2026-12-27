@@ -13,14 +13,13 @@
  * Plain Node: the main process and `ngtr` share it. Only the main process can approve a project's file.
  */
 
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { execFile, gitArgs, NOT_FROM_HERE } from "../start.js";
 import { httpsUrl } from "../net-guard.js";
-import { NO_HOOKS } from "./host-command.js";
 import { ToolError, commandEnv, isInside, isPrivatePath, projectFolderAllowed } from "./rules.js";
 import type { ToolResult } from "./tools.js";
 
@@ -148,8 +147,8 @@ export const git = (args: string[], cwd: string, signal?: AbortSignal) =>
     execFile(
       "git",
       // Only https, no hooks, never a prompt: a clone of someone else's repository runs nothing.
-      ["-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", `core.hooksPath=${NO_HOOKS}`, "-c", "submodule.recurse=false", ...args],
-      { cwd, env: { ...commandEnv(process.env, cwd), GIT_TERMINAL_PROMPT: "0" }, timeout: 180_000, maxBuffer: 2_000_000, encoding: "buffer", signal },
+      gitArgs(["-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "submodule.recurse=false", ...args], { hooks: false }),
+      { cwd, env: { ...commandEnv(process.env, cwd), ...NOT_FROM_HERE, GIT_TERMINAL_PROMPT: "0" }, timeout: 180_000, maxBuffer: 2_000_000, encoding: "buffer", signal },
       (err, out, errText) => (err ? reject(new ToolError((String(errText).trim() || err.message).split("\n").slice(-2).join(" ").slice(0, 300))) : resolve(out)),
     );
   });

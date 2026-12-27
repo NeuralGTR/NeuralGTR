@@ -5,9 +5,9 @@
  * One JSON request a line, answered in order; the user's Pause, Resume and Stop come in between.
  */
 
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import readline from "node:readline";
 
+import { spawn, type ChildProcessWithoutNullStreams } from "../start.js";
 import type { Display, OverlayAction, Rectangle, Source } from "../code/screen-system.js";
 import { bundleIdIn, inputEnv, program } from "../programs.js";
 

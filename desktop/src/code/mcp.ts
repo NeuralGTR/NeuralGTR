@@ -8,9 +8,9 @@
  * Which servers run, the sandbox they run in and who approved them is decided in mcp-host.ts.
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 
+import { spawn, type ChildProcess } from "../start.js";
 import { onHost } from "./host-command.js";
 import { SUBSCRIPTION_META, UNSUPPORTED_VERSION, isModernError, modernHeaders, modernMeta, paramHeaders, type ParamHeader } from "./mcp-modern.js";
 import { ToolError, WHOLE_OUTPUT, clip } from "./rules.js";

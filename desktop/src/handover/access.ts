@@ -1,8 +1,9 @@
 /** Folders and files of the handover that only this user can open, from the moment they are made. */
 
-import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from "node:child_process";
 import { closeSync, constants, lstatSync, mkdirSync, openSync, readFileSync } from "node:fs";
 import path from "node:path";
+
+import { execFileSync, type ExecFileSyncOptionsWithStringEncoding } from "../start.js";
 
 /** Only a real folder of this user's that nobody else can open. On Windows `ownFolder` has seen to who can. */
 export function usersAlone(folder: string): boolean {

@@ -9,7 +9,6 @@
  * data folder, deleted right after.
  */
 
-import { execFile } from "node:child_process";
 import { access, copyFile, mkdtemp, readFile, readdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -18,6 +17,7 @@ import { app, type Session } from "electron";
 
 import type { ImportBlock, ImportLook, ImportResult, ImportSource } from "@/lib/browser/state";
 
+import { execFile } from "../start.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 import { askNative, plain } from "./browser-dialogs.js";

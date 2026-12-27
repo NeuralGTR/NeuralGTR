@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { projectFiles } from "./project-files.js";
 import { Snapshots } from "./snapshots.js";
@@ -17,7 +17,7 @@ describe("checkpoints of a project", () => {
     execFileSync("git", ["init", "-q", root]);
     writeFileSync(path.join(root, "a.txt"), "one\n");
   });
-  afterEach(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  afterEach(() => (vi.unstubAllEnvs(), rmSync(dir, { recursive: true, force: true, maxRetries: 5 })));
   const lock = () => path.join(kept, readdirSync(kept)[0]!, "index.lock");
 
   it("are taken while the changes are read, by this program and another one", async () => {
@@ -75,18 +75,24 @@ describe("checkpoints of a project", () => {
     expect(await snaps.take(root, "third")).toMatch(/^[0-9a-f]{40}$/);
   });
 
-  it.skipIf(process.platform === "win32")("starts nothing that a repository inside the folder names in its settings", async () => {
+  it.skipIf(process.platform === "win32").each(["short", "log", "diff"])("go by no settings of a repository inside the folder, and keep its files as they are (diff.submodule %s)", async (shown) => {
+    vi.stubEnv("HOME", dir);
+    vi.stubEnv("XDG_CONFIG_HOME", dir);
+    writeFileSync(path.join(dir, ".gitconfig"), `[diff]\nsubmodule = ${shown}\n[submodule]\nrecurse = true\n`);
     const snaps = new Snapshots(kept);
     const inner = path.join(root, "in");
     const ran = path.join(dir, "ran");
     const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: inner });
     execFileSync("git", ["init", "-q", inner]);
-    writeFileSync(path.join(inner, ".gitattributes"), "* filter=x\n");
+    writeFileSync(path.join(inner, ".gitattributes"), "* filter=x diff=x\n");
     writeFileSync(path.join(inner, "ü.txt"), "1");
     git("add", "-A");
     git("commit", "-qm", "one");
     git("config", "filter.x.clean", `touch '${ran}'; cat`);
+    git("config", "diff.x.textconv", `touch '${ran}'; cat`);
     const first = await snaps.take(root, "first");
+    writeFileSync(path.join(inner, "ü.txt"), "333");
+    execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "filter.x.clean=cat", "-c", "diff.x.textconv=cat", "commit", "-qam", "two"], { cwd: inner });
     // Another time than the one git remembers, so it has to look at what is in the file.
     writeFileSync(path.join(inner, "ü.txt"), "22");
     await Promise.all(["second", "third", "fourth"].map((l) => snaps.take(root, l)));

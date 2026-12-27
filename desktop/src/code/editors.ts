@@ -4,10 +4,11 @@
  * and starts the chosen one on a path it resolved inside the project itself; the page names only the editor's id.
  */
 
-import { execFile, spawn } from "node:child_process";
 import { existsSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+
+import { execFile, spawn } from "../start.js";
 
 export interface Editor {
   id: string;
@@ -45,7 +46,7 @@ const isFile = (p: string) => {
 /** The executable for `command` on PATH, or null (PATHEXT's endings on Windows). */
 export function onPath(command: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string | null {
   if (!command) return null;
-  const dirs = (env.PATH ?? env.Path ?? "").split(path.delimiter).filter(Boolean);
+  const dirs = (env.PATH ?? env.Path ?? "").split(path.delimiter).filter((d) => path.isAbsolute(d));
   const ends = platform === "win32" ? (env.PATHEXT ?? ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean) : [""];
   for (const d of dirs) for (const e of ends) if (isFile(path.join(d, command + e))) return path.join(d, command + e);
   return null;

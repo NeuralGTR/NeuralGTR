@@ -9,7 +9,6 @@
  * says what to do in a terminal.
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import os from "node:os";
@@ -19,6 +18,7 @@ import { link, startLink, troubleFrom, type LinkEvent, type LinkState, type Plan
 import type { Target } from "@/lib/elsewhere/target";
 import { MAX_MESSAGE, parseClientMessage, type ClientMessage, type ServerMessage } from "@/lib/agent/wire";
 
+import { spawn, type ChildProcess } from "../start.js";
 import { bridgeScript, LAUNCHER, MARK, type Build } from "./elsewhere-script.js";
 import { onHost } from "./host-command.js";
 

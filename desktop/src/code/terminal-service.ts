@@ -9,13 +9,13 @@
  * Each build of the app names its service (`--build`), and replaces one from another build that has no open terminal.
  */
 
-import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
+import { spawn } from "../start.js";
 import { ToolError } from "./rules.js";
 
 export interface ServiceScreen {

@@ -9,11 +9,11 @@
  * the same secret, so it can't be reached around the gateway either.
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { createServer as createSocket } from "node:net";
 
+import { spawn, type ChildProcess } from "./start.js";
 import { MessageStream, chatRequest, countFrom, errorFrom, messageFrom } from "./local-anthropic.js";
 import { GATEWAY_PATHS, modalities, refusal, speechRequest, type LocalJob, type Runs } from "./local-jobs.js";
 import { NONE, idle, loaded, loading, makeRoom, transition, working, type RunEvent, type Runs as RunStates } from "./local-run-machine.js";

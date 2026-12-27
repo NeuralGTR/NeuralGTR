@@ -14,7 +14,6 @@
  * team's managed policy apply to each call, as to the other tools.
  */
 
-import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import os from "node:os";
@@ -22,6 +21,7 @@ import path from "node:path";
 
 import { CONNECTORS, connectorById } from "@/lib/connectors/directory";
 
+import { spawn } from "../src/start.js";
 import { managedPolicy, policyRefusal } from "../src/managed-policy.js";
 import { blocks, hookNote, loadHooks } from "../src/code/hooks.js";
 import { HttpTransport, McpAuthRequired, McpClient, PROJECT_MCP_FILES, StdioTransport, callReconnecting, mcpToolName, parseMcpConfig, parseServer, projectMcpConfig, withTimeout, type McpServer, type McpTool } from "../src/code/mcp.js";

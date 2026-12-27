@@ -11,6 +11,7 @@ import path from "node:path";
 
 import { NOT_FORMATTED } from "@/lib/agent/tools";
 
+import { onPath as findOnPath } from "./editors.js";
 import { clip, commandEnv } from "./rules.js";
 import { commandPolicy, run, outsideAlone, sandboxArgv, sandboxed, type Project } from "./tools.js";
 
@@ -34,13 +35,7 @@ const read = (file: string) => {
 };
 
 /** A program on the commands' PATH (commandEnv), or null. */
-function onPath(root: string, name: string): string | null {
-  for (const dir of (commandEnv(process.env, root).PATH ?? "").split(":")) {
-    const full = path.join(dir, name);
-    if (dir && existsSync(full)) return full;
-  }
-  return null;
-}
+const onPath = (root: string, name: string) => findOnPath(name, commandEnv(process.env, root));
 
 /**
  * The formatter for a file in the project, or null. Prettier and Ruff only when the project configures them

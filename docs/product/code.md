@@ -1687,15 +1687,18 @@ left them. If you don't want that, turn the sandbox on.
 
 ### Git in an automation
 
-With the sandbox off, an automation doesn't use git while its settings could start something
-the agent wrote. The agent can't change files in `.git`, but it can change what they point to. So git is refused when:
+With the sandbox off, an automation uses git only while git's settings start nothing of
+the project. The agent can't change files in `.git`. git is refused when:
 
 - a setting comes from a file of the project (`include.path`);
 - a filter, converter, merge driver or hook in git's settings is more than the name or full path of one program outside
-  the project: `git-crypt` or `git-lfs clean -- %f` is fine, `sh tools/clean.sh` or `npx x` isn't;
-- either is true of a repository inside the project, since git looks into it too.
+  the project: `git-crypt` or `git-lfs clean -- %f` is fine, `sh tools/clean.sh`,
+  `npx x` or a shell or interpreter alone isn't. The same goes for git-lfs's extensions and transfer programs;
+- the project is a partial clone (`git clone --filter`), since git then fetches files by itself;
+- any of this is true of a repository inside the project.
 
-The result names the setting. Turn the sandbox on for the project to use git with it.
+The result names the setting. git also reaches no other repository in such a run and
+doesn't tidy up this one by itself. Turn the sandbox on for the project to use git with it.
 
 ### Automations that run a command
 

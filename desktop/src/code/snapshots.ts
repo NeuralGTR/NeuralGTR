@@ -6,14 +6,14 @@
  * project's .gitignore leaves out (and the usual build folders) aren't recorded.
  */
 
-import { spawn } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import path from "node:path";
 
-import { NO_HOOKS, NOT_FROM_HERE, onHost } from "./host-command.js";
+import { gitArgs, NOT_FROM_HERE, spawn } from "../start.js";
+import { onHost } from "./host-command.js";
 import { commandEnv } from "./rules.js";
 
 const EXCLUDE = ["node_modules/", ".next/", "dist/", "build/", "target/", ".venv/", "venv/", "__pycache__/", ".DS_Store", "*.gguf", "*.safetensors", "*.pt"].join("\n");
@@ -47,7 +47,7 @@ function gitOnce(gitDir: string, root: string, args: string[], more: Record<stri
   return new Promise((resolve, reject) => {
     const [cmd, argv, env] = onHost(
       "git",
-      ["--git-dir", gitDir, "--work-tree", root, "-c", "core.fsmonitor=false", "-c", `core.hooksPath=${NO_HOOKS}`, "-c", "user.name=NeuralGTR", "-c", "user.email=checkpoint@neuralgtr.local", "-c", "commit.gpgsign=false", ...args],
+      gitArgs(["--git-dir", gitDir, "--work-tree", root, "-c", "user.name=NeuralGTR", "-c", "user.email=checkpoint@neuralgtr.local", "-c", "commit.gpgsign=false", "-c", "diff.submodule=short", "-c", "submodule.recurse=false", ...args], { hooks: false }),
       root,
       // Its messages in English: gitIn reads them.
       { ...commandEnv(process.env, root), ...NOT_FROM_HERE, LC_ALL: "C", ...more },
@@ -108,9 +108,8 @@ export class Snapshots {
   }
 
   /**
-   * Takes in the folder as it is now. git would look for changes in a repository inside the folder with that one's own
-   * settings, which can start a command, and this git runs outside the sandbox. It doesn't for one that is new to it, so
-   * those are forgotten first; a checkpoint keeps only which commit they are at.
+   * Takes in the folder as it is now. Of a repository inside the folder a checkpoint keeps only which commit it is at, and
+   * goes by none of its settings: git doesn't look into one that is new to it, so those are forgotten first.
    */
   private async add(g: string, root: string): Promise<{ code: number | null; out: string; err: string }> {
     // In a list of its own that takes the store's place when done, with git's own lock on it meanwhile: another

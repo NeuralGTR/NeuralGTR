@@ -5,12 +5,12 @@
  * pass rate fell significantly against that earlier report. Started by `npm run scoreboard -- --models a,b`.
  */
 
-import { spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { parseArgs } from "node:util";
 
+import { gitArgs, spawn } from "../src/start.js";
 import { markdown, regressions, scoreChat, scoreCode, summarize, type ChatCase, type CodeCase, type Outcome, type Row } from "./score.ts";
 
 const repo = path.resolve(import.meta.dirname, "..", "..");
@@ -82,7 +82,7 @@ function run(cmd: string, args: string[], cwd: string, ms: number): Promise<{ co
 const EXIT_LIMITED = 75;
 const answer = (text: unknown) => String(text ?? "").trim().slice(0, 2000);
 
-const git = (cwd: string, ...args: string[]) => run("git", ["-c", "user.name=scoreboard", "-c", "user.email=scoreboard@example.com", ...args], cwd, 30_000);
+const git = (cwd: string, ...args: string[]) => run("git", gitArgs(["-c", "user.name=scoreboard", "-c", "user.email=scoreboard@example.com", ...args], { hooks: false }), cwd, 30_000);
 
 async function codeCase(c: CodeCase, dir: string, model: string, sample: number): Promise<Outcome> {
   const tmp = mkdtempSync(path.join(os.tmpdir(), `scoreboard-${c.id}-`));

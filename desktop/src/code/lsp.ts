@@ -9,7 +9,6 @@
  * Plain Node: the main process and `ngtr` both use it (run-tool.ts).
  */
 
-import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readFile, realpath } from "node:fs/promises";
 import path from "node:path";
@@ -17,6 +16,7 @@ import { pathToFileURL } from "node:url";
 
 import { NOT_FORMATTED } from "@/lib/agent/tools";
 
+import { spawn, type ChildProcess } from "../start.js";
 import { clip, commandEnv } from "./rules.js";
 import { commandPolicy, outsideAlone, sandboxArgv, sandboxed, type Project } from "./tools.js";
 

@@ -196,6 +196,31 @@ jobs:
       - name: Bundle the main process and the native app's host
         run: node scripts/build-main.mjs
 
+  desktop-windows:
+    # Which program a name starts can only be tried on Windows (docs/operations/security.md#starting-programs).
+    name: Desktop (starting programs on Windows)
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            web/package-lock.json
+      - run: npm ci --ignore-scripts
+        working-directory: web
+      - run: npm ci --ignore-scripts
+      - run: npx vitest run src/start.test.ts
+      - run: npx vitest run src/code/host.test.ts -t "starts the git of PATH"
+
   extension:
     name: Browser extension (lint, typecheck, tests, build)
     needs: changes
@@ -525,7 +550,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, python, web, desktop, extension, vscode, sdk, terminal-service, native-app, browser-engine, screen-input, windows-sandbox, models-image]
+    needs: [changes, python, web, desktop, desktop-windows, extension, vscode, sdk, terminal-service, native-app, browser-engine, screen-input, windows-sandbox, models-image]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

@@ -5,12 +5,12 @@
  * questions are asked there and answered by the person at the keyboard.
  */
 
-import { spawn } from "node:child_process";
 import os from "node:os";
 
 import type { LinkState, Trouble } from "@/lib/elsewhere/machine";
 import { cleanTarget, sshTarget, targetName, type Target } from "@/lib/elsewhere/target";
 
+import { spawn } from "../src/start.js";
 import { connectElsewhere, packageFrom, terminalCommand, type Package } from "../src/code/elsewhere.js";
 import { wslList } from "../src/code/elsewhere-hosts.js";
 

@@ -7,7 +7,6 @@
  * limits hold whatever the page asks for.
  */
 
-import { execFile, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
 import { copyFile, glob, lstat, mkdir, readFile, readdir, realpath, rename, rm, rmdir, stat, unlink, writeFile } from "node:fs/promises";
@@ -17,8 +16,9 @@ import type { Writable } from "node:stream";
 
 import { CHECK_FILES, projectChecks as checksFrom } from "@/lib/agent/project-checks";
 
+import { execFile, gitArgs, NOT_FROM_HERE, programFile, spawn, spawnSync, type ChildProcess } from "../start.js";
 import { managedPolicy } from "../managed-policy.js";
-import { hostPath, NO_HOOKS, NOT_FROM_HERE, onHost } from "./host-command.js";
+import { hostPath, onHost } from "./host-command.js";
 import { imageDataUrl, imageType, isPdf, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readPdf } from "./media-files.js";
 import { outlineOf } from "./outline.js";
 import { applyHunks, parsePatch } from "./patch.js";
@@ -629,7 +629,7 @@ export function direct(argv: readonly string[]): [string, string[], boolean] {
 }
 
 /** Programs started by name (git): on Windows the helper finds them on PATH; elsewhere through env, also inside the sandbox. */
-export const byName = (name: string, args: readonly string[]): string[] => (process.platform === "win32" ? [name, ...args] : ["/usr/bin/env", name, ...args]);
+export const byName = (name: string, args: readonly string[]): string[] => (process.platform === "win32" ? [programFile(name, process.env), ...args] : ["/usr/bin/env", name, ...args]);
 
 /** A project's command policy (projectPolicy) with this computer's home and temp folders. */
 export const commandPolicy = async (p: Project, root: string, network = p.network, write: readonly string[] = []): Promise<SandboxPolicy> =>
@@ -732,11 +732,11 @@ export async function runCommand(
  * (a worktree's folder while it is made or removed, worktrees.ts). `more`: variables for git itself. `max`: how much of its output is read.
  */
 export async function git(p: Project, args: string[], timeoutMs = 60_000, write: readonly string[] = [], more: Record<string, string> = {}, max?: number): Promise<RunResult> {
-  const env = { ...commandEnv(process.env, p.root), ...NOT_FROM_HERE, ...more };
   const alone = outsideAlone(p);
+  const env = { ...commandEnv(process.env, p.root), ...NOT_FROM_HERE, ...more, ...(alone ? ALONE.env : {}) };
   if (alone) await ownSettingsOnly(p, env);
   // A repository's own folder is only what is called .git: the project's files can't pass for one.
-  const full = ["-c", "core.fsmonitor=false", ...(alone ? ["-c", `core.hooksPath=${NO_HOOKS}`, "-c", "safe.bareRepository=explicit"] : []), ...args];
+  const full = gitArgs(alone ? [...ALONE.args, ...args] : args, { hooks: !alone });
   if (!sandboxed(p)) return run("git", full, { cwd: p.root, env, timeoutMs, max });
   const realRoot = await realpath(p.root);
   // The app's own git calls need no network; on Windows, until network off is set up, they keep it (as commands did).
@@ -745,8 +745,12 @@ export async function git(p: Project, args: string[], timeoutMs = 60_000, write:
 }
 
 /** git's settings that name a command which the calls here can start. */
-const GIT_STARTS = /^(filter\..+\.(clean|smudge|process)|diff\.external|diff\..+\.(command|textconv)|merge\..+\.driver|gpg\.ssh\.defaultkeycommand|hook\..+\.command)$/;
+const GIT_STARTS = /^(filter\..+\.(clean|smudge|process)|diff\.external|diff\..+\.(command|textconv)|merge\..+\.driver|gpg\.ssh\.defaultkeycommand|hook\..+\.command|lfs\.extension\..+\.(clean|smudge)|lfs\.customtransfer\..+\.(path|args))$/;
 const GIT_LFS = /^git-lfs (clean( --skip)? -- %f|smudge( --skip)? -- %f|filter-process( --skip)?)$/;
+/** Programs that run the file they are given. */
+const RUNS_FILES = /^((ba|da|z|k|c|tc|fi)?sh|env|cmd|pwsh|powershell|node|nodejs|deno|bun|python[\d.]*|py|perl[\d.]*|ruby[\d.]*|php[\d.]*|lua[\d.]*|osascript|[wc]script)(\.exe)?$/i;
+/** git by itself, in an automation without the sandbox: it reaches no other repository and tidies up nothing. */
+const ALONE = { args: ["-c", "safe.bareRepository=explicit", "-c", "gc.auto=0", "-c", "maintenance.auto=false"], env: { GIT_ALLOW_PROTOCOL: "none" } };
 /** More than any list of files that is read whole. */
 const WHOLE_LIST = 256_000_000;
 
@@ -757,7 +761,7 @@ const WHOLE_LIST = 256_000_000;
 async function computersOwn(command: string, inProject: (file: string) => Promise<boolean>): Promise<boolean> {
   if (!command.trim() || GIT_LFS.test(command)) return true;
   const [program, ...rest] = command.trim().split(/\s+/);
-  if (!/^[\w@%+:.,/\\-]+$/.test(program) || rest.some((x) => !/^(--|%[a-zA-Z])$/.test(x))) return false;
+  if (!/^[\w@%+:.,/\\-]+$/.test(program) || rest.some((x) => !/^(--|%[a-zA-Z])$/.test(x)) || RUNS_FILES.test(program.split(/[/\\]/).pop()!)) return false;
   return /[/\\]/.test(program) ? path.isAbsolute(program) && !(await inProject(program)) : true;
 }
 
@@ -768,7 +772,7 @@ async function computersOwn(command: string, inProject: (file: string) => Promis
  */
 async function ownSettingsOnly(p: Project, env: Record<string, string>): Promise<void> {
   const ask = async (cwd: string, args: string[]) => {
-    const r = await run("git", ["-c", "core.fsmonitor=false", "-c", "safe.bareRepository=explicit", ...args], { cwd, env, timeoutMs: 30_000, max: WHOLE_LIST });
+    const r = await run("git", gitArgs([...ALONE.args, ...args], { hooks: false }), { cwd, env, timeoutMs: 30_000, max: WHOLE_LIST });
     if (r.code !== 0 || r.stdout.length >= WHOLE_LIST) throw new ToolError(`git's settings couldn't be read: ${clip(r.stderr.trim() || "no answer", 300)}`);
     return r.stdout;
   };
@@ -800,6 +804,8 @@ async function ownSettingsOnly(p: Project, env: Record<string, string>): Promise
       const at = list[i + 1].indexOf("\n");
       const name = at < 0 ? list[i + 1] : list[i + 1].slice(0, at);
       const value = at < 0 ? "" : list[i + 1].slice(at + 1);
+      // git would fetch files as it needs them, and takes one that it can't fetch for deleted.
+      if (/^(remote\..+\.(promisor|partialclonefilter)|extensions\.partialclone)$/i.test(name) && value !== "false") throw refuse(`This is a partial clone (${name}), whose missing files git fetches by itself.`);
       // gpg's program is started as it is, without a shell: a name or a path, which may have spaces.
       const ok = /^gpg\.(.+\.)?program$/i.test(name) ? !/[/\\]/.test(value) || (path.isAbsolute(value) && !(await inProject(value))) : !GIT_STARTS.test(name.toLowerCase()) || (await computersOwn(value, inProject));
       if (!ok) throw refuse(`git's setting ${name} starts "${clip(value, 200)}", which may run files of the project.`);

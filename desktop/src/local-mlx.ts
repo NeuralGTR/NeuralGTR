@@ -8,7 +8,6 @@
  * old one and then removes it.
  */
 
-import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
@@ -19,6 +18,7 @@ import { app } from "electron";
 
 import { NETWORK_ENV } from "@/lib/network/corporate";
 
+import { execFile } from "./start.js";
 import pin from "../mlx-engine.json";
 import { mlxSupported } from "./local-mlx-rules.js";
 import { networkChildEnv } from "./network-electron.js";

@@ -6,7 +6,6 @@
  * account, keys or settings. What it prints goes to the sandbox's log: never the invitation or any output.
  */
 
-import { execFile } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 
@@ -16,6 +15,7 @@ import { fenceNetwork, startWorker } from "@/lib/cloud/worker";
 import { connectRelay } from "@/lib/pairing/relay-client";
 
 import {
+  git,
   applyPatch,
   deleteFile,
   editFile,
@@ -51,7 +51,7 @@ export function takeInvitation(file: string): Invitation | null {
 
 /** The commit the checkout is at, or "" when it isn't a git checkout. */
 export const checkoutHead = (dir: string) =>
-  new Promise<string>((resolve) => execFile("git", ["-C", dir, "rev-parse", "HEAD"], { timeout: 30_000 }, (err, out) => resolve(err ? "" : out.trim())));
+  git({ root: dir, network: false }, ["rev-parse", "HEAD"], 30_000).then((r) => (r.code === 0 ? r.stdout.trim() : ""), () => "");
 
 type Args = Record<string, unknown>;
 

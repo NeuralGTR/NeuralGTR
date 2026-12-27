@@ -15,12 +15,12 @@
  * folder. While a command runs, typed lines go to its stdin (a second FIFO). Full-screen programs don't work there.
  */
 
-import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, closeSync, constants, existsSync, mkdirSync, openSync, readFileSync, readSync, rmSync, statSync, truncateSync, writeFileSync, writeSync } from "node:fs";
 import { realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+import { execFileSync, spawn } from "../start.js";
 import { onHost } from "./host-command.js";
 import { ToolError, commandEnv } from "./rules.js";
 import { connectService, terminalServiceAvailable, type ServiceClient, type ServiceEvent, type ServiceScreen, type ServiceSnapshot } from "./terminal-service.js";

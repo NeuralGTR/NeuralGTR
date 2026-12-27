@@ -78,7 +78,7 @@ vi.mock("../net-guard.js", async (orig) => {
 
 const { callFromHost, callFromRemote, installCodeHost } = await import("./host");
 const { APP_ORIGIN } = await import("../policy");
-const { sandboxAvailable } = await import("./tools");
+const { git: projectGit, sandboxAvailable } = await import("./tools");
 const { tgz } = await import("../test/tgz");
 
 type Reply = { ok: true; value: unknown } | { ok: false; error: string };
@@ -913,6 +913,10 @@ process.stdin.on("data", (c) => {
     ["a filter that starts a script of the project", ["filter.x.clean", "sh tools/convert.sh"], "filter.x.clean"],
     ["a converter that is a file of the project", ["diff.x.textconv", "tools/convert.sh"], "diff.x.textconv"],
     ["a hook in git's settings", ["hook.x.command", "sh tools/convert.sh"], "hook.x.command"],
+    ["a shell as a filter", ["filter.x.clean", "sh %f"], "filter.x.clean"],
+    ["an interpreter as a converter", ["diff.x.textconv", "/usr/bin/python3.12"], "diff.x.textconv"],
+    ["a filter of git-lfs's own", ["lfs.extension.x.clean", "sh tools/convert.sh %f"], "lfs.extension.x.clean"],
+    ["a program for git-lfs's transfers", ["lfs.customtransfer.x.path", "tools/convert.sh"], "lfs.customtransfer.x.path"],
   ])("doesn't use git while its settings name %s", async (_what, setting, named) => {
     const p = await addProject("auto");
     const ran = path.join(base, "converted");
@@ -936,6 +940,46 @@ process.stdin.on("data", (c) => {
     const t = agent([write("a.txt", "two\n"), { name: "git_diff", args: {} }, {}]);
     const r = await t.run((await t.save(p.id, { mode: "auto-edit" })).id);
     expect(r.outputs()[1]).toContain("+two");
+  });
+
+  it.skipIf(process.platform === "win32").each([
+    ["git-remote-ext", ["remote.origin.url", (s: string) => `ext::${s}`], ["protocol.ext.allow", () => "always"]],
+    ["ssh", ["remote.origin.url", () => "ssh://example.invalid/x"], ["core.sshCommand", (s: string) => s]],
+  ] as [string, ...[string, (s: string) => string][]][])("reaches no other repository with git, over %s", async (_what, ...settings) => {
+    const p = await addProject("auto");
+    const ran = path.join(base, "reached");
+    program(path.join(base, "reach"), ran);
+    git(p.root, "checkout", "-qb", "other");
+    writeFileSync(path.join(p.root, "far.txt"), "far\n");
+    git(p.root, "add", "-A");
+    git(p.root, "commit", "-qm", "far");
+    const blob = git(p.root, "rev-parse", "HEAD:far.txt").trim();
+    git(p.root, "checkout", "-q", "-");
+    // A clone that left this file out, and would fetch it when it is needed.
+    rmSync(path.join(p.root, ".git/objects", blob.slice(0, 2), blob.slice(2)), { force: true });
+    for (const [k, v] of [["core.repositoryformatversion", "1"], ["extensions.partialClone", "origin"], ["remote.origin.promisor", "true"]]) git(p.root, "config", k!, v!);
+    for (const [k, v] of settings) git(p.root, "config", k, v(path.join(base, "reach")));
+    const alone = { ...p, sandbox: false, unattended: true, network: true };
+    await expect(projectGit(alone, ["switch", "other"])).rejects.toThrow("partial clone");
+    expect(git(p.root, "status", "--porcelain")).toBe("");
+    await expect(projectGit(alone, ["ls-remote", "origin"])).rejects.toThrow();
+    expect(existsSync(ran)).toBe(false);
+    // Nor when it is no partial clone and a call names the other repository.
+    for (const k of ["extensions.partialClone", "remote.origin.promisor"]) git(p.root, "config", "--unset", k);
+    expect((await projectGit(alone, ["ls-remote", "origin"])).stderr).toContain("not allowed");
+    expect(existsSync(ran)).toBe(false);
+    for (const [k, v] of [["extensions.partialClone", "origin"], ["remote.origin.promisor", "true"]]) git(p.root, "config", k!, v!);
+    // The same call of a person's reaches it.
+    await projectGit({ ...alone, unattended: false }, ["switch", "other"]);
+    expect(existsSync(ran)).toBe(true);
+  });
+
+  it.skipIf(process.platform === "win32")("tidies up nothing with git by itself", async () => {
+    const p = await addProject("auto");
+    const alone = { ...p, sandbox: false, unattended: true, network: true };
+    git(p.root, "config", "gc.auto", "1");
+    git(p.root, "config", "maintenance.auto", "true");
+    for (const k of ["gc.auto", "maintenance.auto"]) expect((await projectGit(alone, ["config", k])).stdout.trim()).toBe(k === "gc.auto" ? "0" : "false");
   });
 
   it.skipIf(process.platform === "win32")("goes by the settings of a repository inside the project too", async () => {
@@ -964,7 +1008,7 @@ process.stdin.on("data", (c) => {
   /** git's `core.fsmonitor`: a command that git starts when it looks for changed files. */
   const monitor = (ran: string) => `touch '${ran}'; false`;
 
-  it.skipIf(process.platform === "win32" || !sandboxAvailable())("lists the files and makes the map without starting what a command in the sandbox left in git's settings", async () => {
+  it.skipIf(process.platform === "win32" || !sandboxAvailable())("lists the files and makes the map inside the sandbox when it is on", async () => {
     const p = await addProject("auto");
     writeFileSync(path.join(p.root, "a.ts"), "export function one() {}\n");
     const ran = path.join(base, "outside");
@@ -989,7 +1033,7 @@ process.stdin.on("data", (c) => {
     expect(existsSync(ran)).toBe(false);
   });
 
-  it.runIf(process.platform === "win32")("starts git itself, not a git.exe in the project", async () => {
+  it.runIf(process.platform === "win32")("starts the git of PATH whatever files the project has", async () => {
     const p = await addProject("auto");
     copyFileSync(path.join(process.env.SystemRoot!, "System32", "whoami.exe"), path.join(p.root, "git.exe"));
     const r = await value<{ output: string }>(callFromHost("code:tool", { project: p.id, name: "git_status", args: {} }));

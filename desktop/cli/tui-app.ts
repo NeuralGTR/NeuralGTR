@@ -5,7 +5,6 @@
  * as it was however ngtr ends.
  */
 
-import { execFile, spawn } from "node:child_process";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -29,6 +28,7 @@ import { modelTitle } from "@/lib/models/model-strengths";
 
 import type { Attachment } from "@/types/chat";
 
+import { spawn } from "../src/start.js";
 import type { AskPlugin, LocalPlugin } from "../src/code/local-calls.js";
 
 import { insertMentions, pictureName } from "@/lib/chat/image-mentions";
@@ -1253,11 +1253,11 @@ export function runTui(o: TuiOptions): Promise<void> {
     input.resume();
     // However the process ends, the terminal comes back as it was.
     process.once("exit", () => !done && out.write(SCREEN_OFF));
-    execFile("git", ["rev-parse", "--abbrev-ref", "HEAD"], { cwd: ctx.project.root, timeout: 2000 }, (err, stdout) => {
-      if (err || done) return;
-      branch = stdout.trim() || undefined;
+    void projectGit(ctx.project, ["rev-parse", "--abbrev-ref", "HEAD"], 2000).then((r) => {
+      if (r.code !== 0 || done) return;
+      branch = r.stdout.trim() || undefined;
       redraw();
-    });
+    }, () => undefined);
     // Ask the terminal its background before keys are read, so the answer isn't taken for typing.
     void terminalBackground(input, out, colors).then((reply) => {
       if (done) return;
