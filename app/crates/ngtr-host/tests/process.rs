@@ -10,10 +10,16 @@ use ngtr_host::{AppHost, HostProcess, Own};
 use serde_json::{Value, json};
 use tokio::runtime::Handle;
 
+/// How long a program that a host leaves behind keeps the host's output open.
+const HELD: Duration = Duration::from_secs(20);
+
 /// Not a test by itself: the stand-in host. It does nothing in a normal run.
 #[test]
 fn fake_host() {
     let Ok(part) = std::env::var("FAKE_HOST") else { return };
+    if part == "left" {
+        return std::thread::sleep(HELD);
+    }
     let say = |v: Value| {
         // Its own line, whatever the harness had begun.
         println!("\n{v}");
@@ -35,6 +41,12 @@ fn fake_host() {
     for line in std::io::stdin().lock().lines() {
         let ask: Value = serde_json::from_str(&line.unwrap()).unwrap();
         if ask["cmd"]["type"] == "session.stop" {
+            if part == "leaves" {
+                // It has this one's output and errors, as whatever a host starts could.
+                let mut left = std::process::Command::new(std::env::current_exe().unwrap());
+                left.args(["fake_host", "--exact", "--nocapture"]).env("FAKE_HOST", "left");
+                left.stdin(std::process::Stdio::null()).spawn().unwrap();
+            }
             std::process::exit(3);
         }
         let seen = std::env::vars().map(|(k, _)| k).collect::<Vec<_>>().join(" ");
@@ -110,6 +122,18 @@ async fn runs_the_host_starts_it_again_after_a_crash_and_lets_it_finish() {
         "closing waits for the host to end by itself"
     );
     std::fs::remove_file(bye).unwrap();
+}
+
+#[tokio::test]
+async fn a_host_that_is_gone_is_heard_of_at_once_though_a_program_it_left_keeps_its_output_open() {
+    let client = start(host("leaves"));
+    until(&client, State::is_live).await;
+    let since = Instant::now();
+    assert!(client.stop("a").await.is_err());
+    until(&client, |s| matches!(s, State::Live { attempt: 1 })).await;
+    let took = since.elapsed();
+    assert!(took < HELD / 2, "{took:?}");
+    client.close().await;
 }
 
 #[tokio::test]
