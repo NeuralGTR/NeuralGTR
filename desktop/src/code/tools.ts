@@ -72,6 +72,8 @@ export interface Project {
    * project runs by itself then: `outsideAlone`.
    */
   unattended?: boolean;
+  /** For a worktree: the folder of the project whose approvals it shares (references.ts). */
+  approvedRoot?: string;
 }
 
 /** Whether this project's commands run in the sandbox: only when the user turned it on, where the platform has one. */

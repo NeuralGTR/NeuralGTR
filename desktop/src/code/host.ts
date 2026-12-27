@@ -47,12 +47,12 @@ import { addCatalog, readCatalogs, refreshCatalog, refreshDue, removeCatalog } f
 import { readZip } from "./zip.js";
 import { projectFiles } from "./project-files.js";
 import { projectMap } from "./project-map.js";
-import { approvalDetail, referencesForPrompt, setReferenceApproval } from "./references.js";
+import { approvalDetail, listReferences, referencesForPrompt, setReferenceApproval } from "./references.js";
 import { approveFile, forget, isTrusted, trust } from "./trust.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
 import { browserSettings, browserTool, browserView, closeBrowser, scriptPage, setBrowserEmitter } from "./browser.js";
 import { parseViewOp } from "./browser-rules.js";
-import { appCall, callChatTool, callTool as callMcpTool, chatProject, chatToolReadOnly, chatTools, closeConnections, connectedSkills, listServers, mcpSkill, openApp, projectTools, readForApp, saveUserServers, setFormAsker, setServerPlace, signInServer, untrustProject, watchServer, watchServersInAccount } from "./mcp-host.js";
+import { appCall, callChatTool, callTool as callMcpTool, chatProject, chatToolReadOnly, chatTools, closeConnections, connectedSkills, listServers, mcpSkill, openApp, projectTools, readForApp, saveUserServers, setFormAsker, setServerPlace, signInServer, unapprovedServers, untrustProject, watchServer, watchServersInAccount } from "./mcp-host.js";
 import { keepFramesInPlace, mcpAppsOn, setMcpApps } from "./mcp-apps.js";
 import { appCallQuestion, chatCallQuestion, checkFormAnswer, type FormAnswer, type FormRequest } from "./mcp.js";
 import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
@@ -221,6 +221,8 @@ const HOST_CHANNELS = new Set([
   "code:project-checks",
   // The references the prompt lists (docs/product/code.md#references); a project's file is asked about first.
   "code:references",
+  // What an automation went without, for its result: names only, asks nothing.
+  "code:unapproved",
   "code:nested-instructions",
   "code:hooks-turn-end",
   // An editing subagent's own worktree (docs/product/code.md#subagents-that-edit): the user approves each `task`
@@ -273,14 +275,39 @@ async function guarded<T>(fn: () => Promise<T>): Promise<{ ok: true; value: T } 
 /** A project and every worktree of it, also those made from another worktree (a subagent's or helper's). */
 const withWorktrees = (list: StoredProject[], id: string): StoredProject[] => list.flatMap((x) => (x.id === id ? [x] : x.worktreeOf === id ? withWorktrees(list, x.id) : []));
 
-/** The hooks that apply to a project now: yours, plus the project's when the user approved that exact file (trust.ts). */
-async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject): Promise<Hook[]> {
+/** Whose approvals count for a project: a worktree's are those of the project it was made from, however deep. */
+function approver(p: StoredProject): StoredProject {
+  const list = load();
+  let at = p;
+  for (let up; at.worktreeOf && (up = list.find((x) => x.id === at.worktreeOf)); ) at = up;
+  return at;
+}
+const approvedAs = (p: StoredProject): string => {
+  const at = approver(p);
+  return at.worktreeOf ?? at.id;
+};
+const forMcp = (p: StoredProject, unattended = false) => ({ ...p, approvedAs: approvedAs(p), unattended });
+
+/** The project's hooks an unattended session began with, by session: they watch its agent, which can change the file. */
+const beganWith = new Map<string, string>();
+
+/**
+ * The hooks that apply to a project now: yours, plus the project's when the user approved that exact file (trust.ts). An
+ * automation asks nothing: it goes without hooks that aren't approved, and no further once the approved ones changed.
+ */
+async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject & { unattended?: boolean }, session?: unknown): Promise<Hook[]> {
   const files = await loadHooks(p.root);
   const proj = files.project;
+  if (p.unattended && typeof session === "string") {
+    const began = beganWith.get(session);
+    if (began && began !== proj?.hash) throw new ToolError("The project's hooks changed during this run, so nothing more runs in it: no one is at the computer to approve them. End here, and say so in your final answer.");
+    if (proj?.hash && isTrusted("hooks", approvedAs(p), proj.hash)) beganWith.set(session, proj.hash);
+  }
   if (!proj || proj.error || !proj.hooks.length) return files.user;
+  if (p.unattended) return isTrusted("hooks", approvedAs(p), proj.hash) ? [...files.user, ...proj.hooks] : files.user;
   const list = proj.hooks.map((h) => `• ${h.event}${h.tools ? ` (${h.tools.join(", ")})` : ""}: ${h.command}`).join("\n");
   // A worktree session shares its project's approval: the same file asks once.
-  const ok = await approveFile(e, "hooks", p.worktreeOf ?? p.id, proj.hash, {
+  const ok = await approveFile(e, "hooks", approvedAs(p), proj.hash, {
     message: say("hooksMessage", { project: p.name }),
     detail: say("hooksDetail", { list: list.slice(0, 3000), sandbox: sandboxed(p) ? "on" : "off" }),
     allow: say("hooksAllow"),
@@ -323,7 +350,7 @@ async function inTurn<T>(ask: () => Promise<T>): Promise<T> {
 }
 
 /** Where a plugin's approval is kept: yours once for every project, a project's per project (a worktree shares it). */
-const pluginKey = (pl: Plugin, p: StoredProject | null) => `${pl.scope === "user" ? "user" : (p!.worktreeOf ?? p!.id)}/${pl.id}`;
+const pluginKey = (pl: Plugin, p: StoredProject | null) => `${pl.scope === "user" ? "user" : approvedAs(p!)}/${pl.id}`;
 
 /**
  * Plugins for the page and the agent host (docs/product/code.md#plugins). Only approved ones carry their hooks,
@@ -843,15 +870,30 @@ export function installCodeHost(): void {
   handle("code:project-map", async (_e, a) => projectMap(project(a.project).root));
   handle("code:project-checks", async (_e, a) => projectChecks(project(a.project)));
   // A project's .neuralgtr/references.json is approved like its hooks (a worktree shares the approval); yours isn't asked.
-  setReferenceApproval(async (id, hash, _text, refs) => {
-    const p = project(id);
-    return approveFile(null, "references", p.worktreeOf ?? p.id, hash, {
+  setReferenceApproval(async (at, hash, _text, refs) => {
+    const p = project(at.id);
+    if (at.unattended) return isTrusted("references", approvedAs(p), hash);
+    return approveFile(null, "references", approvedAs(p), hash, {
       message: say("referencesMessage", { project: p.name }),
       detail: say("referencesDetail", { list: approvalDetail(refs) }),
       allow: say("allow"),
     });
   });
-  handle("code:references", async (_e, a) => referencesForPrompt(project(a.project)));
+  handle("code:references", async (_e, a) => {
+    const p = project(a.project);
+    return referencesForPrompt({ ...p, unattended: a.unattended === true, approvedRoot: approver(p).root });
+  });
+  // What an automation did without because the user hasn't approved it (docs/product/code.md#what-a-run-starts-by-itself).
+  handle("code:unapproved", async (_e, a) => {
+    const from = project(a.project);
+    const p = { ...from, unattended: true, approvedRoot: approver(from).root };
+    const { project: hooks } = await loadHooks(p.root);
+    return {
+      hooks: !!hooks && !hooks.error && hooks.hooks.length > 0 && !isTrusted("hooks", approvedAs(p), hooks.hash),
+      servers: await unapprovedServers(forMcp(p)),
+      references: (await listReferences(p)).unapproved,
+    };
+  });
   // The project's files for the composer's `@` menu (docs/product/code.md#mentions).
   handle("code:files", async (_e, a) => projectFiles(project(a.project).root));
   // Skills and custom slash commands (docs/product/code.md#skills-and-slash-commands), read fresh each time.
@@ -880,7 +922,7 @@ export function installCodeHost(): void {
     }
     return runCommandFile(p, name, args, {
       approve: (text) =>
-        approveFile(e, "command", `${p.worktreeOf ?? p.id}:${name}`, hooksHash(text), {
+        approveFile(e, "command", `${approvedAs(p)}:${name}`, hooksHash(text), {
           message: say("commandMessage", { name }),
           detail: say("commandDetail", { file: path.join(".neuralgtr", "commands", `${name}.md`), text }),
           allow: say("run"),
@@ -976,8 +1018,9 @@ export function installCodeHost(): void {
     const args = (a.args && typeof a.args === "object" ? a.args : {}) as Args;
     try {
       // Hooks (docs/product/code.md#hooks), unless turned off in Settings → Code.
-      const hooks = a.hooks === false ? [] : await activeHooks(e, p);
-      return await runTool({ ...p, secrets: secrets.env(a.session), unattended: a.unattended === true }, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
+      const at = { ...p, secrets: secrets.env(a.session), unattended: a.unattended === true, approvedRoot: approver(p).root };
+      const hooks = a.hooks === false ? [] : await activeHooks(e, at, a.session);
+      return await runTool(at, hooks, name, args, ctl.signal, { format: a.format !== false, diagnostics: a.diagnostics !== false });
     } finally {
       running.delete(callId);
     }
@@ -1062,7 +1105,7 @@ export function installCodeHost(): void {
     // Ended a little before a command would move to the background: nothing stays running after an unattended run.
     const timer = setTimeout(() => ctl.abort(), AUTOMATION_COMMAND_MS);
     try {
-      const hooks = a.hooks === false ? [] : await activeHooks(e, p);
+      const hooks = a.hooks === false ? [] : await activeHooks(e, { ...p, unattended: true });
       const run = c.script ? await scriptRun(c.script, c.command, process.platform) : { command: c.command, done: async () => undefined };
       try {
         return await runTool(p, hooks, "run_command", { command: run.command, timeout_ms: 600_000 }, ctl.signal, { format: false, diagnostics: false });
@@ -1079,14 +1122,14 @@ export function installCodeHost(): void {
     return true;
   });
   // Automations an MCP server's events start (docs/product/code.md#automations-started-by-an-mcp-server).
-  const watcher = automationWatcher((w, onChange, signal, ready) => watchServer(project(w.project), w, onChange, signal, ready));
+  const watcher = automationWatcher((w, onChange, signal, ready) => watchServer(forMcp(project(w.project)), w, onChange, signal, ready));
   handle("code:automation-watch", async (_e, a) => watcher.set(a.watches));
   handle("code:automation-events", async () => watcher.next());
 
   // turn_end hooks, when the agent ends its turn. One that exits 2 sends its output back to the agent, which goes on.
   handle("code:hooks-turn-end", async (e, a) => {
-    const p = project(a.project);
-    return turnEndHooks(p, await activeHooks(e, p), String(a.reply ?? ""));
+    const p = { ...project(a.project), unattended: a.unattended === true };
+    return turnEndHooks(p, await activeHooks(e, p, a.session), String(a.reply ?? ""));
   });
 
   // Hooks for Settings → Code (yours, saved to ~/.neuralgtr/hooks.json) and the Inspector (a project's, read only here).
@@ -1096,7 +1139,7 @@ export function installCodeHost(): void {
     return {
       user: files.user,
       userError: files.userError ?? null,
-      project: files.project ? { hooks: files.project.hooks, error: files.project.error ?? null, trusted: !!p && isTrusted("hooks", p.id, files.project.hash) } : null,
+      project: files.project ? { hooks: files.project.hooks, error: files.project.error ?? null, trusted: !!p && isTrusted("hooks", approvedAs(p), files.project.hash) } : null,
     };
   });
   handle("code:hooks-save-user", async (_e, a) => {
@@ -1107,12 +1150,12 @@ export function installCodeHost(): void {
   });
   // Forgets the approval of a project's hooks, so they're asked about again.
   handle("code:hooks-untrust", async (_e, a) => {
-    forget("hooks", project(a.project).id);
+    forget("hooks", approvedAs(project(a.project)));
     return true;
   });
 
   // MCP servers (docs/product/code.md#mcp-servers): tools from yours and the project's approved .neuralgtr/mcp.json and .mcp.json.
-  handle("code:mcp-tools", async (e, a) => projectTools(e, project(a.project)));
+  handle("code:mcp-tools", async (e, a) => projectTools(e, forMcp(project(a.project), a.unattended === true)));
   handle("code:mcp-call", async (e, a) => {
     const p = project(a.project);
     const name = String(a.name);
@@ -1122,7 +1165,7 @@ export function installCodeHost(): void {
     const ctl = new AbortController();
     running.set(callId, ctl);
     try {
-      const hooks = a.hooks === false ? [] : await activeHooks(e, p);
+      const hooks = a.hooks === false ? [] : await activeHooks(e, { ...p, unattended: a.present === false }, a.session);
       const notes: string[] = [];
       for (const r of await runHooks(p, hooks, "before_tool", { tool: name, args }, ctl.signal)) {
         if (blocks(r)) throw new ToolError(`A hook blocked this call.\n${hookNote(r)}`);
@@ -1141,7 +1184,7 @@ export function installCodeHost(): void {
   // A skill of one of the project's MCP servers (docs/product/code.md#skills-from-mcp-servers), approved here first.
   handle("code:mcp-skill", async (e, a) => {
     checkPolicy("skill", { name: a.name });
-    return mcpSkill(e, project(a.project), a.name, typeof a.file === "string" && a.file ? a.file : undefined, a.present !== false);
+    return mcpSkill(e, forMcp(project(a.project)), a.name, typeof a.file === "string" && a.file ? a.file : undefined, a.present !== false);
   });
   // Your MCP servers in chats (docs/product/code.md#mcp-servers-in-chats): no project, no hooks. A tool the server
   // doesn't mark read-only is asked about in a native dialog on every call; the page can't skip it.
@@ -1176,7 +1219,7 @@ export function installCodeHost(): void {
   handle("code:mcp-app", async (e, a) => {
     if (typeof a.read === "string") return readForApp(appPlace(a), String(a.name), a.read);
     declinedApps.delete(`${String(a.project)}:${String(a.name)}`);
-    if (a.start === true && mcpAppsOn()) await (a.project === "@chats" ? chatTools() : projectTools(e, project(a.project)));
+    if (a.start === true && mcpAppsOn()) await (a.project === "@chats" ? chatTools() : projectTools(e, forMcp(project(a.project))));
     return openApp(appPlace(a), String(a.name));
   });
   // A tool call an app makes. In a session it comes through the agent host, which has its rules; a chat's from the window.
@@ -1211,11 +1254,11 @@ export function installCodeHost(): void {
     return appToolCall(e, p, a, a.hooks === false ? null : p);
   });
   handle("chat:mcp-app-call", async (e, a) => appToolCall(e, chatProject(), a, null));
-  handle("code:mcp-servers", async (_e, a) => listServers(a.project ? project(a.project) : null));
+  handle("code:mcp-servers", async (_e, a) => listServers(a.project ? forMcp(project(a.project)) : null));
   // OAuth sign-ins (docs/product/code.md#signing-in-to-mcp-servers): window only, the user clicks Sign in. The
   // server is named, its address read from the saved settings.
   handle("code:mcp-sign-in", async (_e, a) => {
-    await signInServer(a.project ? project(a.project) : null, String(a.name ?? ""), a.signOut === true);
+    await signInServer(a.project ? forMcp(project(a.project)) : null, String(a.name ?? ""), a.signOut === true);
     return true;
   });
   // Where one of your remote servers is kept: here, in the account, or there with its sign-in
@@ -1235,7 +1278,9 @@ export function installCodeHost(): void {
   });
   handle("code:mcp-save-user", async (_e, a) => saveUserServers(a.servers));
   handle("code:mcp-untrust", async (_e, a) => {
-    untrustProject(project(a.project));
+    const p = forMcp(project(a.project));
+    untrustProject(p);
+    for (const x of withWorktrees(load(), p.approvedAs)) closeConnections(x.id);
     return true;
   });
   handle("code:mcp-restart", async (_e, a) => {

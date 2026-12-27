@@ -1117,6 +1117,10 @@
   "hostErrors": {
     "automationNoSandbox": "此项目的沙盒已关闭，因此智能体的命令没有运行。请开启沙盒，或为该自动化设置它自己的命令。",
     "automationNotFormatted": "编辑过的文件没有格式化，也没有检查，因为在这里项目自带的工具只在沙盒中运行。",
+    "automationHooks": "项目的钩子",
+    "automationServers": "{count, plural, other {MCP 服务器 {names}}}",
+    "automationReferences": "{count, plural, other {参考 {names}}}",
+    "automationNotApproved": "本次运行没有使用以下内容，因为你尚未批准，或批准后有改动：{what}。要批准它们，请在该项目中打开一个会话并交给它一项任务，应用会逐一询问你。",
     "scriptPage": "所在页面：{url}",
     "appGone": "此应用已不再属于该会话。",
     "mcpOff": "MCP 服务器已在设置中关闭。",

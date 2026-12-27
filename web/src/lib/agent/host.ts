@@ -35,7 +35,7 @@ import { goalActive, goalCheckPrompt, goalContinue, goalMessage, goalTransition,
 import { mentionedFiles } from "./mentions";
 import { agentSystemPrompt, fitInstructions, referenceMentions, subagentSystemPrompt } from "./prompt";
 import { searchSessions, sessionSearchReport, type HitField } from "./session-search";
-import { translator } from "@/lib/i18n/core";
+import { formatter, translator } from "@/lib/i18n/core";
 import { allowedMode, readPolicy } from "@/lib/managed-policy";
 
 import { decide, hiddenBy, policyList, readStatements, refusalText, rulesOwner, teamStatements } from "./policy";
@@ -494,9 +494,9 @@ export function createHost(env: HostEnv): AgentHost {
 
   const loadCustom = (projectId: string) => env.call<CustomList>("code:custom", { project: projectId }).catch(() => ({ skills: [], commands: [] }) as CustomList);
 
-  const loadMcpTools = async (projectId: string): Promise<{ tools: McpToolInfo[]; servers: string[]; skills: { name: string; description: string }[]; errors: { name: string; error: string }[] }> => {
+  const loadMcpTools = async (projectId: string, unattended: boolean): Promise<{ tools: McpToolInfo[]; servers: string[]; skills: { name: string; description: string }[]; errors: { name: string; error: string }[] }> => {
     try {
-      const r = await env.call<{ servers: { name: string; tools: McpToolInfo[]; skills?: { name: string; description: string }[]; error: string | null }[] }>("code:mcp-tools", { project: projectId });
+      const r = await env.call<{ servers: { name: string; tools: McpToolInfo[]; skills?: { name: string; description: string }[]; error: string | null }[] }>("code:mcp-tools", { project: projectId, ...(unattended ? { unattended } : {}) });
       return {
         tools: r.servers.flatMap((s) => s.tools),
         servers: r.servers.filter((s) => s.tools.length).map((s) => s.name),
@@ -585,7 +585,7 @@ export function createHost(env: HostEnv): AgentHost {
       type Refs = { references: { name: string; source: string; use: string }[]; notes: string[] };
       const refs: Refs = cloud
         ? { references: [], notes: [] }
-        : await env.call<Refs | null>("code:references", { project: ctx.project.id }).then(
+        : await env.call<Refs | null>("code:references", { project: ctx.project.id, ...(s0.automation ? { unattended: true } : {}) }).then(
         (r) => (Array.isArray(r?.references) && Array.isArray(r.notes) ? r : { references: [], notes: [] }),
         () => ({ references: [], notes: [] }),
       );
@@ -792,7 +792,7 @@ export function createHost(env: HostEnv): AgentHost {
         }
       };
       const leadTitle = s0.lead ? (sessions.get(s0.lead)?.title ?? "your lead") : "";
-      const mcp = prefs.mcp ? await loadMcpTools(ctx.project.id) : { tools: [], servers: [], skills: [], errors: [] };
+      const mcp = prefs.mcp ? await loadMcpTools(ctx.project.id, !!s0.automation) : { tools: [], servers: [], skills: [], errors: [] };
       // Skills its MCP servers offer, listed after the project's and the user's own.
       const served = mcp.skills.filter((k) => !off.has(k.name));
       const skills = [...ownSkills, ...served.map((k) => ({ name: k.name, description: `(from the MCP server ${k.name.split(":")[0]}) ${k.description}` }))];
@@ -1143,7 +1143,7 @@ export function createHost(env: HostEnv): AgentHost {
         const reply = last?.kind === "assistant" ? last.text : "";
         const hooked = prefs.hooks
           ? await env
-              .call<{ feedback: string | null; notes: string[] }>("code:hooks-turn-end", { project: ctx.project.id, reply })
+              .call<{ feedback: string | null; notes: string[] }>("code:hooks-turn-end", { project: ctx.project.id, session: id, reply, ...(s0.automation ? { unattended: true } : {}) })
               .catch((e: unknown) => ({ feedback: null, notes: [`turn_end hooks didn't run: ${e instanceof Error ? e.message : String(e)}`] }))
           : { feedback: null, notes: [] };
         const fromPlugins = plugins.any ? await plugins.run("turnEnd", { reply: reply.slice(0, 20_000) }, abort.signal) : [];
@@ -1605,6 +1605,26 @@ export function createHost(env: HostEnv): AgentHost {
     }
   }
 
+  type NotApproved = { hooks: boolean; servers: string[]; references: string[] };
+  /** What comes with the project and a run goes without, as the user hasn't approved it. A command alone uses only hooks. */
+  async function notApproved(project: string, agent: boolean): Promise<NotApproved> {
+    const { hooks, mcp } = env.settings();
+    const r = await env.call<NotApproved | null>("code:unapproved", { project }).catch(() => null);
+    return { hooks: hooks && !!r?.hooks, servers: agent && mcp ? (r?.servers ?? []) : [], references: agent ? (r?.references ?? []) : [] };
+  }
+  /** That in words, with what the user can do; empty when it went without nothing. */
+  function withoutNote(all: NotApproved[]): string {
+    const names = (of: "servers" | "references") => [...new Set(all.flatMap((x) => x[of]))];
+    const [servers, references] = [names("servers"), names("references")];
+    const list = (x: string[]) => formatter().list(x, "and");
+    const what = [
+      ...(all.some((x) => x.hooks) ? [say("hostErrors.automationHooks")] : []),
+      ...(servers.length ? [say("hostErrors.automationServers", { count: servers.length, names: list(servers) })] : []),
+      ...(references.length ? [say("hostErrors.automationReferences", { count: references.length, names: list(references) })] : []),
+    ];
+    return what.length ? say("hostErrors.automationNotApproved", { what: list(what) }) : "";
+  }
+
   /**
    * One automation run in session `id`. In its own worktree (docs/product/code.md#automations-in-a-worktree), the
    * turn works in a fresh checkout on a new branch; when it ends its work is committed there, the checkout is removed
@@ -1622,6 +1642,13 @@ export function createHost(env: HostEnv): AgentHost {
     // The project's instructions and memories as they are now, not as they were when the automation was saved.
     const ctx: RunContext = workspaces ? { ...a.ctx, workspace: workspaces[a.ctx.project.id] } : a.ctx;
     const work = async (ctx: RunContext) => {
+      const without = await notApproved(ctx.project.id, !!a.prompt);
+      const result = await steps(ctx);
+      // Asked again at the end: what the run itself changed isn't approved either.
+      const note = withoutNote([without, await notApproved(ctx.project.id, !!a.prompt)]);
+      return note ? { ...result, note: [result.note, note].filter(Boolean).join(" ") } : result;
+    };
+    const steps = async (ctx: RunContext): Promise<Omit<AutomationRun, "at" | "sessionId">> => {
       if (a.command || a.script) {
         const code = await automationCommand(a, id, ctx);
         // Stopped by the user, or refused: the agent doesn't go on with half of it.

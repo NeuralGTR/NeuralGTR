@@ -1117,6 +1117,10 @@
   "hostErrors": {
     "automationNoSandbox": "Die Sandbox ist für dieses Projekt ausgeschaltet, deshalb liefen die Befehle des Agenten nicht. Schalte sie ein oder gib der Automatisierung einen eigenen Befehl.",
     "automationNotFormatted": "Die bearbeiteten Dateien wurden nicht formatiert oder geprüft, da die eigenen Werkzeuge des Projekts hier nur in der Sandbox laufen.",
+    "automationHooks": "die Hooks des Projekts",
+    "automationServers": "{count, plural, one {der MCP-Server {names}} other {die MCP-Server {names}}}",
+    "automationReferences": "{count, plural, one {die Referenz {names}} other {die Referenzen {names}}}",
+    "automationNotApproved": "Der Lauf kam ohne Folgendes aus, weil du es nicht freigegeben hast oder es sich seitdem geändert hat: {what}. Öffne zum Freigeben eine Sitzung im Projekt und gib ihr eine Aufgabe. Die App fragt dich dann jeweils.",
     "scriptPage": "Auf der Seite {url}",
     "appGone": "Diese App gehört nicht mehr zur Sitzung.",
     "mcpOff": "MCP-Server sind in den Einstellungen ausgeschaltet.",

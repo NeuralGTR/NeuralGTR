@@ -1117,6 +1117,10 @@
   "hostErrors": {
     "automationNoSandbox": "El sandbox está desactivado en este proyecto, así que los comandos del agente no se ejecutaron. Actívalo o dale a la automatización un comando propio.",
     "automationNotFormatted": "Los archivos editados no se formatearon ni se comprobaron, ya que aquí las herramientas del proyecto solo se ejecutan en el sandbox.",
+    "automationHooks": "los hooks del proyecto",
+    "automationServers": "{count, plural, one {el servidor MCP {names}} other {los servidores MCP {names}}}",
+    "automationReferences": "{count, plural, one {la referencia {names}} other {las referencias {names}}}",
+    "automationNotApproved": "La ejecución prescindió de esto, porque no lo has aprobado o ha cambiado desde entonces: {what}. Para aprobarlo, abre una sesión en el proyecto y dale una tarea. La aplicación te preguntará por cada elemento.",
     "scriptPage": "En la página {url}",
     "appGone": "Esta app ya no forma parte de la sesión.",
     "mcpOff": "Los servidores MCP están desactivados en los ajustes.",

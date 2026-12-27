@@ -1117,6 +1117,10 @@
   "hostErrors": {
     "automationNoSandbox": "The sandbox is off for this project, so the agent''s commands didn''t run. Turn it on, or give the automation a command of its own.",
     "automationNotFormatted": "The files it edited weren''t formatted or checked, as the project''s own tools run only in the sandbox here.",
+    "automationHooks": "the project''s hooks",
+    "automationServers": "{count, plural, one {the MCP server {names}} other {the MCP servers {names}}}",
+    "automationReferences": "{count, plural, one {the reference {names}} other {the references {names}}}",
+    "automationNotApproved": "The run went without these, as you haven''t approved them or they changed since: {what}. To approve them, open a session in the project and give it a task. The app then asks you about each.",
     "scriptPage": "In the page {url}",
     "appGone": "This app isn''t part of the session any more.",
     "mcpOff": "MCP servers are turned off in Settings.",

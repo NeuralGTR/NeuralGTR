@@ -67,7 +67,10 @@ const say = translator("desktop.dialogs", appLocale);
 export interface McpProject extends Project {
   id: string;
   name: string;
+  /** The project whose approvals count: a worktree goes by those of the one it was made from (host.ts). */
+  approvedAs?: string;
 }
+const trustId = (p: McpProject) => p.approvedAs ?? p.id;
 
 type Scope = "user" | "project";
 
@@ -317,14 +320,13 @@ export async function listServers(p: McpProject | null) {
     user: await userViews(user.servers),
     userError: user.error ?? null,
     project: proj
-      ? { servers: await views(proj.servers), error: proj.error ?? null, trusted: !!p && !!proj.hash && isTrusted("mcp", p.id, proj.hash) }
+      ? { servers: await views(proj.servers), error: proj.error ?? null, trusted: !!p && !!proj.hash && isTrusted("mcp", trustId(p), proj.hash) }
       : null,
   };
 }
 
 export function untrustProject(p: McpProject): void {
-  forget("mcp", p.id);
-  closeConnections(p.id);
+  forget("mcp", trustId(p));
 }
 
 // ---------- connections ----------
@@ -458,7 +460,7 @@ export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) 
     const list = Object.entries(proj.servers)
       .map(([n, s]) => `• ${n}: ${s.type === "stdio" ? [s.command, ...s.args].join(" ") : s.url}`)
       .join("\n");
-    const ok = await approveFile(e, "mcp", p.id, proj.hash, {
+    const ok = p.unattended ? isTrusted("mcp", trustId(p), proj.hash) : await approveFile(e, "mcp", trustId(p), proj.hash, {
       message: say("mcpMessage", { project: p.name }),
       detail: say("mcpDetail", { files: formatter().list(proj.files, "and"), count: proj.files.length, list: list.slice(0, 3000), sandbox: sandboxAvailable() ? "on" : "off" }),
       allow: say("mcpAllow"),
@@ -466,6 +468,14 @@ export async function projectTools(e: IpcMainInvokeEvent | null, p: McpProject) 
     if (ok) for (const [name, server] of Object.entries(proj.servers)) if (!servers.some((x) => x.name === name)) servers.push({ name, scope: "project", server });
   }
   return startServers(p, servers);
+}
+
+/** The names of the project's servers that don't start because their files aren't approved. Yours of the same name does. */
+export async function unapprovedServers(p: McpProject): Promise<string[]> {
+  const proj = await readProject(p.root);
+  if (!proj || proj.error || isTrusted("mcp", trustId(p), proj.hash)) return [];
+  const mine = (await readUser()).servers;
+  return Object.keys(proj.servers).filter((name) => !Object.hasOwn(mine, name));
 }
 
 /**
@@ -477,7 +487,7 @@ export async function watchServer(p: McpProject, w: { server: string; on: string
   if (!at) {
     const proj = await readProject(p.root);
     const server = proj && !proj.error && Object.hasOwn(proj.servers, w.server) ? proj.servers[w.server] : undefined;
-    if (server && !isTrusted("mcp", p.id, proj!.hash)) throw new ToolError(`${w.server} comes with the project and isn't approved. Open a Code session in it to approve its MCP servers.`);
+    if (server && !isTrusted("mcp", trustId(p), proj!.hash)) throw new ToolError(`${w.server} comes with the project and isn't approved. Open a Code session in it to approve its MCP servers.`);
     if (server) at = { scope: "project", server };
   }
   if (!at) throw new ToolError(`There is no MCP server named ${w.server}.`);
@@ -550,7 +560,7 @@ export async function mcpSkill(e: IpcMainInvokeEvent | null, p: McpProject, name
   const c = await connection(from.key, p, at.server, from.server);
   const skill = c.skills.find((s) => s.name === at.skill);
   if (!skill) throw new ToolError(`The MCP server ${at.server} has no skill ${at.skill} any more.`);
-  const id = `${p.id}:${from.scope}:${at.server}:${skill.uri}`;
+  const id = `${trustId(p)}:${from.scope}:${at.server}:${skill.uri}`;
   const hash = skillHash(serverHash(from.server), skill);
   if (!isTrusted("mcp-skill", id, hash)) {
     const files = skillFiles(skill);
@@ -582,7 +592,7 @@ export async function signInServer(p: McpProject | null, name: string, out = fal
   let server = mine;
   if (!server && p) {
     const proj = await readProject(p.root);
-    if (proj && !proj.error && isTrusted("mcp", p.id, proj.hash)) server = proj.servers[name];
+    if (proj && !proj.error && isTrusted("mcp", trustId(p), proj.hash)) server = proj.servers[name];
   }
   if (!server) throw new ToolError(`There is no MCP server named ${name}.`);
   if (server.type !== "http") throw new ToolError(`${name} runs on this computer; only remote servers sign in.`);

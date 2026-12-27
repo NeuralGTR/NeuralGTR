@@ -804,7 +804,7 @@ library's source, another service's API. List them by name in `.neuralgtr/refere
   `%APPDATA%\NeuralGTR` on Windows, `~/.config/NeuralGTR` on Linux), on first use. A clone more than a day old is
   refreshed when the agent next reads it; if that fails, it reads the copy it has, with a note saying from when.
 - **Approval.** Yours is used as it is. The project's file is used only once you approve its exact text in a native
-  dialog that lists every folder and repository (a worktree session shares its project's approval); a changed file
+  dialog that lists every folder and repository (a worktree session shares its project's approval, and `../docs` stays the folder beside the project); a changed file
   asks again. A problem with either file shows once in the session, and never stops the turn.
 - **In `ngtr`** your file works the same; a project's file isn't used, because only the app's dialog can approve it.
 
@@ -1197,7 +1197,7 @@ a project gets and how they run.
 - **The project's:** `.neuralgtr/mcp.json` and `.mcp.json` at the project root, both the common `mcpServers` shape
   (`.neuralgtr/mcp.json` wins on a name; at most 20 servers in all). They come with the repo, so their servers
   start only after you approve those exact files in a native dialog, like [hooks](#hooks); a changed file is asked
-  about again. A problem in either file (bad JSON, a bad server) is shown in **Inspector → Project** and starts
+  about again. A worktree goes by the project's approval of the same files. A problem in either file (bad JSON, a bad server) is shown in **Inspector → Project** and starts
   none of the project's servers. Where a name is in yours and the project's, yours wins.
 
 ```json
@@ -1671,10 +1671,16 @@ project that you didn't allow (`outsideAlone` in `desktop/src/code/tools.ts`):
 | [Language servers](#diagnostics-after-edits) | yes: they come from the project's own install, and some run build scripts | the same |
 | git's hooks, for the branch of a [run in a worktree](#automations-in-a-worktree) | yes, where `core.hooksPath` names a folder of the project, as Husky does | don't run |
 | git's filters and converters | only what git's own settings name, which you wrote | run. git isn't used at all while its settings come from a file of the project (`include.path`), and the agent can't change files in `.git` |
-| [Hooks](#hooks) | what the approved command starts | run: you allowed that exact file. A changed one is asked about again |
-| [MCP servers](#mcp-servers) | what the approved command starts | run, in their own sandbox where the system has one: you allowed those exact files |
+| [Hooks](#hooks) | what the approved command starts | run once you approved that exact file |
+| [MCP servers](#mcp-servers) | what the approved command starts | run once you approved those exact files, in their own sandbox where the system has one |
 | [Plugins](#plugins) | their own code | only plugins you approved |
 | [Checkpoints](#undo-and-review) | no: they use a git folder of the app, without hooks and without the project's git settings | run |
+
+**No one is asked during a run.** Whatever the sandbox, the project's hooks, MCP servers and [references](#references) are left
+out when you haven't approved their file, or it changed since. **Last run** names them. To approve them, open a session in
+the project and give it a task: the app asks about each. A run in a worktree goes by the project's approval of the very
+same file, as it is committed on the branch. If the approved hooks change during a run, no more tools run in it, since the
+agent could have changed them itself.
 
 An approval covers the command and not the files it starts: a hook with `npm test` runs the project's tests as the agent
 left them. If you don't want that, turn the sandbox on.

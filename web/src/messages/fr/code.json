@@ -1117,6 +1117,10 @@
   "hostErrors": {
     "automationNoSandbox": "Le bac à sable est désactivé pour ce projet : les commandes de l’agent n’ont donc pas été exécutées. Activez-le ou donnez à l’automatisation sa propre commande.",
     "automationNotFormatted": "Les fichiers modifiés n’ont été ni formatés ni vérifiés : ici, les outils du projet ne s’exécutent que dans le bac à sable.",
+    "automationHooks": "les hooks du projet",
+    "automationServers": "{count, plural, one {le serveur MCP {names}} other {les serveurs MCP {names}}}",
+    "automationReferences": "{count, plural, one {la référence {names}} other {les références {names}}}",
+    "automationNotApproved": "L’exécution s’est passée de ces éléments, car vous ne les avez pas approuvés ou ils ont changé depuis : {what}. Pour les approuver, ouvrez une session dans le projet et donnez-lui une tâche. L’application vous interroge alors sur chacun.",
     "scriptPage": "Dans la page {url}",
     "appGone": "Cette app ne fait plus partie de la session.",
     "mcpOff": "Les serveurs MCP sont désactivés dans les réglages.",

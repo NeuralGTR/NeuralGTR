@@ -1117,6 +1117,10 @@
   "hostErrors": {
     "automationNoSandbox": "このプロジェクトのサンドボックスがオフのため、エージェントのコマンドは実行されませんでした。サンドボックスをオンにするか、オートメーションに専用のコマンドを設定してください。",
     "automationNotFormatted": "プロジェクト自身のツールはここではサンドボックス内でしか動かないため、編集したファイルは整形もチェックもされていません。",
+    "automationHooks": "プロジェクトのフック",
+    "automationServers": "{count, plural, other {MCP サーバー {names}}}",
+    "automationReferences": "{count, plural, other {参照 {names}}}",
+    "automationNotApproved": "まだ承認されていないか、承認後に変更されたため、次のものは使わずに実行しました: {what}。承認するには、プロジェクトでセッションを開いてタスクを与えてください。アプリがそれぞれについて確認します。",
     "scriptPage": "対象のページ: {url}",
     "appGone": "このアプリはもうセッションに含まれていません。",
     "mcpOff": "MCP サーバーは設定でオフになっています。",

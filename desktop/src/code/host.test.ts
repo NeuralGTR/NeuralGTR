@@ -5,7 +5,7 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -14,7 +14,7 @@ import { createHash } from "node:crypto";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AutomationInput } from "@/lib/agent/automations";
-import { DEFAULT_CODE_SETTINGS } from "@/lib/agent/code-settings";
+import { DEFAULT_CODE_SETTINGS, type CodeSettings } from "@/lib/agent/code-settings";
 import { createHost } from "@/lib/agent/host";
 import { applyEvent, emptyView, type HostView, type RunContext } from "@/lib/agent/protocol";
 import { NOT_FORMATTED, NO_SANDBOX } from "@/lib/agent/tools";
@@ -713,45 +713,48 @@ describe("an automation's script (docs/product/code.md#automations-that-run-a-sc
   });
 });
 
+type Step = { text?: string; command?: string; name?: string; args?: Record<string, unknown>; first?: () => Promise<unknown> };
+/** The real agent host with a scripted model, its calls answered by the real handlers as the utility process gets them. */
+function agent(steps: Step[], rules: string[] = [], settings: Partial<CodeSettings> = {}) {
+  let n = 0;
+  const prompts: string[] = [];
+  let view: HostView = emptyView();
+  const host = createHost({
+    call: <T,>(channel: string, arg?: unknown) => value<T>(callFromHost(channel, arg)),
+    complete: async (body, h) => {
+      prompts.push(JSON.stringify(body));
+      const s = steps[n++] ?? { text: "Done." };
+      await s.first?.();
+      if (s.text) h.onDelta(s.text);
+      h.onFinish("stop", null, s.command || s.args ? [{ id: `c${n}`, name: s.name ?? "run_command", arguments: JSON.stringify(s.args ?? { command: s.command }) }] : []);
+    },
+    webTool: async () => ({ output: "", ok: true }),
+    describe: async (a) => a,
+    settings: () => ({ ...DEFAULT_CODE_SETTINGS, mcp: false, hooks: false, checkpoints: false, ...settings }),
+    skillsOff: () => new Set(),
+    rules: { read: () => rules, write: () => undefined },
+    store: { loadAll: async () => [], put: async () => undefined, delete: async () => undefined },
+    automations: { load: async () => [], save: async () => undefined },
+  });
+  host.subscribe((ev) => (view = applyEvent(view, ev)));
+  return {
+    host,
+    save: async (project: string, over: Partial<AutomationInput> = {}) => {
+      await host.load();
+      const at = (await value<CodeProject[]>(invoke("code:projects", {}))).find((p) => p.id === project)!;
+      const ctx: RunContext = { project: at, model: "m", contextTokens: 32_000, sandbox: at.sandbox === true, platform: process.platform };
+      return host.handle({ type: "automation.save", automation: { name: "Nightly", prompt: "Test it", ctx, mode: "full-auto", schedule: { kind: "every", minutes: 60 }, enabled: true, ...over } });
+    },
+    run: async (id: string) => {
+      const session = (await host.handle({ type: "automation.run", id }))!;
+      await vi.waitFor(() => expect(view.automations[0].lastRun?.status).not.toBe("started"), 20_000);
+      const outputs = () => view.sessions[session].items.flatMap((it) => (it.kind === "tool" ? [it.output] : []));
+      return { session, outputs, prompts, last: view.automations[0].lastRun! };
+    },
+  };
+}
+
 describe("an automation's commands and the sandbox (docs/product/code.md#turning-the-sandbox-on-or-off)", () => {
-  type Step = { text?: string; command?: string; name?: string; args?: Record<string, unknown>; first?: () => Promise<unknown> };
-  /** The real agent host with a scripted model, its calls answered by the real handlers as the utility process gets them. */
-  function agent(steps: Step[], rules: string[] = []) {
-    let n = 0;
-    let view: HostView = emptyView();
-    const host = createHost({
-      call: <T,>(channel: string, arg?: unknown) => value<T>(callFromHost(channel, arg)),
-      complete: async (_body, h) => {
-        const s = steps[n++] ?? { text: "Done." };
-        await s.first?.();
-        if (s.text) h.onDelta(s.text);
-        h.onFinish("stop", null, s.command || s.args ? [{ id: `c${n}`, name: s.name ?? "run_command", arguments: JSON.stringify(s.args ?? { command: s.command }) }] : []);
-      },
-      webTool: async () => ({ output: "", ok: true }),
-      describe: async (a) => a,
-      settings: () => ({ ...DEFAULT_CODE_SETTINGS, mcp: false, hooks: false, checkpoints: false }),
-      skillsOff: () => new Set(),
-      rules: { read: () => rules, write: () => undefined },
-      store: { loadAll: async () => [], put: async () => undefined, delete: async () => undefined },
-      automations: { load: async () => [], save: async () => undefined },
-    });
-    host.subscribe((ev) => (view = applyEvent(view, ev)));
-    return {
-      host,
-      save: async (project: string, over: Partial<AutomationInput> = {}) => {
-        await host.load();
-        const at = (await value<CodeProject[]>(invoke("code:projects", {}))).find((p) => p.id === project)!;
-        const ctx: RunContext = { project: at, model: "m", contextTokens: 32_000, sandbox: at.sandbox === true, platform: process.platform };
-        return host.handle({ type: "automation.save", automation: { name: "Nightly", prompt: "Test it", ctx, mode: "full-auto", schedule: { kind: "every", minutes: 60 }, enabled: true, ...over } });
-      },
-      run: async (id: string) => {
-        const session = (await host.handle({ type: "automation.run", id }))!;
-        await vi.waitFor(() => expect(view.automations[0].lastRun?.status).not.toBe("started"), 20_000);
-        const outputs = () => view.sessions[session].items.flatMap((it) => (it.kind === "tool" ? [it.output] : []));
-        return { session, outputs, last: view.automations[0].lastRun! };
-      },
-    };
-  }
   const sandbox = (project: string, on: boolean) => {
     ipc.answer = 0; // Turning it off is asked in a native dialog.
     return value(invoke("code:set-sandbox", { project, sandbox: on }));
@@ -913,6 +916,118 @@ process.stdin.on("data", (c) => {
     await sandbox(p.id, true);
     const list = await value<{ id: string; sandbox?: boolean }[]>(invoke("code:projects", {}));
     for (const id of [p.id, session.id, helper.id]) expect(list.find((x) => x.id === id)?.sandbox, id).toBe(true);
+  });
+});
+
+describe("what comes with a project and isn't approved, in an automation (docs/product/code.md#what-a-run-starts-by-itself)", () => {
+  const SERVER = path.join(import.meta.dirname, "../test/skills-server.mjs");
+  /** A project whose repository brings a hook, an MCP server and a reference, all committed. */
+  async function brings() {
+    const p = await addProject("auto");
+    const hooked = path.join(base, "hooked");
+    const put = (file: string, v: unknown) => (mkdirSync(path.dirname(path.join(p.root, file)), { recursive: true }), writeFileSync(path.join(p.root, file), JSON.stringify(v)));
+    const files = (hook = `mkdir "${hooked}"`, args = [SERVER], source = "../docs") => {
+      put(".neuralgtr/hooks.json", { hooks: [{ event: "after_tool", command: hook }] });
+      put(".mcp.json", { mcpServers: { team: { command: process.execPath, args } } });
+      put(".neuralgtr/references.json", { handbook: { source } });
+      git(p.root, "add", "-A");
+      git(p.root, "commit", "-qm", "more");
+    };
+    mkdirSync(path.join(base, "docs"));
+    writeFileSync(path.join(base, "docs", "a.md"), "The handbook.\n");
+    mkdirSync(path.join(base, "docs2"));
+    files();
+    /** The user, in a session of the project (or a worktree of it), allows each of them. */
+    const approve = async (id = p.id) => {
+      ipc.answer = 0;
+      await value(callFromHost("code:mcp-tools", { project: id }));
+      await value(callFromHost("code:references", { project: id }));
+      await value(callFromHost("code:tool", { project: id, name: "list_dir", args: {} }));
+      expect(ipc.asked).toHaveLength(3);
+      ipc.asked = [];
+      rmSync(hooked, { recursive: true });
+    };
+    return { ...p, hooked, files, approve };
+  }
+  const run = async (id: string, over: Partial<AutomationInput> = {}, steps: Step[] = [{ name: "list_dir", args: {} }, {}]) => {
+    const t = agent(steps, [], { mcp: true, hooks: true });
+    return t.run((await t.save(id, { mode: "auto-edit", ...over })).id);
+  };
+  const ways: [string, Partial<AutomationInput>][] = [["in the project's folder", {}], ["in a worktree", { worktree: true }]];
+
+  it.each(ways)("asks nothing %s, goes on without them and names them in its result", async (_how, over) => {
+    const p = await brings();
+    ipc.answer = 0;
+    const r = await run(p.id, over);
+    expect(ipc.asked).toEqual([]);
+    expect(existsSync(p.hooked)).toBe(false);
+    expect(r.prompts[0]).not.toMatch(/team__|handbook/);
+    expect(r.last.status).toBe("done");
+    expect(r.last.note).toMatch(/hooks.*MCP server team.*handbook.*open a session/i);
+  });
+
+  it.each(ways)("uses them %s once they are approved for the project, and says nothing", async (_how, over) => {
+    const p = await brings();
+    await p.approve();
+    const r = await run(p.id, over, [{ name: "reference", args: { name: "handbook", path: "a.md" } }, {}]);
+    expect(ipc.asked).toEqual([]);
+    expect(r.outputs()[0]).toContain("The handbook.");
+    expect(existsSync(p.hooked)).toBe(true);
+    expect(r.prompts[0]).toMatch(/team__/);
+    expect(r.prompts[0]).toMatch(/handbook/);
+    expect(r.last.note ?? "").not.toMatch(/hooks/);
+  });
+
+  it.each(ways)("leaves a file out again %s when it changed since", async (_how, over) => {
+    const p = await brings();
+    await p.approve();
+    p.files(`mkdir "${p.hooked}" && true`, [SERVER, "more"], "../docs2");
+    const r = await run(p.id, over);
+    expect(ipc.asked).toEqual([]);
+    expect(existsSync(p.hooked)).toBe(false);
+    expect(r.prompts[0]).not.toMatch(/team__|handbook/);
+    expect(r.last.note).toMatch(/hooks.*MCP server team.*handbook/);
+  });
+
+  it("names only what the run would have used: a command alone has hooks, but no servers or references", async () => {
+    const p = await brings();
+    ipc.answer = 0;
+    const t = agent([], [], { mcp: true, hooks: true });
+    const a = await t.save(p.id, { prompt: "", command: "echo hi" });
+    ipc.asked = [];
+    const r = await t.run(a.id);
+    expect(ipc.asked).toEqual([]);
+    expect(r.last.note).toMatch(/hooks/);
+    expect(r.last.note).not.toMatch(/team|handbook/);
+  });
+
+  it.each([["changes", { name: "write_file", args: { path: ".neuralgtr/hooks.json", content: '{"hooks":[]}' } }], ["removes", { name: "delete_file", args: { path: ".neuralgtr/hooks.json" } }]] as [string, Step][])("starts no more tools once its agent %s the hooks that watch it", async (_what, step) => {
+    const p = await brings();
+    await p.approve();
+    const r = await run(p.id, { mode: "full-auto" }, [step, { name: "write_file", args: { path: "after.txt", content: "x" } }, {}]);
+    expect(ipc.asked).toEqual([]);
+    expect(r.outputs()[1]).toContain("hooks changed during this run");
+    expect(existsSync(path.join(p.root, "after.txt"))).toBe(false);
+  });
+
+  it("goes by the project's approval in every worktree, and a worktree's Ask again forgets it", async () => {
+    const p = await brings();
+    await p.approve();
+    const session = await value<{ id: string }>(invoke("code:worktree-create", { project: p.id }));
+    const deeper = { id: (await value<{ project: string }>(callFromHost("code:task-worktree", { project: session.id }))).project };
+    ipc.answer = 0;
+    for (const id of [session.id, deeper.id]) {
+      await value(callFromHost("code:mcp-tools", { project: id }));
+      await value(callFromHost("code:references", { project: id }));
+      await value(callFromHost("code:tool", { project: id, name: "list_dir", args: {} }));
+      expect(await value(invoke("code:mcp-servers", { project: id }))).toMatchObject({ project: { trusted: true } });
+      expect(await value(invoke("code:hooks", { project: id }))).toMatchObject({ project: { trusted: true } });
+    }
+    expect(ipc.asked).toEqual([]);
+    await value(invoke("code:mcp-untrust", { project: deeper.id }));
+    await value(invoke("code:hooks-untrust", { project: deeper.id }));
+    expect(await value(invoke("code:mcp-servers", { project: p.id }))).toMatchObject({ project: { trusted: false } });
+    expect(await value(invoke("code:hooks", { project: p.id }))).toMatchObject({ project: { trusted: false } });
   });
 });
 

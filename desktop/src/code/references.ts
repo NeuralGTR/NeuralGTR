@@ -94,7 +94,7 @@ export function referencesDir(): string {
 }
 
 /** Approves a project's references.json (its hash); the main process sets this, so elsewhere a project's file isn't used. */
-export type ApproveReferences = (projectId: string, hash: string, text: string, refs: Reference[]) => Promise<boolean>;
+export type ApproveReferences = (project: { id: string; unattended?: boolean }, hash: string, text: string, refs: Reference[]) => Promise<boolean>;
 let approver: ApproveReferences | null = null;
 export const setReferenceApproval = (fn: ApproveReferences) => {
   approver = fn;
@@ -105,15 +105,19 @@ export function approvalDetail(refs: Reference[]): string {
   return refs.map((r) => `• ${r.name}: ${r.kind === "folder" ? `the folder ${r.target}` : `the repository ${r.target}`}${r.use ? `\n  ${r.use}` : ""}`).join("\n");
 }
 
+/** `approvedRoot`: for a worktree, the folder of the project whose approval it shares, so `../docs` stays the folder that was approved. */
+type ReferenceProject = { root: string; id?: string; unattended?: boolean; approvedRoot?: string };
+
 const readText = (file: string) => readFile(file, "utf8").catch(() => null);
 
 /**
  * The references for a project: yours, then the project's (a name in both is the project's). A project's file counts
  * only once you approved that exact file. Problems are returned as notes, never thrown, so a bad file can't stop a turn.
  */
-export async function listReferences(p: { root: string; id?: string }): Promise<{ references: Reference[]; notes: string[] }> {
+export async function listReferences(p: ReferenceProject): Promise<{ references: Reference[]; notes: string[]; unapproved: string[] }> {
   const home = os.homedir();
   const notes: string[] = [];
+  let unapproved: string[] = [];
   const out = new Map<string, Reference>();
   const mine = await readText(path.join(home, ".neuralgtr", "references.json"));
   if (mine !== null)
@@ -125,14 +129,17 @@ export async function listReferences(p: { root: string; id?: string }): Promise<
   const theirs = await readText(path.join(p.root, ".neuralgtr", "references.json"));
   if (theirs !== null)
     try {
-      const refs = parseReferences(theirs, p.root, "project");
+      const refs = parseReferences(theirs, p.approvedRoot ?? p.root, "project");
       const hash = createHash("sha256").update(theirs).digest("hex");
-      if (approver && p.id && (await approver(p.id, hash, theirs, refs))) for (const r of refs) out.set(r.name, r);
-      else notes.push(".neuralgtr/references.json isn't approved, so the project's references aren't used.");
+      if (approver && p.id && (await approver({ id: p.id, unattended: p.unattended }, hash, theirs, refs))) for (const r of refs) out.set(r.name, r);
+      else {
+        unapproved = refs.map((r) => r.name);
+        notes.push(".neuralgtr/references.json isn't approved, so the project's references aren't used.");
+      }
     } catch (e) {
       notes.push(`.neuralgtr/references.json: ${(e as Error).message}`);
     }
-  return { references: [...out.values()], notes };
+  return { references: [...out.values()], notes, unapproved };
 }
 
 export const git = (args: string[], cwd: string, signal?: AbortSignal) =>
@@ -256,7 +263,7 @@ export async function referenceTool(
 }
 
 /** What the agent's prompt lists (`code:references`): no folders' or clones' paths, which stay in the main process. */
-export async function referencesForPrompt(p: { root: string; id?: string }): Promise<{ references: Pick<Reference, "name" | "kind" | "source" | "use">[]; notes: string[] }> {
+export async function referencesForPrompt(p: ReferenceProject): Promise<{ references: Pick<Reference, "name" | "kind" | "source" | "use">[]; notes: string[] }> {
   const { references, notes } = await listReferences(p);
   return { references: references.map(({ name, kind, source, use }) => ({ name, kind, source, use })), notes };
 }
