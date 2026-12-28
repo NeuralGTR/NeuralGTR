@@ -5,7 +5,7 @@
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use ngtr_app::windows::{Saved, Windows};
 use ngtr_app::{Desk, link};
@@ -64,6 +64,26 @@ impl Trial {
         Ok(())
     }
 
+    /// Until the page has heard from the window it opened. A slow computer is given time, and one that lost the window says what
+    /// there is instead.
+    async fn signed_in(&self, project: &Value) -> Ended {
+        let (heard, began) = (self.stop.with_file_name("signed-in"), Instant::now());
+        while !heard.exists() && began.elapsed() < Duration::from_secs(30) {
+            wait(0.05).await;
+        }
+        println!(
+            "window: {} after {} ms",
+            if heard.exists() { "heard" } else { "lost" },
+            began.elapsed().as_millis()
+        );
+        let state: Value = self
+            .client
+            .call("code:browser-view", Some(json!({ "project": project, "op": "state" })))
+            .await?;
+        println!("then: {state}");
+        Ok(())
+    }
+
     async fn run(&self) -> Ended {
         self.live().await?;
         let project: Value = self.client.call("code:add-project", Some(json!({}))).await?;
@@ -77,7 +97,7 @@ impl Trial {
             channel: "app:web".into(),
             data: press,
         })?;
-        wait(4.0).await;
+        self.signed_in(project).await?;
         std::fs::write(&self.stop, "")?;
         while self.client.state().is_live() {
             wait(0.02).await;

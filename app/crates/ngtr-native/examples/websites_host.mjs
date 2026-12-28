@@ -20,6 +20,8 @@ const opener = `<!doctype html><title>first</title><body style="margin: 0"><div 
 <script>onmessage = (e) => fetch("/heard?" + e.data + "-from-" + new URL(e.origin).hostname);</script>`;
 const web = http.createServer((req, res) => {
   came.push(`${req.headers.host}${req.url} [${req.headers.cookie ?? ""}]`);
+  // The program goes on once the page has heard from its window.
+  if (req.url.startsWith("/heard")) fs.writeFileSync(at("signed-in"), "");
   const html = (s, more = {}) => res.writeHead(200, { "Content-Type": "text/html", "Cache-Control": "no-store", ...more }).end(s);
   if (req.url === "/first") return html(opener, { "Set-Cookie": "kept=yes; Max-Age=9999" });
   if (req.url === "/window") return html(`<!doctype html><title>window</title><script>opener.postMessage("signed-in", "*"); setTimeout(() => close(), 1000);</script>`);
