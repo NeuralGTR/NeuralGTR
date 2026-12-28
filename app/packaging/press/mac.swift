@@ -29,15 +29,24 @@ struct Seen {
     let names: [String]
 }
 
+let asked = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute, kAXRoleAttribute, kAXChildrenAttribute]
+/// All of it in one question: a window with thousands of chats took a minute with one for each. What an element doesn't have comes back as an error in its place.
+func answers(_ e: AXUIElement) -> [AnyObject] {
+    var v: CFArray?
+    guard AXUIElementCopyMultipleAttributeValues(e, asked as CFArray, [], &v) == .success, let all = v as? [AnyObject], all.count == asked.count else { return [] }
+    return all
+}
+
 var all: [Seen] = []
 func read(_ e: AXUIElement, _ parent: Int?, _ depth: Int) {
     if depth > 60 || all.count > 20000 { return }
-    let names = [kAXTitleAttribute, kAXDescriptionAttribute, kAXValueAttribute].compactMap { value(e, $0) as? String }.filter { !$0.isEmpty }
-    all.append(Seen(element: e, parent: parent, role: value(e, kAXRoleAttribute) as? String ?? "", names: names))
+    let has = answers(e)
+    let names = has.prefix(3).compactMap { $0 as? String }.filter { !$0.isEmpty }
+    all.append(Seen(element: e, parent: parent, role: has.count > 3 ? has[3] as? String ?? "" : "", names: names))
     let me = all.count - 1
     // The menu bar has a Copy of its own.
     if all[me].role == kAXMenuBarRole as String { return }
-    for c in value(e, kAXChildrenAttribute) as? [AXUIElement] ?? [] { read(c, me, depth + 1) }
+    for c in has.last as? [AXUIElement] ?? [] { read(c, me, depth + 1) }
 }
 
 for app in running {
