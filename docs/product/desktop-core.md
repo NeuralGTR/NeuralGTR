@@ -499,7 +499,7 @@ From source, an app started with `--engine` uses it with `NEURALGTR_OWN_PAGES=en
 - **Python's worker is another kind there** (`data:` in its address, not `blob:`): in a page without an origin Chromium starts no module worker from a blob. It takes the page's policy with it, as do workers that it starts, and `test/python.test.mjs` holds it to that.
 - MP4 videos play only where the engine has H.264 ([below](#the-browser-engine)): not on Linux and Windows. There a made video is named, and can be saved.
 - What a page still can do, as in the system's web view: copy after the user pressed something in it (`execCommand`).
-- When a page's process ends, a diagram says so and the next gets a new page, what Python ran is over and the next run starts anew, an app says that it ended and can be started again, and a video is named. That is so in the system's web view too.
+- When a page's process ends, or the engine can't make the page, a diagram says so and the next gets a new page, what Python ran is over and the next run starts anew, an app says that it ended and can be started again, and a video is named. That is so in the system's web view too.
 
 ##### Forms of servers
 

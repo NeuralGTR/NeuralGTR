@@ -61,6 +61,10 @@ fn played() {
         }
         if let Some(open) = order.get("open") {
             pages += 1;
+            if open["html"].as_str().is_some_and(|h| h.contains("REFUSED")) {
+                say(0, json!({ "said": "refused", "what": "page", "ask": open["ask"] }));
+                continue;
+            }
             say(pages, json!({ "said": "opened", "ask": open["ask"] }));
             if let Some(html) = open.get("html") {
                 say(pages, json!({ "said": "message", "text": json!({ "ready": true }).to_string() }));
@@ -895,9 +899,9 @@ fn one_of_the_apps_own_pages_is_closed_once_it_is_not_on_screen() {
     t.engines.close();
 }
 
-fn one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one() {
+fn one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one(how: &str) {
     let mut t = OwnTrial::new(std::env::current_exe().unwrap());
-    let page = json!({ "page": "<!doctype html><p>CRASHES</p>" });
+    let page = json!({ "page": format!("<!doctype html><p>{how}</p>") });
     t.stage.say(Msg::Reply(Tag::Python, Ok(page)));
     t.s.settle();
     t.python(json!({ "id": 1, "code": "1" }));
@@ -941,8 +945,9 @@ fn main() {
         s.spawn(the_user_sees_the_download_and_may_end_it);
         s.spawn(the_apps_own_pages_are_the_engines_and_hear_what_they_are_told);
         s.spawn(one_of_the_apps_own_pages_is_closed_once_it_is_not_on_screen);
-        s.spawn(one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one);
+        s.spawn(|| one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one("CRASHES"));
+        s.spawn(|| one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one("REFUSED"));
         s.spawn(without_an_engine_the_app_says_that_it_has_no_pages);
     });
-    println!("The browser engine's pages in the window: 17 tests passed");
+    println!("The browser engine's pages in the window: 18 tests passed");
 }

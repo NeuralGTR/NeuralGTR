@@ -267,6 +267,15 @@ impl Own {
                     None => engines.tell_kind(OWN, &json!({ "close": { "page": number } })),
                 }
             }
+            // Chromium made none. It is taken out as any other, once it is off the screen.
+            "refused" if said["what"] == "page" => {
+                let ask = said["ask"].as_u64().and_then(|n| u32::try_from(n).ok());
+                let n = ask.filter(|n| all.pages.contains_key(n));
+                drop(all);
+                if let Some(n) = n {
+                    window(Msg::OwnPage(n, WebEvent::Gone));
+                }
+            }
             what => {
                 let event = match (what, &said["text"]) {
                     ("message", Value::String(text)) => WebEvent::Message {
