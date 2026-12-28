@@ -139,6 +139,7 @@ pub use mention::Half;
 pub use models_settings::{Models, Part, Slot};
 pub use overview::{About, Fact};
 pub use panes::{Pane, PaneAsk};
+pub use peek::Peek;
 pub use presets_settings::Saved;
 pub use projects::Ask as ProjectAsk;
 pub use schedules::Plan;

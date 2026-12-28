@@ -336,6 +336,13 @@ it("records how code is coloured", async () => {
     ["diff", "@@ -1 +1 @@\n-old\n+new\n same"],
     ["html", '<a href="x">go</a><!-- end -->'],
     ["go", 'func add(a int) int {\n\treturn a + 1 // more\n}'],
+    ["yaml", "# CI\nname: Build it\non:\n  push:\n    branches: [main, dev]\njobs:\n  - uses: actions/checkout@v6\n    with: { depth: 2 }\n    fast: true\n  - run: |\n      npm ci\n      npm test\n    timeout: 15\n"],
+    ["toml", '# ours\n[package]\nname = "ngtr"\nedition = 2024\nfast = true\nmembers = [\n  "a", # one\n  "b",\n]\n[dependencies]\nserde = { version = "1", features = ["derive"] }\n'],
+    ["css", '/* a */\n.card > a {\n  color: #ff0000;\n  margin: 0 12px;\n  width: calc(100% - 2px);\n  background: var(--soft);\n}\n'],
+    ["tsx", 'const a = <div className="x">\n</div>;\nconst n = list.length + MOST_LINES;'],
+    ["bash", 'cp "$from/a" "${to}/b" $1\necho "done"'],
+    ["python", 'path = rf"a{b}"\n\nclass A:\n    def go(self):\n        return self.path'],
+    ["c", '#include <stdio.h>\nint sum(int a) {\n  return add(a, 2);\n}'],
   ];
   const { createLowlight, common } = await import("lowlight");
   const low = createLowlight(common);

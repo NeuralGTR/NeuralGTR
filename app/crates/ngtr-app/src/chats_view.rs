@@ -3006,9 +3006,15 @@ where
         m.author.as_ref().is_none_or(|a| a.id.is_some() && a.id == self.me)
     }
 
-    fn author(&self, m: &Message) -> Option<El<Msg>> {
+    /// Whose message it is, or whose a reply answers.
+    fn author(&self, m: &Message, reply: bool) -> Option<El<Msg>> {
         let who = m.author.as_ref().filter(|_| self.shared && !self.own(m))?;
-        Some(label(self.t, who.name.clone()).px(4.0))
+        let name = if reply {
+            self.w.say("chat.messageBubble.answering", &[("name", (&who.name).into())])
+        } else {
+            who.name.clone()
+        };
+        Some(label(self.t, name).px(4.0))
     }
 
     /// In a shared chat: someone else's message is reported, and one's own (anyone's, by the chat's owner) removed for everyone
@@ -3175,7 +3181,7 @@ where
         col()
             .align(Align::End)
             .gap(4.0)
-            .maybe(self.author(m))
+            .maybe(self.author(m, false))
             .maybe(note.map(|n| tiny(t, w.t(n)).px(4.0)))
             .maybe(files)
             .maybe(bubble)
@@ -3231,7 +3237,7 @@ where
         col()
             .align(Align::Stretch)
             .gap(4.0)
-            .maybe(self.author(m))
+            .maybe(self.author(m, true))
             .maybe(m.search.as_ref().map(|s| self.search(&m.id, s)))
             .maybe(self.knowledge(m))
             .maybe(self.thinking(m, writing && m.content.is_empty()))

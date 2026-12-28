@@ -2193,6 +2193,9 @@ fn shared_talk(role: &str) -> Value {
 fn a_message_in_a_shared_chat_is_reported_or_removed_for_everyone() {
     // A member reports what others wrote and removes only their own.
     let (mut s, stage) = open(shared_talk("member"));
+    // Whose message each is, and whose a reply answers.
+    assert_eq!(s.look().matches("\"Kim\"").count(), 1, "{}", s.look());
+    assert_eq!(s.look().matches("\"Answering Kim\"").count(), 1);
     assert!(s.find("#remove-m1").is_err() && s.find("#remove-m3").is_err());
     assert!(s.find("#report-m2").is_err());
     s.click("#remove-m2").unwrap();

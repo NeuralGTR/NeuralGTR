@@ -47,7 +47,8 @@ pub enum Peek {
     Open(Arc<Shown>),
     Again,
     Close,
-    Page(WebEvent),
+    /// What the page of that turn says of itself.
+    Page(u64, WebEvent),
     Drawn(u64, Option<Image>),
 }
 
@@ -55,6 +56,8 @@ enum Inside {
     Page,
     /// This system shows no pages.
     NoPage,
+    /// Its process is gone, or there was none for it.
+    Ended,
     TooLarge,
     Blocks(Vec<Block>),
     Picture(Option<Image>),
@@ -99,9 +102,14 @@ impl Desk {
                 self.look_at(what, cx);
             }
             (Peek::Close, _) => self.peeked = None,
-            (Peek::Page(WebEvent::Failed(_)), Some(now)) if matches!(now.inside, Inside::Page) => now.inside = Inside::NoPage,
+            // Not what one before it still had to say.
+            (Peek::Page(turn, event), Some(now)) if turn == now.turn && matches!(now.inside, Inside::Page) => match event {
+                WebEvent::Failed(_) => now.inside = Inside::NoPage,
+                WebEvent::Gone => now.inside = Inside::Ended,
+                // Where it wanted to go, or a window it wanted: a page here goes nowhere.
+                _ => {}
+            },
             (Peek::Drawn(turn, image), Some(now)) if turn == now.turn => now.inside = Inside::Picture(image),
-            // Where it wanted to go, or a window it wanted: a page here goes nowhere.
             _ => {}
         }
     }
@@ -215,15 +223,21 @@ impl Desk {
                     talks: false,
                     parts: Some("about:blank#"),
                 };
-                self.shower.show(page, |e| Msg::Peek(Peek::Page(e))).grow().min_h(0.0)
+                let turn = now.turn;
+                self.shower.show(page, move |e| Msg::Peek(Peek::Page(turn, e))).grow().min_h(0.0)
             }
-            Inside::NoPage | Inside::TooLarge => {
-                let why = w.t(if matches!(now.inside, Inside::NoPage) {
-                    "chat.previewPanel.noPages"
-                } else {
-                    "chat.previewPanel.tooLarge"
+            Inside::NoPage | Inside::Ended | Inside::TooLarge => {
+                let why = w.t(match now.inside {
+                    Inside::NoPage => "chat.previewPanel.noPages",
+                    Inside::Ended => "chat.previewPanel.ended",
+                    _ => "chat.previewPanel.tooLarge",
                 });
-                let save = Msg::Save("preview.html".to_owned(), now.what.code.clone());
+                let button = if matches!(now.inside, Inside::Ended) {
+                    style::outline(t, w.t("chat.previewPanel.reload"), Msg::Peek(Peek::Again)).key("peek-reload")
+                } else {
+                    let save = Msg::Save("preview.html".to_owned(), now.what.code.clone());
+                    style::outline(t, w.t("chat.previewPanel.save"), save).key("peek-save")
+                };
                 col()
                     .grow()
                     .center()
@@ -238,7 +252,7 @@ impl Desk {
                             .max_w(360.0)
                             .role(Role::Status),
                     )
-                    .child(style::outline(t, w.t("chat.previewPanel.save"), save).key("peek-save"))
+                    .child(button)
             }
             Inside::Blocks(blocks) => {
                 let paper = Paper {

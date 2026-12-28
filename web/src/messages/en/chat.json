@@ -211,6 +211,7 @@
     "ours": "{name} is new to this chat, so it reads all of it first (about {tokens, number, compact} tokens). That uses more of your allowance."
   },
   "messageBubble": {
+    "answering": "Answering {name}",
     "failed": "· {failed, number} failed",
     "runningPython": "Running Python…",
     "ranPython": "Ran Python",
@@ -330,6 +331,7 @@
     "reload": "Reload",
     "closePreview": "Close preview",
     "close": "Close",
+    "ended": "The page stopped unexpectedly.",
     "noPages": "This computer can't show pages here. Save it and open it in your browser.",
     "tooLarge": "This page is too large to be shown here. Save it and open it in your browser.",
     "save": "Save page"

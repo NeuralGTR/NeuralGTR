@@ -6,16 +6,24 @@ use serde_json::Value;
 /// The colour the web app gives a class of highlight.js (`globals.css`).
 fn kind(class: &str) -> Kind {
     match class {
-        "hljs-keyword" | "hljs-literal" | "hljs-built_in" => Kind::Keyword,
-        "hljs-string" => Kind::Text,
-        "hljs-number" => Kind::Number,
+        "hljs-keyword" | "hljs-literal" | "hljs-built_in" | "hljs-selector-tag" => Kind::Keyword,
+        "hljs-string" | "hljs-subst" => Kind::Text,
+        "hljs-number" | "hljs-bullet" => Kind::Number,
         "hljs-comment" | "hljs-meta" => Kind::Remark,
-        "hljs-title" | "hljs-title function_" => Kind::Name,
+        "hljs-title" | "hljs-title function_" | "hljs-section" => Kind::Name,
         "hljs-type" | "hljs-title class_" => Kind::Type,
-        "hljs-attr" | "hljs-params" | "hljs-name" | "hljs-variable" => Kind::Field,
+        "hljs-attr"
+        | "hljs-attribute"
+        | "hljs-params"
+        | "hljs-name"
+        | "hljs-property"
+        | "hljs-selector-class"
+        | "hljs-variable"
+        | "hljs-variable constant_"
+        | "hljs-variable language_" => Kind::Field,
         "hljs-addition" => Kind::Added,
         "hljs-deletion" => Kind::Removed,
-        "" | "hljs-punctuation" | "hljs-tag" | "hljs-operator" | "hljs-function" => Kind::Plain,
+        "" | "hljs-punctuation" | "hljs-tag" | "hljs-operator" | "hljs-function" | "xml" => Kind::Plain,
         other => panic!("{other} has no colour here"),
     }
 }
@@ -34,7 +42,10 @@ fn code_has_the_web_apps_colours() {
         let (language, code) = (case["language"].as_str().unwrap(), case["code"].as_str().unwrap());
         let want = case["parts"].as_array().unwrap();
         let want = letters(want.iter().map(|p| (kind(p[0].as_str().unwrap()), p[1].as_str().unwrap())));
-        assert_eq!(letters(highlight(language, code).unwrap().into_iter()), want, "{code}");
+        let got = letters(highlight(language, code).unwrap().into_iter());
+        let other = got.iter().zip(&want).position(|(a, b)| a != b);
+        let at = other.map(|i| (&got[i], &want[i], got[i..].iter().take(12).map(|l| l.0).collect::<String>()));
+        assert_eq!((at, got.len()), (None, want.len()), "{language}: {code}");
     }
 }
 

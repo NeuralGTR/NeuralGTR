@@ -211,6 +211,7 @@
     "ours": "{name} ne connaît pas cette conversation et la lit d’abord en entier (environ {tokens, number, compact} tokens). Cela consomme davantage de votre quota."
   },
   "messageBubble": {
+    "answering": "Réponse à {name}",
     "failed": "· {failed, number} en échec",
     "runningPython": "Exécution de Python…",
     "ranPython": "Python exécuté",
@@ -330,6 +331,7 @@
     "reload": "Recharger",
     "closePreview": "Fermer l’aperçu",
     "close": "Fermer",
+    "ended": "La page s’est arrêtée de façon inattendue.",
     "noPages": "Cet ordinateur ne peut pas afficher de pages ici. Enregistrez la page et ouvrez-la dans votre navigateur.",
     "tooLarge": "Cette page est trop volumineuse pour être affichée ici. Enregistrez-la et ouvrez-la dans votre navigateur.",
     "save": "Enregistrer la page"

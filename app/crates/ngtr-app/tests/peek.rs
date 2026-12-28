@@ -100,6 +100,40 @@ fn where_there_are_no_pages_it_can_be_saved() {
 }
 
 #[test]
+fn a_page_that_ended_says_so_and_can_be_loaded_again() {
+    let (mut s, _) = open(canvas("html", HTML));
+    for size in ["size 1280x860", "size 375x812, dark"] {
+        s.set(size).unwrap();
+        s.click("#canvas-run").unwrap();
+        let page = |s: &mut Session| (1..9).map(|n| format!("#peek-page-{n}")).find(|p| s.find(p).is_ok());
+        let first = page(&mut s).expect("a page");
+        s.page(&first, WebEvent::Gone).unwrap();
+        assert_eq!(page(&mut s), None, "nothing of it is left on the screen");
+        assert!(s.look().contains("The page stopped unexpectedly."), "{}", s.look());
+        assert!(s.find("#peek-save").is_err(), "this computer can show pages");
+        assert_eq!(s.audit(), [], "{size}");
+        s.click("#peek-reload").unwrap();
+        let next = page(&mut s).expect("a new page");
+        assert_ne!(next, first);
+        assert!(!s.look().contains("stopped unexpectedly"));
+        s.click("#peek-close").unwrap();
+    }
+}
+
+#[test]
+fn a_preview_hears_nothing_of_the_page_before_it() {
+    let (mut s, stage) = open(canvas("html", HTML));
+    s.set("size 1280x860").unwrap();
+    s.click("#canvas-run").unwrap();
+    s.click("#peek-again").unwrap();
+    for late in [WebEvent::Gone, WebEvent::Failed("late".to_owned())] {
+        stage.say(Msg::Peek(ngtr_app::Peek::Page(1, late)));
+        s.settle();
+        assert!(s.find("#peek-page-2").is_ok(), "{}", s.look());
+    }
+}
+
+#[test]
 fn the_canvas_comes_back_in_the_place_of_the_preview() {
     let (mut s, stage) = open(canvas("html", HTML));
     s.set("size 1280x860").unwrap();

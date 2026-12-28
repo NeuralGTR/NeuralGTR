@@ -211,6 +211,7 @@
     "ours": "{name} はこのチャットが初めてなので、最初に全体を読みます (約 {tokens, number, compact} トークン)。その分、利用枠を多く使います。"
   },
   "messageBubble": {
+    "answering": "{name}さんへの返信",
     "failed": "· {failed, number} 件失敗",
     "runningPython": "Python を実行しています…",
     "ranPython": "Python を実行しました",
@@ -330,6 +331,7 @@
     "reload": "再読み込み",
     "closePreview": "プレビューを閉じる",
     "close": "閉じる",
+    "ended": "ページが予期せず終了しました。",
     "noPages": "このコンピューターではここにページを表示できません。保存してブラウザで開いてください。",
     "tooLarge": "このページは大きすぎるため、ここに表示できません。保存してブラウザで開いてください。",
     "save": "ページを保存"

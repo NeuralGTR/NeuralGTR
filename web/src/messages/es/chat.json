@@ -211,6 +211,7 @@
     "ours": "{name} no conoce este chat y antes lo lee entero (unos {tokens, number, compact} tokens). Eso gasta más de tu cuota."
   },
   "messageBubble": {
+    "answering": "Respuesta a {name}",
     "failed": "· {failed, number} con error",
     "runningPython": "Ejecutando Python…",
     "ranPython": "Ejecutó Python",
@@ -330,6 +331,7 @@
     "reload": "Recargar",
     "closePreview": "Cerrar la vista previa",
     "close": "Cerrar",
+    "ended": "La página se cerró de forma inesperada.",
     "noPages": "Este ordenador no puede mostrar páginas aquí. Guárdala y ábrela en tu navegador.",
     "tooLarge": "Esta página es demasiado grande para mostrarla aquí. Guárdala y ábrela en tu navegador.",
     "save": "Guardar página"

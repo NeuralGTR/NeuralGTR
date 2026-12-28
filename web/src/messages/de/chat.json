@@ -211,6 +211,7 @@
     "ours": "{name} kennt diesen Chat noch nicht und liest ihn zuerst ganz (etwa {tokens, number, compact} Tokens). Das verbraucht mehr von deinem Kontingent."
   },
   "messageBubble": {
+    "answering": "Antwort an {name}",
     "failed": "· {failed, number} fehlgeschlagen",
     "runningPython": "Python läuft…",
     "ranPython": "Python ausgeführt",
@@ -330,6 +331,7 @@
     "reload": "Neu laden",
     "closePreview": "Vorschau schließen",
     "close": "Schließen",
+    "ended": "Die Seite wurde unerwartet beendet.",
     "noPages": "Dieser Computer kann hier keine Seiten anzeigen. Speichere die Seite und öffne sie in deinem Browser.",
     "tooLarge": "Diese Seite ist zu groß, um hier angezeigt zu werden. Speichere sie und öffne sie in deinem Browser.",
     "save": "Seite speichern"

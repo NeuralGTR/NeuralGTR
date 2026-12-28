@@ -211,6 +211,7 @@
     "ours": "{name} 第一次参与此对话，会先通读全部内容（约 {tokens, number, compact} 个 token）。这会消耗更多额度。"
   },
   "messageBubble": {
+    "answering": "回复 {name}",
     "failed": "· {failed, number} 个失败",
     "runningPython": "正在运行 Python…",
     "ranPython": "已运行 Python",
@@ -330,6 +331,7 @@
     "reload": "重新加载",
     "closePreview": "关闭预览",
     "close": "关闭",
+    "ended": "页面意外停止。",
     "noPages": "这台电脑无法在此显示页面。请保存后在浏览器中打开。",
     "tooLarge": "此页面太大，无法在此显示。请保存后在浏览器中打开。",
     "save": "保存页面"

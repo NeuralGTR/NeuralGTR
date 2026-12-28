@@ -148,9 +148,8 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 
 | Difference | Why |
 | --- | --- |
-| Above a reply to someone else's message in a shared chat is only their name, without "Answering" | The web app has that word in English only, not in its catalogs |
 | Buttons are taller where the screen is touched | A finger needs the room |
-| A function's name in code has no color of its own | The two color code with different libraries |
+| Some words in code have another color. On files of this repository YAML, TOML and JSON had the same, Python, TypeScript and shell 97% of it or more, CSS 98% and TSX 86% (2026-12-28) | The two color code with different libraries |
 | In a narrow window the sidebar over a chat is solid and a little lighter | The web app's lets the dimmed chat show through, so words lie on words, and in light mode the open chat's own grey is hardly to be seen on it |
 | Voice mode's circle stays behind the words when it is at its largest | The web app's covers part of them |
 | The arrow in "Settings → Code" is shorter | Ours is Geist's; the web app's font files leave it out, so a browser takes another font's |
@@ -159,11 +158,20 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | A slider's line is thinner and its knob has a ring | Everglass's own slider; it takes the same room |
 | Columns of figures are up to 7 pixels off | The web app's figures are all equally wide, which Everglass can't ask of a font yet |
 | On a phone the canvas leaves out the word "document", and its title is whole | The web app cuts the title |
-| On a phone a project's tabs start 28 pixels higher when it can't be shared | The web app keeps a gap for a card that isn't there |
 | A project's description and the choice of its icon are taller, the latter with 6 in a line on a phone, not 8 | A finger needs the room |
 | Each chat in a project's list sits half a pixel lower than the one before it does in the web app | Everglass gives a line of text whole pixels: 23, where the browser has 22.5 |
 | What isn't set yet on a project's page has the usual grey, not a paler one | The web app's is hard to read: 3.3 to 1, and 4.5 is what text needs |
 | Voice mode says at the bottom where the recording goes | Only the native app says it there |
+
+### What works a little differently
+
+| Difference | Why |
+| --- | --- |
+| The time of an automation, and a date an MCP server asks for, are typed, without a clock or a calendar | Everglass has neither yet |
+| In a state diagram the words stand at the left of their boxes, and a diagram that asks for HTML in its words shows its source | A diagram comes back as a picture, which can hold no HTML |
+| A link in a preview opens nothing, unless it leads to a part of the page, and `http` addresses don't load there | The page is a stranger's and may go nowhere |
+| An MCP server's app that scrolled far away starts anew when it comes back | What is far off the screen has no web page |
+| AVIF pictures show no preview on Wayland without XWayland | The page that draws diagrams reads them |
 
 ### The window itself
 

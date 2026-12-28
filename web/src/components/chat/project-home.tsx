@@ -291,7 +291,8 @@ export function ProjectPanels(props: ProjectPanelsProps) {
           </div>
         </div>
 
-        <aside className="flex flex-col gap-4 max-lg:order-first lg:pt-1">
+        {/* Without the card there is nothing in it on a phone, and it would only leave a gap. */}
+        <aside className={`flex flex-col gap-4 max-lg:order-first lg:pt-1 ${props.people.kind === "unavailable" ? "max-lg:hidden" : ""}`}>
           <PeopleCard project={project} people={props.people} />
           <section className="rounded-2xl border border-border max-lg:hidden">
             <h2 className="px-4 pt-3.5 pb-1 text-xs font-medium tracking-wide text-muted uppercase">{t("context.title")}</h2>
@@ -340,7 +341,7 @@ function PeopleCard({ project, people }: { project: Project; people: PeopleAcces
   const list = sharedId ? members : null;
   const shown = list?.slice(0, 5) ?? [];
   return (
-    <section className={`rounded-2xl border border-border p-4 max-lg:p-3.5 ${people.kind === "unavailable" ? "max-lg:hidden" : ""}`}>
+    <section className="rounded-2xl border border-border p-4 max-lg:p-3.5">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-xs font-medium tracking-wide text-muted uppercase">{t("peopleCard.title")}</h2>
         {people.kind === "on" && (

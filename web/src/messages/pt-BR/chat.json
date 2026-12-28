@@ -211,6 +211,7 @@
     "ours": "{name} não conhece este chat e o lê inteiro primeiro (cerca de {tokens, number, compact} tokens). Isso usa mais da sua cota."
   },
   "messageBubble": {
+    "answering": "Resposta a {name}",
     "failed": "· {failed, number} com falha",
     "runningPython": "Executando Python…",
     "ranPython": "Executou Python",
@@ -330,6 +331,7 @@
     "reload": "Recarregar",
     "closePreview": "Fechar a pré-visualização",
     "close": "Fechar",
+    "ended": "A página foi encerrada inesperadamente.",
     "noPages": "Este computador não consegue mostrar páginas aqui. Salve a página e abra-a no navegador.",
     "tooLarge": "Esta página é grande demais para ser mostrada aqui. Salve-a e abra-a no navegador.",
     "save": "Salvar página"

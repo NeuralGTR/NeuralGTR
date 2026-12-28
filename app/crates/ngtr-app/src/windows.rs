@@ -607,7 +607,7 @@ fn by_itself(msg: &Msg) -> bool {
         Msg::Gather(g) => matches!(g, Gather::Over(_)),
         Msg::Diagram(d) => matches!(d, Heard::Page(_)),
         Msg::Python(p) => matches!(p, Pythoning::Page(_)),
-        Msg::Peek(p) => matches!(p, Peek::Page(_)),
+        Msg::Peek(p) => matches!(p, Peek::Page(..)),
         _ => false,
     }
 }

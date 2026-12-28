@@ -495,7 +495,7 @@ function AssistantMessage({ message, isStreaming, isLast, step, turn, busy, onRe
   const perSecond = stats && stats.ms > 0 ? (stats.tokens / stats.ms) * 1000 : 0;
   return (
     <div className="group flex flex-col gap-1">
-      {shared && !shared.mine && <AuthorLabel shared={{ ...shared, author: shared.author && `Answering ${shared.author}` }} align="start" />}
+      {shared && !shared.mine && <AuthorLabel shared={{ ...shared, author: shared.author && t("answering", { name: shared.author }) }} align="start" />}
       {message.search && <SearchSources search={message.search} />}
       {!!message.knowledge?.length && <KnowledgeNote documents={message.knowledge} />}
       {message.reasoning && <Reasoning text={message.reasoning} active={isStreaming && !message.content} />}

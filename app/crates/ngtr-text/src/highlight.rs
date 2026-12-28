@@ -37,6 +37,8 @@ struct Language {
     fields: bool,
     /// Whether capitals don't matter in its words.
     any_case: bool,
+    /// Whether it is written as `int sum(int a)`: a function is named after the type it gives.
+    typed: bool,
 }
 
 const PLAIN: Language = Language {
@@ -51,6 +53,7 @@ const PLAIN: Language = Language {
     types: false,
     fields: false,
     any_case: false,
+    typed: false,
 };
 const C_LIKE: Language = Language {
     line: &["//"],
@@ -92,7 +95,9 @@ const LANGUAGES: &[Language] = &[
         names: &["sh", "bash", "zsh", "shell", "console", "shellsession"],
         keywords: "if then else elif fi for while until in do done case esac function select break cd continue eval exec exit export \
                    getopts hash pwd readonly return shift test times trap umask unset alias declare echo let local logout printf read \
-                   source type ulimit set true false",
+                   source type ulimit set true false cp ln ls mkdir mktemp mv rm rmdir touch base64 cat cut head join md5sum paste sha256sum \
+                   sort split tail tr uniq wc basename chmod chown date df dirname du env expr id nice nohup nproc realpath \
+                   readlink seq sleep stat tee timeout uname whoami yes",
         line: &["#"],
         long: "\"'",
         ..PLAIN
@@ -131,6 +136,7 @@ const LANGUAGES: &[Language] = &[
                    typeof using val var virtual volatile when where while yield",
         kinds: "bool boolean byte char decimal double float int long short string void",
         types: true,
+        typed: true,
         ..C_LIKE
     },
     Language {
@@ -155,6 +161,7 @@ const LANGUAGES: &[Language] = &[
                    sizeof static static_cast struct switch template this throw true try typedef typeid typename union \
                    using virtual volatile while std printf",
         kinds: "bool char double float int long short signed size_t unsigned void",
+        typed: true,
         ..C_LIKE
     },
     Language {
@@ -187,26 +194,6 @@ const LANGUAGES: &[Language] = &[
         ..C_LIKE
     },
     Language {
-        names: &["css", "scss", "less", "sass"],
-        keywords: "important",
-        line: &[],
-        fields: true,
-        ..C_LIKE
-    },
-    Language {
-        names: &["yaml", "yml"],
-        keywords: "true false null yes no",
-        line: &["#"],
-        fields: true,
-        ..PLAIN
-    },
-    Language {
-        names: &["toml", "ini"],
-        keywords: "true false on off yes no",
-        line: &["#", ";"],
-        ..PLAIN
-    },
-    Language {
         names: &["lua"],
         keywords: "and break do else elseif end false for function goto if in local nil not or repeat return then true until while print \
                    pairs ipairs require tostring tonumber",
@@ -232,6 +219,9 @@ pub fn highlight<'a>(name: &str, code: &'a str) -> Option<Vec<(Kind, &'a str)>> 
     match name.as_str() {
         "html" | "xml" | "svg" | "xhtml" | "vue" | "svelte" | "astro" | "plist" => return Some(markup(code)),
         "diff" | "patch" => return Some(patch(code)),
+        "css" | "scss" | "less" | "sass" => return Some(style(code)),
+        "yaml" | "yml" => return Some(yaml(code)),
+        "toml" | "ini" => return Some(settings(code)),
         _ => {}
     }
     let language = LANGUAGES.iter().find(|l| l.names.contains(&name.as_str()))?;
@@ -280,6 +270,8 @@ impl Language {
         // How deep in the brackets after the name of a function that is made here.
         let mut made = false;
         let mut deep = 0_usize;
+        let is = |name| self.names.contains(&name);
+        let (script, shell, python) = (is("tsx"), is("bash"), is("python"));
         while parts.at < code.len() {
             let at = parts.at;
             let rest = &code[at..];
@@ -290,6 +282,42 @@ impl Language {
             } else if let Some((open, close)) = self.block.filter(|b| rest.starts_with(b.0)) {
                 let end = rest[open.len()..].find(close).map_or(rest.len(), |e| open.len() + e + close.len());
                 parts.add(Kind::Remark, at + end);
+            } else if is("cpp") && c == '#' && (at == 0 || code[..at].trim_end_matches([' ', '\t']).ends_with('\n')) {
+                // `#include <stdio.h>`: the line is for the compiler.
+                parts.add(Kind::Remark, at + 1);
+                let word = rest[1..].find(|c| !is_word(c)).map_or(rest.len(), |e| e + 1);
+                parts.add(Kind::Keyword, at + word);
+                let line = rest.find('\n').unwrap_or(rest.len());
+                if let Some(from) = rest[word..line].find(['<', '"']).filter(|_| &rest[1..word] == "include") {
+                    parts.add(Kind::Remark, at + word + from);
+                    parts.add(Kind::Text, at + line);
+                }
+                parts.add(Kind::Remark, at + line);
+            } else if c == '@' && (python || self.typed) && rest[1..].starts_with(is_word) {
+                let end = rest[1..].find(|c| !is_word(c) && c != '.').map_or(rest.len(), |e| e + 1);
+                parts.add(Kind::Remark, at + end);
+            } else if shell && c == '$' && variable(rest) > 0 {
+                parts.add(Kind::Field, at + variable(rest));
+            } else if shell && c == '"' {
+                // The variables in it have their own color.
+                let end = at + self.quoted(rest, c);
+                while let Some(from) = code[parts.at..end].find('$') {
+                    let from = parts.at + from;
+                    let long = variable(&code[from..end]).min(end - from);
+                    parts.add(Kind::Text, from);
+                    let kind = if long > 0 { Kind::Field } else { Kind::Text };
+                    parts.add(kind, from + long.max(1));
+                }
+                parts.add(Kind::Text, end);
+                before = "";
+            } else if python && alone && prefix(rest) > 0 {
+                let long = prefix(rest);
+                let quote = rest[long..].chars().next().unwrap_or('"');
+                parts.add(Kind::Text, at + long + self.quoted(&rest[long..], quote));
+            } else if script && c == '<' && tag(&code[..at], rest) > 0 {
+                let open = if rest.starts_with("</") { 2 } else { 1 };
+                parts.add(Kind::Plain, at + open);
+                parts.add(Kind::Field, at + tag(&code[..at], rest));
             } else if self.quotes.contains(c) {
                 let end = at + self.quoted(rest, c);
                 let field = self.fields && c != '`' && names_a_field(&code[end..]) && !before.starts_with('?');
@@ -306,7 +334,7 @@ impl Language {
                 let word = &code[at..end];
                 let macro_word = self.names.contains(&"rust") && code[end..].starts_with("!(") && MACROS.contains(&word);
                 let kind = self.word(word, before, &code[..at], &code[end..]);
-                made |= makes_one(before);
+                made |= makes_one(before) || kind == Kind::Name && self.typed;
                 let named = self.names.contains(&"rust") && matches!(before, "let" | "let mut");
                 if macro_word {
                     parts.add(Kind::Keyword, end + 1);
@@ -352,10 +380,25 @@ impl Language {
             .any(|k| if self.any_case { k.eq_ignore_ascii_case(word) } else { k == word });
         let kind = self.kinds.split_whitespace().any(|k| k == word);
         let used = ahead.starts_with('(') || ahead.starts_with("!(");
+        let script = self.names.contains(&"tsx");
+        // `className="a"` in a tag, `a.length`, `MOST`.
+        let named = script
+            && !used
+            && (ahead.starts_with("=\"") || ahead.starts_with("={") || of_something || !known && word.len() > 1 && is_constant(word));
+        // `int sum(`: after a type, or what ends one, on the same line.
+        let line = behind.rsplit('\n').next().unwrap_or_default();
+        let after = line.trim_end_matches([' ', '*', '&']);
+        let given = self.typed
+            && ahead.starts_with('(')
+            && after.len() < line.len()
+            && after.ends_with(|c| is_word(c) || c == '>' || c == ']')
+            && !matches!(before, "return" | "new" | "else" | "throw" | "in" | "case" | "await" | "yield");
         if self.fields && !known && before != "?" && names_a_field(ahead) {
             Kind::Field
         } else if known && !of_something {
             Kind::Keyword
+        } else if named || word == "self" && self.names.contains(&"python") {
+            Kind::Field
         } else if kind && !of_something
             || matches!(
                 before,
@@ -363,7 +406,7 @@ impl Language {
             )
         {
             Kind::Type
-        } else if makes_one(before) || self.calls && used {
+        } else if makes_one(before) || given || self.calls && used {
             Kind::Name
         } else if self.types && word.starts_with(|c: char| c.is_uppercase()) && word.contains(|c: char| c.is_lowercase()) {
             Kind::Type
@@ -466,6 +509,305 @@ fn patch(code: &str) -> Vec<(Kind, &str)> {
             _ => Kind::Plain,
         };
         parts.add(kind, parts.at + line.len());
+    }
+    parts.out
+}
+
+/// Such as `MOST_LINES`.
+fn is_constant(word: &str) -> bool {
+    word.starts_with(|c: char| c.is_ascii_uppercase()) && word.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+}
+
+/// How long the shell's variable is that begins here: `$a`, `$1`, `${a:-b}`. 0 when there is none.
+fn variable(s: &str) -> usize {
+    let name = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    match s[1..].chars().next() {
+        Some('{') => {
+            let mut deep = 0;
+            for (i, c) in s.char_indices() {
+                match c {
+                    '{' => deep += 1,
+                    '}' if deep == 1 => return i + 1,
+                    '}' => deep -= 1,
+                    _ => {}
+                }
+            }
+            s.len()
+        }
+        Some(c) if name(c) => s[1..].find(|c| !name(c)).map_or(s.len(), |e| e + 1),
+        Some('@' | '#' | '?' | '*' | '$' | '!') => 2,
+        _ => 0,
+    }
+}
+
+/// How many letters stand before a text in Python that belong to it, as in `rb"…"`.
+fn prefix(s: &str) -> usize {
+    let long = s.bytes().take_while(|b| b"rbfuRBFU".contains(b)).count();
+    let quoted = s[long..].starts_with(['"', '\'']);
+    if quoted && long <= 2 { long } else { 0 }
+}
+
+/// How far the name of a tag in a script goes, `<div` or `</div`. 0 for what is smaller, or a type's (`List<string>`).
+fn tag(behind: &str, s: &str) -> usize {
+    let open = if s.starts_with("</") { 2 } else { 1 };
+    let last = behind.trim_end().chars().next_back().unwrap_or('(');
+    let named = s[open..].starts_with(|c: char| c.is_ascii_alphabetic());
+    if !named || behind.ends_with(is_word) || open == 1 && !"(>{}?:&|,;=[".contains(last) {
+        return 0;
+    }
+    s[open..]
+        .find(|c| !is_word(c) && c != '.' && c != '-')
+        .map_or(s.len(), |e| open + e)
+}
+
+/// How far a text in quotes goes, at most to the end of its line.
+fn in_quotes(s: &str) -> usize {
+    let quote = s.chars().next().unwrap_or('"');
+    let mut skip = false;
+    for (i, c) in s.char_indices().skip(1) {
+        match c {
+            '\n' => return i,
+            _ if skip => skip = false,
+            '\\' if quote == '"' => skip = true,
+            _ if c == quote => return i + 1,
+            _ => {}
+        }
+    }
+    s.len()
+}
+
+/// Whether a value is a number, a date or a version's part.
+fn is_number(s: &str) -> bool {
+    let s = s.strip_prefix(['-', '+']).unwrap_or(s);
+    s.starts_with(|c: char| c.is_ascii_digit())
+        && s.chars().all(|c| c.is_ascii_hexdigit() || "._xo+-:TZ".contains(c))
+        && s.matches('.').count() < 2
+}
+
+/// TOML and INI: sections, names and their values.
+fn settings(code: &str) -> Vec<(Kind, &str)> {
+    let mut parts = Parts::new(code);
+    // A text of several lines, or a list, that goes on.
+    let mut long: Option<&str> = None;
+    let mut lists = 0_usize;
+    for line in code.split_inclusive('\n') {
+        let start = parts.at;
+        let end = start + line.len();
+        let mut at = start;
+        if let Some(quote) = long {
+            let Some(e) = line.find(quote) else {
+                parts.add(Kind::Text, end);
+                continue;
+            };
+            at += e + 3;
+            parts.add(Kind::Text, at);
+            long = None;
+        } else if lists == 0 {
+            let trimmed = line.trim_start();
+            at += line.len() - trimmed.len();
+            parts.add(Kind::Plain, at);
+            if trimmed.starts_with('[') {
+                at += trimmed.rfind(']').map_or(trimmed.trim_end().len(), |e| e + 1);
+                parts.add(Kind::Name, at);
+            } else if let Some(e) = trimmed.find('=').filter(|_| !trimmed.starts_with(['#', ';'])) {
+                parts.add(Kind::Field, at + trimmed[..e].trim_end().len());
+                at += e + 1;
+                parts.add(Kind::Plain, at);
+            }
+        }
+        while at < end {
+            let rest = &code[at..end];
+            let c = rest.chars().next().unwrap_or(' ');
+            let triple = ["\"\"\"", "\'\'\'"].into_iter().find(|q| rest.starts_with(q));
+            let word = rest
+                .find(|c: char| c.is_whitespace() || "=,[]{}#\"\'".contains(c))
+                .unwrap_or(rest.len());
+            let (kind, to) = if let Some(quote) = triple {
+                match rest[3..].find(quote) {
+                    Some(e) => (Kind::Text, e + 6),
+                    None => {
+                        long = Some(quote);
+                        (Kind::Text, rest.len())
+                    }
+                }
+            } else if c == '"' || c == '\'' {
+                (Kind::Text, in_quotes(rest))
+            } else if c == '#' || c == ';' {
+                (Kind::Remark, rest.trim_end_matches('\n').len())
+            } else if word == 0 {
+                match c {
+                    '[' => lists += 1,
+                    ']' => lists = lists.saturating_sub(1),
+                    _ => {}
+                }
+                (Kind::Plain, c.len_utf8())
+            } else if matches!(&rest[..word], "true" | "false" | "on" | "off" | "yes" | "no") {
+                (Kind::Keyword, word)
+            } else if is_number(&rest[..word]) {
+                (Kind::Number, word)
+            } else {
+                (Kind::Plain, word)
+            };
+            at += to.max(1);
+            parts.add(kind, at);
+        }
+    }
+    parts.out
+}
+
+/// How far the name of a field in YAML goes, with its colon.
+fn yaml_name(s: &str) -> Option<usize> {
+    let from = if s.starts_with(['"', '\'']) { in_quotes(s) } else { 0 };
+    let colon = s[from..].char_indices().find(|&(i, c)| {
+        let next = s[from + i + c.len_utf8()..].chars().next();
+        c == ':' && next.is_none_or(char::is_whitespace)
+    })?;
+    let to = from + colon.0;
+    let fits = |c: char| c.is_alphanumeric() || "_*@ :()./-$<".contains(c);
+    (to > 0 && (from == to || from == 0 && s[..to].chars().all(fits))).then_some(to + 1)
+}
+
+fn yaml(code: &str) -> Vec<(Kind, &str)> {
+    let mut parts = Parts::new(code);
+    // How far in the line stands whose text the next lines are (`run: |`).
+    let mut text: Option<usize> = None;
+    for line in code.split_inclusive('\n') {
+        let start = parts.at;
+        let end = start + line.trim_end_matches(['\n', '\r']).len();
+        let trimmed = line.trim_start();
+        let inside = line.len() - trimmed.len();
+        if text.is_some_and(|t| trimmed.is_empty() || inside > t) {
+            parts.add(Kind::Text, parts.at + line.len());
+            continue;
+        }
+        text = None;
+        let mut at = parts.at + inside.min(end - parts.at);
+        parts.add(Kind::Plain, at);
+        if code[at..end].starts_with("---") {
+            parts.add(Kind::Remark, end);
+            at = end;
+        }
+        while code[at..end].starts_with("- ") || &code[at..end] == "-" {
+            parts.add(Kind::Number, at + 1);
+            at = end - code[at + 1..end].trim_start().len();
+            parts.add(Kind::Plain, at);
+        }
+        // Its text is further in than its name, which may stand after a dash.
+        let mut column = inside;
+        if let Some(name) = yaml_name(&code[at..end]) {
+            column = at - start;
+            parts.add(Kind::Field, at + name);
+            at = end - code[at + name..end].trim_start().len();
+            parts.add(Kind::Plain, at);
+        }
+        if code[at..end].starts_with(['|', '>']) {
+            text = Some(column);
+            parts.add(Kind::Text, end);
+        }
+        // In `[a, b]` and `{ a: 1 }` a value ends at a comma.
+        let list = code[at..end].starts_with(['[', '{']);
+        while parts.at < end {
+            let at = parts.at;
+            let rest = &code[at..end];
+            let c = rest.chars().next().unwrap_or(' ');
+            let word = if list {
+                rest.find(|c| ",[]{}".contains(c)).unwrap_or(rest.len())
+            } else {
+                rest.find(" #").unwrap_or(rest.len())
+            };
+            let value = rest[..word].trim_end();
+            let (kind, to) = if c.is_whitespace() || list && word == 0 {
+                (Kind::Plain, c.len_utf8())
+            } else if c == '#' {
+                (Kind::Remark, rest.len())
+            } else if c == '"' || c == '\'' {
+                (Kind::Text, in_quotes(rest))
+            } else if c == '&' || c == '*' || c == '!' {
+                (Kind::Remark, rest.find(char::is_whitespace).unwrap_or(rest.len()))
+            } else if let Some(name) = yaml_name(&rest[..word]).filter(|_| list) {
+                (Kind::Field, name)
+            } else if matches!(value, "true" | "false" | "yes" | "no" | "null") {
+                (Kind::Keyword, value.len())
+            } else if is_number(value) {
+                (Kind::Number, value.len())
+            } else {
+                (Kind::Text, value.len())
+            };
+            parts.add(kind, at + to.max(1));
+        }
+        parts.add(Kind::Plain, end + line.len() - line.trim_end_matches(['\n', '\r']).len());
+    }
+    parts.out
+}
+
+/// CSS and its kin: what a rule is for, its settings and their values.
+fn style(code: &str) -> Vec<(Kind, &str)> {
+    let mut parts = Parts::new(code);
+    let is_name = |c: char| c.is_alphanumeric() || c == '-' || c == '_';
+    // Whether this is a value, after a setting's colon.
+    let mut value = false;
+    // Whether what comes is a setting (`color: red;`), not what a rule is for (`a:hover {`).
+    let mut setting = false;
+    let mut begins = true;
+    while parts.at < code.len() {
+        let at = parts.at;
+        let rest = &code[at..];
+        let c = rest.chars().next().unwrap_or(' ');
+        if begins && !c.is_whitespace() && !rest.starts_with("/*") {
+            begins = false;
+            value = false;
+            let ends = rest.find([';', '{', '}']);
+            setting = !rest.starts_with('@') && ends.is_none_or(|e| !rest[e..].starts_with('{') || rest[..e].ends_with('#'));
+        }
+        let word = rest.find(|c| !is_name(c)).unwrap_or(rest.len());
+        let after = |n: usize| 1 + rest[1..].find(|c| !is_name(c)).unwrap_or(rest.len() - 1).max(n);
+        let (kind, to) = if rest.starts_with("/*") {
+            (Kind::Remark, rest.find("*/").map_or(rest.len(), |e| e + 2))
+        } else if rest.starts_with("//") && !value {
+            (Kind::Remark, rest.find('\n').unwrap_or(rest.len()))
+        } else if c == '"' || c == '\'' {
+            (Kind::Text, in_quotes(rest))
+        } else if matches!(c, ';' | '{' | '}') {
+            begins = true;
+            (Kind::Plain, 1)
+        } else if c == ':' {
+            value |= setting;
+            (Kind::Plain, 1)
+        } else if c == '@' {
+            (Kind::Keyword, after(0))
+        } else if c == '$' {
+            (Kind::Field, after(0))
+        } else if c == '!' {
+            (Kind::Remark, after(0))
+        } else if c == '.' && !setting {
+            (Kind::Field, after(0))
+        } else if c == '#' {
+            (if value { Kind::Number } else { Kind::Plain }, after(0))
+        } else if c.is_ascii_digit() || matches!(c, '.' | '-') && value && rest[1..].starts_with(|c: char| c.is_ascii_digit()) {
+            let end = rest[1..].find(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '%'));
+            (Kind::Number, end.map_or(rest.len(), |e| e + 1))
+        } else if word == 0 {
+            (Kind::Plain, c.len_utf8())
+        } else if rest.starts_with("--") && !value {
+            (Kind::Field, word)
+        } else if value {
+            (
+                if rest[word..].starts_with('(') {
+                    Kind::Keyword
+                } else {
+                    Kind::Plain
+                },
+                word,
+            )
+        } else if setting {
+            (Kind::Field, word)
+        } else {
+            // A tag; not the name after a colon (`:hover`), nor what stands in brackets.
+            let last = code[..at].chars().next_back().unwrap_or(' ');
+            let is_tag = last.is_whitespace() || matches!(last, ',' | '>' | '+' | '~' | '}');
+            (if is_tag { Kind::Keyword } else { Kind::Plain }, word)
+        };
+        parts.add(kind, at + to.max(1));
     }
     parts.out
 }
