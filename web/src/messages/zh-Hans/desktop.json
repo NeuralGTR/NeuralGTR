@@ -428,6 +428,7 @@
     "extensionEverySite": "它可以读取和更改你打开的所有网站，包括你已登录的网站。",
     "extensionSites": "它可以读取和更改以下网站：{sites}{more, plural, =0 {} other { 以及另外 # 个}}。",
     "extensionNoSites": "它不要求读取任何网站。",
+    "extensionBlocks": "它可以屏蔽你打开的任何网站中的部分内容。",
     "extensionSends": "它还可以把在那里读取的内容发送给互联网上的任何人。",
     "extensionMissing": "以下部分无法使用，因为此浏览器只支持 Chrome 扩展程序的部分功能：{list}。",
     "extensionCopy": "NeuralGTR 会保留自己的副本。之后对该文件夹的更改不会生效，除非重新添加。请只添加你信任的扩展程序。",

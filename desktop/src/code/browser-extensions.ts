@@ -195,6 +195,7 @@ export async function addExtension(s: Session): Promise<boolean> {
     const name = plain(f.name, 80);
     const detail = [
       f.everySite ? t("extensionEverySite") : f.hosts.length ? t("extensionSites", { sites: plain(f.hosts.slice(0, SHOWN).join(", "), 500), more: Math.max(0, f.hosts.length - SHOWN) }) : t("extensionNoSites"),
+      f.blocks ? t("extensionBlocks") : "",
       f.hosts.length ? t("extensionSends") : "",
       f.missing.length ? t("extensionMissing", { list: plain(f.missing.join(", "), 400) }) : "",
       t("extensionCopy"),

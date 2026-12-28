@@ -16,6 +16,7 @@ one is kept behind the app's proxy (`desktop/src/app-host/web-proxy.ts`), the on
 - [How it would be kept](#how-it-would-be-kept)
 - [The lock on Linux](#the-lock-on-linux)
 - [What an extension could do here](#what-an-extension-could-do-here)
+- [Blockers](#blockers)
 - [What could work on Windows](#what-could-work-on-windows)
 - [The steps](#the-steps)
 - [When to stop](#when-to-stop)
@@ -97,7 +98,7 @@ rest: files, windows, the interfaces that are gone, the proxy's password, and wh
   an address with a secret of this start in it, which the engine takes and never sends (`extension-stored`). It counts only from that extension's own background: its scripts in a page don't know the address. More than 10 MB isn't kept.
 - **Only what was said yes to.** The app gives a SHA-256 of all files in the copy as they were before the question. The engine makes the same while it copies them for Chromium, of the very bytes it copies, and refuses one that
   has another (`changed`). So a program, a command or the agent can't put something else in its place, not even between the look and the start.
-- **A limit.** An extension's process that has more than 512 MB, or takes over 80 % of a processor for 30 seconds, is ended (`extension-stopped`). Chromium starts its background again when something happens that it waits for. Both numbers are in `extensions.rs`.
+- **A limit.** An extension's process that has more than 512 MB, or works without end, is ended (`extension-stopped`). Chromium starts its background again when something happens that it waits for. A whole processor for half a minute is without end, and so is half of one for a minute and a half, as a computer with much to do gives it less; a quarter it may always have. The numbers are in `extensions.rs`.
 - **It begins as one.** Websites open only when every extension's background ran, or after 8 seconds; one that didn't come, or whose own script can't run, is refused (`load`).
 
 **In the host** (`desktop/src/code/browser-extensions.ts`, `engine-pages.ts`), the same code as for the Electron app:
@@ -133,9 +134,9 @@ These have `alarms` in addition. A website's extension scripts, storage and `scr
    | Windows | None known that needs no administrator. | [Below](#what-could-work-on-windows) |
 
    Without its lock the engine doesn't start with extensions. It never falls back to rules alone.
-3. **Rules on the manifest** (built), decided in the engine, on a list of what is allowed: `storage`, `scripting`, `alarms`, `unlimitedStorage`, and the sites it names. `proxy`,
+3. **Rules on the manifest** (built), decided in the engine, on a list of what is allowed: `storage`, `scripting`, `alarms`, `unlimitedStorage`, `declarativeNetRequest` ([below](#blockers)), and the sites it names. `proxy`,
    `privacy`, `debugger`, `nativeMessaging`, `cookies`, `management`, `downloads`, `webRequest` and all we don't know are left out of the copy that Chromium gets, and optional ones too. The question before adding
-   names them as what won't work, as in the Electron app. `declarativeNetRequest`, which today's blockers use, is left out too: it can change headers and send requests elsewhere. `activeTab` needs a button, which there isn't.
+   names them as what won't work, as in the Electron app. `activeTab` needs a button, which there isn't.
 4. **The user's yes, as in the Electron app:** a folder picked in the system's dialog, copied before the question, no store, no updates by itself, no access to files, never on local pages.
    The agent can't add one. The question says that the extension can read the sites it names, with the user signed in, and send what it reads anywhere. "All sites" gets words of its own.
 5. **A profile and a password of its own** (built). Pages and extensions need the same profile, and what it keeps on the disk has to go when the engine ends, as pages keep nothing today. The background needs the proxy's
@@ -160,11 +161,24 @@ On a system whose graphics driver is in `/run` (NixOS), such an engine draws wit
 
 ## What an extension could do here
 
-- **Probably:** change pages with its scripts and styles, keep settings, and do work in its background.
+- **Yes:** change pages with its scripts and styles, keep settings, do work in its background, and block what websites load by rules.
 - **Probably not:** anything about tabs, a button, a menu, a side panel or a new-tab page, because our pages aren't windows of Chrome's.
-- **Not:** password managers that speak with a program of theirs, VPN and proxy extensions, and blockers, which need `webRequest` or `declarativeNetRequest`.
+- **Not:** password managers that speak with a program of theirs, VPN and proxy extensions, and blockers that need `webRequest`. A blocker whose settings are in a pop-up or a page of its own works as it comes, as neither opens here.
 
 Playing the missing interfaces ourselves (tabs and buttons) would be a large part to build and to keep in step with Chromium. It isn't in this plan. Whether what is left is worth it is the question before step 4.
+
+## Blockers
+
+Today's blockers give Chromium lists of rules (`declarativeNetRequest`), which it follows itself, so the extension doesn't see what is asked for. Tried on macOS on 2026-12-28 with one that tries to misuse it
+(`test/extensions.test.mjs`, and rules in the large proof that send a website's requests to 20 places on this computer and its network):
+
+- **Blocking works on every website,** also without a right to it. The question before adding says so.
+- **Sending a request elsewhere and changing its headers** works only on sites that the extension may read, where its scripts could do as much. What is sent elsewhere goes the proxy's way like all else, which refused each place here. A file isn't opened.
+- **What another extension or the engine asks for is untouched,** the address at which a background tells the app its settings too. An extension can only lead its own astray.
+- **The proxy's password** stays: a rule that takes it off a request changes nothing, and no website or extension is told it.
+- **What a site had stored** isn't put into the page of another one to which a rule leads (tried by hand, not in the tests).
+
+A rule's files have to be in the extension's folder. `declarativeNetRequestFeedback`, which tells an extension what was asked for, is left out.
 
 ## What could work on Windows
 

@@ -428,6 +428,7 @@
     "extensionEverySite": "It can read and change every website you open, including ones you are signed in to.",
     "extensionSites": "It can read and change these sites: {sites}{more, plural, =0 {} one { and # more} other { and # more}}.",
     "extensionNoSites": "It doesn’t ask to read any website.",
+    "extensionBlocks": "It can block parts of every website you open.",
     "extensionSends": "It can also send what it reads there to anyone on the internet.",
     "extensionMissing": "These parts of it won’t work, since this browser has only some of Chrome’s extension features: {list}.",
     "extensionCopy": "NeuralGTR keeps its own copy. Later changes to the folder do nothing until you add it again. Only add extensions you trust.",

@@ -30,7 +30,16 @@ pub struct Extension {
 
 /// No other reaches Chromium, also none that a later one adds: some change the proxy, go around it, or are developer tools. Those are left
 /// out, as in the Electron app, and the app says which ones before the user says yes. What needs them doesn't work, and the rest does.
-const PERMISSIONS: [&str; 4] = ["storage", "unlimitedStorage", "scripting", "alarms"];
+/// With the last two, Chromium itself blocks what websites load, by the extension's rules. Rules that send a request elsewhere or change its
+/// headers work only on sites that the extension may read, and none works on what another one or the engine asks for.
+const PERMISSIONS: [&str; 6] = [
+    "storage",
+    "unlimitedStorage",
+    "scripting",
+    "alarms",
+    "declarativeNetRequest",
+    "declarativeNetRequestWithHostAccess",
+];
 const SCRIPTS: [&str; 9] = [
     "js",
     "css",
@@ -118,6 +127,18 @@ fn manifest(from: &Value) -> Its<(Map<String, Value>, Option<Background>)> {
     for (key, value) in from {
         let its = match key.as_str() {
             "manifest_version" | "name" | "version" | "description" | "default_locale" => value.clone(),
+            // Files with rules, all in its folder.
+            "declarative_net_request" => {
+                let mut files = Vec::new();
+                for one in list(&value["rule_resources"], key)? {
+                    let path = word(&one["path"], key)?.trim_start_matches('/');
+                    if path.is_empty() || Path::new(path).components().any(|c| !matches!(c, Component::Normal(_))) {
+                        return no("manifest", key);
+                    }
+                    files.push(json!({ "id": word(&one["id"], key)?, "enabled": one["enabled"] == true, "path": path }));
+                }
+                json!({ "rule_resources": files })
+            }
             "permissions" => {
                 let all = list(value, key)?
                     .iter()
@@ -456,10 +477,16 @@ pub fn tell() {
 
 /// A background that takes more than this is ended. Chromium starts it again when something happens that it waits for.
 const ROOM: u64 = 512 << 20;
-/// So is one that keeps a processor busy for so long, by this part of it. Chromium by itself lets one work for five minutes.
-const BUSY: Duration = Duration::from_secs(30);
-const PART: f32 = 80.0;
+/// So is one that has worked for so long beyond this part of a processor, which it may always have: after half a minute with a whole one, and
+/// later with less, as on a computer with much to do. What it doesn't use is taken off again. Chromium by itself lets one work for five minutes.
+const BUSY: f32 = 22.5;
+const PART: f32 = 0.25;
 const LOOK: Duration = Duration::from_secs(1);
+
+/// The seconds that count against one, when it used this part of a processor for so many more.
+fn worked(before: f32, part: f32, seconds: f32) -> f32 {
+    (before + (part - PART) * seconds).max(0.0)
+}
 
 /// Looks after the backgrounds from a thread of its own.
 pub fn watch() {
@@ -470,21 +497,21 @@ pub fn watch() {
             .with_cpu()
             .with_memory()
             .with_cmd(UpdateKind::OnlyIfNotSet);
-        let mut busy: Vec<(sysinfo::Pid, Instant)> = Vec::new();
+        let mut busy: Vec<(sysinfo::Pid, f32)> = Vec::new();
+        let mut last = Instant::now();
         loop {
             std::thread::sleep(LOOK);
             tell();
             system.refresh_processes_specifics(ProcessesToUpdate::All, true, what);
+            let seconds = std::mem::replace(&mut last, Instant::now()).elapsed().as_secs_f32();
             let engine = sysinfo::Pid::from_u32(std::process::id());
             let theirs = |p: &&sysinfo::Process| p.parent() == Some(engine) && p.cmd().iter().any(|part| part == "--extension-process");
             let mut now = Vec::new();
             for p in system.processes().values().filter(theirs) {
-                let since = busy
-                    .iter()
-                    .find(|(pid, _)| *pid == p.pid())
-                    .map_or_else(Instant::now, |(_, since)| *since);
+                let before = busy.iter().find(|(pid, _)| *pid == p.pid()).map_or(0.0, |(_, before)| *before);
+                let all = worked(before, p.cpu_usage() / 100.0, seconds);
                 let much = p.memory() > ROOM;
-                if much || p.cpu_usage() > PART && since.elapsed() > BUSY {
+                if much || all > BUSY {
                     p.kill();
                     OUT.say(
                         0,
@@ -492,8 +519,8 @@ pub fn watch() {
                             why: if much { "memory" } else { "busy" },
                         },
                     );
-                } else if p.cpu_usage() > PART {
-                    now.push((p.pid(), since));
+                } else {
+                    now.push((p.pid(), all));
                 }
             }
             busy = now;
@@ -512,6 +539,25 @@ mod tests {
     }
 
     #[test]
+    fn one_that_works_without_end_is_ended_on_a_busy_computer_too() {
+        // The seconds after which one is ended that uses such a part, each second another.
+        let ends = |part: &dyn Fn(u32) -> f32| {
+            let mut all = 0.0;
+            (1..=3600).find(|&n| {
+                all = worked(all, part(n), 1.0);
+                all > BUSY
+            })
+        };
+        assert_eq!(ends(&|_| 1.0), Some(31));
+        assert_eq!(ends(&|_| 0.5), Some(91));
+        // It gets more and less from one second to the next.
+        assert!(ends(&|n| if n % 5 == 0 { 0.1 } else { 0.9 }).is_some_and(|n| n < 60));
+        // One that always works a little, and one that works for 14 seconds in each minute.
+        assert_eq!(ends(&|_| 0.2), None);
+        assert_eq!(ends(&|n| if n % 60 < 14 { 1.0 } else { 0.0 }), None);
+    }
+
+    #[test]
     fn nothing_reaches_chromium_that_isnt_on_the_list() {
         for name in [
             "proxy",
@@ -522,7 +568,7 @@ mod tests {
             "management",
             "downloads",
             "webRequest",
-            "declarativeNetRequest",
+            "declarativeNetRequestFeedback",
             "tabs",
             "offscreen",
             "activeTab",
@@ -544,7 +590,6 @@ mod tests {
             "devtools_page",
             "side_panel",
             "sandbox",
-            "declarative_net_request",
             "oauth2",
             "action",
             "key",
@@ -553,6 +598,18 @@ mod tests {
             "something_new",
         ] {
             assert_eq!(with(json!({ key: ["<all_urls>"] })).unwrap(), nothing, "{key}");
+        }
+        let rules = |path: &str| {
+            with(
+                json!({ "declarative_net_request": { "more": 1, "rule_resources": [{ "id": "ads", "enabled": true, "path": path, "x": 1 }] } }),
+            )
+        };
+        assert_eq!(
+            rules("/rules/ads.json").unwrap()["declarative_net_request"],
+            json!({ "rule_resources": [{ "id": "ads", "enabled": true, "path": "rules/ads.json" }] })
+        );
+        for path in ["../ads.json", "a/../../ads.json", "", "/"] {
+            assert_eq!(rules(path), no("manifest", "declarative_net_request"), "{path}");
         }
         assert_eq!(with(json!({ "manifest_version": 2 })), no("version", ""));
         assert_eq!(with(json!({ "background": { "page": "x.html" } })), no("version", "background"));

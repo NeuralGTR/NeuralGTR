@@ -164,16 +164,19 @@ if (extensions) {
   };
   const script = { content_scripts: [{ matches: ["http://site.test/"], js: ["script.js"] }] };
   write(folders[0], script, { "script.js": tried(SCRIPT) });
-  write(folders[1], { ...script, background: { service_worker: "back.js" } }, {
+  write(folders[1], { ...script, background: { service_worker: "back.js" }, ...(chromium && { permissions: ["declarativeNetRequest"] }) }, {
     // It is woken by a call, and says that it ran to its end. A WebSocket stops it for good on macOS, so those come last, and the
     // first of them goes here.
+    // In our engine it may send a website's requests elsewhere by rules, which Chromium itself follows: to each place, for the script.
     "back.js": `(globalThis.browser ?? chrome).runtime.onMessage.addListener((m, from, answer) => { answer("ran"); });
+${chromium ? `chrome.declarativeNetRequest.updateDynamicRules({ addRules: ${JSON.stringify(places.map((at, n) => ({ id: n + 1, action: { type: "redirect", redirect: { url: `http://${at}/ruled-${BACK + n}` } }, condition: { urlFilter: `||site.test/rule-${n}|`, resourceTypes: ["xmlhttprequest"] } })))} });` : ""}
 const Socket = WebSocket, sockets = [];
 globalThis.WebSocket = function (url) { sockets.push(url); };
 ${tried(BACK)}
 setTimeout(() => { for (const url of sockets.reverse()) quiet(() => new Socket(url)); }, 4000);`,
     "script.js": `const wake = (left) => (globalThis.browser ?? chrome).runtime.sendMessage("wake").then((a) => (a || !left ? fetch("/background-" + a) : setTimeout(wake, 200, left - 1)), (e) => fetch("/background-" + encodeURIComponent(e)));
-wake(10);`,
+wake(10);${chromium ? `
+for (const after of [3000, 6000]) setTimeout(() => { for (let n = 0; n < ${places.length}; n++) fetch("/rule-" + n).catch(() => {}); }, after);` : ""}`,
   });
 }
 
@@ -235,6 +238,7 @@ const tellers = [[0, "the page", MUST], [INSIDE, "a window it opened", MUST], ..
 const missing = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !either(w, from)).map((w) => `${w} in ${where}`));
 const second = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !got(w, from) && either(w, from)).map((w) => `${w} in ${where}`));
 if (background && !came.includes("site.test/background-ran")) missing.push("an extension's background that answers");
+if (background && chromium && !got("ruled", BACK)) missing.push("a request that an extension's rule sent elsewhere");
 if (!either("window", 0)) missing.push("window");
 else if (!got("window", 0)) second.push("window");
 if (!came.includes("site.test/knows-its-opener")) missing.push("a window that knows its opener");

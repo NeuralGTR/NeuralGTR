@@ -428,6 +428,7 @@
     "extensionEverySite": "Sie kann jede Website, die du öffnest, lesen und verändern, auch solche, bei denen du angemeldet bist.",
     "extensionSites": "Sie kann diese Websites lesen und verändern: {sites}{more, plural, =0 {} one { und # weitere} other { und # weitere}}.",
     "extensionNoSites": "Sie verlangt keinen Zugriff auf Websites.",
+    "extensionBlocks": "Sie kann Teile jeder Website blockieren, die Sie öffnen.",
     "extensionSends": "Sie kann das, was sie dort liest, auch an beliebige Empfänger im Internet senden.",
     "extensionMissing": "Diese Teile funktionieren nicht, da dieser Browser nur einen Teil der Erweiterungsfunktionen von Chrome hat: {list}.",
     "extensionCopy": "NeuralGTR behält eine eigene Kopie. Spätere Änderungen am Ordner wirken sich erst aus, wenn du die Erweiterung erneut hinzufügst. Füge nur Erweiterungen hinzu, denen du vertraust.",

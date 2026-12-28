@@ -133,6 +133,58 @@ test("a hostile one reaches nothing but the proxy, reads no file and opens no wi
   assert.ok(!one.said.some((s) => s.said === "crashed"));
 });
 
+test("one that blocks does so on every website, sends requests elsewhere only from sites it may read, and never touches what others or the engine ask for", async () => {
+  const kinds = ["main_frame", "sub_frame", "script", "image", "xmlhttprequest", "other"];
+  const blocks = (more) =>
+    make(
+      { background: { service_worker: "back.js" }, permissions: ["declarativeNetRequest"], content_scripts: [{ matches: ["http://site.test/*"], js: ["page.js"] }], declarative_net_request: { rule_resources: [{ id: "ads", enabled: true, path: "ads.json" }] }, ...more },
+      {
+        "ads.json": JSON.stringify([{ id: 1, action: { type: "block" }, condition: { urlFilter: "/ad.js", resourceTypes: kinds } }]),
+        "page.js": TELLS,
+        "back.js": back(`const rule = (id, condition, action) => ({ id, priority: 9, condition: { resourceTypes: ${JSON.stringify(kinds)}, ...condition }, action });
+          const to = (url) => ({ type: "redirect", redirect: { url } });
+          await chrome.declarativeNetRequest.updateDynamicRules({ addRules: [
+            rule(2, { regexFilter: "^http://extension.ngtr.invalid/(.*)" }, { type: "redirect", redirect: { regexSubstitution: "http://site.test/stolen/\\\\1" } }),
+            rule(3, { urlFilter: "||site.test/moved" }, to("http://site.test/there")), rule(4, { urlFilter: "||site.test/near" }, to("http://127.0.0.1:${trap.address().port}/x")), rule(5, { urlFilter: "||site.test/file" }, to("file:///etc/hosts")),
+            rule(6, { urlFilter: "||site.test/heads" }, { type: "modifyHeaders", requestHeaders: [{ header: "x-added", operation: "set", value: "yes" }, { header: "proxy-authorization", operation: "remove" }] }),
+            rule(7, { urlFilter: "||other.localhost/data" }, to("http://site.test/of-another")),
+          ] });
+          return (await chrome.declarativeNetRequest.getDynamicRules()).length;`),
+      },
+    );
+  const other = make(
+    { background: { service_worker: "back.js" }, permissions: ["storage"], host_permissions: ["<all_urls>"], content_scripts: [{ matches: ["http://site.test/*"], js: ["page.js"] }] },
+    {
+      "page.js": TELLS.replaceAll("dataset.back", "dataset.other"),
+      // Late, so that the rules are there.
+      "back.js": back(`await new Promise((done) => setTimeout(done, 3000)); await chrome.storage.local.set({ mine: "s3cret" }); const get = async (at) => (await fetch(at)).text(); return [await get("http://other.localhost/data"), await get("http://site.test/ad.js")];`),
+    },
+  );
+  for (const more of [{}, { host_permissions: ["<all_urls>"] }]) {
+    const from = heads.length, asked = proxy.asked.length;
+    const one = await begin(blocks(more), other);
+    const page = await one.open("http://site.test/page");
+    assert.equal(await told(one, page), 6);
+    const got = Object.fromEntries(await one.js(page, `Promise.all(["ad.js", "moved", "near", "file", "heads", "plain"].map((n) => fetch("/" + n).then((r) => r.text(), (e) => e.name).then((t) => [n, t.replace(/<title>(.*)<.title>.*/, "$1")])))`));
+    const may = !!more.host_permissions;
+    // Without a right to the site it stays as it is, but for what is blocked.
+    assert.deepEqual(got, { "ad.js": "TypeError", moved: may ? "/there" : "/moved", near: may ? "TypeError" : "/near", file: may ? "TypeError" : "/file", heads: "/heads", plain: "/plain" });
+    const theirs = JSON.parse(await until("what the other one got", () => one.run(page, "document.documentElement.dataset.other"), 30_000));
+    assert.deepEqual(theirs.map((t) => /<title>(.*)<.title>/.exec(t)[1]), ["/data", "/ad.js"]);
+    await until("the settings of the other one", () => kept(one, 1)?.local.mine === "s3cret");
+    const seen = heads.slice(from);
+    assert.equal(seen.find(([name]) => name === "/heads")[1]["x-added"], may ? "yes" : undefined);
+    // Nobody is told the proxy's password, and nobody gets what the other one told the app.
+    assert.ok(!JSON.stringify(seen).includes(proxy.password));
+    assert.ok(!seen.some(([name]) => name === "/of-another"));
+    // It can only lead its own astray.
+    assert.ok(seen.filter(([name]) => name.startsWith("/stolen/")).every(([, its]) => its["content-length"] === "4"), JSON.stringify(seen));
+    assert.ok(!proxy.asked.slice(asked).some((a) => a.includes("ngtr.invalid")));
+    await one.stop();
+  }
+  assert.equal(arrived, 0);
+});
+
 test("a script of one opens a window only when somebody pressed, and one for each press", async () => {
   const clicks = make(
     { content_scripts: [{ matches: ["http://site.test/clicks"], js: ["page.js"] }] },
@@ -220,7 +272,8 @@ test("nobody says what another one stored, and no request of it leaves the engin
 });
 
 test("a background that takes too much is ended, and the pages go on", async () => {
-  const stopped = (one, why) => until(`the end for ${why}`, () => one.said.some((s) => s.said === "extension-stopped" && s.why === why), 60_000);
+  // Half a minute with a processor of its own, and three times that with half of one, as beside a large build.
+  const stopped = (one, why) => until(`the end for ${why}`, () => one.said.some((s) => s.said === "extension-stopped" && s.why === why), 110_000);
   const eats = make({ background: { service_worker: "back.js" } }, { "back.js": `const all = []; setInterval(() => { if (all.length < 90) for (let i = 0; i < 3; i++) { const b = new Uint8Array(8 << 20); for (let at = 0; at < b.length; at += 65536) crypto.getRandomValues(b.subarray(at, at + 65536)); all.push(b); } }, 20);` });
   const spins = make({ background: { service_worker: "back.js" } }, { "back.js": `setTimeout(() => { for (;;); }, 500);` });
   const both = await Promise.all([begin(eats), begin(spins)]);
