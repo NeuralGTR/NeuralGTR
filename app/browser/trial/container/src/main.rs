@@ -131,8 +131,8 @@ mod outside {
     /// Chromium's processes then share the desktop that the engine has. Only to see what else is in the way, never for the app.
     /// The sandbox that Chromium uses is the one in the program that loads it, not libcef's own copy.
     const NO_DESKTOP: &str = "eb ngtr_browser_exe!sandbox::BrokerServicesBase::CreateAlternateDesktop 31 c0 c3; eb ngtr_browser_exe!sandbox::ConfigBase::SetDesktop c3";
-    /// What Windows answers when Chromium wants its own desktop, and where it stops.
-    const WHICH: &str = "sxd eh; bp ngtr_browser_exe!sandbox::BrokerServicesBase::CreateAlternateDesktop; g; .echo WANTED; bp USER32!CreateWindowStationW; bp USER32!CreateDesktopW; g; .echo ASKED; kn 3; gu; r rax; dd @$teb+68 L1; g; .echo NEXT; kn 3; gu; r rax; dd @$teb+68 L1; g; .lastevent; kn 6; q";
+    /// Chromium's desktop gets the rights that Windows gives by itself.
+    const OWN_RIGHTS: &str = "bp USER32!CreateDesktopW; g; dq @rsp+30 L1; eq @rsp+30 0; gu; r rax; dd @$teb+68 L1";
 
     type Environment = Vec<(OsString, OsString)>;
 
@@ -284,11 +284,6 @@ mod outside {
         /// The engine with a page through the proxy: whether it began, whether the page came, and its processes at that time.
         fn page(&self, rights: Option<&SecurityCapabilities>, port: &str) -> Result<(bool, bool, Vec<String>), String> {
             let mut its = start(rights, self.engine, &[], self.folder, self.env)?;
-            if let Some(change) = self.change {
-                let what = format!(".echo BEGINS; {change}; .echo CHANGED; qd");
-                let said = debugger(its.pid, &what, Duration::from_secs(200), || {}).ok_or("no debugger here")?;
-                println!("  | {}", said.trim().replace('\n', "\n  | "));
-            }
             let from = its.from.take().ok_or("no output")?;
             let mut errors = its.errors.take().ok_or("no errors")?;
             let reads = std::thread::spawn(move || {
@@ -301,7 +296,18 @@ mod outside {
             let mut to = its.to;
             let mut order = |what: Value| drop(writeln!(to, "{what}"));
             let proxy = json!({ "address": format!("127.0.0.1:{port}"), "user": "trial", "password": "trial" });
-            order(json!({ "pages": "web", "proxy": proxy, "folder": self.folder }));
+            let mut first = || order(json!({ "pages": "web", "proxy": proxy, "folder": self.folder }));
+            if let Some(change) = self.change {
+                let what = format!(".echo BEGINS; {change}; .echo CHANGED; qd");
+                // It waits for its first order until the debugger is there.
+                let said = debugger(its.pid, &what, Duration::from_secs(120), || {
+                    std::thread::sleep(Duration::from_secs(20));
+                    first();
+                });
+                println!("  | {}", said.ok_or("no debugger here")?.trim().replace('\n', "\n  | "));
+            } else {
+                first();
+            }
             let (mut ready, mut title, since) = (false, false, Instant::now());
             while let Some(left) = LONG.checked_sub(since.elapsed())
                 && let Ok((page, one)) = heard.recv_timeout(left)
@@ -423,31 +429,6 @@ mod outside {
         let text = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).into_owned();
         // What it says before its first command is about itself.
         Some(text.split_once("BEGINS").map_or(text.clone(), |(_, rest)| rest.to_owned()))
-    }
-
-    /// Starts the engine in the container, and has a debugger say where it stops itself, and why.
-    fn debugged(engine: &Path, rights: &SecurityCapabilities, folder: &Path, env: &Environment, port: &str, what: &str, most: Duration) {
-        println!(" debugged: {}", engine.display());
-        let mut its = match start(Some(rights), engine, &[], folder, env) {
-            Ok(its) => its,
-            Err(why) => return println!("  {why}"),
-        };
-        let proxy = json!({ "address": format!("127.0.0.1:{port}"), "user": "trial", "password": "trial" });
-        let order = json!({ "pages": "web", "proxy": proxy, "folder": folder });
-        let what = format!(".echo BEGINS; {what}");
-        // It waits for its first order until then.
-        let said = debugger(its.pid, &what, most, || {
-            std::thread::sleep(Duration::from_secs(20));
-            let _ = writeln!(its.to, "{order}");
-        });
-        println!("  its end: {}", (its.end)(Duration::from_secs(5)));
-        for line in said
-            .unwrap_or("no debugger here".into())
-            .lines()
-            .filter(|l| !l.starts_with("ModLoad"))
-        {
-            println!("  | {line}");
-        }
     }
 
     /// Everything in a folder, to another one.
@@ -741,11 +722,19 @@ mod outside {
                 its.judged(&mut answers, &format!("in the container, {how}"), Some(&named), &port(&there));
             }
         }
-        let first = every.join(program);
-        debugged(&first, &named, &contained, &env, &port(&there), WHICH, Duration::from_secs(120));
-        // And where it stops next, if it does.
-        let next = format!("{NO_DESKTOP}; sxd eh; g; .lastevent; r; kn 40; q");
-        debugged(&first, &named, &contained, &env, &port(&there), &next, Duration::from_secs(60));
+        // Chromium gives its new desktop the rights of the one it is on, where nobody named the container. With those that Windows gives by
+        // itself, is it allowed one? The desktop's rights are the sixth thing that the call takes.
+        let own = Trial {
+            engine: &every.join(program),
+            change: Some(OWN_RIGHTS),
+            ..trial(&contained, &env)
+        };
+        own.judged(
+            &mut answers,
+            "in the container, with a desktop of its own",
+            Some(&named),
+            &port(&there),
+        );
         // As if Chromium had made the place for its sandbox's windows: is that all that is in the way?
         let its = Trial {
             engine: &every.join(program),
