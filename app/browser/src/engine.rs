@@ -56,14 +56,14 @@ const GLANCE: Duration = Duration::from_millis(25);
 const SLOW: Duration = Duration::from_millis(200);
 /// A frame that goes somewhere is far more work than its address: with 80 waiting there are too many (`crowd.rs`).
 const FRAME: usize = 2500;
-/// So many looks in which it was neither late nor slow, and the engine is no longer behind.
-const CALM: u32 = 4;
 /// The answer is overdue, or there is too much to keep.
 static LATE: AtomicBool = AtomicBool::new(false);
 /// The main thread has come to the last thing it was given.
 static THERE: AtomicBool = AtomicBool::new(true);
 /// So many of its answers in a row came only after the pages were held.
 static ROUNDS: AtomicU32 = AtomicU32::new(0);
+/// How long it has been slow (`crowd::tired`).
+static TIRED: AtomicU32 = AtomicU32::new(0);
 /// Its last answer was slow.
 static WAS_SLOW: AtomicBool = AtomicBool::new(false);
 static LOOKS: AtomicU32 = AtomicU32::new(0);
@@ -1190,7 +1190,6 @@ wrap_task! {
 pub fn watch() {
     std::thread::spawn(|| {
         let mut since = Instant::now();
-        let mut calm = 0;
         let mut held = 0;
         loop {
             if THERE.swap(false, Ordering::Relaxed) {
@@ -1220,8 +1219,9 @@ pub fn watch() {
             let late = behind && since.elapsed() > BEHIND;
             LATE.store(late || behind && much(), Ordering::Relaxed);
             let look = LOOKS.fetch_add(1, Ordering::Relaxed) + 1;
-            calm = if late || WAS_SLOW.load(Ordering::Relaxed) { 0 } else { calm + 1 };
-            if calm >= CALM {
+            let tired = crowd::tired(TIRED.load(Ordering::Relaxed), late || WAS_SLOW.load(Ordering::Relaxed));
+            TIRED.store(tired, Ordering::Relaxed);
+            if tired == 0 {
                 SINCE.store(look, Ordering::Relaxed);
             }
         }
@@ -1239,6 +1239,7 @@ fn now() -> Now {
         late: LATE.load(Ordering::Relaxed),
         there: THERE.load(Ordering::Relaxed),
         rounds: ROUNDS.load(Ordering::Relaxed),
+        tired: TIRED.load(Ordering::Relaxed),
     }
 }
 

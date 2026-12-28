@@ -7,7 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, afterEach, before, test as plain } from "node:test";
 
-import { engines, start, startProxy, stopAll, until, wait } from "./engine.mjs";
+import { engines, noMore, noRoom, start, startProxy, stopAll, until, wait } from "./engine.mjs";
 
 // Windows has no lock for it so far.
 const locked = process.platform !== "win32";
@@ -313,6 +313,15 @@ test("a background that takes too much is ended, and the pages go on", async () 
     const page = await one.open("http://site.test/page");
     assert.equal(await one.js(page, "document.title"), "/page");
   }
+});
+
+plain("without the system's lock none starts with them", { timeout: 60_000, skip: locked ? noRoom() : "no lock for it on this system" }, async () => {
+  // Linux gives out no network of its own then, and still lets Chromium lock its pages in. On a Mac it is in another lock already.
+  const inside = process.platform === "linux" ? noMore("max_net_namespaces") : ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)"];
+  const one = start(proxy, { inside, extensions: [make({}, {})] });
+  assert.equal(await one.ended, 2, one.errors());
+  assert.match(one.errors(), /The system doesn't lock the engine in/);
+  assert.deepEqual(one.said, []);
 });
 
 plain("only websites have them, and only behind the system's lock", { timeout: 60_000 }, async () => {

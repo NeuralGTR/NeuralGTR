@@ -148,6 +148,15 @@ const sumOf = (folder) => {
   return hex(all.map(([name, its]) => `${its} ${name}\0`).join(""));
 };
 
+/** Why `noMore` can't be tried on this Linux, or false. */
+export const noRoom = () => {
+  const rule = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
+  return existsSync(rule) && readFileSync(rule, "utf8").trim() === "1" && "Ubuntu's rule lets the test make no room of its own";
+};
+/** For `inside`, on Linux: the engine is started where the system gives out no more of these. Where the test couldn't set that, it
+ *  says so and nothing is started. */
+export const noMore = (what) => ["unshare", "--user", "--map-root-user", "sh", "-c", `echo 0 > /proc/sys/user/${what} || exit 99; exec "$@"`, "sh"];
+
 /** `inside`: a command that starts it. `at`: another copy of the engine. `sites`: what the app has of each site, kept as the app does it.
  *  `extensions`: their folders, or with what each had stored. */
 export function start(proxy, { at = program, first, inside = [], args = [], pages = "web", downloads, certificates, cookies, languages, sites, extensions, heard: carry = () => undefined } = {}) {

@@ -35,6 +35,7 @@ use std::{
     fs::File,
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
+    sync::Mutex,
     time::Duration,
 };
 
@@ -217,11 +218,21 @@ fn no_dictionaries(folder: &Path, languages: &str) -> std::io::Result<()> {
     std::fs::write(its.join("Preferences"), settings.to_string())
 }
 
+/// What it does while it ends.
+static ENDS_WITH: Mutex<&str> = Mutex::new("its pages");
+fn ends_with(what: &'static str) {
+    *ENDS_WITH.lock().unwrap_or_else(|e| e.into_inner()) = what;
+}
+
 fn quit(proxy: &Proxy, folder: &Path) {
     post_task(ThreadId::UI, Some(&mut Todo::new(r#""quit""#.into(), proxy.clone())));
     let folder = folder.to_owned();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(5));
+        eprintln!(
+            "It didn't end in time and still waited for {}.",
+            ENDS_WITH.lock().unwrap_or_else(|e| e.into_inner())
+        );
         leave(&folder);
         std::process::exit(1);
     });
@@ -406,12 +417,15 @@ pub fn run(sandbox: *mut u8) -> u8 {
         quit(&proxy, &its);
     });
     run_message_loop();
+    ends_with("Chromium");
     hold::over();
     // What was stored in the last second.
     extensions::tell();
     shutdown();
+    ends_with("the app to read");
     OUT.end();
     let _ = writer.join();
+    ends_with("its folder");
     leave(&folder);
     0
 }

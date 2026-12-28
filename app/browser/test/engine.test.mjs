@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, afterEach, before, test as plain } from "node:test";
 
-import { engines, listen, makeAuthority, program, start, startProxy, startSecure, startSigned, startTrap, startUnknown, stopAll, until, wait, written } from "./engine.mjs";
+import { engines, listen, makeAuthority, noMore, noRoom, program, start, startProxy, startSecure, startSigned, startTrap, startUnknown, stopAll, until, wait, written } from "./engine.mjs";
 import { makePdf } from "./pdf.mjs";
 import { lockedIn, memoryOf, ports, processes, shown, watching, withPages } from "./system.mjs";
 
@@ -935,6 +935,14 @@ test("a password for a site with a certificate is never asked for without one", 
 });
 
 // A program that is in a sandbox already can't get another, so the system refuses the engine its lock.
+test("where Linux doesn't let Chromium lock its pages in there is no engine", { skip: process.platform !== "linux" || noRoom() }, async () => {
+  // In a room of its own the test may set what the whole system has.
+  const its = start(proxy, { inside: noMore("max_user_namespaces") });
+  assert.equal(await its.ended, 2);
+  assert.match(its.errors(), /doesn't let Chromium lock its pages in/);
+  assert.deepEqual(its.said, []);
+});
+
 test("without the system's lock there is no engine", { skip: process.platform !== "darwin" }, async () => {
   const its = start(proxy, { inside: ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)"] });
   assert.notEqual(await its.ended, 0);

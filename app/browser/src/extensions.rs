@@ -1,4 +1,4 @@
-//! Extensions, on macOS only, where the system keeps the engine to the proxy (`lock.rs`): a background has no page, so no rule for pages
+//! Extensions, on macOS and Linux only, where the system keeps the engine to the proxy (`lock.rs`, `apart.rs`): a background has no page, so no rule for pages
 //! sees it. Each gets a copy in the engine's own folder, with a manifest written here that has nothing but what is allowed
 //! (docs/product/engine-extensions.md).
 use crate::{engine::OUT, out::Said};
@@ -488,6 +488,30 @@ fn worked(before: f32, part: f32, seconds: f32) -> f32 {
     (before + (part - PART) * seconds).max(0.0)
 }
 
+/// Whether `engine` started it, or one that it started: on Linux two are in between.
+fn belongs(engine: u32, mut to: u32, parent: impl Fn(u32) -> Option<u32>) -> bool {
+    for _ in 0..4 {
+        match parent(to) {
+            Some(p) if p == engine => return true,
+            Some(p) => to = p,
+            None => return false,
+        }
+    }
+    false
+}
+
+/// Whether an extension runs in it. On Linux it says so itself before anything of the extension's does (`inside.rs`).
+#[cfg(target_os = "linux")]
+fn is_background(p: &sysinfo::Process) -> bool {
+    fs::read(format!("/proc/{}/comm", p.pid())).is_ok_and(|name| name.trim_ascii_end() == crate::inside::BACKGROUND.to_bytes())
+}
+#[cfg(not(target_os = "linux"))]
+fn is_background(p: &sysinfo::Process) -> bool {
+    p.cmd()
+        .iter()
+        .any(|part| part.to_str().and_then(|p| p.strip_prefix("--")) == Some(crate::inside::EXTENSION))
+}
+
 /// Looks after the backgrounds from a thread of its own.
 pub fn watch() {
     std::thread::spawn(|| {
@@ -497,18 +521,23 @@ pub fn watch() {
             .with_cpu()
             .with_memory()
             .with_cmd(UpdateKind::OnlyIfNotSet);
-        let mut busy: Vec<(sysinfo::Pid, f32)> = Vec::new();
+        // Once it was one it stays one, whatever it calls itself later. Its number may be another's one day, but not with the same start.
+        let mut busy: Vec<((sysinfo::Pid, u64), f32)> = Vec::new();
         let mut last = Instant::now();
         loop {
             std::thread::sleep(LOOK);
             tell();
             system.refresh_processes_specifics(ProcessesToUpdate::All, true, what);
             let seconds = std::mem::replace(&mut last, Instant::now()).elapsed().as_secs_f32();
-            let engine = sysinfo::Pid::from_u32(std::process::id());
-            let theirs = |p: &&sysinfo::Process| p.parent() == Some(engine) && p.cmd().iter().any(|part| part == "--extension-process");
+            let parent = |of| Some(system.process(sysinfo::Pid::from_u32(of))?.parent()?.as_u32());
             let mut now = Vec::new();
-            for p in system.processes().values().filter(theirs) {
-                let before = busy.iter().find(|(pid, _)| *pid == p.pid()).map_or(0.0, |(_, before)| *before);
+            for p in system.processes().values() {
+                let which = (p.pid(), p.start_time());
+                let known = busy.iter().find(|(it, _)| *it == which).map(|(_, before)| *before);
+                if known.is_none() && !(belongs(std::process::id(), p.pid().as_u32(), parent) && is_background(p)) {
+                    continue;
+                }
+                let before = known.unwrap_or(0.0);
                 let all = worked(before, p.cpu_usage() / 100.0, seconds);
                 let much = p.memory() > ROOM;
                 if much || all > BUSY {
@@ -520,7 +549,7 @@ pub fn watch() {
                         },
                     );
                 } else {
-                    now.push((p.pid(), all));
+                    now.push((which, all));
                 }
             }
             busy = now;
@@ -555,6 +584,18 @@ mod tests {
         // One that always works a little, and one that works for 14 seconds in each minute.
         assert_eq!(ends(&|_| 0.2), None);
         assert_eq!(ends(&|n| if n % 60 < 14 { 1.0 } else { 0.0 }), None);
+    }
+
+    /// On Linux there are two processes in between, and none was ever ended there, as only the engine's own children were looked at.
+    #[test]
+    fn a_background_is_found_wherever_chromium_starts_it() {
+        // As on Ubuntu in CI: the one outside, the engine, what Chromium makes processes from, twice, and one of those.
+        let parents = [(11, 10), (20, 11), (21, 20), (30, 21), (40, 10), (50, 40), (60, 61), (61, 60)];
+        let its = |pid| belongs(11, pid, |of| parents.iter().find(|(pid, _)| *pid == of).map(|(_, parent)| *parent));
+        assert_eq!(
+            [10, 11, 20, 21, 30, 40, 50, 60, 70].map(its),
+            [false, false, true, true, true, false, false, false, false]
+        );
     }
 
     #[test]

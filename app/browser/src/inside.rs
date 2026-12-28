@@ -11,6 +11,11 @@ pub const ANSWERS: &str = "answers";
 pub const SPEAKS: &str = "speaks";
 pub const TOO_LONG: &str = "too-long";
 pub const HEARS: &str = "hears";
+/// What a background's process calls itself on Linux, where all have the command line of the one that they are made from.
+#[cfg(target_os = "linux")]
+pub const BACKGROUND: &std::ffi::CStr = c"ngtr-background";
+/// How Chromium says to a process that an extension runs in it.
+pub const EXTENSION: &str = "extension-process";
 /// A switch for Chromium's other processes: the pages are the app's own.
 pub const OWN: &str = "ngtr-own-pages";
 
@@ -137,6 +142,15 @@ const NAMES: &str = r#"(() => {
 wrap_render_process_handler! {
     struct Pages;
     impl RenderProcessHandler {
+        /// Before anything of an extension's runs.
+        #[cfg(target_os = "linux")]
+        fn on_web_kit_initialized(&self) {
+            let extension = command_line_get_global().is_some_and(|l| l.has_switch(Some(&EXTENSION.into())) != 0);
+            if extension && rustix::thread::set_name(BACKGROUND).is_err() {
+                // Nobody could look after it.
+                std::process::exit(1);
+            }
+        }
         fn on_context_created(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, context: Option<&mut V8Context>) {
             if let Some(c) = context {
                 let (mut value, mut error) = (None, None);

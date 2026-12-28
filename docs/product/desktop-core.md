@@ -1259,6 +1259,10 @@ window passed everywhere, and the hostile page reached nothing on the computer o
 - **A project's own page never opened on Windows,** in the Electron app's browser too: its address was read as a path with the drive in the wrong place (`browser-rules.ts`).
 - **Two tests asked for more than they were about:** on Linux memory that a flood of titles once needed isn't given back, but it doesn't go on growing; on Windows on ARM another page answered after more than ten seconds while eight were flooding.
 
+On `5ad1ab83` (2026-12-28) Windows on ARM passed. On Linux a background of an extension wasn't ended ([Extensions](engine-extensions.md#the-lock-on-linux)), and on ARM a page that wrote lines went on ([Security](../operations/security.md)). One more there was the test's: the empty page that each new one begins with is one step back in its history
+only when it was there before the next was asked for, so the test counted 1 or 2. Nothing that a site stores was lost or came twice. On Windows on x64 three engines in a row, which had lived for less than a second, didn't end within their five seconds and were ended by their own guard, with 1. All they had to tell the app was told before that. Why isn't known: the engine
+now says what it still waited for.
+
 In the third run (2026-12-27) 36 or 37 of 41 passed on each machine, the hostile page reached nothing on all four, and nobody was asked for a dictionary any more:
 
 - **No cookie was on Linux's disk.** The test looked for four digits, and Chromium's checksum of one empty setting begins with them on every computer that has no id, as all with Linux. It now looks for words.

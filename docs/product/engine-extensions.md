@@ -1,6 +1,6 @@
 # Extensions in the browser engine
 
-Status: built and off (2026-12-28). The engine's part is proven on macOS. The app's side is built for macOS and starts only with `NEURALGTR_NATIVE_EXTENSIONS=on`. Linux has a lock that was never run so far, and the app offers no extensions there. On Windows the engine refuses to start with one.
+Status: built and off (2026-12-28). The engine's part is proven on macOS. The app's side is built for macOS and starts only with `NEURALGTR_NATIVE_EXTENSIONS=on`. On Linux the lock held in its first run, and the limit for a background didn't work yet ([below](#the-lock-on-linux)); the app offers no extensions there. On Windows the engine refuses to start with one.
 
 How the native app's browser could run Chrome extensions on [its own Chromium](desktop-core.md#the-browser-engine), and first of all how the background of
 one is kept behind the app's proxy (`desktop/src/app-host/web-proxy.ts`), the only way out for websites. The extensions of the Electron app are in
@@ -27,7 +27,7 @@ one is kept behind the app's proxy (`desktop/src/app-host/web-proxy.ts`), the on
 extension interfaces are made to change the proxy or to go around it. A list of forbidden permissions closes the ways we know, not the ones we don't.
 
 **With a lock of the system's around the whole engine, yes, where the system has one.** When the engine's processes can connect to the proxy's port and nothing else, an extension can't get
-around the proxy, whatever it tries. The proxy itself stays open to it: what it reads on the sites it was allowed, also where the user is signed in, it can send to any public server. On macOS that is built, and a hostile extension got nowhere behind it. On Linux it is written, without administrator rights, and waits for its first run. For Windows we know of none
+around the proxy, whatever it tries. The proxy itself stays open to it: what it reads on the sites it was allowed, also where the user is signed in, it can send to any public server. On macOS that is built, and a hostile extension got nowhere behind it. On Linux it is built without administrator rights, and held in its first run in CI. For Windows we know of none
 that surely works, so extensions stay off there until [one](#what-could-work-on-windows) passes the proof.
 
 ## What is known
@@ -98,7 +98,7 @@ rest: files, windows, the interfaces that are gone, the proxy's password, and wh
   an address with a secret of this start in it, which the engine takes and never sends (`extension-stored`). It counts only from that extension's own background: its scripts in a page don't know the address. More than 10 MB isn't kept.
 - **Only what was said yes to.** The app gives a SHA-256 of all files in the copy as they were before the question. The engine makes the same while it copies them for Chromium, of the very bytes it copies, and refuses one that
   has another (`changed`). So a program, a command or the agent can't put something else in its place, not even between the look and the start.
-- **A limit.** An extension's process that has more than 512 MB, or works without end, is ended (`extension-stopped`). Chromium starts its background again when something happens that it waits for. A whole processor for half a minute is without end, and so is half of one for a minute and a half, as a computer with much to do gives it less; a quarter it may always have. The numbers are in `extensions.rs`.
+- **A limit.** An extension's process that has more than 512 MB, or works without end, is ended (`extension-stopped`). Chromium starts its background again when something happens that it waits for. A whole processor for half a minute is without end, and so is half of one for a minute and a half, as a computer with much to do gives it less; a quarter it may always have. The numbers are in `extensions.rs`. On Linux all processes with pages or extensions have the same command line, so an extension's names itself before anything of the extension runs (`inside.rs`). Seen once, it stays one, whatever it is called later. Linux lets a process name only itself, so none can have another's ended, and one that can't name itself ends before the extension runs. Only somebody who has taken over the process itself could change its name before it is first looked at, within a second, and then has no limit; the lock and Chromium's sandbox hold for them all the same.
 - **It begins as one.** Websites open only when every extension's background ran, or after 8 seconds; one that didn't come, or whose own script can't run, is refused (`load`).
 
 **In the host** (`desktop/src/code/browser-extensions.ts`, `engine-pages.ts`), the same code as for the Electron app:
@@ -130,7 +130,7 @@ These have `alarms` in addition. A website's extension scripts, storage and `scr
    | System | Lock | To find out |
    | --- | --- | --- |
    | macOS | [Built](desktop-core.md#the-browser-engine), for every engine: Seatbelt denies every connection but the one to the proxy's port. One around the whole engine doesn't work, as Chromium's own sandbox doesn't start inside it, so each process has its own | Whether it holds in a package with a developer's signature |
-   | Linux | Written, for engines with extensions ([below](#the-lock-on-linux)): a network of its own that has nothing in it but the proxy's port | Everything: it was never run. Also whether a Snap or a Flatpak allows it |
+   | Linux | Written, for engines with extensions ([below](#the-lock-on-linux)): a network of its own that has nothing in it but the proxy's port | Tried in CI on Ubuntu, x64 and ARM. Not whether a Snap or a Flatpak allows it |
    | Windows | None known that needs no administrator. | [Below](#what-could-work-on-windows) |
 
    Without its lock the engine doesn't start with extensions. It never falls back to rules alone.
@@ -147,7 +147,11 @@ These have `alarms` in addition. A website's extension scripts, storage and `scr
 
 ## The lock on Linux
 
-Written on 2026-12-28 in safe Rust (`apart.rs`), **and not run anywhere yet**: there was no Linux machine for it. Its test (`tests/apart.rs`), the extension tests and the proof run in `browser-engine.yml`. Until they are green nothing is claimed.
+Written on 2026-12-28 in safe Rust (`apart.rs`). Its test (`tests/apart.rs`), the extension tests and the proof run in `browser-engine.yml`.
+
+**First run (2026-12-28, Ubuntu on x64 and ARM, on `5ad1ab83`):** the lock held. A hostile extension reached nothing but the proxy, read no file and opened no window, and the large proof said the same of 20 places. One test failed on both: **a background that took too much was
+never ended.** The engine looked for it among its own children, and on Linux Chromium starts it two processes further down, under a command line that doesn't say what it is. It is looked for there now and names itself. That hasn't run on Linux yet, nor has the new test
+that an engine with extensions doesn't start where the system gives it no network of its own.
 
 1. The engine reads its first line. With extensions in it, it starts itself once more and stays outside, where it does nothing but carry.
 2. The one inside takes, before Chromium is loaded, a user, a network and a view of the files of its own (`unshare`). It covers `/run` and the folder of the screen's sockets with empty ones, since a program that listens in a folder isn't stopped by a network. The desktop's portals, which open an address in another app, are there, and so is the service that looks up names.
@@ -220,7 +224,7 @@ Each ends with something to look at. Switching extensions on is the user's yes, 
 2. **A try outside the app,** in a build that isn't kept: one extension with a script and a background, in pages without a window. Done on macOS (2026-12-26).
 3. **The proof.** Done by hand with the try's extension (2026-12-26), and as a test in CI (2026-12-28), on macOS: [what is built](#what-is-built).
 4. **A shared profile, the proxy's password for a background,** and rules, with a table of manifests that are refused. Done, with the app's side, its question, Settings, sealed settings and a limit (2026-12-28).
-5. **Linux,** with the same proof in CI: written, not run. Then Windows, if the trial says yes.
+5. **Linux,** with the same proof in CI: the lock and the proof passed, the limit for a background is to run again. Then Windows, if the trial says yes.
 6. **A security review** for each system, and the user's yes to switch it on.
 
 ## When to stop

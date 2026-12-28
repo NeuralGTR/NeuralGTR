@@ -73,6 +73,8 @@ jobs:
       - name: Without a sandbox it doesn't start
         if: runner.os == 'Linux'
         run: |
+          # The tests in which the system gives less make a room of their own for that, which Ubuntu's rule doesn't let them. They are skipped below.
+          node --test --test-force-exit --test-name-pattern="lock its pages in there is no engine" --test-name-pattern="system's lock none starts" test/engine.test.mjs test/extensions.test.mjs
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
           code=0; said=$(build/ngtr-browser/ngtr-browser < /dev/null 2>&1) || code=$?
           echo "$said"

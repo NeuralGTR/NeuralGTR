@@ -106,11 +106,14 @@ test("what a site stores is there in the next engine, the same, before anything 
 
   asked.length = 0;
   const second = await begin(sites), kept = structuredClone(sites.get(A));
-  const back = await second.open(`${A}/`);
-  assert.equal(await title(second, back), "s1te-4411");
+  // In a page that has nothing but the empty one behind it: Chromium keeps that only when it was there before the next one is wanted.
+  const back = await second.open();
+  await second.heard("loaded", back);
+  second.tell({ go: { page: back, url: `${A}/` } });
+  await until("the site", () => title(second, back).then((t) => t === "s1te-4411", () => false));
   assert.deepEqual(asked.filter((a) => a.startsWith("site.localhost/") && !a.endsWith("favicon.ico")), ["site.localhost/"], "our own page asked the site for something");
   assert.equal(await second.js(back, SHOW), before);
-  assert.deepEqual(await second.js(back, "[localStorage.odd.charCodeAt(0), localStorage.length, sessionStorage.length, history.length]"), [0xd800, 3, 0, 1]);
+  assert.deepEqual(await second.js(back, "[localStorage.odd.charCodeAt(0), localStorage.length, sessionStorage.length, history.length]"), [0xd800, 3, 0, 2]);
   assert.equal(second.said.filter((s) => s.said === "opened").length, 1, "the app hears of our own page");
   // A new row gets the next number, as it would have.
   await end(second);

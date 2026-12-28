@@ -15,6 +15,10 @@ const LITTLE: usize = MUCH / 8;
 const OPENS: usize = 12;
 /// So many looks in a row in which the answers came, but slowly, and a page that says more than `MUCH` in each is stopped too.
 const TIRED: u32 = 16;
+/// So many looks without slowness, and the engine is no longer behind, or as many as it was slow in. One that takes a little less than it
+/// is told has quick answers in between: it was taken for one that keeps up again and again, and the others waited half a second for each answer.
+const CALM: u32 = 4;
+const LASTS: u32 = 2 * TIRED;
 /// So many looks without an answer, and it may be stopped too. On a very slow computer nobody is heard to say more.
 const LONG: u32 = 8;
 /// While pages are held little waits, and an engine that takes little hears little of each, so nothing above may ever be reached. So
@@ -38,6 +42,15 @@ const WHILE: u32 = 4;
 /// A page that says less than this part of what all say isn't what holds the engine up.
 const PART: usize = 20;
 
+/// In how many looks more it was slow than not. At 0 it isn't behind.
+pub fn tired(before: u32, slow: bool) -> u32 {
+    if slow {
+        (before + 1).clamp(CALM, LASTS)
+    } else {
+        before.saturating_sub(1)
+    }
+}
+
 /// How the engine is.
 #[derive(Clone, Copy, Default)]
 pub struct Now {
@@ -53,6 +66,8 @@ pub struct Now {
     pub there: bool,
     /// So many answers in a row came only after the pages were held (`hold.rs`).
     pub rounds: u32,
+    /// How long it has been slow (`tired`).
+    pub tired: u32,
 }
 
 /// What a page has said since the question was asked, and since the engine is behind or the page was opened.
@@ -163,14 +178,21 @@ pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -
     let before: usize = pages.iter().filter(|(_, t)| !t.goes_on(now)).map(|(_, t)| t.till_then).sum();
     pages.retain(|(_, t)| t.question == now.question && !t.is_over(now) && !t.ended);
     let looks = now.look.saturating_sub(now.since) as usize + 1;
-    let held_up = !ending && now.rounds >= ROUNDS && theirs > (TIMES * MUCH).max(before).max(looks * LITTLE);
-    if !held_up && first.is_none() && pages.iter().map(|(_, t)| t.waited).sum::<usize>() <= MUCH {
+    let much = theirs > (TIMES * MUCH).max(before).max(looks * LITTLE);
+    let held_up = !ending && now.rounds >= ROUNDS && much;
+    // One that hears little in the time in which it answers slowly is held up as well: how much that is depends on the computer. Then only
+    // pages go of which much came the whole time. Several that say little each are no reason, however much that is together.
+    let slowly = !ending && now.tired >= TIRED && much;
+    if !held_up && !slowly && first.is_none() && pages.iter().map(|(_, t)| t.waited).sum::<usize>() <= MUCH {
         return None;
     }
     let long = !ending && now.look.saturating_sub(now.asked) >= LONG;
     let too_much = pages.iter().map(|(_, t)| t.waited).sum::<usize>() > MUCH;
     let honest = |t: &Talk| {
         if first.is_some_and(|(waited, all)| t.waited > waited / 2 && as_loud(t.all, all)) {
+            return false;
+        }
+        if slowly && as_loud(t.all, most) && t.all / looks >= LITTLE {
             return false;
         }
         if !held_up && !too_much {
@@ -203,7 +225,7 @@ mod tests {
 
     /// Where `holds`, the pages are held while the engine is behind, as it does it, and say nothing then.
     fn with(holds: bool, takes: impl Fn(u32) -> usize, count: usize, says: impl Fn(usize, u32) -> usize, looks: u32) -> BTreeMap<i32, u32> {
-        let (mut now, mut calm, mut slow, mut held) = (Now::default(), 0, false, 0);
+        let (mut now, mut slow, mut held) = (Now::default(), false, 0);
         let mut pages: BTreeMap<i32, Talk> = (0..count).map(|n| (n as i32, Talk::new(0))).collect();
         let mut waiting = std::collections::VecDeque::from([None]);
         let mut out = BTreeMap::new();
@@ -232,8 +254,8 @@ mod tests {
             }
             let late = look - now.asked > 2;
             now.late = late;
-            calm = if late || slow { 0 } else { calm + 1 };
-            if calm >= 4 {
+            now.tired = tired(now.tired, late || slow);
+            if now.tired == 0 {
                 now.since = look;
             }
             let mut room = takes(look);
@@ -344,6 +366,22 @@ mod tests {
             assert!(got.keys().copied().eq(1..=8), "{takes}: {got:?}");
             assert!(got.values().all(|look| *look <= 100), "{takes}: {got:?}");
         }
+    }
+
+    /// As in CI on Linux with ARM: a page wrote lines for 25 seconds, and the others waited half a second for each answer. It was never
+    /// too late nor heard to say much at once, and there were quick answers in between.
+    #[test]
+    fn one_that_only_makes_the_others_wait_is_stopped_too() {
+        for (says, quick) in [(40_000, 6), (60_000, 4), (60_000, 5)] {
+            let takes = |look| if look % 18 < quick { 6 * says } else { says / 3 };
+            let got = with(true, takes, 2, |page, _| if page == 0 { says / 10 } else { says }, 100);
+            assert!(got.keys().copied().eq([1]), "{says}, {quick}: {got:?}");
+        }
+        // Slow for a moment, as when something opens, and it is over as soon as before.
+        assert_eq!((0..5).fold(tired(0, true), |t, _| tired(t, false)), 0);
+        assert_eq!(tired(0, true), CALM);
+        // However long it was slow, it is over after a while.
+        assert_eq!((0..1000).fold(0, |t, _| tired(t, true)), LASTS);
     }
 
     /// As in CI on a Mac with Intel: three texts of 4 MB in a second, as the pages are held, and a queue that never grows.
