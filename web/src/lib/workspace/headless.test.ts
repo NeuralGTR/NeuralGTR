@@ -376,6 +376,7 @@ const imported = (now: ImportView) => listeners.get("local-models:import")!((imp
 let saved: unknown;
 /** Ends the download that runs: what it got, or null when it failed or was cancelled. */
 let downloaded: ((id: string | null) => void) | null = null;
+let downloads = 0;
 async function localMain(channel: string, a: { id?: string; on?: boolean; name?: string; query?: string }): Promise<unknown> {
   const set = (m: Partial<LocalModel>) => changed({ models: local.models.map((x) => (x.id === a.id ? { ...x, ...m } : x)) });
   switch (channel.replace("local-models:", "")) {
@@ -399,6 +400,7 @@ async function localMain(channel: string, a: { id?: string; on?: boolean; name?:
       changed({ engines: { ...local.engines!, using: "cuda-13", engines: [{ ...local.engines!.engines[0], installed: true }] } });
       return local;
     case "download":
+      downloads++;
       changed({ download: { status: "downloading", id: 1, label: "Qwen3.5 9B", quant: "Q4_K_M", done: 0, total: small.size } });
       return { id: await new Promise<string | null>((resolve) => (downloaded = resolve)), status: local };
     case "start":
@@ -890,8 +892,11 @@ describe("chats without a page", () => {
   it("asks once where chats run, and starts a model on this computer in one click", async () => {
     expect(w.state().welcome).toEqual({ pick: { kind: "get", name: "Qwen3.5 9B", size: expect.any(Number) }, working: false, error: null });
     record("the first start");
-    await w.command({ type: "welcome.local" });
+    // Pressed twice before anything was drawn again: one download.
+    const before = downloads;
+    await Promise.all([w.command({ type: "welcome.local" }), w.command({ type: "welcome.local" })]);
     await until(() => downloaded);
+    expect(downloads).toBe(before + 1);
     expect(w.state().welcome).toMatchObject({ working: true });
     // Cancelled: the question is still there.
     changed({ download: { status: "idle" } });
