@@ -1157,8 +1157,8 @@ allows to any program that puts itself there. So the profile names a place that 
 - **Gaps:** where `/opt` is a link, as on Fedora Silverblue, the setup refuses and says why. Where the computer has no `pkexec`, or not at its usual place, as on NixOS, nothing is offered. Websites then open in the user's own browser.
 - **Tried:** the script with made-up files, on macOS. `native-builds.yml` sets the real engine up from inside the Flatpak, with Ubuntu's rule off and on. It loads a page, the app is killed while a page is held
   (`app/packaging/flatpak-engine.mjs`), and [the proof for websites](../operations/security.md#websites-in-the-native-app) runs from inside.
-  **On `c36def81` (2026-12-28), on both processors and with Ubuntu's rule off,** it refused an `/opt` that is a link, was set up, and the app loaded a page in it. There the trial stopped, as it looked for the page's process by a name
-  that it doesn't have on Linux. So the killed app, the proof from inside and Ubuntu's rule on haven't been seen yet.
+  **All of it passed on `a147daf2` (2026-12-28), on both processors, with Ubuntu's rule off and on:** an `/opt` that is a link was refused, the engine was set up and the app loaded a page in it. After the app was killed nothing of the
+  engine was left, the held page neither, and no request of a website reached the computer or its network.
 
 ##### Starting the engine from a sandbox
 
@@ -1170,7 +1170,7 @@ the engine, `ngtr-engine-starter` (`starter.rs` in `ngtr-engine`), and `Engine::
 - **A pipe ends the engine.** It takes the place of the starter's errors, so the engine doesn't get it. Its end, also when the app is killed, gives the engine 6 seconds to end by itself. One byte ends it at once. A signal
   to end (`SIGINT`, `SIGTERM`, `SIGHUP`) does the same as the end of the pipe. The whole group goes with it, also pages that are held.
 - **When the starter is killed,** the app closes the engine's input, which ends it. A page that was held at that moment could stay.
-- **Tried** on macOS with a stand-in for the engine: orders, a crash, an engine that doesn't listen, an app that is killed, a starter that is killed. Not tried on Linux, with the real engine, or through `flatpak-spawn`.
+- **Tried** on macOS with a stand-in for the engine: orders, a crash, an engine that doesn't listen, an app that is killed, a starter that is killed. On Linux it was tried with the real engine through `flatpak-spawn`, from the Flatpak: a start, and an app that is killed while a page is held (2026-12-28).
 
 #### Fetching the engine
 
