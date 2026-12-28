@@ -1445,7 +1445,9 @@ and prints every two seconds what each thread is doing.
 
 `.github/workflows/native-msix.yml` tries the Windows app in an MSIX package, as the Microsoft Store takes it: by hand, with the number of an earlier run. It makes a package from that run's installer with a made-up name, installs it on
 the machine, and `msix-trial.mjs` has its programs try the command sandbox, their files, the keychain, the terminal, screen control and the browser engine, beside the same from our own installer. The answers are a table in the run's
-summary. There is no such package to download. **It hasn't tried anything yet:** its one run (2026-12-27) stopped while making the package. The next one says why.
+summary. There is no such package to download. **Status (2026-12-28, `c36def81`): it ran on x64 and ARM.** In the package
+the app and its host start, a page and the engine load, commands run in the sandbox and are kept from other folders, and the terminal service and screen control work. **The sandbox with the network off doesn't:** it can't change the
+permissions of its own file there, so a command is refused, never run with the network on. What the app keeps in AppData goes to the package's private folder.
 
 Sizes in MB (millions of bytes), as downloaded: version 0.1.0 (2026-12-25, commit `fb3b62a`) beside the
 Electron app 0.6.1. Each run says them in its **Sizes** steps, in MiB.
