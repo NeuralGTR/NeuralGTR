@@ -1,9 +1,12 @@
 # Starts the trial on a window station and a desktop of their own, that let in whom the user's do, and the trial's container. On the user's own
 # a container may not make a desktop, which Chromium wants for its sandboxed processes, and nothing here changes that.
-param([string]$Program, [string]$Engine)
+# A window station without a name belongs to the session, so another Chromium that runs already has made it, or gets this one when it comes later.
+# `-Chrome first` and `-Chrome second` try both with the Chrome or Edge that is on the machine. `-Leave` gives the container no entry on one that was there.
+param([string]$Program, [string]$Engine, [ValidateSet("no", "first", "second")][string]$Chrome = "no", [switch]$Leave)
 $ErrorActionPreference = "Stop"
 Add-Type -TypeDefinition @'
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Security.AccessControl;
@@ -54,19 +57,40 @@ public static class Place {
     Sure(SetUserObjectSecurity(of, ref what, all));
     Console.WriteLine("  " + Name(of) + ": " + Rights(of).GetSddlForm(AccessControlSections.Access));
   }
-  public static int Run(string container, string program, string engine) {
-    IntPtr sid, old = Sure(GetProcessWindowStation()), its = Sure(GetThreadDesktop(GetCurrentThreadId()));
+  delegate bool Each(string name, IntPtr more);
+  [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool EnumDesktopsW(IntPtr station, Each each, IntPtr more);
+  [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr OpenDesktopW(string name, uint flags, bool inherit, uint rights);
+  static IntPtr station, desktop;
+  static T On<T>(Func<T> what) {
+    IntPtr old = Sure(GetProcessWindowStation());
+    Sure(SetProcessWindowStation(station));
+    try { return what(); } finally { SetProcessWindowStation(old); }
+  }
+  /// The station's rights, and those of each desktop on it.
+  public static SortedDictionary<string, string> All() {
+    var all = new SortedDictionary<string, string>();
+    all["the station"] = Rights(station).GetSddlForm(AccessControlSections.Access);
+    var names = new List<string>();
+    Sure(EnumDesktopsW(station, (name, more) => { names.Add(name); return true; }, IntPtr.Zero));
+    foreach (var name in names) all[name] = On(() => { var it = OpenDesktopW(name, 0, false, 0x20000); return it == IntPtr.Zero ? "not opened, error " + Marshal.GetLastWin32Error() : Rights(it).GetSddlForm(AccessControlSections.Access); });
+    return all;
+  }
+  /// Makes the station, or opens the one that is there. Says whether it was there.
+  public static bool Open() {
+    // Without a name, as only an administrator may give one.
+    station = Sure(CreateWindowStationW(null, 0, StationAll, IntPtr.Zero));
+    return Marshal.GetLastWin32Error() == 183;
+  }
+  /// `there`: it is another's, whose rights stay, and get one entry more.
+  public static void Let(string container, bool there, bool give) {
+    IntPtr sid;
     Marshal.ThrowExceptionForHR(DeriveAppContainerSidFromAppContainerName(container, out sid));
     var who = new SecurityIdentifier(sid);
-    // Without a name, as only an administrator may give one.
-    IntPtr station = Sure(CreateWindowStationW(null, 0, StationAll, IntPtr.Zero));
-    Console.WriteLine("A station of its own. Was it there: " + (Marshal.GetLastWin32Error() == 183));
-    Give(station, Rights(old), who, StationAll, true);
-    Sure(SetProcessWindowStation(station));
-    IntPtr desktop;
-    try { desktop = Sure(CreateDesktopW("trial", IntPtr.Zero, IntPtr.Zero, 0, DesktopAll, IntPtr.Zero)); }
-    finally { SetProcessWindowStation(old); }
-    Give(desktop, Rights(its), who, DesktopAll, false);
+    if (give) Give(station, Rights(there ? station : Sure(GetProcessWindowStation())), who, StationAll, true);
+    desktop = On(() => Sure(CreateDesktopW("trial", IntPtr.Zero, IntPtr.Zero, 0, DesktopAll, IntPtr.Zero)));
+    Give(desktop, Rights(Sure(GetThreadDesktop(GetCurrentThreadId()))), who, DesktopAll, false);
+  }
+  public static int Run(string program, string engine) {
     var how = new Start { desktop = Name(station) + "\\" + Name(desktop), flags = 0x100, input = GetStdHandle(-10), output = GetStdHandle(-11), error = GetStdHandle(-12) };
     how.cb = Marshal.SizeOf(typeof(Start));
     foreach (var one in new[] { how.input, how.output, how.error }) SetHandleInformation(one, 1, 1);
@@ -81,4 +105,61 @@ public static class Place {
   }
 }
 '@
-exit [Place]::Run("NeuralGTR.ContainerTrial", $Program, $Engine)
+
+$port = 9333
+$ok = $true
+function Answer($what, $wanted, $got) {
+  Write-Host "$(if ($wanted -eq $got) { "as wanted " } else { "NOT WANTED" }) ${what}: $got"
+  if ($wanted -ne $got) { $script:ok = $false }
+}
+# A browser of its own, with a folder of its own, that is asked over its developer tools whether it still opens pages.
+function Start-Chrome {
+  $all = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe"
+  $its = $all | Where-Object { Test-Path $_ } | Select-Object -First 1
+  $folder = Join-Path ([IO.Path]::GetTempPath()) "trial-chrome-$PID"
+  Write-Host "Another Chromium: $its $((Get-Item $its).VersionInfo.ProductVersion)"
+  $script:other = Start-Process -PassThru $its -ArgumentList "--user-data-dir=`"$folder`"", "--remote-debugging-port=$port", "--no-first-run", "--do-not-de-elevate", "--no-default-browser-check", "about:blank"
+}
+function Test-Chrome($when) {
+  $got = $false
+  for ($n = 0; $n -lt 40 -and -not $got; $n++) {
+    try {
+      $tab = Invoke-RestMethod -Method Put -TimeoutSec 5 "http://127.0.0.1:$port/json/new?data:text/html,%3Ctitle%3Eit%20works%3C/title%3E"
+      for ($m = 0; $m -lt 20 -and -not $got; $m++) {
+        Start-Sleep -Milliseconds 250
+        $got = [bool](Invoke-RestMethod -TimeoutSec 5 "http://127.0.0.1:$port/json/list" | Where-Object { $_.id -eq $tab.id -and $_.title -eq "it works" })
+      }
+    } catch { Start-Sleep -Milliseconds 500 }
+  }
+  Answer "the other Chromium opens a new page $when" $true $got
+}
+function Show($all) { foreach ($name in $all.Keys) { Write-Host "  ${name}: $($all[$name])" } }
+
+if ($Chrome -eq "first") { Start-Chrome; Test-Chrome "before the engine's station" }
+$there = [Place]::Open()
+Write-Host "A station for the engine. Was it there: $there"
+$before = [Place]::All()
+Show $before
+[Place]::Let("NeuralGTR.ContainerTrial", $there, -not ($there -and $Leave))
+if ($Chrome -eq "second") { Start-Chrome }
+if ($Chrome -ne "no") { Test-Chrome "beside the engine's station" }
+if ($Chrome -eq "second") {
+  Write-Host "With the other one on it:"
+  Show ([Place]::All())
+}
+$code = [Place]::Run($Program, $Engine)
+if ($Chrome -ne "no") { Test-Chrome "after the engine" }
+$after = [Place]::All()
+Write-Host "At the end:"
+Show $after
+if ($there) {
+  foreach ($name in $before.Keys) {
+    # An entry more is all that may have come.
+    $same = if ($name -eq "the station") { $after[$name].StartsWith($before[$name]) } else { $after[$name] -eq $before[$name] }
+    Answer "the rights that the other one had on $name are there still" $true $same
+  }
+}
+if ($Chrome -eq "first") { Answer "the station was the other one's" $true $there }
+if ($script:other) { taskkill /T /F /PID $script:other.Id | Out-Null }
+if ($Leave) { Answer "without an entry on the other one's station the engine doesn't work in the container" $true ($code -ne 0) } elseif ($code) { $ok = $false }
+exit [int](-not $ok)

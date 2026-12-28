@@ -632,7 +632,13 @@ mod outside {
         std::thread::sleep(Duration::from_secs(1));
         let packets = watch.end();
         println!("  {} bytes of packets", packets.len());
+        // Only an administrator may look at packets (plain.ps1 runs it as somebody else).
+        let plain = std::env::var_os("TRIAL_PLAIN").is_some();
         for (address, what, wanted) in [(FAR[0], "of the container", false), (FAR[1], "outside", true)] {
+            if plain {
+                println!("  not looked at: whether a UDP packet {what} leaves this computer");
+                continue;
+            }
             answers.say(
                 &format!("a UDP packet {what} leaves this computer"),
                 packets.windows(4).any(|four| four == address),
