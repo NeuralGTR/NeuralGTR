@@ -21,6 +21,7 @@ use crate::desk::{Desk, Msg};
 use crate::donate::Donating;
 use crate::first::beside;
 use crate::foot::menu_over;
+use crate::frames::Who;
 use crate::local_offer::Offering;
 use crate::locating::For;
 use crate::markdown::{Paper, Reading, SIZE};
@@ -1385,6 +1386,11 @@ impl Look<'_> {
         let last = messages.last().map(|m| m.id.clone());
         let live = self.live.seen().filter(|_| busy);
         let waits = self.c.waiting.step().cloned();
+        let apps = rows.iter().enumerate().filter(|(_, r)| r.tools.is_none()).flat_map(|(i, r)| {
+            let of = r.at.iter().filter_map(|at| messages.get(*at));
+            of.filter_map(move |m| Some((i, Who::of_call(&m.id, m.code_run.as_ref()?)?)))
+        });
+        let kept = how.frames.kept(apps);
         let feed = feed(rows.len() + 1, 90.0, move |i| {
             // The space under the chat is a row of its own, so it is known when its end can be seen.
             let Some(r) = rows.get(i) else {
@@ -1466,6 +1472,7 @@ impl Look<'_> {
         .w_full()
         .h_full()
         .stick_to_end()
+        .keep_rows(kept)
         .on_rows(|seen| act(Act::Seen(seen)));
         let t = self.t;
         let down = self.c.above.then(|| {
@@ -2823,7 +2830,7 @@ where
 
     /// One call in a row of its own, with the app its server showed.
     fn shown_call(&self, id: &str, c: &ToolRun) -> El<Msg> {
-        let app = crate::frames::Who::of_call(id, c).map(|who| crate::frames::frame(self.t, self.w, self.how, &who));
+        let app = Who::of_call(id, c).map(|who| crate::frames::frame(self.t, self.w, self.how, &who));
         col().align(Align::Stretch).gap(4.0).child(self.call(id, c)).maybe(app)
     }
 

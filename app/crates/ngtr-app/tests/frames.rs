@@ -270,6 +270,66 @@ fn what_goes_wrong_is_said_with_a_way_on() {
 }
 
 #[test]
+fn it_goes_on_while_it_is_scrolled_far_away() {
+    for chat in [true, false] {
+        let (mut p, list, of) = if chat {
+            let mut chats = chats_sample::talk();
+            let (mut messages, mut rows) = (Vec::new(), Vec::new());
+            for i in 0..80 {
+                let id = format!("m{i}");
+                messages.push(json!({ "id": id, "role": "user", "content": "Words" }));
+                rows.push(json!({ "id": id, "at": [i], "joined": false, "goesOn": false }));
+            }
+            messages[70]["codeRun"] = json!({ "code": "Used show from shop", "output": "Shown.", "ok": true, "tool": "mcp__shop__show", "app": { "server": "shop" } });
+            (chats["messages"], chats["rows"]) = (json!(messages), json!(rows));
+            let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats));
+            let p = Play::new(desk, stage, "size 1280x860");
+            (p, "#talk", "call m70")
+        } else {
+            let mut items = vec![json!({ "kind": "user", "id": "u", "text": "Words", "at": 1 }); 80];
+            for (i, item) in items.iter_mut().enumerate() {
+                item["id"] = json!(format!("u{i}"));
+            }
+            items[70] = json!({ "kind": "tool", "id": "a", "callId": "a", "name": "mcp__shop__show", "args": {}, "status": "done",
+                "output": "Shown.", "app": { "server": "shop" } });
+            let mut view = sample::view();
+            view["sessions"]["s4"]["items"] = json!(items);
+            let (desk, stage) = sample::desk("en", view);
+            let mut p = Play::new(desk, stage, "size 1280x860");
+            p.s.click("list-item \"New session\"").unwrap();
+            // A plugin's page is in the overview.
+            p.s.click("#close-panel").unwrap();
+            p.stage.take();
+            (p, "#transcript", "tool s4 a")
+        };
+        p.s.step(&format!("row {list} 71")).unwrap();
+        p.open(&[]);
+        // Pages are counted, those of plugins too.
+        let page = (1..9).map(|n| format!("#page {n} {of}")).find(|page| p.s.find(page).is_ok());
+        let page = &*page.unwrap_or_else(|| panic!("{chat}: {}", p.s.look()));
+        let hide = &*format!("#hide {of}");
+        let there = p.s.find(page).unwrap();
+        p.calls();
+        p.s.step(&format!("row {list} 1")).unwrap();
+        let away = p.s.find(page).unwrap_or_else(|e| panic!("{chat}: {e}"));
+        assert!(away.id == there.id && away.visible.height() < 0.5, "{chat}: {away}");
+        // It is heard and told as before.
+        p.s.page(page, said("about:blank", "{}")).unwrap();
+        assert_eq!(p.calls(), [("app:frame-said", json!({ "id": 1, "text": "{}" }))], "{chat}");
+        p.tell(json!({ "post": "x", "height": 500 }));
+        assert_eq!(p.s.pages(), [WebDo::Say("x".to_owned())], "{chat}");
+        assert_eq!(p.s.audit(), [], "{chat}");
+        p.s.step(&format!("row {list} 71")).unwrap();
+        assert_eq!(p.s.find(page).unwrap().id, there.id, "{chat}");
+        assert_eq!(p.calls(), [], "it wasn't opened again: {chat}");
+        // One without a page is a row like the others.
+        p.s.click(hide).unwrap();
+        p.s.step(&format!("row {list} 1")).unwrap();
+        assert!(p.s.find(hide).is_err(), "{chat}");
+    }
+}
+
+#[test]
 fn it_ends_when_the_chat_is_left_also_while_it_opens() {
     let mut p = Play::chat("size 1280x860");
     let tag = p.stage.take().into_iter().find_map(|o| match o {

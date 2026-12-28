@@ -99,6 +99,14 @@ impl Desk {
         let live = self.live.seen().filter(|_| self.running());
         let waits = self.waiting.step().cloned();
         let session_id = session.map_or_else(|| "".into(), |s| s.id.clone());
+        let apps = talk.rows.iter().enumerate().filter_map(|(i, line)| match line {
+            Line::Item { read, .. } => match &*read.item {
+                Said::Tool(tool) => Some((i, Who::of_tool(&session_id, tool)?)),
+                _ => None,
+            },
+            _ => None,
+        });
+        let kept = how.frames.kept(apps);
         feed(count, 80.0, move |i| {
             let line = &talk.rows[i];
             let look = Look {
@@ -150,6 +158,7 @@ impl Desk {
         .role(Role::Log)
         .grow()
         .stick_to_end()
+        .keep_rows(kept)
         .on_rows(|rows| Msg::Frame(crate::frames::Framing::Seen(rows)))
     }
 }

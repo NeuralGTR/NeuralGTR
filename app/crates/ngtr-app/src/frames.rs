@@ -169,6 +169,24 @@ struct Opened {
     reach: Vec<String>,
 }
 
+impl Frame {
+    /// There is a page to show.
+    fn runs(&self) -> bool {
+        self.id.is_some() && self.problem.is_none() && !self.hidden
+    }
+}
+
+impl Frames {
+    /// Those of the rows whose page runs. They stay built out of sight, as the page would end with its row.
+    pub fn kept(&self, rows: impl IntoIterator<Item = (usize, Who)>) -> Vec<usize> {
+        if !self.all.values().any(Frame::runs) {
+            return Vec::new();
+        }
+        let runs = |who: &Who| self.all.get(&who.key).is_some_and(Frame::runs);
+        rows.into_iter().filter(|(_, who)| runs(who)).map(|(i, _)| i).collect()
+    }
+}
+
 fn page_key(key: &str, turn: u64) -> String {
     format!("page {turn} {key}")
 }
@@ -519,7 +537,7 @@ fn boxed(t: &Theme, w: &Words, shower: &Shower, who: &Who, f: Option<&Frame>, la
             .child(small(words))
     };
     let title = who.words(w);
-    let page = f.filter(|f| f.id.is_some() && f.problem.is_none() && !f.hidden);
+    let page = f.filter(|f| f.runs());
     let hidden = f.is_some_and(|f| f.hidden);
     let reach = match f.filter(|f| !f.page.is_empty()) {
         None => say(if who.title.is_some() { "notOursPlugin" } else { "notOurs" }),

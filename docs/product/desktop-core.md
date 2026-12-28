@@ -534,7 +534,7 @@ Its security, reviewed on 2026-12-24:
 A hostile page was tried in a real web view on macOS: windows, dialogs, storage, our page, other addresses, requests and a download were
 all refused. Windows and Linux have the same checks in the tests, but weren't tried by hand.
 
-Different from the web app: an app that scrolled far away starts anew when it comes back. On Wayland without XWayland, and on Windows for a page of more than 2 MB,
+An app that is scrolled far away goes on, with what was done in it: the lists of the chat and of Code keep the rows built whose page runs (`Frames::kept`). The system may slow a page down while nobody sees it. On Wayland without XWayland, and on Windows for a page of more than 2 MB,
 the frame says that the page can't be shown.
 
 ##### Python
