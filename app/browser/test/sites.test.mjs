@@ -1,11 +1,9 @@
 // What websites keep in localStorage and IndexedDB, between two engines: through the app alone, each site its own, and without the
 // site ever noticing.
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync, statSync } from "node:fs";
-import path from "node:path";
 import { after, afterEach, before, test as plain } from "node:test";
 
-import { engines, start, startProxy, stopAll, until, wait } from "./engine.mjs";
+import { engines, start, startProxy, stopAll, until, wait, written } from "./engine.mjs";
 
 const test = (name, run) => plain(name, { timeout: 120_000 }, run);
 const WORKER = `oninstall = () => skipWaiting(); onactivate = (e) => e.waitUntil(clients.claim());
@@ -99,8 +97,7 @@ test("what a site stores is there in the next engine, the same, before anything 
   await first.js(other, `localStorage.v = "0ther-7733"`);
   await has(sites, B, "0ther-7733");
   assert.ok(!JSON.stringify(sites.get(B)).includes("4411"));
-  const written = readdirSync(first.folder, { recursive: true }).map((f) => path.join(first.folder, f)).filter((f) => statSync(f, { throwIfNoEntry: false })?.isFile());
-  for (const f of written) for (const secret of ["s1te-4411", "0ther-7733", "site.localhost"]) assert.ok(!readFileSync(f, "latin1").includes(secret), `${secret} in ${f}`);
+  for (const { file, bytes } of written(first.folder)) for (const secret of ["s1te-4411", "0ther-7733", "site.localhost"]) assert.ok(!bytes.includes(secret), `${secret} in ${file}`);
   // What changed just before the end is told too.
   await first.js(page, `localStorage.last = "l4st"`);
   await end(first);

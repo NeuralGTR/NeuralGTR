@@ -495,7 +495,7 @@ From source, an app started with `--engine` uses it with `NEURALGTR_OWN_PAGES=en
 - Its only way out is a proxy of its own from the host, with its own password, that refuses this computer and its network. What a page may load is still said by its policy.
 - In the engine (`own.rs`) the HTML is handed out once, at an address that is nowhere (`https://own-1.invalid/`, and so on), so each page has a site and a process of its own. No request to such an address leaves the engine.
 - The page is in a sandbox without an origin: no storage, no cookies, no windows, dialogs or downloads. It stays where it is, and a frame in it has its text with it (`srcdoc`). Devices, the place, notifications, reading and writing the clipboard by a script, and calls between browsers (WebRTC) are closed. Nobody gets the developer tools of one.
-- It speaks as in a web view: `window.ipc.postMessage` takes a text out, 32 MB at most, and the app's word arrives as the event `everglass`. What the app says before the page can hear it waits. A page that floods the app is stopped, and the others go on. One that empties itself (`about:blank`) is ended.
+- It speaks as in a web view: `window.ipc.postMessage` takes a text out, 32 MB at most, and the app's word arrives as the event `everglass`. What the app says before the page can hear it waits. A page that floods the app is stopped, and the others go on: also on a slow computer, where one goes once it has said 96 MB while the engine is behind. What it had still said is thrown away unread. One that empties itself (`about:blank`) is ended.
 - **Python's worker is another kind there** (`data:` in its address, not `blob:`): in a page without an origin Chromium starts no module worker from a blob. It takes the page's policy with it, as do workers that it starts, and `test/python.test.mjs` holds it to that.
 - MP4 videos play only where the engine has H.264 ([below](#the-browser-engine)): not on Linux and Windows. There a made video is named, and can be saved.
 - What a page still can do, as in the system's web view: copy after the user pressed something in it (`execCommand`).
@@ -504,8 +504,8 @@ From source, an app started with `--engine` uses it with `NEURALGTR_OWN_PAGES=en
 ##### Forms of servers
 
 What an [MCP server asks for](code.md#input-forms-from-mcp-servers) while its tool runs is a dialog over whatever is on screen, in every window
-(`server_form.rs`); the first answer counts. Closing it is an answer too, as the tool waits. A date is typed as `2026-12-24`, without a
-calendar to pick from.
+(`server_form.rs`); the first answer counts. Closing it is an answer too, as the tool waits. A date is typed as `2026-12-24` or picked from a
+calendar, with a clock where a time belongs to it (`when.rs`; an automation's time has the same clock).
 
 ##### Pages of servers and plugins
 

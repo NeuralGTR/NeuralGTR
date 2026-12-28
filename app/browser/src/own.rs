@@ -139,9 +139,16 @@ pub fn heard(browser: &mut Browser, frame: &Frame, message: Option<&mut ProcessM
     if frame.is_main() == 0 || !(before || is_there(page)) {
         return engine::refuse(Some(browser), "message");
     }
-    let Some(message) = message else { return };
+    // What a page that was stopped had said before is thrown away unread, or the others would wait for it.
+    let Some(message) = message.filter(|_| engine::goes_on(page)) else {
+        return;
+    };
     if let Some(text) = inside::line(Some(message), inside::SPEAKS) {
         engine::counted(page, text.len() / LIGHT);
+        engine::carried(page, text.len());
+        if !engine::goes_on(page) {
+            return;
+        }
         if text.len() > MOST || OUT.waits() > WAITS {
             return engine::refuse(Some(browser), "message");
         }

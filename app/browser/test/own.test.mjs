@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, test as plain } from "node:test";
 
 import { engines, start, startProxy, startTrap, stopAll, until, wait } from "./engine.mjs";
-import { processes } from "./system.mjs";
+import { processes, withPages } from "./system.mjs";
 
 const test = (name, run) => plain(name, { timeout: 120_000 }, run);
 let proxy, trap;
@@ -96,7 +96,7 @@ test("each page has a process of its own, and keeps nothing", async () => {
   const kept = `const s = (f) => tried(f);
     return [await s(() => localStorage.length), await s(() => sessionStorage.length), await s(() => document.cookie), await s(() => new Promise((y, n) => { const o = indexedDB.open("x"); o.onsuccess = () => y("open"); o.onerror = () => n(o.error); })),
       await s(() => caches.open("x").then(() => "open")), await s(() => navigator.serviceWorker.register("/x.js").then(() => "there")), await s(() => navigator.storage.getDirectory().then(() => "open"))];`;
-  const pages = () => processes(one.child.pid).filter((p) => p.command.includes("--type=renderer")).length;
+  const pages = () => withPages(processes(one.child.pid)).length;
   const first = await one.does(kept);
   const before = pages();
   await one.does(kept);

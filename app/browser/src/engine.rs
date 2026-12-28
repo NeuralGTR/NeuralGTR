@@ -1228,10 +1228,10 @@ pub fn watch() {
     });
 }
 
-/// Counts what a page made Chromium say, and stops those that say too much.
-pub fn counted(page: i32, letters: usize) {
+/// How the engine is at this moment.
+fn now() -> Now {
     let [look, question, asked, since] = [&LOOKS, &QUESTION, &ASKED, &SINCE].map(|n| n.load(Ordering::Relaxed));
-    let now = Now {
+    Now {
         look,
         question,
         asked,
@@ -1239,13 +1239,25 @@ pub fn counted(page: i32, letters: usize) {
         late: LATE.load(Ordering::Relaxed),
         there: THERE.load(Ordering::Relaxed),
         rounds: ROUNDS.load(Ordering::Relaxed),
-    };
+    }
+}
+
+/// Counts what a page made Chromium say, and stops those that say too much.
+pub fn counted(page: i32, letters: usize) {
+    let now = now();
     let too_much = PAGES.with_borrow_mut(|p| {
         let Some(open) = p.get_mut(&page) else { return vec![] };
         open.talk.said(now, letters);
         std::iter::from_fn(|| crowd::loudest(now, p.iter_mut().map(|(page, open)| (*page, &mut open.talk)))).collect()
     });
     too_much.into_iter().for_each(stop);
+}
+
+/// Counts a long text of a page's too, after `counted`.
+pub fn carried(page: i32, bytes: usize) {
+    if PAGES.with_borrow_mut(|p| p.get_mut(&page).is_some_and(|o| o.talk.carried(now(), bytes))) {
+        stop(page);
+    }
 }
 
 /// Ends the page's process and leaves the page, which can be loaded again.

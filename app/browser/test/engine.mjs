@@ -1,7 +1,7 @@
 // Starts the built engine as the app does, and speaks with it: for engine.test.mjs.
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
 import net from "node:net";
@@ -123,6 +123,22 @@ export async function startTrap() {
   const stop = await listen(server);
   return { port: server.address().port, reached, stop };
 }
+
+/** What is in a file. Windows lets nobody read one that Chromium locks, not even when it is empty, as those are. */
+const held = (file) => (statSync(file).size ? readFileSync(file) : Buffer.alloc(0));
+
+/** All files of a folder and those below it, while the engine uses them: the name and the bytes of each. When one went away meanwhile
+ *  they are listed again, as it may have got another name. */
+export const written = (folder) => {
+  for (let tries = 1; ; tries++) {
+    try {
+      const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => path.join(f.parentPath, f.name));
+      return files.map((file) => ({ file: path.relative(folder, file), bytes: held(file) }));
+    } catch (e) {
+      if (e.code !== "ENOENT" || tries === 20) throw e;
+    }
+  }
+};
 
 /** What the app says of an extension it was told yes to (`sumOf` in desktop/src/code/browser-extensions.ts). */
 const sumOf = (folder) => {

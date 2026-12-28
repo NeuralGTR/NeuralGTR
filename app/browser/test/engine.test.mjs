@@ -8,7 +8,7 @@ import os from "node:os";
 import path from "node:path";
 import { after, afterEach, before, test as plain } from "node:test";
 
-import { engines, listen, makeAuthority, program, start, startProxy, startSecure, startSigned, startTrap, startUnknown, stopAll, until, wait } from "./engine.mjs";
+import { engines, listen, makeAuthority, program, start, startProxy, startSecure, startSigned, startTrap, startUnknown, stopAll, until, wait, written } from "./engine.mjs";
 import { makePdf } from "./pdf.mjs";
 import { lockedIn, memoryOf, ports, processes, shown, watching, withPages } from "./system.mjs";
 
@@ -1081,16 +1081,17 @@ test("a website's download is held until the app says yes, and is then a file on
 test("a page that closes as its download begins leaves no file", async () => {
   const before = readdirSync(loads);
   let came = 0;
+  // Every other one closes once the app has heard of its download, as a slow computer may not begin one in a few milliseconds.
   for (let i = 0; i < 30; i++) {
     const page = await e.open("http://site.localhost/ask");
     await e.js(page, `todo = () => Object.assign(document.createElement("a"), { download: "x", href: "data:application/zip;base64,${"A".repeat(400_000)}" }).click(), 1`);
     e.press(page, 50, 50).catch(() => undefined);
-    await wait(3 + (i % 10) / 2);
+    await (i % 2 ? e.heard("download", page) : wait(3 + (i % 10) / 2));
     e.tell({ close: { page } });
     await e.heard("closed", page);
     came += e.said.filter((s) => s.page === page && s.said === "download").length;
   }
-  assert.ok(came > 0, "none of them began in time");
+  assert.ok(came >= 15, `${came} of them began`);
   await until("no file of theirs", () => readdirSync(loads).join() === before.join());
 });
 
@@ -1142,9 +1143,6 @@ test("no page brings up a window of Chromium's own, or gets a yes that nobody ga
   assert.deepEqual(shown(processes(e.child.pid)), []);
 });
 
-/** What is in a file. Windows lets nobody read one that Chromium locks, not even when it is empty, as those are. */
-const held = (file) => (statSync(file).size ? readFileSync(file) : Buffer.alloc(0));
-
 test("what a page stores is on no disk", async () => {
   // `caches` is only there on an address that counts as safe.
   const page = await e.open("http://site.localhost/red");
@@ -1161,12 +1159,11 @@ test("what a page stores is on no disk", async () => {
   assert.equal(await e.js(page, "caches.match('/x').then((r) => r.text()).then((t) => [document.cookie, localStorage.k, t].join())"), "c=kept-by-page,kept-by-page,kept-by-page");
   // Chromium writes such things down after a while.
   await wait(2000);
-  const files = readdirSync(e.folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
+  const files = written(e.folder);
   assert.ok(files.length, "Chromium's own files are there");
-  for (const f of files) {
-    const bytes = held(path.join(f.parentPath, f.name));
+  for (const { file, bytes } of files) {
     // Nor which website it was.
-    for (const secret of ["kept-by-page", "site.localhost", "site.test"]) assert.ok(!bytes.includes(secret) && !bytes.includes(Buffer.from(secret, "utf16le")), `${secret} in ${f.name}`);
+    for (const secret of ["kept-by-page", "site.localhost", "site.test"]) assert.ok(!bytes.includes(secret) && !bytes.includes(Buffer.from(secret, "utf16le")), `${secret} in ${file}`);
   }
   const log = path.join(e.folder, "chrome_debug.log");
   assert.equal(existsSync(log) ? readFileSync(log, "utf8") : "", "", "Chromium's log is empty");
@@ -1240,13 +1237,6 @@ test("it doesn't start without a proxy on this computer", async () => {
   }
 });
 
-/** All files of a folder and those below it, as one text. */
-const written = (folder) =>
-  readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((f) => f.isFile())
-    .map((f) => path.join(f.parentPath, f.name))
-    .map((file) => ({ file: path.relative(folder, file), text: held(file).toString("latin1") }));
-
 test("websites' cookies outlive the engine through the app alone, and nothing that websites store is on the disk", { timeout: 60_000 }, async () => {
   const later = Math.floor(Date.now() / 1000) + 9000;
   const cookie = (name, more) => ({ name, value: `${name}-in-memory-only`, domain: "site.test", path: "/", expires: later, ...more });
@@ -1286,7 +1276,7 @@ test("websites' cookies outlive the engine through the app alone, and nothing th
   const times = first.said.filter((s) => s.said === "cookies").length;
   first.tell("cookies-again");
   await until("them again", () => first.said.filter((s) => s.said === "cookies").length > times, 15_000);
-  const its = written(first.folder);
+  const its = written(first.folder).map(({ file, bytes }) => ({ file, text: bytes.toString("latin1") }));
   // Chromium's own store covers the values, but not whose they are.
   // None of these comes about by itself: a few digits do, in Chromium's checksums of its settings, which are the same on every Linux.
   const secrets = ["in-memory-only", "n3w-5312", "site.test", "site.localhost"];

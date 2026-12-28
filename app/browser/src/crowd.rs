@@ -29,6 +29,12 @@ fn as_loud(all: usize, loudest: usize) -> bool {
     all > (loudest * 3 / 4).max(MUCH)
 }
 
+/// The app's own pages say long texts, which are only carried on and count as little (`own.rs`). An engine that carries three of 4 MB in a
+/// second, as in CI on a Mac with Intel, never heard enough of a page that said nothing else. So a page is also stopped that has said more than
+/// this since the engine is behind, once that lasted `WHILE` looks: three of the longest texts.
+const CARRIED: usize = 96 << 20;
+const WHILE: u32 = 4;
+
 /// A page that says less than this part of what all say isn't what holds the engine up.
 const PART: usize = 20;
 
@@ -56,6 +62,8 @@ pub struct Talk {
     waited: usize,
     since: u32,
     all: usize,
+    /// Its long texts in that time, in bytes.
+    carried: usize,
     /// The look in which it was last heard.
     heard: u32,
     /// The question and the look in which it was stopped.
@@ -89,13 +97,24 @@ impl Talk {
             (self.question, self.waited) = (now.question, 0);
         }
         if self.since < now.since {
-            (self.since, self.all) = (now.since, 0);
+            (self.since, self.all, self.carried) = (now.since, 0, 0);
         }
         self.heard = now.look;
         if !now.there {
             self.waited += letters + EACH;
         }
         self.all += letters + EACH;
+    }
+
+    /// It said a long text, after `said`. Whether it is to be stopped for that.
+    pub fn carried(&mut self, now: Now, bytes: usize) -> bool {
+        self.carried += bytes;
+        let much = self.carried > CARRIED && now.look.saturating_sub(self.since) >= WHILE;
+        if much && self.stopped.is_none() {
+            (self.stopped, self.till_then) = (Some((now.question, now.look)), self.all);
+            return true;
+        }
+        false
     }
 
     /// It goes on, or was stopped in this look, in which the others are still compared with it.
@@ -325,6 +344,34 @@ mod tests {
             assert!(got.keys().copied().eq(1..=8), "{takes}: {got:?}");
             assert!(got.values().all(|look| *look <= 100), "{takes}: {got:?}");
         }
+    }
+
+    /// As in CI on a Mac with Intel: three texts of 4 MB in a second, as the pages are held, and a queue that never grows.
+    #[test]
+    fn a_page_that_says_long_texts_without_end_is_stopped_however_few_the_engine_carries() {
+        // `behind`: the engine is so from the first look on. Gives the look in which it is stopped.
+        let stops = |behind: bool, says: &dyn Fn(u32) -> usize| {
+            let mut page = Talk::new(0);
+            (1..=240).find(|&look| {
+                let since = if behind { 0 } else { look };
+                let now = Now {
+                    look,
+                    since,
+                    ..Now::default()
+                };
+                page.said(now, says(look) / 200);
+                page.carried(now, says(look))
+            })
+        };
+        assert!(stops(true, &|_| 3 << 20).is_some_and(|look| look <= 40));
+        assert!(stops(true, &|_| 200 << 20).is_some_and(|look| look <= 5));
+        // The longest two are no reason, nor is one after the other from an engine that keeps up.
+        assert_eq!(stops(true, &|look| (32 << 20) * usize::from(look <= 2)), None);
+        assert_eq!(stops(false, &|_| 32 << 20), None);
+        // It is said once.
+        let mut page = Talk::new(0);
+        let now = Now { look: 9, ..Now::default() };
+        assert_eq!([page.carried(now, 97 << 20), page.carried(now, 97 << 20)], [true, false]);
     }
 
     /// A page with 100 frames was stopped on slow computers while it opened, and one that writes 2000 lines a second beside it, which
