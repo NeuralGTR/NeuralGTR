@@ -9,26 +9,49 @@ on:
       run:
         description: The number of the "Native app builds" run whose packages to try
         required: true
+      system:
+        description: Which system to try
+        type: choice
+        options: [all, macOS, Windows, Linux, Flatpak, Snap, Arch]
+        default: all
 
 permissions:
   contents: read
   actions: read
 
 jobs:
+  which:
+    name: Which systems
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      systems: ${{ steps.pick.outputs.systems }}
+    steps:
+      - id: pick
+        env:
+          SYSTEM: ${{ inputs.system }}
+          ALL: |
+            [
+              { "name": "macOS (arm64)", "os": "macos-latest", "from": "native-mac-all", "shell": "bash" },
+              { "name": "Windows (x64)", "os": "windows-latest", "from": "native-windows-X64", "shell": "pwsh" },
+              { "name": "Linux (x64)", "os": "ubuntu-24.04", "from": "native-linux-X64", "shell": "bash" },
+              { "name": "Flatpak (x64)", "os": "ubuntu-24.04", "from": "native-linux-stores-X64", "shell": "bash" },
+              { "name": "Snap (x64)", "os": "ubuntu-24.04", "from": "native-linux-stores-X64", "shell": "bash" },
+              { "name": "Arch (x64)", "os": "ubuntu-24.04", "from": "native-linux-X64", "shell": "bash" }
+            ]
+        run: |
+          picked=$(jq -c --arg system "$SYSTEM" 'map(select($system == "all" or (.name | startswith($system))))' <<< "$ALL")
+          [ "$picked" != "[]" ]
+          echo "systems=$picked" >> "$GITHUB_OUTPUT"
   handover:
     name: ${{ matrix.name }}
+    needs: which
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: macOS (arm64), os: macos-latest, from: native-mac-all, shell: bash }
-          - { name: Windows (x64), os: windows-latest, from: native-windows-X64, shell: pwsh }
-          - { name: Linux (x64), os: ubuntu-24.04, from: native-linux-X64, shell: bash }
-          - { name: Flatpak (x64), os: ubuntu-24.04, from: native-linux-stores-X64, shell: bash }
-          - { name: Snap (x64), os: ubuntu-24.04, from: native-linux-stores-X64, shell: bash }
-          - { name: Arch (x64), os: ubuntu-24.04, from: native-linux-X64, shell: bash }
+        include: ${{ fromJSON(needs.which.outputs.systems) }}
     defaults:
       run:
         # Not bash on Windows, whose own tar takes the C: of a path for a computer's name.
