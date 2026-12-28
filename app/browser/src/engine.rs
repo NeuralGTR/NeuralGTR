@@ -169,6 +169,8 @@ thread_local! {
     static SOUGHT: RefCell<BTreeSet<i32>> = const { RefCell::new(BTreeSet::new()) };
     /// The downloads that aren't over, by Chromium's numbers.
     static LOADS: RefCell<BTreeMap<u32, Load>> = const { RefCell::new(BTreeMap::new()) };
+    /// The one that Chromium told of last without having asked whether it may be: it tells first, and with that how to end it.
+    static NEXT_LOAD: RefCell<Option<(u32, DownloadItemCallback)>> = const { RefCell::new(None) };
     /// What waits for the user, by the numbers that the app knows it by, and how many there were.
     static WISHES: RefCell<BTreeMap<u32, Wish>> = const { RefCell::new(BTreeMap::new()) };
     /// The websites that wait for a name and a password.
@@ -1417,7 +1419,9 @@ wrap_download_handler! {
             let n = item.id();
             let held = folder.join(format!("{}-{n}.part", std::process::id()));
             let path = held.to_string_lossy().into_owned();
-            LOADS.with_borrow_mut(|l| l.insert(n, Load { page, held, to: None, whole: false, stop: None }));
+            // Its page may close before Chromium tells of it again, and nothing is told after that.
+            let stop = NEXT_LOAD.take().filter(|(of, _)| *of == n).map(|(_, stop)| stop);
+            LOADS.with_borrow_mut(|l| l.insert(n, Load { page, held, to: None, whole: false, stop }));
             let (url, name) = (words(Some(&CefString::from(&item.url()))), cut(suggested_name, TITLE));
             OUT.say(page, &Said::Download { n, url: &url, name: &name, size: item.total_bytes().max(0) });
             counted(page, url.len() + name.len());
@@ -1435,6 +1439,7 @@ wrap_download_handler! {
                 load.whole = whole;
                 Some((load.page, load.to.is_some()))
             }) else {
+                NEXT_LOAD.set(callback.as_deref().cloned().filter(|_| !over).map(|c| (n, c)));
                 return;
             };
             if whole {

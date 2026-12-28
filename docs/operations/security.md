@@ -551,6 +551,8 @@ and send them away.
   while that page is of that site, with only what it asked for. A notification needs the user's yes for that site in the engine and again in the host, is cut in length, carries the site's name first, and there are ten a minute at most.
   Tested: a no with a place sent along by mistake, answers for other pages and numbers, a page inside another, a page without a certificate, the user's own pages, workers, a yes that was taken back, and a site that says it is another one.
   **Not tried:** a real place or notification on any system, and the clipboard on a real Linux desktop.
+- **A download's file could stay in the folder** (found in CI and closed, 2026-12-28): when a page closed in the few milliseconds in which its download began, the engine had nothing yet to end it with. One made of a `data:` address was whole by then, and its file stayed, though the
+  user hadn't been asked: 11 of 90 did in a trial. One from a server ended with its page each time. Chromium tells of a download once before it asks, and the engine now keeps the way to end it from there: none of 88 stayed. No page could end another's download; the test had counted such a file.
 - **Certificates** (2026-12-26). A test with a site that made its own certificate found two things, both closed: the words "thisisunsafe", typed on Chromium's page about it, opened the site, and
   that page made Chromium ask Google whether the network has a sign-in page. The engine also answers no by itself when a website asks who the user is by a certificate; Chromium
   would have sent the first one it found. That one **isn't tested**, as it takes such a certificate in the system's own store.

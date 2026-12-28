@@ -993,7 +993,7 @@ test("a website's download is held until the app says yes, and is then a file on
   await until("the refusal of a second", () => said("refused").some((s) => s.what === "download"));
   e.tell({ drop: { page: page + 1000, n: endless.n } });
   await wait(300);
-  assert.equal(files().length, 1, "another page's number ends nothing");
+  assert.deepEqual(files(), [held], "another page's number ends nothing");
   e.tell({ drop: { page, n: endless.n } });
   await until("nothing left", () => files().length === 0);
 
@@ -1038,6 +1038,23 @@ test("a website's download is held until the app says yes, and is then a file on
   e.tell({ close: { page } });
   await until("only what was wanted", () => files().sort().join() === "good,taken");
 
+});
+
+// Chromium tells of a download before it knows where its file is, and can't be stopped by the app until then.
+test("a page that closes as its download begins leaves no file", async () => {
+  const before = readdirSync(loads);
+  let came = 0;
+  for (let i = 0; i < 30; i++) {
+    const page = await e.open("http://site.localhost/ask");
+    await e.js(page, `todo = () => Object.assign(document.createElement("a"), { download: "x", href: "data:application/zip;base64,${"A".repeat(400_000)}" }).click(), 1`);
+    e.press(page, 50, 50).catch(() => undefined);
+    await wait(3 + (i % 10) / 2);
+    e.tell({ close: { page } });
+    await e.heard("closed", page);
+    came += e.said.filter((s) => s.page === page && s.said === "download").length;
+  }
+  assert.ok(came > 0, "none of them began in time");
+  await until("no file of theirs", () => readdirSync(loads).join() === before.join());
 });
 
 test("Chromium asks nobody about the pages, their forms and their downloads either", async () => {
