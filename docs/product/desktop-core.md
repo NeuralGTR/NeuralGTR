@@ -1500,11 +1500,10 @@ On no system is the computer really started again: the trial starts what the sys
 apps are used on both processors where GitHub has both, `.rpm`, Flatpak, Snap and Arch on x64.
 
 **Status (2026-12-27, commit `5ce50fae`): the Windows app on both processors, the Flatpak, the Snap, the `.rpm` and the Arch package went through all of it** in CI,
-and the `.deb` too. **The Mac app** went through steps 1 to 5 and then waited for an answer about the keychain after its update ([since then](#the-keychain-in-the-trial)). **The AppImage doesn't end**, on both processors: closed during a reply after its update, it stays without its window
-as it should, but still ran 240 s later, when the reply should have been written after two minutes. No other Linux package is closed during a reply in the trial, so it
-may be all of them. On `27a2754f` (2026-12-28) it was the same, and the trial said more: the reply had been written, the window was still hidden and the app waited for the
-next event. Everglass took any event about focus or being seen as the window coming back, also while X11 had it hidden, and an app that thinks its window is there
-doesn't end with the reply. That is fixed in the Everglass that the app has since `c8679d54`; the AppImage hasn't been tried with it yet. In that run the Mac app, the Windows app, the `.rpm` and the Arch package went through all of it. The Flatpak stopped at its first start: it asks everyone whether to copy
+and the `.deb` too. **The Mac app** went through steps 1 to 5 and then waited for an answer about the keychain after its update ([since then](#the-keychain-in-the-trial)). **The AppImage** passed all of it
+on both processors on `61992989` (2026-12-28). Until then it didn't end when it was closed during a reply after its update: the reply was written, but the app waited for
+its next event. Everglass had taken any event about focus or being seen as the window coming back, also while X11 had it hidden, and an app that thinks its window is there
+doesn't end with the reply. The Everglass that the app has since `c8679d54` doesn't. No other Linux package is closed during a reply in the trial. On `27a2754f` (2026-12-28) the Mac app, the Windows app, the `.rpm` and the Arch package went through all of it. The Flatpak stopped at its first start: it asks everyone whether to copy
 the Electron app's data, as it can't see whether there is any, and the trial didn't answer that. It does now: on `5ad1ab83` (2026-12-28) the Flatpak, without its engine, and the Snap went through all of it on x64. When an app doesn't end, the trial now says which programs are left, with what started them and their command lines,
 whether the reply is still being written, and on Linux what the app's threads wait for.
 
