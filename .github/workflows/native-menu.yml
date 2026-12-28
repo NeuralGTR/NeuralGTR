@@ -38,16 +38,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 mesa-vulkan-drivers libxkbcommon-x11-0 libwebkit2gtk-4.1-0 libasound2t64 imagemagick x11-utils xdotool wmctrl \
             xfce4-session xfce4-panel xfce4-settings xfce4-appfinder xfdesktop4 xfwm4 thunar xdg-utils desktop-file-utils
-      # In a folder with a space in its name, as a user may have it.
+      # One of them in a folder with a space in its name, for which the entry is written in another way.
       - name: Put it there, start it from there, and take it away
         run: |
-          mkdir "$HOME/My apps"
           if [ '${{ matrix.package }}' = AppImage ]; then
+            mkdir "$HOME/My apps"
             program="$HOME/My apps/NeuralGTR.AppImage"
             cp native/*.AppImage "$program" && chmod +x "$program"
           else
-            tar -xJf native/*.tar.xz -C "$HOME/My apps"
-            program="$(ls "$HOME/My apps"/*/usr/bin/neuralgtr-native)"
+            mkdir "$HOME/apps" && tar -xJf native/*.tar.xz -C "$HOME/apps"
+            program="$(ls "$HOME"/apps/*/usr/bin/neuralgtr-native)"
           fi
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs menu "$program"
       - name: Keep pictures of the menu and of a trial that failed

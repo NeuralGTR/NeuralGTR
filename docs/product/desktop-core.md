@@ -1734,7 +1734,8 @@ Any web page can hold such a link, so it can only show things (`address.rs` in `
 The packages register the address with the system. The AppImage and the `.tar.xz` install nothing, so there the user turns it on: **Settings →
 General → Show in the apps menu** (`menu.rs` in `ngtr-system`) writes the package's own menu entry, with this copy's path, and its icon to
 `~/.local/share`, and makes the app the one that opens these links. Turning it off takes the files and that choice away. The entry is the setting: one
-for another copy counts as off, so after moving the app it is turned on again. It names the program in `TryExec`, so desktops stop showing it once the app is deleted.
+for another copy counts as off, so after moving the app it is turned on again. Desktops stop showing it once the app is deleted: they look for the program in `Exec`, and it is named in `TryExec` too,
+except with a space or a quote in its path, as Xfce reads that line as a shell would and then never shows the entry.
 `.github/workflows/native-menu.yml` tries that on Xfce without a screen, by hand, with an earlier run's AppImage and `.tar.xz` (`try.mjs menu`): the press in Settings, starting it from the desktop's
 own application finder, links with the app closed and open, turning it off, and a deleted program. **Not run yet.** It says nothing about GNOME or KDE, or how the entry and its icon look on a real screen.
 

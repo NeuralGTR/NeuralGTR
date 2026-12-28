@@ -40,11 +40,17 @@ impl Menu {
         let entry = Path::new("applications").join(format!("{id}.desktop"));
         let icon = Path::new("icons/hicolor/512x512/apps").join(format!("{id}.png"));
         let exec: Vec<_> = start.iter().map(|s| quoted(s)).collect();
+        // Once the file is gone, the desktop doesn't show the entry any more. Xfce splits this one into words as a shell does and GNOME
+        // doesn't, so a path that differs there would hide the entry on one of them. Both look at Exec too.
+        let tried = if program.contains([' ', '\'', '"', '\\']) {
+            String::new()
+        } else {
+            format!("TryExec={program}\n")
+        };
         let words = fs::read_to_string(share.join(&entry)).ok()?;
         let words = words.lines().map(|l| {
             if l.starts_with("Exec=") {
-                // Once the file is gone, the desktop doesn't show the entry any more.
-                format!("TryExec={}\nExec={} %u\n", program.replace('\\', r"\\"), exec.join(" "))
+                format!("{tried}Exec={} %u\n", exec.join(" "))
             } else {
                 format!("{l}\n")
             }
@@ -151,9 +157,11 @@ mod tests {
         assert!(here.on() && here.icon.exists());
         let words = fs::read_to_string(&here.entry).unwrap();
         assert!(
-            words.contains("\nTryExec=/home/a b/100%.AppImage\nExec=\"/home/a b/100%%.AppImage\" %u\n"),
+            words.contains("\nExec=\"/home/a b/100%%.AppImage\" %u\n") && !words.contains("TryExec"),
             "{words}"
         );
+        let words = menu("/home/ab/Notes.AppImage").unwrap().words;
+        assert!(words.contains("\nTryExec=/home/ab/Notes.AppImage\nExec="), "{words}");
         assert!(words.ends_with("MimeType=x-scheme-handler/neuralgtr;\n"));
         assert!(!menu("/elsewhere.AppImage").unwrap().on(), "it was moved since");
         assert!(menu("/a\nExec=/evil").is_none());

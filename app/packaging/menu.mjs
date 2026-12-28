@@ -12,6 +12,9 @@ import { APP, dataOf, onlyForGitHub, programs, run, screen, tellLogs } from "./t
 import { HOSTED } from "./use.mjs";
 
 const FINDER = "xfce4-appfinder";
+/** An app that every such desktop has, and the line below ours in the finder (linux/neuralgtr-native.desktop). */
+const ALWAYS = "File Manager";
+const ABOUT = "with a coding agent";
 const SWITCH = "Show in the apps menu";
 const LINKS = "x-scheme-handler/neuralgtr";
 
@@ -36,21 +39,23 @@ export async function opensFromMenu(command, folder) {
     const { code, said } = await run("xdotool", words, 1);
     if (code !== 0) throw new Error(`xdotool ${words.join(" ")}: ${said}`);
   };
-  /** Opens the menu's finder and looks for the app in it, as a user types its name. `start` starts what it found. */
+  /** Opens the menu's finder and types the app's name, as a user does. `start` starts what it found. */
   const finds = async (there, start = false) => {
     const finder = own.start(["/usr/bin/xfce4-appfinder", "--disable-server"]);
-    // Every desktop has a file manager: without it the list isn't read yet, and nothing is said about ours.
-    await s.sees(FINDER, "File Manager");
-    const has = async () => (await s.shows(FINDER)).includes(NAME);
-    if ((await has()) !== there) throw new Error(`${NAME} is ${there ? "not " : ""}in the menu:\n${await s.shows(FINDER)}`);
-    if (start) {
-      await keys("search", "--sync", "--onlyvisible", "--class", FINDER, "windowactivate", "--sync");
-      await keys("type", "--delay", "80", NAME);
-      await until("Only the app is found", async () => (await has()) && !(await s.shows(FINDER)).includes("File Manager"), () => s.shows(FINDER), 20);
-      await s.picture(path.join(process.cwd(), "menu.png"));
-      await keys("key", "Return");
-    }
-    else await own.stop(finder);
+    const has = async (words) => (await s.shows(FINDER)).includes(words);
+    const looksFor = (words) => keys("key", "ctrl+a", "type", "--delay", "80", words);
+    await until("The finder is up", async () => (await run("xdotool", ["search", "--onlyvisible", "--class", FINDER], 1)).code === 0, () => "", 30);
+    await keys("search", "--sync", "--onlyvisible", "--class", FINDER, "windowactivate", "--sync");
+    // That it finds what every such desktop has shows that its list is there, before anything is said about ours.
+    await looksFor(ALWAYS);
+    await s.sees(FINDER, ALWAYS, 30);
+    await looksFor(NAME);
+    await until("The other one goes", async () => !(await has(ALWAYS)), () => s.shows(FINDER), 20);
+    await wait(1000);
+    if ((await has(ABOUT)) !== there) throw new Error(`${NAME} is ${there ? "not " : ""}in the menu:\n${await s.shows(FINDER)}`);
+    if (!start) return own.stop(finder);
+    await s.picture(path.join(process.cwd(), "menu.png"));
+    await keys("key", "Return");
   };
   const settings = async () => {
     own.start(command);
@@ -78,7 +83,7 @@ export async function opensFromMenu(command, folder) {
     await closes();
     const words = readFileSync(entry, "utf8");
     console.log(words);
-    const starts = /^TryExec=(.*)$/m.exec(words)[1];
+    const starts = /^Exec="?(.*?)"? %u$/m.exec(words)[1];
     await finds(true, true);
     await s.sees(APP, "New chat");
     step("After a press in Settings it is in the menu, and the menu starts it.");
