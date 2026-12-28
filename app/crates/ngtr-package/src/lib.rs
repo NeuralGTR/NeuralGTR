@@ -106,6 +106,11 @@ impl Package {
         loose_share(self, |name| std::env::var_os(name))
     }
 
+    /// Whether this is our Flatpak, and not a program started from inside another one.
+    pub fn in_flatpak(&self) -> bool {
+        in_flatpak(|name| std::env::var_os(name))
+    }
+
     /// The browser engine's folder.
     pub fn engine(&self) -> PathBuf {
         self.resources.join("browser")
@@ -116,11 +121,14 @@ impl Package {
     }
 }
 
+fn in_flatpak(env: impl Fn(&str) -> Option<OsString>) -> bool {
+    cfg!(target_os = "linux") && env("FLATPAK_ID").is_some_and(|id| id == ID)
+}
+
 fn loose_share(package: &Package, env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     // usr/lib/neuralgtr-native/resources
     let usr = package.resources.ancestors().nth(3)?;
-    let installed =
-        usr == Path::new("/usr") || env("FLATPAK_ID").is_some_and(|id| id == ID) || env("SNAP").is_some_and(|dir| usr.starts_with(dir));
+    let installed = usr == Path::new("/usr") || in_flatpak(&env) || env("SNAP").is_some_and(|dir| usr.starts_with(dir));
     (cfg!(target_os = "linux") && !installed).then(|| usr.join("share"))
 }
 
@@ -134,9 +142,7 @@ fn starts(install: &Install, program: &Path, env: impl Fn(&str) -> Option<OsStri
         Install::AppImage(file) => Some(vec![word(file)?]),
         Install::Windows(_) => Some(vec![word(program)?]),
         // The program's own path is another one after each update of a Snap, and means nothing outside a Flatpak.
-        Install::Other if cfg!(target_os = "linux") && env("FLATPAK_ID").is_some_and(|id| id == ID) => {
-            Some(["flatpak", "run", ID].map(str::to_owned).to_vec())
-        }
+        Install::Other if in_flatpak(&env) => Some(["flatpak", "run", ID].map(str::to_owned).to_vec()),
         Install::Other if cfg!(target_os = "linux") && env("SNAP").is_some_and(|dir| program.starts_with(dir)) => {
             Some(vec!["/snap/bin/neuralgtr-native".to_owned()])
         }

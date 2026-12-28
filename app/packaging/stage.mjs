@@ -118,6 +118,8 @@ export function engineMadeOf() {
   const sources = createHash("sha256");
   const src = readdirSync(path.join(app, "browser", "src"), { recursive: true }).map((f) => `browser/src/${f.replaceAll("\\", "/")}`).sort();
   const more = ["Cargo.toml", "Cargo.lock", "build.rs", "chromium.json", "scripts/build.mjs"].map((f) => `browser/${f}`);
+  // On Linux the starter beside it.
+  if (process.platform === "linux") more.push("Cargo.lock", ...["lib.rs", "starter.rs", "bin/ngtr-engine-starter.rs"].map((f) => `crates/ngtr-engine/src/${f}`));
   for (const file of [...more, "packaging/engine.mjs", "packaging/engine-files.mjs", "packaging/engine-signed.mjs", "packaging/entitlements.plist", "packaging/engine-entitlements.plist", ...src]) {
     if (statSync(path.join(app, file)).isFile()) sources.update(`${file}\0`).update(readFileSync(path.join(app, file))).update("\0");
   }

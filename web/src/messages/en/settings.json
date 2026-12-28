@@ -921,7 +921,8 @@
   },
   "engineLock": {
     "title": "Built-in browser",
-    "hint": "Your system needs an administrator's rule before NeuralGTR can lock websites in. Turning this on or off asks for your password, and counts from the next start."
+    "hint": "Your system needs an administrator's rule before NeuralGTR can lock websites in. Turning this on or off asks for your password, and counts from the next start.",
+    "flatpak": "Flatpak doesn't let NeuralGTR lock websites in, so its browser runs from a copy outside Flatpak. Turning this on or off asks for your password, and counts from the next start."
   },
   "browser": {
     "intro": "Sign-ins, history and settings stay on this computer until you clear them.",

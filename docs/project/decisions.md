@@ -4314,3 +4314,13 @@ The owner's answers, so that the work before [the release](../product/desktop-sw
   ([how it works](../product/desktop-core.md#starting-the-engine-from-a-sandbox)). It uses [`signal-hook`](https://crates.io/crates/signal-hook) 0.4 (MIT or Apache-2.0).
 - **On Windows nothing is built before a trial.** It uses [`rappct`](https://crates.io/crates/rappct) 0.13 (MIT), in a program of its own that no package has. The other known way, filters in the
   firewall's platform, needs an administrator.
+
+## 2026-12-28: The Flatpak's browser engine runs outside of the Flatpak
+
+This replaces "the Flatpak has none" of 2026-12-27; nothing changes in the rule that the engine doesn't run without Chromium's own sandbox.
+
+- **A copy in `/opt` that only root writes to, started through `flatpak-spawn --host`**
+  ([how](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package)). Chromium's sandbox stays whole, and the proof for websites stays as it is. The cost: a question and a password before the first use and
+  after an update that changes the engine, and an engine that Flatpak doesn't hold.
+- **Not `zypak`.** It replaces Chromium's sandbox, and Chromium has to be told that it has one that it hasn't.
+- **Not where `/opt` is a link** for now. The setup refuses there, as what the link leads to would have to be checked too.

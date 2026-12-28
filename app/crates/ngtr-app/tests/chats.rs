@@ -1407,6 +1407,7 @@ fn keeping_awake_what_the_system_has_and_counting_go_back_when_they_cant_be_save
         ("#at-login", "login:set"),
         ("#in-menu", "menu:set"),
         ("#engine-lock", "engine-lock:set"),
+        ("#engine-outside", "engine-outside:set"),
     ]
     .into_iter()
     .enumerate()

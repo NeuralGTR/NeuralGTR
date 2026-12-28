@@ -107,6 +107,7 @@
   "engineLock": {
     "title": "Integrierten Browser einrichten?",
     "detail": "Dein System lässt NeuralGTR Websites erst abschotten, wenn ein Administrator es erlaubt. Mit deinem Passwort kopiert NeuralGTR seinen Browser nach /opt/neuralgtr-native-browser und fügt eine Regel nur für diese Kopie hinzu. Bis dahin öffnen sich Websites in deinem eigenen Browser.\n\nDu kannst das unter Einstellungen → Allgemein rückgängig machen. Ein Update, das den Browser ändert, fragt erneut.",
+    "flatpak": "Flatpak lässt NeuralGTR Websites nicht abschotten. Mit deinem Passwort kopiert NeuralGTR seinen Browser nach /opt/neuralgtr-native-browser und startet ihn von dort, außerhalb von Flatpak. Er hat dann dieselben Rechte wie jedes andere Programm, das du startest, und schottet jede Website selbst ab. Bis dahin öffnen sich Websites in deinem eigenen Browser.\n\nDu kannst das unter Einstellungen → Allgemein rückgängig machen. Ein Update, das den Browser ändert, fragt erneut.",
     "setUp": "Einrichten…",
     "ready": "Der integrierte Browser ist eingerichtet",
     "readyDetail": "Starte NeuralGTR neu, um ihn zu verwenden. Was noch läuft (eine Antwort, eine Coding-Aufgabe), stoppt beim Neustart.",

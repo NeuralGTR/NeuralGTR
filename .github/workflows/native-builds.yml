@@ -138,10 +138,10 @@ jobs:
         # The next version is made for x64 only, so on ARM they are started and not updated.
         arch: >-
           ${{ fromJSON(needs.linux.outputs.next-X64 != 'made' && '["ARM64"]' || needs.linux.outputs.packages-ARM64 != 'made' && '["X64"]' || '["X64", "ARM64"]') }}
-    timeout-minutes: 80
+    timeout-minutes: 100
     env:
-      # The Flatpak has no browser engine (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package), nor the program that the Snap
-      # starts without WebKitGTK.
+      # The Flatpak doesn't start its browser engine before it is set up (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package),
+      # and the program that the Snap starts without WebKitGTK has none.
       NGTR_TRY_ENGINE: none
     steps:
       - uses: actions/checkout@v7
@@ -166,6 +166,7 @@ jobs:
           mkdir -p app/packaging/build/linux/root
           tar -xJf app/packaging/build/packages/*.tar.xz --strip-components=1 -C app/packaging/build/linux/root
       - name: Flatpak
+        id: flatpak
         run: |
           node app/packaging/linux.mjs flatpak
           flatpak install --user -y app/packaging/build/packages/*.flatpak
@@ -201,22 +202,27 @@ jobs:
             app/packaging/build/packages/*.flatpak
             app/packaging/build/packages/*.snap
           if-no-files-found: error
-      # As a press on the app's own switch does it, with a system that says yes in place of the password question.
+      - name: A yes in place of the system's password question
+        id: password
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get install -y pkexec polkitd
+          # In the JavaScript of 2009, which is all that Ubuntu's polkit reads: it leaves out a rule with an arrow function.
+          echo 'polkit.addRule(function (action) { if (action.id === "org.freedesktop.policykit.exec") return polkit.Result.YES; });' | sudo tee /etc/polkit-1/rules.d/49-trial.rules
+          sudo systemctl restart polkit
+          for _ in $(seq 20); do pkexec /bin/true 2> /dev/null && break; sleep 0.5; done
+          pkexec /bin/true || { sudo journalctl -u polkit --no-pager -n 40; exit 1; }
+      # As a press on the app's own switch does it.
       - name: The archive's engine where Ubuntu wants a profile
+        if: ${{ !cancelled() && steps.password.outcome == 'success' }}
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
-          sudo apt-get install -y pkexec polkitd
           root="$PWD/app/packaging/build/linux/root/usr"
           engine="$root/lib/neuralgtr-native/resources/browser"
           list=$(sha256sum < "$engine/files.txt" | cut -d' ' -f1)
           start() { NGTR_TRY_ENGINE=$1 xvfb-run -a node app/packaging/try.mjs start "$root/bin/neuralgtr-native"; }
           lock() { cargo run --quiet --locked --manifest-path app/Cargo.toml -p ngtr-system --example locked -- "$1" "$engine" "$list"; }
           start ended
-          # In the JavaScript of 2009, which is all that Ubuntu's polkit reads: it leaves out a rule with an arrow function.
-          echo 'polkit.addRule(function (action) { if (action.id === "org.freedesktop.policykit.exec") return polkit.Result.YES; });' | sudo tee /etc/polkit-1/rules.d/49-trial.rules
-          sudo systemctl restart polkit
-          for _ in $(seq 20); do pkexec /bin/true 2> /dev/null && break; sleep 0.5; done
-          pkexec /bin/true || { sudo journalctl -u polkit --no-pager -n 40; exit 1; }
           # Where others can write to /opt, as on GitHub's machines, it has to refuse.
           sudo chmod 777 /opt
           lock put 2>&1 | grep "Others than root can write to /opt."
@@ -230,6 +236,36 @@ jobs:
           lock take
           test ! -e /opt/neuralgtr-native-browser && test ! -e /etc/apparmor.d/neuralgtr-native-browser-own
           start ended
+      # The same from inside the Flatpak, on a system that wants no profile and on one that does.
+      - name: The Flatpak's engine, outside of it
+        if: ${{ !cancelled() && steps.flatpak.outcome == 'success' && steps.password.outcome == 'success' }}
+        run: |
+          cargo build --quiet --locked --manifest-path app/Cargo.toml -p ngtr-system --example locked
+          engine=/app/lib/neuralgtr-native/resources/browser
+          home=/opt/neuralgtr-native-browser
+          profile=/etc/apparmor.d/neuralgtr-native-browser-own
+          list=$(flatpak run --command=sha256sum com.neuralgtr.native "$engine/files.txt" | cut -d' ' -f1)
+          start() { NGTR_TRY_ENGINE=$1 xvfb-run -a dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native; }
+          lock() { dbus-run-session flatpak run --command="$PWD/app/target/debug/examples/locked" com.neuralgtr.native "$1" "$engine" "$list"; }
+          sudo chmod 755 /opt
+          sudo mv /opt /opt-itself && sudo ln -s opt-itself /opt
+          lock put 2>&1 | grep "/opt is a link to another folder"
+          sudo rm /opt && sudo mv /opt-itself /opt
+          for ruled in 0 1; do
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=$ruled
+            start none
+            lock put
+            test -z "$(find $home ! -user root -o -perm /022)"
+            if [ $ruled = 1 ]; then test -e $profile; else test ! -e $profile; fi
+            start yes
+            dbus-run-session node app/packaging/flatpak-engine.mjs
+            # The proof that a website reaches nothing on this computer or its network, from inside the Flatpak as the app does it.
+            dbus-run-session flatpak run --env=NGTR_PROOF_ENGINE=flatpak --command=/app/lib/neuralgtr-native/resources/bin/node com.neuralgtr.native \
+              "$PWD/app/crates/ngtr-app/examples/websites.mjs" "$PWD/app/browser/test/proof.mjs"
+            lock take
+            test ! -e $home && test ! -e $profile
+          done
+          start none
       # Whether snapd's profile lets Chromium lock its pages in, with Ubuntu's rule on: without a yes it comes out of the Snap before a release.
       - name: The Snap's engine with Ubuntu's rule on
         if: ${{ !cancelled() }}

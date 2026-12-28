@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run as root, through the system's own password question, after the user asked for it (crates/ngtr-system/src/locked.rs): gives the browser
-# engine of an AppImage or an unpacked archive a place where only root writes, and the AppArmor profile that Ubuntu wants for that place
-# (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package). A profile for a file in the user's home would hand what it allows to
+# engine of an AppImage, an unpacked archive or a Flatpak a place where only root writes, and where the system wants an AppArmor profile, as
+# Ubuntu does, the one for that place (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package). A profile for a file in the user's home would hand what it allows to
 # whatever puts itself there.
 #   engine-root.sh put <the SHA-256 of files.txt> <the profile> < a tar archive of the engine's folder
 #   engine-root.sh take
@@ -12,6 +12,7 @@ PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH LC_ALL=C
 home=/opt/neuralgtr-native-browser
 profile=/etc/apparmor.d/neuralgtr-native-browser-own
+rule=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
 
 take() {
   [ ! -e "$profile" ] || apparmor_parser -R "$profile" || true
@@ -22,7 +23,13 @@ take() {
 case "$1" in
   take) take ;;
   put)
-    [ -e /etc/apparmor.d/abi/4.0 ] || { echo "This system has no AppArmor 4." >&2; exit 1; }
+    ruled=
+    if [ -e "$rule" ] && [ "$(cat "$rule")" = 1 ]; then
+      ruled=yes
+      [ -e /etc/apparmor.d/abi/4.0 ] || { echo "This system has no AppArmor 4." >&2; exit 1; }
+    fi
+    # As on Fedora Silverblue. What it leads to isn't checked yet.
+    [ ! -L /opt ] || { echo "On this system /opt is a link to another folder, and the built-in browser can't be set up there yet." >&2; exit 1; }
     mkdir -p /opt
     # Whoever can write above the engine's folder could put another in its place.
     [ -z "$(find / /opt -maxdepth 0 \( ! -user root -o -perm /022 \))" ] || { echo "Others than root can write to /opt." >&2; exit 1; }
@@ -43,6 +50,7 @@ case "$1" in
     cd /
     take
     mv "$new" "$home"
+    [ -n "$ruled" ] || exit 0
     printf '%s\n' "$3" > "$profile"
     if ! apparmor_parser -r -T -W "$profile"; then
       take

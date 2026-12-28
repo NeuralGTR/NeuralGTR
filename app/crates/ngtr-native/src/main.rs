@@ -79,6 +79,9 @@ enum FromWhere {
     Here(PathBuf),
     /// In the app's own package.
     Packed(Packed),
+    /// A Flatpak's copy of it, which runs outside.
+    #[cfg(target_os = "linux")]
+    Outside(Packed),
     Fetched(ngtr_fetch::Config),
 }
 
@@ -180,22 +183,28 @@ fn parts(cli: &Cli) -> Result<Parts, Box<dyn std::error::Error>> {
         });
     }
     let package = Package::here().ok_or("Some of its files are missing. Install it again.")?;
+    // Packages of the same program can leave the engine out, where Chromium's sandbox isn't to be had (app/packaging/linux.mjs). Then
+    // the web view shows the user's own pages, and no website opens. An engine that is there and was changed is never started.
+    let packed = |place: PathBuf| Some(Packed::new(place, ENGINE_FILES?));
+    let own = || {
+        packed(package.engine())
+            .filter(|_| package.engine().is_dir())
+            .map(FromWhere::Packed)
+    };
     #[cfg(not(target_os = "linux"))]
-    let place = package.engine();
+    let engine = own();
     #[cfg(target_os = "linux")]
-    let place = match to_lock(&package) {
-        Some(locked) if locked.on() => ngtr_system::Locked::home().to_owned(),
-        _ => package.engine(),
+    let engine = match to_lock(&package).filter(ngtr_system::Locked::on) {
+        Some(_) if package.in_flatpak() => packed(ngtr_system::Locked::home().to_owned()).map(FromWhere::Outside),
+        Some(_) => packed(ngtr_system::Locked::home().to_owned()).map(FromWhere::Packed),
+        // Its own could never run.
+        None if package.in_flatpak() => None,
+        None => own(),
     };
     Ok(Parts {
         node: package.node(),
         host: package.host(),
-        // Packages of the same program can leave the engine out, where Chromium's sandbox isn't to be had (app/packaging/linux.mjs). Then
-        // the web view shows the user's own pages, and no website opens. An engine that is there and was changed is never started.
-        engine: ENGINE_FILES
-            .filter(|_| place.is_dir())
-            .map(|list| FromWhere::Packed(Packed::new(place, list)))
-            .or(fetched),
+        engine: engine.or(fetched),
         package: Some(package),
     })
 }
@@ -203,9 +212,13 @@ fn parts(cli: &Cli) -> Result<Parts, Box<dyn std::error::Error>> {
 /// What the system wants before the engine of this package runs. A package that was installed has brought it.
 #[cfg(target_os = "linux")]
 fn to_lock(package: &Package) -> Option<ngtr_system::Locked> {
-    package.loose_share()?;
     let engine = package.engine();
-    ngtr_system::Locked::needed(&engine, ENGINE_FILES.filter(|_| engine.is_dir())?)
+    let list = ENGINE_FILES.filter(|_| engine.is_dir())?;
+    if package.in_flatpak() {
+        return ngtr_system::Locked::in_flatpak(&engine, list);
+    }
+    package.loose_share()?;
+    ngtr_system::Locked::needed(&engine, list)
 }
 
 /// A question or a message in the window. Enter presses `default`, Esc the last button.
@@ -338,6 +351,8 @@ fn window(
     let engines = parts.engine.map(|from| match from {
         FromWhere::Here(program) => Engines::new(program, &engine_data),
         FromWhere::Packed(packed) => Engines::packed(packed, &engine_data),
+        #[cfg(target_os = "linux")]
+        FromWhere::Outside(packed) => Engines::packed_through(packed, ngtr_system::outside, &engine_data),
         FromWhere::Fetched(config) => Engines::fetched(config, &engine_data, engine_waits),
     });
     if let Some(engines) = engines.as_ref().filter(|_| draws_own(std::env::var_os(OWN_PAGES), PACKAGED)) {
@@ -367,7 +382,9 @@ fn window(
         #[cfg(target_os = "linux")]
         let all = {
             let all = switches::connect(all, "menu", in_menu);
-            let all = switches::connect(all, "engine-lock", locked.map(|(l, _)| l));
+            let locked = locked.map(|(l, _)| l);
+            let outside = locked.as_ref().is_some_and(ngtr_system::Locked::is_outside);
+            let all = switches::connect(all, if outside { "engine-outside" } else { "engine-lock" }, locked);
             match locks.clone() {
                 Some(offer) => offer.connect(all),
                 None => all,

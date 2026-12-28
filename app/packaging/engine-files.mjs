@@ -16,6 +16,7 @@ const browser = path.join(app, "browser");
 export const TOP = mac ? "ngtr-browser.app" : "ngtr-browser";
 export const FRAMEWORK = `${TOP}/Contents/Frameworks/Chromium Embedded Framework.framework`;
 const LIST = "files.txt";
+const STARTER = "ngtr-engine-starter";
 
 export const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
 export const listOf = (all) => all.map((f) => `${hash(f.body)} ${f.body.length} ${f.runs ? "x" : "-"} ${f.path}\n`).join("");
@@ -47,6 +48,11 @@ export async function layEngine(folder, arch = process.arch) {
   mkdirSync(path.join(folder, "licenses"), { recursive: true });
   cpSync(path.join(browser, "build", TOP), path.join(folder, TOP), { recursive: true, mode: constants.COPYFILE_FICLONE });
   for (const name of ["LICENSE.txt", "CREDITS.html"]) cpSync(path.join(browser, "build", "chromium", name), path.join(folder, "licenses", `chromium-${name}`));
+  if (process.platform !== "linux") return;
+  // What starts it from inside a Flatpak. It is in every package, as they all put the same engine into /opt (linux/engine-root.sh).
+  run("cargo", ["build", "--release", "--locked", "-p", "ngtr-engine", "--bin", STARTER], { cwd: app });
+  const target = process.env.CARGO_TARGET_DIR ? path.resolve(app, process.env.CARGO_TARGET_DIR) : path.join(app, "target");
+  cpSync(path.join(target, "release", STARTER), path.join(folder, TOP, STARTER));
 }
 
 /** Signs a Mac's engine in `folder`, from the inside out. `framework`: Chromium's part too, unless it is signed already. */

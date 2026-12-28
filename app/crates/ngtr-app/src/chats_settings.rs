@@ -83,17 +83,19 @@ pub enum OnSystem {
     Menu,
     /// It lets the browser engine lock websites in.
     EngineLock,
+    /// The same in a Flatpak, where the engine then runs outside of it.
+    EngineOutside,
 }
 
 impl OnSystem {
-    pub const ALL: [Self; 3] = [Self::Login, Self::Menu, Self::EngineLock];
+    pub const ALL: [Self; 4] = [Self::Login, Self::Menu, Self::EngineLock, Self::EngineOutside];
 
     fn get(self) -> &'static str {
-        ["login:get", "menu:get", "engine-lock:get"][self as usize]
+        ["login:get", "menu:get", "engine-lock:get", "engine-outside:get"][self as usize]
     }
 
     fn set(self) -> &'static str {
-        ["login:set", "menu:set", "engine-lock:set"][self as usize]
+        ["login:set", "menu:set", "engine-lock:set", "engine-outside:set"][self as usize]
     }
 }
 
@@ -202,7 +204,7 @@ pub(crate) struct Setup {
     pub uncounted: bool,
     /// Whether the app starts with the computer; none where it can't, and whether that couldn't be changed.
     /// By [`OnSystem`]: how each is once the app said so, and whether the last change came to nothing.
-    pub on_system: [(Option<bool>, bool); 3],
+    pub on_system: [(Option<bool>, bool); 4],
 }
 
 impl Setup {

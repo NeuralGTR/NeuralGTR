@@ -1473,6 +1473,7 @@ impl Page<'_> {
             OnSystem::Login => ("at-login", "settings.startAtLogin.title", "settings.startAtLogin.hint"),
             OnSystem::Menu => ("in-menu", "settings.inMenu.title", "settings.inMenu.hint"),
             OnSystem::EngineLock => ("engine-lock", "settings.engineLock.title", "settings.engineLock.hint"),
+            OnSystem::EngineOutside => ("engine-outside", "settings.engineLock.title", "settings.engineLock.flatpak"),
         };
         let hint = self.word(if failed { "settings.keepAwake.couldntSave" } else { hint });
         let name = self.word(name);

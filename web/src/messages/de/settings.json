@@ -921,7 +921,8 @@
   },
   "engineLock": {
     "title": "Integrierter Browser",
-    "hint": "Dein System braucht eine Regel des Administrators, bevor NeuralGTR Websites abschotten kann. Das Ein- oder Ausschalten fragt nach deinem Passwort und gilt ab dem nächsten Start."
+    "hint": "Dein System braucht eine Regel des Administrators, bevor NeuralGTR Websites abschotten kann. Das Ein- oder Ausschalten fragt nach deinem Passwort und gilt ab dem nächsten Start.",
+    "flatpak": "Flatpak lässt NeuralGTR Websites nicht abschotten, deshalb läuft sein Browser als Kopie außerhalb von Flatpak. Das Ein- oder Ausschalten fragt nach deinem Passwort und gilt ab dem nächsten Start."
   },
   "browser": {
     "intro": "Anmeldungen, Verlauf und Einstellungen bleiben auf diesem Computer, bis du sie löschst.",

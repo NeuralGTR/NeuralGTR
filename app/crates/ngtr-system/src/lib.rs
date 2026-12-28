@@ -20,7 +20,7 @@ pub use awake::{Awake, Level};
 pub use clipboard::copied;
 pub use files::{beep, open, reveal};
 #[cfg(target_os = "linux")]
-pub use locked::Locked;
+pub use locked::{Locked, outside};
 pub use login::Login;
 #[cfg(target_os = "linux")]
 pub use menu::Menu;

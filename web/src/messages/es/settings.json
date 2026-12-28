@@ -921,7 +921,8 @@
   },
   "engineLock": {
     "title": "Navegador integrado",
-    "hint": "Tu sistema necesita una regla del administrador para que NeuralGTR pueda aislar los sitios web. Activarlo o desactivarlo pide tu contraseña y se aplica desde el próximo inicio."
+    "hint": "Tu sistema necesita una regla del administrador para que NeuralGTR pueda aislar los sitios web. Activarlo o desactivarlo pide tu contraseña y se aplica desde el próximo inicio.",
+    "flatpak": "Flatpak no deja que NeuralGTR aísle los sitios web, así que su navegador se ejecuta desde una copia fuera de Flatpak. Activarlo o desactivarlo pide tu contraseña y se aplica desde el próximo inicio."
   },
   "browser": {
     "intro": "Los inicios de sesión, el historial y los ajustes se quedan en este equipo hasta que los borres.",

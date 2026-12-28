@@ -1,4 +1,4 @@
-//! Offers what lets the browser engine of an AppImage or archive run on Ubuntu, and is Settings' switch for it. `ngtr-system` does it,
+//! Offers what lets the browser engine of a Flatpak run, or of an AppImage or archive on Ubuntu, and is Settings' switch for it. `ngtr-system` does it,
 //! with the system's own password question (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
 
 use std::fs;
@@ -37,7 +37,7 @@ impl Switch for Locked {
     }
 
     fn set(&self, on: bool) -> Result<(), String> {
-        Self::set(self, on)
+        Self::set(self, on).map(|_| ())
     }
 }
 
@@ -64,7 +64,11 @@ impl Offer {
         message(
             MessageKind::Question,
             self.say("desktop.engineLock.title"),
-            self.say("desktop.engineLock.detail"),
+            self.say(if self.locked.is_outside() {
+                "desktop.engineLock.flatpak"
+            } else {
+                "desktop.engineLock.detail"
+            }),
             [self.say("desktop.engineLock.setUp"), self.say("desktop.install.notNow")],
             0,
         )
@@ -98,14 +102,15 @@ impl Offer {
     fn set_up(self, to: Proxy<Msg>) {
         std::thread::spawn(move || {
             let (id, next) = match self.locked.set(true) {
-                Ok(()) if self.locked.on() => {
+                // Not asked again whether it is there: where there was no /opt, a Flatpak sees it only from its next start.
+                Ok(true) => {
                     let buttons = [self.say("desktop.updates.restartNow"), self.say("desktop.updates.later")];
                     let (title, detail) = (self.say("desktop.engineLock.ready"), self.say("desktop.engineLock.readyDetail"));
                     // Enter never ends a running task.
                     (READY, message(MessageKind::Info, title, detail, buttons, 1))
                 }
                 // The password question was dismissed.
-                Ok(()) => return,
+                Ok(false) => return,
                 Err(why) => {
                     let title = self.say("desktop.engineLock.failed");
                     (

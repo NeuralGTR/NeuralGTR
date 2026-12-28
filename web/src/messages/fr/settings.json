@@ -921,7 +921,8 @@
   },
   "engineLock": {
     "title": "Navigateur intégré",
-    "hint": "Votre système exige une règle de l’administrateur avant que NeuralGTR puisse isoler les sites web. L’activer ou le désactiver demande votre mot de passe et prend effet au prochain démarrage."
+    "hint": "Votre système exige une règle de l’administrateur avant que NeuralGTR puisse isoler les sites web. L’activer ou le désactiver demande votre mot de passe et prend effet au prochain démarrage.",
+    "flatpak": "Flatpak ne laisse pas NeuralGTR isoler les sites web : son navigateur s’exécute donc depuis une copie hors de Flatpak. L’activer ou le désactiver demande votre mot de passe et prend effet au prochain démarrage."
   },
   "browser": {
     "intro": "Les connexions, l’historique et les réglages restent sur cet ordinateur jusqu’à ce que vous les effaciez.",

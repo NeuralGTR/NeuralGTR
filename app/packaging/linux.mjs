@@ -210,8 +210,6 @@ function flatpak() {
   mkdirSync(from, { recursive: true });
   cpSync(lib, path.join(from, PROGRAM), { recursive: true, verbatimSymlinks: true });
   for (const f of [PLAIN, "start"]) rmSync(path.join(from, PROGRAM, f));
-  // Flatpak gives Chromium's sandbox no user namespaces (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
-  rmSync(path.join(from, PROGRAM, "resources", "browser"), { recursive: true });
   copyFileSync(path.join(files, `${PROGRAM}.desktop`), path.join(from, `${ID}.desktop`));
   copyFileSync(path.join(files, `${ID}.metainfo.xml`), path.join(from, `${ID}.metainfo.xml`));
   copyFileSync(path.join(desktop, "assets", "icon-512.png"), path.join(from, "icon-512.png"));
