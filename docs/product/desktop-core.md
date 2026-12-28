@@ -1449,20 +1449,20 @@ summary. There is no such package to download. **Status (2026-12-28, `c36def81`)
 the app and its host start, a page and the engine load, commands run in the sandbox and are kept from other folders, and the terminal service and screen control work. **The sandbox with the network off doesn't:** it can't change the
 permissions of its own file there, so a command is refused, never run with the network on. What the app keeps in AppData goes to the package's private folder.
 
-Sizes in MB (millions of bytes), as downloaded: version 0.1.0 (2026-12-25, commit `fb3b62a`) beside the
-Electron app 0.6.1. Each run says them in its **Sizes** steps, in MiB.
+Sizes in MB (millions of bytes), as downloaded: version 0.1.0 with the browser engine (2026-12-28, commit `c36def81`) beside the
+Electron app 0.6.1. Each run says them in its **Sizes** steps, in whole MiB, so these can be 1 too many.
 
 | Package | x86_64 | Electron | aarch64 | Electron |
 | --- | --- | --- | --- | --- |
-| macOS `.dmg` | 123 | 245 | 118 | 237 |
-| macOS `.zip`, for updates | 127 | 286 | 122 | 278 |
-| Windows installer | 84 | 323 | 77 | 313 |
-| `.deb` | 101 | 138 | 96 | 130 |
-| `.rpm` | 102 | 156 | 96 | 146 |
-| `.tar.xz`; the Electron app has a `.zip` | 108 | 303 | 99 | 296 |
-| AppImage | 152 | 291 | 140 | 285 |
-| Snap | 140 | 227 | | |
-| Flatpak, without the runtime it shares with other apps | 101 | 143 | | |
+| macOS `.dmg` | 235 | 245 | 210 | 237 |
+| macOS `.zip`, for updates | 303 | 286 | 286 | 278 |
+| Windows installer | 230 | 323 | 210 | 313 |
+| `.deb` | 234 | 138 | 234 | 130 |
+| `.rpm` | 235 | 156 | 234 | 146 |
+| `.tar.xz`; the Electron app has a `.zip` | 234 | 303 | 223 | 296 |
+| AppImage | 310 | 291 | 307 | 285 |
+| Snap | 287 | 227 | 277 | |
+| Flatpak, without the runtime it shares with other apps | 224 | 143 | 217 | |
 
 The Electron app 0.6.1 still has the website's prerendered pages, which its next release leaves out.
 
