@@ -44,10 +44,10 @@ function madeUp() {
   };
 }
 
-/** What a user wrote, out of all that. Runs in the page too, so it is on its own. */
+/** What a user wrote, out of all that, without the empty chat that the app opens with and keeps. Runs in the page too, so it is on its own. */
 function written(all) {
   const at = (name) => all[`neuralgtr.${name}.v1`];
-  const chats = at("conversations").map((c) => [c.id, c.title, c.createdAt, c.messages.map((m) => [m.id, m.content, (m.attachments ?? []).map((a) => a.id)])]);
+  const chats = at("conversations").filter((c) => c.messages.length).map((c) => [c.id, c.title, c.createdAt, c.messages.map((m) => [m.id, m.content, (m.attachments ?? []).map((a) => a.id)])]);
   chats.sort((a, b) => a[2] - b[2]);
   return JSON.stringify([chats, at("projects").map((p) => [p.id, p.name, p.instructions]), at("memory").map((m) => [m.id, m.text]), at("settings").temperature, at("settings").systemPrompt]);
 }
@@ -294,8 +294,10 @@ export async function handsOver(all, folder) {
     const has = await until("What the Electron app has", page(HAS), () => String(last));
     if (has.written !== written(madeUp())) {
       const [was, is] = [written(madeUp()), has.written];
-      const at = [...was].findIndex((c, i) => c !== is[i]);
-      throw new Error(`The Electron app has something else, from ${at}:\n${was.slice(at - 80, at + 200)}\n${is.slice(at - 80, at + 200)}`);
+      let at = 0;
+      while (at < was.length && was[at] === is[at]) at++;
+      const near = (text) => text.slice(Math.max(0, at - 80), at + 200);
+      throw new Error(`The Electron app has something else, from ${at}. It had:\n${near(was)}\nIt has:\n${near(is)}`);
     }
     if (has.texts !== FILES || has.chars !== FILES * 1_000_000) throw new Error(`The Electron app has ${has.texts} files with ${has.chars} characters.`);
     const changed = differ(snapshots, sums(path.join(other, "snapshots")));
