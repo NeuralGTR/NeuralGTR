@@ -192,11 +192,11 @@ Only the container was tried, on GitHub's machines (below). What Microsoft says 
 | Way | For it | Against it, or to find out |
 | --- | --- | --- |
 | **The firewall's own platform** (WFP), with filters for the engine's programs that block all but the proxy's port | It decides at [each connection and each first UDP packet](https://learn.microsoft.com/en-us/windows/win32/fwp/ale-layers), and [knows this computer's own traffic](https://learn.microsoft.com/en-us/windows/win32/fwp/filtering-condition-flags-), so other ports here can be blocked too. Chromium's sandbox stays as it is | Adding filters should need an administrator once. The proxy's port changes with each start, so it would have to be a fixed one, or a service adds the filter. Names are looked up by a service of Windows, not by the engine, so that has to be closed in another way |
-| **An AppContainer** with the engine and a small relay in it, and a pipe to the app as the only way out, as planned for Linux | Without the right for it a container [has no network](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer). No step in Microsoft's example asks for an administrator, but it doesn't say so either | To try first: whether two programs of one container reach each other on this computer, as Chromium takes a proxy by its port only, and whether Chromium's sandbox works inside. If not, this way is closed |
-| **An AppContainer** around the engine alone, with the proxy outside | No administrator for the container itself | It [blocks this computer's own ports](https://learn.microsoft.com/en-us/windows/uwp/communication/interprocess-communication), so the proxy with them, and Microsoft gives the way around that for trying things out only, with an administrator. Whether Chromium's sandbox works inside is open |
+| **An AppContainer** with the engine and a small relay in it, and a pipe to the app as the only way out, as planned for Linux | Without the right for it a container [has no network](https://learn.microsoft.com/en-us/windows/win32/secauthz/implementing-an-appcontainer). No step in Microsoft's example asks for an administrator, but it doesn't say so either | Two programs of one container reach each other, and Chromium's sandbox works inside (below). It needs a window station of its own |
+| **An AppContainer** around the engine alone, with the proxy outside | No administrator for the container itself | It [blocks this computer's own ports](https://learn.microsoft.com/en-us/windows/uwp/communication/interprocess-communication), so the proxy with them, and Microsoft gives the way around that for trying things out only, with an administrator. Chromium's sandbox works inside |
 | **A Chromium of our own** whose network part gets the proxy as a pipe from the app, and no network rights at all | No administrator, and the same everywhere | A change to Chromium to keep up with each version. Whether its network process runs in a container without network rights is open |
 
-The container with a relay comes first, as it may need no administrator. It needs no unsafe code of ours: [`rappct`](https://crates.io/crates/rappct) (MIT) makes a container, gives it folders and starts a program in it. **A trial for the two open questions is written** (`app/browser/trial/container`,
+The container with a relay comes first, as it may need no administrator. The container itself needs no unsafe code of ours: [`rappct`](https://crates.io/crates/rappct) (MIT) makes a container, gives it folders and starts a program in it. **A trial for the two open questions is written** (`app/browser/trial/container`,
 `.github/workflows/engine-container.yml`, by hand). It goes on after a failure and prints every answer: what a program needs of the environment to start, what a second one beside a proxy in the container reaches (the proxy, a port outside, the internet, UDP, a name, files), and then the engine
 itself with a page through that proxy, and how its processes were started. All of it is tried outside of the container too, as a try that fails there says nothing.
 
@@ -207,14 +207,26 @@ itself with a page through that proxy, and how its processes were started. All o
 | Does a program start with the environment that the app gives the engine (`TEMP`, `TMP`, `SystemRoot`)? | No, error 203 (a name is missing). It does with `LOCALAPPDATA` too, and the engine's own folder is enough as its value, so nothing of the user's gets in | The same, but only in a container that has at least one right. One that nothing in Windows asks for is enough. Without any it is error 203 with every environment |
 | Do two programs of one container reach each other? | Yes, so a relay can work | Yes |
 | Is a port outside of it, the internet or a name reached? | No, and UDP doesn't reach a port outside either. The same program outside reaches them | The same, with that right to nothing |
-| Does a UDP packet leave for the internet? | Open. None was seen at the network card, but neither was the one from outside of the container, so the look itself was wrong | Open, the same |
+| Does a UDP packet leave for the internet? | No. Windows says yes to the program, but none was at the network card, where the one from outside of the container was | The same |
 | Which files does it get? | The engine's to read and its own folder to write. Nothing beside the engine to write, and no folder that it wasn't given | The same |
-| Does the engine work in it? | No. Its pipes to the app work now, without `\\.\NUL`, which a container may not open there. Then it ends before it is ready, with code 0x80000003 and without a word: Chromium stopped itself | No, the same, though a container may open `\\.\NUL` there |
+| Does the engine work in it? | Yes, Chromium as it is, once two things are right (below): it starts, a page opens through the proxy beside it, and its pages are in Chromium's own sandbox. It ends as it should | The same |
 
-The engine works beside the trial while its files are as they were built. Once the container got the right to read them, it ended outside of the container too ("GPU process isn't usable"), on both processors, whichever environment it had. So it is probably the change of its files' rights, and why isn't known.
-The next run leaves the engine as it is and gives the right to copies of it in three ways, beside a copy without it. It prints everybody's rights, where in which file Windows saw a crash, and looks for the UDP packets in what was recorded itself. The app's own start of the engine (`environment` in `ngtr-engine`) gets `LOCALAPPDATA` when it uses a container, not before.
+**1. Who may read the engine's files.** An entry for the container's own name breaks Chromium, outside of the container too: it starts, but none of its other processes do ("GPU process isn't usable"), on both processors, whether the trial or Windows' `icacls` made the entry. Why isn't known. Entries for every
+container, as Windows has for its own programs, work inside and outside. So do entries for a right that nothing else asks for, given to the container. That one lets fewer in, and comes first.
 
-Only if all of it is as it has to be is the relay worth building: what
+**2. A desktop for its sandbox.** Chromium puts its sandboxed processes on a desktop of their own, and ends itself (0x80000003) when Windows refuses one. The user's desktop, `WinSta0\Default`, lets containers in, but not make another. GitHub's machines have an ordinary one, so a person's computer very likely
+refuses it too; that hasn't been tried. Letting containers do so there would let every app of the user's that runs in one. The trial makes a window station and a desktop for the engine instead (`desktop.ps1`), with the user's rights and an entry for this one container. The user's own stay as they were.
+
+What is still open:
+
+- **When another Chromium runs already.** A window station without a name, which is all that somebody who isn't an administrator may make, gets one from the user's session. Chrome asks for one in the same way, so whoever comes second may get the other's, without the entry for the container. The trial found none there.
+- **Somebody who isn't an administrator,** and a person's own computer with a graphics card. GitHub's jobs are administrators.
+- **All of the engine's tests** in it. The trial opens one page.
+- **Unsafe code.** Whoever starts the engine would have to call Windows for the station and the desktop (`CreateWindowStationW`, `SetProcessWindowStation`, `CreateDesktopW`, `SetUserObjectSecurity`) and name them at the start (`lpDesktop`), which `rappct` doesn't offer. That needs the owner's yes.
+
+The app's own start of the engine (`environment` in `ngtr-engine`) gets `LOCALAPPDATA` when it uses a container, not before.
+
+Once these are settled the relay is worth building: what
 the proxy inside gets would go out through the pipes that the app already has to the engine. The command sandbox's [firewall rule](code.md#the-sandbox-on-windows) isn't a model for the firewall's way: it is for an account of its own, not for a program,
 and holds only while Windows Firewall is on.
 

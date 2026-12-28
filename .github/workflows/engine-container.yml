@@ -35,7 +35,11 @@ jobs:
           node scripts/build.mjs --fetch
           node scripts/build.mjs
       - name: The trial
+        shell: pwsh
         working-directory: app/browser/trial/container
         run: |
           cargo clippy --locked -- -D warnings
-          cargo run --locked -- "$(cygpath -w "$GITHUB_WORKSPACE/app/browser/build/ngtr-browser/ngtr-browser.exe")"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --locked
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ./desktop.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser\build\ngtr-browser\ngtr-browser.exe"

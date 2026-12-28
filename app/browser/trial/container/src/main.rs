@@ -527,21 +527,22 @@ mod outside {
         // The engine itself stays as it is. Its copies lie beside it, each with its rights given in another way.
         let from = engine.parent().expect("the engine's folder");
         let copy_at = |name: &str| from.with_file_name(format!("container-trial-{name}"));
-        let [plain, given, by_icacls, before_files] = ["plain", "given", "icacls", "before-files"].map(copy_at);
-        let icacls = |folder: &Path| {
-            let who = format!("*{}:(OI)(CI)(RX)", profile.sid.as_string());
-            let said = said_by("icacls", &[&folder.display().to_string(), "/grant", &who]);
-            println!("  icacls: {said}");
+        let [plain, every, right] = ["plain", "every", "right"].map(copy_at);
+        let icacls = |folder: &Path, who: &str| {
+            let who = format!("*{who}:(OI)(CI)(RX)");
+            println!("  icacls: {}", said_by("icacls", &[&folder.display().to_string(), "/grant", &who]));
         };
-        std::fs::create_dir_all(&before_files).expect("a folder");
-        icacls(&before_files);
-        for to in [&plain, &given, &by_icacls, &before_files] {
+        for to in [&plain, &every, &right] {
             copy(from, to).expect("a copy of the engine");
         }
-        icacls(&by_icacls);
-        grant(&given, RUN);
+        // Every container, as Windows itself has it for its programs: an entry for this container's own name kept Chromium's other
+        // processes from starting, outside of it too.
+        icacls(&every, "S-1-15-2-1");
+        icacls(&every, "S-1-15-2-2");
+        // Whoever has the right that nothing asks for.
+        icacls(&right, &named.caps[0].sid_sddl);
         let program = engine.file_name().expect("the engine's name");
-        let given_engine = given.join(program);
+        let given_engine = every.join(program);
 
         println!("\n1. What a program needs to start in the container");
         let mut enough = None;
@@ -654,9 +655,8 @@ mod outside {
         let port = |of: &Result<(Running, String, Value), String>| of.as_ref().map_or("9".to_owned(), |(_, port, _)| port.clone());
         for (how, its) in [
             ("a copy without other rights", &plain),
-            ("a copy whose rights this program gave", &given),
-            ("a copy whose rights icacls gave", &by_icacls),
-            ("a copy into a folder that had the rights before", &before_files),
+            ("a copy for every container", &every),
+            ("a copy for the right to nothing", &right),
         ] {
             let engine = its.join(program);
             println!("\n {how}:\n{}", rights_of(&engine));
@@ -672,23 +672,13 @@ mod outside {
                     engine: &engine,
                     ..trial(&contained, &env)
                 };
-                its.judged(&mut answers, &format!("in the container, {how}"), Some(rights), &port(&there));
+                its.judged(&mut answers, &format!("in the container, {how}"), Some(&named), &port(&there));
             }
         }
-        // More of the environment, in case it is that.
-        outside.judged(&mut answers, "outside, with the container's environment", None, &port(&beside));
-        let full = environments(&contained).pop().expect("the fullest").1;
-        trial(&contained, &full).judged(
-            &mut answers,
-            "in the container, with the user's environment",
-            Some(rights),
-            &port(&there),
-        );
-
         for one in [there, beside].into_iter().flatten() {
             (one.0.end)(Duration::ZERO);
         }
-        for one in [plain, given, by_icacls, before_files] {
+        for one in [plain, every, right] {
             let _ = std::fs::remove_dir_all(one);
         }
         let _ = profile.delete();
