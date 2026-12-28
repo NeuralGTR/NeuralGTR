@@ -133,3 +133,79 @@ fn it_can_be_read_and_used_everywhere() {
         assert!(wrong.is_empty(), "chats {chats}: {wrong:#?}");
     }
 }
+
+#[test]
+fn a_day_is_picked_from_a_calendar_or_typed() {
+    let (mut s, stage) = open(true, "size 1280x860");
+    let field = |name: &str, format: &str, value: &str| json!({ "name": name, "type": "string", "title": name, "description": "", "required": true, "format": format, "default": value });
+    let fields = [field("Leave", "date", "2026-12-24"), field("Meet", "date-time", "2028-02-10T09:15")];
+    told(
+        &mut s,
+        &stage,
+        json!({ "id": "f1", "server": "travel", "message": "When?", "fields": fields }),
+    );
+    let value = |s: &mut Session, at: usize| s.find(&format!("#server-form-{at}")).unwrap().value;
+    let opens = |s: &mut Session, name: &str| {
+        s.click(name).unwrap();
+        s.settle();
+    };
+
+    opens(&mut s, "button \"Leave: Choose a date\"");
+    assert!(s.look().contains("December 2026"), "{}", s.look());
+    assert!(s.find("#day-of-month-31").is_ok() && s.find("#day-of-month-32").is_err());
+    let found = s.audit_everywhere();
+    assert!(found.is_empty(), "{found:#?}");
+    // Turning to another month picks nothing, and goes over the end of a year.
+    press(&mut s, "#month-after");
+    press(&mut s, "#month-after");
+    assert!(s.look().contains("February 2027"), "{}", s.look());
+    assert!(s.find("#day-of-month-28").is_ok() && s.find("#day-of-month-29").is_err());
+    assert_eq!(value(&mut s, 0).as_deref(), Some("2026-12-24"));
+    press(&mut s, "#day-of-month-3");
+    assert_eq!(value(&mut s, 0).as_deref(), Some("2027-02-03"));
+    assert!(s.find("#month-after").is_err(), "it closes with the day");
+    // What is typed is what it opens with.
+    s.fill("#server-form-0", "2025-06-01").unwrap();
+    opens(&mut s, "button \"Leave: Choose a date\"");
+    assert!(s.look().contains("June 2025"), "{}", s.look());
+    press(&mut s, "#month-before");
+    assert!(s.look().contains("May 2025"), "{}", s.look());
+    s.step("key Escape").unwrap();
+    s.settle();
+    assert_eq!(value(&mut s, 0).as_deref(), Some("2025-06-01"));
+    assert!(answers(&stage).is_empty(), "Escape closed the calendar, not the form");
+}
+
+#[test]
+fn a_day_with_a_time_keeps_each_when_the_other_is_picked() {
+    let (mut s, stage) = open(true, "size 1280x860");
+    let field = json!({ "name": "at", "type": "string", "title": "At", "description": "", "required": true, "format": "date-time", "default": "2028-02-10T09:15" });
+    told(
+        &mut s,
+        &stage,
+        json!({ "id": "f1", "server": "travel", "message": "When?", "fields": [field] }),
+    );
+    press(&mut s, "button \"At: Choose a date\"");
+    press(&mut s, "#day-of-month-29");
+    assert_eq!(s.find("#server-form-0").unwrap().value.as_deref(), Some("2028-02-29T09:15"));
+    // Still open, for the time.
+    press(&mut s, "button \"6:15 PM\"");
+    press(&mut s, "button \"6:30 PM\"");
+    s.step("key Escape").unwrap();
+    press(&mut s, "#server-form-send");
+    assert_eq!(answers(&stage)[0]["content"]["at"], "2028-02-29T18:30");
+}
+
+#[test]
+fn without_a_day_the_calendar_shows_this_month() {
+    for typed in ["", "soon", "2026-13-40"] {
+        let (mut s, stage) = open(true, "size 375x812");
+        told(&mut s, &stage, form("f1"));
+        s.fill("#server-form-4", typed).unwrap();
+        press(&mut s, "#pick");
+        assert!(s.find("#day-of-month-28").is_ok(), "{typed}: {}", s.look());
+        press(&mut s, "#day-of-month-28");
+        let day = s.find("#server-form-4").unwrap().value.unwrap();
+        assert!(day.len() == 10 && day.ends_with("-28"), "{day}");
+    }
+}

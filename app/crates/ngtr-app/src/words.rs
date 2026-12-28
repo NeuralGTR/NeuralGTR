@@ -282,6 +282,47 @@ impl Words {
         }
     }
 
+    /// A month over its calendar, as `Intl` writes it with `month: "long"` and a year.
+    pub fn month_of(&self, y: i64, m: i64) -> String {
+        let named = |names: &'static str| names.split(' ').nth(m as usize - 1).unwrap_or_default();
+        match self.locale {
+            "de" => format!(
+                "{} {y}",
+                named("Januar Februar März April Mai Juni Juli August September Oktober November Dezember")
+            ),
+            "fr" => format!(
+                "{} {y}",
+                named("janvier février mars avril mai juin juillet août septembre octobre novembre décembre")
+            ),
+            "es" => format!(
+                "{} de {y}",
+                named("enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre")
+            ),
+            "pt-BR" => format!(
+                "{} de {y}",
+                named("janeiro fevereiro março abril maio junho julho agosto setembro outubro novembro dezembro")
+            ),
+            "ja" | "zh-Hans" => format!("{y}年{m}月"),
+            _ => format!(
+                "{} {y}",
+                named("January February March April May June July August September October November December")
+            ),
+        }
+    }
+
+    /// The days of the week from Sunday, as `weekday: "short"` writes them, and which one a week begins with.
+    pub fn weekdays(&self) -> ([&'static str; 7], usize) {
+        match self.locale {
+            "de" => (["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"], 1),
+            "fr" => (["dim.", "lun.", "mar.", "mer.", "jeu.", "ven.", "sam."], 1),
+            "es" => (["dom", "lun", "mar", "mié", "jue", "vie", "sáb"], 1),
+            "pt-BR" => (["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."], 0),
+            "ja" => (["日", "月", "火", "水", "木", "金", "土"], 0),
+            "zh-Hans" => (["周日", "周一", "周二", "周三", "周四", "周五", "周六"], 1),
+            _ => (["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], 0),
+        }
+    }
+
     /// [`Self::named_date`] of a day such as `2026-12-01`.
     pub fn named_day(&self, iso: &str) -> String {
         noon(iso).map_or_else(|| iso.to_owned(), |ms| self.named_date(ms))
@@ -409,7 +450,7 @@ fn cases(text: &str) -> Vec<(String, Vec<char>)> {
 }
 
 /// Noon of a day such as `2026-12-01`, in milliseconds: the other way round than [`day`].
-fn noon(iso: &str) -> Option<i64> {
+pub(crate) fn noon(iso: &str) -> Option<i64> {
     let mut parts = iso.split('-').map(|p| p.parse::<i64>().ok());
     let (y, m, d) = (parts.next()??, parts.next()??, parts.next()??);
     if !(0..=9999).contains(&y) || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
@@ -422,7 +463,16 @@ fn noon(iso: &str) -> Option<i64> {
     Some(days * 86_400_000 + 43_200_000)
 }
 
+/// A day as `2026-12-01`.
+pub(crate) fn iso_day(y: i64, m: i64, d: i64) -> String {
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
 /// The year, month and day of a time in milliseconds.
+pub(crate) fn day_of(ms: i64) -> (i64, i64, i64) {
+    day(ms)
+}
+
 fn day(ms: i64) -> (i64, i64, i64) {
     // Days since 0000-03-01 to a date, over eras of 400 years.
     let days = ms.div_euclid(86_400_000) + 719_468;
@@ -458,6 +508,26 @@ mod tests {
             assert_eq!(format!("{y:04}-{m:02}-{d:02}"), iso);
         }
         assert_eq!([super::noon("soon"), super::noon("2026-13-01"), super::noon("2026-12")], [None; 3]);
+    }
+
+    #[test]
+    fn a_month_and_its_weeks_read_as_the_browser_writes_them() {
+        // From `Intl` in Node, in the order of `CATALOGS`; the first day of a week with it, Sunday as 0.
+        let march = [
+            "March 2026",
+            "März 2026",
+            "mars 2026",
+            "marzo de 2026",
+            "março de 2026",
+            "2026年3月",
+            "2026年3月",
+        ];
+        let begins = ["Sun", "Mo", "lun.", "lun", "dom.", "日", "周一"];
+        for (((locale, _), said), day) in super::CATALOGS.iter().zip(march).zip(begins) {
+            let w = Words::new(locale);
+            let (names, first) = w.weekdays();
+            assert_eq!((w.month_of(2026, 3).as_str(), names[first]), (said, day), "{locale}");
+        }
     }
 
     #[test]

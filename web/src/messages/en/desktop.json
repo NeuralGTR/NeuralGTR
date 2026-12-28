@@ -485,6 +485,14 @@
     "keychain": "Your computer is asking about its keychain",
     "keychainWhy": "NeuralGTR keeps the key to your saved sign-ins and API keys there. If you say no, it starts anyway: what you saved stays locked, and new sign-ins and keys are forgotten when you close the app."
   },
+  "when": {
+    "pickDate": "Choose a date",
+    "pickTime": "Choose a time",
+    "previousMonth": "Previous month",
+    "nextMonth": "Next month",
+    "hour": "Hour",
+    "minute": "Minute"
+  },
   "handover": {
     "dialog": "Copy your data",
     "title": "Copy from the other NeuralGTR app",

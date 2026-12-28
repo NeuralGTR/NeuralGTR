@@ -918,7 +918,11 @@ impl Desk {
                         .child(body(name.clone()))
                 });
                 let days = row().wrap().gap(6.0).role(Role::Group).label(say("days")).children(days);
-                let time = short(named(say("time"), part("time", "time")));
+                let whole = s.clone();
+                let put = move |v: String| change(with(&whole, "time", v));
+                let time = s["time"].as_str().unwrap_or_default();
+                let time = crate::when::time(t, &self.words, &say("time"), part("time", "time"), time, put);
+                let time = short(named(say("time"), time));
                 Some(col().align(Align::Stretch).gap(12.0).child(time).child(days))
             }
             "cron" => Some(

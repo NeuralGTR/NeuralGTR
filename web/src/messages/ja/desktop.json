@@ -485,6 +485,14 @@
     "keychain": "キーチェーンについて確認が表示されています",
     "keychainWhy": "NeuralGTR は、保存したサインイン情報と API キーを開くための鍵をキーチェーンに保管しています。許可しなくても起動しますが、保存済みのものはロックされたままになり、新しいサインインとキーはアプリを閉じると失われます。"
   },
+  "when": {
+    "pickDate": "日付を選択",
+    "pickTime": "時刻を選択",
+    "previousMonth": "前の月",
+    "nextMonth": "次の月",
+    "hour": "時",
+    "minute": "分"
+  },
   "handover": {
     "dialog": "データをコピー",
     "title": "もう一つの NeuralGTR アプリからコピー",

@@ -12,6 +12,7 @@ use crate::desk::{Desk, Msg, Out, Tag};
 use crate::knowledge_settings::small;
 use crate::project_dialog::{Frame, trouble};
 use crate::style;
+use crate::when::{self, Calendar};
 
 #[derive(Debug, Clone, Deserialize)]
 struct Field {
@@ -42,6 +43,8 @@ struct Asked {
 pub enum Answer {
     /// What is typed or picked in the field at this place.
     Put(usize, String),
+    /// The month that the calendar of this field turned to.
+    Month(usize, (i64, i64)),
     Tick(usize),
     Accept,
     Decline,
@@ -54,6 +57,8 @@ pub(crate) struct Forms {
     queue: VecDeque<Asked>,
     /// A yes is "true".
     values: Vec<String>,
+    /// Where the calendar of a field was turned to, until a day is picked or typed.
+    month: Option<(usize, (i64, i64))>,
     sending: bool,
     trouble: Option<String>,
 }
@@ -91,9 +96,19 @@ fn content(form: &Asked, values: &[String]) -> Value {
     Value::Object(out)
 }
 
+/// A field under its name and what it is for.
+fn labelled(name: String, hint: Option<El<Msg>>, field: El<Msg>) -> El<Msg> {
+    col()
+        .align(Align::Stretch)
+        .gap(4.0)
+        .child(say(name).weight(500.0))
+        .maybe(hint)
+        .child(field)
+}
+
 impl Forms {
     fn show(&mut self) {
-        (self.sending, self.trouble) = (false, None);
+        (self.sending, self.trouble, self.month) = (false, None, None);
         self.values = self.queue.front().map(start).unwrap_or_default();
     }
 
@@ -134,8 +149,12 @@ impl Desk {
             return;
         };
         let action = match what {
+            Answer::Month(at, to) => {
+                forms.month = Some((at, to));
+                return;
+            }
             Answer::Put(at, text) => {
-                forms.trouble = None;
+                (forms.trouble, forms.month) = (None, None);
                 if let Some(v) = forms.values.get_mut(at) {
                     *v = text;
                 }
@@ -222,18 +241,26 @@ impl Desk {
                         Some("date-time") => "2026-12-24T18:30",
                         _ => "",
                     };
-                    style::blank(t, value, name.clone(), shape.to_owned())
+                    let typed = style::blank(t, value, name.clone(), shape.to_owned())
                         .radius(12.0)
                         .on_input(put)
-                        .on_submit(Msg::ServerForm(Answer::Accept))
+                        .on_submit(Msg::ServerForm(Answer::Accept));
+                    if shape.is_empty() {
+                        typed
+                    } else {
+                        let shows = Calendar {
+                            name: name.clone(),
+                            month: self.forms.month.filter(|m| m.0 == at).map(|m| m.1),
+                            today: self.chats.today(),
+                            timed: f.format.as_deref() == Some("date-time"),
+                        };
+                        let turn = move |to| Msg::ServerForm(Answer::Month(at, to));
+                        let field = when::date(t, &self.words, typed.key(key), value, shows, turn, put);
+                        return labelled(name, hint, field);
+                    }
                 }
             };
-            col()
-                .align(Align::Stretch)
-                .gap(4.0)
-                .child(say(name).weight(500.0))
-                .maybe(hint)
-                .child(field.key(key))
+            labelled(name, hint, field.key(key))
         });
         let inside = col()
             .align(Align::Stretch)

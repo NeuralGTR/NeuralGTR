@@ -1477,6 +1477,16 @@ fn an_automation_is_made_in_the_form() {
     s.fill("#automation-command", "npm outdated").unwrap();
     s.click("#day-3").unwrap();
     s.settle();
+    // The time is picked from the clock, which stays open for the minutes, or typed.
+    s.click("button \"Time: Choose a time\"").unwrap();
+    s.settle();
+    s.click("button \"6:00 PM\"").unwrap();
+    s.settle();
+    s.click("button \"6:35 PM\"").unwrap();
+    s.settle();
+    assert_eq!(s.find("#schedule-time").unwrap().value.as_deref(), Some("18:35"));
+    s.step("key Escape").unwrap();
+    s.settle();
     s.fill("#schedule-time", "18:30").unwrap();
     s.click("#automation-save").unwrap();
     let sent = saved(&stage);

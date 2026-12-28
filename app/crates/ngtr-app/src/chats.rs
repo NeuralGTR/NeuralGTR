@@ -456,6 +456,12 @@ impl Chats {
         (into / 60_000, now() - into)
     }
 
+    /// The year, month and day it is, by the user's clock.
+    pub fn today(&self) -> (i64, i64, i64) {
+        let zone = self.state.as_ref().map_or(0, |s| s.zone) * 60_000;
+        crate::words::day_of(now() + zone)
+    }
+
     /// What the user's keyboard shortcuts say these keys do, by its id in `web/src/lib/shortcuts.ts`.
     pub fn shortcut(&self, key: &Key, mods: Mods) -> Option<&str> {
         shortcuts_settings::action(&self.state.as_ref()?.shortcuts, key, mods)

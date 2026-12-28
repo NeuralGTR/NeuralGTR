@@ -485,6 +485,14 @@
     "keychain": "Tu ordenador pregunta por su llavero",
     "keychainWhy": "NeuralGTR guarda ahí la clave de tus inicios de sesión y claves de API guardados. Si dices que no, se inicia igualmente: lo guardado sigue bloqueado, y los inicios de sesión y claves nuevos se olvidan al cerrar la app."
   },
+  "when": {
+    "pickDate": "Elegir una fecha",
+    "pickTime": "Elegir una hora",
+    "previousMonth": "Mes anterior",
+    "nextMonth": "Mes siguiente",
+    "hour": "Hora",
+    "minute": "Minuto"
+  },
   "handover": {
     "dialog": "Copiar tus datos",
     "title": "Copiar de la otra app de NeuralGTR",

@@ -485,6 +485,14 @@
     "keychain": "Dein Computer fragt nach dem Schlüsselbund",
     "keychainWhy": "Dort bewahrt NeuralGTR den Schlüssel zu deinen gespeicherten Anmeldungen und API-Schlüsseln auf. Wenn du ablehnst, startet es trotzdem: Gespeichertes bleibt gesperrt, und neue Anmeldungen und Schlüssel sind vergessen, sobald du die App schließt."
   },
+  "when": {
+    "pickDate": "Datum auswählen",
+    "pickTime": "Uhrzeit auswählen",
+    "previousMonth": "Vorheriger Monat",
+    "nextMonth": "Nächster Monat",
+    "hour": "Stunde",
+    "minute": "Minute"
+  },
   "handover": {
     "dialog": "Deine Daten kopieren",
     "title": "Aus der anderen NeuralGTR-App kopieren",

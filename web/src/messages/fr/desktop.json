@@ -485,6 +485,14 @@
     "keychain": "Votre ordinateur pose une question sur son trousseau",
     "keychainWhy": "NeuralGTR y garde la clé de vos connexions et clés d’API enregistrées. Si vous refusez, l’app démarre quand même : ce qui est enregistré reste verrouillé, et les nouvelles connexions et clés sont oubliées à la fermeture de l’app."
   },
+  "when": {
+    "pickDate": "Choisir une date",
+    "pickTime": "Choisir une heure",
+    "previousMonth": "Mois précédent",
+    "nextMonth": "Mois suivant",
+    "hour": "Heure",
+    "minute": "Minute"
+  },
   "handover": {
     "dialog": "Copier vos données",
     "title": "Copier depuis l’autre app NeuralGTR",

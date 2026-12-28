@@ -167,7 +167,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 
 | Difference | Why |
 | --- | --- |
-| The time of an automation, and a date an MCP server asks for, are typed, without a clock or a calendar | Everglass has neither yet |
+| The calendar and the clock beside a date or a time are our own. The clock has every fifth minute; the others are typed | A browser draws the system's or its own |
 | In a state diagram the words stand at the left of their boxes, and a diagram that asks for HTML in its words shows its source | A diagram comes back as a picture, which can hold no HTML |
 | A link in a preview opens nothing, unless it leads to a part of the page, and `http` addresses don't load there | The page is a stranger's and may go nowhere |
 | An MCP server's app that scrolled far away starts anew when it comes back | What is far off the screen has no web page |

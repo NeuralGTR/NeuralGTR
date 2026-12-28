@@ -112,6 +112,7 @@ mod waiting;
 mod web_pages;
 pub mod websites;
 mod whats_new;
+mod when;
 pub mod windows;
 pub mod words;
 mod worktree;

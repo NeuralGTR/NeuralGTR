@@ -350,11 +350,12 @@ pub enum Pic {
     SpeakerOff,
     ZoomIn,
     ZoomOut,
+    Calendar,
 }
 
 pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
     static ALL: OnceLock<Vec<Icon>> = OnceLock::new();
-    const PATHS: [(&str, f64); 79] = [
+    const PATHS: [(&str, f64); 80] = [
         ("M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z", 1.8),
         ("M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8ZM14 3v5h5", 1.8),
         (
@@ -524,6 +525,10 @@ pub fn pic(p: Pic, size: f32) -> El<crate::Msg> {
         ("M11 5 6 9H3v6h3l5 4ZM16 9.5l5 5M21 9.5l-5 5", 1.8),
         ("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5M8 11h6M11 8v6", 1.8),
         ("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0M20 20l-3.5-3.5M8 11h6", 1.8),
+        (
+            "M7 4h10a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3ZM4 10h16M8 2v4M16 2v4",
+            1.8,
+        ),
     ];
     let all = ALL.get_or_init(|| {
         PATHS
