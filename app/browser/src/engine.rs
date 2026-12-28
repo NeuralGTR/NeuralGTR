@@ -11,6 +11,7 @@ use crate::{
     out::{Out, Said},
     picture::{Layer, Picture},
     rules::{self, Pages, Question, Want, Worlds},
+    sites,
 };
 use cef::*;
 use rules::OURS;
@@ -34,6 +35,8 @@ pub static PAGES_ARE: OnceLock<Pages> = OnceLock::new();
 pub static CERTIFICATES: OnceLock<Certificates> = OnceLock::new();
 /// Websites' cookies of last time, until they are in. Without it the engine keeps none for the app.
 pub static COOKIES: OnceLock<Mutex<Option<Vec<Cookie>>>> = OnceLock::new();
+/// Whether the app keeps what websites store besides cookies.
+pub static SITES: OnceLock<bool> = OnceLock::new();
 /// Where websites' downloads are held. Said once too, and only for websites.
 pub static DOWNLOADS: OnceLock<PathBuf> = OnceLock::new();
 /// The longest address, title and line that are passed on. A page may say anything.
@@ -288,7 +291,7 @@ pub fn begin(ready: fn()) {
 }
 
 /// Chromium answers many calls by asking something back, so nothing of `PAGES` may be held while it is called.
-fn host(page: i32) -> Option<BrowserHost> {
+pub fn host(page: i32) -> Option<BrowserHost> {
     browser(page)?.host()
 }
 fn browser(page: i32) -> Option<Browser> {
@@ -298,6 +301,23 @@ fn browser(page: i32) -> Option<Browser> {
 fn main_frame(page: i32, site: Option<&str>) -> Option<Frame> {
     let frame = browser(page)?.main_frame()?;
     site.is_none_or(|s| s == rules::site(&address(Some(&frame)))).then_some(frame)
+}
+/// The site that the page is on.
+pub fn site_of(page: i32) -> String {
+    rules::site(&address(main_frame(page, None).as_ref()))
+}
+pub fn pages() -> Vec<i32> {
+    PAGES.with_borrow(|p| p.keys().copied().collect())
+}
+/// Whether the page wasn't stopped.
+pub fn goes_on(page: i32) -> bool {
+    PAGES.with_borrow(|p| p.get(&page).is_some_and(|o| !o.ending))
+}
+pub fn memory() -> Option<RequestContext> {
+    MEMORY.with_borrow(Clone::clone)
+}
+pub fn quits() -> bool {
+    QUITTING.get()
 }
 fn number(browser: Option<&mut Browser>) -> i32 {
     browser.map_or(0, |b| b.identifier())
@@ -465,8 +485,8 @@ fn wishes_over(page: i32) {
 }
 
 /// Everything of Chromium's has to be let go of before it is shut down.
-fn end() {
-    if !keep::leave() {
+pub fn ends() {
+    if quits() && pages().is_empty() && sites::idle() && !keep::leave() {
         over();
     }
 }
@@ -524,6 +544,8 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
     match order {
         Order::Cookies { n, all } => keep::put(n, all),
         Order::CookiesAgain => keep::again(),
+        Order::Site { site, all, shut } => sites::given(&site, all, shut),
+        Order::SiteAgain { site } => sites::again(&site),
         Order::Open { ask, size } => {
             NEXT.set((Some(ask), size.sound()));
             // Without it Chromium would take the one that writes to the disk.
@@ -816,19 +838,13 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
         }
         Order::Drop { page, n } => drop_loads(|of, number| of == page && number == n),
         Order::Close { page } => {
-            if let Some(h) = host(page) {
-                h.close_browser(1);
-            }
+            sites::close(page);
         }
         Order::Quit => {
             QUITTING.set(true);
-            let all: Vec<i32> = PAGES.with_borrow(|p| p.keys().copied().collect());
-            if all.is_empty() {
-                end();
-            }
-            for h in all.into_iter().filter_map(host) {
-                h.close_browser(1);
-            }
+            sites::quit();
+            pages().into_iter().for_each(sites::close);
+            ends();
         }
     }
 }
@@ -895,6 +911,9 @@ wrap_dev_tools_message_observer! {
     impl DevToolsMessageObserver {
         fn on_dev_tools_message(&self, _browser: Option<&mut Browser>, message: Option<&[u8]>) -> c_int {
             let message = message.unwrap_or_default();
+            if sites::heard(self.page, message) {
+                return 1;
+            }
             // The answer to what the engine itself asked.
             if !message.starts_with(format!("{{\"id\":{OURS},").as_bytes()) {
                 WORLDS.with_borrow_mut(|w| w.entry(self.page).or_default().answered(message));
@@ -1071,7 +1090,7 @@ pub fn watch() {
 }
 
 /// Counts what a page made Chromium say, and stops those that say too much.
-fn counted(page: i32, letters: usize) {
+pub fn counted(page: i32, letters: usize) {
     let [look, question, asked, since] = [&LOOKS, &QUESTION, &ASKED, &SINCE].map(|n| n.load(Ordering::Relaxed));
     let now = Now {
         look,
@@ -1176,11 +1195,14 @@ wrap_load_handler! {
                 let page = number(browser);
                 left(page);
                 wishes_over(page);
+                sites::arrived(page);
             }
         }
         fn on_load_end(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, http_status_code: c_int) {
             if let Some(f) = frame.filter(|f| f.is_main() != 0) {
-                OUT.say(number(browser), &Said::Loaded { url: &address(Some(f)), status: http_status_code });
+                let page = number(browser);
+                OUT.say(page, &Said::Loaded { url: &address(Some(f)), status: http_status_code });
+                sites::loaded(page);
             }
         }
         fn on_load_error(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, error_code: Errorcode, error_text: Option<&CefString>, failed_url: Option<&CefString>) {
@@ -1278,6 +1300,7 @@ wrap_life_span_handler! {
             // Passkeys ask in a window of Chromium's own, which nobody could tell from the app's. With keys that are only played,
             // of which there are none, it shows nothing and gives nothing.
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
+            sites::opened(&host);
             PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), talk: Talk::new(LOOKS.load(Ordering::Relaxed)), ending: false, may_load: true, may_sign: true, may_wish: true, notifies: String::new(), noticed: vec![], next: String::new(), _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
@@ -1296,9 +1319,8 @@ wrap_life_span_handler! {
             wishes_over(page);
             OUT.forget(page);
             OUT.say(page, &Said::Closed);
-            if QUITTING.get() && PAGES.with_borrow(BTreeMap::is_empty) {
-                end();
-            }
+            sites::gone(page);
+            ends();
         }
     }
 }
@@ -1329,6 +1351,10 @@ wrap_request_handler! {
             }
             callback.cont(Some(&self.proxy.user.as_str().into()), Some(&self.proxy.password.as_str().into()));
             1
+        }
+        fn resource_request_handler(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _request: Option<&mut Request>, is_navigation: c_int, _is_download: c_int, _request_initiator: Option<&CefString>, _disable_default_handling: Option<&mut c_int>) -> Option<ResourceRequestHandler> {
+            let goes = (is_navigation != 0).then(|| frame.is_some_and(|f| f.is_main() == 0));
+            sites::loads(number(browser), goes)
         }
         /// A site whose certificate isn't valid isn't opened, and nothing in a page comes from one. There is no way past it, for anyone.
         fn on_certificate_error(
@@ -1395,6 +1421,7 @@ wrap_request_handler! {
                 }
             });
             OUT.say(page, &Said::Crashed);
+            sites::gone(page);
         }
     }
 }

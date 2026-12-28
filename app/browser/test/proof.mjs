@@ -9,7 +9,8 @@ import { start, until, wait } from "./engine.mjs";
 const first = process.argv[2];
 const [line] = await once(readline.createInterface(process.stdin), "line");
 const [host, port, user, password] = line.split(" ");
-const e = start({ address: `${host}:${port}`, user, password });
+// What websites store is kept, as that reads and opens more.
+const e = start({ address: `${host}:${port}`, user, password }, { sites: new Map() });
 await e.heard("ready");
 const page = await e.open();
 const go = (url) => e.tell({ go: { page, url } });

@@ -78,7 +78,7 @@ jobs:
           sudo apparmor_parser -r -T -W /etc/apparmor.d/neuralgtr-native-browser
       - name: The engine
         timeout-minutes: 20
-        run: node --test --test-force-exit test/engine.test.mjs
+        run: node --test --test-force-exit --test-concurrency=1 test/engine.test.mjs test/sites.test.mjs
       - name: The app's browser tools on the engine
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: |

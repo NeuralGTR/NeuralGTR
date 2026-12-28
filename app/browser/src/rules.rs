@@ -241,6 +241,22 @@ pub fn site(address: &str) -> String {
     Url::parse(address).map(|u| u.origin().ascii_serialization()).unwrap_or_default()
 }
 
+/// Whether two sites may be parts of one, so that one in a frame of the other has its own real storage: the last two parts of their
+/// names are the same. That says yes too often ("a.co.uk" and "b.co.uk"), and never no where it is one.
+pub fn related(one: &str, other: &str) -> bool {
+    let end = |site: &str| {
+        let url = Url::parse(site).ok()?;
+        let host = url.host_str()?.trim_end_matches('.').to_owned();
+        let numbers = !matches!(url.host(), Some(url::Host::Domain(_)));
+        Some(if numbers {
+            host
+        } else {
+            host.rsplit('.').take(2).collect::<Vec<_>>().join(".")
+        })
+    };
+    end(one).is_some_and(|e| end(other) == Some(e))
+}
+
 /// The site that a request for a password is in the name of: that of `asked`, the request that got the question, when one of these
 /// addresses is on it. How it is reached counts too, or a page could have a password for `https:` sent where everybody can read it.
 pub fn site_that_asks(addresses: [&str; 2], asked: &str) -> Option<String> {
@@ -253,6 +269,22 @@ pub fn site_that_asks(addresses: [&str; 2], asked: &str) -> Option<String> {
 mod tests {
     use super::*;
     use Pages::{Local, Web};
+
+    #[test]
+    fn which_frames_have_the_storage_of_their_site() {
+        for (one, other, may) in [
+            ("https://a.test", "http://b.a.test:8", true),
+            ("https://x.co.uk", "https://y.co.uk", true),
+            ("http://localhost:1", "http://localhost:2", true),
+            ("http://127.0.0.1:1", "http://127.0.0.1", true),
+            ("http://10.0.0.1", "http://11.1.0.1", false),
+            ("https://a.test", "https://b.test", false),
+            ("https://a.test", "", false),
+            ("", "", false),
+        ] {
+            assert_eq!(related(one, other), may, "{one} {other}");
+        }
+    }
 
     #[test]
     fn where_pages_and_frames_go() {

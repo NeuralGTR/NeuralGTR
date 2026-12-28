@@ -17,6 +17,7 @@ mod orders;
 mod out;
 mod picture;
 mod rules;
+mod sites;
 #[cfg(windows)]
 mod windows;
 
@@ -258,6 +259,7 @@ pub fn run(sandbox: *mut u8) -> u8 {
         downloads,
         certificates,
         cookies,
+        sites,
         ..
     } = start;
     engine::PAGES_ARE.get_or_init(|| pages);
@@ -266,6 +268,7 @@ pub fn run(sandbox: *mut u8) -> u8 {
     if let Some(cookies) = cookies.filter(|_| pages == rules::Pages::Web) {
         engine::COOKIES.get_or_init(|| Some(cookies).into());
     }
+    engine::SITES.get_or_init(|| sites && pages == rules::Pages::Web);
     // The user's own pages download nothing.
     if let Some(downloads) = downloads.filter(|_| pages == rules::Pages::Web) {
         engine::DOWNLOADS.get_or_init(|| downloads);

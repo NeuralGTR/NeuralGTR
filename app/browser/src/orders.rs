@@ -24,6 +24,9 @@ pub struct Start {
     /// Websites' cookies of last time. Without it nothing is kept, and no cookie leaves the engine.
     #[serde(default, deserialize_with = "readable")]
     pub cookies: Option<Vec<Cookie>>,
+    /// The app keeps what websites store besides them (`sites.rs`).
+    #[serde(default)]
+    pub sites: bool,
 }
 
 /// One that can't be read is left out, and not the others, or an engine would never start again because of it.
@@ -238,6 +241,18 @@ pub enum Order {
     },
     /// The app couldn't write down those it was told last, so it is told them again at the next look.
     CookiesAgain,
+    /// What the app has of a site that the engine wanted, or nothing. `shut`: there is something that it can't open now.
+    Site {
+        site: String,
+        #[serde(default)]
+        all: Option<Value>,
+        #[serde(default)]
+        shut: bool,
+    },
+    /// The app couldn't write down what it was told of this site last.
+    SiteAgain {
+        site: String,
+    },
     /// Opens an empty page. `ask` comes back with its number.
     Open {
         ask: u32,

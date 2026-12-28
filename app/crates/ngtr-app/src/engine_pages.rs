@@ -2,7 +2,7 @@
 //! do (`desktop/src/app-host/engine-pages.ts`); this starts the engine for it and carries what both say, away from the window,
 //! which only gets a picture to show and a way to tell a page what a person does on it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -19,6 +19,7 @@ use serde_json::{Value, json};
 use crate::desk::Msg;
 use crate::engine_input::Hands;
 use crate::kept_cookies::Cookies;
+use crate::kept_sites::{self, Kept, Sites};
 use crate::own_pages::{OWN, Own, OwnPages};
 
 /// The size of a page that nobody sees (`UNSEEN` in `engine-pages.ts`).
@@ -178,6 +179,8 @@ struct Inner {
     program: Program,
     /// What websites keep.
     cookies: Arc<Cookies>,
+    sites: Arc<Sites>,
+    keeps_sites: AtomicBool,
     /// Where the download's progress goes: the window that the last engine was started for.
     window: Arc<Mutex<Option<ToWindow>>>,
     /// The app ends: nothing starts any more.
@@ -202,9 +205,15 @@ impl Engines {
         Engines::of(Program::Packed(packed), data, Arc::default())
     }
 
-    /// What seals the cookies. Without a keychain none is kept.
+    /// What seals what websites keep. Without a keychain nothing is kept.
     pub fn sealed_with(&self, keychain: Option<Arc<Keychain>>) {
+        let _ = self.0.sites.keychain.set(keychain.clone());
         let _ = self.0.cookies.keychain.set(keychain);
+    }
+
+    /// What websites store besides cookies is kept too. Off in what ships until the Privacy Policy says it.
+    pub fn keep_sites(&self) {
+        self.0.keeps_sites.store(true, Ordering::Relaxed);
     }
 
     /// The program is fetched into the app's data folder. `waits`: why a download should wait now.
@@ -225,6 +234,8 @@ impl Engines {
         Engines(Arc::new(Inner {
             program,
             cookies: Arc::new(Cookies::new(data)),
+            sites: Arc::new(Sites::new(data)),
+            keeps_sites: AtomicBool::new(false),
             window,
             closed: AtomicBool::new(false),
             wanted: Mutex::default(),
@@ -338,7 +349,7 @@ impl Engines {
                     was.forgotten(&kind, window, &self.0.ending);
                 }
                 // Here and now: an engine that starts next must find none.
-                let error = self.0.cookies.clear().err();
+                let error = self.0.cookies.clear().and(self.0.sites.clear()).err();
                 let host = host.clone();
                 std::thread::spawn(move || host(json!({ "kind": kind, "cleared": clear, "error": error })));
             }
@@ -414,7 +425,7 @@ impl Engines {
     ) {
         let pages = Pages::default();
         // The user's own pages keep nothing, whatever their engine says.
-        let mut turn = None;
+        let (mut turn, mut sites_turn) = (None, None);
         if kind == WEB {
             if !self.last_heard(old, window) {
                 return;
@@ -426,9 +437,17 @@ impl Engines {
                 Err(why) if !old.load(Ordering::Relaxed) => host(json!({ "kind": kind, "unkept": why })),
                 Err(_) => return,
             }
+            // Why it can't be, the cookies have said.
+            if self.0.keeps_sites.load(Ordering::Relaxed) {
+                sites_turn = self.0.sites.begin().ok();
+            }
+            start["sites"] = sites_turn.is_some().into();
         }
         let (cookies, all) = (self.0.cookies.clone(), Arc::downgrade(&self.0));
         let mut failed = false;
+        let sites = self.0.sites.clone();
+        // The sites that were opened, as the address said once they were there.
+        let mut opened: HashSet<String> = HashSet::new();
         let heard = {
             let (kind, pages, old, host, window) = (kind.clone(), pages.clone(), old.clone(), host.clone(), window.clone());
             move |what: Heard<'_>| {
@@ -459,7 +478,41 @@ impl Engines {
                             }
                         }
                     }
+                    Heard::Said(_, mut said) if said["said"] == "site" || said["said"] == "site-wanted" => {
+                        let (Some(turn), Some(site)) = (sites_turn, said["site"].as_str().map(str::to_owned)) else {
+                            return;
+                        };
+                        let tell = |order: Value| {
+                            if let Some(all) = all.upgrade()
+                                && let Some(r) = held(&all.running).get(WEB)
+                            {
+                                r.engine.tell(&order);
+                            }
+                        };
+                        if said["said"] == "site-wanted" {
+                            return tell(match sites.get(turn, &site) {
+                                Kept::Nothing => json!({ "site": { "site": site } }),
+                                Kept::All(all) => json!({ "site": { "site": site, "all": all } }),
+                                Kept::Shut => json!({ "site": { "site": site, "shut": true } }),
+                            });
+                        }
+                        let new = Some(said["all"].take()).filter(|a| !a.is_null());
+                        // Whose it is, the address says. Forgetting harms nobody.
+                        if new.is_some() && !opened.contains(&site) {
+                            return;
+                        }
+                        if sites.set(turn, &site, new).is_ok() {
+                            return;
+                        }
+                        return tell(json!({ "site-again": { "site": site } }));
+                    }
                     Heard::Said(page, said) => {
+                        if said["said"] == "arrived"
+                            && sites_turn.is_some()
+                            && let Some(site) = said["url"].as_str().and_then(kept_sites::site)
+                        {
+                            opened.insert(site);
+                        }
                         hears(&said);
                         if !news(&pages, page, &said, &window) {
                             return;

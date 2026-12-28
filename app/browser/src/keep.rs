@@ -255,6 +255,10 @@ wrap_client! {
     }
 }
 
+/// For a page that nobody sees.
+pub fn unseen() -> RenderHandler {
+    Unseen::new()
+}
 wrap_render_handler! {
     struct Unseen;
     impl RenderHandler {

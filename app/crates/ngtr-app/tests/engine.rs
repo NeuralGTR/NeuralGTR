@@ -40,13 +40,16 @@ fn played() {
     let (mut pages, mut lingers) = (0, false);
     let mut lines = stdin().lock().lines();
     let start: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
-    say(0, json!({ "said": "ready", "cookies": start["cookies"] }));
+    say(0, json!({ "said": "ready", "cookies": start["cookies"], "sites": start["sites"] }));
     let mut last = Value::Null;
     let mut waits: Option<(i32, Value)> = None;
     for line in lines {
         let order: Value = serde_json::from_str(&line.unwrap()).unwrap();
         if let Some(has) = order.get("has") {
             say(0, json!({ "said": "cookies", "all": has }));
+        }
+        if let Some(what) = order.get("says") {
+            say(1, what.clone());
         }
         if let Some(ends) = order.get("ends-with") {
             last = ends.clone();
@@ -525,6 +528,74 @@ fn what_websites_keep_is_there_after_a_restart_until_it_is_cleared() {
     t.engines.close();
 }
 
+fn what_websites_store_is_there_when_they_are_opened_again() {
+    let mut t = Trial::new();
+    t.engines.close();
+    t.pump();
+    t.kind = "web";
+    let keys: Arc<CredentialStore> = Store::new().unwrap();
+    let again = |t: &mut Trial, keeps: bool| {
+        t.engines.close();
+        t.pump();
+        t.heard.clear();
+        t.engines = Engines::new(std::env::current_exe().unwrap(), t.data.path());
+        t.engines
+            .sealed_with(Some(Arc::new(Keychain::in_store(keys.clone(), "NeuralGTR test"))));
+        if keeps {
+            t.engines.keep_sites();
+        }
+        t.start();
+        t.ready();
+    };
+    let its = |value: &str| json!({ "local": [["token", value]], "databases": [] });
+    let stored = |of: &str, all: Value| json!({ "says": { "said": "site", "site": of, "all": all } });
+    let wanted = |of: &str| json!({ "says": { "said": "site-wanted", "site": of } });
+    let (shop, bank) = ("https://shop.test", "https://bank.test");
+    again(&mut t, true);
+    t.tell(json!({ "says": { "said": "arrived", "url": "https://shop.test/cart?x" } }));
+    t.tell(stored(shop, its("one")));
+    // One that no page was at.
+    t.tell(stored(bank, its("planted")));
+    t.tell(wanted(shop));
+    t.was_told(json!({ "site": { "site": shop, "all": its("one") } }));
+
+    again(&mut t, true);
+    t.tell(wanted(bank));
+    t.was_told(json!({ "site": { "site": bank } }));
+    t.tell(wanted(shop));
+    t.was_told(json!({ "site": { "site": shop, "all": its("one") } }));
+    // The host hears nothing of it.
+    assert!(!t.heard.iter().any(|h| h.to_string().contains("token")), "{:?}", t.heard);
+
+    // What can't be written is asked for again, and nothing older is left.
+    let folder = t.data.path().join("browser-sites");
+    std::fs::remove_dir_all(&folder).unwrap();
+    std::fs::write(&folder, "").unwrap();
+    t.tell(json!({ "says": { "said": "arrived", "url": "https://shop.test/" } }));
+    t.tell(stored(shop, its("two")));
+    t.was_told(json!({ "site-again": { "site": shop } }));
+    std::fs::remove_file(&folder).unwrap();
+    t.tell(stored(shop, its("three")));
+    t.tell(wanted(shop));
+    t.was_told(json!({ "site": { "site": shop, "all": its("three") } }));
+
+    // Cleared, also of what the engine still says.
+    t.notice(json!({ "kind": "web", "clear": 7 }));
+    t.until("cleared", |t| {
+        t.heard.contains(&json!({ "kind": "web", "cleared": 7, "error": null }))
+    });
+    assert!(!folder.exists());
+
+    // What ships doesn't keep it yet.
+    again(&mut t, false);
+    t.tell(json!({ "says": { "said": "arrived", "url": "https://shop.test/" } }));
+    t.tell(stored(shop, its("one")));
+    t.tell(wanted(shop));
+    t.calm();
+    t.engines.close();
+    assert!(!folder.exists());
+}
+
 /// Its engine may have been taken over, and would write what websites get.
 fn the_engine_of_the_users_own_pages_writes_no_cookies() {
     let mut t = Trial::new();
@@ -861,6 +932,7 @@ fn main() {
         s.spawn(a_page_or_an_engine_that_is_gone_is_gone_from_the_window);
         s.spawn(the_app_waits_for_an_engine_that_was_told_to_end_before);
         s.spawn(what_websites_keep_is_there_after_a_restart_until_it_is_cleared);
+        s.spawn(what_websites_store_is_there_when_they_are_opened_again);
         s.spawn(the_engine_of_the_users_own_pages_writes_no_cookies);
         s.spawn(an_engine_that_is_not_there_has_ended);
         s.spawn(an_engine_that_was_fetched_is_started_and_needs_nobody);
@@ -872,5 +944,5 @@ fn main() {
         s.spawn(one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one);
         s.spawn(without_an_engine_the_app_says_that_it_has_no_pages);
     });
-    println!("The browser engine's pages in the window: 16 tests passed");
+    println!("The browser engine's pages in the window: 17 tests passed");
 }

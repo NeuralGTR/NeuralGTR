@@ -1217,7 +1217,8 @@ test("websites' cookies outlive the engine through the app alone, and nothing th
   const cookies = [cookie("stay"), cookie("below", { domain: ".site.test", httpOnly: true, sameSite: "Strict" }), cookie("whole", { domain: "site.localhost", secure: true }), apart, cookie("old", { expires: 1000 })];
   const values = (all) => all.map((c) => `${c.name}=${c.value}`).sort();
   const last = (one) => one.said.findLast((s) => s.said === "cookies")?.all;
-  const first = start(proxy, { cookies });
+  const sites = new Map();
+  const first = start(proxy, { cookies, sites });
   await first.heard("ready");
   const page = await first.open(at("/got"));
   const got = (title) => title.split("; ").sort();
@@ -1237,6 +1238,7 @@ test("websites' cookies outlive the engine through the app alone, and nothing th
     await file.write("in-memory-only".repeat(1e5));
     await file.close();
   })()`);
+  await until("the app has what it stores", () => JSON.stringify(sites.get("http://site.localhost") ?? "").includes("in-memory-only"));
   await first.open(at("/sign-in"));
   await until("the new cookie", () => last(first)?.some((c) => c.name === "new"), 15_000);
   // From another browser. Chromium doesn't take a cookie with such a name.

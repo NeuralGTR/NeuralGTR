@@ -910,8 +910,8 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
 
 | Way | What |
 | --- | --- |
-| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy, a folder and [the certificates of the user's own](#the-engine-on-linux-and-windows): without a proxy on this computer that asks for a password it doesn't start. Also what the user reads, for websites that are there in more than one language, and [the cookies of last time](#what-websites-keep). Then `cookies` (from another browser), `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `inspect` (the agent uses this page), `tools` (the developer tools), `save` and `drop` (a website's download), `allow` (the user's answer to what a website asked for), `sign-in` (the name and password for one, or none), `quit` |
-| Standard output (`out.rs`) | Where a page is and whether it loads, its title, console and pointer, what was found and what was refused, the developer tools' answers, websites' cookies for the app to keep, and pictures. A slow app gets fewer pictures, only the newest of each page. So it is with a page's title, pointer and caret, said 20 times a second at most, and a page gets 1,000 console lines a second |
+| Standard input, one line of JSON each (`orders.rs`) | First what its pages are, the proxy, a folder and [the certificates of the user's own](#the-engine-on-linux-and-windows): without a proxy on this computer that asks for a password it doesn't start. Also what the user reads, for websites that are there in more than one language, and [the cookies of last time](#what-websites-keep). Then `cookies` (from another browser), `site` (what the app has of a site that is opened) and `site-again` (it couldn't be written down), `open`, `close`, `go`, `move` (back, on, again, stop), `size`, `focus`, `hide`, `find`, `zoom`, `mute`, a person's `mouse`, `wheel`, `key` (on a Mac with what it does to text, which is done only when the page has no use for the key) and `edit`, `compose` and `write` (input methods), `inspect` (the agent uses this page), `tools` (the developer tools), `save` and `drop` (a website's download), `allow` (the user's answer to what a website asked for), `sign-in` (the name and password for one, or none), `quit` |
+| Standard output (`out.rs`) | Where a page is and whether it loads, its title, console and pointer, what was found and what was refused, the developer tools' answers, websites' cookies for the app to keep, which site's data it wants (`site-wanted`) and what a site has now (`site`), and pictures. A slow app gets fewer pictures, only the newest of each page. So it is with a page's title, pointer and caret, said 20 times a second at most, and a page gets 1,000 console lines a second |
 
 - **One engine has one kind of page** (`rules.rs`): the user's own, or websites. Each has its own proxy, so a website never shares one with a page that
   may reach this computer. A page of the user's own, and any page inside it, goes to this computer's addresses only.
@@ -953,7 +953,7 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   knows it until the engine ends.
 - **A site whose certificate isn't valid isn't opened,** and nothing in a page comes from one. There is no way past it: Chromium's own page about it opens the site for some words typed on it, and a
   setting stops that, with a test that types them. The user is never named to a website by a certificate of theirs.
-- **What pages keep is in memory** and goes with the engine, but for [websites' cookies](#what-websites-keep). Chromium writes no log.
+- **What pages keep is in memory** and goes with the engine, but for [what the app keeps of websites](#what-websites-keep). Chromium writes no log.
 - **Finding words scrolls to them by a script of the engine's** (`shown.js`): CEF's branch 8127 tells Chromium not to. The branch after it does it itself, and then the script goes.
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
   of them are of pages that count as seen. The window hides them.
@@ -969,8 +969,8 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
 
 #### What websites keep
 
-A website's cookies outlive a restart of the app, so the user stays signed in. Everything else (`localStorage`, databases, caches, workers) is gone when the engine ends, and so are cookies that a site made for one visit. The Electron app keeps
-those files too, so a site that has its sign-in there and not in a cookie asks again in the native app.
+A website's cookies outlive a restart of the app, so the user stays signed in. So can what it stores in `localStorage` and IndexedDB, which is [built and off](#what-websites-store). Everything else (caches, workers, `sessionStorage`) is gone when the
+engine ends, and so are cookies that a site made for one visit.
 
 - The engine looks at its cookies every ten seconds, and once more before it ends, and tells the app all of them when one has changed (`keep.rs`). It asks through a page of its own that is never shown: Chromium's other way to them leads to a
   store on the disk. After a crash the last ten seconds are lost.
@@ -981,6 +981,32 @@ those files too, so a site that has its sign-in there and not in a cookie asks a
 - Without a keychain, or with a locked one, none is kept, a file that is there stays as it is, and the app says so once. A file that this computer's key doesn't open counts as empty.
 - Bringing sign-ins over from another browser puts them into the engine, and from there they go the same way.
 - The user's own pages keep nothing.
+
+##### What websites store
+
+Some sites have their sign-in in `localStorage` or a database and not in a cookie. The app can keep these too. **It is off** (`Engines::keep_sites`, which nothing that ships calls) until the Privacy Policy says it and the owner has agreed. Tried on
+macOS on Apple silicon only.
+
+- **Reading** (`sites.rs`, `take.js`): shortly after a site changed something, the engine reads it in the page that is open, in a world of its own beside the site's scripts. The site can't find it, and it only reads. It opens only databases that are
+  there, lets go at once when the site wants to change one, and stops after half a second or at 10 MB.
+- **Telling the app:** the whole of the site's data, once a second at most and less often the more there is. What a site takes away is told at once. A page is read once more before it closes, which can take up to 0.7 seconds.
+- **Putting back** (`put.js`): the first page of a site waits, 2 seconds at most, until the app has said what it has. An empty page of the engine's at the site's address puts it in, before anything of the site runs, and sends nothing. If that
+  fails or comes too late, the site is left alone until the engine ends: nothing is put in, and what the app has isn't replaced.
+- **Keeping** (`kept_sites.rs`): one file for each site in `browser-sites` in the app's data folder, sealed as the cookies are, with the site's address inside. The names are random, and a sealed list says whose they are. The app takes data only for
+  sites whose address a page was at. When a new state can't be written, the old one goes too, so that nobody is signed in again after signing out.
+- **Clearing** goes with the cookies.
+
+| | Limit | Beyond it |
+| --- | --- | --- |
+| One site | 10 MB | It isn't kept |
+| All sites | 200 MB, 500 sites | The ones not opened for the longest go |
+
+Not kept:
+
+- A database with something that can't be copied out, such as a key that the site made unreadable. Some banks and encrypted messengers have those, and ask again.
+- A very large database on a slow computer: 20,000 rows were read on a Mac's fast cores and not on its slow ones.
+- What a site inside another site's page stores.
+- What a site changes in the very moment it is left for another one. A sign-out that happens only then may come back.
 
 **The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that was started with `--engine` or `--fetch-engine` sets it for its host, and it drops one from the user's environment.
 

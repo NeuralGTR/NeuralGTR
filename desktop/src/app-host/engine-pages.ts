@@ -309,7 +309,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
       return tell("web", { cookies: { n: count, all: o.cookies.map(engineCookie) } });
     }
     if (o.do === "clear") {
-      // All that websites keep is in the engine's memory, but for the cookies, which the app has.
+      // All that websites keep is in the engine's memory, but for what the app keeps, which it clears then.
       ended("web");
       clears.set(++count, o);
       return notice({ kind: "web", clear: count });

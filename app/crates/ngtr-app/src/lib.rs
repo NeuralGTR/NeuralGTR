@@ -46,6 +46,7 @@ mod handoff;
 mod handover;
 mod joins;
 mod kept_cookies;
+mod kept_sites;
 mod knowledge_settings;
 mod life;
 mod limits;

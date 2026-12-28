@@ -56,7 +56,7 @@ export async function startProxy(site) {
     if (q.headers["proxy-authorization"] !== right) return s.writeHead(407, { "proxy-authenticate": 'Basic realm="ngtr"' }).end();
     asked.push(q.url);
     const url = new URL(q.url);
-    if (!["site.test", "site.localhost", "other.localhost"].includes(url.hostname)) return s.writeHead(403).end("refused");
+    if (!["site.test", "site.localhost", "below.site.localhost", "other.localhost"].includes(url.hostname)) return s.writeHead(403).end("refused");
     site(url, s, q);
   });
   const ways = {};
@@ -122,8 +122,8 @@ export async function startTrap() {
   return { port: server.address().port, reached, stop };
 }
 
-/** `inside`: a command that starts it. `at`: another copy of the engine. */
-export function start(proxy, { at = program, first, inside = [], args = [], pages = "web", downloads, certificates, cookies, languages, heard: carry = () => undefined } = {}) {
+/** `inside`: a command that starts it. `at`: another copy of the engine. `sites`: what the app has of each site, kept as the app does it. */
+export function start(proxy, { at = program, first, inside = [], args = [], pages = "web", downloads, certificates, cookies, languages, sites, heard: carry = () => undefined } = {}) {
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
   const [command, ...options] = [...inside, at, ...args];
   const child = spawn(command, options, { stdio: ["pipe", "pipe", "pipe"], cwd: folder, env: environment(folder), detached: process.platform !== "win32" });
@@ -144,6 +144,8 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
         times.push(Date.now() - began);
         // Nobody hears a test. Whether a video has sound is asked of the page.
         if (m.said === "opened") tell({ mute: { page, on: true } });
+        if (sites && m.said === "site") m.all ? sites.set(m.site, m.all) : sites.delete(m.site);
+        if (sites && m.said === "site-wanted") sites.wanted ? sites.wanted(m.site, tell) : tell({ site: { site: m.site, all: sites.get(m.site) } });
         carry({ page, said: m });
       } else {
         const m = JSON.parse(body);
@@ -155,7 +157,7 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
   });
   const ended = new Promise((done) => child.on("exit", (code) => ((left = existsSync(folder) ? readdirSync(folder, { recursive: true }) : []), rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
   const tell = (order) => child.stdin.write(`${JSON.stringify(order)}\n`);
-  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads, certificates, cookies, languages });
+  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads, certificates, cookies, languages, sites: !!sites });
   const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)));
 
   const tools = (page, method, params = {}) =>

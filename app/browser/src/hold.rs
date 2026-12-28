@@ -32,6 +32,11 @@ pub fn hold() {
     held.all.extend(new.into_iter().filter(system::Page::hold));
 }
 
+/// Whether they are held now.
+pub fn holds() -> bool {
+    !HELD.lock().unwrap_or_else(|e| e.into_inner()).all.is_empty()
+}
+
 /// Lets them go on.
 pub fn release() {
     let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());

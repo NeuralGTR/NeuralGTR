@@ -8,7 +8,7 @@
 //! A page decides how often it changes its title or writes a line, so it mustn't fill the app with them: of its title, its pointer
 //! and its caret only the newest is said, every `EVERY`, and of its lines so many a second. An app that is slow gets fewer pictures,
 //! only ever the newest of each page. All else arrives, in its order, up to `MOST` bytes waiting.
-use crate::orders::Cookie;
+use crate::{orders::Cookie, sites::Kept};
 use serde::Serialize;
 use std::{
     collections::{BTreeMap, VecDeque},
@@ -129,6 +129,15 @@ pub enum Said<'a> {
     /// All cookies of websites that outlive a browser, for the app to keep.
     Cookies {
         all: &'a [&'a Cookie],
+    },
+    /// A site is opened for the first time, and waits for what the app has of it.
+    SiteWanted {
+        site: &'a str,
+    },
+    /// All that a site keeps besides cookies, for the app to keep. None: nothing any more.
+    Site {
+        site: &'a str,
+        all: Option<&'a Kept>,
     },
     /// The app's cookies are in, except so many that Chromium refused.
     Took {
