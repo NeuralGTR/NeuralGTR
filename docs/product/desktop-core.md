@@ -477,7 +477,7 @@ Markdown and pictures in it are drawn by the window. HTML runs in the system's w
 - it can't talk to the window
 
 **Reload** starts a new page, and closing the preview ends it. Where the system has no web view, and on Windows for a page of more than
-2 MB, the panel says so and offers to save the page.
+2 MB, the panel says so and offers to save the page. When the page's process ends, it says that and offers to load it again.
 
 Different from the web app: a link in a page opens nothing (the web app opens a tab), and `http` addresses don't load.
 
@@ -499,7 +499,7 @@ From source, an app started with `--engine` uses it with `NEURALGTR_OWN_PAGES=en
 - **Python's worker is another kind there** (`data:` in its address, not `blob:`): in a page without an origin Chromium starts no module worker from a blob. It takes the page's policy with it, as do workers that it starts, and `test/python.test.mjs` holds it to that.
 - MP4 videos play only where the engine has H.264 ([below](#the-browser-engine)): not on Linux and Windows. There a made video is named, and can be saved.
 - What a page still can do, as in the system's web view: copy after the user pressed something in it (`execCommand`).
-- When a page's process ends, or the engine can't make the page, a diagram says so and the next gets a new page, what Python ran is over and the next run starts anew, an app says that it ended and can be started again, and a video is named. That is so in the system's web view too.
+- When a page's process ends, or the engine can't make the page, a diagram says so and the next gets a new page, what Python ran is over and the next run starts anew, an app or a preview says that it ended and can be started again, and a video is named. That is so in the system's web view too.
 
 ##### Forms of servers
 
@@ -756,7 +756,7 @@ seconds whether a browser is there. A pairing link is held only while its dialog
 and the window shows how it is. **Shared** ([sharing.md](sharing.md#shared-models)) is there where the service has it: every change
 answers with the shares after it, and what can't be undone is asked about first.
 
-**Voice** has the same settings as the web app, which go with the account. The window itself doesn't listen or speak yet.
+**Voice** has the same settings as the web app, which go with the account.
 
 #### Dictation
 
@@ -812,8 +812,8 @@ the length of its pieces. In Code only the part of a long document that fits the
 ### The Inspector
 
 The panel at the right of a session: beside it from 1024 px, where every session opens with it, and over it in a narrower window. The
-button at the right of the header opens and closes it. It has five of the web app's tabs so far: **Overview**, **Files**,
-**Changes**, **Terminal** and **Skills**. A session whose worktree was removed has its project's there.
+button at the right of the header opens and closes it. It has the web app's tabs: **Overview**, **Files**,
+**Changes**, **Terminal**, **Skills** and **Browser**. A session whose worktree was removed has its project's there.
 
 **Overview** (`overview.rs`) shows what the session is doing, what runs now, its permission mode, the project (folder, sandbox,
 network, computer access, other devices, `AGENTS.md`, git, hooks, MCP servers), its name and figures, what fills the model's
@@ -856,8 +856,6 @@ changes, imports, exports and deletes them. The host lists them (`app:skills`, `
 one through the chats' `skill.draft`. One that is turned off is neither in the `/` menu nor run.
 
 **Browser** is the project's [built-in browser](#the-built-in-browser).
-
-Different from the web app: in the overview no pages of plugins.
 
 ### The built-in browser
 
@@ -1283,8 +1281,6 @@ The panel's **Terminal** tab, or **⌃`**, shows the project's terminal. It is t
 terminal service, and it goes on when the panel is closed or the app quits. The window shows its output, gives it lines or, while a
 full-screen program runs, every key, and tells it how many letters fit. What it makes of output and keys follows
 `web/src/lib/agent/terminal.ts` (`ngtr-session/src/terminal.rs`, checked against recordings).
-
-Different from the web app: its shortcut can't be changed.
 
 ## Packages
 
@@ -1796,7 +1792,7 @@ under a name of its own.
 - **Only after the user's Copy or Add of everything.** Whoever copied only Code, or said no, finds these models in **Settings → Models → On this computer →
   Already on this computer** and takes them one at a time.
 - **Neither app changes a finished file.** A download, an import and a conversion write a new file and rename it, so what one app downloads or deletes
-  leaves the other's file whole, also while it runs. Windows deletes no file that a program has open: the app then says to stop the model in the other app first.
+  leaves the other's file whole, also while it runs. Windows may refuse to delete a file that a program has open: the app then says to stop the model in the other app first.
 - **Deleting a model in one app frees no space while the other has it.** The question before says so, in both apps.
 - **Kept elsewhere:** a file of the user's own, one in a folder they chose for downloads, and Ollama's and LM Studio's are used where they are, and this
   app never deletes them.
@@ -2014,9 +2010,7 @@ hangs or speaks another version.
 
 ## What it doesn't do yet
 
-- **The rest of Code:** what the
-  [transcript](#visual-answers) and the [Inspector](#the-inspector) list as missing.
-- **The rest of Settings** ([what is missing](#settings)).
+- **What [the checklist](desktop-parity.md) names,** row by row.
 - **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **Websites in the built-in browser** are off, and the agent isn't offered the browser tools ([what is missing](#the-built-in-browser)).

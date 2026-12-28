@@ -1216,7 +1216,7 @@ export function createLocalCore(o: CoreOptions) {
       try {
         for (const p of m.engine === "mlx" ? [m.path] : parts) await rm(p, { recursive: m.engine === "mlx", force: true });
       } catch (e) {
-        // Windows deletes no file that a program has open, also when it is open under its other name (local-earlier.ts).
+        // Windows may refuse to delete a file that a program has open, also when it is open under its other name (local-earlier.ts).
         if (["EBUSY", "EPERM", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "") && sharedFile(m)) throw new Error(t("openElsewhere", { name: m.name }), { cause: e });
         throw e;
       }

@@ -219,12 +219,17 @@ jobs:
       - run: npm ci --ignore-scripts
         working-directory: web
       - run: npm ci --ignore-scripts
+      # Each of these runs also when one before it failed, so that one run shows all that is wrong.
       - run: npx vitest run src/start.test.ts
       # What becomes of a file that is open in another program, and of its other name, is the system's.
       - run: npx vitest run src/local-earlier.test.ts
+        if: ${{ !cancelled() }}
       - run: npx vitest run src/code/lsp.test.ts -t "diagnoseFile"
+        if: ${{ !cancelled() }}
       - run: npx vitest run src/code/editors.test.ts
+        if: ${{ !cancelled() }}
       - run: npx vitest run src/code/host.test.ts -t "starts the git of PATH"
+        if: ${{ !cancelled() }}
 
   extension:
     name: Browser extension (lint, typecheck, tests, build)

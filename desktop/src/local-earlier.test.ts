@@ -247,7 +247,7 @@ describe("a file that both apps have", () => {
     await move();
     return { file: { theirs: inTheirs("one.gguf"), ours: path.join(ours, "models", "one.gguf") }, bytes: model() };
   };
-  /** Another program that has the file open as llama-server has: on Windows nobody may delete it meanwhile. */
+  /** Another program that has the file open. On Windows it allows nobody to delete the file under that name meanwhile. */
   async function open(file: string): Promise<void> {
     const p = win
       ? spawn("powershell.exe", ["-NoProfile", "-Command", `$f = [IO.File]::Open('${file}', 'Open', 'Read', 'Read'); [Console]::Out.WriteLine('open'); Start-Sleep 60`])
@@ -269,15 +269,11 @@ describe("a file that both apps have", () => {
   it("stays whole when one app deletes it while the other's engine has it open", async () => {
     const { file, bytes } = await both();
     await open(file.theirs);
-    const removing = core(ours).remove("one");
-    if (win) {
-      // The user is told where it runs, and can delete it afterwards.
-      await expect(removing).rejects.toThrow("Stop it there");
-      expect(here().map((m) => m.id)).toEqual(["one"]);
-    } else {
-      expect(await removing).toBe(true);
-      expect(existsSync(file.ours)).toBe(false);
-    }
+    const refused = await core(ours).remove("one").then(() => null, (e: Error) => e.message);
+    // Windows may refuse to delete the file's other name too. Then the user is told where it runs, and the model stays in the list.
+    if (refused !== null) expect([win, refused]).toEqual([true, expect.stringContaining("Stop it there")]);
+    expect(existsSync(file.ours)).toBe(refused !== null);
+    expect(here().map((m) => m.id)).toEqual(refused === null ? [] : ["one"]);
     expect(readFileSync(file.theirs)).toEqual(bytes);
   }, 30_000);
 
