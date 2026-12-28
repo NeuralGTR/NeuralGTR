@@ -22,7 +22,7 @@ export const UNUSED: { why: string; keys: string }[] = [
     why: "The browser app's way to something the desktop app has itself, or an offer to install it.",
     keys: `code.codePage.* chat.modelPicker.yourComputer chat.modelPicker.yourComputerHint chat.handoffDialog.* chat.projectHome.code.desktopOnly chat.mcpApp.onlyDesktop
       settings.connectors.browserHint settings.connectors.getDesktop settings.connectors.ngtrCommand settings.about.web settings.about.webBuild settings.about.webUpdates
-      settings.page.inThisBrowserThese settings.page.analyticsHint settings.page.analyticsGpc settings.skills.usedInYourChats settings.skills.importSkillMd settings.skills.downloadSkillMd
+      settings.page.inThisBrowserThese settings.page.theNaturalVoiceKokoro settings.page.analyticsHint settings.page.analyticsGpc settings.skills.usedInYourChats settings.skills.importSkillMd settings.skills.downloadSkillMd
       settings.searchBackend.searxngNote settings.searchBackend.neuralgtrSOwnSearch settings.code.aSystemNotificationWhen2 anywhere.computers.download anywhere.computers.relayOff
       chat.welcomeDialog.* chat.chatApp.freeAndPrivateNo2 chat.chatApp.loadingNeuralgtr common.languageMenu.site common.actions.reload`,
   },
