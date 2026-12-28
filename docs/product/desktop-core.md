@@ -1260,7 +1260,7 @@ have passed there, no website opens in it on those Macs: the app's list of where
 
 #### The engine on Linux and Windows
 
-**Status (2026-12-28): it passed on Linux on x64 and ARM and on Windows on ARM** (on `c36def81`, with the extensions' tests and the profile for Ubuntu). On Windows on x64 one of the engine's tests failed, in which a page [sets short titles without end](../operations/security.md); the rest passed, the host's and the proof too, and no engine ended late any more.
+**Status (2026-12-28): it passed on Linux and on Windows, on x64 and ARM** (on `a147daf2`, with the extensions' tests on Linux and the profile for Ubuntu, the host's tools and the proof). On Windows on x64 one of the engine's tests had failed the time before, in which a page [sets short titles without end](../operations/security.md): it passed now, but the other page waited 14.8 seconds.
 On `27a2754f` (2026-12-27) all four had passed. What follows is how it got there. The workflow **Browser engine on Linux, Windows and Intel Macs** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
 pull requests that change the engine. In its second run 35 to 37 of its 41 own tests passed on each of the four machines, and two to four failed. Pages are in Chromium's sandbox on Linux, the engine's pages in the app's
 window passed everywhere, and the hostile page reached nothing on the computer or its network on three of them. On the fourth, Ubuntu 26.04 on x64, it never got to its end. What was found then, and what was done about it:

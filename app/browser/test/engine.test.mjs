@@ -249,6 +249,15 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   // Many frames at once are no reason to stop a page.
   const many = await e.open(at("/many-frames"));
   await e.heard("loaded", many);
+  // What the same number of titles and of lines costs the engine here: with short titles Windows on x64 needs far longer than all others.
+  const costs = [];
+  for (const [name, what] of [["titles", "document.title = i % 10"], ["lines", "console.log(i)"]]) {
+    const began = Date.now();
+    await e.js(many, `(() => { for (let i = 0; i < 1500; i++) ${what}; })()`);
+    assert.equal(await e.run(other, "1"), 1);
+    costs.push(`${Date.now() - began} ms for 1500 ${name}`);
+  }
+  t.diagnostic(costs.join(", "));
   // One that says more than Chromium can take is stopped before that fills the memory, and can be loaded again. An engine
   // may keep up with one: then it may go on, as long as the memory doesn't go on growing and the other pages answer. Linux doesn't
   // give back what was needed at the start. One answer may be late, as a page that starts is work too.
