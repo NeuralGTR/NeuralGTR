@@ -1391,7 +1391,10 @@ apps are used on both processors where GitHub has both, `.rpm`, Flatpak, Snap an
 **Status (2026-12-27, commit `5ce50fae`): the Windows app on both processors, the Flatpak, the Snap, the `.rpm` and the Arch package went through all of it** in CI,
 and the `.deb` too. **The Mac app** went through steps 1 to 5 and then waited for an answer about the keychain after its update ([since then](#the-keychain-in-the-trial)). **The AppImage doesn't end**, on both processors: closed during a reply after its update, it stays without its window
 as it should, but still ran 240 s later, when the reply should have been written after two minutes. No other Linux package is closed during a reply in the trial, so it
-may be all of them. Why isn't known yet. When an app doesn't end, the trial now says which programs are left, with what started them and their command lines,
+may be all of them. On `27a2754f` (2026-12-28) it was the same, and the trial said more: the reply had been written, the window was still hidden and the app waited for the
+next event. Read, not tried: Everglass takes any event about focus or being seen as the window coming back, also while X11 has it hidden, and an app that thinks its window is there
+doesn't end with the reply. In that run the Mac app, the Windows app, the `.rpm` and the Arch package went through all of it. The Flatpak stopped at its first start: it asks everyone whether to copy
+the Electron app's data, as it can't see whether there is any, and the trial didn't answer that. It does now, which hasn't run yet. When an app doesn't end, the trial now says which programs are left, with what started them and their command lines,
 whether the reply is still being written, and on Linux what the app's threads wait for.
 
 **The Snap took 57 s to open on GitHub's machine, and 8 to 10 s since** `start.sh` takes `SNAP_NAME` and `SNAP_REVISION` away before it starts the app. WebKitGTK takes every program with a Snap's
