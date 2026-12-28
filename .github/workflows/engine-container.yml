@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest]
+        os: [windows-latest, windows-11-arm]
     env:
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -47,6 +47,10 @@ jobs:
           pdb=$(find . -name "libcef.dll.pdb" | head -1); ls -l "$pdb"
           echo "TRIAL_CDB=$(cygpath -w "$cdb")" >> "$GITHUB_ENV"
           echo "TRIAL_SYMBOLS=$(cygpath -w "$(dirname "$(realpath "$pdb")")")" >> "$GITHUB_ENV"
+      - name: Containers may use the desktop here
+        shell: pwsh
+        working-directory: app/browser/trial/container
+        run: ./desktop.ps1
       - name: The trial
         working-directory: app/browser/trial/container
         run: |

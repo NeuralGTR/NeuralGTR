@@ -131,8 +131,6 @@ mod outside {
     /// Chromium's processes then share the desktop that the engine has. Only to see what else is in the way, never for the app.
     /// The sandbox that Chromium uses is the one in the program that loads it, not libcef's own copy.
     const NO_DESKTOP: &str = "eb ngtr_browser_exe!sandbox::BrokerServicesBase::CreateAlternateDesktop 31 c0 c3; eb ngtr_browser_exe!sandbox::ConfigBase::SetDesktop c3";
-    /// Chromium's desktop gets the rights that Windows gives by itself.
-    const OWN_RIGHTS: &str = "bp USER32!CreateDesktopW; g; dq @rsp+30 L1; eq @rsp+30 0; gu; r rax; dd @$teb+68 L1";
 
     type Environment = Vec<(OsString, OsString)>;
 
@@ -722,19 +720,6 @@ mod outside {
                 its.judged(&mut answers, &format!("in the container, {how}"), Some(&named), &port(&there));
             }
         }
-        // Chromium gives its new desktop the rights of the one it is on, where nobody named the container. With those that Windows gives by
-        // itself, is it allowed one? The desktop's rights are the sixth thing that the call takes.
-        let own = Trial {
-            engine: &every.join(program),
-            change: Some(OWN_RIGHTS),
-            ..trial(&contained, &env)
-        };
-        own.judged(
-            &mut answers,
-            "in the container, with a desktop of its own",
-            Some(&named),
-            &port(&there),
-        );
         // As if Chromium had made the place for its sandbox's windows: is that all that is in the way?
         let its = Trial {
             engine: &every.join(program),
