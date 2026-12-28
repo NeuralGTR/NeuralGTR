@@ -4,7 +4,7 @@
 
 use everglass::prelude::*;
 use everglass::{Icon, Rule};
-use ngtr_chat::{COMMAND, ChatCommand, Download, Tip};
+use ngtr_chat::{COMMAND, ChatCommand, Download, Tip, Welcome};
 use serde_json::json;
 
 use crate::chats::{Act, Asked, Chats};
@@ -60,11 +60,16 @@ fn used(what: &Act) -> Option<&'static str> {
 }
 
 impl Chats {
+    /// Where the first chats run, while that is to be asked. Once it is answered it is gone, before the host says so.
+    pub(crate) fn welcome(&self) -> Option<&Welcome> {
+        self.state.as_ref()?.welcome.as_deref().filter(|_| !self.welcomed)
+    }
+
     /// Something is in front of the chats, or they aren't shown: no tips.
     fn covered(&self) -> bool {
         let Some(s) = &self.state else { return true };
         !self.shown()
-            || s.welcome.is_some()
+            || self.welcome().is_some()
             || s.handoff.is_some()
             || s.voice.is_some()
             || self.setup.open.is_some()
@@ -129,7 +134,7 @@ impl Chats {
         let tell = |asked, command: ChatCommand| out(Out::Call(Tag::Chat(asked), COMMAND, Some(json!(command))));
         match what {
             First::Route(route) => {
-                let Some(welcome) = self.state.as_ref().and_then(|s| s.welcome.clone()) else {
+                let Some(welcome) = self.welcome().cloned() else {
                     return;
                 };
                 if route == Route::Local && welcome.pick.is_some() {
@@ -138,7 +143,8 @@ impl Chats {
                     }
                     return;
                 }
-                tell(Asked::Done, ChatCommand::WelcomeClose);
+                self.welcomed = true;
+                tell(Asked::Welcomed, ChatCommand::WelcomeClose);
                 // A model the dialog couldn't set up, and a key, are set up there.
                 if route != Route::Hosted {
                     let part = if route == Route::Key { Part::Providers } else { Part::Local };
@@ -250,7 +256,7 @@ impl Look<'_> {
 
     pub(crate) fn welcome(&self, size: (f64, f64)) -> Option<El<Msg>> {
         let (t, w) = (self.t, self.w);
-        let welcome = self.s.welcome.as_deref()?;
+        let welcome = self.c.welcome()?;
         let word = |key: &str| w.t(&format!("chat.welcomeDialog.{key}"));
         let title = word("whereShouldYourChats");
         let mark = row()

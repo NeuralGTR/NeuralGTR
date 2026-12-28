@@ -147,6 +147,8 @@ pub enum Asked {
     Offer(OfferAsk),
     State,
     Done,
+    /// That the first start's question is answered.
+    Welcomed,
     /// The message of this chat, kept until the host has it.
     Sent(String),
     Read(String),
@@ -338,6 +340,8 @@ pub(crate) struct Chats {
     pub signing: Option<Signing>,
     pub handing: Handing,
     pub news: Option<crate::whats_new::News>,
+    /// The first start's question was answered here, and the host still has it open.
+    pub(crate) welcomed: bool,
     /// The tip on screen, and whether the sidebar is there and the window is a phone's, which decide what one can be about.
     pub tip: Option<Tip>,
     pub side: bool,
@@ -497,6 +501,8 @@ impl Chats {
             }
             RESET => {
                 self.state = None;
+                // Only the new state says whether the answer was kept.
+                self.welcomed = false;
                 self.ask(out);
             }
             EVENT => {
@@ -596,6 +602,10 @@ impl Chats {
             }
             // About shows them when it can, as the website does.
             (Err(_), Asked::Devices) => return None,
+            (Err(error), Asked::Welcomed) => {
+                self.welcomed = false;
+                return Some(error);
+            }
             (Err(error), Asked::Sent(chat)) => {
                 self.back(chat);
                 self.trouble = Some(error);
@@ -1067,6 +1077,7 @@ impl Chats {
     fn changed(&mut self, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         self.look_for_tip(cx);
         let Some(state) = &self.state else { return };
+        self.welcomed &= state.welcome.is_some();
         let waits = state.wait.as_ref().map(|w| (&*w.key, &*w.steps));
         self.waiting.follow(waits, WAITING, cx, Msg::Chat(Act::Waited));
         self.projects.follow(state, out);

@@ -721,7 +721,8 @@ host at the place picked in the window, so keys the user wants in it never come 
 turned-on plugins are under them (`plugin-looks.ts`): their colours come as hex, and one in use follows its plugin and goes with it.
 
 **The first start** (`first.rs`) asks where chats run ([desktop.md](desktop.md#first-run)), with the same one click for a model on this
-computer; `welcome` in `ChatState` says how far that is. Then come the [tips](web.md#tips): the window tells the host which of their controls
+computer; `welcome` in `ChatState` says how far that is. An answer that closes it takes it off the window at once, and it is back only when the
+host couldn't keep that. Then come the [tips](web.md#tips): the window tells the host which of their controls
 are on screen once nothing has changed for a moment, and the host picks the one that is due. **Show tips** is in General. **Detect** there and
 **Share location** over a message that needs the user's place (`locating.rs`) ask the system, only once they are pressed; the host looks up the
 town's name with the place rounded to about a kilometer, and only the name is kept.

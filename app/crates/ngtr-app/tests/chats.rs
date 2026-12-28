@@ -1704,6 +1704,54 @@ fn the_first_start_asks_where_chats_run() {
 }
 
 #[test]
+fn an_answered_first_start_is_gone_before_the_host_says_so() {
+    let ask = json!({ "pick": null, "working": false, "error": null });
+    let gone = |s: &mut Session| s.find("#welcome").is_err() && s.find("#welcome-behind").is_err();
+    let close = json!({ "type": "welcome.close" });
+    for (route, tab) in [
+        ("#route-key", Some("API keys")),
+        ("#route-local", Some("On this computer")),
+        ("#route-hosted", None),
+        ("escape", None),
+    ] {
+        let (mut s, stage) = open(chats_sample::start());
+        part(&mut s, &stage, 1, "welcome", ask.clone());
+        stage.take();
+        let answered = |s: &mut Session| {
+            if route == "escape" { s.key(route) } else { s.click(route) }.unwrap();
+            let (asked, command) = commands(&stage).remove(0);
+            assert_eq!(command, close, "{route}");
+            assert!(gone(s), "{route}: {}", s.look());
+            asked
+        };
+        // The host hasn't said a word yet, and what is under it can be pressed.
+        let asked = answered(&mut s);
+        if let Some(tab) = tab {
+            s.click(&format!("tab \"{tab}\"")).unwrap();
+        }
+        // Other news of it on the way changes nothing.
+        part(&mut s, &stage, 2, "welcome", ask.clone());
+        assert!(gone(&mut s), "{route}");
+        // It couldn't be kept: that is said, and it is asked again.
+        answer(&mut s, &stage, asked, Err("The app's service didn't answer.".to_owned()));
+        assert!(
+            s.find("#welcome").is_ok() && s.look().contains("service didn't answer"),
+            "{route}: {}",
+            s.look()
+        );
+        // Kept this time: the answer comes first, the state after it.
+        let asked = answered(&mut s);
+        answer(&mut s, &stage, asked, Ok(Value::Null));
+        assert!(gone(&mut s), "{route}");
+        part(&mut s, &stage, 3, "welcome", Value::Null);
+        assert!(gone(&mut s), "{route}");
+        // A question that comes after it is a new one.
+        part(&mut s, &stage, 4, "welcome", ask.clone());
+        assert!(s.find("#welcome").is_ok(), "{route}");
+    }
+}
+
+#[test]
 fn a_chosen_model_that_cant_be_reached_is_said_so_and_never_called_hosted() {
     let mut chats = chats_sample::start();
     let away = "ext:work0001:claude-x";
