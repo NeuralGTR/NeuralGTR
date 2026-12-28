@@ -62,7 +62,8 @@ export async function startProxy(site) {
   const ways = {};
   server.on("connect", (q, socket) => {
     asked.push(q.url);
-    if (q.headers["proxy-authorization"] !== right || !ways[q.url]) return socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
+    if (q.headers["proxy-authorization"] !== right) return socket.end('HTTP/1.1 407 Proxy Authentication Required\r\nproxy-authenticate: Basic realm="ngtr"\r\ncontent-length: 0\r\n\r\n');
+    if (!ways[q.url]) return socket.end("HTTP/1.1 403 Forbidden\r\n\r\n");
     const there = net.connect(ways[q.url], "127.0.0.1", () => (socket.write("HTTP/1.1 200 OK\r\n\r\n"), there.pipe(socket).pipe(there)));
     for (const s of [there, socket]) s.on("error", () => (there.destroy(), socket.destroy()));
   });

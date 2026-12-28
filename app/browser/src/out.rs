@@ -159,6 +159,9 @@ pub enum Said<'a> {
         what: &'a str,
         #[serde(skip_serializing_if = "str::is_empty")]
         url: &'a str,
+        /// The page that was asked for and isn't there, so it has no number.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        ask: Option<u32>,
     },
 }
 

@@ -222,15 +222,16 @@ test("nobody looks into an own page, sends it elsewhere or opens one of another 
   one.tell({ go: { page: of, url: "http://site.test/gone" } });
   one.tell({ move: { page: of, to: "reload" } });
   await until("the refusal", () => refused(one, "address", of) >= 2);
-  one.tell({ open: { ask: 1, size: { width: 9, height: 9, scale: 1 } } });
+  one.tell({ open: { ask: 71, size: { width: 9, height: 9, scale: 1 } } });
   await until("no page without a text", () => refused(one, "page") === 1);
+  assert.equal(one.said.find((s) => s.said === "refused" && s.what === "page").ask, 71);
   assert.deepEqual(proxy.asked.filter((a) => a.includes("gone")), []);
   // And the other kinds take no text.
   for (const pages of ["web", "local"]) {
     const other = start(proxy, { pages });
     await other.heard("ready");
     other.tell({ open: { ask: 1, size: { width: 9, height: 9, scale: 1 }, html: "<p>x" } });
-    await until("the refusal", () => other.said.some((s) => s.said === "refused" && s.what === "page"));
+    await until("the refusal", () => other.said.some((s) => s.said === "refused" && s.what === "page" && s.ask === 1));
     assert.ok(!other.said.some((s) => s.said === "opened"));
     const page = await other.open("http://site.localhost/x").catch(() => undefined);
     if (page) assert.equal(await other.js(page, "typeof window.ipc + typeof RTCPeerConnection"), "undefinedfunction");

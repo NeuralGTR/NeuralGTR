@@ -443,9 +443,20 @@ fn size(page: i32) -> Size {
 pub fn refuse(browser: Option<&mut Browser>, what: &str) {
     refuse_at(browser, what, "");
 }
+/// The page that was asked for with this number doesn't come.
+fn no_page(ask: u32) {
+    OUT.say(
+        0,
+        &Said::Refused {
+            what: "page",
+            url: "",
+            ask: Some(ask),
+        },
+    );
+}
 fn refuse_at(browser: Option<&mut Browser>, what: &str, url: &str) {
     let page = number(browser);
-    OUT.say(page, &Said::Refused { what, url });
+    OUT.say(page, &Said::Refused { what, url, ask: None });
     counted(page, url.len());
 }
 
@@ -666,7 +677,7 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
         Order::SiteAgain { site } => sites::again(&site),
         Order::Open { ask, size, html } => {
             if html.is_some() != is_own() {
-                return refuse(None, "page");
+                return no_page(ask);
             }
             NEXT.set((Some(ask), size.sound()));
             let url = html.map_or_else(|| "about:blank".to_owned(), own::next);
@@ -682,7 +693,7 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                 )
             });
             if made.is_none() {
-                refuse(None, "page");
+                no_page(ask);
             }
         }
         Order::Say { page, text } => own::say(page, text),
@@ -712,6 +723,7 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                     &Said::Refused {
                         what: "address",
                         url: &url,
+                        ask: None,
                     },
                 );
             }
