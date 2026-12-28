@@ -2005,7 +2005,7 @@ with these new refusals, and the website itself in between.
 ## ngtr-follow
 
 A developer's tool, not shipped. It lists and follows sessions, never answering what the agent asks in one, and calls the app's
-functions.
+functions. In changes, calls and dialogs it writes out what can't be seen (`<U+202E>`), as the window does.
 
 ```bash
 cd app

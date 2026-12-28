@@ -1000,7 +1000,11 @@ impl Look<'_> {
             "edit_file" | "multi_edit" | "apply_patch" => "ask.edit",
             _ => "ask.other",
         };
-        let edits = matches!(tool.name.as_str(), "edit_file" | "write_file" | "multi_edit" | "move_file");
+        // As `alwaysKeeps` in `web/src/lib/agent/tools.ts`.
+        let edits = matches!(
+            tool.name.as_str(),
+            "edit_file" | "write_file" | "multi_edit" | "move_file" | "apply_patch"
+        );
         let given = tool.args.get("command").and_then(Value::as_str).unwrap_or_default();
         let rule = (command && !tool.once_only).then(|| command_rule(given)).flatten();
         let always = match rule {

@@ -6,6 +6,7 @@ use std::io::{BufRead, Write};
 use ngtr_client::{FromHost, Question};
 use ngtr_keychain::Keychain;
 use ngtr_protocol::{Answer, Ask, MessageDialog};
+use ngtr_text::visible;
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use crate::print::safe;
@@ -82,16 +83,17 @@ fn line(input: &mut impl BufRead) -> String {
     text.trim().to_owned()
 }
 
+/// With what can't be seen written out: the user says yes to these words.
 fn shown(m: &MessageDialog) -> String {
-    let mut out = format!("\n{}\n", safe(&m.message));
+    let mut out = format!("\n{}\n", visible(&m.message));
     if !m.detail.is_empty() {
-        out += &format!("{}\n", safe(&m.detail));
+        out += &format!("{}\n", visible(&m.detail));
     }
     for (i, button) in m.buttons.iter().enumerate() {
-        out += &format!("  {}  {}\n", i + 1, safe(button));
+        out += &format!("  {}  {}\n", i + 1, visible(button));
     }
     if let Some(checkbox) = &m.checkbox {
-        out += &format!("Add x to tick \"{}\".\n", safe(&checkbox.label));
+        out += &format!("Add x to tick \"{}\".\n", visible(&checkbox.label));
     }
     out + "Your choice, or nothing to cancel: "
 }
@@ -149,6 +151,6 @@ mod tests {
         }
         assert_eq!(press(&read(serde_json::Value::Null), "1 x\n"), (None, false));
         let Ask::Message(m) = &boxed else { panic!() };
-        assert!(!shown(m).contains('\u{1b}'));
+        assert!(shown(m).starts_with("\nRun?<U+001B>[2J\n"), "{}", shown(m));
     }
 }

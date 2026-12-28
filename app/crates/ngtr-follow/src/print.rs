@@ -6,6 +6,7 @@ use std::sync::Arc;
 use ngtr_protocol::{Item, PlanStatus, Run, Session, ToolItem, ToolStatus};
 use ngtr_session::{Activity, TextChange, activity, first_change, text_change};
 use ngtr_text::diff::{CONTEXT, LineKind, diff};
+use ngtr_text::{mixed_returns, visible, visible_line};
 
 #[derive(Default)]
 pub struct Printer {
@@ -89,7 +90,7 @@ impl Printer {
             self.calls.insert(tool.id.clone(), tool.status.clone());
             let args = serde_json::to_string(&tool.args).unwrap_or_default();
             let cut: String = args.chars().take(160).collect();
-            self.line(out, &format!("[{:?}] {} {cut}", tool.status, tool.name));
+            self.line(out, &format!("[{:?}] {} {}", tool.status, tool.name, visible(&cut)));
             for edit in tool.changed_files() {
                 self.line(out, &changes(&edit.path, &edit.before, &edit.after));
             }
@@ -102,10 +103,11 @@ impl Printer {
     }
 }
 
-/// An edit as `git diff` would print it.
+/// An edit as `git diff` would print it, with what can't be seen written out, as in the app.
 fn changes(path: &str, before: &str, after: &str) -> String {
     let d = diff(before, after, CONTEXT);
-    let mut out = format!("{path} +{} -{}", d.added, d.removed);
+    let returns = mixed_returns(&[before, after]);
+    let mut out = format!("{} +{} -{}", visible(path), d.added, d.removed);
     for hunk in d.hunks {
         out += &format!("\n@@ -{} +{} @@", hunk.old_start, hunk.new_start);
         for line in hunk.lines {
@@ -114,7 +116,7 @@ fn changes(path: &str, before: &str, after: &str) -> String {
                 LineKind::Added => '+',
                 LineKind::Removed => '-',
             };
-            out += &format!("\n{mark}{}", line.text);
+            out += &format!("\n{mark}{}", visible_line(&line.text, returns));
         }
     }
     out
@@ -183,5 +185,15 @@ mod tests {
     #[test]
     fn text_cannot_steer_the_terminal() {
         assert_eq!(safe("a\u{1b}[2J\u{9b}1m\r\n\tb\u{7}"), "a[2J1m\n\tb");
+    }
+
+    #[test]
+    fn a_change_that_cannot_be_seen_is_written_out() {
+        assert_eq!(
+            changes("a\u{202e}.ts", "let a;", "let\u{200b} a;\u{1b}[2J"),
+            "a<U+202E>.ts +1 -1\n@@ -1 +1 @@\n-let a;\n+let<U+200B> a;<U+001B>[2J"
+        );
+        assert!(changes("a", "x\r\ny\r\n", "x\ny\n").contains("-x<U+000D>\n"));
+        assert!(!changes("a", "x\r\ny\r\n", "x\r\nz\r\n").contains("U+000D"));
     }
 }

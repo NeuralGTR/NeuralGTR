@@ -106,6 +106,23 @@ fn a_draft_stays_with_its_session_and_waits_for_the_connection() {
 }
 
 #[test]
+fn a_patch_that_waits_can_allow_all_edits() {
+    let mut view = sample::view();
+    let call = &mut view["sessions"]["s2"]["items"][1];
+    call["name"] = json!("apply_patch");
+    call["args"] = json!({ "patch": "*** Begin Patch\n*** Update File: a.ts\n@@\n-x\n+y\n*** End Patch" });
+    let (mut s, stage) = open(view);
+    s.click("list-item \"Update the packages\"").unwrap();
+    s.wait(0.6);
+    s.click("button \"Allow all edits\"").unwrap();
+    let sent = commands(&stage);
+    assert!(
+        matches!(&sent[..], [HostCommand::Answer { id, approval: Approval::Always, .. }] if &**id == "s2"),
+        "{sent:?}"
+    );
+}
+
+#[test]
 fn what_an_approval_would_do_is_seen_before_it_is_given() {
     let (mut s, stage) = sample();
     s.click("list-item \"Update the packages\"").unwrap();
