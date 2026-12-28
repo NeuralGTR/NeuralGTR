@@ -128,10 +128,6 @@ mod outside {
     /// A right that nothing in Windows asks for.
     const NOTHING: &str = "neuralGtrTrialNothing";
 
-    /// Chromium's processes then share the desktop that the engine has. Only to see what else is in the way, never for the app.
-    /// The sandbox that Chromium uses is the one in the program that loads it, not libcef's own copy.
-    const NO_DESKTOP: &str = "eb ngtr_browser_exe!sandbox::BrokerServicesBase::CreateAlternateDesktop 31 c0 c3; eb ngtr_browser_exe!sandbox::ConfigBase::SetDesktop c3";
-
     type Environment = Vec<(OsString, OsString)>;
 
     /// A program that runs, in the container or not.
@@ -249,8 +245,6 @@ mod outside {
         folder: &'a Path,
         strange: &'a Path,
         env: &'a Environment,
-        /// What a debugger changes in the engine before its first order, only to see how far it would come then.
-        change: Option<&'a str>,
     }
 
     impl Trial<'_> {
@@ -294,18 +288,7 @@ mod outside {
             let mut to = its.to;
             let mut order = |what: Value| drop(writeln!(to, "{what}"));
             let proxy = json!({ "address": format!("127.0.0.1:{port}"), "user": "trial", "password": "trial" });
-            let mut first = || order(json!({ "pages": "web", "proxy": proxy, "folder": self.folder }));
-            if let Some(change) = self.change {
-                let what = format!(".echo BEGINS; {change}; .echo CHANGED; qd");
-                // It waits for its first order until the debugger is there.
-                let said = debugger(its.pid, &what, Duration::from_secs(120), || {
-                    std::thread::sleep(Duration::from_secs(20));
-                    first();
-                });
-                println!("  | {}", said.ok_or("no debugger here")?.trim().replace('\n', "\n  | "));
-            } else {
-                first();
-            }
+            order(json!({ "pages": "web", "proxy": proxy, "folder": self.folder }));
             let (mut ready, mut title, since) = (false, false, Instant::now());
             while let Some(left) = LONG.checked_sub(since.elapsed())
                 && let Ok((page, one)) = heard.recv_timeout(left)
@@ -401,32 +384,6 @@ mod outside {
                 .to_owned(),
             Err(e) => format!("{program}: {e}"),
         }
-    }
-
-    /// Has a debugger do something with a program, and gives what it said once it is done. None where there is no debugger.
-    fn debugger(pid: u32, what: &str, most: Duration, meanwhile: impl FnOnce()) -> Option<String> {
-        let (cdb, symbols) = (std::env::var_os("TRIAL_CDB")?, std::env::var_os("TRIAL_SYMBOLS")?);
-        let log = std::env::temp_dir().join(format!("cdb-{pid}.txt"));
-        let child = Command::new(cdb)
-            .args(["-p", &pid.to_string(), "-lines", "-y"])
-            .arg(symbols)
-            .arg("-logo")
-            .arg(&log)
-            .args(["-c", what])
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
-        let mut child = child.map_err(|why| println!("  the debugger: {why}")).ok()?;
-        meanwhile();
-        let since = Instant::now();
-        while since.elapsed() < most && !matches!(child.try_wait(), Ok(Some(_))) {
-            std::thread::sleep(Duration::from_millis(500));
-        }
-        let _ = child.kill();
-        let text = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).into_owned();
-        // What it says before its first command is about itself.
-        Some(text.split_once("BEGINS").map_or(text.clone(), |(_, rest)| rest.to_owned()))
     }
 
     /// Everything in a folder, to another one.
@@ -550,7 +507,6 @@ mod outside {
                 folder,
                 strange: &strange,
                 env: &env,
-                change: None,
             };
             let proxy = start(None, &me, &["proxy".into()], folder, &env).and_then(|mut p| p.line().map(|port| (p, port)));
             match proxy {
@@ -609,7 +565,6 @@ mod outside {
             folder,
             strange: &strange,
             env,
-            change: None,
         };
         // The same names, with a folder of its own.
         let free_env: Environment = env
@@ -720,25 +675,6 @@ mod outside {
                 its.judged(&mut answers, &format!("in the container, {how}"), Some(&named), &port(&there));
             }
         }
-        // As if Chromium had made the place for its sandbox's windows: is that all that is in the way?
-        let its = Trial {
-            engine: &every.join(program),
-            change: Some(NO_DESKTOP),
-            ..trial(&contained, &env)
-        };
-        its.judged(
-            &mut answers,
-            "in the container, without a desktop of its own",
-            Some(&named),
-            &port(&there),
-        );
-        let its = Trial {
-            engine: &every.join(program),
-            change: Some(NO_DESKTOP),
-            ..trial(&free, &free_env)
-        };
-        its.judged(&mut answers, "outside, without a desktop of its own", None, &port(&beside));
-
         for one in [there, beside].into_iter().flatten() {
             (one.0.end)(Duration::ZERO);
         }
