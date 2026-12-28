@@ -1351,14 +1351,16 @@ node app/packaging/try.mjs start "/path/to/NeuralGTR.app/Contents/MacOS/neuralgt
 reaches the folder of [the whole handover](#the-whole-handover).
 
 `try.mjs handover` tries that handover between the two packaged apps, on GitHub's machines only, since it deletes both apps' data at the end.
-It gives the Electron app a large made-up install: 3,000 chats, 40 files of 1 MB, 300 sessions and 400 MB of checkpoints. It starts both apps
+It gives the Electron app a large made-up install: 3,000 chats, 40 files of 1 MB, 300 sessions and a checkpoint of 400 MB in a real git store. It starts both apps
 and presses the buttons a user would, by name, through what the system offers screen readers (`app/packaging/press/`). On
 Linux the Electron app's own question box isn't among that, so the trial reads it from the screen. Neither app has a way around its questions. In order:
 
 1. A no in the Electron app, after which nothing may be sent.
 2. A copy during which the native app is killed. Its next start must say so, with nothing half done left behind.
 3. A copy during which the Electron app is killed. The native app must say so too.
-4. A copy that goes through. The trial looks for what came over, and that no key did.
+4. A copy that goes through. The trial looks for what came over, and that no key did. All of a store that holds checkpoints must be the same
+   file for file, its settings new and nothing else there (`app/packaging/checkpoints.mjs`; what differs is named with sizes and sums). Going back
+   to the checkpoint must give the files that were there. `desktop/src/handover/handover.test.ts` checks the same without the apps, with a copy that is cut at every line of a store.
 5. The native app's data is deleted and the Electron app started again. Its chats, files, sessions and checkpoints must be what they were.
 
 On a Mac it goes through [the copy in a file](#the-copy-on-a-mac): a no writes nothing, half a copy is never offered and goes at the Electron app's next

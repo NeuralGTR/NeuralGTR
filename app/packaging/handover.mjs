@@ -1,12 +1,12 @@
 // The whole handover between the two packaged apps, as a user does it (try.mjs handover): a large made-up install, a no, a copy that is broken off
 // from each side, one that goes through, and the Electron app again afterwards. On a Mac the copy goes through a file
 // (docs/product/desktop-core.md#the-copy-on-a-mac), so there the way to it differs, and what has to be true of it doesn't.
-import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 import { evaluate, until, wait } from "../../desktop/scripts/app-page.mjs";
+import { copiedWrong, differ, madeCheckpoint, sums, wentBack } from "./checkpoints.mjs";
 import { PORT } from "./serve.mjs";
 import { OWN } from "./stage.mjs";
 import { APP, dataOf, flatpakOf, holds, onlyForGitHub, programs, screen, tellLogs, uncounted } from "./trial.mjs";
@@ -17,7 +17,7 @@ const KEY = "sk-planted-never-to-be-seen";
 const CHATS = 3000;
 const FILES = 40;
 const SESSIONS = 300;
-/** Of the git folder that a rewind goes back to, each of a megabyte. */
+/** Files in the checkpoint that a rewind goes back to, each of a megabyte. */
 const OBJECTS = 400;
 const AT = 1_760_000_000_000;
 
@@ -82,12 +82,6 @@ const HAS = `(async () => {
   db.close();
   return { written: (${written})(all), texts: texts.length, chars: texts.reduce((n, t) => n + t.length, 0) };
 })()`;
-
-/** Every file below a folder, and what is in it. */
-function sums(folder) {
-  const all = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((f) => f.isFile());
-  return all.map((f) => [path.relative(folder, path.join(f.parentPath, f.name)), createHash("sha256").update(readFileSync(path.join(f.parentPath, f.name))).digest("hex")].join(" ")).sort();
-}
 
 export async function handsOver(all, folder) {
   const middle = all.indexOf("--");
@@ -157,10 +151,7 @@ export async function handsOver(all, folder) {
     const session = { id: `s${i}`, projectId: "p1", title: `Made-up session ${i}`, createdAt: AT + i, updatedAt: AT + i, items: [{ kind: "user", id: `u${i}`, text: `Task ${i} for the shed`, at: AT + i }], todos: [], mode: "ask" };
     writeFileSync(path.join(other, "code-sessions", `s${i}.json`), JSON.stringify(session));
   }
-  const git = path.join(other, "snapshots", `${"ab".repeat(12)}.git`);
-  mkdirSync(path.join(git, "objects", "00"), { recursive: true });
-  writeFileSync(path.join(git, "HEAD"), "ref: refs/heads/main\n");
-  for (let i = 0; i < OBJECTS; i++) writeFileSync(path.join(git, "objects", "00", String(i).padStart(38, "0")), randomBytes(1_000_000));
+  const checkpoint = madeCheckpoint(path.join(other, "snapshots"), shed, OBJECTS, 1_000_000);
   const snapshots = sums(path.join(other, "snapshots"));
 
   try {
@@ -287,10 +278,13 @@ export async function handsOver(all, folder) {
     const came = holds(native, [...wanted, KEY]);
     const missing = wanted.filter((w) => !came.has(w));
     if (missing.length) throw new Error(`Not in the native app's data: ${missing.join(", ")}`);
-    if (sums(path.join(native, "snapshots")).join() !== snapshots.join()) throw new Error("What a rewind goes back to came over changed.");
+    const wrong = copiedWrong(snapshots, path.join(native, "snapshots"));
+    if (wrong.length) throw new Error(`What a rewind goes back to came over changed, in ${wrong.length} files:\n${wrong.slice(0, 40).join("\n")}`);
+    const notBack = wentBack(path.join(native, "snapshots"), shed, checkpoint);
+    if (notBack.length) throw new Error(`A rewind doesn't give back what was there, in ${notBack.length} files:\n${notBack.slice(0, 40).join("\n")}`);
     if (came.has(KEY) || holds(meeting, [KEY]).size) throw new Error("A key came over.");
     if (existsSync(door)) throw new Error("The way is still open.");
-    step(`After a yes everything is there, in ${took} s, and no key.`);
+    step(`After a yes everything is there, in ${took} s, a rewind gives back all ${checkpoint.files.size} files, and no key came.`);
 
     // Going back: without the native app and all it had.
     await own.stop(electron);
@@ -304,7 +298,8 @@ export async function handsOver(all, folder) {
       throw new Error(`The Electron app has something else, from ${at}:\n${was.slice(at - 80, at + 200)}\n${is.slice(at - 80, at + 200)}`);
     }
     if (has.texts !== FILES || has.chars !== FILES * 1_000_000) throw new Error(`The Electron app has ${has.texts} files with ${has.chars} characters.`);
-    if (sums(path.join(other, "snapshots")).join() !== snapshots.join()) throw new Error("What the Electron app goes back to has changed.");
+    const changed = differ(snapshots, sums(path.join(other, "snapshots")));
+    if (changed.length) throw new Error(`What the Electron app goes back to has changed, in ${changed.length} files:\n${changed.slice(0, 40).join("\n")}`);
     const sessions = holds(path.join(other, "code-sessions"), Array.from({ length: SESSIONS }, (_, i) => `Task ${i} for the shed`));
     if (sessions.size !== SESSIONS) throw new Error(`The Electron app has ${sessions.size} sessions.`);
     await s.tap(ELECTRON, "Code");

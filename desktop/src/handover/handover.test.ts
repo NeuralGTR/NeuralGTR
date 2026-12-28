@@ -14,6 +14,8 @@ import { openStorage } from "@/lib/workspace/page/storage";
 
 import { Snapshots } from "../code/snapshots";
 
+import { copiedWrong, madeCheckpoint, sums, wentBack } from "../../../app/packaging/checkpoints.mjs";
+
 import type { Item } from "./format";
 
 vi.mock("electron", () => import("../app-host/electron"));
@@ -483,6 +485,56 @@ describe("what comes in", () => {
     await mine.restore(root, id);
     expect(readFileSync(path.join(root, "a.txt"), "utf8")).toBe("first");
     expect(existsSync(ran)).toBe(false);
+  });
+
+  it("gives back exactly the files that were there, by a rewind after a copy that was cut again and again", async () => {
+    const theirs = path.join(from, "snapshots");
+    rmSync(theirs, { recursive: true });
+    const [one, two] = [path.join(base, "one"), path.join(base, "two")];
+    // One as the trial makes it, and one that the app made, packed by git, with a later checkpoint after it.
+    const made = madeCheckpoint(theirs, one, 3, 5000);
+    const was = { "a.txt": "first\r\n", "deep/er/b ü.bin": "\0\x01", "gone.txt": "was here", "empty.txt": "" };
+    for (const [f, text] of Object.entries(was)) put(f, text, two);
+    const id = await new Snapshots(theirs).take(two, "one");
+    const before = sums(two);
+    put("a.txt", "second", two);
+    put("new.txt", "later", two);
+    rmSync(path.join(two, "gone.txt"));
+    await new Snapshots(theirs).take(two, "two");
+    const packed = readdirSync(theirs).find((n) => !readFileSync(path.join(theirs, n, "config"), "utf8").includes("[made]"))!;
+    execFileSync("git", ["--git-dir", path.join(theirs, packed), "gc", "--quiet"]);
+    const stores = sums(theirs);
+    expect([...stores.keys()].some((n) => n.endsWith(".pack"))).toBe(true);
+
+    const lines: string[] = [];
+    for await (const l of linesFrom(await filesData(from))) lines.push(l);
+    const inStore = lines.flatMap((l, i) => (l.includes('"snapshot/') ? [i] : []));
+    expect(inStore.length).toBeGreaterThan(8);
+    for (const n of inStore) {
+      expect(await staging(lines.slice(0, n + 1)), `cut after ${n}`).toBe("cut");
+      nothing();
+    }
+    expect(await staging(lines)).toBe("nothing went wrong");
+    // The app was killed while it added this store.
+    put(`snapshots/${packed}.tmp/objects/00/half`, "half", to);
+    expect((await mergeStaged(to))!.missed).toEqual([]);
+
+    const mine = path.join(to, "snapshots");
+    expect(copiedWrong(stores, mine)).toEqual([]);
+    expect(wentBack(mine, one, made)).toEqual([]);
+    await new Snapshots(mine).restore(two, id);
+    expect(sums(two)).toEqual(before);
+    expect([...sums(theirs)]).toEqual([...stores]);
+
+    // And the check itself sees a file that is changed, missing or too much, and settings of theirs.
+    const [first, second] = [...stores.keys()].filter((n) => n.includes("/objects/") && n.startsWith(packed) && !n.includes("/info/"));
+    chmodSync(path.join(mine, first), 0o600);
+    writeFileSync(path.join(mine, first), "changed");
+    rmSync(path.join(mine, second), { force: true });
+    put(`${packed}/hooks/post-checkout`, "a program", mine);
+    writeFileSync(path.join(mine, packed, "config"), "[core]\n\tfsmonitor = a program\n");
+    const wrong = copiedWrong(stores, mine).map((l: string) => l.split(": ")[0]);
+    expect(wrong).toEqual(expect.arrayContaining([first, second, `${packed}/hooks/post-checkout`, `${packed}/config`]));
   });
 
   it("leaves a checkpoint of another kind of git store, and says so", async () => {
