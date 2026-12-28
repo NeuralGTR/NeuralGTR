@@ -10,8 +10,14 @@ fn main() {
 #[cfg(windows)]
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
+    // In the engine's place, for its own tests (tests.ps1): `for-tests` lies beside it then.
+    let me = std::env::current_exe().expect("this program");
+    if me.with_file_name("for-tests").exists() {
+        std::process::exit(outside::instead(&me, &args));
+    }
     match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["proxy"] => inside::proxy(),
+        ["sid"] => println!("{}", outside::sid()),
         ["tries", ref what @ ..] => inside::tries(what),
         [engine] => std::process::exit(outside::run(engine.as_ref())),
         _ => panic!("Which engine?"),
@@ -470,6 +476,62 @@ mod outside {
         }
     }
 
+    /// The container's own name for Windows. Makes it when there is none.
+    pub fn sid() -> String {
+        let profile = AppContainerProfile::ensure(NAME, NAME, Some("A trial")).expect("a container");
+        profile.sid.as_string().to_owned()
+    }
+
+    /// Starts the engine and passes on what it is told and says. `for-tests` has the engine's program and, in a second line, `contained` or `free`.
+    pub fn instead(me: &Path, args: &[String]) -> i32 {
+        let how = std::fs::read_to_string(me.with_file_name("for-tests")).expect("what to start");
+        let mut how = how.lines();
+        let engine = Path::new(how.next().expect("the engine")).to_owned();
+        let contained = how.next() == Some("contained");
+        let folder = std::env::current_dir().expect("its folder");
+        let mut env: Environment = std::env::vars_os()
+            .filter(|(name, _)| !name.to_string_lossy().starts_with('='))
+            .collect();
+        env.push(("LOCALAPPDATA".into(), folder.clone().into()));
+        let rights = contained.then(|| {
+            let profile = AppContainerProfile::ensure(NAME, NAME, Some("A trial")).expect("a container");
+            SecurityCapabilitiesBuilder::new(&profile.sid)
+                .with_named(&[NOTHING])
+                .build()
+                .expect("a right to nothing")
+        });
+        let mut its = match start(rights.as_ref(), &engine, args, &folder, &env) {
+            Ok(its) => its,
+            Err(why) => {
+                eprintln!("The trial could not start the engine: {why}");
+                return 98;
+            }
+        };
+        let mut to = its.to;
+        std::thread::spawn(move || pass(&mut std::io::stdin().lock(), &mut to));
+        let mut from = its.from.take().expect("what it says");
+        let said = std::thread::spawn(move || pass(&mut from, &mut std::io::stdout().lock()));
+        let mut errors = its.errors.take().expect("its errors");
+        let wrong = std::thread::spawn(move || pass(&mut errors, &mut std::io::stderr().lock()));
+        let ended = (its.end)(Duration::from_secs(3600));
+        let _ = (said.join(), wrong.join());
+        // "code 0x…" from the container, "exit code: …" from outside of it.
+        let code = ended.rsplit(' ').next().unwrap_or_default();
+        code.strip_prefix("0x")
+            .map_or_else(|| code.parse().ok(), |hex| u32::from_str_radix(hex, 16).ok().map(u32::cast_signed))
+            .unwrap_or(97)
+    }
+
+    /// Everything as it comes, until one of both ends.
+    fn pass(from: &mut dyn Read, to: &mut dyn Write) {
+        let mut some = vec![0; 1 << 16];
+        while let Ok(n @ 1..) = from.read(&mut some) {
+            if to.write_all(&some[..n]).and_then(|()| to.flush()).is_err() {
+                return;
+            }
+        }
+    }
+
     pub fn run(engine: &Path) -> i32 {
         let profile = AppContainerProfile::ensure(NAME, NAME, Some("A trial")).expect("a container");
         // Without any right there is no network at all. The second has one that nothing asks for.
@@ -633,9 +695,9 @@ mod outside {
         let packets = watch.end();
         println!("  {} bytes of packets", packets.len());
         // Only an administrator may look at packets (plain.ps1 runs it as somebody else).
-        let plain = std::env::var_os("TRIAL_PLAIN").is_some();
+        let nobody = std::env::var_os("TRIAL_PLAIN").is_some();
         for (address, what, wanted) in [(FAR[0], "of the container", false), (FAR[1], "outside", true)] {
-            if plain {
+            if nobody {
                 println!("  not looked at: whether a UDP packet {what} leaves this computer");
                 continue;
             }

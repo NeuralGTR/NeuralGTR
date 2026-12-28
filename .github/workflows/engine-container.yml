@@ -11,7 +11,7 @@ jobs:
   trial:
     name: Container (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -74,3 +74,15 @@ jobs:
         shell: pwsh
         working-directory: app/browser/trial/container
         run: ./plain.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser\build\ngtr-browser\ngtr-browser.exe" -Chrome second
+      - name: The engine's own tests through the trial's program, without the container
+        if: ${{ !cancelled() && steps.trial.outcome != 'skipped' }}
+        timeout-minutes: 25
+        shell: pwsh
+        working-directory: app/browser/trial/container
+        run: ./tests.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser" -Free
+      - name: The engine's own tests in the container
+        if: ${{ !cancelled() && steps.trial.outcome != 'skipped' }}
+        timeout-minutes: 25
+        shell: pwsh
+        working-directory: app/browser/trial/container
+        run: ./tests.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser"
