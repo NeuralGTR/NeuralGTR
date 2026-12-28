@@ -144,6 +144,10 @@ pub enum Said<'a> {
         n: u32,
         refused: u32,
     },
+    /// One of the app's own pages tells it something.
+    Message {
+        text: &'a str,
+    },
     /// Something the page asked for and didn't get.
     Refused {
         what: &'a str,
@@ -244,6 +248,11 @@ fn said_by(page: i32, said: &Said) -> Vec<u8> {
 impl Out {
     fn waiting(&self) -> std::sync::MutexGuard<'_, Waiting> {
         self.waiting.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// How much waits for the app.
+    pub fn waits(&self) -> usize {
+        self.waiting().bytes
     }
 
     /// Also of a page that has said more lines than it may.

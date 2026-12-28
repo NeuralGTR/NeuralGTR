@@ -24,6 +24,8 @@ pub enum Pages {
     /// The user's own servers on this computer, and their project's files, which the proxy gives out.
     Local,
     Web,
+    /// The app's own, which it gives as text (`own.rs`). Each stays where it is, and what it asks for goes the way of websites.
+    Own,
 }
 
 fn here(url: &Url) -> bool {
@@ -40,6 +42,10 @@ impl Pages {
     /// network is the proxy's to say, for pages and for everything else they ask for.
     pub fn open(self, address: &str, main: bool) -> bool {
         let Ok(url) = Url::parse(address) else { return false };
+        if self == Self::Own {
+            // The page itself goes to its own address once (`own::may_go`).
+            return !main && url.scheme() == "about" && matches!(url.path(), "blank" | "srcdoc");
+        }
         match url.scheme() {
             "http" | "https" => (self == Self::Web || here(&url)) && (!main || (url.username().is_empty() && url.password().is_none())),
             "about" => !main || matches!(address, "about:blank" | "about:blank#blocked"),
@@ -51,6 +57,10 @@ impl Pages {
     /// Whether a message may go to a page's developer tools, or why not. `inspected`: the agent uses the page (`Order::Inspect`).
     pub fn tool(self, message: &Value, inspected: bool) -> Result<(), &'static str> {
         const NO: &str = "The browser doesn't do that.";
+        // Nobody looks into the app's own pages.
+        if self == Self::Own {
+            return Err(NO);
+        }
         let none = json!({});
         let (method, params) = (
             message["method"].as_str().unwrap_or_default(),
@@ -268,7 +278,7 @@ pub fn site_that_asks(addresses: [&str; 2], asked: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use Pages::{Local, Web};
+    use Pages::{Local, Own, Web};
 
     #[test]
     fn which_frames_have_the_storage_of_their_site() {
@@ -321,7 +331,11 @@ mod tests {
                 Web.open(address, false),
             ];
             assert_eq!(got, may, "{address}");
+            // The app's own go nowhere by an address, and a frame in one is empty or has its text with it.
+            let empty = matches!(address, "about:blank" | "about:srcdoc");
+            assert_eq!([Own.open(address, true), Own.open(address, false)], [false, empty], "{address}");
         }
+        assert!(!Own.open("https://own-1.invalid/", true) && !Own.open("https://own-1.invalid/", false));
     }
 
     #[test]

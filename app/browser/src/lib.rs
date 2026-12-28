@@ -15,6 +15,7 @@ pub mod lock;
 mod mac;
 mod orders;
 mod out;
+mod own;
 mod picture;
 mod rules;
 mod sites;
@@ -116,8 +117,12 @@ wrap_browser_process_handler! {
     struct Process { proxy: Proxy }
     impl BrowserProcessHandler {
         fn on_before_child_process_launch(&self, command_line: Option<&mut CommandLine>) {
-            if let Some(line) = command_line.filter(|_| cfg!(target_os = "macos")) {
+            let Some(line) = command_line else { return };
+            if cfg!(target_os = "macos") {
                 line.append_switch_with_value(Some(&WAY_OUT.into()), Some(&self.proxy.address.port().to_string().as_str().into()));
+            }
+            if engine::is_own() {
+                line.append_switch(Some(&inside::OWN.into()));
             }
         }
         fn on_context_initialized(&self) {

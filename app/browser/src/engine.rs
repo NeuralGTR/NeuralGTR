@@ -9,6 +9,7 @@ use crate::{
     keys::{self, Mods},
     orders::{Button, Certificates, Cookie, Edit, Mouse, Move, Order, Proxy, Size},
     out::{Out, Said},
+    own,
     picture::{Layer, Picture},
     rules::{self, Pages, Question, Want, Worlds},
     sites,
@@ -75,6 +76,10 @@ static SINCE: AtomicU32 = AtomicU32::new(0);
 /// Nothing opens before it is known what may.
 fn may_open(url: &str, main: bool) -> bool {
     PAGES_ARE.get().is_some_and(|p| p.open(url, main))
+}
+/// Whether the pages are the app's own.
+pub fn is_own() -> bool {
+    PAGES_ARE.get() == Some(&Pages::Own)
 }
 /// No world of a page outlives it.
 fn left(page: i32) {
@@ -208,6 +213,14 @@ const SETTINGS: [(&str, Option<i32>); 7] = [
     ("profile.default_content_setting_values.automatic_downloads", Some(1)),
 ];
 
+/// And for the app's own pages.
+const OWN_SETTINGS: [(&str, i32); 2] = [
+    // No cookies at all, nor for the sites that they load something from.
+    ("profile.default_content_setting_values.cookies", 2),
+    // Connecting to where a page is before it is asked for. These are nowhere, and the proxy would be asked for the name.
+    ("net.network_prediction_options", 2),
+];
+
 /// Chromium's settings for authorities that count and those that don't, made for companies. It holds each to the limits that its
 /// certificate says, and one in both lists doesn't count. They are set before a page can open.
 fn certificates() -> Option<Vec<(&'static str, Value)>> {
@@ -257,7 +270,10 @@ wrap_request_context_handler! {
                     });
                     Some((*name, value?))
                 });
-                let Some(all) = others.collect::<Option<Vec<_>>>().zip(certificates()) else {
+                let more = OWN_SETTINGS.iter().filter(|_| is_own()).map(|(name, to)| {
+                    Some((*name, value_create().filter(|v| v.set_int(*to) != 0)?))
+                });
+                let Some(all) = others.chain(more).collect::<Option<Vec<_>>>().zip(certificates()) else {
                     return false;
                 };
                 [all.0, all.1].into_iter().flatten().all(|(name, mut value)| {
@@ -298,7 +314,7 @@ fn browser(page: i32) -> Option<Browser> {
     PAGES.with_borrow(|p| p.get(&page).map(|o| o.browser.clone()))
 }
 /// The page itself, and only while it is on `site` where one is named: it may have gone on when an order arrives.
-fn main_frame(page: i32, site: Option<&str>) -> Option<Frame> {
+pub fn main_frame(page: i32, site: Option<&str>) -> Option<Frame> {
     let frame = browser(page)?.main_frame()?;
     site.is_none_or(|s| s == rules::site(&address(Some(&frame)))).then_some(frame)
 }
@@ -325,7 +341,7 @@ fn number(browser: Option<&mut Browser>) -> i32 {
 fn size(page: i32) -> Size {
     PAGES.with_borrow(|p| p.get(&page).map(|o| o.size)).unwrap_or(NEXT.get().1)
 }
-fn refuse(browser: Option<&mut Browser>, what: &str) {
+pub fn refuse(browser: Option<&mut Browser>, what: &str) {
     refuse_at(browser, what, "");
 }
 fn refuse_at(browser: Option<&mut Browser>, what: &str, url: &str) {
@@ -546,14 +562,18 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
         Order::CookiesAgain => keep::again(),
         Order::Site { site, all, shut } => sites::given(&site, all, shut),
         Order::SiteAgain { site } => sites::again(&site),
-        Order::Open { ask, size } => {
+        Order::Open { ask, size, html } => {
+            if html.is_some() != is_own() {
+                return refuse(None, "page");
+            }
             NEXT.set((Some(ask), size.sound()));
+            let url = html.map_or_else(|| "about:blank".to_owned(), own::next);
             // Without it Chromium would take the one that writes to the disk.
             let made = MEMORY.with_borrow(Clone::clone).and_then(|mut memory| {
                 browser_host_create_browser_sync(
                     Some(&windowless()),
                     Some(&mut client(proxy)),
-                    Some(&"about:blank".into()),
+                    Some(&url.as_str().into()),
                     Some(&settings()),
                     None,
                     Some(&mut memory),
@@ -563,6 +583,7 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                 refuse(None, "page");
             }
         }
+        Order::Say { page, text } => own::say(page, text),
         Order::Size { page, size } => {
             let size = size.sound();
             let was = PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| std::mem::replace(&mut o.size, size)));
@@ -1196,6 +1217,9 @@ wrap_load_handler! {
                 left(page);
                 wishes_over(page);
                 sites::arrived(page);
+                if is_own() && !own::arrived(page) {
+                    kill(page);
+                }
             }
         }
         fn on_load_end(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, http_status_code: c_int) {
@@ -1280,7 +1304,7 @@ wrap_life_span_handler! {
             let page = browser.as_ref().map_or(0, |b| b.identifier());
             let url = words(target_url);
             // A window without an address is a blank page that its opener writes in.
-            let fine = user_gesture != 0 && (url.is_empty() || may_open(&url, true));
+            let fine = !is_own() && user_gesture != 0 && (url.is_empty() || may_open(&url, true));
             // Without all three it would be a window of Chromium's own.
             let (Some(info), Some(to), Some(how), true) = (window_info, new_client, new_settings, fine) else {
                 refuse_at(browser, "window", &url);
@@ -1301,6 +1325,7 @@ wrap_life_span_handler! {
             // of which there are none, it shows nothing and gives nothing.
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
             sites::opened(&host);
+            own::opened(page);
             PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), talk: Talk::new(LOOKS.load(Ordering::Relaxed)), ending: false, may_load: true, may_sign: true, may_wish: true, notifies: String::new(), noticed: vec![], next: String::new(), _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
@@ -1320,6 +1345,7 @@ wrap_life_span_handler! {
             OUT.forget(page);
             OUT.say(page, &Said::Closed);
             sites::gone(page);
+            own::closed(page);
             ends();
         }
     }
@@ -1354,6 +1380,9 @@ wrap_request_handler! {
         }
         fn resource_request_handler(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _request: Option<&mut Request>, is_navigation: c_int, _is_download: c_int, _request_initiator: Option<&CefString>, _disable_default_handling: Option<&mut c_int>) -> Option<ResourceRequestHandler> {
             let goes = (is_navigation != 0).then(|| frame.is_some_and(|f| f.is_main() == 0));
+            if is_own() {
+                return Some(own::loads(number(browser), goes == Some(false)));
+            }
             sites::loads(number(browser), goes)
         }
         /// A site whose certificate isn't valid isn't opened, and nothing in a page comes from one. There is no way past it, for anyone.
@@ -1388,7 +1417,8 @@ wrap_request_handler! {
         fn on_before_browse(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, request: Option<&mut Request>, _user_gesture: c_int, _is_redirect: c_int) -> c_int {
             let main = frame.is_none_or(|f| f.is_main() != 0);
             let url = request.map(|r| words(Some(&CefString::from(&r.url())))).unwrap_or_default();
-            if may_open(&url, main) {
+            let its = main && own::may_go(browser.as_ref().map_or(0, |b| b.identifier()), &url);
+            if its || may_open(&url, main) {
                 if main {
                     let page = number(browser);
                     left(page);
@@ -1585,7 +1615,11 @@ wrap_client! {
             Some(Permissions::new())
         }
         fn on_process_message_received(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _source: ProcessId, message: Option<&mut ProcessMessage>) -> c_int {
-            if let (Some(b), Some(f), Some(line)) = (browser, frame, inside::line(message, inside::ASKS)) {
+            if is_own() {
+                if let (Some(b), Some(f)) = (browser, frame) {
+                    own::heard(b, f, message);
+                }
+            } else if let (Some(b), Some(f), Some(line)) = (browser, frame, inside::line(message, inside::ASKS)) {
                 asked(b.clone(), f, &line);
             }
             1

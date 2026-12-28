@@ -1,14 +1,22 @@
 //! What happens in the processes that pages run in, before anything of a page's own does.
+use crate::own;
 use cef::*;
 use std::{cell::RefCell, collections::BTreeMap};
 
 /// The names of the messages between a page's process and the engine: a page's question, and what comes of it.
 pub const ASKS: &str = "asks";
 pub const ANSWERS: &str = "answers";
+/// Those of the app's own pages (`own.rs`): a text for the app, one that was too long for it, and that a page can hear now. What it is
+/// told comes as an answer.
+pub const SPEAKS: &str = "speaks";
+pub const TOO_LONG: &str = "too-long";
+pub const HEARS: &str = "hears";
+/// A switch for Chromium's other processes: the pages are the app's own.
+pub const OWN: &str = "ngtr-own-pages";
 
 thread_local! {
     /// What hears the answers in each page, by its frame's name.
-    static HEARS: RefCell<BTreeMap<String, (V8Context, V8Value)>> = const { RefCell::new(BTreeMap::new()) };
+    static HEARERS: RefCell<BTreeMap<String, (V8Context, V8Value)>> = const { RefCell::new(BTreeMap::new()) };
 }
 fn name(frame: &Frame) -> String {
     CefString::from(&frame.identifier()).to_string()
@@ -40,6 +48,50 @@ wrap_v8_handler! {
         }
     }
 }
+// Takes what one of the app's own pages says to the engine.
+wrap_v8_handler! {
+    struct Speak { frame: Frame }
+    impl V8Handler {
+        fn execute(&self, _name: Option<&CefString>, _object: Option<&mut V8Value>, arguments: Option<&[Option<V8Value>]>, _retval: Option<&mut Option<V8Value>>, _exception: Option<&mut CefString>) -> std::os::raw::c_int {
+            if let Some(Some(text)) = arguments.and_then(|a| a.first()) && text.is_string() != 0 {
+                let text = CefString::from(&text.string_value()).to_string();
+                // The engine looks at it again. This only keeps it from being carried there.
+                let (kind, text) = if text.len() > own::MOST { (TOO_LONG, "") } else { (SPEAKS, text.as_str()) };
+                send(&self.frame, ProcessId::BROWSER, kind, text);
+            }
+            1
+        }
+    }
+}
+/// The way to the app and back, for one of its own pages.
+fn speaks(frame: &Frame, context: &mut V8Context) -> Option<()> {
+    let (mut value, mut error) = (None, None);
+    context.eval(Some(&include_str!("own.js").into()), None, 0, Some(&mut value), Some(&mut error));
+    let speak = v8_value_create_function(Some(&"tell".into()), Some(&mut Speak::new(frame.clone())));
+    let hears = value?.execute_function(None, Some(&[speak]))?;
+    HEARERS.with_borrow_mut(|h| h.insert(name(frame), (context.clone(), hears)));
+    send(frame, ProcessId::BROWSER, HEARS, "");
+    Some(())
+}
+fn is_own() -> bool {
+    command_line_get_global().is_some_and(|l| l.has_switch(Some(&OWN.into())) != 0)
+}
+/// A page of the app's own has no use for connections between browsers, which go around what its policy names.
+const NO_CALLS: &str = "for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection']) delete globalThis[name];";
+
+/// A link to a part of a frame that has its text with it. Chromium takes such a link for one to the page around it, where no frame may
+/// go, so it is followed here once the frame's own scripts have had the click.
+const PARTS: &str = r##"(() => {
+  const { apply } = Reflect, { getAttribute } = Element.prototype, its = location;
+  addEventListener("click", (e) => {
+    const link = e.button || e.defaultPrevented ? undefined : e.composedPath().find((n) => n instanceof HTMLAnchorElement);
+    const to = link && apply(getAttribute, link, ["href"]);
+    if (!to || to[0] !== "#" || !its.href.startsWith("about:srcdoc")) return;
+    e.preventDefault();
+    its.hash = to;
+  });
+})()"##;
+
 /// Puts the functions that ask the user into a page. Only the page itself gets them: one inside it may ask for nothing.
 fn asks(frame: &Frame, context: &mut V8Context) -> Option<()> {
     let (mut value, mut error) = (None, None);
@@ -48,7 +100,7 @@ fn asks(frame: &Frame, context: &mut V8Context) -> Option<()> {
     let tell = v8_value_create_function(Some(&"tell".into()), Some(&mut Tell::new(frame.clone())));
     let copied = v8_value_create_bool(i32::from(cfg!(target_os = "linux")));
     let hears = value?.execute_function(None, Some(&[tell, copied]))?;
-    HEARS.with_borrow_mut(|h| h.insert(name(frame), (context.clone(), hears)));
+    HEARERS.with_borrow_mut(|h| h.insert(name(frame), (context.clone(), hears)));
     Some(())
 }
 
@@ -89,15 +141,25 @@ wrap_render_process_handler! {
             if let Some(c) = context {
                 let (mut value, mut error) = (None, None);
                 c.eval(Some(&NAMES.into()), None, 0, Some(&mut value), Some(&mut error));
+                let own = is_own();
+                if own {
+                    c.eval(Some(&NO_CALLS.into()), None, 0, Some(&mut value), Some(&mut error));
+                }
                 // The app's own scripts have a world of their own in the page, which asks for nothing.
-                if let Some(f) = frame.filter(|f| f.is_main() != 0 && f.v8_context().is_some_and(|its| its.is_same(Some(c)) != 0)) {
-                    asks(f, c);
+                let Some(f) = frame.filter(|f| f.v8_context().is_some_and(|its| its.is_same(Some(c)) != 0)) else {
+                    return;
+                };
+                match (own, f.is_main() != 0) {
+                    (true, true) => _ = speaks(f, c),
+                    (false, true) => _ = asks(f, c),
+                    (true, false) => _ = c.eval(Some(&PARTS.into()), None, 0, Some(&mut value), Some(&mut error)),
+                    (false, false) => {}
                 }
             }
         }
         fn on_context_released(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, context: Option<&mut V8Context>) {
             if let (Some(f), Some(c)) = (frame, context) {
-                HEARS.with_borrow_mut(|h| {
+                HEARERS.with_borrow_mut(|h| {
                     let name = name(f);
                     if h.get(&name).is_some_and(|(its, _)| its.is_same(Some(c)) != 0) {
                         h.remove(&name);
@@ -108,7 +170,7 @@ wrap_render_process_handler! {
         fn on_process_message_received(&self, _browser: Option<&mut Browser>, frame: Option<&mut Frame>, _source: ProcessId, message: Option<&mut ProcessMessage>) -> std::os::raw::c_int {
             let Some(line) = line(message, ANSWERS) else { return 0 };
             // Let go of before it is called, as the page's own functions may run then.
-            if let Some((mut context, hears)) = frame.and_then(|f| HEARS.with_borrow(|h| h.get(&name(f)).cloned())) {
+            if let Some((mut context, hears)) = frame.and_then(|f| HEARERS.with_borrow(|h| h.get(&name(f)).cloned())) {
                 context.enter();
                 let line = v8_value_create_string(Some(&line.as_str().into()));
                 hears.execute_function_with_context(Some(&mut context), None, Some(&[line]));

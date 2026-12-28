@@ -253,10 +253,18 @@ pub enum Order {
     SiteAgain {
         site: String,
     },
-    /// Opens an empty page. `ask` comes back with its number.
+    /// Opens a page, an empty one without `html`. `ask` comes back with its number.
     Open {
         ask: u32,
         size: Size,
+        /// The page itself. The app's own have it and no other kind does.
+        #[serde(default)]
+        html: Option<String>,
+    },
+    /// The app tells one of its own pages something.
+    Say {
+        page: i32,
+        text: String,
     },
     Size {
         page: i32,
