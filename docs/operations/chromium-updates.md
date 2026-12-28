@@ -32,8 +32,19 @@ next branch about every eight weeks, and gets that branch's fixes in between.
 - **Tried as a beta** (2026-12-27, CEF's 160.1.0+chromium-160.0.8195.19, macOS on Apple silicon): the engine's tests, the host's on it, a person's steps in the app's window and the proof for websites all pass. One thing changes:
   Chromium scrolls to found words by itself again, so `shown.js` and what calls it go. The `cef` crate made for 158 runs with 160's files, so the Mac's engine doesn't have to wait for the new one.
   Windows and Linux weren't tried, nor MP4 videos, which CEF's build doesn't have.
-- **What is left for the day it is stable:** our builds for all six systems, the pins, the crate when it is there, the script out, CI on every system. What Chrome says is new in 159 and 160 is mostly more of WebTransport, one more
-  setting of the Prompt API, and pages of another site loaded ahead in a frame. Those have to be looked at beside [what the engine refuses](security.md#websites-in-the-native-app); that wasn't done.
+- **What is left for the day it is stable:** our builds for all six systems, the pins, the crate when it is there, the script out, CI on every system.
+- **What is new for pages in 159 and 160** was looked at beside [what the engine refuses](security.md#websites-in-the-native-app) (2026-12-28, Chrome's own lists for both, tried on 158 where it is there):
+
+  | New | In the engine |
+  | --- | --- |
+  | More of WebTransport: datagrams, figures, keys | No connection opens, as QUIC is off and the proxy carries none |
+  | Frames of other sites in a page that is loaded ahead | Nothing of such a page runs here: Chromium fetches its text through the proxy and throws the page away. A test has the header that switches this on, and fails when a new Chromium keeps it |
+  | Chromium's own buttons for the camera, the microphone and the place, now as icons too | A press on one gives nothing and asks nobody. A test presses each |
+  | Times in what speech recognition gives | [Isn't there](../product/desktop-core.md#the-browser-engine) |
+  | One more setting of the Prompt API | There is no model, and none is fetched |
+  | A larger write to Bluetooth devices | Not tried. A page gets a device only when the user picks it from a list, and the engine shows none |
+
+  The rest is about styles, text and the browser's own window.
 - **156 isn't worth the way.** [CEF's page](https://chromiumembedded.github.io/cef/branches_and_building) names 2027-01-04 for its last refresh, and our own build takes a day. Tried on macOS with CEF's build (156.0.8078.149): the engine builds without a changed line and the
   proof passes, but three of its tests fail. Chromium asks somebody by itself there, and finding words doesn't get to the second place.
 

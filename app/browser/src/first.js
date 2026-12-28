@@ -11,17 +11,18 @@
 
   // ── What it has stored ───────────────────────────────────────────────────────────────────────────────────────────
   // It is gone with the engine, so the app keeps it. It is put back before anything here can read it.
-  const tell = (all) => ask("HEARS", { method: "POST", body: words(all) }).catch(() => 0);
   let there = false, again = false;
   const ran = new Promise((done) => addEventListener("ngtr-ran", () => done(), { once: true }));
+  // Nobody hears it before the engine has signed in. One whose own script can't run is none that runs.
+  const tell = (all) => Promise.all([signed, ran]).then(() => ask("HEARS", { method: "POST", body: words(all) })).catch(() => 0);
   const back = (async () => {
     // Without the file it has them already: this background has only started again.
     const was = await file("ngtr-kept.json").then((a) => a.json(), () => null);
     again = was?.again !== false;
     for (const name of places) if (was?.kept?.[name]) await real[name].set(was.kept[name]).catch(() => 0);
     there = true;
-    // Nobody hears it before the engine has signed in. One whose own script can't run is none that runs.
-    if (was) await Promise.all([signed, ran]).then(() => tell(null));
+    // Nothing waits for the end of it: the engine hears it and lets it fail.
+    if (was) void tell(null);
   })();
   let soon = false;
   storage?.onChanged.addListener((_, place) => {

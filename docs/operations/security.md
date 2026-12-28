@@ -569,6 +569,8 @@ and send them away.
   The engine refuses by itself every address, window, download, permission and developer tool, and judges by the frame, not by what the page says, who speaks to the app. Two things were found while it was made, and closed: Chromium asked the proxy for a page's made-up name before the
   page was loaded, and a page could empty itself (`about:blank`) without the engine being asked, so such a page is ended now. Tested: storage, going elsewhere, forms, frames, this computer, devices, the clipboard, WebRTC, a frame that speaks or listens, 32 MB and more, and a flood.
   **Not tried:** Linux and Windows. The clipboard is still open to `execCommand("copy")` after the user pressed something in the page, as in the system's web view.
+- **Speech could have gone to Chromium's maker** (found and closed 2026-12-28, before any release had the engine): a website that used `SpeechRecognition` made Chromium ask for the microphone in the site's name, and after a yes Chromium's own way sends the sound to Google. No sound was ever sent
+  in a trial, as nobody gave the yes. The interface is gone from every page now, with a test. What stays: a page's process that was taken over can still ask Chromium for it, and then the user's yes to that site's microphone counts.
 - **Extensions in the engine** (2026-12-28, macOS only, [off](../product/engine-extensions.md#what-is-built)). Building it found four things, all closed with tests: a background could read the user's files and send them out through the proxy, it could open windows of Chromium's own that no rule here sees,
   a script's click counted as a person's press and opened windows, and closing such a window ended in a crash. **What stays:** an extension sends what it reads on the sites it names to any public server, what websites store is on the disk while that engine runs, and somebody who has taken over the
   engine has what [the lock leaves](../product/desktop-core.md#the-browser-engine). On Linux [a lock is written](../product/engine-extensions.md#the-lock-on-linux) and wasn't run yet, so the host offers none there; on Windows the engine refuses extensions, as there is no lock.
@@ -587,7 +589,7 @@ and send them away.
 #### Switching websites on
 
 One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems and processors, empty today. The user's environment has no say in a package, and from source it can only switch
-them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silicon, and nothing elsewhere. A Mac with Intel needs a trial of its own; in CI one of the engine's tests failed there (2026-12-27), and what was done about it hasn't run there yet:
+them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silicon, and nothing elsewhere. A Mac with Intel needs a trial of its own; in CI four of the engine's tests failed there (2026-12-28), and what was done about it hasn't run there yet:
 
 - An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, as in the [packages for Linux that have none](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
 - An engine that the system doesn't lock in doesn't start, and none starts without the proxy. The tab then says that the page wasn't opened and why. There is a test for each.
@@ -628,7 +630,7 @@ On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in
 | MP4 videos | Not in CEF's build | Not in CEF's build |
 | A review of websites, as on macOS | Not done | Not done |
 
-On Windows on ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel the lock's tests and the proof passed in CI, and all of the engine's but the one with loud pages [there](../product/desktop-core.md#the-engine-on-macs-with-intel).
+On Windows on ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel the lock's tests, the one with loud pages and the proof passed in CI, and four others of the engine's failed ([why](../product/desktop-core.md#the-engine-on-macs-with-intel)).
 
 **Tried on real websites** (2026-12-26, macOS, by script, through the app's real proxy, without signing in anywhere): 24 well-known sites, a long article, going back to where one was, new tabs and windows, forms, accents and an
 input method, a map that is dragged, 3D, two videos (WebM), a saved download, 25 tabs at once (3.7 GB, and 60 to 480 ms to show one again), a killed page and a stopped engine. Nothing crashed by itself. It found three faults, all

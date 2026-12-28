@@ -6,9 +6,9 @@
 //! only for the question that was asked, for the page that was there then. What came is unknown input all the same.
 //!
 //! **Putting back** happens before anything of the site is there. The first load of a page or a frame of a site waits, for two seconds
-//! at most, until the app has said what it has. An empty page of ours at the site's address then puts it in: its one answer comes from
-//! here and nothing goes to the network. When that comes to nothing, the site is left alone for as long as the engine runs: neither
-//! is anything put in later, nor is what the app has replaced by the empty state.
+//! at most, until the app has said what it has. An empty page of ours at the site's address then puts it in, for which it waits a little
+//! longer: its one answer comes from here and nothing goes to the network. When that comes to nothing, the site is left alone for as
+//! long as the engine runs: neither is anything put in later, nor is what the app has replaced by the empty state.
 use crate::{
     engine::{self, OUT},
     hold, keep,
@@ -30,8 +30,11 @@ use std::{
 const MOST: usize = 10 << 20;
 /// So long a page's database is read at most, as the site can't write to it meanwhile.
 const READS_MS: u32 = 500;
-/// So long the first page of a site waits until what the app has is in.
+/// So long the first page of a site waits for the app to say what it has.
 const WAITS_MS: i64 = 2000;
+/// And so much longer until that is in. Only a slow computer needs it: a new process, which took over two seconds on one of CI's. Without
+/// what the app has, the user would be signed out there until the engine starts again.
+const PUTS_MS: i64 = 6000;
 /// So long after a change it is read, as one is seldom alone.
 const SOON: Duration = Duration::from_millis(200);
 /// So long nothing is read after that, or so many times as long as it took.
@@ -672,7 +675,7 @@ fn begin(load: Callback, site: &str, frame: bool) {
     });
     if new {
         OUT.say(0, &Said::SiteWanted { site });
-        post_delayed_task(ThreadId::UI, Some(&mut Late::new(site.to_owned())), WAITS_MS);
+        post_delayed_task(ThreadId::UI, Some(&mut Late::new(site.to_owned(), false)), WAITS_MS);
     }
     if let Some(load) = load {
         load.cont();
@@ -706,9 +709,13 @@ fn settle(site: &str, state: State) {
     }
 }
 wrap_task! {
-    struct Late { site: String }
+    struct Late { site: String, last: bool }
     impl Task {
         fn execute(&self) {
+            if !self.last && with(&self.site, |s| matches!(s.state, State::Asked(Some(_)) | State::Putting)) == Some(true) {
+                post_delayed_task(ThreadId::UI, Some(&mut Late::new(self.site.clone(), true)), PUTS_MS);
+                return;
+            }
             match with(&self.site, |s| matches!(s.state, State::Putting)) {
                 Some(true) => {
                     let page = PUTTERS.with_borrow(|p| p.iter().find(|(_, p)| p.site == self.site).map(|(page, _)| *page));

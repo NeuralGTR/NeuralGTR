@@ -936,6 +936,9 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   for the user's own pages, addresses that aren't web pages, and windows that open without a press. `alert`, `confirm` and `prompt` show
   nothing and answer no. Passkeys and printing are switched off, as Chromium would ask in a window of its own;
   a website that asks for a passkey all the same waits until its own time is up.
+- **Speech recognition, translation and naming a language aren't there for a page** (`NOT_OFFERED` in `lib.rs`). Chromium has speech written down by its maker's servers, and the user is asked for the microphone only: a yes
+  to one site would send what is said to another company. The models for the other two would come from there too, and as the engine fetches nothing by itself, a page would wait for ever. Websites see that these are missing and go
+  another way. Of the models that run on this computer (`LanguageModel`, `Summarizer`) Chromium says itself that there are none.
 - **A website's download is held until the user says yes.** The engine writes it into one folder only (`browser-downloads` in the app's data), stops it there at
   once, and tells the app its name, address and size. The app asks with the system's save dialog, which offers the Downloads folder. After a yes the rest comes, and
   the file gets a name of the app's in that folder, never over one that is there; the app marks it as from the internet and moves it to where the user
@@ -1003,7 +1006,7 @@ macOS on Apple silicon only.
 - **Reading** (`sites.rs`, `take.js`): shortly after a site changed something, the engine reads it in the page that is open, in a world of its own beside the site's scripts. The site can't find it, and it only reads. It opens only databases that are
   there, lets go at once when the site wants to change one, and stops after half a second or at 10 MB.
 - **Telling the app:** the whole of the site's data, once a second at most and less often the more there is. What a site takes away is told at once. A page is read once more before it closes, which can take up to 0.7 seconds.
-- **Putting back** (`put.js`): the first page of a site waits, 2 seconds at most, until the app has said what it has. An empty page of the engine's at the site's address puts it in, before anything of the site runs, and sends nothing. If that
+- **Putting back** (`put.js`): the first page of a site waits, 2 seconds at most, until the app has said what it has, and when that is something, up to 6 more until it is in, which only a slow computer needs. An empty page of the engine's at the site's address puts it in, before anything of the site runs, and sends nothing. If that
   fails or comes too late, the site is left alone until the engine ends: nothing is put in, and what the app has isn't replaced.
 - **Keeping** (`kept_sites.rs`): one file for each site in `browser-sites` in the app's data folder, sealed as the cookies are, with the site's address inside. The names are random, and a sealed list says whose they are. The app takes data only for
   sites whose address a page was at. When a new state can't be written, the old one goes too, so that nobody is signed in again after signing out.
@@ -1239,7 +1242,14 @@ macOS shows for the microphone are in the engine's app too, in every language of
 
 #### The engine on Macs with Intel
 
-**Status (2026-12-27): it runs in CI, and one of its tests failed.** 41 of the engine's tests, the host's and the proof passed on GitHub's Mac with Intel. Of eight loud pages only four were stopped in time, and three in the next run; what was done about it ([Security](../operations/security.md)) hasn't run there yet. `chromium.json` has the CEF project's own build for them, which needs macOS 13; the app asks for 13.5. CEF makes one of Chromium 160 too. Its code is the same as on Apple silicon, the
+**Status (2026-12-28): it runs in CI, and four of its tests failed.** On `5ad1ab83` 72 of the engine's tests passed on GitHub's Mac with Intel, the one with eight loud pages too, and so did the host's, the app's own pages, the window's and the proof. What failed, and what was done about it, which hasn't run there yet:
+
+- **A site was opened without what the app had kept of it,** as putting that in took over two seconds. The engine waits up to six longer now once the app has something. Nothing kept was lost. (Keeping what sites store is off.)
+- **A background that works without end wasn't ended:** it got 71% of a processor there, and the limit then wanted 80% at every look. The limit since counts the time that was used.
+- **An extension's settings never reached the app** (they are off too). Why isn't proven. Everything it stored waited for the end of one request to the engine, which lets each of them fail, and nothing waits for that any more.
+- **One was the test's:** it counted processes to see that each page has its own, and Chromium keeps some ready that have no page. It now ends one process and looks which page goes with it.
+
+`chromium.json` has the CEF project's own build for them, which needs macOS 13; the app asks for 13.5. CEF makes one of Chromium 160 too. Its code is the same as on Apple silicon, the
 system's lock included. A Mac with Apple silicon can link it, but not run it without Rosetta.
 
 `browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. Until all of them

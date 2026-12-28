@@ -514,8 +514,11 @@ fn is_background(p: &sysinfo::Process) -> bool {
 
 /// Looks after the backgrounds from a thread of its own.
 pub fn watch() {
-    std::thread::spawn(|| {
-        let Ok(mut system) = System::new() else { return };
+    let Ok(mut system) = System::new() else {
+        eprintln!("Nobody could look after the extensions.");
+        std::process::exit(1);
+    };
+    std::thread::spawn(move || {
         let what = ProcessRefreshKind::nothing()
             .without_tasks()
             .with_cpu()

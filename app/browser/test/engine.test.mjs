@@ -65,6 +65,12 @@ const PAGES = {
     Notification.requestPermission().then((w) => heard.push(w, Notification.permission));</script>`,
   "/form": `<body style='margin:0'><form id=f method=post action=/red><input name=name autocomplete=name style='width:200px'><input name=email type=email><input name=street autocomplete=street-address><input name=card autocomplete=cc-number><input name=p type=password></form>`,
   "/pdf-inside": `<body style="margin:0"><iframe src="/shown.pdf" style="border:0;width:100vw;height:100vh"></iframe>`,
+  // Chromium's own buttons for asking, which count a press by themselves.
+  "/buttons": `<body>${["geolocation", "microphone", "camera"].map((n, i) => `<${n} id=${n} style='position:absolute;left:0;top:${i * 100}px'></${n}>`).join("")}<script>
+    const heard = []; for (const b of document.querySelectorAll("[id]")) for (const what of ["promptaction", "location", "stream"])
+      b.addEventListener(what, () => heard.push(b.id + (b.position || b.stream ? " given" : " no")));</script>`,
+  "/ahead": `<script type=speculationrules>{ "prerender": [{ "source": "list", "urls": ["/loaded-ahead"] }] }</script><body style='margin:0;height:100vh'>press`,
+  "/loaded-ahead": `<iframe src="http://other.localhost/inside-ahead"></iframe><script>fetch("/early?" + document.prerendering)</script>`,
   "/ask": `<body style='margin:0;height:100vh' onclick='todo()'>press<input type=file id=f hidden><script>function todo(){}</script>`,
 };
 const site = (url, s, q) => {
@@ -87,7 +93,9 @@ const site = (url, s, q) => {
   if (url.pathname === "/green.mp4") return s.writeHead(200, { "content-type": "video/mp4", "content-length": FILM.length }).end(FILM);
   if (url.pathname === "/private" && q.headers.authorization === `Basic ${btoa("ada:engine-1843")}`) return s.writeHead(200, { "content-type": "text/html" }).end("<title>in</title>");
   if (url.pathname === "/private") return s.writeHead(401, { "www-authenticate": 'Basic realm="x"' }).end("no");
-  s.writeHead(200, { "content-type": "text/html" }).end(PAGES[url.pathname] ?? "");
+  // With this, Chromium from 159 on loads frames of other sites ahead too.
+  const ahead = url.pathname === "/loaded-ahead" ? { "supports-loading-mode": "prerender-cross-origin-frames" } : {};
+  s.writeHead(200, { "content-type": "text/html", ...ahead }).end(PAGES[url.pathname] ?? "");
 };
 const at = (path) => `http://site.test${path}`;
 
@@ -548,6 +556,55 @@ test("files, cameras and Chromium's own ways to places and notifications are ref
   assert.notEqual(await e.js(page, "new Promise((r) => new Worker(URL.createObjectURL(new Blob(['postMessage(Notification.permission)']))).onmessage = (m) => r(m.data))"), "granted");
   if (!silent) await refused("permission");
   assert.ok(!e.said.some((s) => s.page === page && s.said === "asks"), "the user is asked for none of it");
+});
+
+test("what Chromium would do with its maker's servers isn't there for a page, in a frame or a worker either", async () => {
+  const page = await e.open("http://site.localhost/ask");
+  const gone = ["SpeechRecognition", "webkitSpeechRecognition", "Translator", "LanguageDetector", "PublicKeyCredential"];
+  const there = `${JSON.stringify(gone)}.filter((n) => n in self).join()`;
+  assert.equal(await e.js(page, there), "");
+  assert.equal(await e.js(page, `inside = document.body.appendChild(document.createElement("iframe")).contentWindow, inside.eval(${JSON.stringify(there)})`), "");
+  const worker = `new Promise((r) => new Worker(URL.createObjectURL(new Blob([${JSON.stringify(`postMessage(${there})`)}]))).onmessage = (m) => r(m.data))`;
+  assert.equal(await e.js(page, worker), "");
+  // Models that run on this computer: none is there, and no page gets one fetched, which would be gigabytes.
+  await e.press(page, 50, 50);
+  for (const name of ["LanguageModel", "Summarizer", "Writer", "Rewriter", "Proofreader"]) {
+    const has = await e.js(page, `typeof ${name} === "undefined" ? "unavailable" : ${name}.availability().catch((e) => e.name)`);
+    assert.equal(has, "unavailable", name);
+  }
+});
+
+test("Chromium's own buttons for the place, the microphone and the camera give nothing", async () => {
+  const page = await e.open("http://site.localhost/buttons");
+  const refused = () => e.said.filter((s) => s.page === page && s.said === "refused" && s.what === "permission").length;
+  for (const name of ["geolocation", "microphone", "camera"]) {
+    // Chromium takes no press on one that has just come.
+    await wait(1000);
+    const [x, y, wide] = await e.js(page, `(({ x, y, width, height }) => [x + width / 2, y + height / 2, width])(${name}.getBoundingClientRect())`);
+    assert.ok(wide > 0, `${name} is a button`);
+    const before = refused();
+    await e.press(page, x, y);
+    if (silent) await wait(1000);
+    else await until(`the refusal of ${name}`, () => refused() > before);
+  }
+  await wait(300);
+  assert.ok(!(await e.js(page, "heard.join()")).includes("given"));
+  assert.ok(!e.said.some((s) => s.page === page && s.said === "asks"), "the user is asked for none of it");
+});
+
+test("a page that another one wants loaded ahead is fetched through the proxy, and nothing of it runs before somebody goes there", async () => {
+  const before = proxy.asked.length;
+  const asked = (what) => proxy.asked.slice(before).filter((u) => u.includes(what)).length;
+  const page = await e.open("http://site.localhost/ahead");
+  await until("the page ahead", () => asked("/loaded-ahead"));
+  await e.press(page, 50, 50);
+  await wait(1500);
+  // Chromium throws such a page away here. Should a new one keep it, what it may do then has to be looked at.
+  assert.equal(asked("/early?"), 0);
+  assert.equal(asked("/inside-ahead"), 0);
+  await e.js(page, "location.href = '/loaded-ahead', 1");
+  await until("the page itself", () => asked("/early?false") && asked("/inside-ahead"));
+  assert.equal(asked("/early?true"), 0);
 });
 
 test("a certificate that isn't valid opens nothing, and there is no way past it", async () => {

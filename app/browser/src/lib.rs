@@ -46,6 +46,11 @@ AimEnabled,AimServerEligibilityEnabled,AimServerRequestOnStartupEnabled,AimEligi
 const ASKS: &str = "LocalNetworkAccessChecks";
 /// A page that is kept whole when it is left, for going back to it. One that comes back so can't be zoomed any more.
 const KEPT: &str = "BackForwardCache";
+/// What pages don't get at all. Passkeys aren't there (`on_after_created`). Chromium hears speech by sending the sound to its maker, and
+/// asks the user only for the microphone, so a yes to one site would be one to another. The languages' models would come from there
+/// too, but nothing fetches any, and a page would wait for them for ever.
+const NOT_OFFERED: &str = "WebAuth,ScriptedSpeechRecognition,UnprefixedSpeechRecognition,\
+TranslationAPI,TranslationAPIForWorkers,LanguageDetectionAPI,LanguageDetectionAPIForWorkers";
 /// Linux: no connection to the user's screen, through which a program could see and type in all others.
 #[cfg(target_os = "linux")]
 const SCREEN: &str = "headless";
@@ -93,8 +98,7 @@ wrap_app! {
             line.remove_switch(Some(&"disable-features".into()));
             for (name, value) in [
                 ("disable-features", off.as_str()),
-                // Passkeys aren't there (`on_after_created`), so a page shouldn't offer them.
-                ("disable-blink-features", "WebAuth"),
+                ("disable-blink-features", NOT_OFFERED),
                 // Where it asks what the fields of a form are for, with a number that stands for the form. No setting stops it, and this
                 // address is nowhere.
                 ("autofill-server-url", "data:,"),

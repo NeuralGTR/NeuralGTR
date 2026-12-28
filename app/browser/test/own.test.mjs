@@ -96,15 +96,19 @@ test("each page has a process of its own, and keeps nothing", async () => {
   const kept = `const s = (f) => tried(f);
     return [await s(() => localStorage.length), await s(() => sessionStorage.length), await s(() => document.cookie), await s(() => new Promise((y, n) => { const o = indexedDB.open("x"); o.onsuccess = () => y("open"); o.onerror = () => n(o.error); })),
       await s(() => caches.open("x").then(() => "open")), await s(() => navigator.serviceWorker.register("/x.js").then(() => "there")), await s(() => navigator.storage.getDirectory().then(() => "open"))];`;
-  const pages = () => withPages(processes(one.child.pid)).length;
-  const first = await one.does(kept);
-  const before = pages();
-  await one.does(kept);
-  await until("another process", () => pages() > before);
+  const [first, second] = [await one.does(kept), await one.does(kept)];
   for (const got of first.got) assert.match(got, /Error$/, JSON.stringify(first.got));
   // Nor does a site that it loads something from give it a cookie.
   const { got } = await one.does(`const ask = () => fetch("http://site.localhost/a", { credentials: "include", mode: "no-cors" }).then(() => "came"); return [await ask(), await ask()];`);
   assert.deepEqual(got, ["came", "came"]);
+  // With a process goes one page of the two. Counting them says nothing, as Chromium has some ready that no page is in yet.
+  const over = () => [first.of, second.of].filter((page) => one.said.some((s) => s.page === page && ["crashed", "closed"].includes(s.said)));
+  for (const p of withPages(processes(one.child.pid))) {
+    if (over().length) break;
+    try { process.kill(p.pid, "SIGKILL"); } catch (e) { if (e.code !== "ESRCH") throw e; }
+    await wait(1000);
+  }
+  assert.equal(over().length, 1);
 });
 
 test("a hostile page goes nowhere and opens nothing", async () => {
