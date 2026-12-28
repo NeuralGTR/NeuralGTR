@@ -386,6 +386,48 @@ mod outside {
         }
     }
 
+    /// Starts the engine in the container with a debugger on it, and prints where it stops itself.
+    fn debugged(engine: &Path, rights: &SecurityCapabilities, folder: &Path, env: &Environment, port: &str) {
+        let (Some(cdb), Some(symbols)) = (std::env::var_os("TRIAL_CDB"), std::env::var_os("TRIAL_SYMBOLS")) else {
+            return println!(" no debugger here");
+        };
+        println!(" debugged: {}", engine.display());
+        let mut its = match start(Some(rights), engine, &[], folder, env) {
+            Ok(its) => its,
+            Err(why) => return println!("  {why}"),
+        };
+        // It waits for its first order until then.
+        let log = std::env::temp_dir().join(format!("cdb-{}.txt", its.pid));
+        let what = "sxd eh; g; .echo STOPPED; .lastevent; r; kn 80; q";
+        let child = Command::new(cdb)
+            .args(["-p", &its.pid.to_string(), "-lines", "-y"])
+            .arg(symbols)
+            .arg("-logo")
+            .arg(&log)
+            .args(["-c", what])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        let mut child = match child {
+            Ok(child) => child,
+            Err(why) => return println!("  the debugger: {why}"),
+        };
+        std::thread::sleep(Duration::from_secs(20));
+        let proxy = json!({ "address": format!("127.0.0.1:{port}"), "user": "trial", "password": "trial" });
+        let _ = writeln!(its.to, "{}", json!({ "pages": "web", "proxy": proxy, "folder": folder }));
+        let since = Instant::now();
+        while since.elapsed() < Duration::from_secs(300) && !matches!(child.try_wait(), Ok(Some(_))) {
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        let _ = child.kill();
+        println!("  its end: {}", (its.end)(Duration::from_secs(5)));
+        let text = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).into_owned();
+        for line in text.lines().filter(|l| !l.starts_with("ModLoad")) {
+            println!("  | {line}");
+        }
+    }
+
     /// Everything in a folder, to another one.
     fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
         std::fs::create_dir_all(to)?;
@@ -527,21 +569,22 @@ mod outside {
         // The engine itself stays as it is. Its copies lie beside it, each with its rights given in another way.
         let from = engine.parent().expect("the engine's folder");
         let copy_at = |name: &str| from.with_file_name(format!("container-trial-{name}"));
-        let [plain, given, by_icacls, before_files] = ["plain", "given", "icacls", "before-files"].map(copy_at);
-        let icacls = |folder: &Path| {
-            let who = format!("*{}:(OI)(CI)(RX)", profile.sid.as_string());
-            let said = said_by("icacls", &[&folder.display().to_string(), "/grant", &who]);
-            println!("  icacls: {said}");
+        let [plain, every, right] = ["plain", "every", "right"].map(copy_at);
+        let icacls = |folder: &Path, who: &str| {
+            let who = format!("*{who}:(OI)(CI)(RX)");
+            println!("  icacls: {}", said_by("icacls", &[&folder.display().to_string(), "/grant", &who]));
         };
-        std::fs::create_dir_all(&before_files).expect("a folder");
-        icacls(&before_files);
-        for to in [&plain, &given, &by_icacls, &before_files] {
+        for to in [&plain, &every, &right] {
             copy(from, to).expect("a copy of the engine");
         }
-        icacls(&by_icacls);
-        grant(&given, RUN);
+        // Every container, as Windows itself has it for its programs: an entry for this container's own name kept Chromium's other
+        // processes from starting, outside of it too.
+        icacls(&every, "S-1-15-2-1");
+        icacls(&every, "S-1-15-2-2");
+        // Whoever has the right that nothing asks for.
+        icacls(&right, &named.caps[0].sid_sddl);
         let program = engine.file_name().expect("the engine's name");
-        let given_engine = given.join(program);
+        let given_engine = every.join(program);
 
         println!("\n1. What a program needs to start in the container");
         let mut enough = None;
@@ -654,9 +697,8 @@ mod outside {
         let port = |of: &Result<(Running, String, Value), String>| of.as_ref().map_or("9".to_owned(), |(_, port, _)| port.clone());
         for (how, its) in [
             ("a copy without other rights", &plain),
-            ("a copy whose rights this program gave", &given),
-            ("a copy whose rights icacls gave", &by_icacls),
-            ("a copy into a folder that had the rights before", &before_files),
+            ("a copy for every container", &every),
+            ("a copy for the right to nothing", &right),
         ] {
             let engine = its.join(program);
             println!("\n {how}:\n{}", rights_of(&engine));
@@ -672,8 +714,11 @@ mod outside {
                     engine: &engine,
                     ..trial(&contained, &env)
                 };
-                its.judged(&mut answers, &format!("in the container, {how}"), Some(rights), &port(&there));
+                its.judged(&mut answers, &format!("in the container, {how}"), Some(&named), &port(&there));
             }
+        }
+        for its in [&every, &right] {
+            debugged(&its.join(program), &named, &contained, &env, &port(&there));
         }
         // More of the environment, in case it is that.
         outside.judged(&mut answers, "outside, with the container's environment", None, &port(&beside));
@@ -688,7 +733,7 @@ mod outside {
         for one in [there, beside].into_iter().flatten() {
             (one.0.end)(Duration::ZERO);
         }
-        for one in [plain, given, by_icacls, before_files] {
+        for one in [plain, every, right] {
             let _ = std::fs::remove_dir_all(one);
         }
         let _ = profile.delete();

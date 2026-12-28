@@ -34,6 +34,19 @@ jobs:
         run: |
           node scripts/build.mjs --fetch
           node scripts/build.mjs
+      - name: A debugger and Chromium's symbols
+        if: matrix.os == 'windows-latest'
+        run: |
+          cdb="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64/cdb.exe"
+          [ -f "$cdb" ] || choco install -y --no-progress windows-sdk-10-version-2104-windbg || true
+          ls -l "$cdb"
+          mkdir -p /d/symbols && cd /d/symbols
+          curl -sSfL -o s.tar.bz2 "https://cef-builds.spotifycdn.com/cef_binary_158.0.7%2Bg8900448%2Bchromium-158.0.8127.108_windows64_release_symbols.tar.bz2"
+          7z x -y -so s.tar.bz2 | 7z x -y -si -ttar -o. > /dev/null
+          rm s.tar.bz2
+          pdb=$(find . -name "libcef.dll.pdb" | head -1); ls -l "$pdb"
+          echo "TRIAL_CDB=$(cygpath -w "$cdb")" >> "$GITHUB_ENV"
+          echo "TRIAL_SYMBOLS=$(cygpath -w "$(dirname "$(realpath "$pdb")")")" >> "$GITHUB_ENV"
       - name: The trial
         working-directory: app/browser/trial/container
         run: |
