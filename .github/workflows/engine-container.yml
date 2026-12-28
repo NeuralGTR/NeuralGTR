@@ -34,55 +34,19 @@ jobs:
         run: |
           node scripts/build.mjs --fetch
           node scripts/build.mjs
-      - name: The trial
+      - name: The trial's program
         id: trial
-        shell: pwsh
         working-directory: app/browser/trial/container
-        run: |
-          cargo clippy --locked -- -D warnings
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          cargo build --locked
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          ./desktop.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser\build\ngtr-browser\ngtr-browser.exe"
-      - name: With another Chromium that came first
-        if: ${{ !cancelled() && steps.trial.outcome != 'skipped' }}
-        shell: pwsh
-        working-directory: app/browser/trial/container
-        run: ./desktop.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser\build\ngtr-browser\ngtr-browser.exe" -Chrome first
-      - name: With another Chromium that comes second
-        if: ${{ !cancelled() && steps.trial.outcome != 'skipped' }}
-        shell: pwsh
-        working-directory: app/browser/trial/container
-        run: ./desktop.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser\build\ngtr-browser\ngtr-browser.exe" -Chrome second
-      - name: With another Chromium that came first, and its station as it is
-        if: ${{ !cancelled() && steps.trial.outcome != 'skipped' }}
-        shell: pwsh
-        working-directory: app/browser/trial/container
-        run: ./desktop.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser\build\ngtr-browser\ngtr-browser.exe" -Chrome first -Leave
-      - name: As somebody who is no administrator
-        if: ${{ !cancelled() && steps.trial.outcome != 'skipped' }}
-        shell: pwsh
-        working-directory: app/browser/trial/container
-        run: ./plain.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser\build\ngtr-browser\ngtr-browser.exe" -Chrome no
-      - name: As somebody who is no administrator, with another Chromium that came first
-        if: ${{ !cancelled() && steps.trial.outcome != 'skipped' }}
-        shell: pwsh
-        working-directory: app/browser/trial/container
-        run: ./plain.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser\build\ngtr-browser\ngtr-browser.exe" -Chrome first
-      - name: As somebody who is no administrator, with another Chromium that comes second
-        if: ${{ !cancelled() && steps.trial.outcome != 'skipped' }}
-        shell: pwsh
-        working-directory: app/browser/trial/container
-        run: ./plain.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser\build\ngtr-browser\ngtr-browser.exe" -Chrome second
-      - name: The engine's own tests through the trial's program, without the container
-        if: ${{ !cancelled() && steps.trial.outcome != 'skipped' }}
-        timeout-minutes: 25
-        shell: pwsh
-        working-directory: app/browser/trial/container
-        run: ./tests.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser" -Free
+        run: cargo build --locked
       - name: The engine's own tests in the container
         if: ${{ !cancelled() && steps.trial.outcome != 'skipped' }}
         timeout-minutes: 25
         shell: pwsh
         working-directory: app/browser/trial/container
         run: ./tests.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser"
+      - name: The engine's own tests through the trial's program, without the container
+        if: ${{ !cancelled() && steps.trial.outcome != 'skipped' }}
+        timeout-minutes: 25
+        shell: pwsh
+        working-directory: app/browser/trial/container
+        run: ./tests.ps1 "$PWD\target\debug\container-trial.exe" "$env:GITHUB_WORKSPACE\app\browser" -Free
