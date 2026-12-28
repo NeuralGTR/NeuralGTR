@@ -409,6 +409,7 @@
     "downloadUnknown": "origem desconhecida",
     "unkeptTitle": "Os sites não conseguem manter sua sessão",
     "unkeptDetail": "O navegador do NeuralGTR não conseguiu guardar cookies e dados dos sites neste computador. Até isso ser resolvido, os sites esquecem seu login.\n\n{error}",
+    "librariesMissing": "O navegador não pode ser iniciado porque falta neste computador uma biblioteca do sistema, ou ela é antiga demais. Em geral é a NSS ou a GBM. Instale-a e carregue a página de novo.",
     "certificatesUnread": "O NeuralGTR não conseguiu ler em quais certificados este computador confia, por isso não abriu a página. Tente de novo. Se acontecer outra vez, reinicie o computador.",
     "websitesClosed": "O NeuralGTR não conseguiu iniciar seu navegador com tudo o que mantém os sites longe deste computador, por isso não abriu a página. Tente de novo. Se acontecer outra vez, reinicie o NeuralGTR.",
     "clearTitle": "Limpar os dados do navegador?",

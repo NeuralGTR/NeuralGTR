@@ -409,6 +409,7 @@
     "downloadUnknown": "未知来源",
     "unkeptTitle": "网站无法保持登录状态",
     "unkeptDetail": "NeuralGTR 的浏览器无法在这台电脑上保存 Cookie 和网站数据。在问题解决之前，网站会忘记你的登录状态。\n\n{error}",
+    "librariesMissing": "浏览器无法启动，因为这台电脑缺少所需的系统库，或其版本过旧。通常是 NSS 或 GBM。请安装后重新加载页面。",
     "certificatesUnread": "NeuralGTR 无法读取此电脑信任哪些证书，因此没有打开该页面。请重试。如果再次出现，请重启电脑。",
     "websitesClosed": "NeuralGTR 无法在启用全部网站隔离保护的情况下启动浏览器，因此没有打开该页面。请重试。如果再次出现，请重启 NeuralGTR。",
     "clearTitle": "清除浏览器数据吗？",

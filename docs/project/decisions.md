@@ -4310,5 +4310,7 @@ The owner's answers, so that the work before [the release](../product/desktop-sw
   it can't hand the open port out.
 - **An extension runs only with the files that were said yes to,** by one SHA-256 that is sealed, checked by the engine on the bytes it copies. The engine uses [`sha2`](https://crates.io/crates/sha2) 0.11 (MIT or
   Apache-2.0) for it, as the app does.
+- **An engine outside the app's own sandbox gets a starter beside it,** for the Flatpak, as Flatpak's helper alone can't end a page that is held. The starter is a program of ours without arguments
+  ([how it works](../product/desktop-core.md#starting-the-engine-from-a-sandbox)). It uses [`signal-hook`](https://crates.io/crates/signal-hook) 0.4 (MIT or Apache-2.0).
 - **On Windows nothing is built before a trial.** It uses [`rappct`](https://crates.io/crates/rappct) 0.13 (MIT), in a program of its own that no package has. The other known way, filters in the
   firewall's platform, needs an administrator.

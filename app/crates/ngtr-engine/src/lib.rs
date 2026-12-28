@@ -2,13 +2,15 @@
 //! draws. It isn't trusted, as strangers' pages run in it: what it sends is checked, and one that hangs is ended.
 
 mod folder;
+#[cfg(unix)]
+mod starter;
 #[cfg(target_os = "macos")]
 mod trust;
 
 use std::ffi::OsString;
-use std::io::{self, Read, Write};
+use std::io::{self, PipeWriter, Read, Write};
 use std::path::Path;
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{Receiver, SyncSender, TrySendError, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
@@ -18,6 +20,8 @@ use serde_json::Value;
 
 use folder::Folder;
 pub use folder::clear_left;
+#[cfg(unix)]
+pub use starter::starter;
 
 /// How many orders may wait. One that doesn't read for so long isn't coming back.
 const WAITING: usize = 10_000;
@@ -27,6 +31,8 @@ const SIDE: usize = 8192;
 const MOST: usize = 256 << 20;
 /// How long it has to end by itself; it gives itself five seconds.
 const GRACE: Duration = Duration::from_secs(6);
+/// How long the starter has to say that all of it is gone, once it was told to kill it.
+const LAST: Duration = Duration::from_secs(3);
 
 /// What comes from the engine, in its order. The number is a page's, 0 for the engine itself.
 #[derive(Debug, PartialEq)]
@@ -35,8 +41,10 @@ pub enum Heard<'a> {
     /// A message of the page's developer tools.
     Tools(i32, Value),
     Picture(i32, Picture<'a>),
-    /// Its program is gone. Nothing comes after this.
-    Ended,
+    /// Its program is gone. Nothing comes after this. `unloaded`: the system couldn't even load it, as a library is missing or too old.
+    Ended {
+        unloaded: bool,
+    },
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -48,7 +56,7 @@ pub struct Picture<'a> {
 }
 
 pub struct Engine {
-    orders: Mutex<Option<SyncSender<String>>>,
+    orders: Arc<Mutex<Option<SyncSender<String>>>>,
     child: Arc<Mutex<Program>>,
     reading: Mutex<Option<JoinHandle<()>>>,
 }
@@ -61,6 +69,10 @@ fn held<T>(all: &Mutex<T>) -> MutexGuard<'_, T> {
 struct Program {
     child: Child,
     over: bool,
+    /// How it ended.
+    how: Option<ExitStatus>,
+    /// It is the starter's, and ended by it: one byte says so. The end of the pipe closes it, however the app ends.
+    pipe: Option<PipeWriter>,
 }
 
 impl Program {
@@ -71,19 +83,34 @@ impl Program {
         if !self.over && self.has_ended() {
             // Before anyone asks for how it ended: until then nobody else gets its number.
             self.end_group();
-            let _ = self.child.wait();
+            self.how = self.child.wait().ok();
             self.over = true;
         }
         self.over
     }
 
-    fn end(&mut self) {
-        if !self.gone() {
-            self.end_group();
-            let _ = self.child.kill();
-            let _ = self.child.wait();
-            self.over = true;
+    /// Whether it was ended here. The starter needs a moment for it.
+    fn end(&mut self) -> bool {
+        if self.gone() {
+            return true;
         }
+        match &mut self.pipe {
+            Some(pipe) => pipe.write_all(b"x").is_err() && self.kill(),
+            None => self.kill(),
+        }
+    }
+
+    fn kill(&mut self) -> bool {
+        self.end_group();
+        let _ = self.child.kill();
+        self.how = self.child.wait().ok();
+        self.over = true;
+        true
+    }
+
+    /// The loader's own word for it (glibc's and musl's), which the engine never says.
+    fn unloaded(&self) -> bool {
+        cfg!(unix) && self.how.and_then(|h| h.code()) == Some(127)
     }
 
     #[cfg(unix)]
@@ -111,50 +138,74 @@ impl Engine {
     /// engine. `heard` is called on a thread of its own. Which certificates count is the system's word alone, whatever `start` says.
     pub fn start(
         program: &Path,
-        mut start: Value,
+        start: Value,
         certificates: Certificates,
         heard: impl FnMut(Heard) + Send + 'static,
     ) -> io::Result<Engine> {
         let folder = Folder::new(&std::env::temp_dir())?;
-        start["folder"] = folder.path().to_string_lossy().into();
-        start["certificates"] = certificates.0;
         let mut command = Command::new(program);
         command
             // Chromium reads some of its options from there.
             .env_clear()
             .envs(environment(std::env::consts::OS, folder.path(), std::env::var_os("SystemRoot")))
-            .current_dir(folder.path())
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
             .stderr(Stdio::null());
+        Engine::run(command, None, folder, start, certificates, heard)
+    }
+
+    /// The same by the starter beside the engine (`starter.rs`), for an app whose own sandbox the engine can't be in: `command` starts that
+    /// one outside, in the folder that it is started in itself, and hands on its input, its output and what it has for errors.
+    #[cfg(unix)]
+    pub fn start_through(
+        mut command: Command,
+        start: Value,
+        certificates: Certificates,
+        heard: impl FnMut(Heard) + Send + 'static,
+    ) -> io::Result<Engine> {
+        let (its, ours) = io::pipe()?;
+        command.stderr(its);
+        Engine::run(command, Some(ours), Folder::new(&std::env::temp_dir())?, start, certificates, heard)
+    }
+
+    fn run(
+        mut command: Command,
+        pipe: Option<PipeWriter>,
+        folder: Folder,
+        mut start: Value,
+        certificates: Certificates,
+        heard: impl FnMut(Heard) + Send + 'static,
+    ) -> io::Result<Engine> {
+        start["folder"] = folder.path().to_string_lossy().into();
+        start["certificates"] = certificates.0;
+        command.current_dir(folder.path()).stdin(Stdio::piped()).stdout(Stdio::piped());
         // A group of its own, so that all of it can be ended (`Program::gone`).
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let mut child = command.spawn()?;
+        // Its end of the pipe goes with it.
+        drop(command);
         let (Some(stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
             return Err(io::Error::other("it has no input and output"));
         };
-        #[cfg(unix)]
-        let engine = rustix::process::Pid::from_child(&child);
-        let child = Arc::new(Mutex::new(Program { child, over: false }));
-        // The pipe says it only when nobody else has it any more.
-        #[cfg(unix)]
-        {
-            use rustix::process::{WaitId, WaitIdOptions, waitid};
-            let child = child.clone();
-            std::thread::spawn(move || {
-                let how = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT;
-                while waitid(WaitId::Pid(engine), how).is_err_and(|e| e == rustix::io::Errno::INTR) {}
-                held(&child).gone();
-            });
-        }
+        let child = Arc::new(Mutex::new(Program {
+            child,
+            over: false,
+            how: None,
+            pipe,
+        }));
         let (orders, waiting) = sync_channel(WAITING);
         let _ = orders.try_send(start.to_string());
+        let orders = Arc::new(Mutex::new(Some(orders)));
+        #[cfg(unix)]
+        {
+            let orders = orders.clone();
+            // An engine whose starter was killed ends when nobody can tell it anything.
+            when_gone(&child, move || drop(held(&orders).take()));
+        }
         std::thread::spawn(move || write(&waiting, stdin));
         let its = child.clone();
         let reading = std::thread::spawn(move || read(stdout, &its, folder, heard));
         Ok(Engine {
-            orders: Mutex::new(Some(orders)),
+            orders,
             child,
             reading: Mutex::new(Some(reading)),
         })
@@ -165,7 +216,8 @@ impl Engine {
         if let Some(orders) = &*held(&self.orders)
             && let Err(TrySendError::Full(_)) = orders.try_send(order.to_string())
         {
-            held(&self.child).end();
+            let child = self.child.clone();
+            std::thread::spawn(move || end(&child, Duration::ZERO));
         }
     }
 
@@ -191,6 +243,20 @@ impl Engine {
             let _ = reading.join();
         }
     }
+}
+
+/// Waits for it on a thread, as its pipe says it only when nobody else has it any more.
+#[cfg(unix)]
+fn when_gone(child: &Arc<Mutex<Program>>, then: impl FnOnce() + Send + 'static) {
+    use rustix::process::{Pid, WaitId, WaitIdOptions, waitid};
+    let engine = Pid::from_child(&held(child).child);
+    let child = child.clone();
+    std::thread::spawn(move || {
+        let how = WaitIdOptions::EXITED | WaitIdOptions::NOWAIT;
+        while waitid(WaitId::Pid(engine), how).is_err_and(|e| e == rustix::io::Errno::INTR) {}
+        held(&child).gone();
+        then();
+    });
 }
 
 impl Drop for Engine {
@@ -256,19 +322,25 @@ fn read(mut from: impl Read, child: &Mutex<Program>, folder: Folder, mut heard: 
     drop(from);
     end(child, grace);
     drop(folder);
-    heard(Heard::Ended);
+    let unloaded = held(child).unloaded();
+    heard(Heard::Ended { unloaded });
 }
 
 /// Waits until it is gone, and ends it when that takes too long.
 fn end(child: &Mutex<Program>, grace: Duration) {
+    if !within(child, grace) && !held(child).end() && !within(child, LAST) {
+        held(child).kill();
+    }
+}
+fn within(child: &Mutex<Program>, time: Duration) -> bool {
     let since = Instant::now();
     loop {
-        // Not while it is locked: `tell` needs it too.
+        // Not while it is locked: others need it too.
         if held(child).gone() {
-            return;
+            return true;
         }
-        if since.elapsed() >= grace {
-            return held(child).end();
+        if since.elapsed() >= time {
+            return false;
         }
         std::thread::sleep(Duration::from_millis(20));
     }

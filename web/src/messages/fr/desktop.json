@@ -409,6 +409,7 @@
     "downloadUnknown": "source inconnue",
     "unkeptTitle": "Les sites web ne peuvent pas garder votre session ouverte",
     "unkeptDetail": "Le navigateur de NeuralGTR n’a pas pu conserver les cookies et les données des sites sur cet ordinateur. Tant que ce problème persiste, les sites web oublient votre connexion.\n\n{error}",
+    "librariesMissing": "Le navigateur ne peut pas démarrer, car il manque à cet ordinateur une bibliothèque système, ou elle est trop ancienne. Il s’agit souvent de NSS ou de GBM. Installez-la, puis rechargez la page.",
     "certificatesUnread": "NeuralGTR n’a pas pu lire à quels certificats cet ordinateur fait confiance et n’a donc pas ouvert la page. Réessayez. Si cela se reproduit, redémarrez l’ordinateur.",
     "websitesClosed": "NeuralGTR n’a pas pu démarrer son navigateur avec tout ce qui tient les sites web à l’écart de cet ordinateur et n’a donc pas ouvert la page. Réessayez. Si cela se reproduit, redémarrez NeuralGTR.",
     "clearTitle": "Effacer les données du navigateur ?",

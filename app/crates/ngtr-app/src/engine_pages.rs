@@ -550,9 +550,12 @@ impl Engines {
                         }
                         json!({ "page": page, "said": said })
                     }
-                    Heard::Ended => {
+                    Heard::Ended { unloaded } => {
                         gone(&pages, &window);
-                        json!({ "ended": true })
+                        match unloaded {
+                            true => json!({ "ended": true, "why": "libraries" }),
+                            false => json!({ "ended": true }),
+                        }
                     }
                 };
                 if !old.load(Ordering::Relaxed) {

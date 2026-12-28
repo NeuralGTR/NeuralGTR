@@ -547,7 +547,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     if (a.ended === true) {
       // One for websites that never came may be one that the system didn't lock in: it says so by not starting.
       const never = kind === "web" && lives.web.is === "starting";
-      return ended(kind, a.why === "certificates" ? t("certificatesUnread") : kind === "web" && extensions.length ? t("extensionsEnd") : never ? t("websitesClosed") : undefined);
+      return ended(kind, a.why === "certificates" ? t("certificatesUnread") : a.why === "libraries" ? t("librariesMissing") : kind === "web" && extensions.length ? t("extensionsEnd") : never ? t("websitesClosed") : undefined);
     }
     // They are written down again, after a time when they weren't.
     if (kind === "web" && a.kept === true) {

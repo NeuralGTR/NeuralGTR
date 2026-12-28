@@ -1032,6 +1032,7 @@ Not kept:
 - `ngtr-engine` starts the engine without the user's environment, as Chromium reads some of its options from there, and with a folder of its own that only the
   user may read and that goes with it. It checks what comes back, as strangers' pages run in there: a message or picture of a size that can't be ends the
   engine, and so does not reading its orders.
+  When the system can't even load the engine, as a library is missing or too old, the page says so and names the likely ones.
 - `engine_pages.rs` in `ngtr-app` carries the messages beside the window, so a slow engine never holds the window up. At most 16 of an engine's messages wait for the
   host's answer, and until then no more is read from it, so what a page says can't hold up what the user asks of the host. The window gets a picture that
   Everglass shows (`Live`) and a way to tell the page what a person does; `engine_input.rs` puts that in the engine's words. The browser's own keys,
@@ -1131,6 +1132,18 @@ allows to any program that puts itself there. So the profile names a place that 
 - **Uninstalling:** turn the switch off first. The files in `/opt` and the profile stay otherwise, and do nothing by themselves.
 - **It isn't asked yet,** as no website opens in the app so far (`WEBSITES` in `ngtr-native`).
 - **Tried:** the script with made-up files. `native-builds.yml` sets up a real engine on Ubuntu with its rule on, starts it and takes it away. **That hasn't run yet.**
+
+##### Starting the engine from a sandbox
+
+An app that is in a sandbox of its own, as in a Flatpak, has to start the engine outside of it, where it has neither the engine's process nor its group and can't end them. For that there is a small program that lies beside
+the engine, `ngtr-engine-starter` (`starter.rs` in `ngtr-engine`), and `Engine::start_through`, which takes the command that starts it. **No package uses it yet.**
+
+- **It takes no arguments,** and starts only `ngtr-browser` beside itself, in a group of its own and with nothing of the environment that it got.
+- **The folder it is started in is the engine's,** so its path has to be the same inside and outside.
+- **A pipe ends the engine.** It takes the place of the starter's errors, so the engine doesn't get it. Its end, also when the app is killed, gives the engine 6 seconds to end by itself. One byte ends it at once. A signal
+  to end (`SIGINT`, `SIGTERM`, `SIGHUP`) does the same as the end of the pipe. The whole group goes with it, also pages that are held.
+- **When the starter is killed,** the app closes the engine's input, which ends it. A page that was held at that moment could stay.
+- **Tried** on macOS with a stand-in for the engine: orders, a crash, an engine that doesn't listen, an app that is killed, a starter that is killed. Not tried on Linux, with the real engine, or through `flatpak-spawn`.
 
 #### Fetching the engine
 

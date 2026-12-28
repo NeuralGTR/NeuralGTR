@@ -409,6 +409,7 @@
     "downloadUnknown": "unbekannter Herkunft",
     "unkeptTitle": "Websites können nicht angemeldet bleiben",
     "unkeptDetail": "Der Browser von NeuralGTR konnte Cookies und Websitedaten nicht auf diesem Computer speichern. Bis das behoben ist, vergessen Websites deine Anmeldung.\n\n{error}",
+    "librariesMissing": "Der Browser kann nicht starten, weil diesem Computer eine Systembibliothek fehlt oder eine zu alt ist. Oft ist es NSS oder GBM. Installiere sie und lade die Seite dann neu.",
     "certificatesUnread": "NeuralGTR konnte nicht lesen, welchen Zertifikaten dieser Computer vertraut, und hat die Seite deshalb nicht geöffnet. Versuche es noch einmal. Passiert es wieder, starte den Computer neu.",
     "websitesClosed": "NeuralGTR konnte seinen Browser nicht mit allem starten, was Websites von diesem Computer fernhält, und hat die Seite deshalb nicht geöffnet. Versuche es noch einmal. Passiert es wieder, starte NeuralGTR neu.",
     "clearTitle": "Browserdaten löschen?",
