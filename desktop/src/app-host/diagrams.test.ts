@@ -7,7 +7,7 @@ import { expect, it } from "vitest";
 
 import { MERMAID_URL } from "@/lib/visuals/preview";
 
-import { drawerPage } from "./diagrams";
+import { drawerPage, wording } from "./diagrams";
 
 it("runs only its own script, and may load nothing but pictures it made", () => {
   const page = drawerPage();
@@ -35,4 +35,16 @@ it("runs only its own script, and may load nothing but pictures it made", () => 
 it("draws with the Mermaid the web app has", () => {
   const { version } = JSON.parse(readFileSync(path.join(import.meta.dirname, "../../node_modules/mermaid/package.json"), "utf8"));
   expect(MERMAID_URL).toContain(`mermaid@${version}/`);
+});
+
+it("draws no tag as words, in the diagrams whose words are HTML in the web app", () => {
+  const seen = (text: string, kind = "flowchart-v2") => wording().before(text, kind).replace(/[\u2060-\u2064]/g, "");
+  expect(seen('A[<b>Start</b><br/>now] -->|<i>yes</i>| B["a <span style=\'color:red\'>red</span> one"]')).toBe('A[Start<br/>now] -->|yes| B["a red one"]');
+  expect(seen("A[<p>one</p> <P>two</P>]")).toBe("A[one<br/>two]");
+  // What is no tag of theirs stays: links, types, what is escaped, comparisons.
+  for (const text of ["A <--> B", "Shop <|-- Item", 'A["List&lt;b&gt;"]', "class Box~T~", 'A["1 < b and b > 0"]', "A[<button>]"]) expect(seen(text), text).toBe(text);
+  expect(wording().before("Ann->>Bo: a <b>b</b>", "sequence")).toBe("Ann->>Bo: a <b>b</b>");
+  // Looks leave marks where they begin and end, and a text can't bring marks of its own.
+  expect(wording().before("A[<b>x</b>]", "stateDiagram")).toBe("A[\u2061x\u2061\u2060]");
+  expect(wording().before("A[\u2061x\u2060]", "er")).toBe("A[x]");
 });

@@ -17,10 +17,84 @@ const FILE = path.join(path.dirname(fileURLToPath(import.meta.url)), "app-host-m
 /** Told to the page in pieces: a page may be 2 MB at most on Windows. */
 const PIECE = 400_000;
 
+/**
+ * Words with tags in them, which are HTML in the web app: a drawing can have none, so their looks are drawn. Written out as text into
+ * the page too, so it uses nothing from around it.
+ */
+export function wording() {
+  /** The kinds whose words are HTML in the web app. In the others a tag is shown as it is written, there too. */
+  const HTML = /^(flowchart|graph|state|class|er|mindmap|block|kanban|requirement)/;
+  const LOOKS: Record<string, [string, string]> = { b: ["font-weight", "bold"], i: ["font-style", "italic"], u: ["text-decoration", "underline"], s: ["text-decoration", "line-through"] };
+  const SAME: Record<string, string> = { strong: "b", em: "i", ins: "u", del: "s", strike: "s" };
+  // Marks that have no width and that nothing draws, for where a look begins and ends: in a drawing there are no tags.
+  const MARKS = "\u2061\u2062\u2063\u2064";
+  const ends = String.fromCharCode(0x2060);
+
+  /** A diagram's text without the tags in its words: those for a look become marks, the others go, as a drawing can't have them. */
+  function untagged(text: string): string {
+    const plain = text.replace(new RegExp(`[${MARKS}${ends}]`, "g"), "").replace(/<\/(?:p|div|li|h[1-6])>\s*(?=<(?:p|div|li|h[1-6])\b)/gi, "<br/>");
+    return plain.replace(/<(\/?)(b|strong|i|em|u|ins|s|del|strike|span|small|big|font|code|sub|sup|mark|center|p|div|ul|ol|li|h[1-6])(?:\s[^<>]*)?>/gi, (_, end: string, name: string) => {
+      const look = Object.keys(LOOKS).indexOf(SAME[name.toLowerCase()] ?? name.toLowerCase());
+      return look < 0 ? "" : MARKS[look] + (end ? ends : "");
+    });
+  }
+
+  /** Gives the words between the marks their look, and takes the marks out. */
+  function styled(svg: SVGSVGElement) {
+    const marks = new RegExp(`([${MARKS}]${ends}?)`);
+    for (const words of svg.querySelectorAll("text")) {
+      const on = new Set<string>();
+      const walk = document.createTreeWalker(words, NodeFilter.SHOW_TEXT);
+      const all: Text[] = [];
+      while (walk.nextNode()) all.push(walk.currentNode as Text);
+      for (const node of all) {
+        const pieces = node.data.split(marks);
+        if (pieces.length === 1 && !on.size) continue;
+        const made = pieces.flatMap((piece) => {
+          if (marks.test(piece)) {
+            const look = Object.keys(LOOKS)[MARKS.indexOf(piece[0])];
+            if (piece.length > 1) on.delete(look);
+            else on.add(look);
+            return [];
+          }
+          if (!piece) return [];
+          const span = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+          span.textContent = piece;
+          for (const look of on) span.style.setProperty(...LOOKS[look]);
+          return [span];
+        });
+        node.replaceWith(...made);
+      }
+    }
+  }
+
+  /** The words of a state in the middle of its box: Mermaid begins them at the left when they aren't HTML. */
+  function centered(svg: SVGSVGElement) {
+    for (const label of svg.querySelectorAll<SVGGElement>("g.node > g.label")) {
+      const words = label.querySelector("text");
+      if (!words?.textContent?.trim()) continue;
+      words.style.textAnchor = "middle";
+      const box = label.getBBox();
+      const y = label.transform.baseVal.consolidate()?.matrix.f ?? 0;
+      label.setAttribute("transform", `translate(${-(box.x + box.width / 2)}, ${y})`);
+    }
+  }
+
+  return {
+    /** What Mermaid is given to draw. */
+    before: (text: string, kind: string) => (HTML.test(kind) ? untagged(text) : text),
+    /** What becomes of its drawing. */
+    after(svg: SVGSVGElement, kind: string) {
+      styled(svg);
+      if (kind.startsWith("state")) centered(svg);
+    },
+  };
+}
+
 /** What runs in the page. It is written out as text, so it uses nothing from around it. */
 /* v8 ignore start */
-function run(nonce: string): void {
-  type Mermaid = { initialize(o: object): void; render(id: string, text: string, room: Element): Promise<{ svg: string }> };
+function run(nonce: string, words: ReturnType<typeof wording>): void {
+  type Mermaid = { initialize(o: object): void; detectType(text: string): string; render(id: string, text: string, room: Element): Promise<{ svg: string }> };
   const say = (m: object) => (window as unknown as { ipc: { postMessage(s: string): void } }).ipc.postMessage(JSON.stringify(m));
   const room = document.getElementById("room")!;
   const parts: string[] = [];
@@ -35,7 +109,7 @@ function run(nonce: string): void {
     say({ loaded: true });
   }
 
-  async function picture(text: string, dark: boolean) {
+  async function picture(source: string, dark: boolean) {
     const mermaid = (window as unknown as { mermaid: Mermaid }).mermaid;
     mermaid.initialize({
       startOnLoad: false,
@@ -47,23 +121,30 @@ function run(nonce: string): void {
       flowchart: { htmlLabels: false },
       secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "maxEdges", "suppressErrorRendering", "htmlLabels"],
     });
-    room.innerHTML = (await mermaid.render(`d${++count}`, text, room)).svg;
+    let kind = "";
+    try {
+      kind = mermaid.detectType(source);
+    } catch {
+      // Drawing it says what is wrong.
+    }
+    room.innerHTML = (await mermaid.render(`d${++count}`, words.before(source, kind), room)).svg;
     const svg = room.querySelector("svg")!;
+    words.after(svg, kind);
     const box = svg.viewBox.baseVal;
     const width = Math.max(1, Math.ceil(box?.width || svg.getBoundingClientRect().width));
     const height = Math.max(1, Math.ceil(box?.height || svg.getBoundingClientRect().height));
     svg.setAttribute("width", String(width));
     svg.setAttribute("height", String(height));
-    const words = new XMLSerializer().serializeToString(svg);
+    const drawn = new XMLSerializer().serializeToString(svg);
     const image = new Image();
-    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(words)}`;
+    image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(drawn)}`;
     await image.decode();
     const by = Math.min(2, 4096 / width, 4096 / height);
     const sheet = document.createElement("canvas");
     sheet.width = Math.max(1, Math.round(width * by));
     sheet.height = Math.max(1, Math.round(height * by));
     sheet.getContext("2d")!.drawImage(image, 0, 0, sheet.width, sheet.height);
-    return { width, svg: words, png: sheet.toDataURL("image/png").split(",")[1] };
+    return { width, svg: drawn, png: sheet.toDataURL("image/png").split(",")[1] };
   }
 
   /** A picture as a PNG, its longer side at most `side`. The browser turns it upright and refuses one that is too large. */
@@ -103,7 +184,7 @@ export function drawerPage(): string {
   const policy = `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src data:; frame-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'`;
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><title>Diagrams</title>
 <style>html,body{margin:0;overflow:hidden}#room{position:absolute;top:0;left:0;width:800px}</style></head>
-<body><div id="room"></div><script nonce="${nonce}">(${run.toString()})(${JSON.stringify(nonce)});</script></body></html>`;
+<body><div id="room"></div><script nonce="${nonce}">(${run.toString()})(${JSON.stringify(nonce)},(${wording.toString()})());</script></body></html>`;
 }
 
 export function drawer(): Drawer {

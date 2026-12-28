@@ -460,8 +460,8 @@ A diagram's text comes from a model, so the page is treated as a stranger's:
 One that takes more than 20 seconds is given up, and the next gets a new page. A broken diagram shows its source and what is wrong.
 Where there is no web view, the source is shown with a note.
 
-Different from the web app: the words are part of the drawing, not HTML, so those in a state diagram stand at the left of their boxes,
-and a diagram that asks for HTML in its words shows its source. **On Linux** they need X11 and WebKitGTK ([packages](#web-pages-and-sound));
+The words are part of the drawing, not HTML as in the web app. Bold, italic, underlined and struck-through ones are drawn so (`wording` in
+`diagrams.ts`); other tags in them are left out, so a `<span>` with a color is as dark as the rest. **On Linux** they need X11 and WebKitGTK ([packages](#web-pages-and-sound));
 on Wayland without XWayland a diagram shows its source.
 
 ##### Previews of pages
@@ -1116,8 +1116,8 @@ Chromium locks each website in with user namespaces. Not every system and packag
 | `.deb` | Yes, with an AppArmor profile (`app/packaging/linux/apparmor-browser`) | Ubuntu since 24.04 gives them only to programs with a profile, which names the program by its path. The package installs it as `/etc/apparmor.d/neuralgtr-native-browser` where `/etc/apparmor.d/abi/4.0` is there, as Chrome's does; older systems can't read it and don't need it |
 | `.rpm`, Arch | Yes | Fedora and Arch give them to every program. The path is the same, so a profile could be added. Arch's package is made from the `.deb` |
 | AppImage, `.tar.xz` | Yes. Where the system wants a profile, once the user set it up | They lie at another path on each computer and install nothing. See below |
-| Snap | Yes, and it may refuse | A classic Snap runs under a profile of `snapd`'s, which doesn't name user namespaces. Whether Ubuntu then gives them is what `native-builds.yml` tries |
-| Flatpak | No | Flatpak's own filter forbids them to everything in it. Browsers there replace Chromium's sandbox with one of Flatpak's, by a library that is loaded into Chromium (`zypak`). Pages then belong to a process of Flatpak's in another process space, where the engine can neither see nor stop a single one, as its guard against loud pages has to (`app/browser/src/hold.rs`). Websites open in the user's own browser. Read, not tried |
+| Snap | Yes | A classic Snap runs under a profile of `snapd`'s. With it Ubuntu gives them: `native-builds.yml` started the engine in the Snap with Ubuntu's rule on (2026-12-28) |
+| Flatpak | Yes, outside of the Flatpak, once the user set it up | Flatpak's own filter forbids them to everything in it. So a copy of the engine runs on the computer itself. See below |
 
 The profile allows the engine's two programs one thing more than others have, and takes nothing from them. `browser-engine.yml` runs all of the engine's tests under it on Ubuntu, with Ubuntu's rule on. **That hasn't run yet.**
 
@@ -1136,10 +1136,24 @@ allows to any program that puts itself there. So the profile names a place that 
 - **It isn't asked yet,** as no website opens in the app so far (`WEBSITES` in `ngtr-native`).
 - **Tried:** the script with made-up files. `native-builds.yml` sets up a real engine on Ubuntu with its rule on, starts it and takes it away. **That hasn't run yet.**
 
+**A Flatpak, on every system.** The same question, script, list and place in `/opt`, with these differences:
+
+- **The engine runs outside of Flatpak's sandbox,** with the rights of the user's other programs, as the `.deb`'s does. The question says so. Chromium locks each website in as it does in the other packages.
+- **The app reaches the computer through `flatpak-spawn --host`** (`outside` in `ngtr-system`), which the Flatpak may use for Code's commands anyway: once for the password question, and then for
+  [the starter](#starting-the-engine-from-a-sandbox) beside the engine. `/opt` and `/tmp` have the same path on both sides.
+- **The profile is installed only where the system wants one,** by the same setting that the engine looks at (`kernel.apparmor_restrict_unprivileged_userns`). Everything else is checked everywhere, and the engine's own look at its sandbox still refuses.
+- **The Flatpak's own copy is never started.** Until the setup, the app has no engine.
+- **Uninstalling the Flatpak leaves the copy in `/opt`:** turn the switch off first.
+- **Why not `zypak`:** browsers in a Flatpak load that library into Chromium, which replaces Chromium's sandbox with one of Flatpak's. Pages then belong to a process of Flatpak's, where the engine can't stop a single
+  one, as its guard against loud pages has to (`app/browser/src/hold.rs`), and Chromium would have to be told that it is locked in as usual.
+- **Gaps:** where `/opt` is a link, as on Fedora Silverblue, the setup refuses and says why. Where the computer has no `pkexec`, or not at its usual place, as on NixOS, nothing is offered. Websites then open in the user's own browser.
+- **Tried:** the script with made-up files, on macOS. `native-builds.yml` sets the real engine up from inside the Flatpak, with Ubuntu's rule off and on. It loads a page, the app is killed while a page is held
+  (`app/packaging/flatpak-engine.mjs`), and [the proof for websites](../operations/security.md#websites-in-the-native-app) runs from inside. **That hasn't run yet.**
+
 ##### Starting the engine from a sandbox
 
 An app that is in a sandbox of its own, as in a Flatpak, has to start the engine outside of it, where it has neither the engine's process nor its group and can't end them. For that there is a small program that lies beside
-the engine, `ngtr-engine-starter` (`starter.rs` in `ngtr-engine`), and `Engine::start_through`, which takes the command that starts it. **No package uses it yet.**
+the engine, `ngtr-engine-starter` (`starter.rs` in `ngtr-engine`), and `Engine::start_through`, which takes the command that starts it. It is in every Linux package, as all of them put the same files into `/opt`, and [the Flatpak](#the-engines-sandbox-in-each-linux-package) uses it.
 
 - **It takes no arguments,** and starts only `ngtr-browser` beside itself, in a group of its own and with nothing of the environment that it got.
 - **The folder it is started in is the engine's,** so its path has to be the same inside and outside.
