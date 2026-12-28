@@ -151,7 +151,7 @@ fn where_no_page_can_be_shown_the_host_hears_it_and_settings_dont_offer_it() {
             p.s.page(&page, WebEvent::Failed("There are none.".into())).unwrap();
             p.s.settle();
         }
-        assert_eq!(p.calls(), [("app:python", json!({ "able": false }))]);
+        assert_eq!(p.calls(), [("app:python", json!({ "able": false, "engine": false }))]);
         assert_eq!(p.key(), None);
         p.s.click("#to-settings").unwrap();
         p.s.click("tab \"Tools\"").unwrap();

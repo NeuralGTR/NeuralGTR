@@ -486,8 +486,9 @@ Different from the web app: a link in a page opens nothing (the web app opens a 
 Diagrams, previews, Python, servers' apps, plugins' panels and made videos all go through one place, `Shower` in `pages.rs`. It shows a page in the system's web view, or in the
 [browser engine](#the-browser-engine), for a window that has no web view: one on Wayland without XWayland. What shows the page doesn't know which it is.
 
-**The engine's way is off.** Both parts are there: the engine's kind of page, `own`, which keeps nothing and gets its HTML from the window, tried on macOS on Apple silicon, and the app's part,
-which was tried with a stand-in for the engine only. From source, `NEURALGTR_OWN_PAGES=engine` turns it on, on any system; a package drops it.
+**The engine's way is off.** It is complete: the engine has a kind of page, `own`, which keeps nothing and gets its HTML from the window. On macOS on Apple silicon the whole app was tried with it:
+diagrams, a preview, Python and a server's app, also after the engine was ended in the middle (2026-12-28). Panels and made videos weren't tried in the app, and Linux and Windows not at all.
+From source, an app started with `--engine` uses it with `NEURALGTR_OWN_PAGES=engine`, on any system; a package drops it.
 
 - The window opens, fills and closes these pages itself (`own_pages.rs`). A page is there for as long as its element is on screen, as in a web view.
 - The engine starts with the first page, gets a minute for that, and ends half a minute after the last page is gone. One that isn't on this computer yet is not downloaded for a diagram.
@@ -495,6 +496,8 @@ which was tried with a stand-in for the engine only. From source, `NEURALGTR_OWN
 - In the engine (`own.rs`) the HTML is handed out once, at an address that is nowhere (`https://own-1.invalid/`, and so on), so each page has a site and a process of its own. No request to such an address leaves the engine.
 - The page is in a sandbox without an origin: no storage, no cookies, no windows, dialogs or downloads. It stays where it is, and a frame in it has its text with it (`srcdoc`). Devices, the place, notifications, reading and writing the clipboard by a script, and calls between browsers (WebRTC) are closed. Nobody gets the developer tools of one.
 - It speaks as in a web view: `window.ipc.postMessage` takes a text out, 32 MB at most, and the app's word arrives as the event `everglass`. What the app says before the page can hear it waits. A page that floods the app is stopped, and the others go on. One that empties itself (`about:blank`) is ended.
+- **Python's worker is another kind there** (`data:` in its address, not `blob:`): in a page without an origin Chromium starts no module worker from a blob. It takes the page's policy with it, as do workers that it starts, and `test/python.test.mjs` holds it to that.
+- MP4 videos play only where the engine has H.264 ([below](#the-browser-engine)): not on Linux and Windows. There a made video is named, and can be saved.
 - What a page still can do, as in the system's web view: copy after the user pressed something in it (`execCommand`).
 - When a page's process ends, a diagram says so and the next gets a new page, what Python ran is over and the next run starts anew, an app says that it ended and can be started again, and a video is named. That is so in the system's web view too.
 
@@ -1046,11 +1049,14 @@ cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --ap
 
 `test/engine.test.mjs` tries the engine, `test/host.test.mjs` the app's browser tools on it through the host, with the window played by the test, and
 `test/window.test.mjs` a person's steps on a page in the app's window, with the real host, which crashes in the middle.
-`test/proof.mjs` runs [the proof for websites](../operations/security.md#websites-in-the-native-app) on the engine. CI does all four, the
-last one also when another failed.
+`test/python.test.mjs` runs the page for Python with a made-up Pyodide. `test/pages.test.mjs` has [the app's own pages](#the-apps-own-pages) in
+[the whole app](#the-whole-app-without-a-screen); it runs on Linux, Windows and Macs with Intel in `browser-engine.yml`, not in `ci.yml`.
+`test/proof.mjs` runs [the proof for websites](../operations/security.md#websites-in-the-native-app) on the engine. `ci.yml` does all the
+others on macOS, the proof also when another failed.
 
 ```bash
 (cd desktop && npm run build) && (cd app && cargo build -p ngtr-native --example engine_host)   # for window.test.mjs; needs `npm ci` in desktop/ and web/
+(cd desktop && npm run web) && (cd app && cargo build -p ngtr-native --example whole)   # for pages.test.mjs, after the line above
 cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # needs cmake and ninja; fetches Chromium once (141 MB)
 ```
 

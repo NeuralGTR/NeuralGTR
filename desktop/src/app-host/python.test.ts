@@ -38,6 +38,25 @@ it("reaches Pyodide's folder and nothing else", () => {
   expect(page.match(/<\/script/g)).toHaveLength(1);
 });
 
+it("has another kind of worker in the browser engine, and no other then", () => {
+  const { page } = python.calls["app:python"]({ able: true, engine: true }) as { page: string };
+  expect(page).toContain("; worker-src data:; ");
+  expect(page.replace(/nonce[-=]"?[^"' ]+/g, "")).toBe(pythonPage(true).replace(/nonce[-=]"?[^"' ]+/g, ""));
+  const urls: string[] = [];
+  vi.stubGlobal("window", { ipc: { postMessage: () => {} } });
+  let hear: (e: unknown) => void = () => {};
+  vi.stubGlobal("addEventListener", (_: string, fn: typeof hear) => (hear = fn));
+  vi.stubGlobal("Worker", class {
+    constructor(url: string) { urls.push(url); }
+    addEventListener() {}
+    postMessage() {}
+  });
+  new Function(/<script[^>]*>(.*)<\/script>/s.exec(page)![1])();
+  hear({ detail: JSON.stringify({ id: 1, code: "1" }) });
+  expect(urls).toEqual([expect.stringMatching(/^data:text\/javascript,/)]);
+  expect(decodeURIComponent(urls[0])).toContain(PYODIDE_URL);
+});
+
 it("runs the code it is told in a worker, gives back what it printed, and stops it when told", async () => {
   const workers: { said: { id: number; code: string }[]; ended: boolean; on: Record<string, (e: unknown) => void> }[] = [];
   const said: Record<string, unknown>[] = [];

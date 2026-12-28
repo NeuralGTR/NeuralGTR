@@ -1,4 +1,4 @@
-// The app's browser code for host.test.mjs, bundled as the app's host is (desktop/scripts/native-host.mjs).
+// The app's browser code for host.test.mjs and python.test.mjs, bundled as the app's host is (desktop/scripts/native-host.mjs).
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -16,6 +16,7 @@ export async function bundle(outfile) {
       contents: `export { browserTool, browserView, closeBrowser, limitBrowser, scriptPage, setBrowserEmitter } from "./src/code/browser";
         export { BrowserWindow, configure } from "./src/app-host/electron";
         export { openEngine } from "./src/app-host/engine-pages";
+        export { pythonPage } from "./src/app-host/python";
         export { setWebOrders } from "./src/app-host/web-view";`,
       resolveDir: desktop,
       loader: "ts",

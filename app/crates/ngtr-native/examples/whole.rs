@@ -3,7 +3,7 @@
 //! the clipboard, the system's keychain) stays inside, so it never touches what is the user's.
 //!
 //! A line is a step of Everglass (`click #send`), or one of these: `/look`, `/until SELECTOR` and `/gone SELECTOR` (30 seconds at most),
-//! `/live` (until its host answers), `/picture FILE`, `/audit`, `/notices`, `/links`, `/windows`, `/outside` (what would have left), `/again`
+//! `/live` (until its host answers), `/picture FILE`, `/colour SELECTOR X Y` (what is seen there), `/audit`, `/notices`, `/links`, `/windows`, `/outside` (what would have left), `/again`
 //! (closes the app and starts it), `/asked` (until the keychain that `NGTR_KEYCHAIN` makes is asked) and `/answer` (it answers), `/quit`. Each is answered with lines that end with one of `ok` or `no: WHY`.
 
 use std::any::Any;
@@ -18,6 +18,7 @@ use std::time::{Duration, Instant};
 use everglass::agent::Session;
 use keyring_core::api::CredentialStoreApi;
 use keyring_core::{CredentialStore, Entry};
+use ngtr_app::engine_pages::Engines;
 use ngtr_app::windows::{Saved, Windows};
 use ngtr_app::words::Words;
 use ngtr_app::{Desk, link};
@@ -41,6 +42,26 @@ struct Whole {
 }
 
 const SERVICE: &str = "NeuralGTR trial";
+
+/// The app's own pages in the browser engine that `NGTR_ENGINE` names, as `NEURALGTR_OWN_PAGES=engine` has it in the app.
+fn engines(data: &std::path::Path) -> Option<Engines> {
+    let engines = Engines::new(std::env::var_os("NGTR_ENGINE")?.into(), data);
+    engines.draw_own();
+    Some(engines)
+}
+
+/// The colour that is seen at a place on what a selector names.
+fn colour(s: &mut Session, what: &str) -> Result<String, String> {
+    let usage = "Give a selector and two numbers.";
+    let (rest, y) = what.rsplit_once(' ').ok_or(usage)?;
+    let (its, x) = rest.rsplit_once(' ').ok_or(usage)?;
+    let (x, y): (f64, f64) = (x.parse().map_err(|_| usage)?, y.parse().map_err(|_| usage)?);
+    let rect = s.find(its).map_err(|e| e.to_string())?.rect;
+    let (scale, picture) = (s.app().env().scale, s.picture());
+    let at = (((rect.y0 + y) * scale) as usize * picture.width as usize + ((rect.x0 + x) * scale) as usize) * 4;
+    let seen = picture.rgba.get(at..at + 3).ok_or("It is outside the window.")?;
+    Ok(format!("{} {} {}", seen[0], seen[1], seen[2]))
+}
 
 /// The made-up keychain's one key, kept in the trial's own folder so that a real restart finds it again.
 fn key(keys: &Arc<CredentialStore>, file: &std::path::Path) -> Result<(), Box<dyn Error>> {
@@ -115,7 +136,7 @@ fn answered(ask: &Ask) -> Option<Answer> {
 }
 
 impl Whole {
-    fn open(&self) -> (Client, Session) {
+    fn open(&self) -> (Client, Session, Option<Engines>) {
         // A folder of its own for everything that a program keeps for the user.
         let env = std::env::vars_os().filter(|(name, _)| name != "NGTR_WHOLE_NODE");
         let (client, mut from_host) = Client::start_own(self.host.process(env), HostProcess::retry(), self.runtime.handle());
@@ -140,7 +161,8 @@ impl Whole {
             }
         });
         let keychain = Some(keychain(self.keys.clone(), self.answer.clone()));
-        let connect = link::connect(client.clone(), to_window, keychain, None, self.runtime.handle().clone());
+        let engines = engines(&self.host.data);
+        let connect = link::connect(client.clone(), to_window, keychain, engines.clone(), self.runtime.handle().clone());
         let (kept, places) = (self.kept.clone(), self.kept.lock().unwrap().clone());
         let language = Words::chosen(&self.host.data).unwrap_or("en");
         let app = Windows::new(
@@ -149,15 +171,18 @@ impl Whole {
             places,
             Box::new(move |s| *kept.lock().unwrap() = s.clone()),
         );
-        (client, everglass::test(app))
+        (client, everglass::test(app), engines)
     }
 
-    fn close(&self, client: &Client) -> Duration {
+    fn close(&self, client: &Client, engines: Option<&Engines>) -> Duration {
         let since = Instant::now();
         // As long as the installed app gives it.
         let _ = self
             .runtime
             .block_on(async { tokio::time::timeout(Duration::from_secs(6), client.close()).await });
+        if let Some(engines) = engines {
+            engines.close();
+        }
         since.elapsed()
     }
 }
@@ -213,7 +238,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     });
     let kept_key = data.join("trial-key");
     key(&whole.keys, &kept_key)?;
-    let (mut client, mut s) = whole.open();
+    let (mut client, mut s, mut engines) = whole.open();
     while let Some(line) = next(&mut s, &lines) {
         let (word, rest) = line.split_once(' ').unwrap_or((&line, ""));
         let said = match word {
@@ -222,6 +247,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             "/gone" => wait(&mut s, |s| s.find(rest).is_err()),
             "/live" => wait(&mut s, |_| client.state().is_live()),
             "/picture" => std::fs::write(rest, s.png()).map(|()| String::new()).map_err(|e| e.to_string()),
+            "/colour" => colour(&mut s, rest),
             "/audit" => Ok(s.audit().iter().map(|f| format!("{f:?}\n")).collect()),
             "/notices" => Ok(format!("{:?}", s.notices())),
             "/links" => Ok(format!("{:?}", s.opened())),
@@ -236,8 +262,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 Ok(String::new())
             }
             "/again" => {
-                let took = whole.close(&client);
-                (client, s) = whole.open();
+                let took = whole.close(&client, engines.as_ref());
+                (client, s, engines) = whole.open();
                 Ok(format!("closed in {} ms", took.as_millis()))
             }
             "/quit" => break,
@@ -256,7 +282,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         out.flush()?;
     }
-    println!("closed in {} ms\nok", whole.close(&client).as_millis());
+    println!("closed in {} ms\nok", whole.close(&client, engines.as_ref()).as_millis());
     Ok(())
 }
 

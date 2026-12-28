@@ -34,12 +34,13 @@ function serve(run: ReturnType<typeof pythonIn>): void {
 
 /**
  * The worker takes the page's policy with it: scripts and data come from Pyodide's folder alone, so what the code reads can't be sent
- * anywhere. `unsafe-eval` is what WebAssembly needs in older web views.
+ * anywhere. `unsafe-eval` is what WebAssembly needs in older web views. `inEngine`: the page is for the browser engine, where it has no
+ * origin and so another kind of worker. That one takes the policy with it there too, and only it is allowed then.
  */
-export function pythonPage(): string {
+export function pythonPage(inEngine = false): string {
   const nonce = randomBytes(18).toString("base64");
-  const policy = `default-src 'none'; script-src 'nonce-${nonce}' ${PYODIDE_URL} 'unsafe-eval' 'wasm-unsafe-eval'; worker-src blob:; connect-src ${PYODIDE_URL}; frame-src 'none'; base-uri 'none'; form-action 'none'`;
-  const given = PYTHON.map((x) => JSON.stringify(x).replaceAll("<", "\\u003c")).join(",");
+  const policy = `default-src 'none'; script-src 'nonce-${nonce}' ${PYODIDE_URL} 'unsafe-eval' 'wasm-unsafe-eval'; worker-src ${inEngine ? "data:" : "blob:"}; connect-src ${PYODIDE_URL}; frame-src 'none'; base-uri 'none'; form-action 'none'`;
+  const given = [...PYTHON, inEngine].map((x) => JSON.stringify(x).replaceAll("<", "\\u003c")).join(",");
   return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><title>Python</title></head>
 <body><script nonce="${nonce}">(${serve.toString()})((${pythonIn.toString()})(${given}));</script></body></html>`;
 }
@@ -55,13 +56,13 @@ export function openPython(notice: (channel: string, data: unknown) => void, abl
   return {
     /** What the window calls. */
     calls: {
-      /** Whether it can show the page; the page, when it can. */
+      /** Whether it can show the page, and in the browser engine; the page, when it can. */
       "app:python": (a: Record<string, unknown>) => {
         is = a.able === true;
         // Whatever ran was in the page before.
         end({ ok: false, unavailable: true, output: "Python stopped before it was done." });
         able(is);
-        return is ? { page: pythonPage() } : null;
+        return is ? { page: pythonPage(a.engine === true) } : null;
       },
       "app:python-done": (a: Record<string, unknown>) => {
         waiting.get(Number(a.id))?.({ ok: a.ok === true, output: typeof a.output === "string" ? a.output : "", ...(a.unavailable === true ? { unavailable: true } : {}) });

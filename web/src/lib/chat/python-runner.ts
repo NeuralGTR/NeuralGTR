@@ -50,13 +50,14 @@ export type RunPython = (code: string, signal?: AbortSignal) => Promise<RunResul
 
 /**
  * Runs code in one worker of `source`, started when it is needed. It is also written out as text, into the page that runs Python
- * for the native app (desktop/src/app-host/python.ts), so it uses nothing from around it.
+ * for the native app (desktop/src/app-host/python.ts), so it uses nothing from around it. `inAddress`: the worker's address has the
+ * source in it, as Chromium starts no module worker from a blob in a page without an origin.
  */
-export function pythonIn(source: string, timeoutMs: number, maxOutput: number): RunPython {
+export function pythonIn(source: string, timeoutMs: number, maxOutput: number, inAddress = false): RunPython {
   let worker: Worker | null = null;
   let seq = 0;
   return (code, signal) => {
-    worker ??= new Worker(URL.createObjectURL(new Blob([source], { type: "text/javascript" })), { type: "module" });
+    worker ??= new Worker(inAddress ? `data:text/javascript,${encodeURIComponent(source)}` : URL.createObjectURL(new Blob([source], { type: "text/javascript" })), { type: "module" });
     const w = worker;
     const id = ++seq;
     return new Promise((resolve) => {

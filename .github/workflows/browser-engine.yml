@@ -9,6 +9,7 @@ on:
     paths:
       - app/browser/**
       - app/crates/ngtr-engine/**
+      - app/crates/ngtr-app/src/*pages.rs
       - .github/workflows/browser-engine.yml
 
 permissions:
@@ -84,13 +85,20 @@ jobs:
         run: |
           (cd ../../web && npm ci --ignore-scripts)
           (cd ../../desktop && npm ci --ignore-scripts)
-          node --test --test-force-exit test/host.test.mjs
+          node --test --test-force-exit test/host.test.mjs test/python.test.mjs
       - name: The engine's pages in the app's window
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: |
           (cd ../../desktop && npm run build)
           (cd .. && cargo build --locked -p ngtr-native --example engine_host)
           node --test --test-force-exit test/window.test.mjs
+      # Diagrams, a preview and a server's app in the whole app, as where there is no web view. Python is above, without the internet.
+      - name: The app's own pages in the engine
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          (cd ../../desktop && npm run build && npm run web)
+          (cd .. && cargo build --locked -p ngtr-native --example whole)
+          node --test --test-force-exit test/pages.test.mjs
       - name: A website reaches nothing on the computer or its network
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: node ../crates/ngtr-app/examples/websites.mjs test/proof.mjs

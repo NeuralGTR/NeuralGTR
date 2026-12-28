@@ -91,7 +91,11 @@ impl Desk {
             ..Python::default()
         };
         self.chats.setup.no_python = !able;
-        self.out(Out::Call(Tag::Python, "app:python", Some(json!({ "able": able }))));
+        self.out(Out::Call(
+            Tag::Python,
+            "app:python",
+            Some(json!({ "able": able, "engine": self.shower.in_engine() })),
+        ));
     }
 
     pub(crate) fn python_given(&mut self, answer: &Value) {

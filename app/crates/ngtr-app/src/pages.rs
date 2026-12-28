@@ -94,7 +94,12 @@ impl Shower {
 
     /// Whether there is a way to show one: on Linux the system's web view is there under X11 only.
     pub fn can(&self) -> bool {
-        self.0.engine.borrow().is_some() || !crate::life::on_wayland()
+        self.in_engine() || !crate::life::on_wayland()
+    }
+
+    /// Whether the engine shows them, where a page has no origin.
+    pub fn in_engine(&self) -> bool {
+        self.0.engine.borrow().is_some()
     }
 
     pub fn show(&self, page: Page, hears: impl Fn(WebEvent) -> Msg + 'static) -> El<Msg> {
@@ -125,7 +130,7 @@ impl Shower {
 
     /// Gives a page that is on screen a text, which it hears as `everglass`.
     pub fn say(&self, key: String, text: String, cx: &mut Cx<Msg>) {
-        if self.0.engine.borrow().is_none() {
+        if !self.in_engine() {
             return cx.web(key, WebDo::Say(text));
         }
         let page = self.0.here.borrow().get(&key).and_then(|s| s.page.upgrade());
