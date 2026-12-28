@@ -718,13 +718,16 @@ impl Look<'_> {
             .min_h(40.0)
             .px(12.0)
             .py(8.0)
-            .target()
-            .role(Role::Button)
-            .label(what)
-            .expanded(open)
             .corners(WITHIN, WITHIN, under, under)
-            .hover_fill(hover(t))
-            .on_press(Msg::Toggle(key))
+            // What is asked about can't be folded away, so its line is no button.
+            .when(!asked, |l| {
+                l.target()
+                    .role(Role::Button)
+                    .label(what)
+                    .expanded(open)
+                    .hover_fill(hover(t))
+                    .on_press(Msg::Toggle(key))
+            })
             .child(pic(kind(&tool.name), 15.0))
             .child(title.truncate().grow())
             .maybe((!diffs.is_empty()).then(|| counts(t, sum(|d| d.added), sum(|d| d.removed))))
@@ -734,7 +737,7 @@ impl Look<'_> {
                     .fixed()
             }))
             .maybe(state.map(|s| small(s).color(if failed { t.danger } else { t.muted }).fixed()))
-            .child(pic(if open { Pic::Less } else { Pic::Down }, 14.0).color(t.muted));
+            .maybe((!asked).then(|| pic(if open { Pic::Less } else { Pic::Down }, 14.0).color(t.muted)));
         let under = if last { WITHIN } else { 0.0 };
         let inside = open.then(|| self.inside(tool, diffs, &steps, waits).corners(0.0, 0.0, under, under).clip());
         let notice = notice.map(|n| {

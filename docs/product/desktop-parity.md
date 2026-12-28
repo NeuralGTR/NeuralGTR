@@ -125,7 +125,7 @@ most 3 pixels apart. Not measured: a website in the browser, which is still off.
 | The columns of a table are shared out up to 15 pixels differently | A browser's own rule for the widths of a table |
 | A link in a sentence keeps its color under the pointer | Everglass changes the color of a whole text, not of a part of it |
 | Buttons are taller where the screen is touched | A finger needs the room |
-| A card that asks for approval is always open | What is asked about is never hidden |
+| A card that asks for approval is always open, and has no arrow to fold it | What is asked about is never hidden |
 | Menus open 2 pixels further from their button | Everglass has one distance for all of them |
 | In a narrow window **Rewind** and a worktree's menu open at their button, not across the window | They are next to what they are about |
 | The box for a key has words of 14 pixels in a narrow window too, not 16 | The web app's are larger there so that a phone's browser doesn't zoom in |

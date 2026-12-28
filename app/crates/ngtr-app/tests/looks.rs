@@ -127,6 +127,52 @@ fn the_sidebar_over_a_narrow_window_closes_with_the_buttons_there() {
 }
 
 #[test]
+fn the_three_buttons_look_the_same_and_work_in_one_press_over_an_open_sidebar() {
+    for dark in [false, true] {
+        for chats in [None, Some(chats_sample::talk())] {
+            let (mut s, stage) = open(chats);
+            s.set("size 375x812").unwrap();
+            // Where a thin line fills whole pixels.
+            s.set("scale 2").unwrap();
+            stage.say(Msg::Panel(false));
+            stage.say(Msg::Sidebar(true));
+            s.set("buttons").unwrap();
+            if dark {
+                s.set("dark").unwrap();
+            }
+            s.wait(1.0);
+            s.settle();
+            let names = ["Minimize", "Maximize", "Close Window"].map(|n| format!("\"{n}\""));
+            let signs = names.clone().map(|n| {
+                let r = s
+                    .find(&n)
+                    .unwrap_or_else(|_| panic!("{n}: {}", s.look()))
+                    .rect
+                    .scale_from_origin(2.0);
+                let bright = |p: &[u8; 4]| p[..3].iter().map(|c| u32::from(*c)).sum::<u32>();
+                let all = pixels(&mut s, r);
+                if dark {
+                    all.iter().map(bright).max()
+                } else {
+                    all.iter().map(bright).min()
+                }
+                .unwrap()
+            });
+            assert!(signs.iter().all(|c| c.abs_diff(signs[0]) < 24), "dark {dark}: {signs:?}");
+            let [smaller, larger, close] = &names;
+            for name in [smaller, larger] {
+                s.click(name).unwrap();
+                assert!(s.find("#close-sidebar").is_ok(), "{name} leaves the sidebar open");
+            }
+            assert_eq!(s.asked(), [everglass::Does::Minimize, everglass::Does::Zoom]);
+            assert!(!s.ended() && !s.hidden());
+            s.click(close).unwrap();
+            assert!(s.ended() || s.hidden(), "one press closes the window");
+        }
+    }
+}
+
+#[test]
 fn the_buttons_of_the_window_have_names_in_the_language_of_the_app() {
     let (desk, _) = sample::desk_with("de", sample::view(), None);
     let mut s = everglass::test(windows("de", desk));

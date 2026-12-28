@@ -333,9 +333,18 @@ fn a_command_can_be_allowed_for_good_only_when_one_rule_covers_it() {
             ..
         }]
     ));
-    // What it would do can't be folded away while it is asked about.
-    s.click("#fold-card-w1").unwrap();
+    // What it would do can't be folded away while it is asked about: its line is no button, and has no arrow after its words.
     assert!(s.look().matches("npm test -- --watch").count() >= 2, "{}", s.look());
+    let nodes = s.nodes();
+    let line = nodes.iter().find(|n| n.key.as_deref() == Some("fold-card-w1"));
+    assert!(line.is_none_or(|n| !n.pressable), "{}", s.look());
+    let card = nodes.iter().find(|n| n.key.as_deref() == Some("approval")).unwrap().rect;
+    let state = nodes
+        .iter()
+        .find(|n| n.name == "Waiting for you" && n.rect.y0 > card.y0)
+        .unwrap()
+        .rect;
+    assert!((card.x1 - state.x1 - 13.0).abs() < 1.5, "{state:?} in {card:?}");
     let (mut s, _) = with_items("s2", "Update the packages", call("npm test && rm -rf /"));
     assert!(s.find("#allow").is_ok() && s.find("#always").is_err());
 }
