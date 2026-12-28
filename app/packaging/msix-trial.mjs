@@ -17,8 +17,9 @@ const PUBLISHER = "CN=NeuralGTR trial";
 const ALIAS = { app: "ngtr-msix-app.exe", node: "ngtr-msix-node.exe" };
 
 export function manifest(arch) {
+  // Windows takes an alias for a console only from an application that says it may run more than once. Both are there since version 1803.
   const app = (id, exe, alias, console) => `
-    <Application Id="${id}" Executable="${exe}" EntryPoint="Windows.FullTrustApplication">
+    <Application Id="${id}" Executable="${exe}" EntryPoint="Windows.FullTrustApplication"${console ? ' desktop4:SupportsMultipleInstances="true"' : ""}>
       <uap:VisualElements DisplayName="NeuralGTR trial" Description="Only for a trial" BackgroundColor="transparent" Square150x150Logo="logo.png" Square44x44Logo="logo.png" />
       <Extensions>
         <uap5:Extension Category="windows.appExecutionAlias" Executable="${exe}" EntryPoint="Windows.FullTrustApplication">
