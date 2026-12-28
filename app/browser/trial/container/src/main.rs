@@ -128,6 +128,10 @@ mod outside {
     /// A right that nothing in Windows asks for.
     const NOTHING: &str = "neuralGtrTrialNothing";
 
+    /// Chromium's processes then share the desktop that the engine has. Only to see what else is in the way, never for the app.
+    const NO_DESKTOP: &str =
+        "eb libcef!sandbox::BrokerServicesBase::CreateAlternateDesktop 31 c0 c3; eb libcef!sandbox::ConfigBase::SetDesktop c3";
+
     type Environment = Vec<(OsString, OsString)>;
 
     /// A program that runs, in the container or not.
@@ -245,6 +249,8 @@ mod outside {
         folder: &'a Path,
         strange: &'a Path,
         env: &'a Environment,
+        /// What a debugger changes in the engine before its first order, only to see how far it would come then.
+        change: Option<&'a str>,
     }
 
     impl Trial<'_> {
@@ -276,6 +282,11 @@ mod outside {
         /// The engine with a page through the proxy: whether it began, whether the page came, and its processes at that time.
         fn page(&self, rights: Option<&SecurityCapabilities>, port: &str) -> Result<(bool, bool, Vec<String>), String> {
             let mut its = start(rights, self.engine, &[], self.folder, self.env)?;
+            if let Some(change) = self.change {
+                let what = format!(".echo BEGINS; {change}; .echo CHANGED; qd");
+                let said = debugger(its.pid, &what, Duration::from_secs(200), || {}).ok_or("no debugger here")?;
+                println!("  | {}", said.trim().replace('\n', "\n  | "));
+            }
             let from = its.from.take().ok_or("no output")?;
             let mut errors = its.errors.take().ok_or("no errors")?;
             let reads = std::thread::spawn(move || {
@@ -386,21 +397,12 @@ mod outside {
         }
     }
 
-    /// Starts the engine in the container with a debugger on it, and prints where it stops itself.
-    fn debugged(engine: &Path, rights: &SecurityCapabilities, folder: &Path, env: &Environment, port: &str) {
-        let (Some(cdb), Some(symbols)) = (std::env::var_os("TRIAL_CDB"), std::env::var_os("TRIAL_SYMBOLS")) else {
-            return println!(" no debugger here");
-        };
-        println!(" debugged: {}", engine.display());
-        let mut its = match start(Some(rights), engine, &[], folder, env) {
-            Ok(its) => its,
-            Err(why) => return println!("  {why}"),
-        };
-        // It waits for its first order until then.
-        let log = std::env::temp_dir().join(format!("cdb-{}.txt", its.pid));
-        let what = "sxd eh; g; .echo STOPPED; .lastevent; r; kn 80; q";
+    /// Has a debugger do something with a program, and gives what it said once it is done. None where there is no debugger.
+    fn debugger(pid: u32, what: &str, most: Duration, meanwhile: impl FnOnce()) -> Option<String> {
+        let (cdb, symbols) = (std::env::var_os("TRIAL_CDB")?, std::env::var_os("TRIAL_SYMBOLS")?);
+        let log = std::env::temp_dir().join(format!("cdb-{pid}.txt"));
         let child = Command::new(cdb)
-            .args(["-p", &its.pid.to_string(), "-lines", "-y"])
+            .args(["-p", &pid.to_string(), "-lines", "-y"])
             .arg(symbols)
             .arg("-logo")
             .arg(&log)
@@ -409,21 +411,39 @@ mod outside {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn();
-        let mut child = match child {
-            Ok(child) => child,
-            Err(why) => return println!("  the debugger: {why}"),
-        };
-        std::thread::sleep(Duration::from_secs(20));
-        let proxy = json!({ "address": format!("127.0.0.1:{port}"), "user": "trial", "password": "trial" });
-        let _ = writeln!(its.to, "{}", json!({ "pages": "web", "proxy": proxy, "folder": folder }));
+        let mut child = child.map_err(|why| println!("  the debugger: {why}")).ok()?;
+        meanwhile();
         let since = Instant::now();
-        while since.elapsed() < Duration::from_secs(300) && !matches!(child.try_wait(), Ok(Some(_))) {
+        while since.elapsed() < most && !matches!(child.try_wait(), Ok(Some(_))) {
             std::thread::sleep(Duration::from_millis(500));
         }
         let _ = child.kill();
-        println!("  its end: {}", (its.end)(Duration::from_secs(5)));
         let text = String::from_utf8_lossy(&std::fs::read(&log).unwrap_or_default()).into_owned();
-        for line in text.lines().filter(|l| !l.starts_with("ModLoad")) {
+        // What it says before its first command is about itself.
+        Some(text.split_once("BEGINS").map_or(text.clone(), |(_, rest)| rest.to_owned()))
+    }
+
+    /// Starts the engine in the container, and has a debugger say where it stops itself, and why.
+    fn debugged(engine: &Path, rights: &SecurityCapabilities, folder: &Path, env: &Environment, port: &str) {
+        println!(" debugged: {}", engine.display());
+        let mut its = match start(Some(rights), engine, &[], folder, env) {
+            Ok(its) => its,
+            Err(why) => return println!("  {why}"),
+        };
+        let proxy = json!({ "address": format!("127.0.0.1:{port}"), "user": "trial", "password": "trial" });
+        let order = json!({ "pages": "web", "proxy": proxy, "folder": folder });
+        let what = ".echo BEGINS; sxd eh; bp libcef!sandbox::BrokerServicesBase::CreateAlternateDesktop; g; gu; .echo GAVE; r eax; !gle; g; .lastevent; kn 12; q";
+        // It waits for its first order until then.
+        let said = debugger(its.pid, what, Duration::from_secs(200), || {
+            std::thread::sleep(Duration::from_secs(20));
+            let _ = writeln!(its.to, "{order}");
+        });
+        println!("  its end: {}", (its.end)(Duration::from_secs(5)));
+        for line in said
+            .unwrap_or("no debugger here".into())
+            .lines()
+            .filter(|l| !l.starts_with("ModLoad"))
+        {
             println!("  | {line}");
         }
     }
@@ -549,6 +569,7 @@ mod outside {
                 folder,
                 strange: &strange,
                 env: &env,
+                change: None,
             };
             let proxy = start(None, &me, &["proxy".into()], folder, &env).and_then(|mut p| p.line().map(|port| (p, port)));
             match proxy {
@@ -607,6 +628,7 @@ mod outside {
             folder,
             strange: &strange,
             env,
+            change: None,
         };
         // The same names, with a folder of its own.
         let free_env: Environment = env
@@ -717,18 +739,25 @@ mod outside {
                 its.judged(&mut answers, &format!("in the container, {how}"), Some(&named), &port(&there));
             }
         }
-        for its in [&every, &right] {
-            debugged(&its.join(program), &named, &contained, &env, &port(&there));
-        }
-        // More of the environment, in case it is that.
-        outside.judged(&mut answers, "outside, with the container's environment", None, &port(&beside));
-        let full = environments(&contained).pop().expect("the fullest").1;
-        trial(&contained, &full).judged(
+        debugged(&every.join(program), &named, &contained, &env, &port(&there));
+        // As if Chromium had made the place for its sandbox's windows: is that all that is in the way?
+        let its = Trial {
+            engine: &every.join(program),
+            change: Some(NO_DESKTOP),
+            ..trial(&contained, &env)
+        };
+        its.judged(
             &mut answers,
-            "in the container, with the user's environment",
-            Some(rights),
+            "in the container, without a desktop of its own",
+            Some(&named),
             &port(&there),
         );
+        let its = Trial {
+            engine: &every.join(program),
+            change: Some(NO_DESKTOP),
+            ..trial(&free, &free_env)
+        };
+        its.judged(&mut answers, "outside, without a desktop of its own", None, &port(&beside));
 
         for one in [there, beside].into_iter().flatten() {
             (one.0.end)(Duration::ZERO);
