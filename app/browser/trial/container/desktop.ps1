@@ -57,7 +57,7 @@ public static class Place {
     Sure(SetUserObjectSecurity(of, ref what, all));
     Console.WriteLine("  " + Name(of) + ": " + Rights(of).GetSddlForm(AccessControlSections.Access));
   }
-  delegate bool Each(string name, IntPtr more);
+  [UnmanagedFunctionPointer(CallingConvention.Winapi, CharSet = CharSet.Unicode)] delegate bool Each(string name, IntPtr more);
   [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool EnumDesktopsW(IntPtr station, Each each, IntPtr more);
   [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr OpenDesktopW(string name, uint flags, bool inherit, uint rights);
   static IntPtr station, desktop;
@@ -71,15 +71,16 @@ public static class Place {
     var all = new SortedDictionary<string, string>();
     all["the station"] = Rights(station).GetSddlForm(AccessControlSections.Access);
     var names = new List<string>();
-    Sure(EnumDesktopsW(station, (name, more) => { names.Add(name); return true; }, IntPtr.Zero));
+    // It says no too when there is none.
+    EnumDesktopsW(station, (name, more) => { names.Add(name); return true; }, IntPtr.Zero);
     foreach (var name in names) all[name] = On(() => { var it = OpenDesktopW(name, 0, false, 0x20000); return it == IntPtr.Zero ? "not opened, error " + Marshal.GetLastWin32Error() : Rights(it).GetSddlForm(AccessControlSections.Access); });
     return all;
   }
-  /// Makes the station, or opens the one that is there. Says whether it was there.
+  /// Makes the station, or opens the one that is there. Windows doesn't say which it was, but a new one has no desktop.
   public static bool Open() {
     // Without a name, as only an administrator may give one.
     station = Sure(CreateWindowStationW(null, 0, StationAll, IntPtr.Zero));
-    return Marshal.GetLastWin32Error() == 183;
+    return All().Count > 1;
   }
   /// `there`: it is another's, whose rights stay, and get one entry more.
   public static void Let(string container, bool there, bool give) {
