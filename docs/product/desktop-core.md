@@ -1243,12 +1243,12 @@ macOS shows for the microphone are in the engine's app too, in every language of
 
 #### The engine on Macs with Intel
 
-**Status (2026-12-28): it runs in CI, and four of its tests failed.** On `5ad1ab83` 72 of the engine's tests passed on GitHub's Mac with Intel, the one with eight loud pages too, and so did the host's, the app's own pages, the window's and the proof. What failed, and what was done about it, which hasn't run there yet:
+**Status (2026-12-28): it runs in CI, and four of its tests failed, all about extensions, which are off.** On `c36def81` 78 of the engine's tests passed on GitHub's Mac with Intel, with those for loud pages and for what sites store, and so did the host's, the app's own pages, the window's and both proofs. Two things stay:
 
-- **A site was opened without what the app had kept of it,** as putting that in took over two seconds. The engine waits up to six longer now once the app has something. Nothing kept was lost. (Keeping what sites store is off.)
-- **A background that works without end wasn't ended:** it got 71% of a processor there, and the limit then wanted 80% at every look. The limit since counts the time that was used.
-- **An extension's settings never reached the app** (they are off too). Why isn't proven. Everything it stored waited for the end of one request to the engine, which lets each of them fail, and nothing waits for that any more.
-- **One was the test's:** it counted processes to see that each page has its own, and Chromium keeps some ready that have no page. It now ends one process and looks which page goes with it.
+- **A background that works without end wasn't ended,** in two runs, while one that takes too much memory was. The engine asked the system's ticks how much of a processor it used. It now holds the time that the background has worked against the clock. That passed on Apple silicon, and hasn't run on Intel yet.
+- **What an extension stored never reached the app,** which three tests want. **Why isn't known.** That everything waited for the end of one request was a guess, and changing it didn't help. The extension runs and says so to the engine. The next run says whether it heard of its own change, and the engine writes a line when what was stored came without its text.
+
+Closed since `5ad1ab83`, where four failed too: a site was opened without what the app had kept of it, as putting that in took over two seconds, and a test took the processes that Chromium keeps ready for those of pages.
 
 `chromium.json` has the CEF project's own build for them, which needs macOS 13; the app asks for 13.5. CEF makes one of Chromium 160 too. Its code is the same as on Apple silicon, the
 system's lock included. A Mac with Apple silicon can link it, but not run it without Rosetta.

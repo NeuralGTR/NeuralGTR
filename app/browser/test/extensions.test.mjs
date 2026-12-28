@@ -267,20 +267,24 @@ test("one has its settings again with the next engine, before anything of it rea
     { background: { service_worker: "back.js" }, permissions: ["storage"], content_scripts: [{ matches: ["http://site.test/*"], js: ["page.js"] }] },
     {
       "page.js": `chrome.storage.local.get(null).then((all) => (document.documentElement.dataset.first = JSON.stringify(all))); ${TELLS}`,
-      "back.js": `let how; chrome.runtime.onInstalled.addListener((d) => { how = d.reason; if (d.reason === "install") chrome.storage.local.set({ fresh: true }); });
+      "back.js": `let how, heard = 0; chrome.storage.onChanged.addListener(() => heard++); chrome.runtime.onInstalled.addListener((d) => { how = d.reason; if (d.reason === "install") chrome.storage.local.set({ fresh: true }); });
         ${back(`const first = await chrome.storage.local.get(null); const called = await new Promise((done) => chrome.storage.sync.get("s", done));
-        await chrome.storage.local.set({ runs: (first.runs ?? 0) + 1 }); await chrome.storage.sync.set({ s: "ü" }); await new Promise((r) => setTimeout(r, 500)); return { first, called, how };`)}`,
+        await chrome.storage.local.set({ runs: (first.runs ?? 0) + 1 }); await chrome.storage.sync.set({ s: "ü" }); await new Promise((r) => setTimeout(r, 500)); return { first, called, how, heard: heard > 0 };`)}`,
     },
   );
   const one = await begin(keeps);
-  await until("what it stored", () => kept(one)?.local.runs === 1 && kept(one).sync.s === "ü");
+  await until("what it stored", () => kept(one)?.local.runs === 1 && kept(one).sync.s === "ü").catch(async (no) => {
+    // Whether it stored anything and heard of it, or only the app didn't.
+    const its = await one.open("http://site.test/page").then((page) => told(one, page)).catch((e) => e.message);
+    throw new Error(`${no.message}. It says ${JSON.stringify(its)}, and the app has ${JSON.stringify(kept(one))}`);
+  });
   one.tell("quit");
   assert.equal(await one.ended, 0, one.errors());
   const all = kept(one);
   assert.deepEqual(all, { local: { fresh: true, runs: 1 }, sync: { s: "ü" } });
   const two = await begin({ folder: keeps, kept: all });
   const page = await two.open("http://site.test/page");
-  assert.deepEqual(await told(two, page), { first: { fresh: true, runs: 1 }, called: { s: "ü" }, how: "update" });
+  assert.deepEqual(await told(two, page), { first: { fresh: true, runs: 1 }, called: { s: "ü" }, how: "update", heard: true });
   // Its script in a page finds them too, however early it asks.
   assert.deepEqual(JSON.parse(await two.run(page, "document.documentElement.dataset.first")).fresh, true);
   await until("the second", () => kept(two)?.local.runs === 2);

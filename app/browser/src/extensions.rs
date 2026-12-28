@@ -440,8 +440,10 @@ fn heard(request: &Request) {
         let _ = fs::remove_file(one.copy.join(KEPT));
     }
     // Unknown input: an extension may say this itself. It can only change what is its own.
-    if let Some(now) = text.and_then(|t| serde_json::from_slice::<Value>(&t).ok()).filter(stored) {
-        one.new = Some(now);
+    match text.and_then(|t| serde_json::from_slice::<Value>(&t).ok()) {
+        Some(now) if stored(&now) => one.new = Some(now),
+        Some(Value::Null) => {}
+        _ => eprintln!("What an extension stored came without its text, or can't be read."),
     }
     drop(its);
     if new {
@@ -525,7 +527,9 @@ pub fn watch() {
             .with_memory()
             .with_cmd(UpdateKind::OnlyIfNotSet);
         // Once it was one it stays one, whatever it calls itself later. Its number may be another's one day, but not with the same start.
-        let mut busy: Vec<((sysinfo::Pid, u64), f32)> = Vec::new();
+        // Beside it, what counts against it, and the milliseconds it had worked in all. That is held against the clock: the part of a
+        // processor that `sysinfo` gives goes by the ticks of all processors, and on CI's Mac with Intel no busy one was ever ended by it.
+        let mut busy: Vec<((sysinfo::Pid, u64), f32, u64)> = Vec::new();
         let mut last = Instant::now();
         loop {
             std::thread::sleep(LOOK);
@@ -536,12 +540,16 @@ pub fn watch() {
             let mut now = Vec::new();
             for p in system.processes().values() {
                 let which = (p.pid(), p.start_time());
-                let known = busy.iter().find(|(it, _)| *it == which).map(|(_, before)| *before);
+                let known = busy
+                    .iter()
+                    .find(|(it, ..)| *it == which)
+                    .map(|(_, before, till_then)| (*before, *till_then));
                 if known.is_none() && !(belongs(std::process::id(), p.pid().as_u32(), parent) && is_background(p)) {
                     continue;
                 }
-                let before = known.unwrap_or(0.0);
-                let all = worked(before, p.cpu_usage() / 100.0, seconds);
+                let in_all = p.accumulated_cpu_time();
+                let (before, till_then) = known.unwrap_or((0.0, in_all));
+                let all = worked(before, in_all.saturating_sub(till_then) as f32 / 1000.0 / seconds, seconds);
                 let much = p.memory() > ROOM;
                 if much || all > BUSY {
                     p.kill();
@@ -552,7 +560,7 @@ pub fn watch() {
                         },
                     );
                 } else {
-                    now.push((which, all));
+                    now.push((which, all, in_all));
                 }
             }
             busy = now;
