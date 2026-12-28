@@ -267,10 +267,10 @@ wrap_request_context_handler! {
 }
 /// Gives Chromium its settings, and what there was last time, before a page can open.
 fn set_up(context: Option<&mut RequestContext>, ready: fn()) {
-    // Chromium's viewer for a PDF is an extension, and none is here. So a PDF is a download, which waits for the user's yes.
+    // Chromium shows a PDF itself, in a process that is locked as a page's is. CEF would have it downloaded.
     // This is looked for in Chromium's own first store, where the one in memory comes from.
-    let first_store = request_context_get_global_context().zip(value_create().filter(|v| v.set_bool(1) != 0));
-    let pdf = first_store.is_some_and(|(mut c, mut on)| prefer(&mut c, "plugins.always_open_pdf_externally", &mut on));
+    let first_store = request_context_get_global_context().zip(value_create().filter(|v| v.set_bool(0) != 0));
+    let pdf = first_store.is_some_and(|(mut c, mut off)| prefer(&mut c, "plugins.always_open_pdf_externally", &mut off));
     let set = pdf
         && context.is_some_and(|c| {
             let others = SETTINGS.iter().map(|(name, to)| {

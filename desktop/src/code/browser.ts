@@ -876,11 +876,13 @@ interface PageRead {
   text: string;
   items: string[];
   frames?: number;
+  /** The browser shows it with a viewer of its own, which has none of the text in the page. */
+  pdf?: boolean;
 }
 
 /** The page as the model gets it. A website's is asked about first, and marked as someone else's words. */
 async function readPage(p: Owner, tab: Tab): Promise<string> {
-  const layout = (r: PageRead) => `${r.title || "(no title)"}\n${r.url}\n\n${r.text || "(no text)"}\n\nElements (click or type into them by ref):\n${r.items.join("\n") || "(none)"}`;
+  const layout = (r: PageRead) => `${r.title || "(no title)"}\n${r.url}\n\n${r.text || (r.pdf ? "(This is a PDF. Its text can't be read here: look at it with browser_screenshot.)" : "(no text)")}\n\nElements (click or type into them by ref):\n${r.items.join("\n") || "(none)"}`;
   if (tab.kind === "local") {
     const r = await inPage<PageRead>(tab, READ_SCRIPT);
     lastRead.set(p.id, tab.id);

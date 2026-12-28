@@ -13,6 +13,9 @@ pub const AGENT_WORLD: &str = "neuralgtr-agent";
 /// `localhost`, whose names many dev servers trust.
 pub const FILES: &str = ".project.invalid";
 
+/// Chromium's own viewer, which it puts into a document that is a PDF. Chromium keeps pages from asking for it by its address.
+const PDF: &str = "mhjfbmdgcfjbbpaeojofohoefgiehjai";
+
 /// The number of what the engine asks a page's developer tools by itself. The app's are below it.
 pub const OURS: u64 = 1 << 30;
 
@@ -50,6 +53,7 @@ impl Pages {
             "http" | "https" => (self == Self::Web || here(&url)) && (!main || (url.username().is_empty() && url.password().is_none())),
             "about" => !main || matches!(address, "about:blank" | "about:blank#blocked"),
             "blob" | "data" => !main,
+            "chrome-extension" => !main && url.host_str() == Some(PDF),
             _ => false,
         }
     }
@@ -318,6 +322,7 @@ mod tests {
             ("file:///etc/passwd", [false; 4]),
             ("chrome://version/", [false; 4]),
             ("chrome-extension://abc/x.html", [false; 4]),
+            (&format!("chrome-extension://{PDF}/index.html"), [false, true, false, true]),
             ("devtools://devtools/x", [false; 4]),
             ("view-source:http://localhost/", [false; 4]),
             ("javascript:alert(1)", [false; 4]),

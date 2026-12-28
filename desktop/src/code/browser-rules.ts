@@ -78,7 +78,7 @@ export const READ_SCRIPT = `(() => {
     if (items.length >= 200) break;
   }
   const text = (document.body ? document.body.innerText : "").replace(/\\n{3,}/g, "\\n\\n").slice(0, 20000);
-  return JSON.stringify({ title: document.title, url: location.href, text, items });
+  return JSON.stringify({ title: document.title, url: location.href, text, items, pdf: document.contentType === "application/pdf" });
 })()`;
 
 /** Runs in the page: the centre of the element to click or type into (by ref, CSS selector or visible text), scrolled into view. */

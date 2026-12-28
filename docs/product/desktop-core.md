@@ -938,7 +938,10 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   picked. A no, an error, or the page's end leaves nothing of it. A page asks once for each press or address of the user's, and about one at a time, so it can't
   go on asking after a no. Nothing is opened. The name in the dialog is made safe first (`safeFileName` in `browser-web-rules.ts`): no folder, nothing invisible, no leading dot, no
   name that Windows keeps for itself, and the ending always in sight. The dialog names the site that the download is from, also for a file that a page or a frame in it made (`downloadSite`), and says so when that isn't known.
-- **A website's PDF is a download too,** as Chromium's viewer is an extension and the engine has none.
+- **A PDF is shown,** alone and in a page, by Chromium's own viewer, in processes that are locked as a page's are. It is searched as a page is, and its button for saving asks as
+  every download does. A script in a PDF opens nothing, sends nothing and shows no box, and a link in one leads only where a page may go. The viewer is there for a PDF only: the engine takes no page
+  to it, and Chromium lets none ask for it (`rules.rs`; tried on macOS). Its button for printing does nothing, as printing is off. The agent can't read a PDF's text there, is told so, and looks at it with a
+  screenshot. A PDF that its server gives as a download is one.
 - **A website may ask for the microphone, for reading the clipboard, for the place and to show notifications,** and waits until the app has asked the user in the system's own dialog, for that site only
   (`permissionAnswer` in `browser-profile.ts`). On macOS the system then asks too, the first time, whether the app may have the microphone. Only the page itself may ask, for one thing at a time, and a page that is left gets no late yes. A page inside it may not, nor
   one that the page hands its own right to: it would ask in the page's name. For the clipboard Chromium doesn't say who asks, so nobody may while the keyboard is in a page inside.

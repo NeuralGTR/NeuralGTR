@@ -10,6 +10,7 @@ import { after, before, test } from "node:test";
 import { pathToFileURL } from "node:url";
 
 import { start, stopAll, until } from "./engine.mjs";
+import { makePdf } from "./pdf.mjs";
 import { bundle } from "./host.mjs";
 
 const base = realpathSync.native(mkdtempSync(path.join(os.tmpdir(), "ngtr-host-")));
@@ -36,6 +37,7 @@ before(async () => {
     if (/^https?:\/\/(?:(?:[^:]+\.)?localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/.test(q.headers.origin ?? "")) s.setHeader("access-control-allow-origin", q.headers.origin);
     if (q.url.split("?")[0] === "/data.json") return s.writeHead(200, { "content-type": "application/json" }).end('{"n":1}');
     if (q.url === "/broken") return s.writeHead(502, { "content-type": "text/html" }).end("<title>Bad gateway</title>from the server itself");
+    if (q.url === "/paper.pdf") return s.writeHead(200, { "content-type": "application/pdf" }).end(makePdf({ script: "1", link: "http://localhost/" }));
     if (q.url === "/away") return s.writeHead(302, { location: "https://example.com/" }).end();
     s.writeHead(200, { "content-type": "text/html" }).end(q.url === "/other" ? "<title>Other</title>elsewhere" : FORM);
   });
@@ -286,6 +288,11 @@ test("a server that isn't there is told from one that says so itself, and a page
   assert.equal((await view({ op: "state" })).title, "Bad gateway");
   await assert.rejects(tool("browser_open", { url: `localhost:${port}/away` }));
   assert.ok(!(await view({ op: "state" })).url.includes("example.com"));
+});
+
+test("the agent is told to look at a PDF, as its text isn't in the page", async () => {
+  await tool("browser_open", { url: `localhost:${port}/paper.pdf` });
+  assert.match(await tool("browser_read"), /This is a PDF.*browser_screenshot/);
 });
 
 test("a tab goes on in a new engine when the old one ends", async () => {

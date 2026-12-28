@@ -9,6 +9,7 @@ import path from "node:path";
 import { after, afterEach, before, test as plain } from "node:test";
 
 import { engines, listen, makeAuthority, program, start, startProxy, startSecure, startSigned, startTrap, startUnknown, stopAll, until, wait } from "./engine.mjs";
+import { makePdf } from "./pdf.mjs";
 import { lockedIn, memoryOf, ports, processes, shown, watching, withPages } from "./system.mjs";
 
 /** One that hangs is over after two minutes, and the others go on. */
@@ -63,10 +64,12 @@ const PAGES = {
     navigator.geolocation.getCurrentPosition(() => heard.push("place"), (e) => heard.push("no" + e.code));
     Notification.requestPermission().then((w) => heard.push(w, Notification.permission));</script>`,
   "/form": `<body style='margin:0'><form id=f method=post action=/red><input name=name autocomplete=name style='width:200px'><input name=email type=email><input name=street autocomplete=street-address><input name=card autocomplete=cc-number><input name=p type=password></form>`,
+  "/pdf-inside": `<body style="margin:0"><iframe src="/shown.pdf" style="border:0;width:100vw;height:100vh"></iframe>`,
   "/ask": `<body style='margin:0;height:100vh' onclick='todo()'>press<input type=file id=f hidden><script>function todo(){}</script>`,
 };
 const site = (url, s, q) => {
-  if (url.pathname === "/paper.pdf") return s.writeHead(200, { "content-type": "application/pdf" }).end("%PDF-1.4");
+  if (url.pathname === "/paper.pdf") return s.writeHead(200, { "content-type": "application/pdf", "content-disposition": "attachment" }).end("%PDF-1.4");
+  if (url.pathname === "/shown.pdf") return s.writeHead(200, { "content-type": "application/pdf" }).end(makePdf({ link: "http://site.localhost/red", script: `app.alert("hi"); app.launchURL("http://site.localhost/by-itself"); this.submitForm("http://127.0.0.1:${trap.port}/form");` }));
   if (url.pathname === "/file.zip") return s.writeHead(200, { "content-type": "application/zip", "content-disposition": "attachment" }).end("PK");
   if (url.pathname === "/endless") {
     s.writeHead(200, { "content-type": "application/zip", "content-disposition": 'attachment; filename="../../passwd.zip"' });
@@ -964,6 +967,40 @@ test("a yes is for the page that asked, until it is left", { skip: process.platf
   await until("a new question", () => asked()[2]);
 });
 
+test("a PDF is shown, alone and in a page, is searched and saved, and does nothing by itself", async () => {
+  const before = proxy.asked.length;
+  const red = "255,0,0";
+  for (const address of ["/shown.pdf", "/pdf-inside"]) {
+    const page = await e.open(`http://site.localhost${address}`);
+    const said = (what) => e.said.filter((s) => s.page === page && s.said === what);
+    await until("its picture", () => e.color(page, 200, 200) === red);
+    // Its script ran, as the box that it wanted to show says.
+    await until("its script", () => said("refused").some((s) => s.what === "dialog"));
+    e.tell({ find: { page, text: "needle", back: false } });
+    await until("its word", () => said("found").at(-1)?.matches === 1);
+    e.tell({ "find-stop": { page } });
+    if (address === "/shown.pdf") {
+      // The viewer's own button.
+      await e.press(page, 296, 28);
+      const { n, name } = await until("the download", () => said("download")[0]);
+      assert.equal(name, "shown.pdf");
+      e.tell({ drop: { page, n } });
+    }
+    await e.press(page, 200, 200);
+    await until("where its link leads", () => said("arrived").at(-1).url === "http://site.localhost/red");
+  }
+  assert.ok(!proxy.asked.slice(before).some((a) => a.includes("by-itself")), String(proxy.asked.slice(before)));
+  assert.deepEqual(trap.reached, []);
+  // The viewer itself is nobody's to open.
+  const viewer = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html";
+  const page = await e.open("http://site.localhost/red");
+  const refused = () => e.said.filter((s) => s.page === page && s.said === "refused").map((s) => [s.what, s.url]);
+  await e.js(page, `(() => { const f = document.createElement("iframe"); f.src = "${viewer}?http://site.localhost/shown.pdf"; document.body.append(f); return 1; })()`);
+  await until("the frame's refusal", () => refused().some(([what, url]) => what === "frame" && url === "chrome-extension://invalid/"));
+  e.tell({ go: { page, url: viewer } });
+  await until("the address's refusal", () => refused().some(([what, url]) => what === "address" && url === viewer));
+});
+
 test("a website's download is held until the app says yes, and is then a file only in the folder for them", async () => {
   const page = await e.open("http://site.localhost/ask");
   const said = (what) => e.said.filter((s) => s.page === page && s.said === what);
@@ -997,7 +1034,7 @@ test("a website's download is held until the app says yes, and is then a file on
   e.tell({ drop: { page, n: endless.n } });
   await until("nothing left", () => files().length === 0);
 
-  // There is no viewer for a PDF, so it is one too and not an empty page.
+  // A PDF is one too when its server says so.
   const paper = await ask("/paper.pdf");
   assert.equal(paper.name, "paper.pdf");
   e.tell({ drop: { page, n: paper.n } });
