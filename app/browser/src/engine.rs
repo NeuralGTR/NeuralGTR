@@ -1204,46 +1204,69 @@ wrap_task! {
     }
 }
 
-/// Looks at the engine from a thread of its own, as the main one is behind when it is needed most.
+/// Looks at the engine from a thread of its own, as the main one is behind when it is needed most. Loud pages take the processors for
+/// themselves: on CI's Windows on x64 such a thread needed up to a second to hold them, and all that they said meanwhile had to be gone
+/// through. So it comes before theirs, where the system lets it (Linux doesn't).
 pub fn watch() {
-    std::thread::spawn(|| {
-        let mut since = Instant::now();
-        let mut held = 0;
-        loop {
-            if THERE.swap(false, Ordering::Relaxed) {
-                since = Instant::now();
-                ASKED.store(LOOKS.load(Ordering::Relaxed), Ordering::Relaxed);
-                QUESTION.fetch_add(1, Ordering::Relaxed);
-                post_task(ThreadId::UI, Some(&mut Here::new(since)));
-            }
-            let look = Instant::now();
-            while look.elapsed() < LOOK {
-                std::thread::sleep(GLANCE);
-                if held > 0 && THERE.load(Ordering::Relaxed) {
-                    crate::hold::release();
-                    held = 0;
-                }
-            }
-            // Memory alone says nothing: Chromium keeps some of what it once needed.
-            let behind = !THERE.load(Ordering::Relaxed);
-            if behind && held < HOLD {
-                crate::hold::hold();
-                held += 1;
-            } else if held > 0 {
+    let name = "ngtr-watch".into();
+    let priority = sys::cef_thread_priority_t::TP_DISPLAY.into();
+    let thread = thread_create(Some(&name), priority, MessageLoopType::default(), 0, ComInitMode::default());
+    let started = thread
+        .as_ref()
+        .and_then(ImplThread::task_runner)
+        .map(|its| its.post_task(Some(&mut Watch::new())));
+    if started != Some(1) {
+        eprintln!("Nobody could look after the pages.");
+        std::process::exit(1);
+    }
+    // It goes on for as long as the engine does. Chromium would wait for its end if this let go of it.
+    std::mem::forget(thread);
+}
+wrap_task! {
+    struct Watch;
+    impl Task {
+        fn execute(&self) {
+            look_after();
+        }
+    }
+}
+fn look_after() {
+    let mut since = Instant::now();
+    let mut held = 0;
+    loop {
+        if THERE.swap(false, Ordering::Relaxed) {
+            since = Instant::now();
+            ASKED.store(LOOKS.load(Ordering::Relaxed), Ordering::Relaxed);
+            QUESTION.fetch_add(1, Ordering::Relaxed);
+            post_task(ThreadId::UI, Some(&mut Here::new(since)));
+        }
+        let look = Instant::now();
+        while look.elapsed() < LOOK {
+            std::thread::sleep(GLANCE);
+            if held > 0 && THERE.load(Ordering::Relaxed) {
                 crate::hold::release();
                 held = 0;
             }
-            let much = || memory_stats::memory_stats().is_some_and(|m| m.physical_mem > ROOM);
-            let late = behind && since.elapsed() > BEHIND;
-            LATE.store(late || behind && much(), Ordering::Relaxed);
-            let look = LOOKS.fetch_add(1, Ordering::Relaxed) + 1;
-            let tired = crowd::tired(TIRED.load(Ordering::Relaxed), late || WAS_SLOW.load(Ordering::Relaxed));
-            TIRED.store(tired, Ordering::Relaxed);
-            if tired == 0 {
-                SINCE.store(look, Ordering::Relaxed);
-            }
         }
-    });
+        // Memory alone says nothing: Chromium keeps some of what it once needed.
+        let behind = !THERE.load(Ordering::Relaxed);
+        if behind && held < HOLD {
+            crate::hold::hold();
+            held += 1;
+        } else if held > 0 {
+            crate::hold::release();
+            held = 0;
+        }
+        let much = || memory_stats::memory_stats().is_some_and(|m| m.physical_mem > ROOM);
+        let late = behind && since.elapsed() > BEHIND;
+        LATE.store(late || behind && much(), Ordering::Relaxed);
+        let look = LOOKS.fetch_add(1, Ordering::Relaxed) + 1;
+        let tired = crowd::tired(TIRED.load(Ordering::Relaxed), late || WAS_SLOW.load(Ordering::Relaxed));
+        TIRED.store(tired, Ordering::Relaxed);
+        if tired == 0 {
+            SINCE.store(look, Ordering::Relaxed);
+        }
+    }
 }
 
 /// How the engine is at this moment.
@@ -1663,6 +1686,7 @@ wrap_download_handler! {
             if whole {
                 finish(n);
             } else if over {
+                eprintln!("NOTE download {n} is over: interrupted {} canceled {} reason {:?}, goes to {}", item.is_interrupted(), item.is_canceled(), item.interrupt_reason(), words(Some(&CefString::from(&item.full_path()))));
                 LOADS.with_borrow_mut(|l| l.remove(&n));
                 // One that was cut off keeps what came of it, to go on later. Nobody asks for that.
                 if let Some(c) = callback {

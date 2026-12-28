@@ -43,6 +43,10 @@ export async function watching(pid) {
     await paused();
     return { paused, ever, story };
   }
+  // The trial's program is in the engine's place, and started it.
+  const find = `(Get-CimInstance Win32_Process -Filter 'ParentProcessId=${pid}' | Where-Object { $_.Name -like 'ngtr-browser*' -and $_.CommandLine -notmatch '--type=' }).ProcessId`;
+  pid = Number(execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", find], { encoding: "utf8" }).trim());
+  if (!pid) throw new Error("The engine behind the trial's program wasn't found.");
   const script = `$ProgressPreference = 'SilentlyContinue'; $known = @{}; $clock = [Diagnostics.Stopwatch]::StartNew()
     while (Get-Process -Id ${pid} -ErrorAction SilentlyContinue) {
       $clock.Restart()
@@ -70,7 +74,7 @@ export async function watching(pid) {
     return last;
   };
   await paused();
-  return { paused, ever, story };
+  return { paused, ever, story, engine: pid };
 }
 
 /** The memory that one process uses, in MB. */

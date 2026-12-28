@@ -30,7 +30,11 @@ const TIMES: usize = 4;
 
 /// Whether one that said so much in all is about as loud as one that said `loudest`.
 fn as_loud(all: usize, loudest: usize) -> bool {
-    all > (loudest * 3 / 4).max(MUCH)
+    all > MUCH && near(all, loudest)
+}
+
+fn near(all: usize, loudest: usize) -> bool {
+    all > loudest * 3 / 4
 }
 
 /// The app's own pages say long texts, which are only carried on and count as little (`own.rs`). An engine that carries three of 4 MB in a
@@ -200,7 +204,7 @@ pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -
         }
         let looks = (now.look.saturating_sub(t.since) as usize + 1).max(OPENS);
         let little = if now.late { LITTLE } else { MUCH };
-        let like_them = t.waited > MUCH && loud.is_some_and(|l| t.all > l / 2) || held_up && as_loud(t.all, most);
+        let like_them = t.waited > MUCH && loud.is_some_and(|l| near(t.all, l)) || held_up && as_loud(t.all, most);
         t.all / looks < little && !long && !like_them || t.all < everything / PART
     };
     let (page, talk) = pages.into_iter().filter(|(_, t)| !honest(t)).max_by_key(|(_, t)| t.waited)?;
@@ -382,6 +386,46 @@ mod tests {
         assert_eq!(tired(0, true), CALM);
         // However long it was slow, it is over after a while.
         assert_eq!((0..1000).fold(0, |t, _| tired(t, true)), LASTS);
+    }
+
+    /// As in CI on Windows on x64 (2026-12-28), in the numbers it had: seven of eight were stopped, and what an honest page with many frames had
+    /// said in ten seconds came at once. That was two thirds of what each of them said, and it went with them.
+    #[test]
+    fn an_honest_page_that_is_heard_at_last_isnt_one_of_those_that_were_stopped() {
+        let now = Now {
+            look: 92,
+            question: 59,
+            asked: 84,
+            since: 73,
+            late: true,
+            there: false,
+            rounds: 2,
+            tired: 22,
+        };
+        let page = |all, waited, stopped: Option<bool>| Talk {
+            question: 59,
+            waited,
+            since: 73,
+            all,
+            heard: 92,
+            stopped: stopped.map(|_| (58, 82)),
+            till_then: if stopped.is_some() { 150_000 } else { 0 },
+            ended: stopped == Some(true),
+            ..Talk::default()
+        };
+        let with = |all, waited| {
+            let mut pages = vec![
+                (5, page(all, waited, None)),
+                (6, page(304_152, 115_368, None)),
+                (7, page(301_530, 102_258, Some(false))),
+            ];
+            let gone = [301_489, 310_686, 327_144, 330_936, 323_433, 325_934];
+            pages.extend((8..).zip(gone.map(|all| page(all, 108_000, Some(true)))));
+            loudest(now, pages.iter_mut().map(|(n, t)| (*n, t)))
+        };
+        assert_eq!(with(201_997, 201_997), None);
+        // One that said as much as they did still goes with them.
+        assert_eq!(with(301_997, 201_997), Some(5));
     }
 
     /// As in CI on a Mac with Intel: three texts of 4 MB in a second, as the pages are held, and a queue that never grows.

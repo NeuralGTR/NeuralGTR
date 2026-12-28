@@ -21,19 +21,27 @@
     again = was?.again !== false;
     for (const name of places) if (was?.kept?.[name]) await real[name].set(was.kept[name]).catch(() => 0);
     there = true;
-    // Nothing waits for the end of it: the engine hears it and lets it fail.
+    // Nothing waits for the end of it: the engine hears it, and lets it fail a little later.
     if (was) void tell(null);
   })();
-  let soon = false;
-  storage?.onChanged.addListener((_, place) => {
-    if (soon || !there || !places.includes(place)) return;
-    soon = true;
-    later(async () => {
-      soon = false;
-      const all = {};
-      for (const name of places) all[name] = await real[name].get(null);
-      await tell(all);
-    }, 200);
+  // One at a time, and the engine says when the next may come. A timer here won't do: macOS lets those of a process without a page to
+  // show wait, on a Mac with Intel for 20 seconds.
+  let more = false, tells = false;
+  storage?.onChanged.addListener(async (_, place) => {
+    if (!there || !places.includes(place)) return;
+    more = true;
+    if (tells) return;
+    tells = true;
+    try {
+      while (more) {
+        more = false;
+        const all = {};
+        for (const name of places) all[name] = await real[name].get(null);
+        await tell(all);
+      }
+    } finally {
+      tells = false;
+    }
   });
   /** Until it is back, what reads or changes it waits. */
   const waits = (its) => (...all) => {

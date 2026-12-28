@@ -377,7 +377,7 @@ test("a page that is held when the engine crashes doesn't stay", async () => {
   for (const page of pages) one.tell({ go: { page, url: at("/some-frames") } });
   const held = await until("one that is held", async () => (await looks.paused())[0], 30_000).catch((no) => Promise.reject(new Error([no.message, ...looks.story.slice(-60)].join("\n  "))));
   // The engine alone, as in a crash. Its app ends the rest of its group then, except on Windows, where the system has to do it.
-  one.child.kill("SIGKILL");
+  process.kill(looks.engine, "SIGKILL");
   await one.ended;
   try {
     if (process.platform !== "win32") one.kill();

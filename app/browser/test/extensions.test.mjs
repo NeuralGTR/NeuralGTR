@@ -1,13 +1,14 @@
 // Extensions on the real engine (`src/extensions.rs`), macOS and Linux: what a tame one can do, and that one that tries everything gets no
 // further than the proxy. crates/ngtr-app/examples/websites.mjs has the larger proof (`trial extension`).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, afterEach, before, test as plain } from "node:test";
 
 import { engines, noMore, noRoom, start, startProxy, stopAll, until, wait } from "./engine.mjs";
+import { processes } from "./system.mjs";
 
 // Windows has no lock for it so far.
 const locked = process.platform !== "win32";
@@ -306,18 +307,60 @@ test("nobody says what another one stored, and no request of it leaves the engin
   assert.ok(!proxy.asked.some((a) => a.includes("ngtr.invalid")), proxy.asked.join());
 });
 
+const stopped = (one, ...why) => until(`the end for ${why.join(" or ")}`, () => one.said.some((s) => s.said === "extension-stopped" && why.includes(s.why)), 110_000);
+/** Works without end once the site has answered: a timer of one that nobody sees can come 20 seconds late on a Mac with Intel. */
+const SPINS = { "back.js": `fetch("http://site.test/spins").then(() => { for (;;); });` };
+const goesOn = async (one) => {
+  const page = await one.open("http://site.test/page");
+  assert.equal(await one.js(page, "document.title"), "/page");
+};
+
 test("a background that takes too much is ended, and the pages go on", async (t) => {
-  // Half a minute with a processor of its own, and three times that with half of one, as beside a large build.
-  const stopped = (one, why) => until(`the end for ${why}`, () => one.said.some((s) => s.said === "extension-stopped" && s.why === why), 110_000);
   const eats = make({ background: { service_worker: "back.js" } }, { "back.js": `const all = []; setInterval(() => { if (all.length < 90) for (let i = 0; i < 3; i++) { const b = new Uint8Array(8 << 20); for (let at = 0; at < b.length; at += 65536) crypto.getRandomValues(b.subarray(at, at + 65536)); all.push(b); } }, 20);` });
-  const spins = make({ background: { service_worker: "back.js" } }, { "back.js": `setTimeout(() => { for (;;); }, 500);` });
-  const both = await Promise.all([begin(eats), begin(spins)]);
+  // It works on several threads and still answers Chromium, which has no reason to end it: only the engine does.
+  const works = make({ background: { service_worker: "back.js" } }, { "back.js": `const some = new Uint8Array(4 << 20); (async () => { for (;;) { await Promise.all(Array.from({ length: 6 }, () => crypto.subtle.digest("SHA-512", some))); await chrome.runtime.getPlatformInfo(); } })();` });
+  const both = await Promise.all([begin(eats), begin(works)]);
+  // Half a minute with a processor of its own, and three times that with half of one.
   await Promise.all([stopped(both[0], "memory"), stopped(both[1], "busy")]);
   for (const one of both) {
     // How long the engine took for a look at them, where that is long.
     t.diagnostic(`${one.errors().match(/A look at the processes .*/g)?.join(" ") ?? "Each look took less than a second."}`);
-    const page = await one.open("http://site.test/page");
-    assert.equal(await one.js(page, "document.title"), "/page");
+    await goesOn(one);
+  }
+});
+
+test("one that no longer answers is told whoever ends it, and one that had nothing to do is not", async () => {
+  const manifest = { background: { service_worker: "back.js" }, host_permissions: ["<all_urls>"] };
+  const [busy, loops, idle] = await Promise.all([begin(make(manifest, SPINS)), begin(make(manifest, SPINS)), begin(make(manifest, { "back.js": `fetch("http://site.test/rests");` }))]);
+  const isBackground = (p) => (process.platform === "linux" ? readFileSync(`/proc/${p.pid}/comm`, "utf8").trim() === "ngtr-background" : p.command.includes("--extension-process"));
+  const its = (one) => processes(one.child.pid).filter((p) => { try { return isBackground(p); } catch { return false; } }).map((p) => p.pid);
+  const [slowed, rests] = [its(busy), its(idle)];
+  assert.ok(slowed.length && rests.length, "their processes are found");
+  // It gets less of a processor than the engine lets one have for ever, so only Chromium can end it.
+  const signal = (what) => slowed.forEach((pid) => { try { process.kill(pid, what); } catch {} });
+  let on = true;
+  const less = (async () => {
+    while (on) {
+      signal("SIGSTOP");
+      await wait(850);
+      signal("SIGCONT");
+      await wait(150);
+    }
+  })();
+  try {
+    // Who is first with the other one goes by how much of a processor the computer gives it.
+    await Promise.all([stopped(busy, "silent"), stopped(loops, "busy", "silent")]);
+  } finally {
+    on = false;
+    await less;
+  }
+  await until("the end of the idle one", () => !its(idle).some((pid) => rests.includes(pid)), 60_000);
+  // The engine looks each second.
+  await wait(3000);
+  assert.deepEqual(idle.said.filter((s) => s.said === "extension-stopped"), []);
+  for (const one of [busy, loops]) {
+    assert.equal(one.said.filter((s) => s.said === "extension-stopped").length, 1, "told once");
+    await goesOn(one);
   }
 });
 
