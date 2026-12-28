@@ -26,43 +26,84 @@ export function wording() {
   const HTML = /^(flowchart|graph|state|class|er|mindmap|block|kanban|requirement)/;
   const LOOKS: Record<string, [string, string]> = { b: ["font-weight", "bold"], i: ["font-style", "italic"], u: ["text-decoration", "underline"], s: ["text-decoration", "line-through"] };
   const SAME: Record<string, string> = { strong: "b", em: "i", ins: "u", del: "s", strike: "s" };
-  // Marks that have no width and that nothing draws, for where a look begins and ends: in a drawing there are no tags.
+  // Marks that have no width and that nothing draws, as a drawing has no tags. One of MARKS alone begins a look, one after END
+  // ends it. Two ENDs, digits and an END change the color to that one of `colors`.
   const MARKS = "\u2061\u2062\u2063\u2064";
-  const ends = String.fromCharCode(0x2060);
+  const END = String.fromCharCode(0x2060);
+  let colors = [""];
 
-  /** A diagram's text without the tags in its words: those for a look become marks, the others go, as a drawing can't have them. */
+  /** The color that a tag gives its words. Only what is plainly one: it becomes part of the drawing's style. */
+  function colorOf(tag: string): string {
+    const said = /(?:^|[\s"';])color\s*[:=]\s*["']?\s*(#[\da-f]{3,8}|[a-z]+|(?:rgb|hsl)a?\([\d\s.,%/-]+\))(?=[\s"';]|$)/i.exec(tag);
+    return said?.[1] ?? "";
+  }
+
+  /** A diagram's text without the tags in its words: those for a look or a color become marks, the others go. */
   function untagged(text: string): string {
-    const plain = text.replace(new RegExp(`[${MARKS}${ends}]`, "g"), "").replace(/<\/(?:p|div|li|h[1-6])>\s*(?=<(?:p|div|li|h[1-6])\b)/gi, "<br/>");
-    return plain.replace(/<(\/?)(b|strong|i|em|u|ins|s|del|strike|span|small|big|font|code|sub|sup|mark|center|p|div|ul|ol|li|h[1-6])(?:\s[^<>]*)?>/gi, (_, end: string, name: string) => {
-      const look = Object.keys(LOOKS).indexOf(SAME[name.toLowerCase()] ?? name.toLowerCase());
-      return look < 0 ? "" : MARKS[look] + (end ? ends : "");
+    const plain = text.replace(new RegExp(`[${MARKS}${END}]`, "g"), "").replace(/<\/(?:p|div|li|h[1-6])>\s*(?=<(?:p|div|li|h[1-6])\b)/gi, "<br/>");
+    colors = [""];
+    // Which color each open tag left behind, by its name.
+    const open: { name: string; before: number }[] = [];
+    let color = 0;
+    const turn = (to: number) => {
+      if (to === color) return "";
+      color = to;
+      return END + END + [...to.toString(4)].map((d) => MARKS[Number(d)]).join("") + END;
+    };
+    return plain.replace(/<(\/?)(b|strong|i|em|u|ins|s|del|strike|span|small|big|font|code|sub|sup|mark|center|p|div|ul|ol|li|h[1-6])(\s[^<>]*)?>/gi, (_, end: string, tag: string, more = "") => {
+      const name = tag.toLowerCase();
+      const look = Object.keys(LOOKS).indexOf(SAME[name] ?? name);
+      const mark = look < 0 ? "" : (end ? END : "") + MARKS[look];
+      if (end) {
+        const at = open.map((o) => o.name).lastIndexOf(name);
+        return at < 0 ? mark : turn(open.splice(at)[0].before) + mark;
+      }
+      open.push({ name, before: color });
+      const said = colorOf(more);
+      return mark + (said ? turn(colors.push(said) - 1) : "");
     });
   }
 
-  /** Gives the words between the marks their look, and takes the marks out. */
+  /** Gives the words between the marks their look, and takes the marks out. Mermaid may break a line anywhere, in a mark too. */
   function styled(svg: SVGSVGElement) {
-    const marks = new RegExp(`([${MARKS}]${ends}?)`);
     for (const words of svg.querySelectorAll("text")) {
       const on = new Set<string>();
+      let [mark, color] = ["", ""];
       const walk = document.createTreeWalker(words, NodeFilter.SHOW_TEXT);
       const all: Text[] = [];
       while (walk.nextNode()) all.push(walk.currentNode as Text);
       for (const node of all) {
-        const pieces = node.data.split(marks);
-        if (pieces.length === 1 && !on.size) continue;
-        const made = pieces.flatMap((piece) => {
-          if (marks.test(piece)) {
-            const look = Object.keys(LOOKS)[MARKS.indexOf(piece[0])];
-            if (piece.length > 1) on.delete(look);
-            else on.add(look);
-            return [];
-          }
-          if (!piece) return [];
+        const made: SVGTSpanElement[] = [];
+        let piece = "";
+        const put = () => {
+          if (!piece) return;
           const span = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
           span.textContent = piece;
           for (const look of on) span.style.setProperty(...LOOKS[look]);
-          return [span];
-        });
+          if (color) span.style.setProperty("fill", color, "important");
+          made.push(span);
+          piece = "";
+        };
+        for (const c of node.data) {
+          const digit = MARKS.indexOf(c);
+          if (digit < 0 && c !== END) {
+            piece += c;
+            continue;
+          }
+          put();
+          const look = Object.keys(LOOKS)[digit];
+          if (mark.length > 1 && c === END) {
+            color = colors[parseInt([...mark.slice(2)].map((d) => MARKS.indexOf(d)).join(""), 4)] ?? "";
+            mark = "";
+          } else if (mark.length > 1 || c === END) mark += c;
+          else {
+            if (mark) on.delete(look);
+            else on.add(look);
+            mark = "";
+          }
+        }
+        if (!made.length && piece === node.data && !on.size && !color) continue;
+        put();
         node.replaceWith(...made);
       }
     }

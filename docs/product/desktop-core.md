@@ -463,8 +463,8 @@ A diagram's text comes from a model, so the page is treated as a stranger's:
 One that takes more than 20 seconds is given up, and the next gets a new page. A broken diagram shows its source and what is wrong.
 Where there is no web view, the source is shown with a note.
 
-The words are part of the drawing, not HTML as in the web app. Bold, italic, underlined and struck-through ones are drawn so (`wording` in
-`diagrams.ts`); other tags in them are left out, so a `<span>` with a color is as dark as the rest. **On Linux** they need X11 and WebKitGTK ([packages](#web-pages-and-sound));
+The words are part of the drawing, not HTML as in the web app. Bold, italic, underlined, struck-through and colored ones are drawn so (`wording` in
+`diagrams.ts`); other tags in them are left out, so a `<span>` with a size is as large as the rest. **On Linux** they need X11 and WebKitGTK ([packages](#web-pages-and-sound));
 on Wayland without XWayland a diagram shows its source.
 
 ##### Previews of pages

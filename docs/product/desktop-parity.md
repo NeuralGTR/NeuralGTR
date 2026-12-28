@@ -167,7 +167,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | Difference | Why |
 | --- | --- |
 | The calendar and the clock beside a date or a time are our own. The clock has every fifth minute; the others are typed | A browser draws the system's or its own |
-| Words in a diagram that HTML gives a color or a size have those of the others; bold, italic and lines are drawn | A diagram comes back as a picture, which can hold no HTML |
+| Words in a diagram that HTML gives a size are as large as the others; colors, bold, italic and lines are drawn | A diagram comes back as a picture, which can hold no HTML, and its boxes are measured before the looks are drawn |
 | A link in a preview opens nothing, unless it leads to a part of the page, and `http` addresses don't load there | The page is a stranger's and may go nowhere |
 | An MCP server's app that scrolled far away starts anew when it comes back | What is far off the screen has no web page |
 | AVIF pictures show no preview on Wayland without XWayland | The page that draws diagrams reads them |

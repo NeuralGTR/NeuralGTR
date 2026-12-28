@@ -45,6 +45,10 @@ it("draws no tag as words, in the diagrams whose words are HTML in the web app",
   for (const text of ["A <--> B", "Shop <|-- Item", 'A["List&lt;b&gt;"]', "class Box~T~", 'A["1 < b and b > 0"]', "A[<button>]"]) expect(seen(text), text).toBe(text);
   expect(wording().before("Ann->>Bo: a <b>b</b>", "sequence")).toBe("Ann->>Bo: a <b>b</b>");
   // Looks leave marks where they begin and end, and a text can't bring marks of its own.
-  expect(wording().before("A[<b>x</b>]", "stateDiagram")).toBe("A[\u2061x\u2061\u2060]");
+  expect(wording().before("A[<b>x</b>]", "stateDiagram")).toBe("A[\u2061x\u2060\u2061]");
   expect(wording().before("A[\u2061x\u2060]", "er")).toBe("A[x]");
+  // A color too, and the one around it is back where it ends. What isn't plainly a color is none.
+  const [red, blue, none] = ["\u2062", "\u2063", "\u2061"].map((digit) => `\u2060\u2060${digit}\u2060`);
+  expect(wording().before('A[<span style="color: #f00">a <font color=blue>b</font> c</span> d]', "graph")).toBe(`A[${red}a ${blue}b${red} c${none} d]`);
+  for (const style of ["background-color:red", "color:url(x)", "color:", "font-size:20px"]) expect(wording().before(`A[<span style='${style}'>a</span>]`, "graph"), style).toBe("A[a]");
 });
