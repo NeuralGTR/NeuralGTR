@@ -1156,7 +1156,9 @@ allows to any program that puts itself there. So the profile names a place that 
   one, as its guard against loud pages has to (`app/browser/src/hold.rs`), and Chromium would have to be told that it is locked in as usual.
 - **Gaps:** where `/opt` is a link, as on Fedora Silverblue, the setup refuses and says why. Where the computer has no `pkexec`, or not at its usual place, as on NixOS, nothing is offered. Websites then open in the user's own browser.
 - **Tried:** the script with made-up files, on macOS. `native-builds.yml` sets the real engine up from inside the Flatpak, with Ubuntu's rule off and on. It loads a page, the app is killed while a page is held
-  (`app/packaging/flatpak-engine.mjs`), and [the proof for websites](../operations/security.md#websites-in-the-native-app) runs from inside. **That hasn't run yet.**
+  (`app/packaging/flatpak-engine.mjs`), and [the proof for websites](../operations/security.md#websites-in-the-native-app) runs from inside.
+  **On `c36def81` (2026-12-28), on both processors and with Ubuntu's rule off,** it refused an `/opt` that is a link, was set up, and the app loaded a page in it. There the trial stopped, as it looked for the page's process by a name
+  that it doesn't have on Linux. So the killed app, the proof from inside and Ubuntu's rule on haven't been seen yet.
 
 ##### Starting the engine from a sandbox
 

@@ -6,6 +6,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 
 import { start, startProxy, until } from "../browser/test/engine.mjs";
+import { processes, withPages } from "../browser/test/system.mjs";
 
 const APP = "com.neuralgtr.native";
 const ENGINE = "/opt/neuralgtr-native-browser/ngtr-browser/";
@@ -34,11 +35,13 @@ app.stdout.on("data", (d) => (said += d));
 const gone = new Promise((done) => app.on("exit", done));
 try {
   await until("a page of the engine in the Flatpak", () => said.includes("open"), 60_000);
-  const page = left().find((p) => p.args.includes("--type=renderer"));
-  if (!page) throw new Error(`No process has the page:\n${told()}`);
+  const starter = left().find((p) => p.args.startsWith(`${ENGINE}ngtr-engine-starter`));
+  // All that can have a page, as Chromium keeps one ready besides.
+  const pages = starter ? withPages(processes(starter.pid)).map((p) => p.pid) : [];
+  if (!pages.length) throw new Error(`No process has the page:\n${told()}`);
   // As the engine holds one that is too loud (browser/src/hold.rs).
-  process.kill(page.pid, "SIGSTOP");
-  await until("the held page", () => all().find((p) => p.pid === page.pid)?.state.startsWith("T"));
+  for (const pid of pages) process.kill(pid, "SIGSTOP");
+  await until("the held page", () => all().filter((p) => pages.includes(p.pid) && p.state.startsWith("T")).length === pages.length);
   const its = all().filter((p) => p.args === `${node} ${me}`);
   if (its.length !== 1) throw new Error(`${its.length} programs are the app.`);
   process.kill(its[0].pid, "SIGKILL");
