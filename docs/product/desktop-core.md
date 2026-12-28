@@ -1740,8 +1740,8 @@ General → Show in the apps menu** (`menu.rs` in `ngtr-system`) writes the pack
 for another copy counts as off, so after moving the app it is turned on again. Desktops stop showing it once the app is deleted: they look for the program in `Exec`, and it is named in `TryExec` too,
 except with a space or a quote in its path, as Xfce reads that line as a shell would and then never shows the entry.
 `.github/workflows/native-menu.yml` tries that on Xfce without a screen, by hand, with an earlier run's AppImage and `.tar.xz` (`try.mjs menu`): the press in Settings, starting it from the desktop's
-own application finder, links with the app closed and open, turning it off, and a deleted program. **Status (2026-12-28): not passed yet.** Its first run
-found that Xfce hides the entry of a copy in a folder with a space, which is fixed. It says nothing about GNOME or KDE, or how the entry and its icon look on a real screen.
+own application finder, links with the app closed and open, turning it off, and a deleted program. **Status (2026-12-28):** the
+`.tar.xz` passed all of it. The AppImage hasn't yet: it is tried in a folder with a space, where Xfce hid the entry. That is fixed, and waits for a run with new packages. It says nothing about GNOME or KDE, or how the entry and its icon look on a real screen.
 
 The app doesn't show or copy these addresses anywhere yet.
 
