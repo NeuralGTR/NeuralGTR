@@ -247,6 +247,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
                       native-whole.yml (the native app used without a screen, with its real host and a made-up provider; when its code changes, and by hand)
                       native-closing.yml (what an earlier run's Windows packages wait for while they close; by hand)
                       native-msix.yml (what of the native app works in an MSIX package, from an earlier run's installer; by hand)
+                      native-menu.yml (whether an AppImage and an unpacked archive get into a Linux desktop's menu, from an earlier run's packages; by hand)
                       native-handover.yml (the handover between the two packaged desktop apps, with made-up data; by hand)
 .github/ISSUE_TEMPLATE/, DISCUSSION_TEMPLATE/, pull_request_template.md   issue forms, Discussions forms (Q&A, Ideas) and the PR checklist
 CONTRIBUTING.md, CLA.md, TRADEMARKS.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
@@ -674,7 +675,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   gets none any more. That is no fault of a commit: go by docs/operations/chromium-updates.md.
 - `.github/workflows/native-builds.yml` builds the native app's packages, starts each and tries an update; by hand and on pull requests that
   change them, never on a release, without secrets (docs/product/desktop-core.md#packages). It calls `native-system.yml` once for each system, so that one without a machine keeps no other waiting. `native-closing.yml` tries an earlier
-  run's Windows packages again, by hand, to see what they wait for while they close. `native-msix.yml` tries them in an MSIX package with a made-up name, by hand. `native-handover.yml` tries the handover from the
+  run's Windows packages again, by hand, to see what they wait for while they close. `native-msix.yml` tries them in an MSIX package with a made-up name, by hand. `native-menu.yml` has the AppImage and the unpacked archive put themselves into the menu of a Linux desktop, by hand. `native-handover.yml` tries the handover from the
   packaged Electron app to an earlier run's native packages, by hand (docs/product/desktop-core.md#packages).
 - `.github/workflows/native-whole.yml` uses the native app without a screen, with its real host and a made-up provider, on macOS, Windows and
   Linux: on a push or pull request that changes the app or the host's code, and by hand

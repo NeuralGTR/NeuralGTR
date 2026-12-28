@@ -28,6 +28,7 @@ jobs:
           - { name: Linux (x64), os: ubuntu-24.04, from: native-linux-X64, shell: bash }
           - { name: Flatpak (x64), os: ubuntu-24.04, from: native-linux-stores-X64, shell: bash }
           - { name: Snap (x64), os: ubuntu-24.04, from: native-linux-stores-X64, shell: bash }
+          - { name: Arch (x64), os: ubuntu-24.04, from: native-linux-X64, shell: bash }
     defaults:
       run:
         # Not bash on Windows, whose own tar takes the C: of a path for a computer's name.
@@ -71,12 +72,12 @@ jobs:
           node app/packaging/try.mjs handover "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe" '--' "$pwd\desktop\out\NeuralGTR-win32-x64\NeuralGTR.exe"
           if ($LASTEXITCODE -ne 0) { throw "the handover failed" }
       - name: What Linux's trial needs
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && !startsWith(matrix.name, 'Arch')
         run: |
           sudo apt-get update
           sudo apt-get install -y xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 mesa-vulkan-drivers libxkbcommon-x11-0 imagemagick tesseract-ocr x11-utils xdotool
       - name: Install both
-        if: matrix.from == 'native-linux-X64'
+        if: startsWith(matrix.name, 'Linux')
         run: |
           sudo apt-get install -y ./native/*.deb
           app="$PWD/desktop/out/NeuralGTR-linux-x64"
@@ -103,9 +104,18 @@ jobs:
           sudo snap install --dangerous --classic desktop/out/make/snap/*.snap
           echo "BOTH=/snap/bin/neuralgtr-native -- /snap/bin/neuralgtr" >> "$GITHUB_ENV"
       - name: Try it on Linux
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && !startsWith(matrix.name, 'Arch')
         run: |
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs handover $BOTH
+      # Both packages as their recipes make them, in Arch's own container. A container may not make the sandbox that the Electron app locks its
+      # pages in, unless it is given that right, as every computer with Arch has it.
+      - name: Try it on Arch
+        if: startsWith(matrix.name, 'Arch')
+        run: |
+          version=$(node -p "require('./desktop/package.json').version")
+          mkdir -p app/packaging/build/packages && cp native/*.deb app/packaging/build/packages/
+          (cd desktop/out && zip -qry "NeuralGTR-linux-x64-$version.zip" NeuralGTR-linux-x64)
+          docker run --rm --privileged --shm-size=2g -v "$PWD:/work" -w /work -e GITHUB_ACTIONS -e LANG=C.UTF-8 archlinux:base-devel bash app/packaging/press/arch.sh
       - name: Keep the screen of a trial that failed
         if: failure()
         uses: actions/upload-artifact@v7

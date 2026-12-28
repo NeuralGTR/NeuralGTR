@@ -1,6 +1,7 @@
 // Tries a packaged app: that it opens its window and reaches its host with nothing but its own files, and takes no other host.
 //   node app/packaging/try.mjs start <program> [words before its options...]
 //   node app/packaging/try.mjs link <program>
+//   node app/packaging/try.mjs menu <program of an AppImage or an unpacked archive>
 //   node app/packaging/try.mjs changed <program>
 //   node app/packaging/try.mjs meet <the package's Node> [words before its options...]
 //   node app/packaging/try.mjs handover <program> [words before its options...] -- <the Electron app's program> [words before its options...]
@@ -14,6 +15,7 @@
 // folder and has the system open a link to each, first with the app closed and then with it open. It ends the app and takes the folder away.
 // `changed` is for a copy of a Mac app: it changes one file of the host at a time, and the app mustn't reach its host. Then one of the browser engine, which mustn't start.
 // `meet` is for a Flatpak or a Snap: that what runs in it reaches ~/.neuralgtr/handover, where the two desktop apps meet.
+// `menu` (menu.mjs) has such a copy put itself into the menu of a Linux desktop, and starts it from there. On GitHub's machines only, too.
 // `handover` and `use` run on GitHub's machines only, as they use an installed app's own folders and delete them at the end. They press the buttons a
 // user would, by name, through what the system offers screen readers (press/).
 // `handover` (handover.mjs) carries a large made-up install from the Electron app: a no first, then a copy that is broken off from each side, then one
@@ -23,7 +25,7 @@
 // `update` serves the packages on this computer, signed with NGTR_UPDATE_SIGNING_KEY, for a program built with that key and
 // NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json. It gives an answer signed with another key first, then a changed file, and after the update
 // an older version: each must be refused. NGTR_TRY_PORT gives the feed another port.
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -31,8 +33,10 @@ import path from "node:path";
 
 import { until } from "../../desktop/scripts/app-page.mjs";
 import { handsOver } from "./handover.mjs";
+import { follows, linkable } from "./links.mjs";
+import { opensFromMenu } from "./menu.mjs";
 import { answer, serve } from "./serve.mjs";
-import { env, run, uncounted, usualData } from "./trial.mjs";
+import { run, uncounted, usualData } from "./trial.mjs";
 import { uses } from "./use.mjs";
 
 const [what, program, ...more] = process.argv.slice(2);
@@ -73,12 +77,6 @@ async function version() {
   return said.split(" ").pop();
 }
 
-/** As a press on a link does it: the system decides which program that is. */
-function press(link) {
-  const [command, args] = { darwin: ["/usr/bin/open", [link]], win32: ["rundll32.exe", ["url.dll,FileProtocolHandler", link]] }[process.platform] ?? ["xdg-open", [link]];
-  spawn(command, args, { env, stdio: "inherit", detached: true }).unref();
-}
-
 /** Ends the app, and waits until its host has ended too: that one still writes to the log then, and would make a deleted folder again. */
 async function end() {
   const windows = process.platform === "win32";
@@ -102,28 +100,12 @@ async function end() {
 async function links() {
   const folder = usualData();
   if (existsSync(folder)) throw new Error(`${folder} is there already. This is for a computer that never had the app.`);
-  const sessions = path.join(folder, "code-sessions");
-  mkdirSync(sessions, { recursive: true });
-  const now = Date.now();
   const ids = ["linkone", "linktwo"];
-  for (const id of ids) {
-    const session = { id, projectId: "none", title: id, createdAt: now, updatedAt: now, items: [], todos: [], mode: "ask" };
-    writeFileSync(path.join(sessions, `${id}.json`), JSON.stringify(session));
-  }
+  linkable(folder, ids);
   uncounted(folder);
-  // The app writes down which session its window shows.
-  const kept = path.join(folder, "native-windows.json");
-  const shown = () => (existsSync(kept) ? JSON.parse(readFileSync(kept, "utf8")).windows?.[0]?.active : undefined);
   try {
     for (const id of ids) {
-      press(`neuralgtr://session/${id}`);
-      for (let i = 0; shown() !== id; i++) {
-        if (i === 120) {
-          const log = path.join(folder, "logs", "main.log");
-          throw new Error(`The link to ${id} wasn't followed; it shows ${shown()}.\n${existsSync(log) ? readFileSync(log, "utf8") : "(no log)"}`);
-        }
-        await new Promise((r) => setTimeout(r, 1000));
-      }
+      await follows(folder, id);
       console.log(`The system opened the app at ${id}.`);
     }
   } finally {
@@ -225,11 +207,12 @@ try {
   if (what === "start") await starts(program, more);
   else if (what === "update") await updates();
   else if (what === "link") await links();
+  else if (what === "menu") await opensFromMenu([program, ...more], path.dirname(data));
   else if (what === "changed") await changed();
   else if (what === "meet") await meets();
   else if (what === "handover") await handsOver([program, ...more], path.dirname(data));
   else if (what === "use") await uses([program, ...more], path.dirname(data));
-  else throw new Error("Say start, link, changed, meet, handover, use or update.");
+  else throw new Error("Say start, link, menu, changed, meet, handover, use or update.");
 } finally {
   // Something it started may take a moment to let go of its files.
   rmSync(path.dirname(data), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

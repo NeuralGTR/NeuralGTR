@@ -1426,7 +1426,8 @@ With 3000 chats, 300 sessions and 400 MB to go back to, bringing it all over too
 
 It waits for two things: on Windows, that Chromium has written down what it encrypts the made-up keys with before that first start is ended, and that the
 result can be read whole, since a screen reader may get only a part of a window that is changing. `.github/workflows/native-handover.yml` runs it on macOS,
-Windows and Linux (the `.deb`, both Flatpaks and both Snaps): by hand, with the number of an earlier run whose native packages it takes.
+Windows and Linux (the `.deb`, both Flatpaks, both Snaps and both Arch packages): by hand, with the number of an earlier run whose native packages it takes.
+On Arch both packages are made from their recipes in Arch's own container (`app/packaging/press/arch.sh`), as no machine of GitHub's has Arch. **Not run yet.**
 
 It also offers the package another host with `--node` and `--app-host`, which must be refused without being run, and prints how long the parts of the
 start and of closing took.
@@ -1734,6 +1735,8 @@ The packages register the address with the system. The AppImage and the `.tar.xz
 General → Show in the apps menu** (`menu.rs` in `ngtr-system`) writes the package's own menu entry, with this copy's path, and its icon to
 `~/.local/share`, and makes the app the one that opens these links. Turning it off takes the files and that choice away. The entry is the setting: one
 for another copy counts as off, so after moving the app it is turned on again. It names the program in `TryExec`, so desktops stop showing it once the app is deleted.
+`.github/workflows/native-menu.yml` tries that on Xfce without a screen, by hand, with an earlier run's AppImage and `.tar.xz` (`try.mjs menu`): the press in Settings, starting it from the desktop's
+own application finder, links with the app closed and open, turning it off, and a deleted program. **Not run yet.** It says nothing about GNOME or KDE, or how the entry and its icon look on a real screen.
 
 The app doesn't show or copy these addresses anywhere yet.
 
@@ -1981,7 +1984,7 @@ A release has them as files. None is in a store: Flathub, the Snap Store and the
   compares `SRCINFO` with what `makepkg` says of the `PKGBUILD`.
 - **From the Electron app's Flatpak, Snap or Arch package:** install the native one beside it, start it and bring the data over ([the whole handover](#the-whole-handover)). They have different names, so neither replaces the
   other. The Electron app says that the new one is there. Its Flatpak, and a Snap from a file, now hear of its own last version too: before, they were told to wait for a store that doesn't have it.
-- **Status (2026-12-28): the release's jobs for these three have never run.** `native-builds.yml` made and used the x64 ones before; the ones for ARM are new. `native-handover.yml` tries the handover between both Flatpaks and both Snaps, not on Arch.
+- **Status (2026-12-28): the release's jobs for these three have never run.** `native-builds.yml` made and used the x64 ones before; the ones for ARM are new. `native-handover.yml` tries the handover between both Flatpaks, both Snaps and both Arch packages.
 
 ### Homebrew and winget
 

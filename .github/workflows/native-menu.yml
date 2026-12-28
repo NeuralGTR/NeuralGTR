@@ -1,0 +1,61 @@
+# "Show in the apps menu" on a Linux desktop (docs/product/desktop-core.md#links-that-open-the-app): takes the AppImage and the archive that an earlier
+# "Native app builds" run made, and has each put itself into the menu of an Xfce session without a screen, start from there, open its links and go again.
+# By hand from the Actions tab. It keeps a picture of the menu, releases nothing, and reads no secret.
+name: Native app in the apps menu
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of the "Native app builds" run whose packages to try
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  menu:
+    name: ${{ matrix.package }} (Xfce)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [AppImage, tar.xz]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-linux-X64
+          path: native
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb dbus-x11 at-spi2-core python3-gi gir1.2-atspi-2.0 mesa-vulkan-drivers libxkbcommon-x11-0 libwebkit2gtk-4.1-0 libasound2t64 imagemagick x11-utils xdotool wmctrl \
+            xfce4-session xfce4-panel xfce4-settings xfce4-appfinder xfdesktop4 xfwm4 thunar xdg-utils desktop-file-utils
+      # In a folder with a space in its name, as a user may have it.
+      - name: Put it there, start it from there, and take it away
+        run: |
+          mkdir "$HOME/My apps"
+          if [ '${{ matrix.package }}' = AppImage ]; then
+            program="$HOME/My apps/NeuralGTR.AppImage"
+            cp native/*.AppImage "$program" && chmod +x "$program"
+          else
+            tar -xJf native/*.tar.xz -C "$HOME/My apps"
+            program="$(ls "$HOME/My apps"/*/usr/bin/neuralgtr-native)"
+          fi
+          bash app/packaging/press/desktop.sh node app/packaging/try.mjs menu "$program"
+      - name: Keep pictures of the menu and of a trial that failed
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures of the ${{ matrix.package }}
+          path: |
+            menu.png
+            screen.png
+          if-no-files-found: ignore
