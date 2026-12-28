@@ -1430,7 +1430,7 @@ It waits for two things: on Windows, that Chromium has written down what it encr
 result can be read whole, since a screen reader may get only a part of a window that is changing. `.github/workflows/native-handover.yml` runs it on macOS,
 Windows and Linux (the `.deb`, both Flatpaks, both Snaps and both Arch packages): by hand, with the number of an earlier run whose native packages it takes, for all of them or for one system (`-f system=Arch`).
 On Arch both packages are made from their recipes in Arch's own container (`app/packaging/press/arch.sh`), as no machine of GitHub's has Arch.
-**Status (2026-12-28): not passed yet.** In its first run the Electron app didn't start for anyone but root, a mistake in its recipe that is fixed.
+**Status (2026-12-28):** passed there too, in 1 min 48 s, once a mistake in the Electron app's recipe was fixed that let only root start it.
 
 It also offers the package another host with `--node` and `--app-host`, which must be refused without being run, and prints how long the parts of the
 start and of closing took.
