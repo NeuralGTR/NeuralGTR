@@ -1169,7 +1169,10 @@ test("a page that closes as its download begins leaves no file", async () => {
     came += e.said.filter((s) => s.page === page && s.said === "download").length;
   }
   assert.ok(came >= 15, `${came} of them began`);
-  await until("no file of theirs", () => readdirSync(loads).join() === before.join());
+  const left = () => readdirSync(loads).filter((f) => !before.includes(f));
+  await until("no file of theirs", () => !left().length).catch((no) => {
+    throw new Error(`${no.message}, but ${left().map((f) => `${f} with ${statSync(path.join(loads, f), { throwIfNoEntry: false })?.size} bytes`)}`);
+  });
 });
 
 test("Chromium asks nobody about the pages, their forms and their downloads either", async () => {

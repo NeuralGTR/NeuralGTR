@@ -580,6 +580,8 @@ and send them away.
   a hostile extension can still fill its own store up to Chromium's limit. One that takes too much memory or time is ended.
 - **A download's file could stay in the folder** (found in CI and closed, 2026-12-28): when a page closed in the few milliseconds in which its download began, the engine had nothing yet to end it with. One made of a `data:` address was whole by then, and its file stayed, though the
   user hadn't been asked: 11 of 90 did in a trial. One from a server ended with its page each time. Chromium tells of a download once before it asks, and the engine now keeps the way to end it from there: none of 88 stayed. No page could end another's download; the test had counted such a file.
+  **One still could** (found in CI on a Mac and closed, 2026-12-28): Chromium only cancels once its main thread gets to it. When that was held up for some milliseconds and the file was whole in the meantime, it stayed, and with the page gone nobody was told. With that moment forced on a Mac, all 11 files stayed that
+  became whole after their page's download was dropped. The engine now removes what is left once Chromium has got to the cancelling, and again when it ends: in the same trial 10 became whole so late, and none stayed.
 - **Certificates** (2026-12-26). A test with a site that made its own certificate found two things, both closed: the words "thisisunsafe", typed on Chromium's page about it, opened the site, and
   that page made Chromium ask Google whether the network has a sign-in page. The engine also answers no by itself when a website asks who the user is by a certificate; Chromium
   would have sent the first one it found. That one **isn't tested**, as it takes such a certificate in the system's own store.

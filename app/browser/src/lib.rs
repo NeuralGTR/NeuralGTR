@@ -436,6 +436,7 @@ pub fn run(sandbox: *mut u8) -> u8 {
     // What was stored in the last second.
     extensions::tell();
     shutdown();
+    engine::leave_none();
     ends_with("the app to read");
     OUT.end();
     let _ = writer.join();

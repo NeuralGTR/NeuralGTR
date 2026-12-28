@@ -181,6 +181,8 @@ thread_local! {
     static SOUGHT: RefCell<BTreeSet<i32>> = const { RefCell::new(BTreeSet::new()) };
     /// The downloads that aren't over, by Chromium's numbers.
     static LOADS: RefCell<BTreeMap<u32, Load>> = const { RefCell::new(BTreeMap::new()) };
+    /// The files of those that were dropped, until Chromium is done with them.
+    static LEFT: RefCell<BTreeSet<PathBuf>> = const { RefCell::new(BTreeSet::new()) };
     /// The one that Chromium told of last without having asked whether it may be: it tells first, and with that how to end it.
     static NEXT_LOAD: RefCell<Option<(u32, DownloadItemCallback)>> = const { RefCell::new(None) };
     /// What waits for the user, by the numbers that the app knows it by, and how many there were.
@@ -470,13 +472,28 @@ fn drop_loads(which: impl Fn(i32, u32) -> bool) {
     // Chromium says at once that they are over, so none is held then.
     let all: Vec<(u32, Load)> = LOADS.with_borrow_mut(|l| l.extract_if(.., |n, l| which(l.page, *n)).collect());
     for (_, load) in all {
+        LEFT.with_borrow_mut(|l| l.insert(load.held.clone()));
         if let Some(stop) = load.stop {
             stop.cancel();
         }
-        // Chromium leaves one that is whole.
-        if load.whole {
-            let _ = std::fs::remove_file(&load.held);
+        // Chromium leaves one that is whole, and cancels only once it gets to it: what waits before that may still make one whole, and nobody
+        // is told of it when its page is gone. After that nothing more comes of it, so it is looked for then.
+        post_task(ThreadId::UI, Some(&mut Clear::new(load.held)));
+    }
+}
+wrap_task! {
+    struct Clear { held: PathBuf }
+    impl Task {
+        fn execute(&self) {
+            LEFT.with_borrow_mut(|l| l.remove(&self.held));
+            let _ = std::fs::remove_file(&self.held);
         }
+    }
+}
+/// Removes what is left of the downloads that were dropped last, once Chromium has ended: it may not have got to all of them.
+pub fn leave_none() {
+    for file in LEFT.take() {
+        let _ = std::fs::remove_file(file);
     }
 }
 /// Whether a file may get this name: in the folder for downloads itself, and never over one that is there.
@@ -1637,7 +1654,10 @@ wrap_download_handler! {
                 load.whole = whole;
                 Some((load.page, load.to.is_some()))
             }) else {
-                NEXT_LOAD.set(callback.as_deref().cloned().filter(|_| !over).map(|c| (n, c)));
+                // One that was dropped still says that it is over, which says nothing of the next.
+                if !over {
+                    NEXT_LOAD.set(callback.as_deref().cloned().map(|c| (n, c)));
+                }
                 return;
             };
             if whole {
