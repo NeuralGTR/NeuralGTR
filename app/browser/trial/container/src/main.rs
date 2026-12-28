@@ -129,8 +129,10 @@ mod outside {
     const NOTHING: &str = "neuralGtrTrialNothing";
 
     /// Chromium's processes then share the desktop that the engine has. Only to see what else is in the way, never for the app.
-    const NO_DESKTOP: &str =
-        "eb libcef!sandbox::BrokerServicesBase::CreateAlternateDesktop 31 c0 c3; eb libcef!sandbox::ConfigBase::SetDesktop c3";
+    /// The sandbox that Chromium uses is the one in the program that loads it, not libcef's own copy.
+    const NO_DESKTOP: &str = "eb ngtr_browser_exe!sandbox::BrokerServicesBase::CreateAlternateDesktop 31 c0 c3; eb ngtr_browser_exe!sandbox::ConfigBase::SetDesktop c3";
+    /// What Windows answers when Chromium wants its own desktop, and where it stops.
+    const WHICH: &str = "sxd eh; bp ngtr_browser_exe!sandbox::BrokerServicesBase::CreateAlternateDesktop; g; .echo WANTED; bp USER32!CreateWindowStationW; bp USER32!CreateDesktopW; g; .echo ASKED; kn 3; gu; r rax; dd @$teb+68 L1; g; .echo NEXT; kn 3; gu; r rax; dd @$teb+68 L1; g; .lastevent; kn 6; q";
 
     type Environment = Vec<(OsString, OsString)>;
 
@@ -424,7 +426,7 @@ mod outside {
     }
 
     /// Starts the engine in the container, and has a debugger say where it stops itself, and why.
-    fn debugged(engine: &Path, rights: &SecurityCapabilities, folder: &Path, env: &Environment, port: &str) {
+    fn debugged(engine: &Path, rights: &SecurityCapabilities, folder: &Path, env: &Environment, port: &str, what: &str, most: Duration) {
         println!(" debugged: {}", engine.display());
         let mut its = match start(Some(rights), engine, &[], folder, env) {
             Ok(its) => its,
@@ -432,9 +434,9 @@ mod outside {
         };
         let proxy = json!({ "address": format!("127.0.0.1:{port}"), "user": "trial", "password": "trial" });
         let order = json!({ "pages": "web", "proxy": proxy, "folder": folder });
-        let what = ".echo BEGINS; sxd eh; bp libcef!sandbox::BrokerServicesBase::CreateAlternateDesktop; g; gu; .echo GAVE; r eax; !gle; g; .lastevent; kn 12; q";
+        let what = format!(".echo BEGINS; {what}");
         // It waits for its first order until then.
-        let said = debugger(its.pid, what, Duration::from_secs(200), || {
+        let said = debugger(its.pid, &what, most, || {
             std::thread::sleep(Duration::from_secs(20));
             let _ = writeln!(its.to, "{order}");
         });
@@ -739,7 +741,11 @@ mod outside {
                 its.judged(&mut answers, &format!("in the container, {how}"), Some(&named), &port(&there));
             }
         }
-        debugged(&every.join(program), &named, &contained, &env, &port(&there));
+        let first = every.join(program);
+        debugged(&first, &named, &contained, &env, &port(&there), WHICH, Duration::from_secs(120));
+        // And where it stops next, if it does.
+        let next = format!("{NO_DESKTOP}; sxd eh; g; .lastevent; r; kn 40; q");
+        debugged(&first, &named, &contained, &env, &port(&there), &next, Duration::from_secs(60));
         // As if Chromium had made the place for its sandbox's windows: is that all that is in the way?
         let its = Trial {
             engine: &every.join(program),
