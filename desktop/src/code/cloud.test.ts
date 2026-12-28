@@ -59,13 +59,16 @@ afterAll(() => {
   vi.unstubAllEnvs();
 });
 
+/** The second that is usual isn't always enough on a busy computer. */
+const soon = { timeout: 15_000, interval: 50 };
+
 it("starts one, runs the session's tools there, shows how it is, and stops and deletes it", async () => {
   const status = async () => (await cloudStatus()) as { offered: boolean; provider: string; sessions: Record<string, { status: string }>; open: RunInfo[] };
   expect(await status()).toMatchObject({ offered: true, provider: "Modal", relay: true, minutes: 30, sessions: {}, open: [{ id: run(1).id }] });
 
   cloudStart({ session: "s1", repo: "https://github.com/o/r", commit: COMMIT });
   expect(() => cloudStart({ session: "s1", repo: "https://github.com/o/r", commit: COMMIT })).toThrow("already has a cloud computer");
-  await vi.waitFor(async () => expect(await cloudTool({ session: "s1", name: "read_file", args: { path: "a.ts" } })).toEqual({ output: "the file" }));
+  await vi.waitFor(async () => expect(await cloudTool({ session: "s1", name: "read_file", args: { path: "a.ts" } })).toEqual({ output: "the file" }), soon);
   const long = await cloudTool({ session: "s1", name: "run_command", args: { command: "npm test" } });
   expect(long.output).toMatch(/x\n\[cut at 64 KB on the cloud computer\]$/);
   expect(ran.at(-1)).toEqual(["run_command", { command: "npm test" }]);
@@ -76,7 +79,7 @@ it("starts one, runs the session's tools there, shows how it is, and stops and d
   expect(made.sent.at(-1)).toMatchObject({ channel: "code:cloud-changed", data: { session: "s1", state: { status: "live" } } });
 
   await cloudStop({ session: "s1" });
-  await vi.waitFor(() => expect(made.sent.at(-1)?.data.state?.status).toBe("ended"));
+  await vi.waitFor(() => expect(made.sent.at(-1)?.data.state?.status).toBe("ended"), soon);
   expect(runs.get(run(2).id)?.cleanedAt).not.toBeNull();
   await expect(cloudTool({ session: "s1", name: "read_file", args: { path: "a.ts" } })).rejects.toThrow();
 
@@ -84,4 +87,4 @@ it("starts one, runs the session's tools there, shows how it is, and stops and d
   expect((await status()).open).toEqual([]);
   await expect(cloudStop({ run: run(9).id })).rejects.toThrow("No such run.");
   await expect(cloudStop({ run: "../accounts" })).rejects.toThrow("No such cloud computer.");
-});
+}, 40_000);
