@@ -178,6 +178,7 @@ jobs:
           file "$RUNNER_TEMP/said.wav" | grep "WAVE audio"
           flatpak run --command=ls com.neuralgtr.native /app/share/licenses/com.neuralgtr.native/espeak-ng | grep -x -e COPYING -e sonic-LICENSE | wc -l | grep -x 2
       - name: Snap
+        id: snap
         run: |
           node app/packaging/linux.mjs snap
           sudo snap install --dangerous --classic app/packaging/build/packages/*.snap
@@ -211,10 +212,17 @@ jobs:
           start() { NGTR_TRY_ENGINE=$1 xvfb-run -a node app/packaging/try.mjs start "$root/bin/neuralgtr-native"; }
           lock() { cargo run --quiet --locked --manifest-path app/Cargo.toml -p ngtr-system --example locked -- "$1" "$engine" "$list"; }
           start ended
-          echo 'polkit.addRule((action) => action.id === "org.freedesktop.policykit.exec" ? polkit.Result.YES : undefined);' | sudo tee /etc/polkit-1/rules.d/49-trial.rules
+          # In the JavaScript of 2009, which is all that Ubuntu's polkit reads: it leaves out a rule with an arrow function.
+          echo 'polkit.addRule(function (action) { if (action.id === "org.freedesktop.policykit.exec") return polkit.Result.YES; });' | sudo tee /etc/polkit-1/rules.d/49-trial.rules
           sudo systemctl restart polkit
+          for _ in $(seq 20); do pkexec /bin/true 2> /dev/null && break; sleep 0.5; done
+          pkexec /bin/true || { sudo journalctl -u polkit --no-pager -n 40; exit 1; }
+          # Where others can write to /opt, as on GitHub's machines, it has to refuse.
+          sudo chmod 777 /opt
+          lock put 2>&1 | grep "Others than root can write to /opt."
+          sudo chmod 755 /opt
           # Another list than the engine's: nothing may stay.
-          ! (list=$(printf '%064d' 0); lock put)
+          (list=$(printf '%064d' 0); lock put 2>&1) | grep "The browser engine isn't the one that belongs to this app."
           test ! -e /opt/neuralgtr-native-browser && test ! -e /etc/apparmor.d/neuralgtr-native-browser-own
           lock put
           test -z "$(find /opt/neuralgtr-native-browser ! -user root -o -perm /022)"
@@ -230,7 +238,8 @@ jobs:
           snap version
           NGTR_TRY_ENGINE=yes xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
       - name: The next versions
-        if: matrix.arch == 'X64'
+        id: next
+        if: ${{ !cancelled() && matrix.arch == 'X64' && steps.snap.outcome == 'success' }}
         run: |
           mv app/packaging/build/packages app/packaging/build/first && mkdir app/packaging/build/packages
           rm -rf app/packaging/build/linux/root && mkdir app/packaging/build/linux/root
@@ -240,13 +249,13 @@ jobs:
           node app/packaging/linux.mjs snap
       # What installed them updates them: here by hand, from a file.
       - name: Use the Flatpak
-        if: matrix.arch == 'X64'
+        if: ${{ !cancelled() && steps.next.outcome == 'success' }}
         run: |
           flatpak="$(command -v flatpak)"
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs use "$flatpak" run com.neuralgtr.native -- \
             replace "flatpak install --user -y --or-update $(ls "$PWD"/app/packaging/build/packages/*.flatpak)" 0.99.0 remove "flatpak uninstall --user -y com.neuralgtr.native"
       - name: Use the Snap
-        if: matrix.arch == 'X64'
+        if: ${{ !cancelled() && steps.next.outcome == 'success' }}
         # From a store, snapd waits until the app is closed. Told not to, it puts the new version beside the one that runs.
         run: |
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /snap/bin/neuralgtr-native -- \

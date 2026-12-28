@@ -170,7 +170,8 @@ jobs:
           [ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
           sudo apt-get install -y xdg-utils desktop-file-utils && sudo update-desktop-database
-          xvfb-run -a dbus-run-session node app/packaging/try.mjs link /usr/lib/neuralgtr-native/neuralgtr-native
+          # xdg-open asks the screen something first. Without -noreset Xvfb starts over when that one leaves, and may turn away the app.
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs link /usr/lib/neuralgtr-native/neuralgtr-native
 
       - name: Sizes
         run: du -m app/packaging/build/packages/* | sort -n
@@ -200,7 +201,7 @@ jobs:
             windows) node app/packaging/try.mjs update "$LOCALAPPDATA/Programs/NeuralGTR/neuralgtr-native.exe" "$next" 0.99.0 ;;
             linux)
               cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Native.AppImage"
-              xvfb-run -a node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
+              xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
           esac
       # For the packages that something else updates, in the jobs below.
       - uses: actions/upload-artifact@v7
