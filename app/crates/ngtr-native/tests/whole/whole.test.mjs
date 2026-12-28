@@ -78,8 +78,8 @@ test("Code edits a file once the user says yes, and not before", async () => {
   assert.equal(fs.readFileSync(path.join(project, "b.txt"), "utf8").trim(), "two");
 });
 
-test("the host is killed in the middle of a reply: the app gets another one, and goes on", async (t) => {
-  // Two minutes of words: by itself this reply doesn't end while the test waits for its end.
+test("the host is killed in the middle of a reply: the app gets another one, which goes on with the turn", async (t) => {
+  // Two minutes of words: by itself this reply doesn't end while the test runs.
   await send("say 2000 slowly");
   await app.sees("word20 ");
   // Where the time goes, as a slow machine isn't one to look at by hand.
@@ -92,15 +92,23 @@ test("the host is killed in the middle of a reply: the app gets another one, and
   const running = () => app.processes().find((p) => p.pid !== app.child.pid && p.command.includes("app-host.js"));
   const host = running();
   took("its processes listed");
+  const before = provider.asked.length;
   process.kill(host.pid, "SIGKILL");
   await wait(1000);
   await app.step("/live");
   took("another host answers");
   assert.notEqual(running()?.pid, host.pid);
   took("its processes listed");
-  // The new host says that nothing runs any more.
+  // It goes on with the turn by itself, and asks the model with the message that the user sent (docs/product/code.md#after-a-crash).
+  await app.sees("so NeuralGTR Code continued it");
+  took("the turn goes on");
+  for (const end = Date.now() + 20_000; provider.asked.length === before && Date.now() < end; ) await wait(50);
+  assert.equal(provider.asked[before]?.last, "say 2000 slowly");
+  assert.match(await app.look(), /say 2000 slowly/);
+  // Until the user stops it.
+  await app.press("#stop");
   await app.gone("#stop");
-  took("nothing runs");
+  took("stopped");
   await send("say 7");
   await app.sees(/word7"/);
   took("the next reply");

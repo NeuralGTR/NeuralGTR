@@ -1200,6 +1200,34 @@ describe("after a crash", () => {
     expect(t.saved.get("s1")?.claim).toBeUndefined();
   });
 
+  it("has the user's message on disk before the model answers, and the reply so far while it is written", async () => {
+    vi.useFakeTimers();
+    try {
+      // A word every 60 ms for a minute: there is never a quiet moment to save in.
+      const complete = async (_: Record<string, unknown>, h: StreamHandlers) => {
+        for (let i = 1; i <= 1000; i++) {
+          await new Promise((r) => setTimeout(r, 60));
+          h.onDelta(`word${i} `);
+        }
+        h.onFinish("stop", null, []);
+      };
+      const t = setup([], { complete });
+      await t.host.handle({ type: "session.create", session: session() });
+      void t.host.handle({ type: "session.send", id: "s1", text: "count for me", ctx });
+      await vi.advanceTimersByTimeAsync(50);
+      expect(t.saved.get("s1")?.items.at(-1)).toMatchObject({ kind: "user", text: "count for me" });
+      for (const second of [4, 8]) {
+        await vi.advanceTimersByTimeAsync(4000);
+        const kept = t.saved.get("s1");
+        const reply = kept?.items.find((it) => it.kind === "assistant");
+        expect(reply?.kind === "assistant" && reply.text.split(" ").length, `after ${second} s`).toBeGreaterThan((second - 3.5) * 16);
+        expect(kept?.claim).toBeDefined();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("never takes a claim from a client, so a device can't plant a turn for the next start", async () => {
     const t = setup([]);
     await t.host.handle({ type: "session.create", session: session({ claim: { ctx: { ...ctx, sandbox: false }, attempts: 0 } }) });

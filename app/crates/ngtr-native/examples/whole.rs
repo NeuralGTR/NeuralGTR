@@ -243,6 +243,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             "/quit" => break,
             _ => s.step(&line).map(|()| String::new()),
         };
+        let said = match word {
+            "/until" | "/gone" | "/live" => said.map_err(|why| format!("{why}; its connection: {:?}", client.state())),
+            _ => said,
+        };
         // A first secret makes the key.
         key(&whole.keys, &kept_key)?;
         let mut out = std::io::stdout().lock();

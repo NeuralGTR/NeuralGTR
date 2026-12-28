@@ -57,6 +57,11 @@ export function startApp({ home = fs.mkdtempSync(path.join(os.tmpdir(), "ngtr-wh
     waiting.push({ line, done, failed });
     child.stdin.write(`${line.replaceAll("\n", "\\n")}\n`);
   });
+  /** Says what there is instead when it never comes: the screen as text, and the app's programs. */
+  const waited = (line) => step(line).catch(async (e) => {
+    const [look, its] = await Promise.all([step("/look").catch(String), below(child.pid)]);
+    throw new Error(`${e.message}\n${look}\n${its.map((p) => `${p.pid} ${p.command.slice(0, 200)}`).join("\n")}`);
+  });
   const app = {
     home, data, child, ended, step,
     errors: () => errors,
@@ -65,10 +70,10 @@ export function startApp({ home = fs.mkdtempSync(path.join(os.tmpdir(), "ngtr-wh
       for (const l of lines.split("\n").map((l) => l.trim()).filter(Boolean)) await step(l);
     },
     look: () => step("/look"),
-    until: (what) => step(`/until ${what}`),
-    gone: (what) => step(`/gone ${what}`),
+    until: (what) => waited(`/until ${what}`),
+    gone: (what) => waited(`/gone ${what}`),
     async press(what) {
-      await step(`/until ${what}`);
+      await waited(`/until ${what}`);
       await step(`click ${what}`);
     },
     /** Answers the system's dialog for files or a folder, once it is there. */

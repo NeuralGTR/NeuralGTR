@@ -268,6 +268,9 @@ interface BackgroundRun {
 
 /** How long after a save that failed the next one is tried. */
 const RETRY_MS = 5000;
+/** A session is saved once nothing changed for this long, and at the latest this long after its first unsaved change: a reply changes it all the time. */
+const SAVE_MS = 600;
+const SAVE_WITHIN_MS = 3000;
 
 export function createHost(env: HostEnv): AgentHost {
   const sessions = new Map<string, CodeSession>();
@@ -277,6 +280,14 @@ export function createHost(env: HostEnv): AgentHost {
   const endings = new Map<string, string[]>();
   const listeners = new Set<(ev: HostEvent) => void>();
   const saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Set with the first change that isn't saved yet, and not moved by later ones. */
+  const latestSaves = new Map<string, ReturnType<typeof setTimeout>>();
+  const dropTimers = (id: string) => {
+    for (const timers of [saveTimers, latestSaves]) {
+      clearTimeout(timers.get(id));
+      timers.delete(id);
+    }
+  };
   /** Sessions whose last save failed: tried again until it works. */
   const failing = new Set<string>();
   const writes = new Set<Promise<void>>();
@@ -315,8 +326,7 @@ export function createHost(env: HostEnv): AgentHost {
     if (failing.delete(id) && !failing.size) env.unsaved?.(null);
   };
   const save = (id: string) => {
-    clearTimeout(saveTimers.get(id));
-    saveTimers.delete(id);
+    dropTimers(id);
     const s = sessions.get(id);
     if (!s || closing) return;
     const write = env.store
@@ -339,8 +349,9 @@ export function createHost(env: HostEnv): AgentHost {
     if (closing) return;
     saveTimers.set(
       id,
-      setTimeout(() => save(id), 600),
+      setTimeout(() => save(id), SAVE_MS),
     );
+    if (!latestSaves.has(id)) latestSaves.set(id, setTimeout(() => save(id), SAVE_WITHIN_MS));
   };
 
   // A turn's own copy of its items still has a background subagent's task item as it started: what the subagent did since
@@ -633,6 +644,8 @@ export function createHost(env: HostEnv): AgentHost {
       });
       const title = s0.title === "New session" ? ((command ?? text).trim() || attachments.map((a) => a.name).join(", ")).replace(/\s+/g, " ").trim().slice(0, 60) : s0.title;
       patch(id, { items, title, model: ctx.model });
+      // Beside its claim at once too: a turn that goes on after a crash needs to know what was asked.
+      save(id);
 
       const rulesId = rulesOwner(ctx.project);
       // Read fresh every turn, so edits to AGENTS.md and new skills apply right away.
@@ -1756,7 +1769,7 @@ export function createHost(env: HostEnv): AgentHost {
         ctxs.delete(cmd.id);
         waits.get(cmd.id)?.done();
         if (!sessions.delete(cmd.id)) return;
-        clearTimeout(saveTimers.get(cmd.id));
+        dropTimers(cmd.id);
         settled(cmd.id);
         emit({ type: "session.deleted", id: cmd.id });
         await env.store.delete(cmd.id).catch(() => undefined);
@@ -1912,8 +1925,7 @@ export function createHost(env: HostEnv): AgentHost {
       if (closing) return;
       closing = true;
       const unsaved = [...saveTimers.keys()].flatMap((id) => sessions.get(id) ?? []);
-      for (const timer of saveTimers.values()) clearTimeout(timer);
-      saveTimers.clear();
+      for (const id of [...saveTimers.keys()]) dropTimers(id);
       // After the writes already on their way, so an older one can't land last.
       await Promise.all(writes);
       await Promise.all(unsaved.map((s) => env.store.put(stored(s)).catch(() => undefined)));

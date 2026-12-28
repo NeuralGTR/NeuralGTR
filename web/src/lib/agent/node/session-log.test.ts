@@ -84,4 +84,12 @@ describe("session logs", () => {
     await reopened.delete("s1");
     expect((await readdir(dir)).filter((n) => n.startsWith("s1"))).toEqual([]);
   });
+
+  it("keeps the newest of two saves that come right after each other, also when the older one takes longer to write", async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), "ngtr-store-"));
+    const store = fileStore(dir);
+    await store.put(session([]));
+    await Promise.all([store.put(session([reply("1", "x".repeat(30_000_000))])), store.put(session([you("2", "newest")]))]);
+    expect((await store.loadAll())[0].items).toEqual([you("2", "newest")]);
+  });
 });

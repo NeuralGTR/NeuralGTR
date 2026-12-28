@@ -193,7 +193,8 @@ phone ([phone.md](phone.md), the clock button next to **Send**).
 
 A turn that was running when the app crashed or quit continues the next time the app opens its Code sessions. When a
 turn starts, the agent host writes a **claim** into the session's file at once: the run context the turn needs to run
-again (project, model, sandbox). The claim is cleared when the turn ends, so one found on load means the app stopped in
+again (project, model, sandbox). Your message is saved at once too, and the reply every few seconds while it is written, so
+the agent goes on from what you asked and what it had done. The claim is cleared when the turn ends, so one found on load means the app stopped in
 the middle (`recoverTurns` in `web/src/lib/agent/host.ts`).
 
 - Tool calls that were still running are marked **stopped**. The agent gets a note saying they may or may not have

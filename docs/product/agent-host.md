@@ -199,9 +199,10 @@ When a tool needs an answer and no client is attached:
 
 With the background host, each session is one JSON file in `code-sessions/` in the app's data folder, written by the
 host (`web/src/lib/agent/node/file-store.ts`): written to a temporary file and renamed into place, so a crash leaves the
-previous version, and only files named by a session id are read. A running turn's **claim** is written at once rather
-than after the usual 600 ms save delay, so the desktop app can continue a turn a crash cut off
-([After a crash](code.md#after-a-crash)). Quitting waits for the saves still held back, two seconds at most.
+previous version, and only files named by a session id are read. A session is saved 600 ms after its last change, and
+within three seconds while it keeps changing, as during a reply. A running turn's **claim** and the user's message are written
+at once, so the desktop app can continue a turn a crash cut off ([After a crash](code.md#after-a-crash)); of the reply, its
+last three seconds at most are lost. Saves of one session go one at a time, so an older one never lands last. Quitting waits for the saves still held back, two seconds at most.
 A save that fails, as on a full disk, is tried again every five seconds, and the app says so in a dialog, once until it works again
 (`desktop/src/unsaved.ts`; the native app's chats do the same). Nothing is written to the project's `.neuralgtr/`,
 because a repo must not be able to grant itself anything. The window's IndexedDB sessions (from before the host) are

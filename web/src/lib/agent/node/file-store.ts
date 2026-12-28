@@ -45,6 +45,11 @@ export function fileStore(dir: string, o: { log?: boolean } = {}): HostEnv["stor
     await writeFile(tmp, text, { mode: 0o600 });
     await rename(tmp, target);
   };
+  const rewrite = async (s: CodeSession) => {
+    await atomic(file(s.id), JSON.stringify(s));
+    // With the flag turned off again, a session kept as a log moves back to the whole file.
+    if (logs.delete(s.id)) await rm(file(s.id, "log"), { force: true });
+  };
   const appendLog = async (s: CodeSession) => {
     const next = nextWrite(logs.get(s.id), s, Date.now());
     if (next.restart) {
@@ -81,16 +86,13 @@ export function fileStore(dir: string, o: { log?: boolean } = {}): HostEnv["stor
     },
     async put(s) {
       file(s.id);
-      await mkdir(dir, { recursive: true });
-      if (o.log) {
-        const run = (queue.get(s.id) ?? Promise.resolve()).then(() => appendLog(s));
-        queue.set(s.id, run.catch(() => undefined));
-        await run;
-      } else {
-        await atomic(file(s.id), JSON.stringify(s));
-        // With the flag turned off again, a session kept as a log moves back to the whole file.
-        if (logs.delete(s.id)) await rm(file(s.id, "log"), { force: true });
-      }
+      // One at a time, or an older save could land after a newer one.
+      const run = (queue.get(s.id) ?? Promise.resolve()).then(async () => {
+        await mkdir(dir, { recursive: true });
+        await (o.log ? appendLog(s) : rewrite(s));
+      });
+      queue.set(s.id, run.catch(() => undefined));
+      await run;
       index?.put(s);
     },
     async delete(id) {
