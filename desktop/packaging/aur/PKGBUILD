@@ -27,6 +27,8 @@ package() {
   [[ $CARCH == aarch64 ]] && _arch=arm64
   install -d "$pkgdir/opt/neuralgtr"
   cp -a "$srcdir/NeuralGTR-linux-$_arch/." "$pkgdir/opt/neuralgtr/"
+  # In the zip only the owner may open the folder, and here that is root.
+  chmod 755 "$pkgdir/opt/neuralgtr"
   # Chromium's sandbox helper must be setuid root where user namespaces are restricted.
   chmod 4755 "$pkgdir/opt/neuralgtr/chrome-sandbox"
   install -Dm755 neuralgtr.sh "$pkgdir/usr/bin/neuralgtr"

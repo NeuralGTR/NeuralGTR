@@ -374,7 +374,8 @@ jobs:
           su builder -c "makepkg --printsrcinfo" | diff -u .SRCINFO -
           su builder -c "makepkg --nodeps --force"
           pacman -U --noconfirm neuralgtr-bin-*.pkg.tar.zst
-          test -x /usr/bin/neuralgtr
+          # As a user, not as root.
+          su builder -c "test -x /usr/bin/neuralgtr && test -x /opt/neuralgtr/NeuralGTR"
           /opt/neuralgtr/resources/llama/llama-server --version
           test -u /opt/neuralgtr/chrome-sandbox
           test -f /usr/share/applications/neuralgtr.desktop

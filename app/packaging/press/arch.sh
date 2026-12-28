@@ -22,4 +22,5 @@ done
 
 # The trial leaves a picture of the screen beside it when it fails.
 chown builder /work
+su builder -c "test -x /opt/neuralgtr/NeuralGTR"
 su builder -c "bash app/packaging/press/desktop.sh node app/packaging/try.mjs handover /usr/bin/neuralgtr-native -- /usr/bin/neuralgtr"

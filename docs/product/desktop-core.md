@@ -1429,7 +1429,8 @@ With 3000 chats, 300 sessions and 400 MB to go back to, bringing it all over too
 It waits for two things: on Windows, that Chromium has written down what it encrypts the made-up keys with before that first start is ended, and that the
 result can be read whole, since a screen reader may get only a part of a window that is changing. `.github/workflows/native-handover.yml` runs it on macOS,
 Windows and Linux (the `.deb`, both Flatpaks, both Snaps and both Arch packages): by hand, with the number of an earlier run whose native packages it takes, for all of them or for one system (`-f system=Arch`).
-On Arch both packages are made from their recipes in Arch's own container (`app/packaging/press/arch.sh`), as no machine of GitHub's has Arch. **Not run yet.**
+On Arch both packages are made from their recipes in Arch's own container (`app/packaging/press/arch.sh`), as no machine of GitHub's has Arch.
+**Status (2026-12-28): not passed yet.** In its first run the Electron app didn't start for anyone but root, a mistake in its recipe that is fixed.
 
 It also offers the package another host with `--node` and `--app-host`, which must be refused without being run, and prints how long the parts of the
 start and of closing took.
@@ -1739,7 +1740,8 @@ General → Show in the apps menu** (`menu.rs` in `ngtr-system`) writes the pack
 for another copy counts as off, so after moving the app it is turned on again. Desktops stop showing it once the app is deleted: they look for the program in `Exec`, and it is named in `TryExec` too,
 except with a space or a quote in its path, as Xfce reads that line as a shell would and then never shows the entry.
 `.github/workflows/native-menu.yml` tries that on Xfce without a screen, by hand, with an earlier run's AppImage and `.tar.xz` (`try.mjs menu`): the press in Settings, starting it from the desktop's
-own application finder, links with the app closed and open, turning it off, and a deleted program. **Not run yet.** It says nothing about GNOME or KDE, or how the entry and its icon look on a real screen.
+own application finder, links with the app closed and open, turning it off, and a deleted program. **Status (2026-12-28): not passed yet.** Its first run
+found that Xfce hides the entry of a copy in a folder with a space, which is fixed. It says nothing about GNOME or KDE, or how the entry and its icon look on a real screen.
 
 The app doesn't show or copy these addresses anywhere yet.
 
