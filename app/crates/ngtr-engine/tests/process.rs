@@ -197,9 +197,12 @@ fn goes(process: i64, until: Instant) {
 /// The app is killed while its engine doesn't listen and holds a process. Only the starter is there then.
 #[cfg(unix)]
 fn the_starter_ends_it_all_when_the_app_is_gone(starter: Option<&Path>) {
+    // Of its own, as every app that starts clears what others left in the usual one.
+    let within = tempfile::tempdir().unwrap();
     let mut app = std::process::Command::new(std::env::current_exe().unwrap())
         .env("ENGINE_TEST_APP", "stuck")
         .env("ENGINE_TEST_STARTER", starter.unwrap())
+        .env("TMPDIR", within.path())
         .stdout(std::process::Stdio::piped())
         .spawn()
         .unwrap();
@@ -213,7 +216,10 @@ fn the_starter_ends_it_all_when_the_app_is_gone(starter: Option<&Path>) {
     for name in ["held", "engine"] {
         goes(all[name].as_i64().unwrap(), until);
     }
-    std::fs::remove_dir_all(all["folder"].as_str().unwrap()).unwrap();
+    assert!(
+        Path::new(all["folder"].as_str().unwrap()).is_dir(),
+        "what is left is for the next start to clear"
+    );
 }
 
 /// Nobody can end it then, so it is told by its input.
@@ -298,8 +304,24 @@ fn one_that_is_not_there_is_an_error(_: Option<&Path>) {
 
 type Test = (&'static str, fn(Option<&Path>));
 
+/// A copy of this program by the engine's name is always the engine that is played. With the user's environment it was started wrongly, and ends:
+/// it must never run the tests, which would copy and start it again without end.
+fn is_engine() -> bool {
+    let bare = std::env::var_os("PATH").is_none();
+    if std::env::current_exe()
+        .unwrap()
+        .file_stem()
+        .is_some_and(|name| name == "ngtr-browser")
+        && !bare
+    {
+        eprintln!("The engine got the whole environment.");
+        std::process::exit(1);
+    }
+    bare
+}
+
 fn main() {
-    if std::env::var_os("PATH").is_none() {
+    if is_engine() {
         return played();
     }
     if std::env::var_os("ENGINE_TEST_APP").is_some() {

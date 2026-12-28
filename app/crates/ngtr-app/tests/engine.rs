@@ -996,8 +996,24 @@ fn without_an_engine_the_app_says_that_it_has_no_pages() {
     t.engines.close();
 }
 
+/// A copy of this program by one of the engine's names is always the engine that is played. With the user's environment it was started wrongly, and ends:
+/// it must never run the tests, which would copy and start it again without end.
+fn is_engine() -> bool {
+    let bare = std::env::var_os("PATH").is_none();
+    if std::env::current_exe()
+        .unwrap()
+        .file_stem()
+        .is_some_and(|name| name == "ngtr-browser" || name == "engine")
+        && !bare
+    {
+        eprintln!("The engine got the whole environment.");
+        std::process::exit(1);
+    }
+    bare
+}
+
 fn main() {
-    if std::env::var_os("PATH").is_none() {
+    if is_engine() {
         return played();
     }
     std::thread::scope(|s| {
