@@ -585,7 +585,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
       return;
     }
     if (kind === "web" && m.said === "extension-stopped") {
-      const text = `The background of an extension was stopped: ${m.why === "memory" ? "it took too much memory" : "it kept the processor busy for too long"}. It starts again when it is needed.`;
+      const text = `The background of an extension was stopped: ${m.why === "memory" ? "it took too much memory" : m.why === "silent" ? "it was busy and no longer answered" : "it kept the processor busy for too long"}. It starts again when it is needed.`;
       for (const p of pages.values()) if (p.kind === "web") say(p, "console", { level: "warning", text, source: "", line: 0 });
       return;
     }

@@ -98,7 +98,8 @@ rest: files, windows, the interfaces that are gone, the proxy's password, and wh
   an address with a secret of this start in it, which the engine takes and never sends (`extension-stored`). It counts only from that extension's own background: its scripts in a page don't know the address. More than 10 MB isn't kept.
 - **Only what was said yes to.** The app gives a SHA-256 of all files in the copy as they were before the question. The engine makes the same while it copies them for Chromium, of the very bytes it copies, and refuses one that
   has another (`changed`). So a program, a command or the agent can't put something else in its place, not even between the look and the start.
-- **A limit.** An extension's process that has more than 512 MB, or works without end, is ended (`extension-stopped`). Chromium starts its background again when something happens that it waits for. A whole processor for half a minute is without end, and so is half of one for a minute and a half, as a computer with much to do gives it less; a quarter it may always have. The numbers are in `extensions.rs`. On Linux all processes with pages or extensions have the same command line, so an extension's names itself before anything of the extension runs (`inside.rs`). Seen once, it stays one, whatever it is called later. Linux lets a process name only itself, so none can have another's ended, and one that can't name itself ends before the extension runs. Only somebody who has taken over the process itself could change its name before it is first looked at, within a second, and then has no limit; the lock and Chromium's sandbox hold for them all the same.
+- **A limit.** An extension's process that has more than 512 MB, or works without end, is ended (`extension-stopped`). Chromium starts its background again when something happens that it waits for. A whole processor for half a minute is without end, and so is half of one for a minute and a half, as a computer with much to do gives it less; a quarter it may always have. Chromium ends one itself that hasn't answered it for half a minute or more, which comes first where a loop gets little of a processor. It tells nobody, so the engine does (`silent`): it knows such a one by its work, which went on until it was gone, where one that Chromium ends because it had nothing to do has rested. The numbers are in `extensions.rs`. On Linux all processes with pages or extensions have the same command line, so an extension's names itself before anything of the extension runs (`inside.rs`). Seen once, it stays one, whatever it is called later. Linux lets a process name only itself, so none can have another's ended, and one that can't name itself ends before the extension runs. Only somebody who has taken over the process itself could change its name before it is first looked at, within a second, and then has no limit; the lock and Chromium's sandbox hold for them all the same.
+- **Known limit: late timers on Macs with Intel.** Chromium gives a hidden background a low priority on macOS. A timer of half a second came after 20 seconds there, and after half a second without that priority. In the same try an answer from the network came in time. It [stays as Chromium has it](#what-the-low-priority-is-worth).
 - **It begins as one.** Websites open only when every extension's background ran, or after 8 seconds; one that didn't come, or whose own script can't run, is refused (`load`).
 
 **In the host** (`desktop/src/code/browser-extensions.ts`, `engine-pages.ts`), the same code as for the Electron app:
@@ -121,6 +122,21 @@ rest: files, windows, the interfaces that are gone, the proxy's password, and wh
 | Manifest V2 | Chromium runs only the newer kind for extensions that are loaded from a folder. It says so when one is picked |
 
 These have `alarms` in addition. A website's extension scripts, storage and `scripting` work in both.
+
+### What the low priority is worth
+
+Measured on GitHub's Macs on 2026-12-28, twice on each, with Chromium's low priority and without it (`disable-renderer-backgrounding`, in a trial build only). The switch would be for hidden pages too, not only for extensions.
+
+| | Low, as it is | Without it |
+| --- | --- | --- |
+| A background that does nothing, processor time in 20 seconds | 0 to 0.02 s | 0 to 0.01 s |
+| One that does a little each second, the same | 0 to 0.04 s | 0.02 to 0.06 s |
+| As many loops as processors, processor time in 10 seconds, Apple silicon (3) | 1.6 and 9.3 s | 20.0 and 25.0 s |
+| The same, Intel (4) | 8.5 and 9.3 s | 15.1 and 16.1 s |
+| What a visible page gets done beside those loops in 5 seconds, Apple silicon (million steps) | 1,314 and 1,361 | 1,283 and 1,254 |
+| The same, Intel | 1,092 and 842 | 352 and 312 |
+
+So it costs nothing while backgrounds behave. When they don't, a visible page on Intel would lose about two thirds of its speed until they are ended. That is too much for timers in time, so the priority stays.
 
 ## How it would be kept
 
@@ -248,7 +264,7 @@ Each ends with something to look at. Switching extensions on is the user's yes, 
 3. **The proof.** Done by hand with the try's extension (2026-12-26), and as a test in CI (2026-12-28), on macOS: [what is built](#what-is-built).
 4. **A shared profile, the proxy's password for a background,** and rules, with a table of manifests that are refused. Done, with the app's side, its question, Settings, sealed settings and a limit (2026-12-28).
 5. **Linux,** with the same proof in CI: the lock and the proof passed, the limit for a background is to run again. Then Windows, if the trial says yes.
-6. **A security review** for each system, and the user's yes to switch it on.
+6. **A security review** for each system, and the user's yes to switch it on. To weigh for that: what an extension [can't do here](#what-an-extension-could-do-here), and that its timers can be 20 seconds late on [Macs with Intel](#what-is-built).
 
 ## When to stop
 

@@ -246,6 +246,9 @@ describe("extensions in the browser engine", () => {
     wc.on("did-fail-load", (_e: unknown, _code: number, words: string) => failed(words));
     engine.said({ kind: "web", run: runs, page: 0, said: { said: "extension-stopped", why: "memory" } });
     expect(lines.join()).toContain("it took too much memory");
+    // Chromium was first with one that got little of the processor.
+    engine.said({ kind: "web", run: runs, page: 0, said: { said: "extension-stopped", why: "silent" } });
+    expect(lines.join()).toContain("it was busy and no longer answered");
     engine.said({ kind: "web", run: runs, ended: true });
     expect(failed).toHaveBeenCalledWith(expect.stringContaining("An extension may be the reason"));
   });

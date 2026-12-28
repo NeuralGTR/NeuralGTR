@@ -512,9 +512,40 @@ const BUSY: f32 = 22.5;
 const PART: f32 = 0.25;
 const LOOK: Duration = Duration::from_secs(1);
 
-/// The seconds that count against one, when it used this part of a processor for so many more.
-fn worked(before: f32, part: f32, seconds: f32) -> f32 {
-    (before + (part - PART) * seconds).max(0.0)
+/// Chromium ends one too that hasn't answered it for half a minute or more, which comes first where a loop gets little of a processor, as on a Mac
+/// with Intel. It says so to nobody, and one that had nothing to do goes away in the same way. That one has rested by then, for half a
+/// minute: one that is gone and used more than this of a processor, without a rest for so many seconds, was ended for its silence.
+const RESTS: f32 = 0.05;
+const RESTLESS: f32 = 20.0;
+
+/// How one has worked until now.
+#[derive(Clone, Copy, Default)]
+struct Worked {
+    /// The seconds that count against it.
+    against: f32,
+    /// The part of a processor that it used in the last seconds.
+    lately: f32,
+    /// The seconds since it rested.
+    restless: f32,
+}
+
+impl Worked {
+    /// It used this part of a processor for so many seconds more.
+    fn and(self, part: f32, seconds: f32) -> Worked {
+        let lately = self.lately + (part - self.lately) * (seconds / 5.0).min(1.0);
+        Worked {
+            against: (self.against + (part - PART) * seconds).max(0.0),
+            lately,
+            restless: if lately > RESTS { self.restless + seconds } else { 0.0 },
+        }
+    }
+    fn too_long(&self) -> bool {
+        self.against > BUSY
+    }
+    /// Asked of one that is gone, and that nobody here ended.
+    fn was_silent(&self) -> bool {
+        self.restless >= RESTLESS
+    }
 }
 
 /// Whether `engine` started it, or one that it started: on Linux two are in between.
@@ -556,7 +587,7 @@ pub fn watch() {
         // Once it was one it stays one, whatever it calls itself later. Its number may be another's one day, but not with the same start.
         // Beside it, what counts against it, and the milliseconds it had worked in all. That is held against the clock: the part of a
         // processor that `sysinfo` gives goes by the ticks of all processors, and on CI's Mac with Intel no busy one was ever ended by it.
-        let mut busy: Vec<((sysinfo::Pid, u64), f32, u64)> = Vec::new();
+        let mut busy: Vec<((sysinfo::Pid, u64), Worked, u64)> = Vec::new();
         let mut last = Instant::now();
         loop {
             std::thread::sleep(LOOK);
@@ -566,6 +597,7 @@ pub fn watch() {
             let seconds = std::mem::replace(&mut last, Instant::now()).elapsed().as_secs_f32();
             let parent = |of| Some(system.process(sysinfo::Pid::from_u32(of))?.parent()?.as_u32());
             let mut now = Vec::new();
+            let mut there = Vec::new();
             for p in system.processes().values() {
                 let which = (p.pid(), p.start_time());
                 let known = busy
@@ -575,11 +607,12 @@ pub fn watch() {
                 if known.is_none() && !(belongs(std::process::id(), p.pid().as_u32(), parent) && is_background(p)) {
                     continue;
                 }
+                there.push(which);
                 let in_all = p.accumulated_cpu_time();
-                let (before, till_then) = known.unwrap_or((0.0, in_all));
-                let all = worked(before, in_all.saturating_sub(till_then) as f32 / 1000.0 / seconds, seconds);
+                let (before, till_then) = known.unwrap_or((Worked::default(), in_all));
+                let all = before.and(in_all.saturating_sub(till_then) as f32 / 1000.0 / seconds, seconds);
                 let much = p.memory() > ROOM;
-                if much || all > BUSY {
+                if much || all.too_long() {
                     p.kill();
                     OUT.say(
                         0,
@@ -589,6 +622,11 @@ pub fn watch() {
                     );
                 } else {
                     now.push((which, all, in_all));
+                }
+            }
+            for (which, all, _) in &busy {
+                if !there.contains(which) && all.was_silent() {
+                    OUT.say(0, &Said::ExtensionStopped { why: "silent" });
                 }
             }
             busy = now;
@@ -610,10 +648,10 @@ mod tests {
     fn one_that_works_without_end_is_ended_on_a_busy_computer_too() {
         // The seconds after which one is ended that uses such a part, each second another.
         let ends = |part: &dyn Fn(u32) -> f32| {
-            let mut all = 0.0;
+            let mut all = Worked::default();
             (1..=3600).find(|&n| {
-                all = worked(all, part(n), 1.0);
-                all > BUSY
+                all = all.and(part(n), 1.0);
+                all.too_long()
             })
         };
         assert_eq!(ends(&|_| 1.0), Some(31));
@@ -623,6 +661,27 @@ mod tests {
         // One that always works a little, and one that works for 14 seconds in each minute.
         assert_eq!(ends(&|_| 0.2), None);
         assert_eq!(ends(&|n| if n % 60 < 14 { 1.0 } else { 0.0 }), None);
+    }
+
+    #[test]
+    fn one_that_chromium_ended_for_its_silence_is_told_from_one_that_had_nothing_to_do() {
+        // How it worked in each second until it was gone.
+        let silent =
+            |seconds: u32, part: &dyn Fn(u32) -> f32| (0..seconds).fold(Worked::default(), |all, n| all.and(part(n), 1.0)).was_silent();
+        // A loop, with what it got in CI on a Mac with Intel and beside others.
+        for part in [1.0, 0.5, 0.15, 0.08] {
+            assert!(silent(43, &|_| part), "{part}");
+        }
+        assert!(silent(43, &|n| if n % 5 == 0 { 0.0 } else { 0.4 }), "it gets more and less");
+        assert!(silent(90, &|n| if n < 45 { 0.0 } else { 0.5 }), "it began late");
+        // Chromium ends one after half a minute without anything to do, whatever it did before or does with a timer.
+        assert!(!silent(40, &|n| if n < 10 { 1.0 } else { 0.0 }));
+        assert!(!silent(60, &|_| 0.01));
+        assert!(
+            !silent(30, &|n| if n >= 26 { 1.0 } else { 0.0 }),
+            "it worked at its end, for a moment"
+        );
+        assert!(!silent(300, &|n| if n % 30 < 5 { 1.0 } else { 0.0 }), "now and then");
     }
 
     /// On Linux there are two processes in between, and none was ever ended there, as only the engine's own children were looked at.
