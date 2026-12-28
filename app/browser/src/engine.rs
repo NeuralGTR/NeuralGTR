@@ -58,6 +58,8 @@ const CALM: u32 = 4;
 static LATE: AtomicBool = AtomicBool::new(false);
 /// The main thread has come to the last thing it was given.
 static THERE: AtomicBool = AtomicBool::new(true);
+/// So many of its answers in a row came only after the pages were held.
+static ROUNDS: AtomicU32 = AtomicU32::new(0);
 /// Its last answer was slow.
 static WAS_SLOW: AtomicBool = AtomicBool::new(false);
 static LOOKS: AtomicU32 = AtomicU32::new(0);
@@ -1019,6 +1021,8 @@ wrap_task! {
     impl Task {
         fn execute(&self) {
             WAS_SLOW.store(self.asked.elapsed() > SLOW, Ordering::Relaxed);
+            // From then on the pages are held.
+            ROUNDS.store(if self.asked.elapsed() > LOOK { ROUNDS.load(Ordering::Relaxed) + 1 } else { 0 }, Ordering::Relaxed);
             THERE.store(true, Ordering::Relaxed);
         }
     }
@@ -1076,6 +1080,7 @@ fn counted(page: i32, letters: usize) {
         since,
         late: LATE.load(Ordering::Relaxed),
         there: THERE.load(Ordering::Relaxed),
+        rounds: ROUNDS.load(Ordering::Relaxed),
     };
     let too_much = PAGES.with_borrow_mut(|p| {
         let Some(open) = p.get_mut(&page) else { return vec![] };

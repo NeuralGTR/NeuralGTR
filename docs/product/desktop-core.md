@@ -880,7 +880,7 @@ Not there yet, or not on every system:
 
 `app/browser/` is Chromium without a window, in a program of its own: pinned in `chromium.json` by its SHA-256, with
 `ngtr-browser` on top. On Windows, Linux and Macs with Intel it is the CEF project's own build. For Macs with Apple silicon it is [ours](https://github.com/NeuralGTR/cef-builds), of the same sources, with H.264 and AAC. **No package has it;** an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS, Linux and Windows, and has
-passed its tests only on Macs with Apple silicon: see [Linux and Windows](#the-engine-on-linux-and-windows) and [Macs with Intel](#the-engine-on-macs-with-intel). It is apart from
+passed its tests on Macs with Apple silicon, and in CI on Linux and Windows: see [Linux and Windows](#the-engine-on-linux-and-windows) and [Macs with Intel](#the-engine-on-macs-with-intel). It is apart from
 the app's workspace, as it needs Chromium to build and has the `unsafe` for calling it.
 
 The app starts it and speaks with it over its own pipes. It opens no port, takes no options from its command line, and writes no log.
@@ -1156,7 +1156,7 @@ macOS shows for the microphone are in the engine's app too, in every language of
 
 #### The engine on Macs with Intel
 
-**Status (2026-12-27): it runs in CI, and one of its tests failed.** 41 of the engine's tests, the host's and the proof passed on GitHub's Mac with Intel. Of eight loud pages only four were stopped in time ([Security](../operations/security.md)); what was done about it hasn't run there yet. `chromium.json` has the CEF project's own build for them, which needs macOS 13; the app asks for 13.5. CEF makes one of Chromium 160 too. Its code is the same as on Apple silicon, the
+**Status (2026-12-27): it runs in CI, and one of its tests failed.** 41 of the engine's tests, the host's and the proof passed on GitHub's Mac with Intel. Of eight loud pages only four were stopped in time, and three in the next run; what was done about it ([Security](../operations/security.md)) hasn't run there yet. `chromium.json` has the CEF project's own build for them, which needs macOS 13; the app asks for 13.5. CEF makes one of Chromium 160 too. Its code is the same as on Apple silicon, the
 system's lock included. A Mac with Apple silicon can link it, but not run it without Rosetta.
 
 `browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. Until all of them
@@ -1164,10 +1164,9 @@ have passed there, no website opens in it on those Macs: the app's list of where
 
 #### The engine on Linux and Windows
 
-**Status (2026-12-26): it starts, and hasn't passed yet.** The workflow **Browser engine on Linux, Windows and Intel Macs** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
+**Status (2026-12-27): it passed.** On `27a2754f` all of the engine's tests, the host's and the proof for websites passed on Linux and Windows, on x64 and ARM. What follows is how it got there. The workflow **Browser engine on Linux, Windows and Intel Macs** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
 pull requests that change the engine. In its second run 35 to 37 of its 41 own tests passed on each of the four machines, and two to four failed. Pages are in Chromium's sandbox on Linux, the engine's pages in the app's
-window passed everywhere, and the hostile page reached nothing on the computer or its network on three of them. On the fourth, Ubuntu 26.04 on x64, it never got to its end. What was found then, and what was done about it, **not
-tried on either system yet**:
+window passed everywhere, and the hostile page reached nothing on the computer or its network on three of them. On the fourth, Ubuntu 26.04 on x64, it never got to its end. What was found then, and what was done about it:
 
 - **On Ubuntu 26.04 a page's process was ended as soon as it logged a line.** The engine had Chromium's log go to `/dev/null`. The newer C library asks first whether that is a terminal, in a way that Chromium's sandbox doesn't know. The
   log now goes where no file can be. This is also what stopped the hostile page and a page with an MP4 video.
@@ -1180,14 +1179,14 @@ tried on either system yet**:
 In the third run (2026-12-27) 36 or 37 of 41 passed on each machine, the hostile page reached nothing on all four, and nobody was asked for a dictionary any more:
 
 - **No cookie was on Linux's disk.** The test looked for four digits, and Chromium's checksum of one empty setting begins with them on every computer that has no id, as all with Linux. It now looks for words.
-- **Linux keeps up with each flooding page alone,** which the test took for impossible. Pages' processes now wait there too while the engine is behind; not tried there yet.
+- **Linux keeps up with each flooding page alone,** which the test took for impossible. Pages' processes now wait there too while the engine is behind.
 - **Windows stopped honest pages** (closed as far as tried on a Mac): one with 100 frames while it opened, and a busy one beside it ([Security](../operations/security.md)).
 - **Open on Windows:** some of Chromium's databases stay in the engine's folder, as its own process still has them open when it removes the rest. The app removes them after it, and when it is gone too, at its next start. The cookie test found no cookie and no site's name in the folder on Windows. And
   on x64 an engine ended with 1 instead of 0 once, which it does when it takes over five seconds; why isn't known. A test of the host's compared a short folder name of Windows with the long one.
 
-In the next run (2026-12-27) 39 of 40 passed on Linux, on x64 and ARM, with the host's tests and the hostile page's proof. One failed on both: pages that were told to stop didn't end. The engine now ends their processes from outside,
-not tried on Linux yet ([Security](../operations/security.md)). Windows on x64 passed all. On ARM two tests found no page that was held, though the engine had been behind for seconds: each look started PowerShell anew, and one took longer than the whole flood. Now one program looks all
-the time and says how many pages it found, how many were held, and how long each look took. It hasn't run on Windows yet.
+In the next run (2026-12-27) 39 of 40 passed on Linux, on x64 and ARM, with the host's tests and the hostile page's proof. One failed on both: pages that were told to stop didn't end. The engine now ends their processes from outside
+([Security](../operations/security.md)). Windows on x64 passed all. On ARM two tests found no page that was held, though the engine had been behind for seconds: each look started PowerShell anew, and one took longer than the whole flood. Now one program looks all
+the time and says how many pages it found, how many were held, and how long each look took.
 
 In the first run, before those:
 

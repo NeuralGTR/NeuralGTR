@@ -516,18 +516,22 @@ and send them away.
   | On its slow cores only | 4.5 to 6.9 s | 2.7 to 3.9 s |
 
   **What stays:** those seconds, in which all websites' pages stand still and the app itself doesn't. When only the engine was slowed, to a fifth of its time, and not its pages, another page waited over 90 s before and up to 34 s now. Honest pages are held with the loud ones. An honest page that
-  makes many frames can still be stopped when the engine has been held up for over a minute. **On Linux** it holds them too, which hasn't run there yet: only the choice of processes was tried, on a list as CI's Ubuntu
-  showed it. **On Windows** it does so since 2026-12-27, not tried there yet either: only children of the engine that say they have pages, looked at again once their handle is open, so that none of them can be another program by then. Each is held once and gets one word to go on, by the same handle.
+  makes many frames can still be stopped when the engine has been held up for over a minute. **On Linux** it holds them too.
+  **On Windows** it does so since 2026-12-27: only children of the engine that say they have pages, looked at again once their handle is open, so that none of them can be another program by then. Each is held once and gets one word to go on, by the same handle.
   A held process can't see that the engine is gone. So the app gives the engine a group of processes of its own, and ends what is left of it as soon as the engine is gone (2026-12-27). Before, it left that to the system, and on CI's Linux the test's held process stayed. It kept the pipe open,
-  so the app didn't hear of the crash either; the real engine's pages don't have that pipe, but could have stayed held for good. When the app crashes as well, only the system ends them. Tried on a Mac, not on Linux yet. On Windows Chromium's job for each page's process should end it with the engine, and a test asks for that.
+  so the app didn't hear of the crash either; the real engine's pages don't have that pipe, but could have stayed held for good. When the app crashes as well, only the system ends them. On Windows Chromium's job for each page's process should end it with the engine, and a test asks for that.
 - **Pages that were told to stop didn't end** (found on CI's Linux, 2026-12-27): all of eight were told within a minute, and most of their processes were still there a minute later. The engine asked for the end as developer tools do, which takes the page's own process to
   do it, and Chromium refuses it while the page is on its way to another address. So a page that keeps going to one that never answers couldn't be stopped at all: on a Mac none of eight had ended after 45 seconds. Now the engine ends the process from outside, through
-  Chromium's own task manager, and one that is held ends once it is let go. All eight end within seconds, and a test asks for that. **Not known:** why Linux's pages didn't end, as those were on their way nowhere, and holding them alone doesn't do it on a Mac. The new way hasn't run on Linux or Windows
-  yet. When it fails there, the test says when each page was told, held and ended, and what its process was doing.
+  Chromium's own task manager, and one that is held ends once it is let go. All eight end within seconds, and a test asks for that. **Not known:** why Linux's pages didn't end, as those were on their way nowhere, and holding them alone doesn't do it on a Mac. The new way passed in CI on Linux and
+  Windows, on x64 and ARM (`27a2754f`, 2026-12-27). When it fails, the test says when each page was told, held and ended, and what its process was doing.
 - **The rest were judged too late** (found on CI's Mac with Intel, 2026-12-27): four of eight loud pages were stopped with one honest one, and the other four weren't in the 20 seconds after. While pages that were stopped had yet to end, the engine judged no others, and it took them for ending until its main
   thread had answered twice more. On a slow computer that is half a minute, long after they had ended. Now Chromium's word that a page's process is gone counts. The others are judged then if more than half of all that was taken came from them. Below that it waits as before, since what honest
   pages said in the meantime comes all at once. On a Mac's slow cores all eight had ended within 30 seconds in five of five runs, and before in four of five. With the engine slowed further it was three of five, as before, but at least four of eight ended each time, where before it was none once. No honest page was stopped in those twenty runs. **What stays:** an honest page that makes many frames
-  can still be stopped with the loud ones, as it was on that Mac. Not tried in CI yet.
+  can still be stopped with the loud ones, as it was on that Mac.
+- **Only three of eight went** (found on CI's Mac with Intel and closed as far as measured, 2026-12-28): the engine stopped the loudest page, then the next, until what waited of the rest was under its limit. Five of eight equally loud ones could be left that way. They went on, and weren't looked at before the first
+  three had ended, which takes as long as the computer is slow. Holding the pages made it worse, as little waits then and the limit is reached late. Now all pages that are about as loud as the first go in the same look, which compares them with each other and not with a clock. And after three answers in a row that came only once the
+  pages were held, those that say the most are stopped, however little waits. Nobody is compared before it has said about twice what an honest page with many frames says at once. Measured on a Mac's slow cores with the engine stopped half of the time or more: before, five or more of the eight had ended within 30 seconds
+  in most runs, and once only four; now at least seven in each of twenty runs, and no honest page was stopped in them, which had happened now and then before. **What stays:** on a computer slower still an honest page that makes many frames can go with the loud ones. Not tried on a Mac with Intel yet.
 - **Cookies** (2026-12-26) are the only thing that outlives the engine, and only sealed: with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
   agent's file tools and sandbox don't reach ([What websites keep](../product/desktop-core.md#what-websites-keep)). The engine itself has them in memory and writes none; a test looks for them in everything it left on the disk. It can't
   reach the keychain, so the app seals them, outside the window and the host, and no log or message of the app's says one (read in the code, not tested). Only an import goes through the host, which reads those cookies from the other browser. Without a keychain, or with a locked one, none is kept and the user is told. What stays: a program that runs as the
@@ -564,7 +568,7 @@ and send them away.
 #### Switching websites on
 
 One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems and processors, empty today. The user's environment has no say in a package, and from source it can only switch
-them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silicon, and nothing elsewhere. A Mac with Intel needs a trial of its own; in CI one of the engine's tests failed there (2026-12-27):
+them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silicon, and nothing elsewhere. A Mac with Intel needs a trial of its own; in CI one of the engine's tests failed there (2026-12-27), and what was done about it hasn't run there yet:
 
 - An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, as in the [packages for Linux that have none](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
 - An engine that the system doesn't lock in doesn't start, and none starts without the proxy. The tab then says that the page wasn't opened and why. There is a test for each.
@@ -592,11 +596,11 @@ What it exposes is that strangers' pages run on the user's computer, in a Chromi
 | Patents | Our own Chromium plays H.264 and AAC, and HEVC with a decoder of the system. Patents hold on them in some countries | Decided by the owner on 2026-12-27: we ship them on every system, as other apps with their own Chromium do ([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). That isn't a finding that no licence is needed |
 | Near networks | Another subnet of the same home looks like the internet (above) | Accepted, as in the Electron app |
 
-On Windows with x64 the engine's tests and the proof passed in CI (2026-12-27); on ARM and on Linux the proof did, and one or two tests failed. Neither goes on the list before its tests, the proof and a review have passed on it. What each still lacks for the same proof as on macOS:
+On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in CI (`27a2754f`, 2026-12-27). Neither goes on the list before a review has passed on it too. What each still lacks for the same proof as on macOS:
 
 | | Linux | Windows |
 | --- | --- | --- |
-| A passing run in CI | One test failed on x64 and ARM: loud pages that were stopped didn't end. The fix hasn't run there | x64 passed. On ARM two tests looked too slowly for pages that are held, which is mended and hasn't run there |
+| A passing run in CI | Passed on x64 and ARM (2026-12-27) | Passed on x64 and ARM (2026-12-27) |
 | Nothing of a website on the disk | Passed (2026-12-27) | Passed |
 | A lock of the system's that lets the engine reach only the proxy | Not built. Chromium's settings alone hold it | The same |
 | Cookies sealed with the system's own keychain | Not tried | Not tried |
@@ -605,7 +609,7 @@ On Windows with x64 the engine's tests and the proof passed in CI (2026-12-27); 
 | MP4 videos | Not in CEF's build | Not in CEF's build |
 | A review of websites, as on macOS | Not done | Not done |
 
-On ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel the engine was built and never started, so none of its tests, the lock's and the proof included, has passed [there](../product/desktop-core.md#the-engine-on-macs-with-intel).
+On Windows on ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel the lock's tests and the proof passed in CI, and all of the engine's but the one with loud pages [there](../product/desktop-core.md#the-engine-on-macs-with-intel).
 
 **Tried on real websites** (2026-12-26, macOS, by script, through the app's real proxy, without signing in anywhere): 24 well-known sites, a long article, going back to where one was, new tabs and windows, forms, accents and an
 input method, a map that is dragged, 3D, two videos (WebM), a saved download, 25 tabs at once (3.7 GB, and 60 to 480 ms to show one again), a killed page and a stopped engine. Nothing crashed by itself. It found three faults, all

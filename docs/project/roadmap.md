@@ -1190,9 +1190,9 @@ fix, until the last stage. Every step of the change itself, who does it and how 
           [desktop-core.md](../product/desktop-core.md#the-browser-engine))
     - [x] Its rules, a person's mouse and keys in it, and the host's side of its pages, switched off (2026-12-25)
     - [x] Its pages in the app's window with plain pixels, for apps from source (`--engine`; 2026-12-26)
-    - [ ] The engine on Linux and Windows. It is built and starts on both, and its own tests don't pass there yet (2026-12-26)
+    - [x] The engine on Linux and Windows, on x64 and ARM: its own tests and the proof for websites pass in CI (2026-12-27)
           ([desktop-core.md](../product/desktop-core.md#the-engine-on-linux-and-windows))
-    - [ ] The engine on Macs with Intel: pinned and built (2026-12-27), never started ([desktop-core.md](../product/desktop-core.md#the-engine-on-macs-with-intel))
+    - [ ] The engine on Macs with Intel: its tests and the proof pass in CI, but the one with eight loud pages (2026-12-27); what was done about that hasn't run there ([desktop-core.md](../product/desktop-core.md#the-engine-on-macs-with-intel))
     - [ ] MP4 videos on every system, with Chromium builds of our own. The workflows for them are written and were never started (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md#how-long-it-takes))
     - [x] How we learn of Chromium's security releases, and the way of one into the app, written (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md))
     - [ ] Chromium 160, as 158 gets no fixes any more, and that way gone through once with it

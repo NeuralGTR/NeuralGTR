@@ -666,7 +666,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   version tag, where it signs everything and drafts the release, with the native app's packages only while the variable `NEURALGTR_NATIVE_RELEASE` is `on` (it isn't set; docs/product/desktop-core.md#in-a-release). `.github/workflows/release-channels.yml` runs when a
   release is published (npm, Homebrew, winget; each only with its secret).
 - `.github/workflows/browser-engine.yml` builds and tries the browser engine on Linux and Windows, x64 and ARM, and on Macs with Intel; by hand and on pull requests that
-  change it. It hasn't passed yet; a system that does joins the macOS job in `ci.yml` (docs/product/desktop-core.md#the-engine-on-linux-and-windows).
+  change it. Linux and Windows have passed, Macs with Intel haven't yet; a system that does joins the macOS job in `ci.yml` (docs/product/desktop-core.md#the-engine-on-linux-and-windows).
 - `.github/workflows/engine-parts.yml` builds the browser engine for the packages, once for each system and processor, without secrets; `native-system.yml` and
   `desktop-builds.yml` call it (docs/product/desktop-core.md#the-engine-in-ci).
 - `.github/workflows/chromium-news.yml` reads CEF's and Chrome's public lists, by hand until a branch that gets fixes is pinned and daily from then on, and fails when the browser engine's Chromium misses a security fix or
