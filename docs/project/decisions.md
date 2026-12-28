@@ -4308,5 +4308,7 @@ The owner's answers, so that the work before [the release](../product/desktop-sw
 - **The lock on Linux is a network of its own,** taken by the engine before Chromium is loaded. It uses [`nix`](https://crates.io/crates/nix) 0.32 (MIT) for one call, `unshare`, and
   `rustix` for the rest. `rustix` marks its own `unshare` as unsafe because of one flag (a thread's own table of open files) that isn't used here. `bwrap` would do the same, but it isn't on every system, and
   it can't hand the open port out.
+- **An extension runs only with the files that were said yes to,** by one SHA-256 that is sealed, checked by the engine on the bytes it copies. The engine uses [`sha2`](https://crates.io/crates/sha2) 0.11 (MIT or
+  Apache-2.0) for it, as the app does.
 - **On Windows nothing is built before a trial.** It uses [`rappct`](https://crates.io/crates/rappct) 0.13 (MIT), in a program of its own that no package has. The other known way, filters in the
   firewall's platform, needs an administrator.

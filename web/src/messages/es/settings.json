@@ -970,6 +970,7 @@
     "extensionsHint": "Extensiones de Chrome descomprimidas que eliges de una carpeta. Funcionan en sitios web, no en tus páginas locales.",
     "addExtension": "Añadir una extensión…",
     "extensionLimits": "Aquí solo funcionan algunas funciones de las extensiones de Chrome. Los scripts que cambian páginas sí; los botones y ventanas de la barra, el acceso a cookies y la mayoría de los bloqueadores no. No se pueden instalar extensiones desde una tienda.",
+    "extensionChanged": "Puede que sus archivos no sean los que añadiste, así que no se ejecuta. Quítala y vuelve a añadirla.",
     "extensionFailed": "No se pudo cargar. Quítala y vuelve a añadirla.",
     "extensionUse": "Usar {name}",
     "extensionEverySite": "Lee y cambia todos los sitios web que abras",

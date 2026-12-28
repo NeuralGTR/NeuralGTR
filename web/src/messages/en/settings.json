@@ -970,6 +970,7 @@
     "extensionsHint": "Unpacked Chrome extensions you choose from a folder. They run on websites, not on your local pages.",
     "addExtension": "Add an extension…",
     "extensionLimits": "Only some of Chrome’s extension features work here. Scripts that change pages do; toolbar buttons and pop-ups, cookie access and most blockers don’t. Extensions can’t be installed from a store.",
+    "extensionChanged": "Its files may not be the ones you added, so it isn’t running. Remove it and add it again.",
     "extensionFailed": "Couldn’t be loaded. Remove it and add it again.",
     "extensionUse": "Use {name}",
     "extensionEverySite": "Reads and changes every website you open",

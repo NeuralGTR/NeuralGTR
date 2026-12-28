@@ -970,6 +970,7 @@
     "extensionsHint": "Entpackte Chrome-Erweiterungen aus einem Ordner deiner Wahl. Sie laufen auf Websites, nicht auf deinen lokalen Seiten.",
     "addExtension": "Erweiterung hinzufügen…",
     "extensionLimits": "Hier funktioniert nur ein Teil der Chrome-Erweiterungsfunktionen. Skripte, die Seiten verändern, laufen; Symbolleisten-Schaltflächen und Pop-ups, Cookie-Zugriff und die meisten Blocker nicht. Aus einem Store lassen sich keine Erweiterungen installieren.",
+    "extensionChanged": "Ihre Dateien sind vielleicht nicht die, die du hinzugefügt hast. Darum läuft sie nicht. Entferne sie und füge sie erneut hinzu.",
     "extensionFailed": "Konnte nicht geladen werden. Entferne sie und füge sie erneut hinzu.",
     "extensionUse": "{name} verwenden",
     "extensionEverySite": "Liest und verändert jede Website, die du öffnest",

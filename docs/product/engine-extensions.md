@@ -95,12 +95,15 @@ rest: files, windows, the interfaces that are gone, the proxy's password, and wh
 
 - **Its settings are kept by the app.** What an extension stores (`chrome.storage.local` and `sync`) is read and written by our first lines in its background, which go before its own. At the start they put back what the app had, and everything of the extension's that reads or writes waits for that. Each change goes to the engine as a request to
   an address with a secret of this start in it, which the engine takes and never sends (`extension-stored`). It counts only from that extension's own background: its scripts in a page don't know the address. More than 10 MB isn't kept.
+- **Only what was said yes to.** The app gives a SHA-256 of all files in the copy as they were before the question. The engine makes the same while it copies them for Chromium, of the very bytes it copies, and refuses one that
+  has another (`changed`). So a program, a command or the agent can't put something else in its place, not even between the look and the start.
 - **A limit.** An extension's process that has more than 512 MB, or takes over 80 % of a processor for 30 seconds, is ended (`extension-stopped`). Chromium starts its background again when something happens that it waits for. Both numbers are in `extensions.rs`.
 - **It begins as one.** Websites open only when every extension's background ran, or after 8 seconds; one that didn't come, or whose own script can't run, is refused (`load`).
 
 **In the host** (`desktop/src/code/browser-extensions.ts`, `engine-pages.ts`), the same code as for the Electron app:
 
 - **Adding.** A folder from the system's dialog, a copy of it, and then a native question: the sites, that it can read them signed in and send what it reads to anyone, what won't work here, and that open websites load again. A no leaves nothing behind.
+- **The SHA-256 of what was said yes to** is in `approved`, sealed with the system's keychain, as whoever can change a copy could write a list beside it too. Without a keychain it is known until the app ends, and then the extension has to be added again.
 - **A new engine for each change,** as an engine takes extensions at its start only. The websites' engine ends quietly and starts again, and each page goes to the address it showed. What was typed in a page is lost, which the question and Settings say. What sites keep is [kept](desktop-core.md#the-browser-engine) as at any other end.
 - **Settings → Browser → Extensions** shows each one's name, version, sites, whether it is on, and whether it couldn't be loaded. It can be switched off, which leaves its copy and its settings, and removed, which deletes both.
 - **When the engine ends by itself** with extensions in it, the page says that one of them may be the reason, and where to switch it off.

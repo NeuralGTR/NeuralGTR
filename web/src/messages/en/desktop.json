@@ -437,6 +437,7 @@
     "extensionTheme": "That is a theme, which this browser can’t use.",
     "extensionManifest": "That folder isn’t an unpacked extension: it has no manifest.json this browser can read.",
     "extensionOld": "This extension is of an older kind (Manifest V2), which this browser doesn’t run.",
+    "extensionChanged": "Its files may not be the ones you added.",
     "extensionNoStart": "It didn’t start.",
     "extensionsEnd": "The browser’s process ended. An extension may be the reason: switch them off in Settings → Browser and try again.",
     "extensionFailed": "“{name}” couldn’t be loaded: {error}"

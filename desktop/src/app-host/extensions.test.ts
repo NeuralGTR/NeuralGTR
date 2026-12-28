@@ -18,7 +18,12 @@ let answer = 0;
 let picked: string | null = null;
 vi.mock("./native", async (real) => ({
   ...(await real<typeof import("./native")>()),
-  ask: async (what: string, arg: { message: string; detail: string }) => {
+  ask: async (what: string, arg: { message: string; detail: string; text: string; sealed: string }) => {
+    // A keychain that turns each byte around.
+    const turned = (b: Buffer) => Buffer.from(b.map((x) => 255 - x));
+    if (what === "keychain.available") return { available: true };
+    if (what === "keychain.seal") return { sealed: turned(Buffer.from(arg.text)).toString("base64") };
+    if (what === "keychain.open") return { text: turned(Buffer.from(arg.sealed, "base64")).toString() };
     if (what === "dialog.open") return { paths: picked ? [picked] : [] };
     if (what !== "dialog.message") throw new Error("no");
     asked.push(arg);
@@ -30,7 +35,7 @@ const { configure } = await import("./electron");
 const { openEngine } = await import("./engine-pages");
 const { fromPartition, setProfileFolder, setWebOrders, WebContents } = await import("./web-view");
 const { ENGINE_HAS } = await import("../code/browser-extension-rules");
-const { addExtension, extensionList, loadExtensions, removeExtension, setExtensionHome, switchExtension } = await import("../code/browser-extensions");
+const { addExtension, extensionList, extensionSum, loadExtensions, removeExtension, setExtensionHome, sumOf, switchExtension } = await import("../code/browser-extensions");
 type Notice = Parameters<Parameters<typeof openEngine>[0]>[0];
 type Start = Extract<Notice, { start: object }>;
 
@@ -88,6 +93,7 @@ beforeAll(async () => {
   configure({ data, logs: data, downloads: data, resources: data, version: "1.0.0", languages: ["en-US"], electronData: null, countFeed: null });
   setProfileFolder(() => data);
   await web.setProxy();
+  await (await import("../keychain")).startKeychain();
 });
 afterAll(() => {
   web.way?.close();
@@ -117,7 +123,7 @@ describe("extensions in the browser engine", () => {
     answer = 0;
     expect(await add(good)).toBe(true);
     const [one] = await extensionList();
-    expect(one).toMatchObject({ name: "Reader", version: "1.2", on: true, failed: false, everySite: false, sites: ["https://a.test/*"], more: 0 });
+    expect(one).toMatchObject({ name: "Reader", version: "1.2", on: true, failed: false, changed: false, everySite: false, sites: ["https://a.test/*"], more: 0 });
     expect(folders()).toEqual([path.join(copies, one.id)]);
     // A later change of the folder changes nothing.
     writeFileSync(path.join(mine, "manifest.json"), "{}");
@@ -140,7 +146,7 @@ describe("extensions in the browser engine", () => {
     expect(all.map((e) => e.name)).toEqual(["Reader"]);
     await page("https://shop.test/");
     expect(folders()).toEqual([path.join(copies, all[0].id)]);
-    expect(readdirSync(copies).sort()).toEqual([all[0].id, "list.json"].sort());
+    expect(readdirSync(copies).sort()).toEqual(["approved", all[0].id, "list.json"].sort());
   });
 
   it("begin with a new engine, where the pages go to what they showed", async () => {
@@ -199,6 +205,38 @@ describe("extensions in the browser engine", () => {
     expect((await extensionList()).map((e) => [e.on, e.failed])).toEqual([[false, false], [true, true]]);
   });
 
+  it("come with the sum of the files that were said yes to, sealed, and one whose files changed is shown so", async () => {
+    // The same files are in app/browser/src/extensions.rs.
+    const dir = mkdtempSync(path.join(data, "sum-"));
+    mkdirSync(path.join(dir, "a"));
+    for (const [name, text] of [["manifest.json", "{}"], ["a/ü.js", "1"], ["a.js", "2"], [".DS_Store", "x"]]) writeFileSync(path.join(dir, name), text);
+    expect(await sumOf(dir)).toBe("828352dc1081066610d3b8cf74ea6b82fff91ab14581b2ecd1a82ef903561c35");
+
+    await page("https://shop.test/");
+    await add(good);
+    const [{ id }] = await extensionList();
+    const own = path.join(copies, id);
+    const sum = await sumOf(own);
+    expect(starts().at(-1)!.start.extensions).toEqual([{ folder: own, sum }]);
+    expect(readFileSync(path.join(copies, "approved"), "utf8")).not.toContain(sum);
+    // Somebody changes the copy, and the engine says so.
+    writeFileSync(path.join(own, "new.js"), "");
+    bad = { Reader: "changed" };
+    engine.said({ kind: "web", run: runs, ended: true });
+    await loadExtensions(s);
+    expect(extensionSum(own)).toBe(sum);
+    await page("https://shop.test/");
+    expect(starts().at(-1)!.start.extensions).toEqual([{ folder: own, sum }]);
+    expect(await extensionList()).toMatchObject([{ id, on: true, failed: true, changed: true }]);
+    await switchExtension(s, id, false);
+    await switchExtension(s, id, true);
+    expect(await extensionList()).toMatchObject([{ id, on: true, failed: true, changed: true }]);
+    // Without what was sealed nothing is known of it.
+    rmSync(path.join(copies, "approved"));
+    await loadExtensions(s);
+    expect(extensionSum(own)).toBe("");
+  });
+
   it("are named as a reason when the engine ends, and say what was stopped", async () => {
     const wc = await page("https://shop.test/");
     await add(good);
@@ -210,5 +248,27 @@ describe("extensions in the browser engine", () => {
     expect(lines.join()).toContain("it took too much memory");
     engine.said({ kind: "web", run: runs, ended: true });
     expect(failed).toHaveBeenCalledWith(expect.stringContaining("An extension may be the reason"));
+  });
+
+  it("in the Electron app load only with the files that were said yes to, where one from before is taken as it is, once", async () => {
+    await add(good);
+    const [{ id }] = await extensionList();
+    const own = path.join(copies, id);
+    const load = vi.fn(async (dir: string) => ({ id: path.basename(dir) }));
+    const electron = { extensions: { loadExtension: load, removeExtension: vi.fn() } } as unknown as Session;
+    setExtensionHome({ has: ENGINE_HAS });
+    rmSync(path.join(copies, "approved"));
+    await loadExtensions(electron);
+    expect(load).toHaveBeenCalledOnce();
+    writeFileSync(path.join(own, "new.js"), "");
+    await loadExtensions(electron);
+    expect(load).toHaveBeenCalledOnce();
+    expect(await extensionList()).toMatchObject([{ failed: true, changed: true }]);
+    rmSync(path.join(own, "new.js"));
+    await switchExtension(electron, id, false);
+    await switchExtension(electron, id, true);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(await extensionList()).toMatchObject([{ failed: false, changed: false }]);
+    setExtensionHome({ has: ENGINE_HAS, begin: (_s, all) => web.begin(all), failed: engine.unloaded, removed: engine.forget });
   });
 });

@@ -970,6 +970,7 @@
     "extensionsHint": "Des extensions Chrome non empaquetées, choisies dans un dossier. Elles s’exécutent sur les sites web, pas sur vos pages locales.",
     "addExtension": "Ajouter une extension…",
     "extensionLimits": "Seule une partie des fonctions d’extension de Chrome marche ici. Les scripts qui modifient les pages, oui ; les boutons et fenêtres de la barre d’outils, l’accès aux cookies et la plupart des bloqueurs, non. Les extensions ne peuvent pas être installées depuis une boutique.",
+    "extensionChanged": "Ses fichiers ne sont peut-être pas ceux que vous avez ajoutés : elle n’est donc pas active. Retirez-la, puis ajoutez-la de nouveau.",
     "extensionFailed": "Chargement impossible. Retirez-la, puis ajoutez-la de nouveau.",
     "extensionUse": "Utiliser {name}",
     "extensionEverySite": "Lit et modifie tous les sites web que vous ouvrez",

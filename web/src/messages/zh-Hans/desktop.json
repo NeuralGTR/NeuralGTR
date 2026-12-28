@@ -437,6 +437,7 @@
     "extensionTheme": "这是一个主题，此浏览器无法使用。",
     "extensionManifest": "该文件夹不是已解压的扩展程序：其中没有此浏览器可读取的 manifest.json。",
     "extensionOld": "此扩展程序属于旧类型（Manifest V2），此浏览器无法运行。",
+    "extensionChanged": "它的文件可能不是你添加时的文件。",
     "extensionNoStart": "它没有启动。",
     "extensionsEnd": "浏览器进程已结束，可能是某个扩展程序造成的：请在“设置”→“浏览器”中将其关闭，然后重试。",
     "extensionFailed": "无法加载“{name}”：{error}"

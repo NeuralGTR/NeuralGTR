@@ -5,6 +5,7 @@ use crate::{engine::OUT, out::Said};
 use cef::*;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
+use sha2::{Digest, Sha256};
 use std::{
     ffi::c_int,
     fs,
@@ -20,6 +21,8 @@ use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 #[serde(deny_unknown_fields)]
 pub struct Extension {
     pub folder: PathBuf,
+    /// Its files as the user said yes to them (`sum`).
+    pub sum: String,
     /// What it had stored when an engine with it ended, from the app, which keeps it sealed. None the first time.
     #[serde(default)]
     pub kept: Option<Value>,
@@ -150,24 +153,52 @@ fn manifest(from: &Value) -> Its<(Map<String, Value>, Option<Background>)> {
     Ok((now, back))
 }
 
-/// Copies plain files only: a link would lead out of the folder.
-fn copy(from: &Path, to: &Path, top: bool, left: &mut (usize, u64)) -> io::Result<()> {
+/// What is found while one is copied.
+struct Found {
+    /// How many files and bytes it may still have.
+    left: (usize, u64),
+    /// Each file's place in the folder, and its bytes' SHA-256.
+    files: Vec<(String, String)>,
+}
+
+/// One for all its files, whether Chromium gets them or not. The app has the same (`sumOf` in `browser-extensions.ts`).
+fn sum(mut files: Vec<(String, String)>) -> String {
+    files.sort();
+    let all: String = files.iter().map(|(name, its)| format!("{its} {name}\0")).collect();
+    hex(all.as_bytes())
+}
+fn hex(of: &[u8]) -> String {
+    Sha256::digest(of).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+/// Copies plain files only: a link would lead out of the folder. Without `to` they are only looked at.
+fn copy(from: &Path, to: Option<&Path>, at: &str, found: &mut Found) -> io::Result<()> {
     let much = || io::Error::from(io::ErrorKind::FileTooLarge);
-    fs::create_dir(to)?;
+    if let Some(to) = to {
+        fs::create_dir(to)?;
+    }
     for one in fs::read_dir(from)? {
         let one = one?;
         let (kind, name) = (one.file_type()?, one.file_name());
         // Chromium takes no folder with such a name but this one.
-        let its = name.to_string_lossy();
-        if its.starts_with('.') || top && its.starts_with('_') && its != "_locales" {
+        let its = name.to_str().ok_or(io::ErrorKind::InvalidInput)?;
+        // The Finder leaves one in a folder that is looked at.
+        if its == ".DS_Store" {
             continue;
         }
-        left.0 = left.0.checked_sub(1).ok_or_else(much)?;
+        let wanted = !its.starts_with('.') && (!at.is_empty() || !its.starts_with('_') || its == "_locales");
+        let to = to.filter(|_| wanted).map(|to| to.join(its));
+        found.left.0 = found.left.0.checked_sub(1).ok_or_else(much)?;
         if kind.is_dir() {
-            copy(&one.path(), &to.join(name), false, left)?;
+            copy(&one.path(), to.as_deref(), &format!("{at}{its}/"), found)?;
         } else if kind.is_file() {
-            left.1 = left.1.checked_sub(one.metadata()?.len()).ok_or_else(much)?;
-            fs::write(to.join(name), fs::read(one.path())?)?;
+            found.left.1 = found.left.1.checked_sub(one.metadata()?.len()).ok_or_else(much)?;
+            // What is copied is what is summed up, also when somebody changes it now.
+            let bytes = fs::read(one.path())?;
+            found.files.push((format!("{at}{its}"), hex(&bytes)));
+            if let Some(to) = to {
+                fs::write(to, bytes)?;
+            }
         } else {
             return Err(io::ErrorKind::InvalidInput.into());
         }
@@ -193,10 +224,17 @@ const HEARS: &str = "http://extension.ngtr.invalid/";
 /// Makes the copy that Chromium loads, in `to`, which isn't there yet. `secret`: what it says who it is with.
 pub fn prepare(from: &Extension, to: &Path, secret: &str) -> Its<()> {
     let bad = |_| No("files", String::new());
-    let text = fs::read_to_string(from.folder.join("manifest.json")).map_err(bad)?;
+    let mut found = Found {
+        left: (FILES, BYTES),
+        files: Vec::new(),
+    };
+    copy(&from.folder, Some(to), "", &mut found).map_err(bad)?;
+    if sum(found.files) != from.sum {
+        return no("changed", "");
+    }
+    let text = fs::read_to_string(to.join("manifest.json")).map_err(bad)?;
     let its = serde_json::from_str(text.trim_start_matches('\u{feff}')).or(no("manifest", ""))?;
     let (mut now, back) = manifest(&its)?;
-    copy(&from.folder, to, true, &mut (FILES, BYTES)).map_err(bad)?;
     // One without a background gets ours alone, as somebody has to look after what it stores.
     let own = back.as_ref().map(|b| b.script.as_path());
     if own.is_some_and(|own| !to.join(own).is_file()) {
@@ -585,6 +623,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_sum_is_the_same_as_the_apps() {
+        // The same files are in desktop/src/app-host/extensions.test.ts.
+        let files = [("manifest.json", "{}"), ("a/ü.js", "1"), ("a.js", "2")];
+        let all = files.map(|(name, text)| (name.to_owned(), hex(text.as_bytes()))).to_vec();
+        assert_eq!(sum(all), "828352dc1081066610d3b8cf74ea6b82fff91ab14581b2ecd1a82ef903561c35");
+    }
+
     #[cfg(unix)]
     #[test]
     fn the_copy_has_plain_files_and_a_background_that_begins_with_ours() {
@@ -601,9 +647,17 @@ mod tests {
         )
         .unwrap();
         let to = folder.join("to");
-        let its = |kept| Extension {
-            folder: from.clone(),
-            kept,
+        let its = |kept| {
+            let mut found = Found {
+                left: (9, 999),
+                files: Vec::new(),
+            };
+            let _ = copy(&from, None, "", &mut found);
+            Extension {
+                folder: from.clone(),
+                sum: sum(found.files),
+                kept,
+            }
         };
         prepare(&its(Some(json!({ "local": { "a": 1 } }))), &to, "its-secret").unwrap();
         let read = |name: &str| fs::read_to_string(to.join(name)).unwrap();
@@ -627,6 +681,10 @@ mod tests {
             fs::read_to_string(folder.join("bare/ngtr-1.js")).unwrap(),
             "importScripts(\"./ngtr-0.js\");\ndispatchEvent(new Event(\"ngtr-ran\"));\n"
         );
+        // One that isn't what was said yes to, also in a file that Chromium wouldn't get.
+        let known = its(None);
+        fs::write(from.join("_metadata/new"), "").unwrap();
+        assert_eq!(prepare(&known, &folder.join("changed"), "s"), no("changed", ""));
         std::os::unix::fs::symlink("/etc/hosts", from.join("hosts")).unwrap();
         assert_eq!(prepare(&its(None), &folder.join("other"), "s"), no("files", ""));
         fs::remove_dir_all(&folder).unwrap();

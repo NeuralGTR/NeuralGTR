@@ -83,6 +83,8 @@ export interface BrowserExtensionInfo {
   on: boolean;
   /** It is on and couldn't be loaded. */
   failed: boolean;
+  /** That was because its files aren't known to be those that the user said yes to. */
+  changed: boolean;
   /** What it may read and change: every website, or these, and so many more. */
   everySite: boolean;
   sites: string[];

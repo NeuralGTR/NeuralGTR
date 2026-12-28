@@ -618,7 +618,7 @@ fn what_an_extension_stores_is_there_with_the_next_engine_until_it_is_removed() 
         t.engines
             .sealed_with(keychain.then(|| Arc::new(Keychain::in_store(keys.clone(), "NeuralGTR test"))));
         let proxy = json!({ "address": "127.0.0.1:9", "user": "u", "password": "p" });
-        let extensions = json!([{ "folder": "/data/one" }, { "folder": "/data/two" }]);
+        let extensions = json!([{ "folder": "/data/one", "sum": "1" }, { "folder": "/data/two", "sum": "2" }]);
         t.notice(json!({ "kind": "web", "run": run, "start": { "pages": "web", "proxy": proxy, "extensions": extensions } }));
         let is = |h: &Value| h["said"]["said"] == "ready";
         t.until("the engine", |t| t.heard.iter().any(is));

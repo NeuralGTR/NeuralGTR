@@ -157,10 +157,12 @@ test("one that can't run is refused by name, and the others are loaded, without 
   const bad = make({ manifest_version: 2 }, {});
   const broken = make({ background: { service_worker: "back.js" } }, { "back.js": "this is no script" });
   const good = make({ permissions: ["proxy", "tabs"], side_panel: { default_path: "x.html" }, content_scripts: [{ matches: ["http://site.test/*", "file:///*"], js: ["page.js"] }] }, { "page.js": "document.documentElement.dataset.good = 1" });
-  const one = await begin(bad, path.join(home, "none"), good, broken);
+  // A file is there that nobody said yes to.
+  const changed = { folder: make({}, {}), sum: "0".repeat(64) };
+  const one = await begin(bad, { folder: path.join(home, "none"), sum: "" }, good, broken, changed);
   const page = await one.open("http://site.test/page");
   await until("the good one", () => one.run(page, "document.documentElement.dataset.good === '1'"));
-  assert.deepEqual(one.said.filter((s) => s.said === "extension-refused").map(({ n, why }) => [n, why]), [[0, "version"], [1, "files"], [3, "load"]]);
+  assert.deepEqual(one.said.filter((s) => s.said === "extension-refused").map(({ n, why }) => [n, why]), [[0, "version"], [1, "files"], [4, "changed"], [3, "load"]]);
   assert.ok(existsSync(bad));
 });
 

@@ -1,5 +1,6 @@
 // Starts the built engine as the app does, and speaks with it: for engine.test.mjs.
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import https from "node:https";
@@ -123,6 +124,14 @@ export async function startTrap() {
   return { port: server.address().port, reached, stop };
 }
 
+/** What the app says of an extension it was told yes to (`sumOf` in desktop/src/code/browser-extensions.ts). */
+const sumOf = (folder) => {
+  const hex = (of) => createHash("sha256").update(of).digest("hex");
+  const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
+  const all = files.map((f) => [path.relative(folder, f).replaceAll(path.sep, "/"), hex(readFileSync(f))]).sort(([a], [b]) => Buffer.compare(Buffer.from(a), Buffer.from(b)));
+  return hex(all.map(([name, its]) => `${its} ${name}\0`).join(""));
+};
+
 /** `inside`: a command that starts it. `at`: another copy of the engine. `sites`: what the app has of each site, kept as the app does it.
  *  `extensions`: their folders, or with what each had stored. */
 export function start(proxy, { at = program, first, inside = [], args = [], pages = "web", downloads, certificates, cookies, languages, sites, extensions, heard: carry = () => undefined } = {}) {
@@ -159,7 +168,7 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
   });
   const ended = new Promise((done) => child.on("exit", (code) => ((left = existsSync(folder) ? readdirSync(folder, { recursive: true }) : []), rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
   const tell = (order) => child.stdin.write(`${JSON.stringify(order)}\n`);
-  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads, certificates, cookies, languages, sites: !!sites, extensions: extensions?.map((e) => (typeof e === "string" ? { folder: e } : e)) });
+  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads, certificates, cookies, languages, sites: !!sites, extensions: extensions?.map((e) => (typeof e === "string" ? { folder: e } : e)).map((e) => ({ ...e, sum: e.sum ?? sumOf(e.folder) })) });
   const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)));
 
   const tools = (page, method, params = {}) =>

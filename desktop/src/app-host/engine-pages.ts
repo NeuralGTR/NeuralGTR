@@ -17,6 +17,7 @@ import { randomBytes } from "node:crypto";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { extensionSum } from "../code/browser-extensions.js";
 import { heldDownloads } from "../code/browser-store.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
@@ -32,7 +33,7 @@ type Said = Record<string, unknown>;
 
 /** What the window gets: an engine to start, something to tell it, or which of its pages a tab's is. */
 export type EngineNotice =
-  | { kind: Kind | "own"; start: { pages: Kind | "own"; proxy: { address: string; user: string; password: string }; languages: string[]; downloads?: string; extensions?: { folder: string }[] }; /** Comes back with all that this engine says. */ run?: number }
+  | { kind: Kind | "own"; start: { pages: Kind | "own"; proxy: { address: string; user: string; password: string }; languages: string[]; downloads?: string; extensions?: { folder: string; sum: string }[] }; /** Comes back with all that this engine says. */ run?: number }
   | { kind: Kind; tell: Record<string, unknown> }
   | { kind: Kind; page: number; view: string }
   /** Ends the engine and forgets what its pages kept. The number comes back. */
@@ -130,7 +131,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   const runs: Record<Kind, number> = { local: 0, web: 0 };
   /** The folders of the extensions that the websites' engine has, why it didn't load some, and who waits to hear of them. */
   let extensions: string[] = [];
-  const unloaded = new Map<string, string>();
+  const unloaded = new Map<string, { words: string; why: "changed" | "other" }>();
   const curious = new Set<string>();
   /** Why nothing of websites is kept now. Empty when it is. */
   let unkept = "";
@@ -165,7 +166,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     if (next.start) {
       const run = (runs[kind] = ++count);
       wayOf(kind).then(
-        (w) => run === runs[kind] && notice({ kind, run, start: { pages: kind, proxy: { address: `${w.host}:${w.port}`, user: w.user, password: w.password }, languages: app.getPreferredSystemLanguages(), ...(kind === "web" ? { downloads: heldDownloads(), extensions: extensions.map((folder) => ({ folder })) } : {}) } }),
+        (w) => run === runs[kind] && notice({ kind, run, start: { pages: kind, proxy: { address: `${w.host}:${w.port}`, user: w.user, password: w.password }, languages: app.getPreferredSystemLanguages(), ...(kind === "web" ? { downloads: heldDownloads(), extensions: extensions.map((folder) => ({ folder, sum: extensionSum(folder) })) } : {}) } }),
         (e: Error) => run === runs[kind] && ended(kind, e.message),
       );
     }
@@ -208,7 +209,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   }
   /** Says what became of the extensions to who asked. */
   function loaded() {
-    for (const id of curious) webSaid({ id, is: "extensions", all: extensions.map((name) => (unloaded.has(name) ? { error: unloaded.get(name) } : { name })) });
+    for (const id of curious) webSaid({ id, is: "extensions", all: extensions.map((name) => (unloaded.has(name) ? { error: unloaded.get(name)!.words } : { name })) });
     curious.clear();
   }
   /** Answers an order that waits. */
@@ -580,7 +581,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     }
     if (kind === "web" && m.said === "extension-refused") {
       const folder = extensions[Number(m.n)];
-      if (folder !== undefined) unloaded.set(folder, m.why === "version" ? t("extensionOld") : m.why === "load" ? t("extensionNoStart") : t("extensionManifest"));
+      if (folder !== undefined) unloaded.set(folder, { why: m.why === "changed" ? "changed" : "other", words: m.why === "changed" ? t("extensionChanged") : m.why === "version" ? t("extensionOld") : m.why === "load" ? t("extensionNoStart") : t("extensionManifest") });
       return;
     }
     if (kind === "web" && m.said === "extension-stopped") {
@@ -610,8 +611,8 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   return {
     ordered,
     said,
-    /** Whether the engine that is there couldn't load the extension in this folder. */
-    unloaded: (folder: string): boolean => unloaded.has(folder),
+    /** Why the engine that is there couldn't load the extension in this folder. */
+    unloaded: (folder: string) => unloaded.get(folder)?.why,
     /** What the extension that was in this folder had stored is forgotten. */
     forget: (folder: string): void => notice({ kind: "web", forget: path.basename(folder) }),
     /** Where a page's files are, as scripts in it see it. */

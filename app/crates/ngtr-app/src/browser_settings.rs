@@ -53,6 +53,7 @@ struct Added {
     version: String,
     on: bool,
     failed: bool,
+    changed: bool,
     #[serde(rename = "everySite")]
     every_site: bool,
     sites: Vec<String>,
@@ -238,7 +239,9 @@ impl Page<'_> {
         let extensions = mine.extensions.as_ref().map(|all| {
             let mut rows: Vec<El<Msg>> = Vec::new();
             rows.extend(all.iter().map(|x| {
-                let hint = if x.failed {
+                let hint = if x.changed {
+                    word("extensionChanged")
+                } else if x.failed {
                     word("extensionFailed")
                 } else {
                     let version = self.w.say("settings.browser.version", &[("version", (&x.version).into())]);

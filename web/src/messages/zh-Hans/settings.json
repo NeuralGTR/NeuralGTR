@@ -970,6 +970,7 @@
     "extensionsHint": "你从文件夹中选择的已解压 Chrome 扩展程序。它们在网站上运行，不在你的本地页面上运行。",
     "addExtension": "添加扩展程序…",
     "extensionLimits": "这里仅支持 Chrome 扩展程序的部分功能。修改页面的脚本可以运行；工具栏按钮和弹窗、Cookie 访问以及大多数拦截器不行。无法从商店安装扩展程序。",
+    "extensionChanged": "它的文件可能不是你添加时的文件，因此没有运行。请移除后重新添加。",
     "extensionFailed": "无法加载。请移除后重新添加。",
     "extensionUse": "使用 {name}",
     "extensionEverySite": "读取和更改你打开的所有网站",

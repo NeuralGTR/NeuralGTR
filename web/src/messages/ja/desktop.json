@@ -437,6 +437,7 @@
     "extensionTheme": "これはテーマのため、このブラウザでは使えません。",
     "extensionManifest": "このフォルダは展開済みの拡張機能ではありません。このブラウザで読み取れる manifest.json がありません。",
     "extensionOld": "この拡張機能は古い形式（Manifest V2）のため、このブラウザでは動作しません。",
+    "extensionChanged": "ファイルが追加時のものと異なる可能性があります。",
     "extensionNoStart": "起動しませんでした。",
     "extensionsEnd": "ブラウザのプロセスが終了しました。拡張機能が原因の可能性があります。設定 → ブラウザで拡張機能をオフにして、もう一度お試しください。",
     "extensionFailed": "「{name}」を読み込めませんでした: {error}"

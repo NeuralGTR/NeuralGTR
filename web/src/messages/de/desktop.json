@@ -437,6 +437,7 @@
     "extensionTheme": "Das ist ein Design, das dieser Browser nicht verwenden kann.",
     "extensionManifest": "Dieser Ordner ist keine entpackte Erweiterung: Er enthält keine manifest.json, die dieser Browser lesen kann.",
     "extensionOld": "Diese Erweiterung ist von einer älteren Art (Manifest V2), die dieser Browser nicht ausführt.",
+    "extensionChanged": "Ihre Dateien sind vielleicht nicht die, die du hinzugefügt hast.",
     "extensionNoStart": "Sie ist nicht gestartet.",
     "extensionsEnd": "Der Prozess des Browsers wurde beendet. Der Grund kann eine Erweiterung sein: Schalte sie unter Einstellungen → Browser aus und versuche es erneut.",
     "extensionFailed": "„{name}“ konnte nicht geladen werden: {error}"

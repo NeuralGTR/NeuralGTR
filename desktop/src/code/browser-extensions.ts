@@ -5,7 +5,7 @@
  * command or the agent) changes nothing until it is added again. No store is used and nothing is downloaded.
  */
 
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { copyFile, lstat, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
@@ -16,6 +16,7 @@ import type { BrowserExtensionInfo } from "@/lib/browser/state";
 
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
+import { readSealed, writeSealed } from "../keychain.js";
 import { appWindow, askNative, plain } from "./browser-dialogs.js";
 import { ELECTRON_HAS, readManifest, type ExtensionFacts, type ExtensionPlace } from "./browser-extension-rules.js";
 import { ToolError } from "./rules.js";
@@ -37,7 +38,8 @@ interface Kept {
 interface Home {
   has: ExtensionPlace;
   begin?: (s: Session, folders: string[]) => void;
-  failed?: (folder: string) => boolean;
+  /** Why it couldn't load one. It looks itself whether the files are those that were said yes to. */
+  failed?: (folder: string) => "changed" | "other" | undefined;
   /** One is gone, and what it had stored goes too. */
   removed?: (folder: string) => void;
 }
@@ -61,10 +63,58 @@ function kept(): Kept[] {
 }
 const save = (list: Kept[]) => writeFileSync(listFile(), JSON.stringify(list, null, 2), { mode: 0o600 });
 
+/**
+ * The files of each as the user said yes to them. Sealed with the system's keychain, as whoever can change a copy could write a list
+ * beside it too. Without a keychain they are known until the app ends.
+ */
+const sumsFile = () => path.join(root(), "approved");
+let sums = new Map<string, string>();
+const saveSums = () => writeSealed(sumsFile(), JSON.stringify(Object.fromEntries(sums))).catch(() => undefined);
+async function readSums(): Promise<void> {
+  try {
+    sums = new Map(Object.entries(JSON.parse((await readSealed(sumsFile())) ?? "{}") as Record<string, string>));
+  } catch {
+    sums = new Map();
+  }
+}
+/** What the files in this folder have to be, or nothing when nobody can say it. */
+export const extensionSum = (dir: string): string => sums.get(path.basename(dir)) ?? "";
+
+/** One SHA-256 for all files in a folder and their names. The browser engine has the same (`sum` in app/browser/src/extensions.rs). */
+export async function sumOf(dir: string): Promise<string> {
+  const hex = (of: string | Buffer) => createHash("sha256").update(of).digest("hex");
+  const all: [Buffer, string][] = [];
+  const walk = async (at: string) => {
+    for (const e of await readdir(path.join(dir, at), { withFileTypes: true })) {
+      // The Finder leaves one in a folder that is looked at.
+      if (e.name === ".DS_Store") continue;
+      const name = `${at}${e.name}`;
+      if (e.isDirectory()) await walk(`${name}/`);
+      else if (e.isFile()) all.push([Buffer.from(name), `${hex(await readFile(path.join(dir, name)))} ${name}\0`]);
+      else throw new Error("Not a plain file.");
+    }
+  };
+  await walk("");
+  return hex(all.sort(([a], [b]) => Buffer.compare(a, b)).map(([, line]) => line).join(""));
+}
+
+/** Those whose files aren't the ones that were said yes to. */
+const changed = new Set<string>();
 /** Chromium's id of each loaded one, by ours; those that wouldn't load aren't here. */
 const loaded = new Map<string, string>();
 
 const load = async (s: Session, id: string) => {
+  const now = await sumOf(folder(id));
+  // In the Electron app one may be from before this was looked at. It is taken as it is, once.
+  if (!home.begin && !sums.has(id)) {
+    sums.set(id, now);
+    await saveSums();
+  }
+  changed.delete(id);
+  if (sums.get(id) !== now) {
+    changed.add(id);
+    throw new Error(t("extensionChanged"));
+  }
   // Never file access: an extension reads the web pages it was approved for, not the disk.
   const e = await s.extensions.loadExtension(folder(id), { allowFileAccess: false });
   loaded.set(id, e.id);
@@ -72,6 +122,7 @@ const load = async (s: Session, id: string) => {
 
 /** Loads the approved ones as the profile starts. One that fails is left out and shown so. */
 export async function loadExtensions(s: Session): Promise<void> {
+  await readSums();
   const on = kept().filter((e) => !e.off);
   if (!home.begin) {
     for (const e of on) await load(s, e.id).catch(() => undefined);
@@ -86,8 +137,8 @@ export const extensionList = (): Promise<BrowserExtensionInfo[]> =>
   Promise.all(
     kept().map(async ({ id, name, version, off }) => {
       const f = await facts(folder(id)).catch(() => null);
-      const failed = !off && (!f || !loaded.has(id) || home.failed?.(folder(id)) === true);
-      return { id, name, version, on: !off, failed, everySite: f?.everySite ?? false, sites: (f?.hosts ?? []).slice(0, SHOWN).map((h) => plain(h, 200)), more: Math.max(0, (f?.hosts.length ?? 0) - SHOWN) };
+      const why = off ? undefined : (home.failed?.(folder(id)) ?? (changed.has(id) ? "changed" : !f || !loaded.has(id) ? "other" : undefined));
+      return { id, name, version, on: !off, failed: why !== undefined, changed: why === "changed", everySite: f?.everySite ?? false, sites: (f?.hosts ?? []).slice(0, SHOWN).map((h) => plain(h, 200)), more: Math.max(0, (f?.hosts.length ?? 0) - SHOWN) };
     }),
   );
 
@@ -138,6 +189,8 @@ export async function addExtension(s: Session): Promise<boolean> {
   const staged = path.join(root(), `new-${id}`);
   try {
     await copyPlain(pick.filePaths[0], staged);
+    // Before anything of it is read: what the question says is then of these files.
+    const its = await sumOf(staged);
     const f = await facts(staged);
     const name = plain(f.name, 80);
     const detail = [
@@ -149,12 +202,15 @@ export async function addExtension(s: Session): Promise<boolean> {
     ];
     if ((await askNative({ message: t("extensionTitle", { name }), detail: detail.filter(Boolean).join("\n\n"), buttons: [t("extensionAdd"), t("cancel")] })) !== 0) return false;
     await rename(staged, folder(id));
+    sums.set(id, its);
     try {
       await load(s, id);
     } catch (e) {
+      sums.delete(id);
       await rm(folder(id), { recursive: true, force: true });
       throw new ToolError(t("extensionFailed", { name, error: plain(e instanceof Error ? e.message : String(e), 300) }));
     }
+    await saveSums();
     save([...kept(), { id, name, version: f.version }]);
     return true;
   } finally {
@@ -182,6 +238,9 @@ export async function removeExtension(s: Session, id: string): Promise<void> {
   if (!kept().some((e) => e.id === id)) return;
   unload(s, id);
   save(kept().filter((e) => e.id !== id));
+  sums.delete(id);
+  changed.delete(id);
+  await saveSums();
   await rm(folder(id), { recursive: true, force: true });
   home.removed?.(folder(id));
 }

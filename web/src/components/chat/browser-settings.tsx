@@ -163,7 +163,7 @@ export function BrowserSettings() {
                 <Item
                   key={x.id}
                   title={x.name}
-                  hint={x.failed ? t("extensionFailed") : `${t("version", { version: x.version })} · ${x.everySite ? t("extensionEverySite") : x.sites.length ? t("extensionSites", { sites: x.sites.join(", "), more: x.more }) : t("extensionNoSites")}`}
+                  hint={x.changed ? t("extensionChanged") : x.failed ? t("extensionFailed") : `${t("version", { version: x.version })} · ${x.everySite ? t("extensionEverySite") : x.sites.length ? t("extensionSites", { sites: x.sites.join(", "), more: x.more }) : t("extensionNoSites")}`}
                   bad={x.failed}
                   extra={<Switch checked={x.on} onChange={(on) => busy === null && void extension({ op: "extension-switch", id: x.id, on })} label={t("extensionUse", { name: x.name })} />}
                   action={t("remove")}

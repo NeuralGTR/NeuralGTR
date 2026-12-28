@@ -381,7 +381,7 @@ of its own.
 | A harmful download | Held in the app's folder until the user picks a place in the system's dialog; never opened; marked as from the internet before it has its name there. The name offered has no folder, nothing invisible, and its ending in sight |
 | Theft of the profile | Cookies are encrypted with a key in the system's keychain. The agent's file tools and sandbox don't reach the app's data folder. It is never synced and paired devices can't reach it |
 | Import reads more than the user meant | Two native questions, a list of sites from the browser itself, values only in the main process, and a private copy that is deleted. App-bound encryption and Safari's protection are reported, not worked around |
-| An extension changes after it was approved | The app runs its own copy, made before the question. No file access and no local pages |
+| An extension changes after it was approved | The app runs its own copy, made before the question, and only while its files have the SHA-256 they had then, sealed with the keychain. In the Electron app that is looked at when it is loaded, one from before 2026-12-28 is taken as it is once, and without a keychain changes are noticed only until the app ends. No file access and no local pages |
 
 Known gaps:
 

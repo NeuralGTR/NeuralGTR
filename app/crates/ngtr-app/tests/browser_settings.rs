@@ -250,7 +250,7 @@ fn no_more_sites_are_ticked_than_the_host_takes() {
 #[cfg(target_os = "macos")]
 fn extensions_are_added_and_removed_by_the_host() {
     let (mut s, stage) = importing();
-    let one = |failed: bool| json!([{ "id": "x1", "name": "Reader", "version": "1.2", "on": true, "failed": failed, "everySite": false, "sites": ["https://a.test/*"], "more": 2 }]);
+    let one = |failed: bool| json!([{ "id": "x1", "name": "Reader", "version": "1.2", "on": true, "failed": failed, "changed": false, "everySite": false, "sites": ["https://a.test/*"], "more": 2 }]);
     // The host takes none as long as they get past the proxy.
     reply(&mut s, &stage, WebAsk::Extensions, Ok(Value::Null));
     assert!(s.find("#add-extension").is_err());

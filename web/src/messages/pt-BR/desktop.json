@@ -437,6 +437,7 @@
     "extensionTheme": "Isso é um tema, que este navegador não pode usar.",
     "extensionManifest": "Essa pasta não é uma extensão descompactada: não tem um manifest.json que este navegador consiga ler.",
     "extensionOld": "Esta extensão é de um tipo antigo (Manifest V2), que este navegador não executa.",
+    "extensionChanged": "Os arquivos podem não ser os que você adicionou.",
     "extensionNoStart": "Ela não iniciou.",
     "extensionsEnd": "O processo do navegador terminou. O motivo pode ser uma extensão: desative-as em Configurações → Navegador e tente de novo.",
     "extensionFailed": "Não foi possível carregar “{name}”: {error}"
