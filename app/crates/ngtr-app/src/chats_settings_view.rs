@@ -252,8 +252,8 @@ pub(crate) struct Page<'a> {
     pub narrow: bool,
     /// The window's.
     pub size: (f64, f64),
-    /// What the window's own buttons cover at the start of its top edge.
-    pub start: f32,
+    /// What the window's own buttons cover at the start and the end of its top edge.
+    pub edges: (f32, f32),
 }
 
 impl Page<'_> {
@@ -343,13 +343,14 @@ impl Page<'_> {
             self.word("settings.page.backToChat"),
             set(Setting::Open(None)),
         );
+        let room = |wide: f32| (wide > 0.0).then(|| row().fixed().w(wide));
         row()
             .fixed()
             .h(56.0)
             .px(12.0)
             .gap(8.0)
             .moves_window()
-            .when(self.start > 0.0, |r| r.child(row().fixed().w(self.start)))
+            .maybe(room(self.edges.0))
             .child(
                 back.key("close-settings")
                     .tooltip(self.word("settings.page.backToChatEsc"))
@@ -360,8 +361,11 @@ impl Page<'_> {
                     .font_size(18.0)
                     .letter_spacing(style::tight(18.0))
                     .weight(600.0)
+                    .truncate()
+                    .grow()
                     .role(Role::Heading),
             )
+            .maybe(room(self.edges.1))
     }
 
     fn tabs(&self, on: Section) -> El<Msg> {
@@ -396,7 +400,12 @@ impl Page<'_> {
             .hover_fill(hover(t))
             .on_press(set(Setting::Open(Some(id))))
             .maybe(icon)
-            .child(say(self.word(name)).weight(if here { 500.0 } else { 400.0 }).color(ink))
+            .child(
+                say(self.word(name))
+                    .weight(if here { 500.0 } else { 400.0 })
+                    .color(ink)
+                    .group_hover_color(t.text),
+            )
     }
 
     fn aside(&self, on: Section) -> El<Msg> {

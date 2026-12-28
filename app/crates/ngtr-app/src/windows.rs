@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use everglass::prelude::*;
-use everglass::{FontUse, Place, Point, Size, TextMenu, Web, WebEvent};
+use everglass::{FontUse, Place, Point, Size, TextMenu, Web, WebEvent, WindowButtons};
 use ngtr_chat::ChatCommand;
 use ngtr_protocol::Ask;
 use ngtr_session::TabsEvent;
@@ -806,6 +806,14 @@ impl App for Windows {
 
     fn merged_title_bar(&self) -> bool {
         self.all[0].desk.merged_title_bar()
+    }
+
+    fn shows_desktop(&self) -> bool {
+        self.all[0].desk.shows_desktop()
+    }
+
+    fn window_buttons(&self, env: &Env) -> WindowButtons {
+        self.all[0].desk.window_buttons(env)
     }
 
     fn menu_bar_waits(&self) -> bool {

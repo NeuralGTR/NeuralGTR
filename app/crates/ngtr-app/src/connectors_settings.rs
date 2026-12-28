@@ -198,6 +198,7 @@ impl Page<'_> {
             .target()
             .role(Role::Button)
             .label(words)
+            .hover_color(self.t.text)
             .on_press(press)
             .child(line)
     }
@@ -332,7 +333,7 @@ impl Page<'_> {
             round(t, Pic::Trash, 15.0, name, remove)
                 .key(format!("remove-{}", c.name))
                 .size(36.0, 36.0)
-                .color(t.muted)
+                .hover_color(t.danger)
                 .disabled(busy.is_some())
         };
         let head = row().gap(8.0).child(self.logo(c.id.as_deref())).child(names).child(end);

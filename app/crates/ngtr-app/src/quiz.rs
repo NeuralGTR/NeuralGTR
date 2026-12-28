@@ -280,6 +280,7 @@ impl Paper<'_> {
             .font_size(24.0)
             .line_height(4.0 / 3.0)
             .weight(600.0)
+            .even_figures()
             .selectable(true)
             .role(Role::Status)
     }
@@ -439,7 +440,7 @@ impl Paper<'_> {
             .pt(16.0)
             .justify(Justify::Between)
             .child(next.key("quiz-next"))
-            .child(small(w.say("chat.quizBlock.correctSoFar", &[("correct", correct.into())])));
+            .child(small(w.say("chat.quizBlock.correctSoFar", &[("correct", correct.into())])).even_figures());
         let inside = col()
             .align(Align::Stretch)
             .child(self.progress(now.at + usize::from(now.checked), total))
@@ -460,7 +461,7 @@ impl Paper<'_> {
                     .maybe(told)
                     .child(foot),
             );
-        let count = small(format!("{} / {total}", now.at + 1));
+        let count = small(format!("{} / {total}", now.at + 1)).even_figures();
         self.frame(say("quiz"), quiz.title.as_deref(), [count], inside)
     }
 
@@ -472,7 +473,7 @@ impl Paper<'_> {
         let order = now.order(count);
         let of = order.len();
         let tools = [
-            small(format!("{} / {of}", (now.at + 1).min(of))),
+            small(format!("{} / {of}", (now.at + 1).min(of))).even_figures(),
             self.tool(Some(Pic::Shuffle), None, say("shuffle"), go(Turning::Shuffle)),
         ];
         let inside = if let Some(card) = order.get(now.at).and_then(|i| set.cards.get(*i)) {

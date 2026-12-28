@@ -455,6 +455,7 @@ pub(crate) fn notes(t: &Theme, w: &Words, open: bool, press: Msg, items: impl It
         .margin(-2.0, 0.0, -2.0, 0.0)
         .gap(8.0)
         .color(t.muted)
+        .hover_color(t.text)
         .target()
         .role(Role::Button)
         .label(w.t("share.panel.howItWorks"))

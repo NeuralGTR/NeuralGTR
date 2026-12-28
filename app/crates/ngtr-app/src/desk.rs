@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use everglass::prelude::*;
-use everglass::{Located, Notice, Proxy, TextMenu};
+use everglass::{Located, Notice, Proxy, TextMenu, WindowButtons};
 use ngtr_client::State;
 use ngtr_protocol::{
     Answer, Approval, Ask, CommandRun, HostCommand, HostView, Item as Said, Login, MessageDialog, Mode, Place, PlanStatus, Project,
@@ -1360,6 +1360,20 @@ impl App for Desk {
 
     fn merged_title_bar(&self) -> bool {
         true
+    }
+
+    fn shows_desktop(&self) -> bool {
+        true
+    }
+
+    fn window_buttons(&self, _: &Env) -> WindowButtons {
+        let w = &self.words;
+        WindowButtons {
+            minimize: w.t("desktop.menu.minimize"),
+            maximize: w.t("desktop.menu.maximize"),
+            restore: w.t("desktop.menu.restore"),
+            close: w.t("desktop.menu.closeWindow"),
+        }
     }
 
     fn prefers_x11(&self) -> bool {

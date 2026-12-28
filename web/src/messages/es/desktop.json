@@ -164,6 +164,8 @@
     "zoomOut": "Alejar",
     "fullScreen": "Activar o desactivar pantalla completa",
     "minimize": "Minimizar",
+    "maximize": "Maximizar",
+    "restore": "Restaurar",
     "zoom": "Zoom",
     "allToFront": "Traer todo al frente",
     "services": "Servicios",

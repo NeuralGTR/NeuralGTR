@@ -321,6 +321,7 @@ pub(crate) fn chip(t: &Theme, w: &Words, a: &Attachment, small: Option<&Image>, 
             .fill(t.background)
             .border(1.0, t.border)
             .color(t.muted)
+            .group_hover_color(t.text)
             .child(pic(Pic::Close, 11.0));
         row()
             .key(format!("away-{}", a.id))

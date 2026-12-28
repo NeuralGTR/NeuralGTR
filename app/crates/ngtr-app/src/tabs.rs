@@ -79,6 +79,7 @@ impl Desk {
                 .size(36.0, 36.0)
                 .radius(ROUND)
                 .color(t.muted)
+                .hover_color(t.text)
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::Button)
@@ -102,7 +103,8 @@ impl Desk {
             .child(button(Pic::Plus, 16.0, new, Msg::NewHere).key("new-tab").margin(0.0, 0.0, 2.0, 0.0))
             .child(spacer())
             .maybe(away.map(|b| b.margin(0.0, 0.0, 2.0, 0.0)))
-            .maybe(options.map(|b| b.margin(0.0, 0.0, 2.0, 0.0)));
+            .maybe(options.map(|b| b.margin(0.0, 0.0, 2.0, 0.0)))
+            .maybe(crate::view::corner(env).filter(|_| self.panel_beside(env).is_none()));
         stack()
             .fixed()
             .w_full()
@@ -172,6 +174,7 @@ impl Desk {
                 .min_w(112.0)
                 .clip()
                 .color(if on { t.text } else { t.muted })
+                .hover_color(t.text)
                 .target()
                 .role(Role::Tab)
                 .label(name)

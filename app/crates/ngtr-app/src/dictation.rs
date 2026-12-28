@@ -149,7 +149,9 @@ impl Dictation {
             .size(size, size)
             .tooltip(tip)
             .checked(on)
-            .when(on, |b| b.fill(t.accent).hover_fill(t.accent).color(t.on_accent));
+            .when(on, |b| {
+                b.fill(t.accent).hover_fill(t.accent).color(t.on_accent).hover_color(t.on_accent)
+            });
         style::off(button, busy, 0.4)
     }
 

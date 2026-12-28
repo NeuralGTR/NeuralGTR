@@ -317,6 +317,7 @@ impl Desk {
                 .px(8.0)
                 .radius(ROUND)
                 .color(t.muted)
+                .hover_color(t.text)
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::Button)

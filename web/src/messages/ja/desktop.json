@@ -164,6 +164,8 @@
     "zoomOut": "縮小",
     "fullScreen": "フルスクリーンを切り替え",
     "minimize": "しまう",
+    "maximize": "最大化",
+    "restore": "元に戻す",
     "zoom": "拡大／縮小",
     "allToFront": "すべてを手前に移動",
     "services": "サービス",

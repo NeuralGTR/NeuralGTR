@@ -94,7 +94,11 @@ pub(crate) fn meter(t: &Theme, w: &Rc<Words>, m: Arc<Meter>, narrow: bool) -> Op
             .label(name.clone())
             .tooltip(name)
             .child(mark)
-            .maybe(total.filter(|_| !narrow || m.usage.cost.is_some()).map(|s| tiny(t, s)))
+            .maybe(
+                total
+                    .filter(|_| !narrow || m.usage.cost.is_some())
+                    .map(|s| tiny(t, s).even_figures()),
+            )
             .popup(Side::Above, move || {
                 let (t, w) = (&theme, &words);
                 let say_ = |key: &str, args: &[_]| w.say(&format!("chat.contextMeter.{key}"), args);
@@ -136,7 +140,7 @@ pub(crate) fn meter(t: &Theme, w: &Rc<Words>, m: Arc<Meter>, narrow: bool) -> Op
                 let title = row()
                     .gap(12.0)
                     .child(say(w.t("chat.contextMeter.contextWindow")).weight(500.0).grow())
-                    .maybe(m.context_length.map(|_| say(format!("{percent}%")).color(tone)));
+                    .maybe(m.context_length.map(|_| say(format!("{percent}%")).color(tone).even_figures()));
                 let price = (m.usage.replies > 0).then(|| {
                     note(if m.usage.cost.is_some() {
                         "costIsForYour"
@@ -152,7 +156,13 @@ pub(crate) fn meter(t: &Theme, w: &Rc<Words>, m: Arc<Meter>, narrow: bool) -> Op
                     .gap(12.0)
                     .radius(16.0)
                     .fill(t.background)
-                    .child(col().align(Align::Stretch).gap(2.0).child(title).child(small(of).color(t.muted)))
+                    .child(
+                        col()
+                            .align(Align::Stretch)
+                            .gap(2.0)
+                            .child(title)
+                            .child(small(of).color(t.muted).even_figures()),
+                    )
                     .maybe(bar)
                     .child(ui::divider(t))
                     .child(col().align(Align::Stretch).gap(6.0).children(m.rows.iter().map(line)))

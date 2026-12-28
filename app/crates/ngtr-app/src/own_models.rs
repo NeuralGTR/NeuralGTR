@@ -458,7 +458,13 @@ impl Page<'_> {
                             .gap(12.0)
                             .child(say(self.own("strength")).fixed())
                             .child(strength.key("own-strength").grow().min_h(24.0))
-                            .child(row().fixed().w(32.0).justify(Justify::End).child(say(w.amount(e.scale)))),
+                            .child(
+                                row()
+                                    .fixed()
+                                    .w(32.0)
+                                    .justify(Justify::End)
+                                    .child(say(w.amount(e.scale)).even_figures()),
+                            ),
                     )
             }
             None => row().child(
@@ -721,7 +727,13 @@ impl Page<'_> {
                 .gap(12.0)
                 .child(row().fixed().w(wide).child(label))
                 .child(row().grow().h(8.0).radius(4.0).clip().fill(hover(t)).child(bar))
-                .child(row().fixed().w(48.0).justify(Justify::End).child(small(t, share).color(t.text)))
+                .child(
+                    row()
+                        .fixed()
+                        .w(48.0)
+                        .justify(Justify::End)
+                        .child(small(t, share).color(t.text).even_figures()),
+                )
         });
         col()
             .align(Align::Stretch)

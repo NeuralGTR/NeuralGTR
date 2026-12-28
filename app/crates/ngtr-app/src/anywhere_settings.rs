@@ -181,6 +181,7 @@ impl Page<'_> {
 
     fn take_back(&self, id: &str, name: String, press: Msg) -> El<Msg> {
         round(self.t, Pic::Trash, 15.0, name, press)
+            .hover_color(self.t.danger)
             .key(format!("remove-{id}"))
             .size(36.0, 36.0)
             .fixed()

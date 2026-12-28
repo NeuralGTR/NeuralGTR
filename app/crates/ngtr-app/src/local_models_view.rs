@@ -792,13 +792,17 @@ impl Page<'_> {
                     words = format!("{words} {}", w.say("localModels.installed.speedOn", &[("engine", engine.into())]));
                 }
                 let at = w.short_date(s.at.as_deref().unwrap_or_default());
-                more.push(small(t, words).tooltip(w.say("localModels.installed.speedTip", &[("at", (&at).into())])));
+                more.push(
+                    small(t, words)
+                        .even_figures()
+                        .tooltip(w.say("localModels.installed.speedTip", &[("at", (&at).into())])),
+                );
             }
             // What the same check measured on the other engines, so a GPU engine's difference shows.
             let now = m.speed.as_ref().and_then(|s| s.engine.as_ref());
             for (engine, s) in m.speeds.iter().filter(|(e, _)| Some(*e) != now && *e != "mlx") {
                 let values = [("engine", engine.into()), ("write", Arg::Text(w.amount(s.write)))];
-                more.push(small(t, w.say("localModels.installed.speedOther", &values)));
+                more.push(small(t, w.say("localModels.installed.speedOther", &values)).even_figures());
             }
             // The speed check writes a reply, which only a chat model can.
             if has("chat") {
@@ -852,6 +856,7 @@ impl Page<'_> {
             ask(m.id.clone(), ChatCommand::LocalRemove { id: m.id.clone() }),
         );
         let remove = crate::view::round(t, Pic::Trash, 15.0, label, here(Here::Sure(Some(Box::new(sure)))))
+            .hover_color(t.danger)
             .size(36.0, 36.0)
             .when(off, style::pale(1.0))
             .key(format!("remove-{}", m.id));

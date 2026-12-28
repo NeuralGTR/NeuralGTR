@@ -322,7 +322,9 @@ pub(crate) fn dialog(t: &Theme, w: &Words, a: &Account, s: &Signing, size: (f64,
             .min_h(36.0)
             .target()
             .on_press(go(SignIn::Server(Some(address(&a.host)))))
-            .child(say(word("account.desktopSignIn.useAnotherServer")).color(t.muted));
+            .color(t.muted)
+            .hover_color(t.text)
+            .child(say(word("account.desktopSignIn.useAnotherServer")));
         let yes = style::main_button(t, signs, go(SignIn::Go)).key("sign-in-go");
         inside
             .child(body(text(word("account.desktopSignIn.signInToSync"))))

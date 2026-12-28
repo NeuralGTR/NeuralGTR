@@ -931,6 +931,7 @@ impl Page<'_> {
                         .letter_spacing(style::tight(24.0))
                         .line_height(32.0 / 24.0)
                         .weight(600.0)
+                        .even_figures()
                         .pt(4.0),
                 )
                 .child(small(t, s.hint.clone()).pt(2.0))
@@ -958,7 +959,7 @@ impl Page<'_> {
                 .gap(8.0)
                 .justify(Justify::Between)
                 .child(say(m.label.clone()).weight(500.0))
-                .child(say(m.words.clone()).color(t.muted));
+                .child(say(m.words.clone()).color(t.muted).even_figures());
             col()
                 .grow()
                 .align(Align::Stretch)

@@ -460,7 +460,8 @@ impl Paper<'_> {
             .iter()
             .flat_map(|&r| rows[r].iter().enumerate().map(move |(i, c)| (r, i, c)))
             .map(|(r, i, c)| {
-                let cell = cell(letters(c), i);
+                let words = letters(c);
+                let cell = cell(if numeric[i] { words.even_figures() } else { words }, i);
                 let round = |at: usize| if !self.bare && lowest == Some(r) && i == at { WITHIN } else { 0.0 };
                 let cell = cell.corners(0.0, 0.0, round(names.len() - 1), round(0));
                 if self.bare {

@@ -123,7 +123,7 @@ most 3 pixels apart. Not measured: a website in the browser, which is still off.
 | Difference | Why |
 | --- | --- |
 | The columns of a table are shared out up to 15 pixels differently | A browser's own rule for the widths of a table |
-| Muted words and icons don't turn dark under the pointer; what is behind them does change | Everglass can't change the color of words there yet |
+| A link in a sentence keeps its color under the pointer | Everglass changes the color of a whole text, not of a part of it |
 | Buttons are taller where the screen is touched | A finger needs the room |
 | A card that asks for approval is always open | What is asked about is never hidden |
 | Menus open 2 pixels further from their button | Everglass has one distance for all of them |
@@ -156,7 +156,6 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | Lists to choose from have our own arrow | A browser draws the system's |
 | Checkboxes and choices in **Continue in Code** have the theme's color, not the browser's blue | The web app leaves them to the browser there |
 | A slider's line is thinner and its knob has a ring | Everglass's own slider; it takes the same room |
-| Columns of figures are up to 7 pixels off | The web app's figures are all equally wide, which Everglass can't ask of a font yet |
 | On a phone the canvas leaves out the word "document", and its title is whole | The web app cuts the title |
 | A project's description and the choice of its icon are taller, the latter with 6 in a line on a phone, not 8 | A finger needs the room |
 | Each chat in a project's list sits half a pixel lower than the one before it does in the web app | Everglass gives a line of text whole pixels: 23, where the browser has 22.5 |
@@ -177,8 +176,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 
 | Difference | Why |
 | --- | --- |
-| On a Mac the desktop doesn't show through the sidebar, which has one solid color | Everglass has no such material yet |
-| On Windows and Linux the system's title bar is above the app; the Electron app draws its own top row, with the system's buttons in it | Everglass draws behind the title bar on macOS only |
+| On Windows and Linux the panel of a session, a chat's head and the open sidebar have a line above them for the window's buttons where the window is narrow | The web app keeps room beside them, which leaves the model's name none |
 
 ## Settings
 
@@ -236,5 +234,5 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 - **Opening in a real editor,** folders over SSH and in WSL on another computer, and sessions on a provider's cloud computer.
 - **Starting at login** by signing in to a computer.
 - **Wayland:** the app runs through XWayland there, which nobody has tried on a real desktop. Without XWayland it has no web pages, and an app
-  that was closed while a turn ran stays open, made small, after the turn; files can't be dropped on it either.
+  that was closed while a turn ran stays open, made small, after the turn. Files dropped there were tried in a window of Everglass only, not in the app.
 - **An Intel Mac:** CI has a job for the app and one for its browser engine on such a Mac; neither has passed yet.

@@ -109,6 +109,7 @@ impl Running {
             .gap(8.0)
             .border(1.0, t.border)
             .color(t.muted)
+            .hover_color(t.text)
             .hover_fill(hover(t))
             .target()
             .role(Role::Button)

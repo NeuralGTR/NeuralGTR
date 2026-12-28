@@ -161,6 +161,7 @@ impl Desk {
             .radius(14.0)
             .fill(hover(&t))
             .color(t.muted)
+            .hover_color(t.text)
             .target()
             .role(Role::Button)
             .label(branch.clone())

@@ -180,7 +180,7 @@ impl Look<'_> {
                 .ps(10.0)
                 .radius(8.0)
                 .when(on, |r| r.fill(t.surface))
-                .when(!on, |r| r.color(t.muted).hover_fill(hover(t)))
+                .when(!on, |r| r.color(t.muted).hover_color(t.text).hover_fill(hover(t)))
         };
         let shut = |id: String, name: &str, does: Browse| {
             round(
@@ -370,13 +370,14 @@ impl Look<'_> {
                 .radius(ROUND)
                 .border(1.0, t.border)
                 .color(t.muted)
+                .hover_color(t.text)
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::Button)
                 .label(name.clone())
                 .tooltip(name)
                 .on_press(act(Browse::Zoom("reset")))
-                .child(tiny(percent))
+                .child(tiny(percent).even_figures())
         });
         let zooms = (on_page && !self.narrow).then(|| {
             row()
@@ -789,7 +790,7 @@ impl Look<'_> {
             .px(12.0)
             .py(6.0)
             .child(field)
-            .child(small(says).color(t.muted).no_wrap().role(Role::Status))
+            .child(small(says).color(t.muted).even_figures().no_wrap().role(Role::Status))
             .child(button(Pic::Up, "browser-find-back", "code.browserPanel.previousMatch", true))
             .child(button(Pic::ArrowDown, "browser-find-next", "code.browserPanel.nextMatch", false))
             .child(icon_button(t, Pic::Close, 13.0, self.t("code.browserPanel.closeFind"), Browse::FindEnd).key("browser-find-end"));
@@ -1272,7 +1273,7 @@ impl Look<'_> {
             .role(Role::Button)
             .label(format!("{time}, {name}, {}", short(&v.url)))
             .on_press(act(Browse::Open(v.url.clone())))
-            .child(row().fixed().w(48.0).child(tiny(time).color(t.muted).no_wrap()))
+            .child(row().fixed().w(48.0).child(tiny(time).color(t.muted).even_figures().no_wrap()))
             .child(
                 col()
                     .grow()

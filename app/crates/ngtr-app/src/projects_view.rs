@@ -132,6 +132,7 @@ pub(crate) fn quiet(t: &Theme, words: String, press: Msg) -> El<Msg> {
         .radius(style::ROUND)
         .hover_fill(hover(t))
         .color(t.muted)
+        .hover_color(t.text)
         .target()
         .role(Role::Button)
         .on_press(press)
@@ -431,12 +432,13 @@ impl Look<'_> {
         let tab = |(tab, name, count): (Tab, &'static str, usize)| {
             let on = self.c.projects.tab == tab;
             let count = (count > 0).then(|| {
-                row()
-                    .fixed()
-                    .px(6.0)
-                    .radius(style::ROUND)
-                    .fill(t.surface)
-                    .child(text(count.to_string()).font_size(11.0).line_height(16.0 / 11.0).color(t.muted))
+                row().fixed().px(6.0).radius(style::ROUND).fill(t.surface).child(
+                    text(count.to_string())
+                        .font_size(11.0)
+                        .line_height(16.0 / 11.0)
+                        .color(t.muted)
+                        .even_figures(),
+                )
             });
             let words = say(self.key(name)).weight(if on { 500.0 } else { 400.0 });
             col()
@@ -445,6 +447,7 @@ impl Look<'_> {
                 .align(Align::Stretch)
                 .h(40.0)
                 .color(if on { t.text } else { t.muted })
+                .hover_color(t.text)
                 .target()
                 .role(Role::Tab)
                 .label(self.key(name))

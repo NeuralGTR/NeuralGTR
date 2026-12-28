@@ -255,7 +255,9 @@ impl Desk {
                 .role(Role::Button)
                 .label(words.clone())
                 .on_press(Msg::Shell(act))
-                .child(text(words).font_size(12.0).line_height(4.0 / 3.0).color(t.muted))
+                .color(t.muted)
+                .hover_color(t.text)
+                .child(text(words).font_size(12.0).line_height(4.0 / 3.0))
         };
         let bar =
             row()

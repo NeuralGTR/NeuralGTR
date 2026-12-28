@@ -246,7 +246,7 @@ impl Look<'_> {
             if on {
                 cell.fill(t.text).color(t.background)
             } else {
-                cell.color(t.muted).hover_fill(hover(t))
+                cell.color(t.muted).hover_color(t.text).hover_fill(hover(t))
             }
         };
         // On a phone each is as large as a finger needs.

@@ -333,7 +333,10 @@ The question a session waits with is `HostView::question`, also when a subagent 
 `ngtr-app` draws NeuralGTR Code with [Everglass](https://github.com/NeuralGTR/everglass), our interface framework. So far it has the
 projects and their sessions ([below](#sessions-and-tabs)), [the transcript](#the-transcript), approvals, plans, the permission mode, the model, and adding to a running task.
 On a narrow window the session list becomes a drawer. It has the web app's look: the same colors, icons and font, and on macOS
-it draws up to the top edge with the window's own buttons in the sidebar. Its words come from the web app's catalogs, in every language.
+it draws up to the top edge with the window's own buttons in the sidebar. On Windows and Linux Everglass draws
+those buttons at the top right (`window_buttons` in `desk.rs` has their names), and what reaches that corner leaves them room: `corner` in
+`view.rs` at the end of a row, `above` as a line of its own where a row in a narrow window has none to give. On a Mac the desktop shows
+through the sidebar beside a chat or a session (`shows_desktop`, `style::over_desktop`), and nowhere else. Its words come from the web app's catalogs, in every language.
 
 From a checkout it is told where Node and the host are, both by their full path ([a package](#packages) brings its own). Build the host first
 (`cd desktop && npm run web && npm run build`):

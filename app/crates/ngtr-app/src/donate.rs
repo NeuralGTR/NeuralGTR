@@ -127,6 +127,7 @@ impl Desk {
                 .checked(on)
                 .on_press(Msg::Donate(Donating::Coin(at)))
                 .color(if on { t.text } else { t.muted })
+                .hover_color(t.text)
                 .when(on, |r| r.fill(t.background).shadow(1.0, 3.0, Color::BLACK.with_alpha(0.1)))
                 .child(say(c.coin.clone()).weight(if on { 500.0 } else { 400.0 }).truncate())
         });

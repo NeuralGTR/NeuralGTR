@@ -334,7 +334,13 @@ impl Look<'_> {
             );
         let edge = self.narrow || (!self.side && self.canvas_beside(env).is_none());
         let head = if edge { top(env, 63.0) } else { row().fixed().h(63.0) };
-        let head = head.gap(4.0).px(16.0).child(title).maybe(kind).child(tools);
+        let head = head
+            .gap(4.0)
+            .px(16.0)
+            .child(title)
+            .maybe(kind)
+            .child(tools)
+            .maybe(crate::view::corner(env).filter(|_| !self.narrow));
 
         let page = if let Some(blocks) = mine.read.as_ref().filter(|_| !code) {
             let paper = Paper {
@@ -496,6 +502,7 @@ impl Look<'_> {
             .label(w.t("chat.canvasPanel.canvas"))
             .align(Align::Stretch)
             .fill(t.background)
+            .maybe(crate::view::above(env).filter(|_| self.narrow))
             .child(head)
             .child(ui::divider(t))
             .child(page)

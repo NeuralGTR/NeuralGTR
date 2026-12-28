@@ -33,7 +33,7 @@ use crate::schedules::{Plan, offered};
 use crate::share::{Share, What};
 use crate::slash::{Move, offers};
 use crate::style::{self, Pic, hover, pic, soft};
-use crate::view::{round, top};
+use crate::view::{above_side, round, top};
 use crate::words::Words;
 
 /// `max-w-3xl` with its padding inside.
@@ -314,7 +314,7 @@ const GROUPS: [&str; 6] = [
 impl Look<'_> {
     pub(crate) fn settings(&self, env: &Env) -> Page<'_> {
         Page {
-            start: env.title_room.width as f32,
+            edges: (env.title_room.width as f32, env.title_end.width as f32),
             ..self.settings_like((env.size.width, env.size.height))
         }
     }
@@ -329,7 +329,7 @@ impl Look<'_> {
             how: self.how,
             narrow: self.narrow,
             size,
-            start: 0.0,
+            edges: (0.0, 0.0),
         }
     }
 
@@ -517,6 +517,8 @@ impl Look<'_> {
             .grow()
             .align(Align::Stretch)
             .fill(style::sidebar(t))
+            .when(!self.narrow, |c| c.desktop_fill(style::over_desktop(t)))
+            .maybe(above_side(env))
             .child(
                 top(env, TOP).pe(12.0).child(spacer()).child(
                     round(t, Pic::Sidebar, 18.0, w.t("sidebar.closeSidebar"), Msg::Sidebar(false))
@@ -621,6 +623,7 @@ impl Look<'_> {
                     .center()
                     .size(36.0, 36.0)
                     .color(t.muted)
+                    .hover_color(t.text)
                     .target()
                     .role(Role::Button)
                     .label(words)
@@ -707,6 +710,7 @@ impl Look<'_> {
                         say(c.title.clone())
                             .weight(if open { 500.0 } else { 400.0 })
                             .color(if open { t.text } else { t.text.with_alpha(0.85) })
+                            .group_hover_color(t.text)
                             .truncate()
                             .grow(),
                     )
@@ -730,6 +734,7 @@ impl Look<'_> {
             .size(28.0, 28.0)
             .radius(6.0)
             .color(t.muted)
+            .hover_color(t.text)
             .target()
             .role(Role::Button)
             .label(name)
@@ -898,6 +903,7 @@ impl Look<'_> {
                 .min_h(32.0)
                 .radius(16.0)
                 .color(t.muted)
+                .hover_color(t.text)
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::Button)
@@ -917,6 +923,7 @@ impl Look<'_> {
                 .px(14.0)
                 .radius(18.0)
                 .color(t.muted)
+                .hover_color(t.text)
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::Button)
@@ -992,6 +999,7 @@ impl Look<'_> {
             .maybe(keep)
             .child(on)
             .maybe(new)
+            .maybe(crate::view::corner(env).filter(|_| self.panel_beside(env).is_none()))
     }
 
     /// The open chat, where it can be shared.
@@ -1016,6 +1024,7 @@ impl Look<'_> {
             .size(40.0, 40.0)
             .radius(20.0)
             .color(t.muted)
+            .hover_color(t.text)
             .target()
             .role(Role::Button)
             .label(w.t("chat.chatApp.more"))
@@ -1080,10 +1089,11 @@ impl Look<'_> {
                 .checked(true)
                 .fill(soft(t).0)
                 .color(soft(t).1)
+                .hover_color(soft(t).1)
         });
         let after = if private { 128.0 } else { 88.0 };
         let runs = self.runs.button(t, w, self.s, env.size.width as f32, after, false);
-        top(env, 56.0)
+        let head = top(env, 56.0)
             .px(8.0)
             .child(round(Pic::Sidebar, 18.0, "chat.chatApp.openSidebar", Msg::Sidebar(true)).key("open-sidebar"))
             .child(
@@ -1103,7 +1113,9 @@ impl Look<'_> {
                 17.0,
                 "chat.chatApp.newChat",
                 run(ChatCommand::New { project: None }),
-            ))
+            ));
+        // The window's own buttons would leave the model's name no room, so they have a line of their own.
+        col().fixed().align(Align::Stretch).maybe(crate::view::above(env)).child(head)
     }
 
     /// Looking for a chat by its name or what was said in it (`SearchDialog`).
@@ -1873,6 +1885,7 @@ impl Look<'_> {
             .size(round, round)
             .radius(20.0)
             .color(t.muted)
+            .hover_color(t.text)
             .hover_fill(hover(t))
             .target()
             .role(Role::Button)
@@ -1968,7 +1981,12 @@ impl Look<'_> {
         let talk = (!busy && !can && !self.c.dictation.on()).then(|| {
             let start = Msg::Voice(crate::voice_mode::Do::Start);
             let button = filled(Some(Pic::Wave), "composer.voice.mode", "composer.voice.modeTitle", start);
-            let button = button.key("voice").fill(t.surface).color(t.text).hover_fill(hover(t));
+            let button = button
+                .key("voice")
+                .fill(t.surface)
+                .color(t.text)
+                .hover_fill(soft(t).0)
+                .hover_color(soft(t).1);
             style::off(button, self.s.models.is_empty(), 0.4)
         });
         let hidden = tight && talk.is_some();
@@ -2263,6 +2281,7 @@ impl Desk {
             .px(10.0)
             .radius(18.0)
             .color(t.muted)
+            .hover_color(t.text)
             .hover_fill(hover(t))
             .target()
             .role(Role::ComboBox)
@@ -2384,6 +2403,7 @@ impl Models {
                     .h(32.0)
                     .radius(16.0)
                     .color(if on { t.text } else { t.muted })
+                    .hover_color(t.text)
                     .target()
                     .role(Role::Button)
                     .label(words.clone())
@@ -2519,6 +2539,7 @@ impl Models {
                 .radius(12.0)
                 .fill(t.surface)
                 .color(t.text.with_alpha(0.85))
+                .hover_color(t.text)
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::Button)
@@ -2730,6 +2751,7 @@ where
                 .min_h(36.0)
                 .radius(8.0)
                 .color(t.muted)
+                .hover_color(t.text)
                 .target()
                 .role(Role::Button)
                 .label(words)
@@ -2815,6 +2837,7 @@ where
                 .min_h(32.0)
                 .py(4.0)
                 .color(t.muted)
+                .hover_color(t.text)
                 .target()
                 .role(Role::Button)
                 .label(words)
@@ -2946,6 +2969,7 @@ where
             .px(16.0)
             .min_h(32.0)
             .color(t.muted)
+            .hover_color(t.text)
             .target()
             .role(Role::Button)
             .label(words.clone())
@@ -2982,7 +3006,7 @@ where
                     v.index == 0,
                     v.index.saturating_sub(1),
                 ))
-                .child(tiny(t, format!("{}/{}", v.index + 1, v.count)))
+                .child(tiny(t, format!("{}/{}", v.index + 1, v.count)).even_figures())
                 .child(turn(
                     Pic::Next,
                     "chat.messageBubble.nextVersion",
@@ -3040,6 +3064,7 @@ where
                 .size(32.0, 32.0)
                 .radius(16.0)
                 .color(t.muted)
+                .hover_color(t.text)
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::Button)
@@ -3163,6 +3188,7 @@ where
                 .px(12.0)
                 .radius(18.0)
                 .color(t.muted)
+                .hover_color(t.text)
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::Button)
@@ -3346,6 +3372,7 @@ where
             .radius(16.0)
             .fill(t.surface)
             .color(t.muted)
+            .hover_color(t.text)
             .target()
             .role(Role::Button)
             .label(words)
@@ -3450,6 +3477,7 @@ where
             .radius(13.0)
             .border(1.0, t.border)
             .color(t.muted)
+            .hover_color(t.text)
             .hover_fill(hover(t))
             .target()
             .role(Role::Button)
@@ -3471,7 +3499,7 @@ where
                 row()
                     .gap(8.0)
                     .opacity(if l.cited { 1.0 } else { 0.7 })
-                    .child(tiny(t, format!("[{}]", p.n)).fixed())
+                    .child(tiny(t, format!("[{}]", p.n)).even_figures().fixed())
                     .child(
                         row()
                             .grow()
@@ -3551,7 +3579,7 @@ where
                 row()
                     .align(Align::Start)
                     .gap(8.0)
-                    .child(tiny(t, format!("[{}]", p.n)).fixed())
+                    .child(tiny(t, format!("[{}]", p.n)).even_figures().fixed())
                     .child(
                         col()
                             .grow()

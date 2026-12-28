@@ -164,6 +164,8 @@
     "zoomOut": "Zoom Out",
     "fullScreen": "Toggle Full Screen",
     "minimize": "Minimize",
+    "maximize": "Maximize",
+    "restore": "Restore",
     "zoom": "Zoom",
     "allToFront": "Bring All to Front",
     "services": "Services",

@@ -225,7 +225,7 @@ impl Page<'_> {
             round(t, picture, 16.0, name, go(press)).size(40.0, 40.0)
         };
         let edit = icon(Pic::Edit, "settings.models.presets.edit", Saved::Edit(p.id.clone()));
-        let delete = icon(Pic::Trash, "settings.models.presets.delete", Saved::Remove(p.id.clone()));
+        let delete = icon(Pic::Trash, "settings.models.presets.delete", Saved::Remove(p.id.clone())).hover_color(t.danger);
         row()
             .key(format!("preset-{}", p.id))
             .min_h(56.0)

@@ -233,7 +233,11 @@ impl Page<'_> {
     }
 
     fn bin(&self, id: String, name: String, press: Msg) -> El<Msg> {
-        round(self.t, Pic::Trash, 15.0, name, press).key(id).size(36.0, 36.0).fixed()
+        round(self.t, Pic::Trash, 15.0, name, press)
+            .hover_color(self.t.danger)
+            .key(id)
+            .size(36.0, 36.0)
+            .fixed()
     }
 
     /// Commands, addresses and the like.

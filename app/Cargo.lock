@@ -1725,7 +1725,7 @@ dependencies = [
 [[package]]
 name = "everglass"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=3d14a9bfe9a94df49ef15c9d9566ec5133631e09#3d14a9bfe9a94df49ef15c9d9566ec5133631e09"
+source = "git+https://github.com/NeuralGTR/everglass?rev=111b65273ffdea38f752cd818035297eb7df5d9d#111b65273ffdea38f752cd818035297eb7df5d9d"
 dependencies = [
  "everglass-agent",
  "everglass-core",
@@ -1735,7 +1735,7 @@ dependencies = [
 [[package]]
 name = "everglass-agent"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=3d14a9bfe9a94df49ef15c9d9566ec5133631e09#3d14a9bfe9a94df49ef15c9d9566ec5133631e09"
+source = "git+https://github.com/NeuralGTR/everglass?rev=111b65273ffdea38f752cd818035297eb7df5d9d#111b65273ffdea38f752cd818035297eb7df5d9d"
 dependencies = [
  "base64",
  "everglass-core",
@@ -1747,7 +1747,7 @@ dependencies = [
 [[package]]
 name = "everglass-core"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=3d14a9bfe9a94df49ef15c9d9566ec5133631e09#3d14a9bfe9a94df49ef15c9d9566ec5133631e09"
+source = "git+https://github.com/NeuralGTR/everglass?rev=111b65273ffdea38f752cd818035297eb7df5d9d#111b65273ffdea38f752cd818035297eb7df5d9d"
 dependencies = [
  "accesskit",
  "epaint_default_fonts",
@@ -1763,9 +1763,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "everglass-linux"
+version = "0.2.0"
+source = "git+https://github.com/NeuralGTR/everglass?rev=111b65273ffdea38f752cd818035297eb7df5d9d#111b65273ffdea38f752cd818035297eb7df5d9d"
+dependencies = [
+ "raw-window-handle",
+ "rustix 1.1.7",
+ "wayland-backend",
+ "wayland-client",
+]
+
+[[package]]
 name = "everglass-macos"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=3d14a9bfe9a94df49ef15c9d9566ec5133631e09#3d14a9bfe9a94df49ef15c9d9566ec5133631e09"
+source = "git+https://github.com/NeuralGTR/everglass?rev=111b65273ffdea38f752cd818035297eb7df5d9d#111b65273ffdea38f752cd818035297eb7df5d9d"
 dependencies = [
  "block2 0.6.2",
  "objc2 0.6.5",
@@ -1780,7 +1791,7 @@ dependencies = [
 [[package]]
 name = "everglass-paint"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=3d14a9bfe9a94df49ef15c9d9566ec5133631e09#3d14a9bfe9a94df49ef15c9d9566ec5133631e09"
+source = "git+https://github.com/NeuralGTR/everglass?rev=111b65273ffdea38f752cd818035297eb7df5d9d#111b65273ffdea38f752cd818035297eb7df5d9d"
 dependencies = [
  "everglass-core",
  "glifo 0.6.0",
@@ -1793,12 +1804,13 @@ dependencies = [
 [[package]]
 name = "everglass-window"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=3d14a9bfe9a94df49ef15c9d9566ec5133631e09#3d14a9bfe9a94df49ef15c9d9566ec5133631e09"
+source = "git+https://github.com/NeuralGTR/everglass?rev=111b65273ffdea38f752cd818035297eb7df5d9d#111b65273ffdea38f752cd818035297eb7df5d9d"
 dependencies = [
  "accesskit_winit",
  "arboard",
  "cpal",
  "everglass-core",
+ "everglass-linux",
  "everglass-macos",
  "everglass-paint",
  "everglass-windows",
@@ -1811,6 +1823,7 @@ dependencies = [
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
  "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
  "objc2-ui-kit 0.3.2",
  "pollster",
  "rfd",
@@ -1832,8 +1845,9 @@ dependencies = [
 [[package]]
 name = "everglass-windows"
 version = "0.2.0"
-source = "git+https://github.com/NeuralGTR/everglass?rev=3d14a9bfe9a94df49ef15c9d9566ec5133631e09#3d14a9bfe9a94df49ef15c9d9566ec5133631e09"
+source = "git+https://github.com/NeuralGTR/everglass?rev=111b65273ffdea38f752cd818035297eb7df5d9d#111b65273ffdea38f752cd818035297eb7df5d9d"
 dependencies = [
+ "raw-window-handle",
  "serde_json",
  "webview2-com",
  "windows",

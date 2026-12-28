@@ -164,6 +164,8 @@
     "zoomOut": "缩小",
     "fullScreen": "切换全屏",
     "minimize": "最小化",
+    "maximize": "最大化",
+    "restore": "还原",
     "zoom": "缩放",
     "allToFront": "前置全部窗口",
     "services": "服务",

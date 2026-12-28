@@ -264,6 +264,7 @@ impl Page<'_> {
         let t = self.t;
         let bin = |name: String, ending: Ending, key: String| {
             round(t, Pic::Trash, 15.0, name, go(Sharing::Sure(Some(ending))))
+                .hover_color(t.danger)
                 .key(key)
                 .size(if self.narrow { 44.0 } else { 36.0 }, if self.narrow { 44.0 } else { 36.0 })
                 .fixed()

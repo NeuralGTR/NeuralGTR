@@ -548,7 +548,8 @@ impl Desk {
         };
         let edit = (s.source != Whose::Mcp).then(|| does("edit", Pic::Edit, "edit", hint, Skilled::Edit(name.clone(), s.source)));
         let export = own.then(|| does("export", Pic::Download, "export", "exportAsZip", Skilled::Export(name.clone())));
-        let delete = own.then(|| does("delete", Pic::Trash, "delete", "delete2", Skilled::Delete(name.clone(), s.source)));
+        let delete =
+            own.then(|| does("delete", Pic::Trash, "delete", "delete2", Skilled::Delete(name.clone(), s.source)).hover_color(t.danger));
         let on = !self.skills.off.contains(name);
         let switch = (!replaced).then(|| style::switch(t, on, self.skill_say("on", name), act(Skilled::On(name.clone(), !on))));
         row()

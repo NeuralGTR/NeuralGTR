@@ -108,7 +108,14 @@ impl Desk {
                 .fixed()
                 .w(280.0)
                 .align(Align::Stretch)
-                .child(col().grow().align(Align::Stretch).fill(style::sidebar(t)).child(top(env, 64.0)))
+                .child(
+                    col()
+                        .grow()
+                        .align(Align::Stretch)
+                        .fill(style::sidebar(t))
+                        .desktop_fill(style::over_desktop(t))
+                        .child(top(env, 64.0)),
+                )
                 .child(row().fixed().w(1.0).fill(t.border))
         });
         let main = col()
@@ -214,7 +221,7 @@ impl Desk {
     /// shown, since a page is gone as soon as its element is another one.
     fn side_host(&self, env: &Env, beside: Option<bool>) -> Option<El<Msg>> {
         let t = &env.theme;
-        let side = beside.and_then(|_| self.side(env));
+        let side = beside.and_then(|beside| self.side(env, beside));
         let pages = self.page_views();
         if side.is_none() && pages.is_none() {
             return None;
@@ -262,7 +269,7 @@ impl Desk {
     }
 
     /// What is in the panel (`inspector.tsx`), with the tabs this window has so far.
-    fn side(&self, env: &Env) -> Option<Vec<El<Msg>>> {
+    fn side(&self, env: &Env, beside: bool) -> Option<Vec<El<Msg>>> {
         let t = &env.theme;
         self.session().filter(|_| self.panel)?;
         let inside = match self.tab {
@@ -300,7 +307,7 @@ impl Desk {
                 .target()
                 .on_press(Msg::Tabbed(tab))
                 .when(on, |r| r.px(12.0).fill(hover(t)))
-                .when(!on, |r| r.fixed().color(t.muted).hover_fill(hover(t)))
+                .when(!on, |r| r.fixed().color(t.muted).hover_color(t.text).hover_fill(hover(t)))
                 .child(pic(icon, 16.0))
                 .maybe(on.then(|| text(name).font_size(14.0).line_height(10.0 / 7.0).weight(500.0).truncate()))
         });
@@ -318,7 +325,8 @@ impl Desk {
             .moves_window()
             .child(tabs)
             .child(close);
-        Some([head, ui::divider(t)].into_iter().chain(inside).collect())
+        let line = above(env).filter(|_| !beside);
+        Some(line.into_iter().chain([head, ui::divider(t)]).chain(inside).collect())
     }
 
     /// The top edge with no tabs under it.
@@ -697,6 +705,24 @@ pub(crate) fn top(env: &Env, height: f32) -> El<Msg> {
         .when(room > 0.0, |r| r.child(row().fixed().w(room)))
 }
 
+/// Room at the window's end for its buttons, where they are drawn over the app: on Windows and Linux.
+pub(crate) fn corner(env: &Env) -> Option<El<Msg>> {
+    let room = env.title_end.width as f32;
+    (room > 0.0).then(|| row().fixed().w(room))
+}
+
+/// A line of their own for them, above a top edge that has no such room.
+pub(crate) fn above(env: &Env) -> Option<El<Msg>> {
+    let room = env.title_end.height as f32;
+    (room > 0.0).then(|| row().fixed().h(room).moves_window())
+}
+
+/// The same above a sidebar at the window's start, where the window is so narrow that they reach over it.
+pub(crate) fn above_side(env: &Env) -> Option<El<Msg>> {
+    let free = env.size.width - env.title_end.width;
+    above(env).filter(|_| free < f64::from(crate::sidebar::WIDTH))
+}
+
 fn heading(words: String) -> El<Msg> {
     text(words)
         .font_size(24.0)
@@ -714,6 +740,7 @@ pub(crate) fn round(t: &Theme, p: Pic, size: f32, name: String, press: Msg) -> E
         .center()
         .radius(ROUND)
         .color(t.muted)
+        .hover_color(t.text)
         .hover_fill(hover(t))
         .target()
         .role(Role::Button)

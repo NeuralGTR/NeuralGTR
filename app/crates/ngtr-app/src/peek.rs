@@ -212,7 +212,8 @@ impl Desk {
                     .maybe(copy)
                     .child(button(Pic::Refresh, "reloadPreview", "reload", Peek::Again).key("peek-again"))
                     .child(button(Pic::Close, "closePreview", "close", Peek::Close).key("peek-close")),
-            );
+            )
+            .maybe(crate::view::corner(env).filter(|_| !narrow));
         let body = match &now.inside {
             Inside::Page => {
                 // It has no way to talk to the window.
@@ -288,6 +289,7 @@ impl Desk {
             .label(say("preview"))
             .align(Align::Stretch)
             .fill(t.background)
+            .maybe(crate::view::above(env).filter(|_| narrow))
             .child(head)
             .child(ui::divider(t))
             .child(body);

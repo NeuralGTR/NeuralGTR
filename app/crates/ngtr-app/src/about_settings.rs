@@ -145,6 +145,7 @@ impl Page<'_> {
                 .role(Role::Link)
                 .label(self.word(&format!("settings.about.{id}")))
                 .color(t.muted)
+                .hover_color(t.text)
                 .on_press(Msg::Link(url))
                 .child(say(self.word(&format!("settings.about.{id}"))))
                 .child(pic(Pic::Away, 13.0))
@@ -250,7 +251,9 @@ impl Page<'_> {
             .hover_fill(hover(t))
             .role(Role::Button)
             .on_press(open(crate::chats_settings::Section::Devices))
-            .child(say(self.word("settings.about.manageDevices")).color(t.muted));
+            .color(t.muted)
+            .hover_color(t.text)
+            .child(say(self.word("settings.about.manageDevices")));
         let head = row()
             .gap(16.0)
             .justify(Justify::Between)

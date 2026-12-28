@@ -14,7 +14,7 @@ use crate::automations::Auto;
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::style::{self, Pic, ROUND, hover, pic};
 use crate::talk::doing;
-use crate::view::{round, top};
+use crate::view::{above_side, round, top};
 use crate::worktree::Branch;
 
 pub(crate) const WIDTH: f32 = 280.0;
@@ -291,6 +291,7 @@ impl Desk {
         let inside = col()
             .grow()
             .align(Align::Stretch)
+            .maybe(above_side(env))
             .child(top(env, 64.0).pe(12.0).child(spacer()).child(close))
             .child(
                 group()
@@ -319,6 +320,7 @@ impl Desk {
             .w(WIDTH)
             .align(Align::Stretch)
             .fill(style::sidebar(t))
+            .when(!phone, |r| r.desktop_fill(style::over_desktop(t)))
             .child(inside)
             .child(row().fixed().w(1.0).fill(t.border))
     }
@@ -371,6 +373,7 @@ impl Desk {
                         .px(12.0)
                         .min_h(if env.touch { 44.0 } else { 32.0 })
                         .color(t.muted)
+                        .hover_color(t.text)
                         .target()
                         .role(Role::Button)
                         .label(words.clone())
@@ -426,6 +429,7 @@ impl Desk {
                 .size(small, small)
                 .radius(ROUND)
                 .color(t.muted)
+                .hover_color(t.text)
                 .hover_fill(hover(t))
                 .target()
                 .role(Role::Button)

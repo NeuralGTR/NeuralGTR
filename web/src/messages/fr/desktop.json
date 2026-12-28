@@ -164,6 +164,8 @@
     "zoomOut": "Zoom arrière",
     "fullScreen": "Activer ou désactiver le plein écran",
     "minimize": "Réduire",
+    "maximize": "Agrandir",
+    "restore": "Restaurer",
     "zoom": "Agrandir",
     "allToFront": "Tout ramener au premier plan",
     "services": "Services",

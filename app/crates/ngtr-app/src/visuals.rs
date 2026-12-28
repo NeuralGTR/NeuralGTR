@@ -994,7 +994,7 @@ impl Paper<'_> {
                     .gap(6.0)
                     .child(row().fixed().size(10.0, 10.0).radius(4.0).fill(colour(t, &l.ink)))
                     .child(small(l.name.clone()))
-                    .maybe(l.extra.clone().map(|e| small(e).color(t.muted)))
+                    .maybe(l.extra.clone().map(|e| small(e).color(t.muted).even_figures()))
             }))
         });
         let drawn = chart.clone();
@@ -1026,7 +1026,7 @@ impl Paper<'_> {
                 .child(row().fixed().size(8.0, 8.0).radius(4.0).fill(colour(t, &r.ink)))
                 .child(small(&r.name).color(t.muted).fixed())
                 .child(row().share(1.0))
-                .child(small(&r.value).weight(500.0).ps(12.0).fixed())
+                .child(small(&r.value).weight(500.0).even_figures().ps(12.0).fixed())
         });
         #[expect(clippy::cast_possible_truncation, reason = "640 and 300")]
         let (wide, tall) = (WIDE as f32, TALL as f32);
@@ -1074,7 +1074,13 @@ impl Paper<'_> {
                 .px(12.0)
                 .py(6.0)
                 .fill(t.background)
-                .child(text(s.clone()).font_size(14.0).line_height(10.0 / 7.0).selectable(true))
+                .child(
+                    text(s.clone())
+                        .font_size(14.0)
+                        .line_height(10.0 / 7.0)
+                        .even_figures()
+                        .selectable(true),
+                )
         };
         let heads = all.head.iter().enumerate().map(|(i, h)| cell(h, i).weight(600.0).fill(t.surface));
         let line = |r: Vec<El<Msg>>| grid_of(&vec![Track::Share(1.0); all.head.len()]).align(Align::Stretch).children(r);
@@ -1112,7 +1118,7 @@ impl Paper<'_> {
                 (false, _) => mark
                     .radius(10.0)
                     .border(1.0, t.border)
-                    .child(text((i + 1).to_string()).font_size(11.0).color(t.muted)),
+                    .child(text((i + 1).to_string()).font_size(11.0).color(t.muted).even_figures()),
             };
             let press = if c.multi {
                 Msg::Visual(Visual::Pick(key.to_owned(), o.label.clone()))

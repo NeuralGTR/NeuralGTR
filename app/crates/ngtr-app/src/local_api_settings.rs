@@ -306,7 +306,9 @@ impl Page<'_> {
             .label(name)
             .on_press(go(Api::Copy(id.clone(), words.to_owned())))
             .key(id)
-            .child(pic(if copied { Pic::Check } else { Pic::Copy }, 14.0).color(t.muted));
+            .color(t.muted)
+            .hover_color(t.text)
+            .child(pic(if copied { Pic::Check } else { Pic::Copy }, 14.0));
         let words = text(words).mono().font_size(13.0).line_height(1.5).selectable(true);
         row()
             .gap(4.0)

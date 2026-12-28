@@ -408,7 +408,10 @@ impl Page<'_> {
             .child(self.told(name, about))
             .child(self.does("edit", Pic::Edit, self.named("edit", name), "edit2", edit))
             .child(self.does("export", Pic::Download, self.named("export", name), "exportAsZip", export))
-            .child(self.does("delete", Pic::Trash, self.named("delete", name), "delete2", delete))
+            .child(
+                self.does("delete", Pic::Trash, self.named("delete", name), "delete2", delete)
+                    .hover_color(self.t.danger),
+            )
             .child(self.turned(all, name).margin(0.0, 0.0, 0.0, 4.0))
     }
 
@@ -509,6 +512,7 @@ impl Page<'_> {
         let name = self.w.say("settings.skillCatalogs.remove", &[("value", c.title().into())]);
         let sure = Sure::Catalog(c.url.clone(), c.skills.len());
         let remove = round(t, Pic::Trash, 15.0, name, go(Able::Sure(Some(sure))))
+            .hover_color(t.danger)
             .key("remove-catalog")
             .size(36.0, 36.0)
             .when(busy.is_some(), style::pale(1.0))

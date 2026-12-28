@@ -525,7 +525,9 @@ impl Desk {
                     .role(Role::Button)
                     .label(format!("{}: {}", say("showInFinder"), display_path(&p.root)))
                     .on_press(to(Do::Reveal))
-                    .child(small(say("showInFinder")).color(t.muted).fixed())
+                    .color(t.muted)
+                    .hover_color(t.text)
+                    .child(small(say("showInFinder")).fixed())
             });
         let boxed = self.sandboxed(p);
         let sandbox = if self.sandbox {
@@ -693,12 +695,9 @@ impl Desk {
             .label(words.clone())
             .allow(everglass::Rule::SmallTarget, "a link in a line of facts")
             .on_press(Msg::About(what))
-            .child(
-                rich(vec![Span::new(words).underline()])
-                    .font_size(12.0)
-                    .line_height(4.0 / 3.0)
-                    .color(t.muted),
-            )
+            .color(t.muted)
+            .hover_color(t.text)
+            .child(rich(vec![Span::new(words).underline()]).font_size(12.0).line_height(4.0 / 3.0))
     }
 
     /// The session's name and figures.
@@ -746,7 +745,11 @@ impl Desk {
                 let round = (s.cached * 200 + s.input) / (s.input * 2).max(1);
                 words.push(Span::new(format!(" {}", with("fromCache", &[("round", n(round))]))).color(t.muted));
             }
-            fact(t, say("tokensUsed"), rich(words).font_size(14.0).line_height(10.0 / 7.0))
+            fact(
+                t,
+                say("tokensUsed"),
+                rich(words).font_size(14.0).line_height(10.0 / 7.0).even_figures(),
+            )
         });
         let started = s.started_at.map_or_else(|| say("notYet"), |at| self.ago(at));
         let rows = [
@@ -759,7 +762,13 @@ impl Desk {
             (s.subagents > 0).then(|| count("subagents", s.subagents)),
             (s.errors > 0).then(|| fact(t, say("errors"), body(s.errors.to_string()).color(t.danger))),
             used,
-            (s.subagent_tokens > 0).then(|| fact(t, say("bySubagents"), body(with("tokenCount", &[("tokens", n(s.subagent_tokens))])))),
+            (s.subagent_tokens > 0).then(|| {
+                fact(
+                    t,
+                    say("bySubagents"),
+                    body(with("tokenCount", &[("tokens", n(s.subagent_tokens))])).even_figures(),
+                )
+            }),
             Some(self.window_bar(t)),
         ];
         section(t, say("session"), rows.into_iter().flatten())
@@ -774,7 +783,12 @@ impl Desk {
         let value = |key: &str, n: usize| w.say(&format!("code.inspector.{key}"), &[("value", n.into())]);
         let words = value("about", used) + &if size > 0 { value("ofTokens", size) } else { self.say("tokens") };
         let name = self.say("context");
-        let two = |left: El<Msg>, right: String| row().gap(12.0).child(left.truncate().grow()).child(small(right).fixed());
+        let two = |left: El<Msg>, right: String| {
+            row()
+                .gap(12.0)
+                .child(left.truncate().grow())
+                .child(small(right).even_figures().fixed())
+        };
         let full = part.max(0.02);
         let bar = row()
             .h(6.0)

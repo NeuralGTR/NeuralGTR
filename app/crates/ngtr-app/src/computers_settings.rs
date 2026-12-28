@@ -181,6 +181,7 @@ impl Page<'_> {
             )
             .child(
                 round(t, Pic::Trash, 15.0, self.about_computer("remove", &c.name), sure)
+                    .hover_color(t.danger)
                     .key(format!("forget-{}", c.id))
                     .size(bin, bin)
                     .fixed(),

@@ -330,7 +330,9 @@ impl Page<'_> {
                 .py(10.0)
                 .role(Role::Button)
                 .on_press(go(Shelf::All))
-                .child(say(words).color(t.muted));
+                .color(t.muted)
+                .hover_color(t.text)
+                .child(say(words));
             col().align(Align::Stretch).child(ui::divider(t)).child(press)
         });
         let list = (!b.sources.is_empty()).then(|| {

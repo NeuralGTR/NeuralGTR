@@ -117,6 +117,7 @@ impl Page<'_> {
                 .checked(on)
                 .on_press(press)
                 .color(if on { t.text } else { t.muted })
+                .hover_color(t.text)
                 .when(on, |r| r.fill(t.background).shadow(1.0, 3.0, Color::BLACK.with_alpha(0.1)))
                 .maybe(p.filter(|_| !self.narrow).map(|p| pic(p, 15.0)))
                 .child(say(words).weight(if on { 500.0 } else { 400.0 }))
@@ -225,6 +226,7 @@ impl Page<'_> {
             .child(tool(Pic::Edit, "settings.models.edit", Models::Change(c.clone())).tooltip(self.word("settings.models.edit2")))
             .child(
                 tool(Pic::Trash, "settings.models.remove", Models::Remove(c.id.clone(), c.place))
+                    .hover_color(t.danger)
                     .tooltip(self.word("settings.models.remove2")),
             )
     }
@@ -289,7 +291,7 @@ impl Page<'_> {
                     .child(say(name).weight(500.0).truncate())
                     .child(text(blurb).font_size(12.0).line_height(16.0 / 12.0).color(t.muted).truncate()),
             )
-            .child(pic(Pic::Plus, 16.0).fixed().color(t.muted))
+            .child(pic(Pic::Plus, 16.0).fixed().color(t.muted).group_hover_color(t.text))
     }
 
     /// A field under its name, and what to know about it.

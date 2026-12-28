@@ -167,6 +167,11 @@ pub fn sidebar(t: &Theme) -> Color {
     everglass::over(more(t).sidebar.with_alpha(1.0 - THROUGH), strip(t))
 }
 
+/// The same over the desktop, which a Mac shows through it.
+pub fn over_desktop(t: &Theme) -> Color {
+    more(t).sidebar.with_alpha(1.0 - THROUGH)
+}
+
 /// Behind what is under the pointer or chosen.
 pub fn hover(t: &Theme) -> Color {
     more(t).hover
@@ -753,6 +758,7 @@ pub fn quiet_select_of(t: &Theme, name: String, choices: Vec<(String, crate::Msg
         .fill(t.background)
         .hover_fill(hover(t))
         .color(t.muted)
+        .hover_color(t.text)
         .child(shown.truncate().grow())
         .child(icon(ui::Glyph::Down.icon(), 16.0).color(t.muted));
     choosing(t, head, name, choices, on)
