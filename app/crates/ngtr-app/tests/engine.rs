@@ -46,6 +46,8 @@ fn played() {
     );
     let mut last = Value::Null;
     let mut waits: Option<(i32, Value)> = None;
+    let mut closed = Vec::new();
+    let mut held = None;
     for line in lines {
         let order: Value = serde_json::from_str(&line.unwrap()).unwrap();
         if let Some(has) = order.get("has") {
@@ -66,6 +68,11 @@ fn played() {
             pages += 1;
             if open["html"].as_str().is_some_and(|h| h.contains("REFUSED")) {
                 say(0, json!({ "said": "refused", "what": "page", "ask": open["ask"] }));
+                continue;
+            }
+            // One that takes its time: it comes once something is run that waits.
+            if open["html"].as_str().is_some_and(|h| h.contains("HELD")) {
+                held = Some((pages, open["ask"].clone()));
                 continue;
             }
             say(pages, json!({ "said": "opened", "ask": open["ask"] }));
@@ -89,13 +96,19 @@ fn played() {
             say(page, json!({ "said": "pointer", "shape": "text" }));
             say(page, json!({ "said": "writes", "on": true }));
         }
-        // As the Python page would. A run that waits is done once another page is closed.
+        // As the Python page would. A run that waits is done once another page is closed, or was before.
         if let Some(told) = order.get("say") {
             let run: Value = serde_json::from_str(told["text"].as_str().unwrap()).unwrap();
             let page = told["page"].as_i64().unwrap() as i32;
             let ran = json!({ "id": run["id"], "ok": true, "output": run["code"] });
-            if run["code"] == "WAITS" {
+            if run["code"] == "PAGES" {
+                let ran = json!({ "id": run["id"], "ok": true, "output": pages.to_string() });
+                say(page, json!({ "said": "message", "text": ran.to_string() }));
+            } else if run["code"] == "WAITS" && !closed.iter().any(|c| *c != page) {
                 waits = Some((page, ran));
+                if let Some((late, ask)) = held.take() {
+                    say(late, json!({ "said": "opened", "ask": ask }));
+                }
             } else {
                 say(page, json!({ "said": "message", "text": ran.to_string() }));
             }
@@ -110,7 +123,9 @@ fn played() {
             say(page, json!({ "said": "caret", "x": 70, "y": 50, "width": 1, "height": 18 }));
         }
         if let Some(close) = order.get("close") {
-            say(close["page"].as_i64().unwrap() as i32, json!({ "said": "closed" }));
+            let page = close["page"].as_i64().unwrap() as i32;
+            closed.push(page);
+            say(page, json!({ "said": "closed" }));
         }
     }
     if lingers {
@@ -119,6 +134,17 @@ fn played() {
     if !last.is_null() {
         say(0, json!({ "said": "cookies", "all": last }));
     }
+}
+
+/// Whether the middle of this page has the engine's colour.
+fn painted(s: &mut Session, page: &str) -> bool {
+    let Ok(page) = s.find(page) else { return false };
+    let (scale, at) = (s.app().env().scale, page.rect.center());
+    let picture = s.picture();
+    let (width, rgba) = (picture.width, picture.rgba);
+    let first = ((at.y * scale) as usize * width as usize + (at.x * scale) as usize) * 4;
+    let [b, g, r, _] = PAINT;
+    rgba[first..first + 3].iter().zip([r, g, b]).all(|(is, was)| is.abs_diff(was) < 4)
 }
 
 struct Trial {
@@ -266,16 +292,11 @@ impl Trial {
 
     /// Whether the middle of the page has the engine's colour.
     fn painted(&mut self) -> bool {
-        let seen = ["v1", "v2", "v3"].map(|v| self.s.find(&format!("#engine-page-{v}")).ok());
-        let Some(page) = seen.into_iter().flatten().next() else {
-            return false;
-        };
-        let (scale, at) = (self.s.app().env().scale, page.rect.center());
-        let picture = self.s.picture();
-        let (width, rgba) = (picture.width, picture.rgba);
-        let first = ((at.y * scale) as usize * width as usize + (at.x * scale) as usize) * 4;
-        let [b, g, r, _] = PAINT;
-        rgba[first..first + 3].iter().zip([r, g, b]).all(|(is, was)| is.abs_diff(was) < 4)
+        ["v1", "v2", "v3"]
+            .iter()
+            .map(|v| format!("#engine-page-{v}"))
+            .find(|page| self.s.find(page).is_ok())
+            .is_some_and(|page| painted(&mut self.s, &page))
     }
 
     /// These words are in the window.
@@ -924,6 +945,22 @@ impl OwnTrial {
         self.stage.say(Msg::Notice("app:python".into(), order));
         self.s.settle();
     }
+
+    /// Beside a page in the canvas, which is shown when it is run.
+    fn beside(html: &str) -> OwnTrial {
+        let mut chats = ngtr_app::chats_sample::talk();
+        chats["canvas"] = ngtr_app::chats_sample::canvas(true);
+        chats["canvas"]["language"] = json!("html");
+        chats["canvas"]["content"] = json!(html);
+        OwnTrial::with(std::env::current_exe().unwrap(), chats)
+    }
+
+    /// What this run gave.
+    fn ran(&mut self, id: i32) -> Value {
+        let is = |(c, a): &(String, Value)| c == "app:python-done" && a["id"] == id;
+        let calls = self.until(&format!("the end of run {id}"), |_, calls| calls.iter().any(is));
+        calls.into_iter().find(is).unwrap().1["output"].take()
+    }
 }
 
 fn able(calls: &[(String, Value)]) -> Option<bool> {
@@ -949,14 +986,11 @@ fn the_apps_own_pages_are_the_engines_and_hear_what_they_are_told() {
 }
 
 fn one_of_the_apps_own_pages_is_closed_once_it_is_not_on_screen() {
-    let mut chats = ngtr_app::chats_sample::talk();
-    chats["canvas"] = ngtr_app::chats_sample::canvas(true);
-    chats["canvas"]["language"] = json!("html");
-    chats["canvas"]["content"] = json!("<h1>Tides</h1>");
-    let mut t = OwnTrial::with(std::env::current_exe().unwrap(), chats);
+    let mut t = OwnTrial::beside("<h1>Tides</h1>");
     t.python(json!({ "id": 1, "code": "WAITS" }));
     t.s.click("#canvas-run").unwrap();
-    t.until("the preview", |t, _| t.s.find("#peek-page-1").is_ok());
+    // Its place is there before the engine is. Only its picture says that the engine has it.
+    t.until("the preview", |t, _| painted(&mut t.s, "#peek-page-1"));
     // Drawn again and again, it stays the same page.
     for _ in 0..20 {
         let calls = t.until("a moment", |_, _| true);
@@ -966,7 +1000,33 @@ fn one_of_the_apps_own_pages_is_closed_once_it_is_not_on_screen() {
         );
     }
     t.s.click("#peek-close").unwrap();
-    t.until("its end", |_, calls| calls.iter().any(|(c, _)| c == "app:python-done"));
+    t.ran(1);
+    t.engines.close();
+}
+
+fn one_of_the_apps_own_pages_that_is_closed_before_the_engine_began_never_opens() {
+    let mut t = OwnTrial::beside("<h1>Tides</h1>");
+    t.python(json!({ "id": 1, "code": "PAGES" }));
+    t.s.click("#canvas-run").unwrap();
+    t.s.find("#peek-page-1").unwrap();
+    t.s.click("#peek-close").unwrap();
+    t.s.settle();
+    // The engine starts only now, as nobody passed on before that it is wanted.
+    assert_eq!(t.ran(1), "1", "only the page for Python");
+    t.engines.close();
+}
+
+fn one_of_the_apps_own_pages_that_is_closed_while_it_opens_is_closed_once_it_is_there() {
+    let mut t = OwnTrial::beside("<h1>HELD</h1>");
+    t.python(json!({ "id": 1, "code": "1" }));
+    t.ran(1);
+    t.s.click("#canvas-run").unwrap();
+    t.s.find("#peek-page-1").unwrap();
+    t.s.click("#peek-close").unwrap();
+    t.s.settle();
+    // The page comes with this run, which is done once that page is closed.
+    t.python(json!({ "id": 2, "code": "WAITS" }));
+    t.ran(2);
     t.engines.close();
 }
 
@@ -1035,9 +1095,11 @@ fn main() {
         s.spawn(the_user_sees_the_download_and_may_end_it);
         s.spawn(the_apps_own_pages_are_the_engines_and_hear_what_they_are_told);
         s.spawn(one_of_the_apps_own_pages_is_closed_once_it_is_not_on_screen);
+        s.spawn(one_of_the_apps_own_pages_that_is_closed_before_the_engine_began_never_opens);
+        s.spawn(one_of_the_apps_own_pages_that_is_closed_while_it_opens_is_closed_once_it_is_there);
         s.spawn(|| one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one("CRASHES"));
         s.spawn(|| one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one("REFUSED"));
         s.spawn(without_an_engine_the_app_says_that_it_has_no_pages);
     });
-    println!("The browser engine's pages in the window: 18 tests passed");
+    println!("The browser engine's pages in the window: 20 tests passed");
 }
