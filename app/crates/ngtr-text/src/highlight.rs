@@ -305,6 +305,9 @@ impl Language {
             } else if let Some((open, close)) = self.block.filter(|b| rest.starts_with(b.0)) {
                 let end = rest[open.len()..].find(close).map_or(rest.len(), |e| open.len() + e + close.len());
                 parts.add(Kind::Remark, at + end);
+            } else if script && pattern(&code[..at], rest) > 0 {
+                parts.add(Kind::Text, at + pattern(&code[..at], rest));
+                before = "";
             } else if c_family && c == '#' && (at == 0 || code[..at].trim_end_matches([' ', '\t']).ends_with('\n')) {
                 // `#include <stdio.h>`: the line is for the compiler.
                 parts.add(Kind::Remark, at + 1);
@@ -631,6 +634,37 @@ fn arrow(s: &str) -> bool {
         }
     }
     false
+}
+
+/// How long the pattern is that begins here, `/a+/g`. 0 for a division: a pattern stands where a value begins.
+fn pattern(behind: &str, s: &str) -> usize {
+    if !s.starts_with('/') {
+        return 0;
+    }
+    let before = behind.trim_end();
+    let word = before
+        .rfind(|c| !is_word(c))
+        .map_or(before, |e| before[e..].trim_start_matches(|c| !is_word(c)));
+    if !before.ends_with(|c| "!%&*+,-/:;<=>?[{(^|~".contains(c)) && !matches!(word, "return" | "case" | "throw") {
+        return 0;
+    }
+    // A slash in `[…]` or after a `\` doesn't end it.
+    let (mut skip, mut any) = (false, false);
+    for (i, c) in s.char_indices().skip(1) {
+        match c {
+            '\n' => return 0,
+            _ if skip => skip = false,
+            '\\' => skip = true,
+            '[' => any = true,
+            ']' => any = false,
+            '/' if !any => {
+                let flags = s[i + 1..].bytes().take_while(|b| b"gimuy".contains(b)).count();
+                return i + 1 + flags;
+            }
+            _ => {}
+        }
+    }
+    0
 }
 
 /// How far an element in a script goes, from `<div` to the `</div>` that ends it. 0 for what is smaller, or a type's (`List<string>`).

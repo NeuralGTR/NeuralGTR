@@ -349,6 +349,7 @@ it("records how code is coloured", async () => {
     ["java", 'public class Shop extends Base {\n  private final int count = 3;\n  @Override\n  public String name(List<String> items) {\n    var all = new ArrayList<String>();\n    return "x" + items.size();\n  }\n}'],
     ["rust", "struct Part<'a> {\n    name: &'a str,\n    kind: Kind,\n}\nfn go(kind: Kind) -> Option<Kind> {\n    let c = '\\n';\n    Some(Kind::Text)\n}"],
     ["go", 'func (s *Server) Run(n int) error {\n\treturn nil\n}'],
+    ["ts", 'const word = /^[a-z/]+\\/b"c$/gi;\nif (/x y/.test(name)) list.split(/, */);\nconst part = total / count / 2;\nfunction f() {\n  return /end/;\n}'],
   ];
   const { createLowlight, common } = await import("lowlight");
   const low = createLowlight(common);

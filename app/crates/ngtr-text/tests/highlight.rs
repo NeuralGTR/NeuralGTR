@@ -8,7 +8,7 @@ fn kind(class: &str) -> Kind {
     match class {
         "hljs-keyword" | "hljs-literal" | "hljs-built_in" | "hljs-selector-tag" => Kind::Keyword,
         // A letter written as `\n` has the colour of the text it is in.
-        "hljs-string" | "hljs-subst" | "hljs-char escape_" => Kind::Text,
+        "hljs-string" | "hljs-regexp" | "hljs-subst" | "hljs-char escape_" => Kind::Text,
         "hljs-number" | "hljs-bullet" | "hljs-symbol" => Kind::Number,
         "hljs-comment" | "hljs-meta" => Kind::Remark,
         "hljs-title" | "hljs-title function_" | "hljs-title function_ invoke__" | "hljs-section" => Kind::Name,
