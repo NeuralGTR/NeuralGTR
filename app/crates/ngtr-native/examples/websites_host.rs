@@ -50,7 +50,9 @@ impl Trial {
         let op = json!({ "project": project, "op": "open", "url": url, "newTab": true });
         self.client.call::<Value>("code:browser-view", Some(op)).await?;
         let mut state = Value::Null;
-        for _ in 0..150 {
+        // On Windows a page with the new host's proxy can wait ten seconds for the profile's browser to end (Everglass's `Web::through`),
+        // before it begins to load.
+        for _ in 0..250 {
             wait(0.1).await;
             state = self
                 .client

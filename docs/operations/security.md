@@ -462,6 +462,7 @@ the page may go, past the proxy. Everglass switches that off and opens no websit
 Two more trials, also in CI, are about what must work. `app/crates/ngtr-native/examples/websites_host.mjs` runs the window's code with the real host: a name of the
 local network gets nothing, a window knows the page that opened it, the host is killed and started again and the website still has its cookie, and
 clearing leaves none. `app/crates/ngtr-app/examples/websites_again.mjs` opens the same profile through one new proxy after the other.
+On Windows the profile's browser keeps its proxy until it has ended, so a page with another one waits for that, ten seconds at most, and fails then. It is never loaded through the old proxy or without one.
 
 **A project's own page** can come from a stranger's repository and has no proxy, and the system's web view takes the whole project as one site. So it gets
 only what pages are made of (HTML, CSS, scripts, pictures, fonts, sound, films, WebAssembly, PDF) and nothing hidden, such as `.env` or `.git`, but beside
