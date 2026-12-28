@@ -176,7 +176,7 @@ Today's blockers give Chromium lists of rules (`declarativeNetRequest`), which i
 - **Sending a request elsewhere and changing its headers** works only on sites that the extension may read, where its scripts could do as much. What is sent elsewhere goes the proxy's way like all else, which refused each place here. A file isn't opened.
 - **What another extension or the engine asks for is untouched,** the address at which a background tells the app its settings too. An extension can only lead its own astray.
 - **The proxy's password** stays: a rule that takes it off a request changes nothing, and no website or extension is told it.
-- **What a site had stored** isn't put into the page of another one to which a rule leads (tried by hand, not in the tests).
+- **What a site had stored** isn't put into the page of another one to which a rule leads, nor into that of a frame.
 
 A rule's files have to be in the extension's folder. `declarativeNetRequestFeedback`, which tells an extension what was asked for, is left out.
 

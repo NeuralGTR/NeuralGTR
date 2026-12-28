@@ -185,6 +185,37 @@ test("one that blocks does so on every website, sends requests elsewhere only fr
   assert.equal(arrived, 0);
 });
 
+test("a rule that leads a page or a frame to another site brings nothing there that the first one stored", async () => {
+  const [A, B] = ["http://site.localhost", "http://other.localhost"];
+  const has = (name, value) => ({ local: [[name, value]], databases: [{ name: `base ${value}`, version: 1, stores: [{ name: "s", path: null, auto: false, indexes: [], rows: [[1, value]] }] }] });
+  const leads = make(
+    { permissions: ["declarativeNetRequest"], host_permissions: ["<all_urls>"], declarative_net_request: { rule_resources: [{ id: "r", enabled: true, path: "r.json" }] }, content_scripts: [{ matches: [`${B}/*`], js: ["frame.js"], all_frames: true }] },
+    {
+      "r.json": JSON.stringify([{ id: 1, action: { type: "redirect", redirect: { url: `${B}/taken` } }, condition: { urlFilter: "||site.localhost/moved", resourceTypes: ["main_frame", "sub_frame"] } }]),
+      "frame.js": `if (parent !== window) setTimeout(async () => parent.postMessage(JSON.stringify([location.href, { ...localStorage }, (await indexedDB.databases()).map((d) => d.name)]), "*"), 1000);`,
+    },
+  );
+  const sites = new Map([[A, has("v", "of A")], [B, has("w", "of B")]]);
+  const one = start(proxy, { extensions: [leads], sites });
+  await one.heard("ready");
+  const there = `indexedDB.databases().then((all) => [location.href, { ...localStorage }, all.map((d) => d.name)])`;
+  const page = await one.open();
+  one.tell({ go: { page, url: `${A}/moved` } });
+  await until("the other site", () => one.said.some((s) => s.page === page && s.said === "loaded" && s.url === `${B}/taken`));
+  assert.deepEqual(await one.js(page, there), [`${B}/taken`, { w: "of B" }, ["base of B"]]);
+  // What it stores now is its own, too.
+  await one.js(page, "localStorage.new = 'by B'");
+  await until("what it stored", () => JSON.stringify(sites.get(B)).includes("by B"));
+  assert.deepEqual(sites.get(A), has("v", "of A"));
+  // The first one has its own where no rule leads away, so there was something to bring.
+  const first = await one.open(`${A}/page`);
+  assert.deepEqual(await one.js(first, there), [`${A}/page`, { v: "of A" }, ["base of A"]]);
+  const framed = await one.js(first, `new Promise((done) => { onmessage = (m) => done(m.data); const f = document.createElement("iframe"); f.src = "/moved"; document.body.append(f); })`);
+  assert.equal(JSON.parse(framed)[0], `${B}/taken`);
+  assert.ok(!framed.includes("of A"), framed);
+  assert.ok(!proxy.asked.some((a) => a.includes("/moved") && a.includes("site.localhost")));
+});
+
 test("a script of one opens a window only when somebody pressed, and one for each press", async () => {
   const clicks = make(
     { content_scripts: [{ matches: ["http://site.test/clicks"], js: ["page.js"] }] },
