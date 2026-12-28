@@ -1245,12 +1245,14 @@ macOS shows for the microphone are in the engine's app too, in every language of
 
 #### The engine on Macs with Intel
 
-**Status (2026-12-28): it runs in CI, and four of its tests failed.** On `a147daf2` 78 of the engine's tests passed on GitHub's Mac with Intel, and so did the host's, the app's own pages, the window's and both proofs. Three of the four are about extensions, which are off:
+**Status (2026-12-28): it runs in CI, and one test about extensions, which are off, still fails now and then.** On `866a2452` 80 of the engine's tests passed on GitHub's Mac with Intel and two failed, both about what an extension stored. The host's, the app's own pages, the window's and both proofs passed. With what is said here
+the two pass, tried with the extensions' tests alone. All of them together haven't run there since.
 
-- **What an extension stored reached the app too late or only at the engine's end.** It did reach the engine. The thread that looks after the backgrounds told the app, between two looks at the computer's processes, and such a look probably takes many seconds there. With a look
-  made that slow on Apple silicon one of the three tests failed in the same way. The app is now told a second after something was stored, whatever that thread does, and with the same slow look all three pass. This hasn't run on Intel yet.
-- **Eight loud pages weren't stopped in time:** one had ended after 30 seconds, where more than four should have. The same test passed in the run before. Why isn't known. The engine now writes a line when a look at the processes takes over a second, as it holds the pages after such a look.
-- A background that works without end is ended there now, as the engine holds the time that it has worked against the clock.
+- **What an extension stored reached the app too late.** Our script in its background waited 200 ms with a timer before it said what had changed, and there that timer took 12 to 20 seconds. Chromium gives processes without a page to show macOS's lowest priority, which is probably why. The script now says a change at once, and the
+  engine lets it say the next one 200 ms later (`first.js`, `Hears`). Slow looks at the computer's processes, which were taken for the reason before, take a second at most.
+- **An extension's own timers are that late there too.** That is open, and so is what a higher priority for them would cost.
+- **A background that works without end** was ended in two runs. In the third it was gone without a word of the engine. Its loop begins after a timer, and Chromium ends a background that does nothing for half a minute, so it may never have begun. That is being tried.
+- **Eight loud pages weren't stopped in time** in one run of three. The thread that holds them now [comes before them](../operations/security.md).
 
 Closed since `5ad1ab83`, where four failed too: a site was opened without what the app had kept of it, as putting that in took over two seconds, and a test took the processes that Chromium keeps ready for those of pages.
 
@@ -1262,7 +1264,7 @@ have passed there, no website opens in it on those Macs: the app's list of where
 
 #### The engine on Linux and Windows
 
-**Status (2026-12-28): it passed on Linux and on Windows, on x64 and ARM** (on `a147daf2`, with the extensions' tests on Linux and the profile for Ubuntu, the host's tools and the proof). On Windows on x64 one of the engine's tests had failed the time before, in which a page [sets short titles without end](../operations/security.md): it passed now, but the other page waited 14.8 seconds.
+**Status (2026-12-28): it passed on Linux and on Windows, on x64 and ARM** (on `a147daf2` and `866a2452`, with the extensions' tests on Linux and the profile for Ubuntu, the host's tools and the proof). On Windows on x64 a page that [sets short titles without end](../operations/security.md) held up another for up to 14.8 seconds; what was done about it was tried there alone, not with all tests.
 On `27a2754f` (2026-12-27) all four had passed. What follows is how it got there. The workflow **Browser engine on Linux, Windows and Intel Macs** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
 pull requests that change the engine. In its second run 35 to 37 of its 41 own tests passed on each of the four machines, and two to four failed. Pages are in Chromium's sandbox on Linux, the engine's pages in the app's
 window passed everywhere, and the hostile page reached nothing on the computer or its network on three of them. On the fourth, Ubuntu 26.04 on x64, it never got to its end. What was found then, and what was done about it:

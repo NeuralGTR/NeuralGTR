@@ -414,12 +414,24 @@ wrap_request_context_handler! {
 wrap_resource_request_handler! {
     struct Hears { theirs: bool }
     impl ResourceRequestHandler {
-        /// It never goes on.
-        fn on_before_resource_load(&self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>, request: Option<&mut Request>, _callback: Option<&mut Callback>) -> ReturnValue {
-            if let Some(request) = request.filter(|_| self.theirs) {
-                heard(request);
-            }
-            ReturnValue::CANCEL
+        /// It never goes on. `first.js` waits for the end of one before it says the next.
+        fn on_before_resource_load(&self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>, request: Option<&mut Request>, callback: Option<&mut Callback>) -> ReturnValue {
+            let (Some(request), true) = (request, self.theirs) else {
+                return ReturnValue::CANCEL;
+            };
+            heard(request);
+            let ends = callback.map(|c| post_delayed_task(ThreadId::IO, Some(&mut End::new(c.clone())), NEXT_MS));
+            if ends == Some(1) { ReturnValue::CONTINUE_ASYNC } else { ReturnValue::CANCEL }
+        }
+    }
+}
+/// So long after one the next may come.
+const NEXT_MS: i64 = 200;
+wrap_task! {
+    struct End { request: Callback }
+    impl Task {
+        fn execute(&self) {
+            self.request.cancel();
         }
     }
 }
@@ -474,8 +486,7 @@ fn said(request: &Request) -> Option<Vec<u8>> {
     Some(all)
 }
 
-/// What they store in so long is told at once. It waits for nothing else: it was told between two looks at the computer's processes, and on
-/// CI's Mac with Intel the app hadn't heard of it ten seconds later.
+/// What they store in so long is told at once.
 const TELLS_MS: i64 = 1000;
 wrap_task! {
     struct Tell;
