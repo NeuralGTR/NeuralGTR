@@ -3,9 +3,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { execFile, execFileSync, gitArgs, programFile, spawn, spawnSync, windowsLaunch, withoutShim } from "./start";
+import { environmentFor, execFile, execFileSync, gitArgs, programFile, spawn, spawnSync, windowsLaunch, withoutShim } from "./start";
 
 describe("programs started by name (docs/operations/security.md)", () => {
   const files = ["C:\\Program Files\\Git\\cmd\\git.exe", "C:\\tools\\git.exe", "C:\\tools\\node.com", "C:\\tools\\node.exe", "project\\git.exe", ".\\git.exe", "git.exe", "\\git.exe"];
@@ -30,6 +30,33 @@ describe("programs started by name (docs/operations/security.md)", () => {
   it("keep a path as it is", () => {
     for (const file of ["C:\\tools\\x.exe", "tools\\x.exe", "C:/tools/x"]) expect(find(file, "C:\\tools")).toBe(file);
   });
+});
+
+describe("Windows PowerShell started from PowerShell 7", () => {
+  const env = { Path: "C:\\x", PSModulePath: "C:\\Program Files\\PowerShell\\7\\Modules" };
+
+  it("isn't told of that one's modules, and no other program loses the variable", () => {
+    for (const file of ["C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe", "PowerShell"]) expect(environmentFor(file, env, { ...env }), file).toEqual({ Path: "C:\\x" });
+    for (const file of ["C:\\Program Files\\PowerShell\\7\\pwsh.exe", "C:\\x\\not-powershell.exe", "node"]) expect(environmentFor(file, env, { ...env }), file).toBe(env);
+  });
+
+  it("keeps modules that were named for this start alone", () => {
+    for (const inherited of [{}, { PSMODULEPATH: "C:\\others" }]) expect(environmentFor("powershell.exe", env, inherited)).toBe(env);
+  });
+
+  it.runIf(process.platform === "win32")("has the commands that the app asks it for", async () => {
+    const root = path.join(process.env.ProgramFiles!, "PowerShell", "7", "Modules");
+    const args = ["-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference = 'Stop'; Add-Type -AssemblyName System.Windows.Forms; (Get-CimInstance Win32_OperatingSystem).Caption"];
+    vi.stubEnv("PSModulePath", root);
+    try {
+      for (const env of [undefined, { ...process.env }]) expect(spawnSync("powershell", args, { env, encoding: "utf8", timeout: 60_000 }).stdout).toMatch(/Windows/);
+      // As the app does: with a callback, and options that name no environment, or none at all.
+      const said = await new Promise((resolve) => execFile("powershell.exe", args, (error, out) => resolve(error ?? out)));
+      expect(said).toMatch(/Windows/);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  }, 180_000);
 });
 
 describe("git", () => {

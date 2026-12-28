@@ -4,6 +4,7 @@
  *
  * - on Windows, a program started by its name comes from PATH, never from the folder it starts in;
  * - on Windows, a `.cmd` or `.bat` file gets its path and arguments as they are, whatever characters are in them;
+ * - on Windows, Windows PowerShell loads its own modules, also when PowerShell 7 started the app or `ngtr`;
  * - git starts only with its guards (`gitArgs`).
  */
 
@@ -84,6 +85,17 @@ export function windowsLaunch(file: string, args: readonly string[], comspec: st
   return { file: comspec, args: ["/d", "/s", "/c", `"${line}"`], verbatim: true };
 }
 
+/**
+ * The environment a program gets. PowerShell 7 names its own modules in a variable that Windows PowerShell inherits and
+ * can't load, not even for `Add-Type`. Without the variable it takes its own and the user's. One that was set for this
+ * start, as an MCP server's settings can, stays.
+ */
+export function environmentFor(file: string, env: NodeJS.ProcessEnv, inherited: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const modules = variable(env, "psmodulepath");
+  if (modules === undefined || modules !== variable(inherited, "psmodulepath") || !/(^|[\\/])powershell(\.exe)?$/i.test(file)) return env;
+  return Object.fromEntries(Object.entries(env).filter(([k]) => k.toLowerCase() !== "psmodulepath"));
+}
+
 const GUARD = ["-c", "core.fsmonitor=false"];
 
 /**
@@ -109,10 +121,12 @@ function checked(file: string, rest: Rest): [string, ...Rest] {
   const env = given?.env ?? process.env;
   if (!given?.shell) {
     const found = programFile(file, variable(env, "path") === undefined ? process.env : env);
-    if (!/\.(cmd|bat)$/i.test(found)) return [found, ...rest];
-    const [program, ...its] = withoutShim(found, args, env);
-    const run = windowsLaunch(program, its, programFile("cmd.exe", process.env));
     const others = rest.slice(given || rest[at] === undefined ? at + 1 : at);
+    const its = environmentFor(found, env);
+    if (its !== env) return [found, args, { ...given, env: its }, ...others];
+    if (!/\.(cmd|bat)$/i.test(found)) return [found, ...rest];
+    const [program, ...before] = withoutShim(found, args, env);
+    const run = windowsLaunch(program, before, programFile("cmd.exe", process.env));
     return [run.file, run.args, { ...given, env: { ...env, ...NOT_FROM_HERE }, windowsVerbatimArguments: run.verbatim }, ...others];
   }
   const shell = typeof given.shell === "string" ? programFile(given.shell, env) : given.shell;
