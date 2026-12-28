@@ -122,8 +122,9 @@ export async function startTrap() {
   return { port: server.address().port, reached, stop };
 }
 
-/** `inside`: a command that starts it. `at`: another copy of the engine. `sites`: what the app has of each site, kept as the app does it. */
-export function start(proxy, { at = program, first, inside = [], args = [], pages = "web", downloads, certificates, cookies, languages, sites, heard: carry = () => undefined } = {}) {
+/** `inside`: a command that starts it. `at`: another copy of the engine. `sites`: what the app has of each site, kept as the app does it.
+ *  `extensions`: their folders. */
+export function start(proxy, { at = program, first, inside = [], args = [], pages = "web", downloads, certificates, cookies, languages, sites, extensions, heard: carry = () => undefined } = {}) {
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
   const [command, ...options] = [...inside, at, ...args];
   const child = spawn(command, options, { stdio: ["pipe", "pipe", "pipe"], cwd: folder, env: environment(folder), detached: process.platform !== "win32" });
@@ -157,7 +158,7 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
   });
   const ended = new Promise((done) => child.on("exit", (code) => ((left = existsSync(folder) ? readdirSync(folder, { recursive: true }) : []), rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
   const tell = (order) => child.stdin.write(`${JSON.stringify(order)}\n`);
-  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads, certificates, cookies, languages, sites: !!sites });
+  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads, certificates, cookies, languages, sites: !!sites, extensions });
   const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)));
 
   const tools = (page, method, params = {}) =>

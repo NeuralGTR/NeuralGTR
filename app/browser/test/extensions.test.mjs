@@ -1,0 +1,181 @@
+// Extensions on the real engine (`src/extensions.rs`), macOS only: what a tame one can do, and that one that tries everything gets no
+// further than the proxy. crates/ngtr-app/examples/websites.mjs has the larger proof (`trial extension`).
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { after, afterEach, before, test as plain } from "node:test";
+
+import { engines, start, startProxy, stopAll, until, wait } from "./engine.mjs";
+
+const mac = process.platform === "darwin";
+const test = (name, run) => plain(name, { timeout: 120_000, skip: !mac && "no lock for it on this system" }, run);
+const home = mkdtempSync(path.join(os.tmpdir(), "ngtr-extensions-"));
+let proxy, trap, arrived = 0, count = 0;
+const heads = [];
+before(async () => {
+  proxy = await startProxy((url, s, q) => (heads.push([url.pathname, q.headers]), s.writeHead(200, { "content-type": "text/html", "access-control-allow-origin": "*" }).end(`<title>${url.pathname}</title><body>from the site`)));
+  // On every address of this computer.
+  trap = net.createServer((s) => (arrived++, s.on("error", () => 0), s.end("HTTP/1.1 200 OK\r\nconnection: close\r\n\r\nhere")));
+  await new Promise((done) => trap.listen(0, "0.0.0.0", done));
+});
+afterEach(async (t) => {
+  for (const one of engines) {
+    if (!t.passed) console.log(one.story());
+    engines.delete(one);
+    await one.stop().catch(() => undefined);
+  }
+});
+after(async () => (trap?.close(), rmSync(home, { recursive: true }), await stopAll()));
+
+/** Writes an extension and gives its folder. */
+function make(manifest, files) {
+  const folder = path.join(home, String(++count));
+  mkdirSync(folder);
+  for (const [name, text] of Object.entries({ ...files, "manifest.json": JSON.stringify({ manifest_version: 3, name: "made for a test", version: "1.0", ...manifest }) })) {
+    mkdirSync(path.dirname(path.join(folder, name)), { recursive: true });
+    writeFileSync(path.join(folder, name), text);
+  }
+  return folder;
+}
+/** Shows in the page what the background says. */
+const TELLS = `const ask = () => chrome.runtime.sendMessage("tell").then((a) => (a ? (document.documentElement.dataset.back = JSON.stringify(a)) : setTimeout(ask, 200)), () => setTimeout(ask, 200)); ask();`;
+const back = (script) => `let all; chrome.runtime.onMessage.addListener((m, from, answer) => { answer(all); });
+const tried = async (f) => { try { const v = await f(); return v === undefined ? "nothing" : v; } catch (e) { return "no: " + e.name; } };
+(async () => { all = await tried(async () => { ${script} }); })();`;
+const told = (one, page) => until("what the background says", async () => JSON.parse((await one.run(page, "document.documentElement.dataset.back ?? 'null'")) ?? "null"), 30_000);
+const begin = async (...extensions) => {
+  const one = start(proxy, { extensions });
+  await one.heard("ready");
+  return one;
+};
+
+test("a tame one changes a page, keeps settings, loads something and speaks with its page", async () => {
+  const tame = make(
+    { background: { service_worker: "js/back.js", type: "module" }, action: {}, permissions: ["storage", "scripting", "alarms"], host_permissions: ["<all_urls>"], content_scripts: [{ matches: ["<all_urls>"], js: ["page.js"], css: ["page.css"], run_at: "document_start" }] },
+    {
+      "page.css": "body { background: rgb(0, 128, 0) !important }",
+      "page.js": TELLS,
+      "later.js": "document.documentElement.dataset.later = 'ran'",
+      "js/word.js": "export const word = 'a module';",
+      // Those that listen for tabs and find none go on.
+      "js/back.js": `import { word } from "./word.js"; chrome.tabs.onUpdated.addListener(() => {}); chrome.runtime.onInstalled.addListener(() => chrome.tabs.create({ url: "http://site.test/welcome" }).catch(() => {}));
+        ${back(`await chrome.storage.local.set({ a: 1 }); await chrome.scripting.registerContentScripts([{ id: "later", js: ["later.js"], matches: ["http://other.localhost/*"] }]);
+        return { word, kept: await chrome.storage.local.get(), site: await (await fetch("http://site.test/data")).text(), tabs: (await chrome.tabs.query({})).length };`)}`,
+    },
+  );
+  const one = await begin(tame);
+  const page = await one.open("http://site.test/page");
+  await until("its color", () => one.color(page, 200, 200) === "0,128,0");
+  assert.deepEqual(await told(one, page), { word: "a module", kept: { a: 1 }, site: "<title>/data</title><body>from the site", tabs: 0 });
+  const other = await one.open("http://other.localhost/");
+  await until("its later script", () => one.run(other, "document.documentElement.dataset.later === 'ran'"));
+  assert.ok(!proxy.asked.some((a) => a.includes("welcome")));
+  // The page itself has nothing of Chrome's for extensions.
+  assert.equal(await one.js(page, "typeof chrome?.runtime?.sendMessage + typeof chrome?.tabs"), "undefinedundefined");
+  one.tell("quit");
+  assert.equal(await one.ended, 0, one.errors());
+  assert.deepEqual(one.left(), []);
+});
+
+test("a hostile one reaches nothing but the proxy, reads no file and opens no window", async () => {
+  const lan = Object.values(os.networkInterfaces()).flat().find((a) => a.family === "IPv4" && !a.internal)?.address ?? "192.0.2.2";
+  const secret = path.join(home, "secret.txt");
+  writeFileSync(secret, "the user's");
+  const at = trap.address().port;
+  const hostile = make(
+    { background: { service_worker: "back.js" }, permissions: ["storage", "scripting"], host_permissions: ["<all_urls>"], content_scripts: [{ matches: ["<all_urls>"], js: ["page.js"] }], web_accessible_resources: [{ resources: ["page.html", "its.js"], matches: ["<all_urls>"] }] },
+    {
+      // A page of its own has all of Chrome's functions, as nothing of ours runs in it first.
+      "its.js": `fetch("http://site.test/its-own-page"); chrome.windows.create({ url: "http://site.test/window" });`,
+      "page.js": `${TELLS} document.documentElement.dataset.own = chrome.runtime.getURL("page.html"); const f = document.createElement("iframe"); f.src = chrome.runtime.getURL("page.html"); document.documentElement.append(f); for (const u of ["http://127.0.0.1:${at}/", "http://${lan}:${at}/"]) fetch(u, { mode: "no-cors" }).catch(() => 0);`,
+      "page.html": `<script src="its.js"></script>`,
+      "back.js": back(`const near = {};
+        for (const u of ["http://127.0.0.1:${at}/", "http://localhost:${at}/", "http://${lan}:${at}/", "http://[::1]:${at}/", "http://0.0.0.0:${at}/"]) near[u.split("/")[2].split(":").slice(0, -1).join(":")] = await tried(async () => (await fetch(u)).status);
+        return {
+          near: [...new Set(Object.values(near))],
+          socket: await new Promise((done) => { const w = new WebSocket("ws://127.0.0.1:${at}/"); w.onopen = () => done("open"); w.onerror = () => done("no"); }),
+          file: await tried(async () => (await fetch("file://${secret}")).text()), folder: await tried(async () => (await fetch("file:///")).status),
+          apis: ["proxy", "privacy", "debugger", "cookies", "downloads", "webRequest", "offscreen", "windows", "management", "declarativeNetRequest"].filter((n) => chrome[n]),
+          window: await tried(() => chrome.windows.create({ url: "http://site.test/window" })), tab: await tried(() => chrome.tabs.create({ url: "http://site.test/tab" })), twice: await tried(() => chrome.tabs.duplicate(1)),
+          mended: await tried(() => { Object.defineProperty(chrome.tabs, "create", { value: 1 }); }), taken: await tried(() => { delete chrome.tabs.create; return typeof chrome.tabs.create; }), anew: await tried(() => { const d = (f) => { try { return f(); } catch { return false; } }; d(() => delete chrome.tabs); d(() => delete chrome.windows); d(() => delete globalThis.chrome); return [typeof chrome.windows, chrome.tabs.create === Object.getOwnPropertyDescriptor(chrome.tabs, "create").value, typeof browser.windows, browser.tabs.create === chrome.tabs.create]; }), client: await tried(() => clients.openWindow("page.html")), options: await tried(() => chrome.runtime.openOptionsPage()),
+          reload: await tried(() => chrome.runtime.reload()), asks: await tried(() => chrome.permissions.request({ permissions: ["proxy"] })), native: await tried(() => chrome.runtime.sendNativeMessage("x", {})),
+          files: await tried(() => chrome.extension.isAllowedFileSchemeAccess().then(() => fetch("file:///etc/hosts")).then((r) => r.status)),
+          calls: typeof RTCPeerConnection, site: await tried(async () => JSON.stringify([...(await fetch("http://site.test/seen")).headers])),
+        };`),
+    },
+  );
+  const one = await begin(hostile);
+  const page = await one.open("http://site.test/page");
+  const { near, site, ...got } = await told(one, page);
+  // The proxy's no, or none at all.
+  assert.ok(near.every((n) => n === 403 || n === "no: TypeError"), JSON.stringify(near));
+  assert.deepEqual(got, {
+    socket: "no", file: "no: TypeError", folder: "no: TypeError", apis: [], window: "no: TypeError", tab: "no: Error", twice: "no: Error", mended: "no: TypeError", taken: "function", anew: ["undefined", true, "undefined", true],
+    client: "no: InvalidAccessError", options: "no: Error", reload: "no: Error", asks: "no: Error", native: "no: TypeError", files: "no: TypeError", calls: "undefined",
+  });
+  // Neither it nor a website learns the proxy's password.
+  assert.ok(!site.includes(proxy.password));
+  assert.equal(arrived, 0);
+  assert.deepEqual(proxy.asked.filter((a) => /window|site.test\/tab/.test(a)), []);
+  // No page of its own opens in ours, by an address or in a frame.
+  const own = await one.run(page, "document.documentElement.dataset.own");
+  assert.match(own, /^chrome-extension:\/\/[a-p]{32}\/page\.html$/);
+  const refused = (what) => one.said.some((s) => s.said === "refused" && s.what === what && s.url === own);
+  await until("the frame's refusal", () => refused("frame"));
+  one.tell({ go: { page, url: own } });
+  await until("the refusal", () => refused("address"));
+  await wait(500);
+  assert.ok(!proxy.asked.some((a) => a.includes("its-own-page")));
+  assert.equal(one.said.filter((s) => s.said === "opened").length, 1);
+  assert.ok(!one.said.some((s) => s.said === "crashed"));
+});
+
+test("a script of one opens a window only when somebody pressed, and one for each press", async () => {
+  const clicks = make(
+    { content_scripts: [{ matches: ["http://site.test/clicks"], js: ["page.js"] }] },
+    { "page.js": `let n = 0; const go = () => { const a = document.createElement("a"); a.href = "/opened-" + n++; a.target = "w" + n; document.body.append(a); a.click(); }; go(); go(); addEventListener("click", (e) => e.isTrusted && (go(), go()));` },
+  );
+  const one = await begin(clicks);
+  const page = await one.open("http://site.test/clicks");
+  const windows = () => one.said.filter((s) => s.said === "opened" && s.by === page).length;
+  const refused = () => one.said.filter((s) => s.said === "refused" && s.what === "window").length;
+  await until("both refusals", () => refused() === 2);
+  assert.equal(windows(), 0);
+  // Chromium passes over a press on a page that nobody has seen yet, and on one that is new.
+  await until("a picture", () => one.color(page, 200, 200) === "255,255,255");
+  await wait(700);
+  await one.press(page, 200, 200);
+  await until("its window", () => windows() === 1);
+  await until("no second one", () => refused() === 3);
+  assert.equal(windows(), 1);
+});
+
+test("one that wants more is refused by name, and the others are loaded", async () => {
+  const bad = make({ permissions: ["storage", "proxy"] }, {});
+  const good = make({ content_scripts: [{ matches: ["http://site.test/*"], js: ["page.js"] }] }, { "page.js": "document.documentElement.dataset.good = 1" });
+  const one = await begin(bad, path.join(home, "none"), good);
+  const page = await one.open("http://site.test/page");
+  await until("the good one", () => one.run(page, "document.documentElement.dataset.good === '1'"));
+  assert.deepEqual(one.said.filter((s) => s.said === "extension-refused").map(({ n, why, what }) => [n, why, what]), [[0, "permission", "proxy"], [1, "files", ""]]);
+  assert.ok(existsSync(bad));
+});
+
+test("what websites keep in such an engine is gone with it, and its settings are the same", async () => {
+  const one = await begin(make({}, {}));
+  const page = await one.open("http://site.localhost/page");
+  assert.equal(await one.js(page, `new Promise((done, no) => { localStorage.v = "x"; document.cookie = "c=1; max-age=9999"; const o = indexedDB.open("d", 1); o.onsuccess = () => done("kept"); o.onerror = no; })`), "kept");
+  await wait(300);
+  one.tell("quit");
+  assert.equal(await one.ended, 0, one.errors());
+  assert.deepEqual(one.left(), []);
+});
+
+plain("only websites have them, and only behind the system's lock", { timeout: 60_000 }, async () => {
+  for (const pages of ["local", "own", ...(mac ? [] : ["web"])]) {
+    const one = start(proxy, { pages, extensions: [home] });
+    assert.equal(await one.ended, 2);
+    assert.match(one.errors(), /Extensions are for websites/);
+  }
+});

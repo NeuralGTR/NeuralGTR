@@ -5,7 +5,7 @@
 //! the microphone, the clipboard, the place or notifications and its question for a password wait for the user's answer; the user's own pages get none of them.
 use crate::{
     crowd::{self, Now, Talk},
-    inside, keep,
+    extensions, inside, keep,
     keys::{self, Mods},
     orders::{Button, Certificates, Cookie, Edit, Mouse, Move, Order, Proxy, Size},
     out::{Out, Said},
@@ -110,6 +110,8 @@ struct Open {
     may_sign: bool,
     /// And for what else it may want of the user (`wants`).
     may_wish: bool,
+    /// When it was pressed last, until a window came of it. Only asked with extensions (`may_window`).
+    pressed: Option<Instant>,
     /// The site that the user allowed notifications here, and when it showed the last ones.
     notifies: String,
     noticed: Vec<Instant>,
@@ -190,6 +192,7 @@ thread_local! {
     static WISHED: Cell<u32> = const { Cell::new(0) };
     /// The sites whose answers Chromium has noted, with the page that got them.
     static ANSWERED: RefCell<Vec<(i32, String)>> = const { RefCell::new(Vec::new()) };
+    static EXTENSIONS: Cell<bool> = const { Cell::new(false) };
     static QUITTING: Cell<bool> = const { Cell::new(false) };
     /// Where all pages keep what they store: in memory. Chromium's own first one writes to the disk, so no page opens in it.
     static MEMORY: RefCell<Option<RequestContext>> = const { RefCell::new(None) };
@@ -258,44 +261,51 @@ wrap_request_context_handler! {
     struct Memory { ready: fn() }
     impl RequestContextHandler {
         fn on_request_context_initialized(&self, request_context: Option<&mut RequestContext>) {
-            // Chromium's viewer for a PDF is an extension, and none is here. So a PDF is a download, which waits for the user's yes.
-            // This is looked for in Chromium's own first store, where the one in memory comes from.
-            let first_store = request_context_get_global_context().zip(value_create().filter(|v| v.set_bool(1) != 0));
-            let pdf = first_store.is_some_and(|(mut c, mut on)| prefer(&mut c, "plugins.always_open_pdf_externally", &mut on));
-            let set = pdf && request_context.is_some_and(|c| {
-                let others = SETTINGS.iter().map(|(name, to)| {
-                    let value = value_create().filter(|v| match to {
-                        Some(number) => v.set_int(*number) != 0,
-                        None => v.set_bool(0) != 0,
-                    });
-                    Some((*name, value?))
-                });
-                let more = OWN_SETTINGS.iter().filter(|_| is_own()).map(|(name, to)| {
-                    Some((*name, value_create().filter(|v| v.set_int(*to) != 0)?))
-                });
-                let Some(all) = others.chain(more).collect::<Option<Vec<_>>>().zip(certificates()) else {
-                    return false;
-                };
-                [all.0, all.1].into_iter().flatten().all(|(name, mut value)| {
-                    prefer(c, name, &mut value)
-                })
-            });
-            // Last time's cookies are in before a page can open.
-            let first = COOKIES.get().and_then(|c| c.lock().ok()?.take());
-            let begun = set
-                && match (first, MEMORY.with_borrow(Clone::clone)) {
-                    (Some(first), Some(mut memory)) => keep::begin(first, &mut memory, self.ready),
-                    (Some(_), None) => false,
-                    (None, _) => {
-                        (self.ready)();
-                        true
-                    }
-                };
-            if !begun {
-                eprintln!("Chromium doesn't take a setting that its pages need.");
-                quit_message_loop();
-            }
+            set_up(request_context, self.ready);
         }
+    }
+}
+/// Gives Chromium its settings, and what there was last time, before a page can open.
+fn set_up(context: Option<&mut RequestContext>, ready: fn()) {
+    // Chromium's viewer for a PDF is an extension, and none is here. So a PDF is a download, which waits for the user's yes.
+    // This is looked for in Chromium's own first store, where the one in memory comes from.
+    let first_store = request_context_get_global_context().zip(value_create().filter(|v| v.set_bool(1) != 0));
+    let pdf = first_store.is_some_and(|(mut c, mut on)| prefer(&mut c, "plugins.always_open_pdf_externally", &mut on));
+    let set = pdf
+        && context.is_some_and(|c| {
+            let others = SETTINGS.iter().map(|(name, to)| {
+                let value = value_create().filter(|v| match to {
+                    Some(number) => v.set_int(*number) != 0,
+                    None => v.set_bool(0) != 0,
+                });
+                Some((*name, value?))
+            });
+            let more = OWN_SETTINGS
+                .iter()
+                .filter(|_| is_own())
+                .map(|(name, to)| Some((*name, value_create().filter(|v| v.set_int(*to) != 0)?)));
+            let Some(all) = others.chain(more).collect::<Option<Vec<_>>>().zip(certificates()) else {
+                return false;
+            };
+            [all.0, all.1]
+                .into_iter()
+                .flatten()
+                .all(|(name, mut value)| prefer(c, name, &mut value))
+        });
+    // Last time's cookies are in before a page can open.
+    let first = COOKIES.get().and_then(|c| c.lock().ok()?.take());
+    let begun = set
+        && match (first, MEMORY.with_borrow(Clone::clone)) {
+            (Some(first), Some(mut memory)) => keep::begin(first, &mut memory, ready),
+            (Some(_), None) => false,
+            (None, _) => {
+                ready();
+                true
+            }
+        };
+    if !begun {
+        eprintln!("Chromium doesn't take a setting that its pages need.");
+        quit_message_loop();
     }
 }
 
@@ -304,6 +314,95 @@ pub fn begin(ready: fn()) {
     // Without a path of its own it stays in memory.
     let made = request_context_create_context(Some(&RequestContextSettings::default()), Some(&mut Memory::new(ready)));
     MEMORY.set(made);
+}
+
+/// Whether a window may open that Chromium says somebody pressed for. It says so too when an extension's script clicks on something, and
+/// one such script opened a window for each link it had. With extensions a press counts that this engine gave the page, as long as it
+/// would for Chromium, and for one window.
+fn may_window(page: i32) -> bool {
+    !EXTENSIONS.get()
+        || PAGES
+            .with_borrow_mut(|p| p.get_mut(&page)?.pressed.take())
+            .is_some_and(|at| at.elapsed() < Duration::from_secs(5))
+}
+
+/// Chromium gives extensions no place in a store that is only in memory. So here the pages are in its first one, which writes into the
+/// engine's folder, and that goes when the engine ends. A background can't sign in to the proxy, and the password isn't for it. Chromium
+/// remembers it for the whole store, so a request without a page signs in at once, and what a background asks for waits for that.
+pub fn begin_with_extensions(proxy: &Proxy, extensions: PathBuf, ready: fn()) {
+    EXTENSIONS.set(true);
+    let mut first = request_context_get_global_context();
+    MEMORY.set(first.clone());
+    // It is this computer's address, so the proxy itself says no to it, once it knows who asks, and nobody else hears of it.
+    let made = request_create().and_then(|mut ask| {
+        ask.set_url(Some(&"http://127.0.0.1/".into()));
+        urlrequest_create(
+            Some(&mut ask),
+            Some(&mut SignsIn::new(proxy.clone(), extensions, ready)),
+            first.as_mut(),
+        )
+    });
+    if made.is_none() {
+        eprintln!("Chromium doesn't sign in to the proxy.");
+        quit_message_loop();
+    }
+}
+wrap_urlrequest_client! {
+    struct SignsIn { proxy: Proxy, extensions: PathBuf, ready: fn() }
+    impl UrlrequestClient {
+        /// Also when the proxy is gone: then nothing opens, as in any other engine.
+        fn on_request_complete(&self, _request: Option<&mut Urlrequest>) {
+            extensions::signed_in(&self.extensions);
+            set_up(request_context_get_global_context().as_mut(), self.ready);
+        }
+        fn auth_credentials(&self, is_proxy: c_int, host: Option<&CefString>, port: c_int, _realm: Option<&CefString>, _scheme: Option<&CefString>, callback: Option<&mut AuthCallback>) -> c_int {
+            c_int::from(callback.is_some_and(|c| signs_in(&self.proxy, is_proxy, host, port, c)))
+        }
+    }
+}
+/// Tells our own proxy who asks, and no other.
+fn signs_in(proxy: &Proxy, is_proxy: c_int, host: Option<&CefString>, port: c_int, callback: &AuthCallback) -> bool {
+    let ours =
+        is_proxy != 0 && port == c_int::from(proxy.address.port()) && host.is_some_and(|h| h.to_string() == proxy.address.ip().to_string());
+    if ours {
+        callback.cont(Some(&proxy.user.as_str().into()), Some(&proxy.password.as_str().into()));
+    }
+    ours
+}
+
+/// A window of Chromium's own has none of this engine's rules, and closing one ends in a crash. An extension can't ask for one
+/// (`first.js`), so whoever did found a way around that, and the engine ends.
+pub fn stranger(folder: PathBuf) -> Client {
+    Stranger::new(folder)
+}
+wrap_client! {
+    struct Stranger { folder: PathBuf }
+    impl Client {
+        fn life_span_handler(&self) -> Option<LifeSpanHandler> {
+            Some(Ends::new(self.folder.clone()))
+        }
+        fn request_handler(&self) -> Option<RequestHandler> {
+            Some(Nowhere::new())
+        }
+    }
+}
+wrap_request_handler! {
+    struct Nowhere;
+    impl RequestHandler {
+        fn on_before_browse(&self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>, _request: Option<&mut Request>, _user_gesture: c_int, _is_redirect: c_int) -> c_int {
+            1
+        }
+    }
+}
+wrap_life_span_handler! {
+    struct Ends { folder: PathBuf }
+    impl LifeSpanHandler {
+        fn on_after_created(&self, _browser: Option<&mut Browser>) {
+            eprintln!("Something opened a window of Chromium's own.");
+            crate::leave(&self.folder);
+            std::process::exit(1);
+        }
+    }
 }
 
 /// Chromium answers many calls by asking something back, so nothing of `PAGES` may be held while it is called.
@@ -553,7 +652,10 @@ fn shown(page: i32, at: Option<&Rect>) {
 
 /// Somebody does something on the page.
 fn used(page: i32) {
-    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| (o.may_load, o.may_sign, o.may_wish) = (true, true, true)));
+    PAGES.with_borrow_mut(|p| {
+        p.get_mut(&page)
+            .map(|o| (o.may_load, o.may_sign, o.may_wish, o.pressed) = (true, true, true, Some(Instant::now())))
+    });
 }
 
 pub fn carry_out(order: Order, proxy: &Proxy) {
@@ -1216,6 +1318,8 @@ wrap_load_handler! {
                 let page = number(browser);
                 left(page);
                 wishes_over(page);
+                // A press was for the page that it was on.
+                PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.pressed = None));
                 sites::arrived(page);
                 if is_own() && !own::arrived(page) {
                     kill(page);
@@ -1304,7 +1408,7 @@ wrap_life_span_handler! {
             let page = browser.as_ref().map_or(0, |b| b.identifier());
             let url = words(target_url);
             // A window without an address is a blank page that its opener writes in.
-            let fine = !is_own() && user_gesture != 0 && (url.is_empty() || may_open(&url, true));
+            let fine = !is_own() && user_gesture != 0 && may_window(page) && (url.is_empty() || may_open(&url, true));
             // Without all three it would be a window of Chromium's own.
             let (Some(info), Some(to), Some(how), true) = (window_info, new_client, new_settings, fine) else {
                 refuse_at(browser, "window", &url);
@@ -1326,7 +1430,7 @@ wrap_life_span_handler! {
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
             sites::opened(&host);
             own::opened(page);
-            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), talk: Talk::new(LOOKS.load(Ordering::Relaxed)), ending: false, may_load: true, may_sign: true, may_wish: true, notifies: String::new(), noticed: vec![], next: String::new(), _tools: tools }));
+            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), talk: Talk::new(LOOKS.load(Ordering::Relaxed)), ending: false, may_load: true, may_sign: true, may_wish: true, pressed: None, notifies: String::new(), noticed: vec![], next: String::new(), _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {
@@ -1365,9 +1469,8 @@ wrap_request_handler! {
             _scheme: Option<&CefString>,
             callback: Option<&mut AuthCallback>,
         ) -> c_int {
-            let ours = is_proxy != 0 && port == c_int::from(self.proxy.address.port()) && host.is_some_and(|h| h.to_string() == self.proxy.address.ip().to_string());
             let Some(callback) = callback else { return 0 };
-            if !ours {
+            if !signs_in(&self.proxy, is_proxy, host, port, callback) {
                 // Another proxy, which there is none of, is told nothing.
                 if is_proxy != 0 {
                     return 0;
@@ -1375,7 +1478,6 @@ wrap_request_handler! {
                 let mut ask = SignIn::new(number(browser), words(origin_url), callback.clone());
                 return post_task(ThreadId::UI, Some(&mut ask));
             }
-            callback.cont(Some(&self.proxy.user.as_str().into()), Some(&self.proxy.password.as_str().into()));
             1
         }
         fn resource_request_handler(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _request: Option<&mut Request>, is_navigation: c_int, _is_download: c_int, _request_initiator: Option<&CefString>, _disable_default_handling: Option<&mut c_int>) -> Option<ResourceRequestHandler> {

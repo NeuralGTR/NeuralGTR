@@ -27,6 +27,9 @@ pub struct Start {
     /// The app keeps what websites store besides them (`sites.rs`).
     #[serde(default)]
     pub sites: bool,
+    /// Folders of extensions for websites (`extensions.rs`).
+    #[serde(default)]
+    pub extensions: Vec<PathBuf>,
 }
 
 /// One that can't be read is left out, and not the others, or an engine would never start again because of it.
@@ -128,6 +131,12 @@ impl Start {
         }
         if !start.folder.is_absolute() || start.downloads.as_ref().is_some_and(|d| !d.is_absolute()) {
             return Err("The folder has to be a full path.");
+        }
+        if !start.extensions.is_empty() && (start.pages != Pages::Web || !cfg!(target_os = "macos")) {
+            return Err("Extensions are for websites, on a system that keeps the engine to the proxy.");
+        }
+        if !start.extensions.iter().all(|e| e.is_absolute()) {
+            return Err("An extension's folder has to be a full path.");
         }
         let Certificates { trusted, distrusted } = &start.certificates;
         if !trusted.iter().chain(distrusted).all(|c| certificate(c)) {

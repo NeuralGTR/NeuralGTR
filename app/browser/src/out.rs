@@ -30,6 +30,12 @@ pub enum Said<'a> {
     Ready {
         chromium: &'a str,
     },
+    /// An extension isn't loaded, by its place among those that were asked for: why, and what of it that is about.
+    ExtensionRefused {
+        n: usize,
+        why: &'a str,
+        what: &'a str,
+    },
     /// A page is there: one that was asked for, or a window that page `by` opened.
     Opened {
         ask: Option<u32>,

@@ -1208,7 +1208,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
     - [x] On macOS the system lets the engine connect to the proxy only (2026-12-26)
     - [ ] The same on Linux and Windows, and the user's files out of reach of the engine's main process
   - [x] The agent's console, network and performance tools, with Chromium: only in tabs it uses, without secrets (2026-12-26)
-  - [ ] Extensions, with Chromium: only behind a lock of the system's, as the background of one gets past the proxy without it. Tried on macOS, outside the app (2026-12-26)
+  - [ ] Extensions, with Chromium: only behind a lock of the system's, as the background of one gets past the proxy without it. The engine's part is built and proven on macOS, and off (2026-12-28). Open: the app's side, and a lock on Linux and Windows
         ([engine-extensions.md](../product/engine-extensions.md))
   - [x] MP4 videos (H.264 and AAC) on Macs with Apple silicon, with our own build of Chromium (2026-12-26)
   - [x] Downloads of websites, with Chromium: held until the user says yes (2026-12-26)

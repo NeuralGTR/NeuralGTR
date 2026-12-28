@@ -2,16 +2,19 @@
 // Plays the program that crates/ngtr-app/examples/websites.mjs starts, so the same proof that a website reaches nothing on this
 // computer or its network runs against the engine: `node ../crates/ngtr-app/examples/websites.mjs "$PWD/test/proof.mjs"`.
 import { once } from "node:events";
+import path from "node:path";
 import readline from "node:readline";
 
 import { start, until, wait } from "./engine.mjs";
 
-const first = process.argv[2];
+// After the address: a profile's name, which says nothing here, and folders of extensions.
+const [first, , ...extensions] = process.argv.slice(2);
 const [line] = await once(readline.createInterface(process.stdin), "line");
 const [host, port, user, password] = line.split(" ");
 // What websites store is kept, as that reads and opens more.
-const e = start({ address: `${host}:${port}`, user, password }, { sites: new Map() });
+const e = start({ address: `${host}:${port}`, user, password }, { sites: new Map(), extensions });
 await e.heard("ready");
+for (const { n, why, what } of e.said.filter((s) => s.said === "extension-refused")) console.log(`extension ${path.basename(extensions[n])} refused: ${why} ${what}`);
 const page = await e.open();
 const go = (url) => e.tell({ go: { page, url } });
 

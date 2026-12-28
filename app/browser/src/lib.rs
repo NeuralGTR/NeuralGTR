@@ -3,6 +3,7 @@
 //! command line, and every page goes out through the proxy that the app named (docs/product/desktop-core.md#the-browser-engine).
 mod crowd;
 mod engine;
+mod extensions;
 mod hold;
 mod inside;
 mod keep;
@@ -31,7 +32,7 @@ compile_error!("Made-up microphones and cameras are for tests, never for a relea
 use std::{
     fs::File,
     io::{BufRead, BufReader},
-    path::Path,
+    path::{Path, PathBuf},
     time::Duration,
 };
 
@@ -47,6 +48,8 @@ const KEPT: &str = "BackForwardCache";
 const SCREEN: &str = "headless";
 /// macOS: the option in which the engine tells its other processes the proxy's port (`lock.rs`).
 const WAY_OUT: &str = "way-out";
+/// Where in the engine's folder the copies of extensions are.
+const EXTENSIONS: &str = "extensions";
 /// A place that takes everything and has nothing.
 const NOWHERE: &str = if cfg!(windows) { r"\\.\NUL" } else { "/dev/null" };
 /// Where Chromium's log goes. Not to `/dev/null`: before the first line the C library asks whether that is a terminal, and Linux's
@@ -64,7 +67,7 @@ const SWITCHES: [&str; 6] = [
 ];
 
 wrap_app! {
-    struct Engine { proxy: Proxy }
+    struct Engine { proxy: Proxy, folder: PathBuf, extensions: String }
     impl App {
         fn on_before_command_line_processing(&self, process_type: Option<&CefStringUtf16>, command_line: Option<&mut CommandLine>) {
             let Some(line) = command_line else { return };
@@ -101,6 +104,9 @@ wrap_app! {
             ] {
                 line.append_switch_with_value(Some(&name.into()), Some(&value.into()));
             }
+            if !self.extensions.is_empty() {
+                line.append_switch_with_value(Some(&"load-extension".into()), Some(&self.extensions.as_str().into()));
+            }
             // The project's files never leave this computer, so their pages may use what browsers keep for safe addresses. Websites'
             // engine has no such files, and there a network could answer to the name.
             if engine::PAGES_ARE.get() == Some(&rules::Pages::Local) {
@@ -108,13 +114,13 @@ wrap_app! {
             }
         }
         fn browser_process_handler(&self) -> Option<BrowserProcessHandler> {
-            Some(Process::new(self.proxy.clone()))
+            Some(Process::new(self.proxy.clone(), self.folder.clone(), !self.extensions.is_empty()))
         }
     }
 }
 
 wrap_browser_process_handler! {
-    struct Process { proxy: Proxy }
+    struct Process { proxy: Proxy, folder: PathBuf, extensions: bool }
     impl BrowserProcessHandler {
         fn on_before_child_process_launch(&self, command_line: Option<&mut CommandLine>) {
             let Some(line) = command_line else { return };
@@ -126,11 +132,20 @@ wrap_browser_process_handler! {
             }
         }
         fn on_context_initialized(&self) {
-            engine::begin(|| {
+            let ready = || {
                 let v = sys::CHROME_VERSION_MAJOR;
                 let chromium = format!("{v}.{}.{}.{}", sys::CHROME_VERSION_MINOR, sys::CHROME_VERSION_BUILD, sys::CHROME_VERSION_PATCH);
                 OUT.say(0, &out::Said::Ready { chromium: &chromium });
-            });
+            };
+            if self.extensions {
+                engine::begin_with_extensions(&self.proxy, self.folder.join(EXTENSIONS), ready);
+            } else {
+                engine::begin(ready);
+            }
+        }
+        /// For a window that Chromium makes by itself. Nobody here asks for one.
+        fn default_client(&self) -> Option<Client> {
+            Some(engine::stranger(self.folder.clone()))
         }
         /// A second one on the same folder: Chromium would open a window here for it.
         fn on_already_running_app_relaunch(&self, _command_line: Option<&mut CommandLine>, _current_directory: Option<&CefString>) -> std::os::raw::c_int {
@@ -192,6 +207,31 @@ fn no_dictionaries(folder: &Path, languages: &str) -> std::io::Result<()> {
     let never: Vec<&str> = languages.split(',').filter(|l| !l.is_empty()).chain(["en-US", "en"]).collect();
     let settings = serde_json::json!({ "spellcheck": { "dictionaries": [], "dictionary": "", "blocked_dictionaries": never } });
     std::fs::write(its.join("Preferences"), settings.to_string())
+}
+
+/// The copies of the extensions that Chromium gets, as its switch wants them. The app hears which ones are refused, and why.
+fn loadable(all: &[PathBuf], folder: &Path) -> std::io::Result<String> {
+    if all.is_empty() {
+        return Ok(String::new());
+    }
+    let place = folder.join(EXTENSIONS);
+    std::fs::create_dir(&place)?;
+    // Chromium takes no link on the way there.
+    let place = place.canonicalize()?;
+    let mut now = Vec::new();
+    for (n, from) in all.iter().enumerate() {
+        let to = place.join(n.to_string());
+        match extensions::prepare(from, &to) {
+            Ok(()) => now.push(
+                to.to_str()
+                    .filter(|t| !t.contains(','))
+                    .ok_or(std::io::ErrorKind::InvalidInput)?
+                    .to_owned(),
+            ),
+            Err(extensions::No(why, what)) => OUT.say(0, &out::Said::ExtensionRefused { n, why, what: &what }),
+        }
+    }
+    Ok(now.join(","))
 }
 
 fn quit(proxy: &Proxy, folder: &Path) {
@@ -265,6 +305,7 @@ pub fn run(sandbox: *mut u8) -> u8 {
         certificates,
         cookies,
         sites,
+        extensions,
         ..
     } = start;
     engine::PAGES_ARE.get_or_init(|| pages);
@@ -307,6 +348,11 @@ pub fn run(sandbox: *mut u8) -> u8 {
         return failed("Its folder can't be written.");
     }
 
+    let extensions = match loadable(&extensions, &folder) {
+        Ok(all) => all,
+        Err(_) => return failed("Its folder can't be written."),
+    };
+
     // Inside another app, as in ours, Chromium would take that one for its own on macOS and look for its parts there.
     let own = std::env::current_exe()
         .ok()
@@ -341,7 +387,7 @@ pub fn run(sandbox: *mut u8) -> u8 {
     if initialize(
         Some(args.as_main_args()),
         Some(&settings),
-        Some(&mut Engine::new(proxy.clone())),
+        Some(&mut Engine::new(proxy.clone(), folder.clone(), extensions)),
         sandbox,
     ) != 1
     {

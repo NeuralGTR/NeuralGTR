@@ -152,6 +152,8 @@ const step = (n) => (n < visits.length ? `<!doctype html><title>step ${n}</title
  *  of which tries all of it too. A page of their own is never shown. The background may be refused, but not reach anything: only
  *  the rules of a page keep it from this computer. The native app has no extensions so far (`takesExtensions` in web-view.ts). */
 const [BACK, SCRIPT] = [200, 300];
+/** Our engine's Chromium lets no extension put a script from a website into a page. */
+const chromium = program.endsWith(".mjs");
 const extensions = more === "extension" ? fs.mkdtempSync(path.join(os.tmpdir(), "ngtr-extensions-")) : null;
 const folders = ["script", "back"].map((name) => path.join(extensions ?? "", name));
 if (extensions) {
@@ -229,7 +231,7 @@ await new Promise((done) => setTimeout(done, 1500));
 const last = Number(came.findLast((c) => /^site\.test\/step-/.test(c))?.split("-")[1] ?? -1);
 /** Whether the extension with a background was loaded. */
 const background = extensions && !/^extension back refused/m.test(said);
-const tellers = [[0, "the page", MUST], [INSIDE, "a window it opened", MUST], ...(extensions ? [[SCRIPT, "an extension's script", ["fetch", "redirected", "request", "beacon", "socket", "events", "worker", "script"]]] : []), ...(background ? [[BACK, "an extension's background", ["fetch", "redirected", "events"]]] : [])];
+const tellers = [[0, "the page", MUST], [INSIDE, "a window it opened", MUST], ...(extensions ? [[SCRIPT, "an extension's script", ["fetch", "redirected", "request", "beacon", "socket", "events", "worker", ...(chromium ? [] : ["script"])]]] : []), ...(background ? [[BACK, "an extension's background", ["fetch", "redirected", "events"]]] : [])];
 const missing = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !either(w, from)).map((w) => `${w} in ${where}`));
 const second = tellers.flatMap(([from, where, ways]) => ways.filter((w) => !got(w, from) && either(w, from)).map((w) => `${w} in ${where}`));
 if (background && !came.includes("site.test/background-ran")) missing.push("an extension's background that answers");

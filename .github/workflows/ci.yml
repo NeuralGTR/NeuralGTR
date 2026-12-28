@@ -529,7 +529,7 @@ jobs:
       # The real engine: what it shows, and that it refuses what a page may not have.
       - name: The engine
         timeout-minutes: 12
-        run: node --test --test-force-exit --test-concurrency=1 test/engine.test.mjs test/sites.test.mjs test/own.test.mjs
+        run: node --test --test-force-exit --test-concurrency=1 test/engine.test.mjs test/sites.test.mjs test/own.test.mjs test/extensions.test.mjs
       # The host's browser code on it, bundled with the desktop app's own tools.
       - name: The app's browser tools on the engine
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
@@ -548,6 +548,10 @@ jobs:
       - name: A website reaches nothing on the computer or its network
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: node ../crates/ngtr-app/examples/websites.mjs "$PWD/test/proof.mjs"
+      # The app loads none so far. macOS keeps the engine to the proxy, so there one is tried.
+      - name: Nor does an extension
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: node ../crates/ngtr-app/examples/websites.mjs "$PWD/test/proof.mjs" trial extension
 
   # The one required check: passes when every job above passed or was skipped because its area didn't change.
   # Anything else fails it, including results other than failure and cancelled (a job that never got a runner
