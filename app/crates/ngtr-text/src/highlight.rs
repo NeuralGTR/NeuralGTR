@@ -61,6 +61,14 @@ const C_LIKE: Language = Language {
     ..PLAIN
 };
 
+/// The words of Java and the languages like it.
+const CLASSES: &str = "abstract as async await base break case catch class companion const constructor continue data \
+     default defer delegate do else enum event extends extension final finally for foreach fun func \
+     get guard if implements import in init inner interface internal is it lateinit lazy let namespace native new \
+     nil null object open operator out override package params private protected protocol public readonly record return \
+     sealed self set static struct super suspend switch synchronized this throw throws true false try typealias \
+     typeof using val var virtual volatile when where while yield";
+
 const LANGUAGES: &[Language] = &[
     Language {
         names: &["js", "javascript", "jsx", "mjs", "cjs", "ts", "typescript", "tsx", "mts", "cts"],
@@ -111,7 +119,6 @@ const LANGUAGES: &[Language] = &[
         quotes: "\"",
         long: "\"",
         calls: true,
-        types: true,
         ..C_LIKE
     },
     Language {
@@ -125,24 +132,33 @@ const LANGUAGES: &[Language] = &[
         ..C_LIKE
     },
     Language {
-        names: &[
-            "java", "kt", "kotlin", "cs", "csharp", "c#", "swift", "dart", "scala", "groovy", "gradle",
-        ],
-        keywords: "abstract as async await base break case catch class companion const constructor continue data \
-                   default defer delegate do else enum event extends extension final finally for foreach fun func \
-                   get guard if implements import in init inner interface internal is it lateinit lazy let namespace native new \
-                   nil null object open operator out override package params private protected protocol public readonly record return \
-                   sealed self set static struct super suspend switch synchronized this throw throws true false try typealias \
-                   typeof using val var virtual volatile when where while yield",
+        names: &["java", "groovy", "gradle", "kt", "kotlin", "cs", "csharp", "c#"],
+        keywords: CLASSES,
+        kinds: "bool boolean byte char decimal double float int long short string void",
+        typed: true,
+        ..C_LIKE
+    },
+    Language {
+        names: &["swift", "dart", "scala"],
+        keywords: CLASSES,
         kinds: "bool boolean byte char decimal double float int long short string void",
         types: true,
         typed: true,
         ..C_LIKE
     },
     Language {
+        names: &["c", "h"],
+        keywords: "alignas alignof auto break case catch class constexpr const_cast continue decltype default delete do \
+                   dynamic_cast else enum explicit export extern false for friend goto if inline mutable \
+                   namespace new noexcept nullptr NULL operator override private protected public register reinterpret_cast return \
+                   sizeof static_cast struct switch template this throw true try typedef typeid typename union \
+                   using virtual volatile while std printf",
+        kinds: "bool char const double float int long short signed size_t static unsigned void",
+        typed: true,
+        ..C_LIKE
+    },
+    Language {
         names: &[
-            "c",
-            "h",
             "cpp",
             "cc",
             "cxx",
@@ -217,7 +233,11 @@ fn is_word(c: char) -> bool {
 pub fn highlight<'a>(name: &str, code: &'a str) -> Option<Vec<(Kind, &'a str)>> {
     let name = name.to_ascii_lowercase();
     match name.as_str() {
-        "html" | "xml" | "svg" | "xhtml" | "vue" | "svelte" | "astro" | "plist" => return Some(markup(code)),
+        "html" | "xml" | "svg" | "xhtml" | "vue" | "svelte" | "astro" | "plist" => {
+            let mut parts = Parts::new(code);
+            markup(&mut parts, code.len(), true);
+            return Some(parts.out);
+        }
         "diff" | "patch" => return Some(patch(code)),
         "css" | "scss" | "less" | "sass" => return Some(style(code)),
         "yaml" | "yml" => return Some(yaml(code)),
@@ -271,7 +291,10 @@ impl Language {
         let mut made = false;
         let mut deep = 0_usize;
         let is = |name| self.names.contains(&name);
-        let (script, shell, python) = (is("tsx"), is("bash"), is("python"));
+        let (script, shell, python, rust) = (is("tsx"), is("bash"), is("python"), is("rust"));
+        let c_family = is("c") || is("cpp");
+        // The brackets are part of what a function takes.
+        let whole = self.typed || is("go");
         while parts.at < code.len() {
             let at = parts.at;
             let rest = &code[at..];
@@ -282,7 +305,7 @@ impl Language {
             } else if let Some((open, close)) = self.block.filter(|b| rest.starts_with(b.0)) {
                 let end = rest[open.len()..].find(close).map_or(rest.len(), |e| open.len() + e + close.len());
                 parts.add(Kind::Remark, at + end);
-            } else if is("cpp") && c == '#' && (at == 0 || code[..at].trim_end_matches([' ', '\t']).ends_with('\n')) {
+            } else if c_family && c == '#' && (at == 0 || code[..at].trim_end_matches([' ', '\t']).ends_with('\n')) {
                 // `#include <stdio.h>`: the line is for the compiler.
                 parts.add(Kind::Remark, at + 1);
                 let word = rest[1..].find(|c| !is_word(c)).map_or(rest.len(), |e| e + 1);
@@ -314,10 +337,15 @@ impl Language {
                 let long = prefix(rest);
                 let quote = rest[long..].chars().next().unwrap_or('"');
                 parts.add(Kind::Text, at + long + self.quoted(&rest[long..], quote));
-            } else if script && c == '<' && tag(&code[..at], rest) > 0 {
-                let open = if rest.starts_with("</") { 2 } else { 1 };
-                parts.add(Kind::Plain, at + open);
-                parts.add(Kind::Field, at + tag(&code[..at], rest));
+            } else if script && c == '<' && element(&code[..at], rest) > 0 {
+                let end = at + element(&code[..at], rest);
+                markup(&mut parts, end, false);
+                before = "";
+            } else if rust && c == '\'' && letter(rest) > 0 {
+                parts.add(Kind::Text, at + letter(rest));
+            } else if rust && c == '\'' && rest[1..].starts_with(is_word) {
+                // A lifetime.
+                parts.add(Kind::Number, at + rest[1..].find(|c| !is_word(c)).map_or(rest.len(), |e| e + 1));
             } else if self.quotes.contains(c) {
                 let end = at + self.quoted(rest, c);
                 let field = self.fields && c != '`' && names_a_field(&code[end..]) && !before.starts_with('?');
@@ -332,15 +360,15 @@ impl Language {
             } else if is_word(c) {
                 let end = at + rest.find(|c| !is_word(c)).unwrap_or(rest.len());
                 let word = &code[at..end];
-                let macro_word = self.names.contains(&"rust") && code[end..].starts_with("!(") && MACROS.contains(&word);
+                let macro_word = rust && code[end..].starts_with("!(") && MACROS.contains(&word);
                 let kind = self.word(word, before, &code[..at], &code[end..]);
                 made |= makes_one(before) || kind == Kind::Name && self.typed;
-                let named = self.names.contains(&"rust") && matches!(before, "let" | "let mut");
+                let named = rust && matches!(before, "let" | "let mut");
                 if macro_word {
                     parts.add(Kind::Keyword, end + 1);
                 } else {
                     parts.add(
-                        if kind == Kind::Plain && (deep > 0 || named) {
+                        if kind == Kind::Plain && (deep > 0 && !rust || named) {
                             Kind::Field
                         } else {
                             kind
@@ -350,14 +378,16 @@ impl Language {
                 }
                 before = if before == "let" && word == "mut" { "let mut" } else { word };
             } else {
+                let said = before;
                 if c == '?' {
                     before = "?";
                 } else if !c.is_whitespace() {
                     before = "";
                 }
                 let end = at + c.len_utf8();
+                let was = deep;
                 match c {
-                    '(' if made || deep > 0 => {
+                    '(' if made || deep > 0 || script && arrow(rest) || said == "func" && is("go") => {
                         deep += 1;
                         made = false;
                     }
@@ -365,7 +395,7 @@ impl Language {
                     '{' => made = false,
                     _ => {}
                 }
-                let inside = deep > 0 && !matches!(c, '(' | ')');
+                let inside = !rust && (deep > 0 && !matches!(c, '(' | ')') || whole && (was > 0 || deep > 0));
                 parts.add(if inside { Kind::Field } else { Kind::Plain }, end);
             }
         }
@@ -393,9 +423,16 @@ impl Language {
             && after.len() < line.len()
             && after.ends_with(|c| is_word(c) || c == '>' || c == ']')
             && !matches!(before, "return" | "new" | "else" | "throw" | "in" | "case" | "await" | "yield");
-        if self.fields && !known && before != "?" && names_a_field(ahead) {
+        // `int count = 3`: a type and what is made of it.
+        let java = self.names.contains(&"java");
+        let made = |s: &str| s.starts_with(' ') && s.trim_start().starts_with('=') && !s.trim_start().starts_with("==");
+        let next = ahead.trim_start();
+        let next = next.find(|c| !is_word(c)).unwrap_or(0);
+        if java && ahead.starts_with(' ') && next > 0 && made(&ahead.trim_start()[next..]) && word != "else" {
+            Kind::Type
+        } else if java && !before.is_empty() && made(ahead) || self.fields && !known && before != "?" && names_a_field(ahead) {
             Kind::Field
-        } else if known && !of_something {
+        } else if known && !of_something && !(used && matches!(word, "Some" | "Ok" | "Err")) {
             Kind::Keyword
         } else if named || word == "self" && self.names.contains(&"python") {
             Kind::Field
@@ -404,6 +441,7 @@ impl Language {
                 before,
                 "class" | "struct" | "enum" | "interface" | "trait" | "impl" | "extends" | "protocol"
             )
+            || before == "new" && self.names.contains(&"java")
         {
             Kind::Type
         } else if makes_one(before) || given || self.calls && used {
@@ -466,37 +504,70 @@ fn names_a_field(ahead: &str) -> bool {
     next.starts_with(':') && !next.starts_with("::")
 }
 
-/// HTML and its kin: names of tags, their settings and the settings' values.
-fn markup(code: &str) -> Vec<(Kind, &str)> {
-    let mut parts = Parts::new(code);
-    let mut inside = false;
-    while parts.at < code.len() {
+/// HTML and its kin: names of tags, their settings and the settings' values. `page` is whether scripts and styles in it are read too.
+fn markup(parts: &mut Parts, to: usize, page: bool) {
+    let code = &parts.code[..to];
+    // The tag that is open here, and whether a value comes next.
+    let mut open: Option<&str> = None;
+    let mut value = false;
+    while parts.at < to {
         let at = parts.at;
         let rest = &code[at..];
         let c = rest.chars().next().unwrap_or(' ');
-        if rest.starts_with("<!--") {
+        if open.is_none() && rest.starts_with("<!--") {
             parts.add(Kind::Remark, at + rest.find("-->").map_or(rest.len(), |e| e + 3));
-        } else if c == '<' && rest[1..].starts_with(|n: char| n.is_alphabetic() || n == '/' || n == '!' || n == '?') {
-            inside = true;
-            let open = 1 + rest[1..].len() - rest[1..].trim_start_matches(['/', '!', '?']).len();
-            parts.add(Kind::Plain, at + open);
-            let name = rest[open..]
-                .find(|n: char| !(n.is_alphanumeric() || "-:_.".contains(n)))
-                .map_or(rest.len(), |e| open + e);
+        } else if open.is_none() && (rest.starts_with("<!") || rest.starts_with("<?")) {
+            let end = at + rest.find('>').map_or(rest.len(), |e| e + 1);
+            let word = rest.find(' ').map_or(end, |e| at + e + 1).min(end);
+            parts.add(Kind::Remark, word);
+            if rest.starts_with("<!") {
+                let name = code[word..end].find(|c| !is_word(c)).map_or(end, |e| word + e);
+                parts.add(Kind::Keyword, name);
+            }
+            parts.add(Kind::Remark, end);
+        } else if c == '<' && rest[1..].starts_with(|n: char| n.is_alphabetic() || n == '/') {
+            let from = if rest.starts_with("</") { 2 } else { 1 };
+            let name = rest[from..].find(|n| !of_a_tag(n)).map_or(rest.len(), |e| from + e);
+            parts.add(Kind::Plain, at + from);
             parts.add(Kind::Field, at + name);
-        } else if inside && c == '>' {
-            inside = false;
+            open = Some(if from == 1 { &rest[1..name] } else { "" });
+            value = false;
+        } else if let Some(tag) = open.filter(|_| c == '>') {
+            open = None;
             parts.add(Kind::Plain, at + 1);
-        } else if inside && (c == '"' || c == '\'') {
+            let inner = match tag {
+                "script" => "js",
+                "style" => "css",
+                _ => continue,
+            };
+            if page && !code[..at].ends_with('/') {
+                let end = code[at + 1..].find(&format!("</{tag}")).map_or(to, |e| at + 1 + e);
+                for (kind, s) in highlight(inner, &code[at + 1..end]).unwrap_or_default() {
+                    parts.add(kind, parts.at + s.len());
+                }
+            }
+        } else if open.is_some() && value && (c == '"' || c == '\'') {
             parts.add(Kind::Text, at + rest[1..].find(c).map_or(rest.len(), |e| e + 2));
-        } else if inside && (c.is_alphabetic() || c == '@' || c == ':') {
-            let end = rest.find(|n: char| n.is_whitespace() || "=>/\"'".contains(n)).unwrap_or(rest.len());
-            parts.add(Kind::Field, at + end.max(1));
+            value = false;
+        } else if open.is_some() && value && !c.is_whitespace() && !"=<>`".contains(c) {
+            let end = rest
+                .find(|n: char| n.is_whitespace() || "\"'=<>`".contains(n))
+                .unwrap_or(rest.len());
+            parts.add(Kind::Text, at + end);
+            value = false;
+        } else if open.is_some() && (of_a_tag(c) || c == '@') {
+            let end = rest[1.min(c.len_utf8())..].find(|n| !of_a_tag(n)).map_or(rest.len(), |e| e + 1);
+            parts.add(Kind::Field, at + end);
         } else {
+            value = open.is_some() && (c == '=' || value && c.is_whitespace());
             parts.add(Kind::Plain, at + c.len_utf8());
         }
     }
-    parts.out
+}
+
+/// Whether a letter may stand in the name of a tag or of its setting.
+fn of_a_tag(c: char) -> bool {
+    c.is_alphanumeric() || "-:_.".contains(c)
 }
 
 fn patch(code: &str) -> Vec<(Kind, &str)> {
@@ -547,17 +618,68 @@ fn prefix(s: &str) -> usize {
     if quoted && long <= 2 { long } else { 0 }
 }
 
-/// How far the name of a tag in a script goes, `<div` or `</div`. 0 for what is smaller, or a type's (`List<string>`).
-fn tag(behind: &str, s: &str) -> usize {
-    let open = if s.starts_with("</") { 2 } else { 1 };
-    let last = behind.trim_end().chars().next_back().unwrap_or('(');
-    let named = s[open..].starts_with(|c: char| c.is_ascii_alphabetic());
-    if !named || behind.ends_with(is_word) || open == 1 && !"(>{}?:&|,;=[".contains(last) {
+/// Whether the brackets that begin here are what an arrow function takes, `(a: T) => …`.
+fn arrow(s: &str) -> bool {
+    let mut deep = 0_usize;
+    // Nobody writes them longer, and it is asked at every bracket.
+    for (i, c) in s.char_indices().take(500) {
+        match c {
+            '(' => deep += 1,
+            ')' if deep == 1 => return s[i + 1..].trim_start().starts_with("=>"),
+            ')' => deep -= 1,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// How far an element in a script goes, from `<div` to the `</div>` that ends it. 0 for what is smaller, or a type's (`List<string>`).
+fn element(behind: &str, s: &str) -> usize {
+    let before = behind.trim_end();
+    let last = before.chars().next_back().unwrap_or('(');
+    let said = ["return", "case", "throw", "default"].iter().any(|w| before.ends_with(w)) && before.len() < behind.len();
+    let fragment = s.starts_with("<>");
+    let named = s[1..].starts_with(|c: char| c.is_ascii_alphabetic());
+    if !(named || fragment) || !said && !"(>{}?:&|,;=[".contains(last) {
         return 0;
     }
-    s[open..]
-        .find(|c| !is_word(c) && c != '.' && c != '-')
-        .map_or(s.len(), |e| open + e)
+    let name = s[1..].find(|c| !of_a_tag(c)).map_or(s.len(), |e| e + 1);
+    let ahead = &s[name..];
+    // `<T,>(a: T)`, `<T extends A>` and `<T>(a: T)` are types.
+    let types = ahead.starts_with([',', '<']) || ahead.trim_start().starts_with("extends ");
+    if types || ahead.starts_with('>') && !ahead.contains(&format!("</{}", &s[1..name])) {
+        return 0;
+    }
+    let mut deep = 0_usize;
+    let mut at = 0;
+    while let Some(next) = s[at..].find(['<', '/']) {
+        at += next;
+        let rest = &s[at..];
+        if rest.starts_with("</") || rest.starts_with("/>") {
+            let end = rest.find('>').map_or(s.len(), |e| at + e + 1);
+            deep = deep.saturating_sub(1);
+            if deep == 0 {
+                return end;
+            }
+            at = end;
+        } else {
+            if rest[1..].starts_with(|c: char| c.is_ascii_alphabetic() || c == '>') {
+                deep += 1;
+            }
+            at += 1;
+        }
+    }
+    s.len()
+}
+
+/// How long a letter in Rust is that begins here, `'x'` or `'\n'`. 0 when it is a lifetime.
+fn letter(s: &str) -> usize {
+    let mut all = s.char_indices().skip(1);
+    match all.next() {
+        Some((_, '\\')) => all.skip(1).find(|c| c.1 == '\'').map_or(0, |c| c.0 + 1),
+        Some(_) => all.next().filter(|c| c.1 == '\'').map_or(0, |c| c.0 + 1),
+        None => 0,
+    }
 }
 
 /// How far a text in quotes goes, at most to the end of its line.

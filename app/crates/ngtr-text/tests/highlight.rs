@@ -7,10 +7,11 @@ use serde_json::Value;
 fn kind(class: &str) -> Kind {
     match class {
         "hljs-keyword" | "hljs-literal" | "hljs-built_in" | "hljs-selector-tag" => Kind::Keyword,
-        "hljs-string" | "hljs-subst" => Kind::Text,
-        "hljs-number" | "hljs-bullet" => Kind::Number,
+        // A letter written as `\n` has the colour of the text it is in.
+        "hljs-string" | "hljs-subst" | "hljs-char escape_" => Kind::Text,
+        "hljs-number" | "hljs-bullet" | "hljs-symbol" => Kind::Number,
         "hljs-comment" | "hljs-meta" => Kind::Remark,
-        "hljs-title" | "hljs-title function_" | "hljs-section" => Kind::Name,
+        "hljs-title" | "hljs-title function_" | "hljs-title function_ invoke__" | "hljs-section" => Kind::Name,
         "hljs-type" | "hljs-title class_" => Kind::Type,
         "hljs-attr"
         | "hljs-attribute"
@@ -23,7 +24,7 @@ fn kind(class: &str) -> Kind {
         | "hljs-variable language_" => Kind::Field,
         "hljs-addition" => Kind::Added,
         "hljs-deletion" => Kind::Removed,
-        "" | "hljs-punctuation" | "hljs-tag" | "hljs-operator" | "hljs-function" | "xml" => Kind::Plain,
+        "" | "hljs-punctuation" | "hljs-tag" | "hljs-operator" | "hljs-function" | "xml" | "css" | "javascript" => Kind::Plain,
         other => panic!("{other} has no colour here"),
     }
 }
@@ -53,7 +54,8 @@ fn code_has_the_web_apps_colours() {
 fn nothing_of_the_code_is_lost() {
     let odd = "\"open é\n'x 1..2 /* never ends // `a\\` <b c='d --> #x $y ##\n+++ @@ fn( ))) \u{1F600}\"\"\"";
     for language in [
-        "ts", "py", "sh", "rust", "go", "java", "cpp", "php", "ruby", "sql", "css", "yaml", "toml", "lua", "make", "html", "diff",
+        "ts", "py", "sh", "rust", "go", "java", "cpp", "php", "ruby", "sql", "css", "yaml", "toml", "lua", "make", "html", "diff", "tsx",
+        "c",
     ] {
         for end in odd.char_indices().map(|(i, _)| i) {
             let parts = highlight(language, &odd[..end]).unwrap();

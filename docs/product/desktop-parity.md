@@ -149,7 +149,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | Difference | Why |
 | --- | --- |
 | Buttons are taller where the screen is touched | A finger needs the room |
-| Some words in code have another color. On files of this repository YAML, TOML and JSON had the same, Python, TypeScript and shell 97% of it or more, CSS 98% and TSX 86% (2026-12-28) | The two color code with different libraries |
+| Some words in code have another color. On files of this repository TSX, YAML, TOML and JSON had the same, Rust, Python, TypeScript, CSS and shell 97% of it or more (2026-12-28). Patterns (`/a+/`) in TypeScript have none | The two color code with different libraries |
 | In a narrow window the sidebar over a chat is solid and a little lighter | The web app's lets the dimmed chat show through, so words lie on words, and in light mode the open chat's own grey is hardly to be seen on it |
 | Voice mode's circle stays behind the words when it is at its largest | The web app's covers part of them |
 | The arrow in "Settings → Code" is shorter | Ours is Geist's; the web app's font files leave it out, so a browser takes another font's |

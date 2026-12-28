@@ -343,6 +343,12 @@ it("records how code is coloured", async () => {
     ["bash", 'cp "$from/a" "${to}/b" $1\necho "done"'],
     ["python", 'path = rf"a{b}"\n\nclass A:\n    def go(self):\n        return self.path'],
     ["c", '#include <stdio.h>\nint sum(int a) {\n  return add(a, 2);\n}'],
+    ["c", 'static const int most = 3;\nstatic int go(const char *a) { return 0; }'],
+    ["tsx", 'const f = <T,>(a: T) => a;\nfunction A() {\n  return (\n    <div key={n} className="x">\n      <B size={15} title={t("open")} />\n      {list.length > 0 && <i>{name}</i>} words\n    </div>\n  );\n}\nconst more = "x";'],
+    ["html", '<!doctype html>\n<style>b { color: red }</style>\n<p id=a class="b c">x</p>\n<script type="module">\nlet a = 1; // x\n</script>'],
+    ["java", 'public class Shop extends Base {\n  private final int count = 3;\n  @Override\n  public String name(List<String> items) {\n    var all = new ArrayList<String>();\n    return "x" + items.size();\n  }\n}'],
+    ["rust", "struct Part<'a> {\n    name: &'a str,\n    kind: Kind,\n}\nfn go(kind: Kind) -> Option<Kind> {\n    let c = '\\n';\n    Some(Kind::Text)\n}"],
+    ["go", 'func (s *Server) Run(n int) error {\n\treturn nil\n}'],
   ];
   const { createLowlight, common } = await import("lowlight");
   const low = createLowlight(common);
