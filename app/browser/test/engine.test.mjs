@@ -260,10 +260,22 @@ test("a page that says things without end doesn't fill the engine or stop the ot
     const ended = () => of(flood, "crashed").length > stopped;
     const grown = [];
     const took = [];
+    const [from, began] = [e.said.length, Date.now()];
+    // In ms after the flood began.
+    const when = (is) => {
+      const i = e.said.findIndex((s, i) => i >= from && s.page === flood && is(s));
+      return i < 0 ? "never" : `at ${e.began + e.times[i] - began} ms`;
+    };
+    const story = () => `told to stop ${when((s) => s.said === "console" && /never stopped saying things/.test(s.text))} and ended ${when((s) => s.said === "crashed")}`;
+    // An engine that waits for good is something else than a slow one, so it is asked once more.
+    const late = async (no) => {
+      const more = await e.run(other, "1").then(() => "answers again", () => "still has no answer");
+      throw new Error(`${what}: ${no.message}, ${story()}. After ${Date.now() - began} ms the other page ${more}`);
+    };
     e.tell({ go: { page: flood, url: at(what) } });
     for (const end = Date.now() + 10_000; !ended() && Date.now() < end; await wait(250)) {
       const asked = Date.now();
-      assert.equal(await e.run(other, "1"), 1, what);
+      assert.equal(await e.run(other, "1").catch(late), 1, what);
       took.push(Date.now() - asked);
       grown.push(memory() - before);
     }
@@ -272,7 +284,7 @@ test("a page that says things without end doesn't fill the engine or stop the ot
     const half = grown.length >> 1;
     const [first, most] = [Math.max(...grown.slice(0, half)), Math.max(...grown)];
     const how = `${Math.round(first)} MB more and then ${Math.round(most)} MB, ${usual} ms for an answer and ${slowest} ms for one`;
-    t.diagnostic(`${what}: ${ended() ? "stopped" : "goes on"}, with ${how}`);
+    t.diagnostic(`${what}: ${ended() ? "stopped" : "goes on"}, with ${how}, ${story()}`);
     if (!ended() && most < 500 && most - first < 50 && usual < 500 && slowest < 5000) continue;
     await until(`the end of ${what}, with ${how}`, ended);
     stopped++;

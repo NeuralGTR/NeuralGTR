@@ -1126,7 +1126,7 @@ Chromium locks each website in with user namespaces. Not every system and packag
 | Snap | Yes | A classic Snap runs under a profile of `snapd`'s. With it Ubuntu gives them: `native-builds.yml` started the engine in the Snap with Ubuntu's rule on (2026-12-28) |
 | Flatpak | Yes, outside of the Flatpak, once the user set it up | Flatpak's own filter forbids them to everything in it. So a copy of the engine runs on the computer itself. See below |
 
-The profile allows the engine's two programs one thing more than others have, and takes nothing from them. `browser-engine.yml` runs all of the engine's tests under it on Ubuntu, with Ubuntu's rule on. **That hasn't run yet.**
+The profile allows the engine's two programs one thing more than others have, and takes nothing from them. `browser-engine.yml` runs all of the engine's tests under it on Ubuntu, with Ubuntu's rule on. They passed, on x64 and ARM (2026-12-28).
 
 **An AppImage or archive on Ubuntu** (`locked.rs` in `ngtr-system` and `ngtr-native`). A profile names a program by its path, and one for a file in the user's home would give what it
 allows to any program that puts itself there. So the profile names a place that only root writes to:
@@ -1258,7 +1258,8 @@ have passed there, no website opens in it on those Macs: the app's list of where
 
 #### The engine on Linux and Windows
 
-**Status (2026-12-27): it passed.** On `27a2754f` all of the engine's tests, the host's and the proof for websites passed on Linux and Windows, on x64 and ARM. What follows is how it got there. The workflow **Browser engine on Linux, Windows and Intel Macs** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
+**Status (2026-12-28): it passed on Linux on x64 and ARM and on Windows on ARM** (on `c36def81`, with the extensions' tests and the profile for Ubuntu). On Windows on x64 one of the engine's tests failed, in which a page [sets short titles without end](../operations/security.md); the rest passed, the host's and the proof too, and no engine ended late any more.
+On `27a2754f` (2026-12-27) all four had passed. What follows is how it got there. The workflow **Browser engine on Linux, Windows and Intel Macs** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
 pull requests that change the engine. In its second run 35 to 37 of its 41 own tests passed on each of the four machines, and two to four failed. Pages are in Chromium's sandbox on Linux, the engine's pages in the app's
 window passed everywhere, and the hostile page reached nothing on the computer or its network on three of them. On the fourth, Ubuntu 26.04 on x64, it never got to its end. What was found then, and what was done about it:
 

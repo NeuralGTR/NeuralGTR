@@ -273,7 +273,7 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
     const all = child.exitCode === null ? processes(child.pid).map((p) => `${p.pid} of ${p.parent}, ${p.doing ?? ""} ${Math.round(p.memory)} MB: ${p.command.slice(0, 200)}${p.command.includes("--extension-process") ? " (an extension's)" : ""}`) : [`It ended with ${child.exitCode}.`];
     return ["What the engine said last:", ...last, "Its errors:", errors.slice(-2000), "Its processes:", ...all].join("\n  ");
   };
-  const its = { child, folder, said, times, pictures, events, tell, heard, tools, run, js, open, press, color, ended, stop, kill, story, errors: () => errors, left: () => left };
+  const its = { child, folder, said, began, times, pictures, events, tell, heard, tools, run, js, open, press, color, ended, stop, kill, story, errors: () => errors, left: () => left };
   engines.add(its);
   return its;
 }

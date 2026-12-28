@@ -428,7 +428,8 @@ pub fn site_of(page: i32) -> String {
 pub fn pages() -> Vec<i32> {
     PAGES.with_borrow(|p| p.keys().copied().collect())
 }
-/// Whether the page wasn't stopped.
+/// Whether the page wasn't stopped. What one had said until then still comes, by the ten thousand, and the other pages wait for that. So it is
+/// only counted: writing it out for the app took a third of the time.
 pub fn goes_on(page: i32) -> bool {
     PAGES.with_borrow(|p| p.get(&page).is_some_and(|o| !o.ending))
 }
@@ -1306,7 +1307,9 @@ wrap_display_handler! {
         fn on_title_change(&self, browser: Option<&mut Browser>, title: Option<&CefString>) {
             let page = number(browser);
             let title = cut(title, usize::MAX);
-            OUT.say(page, &Said::Title { title: &title[..title.floor_char_boundary(TITLE)] });
+            if goes_on(page) {
+                OUT.say(page, &Said::Title { title: &title[..title.floor_char_boundary(TITLE)] });
+            }
             counted(page, title.len());
         }
         fn on_favicon_urlchange(&self, browser: Option<&mut Browser>, icon_urls: Option<&mut CefStringList>) {
@@ -1323,7 +1326,9 @@ wrap_display_handler! {
             };
             let text = cut(message, usize::MAX);
             let short = &text[..text.floor_char_boundary(LINE)];
-            OUT.say(page, &Said::Console { level, text: short, source: &cut(source, LINE), line });
+            if goes_on(page) {
+                OUT.say(page, &Said::Console { level, text: short, source: &cut(source, LINE), line });
+            }
             counted(page, text.len());
             1
         }

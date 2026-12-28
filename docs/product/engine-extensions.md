@@ -150,8 +150,9 @@ These have `alarms` in addition. A website's extension scripts, storage and `scr
 Written on 2026-12-28 in safe Rust (`apart.rs`). Its test (`tests/apart.rs`), the extension tests and the proof run in `browser-engine.yml`.
 
 **First run (2026-12-28, Ubuntu on x64 and ARM, on `5ad1ab83`):** the lock held. A hostile extension reached nothing but the proxy, read no file and opened no window, and the large proof said the same of 20 places. One test failed on both: **a background that took too much was
-never ended.** The engine looked for it among its own children, and on Linux Chromium starts it two processes further down, under a command line that doesn't say what it is. It is looked for there now and names itself. That hasn't run on Linux yet, nor has the new test
-that an engine with extensions doesn't start where the system gives it no network of its own.
+never ended.** The engine looked for it among its own children, and on Linux Chromium starts it two processes further down, under a command line that doesn't say what it is. It is looked for there now and names itself.
+
+**Second run (2026-12-28, on `c36def81`): all of it passed, on x64 and ARM.** The background is ended and the pages go on, an engine with extensions doesn't start where the system gives it no network of its own, and the proof found nothing that arrived.
 
 1. The engine reads its first line. With extensions in it, it starts itself once more and stays outside, where it does nothing but carry.
 2. The one inside takes, before Chromium is loaded, a user, a network and a view of the files of its own (`unshare`). It covers `/run` and the folder of the screen's sockets with empty ones, since a program that listens in a folder isn't stopped by a network. The desktop's portals, which open an address in another app, are there, and so is the service that looks up names.
