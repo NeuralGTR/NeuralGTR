@@ -340,6 +340,9 @@ fn window(
         FromWhere::Packed(packed) => Engines::packed(packed, &engine_data),
         FromWhere::Fetched(config) => Engines::fetched(config, &engine_data, engine_waits),
     });
+    if let Some(engines) = engines.as_ref().filter(|_| draws_own(std::env::var_os(OWN_PAGES), PACKAGED)) {
+        engines.draw_own();
+    }
     let (client, from_host) = Client::start_own(
         host.process(environment(std::env::vars_os(), engines.is_some(), opens_websites(), PACKAGED)),
         HostProcess::retry(),
@@ -463,6 +466,14 @@ const WEBSITES: &[(&str, &str)] = &[];
 
 fn opens_websites() -> bool {
     WEBSITES.contains(&(std::env::consts::OS, std::env::consts::ARCH))
+}
+
+/// Set to `engine`, the app's own pages (diagrams, previews, Python, servers' apps) are the browser engine's and not the system's web
+/// view's, to try them. Only from source, until the engine has its part of it (docs/product/desktop-core.md#the-apps-own-pages).
+const OWN_PAGES: &str = "NEURALGTR_OWN_PAGES";
+
+fn draws_own(set: Option<OsString>, packaged: bool) -> bool {
+    !packaged && set.is_some_and(|v| v == "engine")
 }
 
 /// What the host gets of the app's environment. It gives its browser's pages to an engine only when the app starts one. Websites
@@ -610,6 +621,13 @@ fn downloads(data: &Path) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_apps_own_pages_are_the_engines_only_from_source_and_when_asked() {
+        let set = |v: &str| Some(OsString::from(v));
+        assert!(draws_own(set("engine"), false));
+        assert!(!draws_own(set("engine"), true) && !draws_own(set("on"), false) && !draws_own(None, false));
+    }
 
     #[test]
     fn an_installed_app_runs_only_its_own_host() {

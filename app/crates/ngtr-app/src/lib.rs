@@ -67,6 +67,7 @@ mod models_settings_view;
 mod office;
 mod overview;
 mod own_models;
+pub mod own_pages;
 mod pages;
 mod panes;
 mod peek;

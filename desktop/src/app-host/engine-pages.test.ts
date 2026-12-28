@@ -4,6 +4,8 @@
  * app/browser/test/host.test.mjs.
  */
 import { mkdtempSync, rmSync } from "node:fs";
+import http from "node:http";
+import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 
@@ -73,6 +75,42 @@ it.each<[string, Life, Parameters<typeof transition>[1], ReturnType<typeof trans
   ["its end is the end of it", { is: "on" }, { type: "ended" }, { life: { is: "off" }, tell: [] }],
   ["also before it was there", { is: "starting", held: [{ a: 1 }] }, { type: "ended" }, { life: { is: "off" }, tell: [] }],
 ])("an engine: %s", (_name, life, step, want) => expect(transition(life, step)).toEqual(want));
+
+describe("the app's own pages", () => {
+  const start = () => told.flatMap((o) => (o.kind === "own" && "start" in o ? [o.start] : []));
+
+  it("get an engine when the window wants one, and its way out leads to nothing on this computer", async () => {
+    engine.said({ kind: "own", wanted: true });
+    await vi.waitFor(() => expect(start()).toHaveLength(1));
+    expect(start()[0]).toEqual({ pages: "own", proxy: { address: expect.stringMatching(/^127\.0\.0\.1:\d+$/) as string, user: "neuralgtr", password: expect.stringMatching(/^.{40,}$/) as string }, languages: ["en-US"] });
+    const reached = vi.fn();
+    const server = http.createServer((_req, res) => (reached(), res.end("mine")));
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const { address, user, password } = start()[0].proxy;
+      const status = await new Promise((done, fail) => {
+        const [host, port] = address.split(":");
+        const there = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+        http.get({ host, port, path: there, headers: { "Proxy-Authorization": `Basic ${Buffer.from(`${user}:${password}`).toString("base64")}` } }, (res) => done(res.resume().statusCode)).once("error", fail);
+      });
+      expect(status).toBe(403);
+      expect(reached).not.toHaveBeenCalled();
+    } finally {
+      server.close();
+    }
+  });
+
+  it("start nothing by what else is said of them, and say nothing about the browser's", async () => {
+    const wc = await at("http://localhost:3000/");
+    const gone = vi.fn();
+    wc.on("render-process-gone", gone);
+    engine.said({ kind: "own", ended: true });
+    engine.said({ kind: "own", page: 1, said: { said: "crashed" } });
+    expect(start()).toEqual([]);
+    expect(gone).not.toHaveBeenCalled();
+    expect(wc.getURL()).toBe("http://localhost:3000/");
+  });
+});
 
 describe("pages in the engine", () => {
   it("start one for the user's own pages, with a proxy that asks for a password", async () => {

@@ -6,6 +6,8 @@
  * - The app's window starts the engine and shows its pages, so everything goes through it: what is for the engine is a notice
  *   (`app:engine`), and what the engine says comes back as a call (`app:engine-said`).
  * - There is one engine for the user's own pages and one for websites, each with a proxy of its own as its only way out.
+ * - The app's own pages (diagrams, previews, Python, servers' apps) may have a third, `own`. The window opens and closes them by
+ *   itself (`app/crates/ngtr-app/src/own_pages.rs`); it only gets the way out for it here, which is one for strangers.
  * - A project's files have a site of their own, made up for each page and given out by the proxy.
  * - Scripts of the app run in a world apart from the page's (`WORLD`). What the developer tools may do is the engine's to judge
  *   (`rules.rs`), whatever is asked of it here.
@@ -29,7 +31,7 @@ type Said = Record<string, unknown>;
 
 /** What the window gets: an engine to start, something to tell it, or which of its pages a tab's is. */
 export type EngineNotice =
-  | { kind: Kind; start: { pages: Kind; proxy: { address: string; user: string; password: string }; languages: string[]; downloads?: string } }
+  | { kind: Kind | "own"; start: { pages: Kind | "own"; proxy: { address: string; user: string; password: string }; languages: string[]; downloads?: string } }
   | { kind: Kind; tell: Record<string, unknown> }
   | { kind: Kind; page: number; view: string }
   /** Ends the engine and forgets what its pages kept. The number comes back. */
@@ -116,6 +118,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   let count = 0;
   let own: Promise<WebProxy> | undefined;
   let ownNow: WebProxy | undefined;
+  let strangers: Promise<WebProxy> | undefined;
   /** Who waits for cookies that were brought from another browser, and for all of them to be forgotten: the order that asked. */
   const brought = new Map<number, { id: string; n: number }>();
   const clears = new Map<number, { id: string; n: number }>();
@@ -133,6 +136,13 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     const name = pathOf(at);
     return name === null ? Promise.resolve(null) : readPageFile(page.root, page.files.first, name);
   };
+  /** The app's own pages are strangers' too: nothing on this computer or its network for them, and no file of a project. */
+  const startOwn = () =>
+    void (strangers ??= startWebProxy({ upstream: companyProxy })).then(
+      (w) => notice({ kind: "own", start: { pages: "own", proxy: { address: `${w.host}:${w.port}`, user: w.user, password: w.password }, languages: app.getPreferredSystemLanguages() } }),
+      // Nothing starts without one, and the window waits no longer than it does for any start. The next one tries again.
+      () => (strangers = undefined),
+    );
   const wayOf = (kind: Kind): Promise<Ground | WebProxy> => {
     if (kind === "local") return (own ??= startWebProxy({ own: files, upstream: companyProxy }).then((p) => (ownNow = p)));
     const way = fromPartition("persist:browser").ground();
@@ -482,6 +492,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
 
   /** What the window heard from an engine (`app:engine-said`). */
   function said(a: Record<string, unknown>): void {
+    if (a.kind === "own") return a.wanted === true ? startOwn() : undefined;
     const kind: Kind = a.kind === "web" ? "web" : "local";
     if (a.ended === true) {
       // One for websites that never came may be one that the system didn't lock in: it says so by not starting.

@@ -1337,7 +1337,7 @@ impl Desk {
         let instead = match b.sheet {
             Some(Sheet::Downloads) => Some(look.downloads(s)),
             Some(Sheet::History) => Some(look.history()),
-            None if !crate::python::shows_pages() && self.engine_here.is_none() => {
+            None if crate::life::on_wayland() && self.engine_here.is_none() => {
                 Some(empty(t, pic(Pic::Alert, 20.0), self.words.t("chat.previewPanel.noPages"), None).role(Role::Status))
             }
             None => match (&b.elsewhere, &s.problem) {

@@ -308,7 +308,13 @@ impl Windows {
         let by_user = cx.window().is_some();
         match msg {
             // What the host says is for all of them.
-            Msg::View(_) | Msg::State(_) | Msg::Notice(..) | Msg::EnginePage(..) | Msg::EngineFetch(_) => self.all_told(&msg, cx),
+            Msg::View(_)
+            | Msg::State(_)
+            | Msg::Notice(..)
+            | Msg::EnginePage(..)
+            | Msg::EngineFetch(_)
+            | Msg::OwnPages(_)
+            | Msg::OwnPage(..) => self.all_told(&msg, cx),
             Msg::Reply(Tag::Of(of, tag), reply) => self.happened(&of, Msg::Reply(*tag, reply), cx),
             // What one of them read again is news to the others.
             Msg::Reply(Tag::Projects | Tag::Models | Tag::Settings | Tag::Editors, _) => self.all_told(&msg, cx),
@@ -395,6 +401,7 @@ impl Windows {
         // The chats' state at once, so that it has the user's own keys from the start.
         let (view, state, chats) = (main.view.clone(), main.state.clone(), main.chats.state.clone());
         let (pages, engine_pages, engine_fetch) = (main.pages_elsewhere(), main.engine_pages.clone(), main.engine_fetch);
+        self.all[i].desk.shower.as_in(&main.shower);
         let desk = &mut self.all[i].desk;
         desk.chats.state = chats;
         desk.pages = pages;

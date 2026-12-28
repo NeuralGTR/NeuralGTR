@@ -256,6 +256,13 @@ fn what_goes_wrong_is_said_with_a_way_on() {
     }
     p.calls();
     let page = format!("#page {} call m5", p.opened);
+    p.s.page(&page, WebEvent::Gone).unwrap();
+    assert!(p.s.look().contains("ended unexpectedly"), "{}", p.s.look());
+    assert_eq!(p.calls(), [("app:frame-close", json!({ "id": p.opened }))]);
+    p.s.click("#again call m5").unwrap();
+    p.open(&[]);
+    p.calls();
+    let page = format!("#page {} call m5", p.opened);
     p.s.page(&page, WebEvent::Failed("no web view".to_owned())).unwrap();
     assert!(p.s.look().contains("can't show the app in this window"), "{}", p.s.look());
     assert!(p.s.find("#again call m5").is_err(), "again would be the same");

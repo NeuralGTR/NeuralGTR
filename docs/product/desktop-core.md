@@ -481,6 +481,19 @@ Markdown and pictures in it are drawn by the window. HTML runs in the system's w
 
 Different from the web app: a link in a page opens nothing (the web app opens a tab), and `http` addresses don't load.
 
+##### The app's own pages
+
+Diagrams, previews, Python, servers' apps, plugins' panels and made videos all go through one place, `Shower` in `pages.rs`. It shows a page in the system's web view, or in the
+[browser engine](#the-browser-engine), for a window that has no web view: one on Wayland without XWayland. What shows the page doesn't know which it is.
+
+**The engine's way is off, and not complete.** The engine's own part isn't there yet: a kind of page, `own`, that has no address, keeps nothing and gets its HTML from the window. The app's part
+is there, and was tried with a stand-in for the engine only. From source, `NEURALGTR_OWN_PAGES=engine` turns it on, on any system; a package drops it.
+
+- The window opens, fills and closes these pages itself (`own_pages.rs`). A page is there for as long as its element is on screen, as in a web view.
+- The engine starts with the first page, gets a minute for that, and ends half a minute after the last page is gone. One that isn't on this computer yet is not downloaded for a diagram.
+- Its only way out is a proxy of its own from the host, with its own password, that refuses this computer and its network. What a page may load is still said by its policy.
+- When a page's process ends, a diagram says so and the next gets a new page, what Python ran is over and the next run starts anew, an app says that it ended and can be started again, and a video is named. That is so in the system's web view too.
+
 ##### Forms of servers
 
 What an [MCP server asks for](code.md#input-forms-from-mcp-servers) while its tool runs is a dialog over whatever is on screen, in every window
@@ -980,6 +993,7 @@ those files too, so a site that has its sign-in there and not in a cookie asks a
   nothing hidden. The site isn't under `localhost`, as many dev servers let any page there read what they have; the engine still counts it as safe, so such
   a page may use what browsers keep for `https`. That name is replaced by the file's address in all that is said about the page.
 - When an engine ends, its tabs say so, and the next address one goes to starts another.
+- **The app's own pages** may get a third engine ([below](#the-apps-own-pages)). The host only starts a proxy for it, which refuses this computer and its network as the one for websites does.
 
 **In the window:**
 

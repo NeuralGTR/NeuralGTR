@@ -73,6 +73,7 @@ fn what_cant_be_played_is_named_and_can_be_saved() {
     let (url, _) = video();
     for sad in [
         WebEvent::Failed("no web view".to_owned()),
+        WebEvent::Gone,
         message(&json!({ "failed": true })),
         message(&json!({ "width": 0, "height": 0 })),
     ] {

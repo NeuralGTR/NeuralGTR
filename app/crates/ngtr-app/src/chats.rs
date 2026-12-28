@@ -268,6 +268,8 @@ pub(crate) struct Chats {
     /// Of this window, in Code too.
     pub dictation: crate::dictation::Dictation,
     pub aloud: crate::aloud::Aloud,
+    /// The window's.
+    pub shower: crate::pages::Shower,
     pub talk: crate::voice_mode::Talk,
     /// The reply of the open chat that hasn't started.
     pub waiting: crate::waiting::Waiting,
@@ -361,6 +363,14 @@ pub(crate) fn file(a: &ngtr_chat::Attachment) -> Option<Attachment> {
 }
 
 impl Chats {
+    /// None yet, for a window whose pages are shown there.
+    pub fn shown_by(shower: crate::pages::Shower) -> Chats {
+        Chats {
+            shower,
+            ..Chats::default()
+        }
+    }
+
     /// Whether nothing is lost when another chat is shown: a private one ends then, and so does changing a message.
     pub fn may_leave(&self) -> bool {
         let private = |s: &ChatState| s.open.as_ref().and_then(|id| s.chats.get(id)).is_some_and(|c| c.private);
@@ -635,7 +645,7 @@ impl Chats {
             Asked::Made(id) => {
                 let made = match serde_json::from_value::<Option<MadeFile>>(value) {
                     Ok(Some(file)) => {
-                        if let Some(video) = file.data.as_deref().and_then(Video::of) {
+                        if let Some(video) = file.data.as_deref().and_then(|url| Video::of(url, &self.shower)) {
                             Made::Plays(file.name, video)
                         } else {
                             if let Some(data) = file.data.filter(|d| !d.starts_with("data:video/")) {
@@ -997,7 +1007,7 @@ impl Chats {
                 match video.hear(event) {
                     Heard::Nothing => {}
                     Heard::Failed => *made = Made::Here(std::mem::take(name), None),
-                    Heard::Tell(all) => all.into_iter().for_each(|one| cx.web(made_video::key(&id), one)),
+                    Heard::Tell(all) => all.into_iter().for_each(|one| self.shower.say(made_video::key(&id), one, cx)),
                 }
             }
             Act::Download(id, name) => {

@@ -32,6 +32,8 @@ pub struct Reading {
     pub visuals: Visuals,
     /// The pages of servers and plugins in it.
     pub frames: crate::frames::Frames,
+    /// Where they are shown.
+    pub shower: crate::pages::Shower,
     /// How much larger the user has the system's text, which formulas grow with.
     pub scale: Cell<f32>,
     /// The lines selected in a diff.

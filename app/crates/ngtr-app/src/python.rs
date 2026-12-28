@@ -4,8 +4,8 @@
 
 use std::sync::Arc;
 
+use everglass::WebEvent;
 use everglass::prelude::*;
-use everglass::{Web, WebDo, WebEvent};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -75,11 +75,6 @@ enum Says {
     },
 }
 
-/// Whether the system can show a page in this window: on Linux only under X11, as Everglass's web view is.
-pub(crate) fn shows_pages() -> bool {
-    !crate::life::on_wayland()
-}
-
 impl Python {
     fn key(&self) -> String {
         format!("python-{}", self.turn)
@@ -107,11 +102,14 @@ impl Desk {
     pub(crate) fn python_page(&self) -> Option<El<Msg>> {
         let mine = &self.python;
         let page = mine.given.as_ref().filter(|_| mine.page != Page::Away)?;
-        let page = web(Web::html(page.clone()).messages())
-            .key(mine.key())
-            .label("Python")
-            .on_web(|e| Msg::Python(Pythoning::Page(e)))
-            .size(1.0, 1.0);
+        let page = pages::Page {
+            html: page.clone(),
+            key: mine.key(),
+            label: "Python".to_owned(),
+            talks: true,
+            parts: None,
+        };
+        let page = self.shower.show(page, |e| Msg::Python(Pythoning::Page(e))).size(1.0, 1.0);
         // Beside the one that draws diagrams, since one under another is hidden.
         Some(row().layer().absolute(None, Some(2.0), Some(0.0), None).child(page))
     }
@@ -124,7 +122,7 @@ impl Desk {
         if stop {
             mine.waiting.retain(|(of, _)| *of != id);
             if mine.runs.contains(&id) && mine.page == Page::Here {
-                cx.web(mine.key(), WebDo::Say(json!({ "id": id, "stop": true }).to_string()));
+                self.shower.say(mine.key(), json!({ "id": id, "stop": true }).to_string(), cx);
             }
             mine.runs.retain(|of| *of != id);
             return self.python_rests(cx);
@@ -133,7 +131,7 @@ impl Desk {
         mine.runs.push(id);
         let run = json!({ "id": id, "code": code.unwrap_or_default() });
         match mine.page {
-            Page::Here => cx.web(mine.key(), WebDo::Say(run.to_string())),
+            Page::Here => self.shower.say(mine.key(), run.to_string(), cx),
             Page::Begins => mine.waiting.push((id, run)),
             Page::Away => {
                 mine.waiting.push((id, run));
@@ -154,6 +152,8 @@ impl Desk {
             }
             // There is none on this computer after all.
             Pythoning::Page(WebEvent::Failed(_)) => return self.offer_python(false),
+            // Its process ended, or it said more than it may. The next run gets a new page.
+            Pythoning::Page(WebEvent::Gone) => return self.offer_python(true),
             Pythoning::Page(WebEvent::Message { from, text }) if pages::own(&from) && text.len() <= MOST => text,
             _ => return,
         };
@@ -162,7 +162,7 @@ impl Desk {
                 mine.page = Page::Here;
                 let key = mine.key();
                 for (_, run) in std::mem::take(&mut mine.waiting) {
-                    cx.web(key.clone(), WebDo::Say(run.to_string()));
+                    self.shower.say(key.clone(), run.to_string(), cx);
                 }
             }
             Ok(Says::Ran {

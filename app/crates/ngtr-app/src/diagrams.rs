@@ -8,13 +8,14 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
+use everglass::WebEvent;
 use everglass::prelude::*;
-use everglass::{Web, WebDo, WebEvent};
 use ngtr_protocol::{Answer, Bytes};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::desk::{Desk, Msg, Out, Tag};
+use crate::pages;
 use crate::preview::{self, Drawn};
 use crate::visuals::Illustration;
 
@@ -167,11 +168,14 @@ impl Desk {
             return None;
         }
         // It may go nowhere, load nothing and open nothing: what isn't allowed is refused.
-        let page = web(Web::html(sent.page.clone()).messages())
-            .key(self.diagrams.key())
-            .label(self.words.t("chat.diagramBlock.diagram3"))
-            .on_web(|e| Msg::Diagram(Heard::Page(e)))
-            .size(1.0, 1.0);
+        let page = pages::Page {
+            html: sent.page.clone(),
+            key: self.diagrams.key(),
+            label: self.words.t("chat.diagramBlock.diagram3"),
+            talks: true,
+            parts: None,
+        };
+        let page = self.shower.show(page, |e| Msg::Diagram(Heard::Page(e))).size(1.0, 1.0);
         Some(row().layer().absolute(None, Some(0.0), Some(0.0), None).child(page))
     }
 
@@ -221,6 +225,16 @@ impl Desk {
                 }
                 return mine.page = Page::Never;
             }
+            // Its process ended, or it said more than it may. The next one gets a new page.
+            Heard::Page(WebEvent::Gone) => {
+                let was = std::mem::replace(does, Does::Rests);
+                mine.turn += 1;
+                return match was {
+                    Does::Draws(job) => self.not_drawn(job, Some("The page that draws it ended.".into())),
+                    Does::Begins => mine.page = Page::Never,
+                    Does::Rests => {}
+                };
+            }
             // Only the page itself, never something in it.
             Heard::Page(WebEvent::Message { from, text }) if from.starts_with("about:blank") => serde_json::from_str::<Says>(&text),
             Heard::Page(_) => return,
@@ -230,9 +244,9 @@ impl Desk {
             (Ok(Says::Ready { ready: true }), Does::Begins) => {
                 let key = mine.key();
                 for part in &sent.parts {
-                    cx.web(key.clone(), WebDo::Say(json!({ "part": part }).to_string()));
+                    self.shower.say(key.clone(), json!({ "part": part }).to_string(), cx);
                 }
-                cx.web(key, WebDo::Say(json!({ "load": true }).to_string()));
+                self.shower.say(key, json!({ "load": true }).to_string(), cx);
             }
             (Ok(Says::Loaded { loaded: true }), Does::Begins) => self.next_diagram(cx),
             (Ok(Says::Failed { .. }), Does::Begins) => mine.page = Page::Never,
@@ -275,7 +289,7 @@ impl Desk {
         *does = Does::Draws(job.clone());
         self.step(cx);
         let (id, key) = (self.diagrams.step, self.diagrams.key());
-        let mut say = |what: Value| cx.web(key.clone(), WebDo::Say(what.to_string()));
+        let mut say = |what: Value| self.shower.say(key.clone(), what.to_string(), cx);
         match job {
             Job::Diagram(source) => say(json!({ "id": id, "text": source })),
             Job::Picture(data, side, _) => {

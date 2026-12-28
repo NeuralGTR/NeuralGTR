@@ -4,14 +4,14 @@
 
 use std::sync::Arc;
 
+use everglass::WebEvent;
 use everglass::prelude::*;
-use everglass::{Web, WebDo, WebEvent};
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::chats::Act;
 use crate::desk::Msg;
-use crate::pages;
+use crate::pages::{self, Page, Shower};
 
 /// A video is told in pieces this long, in whole groups of base64.
 const PIECE: usize = 400_000;
@@ -30,7 +30,7 @@ addEventListener("everglass", (e) => {
 say({ ready: true });
 </script></body></html>"#;
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub(crate) struct Video {
     /// `video/mp4`, or what else it is.
     kind: String,
@@ -38,6 +38,7 @@ pub(crate) struct Video {
     data: Arc<str>,
     /// How high it is for its width, once it is known.
     shape: Option<f32>,
+    shower: Shower,
 }
 
 #[derive(Deserialize)]
@@ -53,7 +54,7 @@ pub(crate) enum Heard {
     Nothing,
     /// It can't be shown here.
     Failed,
-    Tell(Vec<WebDo>),
+    Tell(Vec<String>),
 }
 
 pub(crate) fn key(id: &str) -> String {
@@ -62,21 +63,22 @@ pub(crate) fn key(id: &str) -> String {
 
 impl Video {
     /// From a `data:` address; none when it is no video, or there are no pages here.
-    pub fn of(url: &str) -> Option<Self> {
+    pub fn of(url: &str, shower: &Shower) -> Option<Self> {
         let (kind, data) = url.strip_prefix("data:")?.split_once(";base64,")?;
         let plain = |c: char| c.is_ascii_alphanumeric() || "/.+-".contains(c);
         let good = kind.starts_with("video/") && kind.chars().all(plain) && data.len() <= MOST && data.is_ascii();
-        (good && crate::python::shows_pages()).then(|| Self {
+        (good && shower.can()).then(|| Self {
             kind: kind.to_owned(),
             data: data.into(),
             shape: None,
+            shower: shower.clone(),
         })
     }
 
     /// The page comes anew when it was scrolled away, and says so: it is told the video again.
     pub fn hear(&mut self, event: WebEvent) -> Heard {
         let text = match event {
-            WebEvent::Failed(_) => return Heard::Failed,
+            WebEvent::Failed(_) | WebEvent::Gone => return Heard::Failed,
             WebEvent::Message { from, text } if pages::own(&from) => text,
             _ => return Heard::Nothing,
         };
@@ -86,10 +88,10 @@ impl Video {
                 let mut rest = &*self.data;
                 while !rest.is_empty() {
                     let (part, more) = rest.split_at(rest.len().min(PIECE));
-                    tell.push(WebDo::Say(json!({ "part": part }).to_string()));
+                    tell.push(json!({ "part": part }).to_string());
                     rest = more;
                 }
-                tell.push(WebDo::Say(json!({ "type": self.kind }).to_string()));
+                tell.push(json!({ "type": self.kind }).to_string());
                 Heard::Tell(tell)
             }
             Ok(Says::Shape { width, height }) if width >= 1.0 && height >= 1.0 => {
@@ -107,10 +109,15 @@ impl Video {
         let high = (wide * self.shape.unwrap_or(9.0 / 16.0)).min(512.0);
         let id = id.to_owned();
         // It goes nowhere, loads nothing and opens nothing: what isn't allowed is refused.
-        web(Web::html(PAGE).messages())
-            .key(key(&id))
-            .label(name)
-            .on_web(move |e| Msg::Chat(Act::Played(id.clone(), e)))
+        let page = Page {
+            html: PAGE.into(),
+            key: key(&id),
+            label: name.to_owned(),
+            talks: true,
+            parts: None,
+        };
+        self.shower
+            .show(page, move |e| Msg::Chat(Act::Played(id.clone(), e)))
             .w_full()
             .h(high)
     }

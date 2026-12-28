@@ -878,6 +878,7 @@
     "onlyDesktop": "Open this conversation in NeuralGTR Desktop, where this server is connected, to use its app.",
     "failed": "The app couldn''t be shown. {error}",
     "stopped": "The app was stopped because it did something it isn''t allowed to.",
+    "ended": "The app ended unexpectedly.",
     "silent": "The app didn''t start.",
     "noPages": "This computer can''t show the app in this window.",
     "tooLarge": "The app is too large to be shown in this window.",

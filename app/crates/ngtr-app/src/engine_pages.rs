@@ -19,9 +19,10 @@ use serde_json::{Value, json};
 use crate::desk::Msg;
 use crate::engine_input::Hands;
 use crate::kept_cookies::Cookies;
+use crate::own_pages::{OWN, Own, OwnPages};
 
 /// The size of a page that nobody sees (`UNSEEN` in `engine-pages.ts`).
-const UNSEEN: (u32, u32) = (1280, 860);
+pub(crate) const UNSEEN: (u32, u32) = (1280, 860);
 /// How tall a line is where an input method shows its words, until the page says it.
 const LINE: f64 = 20.0;
 
@@ -94,6 +95,20 @@ impl EnginePage {
         self.engine.tell(&json!({ "size": { "page": page, "size": size } }));
         self.engine.tell(&json!({ "hide": { "page": page, "on": true } }));
     }
+
+    /// The engine's number for it.
+    pub(crate) fn number(&self) -> i32 {
+        self.page
+    }
+
+    /// Gives a page of the app's own a text.
+    pub(crate) fn says(&self, text: &str) {
+        self.engine.tell(&json!({ "say": { "page": self.page, "text": text } }));
+    }
+
+    pub(crate) fn close(&self) {
+        self.engine.tell(&json!({ "close": { "page": self.page } }));
+    }
 }
 
 /// The element of a page. Each has its own, as each is told its size and the keyboard when it comes.
@@ -136,7 +151,7 @@ fn held<T>(all: &Mutex<T>) -> MutexGuard<'_, T> {
     all.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// The engines of the app: one for the user's own pages, one for websites.
+/// The engines of the app: one for the user's own pages, one for websites, and one for the app's own (`own_pages.rs`).
 #[derive(Clone)]
 pub struct Engines(Arc<Inner>);
 
@@ -172,6 +187,8 @@ struct Inner {
     running: Mutex<HashMap<String, Running>>,
     /// Those that were told to end, for `close` to wait for.
     ending: Mutex<Ending>,
+    own: Own,
+    draws_own: AtomicBool,
 }
 
 impl Engines {
@@ -213,7 +230,57 @@ impl Engines {
             wanted: Mutex::default(),
             running: Mutex::default(),
             ending: Mutex::default(),
+            own: Own::default(),
+            draws_own: AtomicBool::new(false),
         }))
+    }
+
+    /// The app's own pages are the engine's too, and not the system's web view's.
+    pub fn draw_own(&self) {
+        self.0.draws_own.store(true, Ordering::Relaxed);
+    }
+
+    /// The way to them, if they are the engine's. One that is still to be fetched has none: a diagram is no reason to load that much.
+    pub fn own_pages(&self, host: &ToHost, window: &ToWindow) -> Option<OwnPages> {
+        let there = self.0.draws_own.load(Ordering::Relaxed) && !matches!(self.0.program, Program::Fetched(_));
+        there.then(|| OwnPages::new(self.clone(), host.clone(), window.clone()))
+    }
+
+    pub(crate) fn own(&self) -> &Own {
+        &self.0.own
+    }
+
+    pub(crate) fn tell_kind(&self, kind: &str, order: &Value) {
+        if let Some(r) = held(&self.0.running).get(kind) {
+            r.engine.tell(order);
+        }
+    }
+
+    /// Ends the engine of this kind, also one that is still on its way.
+    pub(crate) fn end_kind(&self, kind: &str, window: &ToWindow) {
+        if let Some(old) = held(&self.0.wanted).remove(kind) {
+            old.store(true, Ordering::Relaxed);
+        }
+        let was = held(&self.0.running).remove(kind);
+        if let Some(was) = was {
+            was.forgotten(kind, window, &self.0.ending);
+        }
+    }
+
+    /// A page that has just opened, which shows itself here from now on.
+    pub(crate) fn take_page(&self, kind: &str, page: i32, live: &Live, feed: &Feed) -> Option<EnginePage> {
+        let running = held(&self.0.running);
+        let r = running.get(kind)?;
+        let mut pages = held(&r.pages);
+        let there = pages.get_mut(&page)?;
+        (there.live, there.feed) = (live.clone(), feed.clone());
+        Some(EnginePage {
+            live: live.clone(),
+            page,
+            engine: r.engine.clone(),
+            hands: there.hands.clone(),
+            seen: Arc::new(AtomicBool::new(true)),
+        })
     }
 
     /// What the user says of the download.
@@ -234,6 +301,11 @@ impl Engines {
     /// What the host says of its engines (`app:engine`).
     pub fn told(&self, notice: Value, host: &ToHost, window: &ToWindow) {
         match Notice::deserialize(notice) {
+            Ok(Notice::Start { kind, start }) if kind == OWN => {
+                let (all, to) = (self.clone(), window.clone());
+                let mine: ToHost = Arc::new(move |said| all.0.own.heard(&all, &said, &to));
+                self.start(kind, start, &mine, window);
+            }
             Ok(Notice::Start { kind, start }) => self.start(kind, start, host, window),
             Ok(Notice::Tell { kind, tell }) => {
                 if let Some(r) = held(&self.0.running).get(&kind) {
@@ -471,6 +543,7 @@ impl Engines {
         for (kind, r) in all {
             r.forgotten(&kind, window, &self.0.ending);
         }
+        self.0.own.over(window);
     }
 
     /// Nobody waits any more for what is still being fetched. It goes on, for the next one.

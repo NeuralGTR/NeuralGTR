@@ -11,7 +11,7 @@ use serde::Deserialize;
 use crate::attach::picture;
 use crate::desk::{Desk, Msg};
 use crate::markdown::{Paper, SIZE};
-use crate::pages;
+use crate::pages::{self, Page};
 use crate::style::{self, Pic, pic};
 use crate::view::{round, top};
 
@@ -206,10 +206,17 @@ impl Desk {
                     .child(button(Pic::Close, "closePreview", "close", Peek::Close).key("peek-close")),
             );
         let body = match &now.inside {
-            Inside::Page => pages::page(pages::document(&now.what.code), format!("peek-page-{}", now.turn), name)
-                .on_web(|e| Msg::Peek(Peek::Page(e)))
-                .grow()
-                .min_h(0.0),
+            Inside::Page => {
+                // It has no way to talk to the window.
+                let page = Page {
+                    html: pages::document(&now.what.code).into(),
+                    key: format!("peek-page-{}", now.turn),
+                    label: name,
+                    talks: false,
+                    parts: Some("about:blank#"),
+                };
+                self.shower.show(page, |e| Msg::Peek(Peek::Page(e))).grow().min_h(0.0)
+            }
             Inside::NoPage | Inside::TooLarge => {
                 let why = w.t(if matches!(now.inside, Inside::NoPage) {
                     "chat.previewPanel.noPages"

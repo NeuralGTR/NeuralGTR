@@ -18,7 +18,7 @@ use serde_json::{Value, json};
 use crate::chats_settings::Section;
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::markdown::{Reading, opens};
-use crate::pages;
+use crate::pages::{self, Shower};
 use crate::style::{self, Pic, hover, pic};
 use crate::talk::Line;
 use crate::words::Words;
@@ -98,6 +98,8 @@ struct Want {
 enum Problem {
     Failed(String),
     Stopped,
+    /// Its process ended.
+    Ended,
     Silent,
     /// This system shows no pages.
     NoPages,
@@ -361,12 +363,13 @@ impl Desk {
     /// What the host says of a frame.
     pub(crate) fn frame_told(&mut self, data: Value, cx: &mut Cx<Msg>) {
         let Ok(told) = Told::deserialize(data) else { return };
+        let shower = self.shower.clone();
         let mut all = self.framed().all.iter_mut();
         let Some((key, f)) = all.find(|(_, f)| f.id == Some(told.id)) else {
             return;
         };
         if let Some(post) = told.post {
-            cx.web(page_key(key, f.turn), WebDo::Say(post));
+            shower.say(page_key(key, f.turn), post, cx);
         }
         f.asks.extend(told.ask);
         if let Some(height) = told.height {
@@ -399,6 +402,11 @@ impl Desk {
                     }
                     WebEvent::Failed(_) => {
                         f.problem = Some(Problem::NoPages);
+                        self.end_page(&key);
+                    }
+                    // Its process ended, or it said more than the engine passes on.
+                    WebEvent::Gone => {
+                        f.problem = Some(Problem::Ended);
                         self.end_page(&key);
                     }
                     // It goes nowhere, opens nothing and loads nothing down.
@@ -475,7 +483,7 @@ impl Desk {
         let f = frames.all.get(frames.large.as_ref()?)?;
         let edge = Some(if self.phone.get() { 8.0 } else { 32.0 });
         Some(
-            boxed(t, &self.words, &f.who, Some(f), true)
+            boxed(t, &self.words, &self.shower, &f.who, Some(f), true)
                 .layer()
                 .absolute(edge, edge, edge, edge)
                 .shadow(8.0, 24.0, style::shade(t))
@@ -489,10 +497,10 @@ pub(crate) fn frame(t: &Theme, w: &Words, how: &Reading, who: &Who) -> El<Msg> {
     if how.frames.large.as_ref() == Some(&who.key) {
         return row();
     }
-    boxed(t, w, who, how.frames.all.get(&who.key), false)
+    boxed(t, w, &how.shower, who, how.frames.all.get(&who.key), false)
 }
 
-fn boxed(t: &Theme, w: &Words, who: &Who, f: Option<&Frame>, large: bool) -> El<Msg> {
+fn boxed(t: &Theme, w: &Words, shower: &Shower, who: &Who, f: Option<&Frame>, large: bool) -> El<Msg> {
     let say = |key: &str| w.t(&format!("chat.mcpApp.{key}"));
     let key = &who.key;
     let small = |s: String| text(s).font_size(12.0).line_height(16.0 / 12.0);
@@ -575,8 +583,17 @@ fn boxed(t: &Theme, w: &Words, who: &Who, f: Option<&Frame>, large: bool) -> El<
         _ => {
             let shown = page.map(|f| {
                 let (key, turn) = (key.clone(), f.turn);
-                pages::talking(f.page.clone(), page_key(&key, turn), title.clone())
-                    .on_web(move |e| Msg::Frame(Framing::Page(key.clone(), turn, e)))
+                // The host made it, and the stranger's page is in a sandboxed frame in it (`frameDocument` in
+                // `desktop/src/app-host/frames.ts`).
+                let page = pages::Page {
+                    html: f.page.clone(),
+                    key: page_key(&key, turn),
+                    label: title.clone(),
+                    talks: true,
+                    parts: Some("about:srcdoc#"),
+                };
+                shower
+                    .show(page, move |e| Msg::Frame(Framing::Page(key.clone(), turn, e)))
                     .w_full()
                     .h_full()
             });
@@ -672,6 +689,7 @@ fn trouble(t: &Theme, w: &Words, who: &Who, p: &Problem) -> El<Msg> {
     let words = match p {
         Problem::Failed(error) => w.say("chat.mcpApp.failed", &[("error", error.into())]),
         Problem::Stopped => w.t("chat.mcpApp.stopped"),
+        Problem::Ended => w.t("chat.mcpApp.ended"),
         Problem::Silent => w.t("chat.mcpApp.silent"),
         Problem::NoPages => w.t("chat.mcpApp.noPages"),
         Problem::TooLarge => w.t("chat.mcpApp.tooLarge"),

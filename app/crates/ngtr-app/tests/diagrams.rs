@@ -155,6 +155,18 @@ fn without_web_pages_the_source_is_shown_with_a_note() {
 }
 
 #[test]
+fn one_whose_page_ends_is_given_up_and_the_next_gets_a_new_page() {
+    let (mut s, _stage) = open(&[CHART, OTHER], false);
+    begin(&mut s, "#diagrams-0");
+    s.page("#diagrams-0", WebEvent::Gone).unwrap();
+    s.settle();
+    assert!(s.look().contains("Diagram error: The page that draws it ended."), "{}", s.look());
+    assert!(s.find("#diagrams-0").is_err());
+    begin(&mut s, "#diagrams-1");
+    assert_eq!(told(&s).pop().unwrap()["text"], OTHER);
+}
+
+#[test]
 fn one_that_hangs_is_given_up_and_the_next_gets_a_new_page() {
     let (mut s, _stage) = open(&[CHART, OTHER], false);
     begin(&mut s, "#diagrams-0");

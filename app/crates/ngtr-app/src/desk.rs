@@ -280,6 +280,10 @@ pub enum Msg {
     Page(Arc<str>, u32, WebEvent),
     /// A page of the browser engine, by the host's name for it, or none any more.
     EnginePage(Arc<str>, Option<crate::engine_pages::EnginePage>),
+    /// The app's own pages are the engine's.
+    OwnPages(crate::own_pages::OwnPages),
+    /// Something of one of them, by its number.
+    OwnPage(u32, WebEvent),
     /// How far the browser engine's download is.
     EngineFetch(ngtr_fetch::State),
     /// The picture of a page, for the question with this number.
@@ -456,6 +460,8 @@ pub struct Desk {
     pub(crate) reading: Rc<Reading>,
     pub(crate) diagrams: crate::diagrams::Diagrams,
     pub(crate) python: crate::python::Python,
+    /// Where pages of others are shown.
+    pub(crate) shower: crate::pages::Shower,
     pub(crate) slash: Slash,
     pub(crate) mention: Mention,
     /// Why the models couldn't be listed.
@@ -566,6 +572,7 @@ impl Model {
 
 impl Desk {
     pub fn new(language: &str, connect: Connect) -> Desk {
+        let shower = crate::pages::Shower::default();
         Desk {
             words: Rc::new(Words::new(language)),
             connect: Some(connect),
@@ -594,9 +601,13 @@ impl Desk {
             attached: Attached::default(),
             talk: Rc::default(),
             unfolded: Rc::default(),
-            reading: Rc::default(),
+            reading: Rc::new(crate::markdown::Reading {
+                shower: shower.clone(),
+                ..Default::default()
+            }),
             diagrams: crate::diagrams::Diagrams::default(),
             python: crate::python::Python::default(),
+            shower: shower.clone(),
             slash: Slash::default(),
             mention: Mention::default(),
             no_models: None,
@@ -638,7 +649,7 @@ impl Desk {
             elsewhere: Default::default(),
             gathers: 0,
             terminals: Terminals::default(),
-            chats: Chats::default(),
+            chats: Chats::shown_by(shower),
             life: Life::new(),
             beside_main: false,
             others: Vec::new(),
@@ -1445,7 +1456,7 @@ impl App for Desk {
                     if !self.beside_main {
                         with_chats(self, |_, out| crate::whats_new::ask(out));
                     }
-                    self.offer_python(crate::python::shows_pages());
+                    self.offer_python(self.shower.can());
                     self.forget_shells();
                     self.browser_again();
                     self.ask_agents();
@@ -1568,6 +1579,12 @@ impl App for Desk {
                     Some(page) => self.engine_pages.insert(id, page),
                     None => self.engine_pages.remove(&id),
                 };
+            }
+            Msg::OwnPages(engine) => self.shower.through(engine),
+            Msg::OwnPage(n, event) => {
+                if let Some(msg) = self.shower.heard(n, event) {
+                    self.update(msg, cx);
+                }
             }
             Msg::EngineFetch(state) => self.engine_fetch = state,
             Msg::PageShot(id, n, picture) => self.page_shot(&id, n, picture),

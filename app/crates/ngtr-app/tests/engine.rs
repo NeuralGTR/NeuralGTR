@@ -19,7 +19,7 @@ use ngtr_app::address::Address;
 use ngtr_app::engine_pages::{Engines, FetchAsk, ToHost, ToWindow};
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::windows::{Saved, Windows};
-use ngtr_app::{Msg, Out};
+use ngtr_app::{Msg, Out, Tag};
 use ngtr_fetch::{Config, Packed, State as Fetched, Wait, Why};
 use ngtr_keychain::Keychain;
 use serde_json::{Value, json};
@@ -42,6 +42,7 @@ fn played() {
     let start: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
     say(0, json!({ "said": "ready", "cookies": start["cookies"] }));
     let mut last = Value::Null;
+    let mut waits: Option<(i32, Value)> = None;
     for line in lines {
         let order: Value = serde_json::from_str(&line.unwrap()).unwrap();
         if let Some(has) = order.get("has") {
@@ -58,6 +59,13 @@ fn played() {
         if let Some(open) = order.get("open") {
             pages += 1;
             say(pages, json!({ "said": "opened", "ask": open["ask"] }));
+            if let Some(html) = open.get("html") {
+                say(pages, json!({ "said": "message", "text": json!({ "ready": true }).to_string() }));
+                // What ends a page, for the tests.
+                if html.as_str().unwrap().contains("CRASHES") {
+                    say(pages, json!({ "said": "crashed" }));
+                }
+            }
         }
         if let Some(size) = order.get("size") {
             let side = |name: &str| (size["size"][name].as_f64().unwrap() * size["size"]["scale"].as_f64().unwrap()).round() as u32;
@@ -70,6 +78,22 @@ fn played() {
             let page = order["mouse"]["page"].as_i64().unwrap() as i32;
             say(page, json!({ "said": "pointer", "shape": "text" }));
             say(page, json!({ "said": "writes", "on": true }));
+        }
+        // As the Python page would. A run that waits is done once another page is closed.
+        if let Some(told) = order.get("say") {
+            let run: Value = serde_json::from_str(told["text"].as_str().unwrap()).unwrap();
+            let page = told["page"].as_i64().unwrap() as i32;
+            let ran = json!({ "id": run["id"], "ok": true, "output": run["code"] });
+            if run["code"] == "WAITS" {
+                waits = Some((page, ran));
+            } else {
+                say(page, json!({ "said": "message", "text": ran.to_string() }));
+            }
+        }
+        if let Some(close) = order.get("close")
+            && let Some((page, ran)) = waits.take_if(|(page, _)| close["page"] != *page)
+        {
+            say(page, json!({ "said": "message", "text": ran.to_string() }));
         }
         if order["compose"]["text"] == "に" {
             let page = order["compose"]["page"].as_i64().unwrap() as i32;
@@ -668,6 +692,164 @@ fn the_user_sees_the_download_and_may_end_it() {
     assert!(t.s.click("#engine-again").is_err());
 }
 
+/// The host's part and the window's for the app's own pages.
+struct OwnTrial {
+    s: Session,
+    stage: Stage,
+    engines: Engines,
+    said: Receiver<Value>,
+    msgs: Receiver<Msg>,
+    host: ToHost,
+    window: ToWindow,
+    _data: TempDir,
+}
+
+const PYTHON: &str = "<!doctype html><p>python</p>";
+
+impl OwnTrial {
+    fn new(program: PathBuf) -> OwnTrial {
+        OwnTrial::with(program, ngtr_app::chats_sample::start())
+    }
+
+    fn with(program: PathBuf, chats: Value) -> OwnTrial {
+        let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats));
+        let mut s = everglass::test(Windows::new("en", desk, Saved::default(), Box::new(|_| {})));
+        s.settle();
+        let data = tempfile::tempdir().unwrap();
+        let engines = Engines::new(program, data.path());
+        let ((said, heard), (msg, msgs)) = (channel(), channel());
+        let (said, msg) = (Mutex::new(said), Mutex::new(msg));
+        let host: ToHost = Arc::new(move |v| drop(said.lock().unwrap().send(v)));
+        let window: ToWindow = Arc::new(move |m| drop(msg.lock().unwrap().send(m)));
+        assert!(engines.own_pages(&host, &window).is_none(), "it is off until the app says so");
+        engines.draw_own();
+        stage.say(Msg::OwnPages(engines.own_pages(&host, &window).unwrap()));
+        stage.say(Msg::Reply(Tag::Python, Ok(json!({ "page": PYTHON }))));
+        s.settle();
+        stage.take();
+        OwnTrial {
+            s,
+            stage,
+            engines,
+            said: heard,
+            msgs,
+            host,
+            window,
+            _data: data,
+        }
+    }
+
+    /// Until this is there. Gives all that the window told the host.
+    fn until(&mut self, what: &str, there: impl Fn(&mut OwnTrial, &[(String, Value)]) -> bool) -> Vec<(String, Value)> {
+        let since = Instant::now();
+        let mut calls = Vec::new();
+        loop {
+            while let Ok(said) = self.said.try_recv() {
+                assert_eq!(
+                    said,
+                    json!({ "kind": "own", "wanted": true }),
+                    "the host hears nothing of these pages"
+                );
+                let proxy = json!({ "address": "127.0.0.1:9", "user": "u", "password": "p" });
+                let start = json!({ "kind": "own", "start": { "pages": "own", "proxy": proxy } });
+                self.engines.told(start, &self.host, &self.window);
+            }
+            while let Ok(msg) = self.msgs.try_recv() {
+                self.stage.say(msg);
+            }
+            self.s.wait(0.01);
+            calls.extend(self.stage.take().into_iter().filter_map(|o| match o {
+                Out::Call(_, channel, arg) => Some((channel.to_owned(), arg.unwrap_or_default())),
+                _ => None,
+            }));
+            if there(self, &calls) {
+                return calls;
+            }
+            assert!(
+                since.elapsed() < Duration::from_secs(20),
+                "it never came: {what}\n{calls:?}\n{}",
+                self.s.look()
+            );
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn python(&mut self, order: Value) {
+        self.stage.say(Msg::Notice("app:python".into(), order));
+        self.s.settle();
+    }
+}
+
+fn able(calls: &[(String, Value)]) -> Option<bool> {
+    let its = calls.iter().find(|(c, _)| c == "app:python")?;
+    its.1["able"].as_bool()
+}
+
+fn the_apps_own_pages_are_the_engines_and_hear_what_they_are_told() {
+    let mut t = OwnTrial::new(std::env::current_exe().unwrap());
+    // Told before there is an engine. The page gets it once it is there.
+    t.python(json!({ "id": 7, "code": "1" }));
+    assert!(t.s.find("#python-0").is_ok() || t.s.find("#python-1").is_ok());
+    assert!(t.s.pages().is_empty(), "the system's web view has no part in it");
+    let calls = t.until("the answer", |_, calls| calls.iter().any(|(c, _)| c == "app:python-done"));
+    let done = calls.iter().find(|(c, _)| c == "app:python-done").unwrap();
+    assert_eq!((&done.1["id"], &done.1["output"]), (&json!(7), &json!("1")));
+    // Another run goes to the page that is there.
+    t.python(json!({ "id": 8, "code": "2" }));
+    t.until("the second", |_, calls| {
+        calls.iter().any(|(c, a)| c == "app:python-done" && a["id"] == 8)
+    });
+    t.engines.close();
+}
+
+fn one_of_the_apps_own_pages_is_closed_once_it_is_not_on_screen() {
+    let mut chats = ngtr_app::chats_sample::talk();
+    chats["canvas"] = ngtr_app::chats_sample::canvas(true);
+    chats["canvas"]["language"] = json!("html");
+    chats["canvas"]["content"] = json!("<h1>Tides</h1>");
+    let mut t = OwnTrial::with(std::env::current_exe().unwrap(), chats);
+    t.python(json!({ "id": 1, "code": "WAITS" }));
+    t.s.click("#canvas-run").unwrap();
+    t.until("the preview", |t, _| t.s.find("#peek-page-1").is_ok());
+    // Drawn again and again, it stays the same page.
+    for _ in 0..20 {
+        let calls = t.until("a moment", |_, _| true);
+        assert!(
+            !calls.iter().any(|(c, _)| c == "app:python-done"),
+            "it was closed while it was seen"
+        );
+    }
+    t.s.click("#peek-close").unwrap();
+    t.until("its end", |_, calls| calls.iter().any(|(c, _)| c == "app:python-done"));
+    t.engines.close();
+}
+
+fn one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one() {
+    let mut t = OwnTrial::new(std::env::current_exe().unwrap());
+    let page = json!({ "page": "<!doctype html><p>CRASHES</p>" });
+    t.stage.say(Msg::Reply(Tag::Python, Ok(page)));
+    t.s.settle();
+    t.python(json!({ "id": 1, "code": "1" }));
+    // The host ends what ran, and gives the page once more.
+    let calls = t.until("its end", |_, calls| able(calls).is_some());
+    assert_eq!(able(&calls), Some(true));
+    t.stage.say(Msg::Reply(Tag::Python, Ok(json!({ "page": PYTHON }))));
+    t.s.settle();
+    t.python(json!({ "id": 2, "code": "2" }));
+    t.until("the next run", |_, calls| {
+        calls.iter().any(|(c, a)| c == "app:python-done" && a["id"] == 2)
+    });
+    t.engines.close();
+}
+
+fn without_an_engine_the_app_says_that_it_has_no_pages() {
+    let mut t = OwnTrial::new("/nowhere/ngtr-browser".into());
+    t.python(json!({ "id": 1, "code": "1" }));
+    let calls = t.until("the end", |_, calls| able(calls).is_some());
+    assert_eq!(able(&calls), Some(false));
+    t.engines.close();
+}
+
 fn main() {
     if std::env::var_os("PATH").is_none() {
         return played();
@@ -685,6 +867,10 @@ fn main() {
         s.spawn(an_engine_from_the_package_is_started_only_as_it_was_packed);
         s.spawn(one_that_cannot_be_fetched_has_ended_and_the_user_is_told_why);
         s.spawn(the_user_sees_the_download_and_may_end_it);
+        s.spawn(the_apps_own_pages_are_the_engines_and_hear_what_they_are_told);
+        s.spawn(one_of_the_apps_own_pages_is_closed_once_it_is_not_on_screen);
+        s.spawn(one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one);
+        s.spawn(without_an_engine_the_app_says_that_it_has_no_pages);
     });
-    println!("The browser engine's pages in the window: 12 tests passed");
+    println!("The browser engine's pages in the window: 16 tests passed");
 }

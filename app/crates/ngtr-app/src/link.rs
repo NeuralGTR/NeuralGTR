@@ -37,6 +37,11 @@ pub fn connect(
         let mut states = client.watch_state();
         let (app, now, its) = (to.clone(), client.clone(), engines.clone());
         let window = to_window(&to);
+        // Before it is live, as the host is told then whether Python can run.
+        let said = to_host(&client, on.clone());
+        if let Some(own) = engines.as_ref().and_then(|e| e.own_pages(&said, &window)) {
+            to.send(Msg::OwnPages(own));
+        }
         on.spawn(async move {
             // In this order, so the window never thinks it is live with an old view.
             loop {
@@ -63,7 +68,7 @@ pub fn connect(
             open.clone(),
             to.clone(),
             keychain,
-            to_engines(engines, &client, &to, on.clone()),
+            to_engines(engines, said, &to),
         ));
         let (orders, answers, runs) = (client.clone(), to.clone(), on.clone());
         let order = move |tag, cmd| {
@@ -174,11 +179,11 @@ fn to_window(to: &Proxy<Msg>) -> ToWindow {
 /// whatever a page does, so an engine is read only as fast as the host takes them.
 const WAITING: usize = 16;
 
-/// Takes what the host says of its browser engines there, and brings back what they say.
-fn to_engines(engines: Option<Engines>, client: &Client, to: &Proxy<Msg>, on: Handle) -> impl Fn(Value) + Send + 'static {
-    let (client, window) = (client.clone(), to_window(to));
+/// Brings the host what the engines say.
+fn to_host(client: &Client, on: Handle) -> ToHost {
+    let client = client.clone();
     let sent = Mutex::new(VecDeque::new());
-    let host: ToHost = Arc::new(move |said| {
+    Arc::new(move |said| {
         let mut sent = sent.lock().unwrap_or_else(PoisonError::into_inner);
         sent.push_back(client.call::<Value>("app:engine-said", Some(said)));
         if sent.len() > WAITING
@@ -187,7 +192,12 @@ fn to_engines(engines: Option<Engines>, client: &Client, to: &Proxy<Msg>, on: Ha
             // An answer always comes: without a host it is an error.
             let _ = on.block_on(first);
         }
-    });
+    })
+}
+
+/// Takes what the host says of its browser engines there.
+fn to_engines(engines: Option<Engines>, host: ToHost, to: &Proxy<Msg>) -> impl Fn(Value) + Send + 'static {
+    let window = to_window(to);
     move |notice| {
         if let Some(engines) = &engines {
             engines.told(notice, &host, &window);
