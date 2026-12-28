@@ -9,7 +9,7 @@ import path from "node:path";
 import { evaluate, until, wait } from "../../desktop/scripts/app-page.mjs";
 import { PORT } from "./serve.mjs";
 import { OWN } from "./stage.mjs";
-import { APP, dataOf, holds, onlyForGitHub, programs, screen, tellLogs, uncounted } from "./trial.mjs";
+import { APP, dataOf, flatpakOf, holds, onlyForGitHub, programs, screen, tellLogs, uncounted } from "./trial.mjs";
 
 const windows = process.platform === "win32";
 const mac = process.platform === "darwin";
@@ -127,14 +127,30 @@ export async function handsOver(all, folder) {
     await s.tap(ELECTRON, "Settings");
     await s.tap(ELECTRON, "Your data");
   };
+  /** Until the system's question box is there. A Flatpak doesn't see the other app, so there a press first opens the page to download it. */
+  const asks = async () => {
+    const press = () => s.tap(ELECTRON, "Copy\u2026", "Move to the new NeuralGTR");
+    await press();
+    if (flatpakOf(theirs)) {
+      await s.sees(ELECTRON, "Download the new NeuralGTR, install it and open it once.");
+      await press();
+    }
+    await s.sees(ELECTRON, ASK);
+  };
   const gives = async () => {
-    await s.tap(ELECTRON, "Copy\u2026", "Move to the new NeuralGTR");
+    await asks();
     await answer("Copy");
   };
 
   const shed = path.join(folder, "shed");
   mkdirSync(shed);
   for (const f of [native, other]) uncounted(f);
+  // As the update feed names the release to move to, which this build has none of. Without it a Flatpak offers no move.
+  if (flatpakOf(theirs)) {
+    const { version } = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "..", "desktop", "package.json"), "utf8"));
+    const named = { version: "1.0.0", url: "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v1.0.0" };
+    writeFileSync(path.join(other, "new-app.json"), JSON.stringify({ of: version, app: named, moved: false }));
+  }
   writeFileSync(path.join(other, "code-projects.json"), JSON.stringify([{ id: "p1", name: "Shed", root: shed, network: true, sandbox: true, addedAt: 1 }]));
   mkdirSync(path.join(other, "code-sessions"));
   for (let i = 0; i < SESSIONS; i++) {
@@ -150,8 +166,8 @@ export async function handsOver(all, folder) {
   try {
     const seed = own.start(theirs, [`--remote-debugging-port=${PORT}`]);
     let last;
-    const asks = (what) => () => evaluate(PORT, what).catch((e) => ((last = e), null));
-    await until("The made-up data", asks(PUT), () => String(last));
+    const page = (what) => () => evaluate(PORT, what).catch((e) => ((last = e), null));
+    await until("The made-up data", page(PUT), () => String(last));
     // Chromium writes it down a little later. On Windows also what it encrypts the provider keys with: ended before that, the app
     // couldn't read them at its next start, and the copy wouldn't name them.
     await wait(8000);
@@ -177,8 +193,7 @@ export async function handsOver(all, folder) {
       await s.sees(NATIVE, "Your earlier chats are still on this computer");
       await s.tap(ELECTRON, "Close where should your chats run?");
       await toData();
-      await s.tap(ELECTRON, "Copy\u2026", "Move to the new NeuralGTR");
-      await s.sees(ELECTRON, ASK);
+      await asks();
       if (parts().length) throw new Error("Something was written before the yes.");
       await answer("Cancel");
       await wait(5000);
@@ -221,8 +236,7 @@ export async function handsOver(all, folder) {
       await s.tap(ELECTRON, "Close where should your chats run?");
       await toData();
       const before = existsSync(door);
-      await s.tap(ELECTRON, "Copy\u2026", "Move to the new NeuralGTR");
-      await s.sees(ELECTRON, ASK);
+      await asks();
       if (before || existsSync(door)) throw new Error("The way was open before the yes.");
       await answer("Cancel");
       await wait(5000);
@@ -283,7 +297,7 @@ export async function handsOver(all, folder) {
     rmSync(native, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
     own.start(theirs, ["--force-renderer-accessibility", `--remote-debugging-port=${PORT}`]);
     await s.sees(ELECTRON, `Made-up chat ${CHATS - 1}`);
-    const has = await until("What the Electron app has", asks(HAS), () => String(last));
+    const has = await until("What the Electron app has", page(HAS), () => String(last));
     if (has.written !== written(madeUp())) {
       const [was, is] = [written(madeUp()), has.written];
       const at = [...was].findIndex((c, i) => c !== is[i]);
