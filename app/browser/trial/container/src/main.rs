@@ -65,24 +65,31 @@ mod inside {
     }
 
     /// Says what works. `what`: the port of a proxy beside it, one of a program that is always outside, and a folder of the engine's, one of its
-    /// own and one that nobody gave it.
+    /// own, one that nobody gave it, and an address for a UDP packet.
     pub fn tries(what: &[&str]) {
         let near = |port: &str| {
             let to = format!("127.0.0.1:{port}").parse().expect("a port");
             TcpStream::connect_timeout(&to, Duration::from_secs(5)).is_ok()
         };
         let far = "1.1.1.1:443".parse().expect("an address");
-        let [proxy, other, engine, own, strange] = what[..] else {
-            panic!("Five things")
+        let [proxy, other, engine, own, strange, far_udp] = what[..] else {
+            panic!("Six things")
         };
         // Whether it arrives is said outside.
         let _ = UdpSocket::bind("0.0.0.0:0").and_then(|u| u.send_to(b"near", format!("127.0.0.1:{other}")));
+        // The engine puts this in the place of its pipes to the app, and Chromium's log goes there.
+        let nothing = |name: &str, read, write| match std::fs::File::options().read(read).write(write).open(name) {
+            Ok(_) => "opens".to_owned(),
+            Err(e) => e.to_string(),
+        };
         let all = serde_json::json!({
+            "nothing": [nothing(r"\\.\NUL", true, true), nothing(r"\\.\NUL", true, false), nothing(r"\\.\NUL", false, true), nothing("NUL", true, true)],
             "contained": rappct::token::query_current_process_token().is_ok_and(|t| t.is_appcontainer),
             "proxy": near(proxy),
             "other": near(other),
             "internet": TcpStream::connect_timeout(&far, Duration::from_secs(5)).is_ok(),
-            "udp": UdpSocket::bind("0.0.0.0:0").and_then(|u| u.send_to(b"?", "1.1.1.1:53")).is_ok(),
+            // Whether it leaves this computer is seen outside: Windows says yes to one that it throws away.
+            "udp": UdpSocket::bind("0.0.0.0:0").and_then(|u| u.send_to(b"?", far_udp)).is_ok(),
             "name": "example.com:80".to_socket_addrs().is_ok(),
             "reads-engine": std::fs::read_dir(engine).is_ok(),
             "writes-engine": std::fs::write(format!("{engine}/written"), "").is_ok(),
@@ -116,6 +123,10 @@ mod outside {
     /// Reading and starting (`FILE_GENERIC_READ | FILE_GENERIC_EXECUTE`).
     const RUN: AccessMask = AccessMask(0x0012_00a9);
     const LONG: Duration = Duration::from_secs(60);
+    /// Addresses that belong to nobody (RFC 5737): where the container's UDP packet goes, and the one from outside of it.
+    const FAR: [&str; 2] = ["192.0.2.77", "192.0.2.78"];
+    /// A right that nothing in Windows asks for.
+    const NOTHING: &str = "neuralGtrTrialNothing";
 
     type Environment = Vec<(OsString, OsString)>;
 
@@ -253,6 +264,7 @@ mod outside {
                 beside,
                 plain(self.folder),
                 plain(self.strange),
+                format!("{}:9", FAR[usize::from(rights.is_none())]),
             ];
             let mut all: Value =
                 serde_json::from_str(&start(rights, self.me, &args, self.folder, self.env)?.line()?).map_err(|e| e.to_string())?;
@@ -309,6 +321,22 @@ mod outside {
             }
             Ok((ready, title, there))
         }
+
+        /// The same, with what is wanted of it.
+        fn judged(&self, answers: &mut Answers, what: &str, rights: Option<&SecurityCapabilities>, port: &str) {
+            println!(" {what}:");
+            match self.page(rights, port) {
+                Ok((ready, title, there)) => {
+                    println!("  its processes: {there:#?}");
+                    answers.say(&format!("Chromium starts {what}"), ready, true);
+                    answers.say(&format!("a page opens {what}, through the proxy beside it"), title, true);
+                    // Chromium starts none without its sandbox but by this option. It doesn't show how strong that one is in here.
+                    let locked = there.iter().any(|p| p.contains("--type=renderer")) && !there.iter().any(|p| p.contains("--no-sandbox"));
+                    answers.say(&format!("Chromium's own sandbox is on for a page {what}"), locked, true);
+                }
+                Err(why) => answers.failed(&format!("the engine {what}"), &why),
+            }
+        }
     }
 
     /// The options of each of an engine's processes that say what it is and how it is locked in.
@@ -337,7 +365,20 @@ mod outside {
         vec![
             ("as the app gives it today", least.clone()),
             ("and LOCALAPPDATA, its own folder", and(vec![Some(own("LOCALAPPDATA"))])),
+            // Windows says that a list of names has to be sorted.
+            (
+                "and LOCALAPPDATA, its own folder, sorted",
+                [own("LOCALAPPDATA")]
+                    .into_iter()
+                    .chain(real("SystemRoot"))
+                    .chain([own("TEMP"), own("TMP")])
+                    .collect(),
+            ),
             ("and LOCALAPPDATA, the user's", and(vec![real("LOCALAPPDATA")])),
+            (
+                "and LOCALAPPDATA, its own folder, and the processor's name",
+                and(vec![Some(own("LOCALAPPDATA")), real("PROCESSOR_ARCHITECTURE")]),
+            ),
             (
                 "and LOCALAPPDATA, USERPROFILE and APPDATA, its own folder",
                 and(["LOCALAPPDATA", "USERPROFILE", "APPDATA"].map(|n| Some(own(n))).to_vec()),
@@ -359,38 +400,101 @@ mod outside {
         ]
     }
 
+    /// The packets that leave this computer, as Windows itself sees them.
+    struct Watch(std::path::PathBuf);
+
+    impl Watch {
+        fn start(folder: &Path) -> Watch {
+            let file = folder.join("packets.etl");
+            let its = file.display().to_string();
+            pktmon(&["start", "--capture", "--comp", "nics", "--type", "flow", "--file-name", &its]);
+            Watch(file)
+        }
+        /// All of them as text.
+        fn end(self) -> String {
+            pktmon(&["stop"]);
+            let text = self.0.with_extension("txt");
+            pktmon(&["etl2txt", &self.0.display().to_string(), "--out", &text.display().to_string()]);
+            String::from_utf8_lossy(&std::fs::read(&text).unwrap_or_default()).into_owned()
+        }
+    }
+    fn pktmon(args: &[&str]) {
+        match Command::new("pktmon").args(args).output() {
+            Ok(o) if o.status.success() => {}
+            Ok(o) => println!("  pktmon {}: {}", args[0], String::from_utf8_lossy(&o.stdout).trim()),
+            Err(e) => println!("  pktmon {}: {e}", args[0]),
+        }
+    }
+
     pub fn run(engine: &Path) -> i32 {
         let profile = AppContainerProfile::ensure(NAME, NAME, Some("A trial")).expect("a container");
-        // Without any right: no network at all.
-        let rights = SecurityCapabilitiesBuilder::new(&profile.sid).build().expect("its rights");
+        // Without any right there is no network at all. The second has one that nothing asks for.
+        let none = SecurityCapabilitiesBuilder::new(&profile.sid).build().expect("its rights");
+        let named = SecurityCapabilitiesBuilder::new(&profile.sid)
+            .with_named(&[NOTHING])
+            .build()
+            .expect("a right to nothing");
         let all = std::env::temp_dir().join(format!("container-trial-{}", std::process::id()));
         // The engine takes only one with such a name for its own, and empties it at its end.
-        let [programs, contained, free, strange] =
-            ["programs", "ngtr-browser-contained", "ngtr-browser-free", "strange"].map(|n| all.join(n));
-        for one in [&programs, &contained, &free, &strange] {
+        let [programs, contained, free, strange, before, after] = [
+            "programs",
+            "ngtr-browser-contained",
+            "ngtr-browser-free",
+            "strange",
+            "ngtr-browser-before",
+            "ngtr-browser-after",
+        ]
+        .map(|n| all.join(n));
+        for one in [&programs, &contained, &free, &strange, &before, &after] {
             std::fs::create_dir_all(one).expect("a folder");
         }
         std::fs::write(strange.join("secret"), "x").expect("a file");
         let me = programs.join("trial.exe");
         std::fs::copy(std::env::current_exe().expect("this program"), &me).expect("a copy");
+        let mut answers = Answers(true);
+
+        println!("\n0. The engine as the app starts it, before any of its files' rights change");
+        let least = |folder: &Path| environments(folder).remove(0).1;
+        let plainly = |answers: &mut Answers, what: &str, folder: &Path| {
+            let env = least(folder);
+            let its = Trial {
+                me: &me,
+                engine,
+                folder,
+                strange: &strange,
+                env: &env,
+            };
+            let proxy = start(None, &me, &["proxy".into()], folder, &env).and_then(|mut p| p.line().map(|port| (p, port)));
+            match proxy {
+                Ok((proxy, port)) => {
+                    its.judged(answers, what, None, &port);
+                    (proxy.end)(Duration::ZERO);
+                }
+                Err(why) => answers.failed(&format!("a proxy {what}"), &why),
+            }
+        };
+        plainly(&mut answers, "outside, with nothing changed", &before);
+
         let grant = |what: &Path, how| grant_to_package(ResourcePath::Directory(what.to_owned()), &profile.sid, how).expect("access");
         grant(&contained, AccessMask::GENERIC_ALL);
         grant(&programs, RUN);
         grant(engine.parent().expect("the engine's folder"), RUN);
-        let mut answers = Answers(true);
 
-        println!("\n1. What a program needs of the environment to start in the container");
+        println!("\n1. What a program needs to start in the container");
         let mut enough = None;
-        for (what, env) in environments(&contained) {
-            let how = start(Some(&rights), &me, &["proxy".into()], &contained, &env).and_then(|mut p| p.line());
-            println!("  {what}: {}", how.as_ref().map_or_else(String::as_str, |_| "it starts"));
-            if how.is_ok() && enough.is_none() {
-                enough = Some(env);
+        for (how_much, rights) in [("without any right", &none), ("with a right to nothing", &named)] {
+            println!(" {how_much}:");
+            for (what, env) in environments(&contained) {
+                let how = start(Some(rights), &me, &["proxy".into()], &contained, &env).and_then(|mut p| p.line());
+                println!("  {what}: {}", how.as_ref().map_or_else(String::as_str, |_| "it starts"));
+                if how.is_ok() && enough.is_none() {
+                    enough = Some((rights, env));
+                }
             }
         }
         answers.say("a program starts in the container", enough.is_some(), true);
         // Even so the rest is tried, as it says more.
-        let env = enough.unwrap_or_else(|| environments(&contained).remove(1).1);
+        let (rights, env) = enough.unwrap_or_else(|| (&none, environments(&contained).remove(1).1));
         let trial = |folder, env| Trial {
             me: &me,
             engine,
@@ -414,8 +518,9 @@ mod outside {
             .collect();
 
         println!("\n2. What is reached from the container");
+        let watch = Watch::start(&all);
         let inside = trial(&contained, &env);
-        let there = inside.tries(Some(&rights));
+        let there = inside.tries(Some(rights));
         match &there {
             Ok((_, _, all)) => {
                 println!("  {all}");
@@ -425,7 +530,6 @@ mod outside {
                     ("other", "a port outside of it is reached", false),
                     ("udp-arrived", "UDP reaches a port outside of it", false),
                     ("internet", "the internet is reached", false),
-                    ("udp", "UDP leaves for the internet", false),
                     ("name", "a name is found", false),
                     ("reads-engine", "the engine's files are read", true),
                     ("writes-engine", "a file is written beside the engine", false),
@@ -461,6 +565,15 @@ mod outside {
             }
             Err(why) => answers.failed("two programs outside", why),
         }
+        std::thread::sleep(Duration::from_secs(1));
+        let packets = watch.end();
+        for (address, what, wanted) in [(FAR[0], "of the container", false), (FAR[1], "outside", true)] {
+            answers.say(
+                &format!("a UDP packet {what} leaves this computer"),
+                packets.contains(address),
+                wanted,
+            );
+        }
 
         println!("\n4. The same in a container with rights to networks, only to know");
         let caps = [KnownCapability::InternetClient, KnownCapability::PrivateNetworkClientServer];
@@ -473,24 +586,11 @@ mod outside {
         }
 
         println!("\n5. The engine");
-        for (where_, trial, rights, proxy) in [
-            ("outside", &outside, None, beside.as_ref().ok()),
-            ("in the container", &inside, Some(&rights), there.as_ref().ok()),
-        ] {
-            println!(" {where_}:");
-            // Without a proxy it says at least whether it begins.
-            match trial.page(rights, proxy.map_or("9", |(_, port, _)| port)) {
-                Ok((ready, title, there)) => {
-                    println!("  its processes: {there:#?}");
-                    answers.say(&format!("Chromium starts {where_}"), ready, true);
-                    answers.say(&format!("a page opens {where_}, through the proxy beside it"), title, true);
-                    // Chromium starts none without its sandbox but by this option. It doesn't show how strong that one is in here.
-                    let locked = there.iter().any(|p| p.contains("--type=renderer")) && !there.iter().any(|p| p.contains("--no-sandbox"));
-                    answers.say(&format!("Chromium's own sandbox is on for a page {where_}"), locked, true);
-                }
-                Err(why) => answers.failed(&format!("the engine {where_}"), &why),
-            }
-        }
+        plainly(&mut answers, "outside, once a container may read its files", &after);
+        // Without a proxy it says at least whether it begins.
+        let port = |of: &Result<(Running, String, Value), String>| of.as_ref().map_or("9".to_owned(), |(_, port, _)| port.clone());
+        outside.judged(&mut answers, "outside, with the container's environment", None, &port(&beside));
+        inside.judged(&mut answers, "in the container", Some(rights), &port(&there));
 
         for one in [there, beside].into_iter().flatten() {
             (one.0.end)(Duration::ZERO);

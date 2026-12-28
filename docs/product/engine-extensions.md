@@ -199,9 +199,19 @@ The container with a relay comes first, as it may need no administrator. It need
 `.github/workflows/engine-container.yml`, by hand). It goes on after a failure and prints every answer: what a program needs of the environment to start, what a second one beside a proxy in the container reaches (the proxy, a port outside, the internet, UDP, a name, files), and then the engine
 itself with a page through that proxy, and how its processes were started. All of it is tried outside of the container too, as a try that fails there says nothing.
 
-**Its first run (2026-12-28) answered nothing yet:** Windows started no program in the container (error 203, a missing name in the environment). It had only `TEMP`, `TMP` and `SystemRoot`, as the app gives the engine. Probably `LOCALAPPDATA` is missing, which
-[Firefox's patch to Chromium's sandbox](https://arai.searchfox.org/firefox-main/source/security/sandbox/chromium-shim/patches/12_allow_env_changes.patch) keeps for containers. The next run tries it with the engine's own folder as its value first, so that nothing of the user's gets in. The app's own
-start of the engine (`environment` in `ngtr-engine`) needs the same before it can use a container, and gets it once that run says which value is enough.
+**What it has shown (2026-12-28):**
+
+| Question | x64 | ARM |
+| --- | --- | --- |
+| Does a program start with the environment that the app gives the engine (`TEMP`, `TMP`, `SystemRoot`)? | No, error 203 (a name is missing). It does with `LOCALAPPDATA` too, and the engine's own folder is enough as its value, so nothing of the user's gets in | No, and with none of the environments tried. In a container with network rights it starts, so the environment alone isn't it |
+| Do two programs of one container reach each other? | Yes, so a relay can work | Open |
+| Is a port outside of it, the internet or a name reached? | No, and UDP doesn't reach a port outside either. The same program outside reaches them | Open |
+| Does a UDP packet leave for the internet? | Open. Windows took it, which doesn't say that it left | Open |
+| Which files does it get? | The engine's to read and its own folder to write. Nothing beside the engine to write, and no folder that it wasn't given | Open |
+| Does the engine work in it? | Open. It ended at once, as its pipes to the app failed, probably since a container may not open `\\.\NUL`, which it puts in their place | Open |
+
+The engine ended outside of the container too in that trial ("GPU process isn't usable"), though it works on Windows in its own tests, so something in the trial disturbs it. The next run starts it before and after its files' rights change and with both environments, to see which.
+It also watches the network card for the UDP packet, tries more on ARM, and the engine now does without `\\.\NUL` where it may not open it and says why when its pipes fail. The app's own start of the engine (`environment` in `ngtr-engine`) gets `LOCALAPPDATA` when it uses a container, not before.
 
 Only if all of it is as it has to be is the relay worth building: what
 the proxy inside gets would go out through the pipes that the app already has to the engine. The command sandbox's [firewall rule](code.md#the-sandbox-on-windows) isn't a model for the firewall's way: it is for an account of its own, not for a program,

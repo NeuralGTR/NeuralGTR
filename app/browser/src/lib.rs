@@ -257,12 +257,21 @@ fn pipes() -> std::io::Result<(File, File)> {
 #[cfg(windows)]
 fn pipes() -> std::io::Result<(File, File)> {
     use filedescriptor::{FileDescriptor, StdioDescriptor};
-    use std::os::windows::io::AsHandle;
+    use std::os::windows::io::{AsHandle, OwnedHandle};
     // No other process gets these.
     let orders = std::io::stdin().as_handle().try_clone_to_owned()?;
     let out = std::io::stdout().as_handle().try_clone_to_owned()?;
-    let nothing = File::options().read(true).write(true).open(NOWHERE)?;
-    for place in [StdioDescriptor::Stdin, StdioDescriptor::Stdout] {
+    // A container of Windows' may not open that place. A pipe whose other end is gone gives and takes nothing either.
+    let nothing = || File::options().read(true).write(true).open(NOWHERE).map(OwnedHandle::from);
+    let (ends, takes) = (
+        || std::io::pipe().map(|(from, _)| from.into()),
+        || std::io::pipe().map(|(_, to)| to.into()),
+    );
+    let places = [
+        (StdioDescriptor::Stdin, nothing().or_else(|_| ends())?),
+        (StdioDescriptor::Stdout, nothing().or_else(|_| takes())?),
+    ];
+    for (place, nothing) in places {
         let first = FileDescriptor::redirect_stdio(&nothing, place).map_err(std::io::Error::other)?;
         // Chromium noted its number when it was loaded, and would use whatever got that number next.
         std::mem::forget(first);
@@ -280,8 +289,9 @@ pub fn run(sandbox: *mut u8) -> u8 {
     if !linux::sandbox(|path| std::fs::read_to_string(path).ok()) {
         return failed("This system doesn't let Chromium lock its pages in.");
     }
-    let Ok((orders, out)) = pipes() else {
-        return failed("The pipes to the app aren't there.");
+    let (orders, out) = match pipes() {
+        Ok(p) => p,
+        Err(e) => return failed(&format!("The pipes to the app aren't there: {e}")),
     };
     let mut orders = BufReader::new(orders);
     let mut first = String::new();
