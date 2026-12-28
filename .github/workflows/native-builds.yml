@@ -170,7 +170,7 @@ jobs:
         run: |
           node app/packaging/linux.mjs flatpak
           flatpak install --user -y app/packaging/build/packages/*.flatpak
-          xvfb-run -a dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native
           node app/packaging/try.mjs meet "$(command -v flatpak)" run --command=/app/lib/neuralgtr-native/resources/bin/node com.neuralgtr.native
           # The marks under misspelled words come from a program the app starts: the runtime's own here.
           echo "^speling" | flatpak run --command=hunspell com.neuralgtr.native -a -i utf-8 -d en_US | grep "spelling"
@@ -186,9 +186,9 @@ jobs:
           # Without WebKitGTK it starts all the same, and with it it shows pages.
           sudo apt-get remove -y libwebkit2gtk-4.1-0 || true
           # Not in a session of its own: the desktop's portal doesn't answer here, and that mustn't hold up its pages.
-          NGTR_TRY_PAGES=no xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+          NGTR_TRY_PAGES=no xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /snap/bin/neuralgtr-native
           sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64 libnss3 libgbm1 libcups2t64 libxcomposite1 libxdamage1 libxrandr2
-          NGTR_TRY_ENGINE=there xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+          NGTR_TRY_ENGINE=there xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /snap/bin/neuralgtr-native
           node app/packaging/try.mjs meet "$(command -v snap)" run --shell neuralgtr-native -c 'exec "$SNAP/usr/lib/neuralgtr-native/resources/bin/node" "$@"' node
           # And the computer's own here.
           sudo apt-get install -y hunspell hunspell-en-us
@@ -220,7 +220,7 @@ jobs:
           root="$PWD/app/packaging/build/linux/root/usr"
           engine="$root/lib/neuralgtr-native/resources/browser"
           list=$(sha256sum < "$engine/files.txt" | cut -d' ' -f1)
-          start() { NGTR_TRY_ENGINE=$1 xvfb-run -a node app/packaging/try.mjs start "$root/bin/neuralgtr-native"; }
+          start() { NGTR_TRY_ENGINE=$1 xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start "$root/bin/neuralgtr-native"; }
           lock() { cargo run --quiet --locked --manifest-path app/Cargo.toml -p ngtr-system --example locked -- "$1" "$engine" "$list"; }
           start ended
           # Where others can write to /opt, as on GitHub's machines, it has to refuse.
@@ -245,7 +245,7 @@ jobs:
           home=/opt/neuralgtr-native-browser
           profile=/etc/apparmor.d/neuralgtr-native-browser-own
           list=$(flatpak run --command=sha256sum com.neuralgtr.native "$engine/files.txt" | cut -d' ' -f1)
-          start() { NGTR_TRY_ENGINE=$1 xvfb-run -a dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native; }
+          start() { NGTR_TRY_ENGINE=$1 xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native; }
           lock() { dbus-run-session flatpak run --command="$PWD/app/target/debug/examples/locked" com.neuralgtr.native "$1" "$engine" "$list"; }
           sudo chmod 755 /opt
           sudo mv /opt /opt-itself && sudo ln -s opt-itself /opt
@@ -272,7 +272,7 @@ jobs:
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
           snap version
-          NGTR_TRY_ENGINE=yes xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+          NGTR_TRY_ENGINE=yes xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /snap/bin/neuralgtr-native
       - name: The next versions
         id: next
         if: ${{ !cancelled() && matrix.arch == 'X64' && steps.snap.outcome == 'success' }}
@@ -326,7 +326,7 @@ jobs:
           path: next
       - run: |
           dnf install -y nodejs xorg-x11-server-Xvfb xorg-x11-xauth mesa-vulkan-drivers ./packages/*.rpm
-          xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-native
       - name: Use it
         run: |
           dnf install -y dbus-daemon at-spi2-core python3-gobject ImageMagick xwininfo xdotool wmctrl openbox glib2 procps-ng
@@ -366,7 +366,7 @@ jobs:
           su builder -c "makepkg --printsrcinfo" | diff -u .SRCINFO -
           su builder -c "makepkg --nodeps --force"
           pacman -U --noconfirm neuralgtr-native-bin-*.pkg.tar.*
-          cd - && xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+          cd - && xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-native
       - name: Use it
         # Its next version would need a second PKGBUILD's build; the .deb and .rpm show an update by a package manager.
         run: |

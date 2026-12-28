@@ -566,9 +566,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y ./app/packaging/build/packages/*.deb
-          xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-native
           [ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
       - uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.script }}-${{ runner.arch }}
@@ -608,13 +608,13 @@ jobs:
         run: |
           node app/packaging/linux.mjs flatpak
           flatpak install --user -y app/packaging/build/packages/*.flatpak
-          NGTR_TRY_ENGINE=none xvfb-run -a dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native
+          NGTR_TRY_ENGINE=none xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native
       - name: Snap
         run: |
           node app/packaging/linux.mjs snap
           sudo snap install --dangerous --classic app/packaging/build/packages/*.snap
           sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64 libnss3 libgbm1 libcups2t64 libxcomposite1 libxdamage1 libxrandr2
-          NGTR_TRY_ENGINE=there xvfb-run -a node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+          NGTR_TRY_ENGINE=there xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /snap/bin/neuralgtr-native
       - uses: actions/upload-artifact@v7
         with:
           name: native-stores-${{ matrix.arch }}
@@ -644,7 +644,7 @@ jobs:
           su builder -c "makepkg --printsrcinfo" | diff -u .SRCINFO -
           su builder -c "makepkg --nodeps --force"
           pacman -U --noconfirm neuralgtr-native-bin-*.pkg.tar.*
-          cd - && NGTR_TRY_ENGINE=ended xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+          cd - && NGTR_TRY_ENGINE=ended xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-native
 
   release:
     # Every file under the names the update feed, the download links and the Linux repositories read

@@ -1141,7 +1141,8 @@ allows to any program that puts itself there. So the profile names a place that 
 - **What it opens to other programs** is what the `.deb`'s and Chrome's profile do: a program of the user's can start the engine, but not replace it.
 - **Uninstalling:** turn the switch off first. The files in `/opt` and the profile stay otherwise, and do nothing by themselves.
 - **It isn't asked yet,** as no website opens in the app so far (`WEBSITES` in `ngtr-native`).
-- **Tried:** the script with made-up files. `native-builds.yml` sets up a real engine on Ubuntu with its rule on, starts it and takes it away. **That hasn't run yet.**
+- **Tried:** the script with made-up files. `native-builds.yml` sets up a real engine on Ubuntu with its rule on, starts it and takes it away.
+  **Passed on 2026-12-28** (`5ad1ab83`) on both processors, with what it has to refuse: an `/opt` that others can write to, and another list of files than the engine's.
 
 **A Flatpak, on every system.** The same question, script, list and place in `/opt`, with these differences:
 
@@ -1491,7 +1492,7 @@ as it should, but still ran 240 s later, when the reply should have been written
 may be all of them. On `27a2754f` (2026-12-28) it was the same, and the trial said more: the reply had been written, the window was still hidden and the app waited for the
 next event. Read, not tried: Everglass takes any event about focus or being seen as the window coming back, also while X11 has it hidden, and an app that thinks its window is there
 doesn't end with the reply. In that run the Mac app, the Windows app, the `.rpm` and the Arch package went through all of it. The Flatpak stopped at its first start: it asks everyone whether to copy
-the Electron app's data, as it can't see whether there is any, and the trial didn't answer that. It does now, which hasn't run yet. When an app doesn't end, the trial now says which programs are left, with what started them and their command lines,
+the Electron app's data, as it can't see whether there is any, and the trial didn't answer that. It does now: on `5ad1ab83` (2026-12-28) the Flatpak, without its engine, and the Snap went through all of it on x64. When an app doesn't end, the trial now says which programs are left, with what started them and their command lines,
 whether the reply is still being written, and on Linux what the app's threads wait for.
 
 **The Snap took 57 s to open on GitHub's machine, and 8 to 10 s since** `start.sh` takes `SNAP_NAME` and `SNAP_REVISION` away before it starts the app. WebKitGTK takes every program with a Snap's

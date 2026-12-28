@@ -165,10 +165,10 @@ jobs:
         if: matrix.script == 'linux'
         run: |
           sudo apt-get install -y ./app/packaging/build/packages/*.deb
-          xvfb-run -a node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-native
           # Where Ubuntu wants a profile for the engine is the business of the job for the Flatpak and the Snap.
           [ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          xvfb-run -a node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
           sudo apt-get install -y xdg-utils desktop-file-utils && sudo update-desktop-database
           # xdg-open asks the screen something first. Without -noreset Xvfb starts over when that one leaves, and may turn away the app.
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs link /usr/lib/neuralgtr-native/neuralgtr-native
