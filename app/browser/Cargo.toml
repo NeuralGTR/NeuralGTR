@@ -21,6 +21,11 @@ path = "src/main.rs"
 name = "ngtr-browser-helper"
 path = "src/bin/helper.rs"
 
+# The lock on Linux needs a process with one thread, which Rust's own tests don't have.
+[[test]]
+name = "apart"
+harness = false
+
 [features]
 # For the tests on machines without a microphone: Chromium's made-up one. A release can't be built with it.
 made-up-devices = []
@@ -35,6 +40,10 @@ url = "2.5.9"
 
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1", features = ["fs", "process", "stdio"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nix = { version = "0.32.0", default-features = false, features = ["sched"] }
+rustix = { version = "1.1", features = ["mount", "net", "thread"] }
 
 [target.'cfg(windows)'.dependencies]
 filedescriptor = "0.8.3"

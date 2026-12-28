@@ -250,7 +250,7 @@ fn no_more_sites_are_ticked_than_the_host_takes() {
 #[cfg(target_os = "macos")]
 fn extensions_are_added_and_removed_by_the_host() {
     let (mut s, stage) = importing();
-    let one = |failed: bool| json!([{ "id": "x1", "name": "Reader", "version": "1.2", "failed": failed }]);
+    let one = |failed: bool| json!([{ "id": "x1", "name": "Reader", "version": "1.2", "on": true, "failed": failed, "everySite": false, "sites": ["https://a.test/*"], "more": 2 }]);
     // The host takes none as long as they get past the proxy.
     reply(&mut s, &stage, WebAsk::Extensions, Ok(Value::Null));
     assert!(s.find("#add-extension").is_err());
@@ -259,9 +259,23 @@ fn extensions_are_added_and_removed_by_the_host() {
     let _ = s.click("#add-extension");
     assert_eq!(asks(&stage), [(WebAsk::Extensions, json!({ "op": "extension-add" }))]);
     reply(&mut s, &stage, WebAsk::Extensions, Ok(one(false)));
-    assert!(s.look().contains("Version 1.2"), "{}", s.look());
+    let may = "Version 1.2 · Reads and changes https://a.test/* and 2 more";
+    assert!(s.look().contains(may), "{}", s.look());
     let found = s.audit_everywhere();
     assert!(found.is_empty(), "{found:#?}");
+    step(&mut s, "#extension-on-x1");
+    assert_eq!(
+        asks(&stage),
+        [(WebAsk::Extensions, json!({ "op": "extension-switch", "id": "x1", "on": false }))]
+    );
+    // One at a time, as each loads the open websites again.
+    let _ = s.click("button \"Remove Reader\"");
+    assert_eq!(asks(&stage), []);
+    let mut off = one(false);
+    off[0]["on"] = false.into();
+    off[0]["everySite"] = true.into();
+    reply(&mut s, &stage, WebAsk::Extensions, Ok(off));
+    assert!(s.look().contains("every website you open"), "{}", s.look());
     step(&mut s, "button \"Remove Reader\"");
     assert_eq!(
         asks(&stage),

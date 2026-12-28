@@ -1,5 +1,5 @@
 //! What the app tells the engine: one line of JSON each, on standard input. The first one is `Start`.
-use crate::{keys::Mods, rules::Pages};
+use crate::{extensions::Extension, keys::Mods, rules::Pages};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 use std::{net::SocketAddr, path::PathBuf};
@@ -27,9 +27,9 @@ pub struct Start {
     /// The app keeps what websites store besides them (`sites.rs`).
     #[serde(default)]
     pub sites: bool,
-    /// Folders of extensions for websites (`extensions.rs`).
+    /// Extensions for websites (`extensions.rs`).
     #[serde(default)]
-    pub extensions: Vec<PathBuf>,
+    pub extensions: Vec<Extension>,
 }
 
 /// One that can't be read is left out, and not the others, or an engine would never start again because of it.
@@ -132,10 +132,10 @@ impl Start {
         if !start.folder.is_absolute() || start.downloads.as_ref().is_some_and(|d| !d.is_absolute()) {
             return Err("The folder has to be a full path.");
         }
-        if !start.extensions.is_empty() && (start.pages != Pages::Web || !cfg!(target_os = "macos")) {
+        if !start.extensions.is_empty() && (start.pages != Pages::Web || !cfg!(any(target_os = "macos", target_os = "linux"))) {
             return Err("Extensions are for websites, on a system that keeps the engine to the proxy.");
         }
-        if !start.extensions.iter().all(|e| e.is_absolute()) {
+        if !start.extensions.iter().all(|e| e.folder.is_absolute()) {
             return Err("An extension's folder has to be a full path.");
         }
         let Certificates { trusted, distrusted } = &start.certificates;

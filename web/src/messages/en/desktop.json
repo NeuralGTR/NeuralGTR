@@ -427,13 +427,18 @@
     "extensionEverySite": "It can read and change every website you open, including ones you are signed in to.",
     "extensionSites": "It can read and change these sites: {sites}{more, plural, =0 {} one { and # more} other { and # more}}.",
     "extensionNoSites": "It doesn’t ask to read any website.",
+    "extensionSends": "It can also send what it reads there to anyone on the internet.",
     "extensionMissing": "These parts of it won’t work, since this browser has only some of Chrome’s extension features: {list}.",
     "extensionCopy": "NeuralGTR keeps its own copy. Later changes to the folder do nothing until you add it again. Only add extensions you trust.",
+    "extensionReload": "Websites that are open load again now.",
     "extensionAdd": "Add Extension",
     "extensionLink": "This folder has a link or special file ({name}), which could lead outside it. Remove it and try again.",
     "extensionTooBig": "This folder is too big for an extension (over 100 MB or 5,000 files). Choose the folder the extension is built into.",
     "extensionTheme": "That is a theme, which this browser can’t use.",
     "extensionManifest": "That folder isn’t an unpacked extension: it has no manifest.json this browser can read.",
+    "extensionOld": "This extension is of an older kind (Manifest V2), which this browser doesn’t run.",
+    "extensionNoStart": "It didn’t start.",
+    "extensionsEnd": "The browser’s process ended. An extension may be the reason: switch them off in Settings → Browser and try again.",
     "extensionFailed": "“{name}” couldn’t be loaded: {error}"
   },
   "elsewhere": {

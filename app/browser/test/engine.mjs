@@ -124,7 +124,7 @@ export async function startTrap() {
 }
 
 /** `inside`: a command that starts it. `at`: another copy of the engine. `sites`: what the app has of each site, kept as the app does it.
- *  `extensions`: their folders. */
+ *  `extensions`: their folders, or with what each had stored. */
 export function start(proxy, { at = program, first, inside = [], args = [], pages = "web", downloads, certificates, cookies, languages, sites, extensions, heard: carry = () => undefined } = {}) {
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-"));
   const [command, ...options] = [...inside, at, ...args];
@@ -159,7 +159,7 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
   });
   const ended = new Promise((done) => child.on("exit", (code) => ((left = existsSync(folder) ? readdirSync(folder, { recursive: true }) : []), rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
   const tell = (order) => child.stdin.write(`${JSON.stringify(order)}\n`);
-  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads, certificates, cookies, languages, sites: !!sites, extensions });
+  tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads, certificates, cookies, languages, sites: !!sites, extensions: extensions?.map((e) => (typeof e === "string" ? { folder: e } : e)) });
   const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)));
 
   const tools = (page, method, params = {}) =>

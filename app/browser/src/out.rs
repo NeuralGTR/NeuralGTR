@@ -10,6 +10,7 @@
 //! only ever the newest of each page. All else arrives, in its order, up to `MOST` bytes waiting.
 use crate::{orders::Cookie, sites::Kept};
 use serde::Serialize;
+use serde_json::Value;
 use std::{
     collections::{BTreeMap, VecDeque},
     io::Write,
@@ -34,7 +35,17 @@ pub enum Said<'a> {
     ExtensionRefused {
         n: usize,
         why: &'a str,
+        #[serde(skip_serializing_if = "str::is_empty")]
         what: &'a str,
+    },
+    /// All that one has stored now, for the app to keep.
+    ExtensionStored {
+        n: usize,
+        all: &'a Value,
+    },
+    /// The background of one took too much, and was ended. Chromium starts it again when it is needed.
+    ExtensionStopped {
+        why: &'a str,
     },
     /// A page is there: one that was asked for, or a window that page `by` opened.
     Opened {

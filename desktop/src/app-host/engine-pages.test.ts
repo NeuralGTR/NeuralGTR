@@ -72,6 +72,8 @@ it.each<[string, Life, Parameters<typeof transition>[1], ReturnType<typeof trans
   ["then each at once", { is: "on" }, { type: "tell", order: { c: 1 } }, { life: { is: "on" }, tell: [{ c: 1 }] }],
   ["ready again means nothing", { is: "on" }, { type: "ready" }, { life: { is: "on" }, tell: [] }],
   ["nor when nobody asked", { is: "off" }, { type: "ready" }, { life: { is: "off" }, tell: [] }],
+  ["it can be started for nothing yet", { is: "off" }, { type: "begin" }, { life: { is: "starting", held: [] }, start: true, tell: [] }],
+  ["which one that is there needs no more", { is: "on" }, { type: "begin" }, { life: { is: "on" }, tell: [] }],
   ["its end is the end of it", { is: "on" }, { type: "ended" }, { life: { is: "off" }, tell: [] }],
   ["also before it was there", { is: "starting", held: [{ a: 1 }] }, { type: "ended" }, { life: { is: "off" }, tell: [] }],
 ])("an engine: %s", (_name, life, step, want) => expect(transition(life, step)).toEqual(want));
@@ -115,7 +117,7 @@ describe("the app's own pages", () => {
 describe("pages in the engine", () => {
   it("start one for the user's own pages, with a proxy that asks for a password", async () => {
     await at("http://localhost:3000/");
-    expect(told.filter((o) => "start" in o)).toEqual([{ kind: "local", start: { pages: "local", proxy: { address: expect.stringMatching(/^127\.0\.0\.1:\d+$/) as string, user: "neuralgtr", password: expect.stringMatching(/^.{40,}$/) as string }, languages: ["en-US"] } }]);
+    expect(told.filter((o) => "start" in o)).toEqual([{ kind: "local", run: expect.any(Number) as number, start: { pages: "local", proxy: { address: expect.stringMatching(/^127\.0\.0\.1:\d+$/) as string, user: "neuralgtr", password: expect.stringMatching(/^.{40,}$/) as string }, languages: ["en-US"] } }]);
     expect(told).toContainEqual({ kind: "local", page: 1, view: open[0].id });
   });
 
@@ -345,7 +347,7 @@ describe("pages in the engine", () => {
     const wc = new WebContents(web);
     open.push(wc);
     void wc.loadURL("https://files.example/").catch(() => undefined);
-    await vi.waitFor(() => expect(told).toContainEqual({ kind: "web", start: expect.objectContaining({ pages: "web", downloads: path.join(data, "browser-downloads") }) as object }));
+    await vi.waitFor(() => expect(told).toContainEqual({ kind: "web", run: expect.any(Number) as number, start: expect.objectContaining({ pages: "web", downloads: path.join(data, "browser-downloads") }) as object }));
     const webSays = (page: number, said: object) => engine.said({ kind: "web", page, said });
     webSays(0, { said: "ready" });
     webSays(4, { said: "opened", ask: last("open")!.ask, by: null, url: "" });

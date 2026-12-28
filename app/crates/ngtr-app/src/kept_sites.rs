@@ -2,6 +2,8 @@
 //! (docs/product/desktop-core.md#what-websites-keep). Each site has a file of its own, sealed with the key that the system's
 //! keychain has, with the site's address inside. The files have random names, and a sealed list says whose they are, so nobody
 //! sees from outside which sites were visited. The engine gets a site's file when that site is opened, and not before.
+//!
+//! What extensions store (docs/product/engine-extensions.md) is kept in the same way in a folder of its own, by the app's name for each.
 
 use std::collections::{BTreeMap, HashSet};
 use std::io::{ErrorKind, Write};
@@ -15,7 +17,8 @@ use serde_json::{Value, json};
 use tempfile::{Builder, NamedTempFile};
 use url::Url;
 
-const FOLDER: &str = "browser-sites";
+pub(crate) const FOLDER: &str = "browser-sites";
+pub(crate) const EXTENSIONS: &str = "browser-extension-settings";
 const LIST: &str = "list";
 /// A site's data as text. The engine keeps to it too (`app/browser/src/sites.rs`).
 const MOST: usize = 10 << 20;
@@ -52,10 +55,14 @@ struct State {
     /// Which engine's sites count: the one that was started last, and none from before they were cleared.
     turn: u64,
     list: BTreeMap<String, Entry>,
+    /// Those that were removed for good. An engine that still ends may say something of them.
+    gone: HashSet<String>,
 }
 
 pub(crate) struct Sites {
     folder: PathBuf,
+    /// What can be the data of one. The engine isn't trusted, and looks at the rest itself before it uses it.
+    whole: fn(&Value) -> bool,
     /// None in it: the app has no keychain.
     pub(crate) keychain: OnceLock<Option<Arc<Keychain>>>,
     state: Mutex<State>,
@@ -71,16 +78,33 @@ fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
-/// What can be a site's data. The engine isn't trusted, and looks at the rest itself before it uses it.
-fn whole(all: &Value) -> bool {
+/// A site's: localStorage and IndexedDB.
+fn site_data(all: &Value) -> bool {
     all.as_object()
         .is_some_and(|o| o.len() == 2 && all["local"].is_array() && all["databases"].is_array())
 }
 
+/// An extension's: its places in `chrome.storage` by name (`stored` in `app/browser/src/extensions.rs`).
+fn extension_data(all: &Value) -> bool {
+    all.as_object().is_some_and(|o| {
+        o.iter()
+            .all(|(place, its)| ["local", "sync"].contains(&place.as_str()) && its.is_object())
+    })
+}
+
 impl Sites {
     pub(crate) fn new(data: &Path) -> Sites {
+        Sites::of(data.join(FOLDER), site_data)
+    }
+
+    pub(crate) fn of_extensions(data: &Path) -> Sites {
+        Sites::of(data.join(EXTENSIONS), extension_data)
+    }
+
+    fn of(folder: PathBuf, whole: fn(&Value) -> bool) -> Sites {
         Sites {
-            folder: data.join(FOLDER),
+            folder,
+            whole,
             keychain: OnceLock::new(),
             state: Mutex::default(),
         }
@@ -104,8 +128,18 @@ impl Sites {
             state.list.clear();
             (state.turn, std::fs::read_to_string(self.folder.join(LIST)))
         };
+        let list = self.opened(sealed)?;
+        let mut state = self.state();
+        if state.turn == turn {
+            self.sweep(&list);
+            state.list = list;
+        }
+        Ok(turn)
+    }
+
+    fn opened(&self, sealed: std::io::Result<String>) -> Result<BTreeMap<String, Entry>, String> {
         let keychain = self.keychain()?;
-        let list = match sealed {
+        Ok(match sealed {
             Ok(sealed) => match keychain.open(&sealed) {
                 Ok(text) => serde_json::from_str(&text).unwrap_or_default(),
                 // Damaged, or from another computer: nobody can ever read it, nor say whose the files are.
@@ -115,13 +149,26 @@ impl Sites {
             // The key has to be there for what comes.
             Err(e) if e.kind() == ErrorKind::NotFound => keychain.seal("").map(|_| BTreeMap::new()).map_err(|e| e.to_string())?,
             Err(e) => return Err(e.to_string()),
+        })
+    }
+
+    /// Forgets one for good, whether an engine runs or not. It may wait for the keychain.
+    pub(crate) fn remove(&self, site: &str) -> Result<(), String> {
+        let unread = {
+            let mut state = self.state();
+            state.gone.insert(site.to_owned());
+            state.list.is_empty()
         };
+        let read = || match std::fs::read_to_string(self.folder.join(LIST)) {
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(BTreeMap::new()),
+            sealed => self.opened(sealed),
+        };
+        let list = if unread { read()? } else { BTreeMap::new() };
         let mut state = self.state();
-        if state.turn == turn {
-            self.sweep(&list);
+        if state.list.is_empty() {
             state.list = list;
         }
-        Ok(turn)
+        self.forget(&mut state, site)
     }
 
     /// Removes files that aren't on the list, as a crash may leave them.
@@ -150,7 +197,7 @@ impl Sites {
         };
         match opened.map(|text| serde_json::from_str::<Sealed>(&text)) {
             // A file that was put in another one's place isn't its.
-            Ok(Ok(its)) if its.site == site && whole(&its.all) => {
+            Ok(Ok(its)) if its.site == site && (self.whole)(&its.all) => {
                 if now() > entry.used + HOUR {
                     state.list.insert(site.to_owned(), Entry { used: now(), ..entry });
                     let _ = self.write_list(&state.list);
@@ -168,7 +215,7 @@ impl Sites {
     /// What the engine of this turn has of a site now, or that there is nothing any more. When it can't be written, what was there
     /// before is gone too: it is older, and may be how somebody was signed in before they signed out.
     pub(crate) fn set(&self, turn: u64, site: &str, all: Option<Value>) -> Result<(), String> {
-        let sealed = match all.filter(whole) {
+        let sealed = match all.filter(self.whole) {
             Some(all) => {
                 let text = json!(Sealed {
                     site: site.to_owned(),
@@ -182,7 +229,7 @@ impl Sites {
         };
         // From here on no clearing comes in between.
         let mut state = self.state();
-        if state.turn != turn {
+        if state.turn != turn || state.gone.contains(site) {
             return Ok(());
         }
         let done = match sealed {
@@ -433,6 +480,39 @@ mod tests {
         its.set(turn, SHOP, Some(one("y"))).unwrap();
         assert!(its.state().list.values().map(|e| e.size).sum::<usize>() <= ALL);
         assert_eq!(its.get(turn, "https://2.test"), Kept::All(one("x")));
+    }
+
+    #[test]
+    fn what_an_extension_stored_goes_with_it_and_has_its_own_form() {
+        let (data, store) = (tempfile::tempdir().unwrap(), store());
+        let open = || {
+            let its = Sites::of_extensions(data.path());
+            let _ = its.keychain.set(Some(Arc::new(Keychain::in_store(store.clone(), APP))));
+            its
+        };
+        let all = |n: i32| json!({ "local": { "n": n }, "sync": {} });
+        let its = open();
+        let turn = its.begin().unwrap();
+        its.set(turn, "a", Some(all(1))).unwrap();
+        its.set(turn, "b", Some(all(2))).unwrap();
+        // The engine that had it still says something of it.
+        its.remove("a").unwrap();
+        its.set(turn, "a", Some(all(3))).unwrap();
+        assert_eq!((its.get(turn, "a"), its.get(turn, "b")), (Kept::Nothing, Kept::All(all(2))));
+        // Removed while no engine runs, after a restart.
+        open().remove("b").unwrap();
+        let its = open();
+        let turn = its.begin().unwrap();
+        assert_eq!(its.get(turn, "b"), Kept::Nothing);
+        assert_eq!(
+            std::fs::read_dir(data.path().join(EXTENSIONS)).unwrap().count(),
+            1,
+            "the list alone"
+        );
+        for bad in [one("x"), json!([]), json!({ "local": [] }), json!({ "session": {} })] {
+            its.set(turn, "c", Some(bad)).unwrap();
+            assert_eq!(its.get(turn, "c"), Kept::Nothing);
+        }
     }
 
     #[test]

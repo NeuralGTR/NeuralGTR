@@ -79,7 +79,14 @@ export interface BrowserExtensionInfo {
   id: string;
   name: string;
   version: string;
+  /** The user has it switched on. */
+  on: boolean;
+  /** It is on and couldn't be loaded. */
   failed: boolean;
+  /** What it may read and change: every website, or these, and so many more. */
+  everySite: boolean;
+  sites: string[];
+  more: number;
 }
 
 export interface SitePermission {

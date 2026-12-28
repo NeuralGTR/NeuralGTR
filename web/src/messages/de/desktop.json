@@ -427,13 +427,18 @@
     "extensionEverySite": "Sie kann jede Website, die du öffnest, lesen und verändern, auch solche, bei denen du angemeldet bist.",
     "extensionSites": "Sie kann diese Websites lesen und verändern: {sites}{more, plural, =0 {} one { und # weitere} other { und # weitere}}.",
     "extensionNoSites": "Sie verlangt keinen Zugriff auf Websites.",
+    "extensionSends": "Sie kann das, was sie dort liest, auch an beliebige Empfänger im Internet senden.",
     "extensionMissing": "Diese Teile funktionieren nicht, da dieser Browser nur einen Teil der Erweiterungsfunktionen von Chrome hat: {list}.",
     "extensionCopy": "NeuralGTR behält eine eigene Kopie. Spätere Änderungen am Ordner wirken sich erst aus, wenn du die Erweiterung erneut hinzufügst. Füge nur Erweiterungen hinzu, denen du vertraust.",
+    "extensionReload": "Geöffnete Websites werden jetzt neu geladen.",
     "extensionAdd": "Erweiterung hinzufügen",
     "extensionLink": "Dieser Ordner enthält eine Verknüpfung oder eine spezielle Datei ({name}), die nach außen führen könnte. Entferne sie und versuche es erneut.",
     "extensionTooBig": "Dieser Ordner ist zu groß für eine Erweiterung (über 100 MB oder 5.000 Dateien). Wähle den Ordner mit der fertig gebauten Erweiterung.",
     "extensionTheme": "Das ist ein Design, das dieser Browser nicht verwenden kann.",
     "extensionManifest": "Dieser Ordner ist keine entpackte Erweiterung: Er enthält keine manifest.json, die dieser Browser lesen kann.",
+    "extensionOld": "Diese Erweiterung ist von einer älteren Art (Manifest V2), die dieser Browser nicht ausführt.",
+    "extensionNoStart": "Sie ist nicht gestartet.",
+    "extensionsEnd": "Der Prozess des Browsers wurde beendet. Der Grund kann eine Erweiterung sein: Schalte sie unter Einstellungen → Browser aus und versuche es erneut.",
     "extensionFailed": "„{name}“ konnte nicht geladen werden: {error}"
   },
   "elsewhere": {

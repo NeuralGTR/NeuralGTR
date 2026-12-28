@@ -427,13 +427,18 @@
     "extensionEverySite": "它可以读取和更改你打开的所有网站，包括你已登录的网站。",
     "extensionSites": "它可以读取和更改以下网站：{sites}{more, plural, =0 {} other { 以及另外 # 个}}。",
     "extensionNoSites": "它不要求读取任何网站。",
+    "extensionSends": "它还可以把在那里读取的内容发送给互联网上的任何人。",
     "extensionMissing": "以下部分无法使用，因为此浏览器只支持 Chrome 扩展程序的部分功能：{list}。",
     "extensionCopy": "NeuralGTR 会保留自己的副本。之后对该文件夹的更改不会生效，除非重新添加。请只添加你信任的扩展程序。",
+    "extensionReload": "已打开的网站现在会重新加载。",
     "extensionAdd": "添加扩展程序",
     "extensionLink": "此文件夹包含可能指向外部的链接或特殊文件（{name}）。请将其移除后重试。",
     "extensionTooBig": "此文件夹对扩展程序来说太大（超过 100 MB 或 5,000 个文件）。请选择扩展程序构建后的文件夹。",
     "extensionTheme": "这是一个主题，此浏览器无法使用。",
     "extensionManifest": "该文件夹不是已解压的扩展程序：其中没有此浏览器可读取的 manifest.json。",
+    "extensionOld": "此扩展程序属于旧类型（Manifest V2），此浏览器无法运行。",
+    "extensionNoStart": "它没有启动。",
+    "extensionsEnd": "浏览器进程已结束，可能是某个扩展程序造成的：请在“设置”→“浏览器”中将其关闭，然后重试。",
     "extensionFailed": "无法加载“{name}”：{error}"
   },
   "elsewhere": {

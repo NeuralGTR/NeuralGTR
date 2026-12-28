@@ -70,12 +70,13 @@ describe("what the Browser panel may ask", () => {
     [{ op: "suggest", query: { a: 1 } }, { op: "suggest", query: "" }],
     [{ op: "agent", on: false }, { op: "agent", on: false }],
     [{ op: "forget-site", site: "a.test", of: "p1" }, { op: "forget-site", site: "a.test", project: "p1" }],
+    [{ op: "extension-switch", id: "x", on: false }, { op: "extension-switch", id: "x", on: false }],
     [{ op: "import", browser: "firefox", profile: "a", sites: ["a.test"] }, { op: "import", browser: "firefox", profile: "a", sites: ["a.test"] }],
   ])("%j", (a, op) => expect(parseViewOp(a)).toEqual(op));
 
   it.each<Record<string, unknown>>([
     {}, { op: "eval" }, { op: "__proto__" }, { op: "open" }, { op: "open", url: "x".repeat(9000) }, { op: "select" }, { op: "agent", on: "yes" }, { op: "zoom", to: 500 },
-    { op: "engine", engine: "https://evil.test/?q=" }, { op: "forget-site" }, { op: "download-show", id: 5 }, { op: "extension-add-from", path: "/x" },
+    { op: "engine", engine: "https://evil.test/?q=" }, { op: "forget-site" }, { op: "download-show", id: 5 }, { op: "extension-add-from", path: "/x" }, { op: "extension-switch", id: "x" }, { op: "extension-switch", on: true },
     { op: "import-look", browser: "../chrome" }, { op: "import", browser: "chrome", profile: "Default", sites: "all" }, { op: "import", browser: "chrome", profile: "Default", sites: Array(101).fill("a.test") },
   ])("refuses %j", (a) => expect(parseViewOp(a)).toBeNull());
 });

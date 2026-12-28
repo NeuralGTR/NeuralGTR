@@ -40,7 +40,10 @@ fn played() {
     let (mut pages, mut lingers) = (0, false);
     let mut lines = stdin().lock().lines();
     let start: Value = serde_json::from_str(&lines.next().unwrap().unwrap()).unwrap();
-    say(0, json!({ "said": "ready", "cookies": start["cookies"], "sites": start["sites"] }));
+    say(
+        0,
+        json!({ "said": "ready", "cookies": start["cookies"], "sites": start["sites"], "extensions": start["extensions"] }),
+    );
     let mut last = Value::Null;
     let mut waits: Option<(i32, Value)> = None;
     for line in lines {
@@ -600,6 +603,55 @@ fn what_websites_store_is_there_when_they_are_opened_again() {
     assert!(!folder.exists());
 }
 
+fn what_an_extension_stores_is_there_with_the_next_engine_until_it_is_removed() {
+    let mut t = Trial::new();
+    t.engines.close();
+    t.pump();
+    t.kind = "web";
+    let keys: Arc<CredentialStore> = Store::new().unwrap();
+    // What each has when its engine starts.
+    let again = |t: &mut Trial, keychain: bool, run: u64| {
+        t.engines.close();
+        t.pump();
+        t.heard.clear();
+        t.engines = Engines::new(std::env::current_exe().unwrap(), t.data.path());
+        t.engines
+            .sealed_with(keychain.then(|| Arc::new(Keychain::in_store(keys.clone(), "NeuralGTR test"))));
+        let proxy = json!({ "address": "127.0.0.1:9", "user": "u", "password": "p" });
+        let extensions = json!([{ "folder": "/data/one" }, { "folder": "/data/two" }]);
+        t.notice(json!({ "kind": "web", "run": run, "start": { "pages": "web", "proxy": proxy, "extensions": extensions } }));
+        let is = |h: &Value| h["said"]["said"] == "ready";
+        t.until("the engine", |t| t.heard.iter().any(is));
+        let said = t.heard.iter().find(|h| is(h)).unwrap();
+        assert_eq!(said["run"], run);
+        [0, 1].map(|n| said["said"]["extensions"][n]["kept"].clone())
+    };
+    let its = |value: &str| json!({ "local": { "token": value }, "sync": {} });
+    let stored = |n: u64, all: Value| json!({ "says": { "said": "extension-stored", "n": n, "all": all } });
+    assert_eq!(again(&mut t, true, 1), [Value::Null, Value::Null]);
+    t.tell(stored(0, its("a")));
+    t.tell(stored(1, its("b")));
+    t.tell(stored(7, its("nobody's")));
+    assert_eq!(again(&mut t, true, 2), [its("a"), its("b")]);
+    // Without a keychain none is kept, and what there was stays.
+    assert_eq!(again(&mut t, false, 3), [Value::Null, Value::Null]);
+    t.tell(stored(0, its("lost")));
+    assert_eq!(again(&mut t, true, 4), [its("a"), its("b")]);
+    // Removed, also when its engine still says something.
+    t.notice(json!({ "kind": "web", "forget": "one" }));
+    let folder = t.data.path().join("browser-extension-settings");
+    t.until("one is gone", |_| std::fs::read_dir(&folder).unwrap().count() == 2);
+    t.tell(stored(0, its("late")));
+    assert_eq!(again(&mut t, true, 5), [Value::Null, its("b")]);
+    // Neither the host nor the disk tells anybody.
+    assert!(!t.heard.iter().any(|h| h["said"]["said"] == "extension-stored"), "{:?}", t.heard);
+    t.notice(json!({ "kind": "web", "clear": 7 }));
+    t.until("cleared", |t| {
+        t.heard.contains(&json!({ "kind": "web", "cleared": 7, "error": null }))
+    });
+    assert!(!folder.exists());
+}
+
 /// Its engine may have been taken over, and would write what websites get.
 fn the_engine_of_the_users_own_pages_writes_no_cookies() {
     let mut t = Trial::new();
@@ -937,6 +989,7 @@ fn main() {
         s.spawn(the_app_waits_for_an_engine_that_was_told_to_end_before);
         s.spawn(what_websites_keep_is_there_after_a_restart_until_it_is_cleared);
         s.spawn(what_websites_store_is_there_when_they_are_opened_again);
+        s.spawn(what_an_extension_stores_is_there_with_the_next_engine_until_it_is_removed);
         s.spawn(the_engine_of_the_users_own_pages_writes_no_cookies);
         s.spawn(an_engine_that_is_not_there_has_ended);
         s.spawn(an_engine_that_was_fetched_is_started_and_needs_nobody);

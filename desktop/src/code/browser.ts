@@ -47,7 +47,7 @@ import {
   type PageFacts,
 } from "./browser-devtools.js";
 import { hideInBody, hideInHeaders, hideNamed } from "./browser-secrets.js";
-import { addExtension, extensionList, removeExtension } from "./browser-extensions.js";
+import { addExtension, extensionList, removeExtension, switchExtension } from "./browser-extensions.js";
 import { importCookies, importSources, lookForImport } from "./browser-import.js";
 import {
   cancelDownload,
@@ -1296,6 +1296,10 @@ async function profileView(op: ViewOp): Promise<unknown> {
     case "extension-add":
       if (!can.extensions) throw new ToolError("The browser takes no extensions.");
       await addExtension(await webSession());
+      return extensionList();
+    case "extension-switch":
+      if (!can.extensions) throw new ToolError("The browser takes no extensions.");
+      await switchExtension(await webSession(), op.id, op.on);
       return extensionList();
     case "extension-remove":
       await removeExtension(await webSession(), op.id);

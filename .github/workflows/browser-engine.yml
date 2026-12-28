@@ -57,8 +57,10 @@ jobs:
         run: for tool in cmake ninja; do command -v $tool || brew install $tool; done
       - name: Chromium
         run: node scripts/build.mjs --fetch
+      # The test of Linux's lock needs what Ubuntu gives only to a program with a profile. The engine gets one below, and Ubuntu's rule is on then.
       - name: Lint and tests
         run: |
+          if [ "$RUNNER_OS" = Linux ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
           export CEF_PATH="$PWD/build/chromium"
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
@@ -102,3 +104,7 @@ jobs:
       - name: A website reaches nothing on the computer or its network
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: node ../crates/ngtr-app/examples/websites.mjs test/proof.mjs
+      # Windows has no lock for it (docs/product/engine-extensions.md#what-could-work-on-windows).
+      - name: Nor does an extension
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && runner.os != 'Windows' }}
+        run: node ../crates/ngtr-app/examples/websites.mjs "$PWD/test/proof.mjs" trial extension

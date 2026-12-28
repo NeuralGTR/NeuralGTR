@@ -14,6 +14,7 @@
  */
 
 import { randomBytes } from "node:crypto";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { heldDownloads } from "../code/browser-store.js";
@@ -31,11 +32,13 @@ type Said = Record<string, unknown>;
 
 /** What the window gets: an engine to start, something to tell it, or which of its pages a tab's is. */
 export type EngineNotice =
-  | { kind: Kind | "own"; start: { pages: Kind | "own"; proxy: { address: string; user: string; password: string }; languages: string[]; downloads?: string } }
+  | { kind: Kind | "own"; start: { pages: Kind | "own"; proxy: { address: string; user: string; password: string }; languages: string[]; downloads?: string; extensions?: { folder: string }[] }; /** Comes back with all that this engine says. */ run?: number }
   | { kind: Kind; tell: Record<string, unknown> }
   | { kind: Kind; page: number; view: string }
   /** Ends the engine and forgets what its pages kept. The number comes back. */
-  | { kind: Kind; clear: number };
+  | { kind: Kind; clear: number }
+  /** An extension was removed: what it had stored goes with it. */
+  | { kind: Kind; forget: string };
 
 const WORLD = "neuralgtr";
 /** The developer tools whose answers may hold the address of a project's page. */
@@ -64,13 +67,14 @@ const FILES = ".project.invalid";
 
 /** An engine's life: nothing of it, asked for and not there yet, or there. */
 export type Life = { is: "off" } | { is: "starting"; held: readonly object[] } | { is: "on" };
-export type Step = { type: "tell"; order: object } | { type: "ready" } | { type: "ended" };
+export type Step = { type: "tell"; order: object } | { type: "begin" } | { type: "ready" } | { type: "ended" };
 /** What becomes of it, whether it is to be started, and what it is told now. What comes too early waits. */
 export function transition(life: Life, step: Step): { life: Life; start?: true; tell: readonly object[] } {
   if (step.type === "ended") return { life: { is: "off" }, tell: [] };
   if (step.type === "ready") return life.is === "starting" ? { life: { is: "on" }, tell: life.held } : { life, tell: [] };
-  if (life.is === "on") return { life, tell: [step.order] };
-  return { life: { is: "starting", held: [...(life.is === "starting" ? life.held : []), step.order] }, ...(life.is === "off" ? { start: true as const } : {}), tell: [] };
+  const orders = step.type === "tell" ? [step.order] : [];
+  if (life.is === "on") return { life, tell: orders };
+  return { life: { is: "starting", held: [...(life.is === "starting" ? life.held : []), ...orders] }, ...(life.is === "off" ? { start: true as const } : {}), tell: [] };
 }
 
 interface Page {
@@ -122,6 +126,12 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   /** Who waits for cookies that were brought from another browser, and for all of them to be forgotten: the order that asked. */
   const brought = new Map<number, { id: string; n: number }>();
   const clears = new Map<number, { id: string; n: number }>();
+  /** The start that an engine is of: what one from before still says doesn't count. */
+  const runs: Record<Kind, number> = { local: 0, web: 0 };
+  /** The folders of the extensions that the websites' engine has, why it didn't load some, and who waits to hear of them. */
+  let extensions: string[] = [];
+  const unloaded = new Map<string, string>();
+  const curious = new Set<string>();
   /** Why nothing of websites is kept now. Empty when it is. */
   let unkept = "";
 
@@ -152,28 +162,54 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     const next = transition(lives[kind], s);
     lives[kind] = next.life;
     if (next.start && kind === "web") unkept = "";
-    if (next.start)
+    if (next.start) {
+      const run = (runs[kind] = ++count);
       wayOf(kind).then(
-        (w) => notice({ kind, start: { pages: kind, proxy: { address: `${w.host}:${w.port}`, user: w.user, password: w.password }, languages: app.getPreferredSystemLanguages(), ...(kind === "web" ? { downloads: heldDownloads() } : {}) } }),
-        (e: Error) => ended(kind, e.message),
+        (w) => run === runs[kind] && notice({ kind, run, start: { pages: kind, proxy: { address: `${w.host}:${w.port}`, user: w.user, password: w.password }, languages: app.getPreferredSystemLanguages(), ...(kind === "web" ? { downloads: heldDownloads(), extensions: extensions.map((folder) => ({ folder })) } : {}) } }),
+        (e: Error) => run === runs[kind] && ended(kind, e.message),
       );
+    }
     for (const order of next.tell) notice({ kind, tell: order as Record<string, unknown> });
   };
   const tell = (kind: Kind, order: Record<string, unknown>) => step(kind, { type: "tell", order });
 
-  /** The engine is gone, and its pages with it. The next address a tab goes to starts another. */
-  function ended(kind: Kind, words?: string) {
+  /** The engine is gone, and its pages with it. The next address a tab goes to starts another. `quiet`: its pages come back. */
+  function ended(kind: Kind, words?: string, quiet = false) {
     step(kind, { type: "ended" });
+    // Nor does one that was on its way start any more.
+    runs[kind] = ++count;
     for (const p of [...pages.values()].filter((p) => p.kind === kind)) {
       forget(p, "The page's process ended.");
       Object.assign(p, { number: undefined, held: [], going: undefined, begun: false, loading: false, failed: false, came: false, alone: undefined });
       for (const n of p.loads) say(p, "downloaded", { n, worked: false });
       p.loads.clear();
-      say(p, words ? "failed" : "gone", { words });
+      if (!quiet) say(p, words ? "failed" : "gone", { words });
     }
     byNumber[kind].clear();
     for (const [ask, p] of asks) if (p.kind === kind) asks.delete(ask);
-    if (kind === "web") for (const n of brought.keys()) settled(brought, n, { error: words ?? "The browser's process ended." });
+    if (kind !== "web") return;
+    for (const n of brought.keys()) settled(brought, n, { error: words ?? "The browser's process ended." });
+    if (!quiet) for (const id of curious) webSaid({ id, is: "gone", words });
+    if (!quiet) curious.clear();
+  }
+  /** Extensions are given to an engine when it starts. So for others the websites' one starts again, and each page goes to where it was. */
+  function have(all: string[]) {
+    if (all.length === extensions.length && all.every((folder, i) => folder === extensions[i])) return;
+    extensions = all;
+    unloaded.clear();
+    if (lives.web.is === "off") return;
+    const there = [...pages.values()].filter((p) => p.kind === "web" && (p.number !== undefined || waiting(p)));
+    const back = there.map((p) => [p, p.going ?? (p.failed ? p.lost : p.url)] as const);
+    ended("web", undefined, true);
+    for (const [p, url] of back) {
+      again(p);
+      if (!blank(url)) void go(p, url);
+    }
+  }
+  /** Says what became of the extensions to who asked. */
+  function loaded() {
+    for (const id of curious) webSaid({ id, is: "extensions", all: extensions.map((name) => (unloaded.has(name) ? { error: unloaded.get(name) } : { name })) });
+    curious.clear();
   }
   /** Answers an order that waits. */
   const settled = (from: typeof brought, n: number, more: Said) => {
@@ -206,6 +242,14 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     asks.set(ask, p);
     p.fresh = true;
     tell(p.kind, { open: { ask, size: UNSEEN } });
+  };
+  const waiting = (p: Page) => [...asks.values()].includes(p);
+  /** A page in the next engine for one whose own is gone. */
+  const again = (p: Page) => {
+    made(p);
+    if (!p.inspected) return;
+    order(p, (page) => ({ inspect: { page, on: true } }));
+    void ask(p, "Network.enable").catch(() => undefined);
   };
   const known = (p: Page, number: number) => {
     p.number = number;
@@ -295,6 +339,7 @@ export function openEngine(notice: (o: EngineNotice) => void) {
       p.begun = true;
       return known(p, o.window);
     }
+    if (o.do === "open" && kind === "web") have(o.way?.extensions ?? []);
     if (kind === "web" && unkept) say(p, "unkept", { words: unkept });
     made(p);
     if (!blank(o.url)) void go(p, o.url);
@@ -302,27 +347,33 @@ export function openEngine(notice: (o: EngineNotice) => void) {
 
   function ordered(o: { id: string } & WebOrder): void {
     if (o.do === "open" || o.do === "opened") return open(o);
-    // The profile's own page, which the engine doesn't need.
-    if (o.do === "keep") return;
+    // The profile's own page, which the engine doesn't need. Who adds an extension waits for it, so the engine has to run.
+    if (o.do === "keep") {
+      const all = o.way?.extensions ?? [];
+      have(all);
+      if (!all.length) return;
+      curious.add(o.id);
+      return lives.web.is === "on" ? loaded() : step("web", { type: "begin" });
+    }
     if (o.do === "cookies") {
       brought.set(++count, o);
       return tell("web", { cookies: { n: count, all: o.cookies.map(engineCookie) } });
     }
     if (o.do === "clear") {
+      curious.delete(o.id);
       // All that websites keep is in the engine's memory, but for what the app keeps, which it clears then.
       ended("web");
       clears.set(++count, o);
       return notice({ kind: "web", clear: count });
     }
+    // Also while no page is open.
+    if (o.do === "extensions") return have(o.all);
     const p = pages.get(o.id);
+    if (o.do === "close") curious.delete(o.id);
     if (!p) return;
     // Its engine ended. It gets a page in the next one.
-    if ((o.do === "go" || o.do === "reload") && p.number === undefined && ![...asks.values()].includes(p)) {
-      made(p);
-      if (p.inspected) {
-        order(p, (page) => ({ inspect: { page, on: true } }));
-        void ask(p, "Network.enable").catch(() => undefined);
-      }
+    if ((o.do === "go" || o.do === "reload") && p.number === undefined && !waiting(p)) {
+      again(p);
       if (o.do === "reload") return void go(p, p.url);
     }
     switch (o.do) {
@@ -384,9 +435,6 @@ export function openEngine(notice: (o: EngineNotice) => void) {
         return order(p, (page) => ({ noticed: { page, n: o.n, clicked: o.clicked } }));
       case "sign-in":
         return order(p, (page) => ({ "sign-in": { page, n: o.n, given: o.given } }));
-      // The engine has none.
-      case "extensions":
-        return;
     }
   }
   const tidied = (p: Page, o: Said): Said => (p.files ? (JSON.parse(tidy(p, JSON.stringify(o))) as Said) : o);
@@ -494,10 +542,11 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   function said(a: Record<string, unknown>): void {
     if (a.kind === "own") return a.wanted === true ? startOwn() : undefined;
     const kind: Kind = a.kind === "web" ? "web" : "local";
+    if (typeof a.run === "number" && a.run !== runs[kind]) return;
     if (a.ended === true) {
       // One for websites that never came may be one that the system didn't lock in: it says so by not starting.
       const never = kind === "web" && lives.web.is === "starting";
-      return ended(kind, a.why === "certificates" ? t("certificatesUnread") : never ? t("websitesClosed") : undefined);
+      return ended(kind, a.why === "certificates" ? t("certificatesUnread") : kind === "web" && extensions.length ? t("extensionsEnd") : never ? t("websitesClosed") : undefined);
     }
     // They are written down again, after a time when they weren't.
     if (kind === "web" && a.kept === true) {
@@ -525,7 +574,20 @@ export function openEngine(notice: (o: EngineNotice) => void) {
     }
     const m = a.said as Said | undefined;
     if (!m || typeof m !== "object") return;
-    if (m.said === "ready") return step(kind, { type: "ready" });
+    if (m.said === "ready") {
+      step(kind, { type: "ready" });
+      return kind === "web" ? loaded() : undefined;
+    }
+    if (kind === "web" && m.said === "extension-refused") {
+      const folder = extensions[Number(m.n)];
+      if (folder !== undefined) unloaded.set(folder, m.why === "version" ? t("extensionOld") : m.why === "load" ? t("extensionNoStart") : t("extensionManifest"));
+      return;
+    }
+    if (kind === "web" && m.said === "extension-stopped") {
+      const text = `The background of an extension was stopped: ${m.why === "memory" ? "it took too much memory" : "it kept the processor busy for too long"}. It starts again when it is needed.`;
+      for (const p of pages.values()) if (p.kind === "web") say(p, "console", { level: "warning", text, source: "", line: 0 });
+      return;
+    }
     if (m.said === "took") return settled(brought, Number(m.n), m.refused === 0 ? { refused: [] } : unkept ? { error: unkept } : { refused: [m.refused] });
     if (m.said === "opened") {
       const p = asks.get(Number(m.ask));
@@ -548,6 +610,10 @@ export function openEngine(notice: (o: EngineNotice) => void) {
   return {
     ordered,
     said,
+    /** Whether the engine that is there couldn't load the extension in this folder. */
+    unloaded: (folder: string): boolean => unloaded.has(folder),
+    /** What the extension that was in this folder had stored is forgotten. */
+    forget: (folder: string): void => notice({ kind: "web", forget: path.basename(folder) }),
     /** Where a page's files are, as scripts in it see it. */
     site: (id: string): string => (pages.get(id) ? siteFor(pages.get(id)!) : ""),
   };

@@ -1,33 +1,43 @@
 //! Extensions, on macOS only, where the system keeps the engine to the proxy (`lock.rs`): a background has no page, so no rule for pages
 //! sees it. Each gets a copy in the engine's own folder, with a manifest written here that has nothing but what is allowed
 //! (docs/product/engine-extensions.md).
+use crate::{engine::OUT, out::Said};
+use cef::*;
+use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use std::{
-    fs, io,
+    ffi::c_int,
+    fs,
+    io::{self, Read},
     path::{Component, Path, PathBuf},
+    sync::{Mutex, MutexGuard, PoisonError},
+    time::{Duration, Instant},
 };
+use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
-/// All else is refused, also what a later Chromium adds: some change the proxy, go around it, or are developer tools.
+/// One that the app wants loaded.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Extension {
+    pub folder: PathBuf,
+    /// What it had stored when an engine with it ended, from the app, which keeps it sealed. None the first time.
+    #[serde(default)]
+    pub kept: Option<Value>,
+}
+
+/// No other reaches Chromium, also none that a later one adds: some change the proxy, go around it, or are developer tools. Those are left
+/// out, as in the Electron app, and the app says which ones before the user says yes. What needs them doesn't work, and the rest does.
 const PERMISSIONS: [&str; 4] = ["storage", "unlimitedStorage", "scripting", "alarms"];
-/// What there is no place for here, such as a button. An extension mostly does something without it, so it is left out.
-const LEFT_OUT: [&str; 17] = [
-    "action",
-    "author",
-    "commands",
-    "homepage_url",
-    "icons",
-    "incognito",
-    "key",
-    "minimum_chrome_version",
-    "offline_enabled",
-    "omnibox",
-    "options_page",
-    "options_ui",
-    "short_name",
-    "update_url",
-    "version_name",
-    "browser_specific_settings",
-    "differential_fingerprint",
+const SCRIPTS: [&str; 9] = [
+    "js",
+    "css",
+    "run_at",
+    "all_frames",
+    "match_about_blank",
+    "match_origin_as_fallback",
+    "world",
+    "include_globs",
+    "exclude_globs",
 ];
 const FILES: usize = 5000;
 const BYTES: u64 = 100 << 20;
@@ -53,27 +63,39 @@ fn word<'a>(of: &'a Value, name: &str) -> Its<&'a str> {
 }
 
 /// The websites that patterns name. `<all_urls>` would be the user's files too, which a background may read when it is loaded this way.
-fn sites(all: &Value, name: &str) -> Its<Value> {
+/// Patterns for anything else are left out.
+fn sites(all: &Value, name: &str) -> Its<Vec<Value>> {
     let mut now = Vec::new();
     for one in list(all, name)? {
         match word(one, name)? {
             "<all_urls>" => now.extend(["http://*/*", "https://*/*"].map(Value::from)),
             its if ["http://", "https://", "*://"].iter().any(|s| its.starts_with(s)) => now.push(one.clone()),
-            other => return no("address", other),
+            _ => {}
         }
     }
-    Ok(now.into())
+    Ok(now)
 }
-/// The fields of `from` that are in `names`; another one is refused. Those with websites hold only such.
-fn only(from: &Value, name: &str, names: &[&str]) -> Its<Map<String, Value>> {
-    let Value::Object(from) = from else { return no("manifest", name) };
-    from.iter()
-        .map(|(key, value)| match key.as_str() {
-            "matches" | "exclude_matches" => Ok((key.clone(), sites(value, key)?)),
-            _ if names.contains(&key.as_str()) => Ok((key.clone(), value.clone())),
-            _ => no("manifest", format!("{name}.{key}")),
-        })
-        .collect()
+/// Each thing in a list that is for websites, with those of its fields that are in `names`. One that is for no website goes.
+fn for_sites(all: &Value, name: &str, names: &[&str]) -> Its<Value> {
+    let mut now: Vec<Value> = Vec::new();
+    for one in list(all, name)? {
+        let Value::Object(from) = one else { return no("manifest", name) };
+        let mut its: Map<String, Value> = from
+            .iter()
+            .filter(|(k, _)| names.contains(&k.as_str()))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let matches = sites(&one["matches"], "matches")?;
+        if matches.is_empty() {
+            continue;
+        }
+        its.insert("matches".into(), matches.into());
+        if let Some(not) = from.get("exclude_matches") {
+            its.insert("exclude_matches".into(), sites(not, "exclude_matches")?.into());
+        }
+        now.push(its.into());
+    }
+    Ok(now.into())
 }
 
 struct Background {
@@ -94,56 +116,34 @@ fn manifest(from: &Value) -> Its<(Map<String, Value>, Option<Background>)> {
         let its = match key.as_str() {
             "manifest_version" | "name" | "version" | "description" | "default_locale" => value.clone(),
             "permissions" => {
-                for one in list(value, key)? {
-                    let one = word(one, key)?;
-                    if !PERMISSIONS.contains(&one) {
-                        return no("permission", one);
-                    }
-                }
-                value.clone()
-            }
-            "host_permissions" => sites(value, key)?,
-            "content_scripts" => {
-                let names = [
-                    "js",
-                    "css",
-                    "run_at",
-                    "all_frames",
-                    "match_about_blank",
-                    "match_origin_as_fallback",
-                    "world",
-                    "include_globs",
-                    "exclude_globs",
-                ];
-                list(value, key)?
+                let all = list(value, key)?
                     .iter()
-                    .map(|v| Ok(only(v, key, &names)?.into()))
-                    .collect::<Its<Vec<Value>>>()?
-                    .into()
+                    .filter(|p| p.as_str().is_some_and(|p| PERMISSIONS.contains(&p)));
+                all.cloned().collect::<Vec<_>>().into()
             }
-            "web_accessible_resources" => list(value, key)?
-                .iter()
-                .map(|v| Ok(only(v, key, &["resources", "use_dynamic_url"])?.into()))
-                .collect::<Its<Vec<Value>>>()?
-                .into(),
+            "host_permissions" => sites(value, key)?.into(),
+            "content_scripts" => for_sites(value, key, &SCRIPTS)?,
+            "web_accessible_resources" => for_sites(value, key, &["resources", "use_dynamic_url"])?,
             // Chromium refuses one that allows more than its own.
             "content_security_policy" => {
                 json!({ "extension_pages": value["extension_pages"].as_str().unwrap_or("script-src 'self'; object-src 'self'") })
             }
             "background" => {
-                let its = only(value, key, &["service_worker", "type"])?;
-                let script = PathBuf::from(word(its.get("service_worker").unwrap_or(&Value::Null), key)?.trim_start_matches('/'));
+                // One of the older kind, which this Chromium doesn't run.
+                let Some(script) = value["service_worker"].as_str() else {
+                    return no("version", key);
+                };
+                let script = PathBuf::from(script.trim_start_matches('/'));
                 if script.components().any(|c| !matches!(c, Component::Normal(_))) || script.file_name().is_none() {
                     return no("manifest", key);
                 }
                 back = Some(Background {
                     script,
-                    module: its.get("type").is_some_and(|t| t == "module"),
+                    module: value["type"] == "module",
                 });
                 continue;
             }
-            _ if LEFT_OUT.contains(&key.as_str()) => continue,
-            _ => return no("manifest", key),
+            _ => continue,
         };
         now.insert(key.clone(), its);
     }
@@ -183,46 +183,284 @@ fn free(folder: &Path) -> PathBuf {
         .expect("a name")
 }
 
-/// Lets the backgrounds of those in `place` go on: the engine has signed in to the proxy (`first.js`).
-pub fn signed_in(place: &Path) {
-    for one in fs::read_dir(place).into_iter().flatten().flatten() {
+/// What the engine tells a background once it has signed in to the proxy, by being there (`first.js`).
+const SIGNED_IN: &str = "ngtr-signed-in";
+/// What it had stored, until it has it back.
+const KEPT: &str = "ngtr-kept.json";
+/// Where `first.js` says things. No such request leaves the engine (`Hears`).
+const HEARS: &str = "http://extension.ngtr.invalid/";
+
+/// Makes the copy that Chromium loads, in `to`, which isn't there yet. `secret`: what it says who it is with.
+pub fn prepare(from: &Extension, to: &Path, secret: &str) -> Its<()> {
+    let bad = |_| No("files", String::new());
+    let text = fs::read_to_string(from.folder.join("manifest.json")).map_err(bad)?;
+    let its = serde_json::from_str(text.trim_start_matches('\u{feff}')).or(no("manifest", ""))?;
+    let (mut now, back) = manifest(&its)?;
+    copy(&from.folder, to, true, &mut (FILES, BYTES)).map_err(bad)?;
+    // One without a background gets ours alone, as somebody has to look after what it stores.
+    let own = back.as_ref().map(|b| b.script.as_path());
+    if own.is_some_and(|own| !to.join(own).is_file()) {
+        return no("manifest", "background");
+    }
+    // Beside its own script, which may name others from where it is.
+    let folder = own.and_then(Path::parent).unwrap_or(Path::new(""));
+    let name = |p: &Path| json!(format!("./{}", p.file_name().unwrap_or_default().to_string_lossy()));
+    let first = free(&to.join(folder));
+    let ours = FIRST.replacen("\"HEARS\"", &json!(format!("{HEARS}{secret}")).to_string(), 1);
+    fs::write(&first, ours).map_err(bad)?;
+    let start = free(&to.join(folder));
+    let all: Vec<Value> = [first.as_path()].into_iter().chain(own).map(name).collect();
+    let module = back.as_ref().is_some_and(|b| b.module);
+    let mut text: String = if module {
+        all.iter().map(|one| format!("import {one};\n")).collect()
+    } else {
+        all.iter().map(|one| format!("importScripts({one});\n")).collect()
+    };
+    // The last line isn't reached when its own script can't run.
+    text.push_str("dispatchEvent(new Event(\"ngtr-ran\"));\n");
+    fs::write(&start, text).map_err(bad)?;
+    let start = folder.join(start.file_name().unwrap_or_default());
+    let mut its = json!({ "service_worker": start.to_string_lossy() });
+    if module {
+        its["type"] = "module".into();
+    }
+    now.insert("background".into(), its);
+    let kept = from.kept.as_ref().filter(|k| stored(k));
+    fs::write(to.join(KEPT), json!({ "again": from.kept.is_some(), "kept": kept }).to_string()).map_err(bad)?;
+    fs::write(to.join("manifest.json"), Value::from(now).to_string()).map_err(bad)
+}
+
+/// Whether it can be what an extension stored: each of its places by name.
+fn stored(all: &Value) -> bool {
+    all.as_object().is_some_and(|all| {
+        all.iter()
+            .all(|(place, its)| ["local", "sync"].contains(&place.as_str()) && its.is_object())
+    })
+}
+
+/// The extensions of this engine that were given to Chromium.
+struct Loaded {
+    /// Its place among those that the app wanted.
+    n: usize,
+    copy: PathBuf,
+    secret: String,
+    /// It said that it runs, and has what it had stored.
+    runs: bool,
+    /// What it has stored, and wasn't told to the app yet.
+    new: Option<Value>,
+}
+struct All {
+    loaded: Vec<Loaded>,
+    /// What waits until all of them run.
+    ready: Option<fn()>,
+}
+static ALL: Mutex<All> = Mutex::new(All {
+    loaded: Vec::new(),
+    ready: None,
+});
+fn all() -> MutexGuard<'static, All> {
+    ALL.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The copies that Chromium gets, as its switch wants them. The app hears which ones aren't loaded, and why.
+pub fn loadable(wanted: &[Extension], folder: &Path) -> io::Result<String> {
+    if wanted.is_empty() {
+        return Ok(String::new());
+    }
+    let place = folder.join("extensions");
+    fs::create_dir(&place)?;
+    // Chromium takes no link on the way there.
+    let place = place.canonicalize()?;
+    let mut now = Vec::new();
+    for (n, from) in wanted.iter().enumerate() {
+        let copy = place.join(n.to_string());
+        let mut random = [0; 16];
+        fs::File::open("/dev/urandom")?.read_exact(&mut random)?;
+        let secret: String = random.iter().map(|b| format!("{b:02x}")).collect();
+        match prepare(from, &copy, &secret) {
+            Ok(()) => {
+                now.push(
+                    copy.to_str()
+                        .filter(|t| !t.contains(','))
+                        .ok_or(io::ErrorKind::InvalidInput)?
+                        .to_owned(),
+                );
+                all().loaded.push(Loaded {
+                    n,
+                    copy,
+                    secret,
+                    runs: false,
+                    new: None,
+                });
+            }
+            Err(No(why, what)) => OUT.say(0, &Said::ExtensionRefused { n, why, what: &what }),
+        }
+    }
+    Ok(now.join(","))
+}
+
+/// Lets their backgrounds go on: the engine has signed in to the proxy.
+pub fn signed_in() {
+    for one in &all().loaded {
         // Without it their requests wait longer, and nothing else is lost.
-        let _ = fs::write(one.path().join("ngtr-signed-in"), "");
+        let _ = fs::write(one.copy.join(SIGNED_IN), "");
     }
 }
 
-/// Makes the copy that Chromium loads, in `to`, which isn't there yet.
-pub fn prepare(from: &Path, to: &Path) -> Its<()> {
-    let bad = |_| No("files", String::new());
-    let text = fs::read_to_string(from.join("manifest.json")).map_err(bad)?;
-    let its = serde_json::from_str(text.trim_start_matches('\u{feff}')).or(no("manifest", ""))?;
-    let (mut now, back) = manifest(&its)?;
-    copy(from, to, true, &mut (FILES, BYTES)).map_err(bad)?;
-    if let Some(Background { script, module }) = back {
-        if !to.join(&script).is_file() {
-            return no("manifest", "background");
+/// So long pages wait for them.
+const STARTS_MS: i64 = 8000;
+/// Calls `ready` once all run and have what they had stored, as their scripts in pages read that too. One that doesn't come is named.
+pub fn when_they_run(ready: fn()) {
+    all().ready = Some(ready);
+    go_on(false);
+    post_delayed_task(ThreadId::UI, Some(&mut GoOn::new(true)), STARTS_MS);
+}
+wrap_task! {
+    struct GoOn { late: bool }
+    impl Task {
+        fn execute(&self) {
+            go_on(self.late);
         }
-        // Beside its own script, which may name others from where it is.
-        let folder = script.parent().unwrap_or(Path::new(""));
-        let name = |p: &Path| json!(format!("./{}", p.file_name().unwrap_or_default().to_string_lossy()));
-        let first = free(&to.join(folder));
-        fs::write(&first, FIRST).map_err(bad)?;
-        let start = free(&to.join(folder));
-        let (first, own) = (name(&first), name(&script));
-        let text = if module {
-            format!("import {first};\nimport {own};\n")
-        } else {
-            format!("importScripts({first}, {own});\n")
-        };
-        fs::write(&start, text).map_err(bad)?;
-        let start = folder.join(start.file_name().unwrap_or_default());
-        let mut its = json!({ "service_worker": start.to_string_lossy() });
-        if module {
-            its["type"] = "module".into();
-        }
-        now.insert("background".into(), its);
     }
-    fs::write(to.join("manifest.json"), Value::from(now).to_string()).map_err(bad)
+}
+fn go_on(late: bool) {
+    let mut its = all();
+    if !late && its.loaded.iter().any(|one| !one.runs) {
+        return;
+    }
+    let Some(ready) = its.ready.take() else { return };
+    let never: Vec<usize> = its.loaded.iter().filter(|one| !one.runs).map(|one| one.n).collect();
+    drop(its);
+    for n in never {
+        OUT.say(0, &Said::ExtensionRefused { n, why: "load", what: "" });
+    }
+    ready();
+}
+
+/// All that one may have stored, as text. The app has the same limit.
+const MOST: usize = 10 << 20;
+// Hears what isn't asked for by a page: Chromium brings the requests of backgrounds here.
+wrap_request_context_handler! {
+    pub struct Backgrounds;
+    impl RequestContextHandler {
+        fn resource_request_handler(&self, browser: Option<&mut Browser>, _frame: Option<&mut Frame>, request: Option<&mut Request>, _is_navigation: c_int, _is_download: c_int, initiator: Option<&CefString>, _disable_default_handling: Option<&mut c_int>) -> Option<ResourceRequestHandler> {
+            let url = CefString::from(&request?.url()).to_string();
+            let from = initiator.map(ToString::to_string).unwrap_or_default();
+            // A script of an extension's in a page asks in the page's name.
+            let theirs = browser.is_none() && from.starts_with("chrome-extension://");
+            url.starts_with(HEARS).then(|| Hears::new(theirs))
+        }
+    }
+}
+wrap_resource_request_handler! {
+    struct Hears { theirs: bool }
+    impl ResourceRequestHandler {
+        /// It never goes on.
+        fn on_before_resource_load(&self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>, request: Option<&mut Request>, _callback: Option<&mut Callback>) -> ReturnValue {
+            if let Some(request) = request.filter(|_| self.theirs) {
+                heard(request);
+            }
+            ReturnValue::CANCEL
+        }
+    }
+}
+fn heard(request: &Request) {
+    let url = CefString::from(&request.url()).to_string();
+    let text = said(request);
+    let mut its = all();
+    let Some(one) = its
+        .loaded
+        .iter_mut()
+        .find(|one| url.strip_prefix(HEARS) == Some(one.secret.as_str()))
+    else {
+        return;
+    };
+    let new = !std::mem::replace(&mut one.runs, true);
+    if new {
+        // Or a background that starts again would get the old ones back.
+        let _ = fs::remove_file(one.copy.join(KEPT));
+    }
+    // Unknown input: an extension may say this itself. It can only change what is its own.
+    if let Some(now) = text.and_then(|t| serde_json::from_slice::<Value>(&t).ok()).filter(stored) {
+        one.new = Some(now);
+    }
+    drop(its);
+    if new {
+        post_task(ThreadId::UI, Some(&mut GoOn::new(false)));
+    }
+}
+/// What is sent with a request, unless that is more than is kept.
+fn said(request: &Request) -> Option<Vec<u8>> {
+    let data = request.post_data()?;
+    let mut parts = vec![None; data.element_count()];
+    data.elements(Some(&mut parts));
+    let mut all = Vec::new();
+    for part in parts.into_iter().flatten() {
+        let long = part.bytes_count();
+        if all.len() + long > MOST {
+            return None;
+        }
+        let from = all.len();
+        all.resize(from + long, 0);
+        let got = part.bytes(long, all[from..].as_mut_ptr());
+        all.truncate(from + got.min(long));
+    }
+    Some(all)
+}
+
+/// Tells the app what they have stored since the last time.
+pub fn tell() {
+    let new: Vec<(usize, Value)> = all().loaded.iter_mut().filter_map(|one| Some((one.n, one.new.take()?))).collect();
+    for (n, all) in new {
+        OUT.say(0, &Said::ExtensionStored { n, all: &all });
+    }
+}
+
+/// A background that takes more than this is ended. Chromium starts it again when something happens that it waits for.
+const ROOM: u64 = 512 << 20;
+/// So is one that keeps a processor busy for so long, by this part of it. Chromium by itself lets one work for five minutes.
+const BUSY: Duration = Duration::from_secs(30);
+const PART: f32 = 80.0;
+const LOOK: Duration = Duration::from_secs(1);
+
+/// Looks after the backgrounds from a thread of its own.
+pub fn watch() {
+    std::thread::spawn(|| {
+        let Ok(mut system) = System::new() else { return };
+        let what = ProcessRefreshKind::nothing()
+            .without_tasks()
+            .with_cpu()
+            .with_memory()
+            .with_cmd(UpdateKind::OnlyIfNotSet);
+        let mut busy: Vec<(sysinfo::Pid, Instant)> = Vec::new();
+        loop {
+            std::thread::sleep(LOOK);
+            tell();
+            system.refresh_processes_specifics(ProcessesToUpdate::All, true, what);
+            let engine = sysinfo::Pid::from_u32(std::process::id());
+            let theirs = |p: &&sysinfo::Process| p.parent() == Some(engine) && p.cmd().iter().any(|part| part == "--extension-process");
+            let mut now = Vec::new();
+            for p in system.processes().values().filter(theirs) {
+                let since = busy
+                    .iter()
+                    .find(|(pid, _)| *pid == p.pid())
+                    .map_or_else(Instant::now, |(_, since)| *since);
+                let much = p.memory() > ROOM;
+                if much || p.cpu_usage() > PART && since.elapsed() > BUSY {
+                    p.kill();
+                    OUT.say(
+                        0,
+                        &Said::ExtensionStopped {
+                            why: if much { "memory" } else { "busy" },
+                        },
+                    );
+                } else if p.cpu_usage() > PART {
+                    now.push((p.pid(), since));
+                }
+            }
+            busy = now;
+        }
+    });
 }
 
 #[cfg(test)]
@@ -236,7 +474,7 @@ mod tests {
     }
 
     #[test]
-    fn an_extension_that_wants_more_than_is_allowed_is_refused_with_what_it_was() {
+    fn nothing_reaches_chromium_that_isnt_on_the_list() {
         for name in [
             "proxy",
             "privacy",
@@ -253,46 +491,49 @@ mod tests {
             "newInChrome200",
             "http://*/*",
         ] {
-            assert_eq!(with(json!({ "permissions": ["storage", name] })), no("permission", name));
+            assert_eq!(
+                with(json!({ "permissions": ["storage", name, 1] })).unwrap()["permissions"],
+                json!(["storage"])
+            );
         }
-        for (key, value) in [
-            ("optional_permissions", json!(["proxy"])),
-            ("optional_host_permissions", json!(["<all_urls>"])),
-            ("externally_connectable", json!({})),
-            ("chrome_settings_overrides", json!({})),
-            ("chrome_url_overrides", json!({})),
-            ("devtools_page", json!("x.html")),
-            ("side_panel", json!({})),
-            ("sandbox", json!({})),
-            ("declarative_net_request", json!({})),
-            ("oauth2", json!({})),
-            ("something_new", json!(1)),
+        let nothing = with(json!({})).unwrap();
+        for key in [
+            "optional_permissions",
+            "optional_host_permissions",
+            "externally_connectable",
+            "chrome_settings_overrides",
+            "chrome_url_overrides",
+            "devtools_page",
+            "side_panel",
+            "sandbox",
+            "declarative_net_request",
+            "oauth2",
+            "action",
+            "key",
+            "update_url",
+            "incognito",
+            "something_new",
         ] {
-            assert_eq!(with(json!({ key: value })), no("manifest", key));
+            assert_eq!(with(json!({ key: ["<all_urls>"] })).unwrap(), nothing, "{key}");
         }
         assert_eq!(with(json!({ "manifest_version": 2 })), no("version", ""));
-        assert_eq!(
-            with(json!({ "background": { "page": "x.html" } })),
-            no("manifest", "background.page")
-        );
+        assert_eq!(with(json!({ "background": { "page": "x.html" } })), no("version", "background"));
         for script in ["../x.js", "a/../../x.js", "", "/", "a/.."] {
-            assert_eq!(
-                with(json!({ "background": { "service_worker": script } })),
-                no("manifest", "background"),
-                "{script}"
-            );
+            let its = json!({ "background": { "service_worker": script } });
+            assert_eq!(with(its), no("manifest", "background"), "{script}");
         }
         for (key, value) in [
             ("permissions", json!("proxy")),
-            ("permissions", json!([1])),
             ("host_permissions", json!({})),
+            ("host_permissions", json!([1])),
             ("content_scripts", json!([1])),
         ] {
             assert_eq!(with(json!({ key: value })), no("manifest", key));
         }
+        let script = json!({ "matches": ["http://a/*"], "js": ["a.js"], "new": 1 });
         assert_eq!(
-            with(json!({ "content_scripts": [{ "matches": [], "js": [], "new": 1 }] })),
-            no("manifest", "content_scripts.new")
+            with(json!({ "content_scripts": [script] })).unwrap()["content_scripts"],
+            json!([{ "matches": ["http://a/*"], "js": ["a.js"] }])
         );
     }
 
@@ -300,15 +541,20 @@ mod tests {
     fn it_is_for_websites_only_and_never_for_the_users_files() {
         let web = json!(["http://*/*", "https://*/*"]);
         let all = json!(["<all_urls>"]);
-        let now = with(json!({ "host_permissions": all, "content_scripts": [{ "matches": all, "js": ["a.js"] }], "web_accessible_resources": [{ "resources": ["a"], "matches": all }] })).unwrap();
-        assert_eq!(
-            [
-                &now["host_permissions"],
-                &now["content_scripts"][0]["matches"],
-                &now["web_accessible_resources"][0]["matches"]
-            ],
-            [&web; 3]
-        );
+        let now = with(json!({
+            "host_permissions": all,
+            "content_scripts": [{ "matches": all, "exclude_matches": ["file:///*"], "js": ["a.js"] }],
+            "web_accessible_resources": [{ "resources": ["a"], "matches": all }],
+        }))
+        .unwrap();
+        for its in [
+            &now["host_permissions"],
+            &now["content_scripts"][0]["matches"],
+            &now["web_accessible_resources"][0]["matches"],
+        ] {
+            assert_eq!(its, &web);
+        }
+        assert_eq!(now["content_scripts"][0]["exclude_matches"], json!([]));
         for address in [
             "file:///*",
             "file://*",
@@ -319,17 +565,24 @@ mod tests {
             "data:*",
             "ws://x/*",
         ] {
-            assert_eq!(with(json!({ "host_permissions": [address] })), no("address", address));
-            assert_eq!(
-                with(json!({ "content_scripts": [{ "matches": [address], "js": ["a.js"] }] })),
-                no("address", address)
-            );
+            let its = json!({ "host_permissions": [address], "content_scripts": [{ "matches": [address], "js": ["a.js"] }] });
+            let now = with(its).unwrap();
+            assert_eq!([&now["host_permissions"], &now["content_scripts"]], [&json!([]); 2], "{address}");
         }
-        // What there is no place for doesn't reach Chromium.
-        assert_eq!(
-            with(json!({ "action": {}, "key": "x", "update_url": "http://x/", "incognito": "split" })),
-            with(json!({}))
-        );
+    }
+
+    #[test]
+    fn what_was_stored_is_only_taken_in_its_form() {
+        assert!(stored(&json!({ "local": { "a": 1 }, "sync": {} })) && stored(&json!({})));
+        for bad in [
+            json!(null),
+            json!([]),
+            json!({ "local": 1 }),
+            json!({ "session": {} }),
+            json!({ "local": {}, "x": {} }),
+        ] {
+            assert!(!stored(&bad), "{bad}");
+        }
     }
 
     #[cfg(unix)]
@@ -348,18 +601,34 @@ mod tests {
         )
         .unwrap();
         let to = folder.join("to");
-        prepare(&from, &to).unwrap();
-        let now: Value = serde_json::from_str(&fs::read_to_string(to.join("manifest.json")).unwrap()).unwrap();
+        let its = |kept| Extension {
+            folder: from.clone(),
+            kept,
+        };
+        prepare(&its(Some(json!({ "local": { "a": 1 } }))), &to, "its-secret").unwrap();
+        let read = |name: &str| fs::read_to_string(to.join(name)).unwrap();
+        let now: Value = serde_json::from_str(&read("manifest.json")).unwrap();
         assert_eq!(now["background"], json!({ "service_worker": "js/ngtr-2.js" }));
         assert_eq!(
-            fs::read_to_string(to.join("js/ngtr-2.js")).unwrap(),
-            "importScripts(\"./ngtr-1.js\", \"./back.js\");\n"
+            read("js/ngtr-2.js"),
+            "importScripts(\"./ngtr-1.js\");\nimportScripts(\"./back.js\");\ndispatchEvent(new Event(\"ngtr-ran\"));\n"
         );
-        assert_eq!(fs::read_to_string(to.join("js/ngtr-1.js")).unwrap(), FIRST);
-        assert_eq!(fs::read_to_string(to.join("js/ngtr-0.js")).unwrap(), "its own");
+        assert!(read("js/ngtr-1.js").contains(r#"ask("http://extension.ngtr.invalid/its-secret","#));
+        assert_eq!(read("js/ngtr-0.js"), "its own");
+        assert_eq!(
+            serde_json::from_str::<Value>(&read(KEPT)).unwrap(),
+            json!({ "again": true, "kept": { "local": { "a": 1 } } })
+        );
         assert!(!to.join("_metadata").exists());
+        // One without a background has ours alone.
+        fs::write(from.join("manifest.json"), r#"{"manifest_version":3,"name":"x","version":"1"}"#).unwrap();
+        prepare(&its(None), &folder.join("bare"), "s").unwrap();
+        assert_eq!(
+            fs::read_to_string(folder.join("bare/ngtr-1.js")).unwrap(),
+            "importScripts(\"./ngtr-0.js\");\ndispatchEvent(new Event(\"ngtr-ran\"));\n"
+        );
         std::os::unix::fs::symlink("/etc/hosts", from.join("hosts")).unwrap();
-        assert_eq!(prepare(&from, &folder.join("other")), no("files", ""));
+        assert_eq!(prepare(&its(None), &folder.join("other"), "s"), no("files", ""));
         fs::remove_dir_all(&folder).unwrap();
     }
 }

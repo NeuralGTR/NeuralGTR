@@ -1,11 +1,20 @@
 /**
  * Extensions in the built-in browser (docs/product/code.md#extensions-in-the-browser), the pure part: what a manifest
- * asks for, in the words the approval question shows, and what won't work since Electron has only part of Chrome's
+ * asks for, in the words the approval question shows, and what won't work since the browser has only part of Chrome's
  * extension APIs.
  */
 
-/** Permissions whose APIs Electron has (https://www.electronjs.org/docs/latest/api/extensions). */
-const SUPPORTED = new Set(["activeTab", "management", "scripting", "storage", "tabs", "unlimitedStorage"]);
+/** What extensions can do where they run. */
+export interface ExtensionPlace {
+  /** Permissions that do something. */
+  permissions: ReadonlySet<string>;
+  /** Manifest versions that run. */
+  versions: readonly number[];
+}
+/** Electron's (https://www.electronjs.org/docs/latest/api/extensions). */
+export const ELECTRON_HAS: ExtensionPlace = { permissions: new Set(["activeTab", "management", "scripting", "storage", "tabs", "unlimitedStorage"]), versions: [2, 3] };
+/** The native app's browser engine's (`PERMISSIONS` in app/browser/src/extensions.rs). */
+export const ENGINE_HAS: ExtensionPlace = { permissions: new Set(["alarms", "scripting", "storage", "unlimitedStorage"]), versions: [3] };
 
 /** Manifest parts with no place in this browser: there is no toolbar, menu, side panel or new-tab page to put them in. */
 const NO_PLACE = ["action", "browser_action", "page_action", "options_page", "options_ui", "side_panel", "chrome_url_overrides", "omnibox", "commands", "declarative_net_request", "externally_connectable"];
@@ -24,11 +33,12 @@ const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is
 const isPattern = (s: string) => s === "<all_urls>" || /^(\*|https?|wss?|file|ftp):\/\//.test(s);
 
 /** A manifest's facts, or why it can't be used. `message` looks a `__MSG_name__` up in the extension's own words. */
-export function readManifest(raw: unknown, message: (key: string) => string | undefined): ExtensionFacts | { error: "manifest" | "theme" } {
+export function readManifest(raw: unknown, message: (key: string) => string | undefined, place: ExtensionPlace = ELECTRON_HAS): ExtensionFacts | { error: "manifest" | "theme" | "old" } {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { error: "manifest" };
   const m = raw as Record<string, unknown>;
   if (m.theme) return { error: "theme" };
   if (m.manifest_version !== 3 && m.manifest_version !== 2) return { error: "manifest" };
+  if (!place.versions.includes(m.manifest_version)) return { error: "old" };
   if (typeof m.name !== "string" || typeof m.version !== "string" || !/^\d+(\.\d+){0,3}$/.test(m.version)) return { error: "manifest" };
   const name = m.name.replace(/^__MSG_(\w+)__$/, (all, k: string) => message(k) ?? all).trim();
   if (!name) return { error: "manifest" };
@@ -40,6 +50,6 @@ export function readManifest(raw: unknown, message: (key: string) => string | un
     version: m.version,
     hosts,
     everySite: hosts.some((h) => h === "<all_urls>" || /^(\*|https?):\/\/(\*|\*\.(com|org|net))\//.test(h)),
-    missing: [...new Set([...wanted.filter((p) => !isPattern(p) && !SUPPORTED.has(p)), ...NO_PLACE.filter((k) => m[k] !== undefined)])],
+    missing: [...new Set([...wanted.filter((p) => !isPattern(p) && !place.permissions.has(p)), ...NO_PLACE.filter((k) => m[k] !== undefined)])],
   };
 }

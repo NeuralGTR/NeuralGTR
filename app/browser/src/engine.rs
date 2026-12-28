@@ -329,18 +329,22 @@ fn may_window(page: i32) -> bool {
 /// Chromium gives extensions no place in a store that is only in memory. So here the pages are in its first one, which writes into the
 /// engine's folder, and that goes when the engine ends. A background can't sign in to the proxy, and the password isn't for it. Chromium
 /// remembers it for the whole store, so a request without a page signs in at once, and what a background asks for waits for that.
-pub fn begin_with_extensions(proxy: &Proxy, extensions: PathBuf, ready: fn()) {
+pub fn begin_with_extensions(proxy: &Proxy, ready: fn()) {
     EXTENSIONS.set(true);
     let mut first = request_context_get_global_context();
-    MEMORY.set(first.clone());
+    // Of the same store, but with a handler, which Chromium asks about each request, also about one that has no page.
+    MEMORY.set(request_context_cef_create_context_shared(
+        first.as_mut(),
+        Some(&mut extensions::Backgrounds::new()),
+    ));
+    if MEMORY.with_borrow(Option::is_none) {
+        eprintln!("Chromium doesn't say what backgrounds ask for.");
+        return quit_message_loop();
+    }
     // It is this computer's address, so the proxy itself says no to it, once it knows who asks, and nobody else hears of it.
     let made = request_create().and_then(|mut ask| {
         ask.set_url(Some(&"http://127.0.0.1/".into()));
-        urlrequest_create(
-            Some(&mut ask),
-            Some(&mut SignsIn::new(proxy.clone(), extensions, ready)),
-            first.as_mut(),
-        )
+        urlrequest_create(Some(&mut ask), Some(&mut SignsIn::new(proxy.clone(), ready)), first.as_mut())
     });
     if made.is_none() {
         eprintln!("Chromium doesn't sign in to the proxy.");
@@ -348,11 +352,11 @@ pub fn begin_with_extensions(proxy: &Proxy, extensions: PathBuf, ready: fn()) {
     }
 }
 wrap_urlrequest_client! {
-    struct SignsIn { proxy: Proxy, extensions: PathBuf, ready: fn() }
+    struct SignsIn { proxy: Proxy, ready: fn() }
     impl UrlrequestClient {
         /// Also when the proxy is gone: then nothing opens, as in any other engine.
         fn on_request_complete(&self, _request: Option<&mut Urlrequest>) {
-            extensions::signed_in(&self.extensions);
+            extensions::signed_in();
             set_up(request_context_get_global_context().as_mut(), self.ready);
         }
         fn auth_credentials(&self, is_proxy: c_int, host: Option<&CefString>, port: c_int, _realm: Option<&CefString>, _scheme: Option<&CefString>, callback: Option<&mut AuthCallback>) -> c_int {

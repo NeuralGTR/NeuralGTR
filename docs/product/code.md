@@ -1574,11 +1574,13 @@ Browser tab instead. Cookies kept for a site inside another one, and those of Fi
 
 **Settings → Browser → Extensions → Add an extension…** takes an unpacked Chrome extension from a folder. You are shown its
 name, the sites it can read and change, and what won't work, and it is added only if you agree. The app keeps its own copy,
-so a later change to the folder does nothing until you add it again. Extensions run on websites, never on local pages, and get no access to files.
+so a later change to the folder does nothing until you add it again. The question also says that an extension can send what it reads to anyone.
+Each one in the list has the sites it may read, and can be switched off without losing it. Extensions run on websites, never on local pages, and get no access to files.
 
 Electron has only part of Chrome's extension features. Scripts that change pages, storage, and basic tab and scripting calls work.
 Toolbar buttons and their pop-ups, options and side-panel pages, cookies, `declarativeNetRequest`, and blocking requests don't, so most
 ad blockers and password managers won't work. NeuralGTR doesn't install from the Chrome Web Store.
+The native app has [its own way](engine-extensions.md), which is off so far.
 
 ### How the browser is built
 

@@ -427,13 +427,18 @@
     "extensionEverySite": "サインイン中のサイトを含め、開くすべてのウェブサイトを読み取り、変更できます。",
     "extensionSites": "次のサイトを読み取り、変更できます: {sites}{more, plural, =0 {} other { ほか # 件}}。",
     "extensionNoSites": "ウェブサイトの読み取りは求めていません。",
+    "extensionSends": "そこで読み取った内容を、インターネット上の誰にでも送信できます。",
     "extensionMissing": "このブラウザは Chrome の拡張機能の一部だけに対応しているため、次の部分は動作しません: {list}。",
     "extensionCopy": "NeuralGTR は自身のコピーを保持します。フォルダを後から変更しても、追加し直すまで反映されません。信頼できる拡張機能だけを追加してください。",
+    "extensionReload": "開いているウェブサイトは今すぐ再読み込みされます。",
     "extensionAdd": "拡張機能を追加",
     "extensionLink": "このフォルダには、外部につながる可能性のあるリンクまたは特殊なファイル（{name}）があります。取り除いてからやり直してください。",
     "extensionTooBig": "このフォルダは拡張機能としては大きすぎます（100 MB または 5,000 ファイル超）。ビルド済みの拡張機能のフォルダを選択してください。",
     "extensionTheme": "これはテーマのため、このブラウザでは使えません。",
     "extensionManifest": "このフォルダは展開済みの拡張機能ではありません。このブラウザで読み取れる manifest.json がありません。",
+    "extensionOld": "この拡張機能は古い形式（Manifest V2）のため、このブラウザでは動作しません。",
+    "extensionNoStart": "起動しませんでした。",
+    "extensionsEnd": "ブラウザのプロセスが終了しました。拡張機能が原因の可能性があります。設定 → ブラウザで拡張機能をオフにして、もう一度お試しください。",
     "extensionFailed": "「{name}」を読み込めませんでした: {error}"
   },
   "elsewhere": {

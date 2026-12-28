@@ -40,6 +40,9 @@ enum Notice {
     Start {
         kind: String,
         start: Value,
+        /// Which start it is. All that this engine says has the number, as the last words of the one before may still be on their way.
+        #[serde(default)]
+        run: Option<u64>,
     },
     Tell {
         kind: String,
@@ -54,6 +57,11 @@ enum Notice {
     Clear {
         kind: String,
         clear: u64,
+    },
+    /// An extension was removed, and what it had stored goes with it.
+    Forget {
+        kind: String,
+        forget: String,
     },
 }
 
@@ -181,6 +189,8 @@ struct Inner {
     cookies: Arc<Cookies>,
     sites: Arc<Sites>,
     keeps_sites: AtomicBool,
+    /// What their extensions keep.
+    extensions: Arc<Sites>,
     /// Where the download's progress goes: the window that the last engine was started for.
     window: Arc<Mutex<Option<ToWindow>>>,
     /// The app ends: nothing starts any more.
@@ -208,6 +218,7 @@ impl Engines {
     /// What seals what websites keep. Without a keychain nothing is kept.
     pub fn sealed_with(&self, keychain: Option<Arc<Keychain>>) {
         let _ = self.0.sites.keychain.set(keychain.clone());
+        let _ = self.0.extensions.keychain.set(keychain.clone());
         let _ = self.0.cookies.keychain.set(keychain);
     }
 
@@ -236,6 +247,7 @@ impl Engines {
             cookies: Arc::new(Cookies::new(data)),
             sites: Arc::new(Sites::new(data)),
             keeps_sites: AtomicBool::new(false),
+            extensions: Arc::new(Sites::of_extensions(data)),
             window,
             closed: AtomicBool::new(false),
             wanted: Mutex::default(),
@@ -312,12 +324,20 @@ impl Engines {
     /// What the host says of its engines (`app:engine`).
     pub fn told(&self, notice: Value, host: &ToHost, window: &ToWindow) {
         match Notice::deserialize(notice) {
-            Ok(Notice::Start { kind, start }) if kind == OWN => {
+            Ok(Notice::Start { kind, start, .. }) if kind == OWN => {
                 let (all, to) = (self.clone(), window.clone());
                 let mine: ToHost = Arc::new(move |said| all.0.own.heard(&all, &said, &to));
                 self.start(kind, start, &mine, window);
             }
-            Ok(Notice::Start { kind, start }) => self.start(kind, start, host, window),
+            Ok(Notice::Start { kind, start, run: None }) => self.start(kind, start, host, window),
+            Ok(Notice::Start { kind, start, run }) => {
+                let host = host.clone();
+                let its: ToHost = Arc::new(move |mut said| {
+                    said["run"] = run.into();
+                    host(said);
+                });
+                self.start(kind, start, &its, window);
+            }
             Ok(Notice::Tell { kind, tell }) => {
                 if let Some(r) = held(&self.0.running).get(&kind) {
                     r.engine.tell(&tell);
@@ -349,10 +369,18 @@ impl Engines {
                     was.forgotten(&kind, window, &self.0.ending);
                 }
                 // Here and now: an engine that starts next must find none.
-                let error = self.0.cookies.clear().and(self.0.sites.clear()).err();
+                let error = [self.0.cookies.clear(), self.0.sites.clear(), self.0.extensions.clear()]
+                    .into_iter()
+                    .find_map(Result::err);
                 let host = host.clone();
                 std::thread::spawn(move || host(json!({ "kind": kind, "cleared": clear, "error": error })));
             }
+            Ok(Notice::Forget { kind, forget }) if kind == WEB => {
+                let all = self.0.extensions.clone();
+                // It may ask the keychain. Without one there is nothing that anybody could read.
+                std::thread::spawn(move || drop(all.remove(&forget)));
+            }
+            Ok(Notice::Forget { .. }) => {}
             // A newer host's.
             Err(_) => {}
         }
@@ -426,6 +454,7 @@ impl Engines {
         let pages = Pages::default();
         // The user's own pages keep nothing, whatever their engine says.
         let (mut turn, mut sites_turn) = (None, None);
+        let mut extensions = Extensions::default();
         if kind == WEB {
             if !self.last_heard(old, window) {
                 return;
@@ -442,6 +471,7 @@ impl Engines {
                 sites_turn = self.0.sites.begin().ok();
             }
             start["sites"] = sites_turn.is_some().into();
+            extensions.begin(&self.0.extensions, &mut start);
         }
         let (cookies, all) = (self.0.cookies.clone(), Arc::downgrade(&self.0));
         let mut failed = false;
@@ -478,6 +508,7 @@ impl Engines {
                             }
                         }
                     }
+                    Heard::Said(_, said) if said["said"] == "extension-stored" => return extensions.stored(said),
                     Heard::Said(_, mut said) if said["said"] == "site" || said["said"] == "site-wanted" => {
                         let (Some(turn), Some(site)) = (sites_turn, said["site"].as_str().map(str::to_owned)) else {
                             return;
@@ -618,6 +649,46 @@ impl Engines {
                 s.spawn(|| engine.close());
             }
         });
+    }
+}
+
+/// The extensions that a websites' engine was started with, for what they store. The host names their folders, which are the app's own
+/// copies, each called as the app calls the extension.
+#[derive(Default)]
+struct Extensions {
+    names: Vec<String>,
+    /// None when nothing can be kept, as without a keychain. Then they begin anew with each engine.
+    kept: Option<(Arc<Sites>, u64)>,
+}
+
+impl Extensions {
+    /// Puts into the start what each had stored.
+    fn begin(&mut self, all: &Arc<Sites>, start: &mut Value) {
+        let Some(wanted) = start.get_mut("extensions").and_then(Value::as_array_mut) else {
+            return;
+        };
+        if wanted.is_empty() {
+            return;
+        }
+        self.kept = all.begin().ok().map(|turn| (all.clone(), turn));
+        for one in wanted {
+            let name = one["folder"].as_str().and_then(|f| Path::new(f).file_name()).unwrap_or_default();
+            let name = name.to_string_lossy().into_owned();
+            if let Some((all, turn)) = &self.kept
+                && let Kept::All(its) = all.get(*turn, &name)
+            {
+                one["kept"] = its;
+            }
+            self.names.push(name);
+        }
+    }
+
+    /// One says all it has stored now. What can't be written is written with the next change.
+    fn stored(&self, mut said: Value) {
+        let name = said["n"].as_u64().and_then(|n| self.names.get(usize::try_from(n).ok()?));
+        if let (Some(name), Some((all, turn))) = (name, &self.kept) {
+            let _ = all.set(*turn, name, Some(said["all"].take()));
+        }
     }
 }
 

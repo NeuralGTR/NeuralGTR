@@ -1,6 +1,8 @@
 //! The native app's browser engine: Chromium without a window. The app starts it, tells it what to do on its standard input
 //! (`orders.rs`), and gets pictures and answers on its standard output (`out.rs`). It opens no port, takes no options from its
-//! command line, and every page goes out through the proxy that the app named (docs/product/desktop-core.md#the-browser-engine).
+//! command line but its own lock on Linux (`apart.rs`), and every page goes out through the proxy that the app named (docs/product/desktop-core.md#the-browser-engine).
+#[cfg(target_os = "linux")]
+pub mod apart;
 mod crowd;
 mod engine;
 mod extensions;
@@ -48,8 +50,6 @@ const KEPT: &str = "BackForwardCache";
 const SCREEN: &str = "headless";
 /// macOS: the option in which the engine tells its other processes the proxy's port (`lock.rs`).
 const WAY_OUT: &str = "way-out";
-/// Where in the engine's folder the copies of extensions are.
-const EXTENSIONS: &str = "extensions";
 /// A place that takes everything and has nothing.
 const NOWHERE: &str = if cfg!(windows) { r"\\.\NUL" } else { "/dev/null" };
 /// Where Chromium's log goes. Not to `/dev/null`: before the first line the C library asks whether that is a terminal, and Linux's
@@ -119,6 +119,18 @@ wrap_app! {
     }
 }
 
+/// Pages can open now.
+fn ready() {
+    let v = sys::CHROME_VERSION_MAJOR;
+    let chromium = format!(
+        "{v}.{}.{}.{}",
+        sys::CHROME_VERSION_MINOR,
+        sys::CHROME_VERSION_BUILD,
+        sys::CHROME_VERSION_PATCH
+    );
+    OUT.say(0, &out::Said::Ready { chromium: &chromium });
+}
+
 wrap_browser_process_handler! {
     struct Process { proxy: Proxy, folder: PathBuf, extensions: bool }
     impl BrowserProcessHandler {
@@ -132,13 +144,9 @@ wrap_browser_process_handler! {
             }
         }
         fn on_context_initialized(&self) {
-            let ready = || {
-                let v = sys::CHROME_VERSION_MAJOR;
-                let chromium = format!("{v}.{}.{}.{}", sys::CHROME_VERSION_MINOR, sys::CHROME_VERSION_BUILD, sys::CHROME_VERSION_PATCH);
-                OUT.say(0, &out::Said::Ready { chromium: &chromium });
-            };
             if self.extensions {
-                engine::begin_with_extensions(&self.proxy, self.folder.join(EXTENSIONS), ready);
+                extensions::watch();
+                engine::begin_with_extensions(&self.proxy, || extensions::when_they_run(ready));
             } else {
                 engine::begin(ready);
             }
@@ -209,31 +217,6 @@ fn no_dictionaries(folder: &Path, languages: &str) -> std::io::Result<()> {
     std::fs::write(its.join("Preferences"), settings.to_string())
 }
 
-/// The copies of the extensions that Chromium gets, as its switch wants them. The app hears which ones are refused, and why.
-fn loadable(all: &[PathBuf], folder: &Path) -> std::io::Result<String> {
-    if all.is_empty() {
-        return Ok(String::new());
-    }
-    let place = folder.join(EXTENSIONS);
-    std::fs::create_dir(&place)?;
-    // Chromium takes no link on the way there.
-    let place = place.canonicalize()?;
-    let mut now = Vec::new();
-    for (n, from) in all.iter().enumerate() {
-        let to = place.join(n.to_string());
-        match extensions::prepare(from, &to) {
-            Ok(()) => now.push(
-                to.to_str()
-                    .filter(|t| !t.contains(','))
-                    .ok_or(std::io::ErrorKind::InvalidInput)?
-                    .to_owned(),
-            ),
-            Err(extensions::No(why, what)) => OUT.say(0, &out::Said::ExtensionRefused { n, why, what: &what }),
-        }
-    }
-    Ok(now.join(","))
-}
-
 fn quit(proxy: &Proxy, folder: &Path) {
     post_task(ThreadId::UI, Some(&mut Todo::new(r#""quit""#.into(), proxy.clone())));
     let folder = folder.to_owned();
@@ -291,11 +274,23 @@ pub fn run(sandbox: *mut u8) -> u8 {
         .read_line(&mut first)
         .map_err(|_| "Nothing said how to start.")
         .and_then(|_| Start::read(&first));
-    drop(first);
     let start = match start {
         Ok(s) => s,
         Err(why) => return failed(why),
     };
+    // From here on the one that goes on reaches nothing but the proxy.
+    #[cfg(target_os = "linux")]
+    {
+        let not = |why| failed(&format!("The system doesn't lock the engine in: {why}"));
+        if std::env::args().nth(1).as_deref() == Some(apart::APART) {
+            if let Err(why) = apart::lock(start.proxy.address, &start.folder, orders.get_ref()) {
+                return not(why);
+            }
+        } else if !start.extensions.is_empty() {
+            return apart::start(&first, orders, out, start.proxy.address).unwrap_or_else(not);
+        }
+    }
+    drop(first);
     let languages = start.languages();
     let Start {
         pages,
@@ -348,7 +343,7 @@ pub fn run(sandbox: *mut u8) -> u8 {
         return failed("Its folder can't be written.");
     }
 
-    let extensions = match loadable(&extensions, &folder) {
+    let extensions = match extensions::loadable(&extensions, &folder) {
         Ok(all) => all,
         Err(_) => return failed("Its folder can't be written."),
     };
@@ -412,6 +407,8 @@ pub fn run(sandbox: *mut u8) -> u8 {
     });
     run_message_loop();
     hold::over();
+    // What was stored in the last second.
+    extensions::tell();
     shutdown();
     OUT.end();
     let _ = writer.join();

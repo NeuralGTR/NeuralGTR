@@ -427,13 +427,18 @@
     "extensionEverySite": "Elle peut lire et modifier tous les sites web que vous ouvrez, y compris ceux où vous êtes connecté.",
     "extensionSites": "Elle peut lire et modifier ces sites : {sites}{more, plural, =0 {} one { et # autre} other { et # autres}}.",
     "extensionNoSites": "Elle ne demande à lire aucun site web.",
+    "extensionSends": "Elle peut aussi envoyer ce qu’elle y lit à n’importe qui sur Internet.",
     "extensionMissing": "Ces éléments ne fonctionneront pas, car ce navigateur ne dispose que d’une partie des fonctions d’extension de Chrome : {list}.",
     "extensionCopy": "NeuralGTR garde sa propre copie. Les modifications ultérieures du dossier n’ont aucun effet tant que vous ne l’ajoutez pas de nouveau. N’ajoutez que des extensions de confiance.",
+    "extensionReload": "Les sites web ouverts vont être rechargés.",
     "extensionAdd": "Ajouter l’extension",
     "extensionLink": "Ce dossier contient un lien ou un fichier spécial ({name}) qui pourrait mener ailleurs. Retirez-le, puis réessayez.",
     "extensionTooBig": "Ce dossier est trop volumineux pour une extension (plus de 100 Mo ou 5 000 fichiers). Choisissez le dossier où l’extension est compilée.",
     "extensionTheme": "C’est un thème, que ce navigateur ne peut pas utiliser.",
     "extensionManifest": "Ce dossier n’est pas une extension décompressée : il ne contient aucun manifest.json lisible par ce navigateur.",
+    "extensionOld": "Cette extension est d’un type ancien (Manifest V2), que ce navigateur n’exécute pas.",
+    "extensionNoStart": "Elle n’a pas démarré.",
+    "extensionsEnd": "Le processus du navigateur s’est arrêté. Une extension peut en être la cause : désactivez-les dans Paramètres → Navigateur, puis réessayez.",
     "extensionFailed": "Impossible de charger « {name} » : {error}"
   },
   "elsewhere": {

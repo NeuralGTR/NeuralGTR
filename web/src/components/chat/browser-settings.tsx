@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useEffect, useReducer, useRef, useState } from "react";
+import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 
 import { AlertIcon, TrashIcon } from "@/components/ui/icons";
 import { IMPORT_IDLE, importTransition } from "@/lib/browser/import-machine";
@@ -9,7 +9,7 @@ import { hostOf } from "@/lib/browser/panel";
 import type { BrowserExtensionInfo, BrowserSettingsInfo, ImportBlock, ImportLook, ImportResult, ImportSource } from "@/lib/browser/state";
 import { desktopCall } from "@/lib/desktop/desktop-bridge";
 
-import { Group, Row, input, secondaryBtn } from "./settings-controls";
+import { Group, Row, Switch, input, secondaryBtn } from "./settings-controls";
 
 /** At most this many sites in one import (MAX_IMPORT_SITES in desktop/src/code/browser-import.ts, which enforces it). */
 const MAX_SITES = 25;
@@ -163,8 +163,9 @@ export function BrowserSettings() {
                 <Item
                   key={x.id}
                   title={x.name}
-                  hint={x.failed ? t("extensionFailed") : t("version", { version: x.version })}
+                  hint={x.failed ? t("extensionFailed") : `${t("version", { version: x.version })} · ${x.everySite ? t("extensionEverySite") : x.sites.length ? t("extensionSites", { sites: x.sites.join(", "), more: x.more }) : t("extensionNoSites")}`}
                   bad={x.failed}
+                  extra={<Switch checked={x.on} onChange={(on) => busy === null && void extension({ op: "extension-switch", id: x.id, on })} label={t("extensionUse", { name: x.name })} />}
                   action={t("remove")}
                   label={t("removeNamed", { name: x.name })}
                   disabled={busy !== null}
@@ -199,13 +200,14 @@ export function BrowserSettings() {
   );
 }
 
-function Item({ title, hint, action, label, onAction, disabled, bad }: { title: string; hint: string; action: string; label: string; onAction: () => void; disabled?: boolean; bad?: boolean }) {
+function Item({ title, hint, action, label, onAction, disabled, bad, extra }: { title: string; hint: string; action: string; label: string; onAction: () => void; disabled?: boolean; bad?: boolean; extra?: ReactNode }) {
   return (
     <li className="flex items-center gap-3 border-b border-border py-3 last:border-0">
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm">{title}</span>
         <span className={`block text-xs break-words ${bad ? "text-danger" : "text-muted"}`}>{hint}</span>
       </span>
+      {extra}
       <button type="button" onClick={onAction} disabled={disabled} aria-label={label} className={`${btn} shrink-0`}>
         {action}
       </button>

@@ -240,6 +240,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
                       desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget);
                       native-builds.yml (the native app's packages, started and updated; by hand and on pull requests);
                       native-system.yml (those packages for one system, with its engine; called by native-builds.yml, once for each system)
+                      engine-container.yml (a trial: whether a Windows container can keep the browser engine to its proxy; by hand)
                       browser-engine.yml (its browser engine on Linux, Windows and Macs with Intel, not in CI yet; by hand and on pull requests)
                       engine-parts.yml (builds the browser engine for the packages; called by native-system.yml and desktop-builds.yml)
                       chromium-news.yml (fails when the browser engine's Chromium misses a security fix; by hand, daily once 158 is replaced)

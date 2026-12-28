@@ -51,7 +51,12 @@ struct Added {
     id: String,
     name: String,
     version: String,
+    on: bool,
     failed: bool,
+    #[serde(rename = "everySite")]
+    every_site: bool,
+    sites: Vec<String>,
+    more: usize,
 }
 
 /// The system's web view has extensions, also behind the proxy (docs/product/desktop-core.md#the-built-in-browser). Whether
@@ -86,6 +91,7 @@ pub enum Webbing {
     Clear,
     AddExtension,
     RemoveExtension(String),
+    SwitchExtension(String, bool),
     Import(Importing),
 }
 
@@ -138,7 +144,7 @@ impl WebSettings {
         self.error = None;
         let op = match what {
             Webbing::Import(what) => return self.import.act(what, out),
-            Webbing::AddExtension | Webbing::RemoveExtension(_) if self.changing || self.clearing => return,
+            Webbing::AddExtension | Webbing::RemoveExtension(_) | Webbing::SwitchExtension(..) if self.changing || self.clearing => return,
             Webbing::AddExtension => {
                 self.changing = true;
                 return view(WebAsk::Extensions, json!({ "op": "extension-add" }), out);
@@ -146,6 +152,10 @@ impl WebSettings {
             Webbing::RemoveExtension(id) => {
                 self.changing = true;
                 return view(WebAsk::Extensions, json!({ "op": "extension-remove", "id": id }), out);
+            }
+            Webbing::SwitchExtension(id, on) => {
+                self.changing = true;
+                return view(WebAsk::Extensions, json!({ "op": "extension-switch", "id": id, "on": on }), out);
             }
             Webbing::Engine(id) => json!({ "op": "engine", "engine": id }),
             Webbing::Site { site, project } => json!({ "op": "forget-site", "site": site, "of": project }),
@@ -231,8 +241,20 @@ impl Page<'_> {
                 let hint = if x.failed {
                     word("extensionFailed")
                 } else {
-                    self.w.say("settings.browser.version", &[("version", (&x.version).into())])
+                    let version = self.w.say("settings.browser.version", &[("version", (&x.version).into())]);
+                    let may = if x.every_site {
+                        word("extensionEverySite")
+                    } else if x.sites.is_empty() {
+                        word("extensionNoSites")
+                    } else {
+                        let sites = x.sites.join(", ");
+                        let all = [("sites", sites.as_str().into()), ("more", x.more.into())];
+                        self.w.say("settings.browser.extensionSites", &all)
+                    };
+                    format!("{version} · {may}")
                 };
+                let press = go(Webbing::SwitchExtension(x.id.clone(), !x.on));
+                let switch = self.switch(x.on, named("extensionUse", &x.name), press);
                 let line = item(
                     format!("extension-{}", x.id),
                     x.name.clone(),
@@ -241,14 +263,19 @@ impl Page<'_> {
                     named("removeNamed", &x.name),
                     go(Webbing::RemoveExtension(x.id.clone())),
                 );
+                let line = line.child(switch.key(format!("extension-on-{}", x.id)));
                 style::off(line, mine.changing, 0.5)
             }));
             let add = word(if mine.changing { "working" } else { "addExtension" });
             let add = self.press(add, go(Webbing::AddExtension)).key("add-extension");
-            let limits = text(word("extensionLimits"))
-                .font_size(12.0)
-                .line_height(20.0 / 12.0)
-                .color(t.muted);
+            let limits = text(format!(
+                "{} {}",
+                word("extensionLimits"),
+                self.word("settings.browser.extensionReload")
+            ))
+            .font_size(12.0)
+            .line_height(20.0 / 12.0)
+            .color(t.muted);
             rows.push(
                 col()
                     .align(Align::Start)

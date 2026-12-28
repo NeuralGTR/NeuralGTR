@@ -4299,3 +4299,14 @@ The owner's answers, so that the work before [the release](../product/desktop-sw
 - **On Windows the app also comes through the Microsoft Store,** once it is ready. The Store signs an MSIX package itself
   ([its rules](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements), read on 2026-12-27), so that way needs no certificate of ours. An installer from
   our website still does.
+
+## 2026-12-28: Extensions in the native app's browser engine
+
+- **What the engine doesn't know in a manifest is left out, not refused.** Refusing the whole extension was built first. Most extensions name one thing that isn't there, and would then not
+  run at all, though their scripts work. Chromium gets a manifest that the engine writes from its own list, so nothing unknown reaches it, and the question before adding says what won't work.
+- **An extension's settings are sealed by the app,** as what websites store is. Chromium's own copy goes with the engine's folder, as everything there does.
+- **The lock on Linux is a network of its own,** taken by the engine before Chromium is loaded. It uses [`nix`](https://crates.io/crates/nix) 0.32 (MIT) for one call, `unshare`, and
+  `rustix` for the rest. `rustix` marks its own `unshare` as unsafe because of one flag (a thread's own table of open files) that isn't used here. `bwrap` would do the same, but it isn't on every system, and
+  it can't hand the open port out.
+- **On Windows nothing is built before a trial.** It uses [`rappct`](https://crates.io/crates/rappct) 0.13 (MIT), in a program of its own that no package has. The other known way, filters in the
+  firewall's platform, needs an administrator.

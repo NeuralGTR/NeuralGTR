@@ -144,6 +144,7 @@ export type ViewOp =
   | { op: "forget-permission"; site: string; permission: string }
   | { op: "download-show" | "download-cancel"; id: string }
   | { op: "extension-remove"; id: string }
+  | { op: "extension-switch"; id: string; on: boolean }
   | { op: "import-look"; browser: BrowserId }
   | { op: "import"; browser: BrowserId; profile: string; sites: string[] };
 
@@ -205,6 +206,8 @@ export function parseViewOp(a: Record<string, unknown>): ViewOp | null {
     case "download-cancel":
     case "extension-remove":
       return id ? { op: a.op, id } : null;
+    case "extension-switch":
+      return id && typeof a.on === "boolean" ? { op: "extension-switch", id, on: a.on } : null;
     case "import-look":
       return isBrowserId(a.browser) ? { op: "import-look", browser: a.browser } : null;
     case "import": {

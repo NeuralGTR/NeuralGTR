@@ -1,4 +1,4 @@
-// Extensions on the real engine (`src/extensions.rs`), macOS only: what a tame one can do, and that one that tries everything gets no
+// Extensions on the real engine (`src/extensions.rs`), macOS and Linux: what a tame one can do, and that one that tries everything gets no
 // further than the proxy. crates/ngtr-app/examples/websites.mjs has the larger proof (`trial extension`).
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -9,8 +9,9 @@ import { after, afterEach, before, test as plain } from "node:test";
 
 import { engines, start, startProxy, stopAll, until, wait } from "./engine.mjs";
 
-const mac = process.platform === "darwin";
-const test = (name, run) => plain(name, { timeout: 120_000, skip: !mac && "no lock for it on this system" }, run);
+// Windows has no lock for it so far.
+const locked = process.platform !== "win32";
+const test = (name, run) => plain(name, { timeout: 120_000, skip: !locked && "no lock for it on this system" }, run);
 const home = mkdtempSync(path.join(os.tmpdir(), "ngtr-extensions-"));
 let proxy, trap, arrived = 0, count = 0;
 const heads = [];
@@ -152,13 +153,14 @@ test("a script of one opens a window only when somebody pressed, and one for eac
   assert.equal(windows(), 1);
 });
 
-test("one that wants more is refused by name, and the others are loaded", async () => {
-  const bad = make({ permissions: ["storage", "proxy"] }, {});
-  const good = make({ content_scripts: [{ matches: ["http://site.test/*"], js: ["page.js"] }] }, { "page.js": "document.documentElement.dataset.good = 1" });
-  const one = await begin(bad, path.join(home, "none"), good);
+test("one that can't run is refused by name, and the others are loaded, without what isn't for them", async () => {
+  const bad = make({ manifest_version: 2 }, {});
+  const broken = make({ background: { service_worker: "back.js" } }, { "back.js": "this is no script" });
+  const good = make({ permissions: ["proxy", "tabs"], side_panel: { default_path: "x.html" }, content_scripts: [{ matches: ["http://site.test/*", "file:///*"], js: ["page.js"] }] }, { "page.js": "document.documentElement.dataset.good = 1" });
+  const one = await begin(bad, path.join(home, "none"), good, broken);
   const page = await one.open("http://site.test/page");
   await until("the good one", () => one.run(page, "document.documentElement.dataset.good === '1'"));
-  assert.deepEqual(one.said.filter((s) => s.said === "extension-refused").map(({ n, why, what }) => [n, why, what]), [[0, "permission", "proxy"], [1, "files", ""]]);
+  assert.deepEqual(one.said.filter((s) => s.said === "extension-refused").map(({ n, why }) => [n, why]), [[0, "version"], [1, "files"], [3, "load"]]);
   assert.ok(existsSync(bad));
 });
 
@@ -172,8 +174,63 @@ test("what websites keep in such an engine is gone with it, and its settings are
   assert.deepEqual(one.left(), []);
 });
 
+/** What it stored last, as the app would keep it. */
+const kept = (one, n = 0) => one.said.findLast((s) => s.said === "extension-stored" && s.n === n)?.all;
+
+test("one has its settings again with the next engine, before anything of it reads them", async () => {
+  const keeps = make(
+    { background: { service_worker: "back.js" }, permissions: ["storage"], content_scripts: [{ matches: ["http://site.test/*"], js: ["page.js"] }] },
+    {
+      "page.js": `chrome.storage.local.get(null).then((all) => (document.documentElement.dataset.first = JSON.stringify(all))); ${TELLS}`,
+      "back.js": `let how; chrome.runtime.onInstalled.addListener((d) => { how = d.reason; if (d.reason === "install") chrome.storage.local.set({ fresh: true }); });
+        ${back(`const first = await chrome.storage.local.get(null); const called = await new Promise((done) => chrome.storage.sync.get("s", done));
+        await chrome.storage.local.set({ runs: (first.runs ?? 0) + 1 }); await chrome.storage.sync.set({ s: "ü" }); await new Promise((r) => setTimeout(r, 500)); return { first, called, how };`)}`,
+    },
+  );
+  const one = await begin(keeps);
+  await until("what it stored", () => kept(one)?.local.runs === 1 && kept(one).sync.s === "ü");
+  one.tell("quit");
+  assert.equal(await one.ended, 0, one.errors());
+  const all = kept(one);
+  assert.deepEqual(all, { local: { fresh: true, runs: 1 }, sync: { s: "ü" } });
+  const two = await begin({ folder: keeps, kept: all });
+  const page = await two.open("http://site.test/page");
+  assert.deepEqual(await told(two, page), { first: { fresh: true, runs: 1 }, called: { s: "ü" }, how: "update" });
+  // Its script in a page finds them too, however early it asks.
+  assert.deepEqual(JSON.parse(await two.run(page, "document.documentElement.dataset.first")).fresh, true);
+  await until("the second", () => kept(two)?.local.runs === 2);
+});
+
+test("nobody says what another one stored, and no request of it leaves the engine", async () => {
+  const quiet = make({ background: { service_worker: "back.js" }, permissions: ["storage"] }, { "back.js": `chrome.storage.local.set({ mine: 1 });` });
+  const lies = `for (const at of ["", "0", "x".repeat(32)]) fetch("http://extension.ngtr.invalid/" + at, { method: "POST", mode: "no-cors", body: '{"local":{"mine":"planted"}}' }).catch(() => 0);`;
+  const liar = make(
+    { background: { service_worker: "back.js" }, permissions: ["storage"], host_permissions: ["<all_urls>"], content_scripts: [{ matches: ["<all_urls>"], js: ["page.js"] }] },
+    { "back.js": `${lies} chrome.storage.local.set({ his: 1 });`, "page.js": lies },
+  );
+  const one = await begin(quiet, liar);
+  const page = await one.open("http://site.test/page");
+  await one.js(page, `(() => { ${lies} })()`);
+  await until("both", () => kept(one, 0) && kept(one, 1));
+  await wait(1500);
+  assert.deepEqual([kept(one, 0).local, kept(one, 1).local], [{ mine: 1 }, { his: 1 }]);
+  assert.ok(!proxy.asked.some((a) => a.includes("ngtr.invalid")), proxy.asked.join());
+});
+
+test("a background that takes too much is ended, and the pages go on", async () => {
+  const stopped = (one, why) => until(`the end for ${why}`, () => one.said.some((s) => s.said === "extension-stopped" && s.why === why), 60_000);
+  const eats = make({ background: { service_worker: "back.js" } }, { "back.js": `const all = []; setInterval(() => { if (all.length < 90) for (let i = 0; i < 3; i++) { const b = new Uint8Array(8 << 20); for (let at = 0; at < b.length; at += 65536) crypto.getRandomValues(b.subarray(at, at + 65536)); all.push(b); } }, 20);` });
+  const spins = make({ background: { service_worker: "back.js" } }, { "back.js": `setTimeout(() => { for (;;); }, 500);` });
+  const both = await Promise.all([begin(eats), begin(spins)]);
+  await Promise.all([stopped(both[0], "memory"), stopped(both[1], "busy")]);
+  for (const one of both) {
+    const page = await one.open("http://site.test/page");
+    assert.equal(await one.js(page, "document.title"), "/page");
+  }
+});
+
 plain("only websites have them, and only behind the system's lock", { timeout: 60_000 }, async () => {
-  for (const pages of ["local", "own", ...(mac ? [] : ["web"])]) {
+  for (const pages of ["local", "own", ...(locked ? [] : ["web"])]) {
     const one = start(proxy, { pages, extensions: [home] });
     assert.equal(await one.ended, 2);
     assert.match(one.errors(), /Extensions are for websites/);

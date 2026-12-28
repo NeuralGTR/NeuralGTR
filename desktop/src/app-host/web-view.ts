@@ -783,8 +783,13 @@ export class Session {
   /** Every page of the profile has the same ones. */
   #have(all: string[]): void {
     this.#extensions = all;
-    for (const p of pages.values()) if (p instanceof WebContents && p.isOf(this)) p.tell({ do: "extensions", all });
+    const mine = [...pages.values()].filter((p) => p instanceof WebContents && p.isOf(this)) as WebContents[];
+    for (const p of mine) p.tell({ do: "extensions", all });
+    // The browser engine runs them without a page too.
+    if (!mine.length) send({ id: "", do: "extensions", all });
   }
+  /** Those of the last time. They come with the first page. */
+  begin = (all: string[]): void => void (this.#extensions = all);
   extensions = {
     loadExtension: async (dir: string): Promise<{ id: string }> => {
       if (!takesExtensions()) throw new Error("The browser takes no extensions.");
