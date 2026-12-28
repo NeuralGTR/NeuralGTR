@@ -317,11 +317,11 @@ const goesOn = async (one) => {
 
 test("a background that takes too much is ended, and the pages go on", async (t) => {
   const eats = make({ background: { service_worker: "back.js" } }, { "back.js": `const all = []; setInterval(() => { if (all.length < 90) for (let i = 0; i < 3; i++) { const b = new Uint8Array(8 << 20); for (let at = 0; at < b.length; at += 65536) crypto.getRandomValues(b.subarray(at, at + 65536)); all.push(b); } }, 20);` });
-  const spins = make({ background: { service_worker: "back.js" }, host_permissions: ["<all_urls>"] }, SPINS);
-  const both = await Promise.all([begin(eats), begin(spins)]);
-  // Half a minute with a processor of its own, and three times that with half of one. That is what it gets on a Mac with Intel, where Chromium is first.
-  const slow = process.platform === "darwin" && process.arch === "x64";
-  await Promise.all([stopped(both[0], "memory"), stopped(both[1], "busy", ...(slow ? ["silent"] : []))]);
+  // It works on several threads and still answers Chromium, which has no reason to end it: only the engine does.
+  const works = make({ background: { service_worker: "back.js" } }, { "back.js": `const some = new Uint8Array(4 << 20); (async () => { for (;;) { await Promise.all(Array.from({ length: 6 }, () => crypto.subtle.digest("SHA-512", some))); await chrome.runtime.getPlatformInfo(); } })();` });
+  const both = await Promise.all([begin(eats), begin(works)]);
+  // Half a minute with a processor of its own, and three times that with half of one.
+  await Promise.all([stopped(both[0], "memory"), stopped(both[1], "busy")]);
   for (const one of both) {
     // How long the engine took for a look at them, where that is long.
     t.diagnostic(`${one.errors().match(/A look at the processes .*/g)?.join(" ") ?? "Each look took less than a second."}`);
@@ -329,9 +329,9 @@ test("a background that takes too much is ended, and the pages go on", async (t)
   }
 });
 
-test("one that Chromium ends because it no longer answers is told too, and one that had nothing to do is not", async () => {
+test("one that no longer answers is told whoever ends it, and one that had nothing to do is not", async () => {
   const manifest = { background: { service_worker: "back.js" }, host_permissions: ["<all_urls>"] };
-  const [busy, idle] = await Promise.all([begin(make(manifest, SPINS)), begin(make(manifest, { "back.js": `fetch("http://site.test/rests");` }))]);
+  const [busy, loops, idle] = await Promise.all([begin(make(manifest, SPINS)), begin(make(manifest, SPINS)), begin(make(manifest, { "back.js": `fetch("http://site.test/rests");` }))]);
   const isBackground = (p) => (process.platform === "linux" ? readFileSync(`/proc/${p.pid}/comm`, "utf8").trim() === "ngtr-background" : p.command.includes("--extension-process"));
   const its = (one) => processes(one.child.pid).filter((p) => { try { return isBackground(p); } catch { return false; } }).map((p) => p.pid);
   const [slowed, rests] = [its(busy), its(idle)];
@@ -348,7 +348,8 @@ test("one that Chromium ends because it no longer answers is told too, and one t
     }
   })();
   try {
-    await stopped(busy, "silent");
+    // Who is first with the other one goes by how much of a processor the computer gives it.
+    await Promise.all([stopped(busy, "silent"), stopped(loops, "busy", "silent")]);
   } finally {
     on = false;
     await less;
@@ -357,7 +358,10 @@ test("one that Chromium ends because it no longer answers is told too, and one t
   // The engine looks each second.
   await wait(3000);
   assert.deepEqual(idle.said.filter((s) => s.said === "extension-stopped"), []);
-  await goesOn(busy);
+  for (const one of [busy, loops]) {
+    assert.equal(one.said.filter((s) => s.said === "extension-stopped").length, 1, "told once");
+    await goesOn(one);
+  }
 });
 
 plain("without the system's lock none starts with them", { timeout: 60_000, skip: locked ? noRoom() : "no lock for it on this system" }, async () => {
