@@ -101,12 +101,12 @@ They open in the app's own Chromium only ([the engine](desktop-core.md#the-brows
 
 | What the Electron app does | Native | Where |
 | --- | --- | --- |
-| Opens websites | Not in the Flatpak, which has [no engine](desktop-core.md#the-engines-sandbox-in-each-linux-package). The AppImage and the `.tar.xz` set it up first on Ubuntu, with the user's password. The Snap may refuse | Linux |
+| Opens websites | Not in the Flatpak, which has [no engine](desktop-core.md#the-engines-sandbox-in-each-linux-package). The AppImage and the `.tar.xz` set it up first on Ubuntu, with the user's password. The Snap may refuse. Not run in CI yet | Linux |
 | Plays MP4 videos | On Macs with Apple silicon only, until our own Chromium is built for the others | Windows, Linux, Macs with Intel |
 | Keeps all that a site stores | Its cookies only. A site that keeps its sign-in elsewhere asks again after a restart | All |
 | Asks whether a site may have the microphone | Yes, for each site, and macOS asks once for the app. No website has listened with a real microphone yet, and it wasn't tried in a signed package | macOS |
-| Asks whether a site may read the clipboard | No without a question | Linux |
-| Asks whether a site may know the place or show notifications | No without a question | All |
+| Asks whether a site may read the clipboard | Yes, for each site. Tested on macOS only; not tried on a real Linux desktop or in a package | Linux |
+| Asks whether a site may know the place or show notifications | Yes, for each site, and only a clear yes counts. The place comes from the system, to about a kilometre. A notification begins with the site's name and comes only from an open page; pressing it shows its tab. Tested on macOS only; no real place or notification yet, and not tried in a package | All |
 | Runs unpacked extensions | No | All |
 
 ### How close Code looks
@@ -202,16 +202,17 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | **Help → Troubleshooting**: the logs, a bug report, profiles | Yes | T, H |
 | Chats or sessions that can't be saved, as on a full disk: said once, and tried again until it works | Yes | T, H: a file that refuses to be written |
 | Several windows, and their places at the next start | Yes | T, W: a session moved to a window of its own, used there and closed |
-| Links that open the app | Yes; not in the AppImage and the `.tar.xz` | T; opened by the system on CI's macOS, Windows and Linux (`.deb`) |
+| Links that open the app | Yes; for the AppImage and the `.tar.xz` after a press in **Settings → General → Show in the apps menu**, not yet tried on a real Linux desktop | T; opened by the system on CI's macOS, Windows and Linux (`.deb`) |
 | Starting at login (the Electron app has none) | Yes | T |
 | One running copy, the lock on its data | Yes | T |
 | Updates | Yes, but no feed is set. A copy from a store or a Linux repository is told to download the new version, not that its system brings it | I: macOS, Windows, Linux (AppImage) |
-| The offer to move to **Applications**, when a Mac app is opened from Downloads or its disk image | Yes ([how](desktop-core.md#moving-to-applications)) | T: the question and the move; not tried from a real disk image |
+| The offer to move to **Applications**, when a Mac app is opened from Downloads or its disk image | Yes ([how](desktop-core.md#moving-to-applications)) | T: the question and the move; not tried with a signed app from a real disk image |
 | Bringing over what the Electron app has, its downloaded models too, which take no space twice | Yes; with models not yet tried in packages | T |
 | What's new after an update | Yes, but no feed is set | T |
-| Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes; the Flatpak, the Snap and the AUR package are built in CI only and are in no release | I: each started, reached its host and showed a page on 2026-12-25. With the browser engine in it, only Windows' have started so far |
+| Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes; a release has the Flatpak and the Snap for x64 and ARM, and Arch's recipe as a `.tar.gz`, but there was none yet | I: each started, reached its host and showed a page on 2026-12-25. With the browser engine in it, only Windows' have started so far |
 | Linux repositories | Made with a release only; none is published | T |
-| Homebrew, winget, stores | **No** | Nothing to try yet |
+| Homebrew and winget | They get the native app with the first release that has it | Nothing sent yet |
+| Stores | **No** | Nothing to try yet |
 | The Electron app's data | Everything but sign-ins and keys, when the user asks for it in both apps; on a Mac through a file that waits | H; I on Windows and Linux; on a Mac on 2026-12-25, before it went through a file |
 | Proxies, corporate certificates, PAC files | Yes | T; I on Windows |
 | Keeping the computer awake, one lock however many ask | Yes | T |
@@ -226,6 +227,6 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 - **A real microphone** and sound: dictation, voice mode and reading aloud.
 - **Opening in a real editor,** folders over SSH and in WSL on another computer, and sessions on a provider's cloud computer.
 - **Starting at login** by signing in to a computer.
-- **Wayland:** the app runs through XWayland there, which nobody has tried on a real desktop. Without XWayland it has no web pages, and doesn't end by
-  itself when its last window closes; files can't be dropped on it either.
+- **Wayland:** the app runs through XWayland there, which nobody has tried on a real desktop. Without XWayland it has no web pages, and an app
+  that was closed while a turn ran stays open, made small, after the turn; files can't be dropped on it either.
 - **An Intel Mac:** CI has a job for the app and one for its browser engine on such a Mac; neither has passed yet.
