@@ -192,7 +192,14 @@ Nothing here was tried. No Windows machine was used for this, and what Microsoft
 | **A Chromium of our own** whose network part gets the proxy as a pipe from the app, and no network rights at all | No administrator, and the same everywhere | A change to Chromium to keep up with each version. Whether its network process runs in a container without network rights is open |
 
 The container with a relay comes first, as it may need no administrator. It needs no unsafe code of ours: [`rappct`](https://crates.io/crates/rappct) (MIT) makes a container, gives it folders and starts a program in it. **A trial for the two open questions is written** (`app/browser/trial/container`,
-`.github/workflows/engine-container.yml`, by hand) and wasn't run: a proxy and a second program in one container, a port outside, the internet, UDP and a name, and then the engine itself with a page through the proxy in there. Only if all of it is as it has to be is the relay worth building: what
+`.github/workflows/engine-container.yml`, by hand). It goes on after a failure and prints every answer: what a program needs of the environment to start, what a second one beside a proxy in the container reaches (the proxy, a port outside, the internet, UDP, a name, files), and then the engine
+itself with a page through that proxy, and how its processes were started. All of it is tried outside of the container too, as a try that fails there says nothing.
+
+**Its first run (2026-12-28) answered nothing yet:** Windows started no program in the container (error 203, a missing name in the environment). It had only `TEMP`, `TMP` and `SystemRoot`, as the app gives the engine. Probably `LOCALAPPDATA` is missing, which
+[Firefox's patch to Chromium's sandbox](https://arai.searchfox.org/firefox-main/source/security/sandbox/chromium-shim/patches/12_allow_env_changes.patch) keeps for containers. The next run tries it with the engine's own folder as its value first, so that nothing of the user's gets in. The app's own
+start of the engine (`environment` in `ngtr-engine`) needs the same before it can use a container, and gets it once that run says which value is enough.
+
+Only if all of it is as it has to be is the relay worth building: what
 the proxy inside gets would go out through the pipes that the app already has to the engine. The command sandbox's [firewall rule](code.md#the-sandbox-on-windows) isn't a model for the firewall's way: it is for an account of its own, not for a program,
 and holds only while Windows Firewall is on.
 
