@@ -7,7 +7,10 @@
 //! the engine has a group of its own (`ngtr-engine`). When the app is gone too, only the system can. On Windows it always does, as Chromium
 //! puts each in a job that ends with the engine.
 
-use std::sync::Mutex;
+use std::{
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 use sysinfo::{Process, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
 static HELD: Mutex<Held> = Mutex::new(Held {
@@ -139,6 +142,14 @@ mod system {
     }
 }
 
+/// Says that a look at the computer's processes took long: in that time nothing is held, and no background that takes too much is ended.
+pub fn slow(whose: &str, began: Instant) {
+    let took = began.elapsed();
+    if took > Duration::from_secs(1) {
+        eprintln!("A look at the processes for {whose} took {} ms.", took.as_millis());
+    }
+}
+
 fn listed(which: ProcessesToUpdate) -> Vec<One> {
     let Ok(mut all) = System::new() else { return vec![] };
     let what = ProcessRefreshKind::nothing().without_tasks();
@@ -147,7 +158,9 @@ fn listed(which: ProcessesToUpdate) -> Vec<One> {
     } else {
         what.with_cmd(UpdateKind::Always)
     };
+    let began = Instant::now();
     all.refresh_processes_specifics(which, true, what);
+    slow("pages", began);
     all.processes().values().map(One::of).collect()
 }
 

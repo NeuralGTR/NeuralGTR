@@ -538,7 +538,7 @@ and send them away.
 - **Only three of eight went** (found on CI's Mac with Intel and closed as far as measured, 2026-12-28): the engine stopped the loudest page, then the next, until what waited of the rest was under its limit. Five of eight equally loud ones could be left that way. They went on, and weren't looked at before the first
   three had ended, which takes as long as the computer is slow. Holding the pages made it worse, as little waits then and the limit is reached late. Now all pages that are about as loud as the first go in the same look, which compares them with each other and not with a clock. And after three answers in a row that came only once the
   pages were held, those that say the most are stopped, however little waits. Nobody is compared before it has said about twice what an honest page with many frames says at once. Measured on a Mac's slow cores with the engine stopped half of the time or more: before, five or more of the eight had ended within 30 seconds
-  in most runs, and once only four; now at least seven in each of twenty runs, and no honest page was stopped in them, which had happened now and then before. **What stays:** on a computer slower still an honest page that makes many frames can go with the loud ones. It passed on CI's Mac with Intel (2026-12-28).
+  in most runs, and once only four; now at least seven in each of twenty runs, and no honest page was stopped in them, which had happened now and then before. **What stays:** on a computer slower still an honest page that makes many frames can go with the loud ones. It passed once on CI's Mac with Intel (2026-12-28). In the next run only one of the eight had ended after 30 seconds, and why isn't known.
 - **A page that only made the others wait went on** (found in CI on Linux with ARM, 2026-12-28): it wrote lines without end for 25 seconds, and another page waited half a second for each answer, once 1.5 seconds. The engine was never so late that it held the pages for long, heard less at once than its limit, and had quick answers in between, after which it counted from
   the beginning. Now slowness adds up and is taken off again as slowly (`crowd::tired`), and after four seconds more of it than not, the page that says the most is stopped, with those as loud as it, if it said much the whole time. Limits in letters stay as they were. Tried with made-up pages in 288 patterns: 54 more were stopped, and no honest one beside them. Not run on such a computer yet. **What stays:** on a slow computer an honest page that says
   over a thousand things a second for many seconds can be stopped, as it holds up the others in the same way.
@@ -595,7 +595,7 @@ and send them away.
 #### Switching websites on
 
 One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems and processors, empty today. The user's environment has no say in a package, and from source it can only switch
-them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silicon, and nothing elsewhere. A Mac with Intel needs a trial of its own; in CI four of the engine's tests, all about extensions, failed there (2026-12-28), and what was done about it hasn't run there yet:
+them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silicon, and nothing elsewhere. A Mac with Intel needs a trial of its own; in CI four of the engine's tests failed there (2026-12-28), three about extensions and one about loud pages, and what was done about the three hasn't run there yet:
 
 - An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, as in the [packages for Linux that have none](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
 - An engine that the system doesn't lock in doesn't start, and none starts without the proxy. The tab then says that the page wasn't opened and why. There is a test for each.
@@ -636,7 +636,7 @@ On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in
 | MP4 videos | Not in CEF's build | Not in CEF's build |
 | A review of websites, as on macOS | Not done | Not done |
 
-On Windows on ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel the lock's tests, those with loud pages and both proofs passed in CI, and four of the engine's about extensions failed ([why](../product/desktop-core.md#the-engine-on-macs-with-intel)).
+On Windows on ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel the lock's tests and both proofs passed in CI, and four of the engine's failed, three about extensions and one about loud pages ([why](../product/desktop-core.md#the-engine-on-macs-with-intel)).
 
 **Tried on real websites** (2026-12-26, macOS, by script, through the app's real proxy, without signing in anywhere): 24 well-known sites, a long article, going back to where one was, new tabs and windows, forms, accents and an
 input method, a map that is dragged, 3D, two videos (WebM), a saved download, 25 tabs at once (3.7 GB, and 60 to 480 ms to show one again), a killed page and a stopped engine. Nothing crashed by itself. It found three faults, all

@@ -435,6 +435,7 @@ fn heard(request: &Request) {
         return;
     };
     let new = !std::mem::replace(&mut one.runs, true);
+    let waits = one.new.is_some();
     if new {
         // Or a background that starts again would get the old ones back.
         let _ = fs::remove_file(one.copy.join(KEPT));
@@ -445,7 +446,11 @@ fn heard(request: &Request) {
         Some(Value::Null) => {}
         _ => eprintln!("What an extension stored came without its text, or can't be read."),
     }
+    let tells = !waits && one.new.is_some();
     drop(its);
+    if tells {
+        post_delayed_task(ThreadId::UI, Some(&mut Tell::new()), TELLS_MS);
+    }
     if new {
         post_task(ThreadId::UI, Some(&mut GoOn::new(false)));
     }
@@ -469,6 +474,17 @@ fn said(request: &Request) -> Option<Vec<u8>> {
     Some(all)
 }
 
+/// What they store in so long is told at once. It waits for nothing else: it was told between two looks at the computer's processes, and on
+/// CI's Mac with Intel the app hadn't heard of it ten seconds later.
+const TELLS_MS: i64 = 1000;
+wrap_task! {
+    struct Tell;
+    impl Task {
+        fn execute(&self) {
+            tell();
+        }
+    }
+}
 /// Tells the app what they have stored since the last time.
 pub fn tell() {
     let new: Vec<(usize, Value)> = all().loaded.iter_mut().filter_map(|one| Some((one.n, one.new.take()?))).collect();
@@ -533,8 +549,9 @@ pub fn watch() {
         let mut last = Instant::now();
         loop {
             std::thread::sleep(LOOK);
-            tell();
+            let began = Instant::now();
             system.refresh_processes_specifics(ProcessesToUpdate::All, true, what);
+            crate::hold::slow("extensions", began);
             let seconds = std::mem::replace(&mut last, Instant::now()).elapsed().as_secs_f32();
             let parent = |of| Some(system.process(sysinfo::Pid::from_u32(of))?.parent()?.as_u32());
             let mut now = Vec::new();

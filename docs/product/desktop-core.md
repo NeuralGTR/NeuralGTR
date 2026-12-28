@@ -1245,10 +1245,12 @@ macOS shows for the microphone are in the engine's app too, in every language of
 
 #### The engine on Macs with Intel
 
-**Status (2026-12-28): it runs in CI, and four of its tests failed, all about extensions, which are off.** On `c36def81` 78 of the engine's tests passed on GitHub's Mac with Intel, with those for loud pages and for what sites store, and so did the host's, the app's own pages, the window's and both proofs. Two things stay:
+**Status (2026-12-28): it runs in CI, and four of its tests failed.** On `a147daf2` 78 of the engine's tests passed on GitHub's Mac with Intel, and so did the host's, the app's own pages, the window's and both proofs. Three of the four are about extensions, which are off:
 
-- **A background that works without end wasn't ended,** in two runs, while one that takes too much memory was. The engine asked the system's ticks how much of a processor it used. It now holds the time that the background has worked against the clock. That passed on Apple silicon, and hasn't run on Intel yet.
-- **What an extension stored never reached the app,** which three tests want. **Why isn't known.** That everything waited for the end of one request was a guess, and changing it didn't help. The extension runs and says so to the engine. The next run says whether it heard of its own change, and the engine writes a line when what was stored came without its text.
+- **What an extension stored reached the app too late or only at the engine's end.** It did reach the engine. The thread that looks after the backgrounds told the app, between two looks at the computer's processes, and such a look probably takes many seconds there. With a look
+  made that slow on Apple silicon one of the three tests failed in the same way. The app is now told a second after something was stored, whatever that thread does, and with the same slow look all three pass. This hasn't run on Intel yet.
+- **Eight loud pages weren't stopped in time:** one had ended after 30 seconds, where more than four should have. The same test passed in the run before. Why isn't known. The engine now writes a line when a look at the processes takes over a second, as it holds the pages after such a look.
+- A background that works without end is ended there now, as the engine holds the time that it has worked against the clock.
 
 Closed since `5ad1ab83`, where four failed too: a site was opened without what the app had kept of it, as putting that in took over two seconds, and a test took the processes that Chromium keeps ready for those of pages.
 

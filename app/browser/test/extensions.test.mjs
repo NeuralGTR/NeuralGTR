@@ -306,7 +306,7 @@ test("nobody says what another one stored, and no request of it leaves the engin
   assert.ok(!proxy.asked.some((a) => a.includes("ngtr.invalid")), proxy.asked.join());
 });
 
-test("a background that takes too much is ended, and the pages go on", async () => {
+test("a background that takes too much is ended, and the pages go on", async (t) => {
   // Half a minute with a processor of its own, and three times that with half of one, as beside a large build.
   const stopped = (one, why) => until(`the end for ${why}`, () => one.said.some((s) => s.said === "extension-stopped" && s.why === why), 110_000);
   const eats = make({ background: { service_worker: "back.js" } }, { "back.js": `const all = []; setInterval(() => { if (all.length < 90) for (let i = 0; i < 3; i++) { const b = new Uint8Array(8 << 20); for (let at = 0; at < b.length; at += 65536) crypto.getRandomValues(b.subarray(at, at + 65536)); all.push(b); } }, 20);` });
@@ -314,6 +314,8 @@ test("a background that takes too much is ended, and the pages go on", async () 
   const both = await Promise.all([begin(eats), begin(spins)]);
   await Promise.all([stopped(both[0], "memory"), stopped(both[1], "busy")]);
   for (const one of both) {
+    // How long the engine took for a look at them, where that is long.
+    t.diagnostic(`${one.errors().match(/A look at the processes .*/g)?.join(" ") ?? "Each look took less than a second."}`);
     const page = await one.open("http://site.test/page");
     assert.equal(await one.js(page, "document.title"), "/page");
   }
