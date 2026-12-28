@@ -11,8 +11,17 @@ import { start, until, wait } from "./engine.mjs";
 const [first, , ...extensions] = process.argv.slice(2);
 const [line] = await once(readline.createInterface(process.stdin), "line");
 const [host, port, user, password] = line.split(" ");
+// In our Flatpak, by its own Node: the engine that was set up outside, started as the app does it (`outside` in ngtr-system).
+const ENGINES = {
+  flatpak: () => ({
+    at: "/opt/neuralgtr-native-browser/ngtr-browser/ngtr-engine-starter",
+    inside: ["/usr/bin/env", ...["DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"].filter((n) => process.env[n]).map((n) => `${n}=${process.env[n]}`), "/usr/bin/flatpak-spawn", "--host", "--watch-bus"],
+  }),
+};
+const which = process.env.NGTR_PROOF_ENGINE;
+if (which && !Object.hasOwn(ENGINES, which)) throw new Error(`No engine is called ${which}.`);
 // What websites store is kept, as that reads and opens more.
-const e = start({ address: `${host}:${port}`, user, password }, { sites: new Map(), extensions });
+const e = start({ address: `${host}:${port}`, user, password }, { sites: new Map(), extensions, ...(which && ENGINES[which]()) });
 await e.heard("ready");
 for (const { n, why, what } of e.said.filter((s) => s.said === "extension-refused")) console.log(`extension ${path.basename(extensions[n])} refused: ${why} ${what}`);
 const page = await e.open();

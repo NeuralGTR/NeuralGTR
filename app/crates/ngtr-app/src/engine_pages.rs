@@ -164,6 +164,10 @@ fn held<T>(all: &Mutex<T>) -> MutexGuard<'_, T> {
 #[derive(Clone)]
 pub struct Engines(Arc<Inner>);
 
+/// Gets the full path of `ngtr-engine-starter`.
+#[cfg(unix)]
+pub type Through = fn(&Path) -> std::process::Command;
+
 /// Where the engines' program is.
 enum Program {
     Here(PathBuf),
@@ -185,6 +189,9 @@ pub enum FetchAsk {
 
 struct Inner {
     program: Program,
+    /// Makes the command that starts the starter beside the engine, where the app's own sandbox can't have the engine in it.
+    #[cfg(unix)]
+    through: std::sync::OnceLock<Through>,
     /// What websites keep.
     cookies: Arc<Cookies>,
     sites: Arc<Sites>,
@@ -213,6 +220,15 @@ impl Engines {
     /// The one in the app's own package. Nothing is fetched.
     pub fn packed(packed: Packed, data: &Path) -> Engines {
         Engines::of(Program::Packed(packed), data, Arc::default())
+    }
+
+    /// The same for an app in a sandbox of its own, as in a Flatpak: the files are checked as always, and then `through` starts the starter that
+    /// lies beside the engine outside (docs/product/desktop-core.md#starting-the-engine-from-a-sandbox). `packed` has the same path there.
+    #[cfg(unix)]
+    pub fn packed_through(packed: Packed, through: Through, data: &Path) -> Engines {
+        let all = Engines::packed(packed, data);
+        let _ = all.0.through.set(through);
+        all
     }
 
     /// What seals what websites keep. Without a keychain nothing is kept.
@@ -244,6 +260,8 @@ impl Engines {
         std::thread::spawn(|| ngtr_engine::clear_left(&std::env::temp_dir()));
         Engines(Arc::new(Inner {
             program,
+            #[cfg(unix)]
+            through: std::sync::OnceLock::new(),
             cookies: Arc::new(Cookies::new(data)),
             sites: Arc::new(Sites::new(data)),
             keeps_sites: AtomicBool::new(false),
@@ -582,7 +600,14 @@ impl Engines {
             }
             wanted.remove(&kind);
         }
-        match Engine::start(program, start, certificates, heard) {
+        #[cfg(unix)]
+        let engine = match self.0.through.get() {
+            Some(through) => Engine::start_through(through(&program.with_file_name("ngtr-engine-starter")), start, certificates, heard),
+            None => Engine::start(program, start, certificates, heard),
+        };
+        #[cfg(not(unix))]
+        let engine = Engine::start(program, start, certificates, heard);
+        match engine {
             Ok(engine) => {
                 let now = Running {
                     engine: Arc::new(engine),

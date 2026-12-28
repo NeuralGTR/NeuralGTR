@@ -4,7 +4,7 @@
 
 use std::io::{BufRead, Write, stdin, stdout};
 use std::net::TcpListener;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -714,7 +714,7 @@ fn an_engine_that_was_fetched_is_started_and_needs_nobody() {
 }
 
 /// The one in the package, as it was packed or changed since.
-fn an_engine_from_the_package_is_started_only_as_it_was_packed() {
+fn an_engine_from_the_package_is_started_only_as_it_was_packed(made: fn(Packed, &Path) -> Engines) {
     let dir = tempfile::tempdir().unwrap();
     let path = if cfg!(target_os = "macos") {
         "ngtr-browser.app/Contents/MacOS/ngtr-browser"
@@ -734,7 +734,7 @@ fn an_engine_from_the_package_is_started_only_as_it_was_packed() {
     let mut t = Trial::new();
     // What the usual one said doesn't count.
     t.engines.close();
-    t.engines = Engines::packed(packed, t.data.path());
+    t.engines = made(packed, t.data.path());
     t.pump();
     t.heard.clear();
     t.start();
@@ -751,6 +751,25 @@ fn an_engine_from_the_package_is_started_only_as_it_was_packed() {
     t.reads("Install the app again");
     assert!(t.s.click("#engine-again").is_err(), "another try finds the same files");
     t.engines.close();
+}
+
+/// For an app in a sandbox of its own: nothing is started but the starter beside the engine, and that only when the files are as packed.
+#[cfg(unix)]
+fn one_outside_is_started_by_the_starter_beside_it() {
+    static ASKED: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+    an_engine_from_the_package_is_started_only_as_it_was_packed(|packed, data| {
+        let through = |starter: &Path| {
+            ASKED.lock().unwrap().push(starter.to_owned());
+            // The real one starts what lies beside it, too, and without its own environment (ngtr-engine's tests/process.rs).
+            let mut beside = std::process::Command::new(starter.with_file_name("ngtr-browser"));
+            beside.env_clear();
+            beside
+        };
+        Engines::packed_through(packed, through, data)
+    });
+    let asked = ASKED.lock().unwrap();
+    assert_eq!(asked.len(), 1, "never for files that were changed");
+    assert!(asked[0].is_absolute() && asked[0].ends_with("ngtr-engine-starter"));
 }
 
 fn sum(bytes: &[u8]) -> String {
@@ -993,7 +1012,9 @@ fn main() {
         s.spawn(the_engine_of_the_users_own_pages_writes_no_cookies);
         s.spawn(an_engine_that_is_not_there_has_ended);
         s.spawn(an_engine_that_was_fetched_is_started_and_needs_nobody);
-        s.spawn(an_engine_from_the_package_is_started_only_as_it_was_packed);
+        s.spawn(|| an_engine_from_the_package_is_started_only_as_it_was_packed(Engines::packed));
+        #[cfg(unix)]
+        s.spawn(one_outside_is_started_by_the_starter_beside_it);
         s.spawn(one_that_cannot_be_fetched_has_ended_and_the_user_is_told_why);
         s.spawn(the_user_sees_the_download_and_may_end_it);
         s.spawn(the_apps_own_pages_are_the_engines_and_hear_what_they_are_told);
