@@ -187,7 +187,7 @@ A rule's files have to be in the extension's folder. `declarativeNetRequestFeedb
 
 ## What could work on Windows
 
-Nothing here was tried. No Windows machine was used for this, and what Microsoft says was looked up, not tested.
+Only the container was tried, on GitHub's machines (below). What Microsoft says of the others was looked up, not tested.
 
 | Way | For it | Against it, or to find out |
 | --- | --- | --- |
@@ -204,15 +204,15 @@ itself with a page through that proxy, and how its processes were started. All o
 
 | Question | x64 | ARM |
 | --- | --- | --- |
-| Does a program start with the environment that the app gives the engine (`TEMP`, `TMP`, `SystemRoot`)? | No, error 203 (a name is missing). It does with `LOCALAPPDATA` too, and the engine's own folder is enough as its value, so nothing of the user's gets in | No, and with none of the environments tried. In a container with network rights it starts, so the environment alone isn't it |
-| Do two programs of one container reach each other? | Yes, so a relay can work | Open |
-| Is a port outside of it, the internet or a name reached? | No, and UDP doesn't reach a port outside either. The same program outside reaches them | Open |
-| Does a UDP packet leave for the internet? | Open. Windows took it, which doesn't say that it left | Open |
-| Which files does it get? | The engine's to read and its own folder to write. Nothing beside the engine to write, and no folder that it wasn't given | Open |
-| Does the engine work in it? | Open. It ended at once, as its pipes to the app failed, probably since a container may not open `\\.\NUL`, which it puts in their place | Open |
+| Does a program start with the environment that the app gives the engine (`TEMP`, `TMP`, `SystemRoot`)? | No, error 203 (a name is missing). It does with `LOCALAPPDATA` too, and the engine's own folder is enough as its value, so nothing of the user's gets in | The same, but only in a container that has at least one right. One that nothing in Windows asks for is enough. Without any it is error 203 with every environment |
+| Do two programs of one container reach each other? | Yes, so a relay can work | Yes |
+| Is a port outside of it, the internet or a name reached? | No, and UDP doesn't reach a port outside either. The same program outside reaches them | The same, with that right to nothing |
+| Does a UDP packet leave for the internet? | Open. None was seen at the network card, but neither was the one from outside of the container, so the look itself was wrong | Open, the same |
+| Which files does it get? | The engine's to read and its own folder to write. Nothing beside the engine to write, and no folder that it wasn't given | The same |
+| Does the engine work in it? | No. Its pipes to the app work now, without `\\.\NUL`, which a container may not open there. Then it ends before it is ready, with code 0x80000003 and without a word: Chromium stopped itself | No, the same, though a container may open `\\.\NUL` there |
 
-The engine ended outside of the container too in that trial ("GPU process isn't usable"), though it works on Windows in its own tests, so something in the trial disturbs it. The next run starts it before and after its files' rights change and with both environments, to see which.
-It also watches the network card for the UDP packet, tries more on ARM, and the engine now does without `\\.\NUL` where it may not open it and says why when its pipes fail. The app's own start of the engine (`environment` in `ngtr-engine`) gets `LOCALAPPDATA` when it uses a container, not before.
+The engine works beside the trial while its files are as they were built. Once the container got the right to read them, it ended outside of the container too ("GPU process isn't usable"), on both processors, whichever environment it had. So it is probably the change of its files' rights, and why isn't known.
+The next run leaves the engine as it is and gives the right to copies of it in three ways, beside a copy without it. It prints everybody's rights, where in which file Windows saw a crash, and looks for the UDP packets in what was recorded itself. The app's own start of the engine (`environment` in `ngtr-engine`) gets `LOCALAPPDATA` when it uses a container, not before.
 
 Only if all of it is as it has to be is the relay worth building: what
 the proxy inside gets would go out through the pipes that the app already has to the engine. The command sandbox's [firewall rule](code.md#the-sandbox-on-windows) isn't a model for the firewall's way: it is for an account of its own, not for a program,

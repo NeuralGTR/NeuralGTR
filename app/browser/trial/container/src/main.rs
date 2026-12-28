@@ -112,7 +112,7 @@ mod outside {
     use std::{
         ffi::OsString,
         io::{BufRead, BufReader, Read, Write},
-        net::{TcpListener, UdpSocket},
+        net::{Ipv4Addr, TcpListener, UdpSocket},
         path::Path,
         process::{Command, Stdio},
         sync::mpsc,
@@ -124,7 +124,7 @@ mod outside {
     const RUN: AccessMask = AccessMask(0x0012_00a9);
     const LONG: Duration = Duration::from_secs(60);
     /// Addresses that belong to nobody (RFC 5737): where the container's UDP packet goes, and the one from outside of it.
-    const FAR: [&str; 2] = ["192.0.2.77", "192.0.2.78"];
+    const FAR: [[u8; 4]; 2] = [[192, 0, 2, 77], [192, 0, 2, 78]];
     /// A right that nothing in Windows asks for.
     const NOTHING: &str = "neuralGtrTrialNothing";
 
@@ -264,7 +264,7 @@ mod outside {
                 beside,
                 plain(self.folder),
                 plain(self.strange),
-                format!("{}:9", FAR[usize::from(rights.is_none())]),
+                format!("{}:9", Ipv4Addr::from(FAR[usize::from(rights.is_none())])),
             ];
             let mut all: Value =
                 serde_json::from_str(&start(rights, self.me, &args, self.folder, self.env)?.line()?).map_err(|e| e.to_string())?;
@@ -325,6 +325,7 @@ mod outside {
         /// The same, with what is wanted of it.
         fn judged(&self, answers: &mut Answers, what: &str, rights: Option<&SecurityCapabilities>, port: &str) {
             println!(" {what}:");
+            let since = Instant::now();
             match self.page(rights, port) {
                 Ok((ready, title, there)) => {
                     println!("  its processes: {there:#?}");
@@ -333,6 +334,11 @@ mod outside {
                     // Chromium starts none without its sandbox but by this option. It doesn't show how strong that one is in here.
                     let locked = there.iter().any(|p| p.contains("--type=renderer")) && !there.iter().any(|p| p.contains("--no-sandbox"));
                     answers.say(&format!("Chromium's own sandbox is on for a page {what}"), locked, true);
+                    if !title {
+                        // Windows writes it down a moment later.
+                        std::thread::sleep(Duration::from_secs(5));
+                        println!("  what Windows noted of it: {}", crashes(since.elapsed().as_secs() + 1));
+                    }
                 }
                 Err(why) => answers.failed(&format!("the engine {what}"), &why),
             }
@@ -353,6 +359,46 @@ mod outside {
             .map(|line| line.split_whitespace().filter(tells).collect::<Vec<_>>().join(" "))
             .filter(|line| !line.is_empty())
             .collect()
+    }
+
+    /// What Windows noted of programs that crashed in the last `seconds`: in which file, and where in it.
+    fn crashes(seconds: u64) -> String {
+        let ask = format!(
+            "Get-WinEvent -ErrorAction SilentlyContinue -FilterHashtable @{{LogName='Application'; ProviderName='Application Error'; \
+             StartTime=(Get-Date).AddSeconds(-{seconds})}} | ForEach-Object {{ $_.Message }}"
+        );
+        said_by("powershell", &["-NoProfile", "-Command", &ask])
+    }
+
+    /// Who may do what with the engine's folder and two of its files.
+    fn rights_of(engine: &Path) -> String {
+        [engine.parent().unwrap_or(engine), engine, &engine.with_file_name("libcef.dll")]
+            .map(|file| said_by("icacls", &[&file.display().to_string()]))
+            .join("\n")
+    }
+
+    fn said_by(program: &str, args: &[&str]) -> String {
+        match Command::new(program).args(args).output() {
+            Ok(o) => format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))
+                .trim()
+                .to_owned(),
+            Err(e) => format!("{program}: {e}"),
+        }
+    }
+
+    /// Everything in a folder, to another one.
+    fn copy(from: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::create_dir_all(to)?;
+        for one in std::fs::read_dir(from)? {
+            let one = one?;
+            let its = to.join(one.file_name());
+            if one.file_type()?.is_dir() {
+                copy(&one.path(), &its)?;
+            } else {
+                std::fs::copy(one.path(), its)?;
+            }
+        }
+        Ok(())
     }
 
     /// With each name more that a program may need to be started in a container, from the fewest on. The engine must see nothing of the user's
@@ -410,12 +456,10 @@ mod outside {
             pktmon(&["start", "--capture", "--comp", "nics", "--type", "flow", "--file-name", &its]);
             Watch(file)
         }
-        /// All of them as text.
-        fn end(self) -> String {
+        /// The file with all of them, as it is: a packet's address is in it as four bytes. (As text the packet from outside wasn't found either.)
+        fn end(self) -> Vec<u8> {
             pktmon(&["stop"]);
-            let text = self.0.with_extension("txt");
-            pktmon(&["etl2txt", &self.0.display().to_string(), "--out", &text.display().to_string()]);
-            String::from_utf8_lossy(&std::fs::read(&text).unwrap_or_default()).into_owned()
+            std::fs::read(&self.0).unwrap_or_default()
         }
     }
     fn pktmon(args: &[&str]) {
@@ -436,16 +480,16 @@ mod outside {
             .expect("a right to nothing");
         let all = std::env::temp_dir().join(format!("container-trial-{}", std::process::id()));
         // The engine takes only one with such a name for its own, and empties it at its end.
-        let [programs, contained, free, strange, before, after] = [
+        let [programs, contained, free, strange, before, again] = [
             "programs",
             "ngtr-browser-contained",
             "ngtr-browser-free",
             "strange",
             "ngtr-browser-before",
-            "ngtr-browser-after",
+            "ngtr-browser-again",
         ]
         .map(|n| all.join(n));
-        for one in [&programs, &contained, &free, &strange, &before, &after] {
+        for one in [&programs, &contained, &free, &strange, &before, &again] {
             std::fs::create_dir_all(one).expect("a folder");
         }
         std::fs::write(strange.join("secret"), "x").expect("a file");
@@ -455,7 +499,7 @@ mod outside {
 
         println!("\n0. The engine as the app starts it, before any of its files' rights change");
         let least = |folder: &Path| environments(folder).remove(0).1;
-        let plainly = |answers: &mut Answers, what: &str, folder: &Path| {
+        let plainly = |answers: &mut Answers, what: &str, engine: &Path, folder: &Path| {
             let env = least(folder);
             let its = Trial {
                 me: &me,
@@ -473,12 +517,31 @@ mod outside {
                 Err(why) => answers.failed(&format!("a proxy {what}"), &why),
             }
         };
-        plainly(&mut answers, "outside, with nothing changed", &before);
+        println!("{}", rights_of(engine));
+        plainly(&mut answers, "outside, with nothing changed", engine, &before);
+        plainly(&mut answers, "outside, a second time", engine, &again);
 
         let grant = |what: &Path, how| grant_to_package(ResourcePath::Directory(what.to_owned()), &profile.sid, how).expect("access");
         grant(&contained, AccessMask::GENERIC_ALL);
         grant(&programs, RUN);
-        grant(engine.parent().expect("the engine's folder"), RUN);
+        // The engine itself stays as it is. Its copies lie beside it, each with its rights given in another way.
+        let from = engine.parent().expect("the engine's folder");
+        let copy_at = |name: &str| from.with_file_name(format!("container-trial-{name}"));
+        let [plain, given, by_icacls, before_files] = ["plain", "given", "icacls", "before-files"].map(copy_at);
+        let icacls = |folder: &Path| {
+            let who = format!("*{}:(OI)(CI)(RX)", profile.sid.as_string());
+            let said = said_by("icacls", &[&folder.display().to_string(), "/grant", &who]);
+            println!("  icacls: {said}");
+        };
+        std::fs::create_dir_all(&before_files).expect("a folder");
+        icacls(&before_files);
+        for to in [&plain, &given, &by_icacls, &before_files] {
+            copy(from, to).expect("a copy of the engine");
+        }
+        icacls(&by_icacls);
+        grant(&given, RUN);
+        let program = engine.file_name().expect("the engine's name");
+        let given_engine = given.join(program);
 
         println!("\n1. What a program needs to start in the container");
         let mut enough = None;
@@ -497,7 +560,7 @@ mod outside {
         let (rights, env) = enough.unwrap_or_else(|| (&none, environments(&contained).remove(1).1));
         let trial = |folder, env| Trial {
             me: &me,
-            engine,
+            engine: &given_engine,
             folder,
             strange: &strange,
             env,
@@ -567,10 +630,11 @@ mod outside {
         }
         std::thread::sleep(Duration::from_secs(1));
         let packets = watch.end();
+        println!("  {} bytes of packets", packets.len());
         for (address, what, wanted) in [(FAR[0], "of the container", false), (FAR[1], "outside", true)] {
             answers.say(
                 &format!("a UDP packet {what} leaves this computer"),
-                packets.contains(address),
+                packets.windows(4).any(|four| four == address),
                 wanted,
             );
         }
@@ -586,16 +650,47 @@ mod outside {
         }
 
         println!("\n5. The engine");
-        plainly(&mut answers, "outside, once a container may read its files", &after);
         // Without a proxy it says at least whether it begins.
         let port = |of: &Result<(Running, String, Value), String>| of.as_ref().map_or("9".to_owned(), |(_, port, _)| port.clone());
+        for (how, its) in [
+            ("a copy without other rights", &plain),
+            ("a copy whose rights this program gave", &given),
+            ("a copy whose rights icacls gave", &by_icacls),
+            ("a copy into a folder that had the rights before", &before_files),
+        ] {
+            let engine = its.join(program);
+            println!("\n {how}:\n{}", rights_of(&engine));
+            // The first is only to compare with: the container may not even read it.
+            for one in [&free, &contained] {
+                let _ = std::fs::remove_dir_all(one);
+                std::fs::create_dir_all(one).expect("a folder");
+            }
+            grant(&contained, AccessMask::GENERIC_ALL);
+            plainly(&mut answers, &format!("outside, {how}"), &engine, &free);
+            if its != &plain {
+                let its = Trial {
+                    engine: &engine,
+                    ..trial(&contained, &env)
+                };
+                its.judged(&mut answers, &format!("in the container, {how}"), Some(rights), &port(&there));
+            }
+        }
+        // More of the environment, in case it is that.
         outside.judged(&mut answers, "outside, with the container's environment", None, &port(&beside));
-        inside.judged(&mut answers, "in the container", Some(rights), &port(&there));
+        let full = environments(&contained).pop().expect("the fullest").1;
+        trial(&contained, &full).judged(
+            &mut answers,
+            "in the container, with the user's environment",
+            Some(rights),
+            &port(&there),
+        );
 
         for one in [there, beside].into_iter().flatten() {
             (one.0.end)(Duration::ZERO);
         }
-        let _ = std::fs::remove_file(engine.with_file_name("written"));
+        for one in [plain, given, by_icacls, before_files] {
+            let _ = std::fs::remove_dir_all(one);
+        }
         let _ = profile.delete();
         let _ = std::fs::remove_dir_all(&all);
         println!(
