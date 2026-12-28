@@ -3,7 +3,7 @@
 // Microsoft's pages don't answer. Each try also runs from the plain installed folder, so that a "no" is the package's doing. It makes no package
 // to give away. On GitHub's machines only: it trusts a certificate that it makes, sets up the sandbox's account and leaves files behind
 // (.github/workflows/native-msix.yml).
-import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { appendFileSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -45,12 +45,12 @@ export function manifest(arch) {
 `;
 }
 
+/** The environment for Windows PowerShell. PowerShell 7, which may have started this, names its own modules there. Without the name it takes its
+ *  own; an empty value leaves it without any, and then without the certificates' drive. */
+export const ownModules = (env) => Object.fromEntries(Object.entries(env).filter(([name]) => name.toLowerCase() !== "psmodulepath"));
+
 const powershell = (script) =>
-  execFileSync(path.join(SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference = 'Stop'; ${script}`], {
-    encoding: "utf8",
-    // PowerShell 7, which may have started this, has other modules.
-    env: { ...process.env, PSModulePath: "" },
-  }).trim();
+  must(path.join(SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"), ["-NoProfile", "-NonInteractive", "-Command", `$ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'; ${script}`], ownModules(process.env));
 const cmd = path.join(SystemRoot ?? "", "System32", "cmd.exe");
 /** What a program said and how it ended, on one line. */
 function tried(program, args, options = {}) {
@@ -162,10 +162,10 @@ function sdk(name) {
   return found;
 }
 
-/** Runs a program that has to work. makeappx says why it didn't, and at which file, at the end of its ordinary output. */
-export function must(program, args) {
-  const r = spawnSync(program, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, windowsHide: true });
-  if (r.status === 0) return;
+/** What a program that has to work said. makeappx says why it didn't, and at which file, at the end of its ordinary output. */
+export function must(program, args, env = process.env) {
+  const r = spawnSync(program, args, { encoding: "utf8", maxBuffer: 256 * 1024 * 1024, windowsHide: true, env });
+  if (r.status === 0) return r.stdout.trim();
   const last = `${r.stdout ?? ""}\n${r.stderr ?? ""}`.split(/\r?\n/).filter((l) => l.trim()).slice(-40);
   throw new Error([`${path.basename(program)} ended with ${r.status ?? r.signal ?? r.error?.message}. Its last lines:`, ...last].join("\n"));
 }
@@ -184,7 +184,7 @@ function install(app, work) {
     `$c = New-SelfSignedCertificate -Type Custom -Subject '${PUBLISHER}' -KeyUsage DigitalSignature -CertStoreLocation Cert:\\CurrentUser\\My -NotAfter (Get-Date).AddDays(1) -TextExtension '2.5.29.37={text}1.3.6.1.5.5.7.3.3', '2.5.29.19={text}'; ` +
       `Export-Certificate -Cert $c -FilePath '${path.join(work, "trial.cer")}' | Out-Null; Import-Certificate -FilePath '${path.join(work, "trial.cer")}' -CertStoreLocation Cert:\\LocalMachine\\TrustedPeople | Out-Null; $c.Thumbprint`,
   );
-  execFileSync(sdk("signtool.exe"), ["sign", "/fd", "sha256", "/sha1", thumb, file], { stdio: "inherit" });
+  must(sdk("signtool.exe"), ["sign", "/fd", "sha256", "/sha1", thumb, file]);
   powershell(`Add-AppxPackage -Path '${file}'`);
   return { family: powershell(`(Get-AppxPackage -Name '${NAME}').PackageFamilyName`), at: powershell(`(Get-AppxPackage -Name '${NAME}').InstallLocation`), version };
 }
@@ -228,12 +228,13 @@ async function main(app) {
     all.push(said);
   }
   notepad.kill();
-  powershell(`Get-AppxPackage -Name '${NAME}' | Remove-AppxPackage`);
+  // Its terminal service still runs, and a package in use may stay. What the tries found is told either way.
+  const removed = attempt(() => powershell(`Get-Process | Where-Object { $_.Path -like '${at}\\*' } | Stop-Process -Force; Get-AppxPackage -Name '${NAME}' | Remove-AppxPackage; if (Get-AppxPackage -Name '${NAME}') { throw 'it is still there' }; 'yes'`));
   const left = [APPDATA, LOCALAPPDATA, home].map((b) => `${path.basename(b)}: ${existsSync(path.join(b, "ngtr-trial-package", "own.txt")) ? "there" : "gone"}`).join(", ");
 
   const cell = (s) => String(s ?? "").replaceAll("|", "\\|");
   const table = [
-    `On ${os.version()} (${os.release()}, ${process.arch}). The sandbox's account was set up: ${cell(setUp)}. After the package was removed, the file it wrote is, in ${left}.`,
+    `On ${os.version()} (${os.release()}, ${process.arch}). The sandbox's account was set up: ${cell(setUp)}. The package was removed: ${cell(removed)}. After that, the file it wrote is, in ${left}.`,
     "",
     "| | Our installer | The package |",
     "| --- | --- | --- |",
