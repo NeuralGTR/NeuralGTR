@@ -1421,8 +1421,8 @@ Linux the Electron app's own question box isn't among that, so the trial reads i
 On a Mac it goes through [the copy in a file](#the-copy-on-a-mac): a no writes nothing, half a copy is never offered and goes at the Electron app's next
 start, nobody else can open a whole one, and it still waits after the native app was killed while adding it. It goes once it was added.
 
-**Status (2026-12-28): all five steps passed on Windows, the `.deb`, the Flatpak and the Snap** (`a147daf2`, with the packages of `c36def81`). On a Mac steps 1 to 4 passed (`c36def81`). Step 5 hasn't been
-seen there: it stopped at a mistake of the trial's own, and the run after that got no machine.
+**Status (2026-12-28): all five steps passed in one run on a Mac with Apple silicon, Windows, the `.deb`, the Flatpak and the Snap** (x64 but for the Mac; `61992989`, with the packages of `c36def81`).
+With 3000 chats, 300 sessions and 400 MB to go back to, bringing it all over took 45 s on the Mac and 20 to 30 s on the others.
 
 It waits for two things: on Windows, that Chromium has written down what it encrypts the made-up keys with before that first start is ended, and that the
 result can be read whole, since a screen reader may get only a part of a window that is changing. `.github/workflows/native-handover.yml` runs it on macOS,
