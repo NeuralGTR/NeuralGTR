@@ -54,6 +54,16 @@ describe("feedAnswer", () => {
     expect(later).toEqual(file === "latest.json" ? { ...now, body: { ...(now as { body: object }).body, ...native } } : now);
   });
 
+  // The release that has both apps, under one tag: the Electron app's last version is offered first, and that one moves from there.
+  it.each(["darwin-arm64", "win32-x64", "linux-x64"])("%s: a release with both apps is its next version and names the new app", (target) => {
+    const both = RELEASES.map((r) => (r.tag === "v0.2.0" ? { ...r, assets: [...r.assets, ...LATER[0].assets.map((a) => ({ ...a, name: a.name.replace("0.9.0", "0.2.0") }))] } : r));
+    const said = feedAnswer(both, target, "latest.json") as { body: { version: string; url: string } };
+    expect(said.body).toMatchObject({ version: "0.2.0", native: { version: "0.2.0", url: said.body.url } });
+    for (const file of target === "darwin-arm64" ? ["RELEASES.json"] : target === "win32-x64" ? ["RELEASES", "NeuralGTR-0.2.0-full.nupkg"] : []) {
+      expect(feedAnswer(both, target, file, "0.1.0")).toEqual(feedAnswer(RELEASES, target, file, "0.1.0"));
+    }
+  });
+
   // The admin console's rollout (lib/desktop/rollout.ts), in latest.json only; left out when the server has none.
   it("sends the rollout length, 0 once the release went to everyone", () => {
     const body = (rollout?: { days: number; releasedToAll: string | null }) => (feedAnswer(RELEASES, "linux-x64", "latest.json", null, rollout) as { body: object }).body;

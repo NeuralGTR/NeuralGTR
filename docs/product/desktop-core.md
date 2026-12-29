@@ -1440,7 +1440,8 @@ start, nobody else can open a whole one, and it still waits after the native app
 With 3000 chats, 300 sessions and 400 MB to go back to, bringing it all over took 45 s on the Mac and 20 to 30 s on the others.
 
 It waits for two things: on Windows, that Chromium has written down what it encrypts the made-up keys with before that first start is ended, and that the
-result can be read whole, since a screen reader may get only a part of a window that is changing. `.github/workflows/native-handover.yml` runs it on macOS,
+result can be read whole, since a screen reader may get only a part of a window that is changing. Before all that, the Electron app is given what the feed would say, and its page must show that the new NeuralGTR is here, with the button to move (not run yet, 2026-12-29).
+`.github/workflows/native-handover.yml` runs it on macOS,
 Windows and Linux (the `.deb`, both Flatpaks, both Snaps and both Arch packages): by hand, with the number of an earlier run whose native packages it takes, for all of them or for one system (`-f system=Arch`).
 On Arch both packages are made from their recipes in Arch's own container (`app/packaging/press/arch.sh`), as no machine of GitHub's has Arch.
 **Status (2026-12-28):** passed there too, in 1 min 48 s, once a mistake in the Electron app's recipe was fixed that let only root start it.
@@ -1977,6 +1978,7 @@ made as before, unless the repository variable `NEURALGTR_NATIVE_RELEASE` is `on
 - Each system builds its packages, looks at the signatures in what it built (on macOS the notarization too, on Windows those of the installed programs) and starts them. Without a certificate for Windows ours must have none; a broken one is refused.
 - The Flatpak and the Snap are made from the archives of that run, for both processors, and installed and started. The Arch package is built from the run's `.deb` for x64, installed and started.
 - `draft.mjs gather` stops when one of the 18 packages is missing, writes [Arch's recipe](#flatpak-snap-and-arch), signs the `.rpm` files, the [Linux repositories](#linux-repositories) and the update answer, checks that answer with the public keys, and writes the checksums again.
+- Both apps' packages are some 15 GB while they are gathered, so that job makes room first and leaves the browser engine's own parts out: the packages have them.
 
 `.deb` files carry no signature of their own; the repository's covers them. Nor do the Flatpak and the Snap: `SHA256SUMS.txt` has their sums.
 

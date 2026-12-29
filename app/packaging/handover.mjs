@@ -139,12 +139,11 @@ export async function handsOver(all, folder) {
   const shed = path.join(folder, "shed");
   mkdirSync(shed);
   for (const f of [native, other]) uncounted(f);
-  // As the update feed names the release to move to, which this build has none of. Without it a Flatpak offers no move.
-  if (flatpakOf(theirs)) {
-    const { version } = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "..", "desktop", "package.json"), "utf8"));
-    const named = { version: "1.0.0", url: "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v1.0.0" };
-    writeFileSync(path.join(other, "new-app.json"), JSON.stringify({ of: version, app: named, moved: false }));
-  }
+  // As the update feed names the release to move to, which this build has none of.
+  const { version } = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "..", "desktop", "package.json"), "utf8"));
+  const named = { version: "1.0.0", url: "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v1.0.0" };
+  const feed = path.join(other, "new-app.json");
+  writeFileSync(feed, JSON.stringify({ of: version, app: named, moved: false }));
   writeFileSync(path.join(other, "code-projects.json"), JSON.stringify([{ id: "p1", name: "Shed", root: shed, network: true, sandbox: true, addedAt: 1 }]));
   mkdirSync(path.join(other, "code-sessions"));
   for (let i = 0; i < SESSIONS; i++) {
@@ -159,6 +158,8 @@ export async function handsOver(all, folder) {
     let last;
     const page = (what) => () => evaluate(PORT, what).catch((e) => ((last = e), null));
     await until("The made-up data", page(PUT), () => String(last));
+    const says = `["The new NeuralGTR is here.", "Move to the new NeuralGTR"].every((words) => document.body.innerText.includes(words))`;
+    await until("The message that the new app is here", page(says), () => String(last), 30);
     // Chromium writes it down a little later. On Windows also what it encrypts the provider keys with: ended before that, the app
     // couldn't read them at its next start, and the copy wouldn't name them.
     await wait(8000);
@@ -168,6 +169,9 @@ export async function handsOver(all, folder) {
       await until("Chromium's own key on disk", () => text().includes('"encrypted_key"'), () => Object.keys(text().startsWith("{") ? JSON.parse(text()) : { [text()]: 0 }).join(", "), 30);
     }
     await own.stop(seed);
+    // Without it a Flatpak offers no move. The others do, and with it a Mac would open the release's page over the trial.
+    if (!flatpakOf(theirs)) rmSync(feed);
+    step("The Electron app says that the new one is here.");
     step(`The Electron app has made-up data: ${CHATS} chats, ${FILES} files, ${SESSIONS} sessions, ${OBJECTS} MB to go back to.`);
 
     let electron = openElectron();
