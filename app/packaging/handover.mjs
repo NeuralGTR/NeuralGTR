@@ -83,6 +83,9 @@ const HAS = `(async () => {
   return { written: (${written})(all), texts: texts.length, chars: texts.reduce((n, t) => n + t.length, 0) };
 })()`;
 
+/** How far the page came: what it loaded, how long each took, and what came back. */
+const PAGE = `JSON.stringify({ state: document.readyState, scripts: document.scripts.length, loaded: performance.getEntriesByType("resource").map((r) => [r.name.slice(-60), Math.round(r.duration), r.responseStatus]) })`;
+
 export async function handsOver(all, folder) {
   const middle = all.indexOf("--");
   const [ours, theirs] = [all.slice(0, middle), all.slice(middle + 1)];
@@ -117,7 +120,16 @@ export async function handsOver(all, folder) {
     if (came.size) throw new Error(`From a copy that was broken off, there is ${[...came].join(", ")}.`);
   };
   const openElectron = () => own.start(theirs, ["--force-renderer-accessibility"]);
+  /** Its first start asks where chats should run, over everything else. Chromium writes the answer down up to a minute later: ended before that, it asks again. */
+  const isBack = () =>
+    until("The Electron app is back", async () => {
+      const said = await s.shows(ELECTRON);
+      if (!said.includes("Where should your chats run?")) return said.includes("Settings");
+      await s.tap(ELECTRON, "Close where should your chats run?");
+      return true;
+    }, () => s.shows(ELECTRON));
   const toData = async () => {
+    await isBack();
     await s.tap(ELECTRON, "Settings");
     await s.tap(ELECTRON, "Your data");
   };
@@ -186,7 +198,6 @@ export async function handsOver(all, folder) {
       const file = path.join(other, "handover-copy", "copy");
       const parts = () => (existsSync(path.dirname(file)) ? readdirSync(path.dirname(file)) : []);
       await s.sees(NATIVE, "Your earlier chats are still on this computer");
-      await s.tap(ELECTRON, "Close where should your chats run?");
       await toData();
       await asks();
       if (parts().length) throw new Error("Something was written before the yes.");
@@ -227,8 +238,6 @@ export async function handsOver(all, folder) {
     } else {
       await s.tap(NATIVE, "Copy", "Copy your data");
       await s.sees(NATIVE, "Confirm it in the other app");
-      // Its first start asks this, over everything else.
-      await s.tap(ELECTRON, "Close where should your chats run?");
       await toData();
       const before = existsSync(door);
       await asks();
@@ -294,6 +303,7 @@ export async function handsOver(all, folder) {
     await own.stop(electron);
     rmSync(native, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
     own.start(theirs, ["--force-renderer-accessibility", `--remote-debugging-port=${PORT}`]);
+    await isBack();
     await s.sees(ELECTRON, `Made-up chat ${CHATS - 1}`);
     const has = await until("What the Electron app has", page(HAS), () => String(last));
     if (has.written !== written(madeUp())) {
@@ -313,6 +323,8 @@ export async function handsOver(all, folder) {
     step("Back in the Electron app, everything is as it was.");
   } catch (e) {
     await s.picture(path.join(process.cwd(), "screen.png"));
+    // Whether the page answers at all, and what it still waits for.
+    console.log("The Electron app's page:", await evaluate(PORT, PAGE).catch((no) => no.message));
     tellLogs([native, other]);
     throw e;
   } finally {

@@ -142,7 +142,8 @@ jobs:
           brew trust neuralgtr/tap
           brew style neuralgtr/tap
           brew audit --strict --formula neuralgtr/tap/ngtr
-          brew audit --strict --cask neuralgtr/tap/neuralgtr
+          # For both processors, on the last macOS that has both. Without a version, Homebrew on Linux asks for a list of packages that isn't there.
+          brew audit --strict --cask --os=tahoe --arch=all neuralgtr/tap/neuralgtr
       - uses: actions/upload-artifact@v7
         id: kept
         if: ${{ !cancelled() && steps.entries.outcome == 'success' }}
@@ -267,6 +268,11 @@ jobs:
           Start-Process node -NoNewWindow -ArgumentList "app/packaging/rehearse.mjs", "serve", "release", "certificate", $env:VERSION, "releases.json", "state"
           Start-Sleep 3
           winget settings --enable LocalManifestFiles; must
+          # From an entry on this computer, winget marks the installer as a file from the internet, and Windows asks about it in a window
+          # that nobody sees here. Microsoft's own trial of an entry turns that question off too (winget-pkgs, Tools/SandboxTest.ps1).
+          $associations = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Associations"
+          New-Item $associations -Force | Out-Null
+          Set-ItemProperty $associations ModRiskFileTypes ".exe"
           winget install --manifest entries\entry --accept-source-agreements --accept-package-agreements --disable-interactivity; must
           node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"; must
 
