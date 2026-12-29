@@ -384,6 +384,7 @@ of its own.
 | Secrets reach the model | Password, code and card fields are never read or typed into and are blank in screenshots; token-like parameters are hidden; there is no cookie, header, console or script tool for websites |
 | The page's own scripts fool the reader | Reading scripts run in an isolated world with their own built-ins |
 | A bad certificate | The page isn't opened and there is no way past it. Client certificates are never offered |
+| A website asks for the account of the user's computer | None gets it by itself, also not one that Windows counts as the user's own network. In the Electron app that holds for the whole app (`auth-server-whitelist` in `main.ts`; `computer-account.test.ts` tries it on Windows). A proxy that asks for the account still gets it |
 | A harmful download | Held in the app's folder until the user picks a place in the system's dialog; never opened; marked as from the internet before it has its name there. The name offered has no folder, nothing invisible, and its ending in sight |
 | Theft of the profile | Cookies are encrypted with a key in the system's keychain. The agent's file tools and sandbox don't reach the app's data folder. It is never synced and paired devices can't reach it |
 | Import reads more than the user meant | Two native questions, a list of sites from the browser itself, values only in the main process, and a private copy that is deleted. App-bound encryption and Safari's protection are reported, not worked around |

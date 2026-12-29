@@ -45,6 +45,10 @@ const t = translator("desktop.app", appLocale);
 protocol.registerSchemesAsPrivileged([
   { scheme: APP_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true, corsEnabled: true, codeCache: true } },
 ]);
+// No website is given the account of the user's computer: Windows would sign in by itself to those it counts as the user's own
+// network. This is a list of who may have it, so it names nobody. A proxy that wants the account still gets it. Electron knows the switch
+// by Chromium's earlier name only (computer-account.test.ts).
+app.commandLine.appendSwitch("auth-server-whitelist", "nobody.invalid");
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 // The menu bar and About panel say NeuralGTR, also while developing (the packaged app has it in its bundle).
