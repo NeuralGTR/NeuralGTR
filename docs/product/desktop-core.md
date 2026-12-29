@@ -2012,6 +2012,21 @@ NGTR_APP_VERSION=0.90.0 node app/packaging/mac.mjs arm64                        
 NGTR_UPDATE_SIGNING_KEY="$(cat key.pem)" node app/packaging/try.mjs update "<the older app>/Contents/MacOS/neuralgtr-native" <folder> 0.91.0
 ```
 
+**The whole release** is rehearsed by `.github/workflows/native-rehearsal.yml`, by hand, with the number of a **Native app builds** run of the last 24 hours. Its keys are made there, and it
+sends nothing anywhere: no tag, no draft, no upload. It builds two Linux versions with the update address that a release has, takes the other packages from that run, and then
+
+- has `draft.mjs` refuse without certificates, and gather, sign and list the 18 packages;
+- makes what npm, Homebrew and winget get: `npm publish --dry-run`, `brew style` and `brew audit`, `winget validate`, and it installs the app by winget's entry and by the cask;
+- puts the release on a stand-in for GitHub on the same machine (`rehearse.mjs`), whose certificate only that machine believes. The website's own code reads it there: a draft and a pre-release give no update, a published one does, and the
+  Electron app's feed goes on with its last version;
+- lets the earlier AppImage update itself through `https://neuralgtr.com`, and apt and dnf update the `.deb` and the `.rpm` from the repository that the packages themselves added.
+
+```bash
+gh workflow run native-rehearsal.yml -f run=<the number of the run>
+```
+
+**Status (2026-12-29): not run yet.** It can't show real certificates, notarization, the token for winget, or a release on GitHub itself. How a release reaches copies over days is tested in `ngtr-update`.
+
 **With real signatures it also has to show that macOS asks nothing,** on a Mac that never had the app: save a provider's key in the older version, let it update itself, and use that key in the newer one. No question
 about the keychain may come up, neither at the first start nor after the update ([why](#the-keychain)). Nothing else shows this: [the packages' trial can't](#the-keychain-in-the-trial).
 

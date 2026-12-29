@@ -1,0 +1,282 @@
+# A rehearsal of the native app's release (docs/product/desktop-core.md#a-rehearsal), by hand: what desktop-builds.yml and release-channels.yml do with a
+# version's tag, with keys made here and nothing sent anywhere. The packages come from a run of "Native app builds" of the last 24 hours. The two
+# for Linux on x64 are built here, an earlier version and the release's, with the update address that a release has. A stand-in for GitHub on the
+# same machine then has the release (app/packaging/rehearse.mjs): the website reads it there, and the app, apt, dnf and winget get it through the website.
+# What only real certificates can show isn't here: signing and notarization, and the systems' own questions.
+#   gh workflow run native-rehearsal.yml -f run=<the number of that run>
+name: Native app release rehearsal
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: The number of a "Native app builds" run of the last 24 hours
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  EARLIER: 0.98.0
+  VERSION: 0.99.0
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    name: The release, its feed and the Linux updates
+    # The system that a release's Linux packages are built on.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 150
+    outputs:
+      mac: ${{ steps.collect.outputs.mac }}
+    env:
+      NGTR_SHARED_BUILT: "1"
+      NGTR_UPDATE_FEED: https://neuralgtr.com/updates/native/latest.json
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Room and tools
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          rustup target add x86_64-unknown-linux-gnu
+          sudo apt-get update && sudo apt-get install -y rpm squashfs-tools patchelf libatomic1 libgomp1 libwebkit2gtk-4.1-dev libasound2-dev \
+            xvfb mesa-vulkan-drivers libxkbcommon-x11-0 apt-utils createrepo-c gnupg
+          df -h /
+      - name: What was built before
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run }}
+        run: |
+          gh run download "$RUN" --name shared --dir shared
+          gh run download "$RUN" --name engine-Linux-X64 --dir engine
+          gh run download "$RUN" --pattern "native-*" --dir made
+          rm -rf made/*-next
+          tar -xzf shared/shared.tar.gz
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" > "$RUNNER_TEMP/releases.json"
+          echo "NGTR_ENGINE_PARTS=$PWD/engine" >> "$GITHUB_ENV"
+          echo "NGTR_ENGINE_SUMS={\"linux-x64\":\"$(sha256sum engine/engine-linux-x64.tar | cut -d' ' -f1)\"}" >> "$GITHUB_ENV"
+      - name: Keys of this run
+        run: |
+          pub=$(node app/packaging/release.mjs key "$RUNNER_TEMP/update-key.pem")
+          spare=$(node app/packaging/release.mjs key "$RUNNER_TEMP/spare.pem")
+          echo "NGTR_UPDATE_KEYS=$pub,$spare" >> "$GITHUB_ENV"
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key "NeuralGTR rehearsal <ci@example.invalid>" ed25519 sign never
+          fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
+          echo "NEURALGTR_LINUX_REPO_KEY=$fpr" >> "$GITHUB_ENV"
+          # The packages carry this one, and the app's own scripts tell apt and dnf of it.
+          gpg --armor --export "$fpr" > desktop/packaging/linux/neuralgtr.asc
+          node app/packaging/rehearse.mjs certificate "$RUNNER_TEMP/certificate"
+      - name: Build the earlier version and the release's
+        run: |
+          for v in "$EARLIER" "$VERSION"; do
+            NGTR_APP_VERSION=$v node app/packaging/linux.mjs
+            mkdir -p "own/$v" && mv app/packaging/build/packages/* "own/$v/"
+          done
+          rm -rf app/target app/packaging/build
+          df -h /
+
+      # From here as the release's own jobs do it.
+      - name: Its keys and signing are set
+        run: |
+          NGTR_UPDATE_SIGNING_KEY="$(cat "$RUNNER_TEMP/update-key.pem")"; export NGTR_UPDATE_SIGNING_KEY
+          # Without the certificates it refuses, and names each.
+          if node app/packaging/draft.mjs ready > ready.txt 2>&1; then echo "It would release without certificates."; exit 1; fi
+          grep -c "is missing" ready.txt | grep -x 12
+          for n in APPLE_CERTIFICATE_P12 APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER AZURE_ARTIFACT_SIGNING_ENDPOINT \
+            AZURE_ARTIFACT_SIGNING_ACCOUNT AZURE_ARTIFACT_SIGNING_PROFILE AZURE_CLIENT_ID AZURE_CLIENT_SECRET AZURE_TENANT_ID LINUX_REPO_GPG_KEY; do export "$n=made up"; done
+          node app/packaging/draft.mjs ready
+      - name: ngtr
+        run: |
+          (cd web && npm ci) && (cd desktop && npm ci --ignore-scripts)
+          (cd desktop && npm version --no-git-tag-version "$VERSION" && npm run cli:pack)
+      - name: The draft's files
+        id: collect
+        run: |
+          node app/packaging/rehearse.mjs collect made "own/$VERSION" release "$VERSION" | tee collected.txt
+          rm -rf made
+          grep -q "macos.*MADE UP" collected.txt || echo "mac=yes" >> "$GITHUB_OUTPUT"
+          cp desktop/build/neuralgtr-ngtr-*.tgz release/
+          touch release/SHA256SUMS.txt
+          mkdir from && mv release/NeuralGTR-* from/
+          NGTR_UPDATE_SIGNING_KEY="$(cat "$RUNNER_TEMP/update-key.pem")" node app/packaging/draft.mjs gather from release "$VERSION" "https://github.com/NeuralGTR/NeuralGTR/releases/download/v$VERSION"
+          rm -rf from
+          (cd release && sha256sum --check --quiet SHA256SUMS.txt && ls -l && du -sh .)
+          gpg --armor --export "$NEURALGTR_LINUX_REPO_KEY" > "$RUNNER_TEMP/key.asc"
+          sudo rpm --import "$RUNNER_TEMP/key.asc" && rpm --checksig release/*.rpm
+
+      # What release-channels.yml sends, up to the sending.
+      - name: npm's package
+        run: npm publish --dry-run --access public "./release/neuralgtr-ngtr-$VERSION.tgz"
+      - name: Homebrew's and winget's entries
+        run: |
+          git clone --depth 1 https://github.com/NeuralGTR/homebrew-tap.git tap
+          node desktop/scripts/homebrew.mjs release tap
+          (cd tap && git --no-pager diff --stat)
+          node app/packaging/winget.mjs release "$VERSION" "$(date -u +%F)" entry
+      - name: brew style and audit
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew update --quiet
+          brew tap neuralgtr/tap "$PWD/tap"
+          cp -R tap/Formula tap/Casks "$(brew --repository neuralgtr/tap)/"
+          grep -q "version \"$VERSION\"" "$(brew --repository neuralgtr/tap)/Casks/neuralgtr.rb"
+          brew trust neuralgtr/tap
+          brew style neuralgtr/tap
+          brew audit --strict --formula neuralgtr/tap/ngtr
+          brew audit --strict --cask neuralgtr/tap/neuralgtr
+      - uses: actions/upload-artifact@v7
+        with:
+          name: entries
+          path: |
+            entry
+            tap/Casks
+            release/SHA256SUMS.txt
+          retention-days: 1
+          if-no-files-found: error
+
+      # Published: from here on this machine takes itself for GitHub and for the website.
+      - name: The website, for a draft, a pre-release and a published release
+        run: |
+          printf '127.0.0.1 github.com api.github.com neuralgtr.com\n' | sudo tee -a /etc/hosts
+          sudo cp "$RUNNER_TEMP/certificate/authority.crt" /usr/local/share/ca-certificates/rehearsal.crt && sudo update-ca-certificates
+          state="$RUNNER_TEMP/state"; echo draft > "$state"
+          # shellcheck disable=SC2024 # The log is this user's.
+          sudo "$(command -v node)" app/packaging/rehearse.mjs serve release "$RUNNER_TEMP/certificate" "$VERSION" "$RUNNER_TEMP/releases.json" "$state" > stand-in.log 2>&1 &
+          export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/certificate/authority.crt"
+          (cd web && npm run build)
+          feed="$NGTR_UPDATE_FEED"
+          electron=https://neuralgtr.com/updates/desktop/linux-x64/latest.json
+          last=$(jq -r '[.[] | select((.draft or .prerelease) | not)][0].tag_name | ltrimstr("v")' "$RUNNER_TEMP/releases.json")
+          for is in draft prerelease published; do
+            echo $is > "$state"
+            # What it read of GitHub it keeps for an hour, so it starts anew.
+            (cd web && exec npx next start -p 3000) > website.log 2>&1 &
+            for _ in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:3000/api/version && break; sleep 1; done
+            code=$(curl -s -o answer.json -w '%{http_code}' "$feed")
+            echo "$is: $code"
+            curl -sf "$electron" | tee electron.json; echo
+            # The Electron app's copies go on getting its last version.
+            [ "$(jq -r .version electron.json)" = "$last" ]
+            if [ $is != published ]; then
+              [ "$code" = 404 ] && [ "$(jq -r '.native // "none"' electron.json)" = none ]
+              pkill -f "next-server|next start"; sleep 2
+            fi
+          done
+          [ "$code" = 200 ]
+          jq -r .signed answer.json | base64 -d | jq -e --arg v "$VERSION" '.version == $v and .rolloutDays == 7 and (.files | length) == 6'
+          jq -e --argjson now "$(date +%s)" '.publishedAt <= $now and .publishedAt > $now - 7200' answer.json
+          [ "$(jq -r .signed answer.json)" = "$(jq -r .signed release/NeuralGTR-Native-latest.json)" ]
+          jq -e --arg v "$VERSION" '.native.version == $v' electron.json
+          for page in download changelog "changelog/v$VERSION"; do curl -sfL -o /dev/null -w "$page: %{http_code}\n" "https://neuralgtr.com/$page"; done
+      - name: The AppImage updates itself
+        run: |
+          app="$RUNNER_TEMP/NeuralGTR.AppImage"; cp "own/$EARLIER"/*.AppImage "$app"
+          "$app" --version | grep -F "$EARLIER"
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" "$app" --update --data "$RUNNER_TEMP/data"
+          "$app" --version | grep -F "$VERSION"
+          grep "GitHub gives .*AppImage" stand-in.log
+      - name: apt updates the .deb, from the repository that the package adds
+        run: |
+          sudo apt-get install -y "./own/$EARLIER"/*.deb
+          cat /etc/apt/sources.list.d/neuralgtr-native.sources
+          sudo apt-get update
+          sudo apt-get install -y --only-upgrade neuralgtr-native
+          dpkg-query -W -f '${Version}\n' neuralgtr-native | grep -F "$VERSION"
+          neuralgtr-native --version | grep -F "$VERSION"
+      - name: dnf updates the .rpm, from the repository that the package adds
+        run: |
+          docker run --rm --network host --add-host github.com:127.0.0.1 --add-host neuralgtr.com:127.0.0.1 -e VERSION \
+            -v "$PWD/own/$EARLIER:/own:ro" -v "$RUNNER_TEMP/certificate/authority.crt:/etc/pki/ca-trust/source/anchors/rehearsal.crt:ro" fedora:latest bash -euxc '
+              update-ca-trust
+              dnf install -y /own/*.rpm
+              cat /etc/yum.repos.d/neuralgtr-native.repo
+              dnf upgrade -y neuralgtr-native
+              rpm -q --qf "%{VERSION}\n" neuralgtr-native | grep -Fx "$VERSION"'
+      - name: What the stand-in and the website said
+        if: always()
+        run: tail -n 60 stand-in.log website.log || true
+
+  winget:
+    name: winget
+    needs: release
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: entries
+          path: entries
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-windows-X64
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+          path: made
+      - name: Install it by its entry
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          function must { if ($LASTEXITCODE -ne 0) { throw "it ended with $LASTEXITCODE" } }
+          winget --version; must
+          winget validate --manifest entries\entry; must
+          mkdir release | Out-Null
+          Copy-Item made\*.exe "release\NeuralGTR-$env:VERSION-windows-x86_64.exe"
+          node app/packaging/rehearse.mjs certificate certificate; must
+          Import-Certificate certificate\authority.crt -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n127.0.0.1 github.com"
+          "[]" | Set-Content releases.json
+          "published" | Set-Content state
+          Start-Process node -NoNewWindow -ArgumentList "app/packaging/rehearse.mjs", "serve", "release", "certificate", $env:VERSION, "releases.json", "state"
+          Start-Sleep 3
+          winget settings --enable LocalManifestFiles; must
+          winget install --manifest entries\entry --accept-source-agreements --accept-package-agreements --disable-interactivity; must
+          node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"; must
+
+  homebrew:
+    name: Homebrew's cask
+    needs: release
+    if: needs.release.outputs.mac == 'yes'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: entries
+          path: entries
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-mac-all
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+          path: made
+      - name: Install it by its cask, and remove it
+        run: |
+          mkdir release && cp made/*-macos-aarch64.zip "release/NeuralGTR-$VERSION-macos-aarch64.zip"
+          brew tap-new --no-git neuralgtr/tap
+          tap="$(brew --repository neuralgtr/tap)"
+          mkdir -p "$tap/Casks"
+          # Its real address has no such release, so the file is taken from here. Its checksum is the cask's.
+          sed "s,https://github.com/NeuralGTR/NeuralGTR/releases/download/v#{version},file://$PWD/release," entries/tap/Casks/neuralgtr.rb > "$tap/Casks/neuralgtr.rb"
+          grep "file://" "$tap/Casks/neuralgtr.rb"
+          brew trust neuralgtr/tap
+          brew install --cask neuralgtr/tap/neuralgtr
+          # Apple didn't notarize this one, so macOS would ask about it.
+          xattr -dr com.apple.quarantine /Applications/NeuralGTR.app
+          node app/packaging/try.mjs start /Applications/NeuralGTR.app/Contents/MacOS/neuralgtr-native
+          brew uninstall --cask neuralgtr/tap/neuralgtr
+          test ! -e /Applications/NeuralGTR.app
