@@ -315,8 +315,10 @@ test("a site that never stops writing holds up nobody, and the app gets it now a
     await one.js(calm, "1");
     slowest = Math.max(slowest, Date.now() - t);
   }
-  const times = one.said.slice(from).filter((s) => s.said === "site").length;
-  assert.ok(times >= 1 && times <= 3, `${times} times`);
+  const times = () => one.said.slice(from).filter((s) => s.said === "site").length;
+  assert.ok(times() <= 3, `${times()} times`);
+  // Where a read takes its longest, the engine rests for ten seconds after it.
+  await until("what it has now", () => times() >= 1, 12_000);
   assert.ok(slowest < 1000, `${slowest} ms`);
   assert.ok(!one.said.some((s) => s.said === "crashed"));
 });

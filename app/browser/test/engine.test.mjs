@@ -302,8 +302,8 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   // A Mac doesn't keep up with one that makes frames. Linux in CI does with each of them, and eight at once are below.
   if (process.platform === "darwin") assert.ok(stopped > 0);
   assert.ok(of(flood, "console").filter((s) => /never stopped saying things/.test(s.text)).length >= stopped);
-  // Pages that are too much only together are stopped one by one, until the rest is no longer too much.
-  // What an honest one said in the meantime comes all at once then, and is no reason to stop it.
+  // Pages that are too much only together are stopped until the rest is no longer too much. On a slow computer an honest one that makes
+  // frames now and then can go with them (src/crowd.rs), as little is heard of each while they are held. It has to come back then.
   const honest = await e.open(at("/new-frames"));
   const some = [];
   for (let i = 0; i < 8; i++) some.push(await e.open());
@@ -324,8 +324,12 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   // Chromium first goes through what it had taken in from them (docs/operations/security.md).
   await until("an answer of another page", () => e.run(other, "1").then((n) => n === 1, () => false), 45_000);
   // Not the busy one's: it says thousands of things a second itself, and may be stopped with the others.
-  assert.deepEqual([other, many, honest].flatMap((page) => of(page, "crashed")), []);
+  assert.deepEqual([other, many].flatMap((page) => of(page, "crashed")), []);
   await until("all to go on", async () => !(await looks.paused()).length);
+  const wrong = of(honest, "crashed").length > 0;
+  t.diagnostic(`the honest page ${wrong ? "was stopped too" : "stayed"}`);
+  if (wrong) e.tell({ go: { page: honest, url: at("/new-frames") } });
+  await until("the honest page", () => e.js(honest, "document.title").then((title) => title === "new", () => false));
   // `ps` also counts what Chromium gave back and macOS hasn't taken yet, some of it from each flood.
   assert.ok(memory() < 2500, `${memory()} MB`);
   e.tell({ go: { page: flood, url: at("/red") } });
@@ -1028,6 +1032,32 @@ test("without the system's lock there is no engine", { skip: process.platform !=
   assert.deepEqual(its.said, []);
 });
 
+test("where Linux gives out no network of its own there is no engine", { skip: process.platform !== "linux" || noRoom() }, async () => {
+  // Chromium could still lock its pages in.
+  const its = start(proxy, { inside: noMore("max_net_namespaces") });
+  assert.equal(await its.ended, 2, its.errors());
+  assert.match(its.errors(), /The system doesn't lock the engine in/);
+  assert.deepEqual(its.said, []);
+});
+
+test("on Linux each engine is in a network of its own, keeps nothing of a crash and never outlives the one outside", { skip: process.platform !== "linux" }, async () => {
+  for (const pages of ["web", "local", "own"]) {
+    const one = start(proxy, { pages });
+    await one.heard("ready");
+    const inner = processes(one.child.pid).find((p) => p.parent === one.child.pid && p.command.includes("--apart"));
+    assert.ok(inner, pages);
+    const of = (pid, what) => readFileSync(`/proc/${pid}/${what}`, "utf8");
+    const ways = (pid) => of(pid, "net/dev").split("\n").slice(2).filter(Boolean).map((l) => l.split(":")[0].trim());
+    assert.deepEqual(ways(inner.pid), ["lo"], pages);
+    assert.ok(ways(one.child.pid).length > 1, "the test needs a network outside");
+    for (const pid of [one.child.pid, inner.pid]) assert.match(of(pid, "limits"), /^Max core file size +0 +0 /m);
+    one.child.kill("SIGKILL");
+    await until("the end of the one inside", () => {
+      try { return /^State:\s*Z/m.test(of(inner.pid, "status")); } catch { return true; }
+    });
+  }
+});
+
 // A Mac would then ask whoever runs this, so it isn't tried there.
 test("a yes is for the page that asked, until it is left", { skip: process.platform === "darwin" }, async () => {
   const page = await e.open("http://site.localhost/ask");
@@ -1098,13 +1128,15 @@ test("a website's download is held until the app says yes, and is then a file on
     count++;
     return until(`the download of ${address}`, () => said("download")[count - 1]);
   };
-  const over = (n) => until(`the end of ${n}`, () => said("downloaded").find((s) => s.n === n));
+  // Chromium has Windows check a file before it says that it is there. In CI that wasn't over after ten seconds once.
+  const over = (n) => until(`the end of ${n}`, () => said("downloaded").find((s) => s.n === n), process.platform === "win32" ? 60_000 : undefined);
   const files = () => readdirSync(loads);
 
   // It never ends. Without an answer it stops, whatever its server has.
   const endless = await ask("/endless");
   assert.deepEqual([endless.url, endless.name], ["http://site.localhost/endless", "_.._passwd.zip"]);
-  const held = await until("a file", () => files()[0]);
+  // Chromium begins it under a name of its own, and gives it the engine's at once.
+  const held = await until("a file", () => files().find((name) => name.endsWith(".part")));
   const size = () => statSync(path.join(loads, held)).size;
   await until("a rest", async () => {
     const was = size();

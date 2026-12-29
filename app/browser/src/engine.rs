@@ -56,20 +56,17 @@ const GLANCE: Duration = Duration::from_millis(25);
 const SLOW: Duration = Duration::from_millis(200);
 /// A frame that goes somewhere is far more work than its address: with 80 waiting there are too many (`crowd.rs`).
 const FRAME: usize = 2500;
-/// The answer is overdue, or there is too much to keep.
-static LATE: AtomicBool = AtomicBool::new(false);
+/// It is behind, and what waits takes too much memory.
+static FULL: AtomicBool = AtomicBool::new(false);
 /// The main thread has come to the last thing it was given.
 static THERE: AtomicBool = AtomicBool::new(true);
-/// So many of its answers in a row came only after the pages were held.
-static ROUNDS: AtomicU32 = AtomicU32::new(0);
 /// How long it has been slow (`crowd::tired`).
 static TIRED: AtomicU32 = AtomicU32::new(0);
 /// Its last answer was slow.
 static WAS_SLOW: AtomicBool = AtomicBool::new(false);
 static LOOKS: AtomicU32 = AtomicU32::new(0);
-/// Which question whether it is there waits for its answer, and in which look it was asked.
+/// Which question whether it is there waits for its answer.
 static QUESTION: AtomicU32 = AtomicU32::new(0);
-static ASKED: AtomicU32 = AtomicU32::new(0);
 /// The look since which the engine is behind, or the last one.
 static SINCE: AtomicU32 = AtomicU32::new(0);
 
@@ -286,7 +283,15 @@ fn set_up(context: Option<&mut RequestContext>, ready: fn()) {
                 .iter()
                 .filter(|_| is_own())
                 .map(|(name, to)| Some((*name, value_create().filter(|v| v.set_int(*to) != 0)?)));
-            let Some(all) = others.chain(more).collect::<Option<Vec<_>>>().zip(certificates()) else {
+            // Chromium begins each file in its own folder for downloads, which would be the user's, before it asks where it goes.
+            let loads = DOWNLOADS.get().map(|to| {
+                let to = CefString::from(to.to_string_lossy().as_ref());
+                Some((
+                    "download.default_directory",
+                    value_create().filter(|v| v.set_string(Some(&to)) != 0)?,
+                ))
+            });
+            let Some(all) = others.chain(more).chain(loads).collect::<Option<Vec<_>>>().zip(certificates()) else {
                 return false;
             };
             [all.0, all.1]
@@ -1197,8 +1202,6 @@ wrap_task! {
     impl Task {
         fn execute(&self) {
             WAS_SLOW.store(self.asked.elapsed() > SLOW, Ordering::Relaxed);
-            // From then on the pages are held.
-            ROUNDS.store(if self.asked.elapsed() > LOOK { ROUNDS.load(Ordering::Relaxed) + 1 } else { 0 }, Ordering::Relaxed);
             THERE.store(true, Ordering::Relaxed);
         }
     }
@@ -1236,7 +1239,6 @@ fn look_after() {
     loop {
         if THERE.swap(false, Ordering::Relaxed) {
             since = Instant::now();
-            ASKED.store(LOOKS.load(Ordering::Relaxed), Ordering::Relaxed);
             QUESTION.fetch_add(1, Ordering::Relaxed);
             post_task(ThreadId::UI, Some(&mut Here::new(since)));
         }
@@ -1259,7 +1261,7 @@ fn look_after() {
         }
         let much = || memory_stats::memory_stats().is_some_and(|m| m.physical_mem > ROOM);
         let late = behind && since.elapsed() > BEHIND;
-        LATE.store(late || behind && much(), Ordering::Relaxed);
+        FULL.store(behind && much(), Ordering::Relaxed);
         let look = LOOKS.fetch_add(1, Ordering::Relaxed) + 1;
         let tired = crowd::tired(TIRED.load(Ordering::Relaxed), late || WAS_SLOW.load(Ordering::Relaxed));
         TIRED.store(tired, Ordering::Relaxed);
@@ -1271,15 +1273,13 @@ fn look_after() {
 
 /// How the engine is at this moment.
 fn now() -> Now {
-    let [look, question, asked, since] = [&LOOKS, &QUESTION, &ASKED, &SINCE].map(|n| n.load(Ordering::Relaxed));
+    let [look, question, since] = [&LOOKS, &QUESTION, &SINCE].map(|n| n.load(Ordering::Relaxed));
     Now {
         look,
         question,
-        asked,
         since,
-        late: LATE.load(Ordering::Relaxed),
+        full: FULL.load(Ordering::Relaxed),
         there: THERE.load(Ordering::Relaxed),
-        rounds: ROUNDS.load(Ordering::Relaxed),
         tired: TIRED.load(Ordering::Relaxed),
     }
 }
@@ -1290,7 +1290,7 @@ pub fn counted(page: i32, letters: usize) {
     let too_much = PAGES.with_borrow_mut(|p| {
         let Some(open) = p.get_mut(&page) else { return vec![] };
         open.talk.said(now, letters);
-        std::iter::from_fn(|| crowd::loudest(now, p.iter_mut().map(|(page, open)| (*page, &mut open.talk)))).collect()
+        crowd::too_loud(now, p.iter_mut().map(|(page, open)| (*page, &mut open.talk)))
     });
     too_much.into_iter().for_each(stop);
 }

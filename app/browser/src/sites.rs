@@ -30,14 +30,14 @@ use std::{
 const MOST: usize = 10 << 20;
 /// So long a page's database is read at most, as the site can't write to it meanwhile.
 const READS_MS: u32 = 500;
-/// So long the first page of a site waits for the app to say what it has.
+/// So long the first page of a site waits for the app to say what it has, and as long for the clearing of what couldn't be put in.
 const WAITS_MS: i64 = 2000;
 /// And so much longer until that is in. Only a slow computer needs it: a new process, which took over two seconds on one of CI's. Without
 /// what the app has, the user would be signed out there until the engine starts again.
 const PUTS_MS: i64 = 6000;
 /// So long after a change it is read, as one is seldom alone.
 const SOON: Duration = Duration::from_millis(200);
-/// So long nothing is read after that, or so many times as long as it took.
+/// So long nothing is read after that, or so many times as long as it took. What took longer than `READS_MS` waited for the page, and doesn't count.
 const REST: Duration = Duration::from_secs(1);
 const TIMES: u32 = 20;
 /// And so many letters of it a millisecond: a site that writes all the time would have the app write all of it again and again.
@@ -142,6 +142,8 @@ enum Step {
     World,
     /// Our script has run.
     Ran,
+    /// What it left is gone, when it couldn't put all of it in.
+    Cleared,
 }
 struct Read {
     page: i32,
@@ -466,13 +468,14 @@ fn answered(id: u64, message: &[u8]) {
                 return ask(read, "Runtime.callFunctionOn", &script(its, include_str!("take.js"), &limits));
             }
         }
-        Step::Ran => {}
+        Step::Ran | Step::Cleared => {}
     }
     let text = result["result"]["value"].as_str().filter(|_| matches!(step, Step::Ran));
     let took = read.since.elapsed();
+    let busy = took.min(Duration::from_millis(READS_MS.into()));
     with(&site, |s| {
         let writes = Duration::from_millis((text.map_or(0, str::len) / A_MS) as u64);
-        (s.rest, s.slow) = (Instant::now() + (took * TIMES).max(REST).max(writes), took > SLOW);
+        (s.rest, s.slow) = (Instant::now() + (busy * TIMES).max(REST).max(writes), took > SLOW);
     });
     match text {
         // A page of the site that has no storage, as a server may say of one. Another one may still be asked.
@@ -766,17 +769,20 @@ fn more() {
 
 /// The data is in our own page's site, or it isn't. Then there must be nothing of it, or the site would find a part.
 fn put(page: i32, worked: bool) {
-    let its = PUTTERS.with_borrow_mut(|p| {
+    let site = PUTTERS.with_borrow_mut(|p| {
         let p = p.get_mut(&page)?;
         p.asked = None;
         p.then = if worked { State::Open } else { State::Shut };
-        Some((p.browser.host()?, key(&p.site)))
+        Some(p.site.clone())
     });
-    if let Some((host, key)) = its.filter(|_| !worked) {
-        let what = json!({ "storageKey": key, "storageTypes": "local_storage,indexeddb" });
-        send(&host, rules::OURS, "Storage.clearDataForStorageKey", &what);
-    }
-    post_task(ThreadId::UI, Some(&mut Close::new(page)));
+    let Some(site) = site.filter(|_| !worked) else {
+        post_task(ThreadId::UI, Some(&mut Close::new(page)));
+        return;
+    };
+    // The site waits until this page is closed, and it is closed once all is cleared.
+    let what = json!({ "storageKey": key(&site), "storageTypes": "local_storage,indexeddb" });
+    put_next(page, Step::Cleared, "Storage.clearDataForStorageKey", &what);
+    post_delayed_task(ThreadId::UI, Some(&mut Close::new(page)), WAITS_MS);
 }
 fn put_next(page: i32, step: Step, method: &str, params: &Value) {
     let id = next();
@@ -816,6 +822,9 @@ fn put_answered(page: i32, message: &[u8]) {
             }
         }
         Step::Ran => put(page, result["result"]["value"] == "in"),
+        Step::Cleared => {
+            post_task(ThreadId::UI, Some(&mut Close::new(page)));
+        }
     }
 }
 

@@ -1073,7 +1073,7 @@ cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --ap
 `test/engine.test.mjs` tries the engine, `test/host.test.mjs` the app's browser tools on it through the host, with the window played by the test, and
 `test/window.test.mjs` a person's steps on a page in the app's window, with the real host, which crashes in the middle.
 `test/python.test.mjs` runs the page for Python with a made-up Pyodide. `test/pages.test.mjs` has [the app's own pages](#the-apps-own-pages) in
-[the whole app](#the-whole-app-without-a-screen); it runs on Linux, Windows and Macs with Intel in `browser-engine.yml`, not in `ci.yml`.
+[the whole app](#the-whole-app-without-a-screen); it runs on Linux, Windows and Macs with Intel in `browser-engine.yml`, which `ci.yml` calls for Linux.
 `test/proof.mjs` runs [the proof for websites](../operations/security.md#websites-in-the-native-app) on the engine. `ci.yml` does all the
 others on macOS, the proof also when another failed.
 
@@ -1275,7 +1275,12 @@ system's lock included. A Mac with Apple silicon can link it, but not run it wit
 `browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. Until all of them
 have passed there, no website opens in it on those Macs: the app's list of where websites may open (`WEBSITES`) goes by system and processor. MP4 videos don't play there until our own build.
 
+**It stays out of `ci.yml`,** as the one exception among the systems (2026-12-29). A run takes about 41 minutes there, where all of CI should take about five, and it isn't steady: in the last full run loud pages weren't all stopped in time, and a text of 32 MB didn't reach the app within 20 seconds. Pull requests that change the engine
+and runs by hand still try it. It joins when it passes again and again, and a run is short enough.
+
 #### The engine on Linux and Windows
+
+**In `ci.yml`: Linux, on x64 and ARM** (2026-12-29), after five full runs in a row that passed on both. `ci.yml` calls `browser-engine.yml` with the systems that belong there, so each system's steps are written once. Pull requests start the workflow by itself for Windows and Macs with Intel. Windows joins, by a word in that list, once it passes as steadily.
 
 **Status (2026-12-28): it passed on Linux and on Windows, on x64 and ARM** (on `a147daf2` and `866a2452`, with the extensions' tests on Linux and the profile for Ubuntu, the host's tools and the proof). On Windows on x64 a page that [sets short titles without end](../operations/security.md) held up another for up to 14.8 seconds; what was done about it was tried there alone, not with all tests.
 On `27a2754f` (2026-12-27) all four had passed. What follows is how it got there. The workflow **Browser engine on Linux, Windows and Intel Macs** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
