@@ -28,8 +28,7 @@ import { spawnSync } from "node:child_process";
 const { status } = spawnSync(process.execPath, ["--test", "--test-timeout=120000", "--test-skip-pattern=says things without end", "--test-skip-pattern=told to stop", "--test-force-exit", "--test-concurrency=1", "--test-reporter=spec", "test/engine.test.mjs", "test/sites.test.mjs", "test/own.test.mjs"], { cwd: $(ConvertTo-Json $Browser), stdio: "inherit" });
 process.exit(status ?? 1);
 "@ | Set-Content "$place\run.mjs"
-  # Without the engine's own trial, only on its station.
-  & "$PSScriptRoot\desktop.ps1" (Get-Command node).Source "$place\run.mjs"
+  & (Get-Command node).Source "$place\run.mjs"
   $code = $LASTEXITCODE
 } finally {
   if (-not $Free) { CheckNetIsolation LoopbackExempt -d "-p=$sid" }

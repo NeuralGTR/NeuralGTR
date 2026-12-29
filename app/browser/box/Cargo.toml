@@ -1,0 +1,23 @@
+[package]
+name = "ngtr-browser-box"
+version = "0.0.0"
+edition = "2024"
+description = "Starts the browser engine in a Windows AppContainer, from where only the app's proxy can be reached (docs/product/engine-extensions.md)"
+license = "AGPL-3.0-only"
+publish = false
+
+# Apart from the app's crates, which have no unsafe code, and from the engine, which it locks in.
+[workspace]
+
+[lints.rust]
+# Allowed again for `station.rs` alone.
+unsafe_code = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+multiple_unsafe_ops_per_block = "deny"
+
+[target.'cfg(windows)'.dependencies]
+rappct = "0.13.3"
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_StationsAndDesktops"] }
+winsafe = { version = "0.0.29", features = ["user"] }

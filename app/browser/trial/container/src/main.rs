@@ -19,7 +19,7 @@ fn main() {
         ["proxy"] => inside::proxy(),
         ["sid"] => println!("{}", outside::sid()),
         ["tries", ref what @ ..] => inside::tries(what),
-        [engine] => std::process::exit(outside::run(engine.as_ref())),
+        [engine] => std::process::exit(outside::entered(engine.as_ref())),
         _ => panic!("Which engine?"),
     }
 }
@@ -109,6 +109,7 @@ mod inside {
 
 #[cfg(windows)]
 mod outside {
+    use ngtr_browser_box::{Container, pass};
     use rappct::{
         AppContainerProfile, KnownCapability, SecurityCapabilities, SecurityCapabilitiesBuilder,
         acl::{AccessMask, ResourcePath, grant_to_package},
@@ -482,6 +483,17 @@ mod outside {
         profile.sid.as_string().to_owned()
     }
 
+    /// Everything, from the station that the container can use.
+    pub fn entered(engine: &Path) -> i32 {
+        match Container::enter(NAME) {
+            Ok(_container) => run(engine),
+            Err(why) => {
+                println!("NOT WANTED {why}");
+                1
+            }
+        }
+    }
+
     /// Starts the engine and passes on what it is told and says. `for-tests` has the engine's program and, in a second line, `contained` or `free`.
     pub fn instead(me: &Path, args: &[String]) -> i32 {
         let how = std::fs::read_to_string(me.with_file_name("for-tests")).expect("what to start");
@@ -493,43 +505,30 @@ mod outside {
             .filter(|(name, _)| !name.to_string_lossy().starts_with('='))
             .collect();
         env.push(("LOCALAPPDATA".into(), folder.clone().into()));
-        let rights = contained.then(|| {
-            let profile = AppContainerProfile::ensure(NAME, NAME, Some("A trial")).expect("a container");
-            SecurityCapabilitiesBuilder::new(&profile.sid)
-                .with_named(&[NOTHING])
-                .build()
-                .expect("a right to nothing")
-        });
-        let mut its = match start(rights.as_ref(), &engine, args, &folder, &env) {
-            Ok(its) => its,
+        let container = match Container::enter(NAME) {
+            Ok(container) => container,
             Err(why) => {
-                eprintln!("The trial could not start the engine: {why}");
+                eprintln!("{why}");
                 return 98;
             }
         };
-        let mut to = its.to;
-        std::thread::spawn(move || pass(&mut std::io::stdin().lock(), &mut to));
-        let mut from = its.from.take().expect("what it says");
-        let said = std::thread::spawn(move || pass(&mut from, &mut std::io::stdout().lock()));
-        let mut errors = its.errors.take().expect("its errors");
-        let wrong = std::thread::spawn(move || pass(&mut errors, &mut std::io::stderr().lock()));
-        let ended = (its.end)(Duration::from_secs(3600));
-        let _ = (said.join(), wrong.join());
-        // "code 0x…" from the container, "exit code: …" from outside of it.
-        let code = ended.rsplit(' ').next().unwrap_or_default();
-        code.strip_prefix("0x")
-            .map_or_else(|| code.parse().ok(), |hex| u32::from_str_radix(hex, 16).ok().map(u32::cast_signed))
-            .unwrap_or(97)
-    }
-
-    /// Everything as it comes, until one of both ends.
-    fn pass(from: &mut dyn Read, to: &mut dyn Write) {
-        let mut some = vec![0; 1 << 16];
-        while let Ok(n @ 1..) = from.read(&mut some) {
-            if to.write_all(&some[..n]).and_then(|()| to.flush()).is_err() {
-                return;
-            }
+        if contained {
+            let args: Vec<OsString> = args.iter().map(Into::into).collect();
+            return match container.start(&engine, &args, &folder, &env).map(pass) {
+                Ok(Ok(code)) => code.cast_signed(),
+                Ok(Err(why)) => {
+                    eprintln!("{why}");
+                    97
+                }
+                Err(why) => {
+                    eprintln!("{why}");
+                    98
+                }
+            };
         }
+        // Only on the station, to see what that alone changes.
+        let its = Command::new(&engine).args(args).env_clear().envs(env).current_dir(&folder).status();
+        its.ok().and_then(|how| how.code()).unwrap_or(97)
     }
 
     pub fn run(engine: &Path) -> i32 {

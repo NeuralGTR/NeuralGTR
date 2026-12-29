@@ -1104,7 +1104,8 @@ test("a website's download is held until the app says yes, and is then a file on
   // It never ends. Without an answer it stops, whatever its server has.
   const endless = await ask("/endless");
   assert.deepEqual([endless.url, endless.name], ["http://site.localhost/endless", "_.._passwd.zip"]);
-  const held = await until("a file", () => files()[0]);
+  // Chromium begins it under a name of its own, and gives it the engine's at once.
+  const held = await until("a file", () => files().find((name) => name.endsWith(".part")));
   const size = () => statSync(path.join(loads, held)).size;
   await until("a rest", async () => {
     const was = size();
