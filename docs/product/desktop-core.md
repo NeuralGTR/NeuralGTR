@@ -1566,8 +1566,8 @@ browser. The cargo features `pages` and `sound` turn them on, and both are on by
 | --- | --- | --- |
 | macOS | WebKit, part of the system. `http://` pages are allowed in a web view only | macOS asks the user, with the reason in their language (`permissions.microphone` in the catalogs, one `.lproj` folder each) |
 | Windows | WebView2. Where it is missing, the installer gets Microsoft's own, checks its signature and installs it for the user | Part of the system |
-| Linux: `.deb`, `.rpm`, Arch | WebKitGTK 4.1, asked for by the package | ALSA, asked for by the package |
-| Linux: Flatpak | WebKitGTK in GNOME's runtime | PulseAudio's or PipeWire's socket |
+| Linux: `.deb`, `.rpm`, Arch | WebKitGTK 4.1, asked for by the package | ALSA, asked for by the package, and [its way to the sound service](#sound-on-linux), recommended |
+| Linux: Flatpak | WebKitGTK in GNOME's runtime | ALSA in the runtime, which goes to PulseAudio's or PipeWire's socket |
 | Linux: AppImage, archive, Snap | WebKitGTK 4.1, if the computer has it | ALSA, if the computer has it |
 
 Finding the user's place goes through the system too. macOS asks the user first and shows the reason from `permissions.location`, kept like the
@@ -1588,6 +1588,23 @@ runtime, and it brings eSpeak NG itself. The Snap uses the computer's own; CI ch
 - **Building on Linux** needs `libwebkit2gtk-4.1-dev` and `libasound2-dev`, or `--no-default-features --features location`.
 - `--check` says whether a page came, and `try.mjs` fails when none did; `NGTR_TRY_PAGES=no` expects none. Nothing tries the
   microphone or the loudspeaker of a packaged app yet.
+
+#### Sound on Linux
+
+The app plays through ALSA's device `default`, also what [websites play](#the-engine-on-linux-and-windows). Where nothing else is installed that is the sound card itself, and it plays nothing while another program has the card. On a desktop it
+has to go to the sound service, for which ALSA needs a plugin of the computer's:
+
+| Package | The way to PipeWire or PulseAudio |
+| --- | --- |
+| `.deb` | Recommends `pipewire-alsa`, or `libasound2-plugins` where PulseAudio is installed, so `apt` installs what is missing. Ubuntu's own desktop has it, Kubuntu 24.04 doesn't |
+| `.rpm` | Recommends `pipewire-alsa` or `alsa-plugins-pulseaudio`. Fedora installs the first with PipeWire |
+| Arch | Names `pipewire-alsa` and `pulseaudio-alsa` as optional, as the user chooses there |
+| Flatpak | In the runtime, set as the default. `--socket=pulseaudio` lets the app reach the service |
+| AppImage, archive, Snap | The computer's own ALSA with what is installed there. Where websites are silent, installing `pipewire-alsa` helps. They can't bring ALSA along, as it looks for its plugins in folders that each distribution names in its own way |
+
+The Snap is classic, so `audio-playback` doesn't apply and there is nothing to connect by hand.
+
+Nothing has tried it on such a desktop yet (2026-12-29). Which desktops have the plugin was read in Ubuntu's, Debian's, Fedora's and Arch's package lists, and the Flatpak's in the runtime's sources.
 
 ### What the system does for it
 

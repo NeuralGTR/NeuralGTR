@@ -24,6 +24,14 @@ const place = (from, ...to) => {
 };
 
 /**
+ * How ALSA reaches the desktop's sound service, where websites' sound goes too. Without it ALSA takes the sound card itself, which plays nothing while
+ * another program has it. Kubuntu 24.04, for one, comes without. The first of a line is what is installed where neither is, so the second of these
+ * lines never names what would take PulseAudio away.
+ */
+const soundDeb = "pipewire-alsa | pulseaudio, libasound2-plugins | pipewire-alsa";
+const soundRpm = "(pipewire-alsa or alsa-plugins-pulseaudio)";
+
+/**
  * Two libraries a desktop may not have, without which nothing starts: Node needs libatomic, llama-server libgomp. An AppImage
  * or an archive can't ask for them, so every package brings them. llama-server looks beside itself; Node is told to.
  */
@@ -109,7 +117,7 @@ Section: utils
 Priority: optional
 Homepage: https://github.com/NeuralGTR/NeuralGTR
 Depends: libc6 (>= ${glibc}), libgcc-s1, libstdc++6 (>= ${libstdcxx}), libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0, libasound2t64 | libasound2, libvulkan1 | libgl1, libnss3, libnspr4, libatk1.0-0t64 | libatk1.0-0, libatk-bridge2.0-0t64 | libatk-bridge2.0-0, libatspi2.0-0t64 | libatspi2.0-0, libcups2t64 | libcups2, libdbus-1-3, libexpat1, libgbm1, libcairo2, libpango-1.0-0, libudev1, libxcb1, libxcomposite1, libxdamage1, libxext6, libxfixes3, libxrandr2
-Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell | aspell, espeak-ng
+Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell | aspell, espeak-ng, ${soundDeb}
 Description: ${NAME}
  ${ABOUT}
 `,
@@ -148,7 +156,7 @@ Requires: glibc >= ${glibc}, libgcc, libstdc++ >= ${libstdcxx}, libX11, libX11-x
 Requires: libwebkit2gtk-4.1.so.0()(64bit), libgtk-3.so.0()(64bit), libasound.so.2()(64bit)
 # Chromium's.
 Requires: libnss3.so()(64bit), libnspr4.so()(64bit), libatk-1.0.so.0()(64bit), libatk-bridge-2.0.so.0()(64bit), libatspi.so.0()(64bit), libcups.so.2()(64bit), libdbus-1.so.3()(64bit), libexpat.so.1()(64bit), libgbm.so.1()(64bit), libcairo.so.2()(64bit), libpango-1.0.so.0()(64bit), libudev.so.1()(64bit), libxcb.so.1()(64bit), libXcomposite.so.1()(64bit), libXdamage.so.1()(64bit), libXext.so.6()(64bit), libXfixes.so.3()(64bit), libXrandr.so.2()(64bit)
-Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell, espeak-ng
+Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell, espeak-ng, ${soundRpm}
 %global __os_install_post %{nil}
 %global debug_package %{nil}
 %global _build_id_links none
