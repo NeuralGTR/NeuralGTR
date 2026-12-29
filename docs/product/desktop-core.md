@@ -1860,10 +1860,10 @@ closes the door.
 | Another user of the computer | The folder's permissions, and the word |
 | A web page, a model's reply, a link, a paired device | The calls answer only the app's own window, and the dialog is the main process's |
 | Something that pretends to be the Electron app | What arrives is treated as a backup of unknown origin: checked, never over what is there, no path from it is used, and nothing in it can run (only git's data of a checkpoint and none of its settings or hooks, sessions and automations in **Ask** mode, automations off, no folder that takes a project's rules for itself, no MCP server that is a command) |
+| **The agent** | The folder is one of `PRIVATE_HOME_PATHS`: file tools refuse it, and sandboxed and computer-access commands can't read it. bubblewrap covers only what is there when a command starts, so on Linux the app makes the folder before each one, and it is never deleted. A command without a sandbox runs as the user and can read it |
 | **Another program of the same user** | **Nothing.** It can read the word. It could already read the same data from the Electron app's folder, except where a package keeps that folder from it (Flatpak), and there only in the minutes after a yes |
 
 The last row is why no key goes this way. A program can't soundly prove which app it is to another one of the same user on Windows (DPAPI opens
-| The agent | The folder is one of `PRIVATE_HOME_PATHS`: file tools refuse it, and sandboxed and computer-access commands can't read it. bubblewrap covers only what is there when a command starts, so on Linux the app makes the folder before each one, and it is never deleted. A command without a sandbox runs as the user and can read it |
 for every program of the user) or Linux (nor does the keyring tell programs apart). On macOS it can, between two apps signed by
 the same team, with a keychain group both are in; that isn't built ([decision](../project/decisions.md#2026-12-24-the-electron-app-hands-its-data-over-without-keys)).
 
