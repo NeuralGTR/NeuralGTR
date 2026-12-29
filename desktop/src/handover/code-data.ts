@@ -11,7 +11,7 @@ import { checkInput, type Automation } from "@/lib/agent/automations";
 import { goalActive } from "@/lib/agent/goal";
 import { replayLog } from "@/lib/agent/node/session-log";
 import type { CodeSession } from "@/lib/agent/protocol";
-import { fields, isAutomation, isFields, isSession, list, maybe, text, when, yesNo, type Fields } from "@/lib/agent/shapes";
+import { fields, isAutomation, isFields, isSession, list, maybe, shallow, text, when, yesNo, type Fields } from "@/lib/agent/shapes";
 
 import type { StoredProject } from "../code/host.js";
 import { addFolders, isInside, projectFolderAllowed } from "../code/rules.js";
@@ -115,7 +115,7 @@ export function worktreeHere(v: Fields, main: StoredProject): Fields | null {
 /** Only what is short and in one word or line, through lists and fields: there is no room for instructions in it. */
 function brief(v: unknown, word: RegExp): unknown {
   if (Array.isArray(v)) return v.map((x) => brief(x, word)).filter((x) => x !== undefined);
-  if (isFields(v)) return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (/^\w{1,40}$/.test(k) && brief(x, word) !== undefined ? [[k, brief(x, word)]] : [])));
+  if (isFields(v)) return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (/^\w{1,40}$/.test(k) ? [[k, brief(x, word)]] : [])).filter(([, x]) => x !== undefined));
   return typeof v !== "string" || word.test(v) ? v : undefined;
 }
 const LINE = /^[^\p{Cc}\u2028\u2029]{0,100}$/u;
@@ -139,6 +139,7 @@ export const projectOf = (v: Fields): unknown => (isFields(v.ctx) && isFields(v.
  * a part of it isn't what the app writes.
  */
 export function automationHere(v: Fields, project: StoredProject): Automation | null {
+  if (!shallow(v)) return null;
   const { id, createdAt, lastRun, history, runs } = v as unknown as Automation;
   try {
     const a: unknown = turnedOff({ ...checkInput({ ...v, ctx: contextHere(v.ctx as Fields, project) }), id, createdAt, lastRun, history, runs, nextAt: null });

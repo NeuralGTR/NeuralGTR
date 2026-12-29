@@ -28,7 +28,7 @@ export const fields = (shape: Shape): Is => (v) => isFields(v) && Object.entries
 
 /** Nothing the app writes is nested deeper, and the native window reads no more than twice this. */
 const DEEPEST = 64;
-const shallow = (v: unknown, left = DEEPEST): boolean => typeof v !== "object" || v === null || (left > 0 && Object.values(v).every((x) => shallow(x, left - 1)));
+export const shallow = (v: unknown, left = DEEPEST): boolean => typeof v !== "object" || v === null || (left > 0 && Object.values(v).every((x) => shallow(x, left - 1)));
 
 type Kind = AgentItem["kind"];
 type Of<K extends Kind> = Extract<AgentItem, { kind: K }>;
