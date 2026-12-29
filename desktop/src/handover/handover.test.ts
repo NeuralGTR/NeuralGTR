@@ -341,6 +341,22 @@ describe("the door", () => {
     door.close();
   });
 
+  // Linux takes the cover off a folder that is deleted, and the agent's running commands would see the next one.
+  it("stays in the same folder from one yes to the next", async () => {
+    mkdirSync(folder, { recursive: true, mode: 0o700 });
+    const made = statSync(folder, { bigint: true }).ino;
+    (await openDoor(folder)).close();
+    sweepDoor(folder);
+    const door = await openDoor(folder, 50);
+    await expect(door.opened).rejects.toThrow();
+    const old = Date.now() / 1000 - 3600;
+    writeFileSync(path.join(folder, "door.json"), "{}");
+    utimesSync(path.join(folder, "door.json"), old, old);
+    sweepDoor(folder);
+    expect(readdirSync(folder)).toEqual([]);
+    expect(statSync(folder, { bigint: true }).ino).toBe(made);
+  });
+
   it.skipIf(process.platform === "win32")("follows no link to another file or folder", async () => {
     const other = path.join(base, "other");
     mkdirSync(folder, { recursive: true, mode: 0o700 });

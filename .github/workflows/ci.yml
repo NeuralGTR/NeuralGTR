@@ -190,6 +190,12 @@ jobs:
       # The bundled ripgrep (pinned by SHA-256): tools.test.ts runs the agent's grep with it and without it.
       - name: Fetch ripgrep
         run: node scripts/fetch-ripgrep.mjs
+      # The sandbox's tests in tools.test.ts run only where bubblewrap works, which Ubuntu forbids to programs without a profile.
+      - name: Install bubblewrap
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          bwrap --unshare-pid --unshare-net --ro-bind / / true
       - name: Unit tests
         run: npm test
       # Fails when a module imports a part of Electron the native app's host doesn't have (src/app-host/electron.ts).

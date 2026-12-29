@@ -35,6 +35,7 @@ const same = (a: string, b: string): boolean => {
 };
 
 const socketIn = (folder: string) => path.join(folder, "door");
+/** Never the folder itself: on Linux it covers the one that running commands of the agent would see (`sandboxArgv` in code/tools.ts). */
 function clean(folder: string): void {
   rmSync(noteIn(folder), { force: true });
   if (process.platform !== "win32") rmSync(socketIn(folder), { force: true });
