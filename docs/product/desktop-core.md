@@ -1974,7 +1974,8 @@ made as before, unless the repository variable `NEURALGTR_NATIVE_RELEASE` is `on
 | The six Azure ones | [as for the Electron app](desktop.md#publishing-a-release) | All or none. With none the Windows installers are unsigned, and the build's log and the draft's notes say so; with some of them there is no release |
 
 - `engine-passed.mjs` refuses when the [browser engine](#the-browser-engine)'s own tests didn't pass on the very commit of the tag: `browser-engine.yml` on Linux and Windows, `ci.yml` on macOS. Start both by hand on it
-  before tagging: `ci.yml` skips the engine for a commit that didn't touch it, and skipped isn't passed. Nor is a run that isn't there or can't be read.
+  before tagging: `ci.yml` skips the engine for a commit that didn't touch it, and skipped isn't passed. Nor is a run that isn't there or can't be read. It is asked in the first of the
+  native app's jobs (`native-shared`), and all the others wait for that one. A test holds its list to `WEBSITES`: a system on which websites open can't be left out.
 - `draft.mjs ready` says what is missing before anything is built, and that the private key belongs to a public one.
 - Each system builds its packages, looks at the signatures in what it built (on macOS the notarization too, on Windows those of the installed programs) and starts them. Without a certificate for Windows ours must have none; a broken one is refused.
 - The Flatpak and the Snap are made from the archives of that run, for both processors, and installed and started. The Arch package is built from the run's `.deb` for x64, installed and started.

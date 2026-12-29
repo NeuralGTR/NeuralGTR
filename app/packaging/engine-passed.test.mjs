@@ -74,3 +74,29 @@ test("the jobs are called that in the workflows", () => {
   for (const name of OTHERS) assert.ok(engine.includes(/\((.*)\)/.exec(name)[1]), name);
   assert.ok(readFileSync(path.join(workflows, "ci.yml"), "utf8").includes(`name: ${MAC}`));
 });
+
+test("a system on which websites open is one whose tests a release asks for", () => {
+  const JOBS = {
+    macos: { aarch64: MAC, x86_64: "Browser engine (macos-26-intel)" },
+    linux: { aarch64: "Browser engine (ubuntu-24.04-arm)", x86_64: "Browser engine (ubuntu-latest)" },
+    windows: { aarch64: "Browser engine (windows-11-arm)", x86_64: "Browser engine (windows-latest)" },
+  };
+  const asked = readFileSync(path.join(import.meta.dirname, "engine-passed.mjs"), "utf8");
+  const app = readFileSync(path.join(import.meta.dirname, "..", "crates", "ngtr-native", "src", "main.rs"), "utf8");
+  const list = /const WEBSITES: &\[\(&str, &str\)\] = &\[([^\]]*)\];/.exec(app);
+  assert.ok(list, "WEBSITES can't be read");
+  const systems = [...list[1].matchAll(/"([^"]*)",\s*"([^"]*)"/g)];
+  assert.equal(systems.length, list[1].split("(").length - 1);
+  for (const [, system, processor] of systems) assert.ok(asked.includes(`"${JOBS[system]?.[processor]}"`), `${system} ${processor}`);
+});
+
+test("a release builds nothing of the native app before that was asked, and makes no draft without it", () => {
+  const release = readFileSync(path.join(import.meta.dirname, "..", "..", ".github", "workflows", "desktop-builds.yml"), "utf8").replaceAll("\r\n", "\n");
+  const job = (name) => new RegExp(`^  ${name}:\\n((?:(?:    .*)?\\n)+)`, "m").exec(release)[1];
+  const first = job("native-shared");
+  assert.match(first, /^ {8}run: node app\/packaging\/engine-passed\.mjs$/m);
+  assert.doesNotMatch(first, /continue-on-error/);
+  assert.match(job("native-engine"), /needs: native-shared\n/);
+  assert.match(job("native"), /needs: \[native-shared, native-engine\]/);
+  assert.match(job("release"), /needs: \[.*\bnative\b.*\]/);
+});

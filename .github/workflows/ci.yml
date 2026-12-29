@@ -101,7 +101,8 @@ jobs:
             case "$f" in app/browser/*|app/crates/ngtr-engine/*|app/crates/ngtr-app/src/engine_*.rs|app/crates/ngtr-app/src/link.rs|app/crates/ngtr-native/examples/engine_host.rs|app/crates/ngtr-app/examples/websites.mjs|desktop/src/app-host/web-*.ts|desktop/src/app-host/engine-pages.ts|desktop/src/app-host/page-files.ts|desktop/src/app-host/python.ts|web/src/lib/chat/python-runner.ts|desktop/scripts/native-host.mjs|desktop/src/code/browser*.ts|desktop/scripts/pinned-archive.mjs) browser=true ;; esac
             # The app's websites are tried in a real window with the host's proxy and address rules (examples/websites.mjs), and with the
             # whole host (websites_host.mjs).
-            case "$f" in desktop/src/app-host/web-*.ts|desktop/src/code/browser*.ts|desktop/scripts/linux-repo-lists.mjs) app=true ;; esac
+            # The packaging's own tests read what a release and the engine's jobs are made of.
+            case "$f" in desktop/src/app-host/web-*.ts|desktop/src/code/browser*.ts|desktop/scripts/linux-repo-lists.mjs|.github/workflows/desktop-builds.yml|.github/workflows/browser-engine.yml) app=true ;; esac
             # The local-models image: its files, what it pins and the server's own code.
             case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/pinned-archive.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
           done <<< "$files"
