@@ -137,11 +137,53 @@ struct There {
 }
 
 /// What a page plays is over with the page: what still waits of it isn't heard any more.
-struct Loud(SoundFeed);
+struct Loud {
+    sound: LiveSound,
+    feed: SoundFeed,
+    /// The least that waited lately, in seconds, and how much came in that time.
+    least: f64,
+    came: f64,
+}
+
+/// How long it is watched how much waits, in seconds, before anything of it is left out.
+const WATCHED: f64 = 0.5;
+/// More than this was there all that time, in seconds: it only makes the sound late. This much of it is kept, for pieces that come late.
+const TOO_LATE: f64 = 0.1;
+const KEPT: f64 = 0.06;
+
+impl Loud {
+    /// One that has nothing yet, with what the window plays.
+    fn new() -> (LiveSound, Self) {
+        let (sound, feed) = LiveSound::new();
+        let loud = Self {
+            sound: sound.clone(),
+            feed,
+            least: f64::INFINITY,
+            came: 0.0,
+        };
+        (sound, loud)
+    }
+
+    /// Plays a piece after the others. While the app or the loudspeaker was held up, more came than was played, and all that follows
+    /// would be as late for as long as the page plays: a film's words half a second behind its picture. So what waits without need is
+    /// left out, the oldest first. A loudspeaker that takes much at once needs what it takes, which the least of a while shows.
+    fn play(&mut self, tone: &Tone) {
+        self.least = self.least.min(self.sound.waiting());
+        self.feed.push(tone.rate, tone.channels, &tone.samples);
+        self.came += tone.samples.len() as f64 / f64::from(tone.channels.max(1)) / f64::from(tone.rate.max(1));
+        if self.came < WATCHED {
+            return;
+        }
+        if self.least > TOO_LATE {
+            self.sound.pass(self.least - KEPT);
+        }
+        (self.least, self.came) = (f64::INFINITY, 0.0);
+    }
+}
 
 impl Drop for Loud {
     fn drop(&mut self) {
-        self.0.clear();
+        self.feed.clear();
     }
 }
 
@@ -739,19 +781,18 @@ fn heard(pages: &Pages, page: i32, tone: &Tone, window: &ToWindow) {
     let Some(there) = all.get_mut(&page) else { return };
     if tone.samples.is_empty() {
         if let Some(loud) = &there.loud {
-            loud.0.clear();
+            loud.feed.clear();
         }
         return;
     }
-    if let Some(loud) = &there.loud {
-        loud.0.push(tone.rate, tone.channels, &tone.samples);
-        return;
+    if let Some(loud) = &mut there.loud {
+        return loud.play(tone);
     }
-    let (live, feed) = LiveSound::new();
-    feed.push(tone.rate, tone.channels, &tone.samples);
-    there.loud = Some(Loud(feed));
+    let (sound, mut loud) = Loud::new();
+    loud.play(tone);
+    there.loud = Some(loud);
     drop(all);
-    window(Msg::PageSound(LAST.fetch_add(1, Ordering::Relaxed), live));
+    window(Msg::PageSound(LAST.fetch_add(1, Ordering::Relaxed), sound));
 }
 
 /// What is for the window in what the engine says. False when the host has no use for it.
@@ -819,5 +860,50 @@ fn pointer(shape: &str) -> Pointer {
         "ew-resize" | "col-resize" => Pointer::ResizeX,
         "ns-resize" | "row-resize" => Pointer::ResizeY,
         _ => Pointer::Arrow,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 20 ms of a page, as the engine gives them.
+    fn piece() -> Tone {
+        Tone {
+            rate: 48_000,
+            channels: 2,
+            samples: vec![0.25; 1920],
+        }
+    }
+
+    #[test]
+    fn what_came_too_late_is_left_out_and_no_more_than_that() {
+        let (sound, mut loud) = Loud::new();
+        // While nobody plays it nearly half a second gathers, and then it is played as fast as it comes.
+        (0..24).for_each(|_| loud.play(&piece()));
+        assert!(sound.waiting() > 0.4, "{}", sound.waiting());
+        for _ in 0..100 {
+            loud.play(&piece());
+            sound.pass(0.02);
+        }
+        let waits = sound.waiting();
+        assert!((0.04..0.12).contains(&waits), "{waits}");
+        // Then it stays, without a gap.
+        for _ in 0..200 {
+            loud.play(&piece());
+            sound.pass(0.02);
+            assert!((sound.waiting() - waits).abs() < 0.001, "{}", sound.waiting());
+        }
+    }
+
+    #[test]
+    fn a_loudspeaker_that_takes_much_at_once_gets_all_of_it() {
+        let (sound, mut loud) = Loud::new();
+        (0..12).for_each(|_| loud.play(&piece()));
+        for _ in 0..30 {
+            assert!((sound.waiting() - 0.24).abs() < 0.001, "{}", sound.waiting());
+            sound.pass(0.2);
+            (0..10).for_each(|_| loud.play(&piece()));
+        }
     }
 }
