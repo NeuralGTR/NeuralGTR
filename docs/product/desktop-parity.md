@@ -103,9 +103,9 @@ They open in the app's own Chromium only ([the engine](desktop-core.md#the-brows
 | What the Electron app does | Native | Where |
 | --- | --- | --- |
 | Opens websites | The Flatpak [sets the engine up first](desktop-core.md#the-engines-sandbox-in-each-linux-package), with the user's password, as the AppImage and the `.tar.xz` do on Ubuntu. Passed in CI on 2026-12-28 for the Flatpak | Linux |
-| Plays MP4 videos | Not with Chromium 160, which is CEF's build so far. Our own plays them, and isn't published yet; the one for Linux on x64 passed its trial (2026-12-29) | All |
+| Plays MP4 videos | Not with Chromium 160, which is CEF's build so far. Our own plays them, and isn't published yet; the ones for Linux and Windows on x64 passed their trials (2026-12-29) | All |
 | Keeps all that a site stores | Its cookies, `localStorage` and IndexedDB, sealed with the system's keychain; without one nothing, and the app says so once. Caches and workers are gone after a restart | All |
-| Plays a website's sound | Yes. On Linux the engine hands it to the app, which plays it ([why](desktop-core.md#the-engine-on-linux-and-windows)); on macOS and Windows Chromium does. CI hears it on Linux; no person has listened yet | - |
+| Plays a website's sound | Yes. On Linux the engine hands it to the app, which plays it ([why](desktop-core.md#the-engine-on-linux-and-windows)); on macOS and Windows Chromium does. CI hears it on Linux, and on macOS the system said that the engine was playing while a page did, and not once it was muted (2026-12-29); no person has listened yet | - |
 | Asks whether a site may have the microphone | Yes, for each site, and macOS asks once for the app. No website has listened with a real microphone yet, and it wasn't tried in a signed package | macOS |
 | Asks whether a site may read the clipboard | Yes, for each site. Tested on macOS only; not tried on a real Linux desktop or in a package | Linux |
 | Asks whether a site may know the place or show notifications | Yes, for each site, and only a clear yes counts. The place comes from the system, to about a kilometre. A notification begins with the site's name and comes only from an open page; pressing it shows its tab. Tested on macOS only; no real place or notification yet, and not tried in a package | All |
