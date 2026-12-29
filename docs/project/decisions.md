@@ -4349,3 +4349,21 @@ Until now the native app offered none of the `browser_*` tools without websites,
 - **The owner decided against the Microsoft Store.** This replaces "On Windows the app also comes through the Microsoft Store" of 2026-12-27. On Windows the app comes as our own installer, from the website and the release, and later through
   winget. The installer isn't signed until there is a certificate, and the download page says so.
 - The trial of an MSIX package stays as a record of what works in one.
+
+## 2026-12-29: Update check, all but the browser engine
+
+The weekly check, with the owner's go-ahead. The Rust part has its own entry above. `app/browser` is still to come, and the date in `AGENTS.md` moves with it.
+
+- **Python:** FastAPI 0.170.2, NumPy 2.6.0 and three smaller ones, on Python 3.15.3.
+- **Web, desktop, extensions and SDK:** KaTeX 0.19.4, typescript-eslint 8.79 (all but the web app, which has none of its own), the Agent Client Protocol SDK 2.16.1, jimp 2.4.0, and what these bring.
+- **MLX engine:** pinned again with the newest of its packages; mlx-lm 0.32.2, uv 0.14.0 and Python 3.13.18 are still the latest.
+- **Mermaid held at 12.2.0.** 13.0.0 is a rewrite. Tried in the web app's frames and the native app's page, it drew each of the ten kinds of diagram tried, in new colors. But maths between `$$` shows as it is written, because it moved into a plugin
+  (`@mermaid-js/plugin-math`). Moving means taking that plugin into both apps and looking at the new colors.
+- **llama.cpp held at v1.1.1:** v1.2.0 is still the latest stable release, and its build has no file for Macs with Intel.
+- **Held, unchanged:** TypeScript 6.0 (typescript-eslint 8.79 accepts only below 6.1), `tokenizers` below 1.0, `@types/vscode` 1.146 to match `engines.vscode`, `intl-messageformat` 12 as in next-intl, `add_python="3.12"` in the Modal images.
+- **Still current:** ripgrep 16.0.0, Node 26.15.1, Inno Setup 7.1.1, the AppImage runtime, every GitHub Action and Docker tag.
+- **Prices:** Modal, Exa, Resend, Heroku, Brave Search and Perplexity are as the docs say. xAI's videos at 720p cost $0.07 a second, not $0.05, now also in the app's estimate. Kagi's page didn't show its price, so that one is unchecked.
+- **Gemini's pictures and videos no longer work with a user's key:** Google shut down Imagen 4 on 2026-08-17 and Veo 3.1 on 2026-10-22. What replaces them may be asked in another way, so that is work of its own. OpenAI's
+  `gpt-image-2` ends in February 2027.
+- **Read again:** the README and the products the model is told about, which still hold, and the privacy promises, where nothing changed since the last check speaks against one. In the comparison table only the cells about
+  Linux and Bionic were checked again, and they hold. Three links in the docs were put right.

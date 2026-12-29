@@ -1178,11 +1178,14 @@ automations.
 | Provider | Pictures | Videos |
 | --- | --- | --- |
 | OpenAI | `gpt-image-2`, medium quality: about $0.053 per 1024×1024 picture | None (OpenAI shut down its video API on 2026-09-24) |
-| xAI | `grok-imagine-image`: $0.02 per picture | `grok-imagine-video` at 720p: $0.05 per second |
+| xAI | `grok-imagine-image`: $0.02 per picture | `grok-imagine-video` at 720p: $0.07 per second |
 | Google Gemini | `imagen-4.0-generate-001`: $0.04 per picture | `veo-3.1-fast-generate-preview` at 720p: $0.10 per second (4, 6 or 8 s) |
 
-Prices are the providers' list prices checked on 2026-11-27 (OpenAI's pricing page, x.ai/api, Google's Gemini
-API pricing) and kept in `MEDIA_OFFERS`. The provider bills your own key, so the app's figure is only an
+**Google has shut both of these down** (Imagen 4 on 2026-08-17, Veo 3.1 Fast on 2026-10-22, by its list of deprecations), so pictures and videos with a Gemini key fail
+until the app uses the models that replace them. OpenAI ends `gpt-image-2` in February 2027.
+
+Prices are the providers' list prices checked on 2026-11-27, xAI's on 2026-12-29 (OpenAI's pricing page, xAI's page of each model, Google's Gemini
+API pricing), and kept in `MEDIA_OFFERS`. The provider bills your own key, so the app's figure is only an
 estimate; the call's card and the note the model reads both give it.
 
 **Caps.** One picture or video per call; a video is at most 8 seconds; a description at most 4,000

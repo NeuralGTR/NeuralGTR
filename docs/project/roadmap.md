@@ -357,7 +357,7 @@ build it once in `web/src/lib/` and use it in both.
       clips up to 2 minutes, refused on other models with a pointer to the tag (2026-11-26, [web.md](../product/web.md#video))
 - [ ] **Video input with the user's own providers** that take video (each has its own format) ([#25](https://github.com/NeuralGTR/NeuralGTR/issues/25))
 - [x] **Longest context that fits** on every hosted model: Qwen3.8 and Gemma 131K, Mistral 64K per chat (2026-11-26,
-      [hosting.md](../operations/hosting.md#context-sizes))
+      [hosting.md](../operations/hosting.md#context-windows))
 - [x] **Usage allowance in model time** on our hosted models: 5-hour and weekly windows per account, a guest
       allowance per network, a site cap per month, meters in Settings → Usage, RateLimit headers (2026-11-26,
       [accounts.md](../product/accounts.md#usage-allowance))

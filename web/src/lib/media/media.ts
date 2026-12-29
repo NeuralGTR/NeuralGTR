@@ -27,7 +27,7 @@ export interface MediaOffer {
  */
 export const MEDIA_OFFERS: Partial<Record<ProviderKind, Partial<Record<MediaKind, MediaOffer>>>> = {
   openai: { image: { model: "gpt-image-2", price: 0.053 } },
-  xai: { image: { model: "grok-imagine-image", price: 0.02 }, video: { model: "grok-imagine-video", price: 0.05 } },
+  xai: { image: { model: "grok-imagine-image", price: 0.02 }, video: { model: "grok-imagine-video", price: 0.07 } },
   gemini: { image: { model: "imagen-4.0-generate-001", price: 0.04 }, video: { model: "veo-3.1-fast-generate-preview", price: 0.1 } },
 };
 
