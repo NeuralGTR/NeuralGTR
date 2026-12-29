@@ -82,7 +82,6 @@ mod system {
             run.args(args);
             run
         };
-        let whole = format!("{title}\n\n{text}");
         let mut zenity = with(
             "zenity",
             &[
@@ -92,7 +91,7 @@ mod system {
                 "--title",
                 title,
                 "--text",
-                &whole,
+                text,
                 "--ok-label",
                 button,
             ],
