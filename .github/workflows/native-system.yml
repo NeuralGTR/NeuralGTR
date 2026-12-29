@@ -172,6 +172,10 @@ jobs:
           sudo apt-get install -y xdg-utils desktop-file-utils && sudo update-desktop-database
           # xdg-open asks the screen something first. Without -noreset Xvfb starts over when that one leaves, and may turn away the app.
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs link /usr/lib/neuralgtr-native/neuralgtr-native
+          # ALSA's way to the sound service comes with what the .deb recommends: PulseAudio's on Ubuntu 22.04, PipeWire's from 24.04 on.
+          sudo apt-get install -y pulseaudio-utils
+          if dpkg -s pipewire-alsa > /dev/null 2>&1; then sudo apt-get install -y pipewire-pulse wireplumber; fi
+          dbus-run-session node app/packaging/sound.mjs python3
 
       - name: Sizes
         run: du -m app/packaging/build/packages/* | sort -n

@@ -187,6 +187,9 @@ jobs:
           echo "Hello." | flatpak run --command=espeak-ng com.neuralgtr.native -v en --stdin --stdout > "$RUNNER_TEMP/said.wav"
           file "$RUNNER_TEMP/said.wav" | grep "WAVE audio"
           flatpak run --command=ls com.neuralgtr.native /app/share/licenses/com.neuralgtr.native/espeak-ng | grep -x -e COPYING -e sonic-LICENSE | wc -l | grep -x 2
+          # The runtime's own ALSA, through the socket the Flatpak may use.
+          sudo apt-get install -y pipewire-pulse wireplumber pulseaudio-utils
+          dbus-run-session node app/packaging/sound.mjs flatpak run --command=python3 com.neuralgtr.native
       - name: Snap
         id: snap
         run: |
@@ -202,6 +205,9 @@ jobs:
           # And the computer's own here.
           sudo apt-get install -y hunspell hunspell-en-us
           echo "^speling" | snap run --shell neuralgtr-native -c "hunspell -a -i utf-8 -d en_US" | grep "spelling"
+          # The computer's own ALSA too, as in the AppImage and the archive.
+          sudo apt-get install -y pipewire-alsa
+          dbus-run-session node app/packaging/sound.mjs snap run --shell neuralgtr-native -c 'exec python3 "$@"' python3
       - name: Sizes
         run: du -m app/packaging/build/packages/*.flatpak app/packaging/build/packages/*.snap
       - uses: actions/upload-artifact@v7
@@ -334,11 +340,15 @@ jobs:
           name: native-linux-X64-next
           path: next
       - run: |
-          dnf install -y nodejs xorg-x11-server-Xvfb xorg-x11-xauth mesa-vulkan-drivers ./packages/*.rpm
+          dnf install -y --setopt=install_weak_deps=True nodejs xorg-x11-server-Xvfb xorg-x11-xauth mesa-vulkan-drivers ./packages/*.rpm
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-native
       - name: Use it
         run: |
           dnf install -y dbus-daemon at-spi2-core python3-gobject ImageMagick xwininfo xdotool wmctrl openbox glib2 procps-ng
+          # ALSA's way to PipeWire has come with the .rpm.
+          rpm -q pipewire-alsa
+          dnf install -y pipewire-pulseaudio wireplumber pulseaudio-utils
+          dbus-run-session node app/packaging/sound.mjs python3
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /usr/bin/neuralgtr-native -- \
             replace "dnf install -y $(ls "$PWD"/next/*.rpm)" 0.99.0 remove "dnf remove -y neuralgtr-native"
       - name: Keep the screen of a trial that failed
@@ -380,6 +390,9 @@ jobs:
         # Its next version would need a second PKGBUILD's build; the .deb and .rpm show an update by a package manager.
         run: |
           pacman -S --noconfirm --needed dbus at-spi2-core python-gobject imagemagick xorg-xwininfo xdotool wmctrl openbox glib2 procps-ng
+          # With the package that ours names for PipeWire.
+          pacman -S --noconfirm --needed pipewire-alsa pipewire-pulse wireplumber libpulse
+          dbus-run-session node app/packaging/sound.mjs python3
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /usr/bin/neuralgtr-native -- remove "pacman -R --noconfirm neuralgtr-native-bin"
       - name: Keep the screen of a trial that failed
         if: failure()

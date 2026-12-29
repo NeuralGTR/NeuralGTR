@@ -1587,7 +1587,7 @@ runtime, and it brings eSpeak NG itself. The Snap uses the computer's own; CI ch
   and the system's web view shows no pages: the app's own are then [the browser engine's](#the-apps-own-pages), if it may start. The Flatpak's `fallback-x11` gives it no X11 on any Wayland desktop, and its engine wants a setup first, so it has none there. Not tried on a real Wayland desktop yet.
 - **Building on Linux** needs `libwebkit2gtk-4.1-dev` and `libasound2-dev`, or `--no-default-features --features location`.
 - `--check` says whether a page came, and `try.mjs` fails when none did; `NGTR_TRY_PAGES=no` expects none. Nothing tries the
-  microphone or the loudspeaker of a packaged app yet.
+  microphone of a packaged app yet, and of the loudspeaker only the way to it on Linux is tried.
 
 #### Sound on Linux
 
@@ -1604,7 +1604,8 @@ has to go to the sound service, for which ALSA needs a plugin of the computer's:
 
 The Snap is classic, so `audio-playback` doesn't apply and there is nothing to connect by hand.
 
-Nothing has tried it on such a desktop yet (2026-12-29). Which desktops have the plugin was read in Ubuntu's, Debian's, Fedora's and Arch's package lists, and the Flatpak's in the runtime's sources.
+`sound.mjs` tries it for each package where that runs: it starts the sound service with a loudspeaker that nobody hears, plays a tone through ALSA's `default` with the libraries found there, and listens. It doesn't start the app.
+**Status (2026-12-29):** written and not run yet. Which desktops have the plugin was read in Ubuntu's, Debian's, Fedora's and Arch's package lists, and the Flatpak's in the runtime's sources.
 
 ### What the system does for it
 
