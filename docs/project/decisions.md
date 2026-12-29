@@ -4333,3 +4333,9 @@ This replaces "the Flatpak has none" of 2026-12-27; nothing changes in the rule 
 - **A link in a preview opens in the user's browser after a question,** as a link that does nothing looks broken. The web app opens it at once, but the system's web view can't tell a press from a script.
 - **Looks that differ from the Electron app and stay** are [in the checklist](../product/desktop-parity.md#differences-that-stay). The slider, the columns of a table, the distance of menus and whole pixels for lines are among them:
   an interface framework has its own controls, as every system does, and nothing is easier to use when they are a browser's to the pixel.
+
+## 2026-12-29: No Microsoft Store for the native app
+
+- **The owner decided against the Microsoft Store.** This replaces "On Windows the app also comes through the Microsoft Store" of 2026-12-27. On Windows the app comes as our own installer, from the website and the release, and later through
+  winget. The installer isn't signed until there is a certificate, and the download page says so.
+- The trial of an MSIX package stays as a record of what works in one.
