@@ -44,7 +44,8 @@ fn ready(offer: bool) -> Value {
 
 fn result() -> Value {
     json!({ "status": "done", "result": {
-        "added": [{ "kind": "chats", "count": 4012 }, { "kind": "projects", "count": 1 }, { "kind": "settings", "count": 1 }, { "kind": "models", "count": 2 }],
+        "added": [{ "kind": "chats", "count": 4012 }, { "kind": "projects", "count": 1 }, { "kind": "settings", "count": 1 }, { "kind": "models", "count": 2 },
+            { "kind": "servers", "count": 1, "names": ["docs: https://docs.example/mcp"] }],
         "already": [{ "kind": "memories", "count": 3 }],
         "skipped": [
             { "kind": "chats", "name": "Trip to Lisbon", "why": "unreadable" },
@@ -210,6 +211,8 @@ fn put_away_it_goes_on_and_says_how_it_ended() {
         "Mistral: enter its key again",
         "notes: check this MCP server and turn it on",
         "2 local models",
+        "1 MCP server",
+        "docs: https://docs.example/mcp",
         "Tiny: get it again in Settings → Models",
         "Poet: make this model again",
         "MLX engine: install it in Settings → Models",
