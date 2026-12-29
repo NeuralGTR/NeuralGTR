@@ -535,7 +535,7 @@ Its security, reviewed on 2026-12-24:
 - **Only our page is heard.** A message counts when it comes from `about:blank`; one the frame sends past our page is dropped. Where a
   system can't tell the two apart, the frame gains nothing, since what our page passes on is the frame's words anyway.
 - **What it wants is asked outside it.** A link or a message to send is shown whole, over the page, and done by the window after a
-  yes. The window checks the address again. In Code nothing is sent while a turn runs, and a panel in Settings can't ask to.
+  yes. An address that wouldn't open (only a website's and a plain `mailto:` do) is refused without a question. In Code nothing is sent while a turn runs, and a panel in Settings can't ask to.
 - **Its tools are the server's own, approved as the model's are.** The name of the call comes from the chat or session, never from the page.
 - **It can't wear the app down.** Too many messages, questions, starts or frames, or a message of more than 4 MB, end it or are refused, and one that never
   greets is ended after a while. Leaving the chat or the session, hiding it, or losing the host closes it.

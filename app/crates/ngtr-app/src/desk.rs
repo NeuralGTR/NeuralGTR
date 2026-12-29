@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use everglass::prelude::*;
-use everglass::{Located, Notice, Proxy, TextMenu, WindowButtons};
+use everglass::{Located, Notice, Proxy, TextMenu, WindowButtons, opens_outside};
 use ngtr_client::State;
 use ngtr_protocol::{
     Answer, Approval, Ask, CommandRun, HostCommand, HostView, Item as Said, Login, MessageDialog, Mode, Place, PlanStatus, Project,
@@ -27,7 +27,7 @@ use crate::code_share::{Link, Linking};
 use crate::dictation::Field;
 use crate::joins::JoinAsk;
 use crate::life::Life;
-use crate::markdown::{Reading, opens};
+use crate::markdown::Reading;
 use crate::mention::{Half, Mention};
 use crate::overview::{About, Fact, Facts};
 use crate::panes::{Pane, PaneAsk, Panes};
@@ -1240,7 +1240,7 @@ impl Desk {
                 self.out(Out::Answer(id, Answer::Done));
                 cx.quit();
             }
-            Ask::OpenUrl { url } if opens(&url) => {
+            Ask::OpenUrl { url } if opens_outside(&url) => {
                 cx.open(url);
                 self.out(Out::Answer(id, Answer::Done));
             }
@@ -1952,7 +1952,7 @@ impl App for Desk {
                 };
                 self.out(Out::Answer(id, answer));
             }
-            Msg::Link(url) if opens(&url) => cx.open(url),
+            Msg::Link(url) if opens_outside(&url) => cx.open(url),
             Msg::Link(_) => {}
             Msg::Retry => self.out(Out::Retry),
             Msg::Quiet => self.said = None,
