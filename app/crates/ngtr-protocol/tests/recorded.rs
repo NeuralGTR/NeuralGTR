@@ -145,3 +145,46 @@ fn finds_the_call_that_waits_also_inside_a_subagent() {
     .unwrap();
     assert_eq!(view.question("s").unwrap().name, "delete_file");
 }
+
+/// One session with a part that isn't what the app writes ends the connection, or leaves the whole list out, at every start. So
+/// none may get as far as the host: a copy's are checked in `desktop/src/handover/shapes.ts`, as strictly as here.
+#[test]
+fn one_wrong_session_makes_the_whole_list_unreadable() {
+    let good = json!({
+        "id": "s1", "projectId": "p1", "title": "One", "createdAt": 1, "updatedAt": 253_402_300_799_999_i64,
+        "items": [], "todos": [], "mode": "ask",
+    });
+    let loaded = |session: &Value| {
+        let event = json!({ "type": "sessions.loaded", "seq": 1, "sessions": [good, session] });
+        parse_message(&json!({ "t": "event", "ev": event }).to_string())
+    };
+    assert!(loaded(&good).is_ok());
+
+    let wrong = [
+        ("updatedAt", json!("x")),
+        ("updatedAt", json!(1.5)),
+        ("updatedAt", json!(1e300)),
+        ("updatedAt", Value::Null),
+        ("createdAt", json!("1")),
+        ("todos", json!([null])),
+        ("goal", json!({ "status": "done", "objective": "x", "round": -1 })),
+        ("unread", json!("yes")),
+        ("cloud", json!({ "repo": "a/b" })),
+    ];
+    for (field, value) in wrong {
+        let mut session = good.clone();
+        session[field] = value;
+        assert!(matches!(loaded(&session), Err(Unreadable::Shape(_))), "{field}");
+    }
+    let mut session = good.clone();
+    session.as_object_mut().unwrap().remove("updatedAt");
+    assert!(matches!(loaded(&session), Err(Unreadable::Shape(_))));
+
+    // An item that can't be read is kept as it came, unless it is nested too deep to be read at all.
+    let nested = |levels: usize| (0..levels).fold(json!({}), |inner, _| json!({ "deep": inner }));
+    for (item, read) in [(Value::Null, true), (nested(64), true), (nested(200), false)] {
+        session = good.clone();
+        session["items"] = json!([item]);
+        assert_eq!(loaded(&session).err(), (!read).then_some(Unreadable::NotJson));
+    }
+}
