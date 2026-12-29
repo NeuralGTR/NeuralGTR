@@ -199,7 +199,8 @@ When a tool needs an answer and no client is attached:
 
 With the background host, each session is one JSON file in `code-sessions/` in the app's data folder, written by the
 host (`web/src/lib/agent/node/file-store.ts`): written to a temporary file and renamed into place, so a crash leaves the
-previous version, and only files named by a session id are read. A session is saved 600 ms after its last change, and
+previous version, and only files named by a session id are read. A session or automation with a part that isn't what the app
+writes (`web/src/lib/agent/shapes.ts`) is left out and stays in its file, so one damaged file never keeps the others from loading. A session is saved 600 ms after its last change, and
 within three seconds while it keeps changing, as during a reply. A running turn's **claim** and the user's message are written
 at once, so the desktop app can continue a turn a crash cut off ([After a crash](code.md#after-a-crash)); of the reply, its
 last three seconds at most are lost. Saves of one session go one at a time, so an older one never lands last. Quitting waits for the saves still held back, two seconds at most.

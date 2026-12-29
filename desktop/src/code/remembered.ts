@@ -12,6 +12,8 @@ import path from "node:path";
 
 import { app } from "electron";
 
+import { REMEMBERED_FILE } from "./rules.js";
+
 export interface Remembered {
   /** Folders `read_computer_file` and `list_computer_dir` read without asking, subfolders included. */
   folders: string[];
@@ -32,7 +34,7 @@ export interface RememberedCommand {
 /** The desktop extras whose question offers "Don't ask again". */
 export const REMEMBERABLE_EXTRAS: ReadonlySet<string> = new Set(["open_url", "read_clipboard", "write_clipboard", "take_screenshot"]);
 
-const file = () => path.join(app.getPath("userData"), "remembered-approvals.json");
+const file = () => path.join(app.getPath("userData"), REMEMBERED_FILE);
 const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.length > 0 && x.length < 4096).slice(0, 500) : []);
 
 const commands = (v: unknown): RememberedCommand[] =>

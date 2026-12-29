@@ -147,7 +147,7 @@ fn finds_the_call_that_waits_also_inside_a_subagent() {
 }
 
 /// One session with a part that isn't what the app writes ends the connection, or leaves the whole list out, at every start. So
-/// none may get as far as the host: a copy's are checked in `desktop/src/handover/shapes.ts`, as strictly as here.
+/// none may get as far as the host: they are checked in `web/src/lib/agent/shapes.ts`, as strictly as here.
 #[test]
 fn one_wrong_session_makes_the_whole_list_unreadable() {
     let good = json!({

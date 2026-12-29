@@ -94,6 +94,9 @@ export const CODE_PROJECTS_FILE = "code-projects.json";
 /** What the user approved of files that come with a project, in the same folder (trust.ts). */
 export const CODE_TRUST_FILE = "code-hooks-trust.json";
 
+/** What the user no longer wants to be asked, there too (remembered.ts). */
+export const REMEMBERED_FILE = "remembered-approvals.json";
+
 /** Where projects started without a folder live (docs/product/code.md#starting-without-a-folder). */
 export const SCRATCH_DIR = "NeuralGTR Code";
 

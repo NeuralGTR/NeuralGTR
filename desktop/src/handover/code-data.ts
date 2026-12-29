@@ -7,15 +7,15 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { checkInput, type Automation, type AutomationRun } from "@/lib/agent/automations";
+import { checkInput, type Automation } from "@/lib/agent/automations";
 import { goalActive } from "@/lib/agent/goal";
 import { replayLog } from "@/lib/agent/node/session-log";
-import type { CodeSession, RunContext } from "@/lib/agent/protocol";
+import type { CodeSession } from "@/lib/agent/protocol";
+import { fields, isAutomation, isFields, isSession, list, maybe, text, when, yesNo, type Fields } from "@/lib/agent/shapes";
 
 import type { StoredProject } from "../code/host.js";
 import { addFolders, isInside, projectFolderAllowed } from "../code/rules.js";
 
-import { counts, fields, isFields, items, list, maybe, number, shallow, text, when, yesNo, type Fields, type Shape } from "./shapes.js";
 import { worktreeAt } from "./worktree.js";
 
 export const SESSIONS = "code-sessions";
@@ -46,29 +46,25 @@ export async function readSession(file: string): Promise<CodeSession> {
 /** Its permission mode is chosen anew too, by who turns it on here. */
 export const turnedOff = (a: Automation): Automation => ({ ...a, mode: "ask", enabled: false, nextAt: null });
 
-const pick = (v: Fields, shape: Shape): Fields => Object.fromEntries(Object.keys(shape).filter((n) => v[n] !== undefined).map((n) => [n, v[n]]));
+const pick = <T>(v: Fields, names: readonly (keyof T & string)[]): Fields => Object.fromEntries(names.filter((n) => v[n] !== undefined).map((n) => [n, v[n]]));
 
 /**
  * What a session brings: what was said and where it works. Not what the user allowed in it, nor what goes into its instructions,
  * which the host puts together anew. `automation`, `local`, `mcpSkills` and `cloud` only hold a session back, so they stay.
  */
-const OF_SESSION = {
-  ...{ id: text, projectId: text, title: text, createdAt: when, updatedAt: when, items, todos: maybe(list(fields({ content: text, status: text }))) },
-  ...{ model: maybe(text), variant: maybe(text), agent: maybe(text), workProjectId: maybe(text), branch: maybe(text), lead: maybe(text), automation: maybe(text) },
-  ...{ local: maybe(yesNo), mcpSkills: maybe(list(text)), cloud: maybe(fields({ repo: text, commit: text })), unread: maybe(yesNo), archived: maybe(yesNo) },
-} satisfies Shape<CodeSession>;
-const isSession = fields({ ...OF_SESSION, goal: maybe(fields({ status: text, objective: text, round: counts, quiet: maybe(counts), reason: maybe(text) })) });
+const OF_SESSION = ["id", "projectId", "title", "createdAt", "updatedAt", "items", "todos", "model", "variant", "agent", "workProjectId", "branch", "lead", "automation", "local", "mcpSkills", "cloud", "goal", "unread", "archived"] as const satisfies readonly (keyof CodeSession)[];
 
-/** Null when a part of it isn't what the app writes: one such session would keep Code from starting, or the window from its host. */
-export function sessionHere(v: Fields): Fields | null {
-  if (!shallow(v) || !isSession(v)) return null;
+/** Null when a part of it isn't what the app writes. */
+export function sessionHere(v: Fields): CodeSession | null {
+  const s: unknown = { ...pick<CodeSession>(v, OF_SESSION), mode: "ask" };
+  if (!isSession(s)) return null;
   // A goal that is still going would send messages by itself.
-  const { goal } = v as unknown as CodeSession;
-  return { ...pick(v, OF_SESSION), ...(goal && !goalActive(goal) ? { goal } : {}), mode: "ask" };
+  if (goalActive(s.goal)) delete s.goal;
+  return s;
 }
 
-const OF_PROJECT = { id: text, name: text, root: text, folders: maybe(list(text)), network: maybe(yesNo), sandbox: maybe(yesNo), addedAt: when, scratch: maybe(yesNo) } satisfies Shape<StoredProject>;
-const isProject = fields(OF_PROJECT);
+const OF_PROJECT = ["id", "name", "root", "folders", "network", "sandbox", "addedAt", "scratch"] as const satisfies readonly (keyof StoredProject)[];
+const isProject = fields({ id: text, name: text, root: text, folders: maybe(list(text)), network: maybe(yesNo), sandbox: maybe(yesNo), addedAt: when, scratch: maybe(yesNo) });
 
 const real = (dir: string): string => {
   try {
@@ -85,7 +81,7 @@ const mayOpen = (dir: string, home: string): boolean =>
 /** Null when it isn't one that the user could have opened here. */
 export function projectHere(v: Fields): Fields | null {
   if (!isProject(v)) return null;
-  const { root, folders = [], ...rest } = pick(v, OF_PROJECT) as unknown as StoredProject;
+  const { root, folders = [], ...rest } = pick<StoredProject>(v, OF_PROJECT) as unknown as StoredProject;
   const home = os.homedir();
   if (![root, ...folders].every((dir) => mayOpen(dir, home))) return null;
   try {
@@ -116,26 +112,37 @@ export function worktreeHere(v: Fields, main: StoredProject): Fields | null {
   };
 }
 
-const isRun = fields({ at: when, status: text, sessionId: maybe(text), branch: maybe(text), note: maybe(text) } satisfies Shape<AutomationRun>);
-const isKept = fields({ createdAt: when, lastRun: (v) => v === null || isRun(v), history: maybe(list(isRun)), runs: fields({ day: text, count: counts }) } satisfies Shape<Automation>);
-const isContext = fields({
-  ...{ model: text, modelInfo: maybe(fields({ id: text })), describer: (v) => v === undefined || v === null || isFields(v), contextTokens: maybe(number), sandbox: maybe(yesNo) },
-  ...{ platform: maybe(text), extra: maybe(isFields), media: maybe(list(text)), workspace: maybe(isFields) },
-} satisfies Shape<RunContext>);
+/** Only what is short and in one word or line, through lists and fields: there is no room for instructions in it. */
+function brief(v: unknown, word: RegExp): unknown {
+  if (Array.isArray(v)) return v.map((x) => brief(x, word)).filter((x) => x !== undefined);
+  if (isFields(v)) return Object.fromEntries(Object.entries(v).flatMap(([k, x]) => (/^\w{1,40}$/.test(k) && brief(x, word) !== undefined ? [[k, brief(x, word)]] : [])));
+  return typeof v !== "string" || word.test(v) ? v : undefined;
+}
+const LINE = /^[^\p{Cc}\u2028\u2029]{0,100}$/u;
+const WORD = /^[\w.:-]{0,40}$/;
+
+/**
+ * Where it runs and with which model. Not the instructions and memories of a project in chats (`workspace`): the window gives those,
+ * and the user sees nothing of the ones in here. Of the model's options only numbers, switches and single words.
+ */
+function contextHere(ctx: Fields, project: StoredProject): Fields {
+  const { model, modelInfo, describer, contextTokens, media, extra } = ctx;
+  const kept = { model: brief(model, LINE), modelInfo: brief(modelInfo, LINE), describer: brief(describer, LINE), contextTokens, media: brief(media, WORD), extra: brief(extra, WORD) };
+  return { ...pick<typeof kept>(kept, ["model", "modelInfo", "describer", "contextTokens", "media", "extra"]), project, sandbox: ctx.sandbox === true && project.sandbox === true, platform: process.platform };
+}
 
 /** The id of the project it runs in. */
 export const projectOf = (v: Fields): unknown => (isFields(v.ctx) && isFields(v.ctx.project) ? v.ctx.project.id : undefined);
 
 /**
  * It runs in the project as it is here. `sandbox` lets its commands run with no one there to ask, so it needs both. Null when
- * a part of it isn't what the app writes: one such automation would stop all of them.
+ * a part of it isn't what the app writes.
  */
 export function automationHere(v: Fields, project: StoredProject): Automation | null {
-  if (!shallow(v) || !isKept(v) || !isContext(v.ctx)) return null;
-  const { id, createdAt, lastRun, history, runs, ctx } = v as unknown as Automation;
+  const { id, createdAt, lastRun, history, runs } = v as unknown as Automation;
   try {
-    const input = checkInput({ ...v, ctx: { ...ctx, project, sandbox: ctx.sandbox === true && project.sandbox === true } });
-    return turnedOff({ ...input, id, createdAt, lastRun, ...(history ? { history } : {}), runs, nextAt: null });
+    const a: unknown = turnedOff({ ...checkInput({ ...v, ctx: contextHere(v.ctx as Fields, project) }), id, createdAt, lastRun, history, runs, nextAt: null });
+    return isAutomation(a) ? a : null;
   } catch {
     return null;
   }

@@ -16,17 +16,12 @@ import { MAX_AUTOMATIONS, type Automation } from "../automations";
 import { readWorkspaces } from "@/lib/chat/projects";
 import type { HostEnv } from "../host";
 import type { CodeSession } from "../protocol";
+import { isAutomation, isSession } from "../shapes";
 import { sessionIndex, type SessionIndex } from "./search-index";
 import { nextWrite, readLog, replayLog, written, type Written } from "./session-log";
 
 /** Session ids are made by `newId` (letters and digits); anything else could name a path outside the folder. */
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
-
-function looksLikeSession(v: unknown): v is CodeSession {
-  if (!v || typeof v !== "object") return false;
-  const s = v as Partial<CodeSession>;
-  return typeof s.id === "string" && SAFE_ID.test(s.id) && typeof s.projectId === "string" && Array.isArray(s.items) && typeof s.title === "string";
-}
 
 /** Sessions as files in `dir`, with the full-text index (`index.db`, ./search-index.ts) beside them. */
 export function fileStore(dir: string, o: { log?: boolean } = {}): HostEnv["store"] {
@@ -70,7 +65,7 @@ export function fileStore(dir: string, o: { log?: boolean } = {}): HostEnv["stor
           const text = await readFile(path.join(dir, name), "utf8");
           const s = name.endsWith(".log") ? replayLog(text) : (JSON.parse(text) as unknown);
           // A file that isn't a session (damaged, or put there by hand) is left alone, not loaded.
-          if (!looksLikeSession(s) || !name.startsWith(`${s.id}.`) || found.has(s.id)) continue;
+          if (!isSession(s) || !SAFE_ID.test(s.id) || !name.startsWith(`${s.id}.`) || found.has(s.id)) continue;
           found.set(s.id, { ...s, todos: Array.isArray(s.todos) ? s.todos : [] });
           // A log whose last line was cut off (a crash mid-append) starts over on the next save, so nothing is appended to the torn line.
           const whole = text.endsWith("\n") && readLog(text).length === text.split("\n").filter(Boolean).length;
@@ -135,17 +130,20 @@ export function workspaceStore(file: string): NonNullable<HostEnv["workspaces"]>
 /** Automations (docs/product/code.md#automations): one JSON file in the app's data folder, written the same safe way. */
 export function automationStore(file: string): NonNullable<HostEnv["automations"]> {
   let writes = 0;
+  // What can't be read, or is too many: not run, and still in the file after the next save.
+  let left: unknown[] = [];
   return {
     async load() {
       try {
         const list = JSON.parse(await readFile(file, "utf8")) as unknown;
-        return Array.isArray(list)
-          ? (list as Automation[]).filter((a) => a && typeof a.id === "string" && typeof a.prompt === "string" && a.schedule && a.ctx).slice(0, MAX_AUTOMATIONS)
-          : [];
+        const all: unknown[] = Array.isArray(list) ? list : [];
+        const good = all.filter(isAutomation).slice(0, MAX_AUTOMATIONS);
+        left = all.filter((a) => !good.includes(a as Automation));
+        return good;
       } catch {
         return [];
       }
     },
-    save: (list) => writeJson(file, list, ++writes),
+    save: (list) => writeJson(file, [...list, ...left], ++writes),
   };
 }

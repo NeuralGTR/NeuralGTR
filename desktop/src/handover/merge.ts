@@ -7,25 +7,26 @@
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { isFields, type Fields } from "@/lib/agent/shapes";
 import { ITEM_KINDS, type Item, type ItemKind } from "@/lib/handover/items";
 import { mergeHandover } from "@/lib/handover/merge";
 
 import { CODE_SETTINGS } from "../app-host/settings.js";
 import type { StoredProject } from "../code/host.js";
-import { parseServer, type McpServer } from "../code/mcp.js";
-import { CODE_PROJECTS_FILE, CODE_TRUST_FILE } from "../code/rules.js";
+import { mcpToolName, parseServer, type McpServer } from "../code/mcp.js";
+import { CODE_PROJECTS_FILE, CODE_TRUST_FILE, REMEMBERED_FILE } from "../code/rules.js";
 
 import { AUTOMATIONS, ID, SESSIONS, SNAPSHOT, SNAPSHOTS, automationHere, ofStore, projectHere, projectOf, sessionHere, storeConfig, worktreeHere } from "./code-data.js";
 import type { Again, Kind, Missed } from "./format.js";
 import { addModels } from "./models.js";
-import { isFields, type Fields } from "./shapes.js";
 import { dropStaged, staged, stagedBytes, stagedPath, type Staged } from "./staging.js";
 
 export const HANDED_OVER = "handed-over.json";
 /** Local models aren't sent: this app takes them from the other one's folder. */
 type Counted = Kind | "models";
 export interface Result {
-  added: { kind: Counted; count: number }[];
+  /** `names`: servers with their address, as chats and Code use them from now on. */
+  added: { kind: Counted; count: number; names?: string[] }[];
   /** Here before, or brought over earlier: left as they are. */
   already: { kind: Counted; count: number }[];
   missed: Missed[];
@@ -88,11 +89,11 @@ export async function mergeStaged(data: string, electronData: string | null = nu
     leave: (kind, name) => missed.push({ kind, name: name.slice(0, 120), why: "unreadable" }),
   };
   addCode(run);
-  addServers(run);
+  const servers = addServers(run);
   const again = all.models ? addModels(run, electronData, all.again) : all.again;
   const ofWindow = all.items.filter((i): i is typeof i & { kind: ItemKind } => (ITEM_KINDS as readonly string[]).includes(i.kind));
   const list = (m: Map<Counted, number>) => [...m].map(([kind, count]) => ({ kind, count }));
-  const result: Result = { added: list(counts.added), already: list(counts.already), missed, again };
+  const result: Result = { added: list(counts.added).map((c) => (c.kind === "servers" ? { ...c, names: servers } : c)), already: list(counts.already), missed, again };
   if (ofWindow.length) {
     const file = path.join(data, "chats.db");
     // Chats are the user's alone, whatever the folder allows.
@@ -161,14 +162,21 @@ function addCode(r: Run): void {
     let config = storeConfig("");
     let whole = true;
     for (const f of files) {
+      if (!whole) break;
       const parts = f.name.split("/").slice(1);
       // Names git gives its own files.
       if (!parts.length || parts.some((p) => !/^[\w@{}+=%~-][\w.@{}+=%~-]*$/.test(p) || p.endsWith("."))) whole = false;
       else if (parts.join("/") === "config") config = storeConfig(stagedBytes(data, f.file).toString("utf8"));
       else if (ofStore(parts)) {
         const to = path.join(half, ...parts);
-        mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
-        copyFileSync(stagedPath(data, f.file), to);
+        try {
+          mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
+          copyFileSync(stagedPath(data, f.file), to);
+        } catch (e) {
+          // A name that is a file and a folder, or none that this disk takes. Any other trouble is the disk's, and all of it is tried again.
+          if (!["EEXIST", "ENOTDIR", "EISDIR", "ENAMETOOLONG", "EINVAL", "ENOENT"].includes(String((e as NodeJS.ErrnoException).code))) throw e;
+          whole = false;
+        }
       }
     }
     if (whole && config && existsSync(path.join(half, "HEAD"))) {
@@ -229,7 +237,7 @@ function addCode(r: Run): void {
 
   for (const i of automations.fresh) {
     const where = i.v && project(projectOf(i.v));
-    automations.add(i, where && !spokenFor.has(i.name) ? (automationHere(i.v!, where) as Fields | null) : null);
+    automations.add(i, where && !spokenFor.has(i.name) ? (automationHere(i.v!, where) as unknown as Fields | null) : null);
   }
   automations.keep();
 }
@@ -249,13 +257,23 @@ const approvedHere = (data: string) => names(path.join(data, CODE_TRUST_FILE), (
 
 const MOST_SERVERS = 20;
 
-/** Remote servers only, by name, without headers: one that is a program is typed again (`again`), as it would run here. */
-function addServers(r: Run): void {
+/** The servers with a tool that the user no longer wants to be asked about (code/remembered.ts). */
+function askedNoMore(data: string, server: string): boolean {
+  try {
+    const { tools } = JSON.parse(readFileSync(path.join(data, REMEMBERED_FILE), "utf8")) as { tools?: unknown };
+    return Array.isArray(tools) && tools.some((t) => String(t).startsWith(`mcp:${mcpToolName(server, "")}`));
+  } catch {
+    return false;
+  }
+}
+
+/** Gives the ones it added. Remote servers only, by name, without headers: one that is a program is typed again (`again`), as it would run here. */
+function addServers(r: Run): string[] {
   const items = r.all.items.filter((i) => i.kind === "servers");
-  if (!items.length) return;
+  const added: string[] = [];
+  if (!items.length) return added;
   const file = path.join(r.data, "mcp-servers.json");
   const mine = own(file, (v): v is { mcpServers: Fields } => isFields(v) && isFields(v.mcpServers)) ?? { mcpServers: {} };
-  let changed = false;
   for (const i of items) {
     let server: McpServer | null;
     try {
@@ -265,12 +283,13 @@ function addServers(r: Run): void {
     }
     if (server?.type !== "http" || Object.keys(server.headers).length) r.leave("servers", i.id);
     else if (Object.hasOwn(mine.mcpServers, i.id) || r.known("servers", i.id)) r.count("servers", i.id, "already");
-    else if (Object.keys(mine.mcpServers).length >= MOST_SERVERS) r.leave("servers", i.id);
+    else if (Object.keys(mine.mcpServers).length >= MOST_SERVERS || askedNoMore(r.data, i.id)) r.leave("servers", i.id);
     else {
       mine.mcpServers[i.id] = server;
-      changed = true;
+      added.push(`${i.id}: ${server.url}`);
       r.count("servers", i.id, "added");
     }
   }
-  if (changed) write(file, `${JSON.stringify(mine, null, 2)}\n`);
+  if (added.length) write(file, `${JSON.stringify(mine, null, 2)}\n`);
+  return added;
 }
