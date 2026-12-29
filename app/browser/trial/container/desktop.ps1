@@ -21,13 +21,11 @@ public static class Place {
   [StructLayout(LayoutKind.Sequential)] struct Its { public IntPtr process, thread; public int pid, tid; }
   [DllImport("user32", SetLastError = true)] static extern IntPtr GetProcessWindowStation();
   [DllImport("user32", SetLastError = true)] static extern bool SetProcessWindowStation(IntPtr station);
-  [DllImport("user32", SetLastError = true)] static extern IntPtr GetThreadDesktop(uint thread);
-  [DllImport("kernel32")] static extern uint GetCurrentThreadId();
   [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool GetUserObjectInformationW(IntPtr of, int what, StringBuilder to, int size, out int needed);
   [DllImport("user32", SetLastError = true)] static extern bool GetUserObjectSecurity(IntPtr of, ref int what, byte[] to, int size, out int needed);
   [DllImport("user32", SetLastError = true)] static extern bool SetUserObjectSecurity(IntPtr of, ref int what, byte[] from);
   [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateWindowStationW(string name, uint flags, uint rights, ref Security security);
-  [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateDesktopW(string name, IntPtr device, IntPtr mode, uint flags, uint rights, ref Security security);
+  [DllImport("user32", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateDesktopW(string name, IntPtr device, IntPtr mode, uint flags, uint rights, IntPtr security);
   [DllImport("user32", SetLastError = true)] static extern bool SetThreadDesktop(IntPtr desktop);
   [DllImport("userenv", CharSet = CharSet.Unicode)] static extern int DeriveAppContainerSidFromAppContainerName(string name, out IntPtr sid);
   [DllImport("kernel32", SetLastError = true)] static extern IntPtr GetStdHandle(int which);
@@ -103,17 +101,16 @@ public static class Place {
     Sure(SetUserObjectSecurity(station, ref what, With(now, who, StationAll, true)));
     Console.WriteLine("  the container got an entry");
   }
-  /// From a thread of its own that goes over to the new desktop. What it starts is there too, without being told so, and the user's desktop has
+  /// From a thread of its own that goes over to the new desktop, which gets its rights from the station. What it starts is there too, without being told so, and the user's desktop has
   /// nothing of it.
   public static int Run(string program, string engine) {
     int code = -1;
     Exception wrong = null;
-    var rights = To(With(Rights(Sure(GetThreadDesktop(GetCurrentThreadId()))), who, DesktopAll, false));
     var thread = new System.Threading.Thread(() => {
       IntPtr old = GetProcessWindowStation();
       try {
         Sure(SetProcessWindowStation(station));
-        desktop = Sure(CreateDesktopW("trial-" + System.Diagnostics.Process.GetCurrentProcess().Id, IntPtr.Zero, IntPtr.Zero, 0, DesktopAll, ref rights));
+        desktop = Sure(CreateDesktopW("trial-" + System.Diagnostics.Process.GetCurrentProcess().Id, IntPtr.Zero, IntPtr.Zero, 0, DesktopAll, IntPtr.Zero));
         Sure(SetThreadDesktop(desktop));
         var how = new Start { flags = 0x100, input = GetStdHandle(-10), output = GetStdHandle(-11), error = GetStdHandle(-12) };
         how.cb = Marshal.SizeOf(typeof(Start));
