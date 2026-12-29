@@ -6,7 +6,12 @@
 import type { DatabaseSync } from "node:sqlite";
 import { deserialize, serialize } from "node:v8";
 
+import { LOCAL_KEYS } from "@/lib/desktop/device-keys";
+
 const { DatabaseSync: Database } = process.getBuiltinModule("node:sqlite");
+
+/** Provider and search keys come here only where no keychain can seal them (lib/desktop/device-keys.ts). They stay in memory. */
+const UNSEALED: ReadonlySet<string> = new Set(Object.values(LOCAL_KEYS));
 
 /** A chat being written is saved many times a second: the file hears of it this often at most. */
 const FLUSH_MS = 300;
@@ -82,7 +87,7 @@ function keptLocally(db: DatabaseSync, heard: (error: string | null) => void) {
     try {
       for (const key of waiting) {
         const value = kept.get(key);
-        if (value === undefined) drop.run(key);
+        if (value === undefined || UNSEALED.has(key)) drop.run(key);
         else put.run(key, value);
       }
       db.exec("COMMIT");
@@ -112,6 +117,12 @@ function keptLocally(db: DatabaseSync, heard: (error: string | null) => void) {
     waiting.add(key);
     timer ??= setTimeout(later, FLUSH_MS);
   });
+  // One that an earlier build wrote down goes from the file, overwritten, and lasts until the app quits.
+  if ([...UNSEALED].some((key) => kept.has(key))) {
+    db.exec("PRAGMA secure_delete = ON");
+    UNSEALED.forEach((key) => waiting.add(key));
+    later();
+  }
   return { storage, flush };
 }
 

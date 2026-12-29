@@ -192,6 +192,7 @@
   "models": {
     "account": "Account",
     "thisDevice": "This device",
+    "untilQuit": "This computer has no keychain to encrypt this key with, so NeuralGTR forgets it when you quit.{system, select, linux { To keep it, install a keychain service such as gnome-keyring or KWallet and start the app again.} other {}}",
     "itIsnTUsed": "{providerRefusal} It isn't used.",
     "key": " · key …{keyHint}",
     "model": " · {length, plural, one {# model} other {# models}}",

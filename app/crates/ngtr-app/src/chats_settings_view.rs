@@ -1188,6 +1188,7 @@ impl Page<'_> {
             .maybe(keep)
             .maybe(note)
             .maybe(get)
+            .maybe(used.filter(|e| e.until_quit).map(|_| self.until_quit()))
             .maybe(trouble);
         self.tall(title, Some(hint), inside)
     }

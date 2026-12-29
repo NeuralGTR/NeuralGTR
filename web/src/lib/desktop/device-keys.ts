@@ -112,6 +112,9 @@ export function deviceKey(name: DeviceKeyName): string | null | undefined {
 /** Whether the keychain is still being read, so the keys aren't known yet. */
 export const deviceKeysLoading = (): boolean => typeof window !== "undefined" && current().status === "loading";
 
+/** The desktop app has no keychain to seal the keys with. In the native app they then last until it quits (lib/workspace/page/storage.ts). */
+export const deviceKeysUnsealed = (): boolean => typeof window !== "undefined" && !!desktopBridge() && current().status === "local";
+
 /** Saves the key in header form, or runs `local` where it lives in browser storage. */
 export function storeDeviceKey(name: DeviceKeyName, value: string | null, local: () => void): void {
   const s = current();

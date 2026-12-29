@@ -177,6 +177,16 @@ impl Page<'_> {
             .maybe(m.form.as_ref().map(|f| self.form(f)))
     }
 
+    /// For a key that no keychain can seal: it isn't written down, so it lasts until the app quits.
+    pub(crate) fn until_quit(&self) -> El<Msg> {
+        tiny(
+            self.t,
+            self.w.say("settings.models.untilQuit", &[("system", std::env::consts::OS.into())]),
+        )
+        .color(self.t.text)
+        .role(Role::Status)
+    }
+
     fn connection(&self, c: &Connection, kind: Option<&ProviderKind>) -> El<Msg> {
         let (t, w) = (self.t, self.w);
         let place = match c.place {
@@ -221,7 +231,8 @@ impl Page<'_> {
                             .as_ref()
                             .map(|why| text(why.clone()).font_size(12.0).line_height(16.0 / 12.0).color(t.danger)),
                     )
-                    .child(text(about).font_size(12.0).line_height(16.0 / 12.0).color(t.muted).truncate()),
+                    .child(text(about).font_size(12.0).line_height(16.0 / 12.0).color(t.muted).truncate())
+                    .maybe(c.until_quit.then(|| self.until_quit())),
             )
             .child(tool(Pic::Edit, "settings.models.edit", Models::Change(c.clone())).tooltip(self.word("settings.models.edit2")))
             .child(

@@ -1192,6 +1192,9 @@ pub struct Connection {
     /// Why the organization's policy keeps it from being used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refused: Option<String>,
+    /// No keychain can seal its key, so it is forgotten when the app quits.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub until_quit: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1225,6 +1228,9 @@ pub struct Engine {
     pub hint: String,
     #[serde(rename = "where")]
     pub place: Kept,
+    /// As for a [`Connection`].
+    #[serde(default, rename = "untilQuit", skip_serializing_if = "std::ops::Not::not")]
+    pub until_quit: bool,
 }
 
 /// `Some(None)` is a null that was given, apart from a field that is missing.

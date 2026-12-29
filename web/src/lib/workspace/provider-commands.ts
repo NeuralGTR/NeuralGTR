@@ -8,6 +8,7 @@ import { chmod, readFile, stat, writeFile } from "node:fs/promises";
 import { providerTile } from "@/components/ui/brands";
 import type { Workspace } from "@/hooks/use-workspace";
 import { providerRefusal, type ManagedPolicy } from "@/lib/managed-policy";
+import { deviceKeysUnsealed } from "@/lib/desktop/device-keys";
 import { deviceConnections } from "@/lib/models/device-providers";
 import { importSetup, removeConnection, saveConnection, tryConnection, withoutConnection, type ConnectionDraft } from "@/lib/models/edit-connection";
 import { listAccountConnections } from "@/lib/models/provider-api";
@@ -39,7 +40,7 @@ function view(c: AccountConnection | DeviceConnection, where: (typeof KEPT)[numb
   const headers = "headerNames" in c ? c.headerNames : Object.keys(("headers" in c && c.headers) || {});
   const why = providerRefusal(policy, c);
   const refused = why && translator("settings")("models.itIsnTUsed", { providerRefusal: why });
-  return { id, kind, label, baseUrl, models, where, keyHint: hint, headerNames: headers ?? [], ...(refused ? { refused } : {}) };
+  return { id, kind, label, baseUrl, models, where, keyHint: hint, headerNames: headers ?? [], ...(refused ? { refused } : {}), ...(where === "device" && hint && deviceKeysUnsealed() ? { untilQuit: true } : {}) };
 }
 
 const draft = (a: Fields): ConnectionDraft => ({
@@ -124,7 +125,7 @@ export const providerCommands: Record<string, Command> = {
     return {
       kinds: SEARCH_BACKENDS,
       engine: device
-        ? { kind: device.kind, hint: device.kind === "searxng" ? device.url : keyHint(device.key), where: "device" }
+        ? { kind: device.kind, hint: device.kind === "searxng" ? device.url : keyHint(device.key), where: "device", ...("key" in device && deviceKeysUnsealed() ? { untilQuit: true } : {}) }
         : account && { kind: account.kind, hint: account.hint, where: "account" },
     };
   },

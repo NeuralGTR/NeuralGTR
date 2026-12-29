@@ -1588,6 +1588,25 @@ fn a_provider_is_connected_with_a_key_that_is_then_forgotten() {
 }
 
 #[test]
+fn a_key_that_no_keychain_seals_says_at_its_provider_how_long_it_lasts() {
+    let (mut s, stage) = settings("Models");
+    s.click("tab \"API keys\"").unwrap();
+    const WARNS: &str = "forgets it when you quit";
+    assert!(!s.look().contains(WARNS), "{}", s.look());
+    s.click("#add-mistral").unwrap();
+    s.fill("#provider-key", "sk-made-up-1234").unwrap();
+    s.click("#provider-save").unwrap();
+    let asked = commands(&stage).remove(0).0;
+    answer(&mut s, &stage, asked, Ok(Value::Null));
+    let asked = commands(&stage).remove(0).0;
+    let mut list = chats_sample::providers();
+    list["connections"][0]["untilQuit"] = json!(true);
+    answer(&mut s, &stage, asked, Ok(list));
+    assert_eq!(s.look().matches(WARNS).count(), 1, "{}", s.look());
+    assert_eq!(s.look().contains("gnome-keyring or KWallet"), cfg!(target_os = "linux"));
+}
+
+#[test]
 fn a_connection_is_changed_or_removed() {
     let (mut s, stage) = settings("Models");
     s.click("tab \"API keys\"").unwrap();

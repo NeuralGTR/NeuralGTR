@@ -192,6 +192,7 @@
   "models": {
     "account": "Konto",
     "thisDevice": "Dieses Gerät",
+    "untilQuit": "Dieser Computer hat keinen Schlüsselbund, der diesen Schlüssel verschlüsseln kann, daher vergisst NeuralGTR ihn, wenn du die App beendest.{system, select, linux { Damit er bleibt, installiere einen Schlüsselbunddienst wie gnome-keyring oder KWallet und starte die App neu.} other {}}",
     "itIsnTUsed": "{providerRefusal} Wird nicht genutzt.",
     "key": " · Schlüssel …{keyHint}",
     "model": " · {length, plural, one {# Modell} other {# Modelle}}",
