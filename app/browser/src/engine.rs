@@ -286,7 +286,15 @@ fn set_up(context: Option<&mut RequestContext>, ready: fn()) {
                 .iter()
                 .filter(|_| is_own())
                 .map(|(name, to)| Some((*name, value_create().filter(|v| v.set_int(*to) != 0)?)));
-            let Some(all) = others.chain(more).collect::<Option<Vec<_>>>().zip(certificates()) else {
+            // Chromium begins each file in its own folder for downloads, which would be the user's, before it asks where it goes.
+            let loads = DOWNLOADS.get().map(|to| {
+                let to = CefString::from(to.to_string_lossy().as_ref());
+                Some((
+                    "download.default_directory",
+                    value_create().filter(|v| v.set_string(Some(&to)) != 0)?,
+                ))
+            });
+            let Some(all) = others.chain(more).chain(loads).collect::<Option<Vec<_>>>().zip(certificates()) else {
                 return false;
             };
             [all.0, all.1]
@@ -666,21 +674,6 @@ fn settings() -> BrowserSettings {
 }
 fn client(proxy: &Proxy) -> Client {
     Page::new(proxy.clone())
-}
-
-/// Scrolls a page to the words that were found. This release of CEF tells Chromium not to (fixed after branch 8127, and then this
-/// goes). It runs among the page's own scripts, which learn no more than where the page scrolls to.
-fn shown(page: i32, at: Option<&Rect>) {
-    let (Some(r), Some(h), Some(frame)) = (at.filter(|r| r.width > 0), host(page), main_frame(page, None)) else {
-        return;
-    };
-    // The rectangle is in the window's points, and a script counts in the page's.
-    let zoom = 1.2_f64.powf(h.zoom_level());
-    let (x, y) = (
-        (f64::from(r.x) + f64::from(r.width) / 2.0) / zoom,
-        (f64::from(r.y) + f64::from(r.height) / 2.0) / zoom,
-    );
-    frame.execute_java_script(Some(&format!("({})({x},{y})", include_str!("shown.js")).as_str().into()), None, 0);
 }
 
 /// Somebody does something on the page.
@@ -1290,7 +1283,7 @@ pub fn counted(page: i32, letters: usize) {
     let too_much = PAGES.with_borrow_mut(|p| {
         let Some(open) = p.get_mut(&page) else { return vec![] };
         open.talk.said(now, letters);
-        std::iter::from_fn(|| crowd::loudest(now, p.iter_mut().map(|(page, open)| (*page, &mut open.talk)))).collect()
+        crowd::too_loud(now, p.iter_mut().map(|(page, open)| (*page, &mut open.talk)))
     });
     too_much.into_iter().for_each(stop);
 }
@@ -1423,7 +1416,7 @@ wrap_find_handler! {
                 // Once for each time somebody looks, as a page that changes is counted again.
                 let page = browser.as_ref().map_or(0, |b| b.identifier());
                 if active_match_ordinal > 0 && SOUGHT.with_borrow_mut(|s| s.remove(&page)) {
-                    shown(page, selection_rect);
+                    let _ = selection_rect;
                 }
                 OUT.say(number(browser), &Said::Found { matches: count, at: active_match_ordinal });
             }
@@ -1623,7 +1616,7 @@ wrap_request_handler! {
             PAGES.with_borrow_mut(|p| {
                 if let Some(o) = p.get_mut(&page) {
                     o.ending = false;
-                    o.talk.ended();
+                    o.talk.ended(now());
                 }
             });
             OUT.say(page, &Said::Crashed);

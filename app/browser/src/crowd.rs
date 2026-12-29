@@ -1,46 +1,38 @@
-//! Which page is stopped when pages say more than the engine takes.
+//! Which pages are stopped when pages say more than the engine takes.
 //!
 //! What a page says waits for Chromium's main thread, which does what all pages need. So the thread is asked again and again whether
-//! it is there (`engine::watch`). What it hears before it answers is what waited in front of the question. That grows without end
-//! when a page says more than is taken, on a fast computer and on a slow one, so it passes any limit in the end. How much is heard
-//! in a second says nothing: a slow computer never hears much.
+//! it is there (`engine::watch`), and while it isn't, all pages are counted. Three things have to hold: the other pages and the app go on, a page
+//! that never stops is stopped in the end, and whoever was stopped can be loaded again. A page that says much and isn't the reason can be stopped with
+//! the others: on a slow computer, and while pages are held (`hold.rs`), hardly more is heard of one that never stops than of one that says something
+//! now and then. How often that was is in docs/operations/security.md. Finer comparisons only moved it elsewhere.
 
-/// More letters than honest pages have waiting, where each thing said counts as `EACH` more.
+/// More letters than honest pages have waiting, where each thing said counts as `EACH` more. One of them has to have said more, or nobody is stopped.
 const MUCH: usize = 200_000;
 const EACH: usize = 100;
-/// A page that says less than this in a look, over the whole time the engine has been behind, isn't stopped at once: what it said in
-/// that time may come all at once.
+/// A page that says less than this in a look, over the whole time it was counted, isn't stopped at once: what it said in that time may come
+/// all at once.
 const LITTLE: usize = MUCH / 8;
 /// That time counts as so many looks at least: a page says much once, when it opens. 100 frames are more than `MUCH`.
 const OPENS: usize = 12;
-/// So many looks in a row in which the answers came, but slowly, and a page that says more than `MUCH` in each is stopped too.
+/// So many looks more in which the engine was slow than not, and pages go also when it is never late. A late answer now and then is no reason.
 const TIRED: u32 = 16;
 /// So many looks without slowness, and the engine is no longer behind, or as many as it was slow in. One that takes a little less than it
 /// is told has quick answers in between: it was taken for one that keeps up again and again, and the others waited half a second for each answer.
 const CALM: u32 = 4;
 const LASTS: u32 = 2 * TIRED;
-/// So many looks without an answer, and it may be stopped too. On a very slow computer nobody is heard to say more.
+/// So many looks without an answer, or so many answers in a row that came only once the pages were held, and it no longer matters how much a page
+/// says in a look: an engine that takes little hears little of each. In the second case more than `MUCH` so many times over has to come of all.
 const LONG: u32 = 8;
-/// While pages are held little waits, and an engine that takes little hears little of each, so nothing above may ever be reached. So
-/// after so many answers in a row that came only once the pages were held, those that weren't stopped yet are looked at together: when
-/// more than half of all came from them, more than `LITTLE` in a look and more than `MUCH` so many times over, the loudest of them go,
-/// with all of which about as much came. Nobody is compared before more than `MUCH` came of it: an honest page may say half of that at once.
 const ROUNDS: u32 = 3;
 const TIMES: usize = 4;
-
-/// Whether one that said so much in all is about as loud as one that said `loudest`.
-fn as_loud(all: usize, loudest: usize) -> bool {
-    all > (loudest * 3 / 4).max(MUCH)
-}
+/// So many looks at most are waited for those that were stopped, before the others are judged all the same.
+const PATIENCE: u32 = 40;
 
 /// The app's own pages say long texts, which are only carried on and count as little (`own.rs`). An engine that carries three of 4 MB in a
 /// second, as in CI on a Mac with Intel, never heard enough of a page that said nothing else. So a page is also stopped that has said more than
 /// this since the engine is behind, once that lasted `WHILE` looks: three of the longest texts.
 const CARRIED: usize = 96 << 20;
 const WHILE: u32 = 4;
-
-/// A page that says less than this part of what all say isn't what holds the engine up.
-const PART: usize = 20;
 
 /// In how many looks more it was slow than not. At 0 it isn't behind.
 pub fn tired(before: u32, slow: bool) -> u32 {
@@ -62,7 +54,7 @@ pub struct Now {
     pub since: u32,
     /// The answer is overdue, or there is too much to keep.
     pub late: bool,
-    /// It has come, and the next question isn't asked yet. What is heard now waited behind it.
+    /// It has come, and the next question isn't asked yet.
     pub there: bool,
     /// So many answers in a row came only after the pages were held (`hold.rs`).
     pub rounds: u32,
@@ -70,23 +62,20 @@ pub struct Now {
     pub tired: u32,
 }
 
-/// What a page has said since the question was asked, and since the engine is behind or the page was opened.
+/// What a page has said since the engine is behind, since the page was opened, or since others were stopped and gone.
 #[derive(Default)]
 pub struct Talk {
-    question: u32,
-    waited: usize,
     since: u32,
+    /// Nothing counts before `since`, which is ahead while the engine catches up after some were stopped.
     all: usize,
     /// Its long texts in that time, in bytes.
     carried: usize,
-    /// The look in which it was last heard.
-    heard: u32,
-    /// The question and the look in which it was stopped.
-    stopped: Option<(u32, u32)>,
-    /// All it had said when it was stopped. What still comes says nothing about the others.
-    till_then: usize,
-    /// Its process is gone, and nothing of what it said still waits.
-    ended: bool,
+    /// The question at which it was last heard.
+    question: u32,
+    /// The look in which it was stopped, until the others are counted anew.
+    stopped: Option<u32>,
+    /// The question and the look at which its process was gone, and nothing of what it said still waited.
+    ended: Option<(u32, u32)>,
 }
 
 impl Talk {
@@ -99,26 +88,22 @@ impl Talk {
     }
 
     /// Its process is gone, as Chromium says behind all that the page said.
-    pub fn ended(&mut self) {
-        self.ended = true;
+    pub fn ended(&mut self, now: Now) {
+        self.ended = Some((now.question, now.look));
     }
 
     pub fn said(&mut self, now: Now, letters: usize) {
         // It was loaded again.
-        if self.ended {
+        if self.ended.is_some() {
             *self = Talk::new(now.look);
-        }
-        if self.question != now.question {
-            (self.question, self.waited) = (now.question, 0);
         }
         if self.since < now.since {
             (self.since, self.all, self.carried) = (now.since, 0, 0);
         }
-        self.heard = now.look;
-        if !now.there {
-            self.waited += letters + EACH;
+        self.question = now.question;
+        if now.look >= self.since {
+            self.all += letters + EACH;
         }
-        self.all += letters + EACH;
     }
 
     /// It said a long text, after `said`. Whether it is to be stopped for that.
@@ -126,86 +111,67 @@ impl Talk {
         self.carried += bytes;
         let much = self.carried > CARRIED && now.look.saturating_sub(self.since) >= WHILE;
         if much && self.stopped.is_none() {
-            (self.stopped, self.till_then) = (Some((now.question, now.look)), self.all);
+            self.stopped = Some(now.look);
             return true;
         }
         false
     }
 
-    /// It goes on, or was stopped in this look, in which the others are still compared with it.
-    fn goes_on(&self, now: Now) -> bool {
-        self.stopped.is_none_or(|(_, look)| look == now.look)
-    }
-
-    /// What it said before it was stopped still comes, until a question that was asked after that is answered.
-    fn is_over(&self, now: Now) -> bool {
-        self.stopped.is_some_and(|(at, _)| now.question <= at + 1)
+    /// It was stopped, and a question that was asked after its end isn't answered yet. Until then comes what it and the others had said before.
+    fn still_ends(&self, now: Now) -> bool {
+        let answered = |at: u32| now.question > at + 1 || now.question == at + 1 && now.there;
+        self.stopped.is_some() && !self.ended.is_some_and(|(at, _)| answered(at))
     }
 }
 
-/// The page to stop: the one of which the most waits. To be asked again until there is none, as each second in which one goes on
-/// fills the queue for several. All that are about as loud as the first go in the same look. Taking only so many that the rest isn't too
-/// much left five of eight, and then the first ones had to end before the others were looked at, which takes as long as the computer is slow.
-pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -> Option<i32> {
+/// The pages to stop: all that said more than half as much as the loudest, at once, as each second in which one goes on fills the queue for several.
+/// Then nobody is until those are gone, and all begin again at nothing: what honest pages had said meanwhile comes all at once then.
+pub fn too_loud<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -> Vec<i32> {
     if now.there || !now.late && now.look.saturating_sub(now.since) < TIRED {
-        return None;
+        return vec![];
     }
-    let mut pages: Vec<_> = pages.filter(|(_, t)| t.since >= now.since || t.question == now.question).collect();
-    let everything: usize = pages.iter().map(|(_, t)| t.all).sum();
-    // While those that were stopped before end, they are why there is no answer. One question later it is what the others said meanwhile.
-    // On a slow computer that takes half a minute. So once they have ended, the others are judged when more than half of all that was
-    // taken came from them: they alone hold the engine up then. What honest ones said meanwhile is less.
-    let others: usize = pages.iter().filter(|(_, t)| t.stopped.is_none()).map(|(_, t)| t.all).sum();
-    let ending = pages.iter().any(|(_, t)| {
-        let before = |(question, look)| now.question <= question + 2 && look < now.look;
-        t.stopped.is_some_and(before) && !(t.ended && others > everything / 2)
-    });
-    // The first that was stopped in this look, and all it had said.
-    let first = pages
-        .iter()
-        .filter(|(_, t)| t.stopped.is_some_and(|(_, look)| look == now.look))
-        .max_by_key(|(_, t)| t.waited);
-    let first = first.map(|(_, t)| (t.waited, t.till_then));
-    // But one of which as much comes as of them is no better than they are, and would go on filling the queue until they have ended. That
-    // is so only while theirs still comes: after it an honest page is heard with all it said in the meantime.
-    let loud = pages
-        .iter()
-        .filter(|(_, t)| t.is_over(now) && now.look <= t.heard + 1)
-        .map(|(_, t)| t.all)
-        .max();
-    let going: Vec<usize> = pages.iter().filter(|(_, t)| t.goes_on(now)).map(|(_, t)| t.all).collect();
-    let (most, theirs) = (going.iter().copied().max().unwrap_or(0), going.iter().sum::<usize>());
-    let before: usize = pages.iter().filter(|(_, t)| !t.goes_on(now)).map(|(_, t)| t.till_then).sum();
-    pages.retain(|(_, t)| t.question == now.question && !t.is_over(now) && !t.ended);
-    let looks = now.look.saturating_sub(now.since) as usize + 1;
-    let much = theirs > (TIMES * MUCH).max(before).max(looks * LITTLE);
-    let held_up = !ending && now.rounds >= ROUNDS && much;
-    // One that hears little in the time in which it answers slowly is held up as well: how much that is depends on the computer. Then only
-    // pages go of which much came the whole time. Several that say little each are no reason, however much that is together.
-    let slowly = !ending && now.tired >= TIRED && much;
-    if !held_up && !slowly && first.is_none() && pages.iter().map(|(_, t)| t.waited).sum::<usize>() <= MUCH {
-        return None;
+    let mut pages: Vec<_> = pages.collect();
+    // The engine had caught up since.
+    for (_, t) in pages.iter_mut().filter(|(_, t)| t.stopped.is_some_and(|look| look < now.since)) {
+        t.stopped = None;
     }
-    let long = !ending && now.look.saturating_sub(now.asked) >= LONG;
-    let too_much = pages.iter().map(|(_, t)| t.waited).sum::<usize>() > MUCH;
-    let honest = |t: &Talk| {
-        if first.is_some_and(|(waited, all)| t.waited > waited / 2 && as_loud(t.all, all)) {
-            return false;
+    let ending = pages.iter().filter(|(_, t)| t.still_ends(now));
+    let last = ending.filter_map(|(_, t)| t.ended.map(|(_, look)| look).or(t.stopped)).max();
+    if last.is_some_and(|look| now.look.saturating_sub(look) < PATIENCE) {
+        return vec![];
+    }
+    if last.is_none() && pages.iter().any(|(_, t)| t.stopped.is_some()) {
+        for (_, t) in &mut pages {
+            (t.stopped, t.since, t.all, t.carried) = (None, now.look + TIRED, 0, 0);
         }
-        if slowly && as_loud(t.all, most) && t.all / looks >= LITTLE {
-            return false;
+        return vec![];
+    }
+    if pages.iter().any(|(_, t)| now.look < t.since) {
+        return vec![];
+    }
+    // One that said much long ago and nothing since the last question isn't what holds the engine up now. Those that were stopped and haven't ended yet
+    // stay in the comparison: what comes of them is why there is no answer, and only one that is about as loud goes too.
+    pages.retain(|(_, t)| t.ended.is_none() && (t.stopped.is_some() || t.since >= now.since && t.question + 1 >= now.question));
+    let looks = |since: u32| now.look.saturating_sub(since) as usize + 1;
+    let most = pages.iter().map(|(_, t)| t.all).max().unwrap_or(0);
+    let together: usize = pages.iter().map(|(_, t)| t.all).sum();
+    let counted = pages.iter().map(|(_, t)| looks(t.since)).max().unwrap_or(0);
+    let much = together > (TIMES * MUCH).max(counted * LITTLE);
+    let slow = now.late || now.tired >= TIRED && much;
+    let hears_little = now.look.saturating_sub(now.asked) >= LONG || now.rounds >= ROUNDS && together > TIMES * MUCH;
+    let quickly = |t: &Talk| t.all / looks(t.since).max(OPENS) >= LITTLE;
+    let too_much = most > MUCH && (hears_little || slow && pages.iter().any(|(_, t)| t.all == most && quickly(t)));
+    let goes = |t: &Talk| too_much && t.stopped.is_none() && t.all > most / 2;
+    let gone: Vec<i32> = pages.iter().filter(|(_, t)| goes(t)).map(|(page, _)| *page).collect();
+    if !gone.is_empty() {
+        for (page, t) in &mut pages {
+            if gone.contains(page) {
+                t.stopped = Some(now.look);
+            }
+            (t.since, t.all) = (now.look, 0);
         }
-        if !held_up && !too_much {
-            return true;
-        }
-        let looks = (now.look.saturating_sub(t.since) as usize + 1).max(OPENS);
-        let little = if now.late { LITTLE } else { MUCH };
-        let like_them = t.waited > MUCH && loud.is_some_and(|l| t.all > l / 2) || held_up && as_loud(t.all, most);
-        t.all / looks < little && !long && !like_them || t.all < everything / PART
-    };
-    let (page, talk) = pages.into_iter().filter(|(_, t)| !honest(t)).max_by_key(|(_, t)| t.waited)?;
-    (talk.stopped, talk.till_then) = (Some((now.question, now.look)), talk.all);
-    Some(page)
+    }
+    gone
 }
 
 #[cfg(test)]
@@ -268,11 +234,11 @@ mod tests {
                         now.rounds = if held > 0 { now.rounds + 1 } else { 0 };
                     }
                     // The end of its process, behind all that it said.
-                    Some(Some((page, 0))) => pages.get_mut(&page).unwrap().ended(),
+                    Some(Some((page, 0))) => pages.get_mut(&page).unwrap().ended(now),
                     Some(Some((page, letters))) => {
                         room = room.saturating_sub(letters + EACH);
                         pages.get_mut(&page).unwrap().said(now, letters);
-                        while let Some(page) = loudest(now, pages.iter_mut().map(|(n, t)| (*n, t))) {
+                        for page in too_loud(now, pages.iter_mut().map(|(n, t)| (*n, t))) {
                             assert!(out.insert(page, look).is_none(), "page {page} was stopped twice");
                             waiting.push_back(Some((page, 0)));
                         }
@@ -318,9 +284,9 @@ mod tests {
         for (takes, loud, within) in [
             (30_000, 8, 60),
             (50_000, 8, 40),
-            (100_000, 8, 20),
+            (100_000, 8, 30),
             (100_000, 12, 30),
-            (150_000, 8, 15),
+            (150_000, 8, 30),
         ] {
             let says: Vec<usize> = std::iter::once(13_000).chain(std::iter::repeat_n(195_000, loud)).collect();
             let got = stopped(takes, &says, 400);
@@ -332,7 +298,7 @@ mod tests {
     /// As in CI on a Mac with Intel: a first page was stopped, and those that came after it only half a minute later or never.
     #[test]
     fn those_that_are_as_loud_after_the_first_has_ended_are_stopped_too() {
-        for (takes, within) in [(40_000, 130), (60_000, 70), (100_000, 55)] {
+        for (takes, within) in [(40_000, 130), (60_000, 90), (100_000, 90)] {
             let says = |page, look| match page {
                 0 => 3_000,
                 1 => 195_000,
@@ -366,6 +332,34 @@ mod tests {
             assert!(got.keys().copied().eq(1..=8), "{takes}: {got:?}");
             assert!(got.values().all(|look| *look <= 100), "{takes}: {got:?}");
         }
+    }
+
+    /// The one thing that has to hold on every computer: whoever says without end more than is taken is stopped, however many they are, and what little
+    /// others say doesn't count. That an honest page goes with them can happen, and isn't asked here.
+    #[test]
+    fn a_flood_is_always_stopped() {
+        for takes in [15_000, 30_000, 60_000, 120_000, 250_000, 500_000, 1_000_000] {
+            for loud in 1..=12 {
+                for (more, holds) in [(3, true), (6, true), (20, true), (20, false)] {
+                    // All of them together say so many times as much as is taken, and one says a hundredth of it.
+                    let says = |page, _| if page == 0 { takes / 100 } else { takes * more / loud };
+                    let got = with(holds, |_| takes, loud + 1, says, 400);
+                    let all = (1..=loud as i32).all(|page| got.contains_key(&page));
+                    assert!(
+                        all && !got.contains_key(&0),
+                        "{takes}, {loud} that say {more} times as much, {holds}: {got:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// One that was stopped long ago and never loaded again is no reason to wait with the next.
+    #[test]
+    fn a_later_flood_is_stopped_as_fast_as_the_first() {
+        let says = |page, look| 9_000_000 * usize::from(if page == 0 { look < 20 } else { look >= 80 });
+        let got = run(|_| 2_000_000, 2, says, 120);
+        assert!(got[&0] <= 5 && got[&1] <= 85, "{got:?}");
     }
 
     /// As in CI on Linux with ARM: a page wrote lines for 25 seconds, and the others waited half a second for each answer. It was never
