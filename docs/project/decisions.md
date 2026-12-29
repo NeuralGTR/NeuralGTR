@@ -4338,3 +4338,8 @@ This replaces "the Flatpak has none" of 2026-12-27; nothing changes in the rule 
 
 Until now the native app offered none of the `browser_*` tools without websites, so the agent couldn't look at the server it was working on, which the Electron app's can. What a browser can do goes to the agent as two facts
 (`BrowserHas`: websites, developer tools), and its tools and prompt speak only of what is there. A switch that does nothing, or a tool that always refuses, would be worse than none. The host refuses every other address by itself.
+
+## 2026-12-29: The Rust part of the week's update
+
+- The native app and the desktop app's helpers are on the latest stable versions, with zbus 6.9.0 and 5.19.1, a security fix for Linux. The rest of the check, and `app/browser`, follow on their own.
+- **Held:** `zbus` 5.x where the app, its keychain and the screen control helper ask for it, and with it `zbus-secret-service-keyring-store` 1.x (the reasons above); `windows` 0.62, `generic-array`, `target-lexicon` and the `wesl` crates, which other packages hold back.
