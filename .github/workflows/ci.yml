@@ -235,6 +235,9 @@ jobs:
         if: ${{ !cancelled() }}
       - run: npx vitest run src/code/editors.test.ts
         if: ${{ !cancelled() }}
+      # The mark that a download carries, and what is said of one that takes none.
+      - run: npx vitest run src/app-host/web-view.test.ts -t "is a download"
+        if: ${{ !cancelled() }}
       - run: npx vitest run src/code/host.test.ts -t "starts the git of PATH"
         if: ${{ !cancelled() }}
 
