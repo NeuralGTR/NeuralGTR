@@ -572,16 +572,13 @@ fn what_websites_store_is_there_when_they_are_opened_again() {
     t.pump();
     t.kind = "web";
     let keys: Arc<CredentialStore> = Store::new().unwrap();
-    let again = |t: &mut Trial, keeps: bool| {
+    let again = |t: &mut Trial, keychain: bool| {
         t.engines.close();
         t.pump();
         t.heard.clear();
         t.engines = Engines::new(std::env::current_exe().unwrap(), t.data.path());
         t.engines
-            .sealed_with(Some(Arc::new(Keychain::in_store(keys.clone(), "NeuralGTR test"))));
-        if keeps {
-            t.engines.keep_sites();
-        }
+            .sealed_with(keychain.then(|| Arc::new(Keychain::in_store(keys.clone(), "NeuralGTR test"))));
         t.start();
         t.ready();
     };
@@ -624,12 +621,13 @@ fn what_websites_store_is_there_when_they_are_opened_again() {
     });
     assert!(!folder.exists());
 
-    // What ships doesn't keep it yet.
+    // Without a keychain nothing is kept, not even unsealed, and the user is told.
     again(&mut t, false);
     t.tell(json!({ "says": { "said": "arrived", "url": "https://shop.test/" } }));
     t.tell(stored(shop, its("one")));
     t.tell(wanted(shop));
     t.calm();
+    assert!(t.heard.iter().any(|h| h["unkept"].is_string()), "{:?}", t.heard);
     t.engines.close();
     assert!(!folder.exists());
 }

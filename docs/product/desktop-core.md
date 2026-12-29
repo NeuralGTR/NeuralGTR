@@ -1000,7 +1000,7 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
 
 #### What websites keep
 
-A website's cookies outlive a restart of the app, so the user stays signed in. So can what it stores in `localStorage` and IndexedDB, which is [built and off](#what-websites-store). Everything else (caches, workers, `sessionStorage`) is gone when the
+A website's cookies outlive a restart of the app, so the user stays signed in. So can what it stores in `localStorage` and IndexedDB, [in the same way](#what-websites-store). Everything else (caches, workers, `sessionStorage`) is gone when the
 engine ends, and so are cookies that a site made for one visit.
 
 - The engine looks at its cookies every ten seconds, and once more before it ends, and tells the app all of them when one has changed (`keep.rs`). It asks through a page of its own that is never shown: Chromium's other way to them leads to a
@@ -1015,17 +1015,18 @@ engine ends, and so are cookies that a site made for one visit.
 
 ##### What websites store
 
-Some sites have their sign-in in `localStorage` or a database and not in a cookie. The app can keep these too. **It is off** (`Engines::keep_sites`, which nothing that ships calls) until the Privacy Policy says it and the owner has agreed. Tried on
-macOS on Apple silicon only.
+Some sites have their sign-in in `localStorage` or a database and not in a cookie. The app keeps these too, on this computer until the user clears them (the owner's yes to the Privacy Policy's sentence: 2026-12-29). **Without a keychain, or with a
+locked one, nothing is kept,** neither this nor a cookie: nothing is ever written unsealed, sites forget their sign-ins when the app is quit, and the app says so once.
 
 - **Reading** (`sites.rs`, `take.js`): shortly after a site changed something, the engine reads it in the page that is open, in a world of its own beside the site's scripts. The site can't find it, and it only reads. It opens only databases that are
   there, lets go at once when the site wants to change one, and stops after half a second or at 10 MB.
 - **Telling the app:** the whole of the site's data, once a second at most and less often the more there is. What a site takes away is told at once. A page is read once more before it closes, which can take up to 0.7 seconds.
 - **Putting back** (`put.js`): the first page of a site waits, 2 seconds at most, until the app has said what it has, and when that is something, up to 6 more until it is in, which only a slow computer needs. An empty page of the engine's at the site's address puts it in, before anything of the site runs, and sends nothing. If that
-  fails or comes too late, the site is left alone until the engine ends: nothing is put in, and what the app has isn't replaced.
+  fails or comes too late, what was put in by then is cleared first, and the site is left alone until the engine ends: nothing is put in, and what the app has isn't replaced.
 - **Keeping** (`kept_sites.rs`): one file for each site in `browser-sites` in the app's data folder, sealed as the cookies are, with the site's address inside. The names are random, and a sealed list says whose they are. The app takes data only for
   sites whose address a page was at. When a new state can't be written, the old one goes too, so that nobody is signed in again after signing out.
 - **Clearing** goes with the cookies.
+- **Caches** are in the engine's memory only, so they are gone when it ends, also after a crash. A test looks for them on the disk.
 
 | | Limit | Beyond it |
 | --- | --- | --- |

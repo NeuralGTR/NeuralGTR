@@ -414,10 +414,18 @@ jobs:
       # without its own or a package too few. And what starts the Linux packages that can't ask for libraries.
       - name: The packaging's own tests
         run: node --test "packaging/*.test.mjs"
-      # The key that seals the app's secrets and websites' cookies, in the machine's own keychain.
+      # The key that seals the app's secrets and what websites keep, in the machine's own keychain. Linux has none at first, and then nothing is sealed.
       - name: The system's keychain
-        if: runner.os == 'macOS'
-        run: cargo test --locked -p ngtr-keychain -- --ignored works_with_the_systems_keychain
+        shell: bash
+        run: |
+          kept="cargo test --locked -p ngtr-keychain -- --ignored works_with_the_systems_keychain"
+          if [ "$RUNNER_OS" = Linux ]; then
+            dbus-run-session -- cargo test --locked -p ngtr-keychain -- --ignored seals_nothing_where_the_system_has_no_keychain
+            sudo apt-get install -y gnome-keyring
+            dbus-run-session -- bash -c "printf test | gnome-keyring-daemon --unlock --components=secrets && $kept"
+          else
+            $kept
+          fi
       # What ships must not let a program press an approval's buttons (docs/product/desktop-core.md#the-window).
       - name: No agent mode in the app
         shell: bash
