@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 150
     outputs:
       mac: ${{ steps.collect.outputs.mac }}
+      entries: ${{ steps.kept.outcome }}
     env:
       NGTR_SHARED_BUILT: "1"
       NGTR_UPDATE_FEED: https://neuralgtr.com/updates/native/latest.json
@@ -108,19 +109,30 @@ jobs:
           NGTR_UPDATE_SIGNING_KEY="$(cat "$RUNNER_TEMP/update-key.pem")" node app/packaging/draft.mjs gather from release "$VERSION" "https://github.com/NeuralGTR/NeuralGTR/releases/download/v$VERSION"
           rm -rf from
           (cd release && sha256sum --check --quiet SHA256SUMS.txt && ls -l && du -sh .)
+
+      # From here a step that fails keeps none of the others from being tried: a run takes over an hour, and should show all there is to repair.
+      - name: The .rpm files are signed
+        if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
+        run: |
           gpg --armor --export "$NEURALGTR_LINUX_REPO_KEY" > "$RUNNER_TEMP/key.asc"
-          sudo rpm --import "$RUNNER_TEMP/key.asc" && rpm --checksig release/*.rpm
+          # On Ubuntu each user has their own keys in rpm, so the place is said.
+          mkdir -p "$RUNNER_TEMP/rpmdb" && rpmkeys --dbpath "$RUNNER_TEMP/rpmdb" --import "$RUNNER_TEMP/key.asc"
+          for f in release/*.rpm; do rpmkeys --dbpath "$RUNNER_TEMP/rpmdb" -K "$f" | tee checked.txt; grep -q "signatures OK" checked.txt; done
 
       # What release-channels.yml sends, up to the sending.
       - name: npm's package
+        if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
         run: npm publish --dry-run --access public "./release/neuralgtr-ngtr-$VERSION.tgz"
       - name: Homebrew's and winget's entries
+        id: entries
+        if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
         run: |
           git clone --depth 1 https://github.com/NeuralGTR/homebrew-tap.git tap
           node desktop/scripts/homebrew.mjs release tap
           (cd tap && git --no-pager diff --stat)
           node app/packaging/winget.mjs release "$VERSION" "$(date -u +%F)" entry
       - name: brew style and audit
+        if: ${{ !cancelled() && steps.entries.outcome == 'success' }}
         run: |
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
           brew update --quiet
@@ -132,6 +144,8 @@ jobs:
           brew audit --strict --formula neuralgtr/tap/ngtr
           brew audit --strict --cask neuralgtr/tap/neuralgtr
       - uses: actions/upload-artifact@v7
+        id: kept
+        if: ${{ !cancelled() && steps.entries.outcome == 'success' }}
         with:
           name: entries
           path: |
@@ -142,13 +156,19 @@ jobs:
           if-no-files-found: error
 
       # Published: from here on this machine takes itself for GitHub and for the website.
-      - name: The website, for a draft, a pre-release and a published release
+      - name: This machine stands in for GitHub
+        id: stand-in
+        if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
         run: |
           printf '127.0.0.1 github.com api.github.com neuralgtr.com\n' | sudo tee -a /etc/hosts
           sudo cp "$RUNNER_TEMP/certificate/authority.crt" /usr/local/share/ca-certificates/rehearsal.crt && sudo update-ca-certificates
           state="$RUNNER_TEMP/state"; echo draft > "$state"
           # shellcheck disable=SC2024 # The log is this user's.
           sudo "$(command -v node)" app/packaging/rehearse.mjs serve release "$RUNNER_TEMP/certificate" "$VERSION" "$RUNNER_TEMP/releases.json" "$state" > stand-in.log 2>&1 &
+      - name: The website, for a draft, a pre-release and a published release
+        if: ${{ !cancelled() && steps.stand-in.outcome == 'success' }}
+        run: |
+          state="$RUNNER_TEMP/state"
           export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/certificate/authority.crt"
           (cd web && npm run build)
           feed="$NGTR_UPDATE_FEED"
@@ -176,14 +196,18 @@ jobs:
           jq -e --arg v "$VERSION" '.native.version == $v' electron.json
           for page in download changelog "changelog/v$VERSION"; do curl -sfL -o /dev/null -w "$page: %{http_code}\n" "https://neuralgtr.com/$page"; done
       - name: The AppImage updates itself
+        if: ${{ !cancelled() && steps.stand-in.outcome == 'success' }}
         run: |
+          echo published > "$RUNNER_TEMP/state"
           app="$RUNNER_TEMP/NeuralGTR.AppImage"; cp "own/$EARLIER"/*.AppImage "$app"
           "$app" --version | grep -F "$EARLIER"
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" "$app" --update --data "$RUNNER_TEMP/data"
           "$app" --version | grep -F "$VERSION"
           grep "GitHub gives .*AppImage" stand-in.log
       - name: apt updates the .deb, from the repository that the package adds
+        if: ${{ !cancelled() && steps.stand-in.outcome == 'success' }}
         run: |
+          echo published > "$RUNNER_TEMP/state"
           sudo apt-get install -y "./own/$EARLIER"/*.deb
           cat /etc/apt/sources.list.d/neuralgtr-native.sources
           sudo apt-get update
@@ -191,7 +215,9 @@ jobs:
           dpkg-query -W -f '${Version}\n' neuralgtr-native | grep -F "$VERSION"
           neuralgtr-native --version | grep -F "$VERSION"
       - name: dnf updates the .rpm, from the repository that the package adds
+        if: ${{ !cancelled() && steps.stand-in.outcome == 'success' }}
         run: |
+          echo published > "$RUNNER_TEMP/state"
           docker run --rm --network host --add-host github.com:127.0.0.1 --add-host neuralgtr.com:127.0.0.1 -e VERSION \
             -v "$PWD/own/$EARLIER:/own:ro" -v "$RUNNER_TEMP/certificate/authority.crt:/etc/pki/ca-trust/source/anchors/rehearsal.crt:ro" fedora:latest bash -euxc '
               update-ca-trust
@@ -206,6 +232,7 @@ jobs:
   winget:
     name: winget
     needs: release
+    if: ${{ !cancelled() && needs.release.outputs.entries == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -246,7 +273,7 @@ jobs:
   homebrew:
     name: Homebrew's cask
     needs: release
-    if: needs.release.outputs.mac == 'yes'
+    if: ${{ !cancelled() && needs.release.outputs.entries == 'success' && needs.release.outputs.mac == 'yes' }}
     runs-on: macos-latest
     timeout-minutes: 30
     steps:

@@ -2047,7 +2047,7 @@ sends nothing anywhere: no tag, no draft, no upload. It builds two Linux version
 gh workflow run native-rehearsal.yml -f run=<the number of the run>
 ```
 
-**Status (2026-12-29): not run yet.** It can't show real certificates, notarization, the token for winget, or a release on GitHub itself. How a release reaches copies over days is tested in `ngtr-update`.
+**Status (2026-12-29): the first half passed.** The 18 packages, their signatures and the lists were made and gathered. The run then stopped at the rehearsal's own check of the `.rpm` signatures, which looked for the key in the wrong place, so what comes after hasn't run yet. A step that fails no longer keeps the later ones from being tried. It can't show real certificates, notarization, the token for winget, or a release on GitHub itself. How a release reaches copies over days is tested in `ngtr-update`.
 
 **With real signatures it also has to show that macOS asks nothing,** on a Mac that never had the app: save a provider's key in the older version, let it update itself, and use that key in the newer one. No question
 about the keychain may come up, neither at the first start nor after the update ([why](#the-keychain)). Nothing else shows this: [the packages' trial can't](#the-keychain-in-the-trial).
