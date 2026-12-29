@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::account_settings::of_account;
 use crate::chats::{Act, Chats};
-use crate::chats_settings::{Field, OnSystem, Section, Setting, Setup, Typed};
+use crate::chats_settings::{Field, Missing, OnSystem, Section, Setting, Setup, Typed};
 use crate::chats_view::{label, say, tiny};
 use crate::desk::Msg;
 use crate::locating::For;
@@ -667,6 +667,7 @@ impl Page<'_> {
             .keep_awake()
             .into_iter()
             .chain(OnSystem::ALL.iter().filter_map(|w| self.on_system(*w)))
+            .chain(self.setup().missing.iter().map(|m| self.missing(*m)))
             .collect();
         let computer = (!computer.is_empty()).then(|| self.group(Some("settings.page.groups.computer"), false, computer));
 
@@ -1489,6 +1490,14 @@ impl Page<'_> {
         let name = self.word(name);
         let switch = self.switch(on, name.clone(), set(Setting::System(what, !on))).key(key);
         Some(self.line(name, Some(hint), switch))
+    }
+
+    /// What can't be done here, and what to install for it.
+    fn missing(&self, what: Missing) -> El<Msg> {
+        let (name, hint) = match what {
+            Missing::Sound => ("settings.missing.sound", "settings.missing.soundHint"),
+        };
+        self.what(self.word(name), Some(self.word(hint)))
     }
 
     /// The daily count of this copy (docs/product/analytics.md#app-installs), where the main process makes one.

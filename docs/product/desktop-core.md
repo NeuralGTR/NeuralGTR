@@ -1590,7 +1590,7 @@ runtime, and it brings eSpeak NG itself. The Snap uses the computer's own; CI ch
 
 - **The last three can't ask for a library,** and WebKitGTK can't be carried along: it starts programs of its own from fixed folders. A
   program linked to it doesn't start at all without it. So they hold the program twice, and `start` runs the one without pages and
-  sound where the other can't run.
+  sound where the other can't run. **Settings → General** then says what is missing and which packages to install (`missing` in `switches.rs`).
 - **On a Wayland desktop the app runs through XWayland** (`App::prefers_x11`), as the web view needs X11. On a screen with a scale such as
   125% many desktops then draw the whole app a little blurred. Without XWayland, and in the program without pages, the windows are Wayland's own
   and the system's web view shows no pages: the app's own are then [the browser engine's](#the-apps-own-pages), if it may start. The Flatpak's `fallback-x11` gives it no X11 on any Wayland desktop, and its engine wants a setup first, so it has none there. Not tried on a real Wayland desktop yet.

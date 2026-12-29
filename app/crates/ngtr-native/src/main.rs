@@ -402,7 +402,7 @@ fn window(
         let all = switches::connect(notice.connect(inner, to_window.clone(), updates.clone()), "login", at_login);
         #[cfg(target_os = "linux")]
         let all = {
-            let all = switches::connect(all, "menu", in_menu);
+            let all = switches::connect(switches::missing(all), "menu", in_menu);
             let locked = locked.map(|(l, _)| l);
             let outside = locked.as_ref().is_some_and(ngtr_system::Locked::is_outside);
             let all = switches::connect(all, if outside { "engine-outside" } else { "engine-lock" }, locked);

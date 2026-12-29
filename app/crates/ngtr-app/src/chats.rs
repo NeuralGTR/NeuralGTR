@@ -215,6 +215,8 @@ pub enum Asked {
     Counting(Option<bool>),
     /// Whether the computer has this of the app; with what it was, when it was changed.
     System(crate::chats_settings::OnSystem, Option<bool>),
+    /// What the computer lacks.
+    Missing,
     /// The start of a sign-in, its end, or the page again.
     SignIn,
     Project(projects::Ask),
@@ -552,6 +554,7 @@ impl Chats {
                 | Asked::Awake(_)
                 | Asked::Counting(_)
                 | Asked::System(..)
+                | Asked::Missing
         );
         // What went wrong is said where the user is.
         if of_settings || (self.setup.open.is_some() && reply.is_err() && matches!(asked, Asked::Done | Asked::Export)) {

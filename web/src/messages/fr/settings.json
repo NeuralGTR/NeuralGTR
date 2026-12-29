@@ -921,6 +921,10 @@
     "title": "Afficher dans le menu des applications",
     "hint": "Ajoute NeuralGTR aux applications de cet ordinateur et ouvre les liens neuralgtr:// avec lui. Désactivez cette option avant de supprimer l’app."
   },
+  "missing": {
+    "sound": "Ni son ni micro",
+    "soundHint": "Il manque WebKitGTK 4.1 ou ALSA sur cet ordinateur : NeuralGTR fonctionne donc sans son, sans micro et sans certains aperçus. Installez les deux, puis relancez l’application : libwebkit2gtk-4.1-0 et libasound2t64 sous Debian et Ubuntu (libasound2 sur les versions plus anciennes), webkit2gtk4.1 et alsa-lib sous Fedora, webkit2gtk-4.1 et alsa-lib sous Arch."
+  },
   "engineLock": {
     "title": "Navigateur intégré",
     "hint": "Votre système exige une règle de l’administrateur avant que NeuralGTR puisse isoler les sites web. L’activer ou le désactiver demande votre mot de passe et prend effet au prochain démarrage.",

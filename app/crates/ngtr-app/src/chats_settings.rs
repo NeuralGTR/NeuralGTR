@@ -99,6 +99,17 @@ impl OnSystem {
     }
 }
 
+/// What this computer lacks, so that the app can't do something, by its name in the answer to [`MISSING`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Missing {
+    /// The libraries for web pages or for sound, on Linux.
+    Sound,
+}
+
+/// The program answers this too. There is nothing to say where it doesn't.
+const MISSING: &str = "missing:get";
+
 #[derive(Debug, Clone)]
 pub enum Setting {
     /// None closes Settings.
@@ -205,6 +216,7 @@ pub(crate) struct Setup {
     /// Whether the app starts with the computer; none where it can't, and whether that couldn't be changed.
     /// By [`OnSystem`]: how each is once the app said so, and whether the last change came to nothing.
     pub on_system: [(Option<bool>, bool); 4],
+    pub missing: Vec<Missing>,
 }
 
 impl Setup {
@@ -340,6 +352,9 @@ impl Setup {
                 Err(()) if was.is_some() => self.on_system[*what as usize] = (*was, true),
                 Err(()) => {}
             },
+            (Asked::Missing, reply) => {
+                self.missing = answer(reply).ok().and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+            }
             (Asked::Coding(asked), reply) => self.said = self.code.replied(*asked, reply).map(|e| (true, e)),
             (Asked::Control(asked), reply) => self.control.replied(*asked, reply),
             (Asked::Web(asked), reply) => self.web.replied(*asked, reply, out),
@@ -428,6 +443,7 @@ impl Setup {
                 }
                 if section == Section::General {
                     call(Asked::Awake(None), "keep-awake:get", None, out);
+                    call(Asked::Missing, MISSING, None, out);
                     for what in OnSystem::ALL {
                         call(Asked::System(what, None), what.get(), None, out);
                     }

@@ -56,6 +56,26 @@ pub fn connect(inner: Connect, name: &'static str, switch: Option<impl Switch>) 
     })
 }
 
+/// What this computer lacks, by the names of `Missing` in ngtr-app. Read anew each time, as the user may just have installed it.
+#[cfg(target_os = "linux")]
+pub fn missing(inner: Connect) -> Connect {
+    Box::new(move |to| {
+        let out = inner(to.clone());
+        Box::new(move |o| match o {
+            Out::Call(tag, "missing:get", _) => {
+                to.send(Msg::Reply(tag, Ok(json!({ "ok": true, "value": lacks(cfg!(feature = "sound")) }))));
+            }
+            o => out(o),
+        })
+    })
+}
+
+/// `whole`: this is the program with pages and sound, which can't even start without their libraries (`packaging/linux/start.sh`).
+#[cfg(any(target_os = "linux", test))]
+fn lacks(whole: bool) -> Vec<&'static str> {
+    (!whole).then_some("sound").into_iter().collect()
+}
+
 fn answer(switch: &impl Switch, call: &str, arg: Option<&Value>) -> Value {
     let done = match (call, arg.map(|a| &a["on"])) {
         ("get", _) => Ok(()),
@@ -65,5 +85,16 @@ fn answer(switch: &impl Switch, call: &str, arg: Option<&Value>) -> Value {
     match done {
         Ok(()) => json!({ "ok": true, "value": switch.on() }),
         Err(error) => json!({ "ok": false, "error": error }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sound_is_missing_only_in_the_program_without_it() {
+        assert!(lacks(true).is_empty());
+        assert_eq!(lacks(false), ["sound"]);
     }
 }

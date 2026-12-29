@@ -921,6 +921,10 @@
     "title": "在应用菜单中显示",
     "hint": "将 NeuralGTR 添加到这台电脑的应用中，并用它打开 neuralgtr:// 链接。删除应用前请先关闭此项。"
   },
+  "missing": {
+    "sound": "没有声音和麦克风",
+    "soundHint": "这台电脑缺少 WebKitGTK 4.1 或 ALSA，因此 NeuralGTR 运行时没有声音、麦克风和部分预览。请安装这两者，然后重新启动应用：Debian 和 Ubuntu 上为 libwebkit2gtk-4.1-0 和 libasound2t64（较旧版本为 libasound2），Fedora 上为 webkit2gtk4.1 和 alsa-lib，Arch 上为 webkit2gtk-4.1 和 alsa-lib。"
+  },
   "engineLock": {
     "title": "内置浏览器",
     "hint": "你的系统需要一条管理员规则，NeuralGTR 才能隔离网站。打开或关闭此项会要求输入密码，并从下次启动起生效。",

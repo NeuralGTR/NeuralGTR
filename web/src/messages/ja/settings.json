@@ -921,6 +921,10 @@
     "title": "アプリメニューに表示",
     "hint": "このコンピューターのアプリに NeuralGTR を追加し、neuralgtr:// リンクをこのアプリで開きます。アプリを削除する前にオフにしてください。"
   },
+  "missing": {
+    "sound": "音声とマイクが使えません",
+    "soundHint": "このコンピューターには WebKitGTK 4.1 または ALSA がないため、NeuralGTR は音声、マイク、一部のプレビューなしで動作しています。両方をインストールして、アプリを起動し直してください。Debian と Ubuntu では libwebkit2gtk-4.1-0 と libasound2t64（古いバージョンでは libasound2）、Fedora では webkit2gtk4.1 と alsa-lib、Arch では webkit2gtk-4.1 と alsa-lib です。"
+  },
   "engineLock": {
     "title": "内蔵ブラウザー",
     "hint": "このシステムでは、NeuralGTR がウェブサイトを隔離するのに管理者のルールが必要です。オン・オフの切り替えにはパスワードが必要で、次回の起動から有効になります。",

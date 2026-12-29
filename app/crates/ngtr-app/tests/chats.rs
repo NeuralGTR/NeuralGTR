@@ -1429,6 +1429,25 @@ fn keeping_awake_what_the_system_has_and_counting_go_back_when_they_cant_be_save
 }
 
 #[test]
+fn settings_name_what_to_install_only_where_it_is_missing() {
+    let (mut s, stage) = settings("Tools");
+    let mut says = |lacks: Value| {
+        s.click("tab \"Tools\"").unwrap();
+        stage.take();
+        s.click("tab \"General\"").unwrap();
+        let asks = |o: &Out| matches!(o, Out::Call(Tag::Chat(ChatAsked::Missing), "missing:get", None));
+        assert!(stage.take().iter().any(asks), "it is asked anew each time");
+        answer(&mut s, &stage, ChatAsked::Missing, Ok(json!({ "ok": true, "value": lacks })));
+        s.look()
+    };
+    const SOUND: &str = "libwebkit2gtk-4.1-0 and libasound2t64 on Debian and Ubuntu";
+    assert!(!says(json!([])).contains(SOUND));
+    let look = says(json!(["sound"]));
+    assert!(look.contains("No sound or microphone") && look.contains(SOUND), "{look}");
+    assert!(!says(json!([])).contains(SOUND), "it was installed");
+}
+
+#[test]
 fn about_says_how_the_updates_are_and_what_can_be_done() {
     let (mut s, stage) = open(with_account(chats_sample::account("signed-in")));
     s.click("#to-settings").unwrap();
