@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHost, type HostEnv } from "@/lib/agent/host";
 import { automationStore, fileStore } from "@/lib/agent/node/file-store";
 import type { CodeSession } from "@/lib/agent/protocol";
+import { sessionOf } from "@/lib/agent/shapes";
 import { readHandover } from "@/lib/handover/read";
 import { openStorage } from "@/lib/workspace/page/storage";
 
@@ -698,7 +699,15 @@ describe("what comes in", () => {
     ]);
     expect(done.missed.map((m) => m.name)).toEqual([...Object.keys(sessions), ...Object.keys(automations)]);
 
-    const host = createHost({ store: fileStore(path.join(to, "code-sessions")), automations: automationStore(path.join(to, "code-automations.json")), settings: () => ({}), rules: { read: () => [] }, skillsOff: () => [], call: async () => null } as unknown as HostEnv);
+    // As the app's own store reads them, which keeps its index open: Windows deletes no folder with an open file in it.
+    const files = path.join(to, "code-sessions");
+    const loadAll = async () =>
+      readdirSync(files).map((f) => {
+        const { value, wrong } = sessionOf(JSON.parse(readFileSync(path.join(files, f), "utf8")));
+        expect(wrong).toEqual([]);
+        return value;
+      });
+    const host = createHost({ store: { loadAll }, automations: automationStore(path.join(to, "code-automations.json")), settings: () => ({}), rules: { read: () => [] }, skillsOff: () => [], call: async () => null } as unknown as HostEnv);
     await host.load();
     const view = host.snapshot();
     expect([view.loaded, Object.keys(view.sessions), view.automations.map((a) => a.id)]).toEqual([true, ["good"], ["good"]]);
