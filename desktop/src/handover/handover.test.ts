@@ -568,12 +568,15 @@ describe("what comes in", () => {
     expect(existsSync(path.join(to, "snapshots", GIT))).toBe(false);
   });
 
-  it("leaves out only the checkpoint with a name that is a file and a folder", async () => {
+  it("leaves out only the checkpoints with a name that is a file and a folder, or two files", async () => {
     const file = (store: string, f: string, text = "x"): Item => ({ kind: "code", id: `snapshot/${store}/${f}`, bytes: () => [Buffer.from(text)] });
-    const odd = ["cd", "ef"].map((n) => `${n.repeat(12)}.git`);
+    const odd = ["cd", "ef", "12", "34"].map((n) => `${n.repeat(12)}.git`);
     const done = await brought([
       ...[file(odd[0], "HEAD"), file(odd[0], "refs/heads/a"), file(odd[0], "refs/heads/a/b")],
       ...[file(odd[1], "HEAD"), file(odd[1], "refs/heads/a/b"), file(odd[1], "refs/heads/a")],
+      // The same on a disk that takes "A" for "a", and left out on every other too.
+      ...[file(odd[2], "HEAD"), file(odd[2], "refs/heads/A"), file(odd[2], "refs/heads/a/b")],
+      ...[file(odd[3], "HEAD"), file(odd[3], "refs/heads/A"), file(odd[3], "refs/heads/a")],
       file(GIT, "HEAD", "ref: refs/heads/main\n"),
       jsonItem("chats", "a", chat("a")),
     ]);
