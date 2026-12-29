@@ -90,7 +90,8 @@ jobs:
           brew trust neuralgtr/tap
           brew style neuralgtr/tap
           brew audit --strict --formula neuralgtr/tap/ngtr
-          brew audit --strict --cask neuralgtr/tap/neuralgtr
+          # For both processors, on the last macOS that has both. Without a version, Homebrew on Linux asks for a list of packages that isn't there.
+          brew audit --strict --cask --os=tahoe --arch=all neuralgtr/tap/neuralgtr
       - name: Push the tap
         if: env.TAP_KEY != ''
         working-directory: tap

@@ -139,7 +139,7 @@ export function DownloadsPage({ list, onShow, onCancel, onClose }: { list: Brows
       case "running":
         return d.total ? t("download.running", { done: size(d.received), total: size(d.total) }) : size(d.received);
       case "done":
-        return size(d.received);
+        return d.unmarked ? t("download.unmarked") : size(d.received);
       case "failed":
         return t("download.failed");
       case "cancelled":
@@ -159,7 +159,7 @@ export function DownloadsPage({ list, onShow, onCancel, onClose }: { list: Brows
               </span>
               <span className="min-w-0 flex-1">
                 <span className={`block truncate text-sm ${d.state === "cancelled" ? "text-muted line-through" : ""}`}>{d.name}</span>
-                <span className={`block truncate text-xs ${d.state === "failed" ? "text-danger" : "text-muted"}`}>
+                <span className={`block truncate text-xs ${d.state === "failed" || d.unmarked ? "text-danger" : "text-muted"}`}>
                   {says(d)} · {d.site}
                 </span>
                 {d.state === "running" && (

@@ -9,6 +9,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use everglass::opens_outside;
 use everglass::prelude::*;
 use ngtr_chat::ToolRun;
 use ngtr_protocol::{HostCommand, Item as Said, ToolItem};
@@ -17,7 +18,7 @@ use serde_json::{Value, json};
 
 use crate::chats_settings::Section;
 use crate::desk::{Desk, Msg, Out, Tag};
-use crate::markdown::{Reading, opens};
+use crate::markdown::Reading;
 use crate::pages::{self, Shower};
 use crate::style::{self, Pic, hover, pic};
 use crate::talk::Line;
@@ -389,7 +390,12 @@ impl Desk {
         if let Some(post) = told.post {
             shower.say(page_key(key, f.turn), post, cx);
         }
-        f.asks.extend(told.ask);
+        // Nobody is asked about an address that wouldn't open after a yes.
+        let (asked, refused) = match told.ask {
+            Some(q) if matches!(q.kind, Kind::Link) && !opens_outside(&q.text) => (None, Some(q.id)),
+            asked => (asked, None),
+        };
+        f.asks.extend(asked);
         if let Some(height) = told.height {
             f.height = height;
         }
@@ -398,6 +404,13 @@ impl Desk {
             f.problem = Some(if why == "silent" { Problem::Silent } else { Problem::Stopped });
             f.id = None;
             f.asks.clear();
+        }
+        if let Some(ask) = refused {
+            self.out(Out::Call(
+                Tag::Done,
+                "app:frame-answer",
+                Some(json!({ "id": told.id, "ask": ask, "yes": false })),
+            ));
         }
     }
 
@@ -441,11 +454,10 @@ impl Desk {
                 let q = f.asks.remove(at);
                 let done = yes
                     && match q.kind {
-                        Kind::Link if opens(&q.text) => {
+                        Kind::Link => {
                             cx.open(q.text);
                             true
                         }
-                        Kind::Link => false,
                         Kind::Message => self.say_as_user(q.text, cx),
                     };
                 self.out(Out::Call(

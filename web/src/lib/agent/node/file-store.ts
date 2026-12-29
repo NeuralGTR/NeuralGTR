@@ -16,15 +16,34 @@ import { MAX_AUTOMATIONS, type Automation } from "../automations";
 import { readWorkspaces } from "@/lib/chat/projects";
 import type { HostEnv } from "../host";
 import type { CodeSession } from "../protocol";
-import { isAutomation, isSession } from "../shapes";
+import { isFields, automationOf, sessionOf } from "../shapes";
 import { sessionIndex, type SessionIndex } from "./search-index";
 import { nextWrite, readLog, replayLog, written, type Written } from "./session-log";
 
 /** Session ids are made by `newId` (letters and digits); anything else could name a path outside the folder. */
 const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
+/** What wasn't as the app writes it: which ones, and the names of the fields that were wrong, never what is in them. */
+export interface Unread {
+  what: "sessions" | "automations";
+  /** Not loaded, and left in their file. */
+  left: { id: string; wrong: string[] }[];
+  /** Loaded without those fields. */
+  mended: { id: string; wrong: string[] }[];
+  /** Where they are. */
+  where: string;
+}
+type Tell = (u: Unread) => void;
+/** For a log: a line for each. */
+export const unreadLines = (u: Unread): string[] => {
+  const line = (how: string) => (one: Unread["left"][number]) => `Code ${u.what}: ${one.id} ${how}: ${one.wrong.slice(-1).concat(one.wrong.slice(0, 4)).filter((w, i, all) => all.indexOf(w) === i).join(", ")}`;
+  return [...u.left.map(line("couldn't be read")), ...u.mended.map(line("was read without what is wrong in it"))];
+};
+/** An id for a log and a list: one the app could have made. */
+const named = (id: unknown): string => (typeof id === "string" && SAFE_ID.test(id) ? id : "without an id");
+
 /** Sessions as files in `dir`, with the full-text index (`index.db`, ./search-index.ts) beside them. */
-export function fileStore(dir: string, o: { log?: boolean } = {}): HostEnv["store"] {
+export function fileStore(dir: string, o: { log?: boolean; unread?: Tell } = {}): HostEnv["store"] {
   let writes = 0;
   // Opened on the first load, once the folder exists.
   let index: SessionIndex | null = null;
@@ -58,22 +77,32 @@ export function fileStore(dir: string, o: { log?: boolean } = {}): HostEnv["stor
     async loadAll() {
       await mkdir(dir, { recursive: true });
       const found = new Map<string, CodeSession>();
+      const [left, mended] = [new Map<string, string[]>(), new Map<string, string[]>()];
       const names = await readdir(dir);
       // Logs first: a session in both formats (moved mid-way) is the log's.
       for (const name of [...names.filter((n) => n.endsWith(".log")), ...names.filter((n) => n.endsWith(".json"))]) {
+        const id = named(name.slice(0, name.lastIndexOf(".")));
+        if (found.has(id)) continue;
         try {
           const text = await readFile(path.join(dir, name), "utf8");
-          const s = name.endsWith(".log") ? replayLog(text) : (JSON.parse(text) as unknown);
+          const { value: s, wrong } = sessionOf(name.endsWith(".log") ? replayLog(text) : (JSON.parse(text) as unknown));
           // A file that isn't a session (damaged, or put there by hand) is left alone, not loaded.
-          if (!isSession(s) || !SAFE_ID.test(s.id) || !name.startsWith(`${s.id}.`) || found.has(s.id)) continue;
-          found.set(s.id, { ...s, todos: Array.isArray(s.todos) ? s.todos : [] });
+          if (!s || s.id !== id) {
+            left.set(id, s ? ["id"] : wrong);
+            continue;
+          }
+          if (wrong.length) mended.set(id, wrong);
+          found.set(id, s);
           // A log whose last line was cut off (a crash mid-append) starts over on the next save, so nothing is appended to the torn line.
           const whole = text.endsWith("\n") && readLog(text).length === text.split("\n").filter(Boolean).length;
           if (name.endsWith(".log") && whole) logs.set(s.id, { ...written(s, Buffer.byteLength(text)), base: Buffer.byteLength(JSON.stringify(s)) });
         } catch {
-          // unreadable: skipped
+          left.set(id, ["all of it"]);
         }
       }
+      const list = (of: Map<string, string[]>) => [...of].map(([id, wrong]) => ({ id, wrong }));
+      const u: Unread = { what: "sessions", left: list(left).filter((l) => !found.has(l.id)), mended: list(mended), where: dir };
+      if (u.left.length || u.mended.length) o.unread?.(u);
       const out = [...found.values()];
       index ??= sessionIndex(dir);
       index.sync(out);
@@ -128,7 +157,7 @@ export function workspaceStore(file: string): NonNullable<HostEnv["workspaces"]>
 }
 
 /** Automations (docs/product/code.md#automations): one JSON file in the app's data folder, written the same safe way. */
-export function automationStore(file: string): NonNullable<HostEnv["automations"]> {
+export function automationStore(file: string, unread?: Tell): NonNullable<HostEnv["automations"]> {
   let writes = 0;
   // What can't be read, or is too many: not run, and still in the file after the next save.
   let left: unknown[] = [];
@@ -136,11 +165,29 @@ export function automationStore(file: string): NonNullable<HostEnv["automations"
     async load() {
       try {
         const list = JSON.parse(await readFile(file, "utf8")) as unknown;
-        const all: unknown[] = Array.isArray(list) ? list : [];
-        const good = all.filter(isAutomation).slice(0, MAX_AUTOMATIONS);
-        left = all.filter((a) => !good.includes(a as Automation));
+        if (!Array.isArray(list)) throw new SyntaxError("Not a list.");
+        const all: unknown[] = list;
+        const good: Automation[] = [];
+        const u: Unread = { what: "automations", left: [], mended: [], where: file };
+        left = all.filter((a) => {
+          const { value, wrong } = automationOf(a);
+          const one = { id: named(isFields(a) ? a.id : null), wrong };
+          if (!value) return u.left.push(one);
+          if (good.length >= MAX_AUTOMATIONS) return true;
+          if (wrong.length) u.mended.push(one);
+          good.push(value);
+          return false;
+        });
+        if (u.left.length || u.mended.length) unread?.(u);
         return good;
-      } catch {
+      } catch (e) {
+        // None of it is a list of automations. It is put aside, or the next save would write over it.
+        if (e instanceof SyntaxError) {
+          const id = String(Date.now());
+          const aside = `${file}.${id}.unreadable`;
+          await rename(file, aside).catch(() => undefined);
+          unread?.({ what: "automations", left: [{ id, wrong: ["all of it"] }], mended: [], where: aside });
+        }
         return [];
       }
     },

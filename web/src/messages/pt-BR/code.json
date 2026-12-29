@@ -177,7 +177,8 @@
       "asking": "Escolha onde salvar",
       "running": "{done} de {total}",
       "failed": "Não foi concluído",
-      "cancelled": "Cancelado"
+      "cancelled": "Cancelado",
+      "unmarked": "Salvo, mas sem o aviso do sistema"
     },
     "noDownloads": "Nenhum download ainda",
     "noDownloadsHint": "Os arquivos que você salvar de sites aparecem aqui até você sair.",

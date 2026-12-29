@@ -48,7 +48,8 @@ export async function until(what, ask, ms = 10_000) {
 }
 
 /** A way out that asks for a password and knows one website, `site.test`, also as `site.localhost`, which counts as
- *  safe enough to ask for a camera, and another one, `other.localhost`. It notes everything anyone asks it for. */
+ *  safe enough to ask for a camera, another one, `other.localhost`,
+ *  and one with a name of one word, as in a company's own network, `intranet`. It notes everything anyone asks it for. */
 export async function startProxy(site) {
   const asked = [];
   const password = "p4ss-" + Math.random().toString(36).slice(2);
@@ -57,7 +58,7 @@ export async function startProxy(site) {
     if (q.headers["proxy-authorization"] !== right) return s.writeHead(407, { "proxy-authenticate": 'Basic realm="ngtr"' }).end();
     asked.push(q.url);
     const url = new URL(q.url);
-    if (!["site.test", "site.localhost", "below.site.localhost", "other.localhost"].includes(url.hostname)) return s.writeHead(403).end("refused");
+    if (!["site.test", "site.localhost", "below.site.localhost", "other.localhost", "intranet"].includes(url.hostname)) return s.writeHead(403).end("refused");
     site(url, s, q);
   });
   const ways = {};

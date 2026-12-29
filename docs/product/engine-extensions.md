@@ -173,13 +173,13 @@ never ended.** The engine looked for it among its own children, and on Linux Chr
 **For every engine since 2026-12-29,** also for one without extensions and for the app's own pages.
 
 1. The engine reads its first line, starts itself once more and stays outside, where it does nothing but carry.
-2. The one inside takes, before Chromium is loaded, a user, a network and a view of the files of its own (`unshare`). It covers `/run` and the folder of the screen's sockets with empty ones, since a program that listens in a folder isn't stopped by a network. The desktop's portals, which open an address in another app, are there, and so is the service that looks up names.
+2. The one inside takes, before Chromium is loaded, a user, a network and a view of the files of its own (`unshare`). It covers `/run` with an empty folder, and `/tmp` with one of its own in which only the engine's own folders are (an AppImage's program is there too), since a program that listens in a folder isn't stopped by a network. The desktop's portals, which open an address in another app, are there, and so is the service that looks up names.
 3. It switches its network's own computer on, opens the proxy's port in it, and hands that open port to the one outside. That one takes each connection there and carries it to the real proxy. So there is no second program inside, and nothing of the outside is in there.
 4. It gives up every right that it had for this, looks whether its network is another one with nobody in it, and only then goes on. If any step fails the engine doesn't start.
 
 Chromium's own sandbox stays on inside: it makes its namespaces in ours, by the same right of the system that it needs without us. Where a system refuses that right, [the engine doesn't start at all](desktop-core.md#the-engines-sandbox-in-each-linux-package).
 
-**What it leaves:** sockets in other folders, such as the user's home, are still reachable for somebody who has taken over the engine, and so is a program of the same user by other ways of the system's. An extension has no way to either.
+**What it leaves:** sockets in other folders, such as the user's home, are still reachable for somebody who has taken over the engine. A program that listens there and does what it is told, as some agents for keys do, would do it for them, and so is a program of the same user by other ways of the system's. An extension has no way to either.
 On a system whose graphics driver is in `/run` (NixOS), the engine draws without it. The one inside is ended by the system as soon as the one outside is gone.
 
 ## What an extension could do here

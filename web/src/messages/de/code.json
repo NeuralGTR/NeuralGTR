@@ -177,7 +177,8 @@
       "asking": "Wähle, wo die Datei gesichert wird",
       "running": "{done} von {total}",
       "failed": "Nicht abgeschlossen",
-      "cancelled": "Abgebrochen"
+      "cancelled": "Abgebrochen",
+      "unmarked": "Gesichert, aber ohne die Warnung des Systems"
     },
     "noDownloads": "Noch keine Downloads",
     "noDownloadsHint": "Dateien, die du von Websites sicherst, erscheinen hier bis zum Beenden.",

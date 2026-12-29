@@ -496,7 +496,14 @@ fn engine_waits() -> Option<Wait> {
 
 /// The systems and processors on which the app's browser opens websites, as `std::env::consts` names them: `("macos", "aarch64")`.
 /// Each needs a trial of its own and the owner's yes (docs/operations/security.md#switching-websites-on).
-const WEBSITES: &[(&str, &str)] = &[];
+const WEBSITES: &[(&str, &str)] = &[
+    ("macos", "aarch64"),
+    ("macos", "x86_64"),
+    ("linux", "x86_64"),
+    ("linux", "aarch64"),
+    ("windows", "x86_64"),
+    ("windows", "aarch64"),
+];
 
 fn opens_websites() -> bool {
     WEBSITES.contains(&(std::env::consts::OS, std::env::consts::ARCH))

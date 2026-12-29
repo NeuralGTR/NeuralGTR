@@ -34,6 +34,30 @@ for (const [name, lists, act, says] of [
     assert.equal(got.act, act);
   });
 
+// While a beta is pinned, that is said each time, and somebody has to act as soon as there is something better.
+const testers = { ...pinned, beta: true, release: "164.1.0+gabc1234+chromium-164.0.8350.19" };
+const older = [build("160.0.8195.60"), build("164.0.8350.19", undefined, "beta")];
+for (const [name, lists, act, says] of [
+  ["nothing better is there", [cef(older), both(stable)], false, /CEF hasn't 164 as stable yet\nChrome gives 164 to nobody but its testers yet/],
+  ["the stable build is there for every system", [cef([...older, build("164.0.8350.40")]), both(stable, release("164.0.8350.40"))], true, /TO DO: CEF has 164 as stable for every system: 164\.0\.8350\.40\. It replaces the beta/],
+  ["the stable build has the beta's version", [cef([...older, build("164.0.8350.19")]), both(stable)], true, /TO DO: CEF has 164 as stable/],
+  ["it is there for one system only", [cef([...older, build("164.0.8350.19")], older), both(stable)], false, /CEF hasn't 164 as stable yet for win32-x64/],
+  ["there is a newer beta", [cef([...older, build("164.0.8350.30", undefined, "beta")]), both(stable)], true, /TO DO: CEF has 164\.0\.8350\.30 for darwin-arm64/],
+  ["Chrome has it as stable and CEF takes too long", [cef(older), both(stable, release("164.0.8350.40", "2027-02-01T18:00:00Z"))], true, /TO DO: Chrome has 164\.0\.8350\.40 since 8 days ago/],
+  ["Chrome gives it to nobody any more", [cef(older), both(release("165.0.8400.1"))], true, /TO DO: Chrome gives nobody 164 any more/],
+])
+  test(`with a beta, ${name}`, () => {
+    const got = news(testers, ...lists, NOW);
+    assert.match(got.lines[0], /a BETA until/);
+    assert.match(got.lines.join("\n"), says);
+    assert.deepEqual([got.act, got.beta], [act, true]);
+  });
+
+test("a beta that chromium.json doesn't call one is an error", () => {
+  const quiet = { ...pinned, archives: { "darwin-arm64": { file: "cef_binary_160_macosarm64_beta_minimal.tar.xz" } } };
+  assert.throws(() => news(quiet, cef([build("160.0.8195.60")]), both(stable), NOW), /doesn't say so/);
+});
+
 // An empty or changed list must never read as "nothing new".
 for (const [name, ...lists] of [
   ["CEF's list lacks a system", { macosarm64: { versions: [build("160.0.8195.60")] } }, both(stable, release("160.0.8195.60"))],

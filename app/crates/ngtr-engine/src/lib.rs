@@ -411,7 +411,7 @@ fn tone(from: &mut impl Read, long: usize) -> io::Result<Option<Tone>> {
     }
     let mut all = Vec::new();
     body(from, bytes, &mut all)?;
-    let samples = all.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let samples = all.as_chunks().0.iter().map(|b| f32::from_le_bytes(*b));
     // A number that is none would be heard as a crack, or in all that plays with it.
     let samples = samples.map(|s| if s.is_finite() { s.clamp(-1.0, 1.0) } else { 0.0 });
     Ok(Some(Tone {

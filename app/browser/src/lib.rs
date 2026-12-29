@@ -47,11 +47,18 @@ AimEnabled,AimServerEligibilityEnabled,AimServerRequestOnStartupEnabled,AimEligi
 const ASKS: &str = "LocalNetworkAccessChecks";
 /// A page that is kept whole when it is left, for going back to it. One that comes back so can't be zoomed any more.
 const KEPT: &str = "BackForwardCache";
+/// Paying: Chromium's own window for it (`ITS_OWN_WINDOWS`).
+const PAYING: &str = "WebPayments";
 /// What pages don't get at all. Passkeys aren't there (`on_after_created`). Chromium hears speech by sending the sound to its maker, and
 /// asks the user only for the microphone, so a yes to one site would be one to another. The languages' models would come from there
 /// too, but nothing fetches any, and a page would wait for them for ever.
 const NOT_OFFERED: &str = "WebAuth,ScriptedSpeechRecognition,UnprefixedSpeechRecognition,\
 TranslationAPI,TranslationAPIForWorkers,LanguageDetectionAPI,LanguageDetectionAPIForWorkers";
+/// Nor what Chromium would ask about in a window of its own, over the app, in which no rule of ours decides: a page over all others, the
+/// user's files and folders, a color anywhere on the screen, sharing with another app, paying, signing in with another site's account
+/// or a wallet, another screen, and devices.
+const ITS_OWN_WINDOWS: &str = "DocumentPictureInPictureAPI,FileSystemAccessLocal,EyeDropperAPI,WebShare,PaymentRequest,SecurePaymentConfirmation,\
+FedCm,WebIdentityDigitalCredentials,Presentation,RemotePlayback,WebHID,WebUSB,Serial,WebBluetooth,SmartCard,DirectSockets";
 /// Linux: no connection to the user's screen, through which a program could see and type in all others.
 #[cfg(target_os = "linux")]
 const SCREEN: &str = "headless";
@@ -95,15 +102,20 @@ wrap_app! {
                 line.append_switch_with_value(Some(&name.into()), Some(&value.into()));
             }
             let had = CefString::from(&line.switch_value(Some(&"disable-features".into()))).to_string();
-            let off = [had.as_str(), OFF, ASKS, KEPT].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(",");
+            let off = [had.as_str(), OFF, ASKS, KEPT, PAYING].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(",");
             line.remove_switch(Some(&"disable-features".into()));
             for (name, value) in [
                 ("disable-features", off.as_str()),
-                ("disable-blink-features", NOT_OFFERED),
+                ("disable-blink-features", &format!("{NOT_OFFERED},{ITS_OWN_WINDOWS}")),
                 // Where it asks what the fields of a form are for, with a number that stands for the form. No setting stops it, and this
                 // address is nowhere.
                 ("autofill-server-url", "data:,"),
                 ("webrtc-ip-handling-policy", "disable_non_proxied_udp"),
+                // The proxy looks names up. Chromium itself never does, whatever wants one.
+                ("host-resolver-rules", &format!("MAP * ~NOTFOUND , EXCLUDE {}", self.proxy.address.ip())),
+                // No site is signed in to with the account of the user's computer. It asks by the sites on this list, and by the
+                // system's own settings when there is none.
+                ("auth-server-allowlist", "nobody.invalid"),
                 ("proxy-server", &format!("http://{}", self.proxy.address)),
                 // This computer's own addresses go through it too.
                 ("proxy-bypass-list", "<-loopback>"),
@@ -325,11 +337,21 @@ pub fn run(sandbox: *mut u8) -> u8 {
     {
         let not = |why| failed(&format!("The system doesn't lock the engine in: {why}"));
         if std::env::args().nth(1).as_deref() == Some(apart::APART) {
-            if let Err(why) = apart::lock(start.proxy.address, &start.folder, orders.get_ref()) {
+            // An AppImage has its program in `/tmp`.
+            let Some(own) = std::env::current_exe().ok().and_then(|p| p.parent().map(Path::to_owned)) else {
+                return failed("The program's own path isn't known.");
+            };
+            let mut folders = vec![own.as_path(), &start.folder];
+            folders.extend(start.downloads.as_deref());
+            folders.extend(start.extensions.iter().map(|e| e.folder.as_path()));
+            if let Err(why) = apart::lock(start.proxy.address, &folders, orders.get_ref()) {
                 return not(why);
             }
         } else {
-            return apart::start(&first, orders, out, start.proxy.address).unwrap_or_else(not);
+            let ended = apart::start(&first, orders, out, start.proxy.address).unwrap_or_else(not);
+            // In `/tmp` the other one can empty its folder, and only this one take it away.
+            leave(&start.folder);
+            return ended;
         }
     }
     drop(first);

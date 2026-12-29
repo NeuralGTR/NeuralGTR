@@ -3,8 +3,9 @@
 //! opens the proxy's port in there and hands that to the first one, which stays outside and carries each connection to the proxy.
 //! Without all of this it doesn't start.
 use rustix::{
+    fs::{Mode, OFlags, open},
     io::retry_on_intr,
-    mount::{MountFlags, MountPropagationFlags, mount, mount_change},
+    mount::{MountFlags, MountPropagationFlags, mount, mount_bind_recursive, mount_change},
     net::{
         AddressFamily, RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, SendAncillaryBuffer, SendAncillaryMessage, SendFlags,
         SocketFlags, SocketType, netlink::SocketAddrNetlink, recv, recvmsg, sendmsg, sendto, socket_with,
@@ -13,12 +14,13 @@ use rustix::{
     thread::{CapabilitySet, CapabilitySets, set_capabilities},
 };
 use std::{
+    ffi::CStr,
     fs,
     io::{self, Error, ErrorKind, IoSlice, IoSliceMut, Read, Result, Write},
     mem::MaybeUninit,
     net::{Shutdown, SocketAddr, TcpListener, TcpStream},
     os::{
-        fd::{AsFd, OwnedFd},
+        fd::{AsFd, AsRawFd, OwnedFd},
         unix::net::UnixStream,
     },
     path::Path,
@@ -33,14 +35,18 @@ pub const APART: &str = "--apart";
 /// Connections at once. Chromium has far fewer to one proxy.
 const MOST: usize = 512;
 /// Where programs of the user's and the system's listen in folders, which a network of its own doesn't stop: the desktop's portals,
-/// which open an address in another app, the service that looks up names, and the user's screen.
-const SOCKETS: [&str; 3] = ["/run", "/var/run", "/tmp/.X11-unix"];
+/// which open an address in another app, and the service that looks up names.
+const SOCKETS: [&str; 2] = ["/run", "/var/run"];
+/// The same, such as the user's screen, but the engine needs a place for what it writes for a moment. So it gets its own.
+const FOR_A_MOMENT: &str = "/tmp";
 
 /// The one outside: starts the other with the first line and all orders that follow, and stays until it ends.
 pub fn start(first: &str, mut orders: impl Read + Send + 'static, out: fs::File, proxy: SocketAddr) -> Result<u8> {
     let (ours, its) = UnixStream::pair()?;
     let mut child = Command::new(std::env::current_exe()?)
         .arg(APART)
+        // The user's own may be in a folder that isn't there for it.
+        .env("TMPDIR", FOR_A_MOMENT)
         .stdin(OwnedFd::from(its))
         .stdout(out)
         .spawn()?;
@@ -105,8 +111,8 @@ fn pass(mut from: TcpStream, mut to: TcpStream) {
 }
 
 /// The one inside: from here on this process and all that it starts reach the proxy and nothing else. It has to be its only thread.
-/// `outside` is the way to the other one.
-pub fn lock(proxy: SocketAddr, folder: &Path, outside: impl AsFd) -> Result<()> {
+/// `outside` is the way to the other one. Of what is in `/tmp` it sees `folders` alone, if they are there already.
+pub fn lock(proxy: SocketAddr, folders: &[&Path], outside: impl AsFd) -> Result<()> {
     let which = || fs::read_link("/proc/self/ns/net");
     let before = which()?;
     let (user, group) = (geteuid().as_raw(), getegid().as_raw());
@@ -117,15 +123,33 @@ pub fn lock(proxy: SocketAddr, folder: &Path, outside: impl AsFd) -> Result<()> 
     fs::write("/proc/self/uid_map", format!("{user} {user} 1"))?;
     fs::write("/proc/self/gid_map", format!("{group} {group} 1"))?;
     mount_change("/", MountPropagationFlags::PRIVATE | MountPropagationFlags::REC)?;
+    let there: Vec<_> = folders.iter().filter(|f| f.is_dir()).collect();
     for place in SOCKETS {
         // On most systems the second is a link to the first.
         match fs::canonicalize(place) {
-            Ok(place) => cover(&place)?,
+            Ok(place) => cover(&place, MountFlags::RDONLY, c"mode=755")?,
             Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) => return Err(e),
         }
     }
-    if !folder.is_dir() {
+    let place = fs::canonicalize(FOR_A_MOMENT)?;
+    let kept = there
+        .iter()
+        .filter_map(|f| fs::canonicalize(f).ok())
+        .filter(|f| f.starts_with(&place));
+    // Held open, as nothing finds them by their names once the place is covered.
+    let kept = kept
+        .map(|f| Ok((open(&f, OFlags::PATH | OFlags::CLOEXEC, Mode::empty())?, f)))
+        .collect::<Result<Vec<_>>>()?;
+    if kept.iter().any(|(_, f)| *f == place) {
+        return Err(Error::other("Its folder is where other programs listen."));
+    }
+    cover(&place, MountFlags::empty(), c"mode=1777,size=256m")?;
+    for (open, folder) in kept {
+        fs::create_dir_all(&folder)?;
+        mount_bind_recursive(format!("/proc/self/fd/{}", open.as_raw_fd()), &folder)?;
+    }
+    if !there.iter().all(|f| f.is_dir()) {
         return Err(Error::other("Its folder is where other programs listen."));
     }
     up()?;
@@ -154,9 +178,9 @@ pub fn lock(proxy: SocketAddr, folder: &Path, outside: impl AsFd) -> Result<()> 
 }
 
 /// Puts an empty folder over one, for this process and those it starts.
-fn cover(place: &Path) -> Result<()> {
-    let flags = MountFlags::RDONLY | MountFlags::NOSUID | MountFlags::NODEV | MountFlags::NOEXEC;
-    Ok(mount("none", place, "tmpfs", flags, c"mode=755")?)
+fn cover(place: &Path, how: MountFlags, with: &CStr) -> Result<()> {
+    let flags = how | MountFlags::NOSUID | MountFlags::NODEV | MountFlags::NOEXEC;
+    Ok(mount("none", place, "tmpfs", flags, with)?)
 }
 
 /// Whether a network has only its own computer in it, by the system's list: two lines of heads, then one for each way.

@@ -177,7 +177,8 @@
       "asking": "Elige dónde guardarlo",
       "running": "{done} de {total}",
       "failed": "No se completó",
-      "cancelled": "Cancelado"
+      "cancelled": "Cancelado",
+      "unmarked": "Guardado, pero sin la advertencia del sistema"
     },
     "noDownloads": "Aún no hay descargas",
     "noDownloadsHint": "Los archivos que guardes de sitios web aparecen aquí hasta que salgas.",

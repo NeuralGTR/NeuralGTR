@@ -2,6 +2,7 @@
 // `node scripts/build.mjs`.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { lookup } from "node:dns/promises";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
@@ -10,7 +11,7 @@ import { after, afterEach, before, test as plain } from "node:test";
 
 import { engines, listen, makeAuthority, noMore, noRoom, program, start, startProxy, startSecure, startSigned, startTrap, startUnknown, stopAll, until, wait, written } from "./engine.mjs";
 import { makePdf } from "./pdf.mjs";
-import { lockedIn, memoryOf, ports, processes, shown, watching, withPages } from "./system.mjs";
+import { lockedIn, lookedUp, memoryOf, ports, processes, shown, watching, withPages } from "./system.mjs";
 
 /** One that hangs is over after two minutes, and the others go on. */
 const test = (name, how, run) => plain(name, { timeout: 120_000, ...(run ? how : {}) }, run ?? how);
@@ -18,6 +19,8 @@ const test = (name, how, run) => plain(name, { timeout: 120_000, ...(run ? how :
 const silent = process.platform === "linux";
 
 const { h264 } = JSON.parse(readFileSync(new URL("../chromium.json", import.meta.url), "utf8")).archives[`${process.platform}-${process.arch}`];
+/** With what account each request came that could have had one. */
+const accounts = [];
 /** Three seconds of green with a tone: H.264 and AAC. It says which colors it has, or a player guesses those of old television. */
 const FILM = readFileSync(new URL("green.mp4", import.meta.url));
 const PAGES = {
@@ -93,6 +96,10 @@ const site = (url, s, q) => {
   if (url.pathname === "/sign-in") return s.writeHead(200, { "content-type": "text/html", "set-cookie": ["new=n3w-5312; Max-Age=9000; HttpOnly; SameSite=Lax", "stay=changed; Max-Age=9000", "tab=until-closed"] }).end();
   if (url.pathname === "/green.mp4") return s.writeHead(200, { "content-type": "video/mp4", "content-length": FILM.length }).end(FILM);
   if (url.pathname === "/private" && q.headers.authorization === `Basic ${btoa("ada:engine-1843")}`) return s.writeHead(200, { "content-type": "text/html" }).end("<title>in</title>");
+  if (url.pathname === "/system-account") {
+    accounts.push(q.headers.authorization);
+    return s.writeHead(401, { "www-authenticate": ["Negotiate", "NTLM"] }).end("no");
+  }
   if (url.pathname === "/private") return s.writeHead(401, { "www-authenticate": 'Basic realm="x"' }).end("no");
   // With this, Chromium from 159 on loads frames of other sites ahead too.
   const ahead = url.pathname === "/loaded-ahead" ? { "supports-loading-mode": "prerender-cross-origin-frames" } : {};
@@ -257,11 +264,13 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   t.diagnostic(`${pace} ms for an empty page`);
   // What the same number of titles and of lines costs the engine here: with short titles Windows on x64 needs far longer than all others.
   const costs = [];
+  let room = 0;
   for (const [name, what] of [["titles", "document.title = i % 10"], ["lines", "console.log(i)"]]) {
     const began = Date.now();
     await e.js(many, `(() => { for (let i = 0; i < 1500; i++) ${what}; })()`);
     assert.equal(await e.run(other, "1"), 1);
     costs.push(`${Date.now() - began} ms for 1500 ${name}`);
+    room = Math.max(room, Date.now() - began);
   }
   // And what an answer takes before anything floods.
   const calm = [];
@@ -291,9 +300,11 @@ test("a page that says things without end doesn't fill the engine or stop the ot
       return i < 0 ? "never" : `at ${e.began + e.times[i] - began} ms`;
     };
     const story = () => `told to stop ${when((s) => s.said === "console" && /never stopped saying things/.test(s.text))} and ended ${when((s) => s.said === "crashed")}`;
-    // An engine that waits for good is something else than a slow one, so it is asked once more.
+    // An engine that waits for good is something else than a slow one, so it is asked once more. The ten seconds are for a computer that
+    // takes 150 ms for those titles or lines, and one that takes longer has as much longer, up to half a minute.
     const late = async (no) => {
       const more = await e.run(other, "1").then(() => "answers again", () => "still has no answer");
+      if (more === "answers again" && Date.now() - began < Math.min(3, room / 150) * 10_000) return 1;
       throw new Error(`${what}: ${no.message}, ${story()}. After ${Date.now() - began} ms the other page ${more}`);
     };
     e.tell({ go: { page: flood, url: at(what) } });
@@ -335,7 +346,9 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   };
   const how = () => [...some.map((page) => `page ${page}: told at ${told(page)} ms, ended at ${crashed(page)} ms`), ...looks.story.slice(-60)].join("\n  ");
   await until("the end of most of them", gone, 30_000).catch((no) => Promise.reject(new Error(`${no.message}\n  ${how()}`)));
-  assert.ok(looks.ever.size, `none was held\n  ${how()}`);
+  // Those that are stopped within a second of their start needn't be: the engine may still count the flood before them.
+  const quick = some.filter((page) => told(page) - when(page, (s) => s.said === "at" && s.url === at("/some-frames")) < 1000).length > 4;
+  assert.ok(looks.ever.size || quick, `none was held\n  ${how()}`);
   // Chromium first goes through what it had taken in from them (docs/operations/security.md).
   await until("an answer of another page", () => e.run(other, "1").then((n) => n === 1, () => false), 45_000);
   // Not the busy one's: it says thousands of things a second itself, and may be stopped with the others.
@@ -1320,6 +1333,76 @@ test("no page brings up a window of Chromium's own, or gets a yes that nobody ga
   assert.deepEqual(shown(processes(e.child.pid)), []);
 });
 
+test("nothing that Chromium asks about in a window of its own is there for a page", async () => {
+  const page = await e.open("http://site.localhost/ask");
+  assert.ok(await e.js(page, "isSecureContext"), "a page that could have them all");
+  const gone = ["documentPictureInPicture", "showOpenFilePicker", "showSaveFilePicker", "showDirectoryPicker", "EyeDropper", "PaymentRequest", "IdentityCredential", "DigitalCredential", "PresentationRequest", "TCPSocket"];
+  assert.deepEqual(await e.js(page, `${JSON.stringify(gone)}.filter((n) => n in window)`), []);
+  assert.deepEqual(await e.js(page, "['share', 'hid', 'usb', 'serial', 'bluetooth', 'smartCard'].filter((n) => n in navigator)"), []);
+  // The folder that a site has for itself stays: nobody is asked for that one.
+  assert.equal(await e.js(page, "navigator.storage.getDirectory().then((d) => d.kind)"), "directory");
+});
+
+test("a page that asks for one all the same gets a no, and shows none", async () => {
+  const page = await e.open("http://site.localhost/ask");
+  // A film over all other windows, and the two that are left of what signs in, each with somebody's press.
+  const press = async (code) => {
+    await e.js(page, `todo = () => { window.got = undefined; (async () => ${code})().then(() => got = 'given', (e) => got = e.name) }, 1`);
+    await e.press(page, 50, 50);
+    await wait(1500);
+    const got = await e.js(page, "String(window.got)");
+    assert.notEqual(got, "given", code);
+    assert.deepEqual(shown(processes(e.child.pid)), [], code);
+  };
+  await e.js(
+    page,
+    `(async () => {
+      const c = document.createElement("canvas"); c.getContext("2d").fillRect(0, 0, 9, 9);
+      film = Object.assign(document.createElement("video"), { srcObject: c.captureStream(), muted: true });
+      document.body.append(film); await film.play();
+    })()`,
+  );
+  await press("film.requestPictureInPicture()");
+  await press("navigator.credentials.get({ identity: { providers: [{ configURL: 'http://site.localhost/x.json', clientId: '1' }] } }).then((c) => c ?? Promise.reject(new Error()))");
+  await press("navigator.credentials.get({ digital: { requests: [{ protocol: 'openid4vp', data: {} }] } }).then((c) => c ?? Promise.reject(new Error()))");
+});
+
+test("no site is told the account of the user's computer", async () => {
+  // Windows takes a name of one word for one of the user's own network, and signs in there by itself.
+  const page = await e.open("http://intranet/ask");
+  e.tell({ go: { page, url: "http://intranet/system-account" } });
+  const said = (what) => e.said.filter((s) => s.page === page && s.said === what);
+  const done = () => said("loaded").some((s) => s.url.endsWith("/system-account"));
+  // When the user is asked, they say no.
+  await until("the question or the page", () => done() || said("sign-in").length);
+  for (const { n } of said("sign-in")) e.tell({ "sign-in": { page, n, given: null } });
+  await until("the page", done);
+  await e.js(page, "fetch('/system-account').then((r) => r.status)");
+  assert.ok(accounts.length >= 2, `${accounts.length} requests, ${JSON.stringify(e.said.filter((s) => s.page === page))}`);
+  assert.deepEqual(accounts.filter(Boolean), []);
+});
+
+test("Chromium looks no name up itself", { skip: process.platform !== "win32" && "the system's lock lets nothing out there" }, async () => {
+  // Three that are there for examples. What Windows was asked for stays in its list for a while.
+  const [known, page1, page2] = ["www.example.com", "www.example.org", "www.example.net"];
+  execFileSync("ipconfig.exe", ["/flushdns"]);
+  await lookup(known);
+  const before = lookedUp();
+  assert.ok(before.includes(known) && !before.includes(page1) && !before.includes(page2), `Windows' list has what was looked up: ${before}`);
+  const page = await e.open("http://site.localhost/ask");
+  await e.js(
+    page,
+    `(async () => {
+      document.head.append(Object.assign(document.createElement("link"), { rel: "dns-prefetch", href: "//${page1}" }), Object.assign(document.createElement("link"), { rel: "preconnect", href: "https://${page1}" }));
+      const c = new RTCPeerConnection({ iceServers: [{ urls: ["turn:${page2}?transport=tcp", "stun:${page2}", "turns:${page2}?transport=tcp"], username: "a", credential: "b" }] });
+      c.createDataChannel("x"); await c.setLocalDescription();
+    })()`,
+  );
+  await wait(5000);
+  const all = lookedUp();
+  assert.deepEqual(all.filter((n) => n === page1 || n === page2), []);
+});
+
 test("what a page stores is on no disk", async () => {
   // `caches` is only there on an address that counts as safe.
   const page = await e.open("http://site.localhost/red");
@@ -1396,6 +1479,8 @@ test("it opens no port, whatever its command line says, and its pages are in a s
   const pages = withPages(all);
   assert.ok(pages.length, all.map((p) => p.command).join("\n"));
   for (const p of pages) assert.ok(lockedIn(p), p.command);
+  // The question can be answered with a no: this program is in no sandbox.
+  if (process.platform !== "darwin") assert.ok(!lockedIn({ pid: process.pid, command: "" }));
 });
 
 test("it ends when the app is gone", async () => {

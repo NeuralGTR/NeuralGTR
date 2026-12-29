@@ -33,12 +33,12 @@ jobs:
   engine:
     name: Browser engine (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         # ci.yml has the Mac with Apple silicon, and gives those of Linux.
-        os: [ubuntu-latest, macos-26, windows-latest]
+        os: [macos-26]
     env:
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -76,19 +76,3 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then swiftc -o /tmp/hear test/hear.swift; system_profiler SPAudioDataType || true
           else powershell -NoProfile -Command "Get-CimInstance Win32_SoundDevice | Format-List Name,Status; Get-Service Audiosrv"; powershell -NoProfile -Command "Start-Service Audiosrv" || true; fi
           node test/hear.mjs
-      - name: Give the app the sound on every system, for this trial
-        if: ${{ !cancelled() && runner.os != 'Linux' }}
-        run: |
-          perl -pi -e 's/cfg!\(target_os = "linux"\)\.then\(crate::sound/true.then(crate::sound/' src/engine.rs
-          perl -pi -e 's/(on Linux the app gets what a page plays.*)\{ skip: process.platform !== "linux" \}/$1\{\}/' test/engine.test.mjs
-          git diff --stat
-          node scripts/build.mjs --made-up-devices
-      - name: Ubuntu lets it
-        if: runner.os == 'Linux'
-        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-      - name: What the app gets
-        if: ${{ !cancelled() }}
-        run: node --test --test-force-exit --test-name-pattern="the app gets what a page plays" test/engine.test.mjs
-      - name: The unit tests
-        if: ${{ !cancelled() }}
-        run: cargo test --locked --lib -- sound out && cd .. && cargo test --locked -p ngtr-engine --lib

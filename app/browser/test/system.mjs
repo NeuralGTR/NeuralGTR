@@ -98,6 +98,9 @@ export function ports(all) {
   }
 }
 
+/** The names that Windows was asked for of late. */
+export const lookedUp = () => JSON.parse(powershell("ConvertTo-Json @(Get-DnsClientCache | ForEach-Object { $_.Entry })")).map((n) => String(n).toLowerCase());
+
 /** Windows on the screen that belong to any of them. On Linux: its connections to a screen, without which there is none. */
 export function shown(all) {
   const pids = all.map((p) => p.pid);
@@ -107,5 +110,40 @@ export function shown(all) {
   return JSON.parse(run("osascript", "-l", "JavaScript", "-e", script));
 }
 
-/** Whether a page's process is locked in, as far as the system tells: Linux says that its system calls are filtered. */
-export const lockedIn = (p) => !p.command.includes("--no-sandbox") && (process.platform !== "linux" || /^Seccomp:\s*2$/m.test(readFileSync(`/proc/${p.pid}/status`, "utf8")));
+/** What Windows says of a process's rights: its level (0 is "untrusted", 4096 "low", 8192 any program of the user's), and whether they were
+ *  taken from it for good. */
+function rights(pid) {
+  const asks = `Add-Type -TypeDefinition @'
+using System; using System.ComponentModel; using System.Runtime.InteropServices;
+public static class Rights {
+  [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr OpenProcess(uint access, bool inherit, int pid);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, uint access, out IntPtr token);
+  [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr token, int what, IntPtr to, int size, out int needs);
+  [DllImport("advapi32.dll")] static extern bool IsTokenRestricted(IntPtr token);
+  [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
+  [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthority(IntPtr sid, int n);
+  public static string Of(int pid) {
+    IntPtr process = OpenProcess(0x1000, false, pid), token; int needs;
+    if (process == IntPtr.Zero || !OpenProcessToken(process, 8, out token)) throw new Win32Exception(Marshal.GetLastWin32Error());
+    GetTokenInformation(token, 25, IntPtr.Zero, 0, out needs);
+    IntPtr to = Marshal.AllocHGlobal(needs);
+    if (!GetTokenInformation(token, 25, to, needs, out needs)) throw new Win32Exception(Marshal.GetLastWin32Error());
+    IntPtr sid = Marshal.ReadIntPtr(to);
+    int level = Marshal.ReadInt32(GetSidSubAuthority(sid, Marshal.ReadByte(GetSidSubAuthorityCount(sid)) - 1));
+    return "{\\"level\\":" + level + ",\\"restricted\\":" + (IsTokenRestricted(token) ? "true" : "false") + "}";
+  }
+}
+'@
+[Rights]::Of(${pid})`;
+  return JSON.parse(powershell(asks));
+}
+
+/** Whether a page's process is locked in, by what the system itself says: Linux that its system calls are filtered, and Windows that it
+ *  has fewer rights than any program of the user's. */
+export function lockedIn(p) {
+  if (p.command.includes("--no-sandbox")) return false;
+  if (process.platform === "linux") return /^Seccomp:\s*2$/m.test(readFileSync(`/proc/${p.pid}/status`, "utf8"));
+  if (!windows) return true;
+  const its = rights(p.pid);
+  return its.restricted && its.level <= 4096;
+}

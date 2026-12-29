@@ -91,6 +91,9 @@ pub(crate) struct Brought {
 struct Counted {
     kind: String,
     count: usize,
+    /// Which ones, where the user should look at them: MCP servers with their address.
+    #[serde(default)]
+    names: Vec<String>,
 }
 
 /// One by its name, or so many of a kind.
@@ -253,7 +256,10 @@ impl Brought {
             _ => "desktop.handover.copiedSome",
         };
         let all = |of: &[Counted]| of.iter().map(|c| counted(w, &c.kind, c.count)).collect::<Vec<_>>();
-        let added = all(&self.added).into_iter().map(|words| point(t, Pic::Check, GREEN_INK, words));
+        let added = self.added.iter().flat_map(|c| {
+            let names = c.names.iter().map(|n| tiny(t, n.clone()).ps(22.0));
+            std::iter::once(point(t, Pic::Check, GREEN_INK, counted(w, &c.kind, c.count))).chain(names)
+        });
         let already = all(&self.already).join(" · ");
         let already = (!already.is_empty()).then(|| tiny(t, w.say("desktop.handover.already", &[("things", Arg::from(&already))])));
 

@@ -2,8 +2,10 @@ name: Chromium's security releases
 
 # Fails when the built-in browser's Chromium misses a security fix or gets none any more, so that GitHub tells the maintainers.
 # What to do then: docs/operations/chromium-updates.md. It only reads two public lists.
-# By hand only for now. Its daily schedule comes with the first pins of a branch that gets fixes: until then it would fail every day for a reason we know.
+# While a beta is pinned, every run says so.
 on:
+  schedule:
+    - cron: "23 5 * * *"
   workflow_dispatch:
 
 permissions:

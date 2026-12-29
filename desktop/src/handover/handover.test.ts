@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHost, type HostEnv } from "@/lib/agent/host";
 import { automationStore, fileStore } from "@/lib/agent/node/file-store";
 import type { CodeSession } from "@/lib/agent/protocol";
+import { sessionOf } from "@/lib/agent/shapes";
 import { readHandover } from "@/lib/handover/read";
 import { openStorage } from "@/lib/workspace/page/storage";
 
@@ -567,12 +568,15 @@ describe("what comes in", () => {
     expect(existsSync(path.join(to, "snapshots", GIT))).toBe(false);
   });
 
-  it("leaves out only the checkpoint with a name that is a file and a folder", async () => {
+  it("leaves out only the checkpoints with a name that is a file and a folder, or two files", async () => {
     const file = (store: string, f: string, text = "x"): Item => ({ kind: "code", id: `snapshot/${store}/${f}`, bytes: () => [Buffer.from(text)] });
-    const odd = ["cd", "ef"].map((n) => `${n.repeat(12)}.git`);
+    const odd = ["cd", "ef", "12", "34"].map((n) => `${n.repeat(12)}.git`);
     const done = await brought([
       ...[file(odd[0], "HEAD"), file(odd[0], "refs/heads/a"), file(odd[0], "refs/heads/a/b")],
       ...[file(odd[1], "HEAD"), file(odd[1], "refs/heads/a/b"), file(odd[1], "refs/heads/a")],
+      // The same on a disk that takes "A" for "a", and left out on every other too.
+      ...[file(odd[2], "HEAD"), file(odd[2], "refs/heads/A"), file(odd[2], "refs/heads/a/b")],
+      ...[file(odd[3], "HEAD"), file(odd[3], "refs/heads/A"), file(odd[3], "refs/heads/a")],
       file(GIT, "HEAD", "ref: refs/heads/main\n"),
       jsonItem("chats", "a", chat("a")),
     ]);
@@ -672,43 +676,49 @@ describe("what comes in", () => {
       "no items": { items: "x" },
       "item without words": { items: [{ kind: "user", id: "u" }] },
       "calls of another kind": { items: [{ kind: "assistant", id: "a", text: "", calls: [null], at: 1 }] },
-      "steps of another kind": { items: [{ ...tool, sub: [null] }] },
       "too deep": { items: [{ ...tool, args: deep }] },
-      "no todo": { todos: [null] },
       "day in words": { updatedAt: "x" },
       "no day": { createdAt: undefined },
       "part of a millisecond": { updatedAt: 1.5 },
       "day beyond all days": { updatedAt: 1e300 },
-      "skills of another kind": { mcpSkills: "x" },
-      "goal of another kind": { goal: { status: "done", objective: "x", round: -1 } },
+      "a place of another kind": { workProjectId: 1 },
+      "skills of another kind": { mcpSkills: ["x", 1] },
     };
     const automations: Record<string, object> = {
-      "history of another kind": { history: "x" },
-      "no run in the history": { history: [null] },
       "no count of runs": { runs: undefined },
-      "last run of another kind": { lastRun: "x" },
       "no schedule": { schedule: {} },
       "time of another kind": { schedule: { kind: "daily", time: 3, days: [] } },
       "no words": { prompt: 1 },
       "no model": { ctx: { project: { id: "p1" } } },
-      "context of another kind": { ctx: { project: { id: "p1" }, model: "m", contextTokens: "x" } },
       "no project": { ctx: { project: null, model: "m" } },
     };
     const all = [{ kind: "user", id: "u", text: "hi", at: 1 }, { kind: "assistant", id: "a", text: "", calls: [{ id: "c", name: "read_file", arguments: "{}" }], at: 2 }, { ...tool, sub: [tool] }, { kind: "later", id: "l" }];
     const done = await brought([
       jsonItem("code", "project/p1", { id: "p1", name: "One", root: path.join(base, "one"), network: true, addedAt: 1 }),
       ...Object.entries(sessions).map(([title, more], i) => jsonItem("code", `session/s${i}`, session(`s${i}`, { title, ...more }))),
-      jsonItem("code", "session/good", session("good", { items: all })),
+      // What nothing depends on is left out of a session or an automation, not the whole of it.
+      jsonItem("code", "session/good", session("good", { items: all, todos: [null], goal: { status: "done", objective: "x", round: -1 } })),
       ...Object.entries(automations).map(([name, more], i) => automation(`a${i}`, { name, ...more })),
-      automation("good", { history: [{ at: 1, status: "started" }] }),
+      automation("good", { history: [null, { at: 1, status: "started" }], lastRun: "x" }),
     ]);
     expect(done.missed.map((m) => m.name)).toEqual([...Object.keys(sessions), ...Object.keys(automations)]);
 
-    const host = createHost({ store: fileStore(path.join(to, "code-sessions")), automations: automationStore(path.join(to, "code-automations.json")), settings: () => ({}), rules: { read: () => [] }, skillsOff: () => [], call: async () => null } as unknown as HostEnv);
+    // As the app's own store reads them, which keeps its index open: Windows deletes no folder with an open file in it.
+    const files = path.join(to, "code-sessions");
+    const loadAll = async () =>
+      readdirSync(files).map((f) => {
+        const { value, wrong } = sessionOf(JSON.parse(readFileSync(path.join(files, f), "utf8")));
+        expect(wrong).toEqual([]);
+        return value;
+      });
+    const host = createHost({ store: { loadAll }, automations: automationStore(path.join(to, "code-automations.json")), settings: () => ({}), rules: { read: () => [] }, skillsOff: () => [], call: async () => null } as unknown as HostEnv);
     await host.load();
     const view = host.snapshot();
     expect([view.loaded, Object.keys(view.sessions), view.automations.map((a) => a.id)]).toEqual([true, ["good"], ["good"]]);
     expect(view.sessions.good.items).toEqual(all);
+    expect(view.sessions.good).toMatchObject({ todos: [] });
+    expect(view.sessions.good).not.toHaveProperty("goal");
+    expect(view.automations[0]).toMatchObject({ history: [{ at: 1 }], lastRun: null });
   });
 
   it("gives no other folder an automation whose project was removed here", async () => {
