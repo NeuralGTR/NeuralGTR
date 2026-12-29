@@ -4,13 +4,13 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use everglass::prelude::*;
-use everglass::{Feed, Frame, Order, Rect};
-use ngtr_engine::{Certificates, Engine, Heard};
+use everglass::{Feed, Frame, Order, Rect, SoundFeed};
+use ngtr_engine::{Certificates, Engine, Heard, Tone};
 use ngtr_fetch::{Config, Fetch, Packed, State as Fetched, Wait, Why};
 use ngtr_keychain::Keychain;
 use serde::Deserialize;
@@ -132,6 +132,17 @@ struct There {
     hands: Arc<Mutex<Hands>>,
     /// The host's name for it, once that is known.
     view: Option<Arc<str>>,
+    /// Where what it plays goes, from its first piece on. Only Linux's engine gives any.
+    loud: Option<Loud>,
+}
+
+/// What a page plays is over with the page: what still waits of it isn't heard any more.
+struct Loud(SoundFeed);
+
+impl Drop for Loud {
+    fn drop(&mut self) {
+        self.0.clear();
+    }
 }
 
 type Pages = Arc<Mutex<HashMap<i32, There>>>;
@@ -498,7 +509,7 @@ impl Engines {
                         }
                         return;
                     }
-                    Heard::Sound(..) => return,
+                    Heard::Sound(page, tone) => return heard(&pages, page, &tone, &window),
                     Heard::Tools(page, message) => json!({ "page": page, "tools": message }),
                     // The host has no use for them. An engine that was replaced still says its last ones.
                     Heard::Said(_, said) if said["said"] == "cookies" => {
@@ -719,6 +730,30 @@ fn gone(pages: &Pages, window: &ToWindow) {
     }
 }
 
+/// Has the window play a piece. It never waits for the loudspeaker, and nothing of the piece goes to the host.
+fn heard(pages: &Pages, page: i32, tone: &Tone, window: &ToWindow) {
+    /// Two engines may have a page with the same number.
+    static LAST: AtomicU64 = AtomicU64::new(0);
+    let mut all = held(pages);
+    // One that is closed, or an engine that was replaced and still plays.
+    let Some(there) = all.get_mut(&page) else { return };
+    if tone.samples.is_empty() {
+        if let Some(loud) = &there.loud {
+            loud.0.clear();
+        }
+        return;
+    }
+    if let Some(loud) = &there.loud {
+        loud.0.push(tone.rate, tone.channels, &tone.samples);
+        return;
+    }
+    let (live, feed) = LiveSound::new();
+    feed.push(tone.rate, tone.channels, &tone.samples);
+    there.loud = Some(Loud(feed));
+    drop(all);
+    window(Msg::PageSound(LAST.fetch_add(1, Ordering::Relaxed), live));
+}
+
 /// What is for the window in what the engine says. False when the host has no use for it.
 fn news(pages: &Pages, page: i32, said: &Value, window: &ToWindow) -> bool {
     let mut all = held(pages);
@@ -734,6 +769,7 @@ fn news(pages: &Pages, page: i32, said: &Value, window: &ToWindow) -> bool {
                     feed,
                     hands,
                     view: None,
+                    loud: None,
                 },
             );
         }
