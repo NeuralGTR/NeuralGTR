@@ -174,7 +174,7 @@ pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -
     // is so only while theirs still comes: after it an honest page is heard with all it said in the meantime.
     let loud = pages
         .iter()
-        .filter(|(_, t)| t.is_over(now) && now.look <= t.heard + 1)
+        .filter(|(_, t)| t.is_over(now) && !t.ended && now.look <= t.heard + 1)
         .map(|(_, t)| t.all)
         .max();
     let going: Vec<usize> = pages.iter().filter(|(_, t)| t.goes_on(now)).map(|(_, t)| t.all).collect();
@@ -199,7 +199,8 @@ pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -
         if slowly && as_loud(t.all, most) && t.all / looks >= LITTLE {
             return false;
         }
-        if !held_up && !too_much {
+        // The loudest went in this look. One of which far less came is looked at again once they are gone.
+        if !held_up && !too_much || first.is_some_and(|(_, all)| !near(t.all, all)) {
             return true;
         }
         let looks = (now.look.saturating_sub(t.since) as usize + 1).max(OPENS);
@@ -388,44 +389,55 @@ mod tests {
         assert_eq!((0..1000).fold(0, |t, _| tired(t, true)), LASTS);
     }
 
-    /// As in CI on Windows on x64 (2026-12-28), in the numbers it had: seven of eight were stopped, and what an honest page with many frames had
-    /// said in ten seconds came at once. That was two thirds of what each of them said, and it went with them.
+    /// As in CI on Windows (2026-12-28), in the numbers it had: an honest page with many frames went with eight that never stopped, as what it
+    /// had said in seconds came at once.
     #[test]
     fn an_honest_page_that_is_heard_at_last_isnt_one_of_those_that_were_stopped() {
-        let now = Now {
-            look: 92,
-            question: 59,
-            asked: 84,
-            since: 73,
-            late: true,
-            there: false,
-            rounds: 2,
-            tired: 22,
-        };
-        let page = |all, waited, stopped: Option<bool>| Talk {
-            question: 59,
-            waited,
-            since: 73,
-            all,
-            heard: 92,
-            stopped: stopped.map(|_| (58, 82)),
-            till_then: if stopped.is_some() { 150_000 } else { 0 },
-            ended: stopped == Some(true),
-            ..Talk::default()
-        };
-        let with = |all, waited| {
-            let mut pages = vec![
-                (5, page(all, waited, None)),
-                (6, page(304_152, 115_368, None)),
-                (7, page(301_530, 102_258, Some(false))),
-            ];
-            let gone = [301_489, 310_686, 327_144, 330_936, 323_433, 325_934];
-            pages.extend((8..).zip(gone.map(|all| page(all, 108_000, Some(true)))));
+        /// All it said, what of it waited, and the look in which it was stopped.
+        type Said = (usize, usize, Option<u32>);
+        let stops = |now: Now, gone: &[Said], there: &[Said]| {
+            let page = |&(all, waited, stopped): &Said, ended| Talk {
+                question: now.question,
+                waited,
+                since: now.since,
+                all,
+                heard: now.look,
+                stopped: stopped.map(|look| (now.question - u32::from(look < now.look), look)),
+                till_then: if stopped.is_some() { all } else { 0 },
+                ended,
+                ..Talk::default()
+            };
+            let pages = there.iter().map(|p| page(p, false)).chain(gone.iter().map(|p| page(p, true)));
+            let mut pages: Vec<_> = (0..).zip(pages).collect();
             loudest(now, pages.iter_mut().map(|(n, t)| (*n, t)))
         };
-        assert_eq!(with(201_997, 201_997), None);
+        let late = |look, question, asked, since, rounds, tired| Now {
+            look,
+            question,
+            asked,
+            since,
+            late: true,
+            there: false,
+            rounds,
+            tired,
+        };
+        // Seven were stopped, one of them hadn't ended, and it had said two thirds as much as that one.
+        let now = late(92, 59, 84, 73, 2, 22);
+        let gone = [301_489, 310_686, 327_144, 330_936, 323_433, 325_934].map(|all| (all, 108_000, Some(82)));
+        let others = [(304_152, 115_368, None), (301_530, 102_258, Some(82))];
+        let with = |all| stops(now, &gone, &[[(all, 201_997, None)].as_slice(), &others].concat());
+        assert_eq!(with(201_997), None);
         // One that said as much as they did still goes with them.
-        assert_eq!(with(301_997, 201_997), Some(5));
+        assert_eq!(with(301_997), Some(0));
+        // All eight had ended, and only it was left.
+        let now = late(106, 59, 100, 12, 3, 32);
+        let gone = [399_037, 608_191, 402_264, 346_436, 338_570, 561_440, 304_484, 354_302].map(|all| (all, 50_000, Some(98)));
+        assert_eq!(stops(now, &gone, &[(417_624, 201_997, None), (408_774, 0, None)]), None);
+        // The last three went in this look, and it had said half as much as they did, but more than a twentieth of all.
+        let now = late(117, 70, 109, 11, 2, 32);
+        let gone = [2_103_320, 1_325_984, 421_304, 410_211, 527_918, 506_297, 474_228].map(|all| (all, 30_000, Some(89)));
+        let last = [1_112_060, 1_206_452, 1_091_084].map(|all| (all, 230_000, Some(117)));
+        assert_eq!(stops(now, &gone, &[[(519_985, 204_722, None)].as_slice(), &last].concat()), None);
     }
 
     /// As in CI on a Mac with Intel: three texts of 4 MB in a second, as the pages are held, and a queue that never grows.

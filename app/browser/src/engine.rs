@@ -286,7 +286,15 @@ fn set_up(context: Option<&mut RequestContext>, ready: fn()) {
                 .iter()
                 .filter(|_| is_own())
                 .map(|(name, to)| Some((*name, value_create().filter(|v| v.set_int(*to) != 0)?)));
-            let Some(all) = others.chain(more).collect::<Option<Vec<_>>>().zip(certificates()) else {
+            // Chromium begins each file in its own folder for downloads, which would be the user's, before it asks where it goes.
+            let loads = DOWNLOADS.get().map(|to| {
+                let to = CefString::from(to.to_string_lossy().as_ref());
+                Some((
+                    "download.default_directory",
+                    value_create().filter(|v| v.set_string(Some(&to)) != 0)?,
+                ))
+            });
+            let Some(all) = others.chain(more).chain(loads).collect::<Option<Vec<_>>>().zip(certificates()) else {
                 return false;
             };
             [all.0, all.1]

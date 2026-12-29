@@ -904,7 +904,7 @@ test("a website waits for the user's answer about the microphone and the clipboa
   await e.press(page, 50, 50);
   const asked = () => e.said.filter((s) => s.page === page && s.said === "asks");
   const refused = () => e.said.filter((s) => s.page === page && s.said === "refused").length;
-  const got = () => e.js(page, "got");
+  const got = async () => { const its = await e.js(page, "got"); console.log("NOTE the first test got", its); return its; };
   let count = 0;
   const ask = async (what) => {
     await e.press(page, 50, 50);
@@ -1045,7 +1045,7 @@ test("a yes is for the page that asked, until it is left", { skip: process.platf
   await wait(300);
   assert.equal(await e.js(page, "got"), "waits", "a yes for the page before");
   e.tell({ allow: { page, n: now.n, yes: true } });
-  await until("it", async () => (await e.js(page, "got")) === "given");
+  await until("it", async () => (await e.js(page, "got")) === "given").catch(async (no) => { console.log("NOTE got", await e.js(page, "got"), JSON.stringify(e.said.filter((s) => s.page === page).slice(-4))); throw no; });
   await e.js(page, "location.reload(), 1");
   await until("the page again", () => e.js(page, "typeof got").then((t) => t === "undefined", () => false));
   await e.press(page, 50, 50);
@@ -1255,6 +1255,7 @@ test("what a page stores is on no disk", async () => {
     for (const secret of ["kept-by-page", "site.localhost", "site.test"]) assert.ok(!bytes.includes(secret) && !bytes.includes(Buffer.from(secret, "utf16le")), `${secret} in ${file}`);
   }
   const log = path.join(e.folder, "chrome_debug.log");
+  if (existsSync(log) && readFileSync(log).length) for (const one of execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process -Filter \"Name like 'ngtr-browser%'\" | ForEach-Object { \"$($_.ProcessId) $($_.CommandLine)\" }"], { encoding: "utf8" }).split("\n")) console.log("NOTE process", one.slice(0, 40), one.match(/--type=\S+/)?.[0], one.match(/--log\S+( "[^"]*")?/g)?.join(" "));
   assert.equal(existsSync(log) ? readFileSync(log, "utf8") : "", "", "Chromium's log is empty");
 });
 
