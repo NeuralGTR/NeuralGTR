@@ -233,12 +233,32 @@ container, as Windows has for its own programs, work inside and outside. So do e
 **2. A desktop for its sandbox.** Chromium puts its sandboxed processes on a desktop of their own, and ends itself (0x80000003) when Windows refuses one. The user's desktop, `WinSta0\Default`, lets containers in, but not make another. GitHub's machines have an ordinary one, so a person's computer very likely
 refuses it too; that hasn't been tried. Letting containers do so there would let every app of the user's that runs in one. The trial makes a window station and a desktop for the engine instead (`desktop.ps1`), with the user's rights and an entry for this one container. The user's own stay as they were.
 
+**3. Beside Chrome.** A window station without a name, which is all that somebody who isn't an administrator may make, belongs to the user's session, and Chrome asks for one in the same way. So the two share it, whoever comes first. Tried with Chrome first and second, on both processors: the engine works, and Chrome opened new pages before, beside
+and after it. On a station that Chrome had made the container needs an entry, and without it the engine doesn't start. All rights that Chrome had set were still there afterwards.
+
+**4. Without an administrator.** The same with an ordinary account, alone and with Chrome first and second.
+
 What is still open:
 
-- **When another Chromium runs already.** A window station without a name, which is all that somebody who isn't an administrator may make, gets one from the user's session. Chrome asks for one in the same way, so whoever comes second may get the other's, without the entry for the container. The trial found none there.
-- **Somebody who isn't an administrator,** and a person's own computer with a graphics card. GitHub's jobs are administrators.
-- **All of the engine's tests** in it. The trial opens one page.
-- **Unsafe code.** Whoever starts the engine would have to call Windows for the station and the desktop (`CreateWindowStationW`, `SetProcessWindowStation`, `CreateDesktopW`, `SetUserObjectSecurity`) and name them at the start (`lpDesktop`), which `rappct` doesn't offer. That needs the owner's yes.
+- **A person's own computer,** with a graphics card.
+- **All of the engine's tests** in it. Without the two that flood it, 70 are started on each processor, through a program of the trial that passes on what the app and the engine say. In the best run (2026-12-29) 64 passed on ARM and 62 on x64, and five were skipped. Still open:
+  - The made-up microphone doesn't start. That is so without the container too, and in one run (2026-12-29) in every plain start of the engine as well. Why isn't known.
+  - Only in the container on x64, Chromium writes one line into its log, which should stay empty. It is about a video that it can't play, and names no website.
+  - Only in the container on x64, an engine sometimes takes more than its five seconds to end. It had told the app everything by then.
+  - On ARM, tests about what sites store failed now and then, in the container and without it.
+
+  A website's download failed in the container until the engine told Chromium where to begin one: it had begun each in the user's own folder for downloads.
+- **Unsafe code.** Five calls that nothing safe offers need the owner's yes. They are best made in a small program that the app starts, as the station changes for a whole process:
+
+  | Call | What for |
+  | --- | --- |
+  | `GetProcessWindowStation` | The user's own station, to read its rights |
+  | `GetUserObjectSecurity` | Reads those rights, and those of the session's station |
+  | `CreateWindowStationW`, without a name | Opens the session's station or makes it, with the user's rights and an entry for the container |
+  | `SetUserObjectSecurity` | Adds that entry when another program had made the station. Nothing else on it changes |
+  | `SetProcessWindowStation` | That program goes over to the station, where the desktop is made |
+
+  The desktop needs none: `winsafe`, which the engine has already, makes one and moves a thread to it, what the thread starts is there too, and the desktop takes its rights from the station. Tried in this form alone, with Chrome first and second, and as somebody who is no administrator, on both processors.
 
 The app's own start of the engine (`environment` in `ngtr-engine`) gets `LOCALAPPDATA` when it uses a container, not before.
 
