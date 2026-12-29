@@ -104,6 +104,11 @@
     "notNow": "Pas maintenant",
     "moveFailed": "Impossible de déplacer NeuralGTR dans Applications"
   },
+  "noWindow": {
+    "title": "NeuralGTR ne peut pas ouvrir sa fenêtre",
+    "detail": "{system, select, macos {Redémarrez votre Mac et rouvrez NeuralGTR. Si cela se reproduit, mettez macOS à jour.} windows {Redémarrez l’ordinateur. Si cela se reproduit, installez le dernier pilote de votre carte graphique depuis le site du fabricant ou avec Windows Update.} other {NeuralGTR a besoin d’un bureau et d’un pilote graphique avec Vulkan ou OpenGL. Installez les pilotes Mesa de votre distribution (mesa-vulkan-drivers sous Debian, Ubuntu et Fedora) ou ceux de votre carte graphique, puis redémarrez l’ordinateur.}}\n\nVos discussions et vos réglages sont intacts.\n\n{error}",
+    "ok": "OK"
+  },
   "engineLock": {
     "title": "Configurer le navigateur intégré ?",
     "detail": "Votre système ne laisse NeuralGTR isoler les sites web qu’une fois qu’un administrateur l’autorise. Avec votre mot de passe, NeuralGTR copie son navigateur dans /opt/neuralgtr-native-browser et ajoute une règle pour cette seule copie. D’ici là, les sites web s’ouvrent dans votre propre navigateur.\n\nVous pouvez annuler cela dans Réglages → Général. Une mise à jour qui modifie le navigateur redemande.",

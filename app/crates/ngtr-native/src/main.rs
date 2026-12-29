@@ -33,6 +33,7 @@ use tokio::runtime::Runtime;
 
 #[cfg(target_os = "linux")]
 mod locked;
+mod no_window;
 mod notice;
 mod places;
 #[cfg(target_os = "macos")]
@@ -69,6 +70,9 @@ struct Cli {
     /// Open the window, wait until the host answers, and close it: 0 when it did. No secret is read or kept
     #[arg(long)]
     check: bool,
+    /// Go on as if the window couldn't be opened, to see what the user is told then
+    #[arg(long, conflicts_with = "check")]
+    try_no_window: bool,
     /// Install the newest version, if there is one, without opening the window
     #[arg(long, conflicts_with = "check")]
     update: bool,
@@ -454,7 +458,11 @@ fn window(
 
     let language = Words::chosen(&chosen_in).map_or(language, str::to_owned);
     let desk = Desk::new(&language, connect);
-    let shown = everglass::run(NAME, Windows::new(&language, desk, places::read(&windows), places::keep(windows)));
+    let shown = if cli.try_no_window {
+        Err("This was only a trial: nothing is wrong.".into())
+    } else {
+        everglass::run(NAME, Windows::new(&language, desk, places::read(&windows), places::keep(windows)))
+    };
     let say = |part| cli.check.then(|| took.say(part));
     say("window closed");
     // The host ends with the app, and gets a moment to write down what it has.
@@ -471,6 +479,12 @@ fn window(
     // Ends what still runs, and with it lets go of the data folder.
     runtime.shutdown_timeout(Duration::from_secs(2));
     say("all closed");
+    // The program that CI checks has nobody to tell.
+    if let Err(e) = &shown
+        && !cli.check
+    {
+        no_window::tell(&Words::new(&language), &chosen_in.join("logs"), &e.to_string());
+    }
     let shown = match checked.get() {
         _ if shown.is_err() => shown,
         Some(Err(why)) => Err(why.clone().into()),

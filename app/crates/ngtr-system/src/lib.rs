@@ -15,6 +15,7 @@ mod login;
 mod menu;
 mod proxy;
 mod saving;
+mod tell;
 
 pub use awake::{Awake, Level};
 pub use clipboard::copied;
@@ -26,6 +27,7 @@ pub use login::Login;
 pub use menu::Menu;
 pub use proxy::proxy;
 pub use saving::{Saving, saving};
+pub use tell::tell;
 
 #[cfg(target_os = "linux")]
 mod bus {

@@ -104,6 +104,11 @@
     "notNow": "後で",
     "moveFailed": "NeuralGTR をアプリケーションに移動できませんでした"
   },
+  "noWindow": {
+    "title": "NeuralGTR のウィンドウを開けません",
+    "detail": "{system, select, macos {Mac を再起動して、NeuralGTR をもう一度開いてください。繰り返す場合は macOS をアップデートしてください。} windows {コンピューターを再起動してください。繰り返す場合は、グラフィックカードの最新ドライバーをメーカーのサイトか Windows Update からインストールしてください。} other {NeuralGTR には、デスクトップ環境と、Vulkan または OpenGL に対応したグラフィックドライバーが必要です。お使いのディストリビューションの Mesa ドライバー（Debian、Ubuntu、Fedora では mesa-vulkan-drivers）か、グラフィックカード専用のドライバーをインストールして、コンピューターを再起動してください。}}\n\nチャットと設定は失われていません。\n\n{error}",
+    "ok": "OK"
+  },
   "engineLock": {
     "title": "内蔵ブラウザーを設定しますか？",
     "detail": "このシステムでは、管理者が許可するまで NeuralGTR はウェブサイトを隔離できません。パスワードを入力すると、NeuralGTR はブラウザーを /opt/neuralgtr-native-browser にコピーし、そのコピーだけのためのルールを追加します。それまでウェブサイトは普段お使いのブラウザーで開きます。\n\nこれは「設定」→「一般」で元に戻せます。ブラウザーが変わるアップデートでは、もう一度確認します。",

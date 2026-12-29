@@ -468,6 +468,13 @@ pub(crate) fn iso_day(y: i64, m: i64, d: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
+/// A time as a log has it: `2026-12-01T09:30:00.000Z`.
+pub fn log_time(ms: i64) -> String {
+    let ((y, m, d), of_day) = (day(ms), ms.rem_euclid(86_400_000));
+    let (h, min, s) = (of_day / 3_600_000, of_day / 60_000 % 60, of_day / 1000 % 60);
+    format!("{}T{h:02}:{min:02}:{s:02}.{:03}Z", iso_day(y, m, d), of_day % 1000)
+}
+
 /// The year, month and day of a time in milliseconds.
 pub(crate) fn day_of(ms: i64) -> (i64, i64, i64) {
     day(ms)
@@ -661,6 +668,12 @@ mod tests {
             [w.amount(7.0), w.amount(5.68), w.compact(1_240), w.compact(12)],
             ["7", "5.7", "1.2K", "12"]
         );
+    }
+
+    #[test]
+    fn a_log_has_its_times_as_the_host_writes_them() {
+        assert_eq!(log_time(0), "1970-01-01T00:00:00.000Z");
+        assert_eq!(log_time(1_709_210_096_007), "2024-02-29T12:34:56.007Z");
     }
 
     /// Every message this crate names is in every language, and none is left with a hole in it.

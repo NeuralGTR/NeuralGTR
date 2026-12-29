@@ -338,6 +338,10 @@ those buttons at the top right (`window_buttons` in `desk.rs` has their names), 
 `view.rs` at the end of a row, `above` as a line of its own where a row in a narrow window has none to give. On a Mac the desktop shows
 through the sidebar beside a chat or a session (`shows_desktop`, `style::over_desktop`), and nowhere else. Its words come from the web app's catalogs, in every language.
 
+When no window can be opened, as without a graphics driver, a dialog says so with the reason and what to do, in the app's language, and
+the reason is in `main.log` (`no_window.rs`). The dialog is one the system has by itself (`ngtr-system`'s `tell.rs`): `osascript` on macOS, a
+message box through PowerShell on Windows, and `zenity`, `kdialog` or `xmessage` on Linux, or else a notification. `--try-no-window` shows it.
+
 From a checkout it is told where Node and the host are, both by their full path ([a package](#packages) brings its own). Build the host first
 (`cd desktop && npm run web && npm run build`):
 

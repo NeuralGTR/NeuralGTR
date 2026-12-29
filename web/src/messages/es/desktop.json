@@ -104,6 +104,11 @@
     "notNow": "Ahora no",
     "moveFailed": "No se pudo mover NeuralGTR a Aplicaciones"
   },
+  "noWindow": {
+    "title": "NeuralGTR no puede abrir su ventana",
+    "detail": "{system, select, macos {Reinicia tu Mac y vuelve a abrir NeuralGTR. Si vuelve a pasar, actualiza macOS.} windows {Reinicia el equipo. Si vuelve a pasar, instala el controlador más reciente de tu tarjeta gráfica desde la web del fabricante o con Windows Update.} other {NeuralGTR necesita un escritorio y un controlador gráfico con Vulkan u OpenGL. Instala los controladores Mesa de tu distribución (mesa-vulkan-drivers en Debian, Ubuntu y Fedora) o los de tu tarjeta gráfica y reinicia el equipo.}}\n\nTus chats y ajustes están a salvo.\n\n{error}",
+    "ok": "Aceptar"
+  },
   "engineLock": {
     "title": "¿Configurar el navegador integrado?",
     "detail": "Tu sistema solo deja que NeuralGTR aísle los sitios web cuando un administrador lo permite. Con tu contraseña, NeuralGTR copia su navegador en /opt/neuralgtr-native-browser y añade una regla solo para esa copia. Hasta entonces, los sitios web se abren en tu propio navegador.\n\nPuedes deshacerlo en Ajustes → General. Una actualización que cambie el navegador vuelve a preguntar.",

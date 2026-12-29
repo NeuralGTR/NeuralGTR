@@ -88,6 +88,7 @@ Private by default:
 | Code's sessions don't start or the window says the agent host stopped | the log (`[agent]` lines), then a bug report |
 | A turn hangs before the first token | the provider's status, then a CPU profile while it hangs |
 | Memory keeps growing over hours | `ngtr debug state` (or a report) for the number of sessions and running turns, then a heap snapshot |
+| The native app says it can't open its window | the dialog's last line and `main.log` have the reason. It needs a graphics driver: a newer one from the card's maker or Windows Update, Mesa's Vulkan or OpenGL drivers on Linux |
 | `ngtr` says another `ngtr` didn't answer | that one may be busy or stuck: `ngtr debug config` lists the running ones; pass `--pid` |
 
 ## How it works

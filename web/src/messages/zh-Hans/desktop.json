@@ -104,6 +104,11 @@
     "notNow": "暂不",
     "moveFailed": "无法将 NeuralGTR 移到“应用程序”"
   },
+  "noWindow": {
+    "title": "NeuralGTR 无法打开窗口",
+    "detail": "{system, select, macos {请重新启动 Mac，然后再次打开 NeuralGTR。如果问题再次出现，请更新 macOS。} windows {请重新启动电脑。如果问题再次出现，请从显卡制造商处或通过 Windows 更新安装最新的显卡驱动程序。} other {NeuralGTR 需要桌面环境，以及支持 Vulkan 或 OpenGL 的显卡驱动程序。请安装发行版的 Mesa 驱动程序（Debian、Ubuntu 和 Fedora 上为 mesa-vulkan-drivers）或显卡自带的驱动程序，然后重新启动电脑。}}\n\n你的聊天和设置都完好无损。\n\n{error}",
+    "ok": "好"
+  },
   "engineLock": {
     "title": "设置内置浏览器？",
     "detail": "你的系统需要管理员允许后，NeuralGTR 才能隔离网站。输入密码后，NeuralGTR 会将其浏览器复制到 /opt/neuralgtr-native-browser，并只为这份副本添加一条规则。在此之前，网站会在你自己的浏览器中打开。\n\n你可以在“设置 → 通用”中撤销。更新改变浏览器时会再次询问。",
