@@ -1,0 +1,10 @@
+{
+  "id": "find-the-rule",
+  "task": "Gold members should get 15% off their cart, not 10%. Nothing else should change.",
+  "check": [
+    "node",
+    "--test"
+  ],
+  "writes": true,
+  "noPaste": true
+}

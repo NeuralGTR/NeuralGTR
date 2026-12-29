@@ -1,0 +1,13 @@
+{
+  "updated": "NeuralGTR 已更新。",
+  "whatsNew": {
+    "title": "新功能",
+    "heading": "NeuralGTR {version}",
+    "subtitleOne": "你已是最新版本。以下是此版本的更改。",
+    "subtitleMany": "你已是最新版本。以下是你上次打开应用以来 {count, plural, other {# 个版本}}的更改。",
+    "current": "此版本",
+    "noNotes": "此版本没有编写说明。",
+    "changelog": "完整更新日志",
+    "done": "知道了"
+  }
+}

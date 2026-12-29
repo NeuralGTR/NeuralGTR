@@ -1,0 +1,80 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+publish = false
+
+[workspace.dependencies]
+ngtr-app = { path = "crates/ngtr-app", default-features = false }
+ngtr-chat = { path = "crates/ngtr-chat" }
+ngtr-client = { path = "crates/ngtr-client" }
+ngtr-keychain = { path = "crates/ngtr-keychain" }
+ngtr-engine = { path = "crates/ngtr-engine" }
+ngtr-fetch = { path = "crates/ngtr-fetch" }
+ngtr-host = { path = "crates/ngtr-host" }
+ngtr-package = { path = "crates/ngtr-package" }
+ngtr-pictures = { path = "crates/ngtr-pictures" }
+ngtr-protocol = { path = "crates/ngtr-protocol" }
+ngtr-session = { path = "crates/ngtr-session" }
+ngtr-system = { path = "crates/ngtr-system" }
+ngtr-text = { path = "crates/ngtr-text" }
+ngtr-update = { path = "crates/ngtr-update" }
+
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
+arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
+aws-lc-rs = "1.20.0"
+base64 = "0.23.1"
+chacha20poly1305 = { version = "0.11.0", features = ["getrandom"] }
+everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "c1328090d334a60e1de13406c18cefc92c1c24dc", default-features = false }
+clap = { version = "4.6.10", features = ["derive"] }
+comrak = { version = "1.4.0", default-features = false }
+fs4 = "1.1.1"
+futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
+hayro = "0.10.0"
+image = { version = "0.25.10", default-features = false, features = ["bmp", "gif", "ico", "jpeg", "png", "tiff", "webp"] }
+indexmap = { version = "2.15.0", features = ["serde"] }
+keepawake = "0.6.1"
+keyring-core = "1.1.0"
+opener = "0.9.0"
+pretty_assertions = "1.4.1"
+rustls = { version = "0.23.49", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+resvg = { version = "0.51.0", default-features = false, features = ["memmap-fonts", "raster-images", "system-fonts", "text"] }
+ruzstd = "0.9.1"
+semver = "1.0.28"
+serde = { version = "1.0.230", features = ["derive", "rc"] }
+serde_json = { version = "1.0.157", features = ["preserve_order"] }
+signal-hook = "0.4.7"
+similar = "3.3.0"
+sys-locale = "0.3.2"
+tar = { version = "0.4.47", default-features = false }
+tempfile = "3.27.0"
+thiserror = "2.0.21"
+tokio = { version = "1.55.0", features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
+tokio-tungstenite = { version = "0.30.0", features = ["rustls-tls-native-roots"] }
+ureq = { version = "3.6.0", default-features = false, features = ["platform-verifier", "rustls-no-provider", "win-system-proxy"] }
+unicode-width = "0.2.3"
+percent-encoding = "2.3.2"
+plist = { version = "1.11.0", default-features = false }
+security-framework = "3.7.0"
+sha1 = "0.11.0"
+url = "2.5.9"
+uuid = { version = "1.24.0", features = ["v4"] }
+windows = { version = "0.62.2", default-features = false }
+windows-native-keyring-store = { version = "1.1.0", default-features = false }
+windows-registry = "0.101.0"
+# Not 6: it has no blocking calls, and the window and the keychain build 5 anyway.
+zbus = "5.19.0"
+x509-cert = { version = "0.3.2", default-features = false }
+zbus-secret-service-keyring-store = { version = "1.0.1", features = ["rt-async-io-crypto-rust"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

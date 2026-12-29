@@ -1,0 +1,11 @@
+# Lets the browser engine make the user namespaces that Chromium's sandbox around each website is made of. Ubuntu since 24.04 gives them
+# only to programs with a profile (docs/product/desktop-core.md#the-engines-sandbox-in-each-linux-package). It allows nothing else that
+# the engine couldn't do before, and names the engine's two programs only: nothing else in the app gets them by this.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile neuralgtr-native-browser /usr/lib/neuralgtr-native/resources/browser/ngtr-browser/ngtr-browser{,-helper} flags=(unconfined) {
+  userns,
+
+  include if exists <local/neuralgtr-native-browser>
+}

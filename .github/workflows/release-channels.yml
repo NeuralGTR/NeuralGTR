@@ -1,0 +1,136 @@
+# When the owner publishes a release (the draft desktop-builds.yml made from a version tag), every other way to install
+# NeuralGTR gets it too (docs/product/desktop.md#publishing-a-release; AGENTS.md, Versions and releases):
+# - npm: the release's own ngtr .tgz, published through npm's trusted publishing (this workflow, no token; provenance
+#   comes with it).
+# - Homebrew: the tap's formula and cask from the release's checksums (scripts/homebrew.mjs), checked with brew style and
+#   brew audit, pushed to NeuralGTR/homebrew-tap with that repository's deploy key.
+# - winget: a pull request to microsoft/winget-pkgs with the new Windows installers (wingetcreate).
+# A release that has the native app gives that one to both (docs/product/desktop-core.md#homebrew-and-winget).
+# The update feed, the download links and the Linux repositories need nothing: the website reads the latest release.
+# Homebrew and winget run only when their secret is set; a pre-release goes nowhere.
+name: Release channels
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The published release's tag (vX.Y.Z), to run the channels again
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+concurrency:
+  group: release-channels-${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  npm:
+    name: ngtr on npm
+    if: github.event.release.prerelease != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          registry-url: https://registry.npmjs.org
+      - name: Publish the release's .tgz (once)
+        run: |
+          # Trusted publishing needs npm 11.5.1 or later; it signs in with this run's OIDC token, set up on npmjs.com for
+          # this repository and workflow (docs/product/desktop.md#publishing-a-release).
+          npm install -g npm@latest
+          v="${TAG#v}"
+          if npm view "@neuralgtr/ngtr@$v" version > /dev/null 2>&1; then echo "ngtr $v is on npm already."; exit 0; fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "neuralgtr-ngtr-$v.tgz"
+          npm publish --access public "./neuralgtr-ngtr-$v.tgz"
+
+  homebrew:
+    name: Homebrew tap
+    needs: npm
+    if: github.event.release.prerelease != true
+    runs-on: macos-latest
+    timeout-minutes: 20
+    env:
+      # The private half of NeuralGTR/homebrew-tap's deploy key (write access to that repository only).
+      TAP_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.TAP_KEY != ''
+      - uses: actions/checkout@v7
+        if: env.TAP_KEY != ''
+        with:
+          repository: NeuralGTR/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          path: tap
+      - name: Formula and cask for this release
+        if: env.TAP_KEY != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/release"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/release"
+          node desktop/scripts/homebrew.mjs "$RUNNER_TEMP/release" tap
+      - name: brew style and audit
+        if: env.TAP_KEY != ''
+        run: |
+          brew tap neuralgtr/tap "$GITHUB_WORKSPACE/tap"
+          # That is a clone, which has only what is committed: the files this release gets are put into it.
+          cp -R tap/Formula tap/Casks "$(brew --repository neuralgtr/tap)/"
+          # Homebrew loads formulae only from taps you trust; this one is our own checkout.
+          brew trust neuralgtr/tap
+          brew style neuralgtr/tap
+          brew audit --strict --formula neuralgtr/tap/ngtr
+          # For both processors, on the last macOS that has both. Without a version, Homebrew on Linux asks for a list of packages that isn't there.
+          brew audit --strict --cask --os=tahoe --arch=all neuralgtr/tap/neuralgtr
+      - name: Push the tap
+        if: env.TAP_KEY != ''
+        working-directory: tap
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Formula/ngtr.rb Casks/neuralgtr.rb
+          git diff --cached --quiet && { echo "The tap has $TAG already."; exit 0; }
+          git commit -m "ngtr and neuralgtr ${TAG#v}"
+          git push
+
+  winget:
+    name: winget
+    if: github.event.release.prerelease != true
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      # A classic GitHub token with public_repo, for wingetcreate's pull request to microsoft/winget-pkgs. The package's
+      # first version is submitted by hand (docs/product/desktop.md#winget); this keeps it current.
+      WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        if: env.WINGET_TOKEN != ''
+      - name: Submit the new version
+        if: env.WINGET_TOKEN != ''
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = $env:TAG.TrimStart("v")
+          $base = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:TAG"
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          gh release download $env:TAG --pattern SHA256SUMS.txt --dir sums
+          if ($LASTEXITCODE -ne 0) { throw "the release has no checksums" }
+          if (Select-String -Quiet -SimpleMatch "NeuralGTR-$v-windows-x86_64.exe" sums/SHA256SUMS.txt) {
+            $day = (gh release view $env:TAG --json publishedAt --jq .publishedAt).Substring(0, 10)
+            node app/packaging/winget.mjs sums $v $day entry
+            if ($LASTEXITCODE -ne 0) { throw "winget's entry wasn't written" }
+            .\wingetcreate.exe submit --prtitle "NeuralGTR.NeuralGTR version $v" --token $env:WINGET_TOKEN entry
+            exit $LASTEXITCODE
+          }
+          .\wingetcreate.exe update NeuralGTR.NeuralGTR --version $v --urls "$base/NeuralGTR-$v-x64-Setup.exe|x64" "$base/NeuralGTR-$v-arm64-Setup.exe|arm64" --submit --token $env:WINGET_TOKEN

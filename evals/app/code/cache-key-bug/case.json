@@ -1,0 +1,10 @@
+{
+  "id": "cache-key-bug",
+  "task": "Customers in the EU are sometimes shown the US price, usually right after someone in the US opened the same product. Find the cause and fix it.",
+  "check": [
+    "python3",
+    "{case}/check.py"
+  ],
+  "writes": true,
+  "noPaste": true
+}

@@ -1,0 +1,500 @@
+{
+ "files": [
+  "src/cart.ts",
+  "src/cart.test.ts",
+  "src/lib/money.ts",
+  "src/lib/my notes.md",
+  "package.json",
+  "README.md",
+  "docs/übersicht.md",
+  "a/b/c/cart/index.ts"
+ ],
+ "references": [
+  {
+   "name": "docs",
+   "source": "../docs"
+  },
+  {
+   "name": "Cart-api",
+   "source": "github"
+  }
+ ],
+ "words": [
+  {
+   "before": "@",
+   "after": "",
+   "at": {
+    "until": "",
+    "query": ""
+   },
+   "completed": [
+    {
+     "name": "src/cart.ts",
+     "text": "@src/cart.ts ",
+     "until": "@src/cart.ts "
+    },
+    {
+     "name": "src/lib/",
+     "text": "@src/lib/",
+     "until": "@src/lib/"
+    },
+    {
+     "name": "src/lib/my notes.md",
+     "text": "@src/lib/my\\ notes.md ",
+     "until": "@src/lib/my\\ notes.md "
+    }
+   ]
+  },
+  {
+   "before": "look at @ca",
+   "after": "rt.ts now",
+   "at": {
+    "until": "look at ",
+    "query": "ca"
+   },
+   "completed": [
+    {
+     "name": "src/cart.ts",
+     "text": "look at @src/cart.ts now",
+     "until": "look at @src/cart.ts "
+    },
+    {
+     "name": "src/lib/",
+     "text": "look at @src/lib/ now",
+     "until": "look at @src/lib/"
+    },
+    {
+     "name": "src/lib/my notes.md",
+     "text": "look at @src/lib/my\\ notes.md now",
+     "until": "look at @src/lib/my\\ notes.md "
+    }
+   ]
+  },
+  {
+   "before": "(@src/li",
+   "after": " x",
+   "at": {
+    "until": "(",
+    "query": "src/li"
+   },
+   "completed": [
+    {
+     "name": "src/cart.ts",
+     "text": "(@src/cart.ts x",
+     "until": "(@src/cart.ts "
+    },
+    {
+     "name": "src/lib/",
+     "text": "(@src/lib/ x",
+     "until": "(@src/lib/"
+    },
+    {
+     "name": "src/lib/my notes.md",
+     "text": "(@src/lib/my\\ notes.md x",
+     "until": "(@src/lib/my\\ notes.md "
+    }
+   ]
+  },
+  {
+   "before": "me@a.b",
+   "after": "",
+   "at": {
+    "until": null,
+    "query": null
+   },
+   "completed": []
+  },
+  {
+   "before": "@a b",
+   "after": "",
+   "at": {
+    "until": null,
+    "query": null
+   },
+   "completed": []
+  },
+  {
+   "before": "@my\\ no",
+   "after": "tes\\ x y",
+   "at": {
+    "until": "",
+    "query": "my no"
+   },
+   "completed": [
+    {
+     "name": "src/cart.ts",
+     "text": "@src/cart.ts y",
+     "until": "@src/cart.ts "
+    },
+    {
+     "name": "src/lib/",
+     "text": "@src/lib/ y",
+     "until": "@src/lib/"
+    },
+    {
+     "name": "src/lib/my notes.md",
+     "text": "@src/lib/my\\ notes.md y",
+     "until": "@src/lib/my\\ notes.md "
+    }
+   ]
+  },
+  {
+   "before": "@a.ts#2",
+   "after": "",
+   "at": {
+    "until": null,
+    "query": null
+   },
+   "completed": []
+  },
+  {
+   "before": "@x @y",
+   "after": "",
+   "at": {
+    "until": "@x ",
+    "query": "y"
+   },
+   "completed": [
+    {
+     "name": "src/cart.ts",
+     "text": "@x @src/cart.ts ",
+     "until": "@x @src/cart.ts "
+    },
+    {
+     "name": "src/lib/",
+     "text": "@x @src/lib/",
+     "until": "@x @src/lib/"
+    },
+    {
+     "name": "src/lib/my notes.md",
+     "text": "@x @src/lib/my\\ notes.md ",
+     "until": "@x @src/lib/my\\ notes.md "
+    }
+   ]
+  },
+  {
+   "before": "schön・ @ü",
+   "after": "ber",
+   "at": {
+    "until": "schön・ ",
+    "query": "ü"
+   },
+   "completed": [
+    {
+     "name": "src/cart.ts",
+     "text": "schön・ @src/cart.ts ",
+     "until": "schön・ @src/cart.ts "
+    },
+    {
+     "name": "src/lib/",
+     "text": "schön・ @src/lib/",
+     "until": "schön・ @src/lib/"
+    },
+    {
+     "name": "src/lib/my notes.md",
+     "text": "schön・ @src/lib/my\\ notes.md ",
+     "until": "schön・ @src/lib/my\\ notes.md "
+    }
+   ]
+  },
+  {
+   "before": "one\n@tw",
+   "after": "\nthree",
+   "at": {
+    "until": "one\n",
+    "query": "tw"
+   },
+   "completed": [
+    {
+     "name": "src/cart.ts",
+     "text": "one\n@src/cart.ts \nthree",
+     "until": "one\n@src/cart.ts "
+    },
+    {
+     "name": "src/lib/",
+     "text": "one\n@src/lib/\nthree",
+     "until": "one\n@src/lib/"
+    },
+    {
+     "name": "src/lib/my notes.md",
+     "text": "one\n@src/lib/my\\ notes.md \nthree",
+     "until": "one\n@src/lib/my\\ notes.md "
+    }
+   ]
+  },
+  {
+   "before": "none",
+   "after": "",
+   "at": {
+    "until": null,
+    "query": null
+   },
+   "completed": []
+  },
+  {
+   "before": "@a(@b",
+   "after": "",
+   "at": {
+    "until": "",
+    "query": "a(@b"
+   },
+   "completed": [
+    {
+     "name": "src/cart.ts",
+     "text": "@src/cart.ts ",
+     "until": "@src/cart.ts "
+    },
+    {
+     "name": "src/lib/",
+     "text": "@src/lib/",
+     "until": "@src/lib/"
+    },
+    {
+     "name": "src/lib/my notes.md",
+     "text": "@src/lib/my\\ notes.md ",
+     "until": "@src/lib/my\\ notes.md "
+    }
+   ]
+  }
+ ],
+ "offered": [
+  {
+   "query": "",
+   "rows": [
+    {
+     "kind": "reference",
+     "name": "docs",
+     "source": "../docs"
+    },
+    {
+     "kind": "reference",
+     "name": "Cart-api",
+     "source": "github"
+    },
+    {
+     "kind": "folder",
+     "path": "a/"
+    },
+    {
+     "kind": "folder",
+     "path": "src/"
+    },
+    {
+     "kind": "folder",
+     "path": "a/b/"
+    },
+    {
+     "kind": "folder",
+     "path": "docs/"
+    },
+    {
+     "kind": "folder",
+     "path": "a/b/c/"
+    },
+    {
+     "kind": "folder",
+     "path": "src/lib/"
+    },
+    {
+     "kind": "file",
+     "path": "README.md"
+    },
+    {
+     "kind": "file",
+     "path": "src/cart.ts"
+    },
+    {
+     "kind": "folder",
+     "path": "a/b/c/cart/"
+    },
+    {
+     "kind": "file",
+     "path": "package.json"
+    },
+    {
+     "kind": "file",
+     "path": "src/cart.test.ts"
+    },
+    {
+     "kind": "file",
+     "path": "src/lib/money.ts"
+    },
+    {
+     "kind": "file",
+     "path": "docs/übersicht.md"
+    },
+    {
+     "kind": "file",
+     "path": "src/lib/my notes.md"
+    },
+    {
+     "kind": "file",
+     "path": "a/b/c/cart/index.ts"
+    }
+   ]
+  },
+  {
+   "query": "cart",
+   "rows": [
+    {
+     "kind": "reference",
+     "name": "Cart-api",
+     "source": "github"
+    },
+    {
+     "kind": "file",
+     "path": "src/cart.ts"
+    },
+    {
+     "kind": "folder",
+     "path": "a/b/c/cart/"
+    },
+    {
+     "kind": "file",
+     "path": "src/cart.test.ts"
+    },
+    {
+     "kind": "file",
+     "path": "a/b/c/cart/index.ts"
+    }
+   ]
+  },
+  {
+   "query": "CART",
+   "rows": [
+    {
+     "kind": "reference",
+     "name": "Cart-api",
+     "source": "github"
+    },
+    {
+     "kind": "file",
+     "path": "src/cart.ts"
+    },
+    {
+     "kind": "folder",
+     "path": "a/b/c/cart/"
+    },
+    {
+     "kind": "file",
+     "path": "src/cart.test.ts"
+    },
+    {
+     "kind": "file",
+     "path": "a/b/c/cart/index.ts"
+    }
+   ]
+  },
+  {
+   "query": "src/",
+   "rows": [
+    {
+     "kind": "folder",
+     "path": "src/"
+    },
+    {
+     "kind": "folder",
+     "path": "src/lib/"
+    },
+    {
+     "kind": "file",
+     "path": "src/cart.ts"
+    },
+    {
+     "kind": "file",
+     "path": "src/cart.test.ts"
+    },
+    {
+     "kind": "file",
+     "path": "src/lib/money.ts"
+    },
+    {
+     "kind": "file",
+     "path": "src/lib/my notes.md"
+    }
+   ]
+  },
+  {
+   "query": "lib",
+   "rows": [
+    {
+     "kind": "folder",
+     "path": "src/lib/"
+    },
+    {
+     "kind": "file",
+     "path": "src/lib/money.ts"
+    },
+    {
+     "kind": "file",
+     "path": "src/lib/my notes.md"
+    }
+   ]
+  },
+  {
+   "query": "mts",
+   "rows": [
+    {
+     "kind": "file",
+     "path": "src/lib/money.ts"
+    },
+    {
+     "kind": "file",
+     "path": "src/lib/my notes.md"
+    }
+   ]
+  },
+  {
+   "query": "my n",
+   "rows": [
+    {
+     "kind": "file",
+     "path": "src/lib/my notes.md"
+    }
+   ]
+  },
+  {
+   "query": "d",
+   "rows": [
+    {
+     "kind": "reference",
+     "name": "docs",
+     "source": "../docs"
+    },
+    {
+     "kind": "folder",
+     "path": "docs/"
+    },
+    {
+     "kind": "file",
+     "path": "README.md"
+    },
+    {
+     "kind": "file",
+     "path": "docs/übersicht.md"
+    },
+    {
+     "kind": "file",
+     "path": "src/lib/my notes.md"
+    },
+    {
+     "kind": "file",
+     "path": "a/b/c/cart/index.ts"
+    }
+   ]
+  },
+  {
+   "query": "ü",
+   "rows": [
+    {
+     "kind": "file",
+     "path": "docs/übersicht.md"
+    }
+   ]
+  },
+  {
+   "query": "zzz",
+   "rows": []
+  }
+ ]
+}

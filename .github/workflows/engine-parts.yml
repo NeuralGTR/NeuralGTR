@@ -1,0 +1,74 @@
+# The native app's browser engine, built once for each system and processor and handed to the jobs that make the packages
+# (docs/product/desktop-core.md#the-engine-in-ci). Called by native-system.yml and desktop-builds.yml, never by itself. It gets no secret:
+# what a release signs, it signs where the package is made. Its own tests are in browser-engine.yml and ci.yml.
+name: Browser engine for the packages
+
+on:
+  workflow_call:
+    inputs:
+      system:
+        description: macOS, Windows or Linux; without it, all of them
+        type: string
+        default: ""
+    outputs:
+      # The SHA-256 of each, so that a package takes only what these jobs built.
+      sums:
+        description: As JSON, by system and processor
+        value: ${{ toJSON(jobs.engine.outputs) }}
+
+permissions:
+  contents: read
+
+jobs:
+  engine:
+    name: Browser engine, ${{ matrix.system }} (${{ matrix.arch }})
+    # The machines that make the packages: on Linux a program runs with the C library it was built with, and newer.
+    runs-on: >-
+      ${{ fromJSON('{
+        "macOS arm64": "macos-latest", "macOS x64": "macos-26-intel",
+        "Windows arm64": "windows-11-arm", "Windows x64": "windows-latest",
+        "Linux arm64": "ubuntu-24.04-arm", "Linux x64": "ubuntu-22.04"
+      }')[format('{0} {1}', matrix.system, matrix.arch)] }}
+    timeout-minutes: 60
+    outputs:
+      darwin-x64: ${{ steps.made.outputs.darwin-x64 }}
+      darwin-arm64: ${{ steps.made.outputs.darwin-arm64 }}
+      win32-x64: ${{ steps.made.outputs.win32-x64 }}
+      win32-arm64: ${{ steps.made.outputs.win32-arm64 }}
+      linux-x64: ${{ steps.made.outputs.linux-x64 }}
+      linux-arm64: ${{ steps.made.outputs.linux-arm64 }}
+    strategy:
+      matrix:
+        system: ${{ fromJSON(inputs.system != '' && format('["{0}"]', inputs.system) || '["macOS", "Windows", "Linux"]') }}
+        arch: [arm64, x64]
+    env:
+      CARGO_INCREMENTAL: "0"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y cmake ninja-build libnss3 libatk-bridge2.0-0 libcups2 libgbm1 libxcomposite1 libxdamage1 libxrandr2 \
+            libpango-1.0-0 libcairo2 libasound2-dev libxkbcommon0
+      - name: Tools
+        if: runner.os != 'Linux'
+        run: for tool in cmake ninja; do command -v $tool || ${{ runner.os == 'Windows' && 'choco install -y --no-progress' || 'brew install' }} $tool; done
+      # As pinned in chromium.json: its archive is checked against its SHA-256 before anything of it is unpacked.
+      - name: Chromium
+        run: node app/browser/scripts/build.mjs --fetch
+      - name: Build it for a release
+        id: made
+        run: node app/packaging/engine-part.mjs engine-part
+      - uses: actions/upload-artifact@v7
+        with:
+          name: engine-${{ runner.os }}-${{ runner.arch }}
+          path: engine-part/*.tar
+          retention-days: 1
+          if-no-files-found: error

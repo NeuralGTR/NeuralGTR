@@ -1,0 +1,47 @@
+[project]
+name = "neuralgtr"
+version = "0.1.0"
+description = "NeuralGTR: a private AI workspace and the GTR model family, built from scratch."
+readme = "README.md"
+requires-python = ">=3.12,<3.16"
+license = { file = "LICENSE" }
+authors = [{ name = "Cemal Shabinas" }]
+dependencies = [
+    "torch>=2.5",
+    "numpy>=1.26",
+    "tokenizers>=0.20,<1",
+    "datasets>=3.0",
+    "pyyaml>=6.0",
+    "tqdm>=4.66",
+    "fastapi>=0.115",
+    "uvicorn>=0.30",
+    "safetensors>=0.8.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "httpx>=0.27",
+    "ruff>=0.17.4",
+]
+
+[project.scripts]
+neuralgtr = "neuralgtr.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["neuralgtr"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["lang_builds: compiles and runs the C/C++/Rust/Bash/TypeScript code bank"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

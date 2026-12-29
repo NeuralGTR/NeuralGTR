@@ -1,0 +1,33 @@
+{
+  "footer": "Este correo trata sobre tu cuenta de NeuralGTR. Se envió por algo que ocurrió en la cuenta; NeuralGTR nunca envía publicidad.",
+  "notYou": "Si no fuiste tú, establece una contraseña nueva ahora y cierra la sesión en todos los dispositivos desde Ajustes:",
+  "passwordReset": {
+    "subject": "Establece una contraseña nueva de NeuralGTR",
+    "body": "Alguien pidió establecer una contraseña nueva para la cuenta de NeuralGTR {email}. El enlace funciona una vez, durante {hours, plural, one {# hora} other {# horas}}.",
+    "button": "Establecer una contraseña nueva",
+    "ignore": "Si no lo pediste tú, ignora este correo: tu contraseña sigue igual."
+  },
+  "confirmEmail": {
+    "subject": "Confirma tu dirección de correo de NeuralGTR",
+    "body": "Confirma que {email} es la dirección de correo de tu cuenta de NeuralGTR. El enlace funciona durante {hours, plural, one {# hora} other {# horas}}.",
+    "button": "Confirmar dirección de correo",
+    "ignore": "Si no creaste una cuenta de NeuralGTR, ignora este correo: hasta que se confirme la dirección, no recibe ningún otro correo sobre la cuenta, salvo un enlace para restablecer la contraseña que alguien pida."
+  },
+  "newDevice": {
+    "subject": "Nuevo inicio de sesión en tu cuenta de NeuralGTR",
+    "body": "Se inició sesión en tu cuenta de NeuralGTR {email} desde un dispositivo nuevo: {device}, a las {time} (UTC), desde {ip}."
+  },
+  "passwordChanged": {
+    "subject": "Se cambió tu contraseña de NeuralGTR",
+    "body": "La contraseña de tu cuenta de NeuralGTR {email} se cambió a las {time} (UTC). Se cerró la sesión en todos los demás dispositivos."
+  },
+  "emailChanged": {
+    "subject": "Se cambió tu dirección de correo de NeuralGTR",
+    "body": "La dirección de correo de tu cuenta de NeuralGTR se cambió de {email} a {next} a las {time} (UTC). Los correos sobre la cuenta ahora van a la dirección nueva."
+  },
+  "twoStepOff": {
+    "subject": "Se desactivó el inicio de sesión en dos pasos",
+    "body": "El inicio de sesión en dos pasos se desactivó para tu cuenta de NeuralGTR {email} a las {time} (UTC)."
+  },
+  "accountLink": "Tu cuenta en Ajustes"
+}

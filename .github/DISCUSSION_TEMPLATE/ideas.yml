@@ -1,0 +1,22 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas start here, to talk them over before anyone writes code. Check the
+        [roadmap](https://github.com/NeuralGTR/NeuralGTR/blob/main/docs/project/roadmap.md) and
+        [the direction](https://github.com/NeuralGTR/NeuralGTR/blob/main/docs/product/direction.md) first. Once an idea
+        is agreed, it becomes a feature request issue.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve
+      description: What you're trying to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: How it could work. Rough is fine.
+    validations:
+      required: true

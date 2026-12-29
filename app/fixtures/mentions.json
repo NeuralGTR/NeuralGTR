@@ -1,0 +1,12 @@
+[
+{"text":"","names":["a.png","a.png-2","bild-1.jpg"],"parts":[["",false]],"without":"","at":0,"written":"@a.png @a.png-2 @bild-1.jpg "},
+{"text":"make @a.png look like @bild-1.jpg","names":["a.png","a.png-2","bild-1.jpg"],"parts":[["make ",false],["@a.png",true],[" look like ",false],["@bild-1.jpg",true]],"without":"make look like @bild-1.jpg","at":4,"written":"make @a.png @a.png-2 @bild-1.jpg @a.png look like @bild-1.jpg"},
+{"text":"@a.png","names":["a.png","a.png-2","bild-1.jpg"],"parts":[["@a.png",true]],"without":"","at":6,"written":"@a.png @a.png @a.png-2 @bild-1.jpg "},
+{"text":"@a.png-2 (@a.png)","names":["a.png","a.png-2","bild-1.jpg"],"parts":[["@a.png-2",true],[" (",false],["@a.png",true],[")",false]],"without":"@a.png-2 ()","at":10,"written":"@a.png-2 (@a.png @a.png-2 @bild-1.jpg @a.png)"},
+{"text":"me@a.png and @a.pngs","names":["a.png","a.png-2","bild-1.jpg"],"parts":[["me@a.png and @a.pngs",false]],"without":"me@a.png and @a.pngs","at":8,"written":"me@a.png @a.png @a.png-2 @bild-1.jpg and @a.pngs"},
+{"text":"look at @a.png, then @a.png.","names":["a.png","a.png-2","bild-1.jpg"],"parts":[["look at ",false],["@a.png",true],[", then ",false],["@a.png",true],[".",false]],"without":"look at , then .","at":7,"written":"look at @a.png @a.png-2 @bild-1.jpg @a.png, then @a.png."},
+{"text":"a @a.png b","names":["a.png","a.png-2","bild-1.jpg"],"parts":[["a ",false],["@a.png",true],[" b",false]],"without":"a b","at":2,"written":"a @a.png @a.png-2 @bild-1.jpg @a.png b"},
+{"text":"line\n@a.png\nnext","names":["a.png","a.png-2","bild-1.jpg"],"parts":[["line\n",false],["@a.png",true],["\nnext",false]],"without":"line\n\nnext","at":5,"written":"line\n@a.png @a.png-2 @bild-1.jpg @a.png\nnext"},
+{"text":"no names, only words","names":["a.png","a.png-2","bild-1.jpg"],"parts":[["no names, only words",false]],"without":"no names, only words","at":9,"written":"no names, @a.png @a.png-2 @bild-1.jpg only words"},
+{"text":"schön @bild-1.jpg・次","names":["a.png","a.png-2","bild-1.jpg"],"parts":[["schön ",false],["@bild-1.jpg",true],["・次",false]],"without":"schön @bild-1.jpg・次","at":8,"written":"schön @ @a.png @a.png-2 @bild-1.jpg bild-1.jpg・次"}
+]

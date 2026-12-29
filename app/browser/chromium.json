@@ -1,0 +1,13 @@
+{
+  "$comment": "The Chromium the built-in browser runs on, checked against its SHA-256 (docs/product/desktop-core.md#the-browser-engine): the CEF project's own build, or ours of the same sources, which has H.264 and AAC, where there is one. `from` is where a system's file is, and `h264` says whether it plays H.264 and AAC, to which the tests hold it. The version has to be the one the cef crate in Cargo.toml is made for. Bump the version and the crate with the weekly update check.",
+  "release": "160.1.0+g2ac1e63+chromium-160.0.8195.19",
+  "beta": true,
+  "archives": {
+    "darwin-arm64": { "from": "https://cef-builds.spotifycdn.com/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_macosarm64_beta_minimal.tar.xz", "sha256": "bf29b6320d07589228901e4c9b3adba2aca88e4597fec37e461ebba10fb3ade7", "h264": false },
+    "darwin-x64": { "from": "https://cef-builds.spotifycdn.com/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_macosx64_beta_minimal.tar.xz", "sha256": "ab270f7683dadb2fabb06fd1a8722a99d625b5a392252e6d1b01596e3d779173", "h264": false },
+    "linux-arm64": { "from": "https://cef-builds.spotifycdn.com/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_linuxarm64_beta_minimal.tar.xz", "sha256": "34e7a891ebf6f604f3ccf257da9548c182d2ed3564346145d6251fafb3c0b4da", "h264": false },
+    "linux-x64": { "from": "https://cef-builds.spotifycdn.com/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_linux64_beta_minimal.tar.xz", "sha256": "e70a08e0416acc6167f7a3b81a9c0e03aa9619a3b4710e71c775f1c9dae1538e", "h264": false },
+    "win32-arm64": { "from": "https://cef-builds.spotifycdn.com/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_windowsarm64_beta_minimal.tar.xz", "sha256": "75f686c6680ca90c45b4febd4d0992cfb401d545ee880121e12d512abd446e3c", "h264": false },
+    "win32-x64": { "from": "https://cef-builds.spotifycdn.com/", "file": "cef_binary_160.1.0+g2ac1e63+chromium-160.0.8195.19_windows64_beta_minimal.tar.xz", "sha256": "ca8db3dff768fe7ceb399ea96b56c37b9f2ec87e660c4b189050aed189b81606", "h264": false }
+  }
+}

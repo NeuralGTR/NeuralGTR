@@ -1,0 +1,10 @@
+{
+  "id": "merge-bookings",
+  "task": "Back-to-back bookings (one ends at 10:00, the next starts at 10:00) should become one block, and bookings that arrive out of order come out wrong. Fix mergeBookings.",
+  "check": [
+    "node",
+    "{case}/check.mjs"
+  ],
+  "writes": true,
+  "noPaste": true
+}

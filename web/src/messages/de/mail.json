@@ -1,0 +1,33 @@
+{
+  "footer": "Diese E-Mail betrifft dein NeuralGTR-Konto. Sie wurde wegen eines Vorgangs in deinem Konto gesendet; NeuralGTR verschickt nie Werbung.",
+  "notYou": "Wenn du das nicht warst, setze jetzt ein neues Passwort und melde in den Einstellungen alle Geräte ab:",
+  "passwordReset": {
+    "subject": "Neues NeuralGTR-Passwort festlegen",
+    "body": "Jemand hat angefordert, ein neues Passwort für das NeuralGTR-Konto {email} festzulegen. Der Link funktioniert einmal, {hours, plural, one {# Stunde} other {# Stunden}} lang.",
+    "button": "Neues Passwort festlegen",
+    "ignore": "Wenn du das nicht angefordert hast, ignoriere diese E-Mail: Dein Passwort bleibt, wie es ist."
+  },
+  "confirmEmail": {
+    "subject": "Bestätige deine NeuralGTR-E-Mail-Adresse",
+    "body": "Bestätige, dass {email} die E-Mail-Adresse deines NeuralGTR-Kontos ist. Der Link funktioniert {hours, plural, one {# Stunde} other {# Stunden}} lang.",
+    "button": "E-Mail-Adresse bestätigen",
+    "ignore": "Wenn du kein NeuralGTR-Konto erstellt hast, ignoriere diese E-Mail: Bis die Adresse bestätigt ist, bekommt sie keine weiteren E-Mails zu dem Konto, außer einem Link zum Zurücksetzen des Passworts, den jemand anfordert."
+  },
+  "newDevice": {
+    "subject": "Neue Anmeldung bei deinem NeuralGTR-Konto",
+    "body": "Dein NeuralGTR-Konto {email} wurde auf einem neuen Gerät angemeldet: {device}, um {time} (UTC), von {ip}."
+  },
+  "passwordChanged": {
+    "subject": "Dein NeuralGTR-Passwort wurde geändert",
+    "body": "Das Passwort deines NeuralGTR-Kontos {email} wurde um {time} (UTC) geändert. Alle anderen Geräte wurden abgemeldet."
+  },
+  "emailChanged": {
+    "subject": "Deine NeuralGTR-E-Mail-Adresse wurde geändert",
+    "body": "Die E-Mail-Adresse deines NeuralGTR-Kontos wurde um {time} (UTC) von {email} zu {next} geändert. E-Mails zum Konto gehen jetzt an die neue Adresse."
+  },
+  "twoStepOff": {
+    "subject": "Die Zwei-Schritt-Anmeldung wurde ausgeschaltet",
+    "body": "Die Zwei-Schritt-Anmeldung wurde für dein NeuralGTR-Konto {email} um {time} (UTC) ausgeschaltet."
+  },
+  "accountLink": "Dein Konto in den Einstellungen"
+}

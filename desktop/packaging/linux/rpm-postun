@@ -1,0 +1,5 @@
+# NeuralGTR's .rpm, when it is removed (not upgraded): remove the repository and key its %post added.
+if [ "$1" = 0 ]; then
+  rm -f /etc/yum.repos.d/neuralgtr.repo /etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr
+fi
+exit 0

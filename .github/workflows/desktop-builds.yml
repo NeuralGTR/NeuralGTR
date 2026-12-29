@@ -1,0 +1,722 @@
+# NeuralGTR Desktop's packages for every platform (docs/product/desktop.md#builds): macOS apps for Apple silicon and
+# Intel, Windows x64 and arm64 (Squirrel installer + zip, each with its command sandbox), Linux x64 and arm64 (.deb,
+# .rpm, AppImage, zip) plus the x64 Flatpak and Snap, and the AUR package built and installed on Arch from the Linux zip.
+# Each system builds its own; the files are kept as the run's artifacts. Then each package is started on a machine of its kind, and must
+# show its first page (desktop/scripts/start-package.mjs).
+#
+# Run by hand from the Actions tab, and on pull requests that change the packaging, so a broken package is seen
+# before it merges: those builds are unsigned. A version tag (vX.Y.Z, pushed with the `Release vX.Y.Z` commit) makes the
+# release, once CI has passed on that commit: the Mac apps signed and notarized, the Windows ones signed, ngtr packed,
+# the Linux repositories' metadata signed, and every file gathered into a draft GitHub Release for the owner to read and
+# publish
+# (docs/product/desktop.md#publishing-a-release). Publishing it starts release-channels.yml.
+#
+# The native app's packages go into the same draft only while the repository variable NEURALGTR_NATIVE_RELEASE is `on`
+# (docs/product/desktop-core.md#in-a-release). It isn't set, and then its two jobs are skipped.
+name: Desktop builds
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*.*.*"]
+  pull_request:
+    paths:
+      - desktop/forge.config.js
+      - desktop/packaging/**
+      - desktop/native/**
+      - desktop/scripts/build-sandbox.mjs
+      - desktop/scripts/build-terminal.mjs
+      - desktop/scripts/build-input.mjs
+      - desktop/scripts/fetch-llama.mjs
+      - desktop/llama-server.json
+      - desktop/scripts/fetch-ripgrep.mjs
+      - desktop/scripts/pinned-archive.mjs
+      - desktop/ripgrep.json
+      - desktop/scripts/start-package.mjs
+      - desktop/scripts/app-page.mjs
+      - .github/workflows/desktop-builds.yml
+
+permissions:
+  contents: read
+
+# Fixed in the builds at build time (desktop/scripts/build-info.mjs), as repository variables (Settings → Secrets and
+# variables → Actions → Variables): NEURALGTR_ACCOUNT_SERVER, the account service the builds sign in to (unset, a build
+# asks for it), and NEURALGTR_UPDATE_FEED, where they look for updates (https://<site>/updates/desktop, docs/product/
+# desktop.md#updates; unset, a build doesn't update itself).
+env:
+  NEURALGTR_ACCOUNT_SERVER: ${{ vars.NEURALGTR_ACCOUNT_SERVER }}
+  NEURALGTR_UPDATE_FEED: ${{ vars.NEURALGTR_UPDATE_FEED }}
+
+concurrency:
+  group: desktop-builds-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tested:
+    # A release is built only from a commit CI passed on `main`: nothing below starts for a tag on any other. Other builds
+    # go straight on. After CI passes, "Re-run all jobs" on this run builds the same tag.
+    name: CI passed on this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: The tagged commit passed CI
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The newest CI run on main for this commit. A pull request's run doesn't count: it tests a merge, not the commit.
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&per_page=100" \
+            --jq '[.workflow_runs[] | select(.event != "pull_request")] | max_by(.created_at) | if . then "\(.conclusion // .status) \(.html_url)" else "missing" end')
+          echo "CI on $GITHUB_SHA: $run"
+          [ "${run%% *}" = success ] || { echo "::error::$GITHUB_REF_NAME isn't built: CI on its commit is '${run%% *}', not success. If it is still running, wait for it to pass and re-run this workflow. If it failed, fix it and release the next version."; exit 1; }
+
+  build:
+    name: ${{ matrix.name }}
+    needs: tested
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS (arm64, x64), os: macos-latest, make: make:mac }
+          - { name: Windows (x64, arm64), os: windows-latest, make: make:win }
+          - { name: Linux (x64, arm64), os: ubuntu-latest, make: make:linux }
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            web/package-lock.json
+      - name: Linux packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y fakeroot rpm squashfs-tools flatpak flatpak-builder
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      # The terminal service and the input helper are built for both processors on every system (scripts/build-terminal.mjs,
+      # scripts/build-input.mjs).
+      - name: macOS terminal service targets
+        if: runner.os == 'macOS'
+        run: rustup target add x86_64-apple-darwin aarch64-apple-darwin
+      - name: Linux terminal service targets
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add x86_64-unknown-linux-gnu aarch64-unknown-linux-gnu
+          sudo apt-get install -y gcc-aarch64-linux-gnu
+      - name: Windows sandbox and terminal service targets
+        if: runner.os == 'Windows'
+        run: rustup target add x86_64-pc-windows-msvc aarch64-pc-windows-msvc
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+      # Release builds only (a version tag). The Mac apps must be signed with the Developer ID every earlier version
+      # was signed with, or Squirrel.Mac refuses the update, so a tag without the signing secrets fails here.
+      - &mac-signing
+        name: Mac signing and notarization
+        if: runner.os == 'macOS' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
+          for v in APPLE_CERTIFICATE_P12 APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER; do
+            [ -n "${!v}" ] || { echo "::error::The secret $v is missing: a release's Mac apps must be signed and notarized."; exit 1; }
+          done
+          kc="$RUNNER_TEMP/signing.keychain-db"; pw=$(openssl rand -hex 24)
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          echo "$APPLE_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple: -k "$pw" "$kc" > /dev/null
+          # shellcheck disable=SC2046 # the existing keychains, one argument each
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          id=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -1)
+          [ -n "$id" ] || { echo "::error::No Developer ID Application certificate in APPLE_CERTIFICATE_P12."; exit 1; }
+          echo "$APPLE_API_KEY_P8" | base64 --decode > "$RUNNER_TEMP/api-key.p8"
+          {
+            echo "APPLE_SIGN_IDENTITY=$id"
+            echo "APPLE_API_KEY=$RUNNER_TEMP/api-key.p8"
+            echo "APPLE_API_KEY_ID=$APPLE_API_KEY_ID"
+            echo "APPLE_API_ISSUER=$APPLE_API_ISSUER"
+          } >> "$GITHUB_ENV"
+      # Azure Artifact Signing (Microsoft's signing service, formerly Trusted Signing): Microsoft's signtool plugin from
+      # NuGet, a metadata file naming the account and profile, and the Windows SDK's signtool. Until the account is set up
+      # (the repository variables below), a release's Windows packages are unsigned and Windows warns about them.
+      - &windows-signing
+        name: Windows signing
+        if: runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v') && vars.AZURE_ARTIFACT_SIGNING_ACCOUNT != ''
+        shell: pwsh
+        env:
+          ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+        run: |
+          nuget install Microsoft.ArtifactSigning.Client -NonInteractive -OutputDirectory "$env:RUNNER_TEMP\signing"
+          $dlib = Get-ChildItem "$env:RUNNER_TEMP\signing" -Recurse -Filter Azure.CodeSigning.Dlib.dll | Where-Object { $_.FullName -match '\\x64\\' } | Select-Object -First 1
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $dlib -or -not $signtool) { throw "Microsoft's signtool plugin or the SDK's signtool wasn't found" }
+          @{ Endpoint = $env:ENDPOINT; CodeSigningAccountName = $env:ACCOUNT; CertificateProfileName = $env:PROFILE } | ConvertTo-Json | Set-Content "$env:RUNNER_TEMP\signing\metadata.json"
+          "AZURE_ARTIFACT_SIGNING_DLIB=$($dlib.FullName)" >> $env:GITHUB_ENV
+          "AZURE_ARTIFACT_SIGNING_METADATA=$env:RUNNER_TEMP\signing\metadata.json" >> $env:GITHUB_ENV
+          "WINDOWS_SIGNTOOL_PATH=$($signtool.FullName)" >> $env:GITHUB_ENV
+      - name: Build the packages
+        run: npm run ${{ matrix.make }}
+        env:
+          # Release builds make the Windows delta package against the release the feed offers (forge.config.js).
+          NEURALGTR_SQUIRREL_DELTA: ${{ startsWith(github.ref, 'refs/tags/v') && '1' || '' }}
+          # Microsoft's signtool plugin signs in to Azure with these (a service principal with the signer role).
+          AZURE_CLIENT_ID: ${{ runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v') && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v') && secrets.AZURE_CLIENT_SECRET || '' }}
+          AZURE_TENANT_ID: ${{ runner.os == 'Windows' && startsWith(github.ref, 'refs/tags/v') && secrets.AZURE_TENANT_ID || '' }}
+      - name: The Windows packages carry their sandbox, and it runs
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          foreach ($arch in "x64", "arm64") {
+            if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-sandbox.exe")) { throw "no sandbox in the $arch package" }
+            if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-terminal.exe")) { throw "no terminal service in the $arch package" }
+            if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/ngtr-input.exe")) { throw "no input helper in the $arch package" }
+            if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/bin/rg.exe")) { throw "no ripgrep in the $arch package" }
+            if (-not (Test-Path "out/NeuralGTR-win32-$arch/resources/llama/llama-server.exe")) { throw "no llama-server in the $arch package" }
+          }
+          $exe = (Resolve-Path "out/NeuralGTR-win32-x64/resources/bin/ngtr-sandbox.exe").Path
+          $dir = (New-Item -ItemType Directory -Force "$env:RUNNER_TEMP/sandbox-check").FullName
+          Push-Location $dir
+          & $exe --write $dir -- cmd.exe /d /s /c "echo ok> check.txt"
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path check.txt)) { throw "the packaged sandbox failed ($LASTEXITCODE)" }
+          Pop-Location
+      # A slim system has only what a package asks for, so this fails when llama-server needs something nobody declared.
+      - name: The .deb's llama-server starts on a slim Debian
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm -v "$PWD/out/make/deb/x64:/deb:ro" debian:13-slim sh -euc '
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends /deb/*.deb > /dev/null
+            /usr/lib/neuralgtr/resources/llama/llama-server --version'
+          rpm -qp --requires out/make/rpm/x64/*.rpm | grep -F "libgomp.so.1()(64bit)"
+      - name: Flatpak (x64)
+        if: runner.os == 'Linux'
+        run: npm run make:flatpak
+      # The Linux repositories' metadata (scripts/linux-repo.mjs) from these packages, signed with a throwaway key, then
+      # checked the way apt and dnf check it, so the release job's step is tried on every build.
+      - name: Linux repository metadata (throwaway key)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y apt-utils createrepo-c rpm gnupg
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-gen-key "NeuralGTR CI test <ci@example.invalid>" ed25519 sign never
+          fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
+          dir="$RUNNER_TEMP/repo-test"; mkdir -p "$dir"
+          cp out/make/deb/*/*.deb out/make/rpm/*/*.rpm "$dir/"
+          NEURALGTR_LINUX_REPO_KEY="$fpr" node scripts/linux-repo.mjs "$dir"
+          gpg --batch --verify "$dir/apt-InRelease"
+          gpg --batch --verify "$dir/apt-Release.gpg" "$dir/apt-Release"
+          gpg --batch --verify "$dir/rpm-repodata_repomd.xml.asc" "$dir/rpm-repodata_repomd.xml"
+          grep -q "main/binary-arm64/Packages.gz" "$dir/apt-Release"
+          gpg --armor --export "$fpr" > "$RUNNER_TEMP/repo-test.asc"
+          mkdir -p "$RUNNER_TEMP/rpmdb" && rpmkeys --dbpath "$RUNNER_TEMP/rpmdb" --import "$RUNNER_TEMP/repo-test.asc"
+          for f in "$dir"/*.rpm; do grep -q "signatures OK" <<< "$(rpmkeys --dbpath "$RUNNER_TEMP/rpmdb" -K "$f")"; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neuralgtr-${{ runner.os }}
+          path: desktop/out/make/**
+          if-no-files-found: error
+
+  starts:
+    # Nothing else here runs the app itself: 0.1.0 to 0.6.1 were released without starting on Windows at all.
+    name: Starts on ${{ matrix.name }}
+    needs: build
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS (arm64), os: macos-latest, from: macOS, arch: arm64 }
+          - { name: macOS (x64), os: macos-15-intel, from: macOS, arch: x64 }
+          - { name: Windows (x64), os: windows-latest, from: Windows, arch: x64 }
+          - { name: Windows (arm64), os: windows-11-arm, from: Windows, arch: arm64 }
+          - { name: Linux (x64), os: ubuntu-24.04, from: Linux, arch: x64 }
+          - { name: Linux (arm64), os: ubuntu-24.04-arm, from: Linux, arch: arm64 }
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: neuralgtr-${{ matrix.from }}
+          path: made
+      - name: The disk image's app
+        if: runner.os == 'macOS'
+        run: |
+          hdiutil attach -quiet -nobrowse -mountpoint /tmp/neuralgtr "made/NeuralGTR-$ARCH.dmg"
+          ditto /tmp/neuralgtr/NeuralGTR.app /Applications/NeuralGTR.app
+          hdiutil detach -quiet /tmp/neuralgtr
+          node desktop/scripts/start-package.mjs /Applications/NeuralGTR.app/Contents/MacOS/NeuralGTR
+      - name: The zip
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item "made/zip/win32/$env:ARCH/*.zip") "$env:RUNNER_TEMP/zip"
+          node desktop/scripts/start-package.mjs (Get-ChildItem "$env:RUNNER_TEMP/zip" -Recurse -Filter NeuralGTR.exe | Select-Object -First 1).FullName
+          if ($LASTEXITCODE -ne 0) { throw "the zip's app doesn't start" }
+      - name: What Setup.exe installs
+        if: runner.os == 'Windows' && !cancelled()
+        shell: pwsh
+        run: |
+          $p = Start-Process (Get-Item "made/squirrel.windows/$env:ARCH/*Setup.exe") -ArgumentList "--silent" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+          node desktop/scripts/start-package.mjs (Get-Item "$env:LOCALAPPDATA/NeuralGTR/app-*/NeuralGTR.exe").FullName
+          if ($LASTEXITCODE -ne 0) { throw "the installed app doesn't start" }
+      - name: The .deb
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb dbus-x11 ./made/deb/"$ARCH"/*.deb
+          xvfb-run -a dbus-run-session node desktop/scripts/start-package.mjs /usr/bin/neuralgtr
+      - name: The AppImage
+        if: runner.os == 'Linux' && !cancelled()
+        run: |
+          chmod +x made/AppImage/"$ARCH"/*.AppImage
+          # Ubuntu from 23.10 on refuses Chromium's sandbox to a program that no package set up, so there the AppImage doesn't start
+          # (docs/product/desktop.md#builds). It is tried as on a system without that rule, which comes back for the packages below.
+          rule=kernel.apparmor_restrict_unprivileged_userns
+          was=$(sysctl -n $rule)
+          sudo sysctl -w $rule=0
+          trap 'sudo sysctl -w $rule=$was' EXIT
+          xvfb-run -a dbus-run-session node desktop/scripts/start-package.mjs "$(realpath made/AppImage/"$ARCH"/*.AppImage)"
+      - name: The Flatpak
+        if: runner.os == 'Linux' && matrix.arch == 'x64' && !cancelled()
+        run: |
+          sudo apt-get install -y flatpak
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y made/flatpak/*.flatpak
+          xvfb-run -a dbus-run-session node desktop/scripts/start-package.mjs "$(command -v flatpak)" run com.neuralgtr.desktop
+
+  snap:
+    # snapcraft builds a core24 Snap only on Ubuntu 24.04, so it packages the app again there.
+    name: Snap (x64)
+    needs: tested
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            web/package-lock.json
+      - run: sudo snap install snapcraft --classic
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+      # Every package carries the terminal service, the input helper, ripgrep and llama-server (forge.config.js refuses one
+      # without them), so they are built and fetched here too, for this runner's processor.
+      - run: rustup target add x86_64-unknown-linux-gnu
+      - run: node scripts/build-terminal.mjs && node scripts/build-input.mjs && node scripts/fetch-llama.mjs && node scripts/fetch-ripgrep.mjs
+      - run: npm run package
+      # snapcraft downloads the libraries the Snap brings by the system's package list, which it can only refresh as root.
+      - run: sudo apt-get update
+      - run: npm run make:snap
+      - run: unsquashfs -l out/make/snap/*.snap | grep -F resources/llama/libgomp.so.1
+      - name: It starts
+        run: |
+          sudo apt-get install -y xvfb dbus-x11
+          sudo snap install --dangerous --classic out/make/snap/*.snap
+          xvfb-run -a dbus-run-session node scripts/start-package.mjs /snap/bin/neuralgtr
+      - uses: actions/upload-artifact@v7
+        with:
+          name: neuralgtr-snap
+          path: desktop/out/make/snap/*.snap
+          if-no-files-found: error
+
+  aur:
+    name: AUR package (Arch)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    container: archlinux:base-devel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: neuralgtr-Linux
+          path: linux
+      - name: Build and install it from the Linux zip
+        run: |
+          set -eux
+          pacman -Syu --noconfirm --needed git
+          mkdir /tmp/aur && cp -a desktop/packaging/aur/. LICENSE /tmp/aur/
+          # makepkg uses a source file that is already there instead of downloading the release's.
+          cp linux/zip/linux/x64/NeuralGTR-linux-x64-*.zip /tmp/aur/
+          useradd -m builder && chown -R builder /tmp/aur
+          deps=$(cd /tmp/aur && . ./PKGBUILD && echo "${depends[@]}")
+          pacman -S --noconfirm --needed $deps
+          cd /tmp/aur
+          su builder -c "makepkg --printsrcinfo" | diff -u .SRCINFO -
+          su builder -c "makepkg --nodeps --force"
+          pacman -U --noconfirm neuralgtr-bin-*.pkg.tar.zst
+          # As a user, not as root.
+          su builder -c "test -x /usr/bin/neuralgtr && test -x /opt/neuralgtr/NeuralGTR"
+          /opt/neuralgtr/resources/llama/llama-server --version
+          test -u /opt/neuralgtr/chrome-sandbox
+          test -f /usr/share/applications/neuralgtr.desktop
+          test -f /usr/share/icons/hicolor/512x512/apps/neuralgtr.png
+
+  ngtr:
+    # ngtr's npm package, packed once here so the release carries the exact file npm gets when it is published.
+    name: ngtr package
+    needs: tested
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+      - run: npm run cli:pack
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ngtr
+          path: desktop/build/neuralgtr-ngtr-*.tgz
+          if-no-files-found: error
+
+  native-shared:
+    # First that everything a release needs is set: without it nothing is built, and there is no draft.
+    name: The native app's host and web app
+    needs: tested
+    if: startsWith(github.ref, 'refs/tags/v') && vars.NEURALGTR_NATIVE_RELEASE == 'on'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: The browser engine's tests passed on this commit
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node app/packaging/engine-passed.mjs
+      - name: Its keys and signing are set
+        env:
+          NGTR_UPDATE_SIGNING_KEY: ${{ secrets.NGTR_UPDATE_SIGNING_KEY }}
+          NGTR_UPDATE_KEYS: ${{ vars.NGTR_UPDATE_KEYS }}
+          NGTR_UPDATE_FEED: ${{ vars.NGTR_UPDATE_FEED }}
+          APPLE_CERTIFICATE_P12: ${{ secrets.APPLE_CERTIFICATE_P12 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+          AZURE_ARTIFACT_SIGNING_ENDPOINT: ${{ vars.AZURE_ARTIFACT_SIGNING_ENDPOINT }}
+          AZURE_ARTIFACT_SIGNING_ACCOUNT: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT }}
+          AZURE_ARTIFACT_SIGNING_PROFILE: ${{ vars.AZURE_ARTIFACT_SIGNING_PROFILE }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          LINUX_REPO_GPG_KEY: ${{ secrets.LINUX_REPO_GPG_KEY }}
+        run: node app/packaging/draft.mjs ready
+      - run: npm ci
+        working-directory: web
+      - run: npm ci --ignore-scripts
+        working-directory: desktop
+      - run: for s in main agent cli web; do node "scripts/build-$s.mjs"; done
+        working-directory: desktop
+      - run: tar -czf shared.tar.gz desktop/dist/app-host* desktop/build/web desktop/build/agent-host desktop/build/cli
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-shared
+          path: shared.tar.gz
+          retention-days: 1
+
+  native-engine:
+    # Without secrets: `native` signs what it takes from here.
+    needs: native-shared
+    uses: ./.github/workflows/engine-parts.yml
+
+  native:
+    # On the same machines as native-builds.yml, which says why. The update key's private half is not here.
+    name: Native app, ${{ matrix.name }}
+    needs: [native-shared, native-engine]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "macOS (arm64, x64)", os: macos-latest, script: mac, arches: arm64 x64 }
+          - { name: Windows (x64), os: windows-latest, script: windows, arches: x64 }
+          - { name: Windows (arm64), os: windows-11-arm, script: windows, arches: arm64 }
+          - { name: Linux (x64), os: ubuntu-22.04, script: linux, arches: "" }
+          - { name: Linux (arm64), os: ubuntu-24.04-arm, script: linux, arches: "" }
+    defaults:
+      run:
+        shell: bash
+    env:
+      NGTR_SHARED_BUILT: "1"
+      NGTR_UPDATE_FEED: ${{ vars.NGTR_UPDATE_FEED }}
+      NGTR_UPDATE_KEYS: ${{ vars.NGTR_UPDATE_KEYS }}
+      # Released copies are counted as the Electron app's are (docs/product/analytics.md#app-installs).
+      NGTR_COUNT_FEED: ${{ vars.NEURALGTR_UPDATE_FEED }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-shared
+      - run: |
+          tar -xzf shared.tar.gz && rm shared.tar.gz
+          echo "NGTR_APP_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      # The browser engine that this run built, and no other: its hash came with that job's result.
+      - uses: actions/download-artifact@v8
+        with:
+          # A Mac makes the packages for both processors.
+          pattern: engine-${{ runner.os }}-*
+          merge-multiple: true
+          path: engine-part
+      - name: The engine for the packages
+        env:
+          SUMS: ${{ needs.native-engine.outputs.sums }}
+        run: |
+          echo "NGTR_ENGINE_PARTS=$(node -p 'path.resolve("engine-part")')" >> "$GITHUB_ENV"
+          echo "NGTR_ENGINE_SUMS=$(node -p 'JSON.stringify(JSON.parse(process.env.SUMS))')" >> "$GITHUB_ENV"
+      - name: Targets
+        if: runner.os != 'Linux'
+        run: rustup target add ${{ matrix.script == 'mac' && 'x86_64-apple-darwin aarch64-apple-darwin' || (matrix.arches == 'x64' && 'x86_64-pc-windows-msvc' || 'aarch64-pc-windows-msvc') }}
+      - name: Linux tools
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add "$(uname -m)-unknown-linux-gnu"
+          sudo apt-get update && sudo apt-get install -y rpm squashfs-tools patchelf libatomic1 libgomp1 libwebkit2gtk-4.1-dev libasound2-dev xvfb mesa-vulkan-drivers libxkbcommon-x11-0
+      - *mac-signing
+      - *windows-signing
+      - name: Build the packages
+        run: node app/packaging/${{ matrix.script }}.mjs ${{ matrix.arches }}
+        env:
+          AZURE_CLIENT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_ID || '' }}
+          AZURE_CLIENT_SECRET: ${{ runner.os == 'Windows' && secrets.AZURE_CLIENT_SECRET || '' }}
+          AZURE_TENANT_ID: ${{ runner.os == 'Windows' && secrets.AZURE_TENANT_ID || '' }}
+      # What people would download is looked at, not the settings it was signed with. Then it is started.
+      - name: The Mac apps are signed, notarized and start
+        if: runner.os == 'macOS'
+        run: |
+          for arch in aarch64 x86_64; do
+            pack="app/packaging/build/packages/NeuralGTR-$NGTR_APP_VERSION-macos-$arch"
+            xcrun stapler validate "$pack.dmg"
+            hdiutil attach -quiet -nobrowse -mountpoint /tmp/native "$pack.dmg"
+            for from in dmg zip; do
+              rm -rf "/tmp/NeuralGTR.app"
+              if [ "$from" = dmg ]; then ditto "/tmp/native/NeuralGTR.app" "/tmp/NeuralGTR.app"; else ditto -x -k "$pack.zip" /tmp; fi
+              codesign --verify --deep --strict "/tmp/NeuralGTR.app"
+              node app/packaging/requirement.mjs "/tmp/NeuralGTR.app"
+              xcrun stapler validate "/tmp/NeuralGTR.app"
+              spctl --assess --type execute --verbose "/tmp/NeuralGTR.app"
+            done
+            hdiutil detach -quiet /tmp/native
+            # Whether the one for Intel runs, this Mac can't say (native-builds.yml does).
+            NGTR_TRY_ENGINE=$([ "$arch" = aarch64 ] && echo yes || echo there) node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
+          done
+      # Without a certificate ours have no signature; one that is broken is an error either way.
+      - name: The Windows app is signed, if a certificate is set up, and starts
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          SIGNED: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT != '' }}
+        run: |
+          $setup = Get-Item app/packaging/build/packages/*.exe
+          $app = "$env:LOCALAPPDATA\Programs\NeuralGTR"
+          $p = Start-Process $setup -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+          foreach ($file in @($setup) + @(Get-ChildItem $app -Recurse -Include "neuralgtr-native.exe", "ngtr-*.exe", "rg.exe") + @(Get-ChildItem "$app\*\browser" -Recurse -Include "*.exe", "*.dll")) {
+            $state = (Get-AuthenticodeSignature $file.FullName).Status
+            if ($state -ne "Valid" -and ($env:SIGNED -eq "true" -or $state -ne "NotSigned")) { throw "the signature of $($file.Name) is $state" }
+          }
+          node app/packaging/try.mjs start "$app\neuralgtr-native.exe"
+          if ($LASTEXITCODE -ne 0) { throw "it didn't start" }
+      - name: The Linux packages start
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./app/packaging/build/packages/*.deb
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+          [ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-${{ matrix.script }}-${{ runner.arch }}
+          path: app/packaging/build/packages/*
+          if-no-files-found: error
+
+  native-stores:
+    # From the archives that `native` made and started, as in native-builds.yml, which also updates and removes them.
+    name: Native app, Flatpak and Snap (${{ matrix.arch }})
+    needs: native
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: X64, os: ubuntu-24.04 }
+          - { arch: ARM64, os: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-linux-${{ matrix.arch }}
+          path: made
+      - name: Tools
+        run: |
+          echo "NGTR_APP_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder xvfb dbus-x11 mesa-vulkan-drivers libxkbcommon-x11-0
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          sudo snap install snapcraft --classic
+          mkdir -p app/packaging/build/linux/root
+          tar -xJf made/*.tar.xz --strip-components=1 -C app/packaging/build/linux/root
+      - name: Flatpak
+        run: |
+          node app/packaging/linux.mjs flatpak
+          flatpak install --user -y app/packaging/build/packages/*.flatpak
+          NGTR_TRY_ENGINE=none xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native
+      - name: Snap
+        run: |
+          node app/packaging/linux.mjs snap
+          sudo snap install --dangerous --classic app/packaging/build/packages/*.snap
+          sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64 libnss3 libgbm1 libcups2t64 libxcomposite1 libxdamage1 libxrandr2
+          NGTR_TRY_ENGINE=there xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-stores-${{ matrix.arch }}
+          path: app/packaging/build/packages/*
+          if-no-files-found: error
+
+  native-arch:
+    # The recipe that the release gets, tried with this run's .deb.
+    name: Native app, Arch package
+    needs: native
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-linux-X64
+          path: app/packaging/build/packages
+      - run: |
+          export NGTR_APP_VERSION="${GITHUB_REF_NAME#v}"
+          pacman -Syu --noconfirm --needed nodejs xorg-server-xvfb xorg-xauth vulkan-swrast
+          node app/packaging/linux.mjs aur
+          (. app/packaging/build/aur/PKGBUILD && pacman -S --noconfirm --needed "${depends[@]}")
+          useradd -m builder && chown -R builder app/packaging/build/aur
+          cd app/packaging/build/aur
+          su builder -c "makepkg --printsrcinfo" | diff -u .SRCINFO -
+          su builder -c "makepkg --nodeps --force"
+          pacman -U --noconfirm neuralgtr-native-bin-*.pkg.tar.*
+          cd - && NGTR_TRY_ENGINE=ended xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+
+  release:
+    # Every file under the names the update feed, the download links and the Linux repositories read
+    # (scripts/release-assets.mjs), with SHA256SUMS.txt, as a draft release on the tag. Nothing reaches users until the
+    # owner publishes it.
+    name: Draft release
+    # The native app's jobs are skipped while its variable isn't set. Once it is, they must have passed like the others.
+    if: >-
+      ${{ !cancelled() && startsWith(github.ref, 'refs/tags/v')
+      && needs.build.result == 'success' && needs.starts.result == 'success' && needs.snap.result == 'success'
+      && needs.ngtr.result == 'success' && needs.aur.result == 'success'
+      && ((needs.native.result == 'success' && needs.native-stores.result == 'success' && needs.native-arch.result == 'success')
+      || (needs.native.result == 'skipped' && vars.NEURALGTR_NATIVE_RELEASE != 'on')) }}
+    needs: [build, starts, snap, ngtr, aur, native, native-stores, native-arch]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - name: The tag is the app's version
+        run: |
+          v=$(node -p "require('./package.json').version")
+          [ "$GITHUB_REF_NAME" = "v$v" ] || { echo "::error::Tag $GITHUB_REF_NAME doesn't match desktop/package.json's version $v."; exit 1; }
+      # Both apps' packages are here twice, as artifacts and in the release's folder: some 15 GB, about what the machine has free.
+      - name: Room
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc
+          df -h /
+      - uses: actions/download-artifact@v8
+        with:
+          # Not the browser engine's parts: the packages have them.
+          pattern: "{neuralgtr-*,ngtr,native-*}"
+          path: ${{ runner.temp }}/artifacts
+      - name: Linux repository tools
+        run: sudo apt-get update && sudo apt-get install -y apt-utils createrepo-c rpm gnupg
+      # The Linux repositories' signing key (docs/product/desktop.md#linux-repositories). Without it the release has no
+      # repository metadata, and the .deb and .rpm update by the app's notice instead.
+      - name: Linux repository key
+        env:
+          LINUX_REPO_GPG_KEY: ${{ secrets.LINUX_REPO_GPG_KEY }}
+        run: |
+          if [ -z "$LINUX_REPO_GPG_KEY" ]; then echo "::warning::The secret LINUX_REPO_GPG_KEY is missing: no Linux repository metadata in this release."; exit 0; fi
+          echo "$LINUX_REPO_GPG_KEY" | gpg --batch --import
+          fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
+          echo "NEURALGTR_LINUX_REPO_KEY=$fpr" >> "$GITHUB_ENV"
+      - run: node scripts/release-assets.mjs "$RUNNER_TEMP/artifacts"
+      - name: The native app's packages and its signed update answer
+        if: vars.NEURALGTR_NATIVE_RELEASE == 'on'
+        env:
+          NGTR_UPDATE_SIGNING_KEY: ${{ secrets.NGTR_UPDATE_SIGNING_KEY }}
+          NGTR_UPDATE_KEYS: ${{ vars.NGTR_UPDATE_KEYS }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          node ../app/packaging/draft.mjs gather "$RUNNER_TEMP/artifacts" "out/release/$v" "$v" "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME"
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UNSIGNED: ${{ vars.NEURALGTR_NATIVE_RELEASE == 'on' && vars.AZURE_ARTIFACT_SIGNING_ACCOUNT == '' }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          notes=""
+          # In front of the notes that GitHub makes. `draft.mjs ready` has refused a certificate that is set up in part.
+          if [ "$UNSIGNED" = true ]; then notes="The Windows installer isn't signed yet, so Windows may warn you: choose **More info → Run anyway**."; fi
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "NeuralGTR $v" --notes "$notes" --generate-notes out/release/"$v"/*

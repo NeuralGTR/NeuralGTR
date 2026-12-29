@@ -1,0 +1,33 @@
+{
+  "footer": "Cet e-mail concerne votre compte NeuralGTR. Il a été envoyé à la suite d’un événement sur le compte ; NeuralGTR n’envoie jamais de publicité.",
+  "notYou": "Si ce n’était pas vous, définissez dès maintenant un nouveau mot de passe et déconnectez tous les appareils dans les Paramètres :",
+  "passwordReset": {
+    "subject": "Définir un nouveau mot de passe NeuralGTR",
+    "body": "Quelqu’un a demandé à définir un nouveau mot de passe pour le compte NeuralGTR {email}. Le lien ne fonctionne qu’une fois, pendant {hours, plural, one {# heure} other {# heures}}.",
+    "button": "Définir un nouveau mot de passe",
+    "ignore": "Si vous n’êtes pas à l’origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé."
+  },
+  "confirmEmail": {
+    "subject": "Confirmez votre adresse e-mail NeuralGTR",
+    "body": "Confirmez que {email} est l’adresse e-mail de votre compte NeuralGTR. Le lien fonctionne pendant {hours, plural, one {# heure} other {# heures}}.",
+    "button": "Confirmer l’adresse e-mail",
+    "ignore": "Si vous n’avez pas créé de compte NeuralGTR, ignorez cet e-mail : tant que l’adresse n’est pas confirmée, elle ne reçoit aucun autre e-mail concernant le compte, sauf un lien de réinitialisation du mot de passe si quelqu’un en fait la demande."
+  },
+  "newDevice": {
+    "subject": "Nouvelle connexion à votre compte NeuralGTR",
+    "body": "Une connexion à votre compte NeuralGTR {email} a eu lieu depuis un nouvel appareil : {device}, à {time} (UTC), depuis {ip}."
+  },
+  "passwordChanged": {
+    "subject": "Votre mot de passe NeuralGTR a été modifié",
+    "body": "Le mot de passe de votre compte NeuralGTR {email} a été modifié à {time} (UTC). Tous les autres appareils ont été déconnectés."
+  },
+  "emailChanged": {
+    "subject": "Votre adresse e-mail NeuralGTR a été modifiée",
+    "body": "L’adresse e-mail de votre compte NeuralGTR a été changée de {email} à {next} à {time} (UTC). Les e-mails concernant le compte sont désormais envoyés à la nouvelle adresse."
+  },
+  "twoStepOff": {
+    "subject": "La connexion en deux étapes a été désactivée",
+    "body": "La connexion en deux étapes a été désactivée pour votre compte NeuralGTR {email} à {time} (UTC)."
+  },
+  "accountLink": "Votre compte dans les Paramètres"
+}

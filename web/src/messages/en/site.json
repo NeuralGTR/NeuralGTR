@@ -1,0 +1,1057 @@
+{
+  "compare": {
+    "yes": "Yes",
+    "no": "No",
+    "neuralgtrNextToThe": "NeuralGTR next to the apps you may use today. Each cell is checked against the product's own pages; where something needs a qualifier, it says so in words.",
+    "localAndCloudModels": "Local and cloud models, in one free app.",
+    "neuralgtrComparedWith": "NeuralGTR compared with {join}",
+    "asOf": "As of {comparedAsOf}",
+    "comparedAsOfFrom": "Compared as of {comparedAsOf}, from each product's public pages; products change, so check theirs too. ChatGPT, Claude, opencode, LM Studio, Ollama and Open Interpreter are trademarks of their owners, shown only to compare. “Separate app” means the company offers a coding agent as a different product; Bionic is LM Studio's separate agent app.",
+    "comingFromAnotherApp": "Coming from another app?",
+    "from": "From {from}",
+    "metaTitle": "Compare",
+    "metaDescription": "How NeuralGTR compares with ChatGPT, Claude, opencode, LM Studio, Ollama and Open Interpreter: local models, your own keys, desktop control, encrypted remote coding, no account, free."
+  },
+  "faq": {
+    "questionsAnswered": "Questions, answered.",
+    "metaTitle": "Questions",
+    "metaDescription": "Answers about NeuralGTR: what it costs, what you need to run models on your computer, what leaves your machine, and using it at work."
+  },
+  "features": {
+    "everyFeatureWorksWith": "Every feature works with local models, your own keys and ours, in the desktop app and the browser.",
+    "everythingYouDExpect": "Everything you'd expect, with any model.",
+    "andMore": "And more",
+    "metaTitle": "Features",
+    "metaDescription": "Web search with sources, long documents, charts, voice, memory you control and Python, with any model."
+  },
+  "howItWorks": {
+    "neuralgtrIsTheApp2": "NeuralGTR is the app you chat and code in. The model that answers can run in one of three places; switch for any chat, and the app always shows which one you're using.",
+    "oneAppYouChoose": "One app, and you choose where the AI runs.",
+    "whereYourMessagesGo": "Where your messages go",
+    "everyChatNamesIts": "Every chat names its model and where it runs, on the picker next to the message box. Change it and the next message goes to the new place, and only there.",
+    "thePickerShowsWhere": "The picker shows where each chat goes.",
+    "aModelOnYour": "A model on your computer in one click.",
+    "addAKeyOnce": "Add a key once; it's encrypted and never sent back to the browser. Any OpenAI-compatible server works too, including your company's own.",
+    "bringTheModelsYou": "Bring the models you already pay for.",
+    "whereYouUseIt": "Where you use it.",
+    "allProducts": "All products",
+    "metaTitle": "How it works",
+    "metaDescription": "NeuralGTR is the app you chat and code in. The model that answers runs on your computer, at a provider you pick, or on our servers.",
+    "desktopApp": "Desktop app",
+    "desktopAppBody": "The full app for macOS, Windows and Linux, and the one that runs models on your computer.",
+    "browserApp": "Browser app",
+    "browserAppBody": "The same app in any browser, with your own keys or our hosted models. Nothing to install.",
+    "terminalAndChrome": "Terminal and Chrome",
+    "terminalAndChromeBody": "Extra ways in: ngtr and the Chrome extension connect to the desktop app on your computer, or to your account."
+  },
+  "home": {
+    "worksWith": "Works with",
+    "worksWithTheModels": "Works with the models and servers you already use",
+    "modelsThatRunOn": "Models that run on your machine.",
+    "pickARecommendedModel": "Pick a recommended model and the desktop app downloads and starts it. Your chats never leave the computer, and it works offline.",
+    "anyGgufFromHugging": "Any GGUF from Hugging Face runs too, or connect the Ollama or LM Studio server you already have.",
+    "anyProviderWithYour": "Any provider, with your own key.",
+    "addAKeyFor": "Add a key for OpenAI, Anthropic, Gemini, OpenRouter or any OpenAI-compatible server, next to the models on your computer and the free hosted ones.",
+    "switchForAnyChat": "Switch for any chat. The app always shows which model you're using, and where your messages go.",
+    "theSameModelsChats": "The same models, chats and settings in each.",
+    "oneWorkspaceWhereverYou": "One workspace, wherever you work.",
+    "yourChatsAreYours": "Your chats are yours. These are promises the app keeps today.",
+    "privateByDefault": "Private by default.",
+    "howWeHandleYour": "How we handle your data",
+    "howNeuralgtrStandsNext": "How NeuralGTR stands next to the apps you may use today, checked against their own pages.",
+    "localAndCloudModels": "Local and cloud models, in one free app.",
+    "seeTheComparison": "See the comparison",
+    "vs": "vs {name}",
+    "metaTitle": "NeuralGTR · Your private AI workspace, for every model",
+    "more": {
+      "desktop": "The desktop app",
+      "howItWorks": "How it works",
+      "code": "NeuralGTR Code",
+      "screen": "Desktop control",
+      "phone": "Code on your phone",
+      "features": "Every feature",
+      "anywhere": "Local Anywhere"
+    },
+    "metaDescription": "A free, open-source AI workspace for every model: run open models on your own computer, use your own API keys, or our hosted models. Private by default, no account needed.",
+    "oneInterfaceForEvery": "One interface for every AI model.",
+    "runOpenModelsOn": "Run open models on your computer, bring your own keys, or use ours.",
+    "yourAiWorkspace": "Your AI workspace.",
+    "builtAroundYourModels": "Built around your models.",
+    "anAgentInYour": "An agent in your projects.",
+    "itReadsEditsTests": "It reads, edits and tests your code, shows every change as a diff, and saves checkpoints you can rewind to. You decide what it may do without asking.",
+    "runSeveralSessionsAt": "Run several sessions at once, each on its own git worktree, or let them split a task between them. Goal mode keeps going until the tests show it's done.",
+    "yourModelAtWork": "Your model, at work across your desktop.",
+    "askAndTheModel": "Ask, and the model takes a screenshot, then clicks, types and scrolls in your apps on macOS, Windows and Linux. The screen's edges glow while it works, and Esc stops it.",
+    "itNeverTouchesPassword": "It never touches password managers or sign-in prompts, and only reads terminals and system settings. Any model that calls tools can use it.",
+    "codeOnYourComputer": "Code on your computer, from anywhere.",
+    "pairYourPhoneOr": "Pair your phone or any browser and follow your sessions live: allow a command, answer the agent, steer or stop a turn, or start new work with full control.",
+    "noAppToInstall": "No app to install, and end-to-end encrypted: the relay in between passes messages along but can't read them.",
+    "everythingInOneWorkspace": "Everything in one workspace.",
+    "localRunnersCodingAgents": "Local model runners and coding agents each do part of this. NeuralGTR does it in one free app.",
+    "standout": {
+      "quick": {
+        "title": "Opens in about a second",
+        "body": "The window shows about 0.35 s after you click and the chat a second later, on an Apple silicon Mac."
+      },
+      "encrypted": {
+        "title": "End-to-end encrypted remote",
+        "body": "A phone or browser talks to your computer through a relay that can't read your sessions."
+      },
+      "anyBrowser": {
+        "title": "Code from any browser",
+        "body": "Pair a phone or a laptop and choose what it may do: watch, answer and steer, or full control."
+      },
+      "desktop": {
+        "title": "Screen control everywhere",
+        "body": "Clicks and types in your apps on macOS, Windows and Linux, Wayland included."
+      },
+      "sandbox": {
+        "title": "A sandbox on every system",
+        "body": "Turn it on per project: the agent's commands run walled off on macOS, Linux and Windows."
+      },
+      "together": {
+        "title": "Sessions that work together",
+        "body": "Sessions in a project split a task, hold the files they edit and message each other."
+      },
+      "away": {
+        "title": "Works while you're away",
+        "body": "Automations run a prompt on a schedule, and a notification tells you when a session needs you."
+      },
+      "anyModel": {
+        "title": "Every model, one place",
+        "body": "A model on your computer, any provider with your key, or our hosted ones. Switch for any chat."
+      }
+    },
+    "yourModelsOnYourPhone": "Your computer's models, in your pocket.",
+    "localAnywhereChat": "Local Anywhere lets your phone, or any browser, chat with the models on your computer. The big model you run at home answers on the train.",
+    "localAnywhereEncrypted": "Messages between them are end-to-end encrypted, and a connected phone reaches your models and nothing else on the computer."
+  },
+  "privacy": {
+    "yourChatsAreYours": "Your chats are yours. These are promises the app keeps today, and the one choice that matters most is yours: where the model that answers runs.",
+    "privateByDefault": "Private by default.",
+    "itDependsOnThe": "It depends on the model you pick, and the app shows it.",
+    "seeForYourself": "See for yourself.",
+    "readThePolicy": "Read the full privacy policy.",
+    "metaTitle": "Privacy",
+    "metaDescription": "No account needed, no training on your chats, no ads, and you choose where every chat goes."
+  },
+  "productsCode": {
+    "codeInTheDesktop": "Code in the desktop app: the session on the left, the changes it made on the right.",
+    "everyChangeAsA": "Every change, as a diff you can rewind.",
+    "neuralgtrCodeShowingA": "NeuralGTR Code showing a session and the diff of the files it changed"
+  },
+  "productsDesktop": {
+    "withALocalModel": "With a local model, your chat goes to the model on your own computer and nowhere else. Documents, charts and memory all work without the network; only what you ask for online, like web search, goes out.",
+    "turnTheWiFi": "Turn the Wi-Fi off. It still answers."
+  },
+  "products": {
+    "theSameModelsChats": "The same models, chats and settings in each. Start in the browser today; the desktop app runs models on your own computer.",
+    "oneWorkspaceWhereverYou": "One workspace, wherever you work.",
+    "moreAbout": "More about {name}",
+    "products": "Products",
+    "metaTitle": "Products",
+    "metaDescription": "NeuralGTR for desktop, the browser, the terminal and Chrome, with a coding agent: the same models, chats and settings in each."
+  },
+  "productsWeb": {
+    "theSameChatSettings": "The same chat, settings and features as the desktop app.",
+    "theWholeAppIn": "The whole app, in a browser tab.",
+    "theNeuralgtrChatIn": "The NeuralGTR chat in a browser"
+  },
+  "teams": {
+    "runItOnYour": "Run it on your own terms.",
+    "withTheDesktopApp": "With the desktop app and a local model, a chat goes to the model on loopback and works with the network off.",
+    "localModelsKeepCompany": "Local models keep company data on company machines.",
+    "tryItBeforeYou": "Try it before you roll it out.",
+    "metaTitle": "Teams",
+    "metaDescription": "Self-host NeuralGTR, keep models on staff laptops, and manage it with a team policy and an admin console.",
+    "talkToUs": "Talk to us about your team"
+  },
+  "phoneMenu": {
+    "menu": "Menu",
+    "products": "Products",
+    "learn": "Learn"
+  },
+  "productPage": {
+    "whatItDoes": "What it does",
+    "alsoInNeuralgtr": "Also in NeuralGTR"
+  },
+  "scenes": {
+    "pauseTheAnimation": "Pause the animation",
+    "playTheAnimation": "Play the animation",
+    "neuralgtrOffline": "NeuralGTR <span>· offline</span>",
+    "aChatInThe": "A chat in the desktop app with Wi-Fi off: a question about a 38-page contract, answered with page citations by {name} running on the computer.",
+    "neuralgtr": "NeuralGTR",
+    "newChat": "+ New chat",
+    "code": "Code",
+    "today": "Today",
+    "supplierContract": "Supplier contract",
+    "q3ByRegion": "Q3 by region",
+    "csvImporter": "CSV importer",
+    "supplierAgreementPdf38": "supplier-agreement.pdf · 38 pages",
+    "readingSupplierAgreementPdf": "Reading supplier-agreement.pdf",
+    "readSupplierAgreementPdf": "Read supplier-agreement.pdf",
+    "askAnything": "Ask anything",
+    "thisComputer": "This computer",
+    "modelPicker": "Model picker",
+    "theModelPickerSwitches": "The model picker switches between a model on this computer, a provider with your own key, and NeuralGTR's hosted models; each time, the message goes only to the place the picker shows.",
+    "summarizeThisContractIn": "Summarize this contract in five points.",
+    "model": "Model",
+    "sending": "Sending…",
+    "codeCsvImporter": "Code <span>· csv-importer</span>",
+    "neuralgtrCodeFixesA": "NeuralGTR Code fixes a bug: it reads two files, edits one with a three-line diff, asks before running npm test, the 12 tests pass, and a checkpoint is saved to rewind to.",
+    "files": "FILES",
+    "src": "src/",
+    "importTs": "import.ts",
+    "csvTs": "csv.ts",
+    "tests": "tests/",
+    "importTestTs": "import.test.ts",
+    "packageJson": "package.json",
+    "theImporterDropsRows": "The importer drops rows with quoted commas. Fix it and run the tests.",
+    "readSrcImportTs": "Read src/import.ts",
+    "readTestsImportTest": "Read tests/import.test.ts",
+    "editSrcImportTs": "Edit src/import.ts",
+    "runNpmTest": "Run <code>npm test</code>?",
+    "allow": "Allow",
+    "deny": "Deny",
+    "ranNpmTest": "Ran npm test",
+    "checkpoint3": "Checkpoint 3",
+    "rewindToUndoEvery": "Rewind to undo every change",
+    "parserNgtr": "~/parser · ngtr",
+    "theNgtrCommandIn": "The ngtr command in a terminal: asked why parse() fails on empty lines, it reads the file, searches the project, edits it, asks before running the tests, and explains the fix.",
+    "parser": "~/parser $",
+    "readSrcParseTs": "<span>●</span> Read src/parse.ts",
+    "searchParse6Matches": "<span>●</span> Search “parse(” <span>· 6 matches</span>",
+    "editSrcParseTs": "<span>●</span> Edit src/parse.ts <span>+2</span>",
+    "runNpmTestY": "<span>?</span> Run npm test <span>[y/N]</span>",
+    "y": "y",
+    "n31TestsPass": "✓ 31 tests pass",
+    "plansExample": "plans.example",
+    "theChromeExtensionS": "The Chrome extension's side panel: asked which plan gives the most storage per dollar, it asks to read the site, reads the three plans on the page, and answers.",
+    "pickAPlan": "Pick a plan",
+    "sidePanel": "Side panel",
+    "letNeuralgtrReadPlans": "Let NeuralGTR read plans.example?",
+    "allowOnce": "Allow once",
+    "no": "No",
+    "readingThePage": "Reading the page",
+    "readThePage": "Read the page",
+    "settingsLocalModels": "Settings → Local models",
+    "theDesktopAppS": "The desktop app's local models: pressing Get on {name} downloads it, starts it, and it is ready to use offline.",
+    "recommended": "Recommended",
+    "get": "Get",
+    "starting": "Starting",
+    "running": "Running",
+    "readyWorksWithThe": "Ready. Works with the network off.",
+    "downloadsFromHuggingFace": "Downloads from Hugging Face, runs on this computer.",
+    "webSearch": "Web search",
+    "aQuestionAnsweredWith": "A question answered with web search: three sources appear, and the answer cites them with numbers.",
+    "whenIsTheEclipse": "When is the eclipse in Spain?",
+    "searchedTheWeb": "Searched the web",
+    "charts": "Charts",
+    "aReplyDrawnAs": "A reply drawn as a bar chart of sales by region, with the bars growing in.",
+    "q3SalesByRegion": "Q3 sales by region, as a chart",
+    "voice": "Voice",
+    "voiceModeTheMicrophone": "Voice mode: the microphone level moves while you speak, and your words appear as text.",
+    "listening": "Listening",
+    "tapToTalk": "Tap to talk",
+    "answering": "Answering",
+    "settingsMemory": "Settings → Memory",
+    "theMemoryListA": "The memory list: a new memory is added, and each one can be edited or deleted.",
+    "editDelete": "Edit · Delete",
+    "offInPrivateChats": "Off in private chats. Yours to see and change.",
+    "documents": "Documents",
+    "a212PagePdf": "A 212-page PDF is searched in full: a progress bar fills page by page, then the matching passages are listed with page numbers.",
+    "annualReportPdf212": "annual-report.pdf · 212 pages",
+    "searchingPageOf212": "Searching page {max, number} of 212",
+    "searchedAll212Pages": "Searched all 212 pages",
+    "p": "p. {value, number}",
+    "python": "Python",
+    "pythonRunningInThe": "Python running in the browser: three lines of pandas are written, run, and print totals per region.",
+    "ranPython": "Ran Python",
+    "routeOnThisComputer": "This computer · {name}",
+    "routeYourKey": "Your key · OpenAI",
+    "routeHosted": "Hosted · free",
+    "staysOnThisComputer": "Stays on this computer.",
+    "goesToOpenai": "Goes to OpenAI, with your own key.",
+    "goesToOurServers": "Goes to our servers. Not trained on, not logged.",
+    "destYourComputer": "Your computer",
+    "destAProviderYouPick": "A provider you pick",
+    "destWithYourOwnApiKey": "With your own API key",
+    "destNeuralgtrHosted": "NeuralGTR hosted",
+    "destOpenModelsFree": "Open models, free",
+    "phoneTitle": "Code · on your phone",
+    "phoneLabel": "Code on a phone paired with the desktop app: the csv-importer session is waiting for an answer; opened, it asks to run npm test, Allow is tapped, and the 12 tests pass.",
+    "phoneSessions": "Sessions",
+    "phoneWaiting": "Waiting for your answer",
+    "phoneFinished": "Finished",
+    "phonePassed": "12 passed",
+    "phoneSteer": "Steer the agent…",
+    "screenTitle": "NeuralGTR <span>· screen control</span>",
+    "screenLabel": "Screen control in the desktop app: asked to fill in last month's totals in a budget spreadsheet, the model takes a screenshot, clicks a cell and types the totals while the screen's edges glow, with Pause and Stop at the top.",
+    "screenAsk": "Put last month's totals into the budget sheet.",
+    "screenShot": "Took a screenshot",
+    "screenClick": "Clicked cell B4 in Budget",
+    "screenType": "Typed 4 totals",
+    "screenDone": "Done: rent, food, travel and bills are filled in for November.",
+    "screenPause": "Pause",
+    "screenStop": "Stop",
+    "screenApp": "Budget · Sheets",
+    "screenRent": "Rent",
+    "screenFood": "Food",
+    "screenTravel": "Travel",
+    "screenBills": "Bills",
+    "phoneTime": "9:41",
+    "anywhereTitle": "Local Anywhere",
+    "anywhereLabel": "A phone chats with a model on a computer at home: the question goes out encrypted, the computer writes the answer, and it appears on the phone.",
+    "anywhereComputer": "Your computer",
+    "anywhereModel": "Qwen3.5 9B",
+    "anywhereWriting": "Writing…",
+    "anywhereReady": "Ready",
+    "anywhereLink": "Encrypted",
+    "anywhereAsk": "Plan a 3 day trip to Porto in spring",
+    "anywhereAnswer": "Day 1: the old town and the river. Day 2: the coast by tram, then Foz at sunset. Day 3: the Douro valley by train.",
+    "anywhereOn": "on your computer"
+  },
+  "shell": {
+    "openInYourBrowser": "Open in your browser",
+    "downloadForFree": "Download for free",
+    "desktopAppComingSoon": "Desktop app coming soon",
+    "soon": "Soon",
+    "neuralgtrHome": "NeuralGTR home",
+    "site": "Site",
+    "aFreeAiWorkspace": "A free AI workspace for models on your own computer, and any other model you choose. Private by default, no account needed.",
+    "footer": "Footer",
+    "n2026NeuralgtrFreeWith": "© 2026 NeuralGTR. Free, with no ads, and we don't train on your chats.",
+    "freeWithNoAccount": "Free, with no account. Download the desktop app to run models on your own computer.",
+    "noAccountNoDownload": "No account, no download. The desktop app with local models follows as soon as it's out.",
+    "products": "Products",
+    "openTheApp": "Open the app",
+    "learn": "Learn",
+    "getStarted": "Get started",
+    "openCode": "Open Code",
+    "download": "Download",
+    "docs": "Docs",
+    "signIn": "Sign in",
+    "createAnAccount": "Create an account",
+    "sourceCode": "Source code",
+    "licenseAgpl30": "License: AGPL-3.0",
+    "tryItInYourBrowser": "Try it in your browser now.",
+    "followUs": "NeuralGTR on social media",
+    "resources": "Resources",
+    "company": "Company"
+  },
+  "themeSwitch": {
+    "theme": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark"
+  },
+  "content": {
+    "products": {
+      "desktop": {
+        "name": "Desktop app",
+        "line": "The main app: runs models on your computer",
+        "title": "The whole workspace, on your own computer",
+        "lead": "NeuralGTR Desktop is the full app for macOS, Windows and Linux, and the one that runs open models on your own machine. Pick a recommended model, it downloads and starts, and your chats never leave the computer.",
+        "status": "Free download",
+        "statusSoon": "Coming soon",
+        "points": {
+          "runsOpenModels": "Runs open models with llama.cpp: a recommended one in one click, or any GGUF from Hugging Face",
+          "connectsToOllama": "Connects to Ollama, LM Studio or any OpenAI-compatible server you already run",
+          "everythingInThe": "Everything in the browser app, plus connectors (your apps and MCP servers) in chats",
+          "computerAccessWhen": "Computer access when you ask: the model can run a command, open a file or take a screenshot, and asks before each step",
+          "worksWithoutAn": "Works without an account; sign in only if you want sync",
+          "macosWindowsAnd": "macOS, Windows and Linux: deb, rpm, AppImage, Flatpak, Snap and AUR"
+        }
+      },
+      "code": {
+        "name": "NeuralGTR Code",
+        "line": "A coding agent that works in your projects",
+        "title": "A coding agent that stays on your machine",
+        "lead": "Code reads your project, edits files, runs your commands and tests, and shows every change as a diff you can rewind. It works with any model, including one running on your computer.",
+        "status": "In the desktop app",
+        "statusSoon": "Coming soon, with the desktop app",
+        "points": {
+          "readsYourProject": "Reads your project, edits files, runs your commands and tests",
+          "asksBeforeCommands": "Asks before commands; diffs, checkpoints and rewind for every change",
+          "optionalSandboxPer": "Optional sandbox per project on macOS, Linux and Windows",
+          "parallelSessionsOn": "Parallel sessions on their own git branches, plan mode, MCP, skills and hooks",
+          "tokenAndDollar": "Token and dollar caps per turn and session"
+        }
+      },
+      "cli": {
+        "name": "ngtr for the terminal",
+        "line": "Chat and Code in a terminal, for SSH and scripts",
+        "title": "Chat and Code in your terminal",
+        "lead": "ngtr brings the desktop app's Code and chats to the terminal: the same coding agent in a full-screen interface or in one-shot runs for scripts and CI, and plain chats with ngtr chat. A VS Code extension opens it beside your editor with the file you're in.",
+        "status": "With the desktop app, or from npm and Homebrew",
+        "statusSoon": "Coming soon, with the desktop app",
+        "points": {
+          "theSameAgent": "The same agent, tools and permissions as Code in the desktop app",
+          "worksOverSsh": "Works over SSH, in scripts and in CI",
+          "aVsCode": "A VS Code extension opens it next to your editor",
+          "sessionsCheckpointsAnd": "Sessions, checkpoints and approvals kept on your computer",
+          "accountAndModels": "Plain chats with web search, your account with ngtr login, and your own models with ngtr models add"
+        }
+      },
+      "extension": {
+        "name": "Chrome extension",
+        "line": "A side-panel chat, and an agent for sites",
+        "title": "NeuralGTR in your own browser",
+        "lead": "A side-panel chat next to the page you're on, and an agent that can use sites for you in your own Chrome. It asks before it touches a new site, and you can pause it at any time.",
+        "status": "Coming soon to the Chrome Web Store",
+        "points": {
+          "aChatIn": "A chat in Chrome's side panel, with any model",
+          "anAgentThat": "An agent that clicks, types and reads pages in a tab group of its own",
+          "asksBeforeEach": "Asks before each new site; pause or stop it at any time",
+          "linksToThe": "Links to the desktop app or your account"
+        }
+      },
+      "web": {
+        "name": "Browser app",
+        "line": "Nothing to install, no account",
+        "title": "The app in any browser",
+        "lead": "Chat in any browser with our hosted open models or your own API keys. As a guest your history stays in that browser; sign in only if you want it on other devices too.",
+        "status": "Available now",
+        "points": {
+          "noSignUp": "No sign-up: chat as a guest, with your history kept in this browser",
+          "ourHostedOpen": "Our hosted open models, free, or your own API keys",
+          "documentsWebSearch": "Documents, web search, voice, memory, charts and Python",
+          "installItAs": "Install it as an app on your computer or phone"
+        }
+      },
+      "phone": {
+        "name": "Code on your phone",
+        "line": "Follow and steer Code from your phone",
+        "title": "Your coding sessions, from your phone",
+        "lead": "Pair your phone with the desktop app to follow Code sessions as they run, answer the agent, allow or deny a command, and steer or stop a turn. There is no app to install: the phone opens a page, and what it says to your computer is end-to-end encrypted.",
+        "status": "In the desktop app",
+        "statusSoon": "Coming soon, with the desktop app",
+        "points": {
+          "followEverySession": "Follow every Code session on your computer, live, from a page on your phone",
+          "allowOrDeny": "Allow or deny a command, answer the agent's questions, steer or stop a turn",
+          "notifications": "A notification when a session needs you or finishes",
+          "accessPerDevice": "Choose what each phone may do: watch only, answer and steer, or full control",
+          "endToEnd": "End-to-end encrypted: the relay passes messages along but can't read them",
+          "noAppToInstall": "No app to install: scan a QR code from the desktop app"
+        }
+      },
+      "localAnywhere": {
+        "name": "Local Anywhere",
+        "line": "Your computer's models, on your phone",
+        "title": "Your own AI, wherever you are",
+        "lead": "Chat with the models on your computer from your phone or any browser. Your computer does the work, so the model can be as big as your computer runs, and what you write travels end-to-end encrypted between the two.",
+        "status": "In the desktop app and the browser app",
+        "statusSoon": "Coming with the next desktop release",
+        "points": {
+          "anyBrowser": "Works in any browser on any phone, tablet or laptop, with no app to install there",
+          "endToEnd": "End-to-end encrypted: our relay passes the messages along but can't read them",
+          "modelsOnly": "A connected browser gets your local models and nothing else: no files, no Code sessions, no API keys",
+          "keepsWriting": "Lock your phone in the middle of a reply: your computer finishes it, and you read on where you left off",
+          "twoWays": "Connect by scanning a code, or from a browser signed in to your account once you allow it on the computer",
+          "offUntil": "Off until you turn it on, and any device can be removed again in a click"
+        }
+      }
+    },
+    "routes": {
+      "onYourComputer": {
+        "title": "On your computer",
+        "where": "Desktop app",
+        "body": "The desktop app downloads a free open model and runs it on your own machine. It works offline.",
+        "data": "They stay on your computer."
+      },
+      "yourOwnApi": {
+        "title": "Your own API key",
+        "where": "Desktop or browser",
+        "body": "Connect OpenAI, Anthropic, Gemini, OpenRouter, or any OpenAI-compatible server, including your company's own.",
+        "data": "To the provider you picked, under its terms."
+      },
+      "ourHostedModels": {
+        "title": "Our hosted models",
+        "where": "Desktop or browser",
+        "body": "Open models we run for you, free and with no account. The quickest way to try NeuralGTR.",
+        "data": "To our servers to be answered. We don't train on them or log their text."
+      }
+    },
+    "engines": {
+      "anyGgufOn": {
+        "name": "Any GGUF on Hugging Face"
+      },
+      "llamaCpp": {},
+      "ollama": {},
+      "lmStudio": {},
+      "vllm": {},
+      "anyOpenaiCompatible": {
+        "name": "Any OpenAI-compatible server"
+      }
+    },
+    "features": {
+      "webSearchWith": {
+        "title": "Web search with sources",
+        "body": "Numbered citations you can click; self-host the search too."
+      },
+      "longDocuments": {
+        "title": "Long documents",
+        "body": "PDFs, Word, spreadsheets. Big files are searched in full, not truncated."
+      },
+      "chartsAndTables": {
+        "title": "Charts and tables",
+        "body": "Answers as charts, tables, diagrams, quizzes and flashcards, with CSV export."
+      },
+      "voice": {
+        "title": "Voice",
+        "body": "Talk instead of type. Speech recognition and the voice can run on your device."
+      },
+      "memoryYouControl": {
+        "title": "Memory you control",
+        "body": "See, edit, pin or delete everything it remembers. Off for private chats."
+      },
+      "pythonBuiltIn": {
+        "title": "Python built in",
+        "body": "Analyses data in a Python runtime inside your browser, not on a server."
+      }
+    },
+    "more": {
+      "projects": {
+        "title": "Projects",
+        "body": "Folders of chats that share instructions and files."
+      },
+      "privateChats": {
+        "title": "Private chats",
+        "body": "Not saved, no memory, never synced."
+      },
+      "skills": {
+        "title": "Skills",
+        "body": "Reusable instructions, called with /name."
+      },
+      "mcpServers": {
+        "title": "MCP servers",
+        "body": "Your tools and data sources, in chats and Code."
+      },
+      "canvas": {
+        "title": "Canvas",
+        "body": "A side editor for drafts and code the model edits with you."
+      },
+      "usageLimits": {
+        "title": "Usage limits",
+        "body": "Token and dollar caps per turn and session in Code."
+      },
+      "sharing": {
+        "title": "Sharing",
+        "body": "Read-only links, or a live chat with your team."
+      },
+      "installAsAn": {
+        "title": "Install as an app",
+        "body": "From the browser on desktop and phone."
+      }
+    },
+    "promises": {
+      "noAccountNeeded": {
+        "title": "No account needed",
+        "body": "In the desktop app or the browser. A guest's history stays in that browser."
+      },
+      "weDonT": {
+        "title": "We don't train on your chats",
+        "body": "No pipeline uses them. We show no ads and sell no data."
+      },
+      "noMessageText": {
+        "title": "No message text in our logs",
+        "body": "Our servers don't write what you send to their logs."
+      },
+      "syncedDataIs": {
+        "title": "Synced data is encrypted",
+        "body": "If you sign in and sync, your data is encrypted at rest with a key per user."
+      },
+      "privateChatsStay": {
+        "title": "Private chats stay private",
+        "body": "Never synced, saved or remembered."
+      },
+      "yourKeysStay": {
+        "title": "Your keys stay secret",
+        "body": "Provider keys are encrypted and never sent back to the browser."
+      }
+    },
+    "teams": {
+      "selfHostEverything": {
+        "title": "Self-host everything",
+        "body": "The app and web search from one container image, pointed at your own model servers."
+      },
+      "localByDefault": {
+        "title": "Local by default",
+        "body": "Staff run models on their own laptops; nothing leaves the device."
+      },
+      "teamPolicy": {
+        "title": "Team policy",
+        "body": "A managed policy file sets what the desktop app and its agent may do."
+      },
+      "adminConsole": {
+        "title": "Admin console",
+        "body": "Accounts, staff roles, passkeys, two-step sign-in and an audit log."
+      },
+      "spendingCaps": {
+        "title": "Spending caps",
+        "body": "Token and dollar caps per turn and session for the coding agent."
+      },
+      "sandboxedAgent": {
+        "title": "Sandboxed agent",
+        "body": "Code's commands run in the OS sandbox, and computer access is asked every time."
+      }
+    },
+    "compare": {
+      "runsModelsOn": {
+        "feature": "Runs models on your own computer",
+        "marks": {
+          "throughALocal": "Through a local server",
+          "ollamaInCodex": "Through Ollama, in Codex only",
+          "ollamaOnMacos": "Through Ollama, on macOS"
+        }
+      },
+      "modelsFromAny": {
+        "feature": "Models from any provider, with your own keys"
+      },
+      "useItWithout": {
+        "feature": "Use it without an account",
+        "marks": {
+          "limited": "Limited"
+        }
+      },
+      "chatWithYour": {
+        "feature": "Chat with your documents"
+      },
+      "webSearch": {
+        "feature": "Web search",
+        "marks": {
+          "inBionic": "In its Bionic app",
+          "withAnAccount": "With an account"
+        }
+      },
+      "voiceConversations": {
+        "feature": "Voice conversations",
+        "marks": {
+          "inItsPhoneApps": "In its phone apps",
+          "voiceInputOnly": "Voice input only"
+        }
+      },
+      "codingAgentThat": {
+        "feature": "Coding agent that edits your project",
+        "marks": {
+          "separateApp": "Separate app",
+          "inBionic": "In its Bionic app",
+          "launchesOtherTools": "Launches other tools"
+        }
+      },
+      "usesYourApps": {
+        "feature": "Uses the apps on your computer (computer use)",
+        "marks": {
+          "browserOnly": "Its browser only",
+          "macosAndWindows": "macOS and Windows",
+          "claimedForBionic": "Claimed for Bionic, not described"
+        }
+      },
+      "steerFromYourPhone": {
+        "feature": "Steer coding sessions from your phone",
+        "marks": {
+          "inBionicOnIphone": "In Bionic, on iPhone and iPad"
+        }
+      },
+      "endToEnd": {
+        "feature": "Remote link end-to-end encrypted",
+        "marks": {
+          "notStated": "Not stated",
+          "inTransitOnly": "In transit only (TLS)",
+          "inBionic": "In its Bionic app"
+        }
+      },
+      "desktopOnAll": {
+        "feature": "Desktop app for macOS, Windows and Linux",
+        "marks": {
+          "linuxInBeta": "Linux in beta",
+          "linuxInPreview": "Linux in preview",
+          "commandLineOnLinux": "Command line only on Linux"
+        }
+      },
+      "freeToUse": {
+        "feature": "Free to use",
+        "marks": {
+          "freeTier": "Free tier",
+          "appPriceNotStated": "Desktop app's price not stated"
+        }
+      },
+      "openSourceCode": {
+        "feature": "Open-source code"
+      },
+      "serverWithoutApp": {
+        "feature": "Runs local models on a server, without the app"
+      },
+      "setUpCodingTools": {
+        "feature": "Sets up other coding tools on your local models in one command",
+        "marks": {
+          "manualSteps": "Manual steps per tool"
+        }
+      },
+      "importAndQuantize": {
+        "feature": "Turns Safetensors weights into a quantized model"
+      },
+      "localFromPhone": {
+        "feature": "Chat with your computer's models from your phone",
+        "marks": {
+          "nextRelease": "In the next release",
+          "codingSessions": "In coding sessions only",
+          "iphoneAndIpad": "iPhone and iPad"
+        }
+      }
+    },
+    "switching": {
+      "chatgptOrClaude": {
+        "from": "ChatGPT or Claude",
+        "body": "Keep using their models with your own key, next to free local ones, in one app that shows where each chat goes."
+      },
+      "opencode": {
+        "from": "opencode",
+        "body": "The same any-model coding agent idea, plus a full AI workspace with documents, web search, voice and memory."
+      },
+      "lmStudio": {
+        "from": "LM Studio",
+        "body": "Keep your local models, and add web search, voice, memory, cloud models when you need them, and a coding agent."
+      },
+      "ollama": {
+        "from": "Ollama",
+        "body": "Keep your Ollama models: NeuralGTR connects to it, and adds web search, voice, memory, cloud models when you need them, and a coding agent."
+      }
+    },
+    "faq": {
+      "isNeuralgtrA": {
+        "q": "Is NeuralGTR a hosted service?",
+        "a": "Only if you want it to be. The app runs on your computer (the desktop app) or in your browser, and your chats are kept there unless you sign in to sync. The model that answers runs where you choose: on your computer, at a provider you connect, or on our servers. Every chat shows which."
+      },
+      "whatDoI": {
+        "q": "What do I need to run a model locally?",
+        "a": "The desktop app, and a computer with enough memory for the model you pick: a small model runs on most laptops from the last few years, bigger ones want 16–32 GB. Download a recommended model or any GGUF from Hugging Face in the app, or point it at a server you already run, like Ollama or LM Studio. The app brings its own llama.cpp, so there's nothing else to install."
+      },
+      "doesAnythingLeave": {
+        "q": "Does anything leave my computer with a local model?",
+        "a": "Not your chat. It goes to the model on loopback on your own machine, and it works with the network off. Only features you ask for that need the internet, like web search, go out, and the app shows when they do."
+      },
+      "doINeed": {
+        "q": "Do I need an account?",
+        "a": "No, the desktop app works without one, and the browser app lets you chat as a guest with your history kept in that browser. An account is optional: it syncs between devices, encrypted, and lets you share chats."
+      },
+      "isItQuick": {
+        "q": "Is it quick?",
+        "a": "The interface is. The website's pages are built ahead of time, and the app loads the chat first: Code, settings, math and code highlighting follow after it or when you use them. How fast an answer comes depends on the model: a local one at your computer's speed, a hosted one at its provider's."
+      },
+      "isItReally": {
+        "q": "Is it free?",
+        "a": "Yes, with no paid plan and no ads. Local models and your own keys have no limits from us; the hosted models have a fair-use allowance so they stay free for everyone."
+      },
+      "canMyCompany": {
+        "q": "Can my company run it on its own servers?",
+        "a": "Yes, the app and its search engine self-host from one container image, pointed at your own model servers, with accounts, passkeys and an admin console. The desktop app reads a team policy file your IT can manage."
+      },
+      "whatHappensWhen": {
+        "q": "What happens when I use a cloud provider's model?",
+        "a": "Your chat goes to the provider you chose, with your own key, under your agreement with them. The app always shows which provider a chat goes to, and we don't add anything to it."
+      },
+      "localOnMyPhone": {
+        "q": "Can I use my computer's models from my phone?",
+        "a": "Yes, with Local Anywhere. Turn it on in the desktop app (Settings → Models → On this computer), scan the code with your phone, and your computer's models are in the phone's model menu. The computer has to be awake with NeuralGTR open. Messages go through our relay end-to-end encrypted, so it can't read them."
+      }
+    },
+    "pages": {
+      "howItWorks": {
+        "label": "How it works"
+      },
+      "localModels": {
+        "label": "Local models"
+      },
+      "products": {
+        "label": "Products"
+      },
+      "features": {
+        "label": "Features"
+      },
+      "compare": {
+        "label": "Compare"
+      },
+      "privacy": {
+        "label": "Privacy"
+      },
+      "teams": {
+        "label": "Teams"
+      },
+      "faq": {
+        "label": "FAQ"
+      },
+      "changelog": {
+        "label": "Changelog"
+      },
+      "download": {
+        "label": "Download"
+      },
+      "contributors": {
+        "label": "Contributors"
+      },
+      "contact": {
+        "label": "Contact"
+      },
+      "terms": {
+        "label": "Terms"
+      },
+      "privacyPolicy": {
+        "label": "Privacy Policy"
+      }
+    }
+  },
+  "siteMap": {
+    "home": "Home",
+    "breadcrumb": "Breadcrumb"
+  },
+  "localModelsPage": {
+    "metaTitle": "Local AI models on your own computer",
+    "metaDescription": "Run open AI models on your own computer with NeuralGTR Desktop: pick one sized for your machine, it downloads from Hugging Face and runs with llama.cpp, offline and private. Or connect Ollama, LM Studio or any OpenAI-compatible server.",
+    "title": "Run AI on your own computer.",
+    "lead": "Your chats go to a model on your machine and nowhere else. NeuralGTR Desktop picks one that fits your computer, downloads it and starts it, and it keeps working with the Wi-Fi off.",
+    "stepsTitle": "Three steps, no terminal.",
+    "pickTitle": "Pick a model",
+    "pickBody": "Recommended open models, each shown at the size your computer can run. Or search Hugging Face for any GGUF model, community fine-tunes included.",
+    "downloadTitle": "It downloads",
+    "downloadBody": "From Hugging Face, one at a time, with its progress and a Cancel button. The size is chosen for your memory and GPU.",
+    "runTitle": "It runs on your machine",
+    "runBody": "llama.cpp serves it on your computer only, and it joins the model picker like any other model. Chats, documents, memory and Code all use it.",
+    "fitTitle": "Sized for the memory you have.",
+    "fitBody": "The app reads your memory, GPU and free disk space and judges every model against them: Apple silicon's shared memory, an NVIDIA GPU, or the processor alone. Nothing is blocked; a model that may be slow or may not fit says how much it needs before you start.",
+    "serversTitle": "Use the server you have.",
+    "serversBody": "Connect Ollama, LM Studio, vLLM or any OpenAI-compatible server you already run, and its models show up in the same picker.",
+    "privateTitle": "Nothing leaves the computer.",
+    "platforms": "Running models works on macOS and Linux today. On Windows you can already find and download them; running them there is on the way.",
+    "moreDesktop": "More about the desktop app",
+    "moreHowItWorks": "How NeuralGTR works",
+    "endTitle": "Try it in your browser while you wait.",
+    "endBody": "Our hosted open models answer with no account and no download. Local models come with the desktop app.",
+    "anywhereTitle": "Take them with you.",
+    "anywhereBody": "With Local Anywhere, your phone or any browser uses the models on this computer, end-to-end encrypted, with nothing to install on the other device.",
+    "moreAnywhere": "Local Anywhere"
+  },
+  "download": {
+    "metaTitle": "Download for macOS, Windows and Linux",
+    "metaDescription": "NeuralGTR Desktop is free for macOS (Apple silicon and Intel), Windows and Linux (deb, rpm, AppImage, Flatpak, Snap and AUR). Run AI models on your own computer, with no account.",
+    "title": "Download NeuralGTR",
+    "lead": "The free desktop app for macOS, Windows and Linux. Run models on your own computer, use your own keys, and work on projects with Code, with no account.",
+    "comingSoon": "The desktop app isn't out yet. Use NeuralGTR in your browser today; the downloads will be here with the first release.",
+    "forThisMac": "Download for Mac (Apple silicon)",
+    "forThisMacIntel": "Download for Mac (Intel)",
+    "forThisWindows": "Download for Windows",
+    "forThisWindowsArm": "Download for Windows on Arm",
+    "forThisLinux": "Download for Linux",
+    "macos": "Mac",
+    "windows": "Windows",
+    "linux": "Linux",
+    "download": "Download",
+    "deb": ".deb (Ubuntu, Debian)",
+    "rpm": ".rpm (Fedora, openSUSE)",
+    "appimage": "AppImage",
+    "appleSilicon": "Apple silicon",
+    "intel": "Intel",
+    "macosSteps": "macOS 13 or later. Not sure which? Apple menu → About This Mac: a Chip line means Apple silicon, a Processor line means Intel. Open the file and drag NeuralGTR into Applications, or install it with Homebrew: brew install --cask neuralgtr/tap/neuralgtr.",
+    "windowsSteps": "Open the installer and NeuralGTR starts when it's done. If Windows warns about a new app, choose More info, then Run anyway.",
+    "linuxSteps": "Open the .deb or .rpm with your software center, or allow the AppImage to run as a program.",
+    "armVersion": "Download for Arm",
+    "armFiles": "For Arm: <deb>.deb</deb>, <rpm>.rpm</rpm> or <appimage>AppImage</appimage>.",
+    "terminal": "Terminal",
+    "terminalSteps": "<code>ngtr</code> is NeuralGTR Code in your terminal, on macOS, Windows and Linux, and runs local models on a server without the app (<code>ngtr models serve</code>). It needs Node.js 22 or later; the desktop app includes it. Update it with <code>npm update -g @neuralgtr/ngtr</code> or <code>brew upgrade ngtr</code>. <docs>How to use ngtr</docs>",
+    "keepsUpToDate": "The app keeps itself up to date.",
+    "allFiles": "All files and checksums, plus Flatpak and Snap"
+  },
+  "contributors": {
+    "metaTitle": "Contributors",
+    "metaDescription": "The people who build NeuralGTR, the free and open-source AI workspace for every model, and how to join them: a first issue, a bug fix or an idea.",
+    "title": "Built in the open, by people like you.",
+    "lead": "NeuralGTR is free and open source. Everyone whose work is in it is here, most commits first.",
+    "contribute": "Start contributing",
+    "onGithub": "NeuralGTR on GitHub",
+    "count": "{count, plural, =0 {No contributors yet} one {# contributor} other {# contributors}}",
+    "commits": "{count, plural, one {# commit} other {# commits}}",
+    "unavailable": "GitHub couldn't be reached just now, so the list can't be shown.",
+    "unavailableLink": "See it on GitHub",
+    "joinTitle": "Your name could be next.",
+    "joinLead": "You don't need to know the whole app to help. Pick something small, say on the issue that you're taking it, and open a pull request.",
+    "ways": {
+      "firstIssue": {
+        "title": "Take a first issue",
+        "body": "Small, well-described tasks picked out for someone new to the code.",
+        "link": "Good first issues"
+      },
+      "helpWanted": {
+        "title": "Fix something that matters",
+        "body": "Bugs and features we'd most like a hand with, from the app to the desktop helpers.",
+        "link": "Help wanted"
+      },
+      "idea": {
+        "title": "Share an idea",
+        "body": "A bigger change starts as a conversation, so it fits where the app is going.",
+        "link": "Open Discussions"
+      }
+    }
+  },
+  "contact": {
+    "metaTitle": "Contact",
+    "metaDescription": "Get in touch with NeuralGTR: questions about the app, teams and companies, press and partnerships. Email neuralgtr@gmail.com, join our Discord, or follow along on X, Instagram, TikTok and YouTube.",
+    "title": "Get in touch.",
+    "lead": "Email us at {email}. A person reads every message.",
+    "emailUs": "Email us",
+    "people": {
+      "title": "Using NeuralGTR",
+      "body": "Questions, help with a provider or a local model, or feedback on the app.",
+      "subject": "Question about NeuralGTR"
+    },
+    "companies": {
+      "title": "For companies",
+      "body": "Running NeuralGTR at work, self-hosting, a pilot for your team, press or partnerships.",
+      "subject": "NeuralGTR for our company"
+    },
+    "security": "Found a security problem?",
+    "securityLink": "Report it privately on GitHub",
+    "bugs": "Found a bug?",
+    "bugsLink": "Open an issue on GitHub",
+    "questions": "Have a question or an idea?",
+    "questionsLink": "Ask in Discussions on GitHub",
+    "follow": "Follow NeuralGTR"
+  },
+  "legal": {
+    "updated": "Last updated {date}",
+    "contents": "On this page",
+    "questions": "Questions about this page? Write to <email></email>.",
+    "readPrivacyPolicy": "Privacy Policy",
+    "readTerms": "Terms of Service",
+    "terms": {
+      "metaTitle": "Terms of Service",
+      "metaDescription": "The rules for using NeuralGTR's website, web app and hosted models.",
+      "title": "Terms of Service",
+      "intro": "These terms are the agreement between you and NeuralGTR, run by Cemal Shabinas, for using NeuralGTR: the website, the web app, the desktop app, accounts and the models we host. Please read them before you use NeuralGTR.",
+      "s1": {
+        "title": "Using NeuralGTR",
+        "body": "By using the service you agree to these terms. If you don't agree, don't use it. NeuralGTR is free. You can chat without an account; an account adds sync, sharing, scheduled chats and keys kept on our server."
+      },
+      "s2": {
+        "title": "Your account",
+        "body": "Give a real email address and keep your password, passkeys and two-step codes to yourself. You can also sign in with a Google account, which is between you and Google under Google's own terms; we keep only the link to it. You are responsible for what happens in your account. You must be 18 or older to create or use an account, and at least 13, or older where your country's law requires it, to use NeuralGTR without one."
+      },
+      "s3": {
+        "title": "Your content",
+        "body": "What you write and the answers you get are yours, as far as the law allows. You give us only the permission we need to run the service for you: to store your data, send your messages to the model you picked and show them back to you and to the people you share them with. We don't use your chats to train models."
+      },
+      "s4": {
+        "title": "AI answers can be wrong",
+        "body": "Models make mistakes and can sound sure when they are wrong. Check anything important before you rely on it. Answers are not medical, legal, financial or other professional advice."
+      },
+      "s5": {
+        "title": "What you may not do",
+        "body": "Don't use NeuralGTR to break the law, to harm or harass other people, or to make or share sexual content involving minors, which is never allowed. Don't attack or overload the service, get around its limits or sign-in, or reach other people's data. When you connect a provider's model, follow that provider's terms too."
+      },
+      "s6": {
+        "title": "Other providers' models",
+        "body": "When you add your own key or endpoint, or sign in with a ChatGPT plan, your messages go to that provider under its own terms and privacy policy, and a plan's use counts toward that plan's limits. We aren't responsible for what another provider does with them or for its availability. If you share one of your models with other people, through Local Anywhere or a connection in your account, their messages go to your computer or your provider, you are responsible for that model and its costs, and you must follow your provider's terms. If you use a model someone shares with you, its owner chose the provider and can limit or end your use at any time; that owner's computer or provider, and the owner, may be able to see what you send."
+      },
+      "s7": {
+        "title": "Limits and changes to the service",
+        "body": "The hosted models and cloud computers have a free usage allowance so the service stays inside its monthly budget, and it may change. When the month's budget is used up they pause until the 1st (UTC); your own keys and local models keep working. We may change, pause or end features, and we may limit or suspend use that harms the service or other people."
+      },
+      "s8": {
+        "title": "The desktop app and Code",
+        "body": "On your computer, NeuralGTR Code can read and change files and run commands in the folders you give it, and other tools act on your computer when you allow them. You decide what it may do and you are responsible for what you approve. Keep backups of work that matters."
+      },
+      "s9": {
+        "title": "Ending your account",
+        "body": "You can delete your account at any time in Settings → Your data. We may suspend or close an account that breaks these terms, and we'll tell you why when we can."
+      },
+      "s10": {
+        "title": "No warranty",
+        "body": "The service is provided as it is and as available, without warranties of any kind, to the extent the law allows. We don't promise it will be uninterrupted, error-free or fit for a particular purpose."
+      },
+      "s11": {
+        "title": "Limits on liability",
+        "body": "To the extent the law allows, we aren't liable for indirect or consequential losses, lost data or lost profits from using the service. Nothing in these terms limits liability that the law doesn't allow to be limited, or rights you have as a consumer."
+      },
+      "s12": {
+        "title": "Using our apps",
+        "body": "You may use the NeuralGTR website, web app and desktop app for personal or work use, free of charge, as these terms allow. Updates to the apps may add, change or remove features. The NeuralGTR name and logo belong to us."
+      },
+      "s13": {
+        "title": "Changes to these terms",
+        "body": "When we change these terms we update this page and its date. For important changes we'll also say so in the app before they apply. Using the service after that means you accept the new terms."
+      }
+    },
+    "privacyPolicy": {
+      "metaTitle": "Privacy Policy",
+      "metaDescription": "What NeuralGTR collects, why, where it goes and how to export or delete it.",
+      "title": "Privacy Policy",
+      "intro": "This policy explains what data the NeuralGTR service handles, why, and the choices you have. NeuralGTR is run by Cemal Shabinas, who is responsible for your data here. For the short version, see our privacy promises.",
+      "s1": {
+        "title": "Without an account",
+        "body": "Guests' chats, memories and settings stay in their own browser. The desktop app keeps them on your computer. To keep itself up to date, it asks our website every few hours whether there's a new version, sending only its version and system, and once a day for the list of local models it recommends, sending nothing about you or your computer; the update itself downloads from GitHub. On Linux, the .deb and .rpm also add our package repository, so your system's software updates ask our website for new versions too, as they do for any repository. Some features download what they need the first time you use them, from where it's published: Python, diagrams and voice in the browser load their code from jsDelivr and their voice models from Hugging Face, and the desktop app downloads the local models you pick from Hugging Face, and the Code plugins you install from npm or the Git address you give. Those sites see your internet address, as with any download, but nothing from your chats. Apart from the usage statistics below, which you can turn off, we don't create a profile of you."
+      },
+      "s2": {
+        "title": "Your messages",
+        "body": "Each message goes to the model you pick, and the app always shows which. With a local model in the desktop app it never leaves your computer. If you use Local Anywhere to chat with your computer's models from another browser, messages between the two pass through our relay end-to-end encrypted: we can't read them, and see only the two internet addresses, when they're connected and how much is sent. With a model we host, our server passes it to a GPU we rent and returns the answer; we don't write message text to our logs. With a provider you added, it goes to that provider under its own privacy policy. When its model thinks before using a tool, our server keeps that thinking in memory only, for at most 2 hours, to hand it back to the same provider with the tool's result. If you sign in with a ChatGPT plan in the desktop app, your messages go from your computer to OpenAI under its privacy policy; the sign-in is kept in your computer's keychain and never reaches us. If someone shares their computer's models with you, your messages go to their computer through the same encrypted relay, and that person can see them. If someone shares a connection from their account with you, our server sends your messages to their provider with their key, as it does for its owner, without keeping the text; that provider, and its owner, may be able to see them. If you start a cloud computer from Code, a sandbox at Modal copies the public repository and commit you chose and answers requests about its files, and, in a Code session you run there, makes the edits and runs the commands the session sends it, with no network; the requests and answers pass through our relay end-to-end encrypted, and Modal can see the copy, the requests it answers and the answers. The agent and the model stay on your side: no model key, account token or conversation is sent to the sandbox. The sandbox is deleted when you stop it or after 30 minutes, and we keep only when it ran and what it cost."
+      },
+      "s3": {
+        "title": "With an account",
+        "body": "We keep your email and when you confirmed it, your name, a hash of your password (never the password itself), your passkeys' public keys and your two-step sign-in secret. If you sign in with Google or connect it to your account, we keep Google's id for that account and its email address, so we can recognise it next time; we don't keep Google's access or refresh tokens. For each signed-in device we keep its IP address, browser or app name and when it was last used, so you can see and end your sessions. We log security events, such as sign-ins and password changes, with the IP address, and we count your requests and tokens per day and model to apply the usage allowance. We email you only about your account: a link to confirm your email address when you create an account with a password or change the address, a link to set a new password when you ask for one, and an alert when it is signed in to from a new device or its password, email or two-step sign-in changes. Until your address is confirmed, we send it no alerts and you can't share chats. We never send ads or newsletters. If you share a model from your account, we keep who joined and how many requests each of them made per day, for 30 days, so the daily limit works; you see the names and email addresses of the people who joined, and they see your name."
+      },
+      "s4": {
+        "title": "Synced and shared data",
+        "body": "Chats, projects, memories and settings you sync (including your theme and NeuralGTR Code settings) are encrypted on our server with a key for your account. So is the short copy of your NeuralGTR Code sessions the desktop app syncs, and ngtr while it's signed in (you can turn that off), so you can see them in a browser: what you asked, the replies and how many tools ran, never your files or command output. A session you keep to its computer is never synced. When you continue a chat in ngtr from a browser, the task and the chat's latest messages and files wait on our server, in memory only, until your ngtr takes them, at most 10 minutes. A computer you connect through your account is listed with its name, when it was last on and whether it shares its models with your browsers. The encryption is on the server, so the server can read them when it serves them to you. Shared chats, shared projects, scheduled chats and the provider and search keys you save are encrypted the same way; saved keys are never sent back to your browser. Connectors you choose to keep in your account are encrypted the same way too: their names and addresses, and their sign-ins only if you choose to keep those as well, which are sent only to the NeuralGTR desktop apps signed in to your account, never to a browser. People you share a chat with can see it. A NeuralGTR Code session you share as a link is copied there without command output, file contents, attachments' contents or your computer's folders, and without the lines it changed unless you choose to include them; anyone with the link can read it until you delete the link. People you share a project with can see and change its name, description, instructions and files, and read the chats someone shares with it; your memories, knowledge bases and other chats stay yours."
+      },
+      "s5": {
+        "title": "Web search",
+        "body": "When a chat searches the web, the search words go to our own search server, which asks public search engines for you, or to the search service whose key you added. That includes chats with a model on your own computer: only the search words are sent, not the chat, and you can turn search off. Pages the model opens are fetched by our server, or by your own computer in the desktop app. If you turn on apps from MCP servers in the desktop app (they are off at first), a server's own page shown in a chat or Code session can connect to the websites that server names, and pass on to them what the server's tool was asked and answered; the app names those websites above the page."
+      },
+      "browser": {
+        "title": "The desktop app's built-in browser",
+        "body": "Websites you open in the desktop app's built-in browser are contacted directly from your computer and follow their own policies. Its cookies, site data and history stay on your computer until you clear them, and aren't sent to us. If you import sign-ins from another browser, the cookies of the sites you pick are copied on your computer only. Words you search for go to the search engine you chose. When you let the agent use a site, the text and screenshots of its pages go to the model you chose, like the rest of the conversation."
+      },
+      "stats": {
+        "title": "Usage statistics",
+        "body": "To see how NeuralGTR is used and where it is slow, we count visits to the website, the docs and the web app: the pages you open (with ids in links hidden), the site you came from and any campaign tag in the link, your country, region and city as our network provider Cloudflare reports them from your IP address, your device type, browser, system, language and screen size, how fast pages load, and which features you start, such as a new chat, voice mode or a web search, with the provider type but never the model or what you typed. When you open the app we also note whether you are signed in: a yes or no, never which account. To tell visits apart we set a cookie with a random id, which we store only as a keyed hash; we don't store your IP address with these counts, and they are never linked to your account, your chats or your name. They stay on our own servers, no analytics company receives them, and only our staff see them, as totals. We don't count visits from the desktop app. Instead, once a day a desktop app that was used tells us its version, your system, how many days have passed since it last told us and, after an update, the version it had before, so we know how many copies are in use and on which version. It sends no id, and we keep only daily totals that can't be traced to a copy or a person. In a browser, we stop counting when your browser sends a Global Privacy Control signal. You can turn this off at any time with Analytics choices at the bottom of every page or in Settings → Your data; turning it off deletes what was counted for that browser. In the desktop app the same switch in Settings → Your data stops the daily count; totals already added name no one, so they stay until they are deleted."
+      },
+      "s6": {
+        "title": "What we don't do",
+        "body": "We don't train models on your chats; if that ever changes it will be opt-in only. We don't show ads and we don't sell or rent your data."
+      },
+      "s7": {
+        "title": "Who processes data for us",
+        "body": "We use these providers to run the service: Heroku for the web app and its database, Cloudflare for the network in front of it (it also tells us the country and city of a visit for the usage statistics, and, when you create an account or ask for a link to set a new password, its Turnstile check uses your IP address and browser details to tell people from bots), Google Cloud for the search server and, when you choose to sign in with Google, Google for that sign-in, Modal for the GPUs that run the hosted models and for cloud computers, Resend to deliver account emails (your address and the email itself), and OpenStreetMap's Nominatim to turn your location into a town or city name when you let a chat use it (our server sends the position rounded to about a kilometre and your browser's language, never your chats). They process data only to provide their service to us."
+      },
+      "s8": {
+        "title": "Cookies and browser storage",
+        "body": "We use the cookies the service needs: the one that keeps you signed in and short-lived ones during sign-in. For the usage statistics we also set a cookie with a random visitor id, kept for 13 months and never extended, and, if you turn them off, a cookie that remembers that choice. If you turn off something your account does in a browser (sync, for example), a cookie remembers that too. Your preferences and guest chats live in your browser's storage. We don't use advertising or third-party cookies."
+      },
+      "s9": {
+        "title": "How long we keep it",
+        "body": "We keep your account data until you delete your account. Usage statistics are deleted after 13 months, or, for a browser, as soon as you turn them off. A device's session ends after 30 days without use and 90 days after sign-in at the latest. Deleting your account removes it and the data tied to it; copies in the hosting provider's backups are gone once those backups expire."
+      },
+      "s10": {
+        "title": "Your choices and rights",
+        "body": "In Settings you can export your data as a file, change your name, email and password, end sessions on other devices and delete your account. You can turn the usage statistics off at any time in Settings → Your data or with Analytics choices at the bottom of every page. Depending on where you live, you may also have the right to ask what we hold about you, have it corrected or erased, object to its use or complain to your data protection authority. Write to us and we'll answer."
+      },
+      "s11": {
+        "title": "Children",
+        "body": "Accounts are only for people 18 or older, and NeuralGTR is not for children under 13, or under the age your country's law sets. If we learn that an account belongs to someone under 18, we close it and delete its data. If you think a child has given us data, write to us and we'll delete it."
+      },
+      "s12": {
+        "title": "Changes to this policy",
+        "body": "When we change this policy we update this page and its date. For important changes we'll also say so in the app before they apply."
+      }
+    }
+  },
+  "analyticsChoice": {
+    "link": "Analytics choices",
+    "title": "Analytics",
+    "what": "We count visits to improve NeuralGTR: the pages you open, where you came from, your country, device and browser, how fast pages load, which app features get used, and whether you're signed in. We never record what you type or which account you use, and we don't share it with anyone.",
+    "count": "Count my visits",
+    "offNote": "Off for this browser. What was counted for it has been deleted.",
+    "gpc": "Your browser sends Global Privacy Control, so this browser is never counted.",
+    "failed": "That didn't save. Check your connection and try again.",
+    "policy": "Privacy Policy",
+    "done": "Done"
+  }
+}

@@ -1,0 +1,5 @@
+# Heroku builds the web app's image from web/Dockerfile (build context: web/) on every deploy
+# (docs/operations/hosting.md#heroku).
+build:
+  docker:
+    web: web/Dockerfile

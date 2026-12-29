@@ -1,0 +1,166 @@
+{
+ "off": {
+  "status": "off",
+  "schedules": [],
+  "models": [],
+  "tz": "",
+  "days": []
+ },
+ "loading": {
+  "status": "loading",
+  "schedules": [],
+  "models": [
+   "small-model",
+   "ext:here:m"
+  ],
+  "tz": "UTC",
+  "days": [
+   "Sunday",
+   "Monday",
+   "Tuesday",
+   "Wednesday",
+   "Thursday",
+   "Friday",
+   "Saturday"
+  ]
+ },
+ "ready": {
+  "status": "ready",
+  "limits": {
+   "schedules": 10,
+   "runsPerDay": 24
+  },
+  "schedules": [
+   {
+    "id": "s1",
+    "chatId": "c1",
+    "title": "Morning news",
+    "prompt": "The main news",
+    "model": "small-model",
+    "search": true,
+    "cadence": {
+     "kind": "daily",
+     "hour": 8
+    },
+    "tz": "Europe/Lisbon",
+    "paused": false,
+    "nextRunAt": 1767340800000,
+    "lastError": "",
+    "createdAt": 1,
+    "often": "Every day at 08:00",
+    "next": "Fri, Jan 2, 08:00 AM"
+   },
+   {
+    "id": "s2",
+    "chatId": "c1",
+    "title": "Morning news",
+    "prompt": "The main news",
+    "model": "small-model",
+    "search": true,
+    "cadence": {
+     "kind": "weekly",
+     "hour": 9,
+     "weekday": 1
+    },
+    "tz": "Europe/Lisbon",
+    "paused": true,
+    "nextRunAt": null,
+    "lastError": "The model isn't there any more.",
+    "createdAt": 1,
+    "often": "Every Monday at 09:00",
+    "next": null
+   }
+  ],
+  "models": [
+   "small-model",
+   "ext:here:m"
+  ],
+  "tz": "UTC",
+  "days": [
+   "Sunday",
+   "Monday",
+   "Tuesday",
+   "Wednesday",
+   "Thursday",
+   "Friday",
+   "Saturday"
+  ]
+ },
+ "failed": {
+  "status": "failed",
+  "error": "The service isn't answering.",
+  "limits": {
+   "schedules": 10,
+   "runsPerDay": 24
+  },
+  "schedules": [
+   {
+    "id": "s1",
+    "chatId": "c1",
+    "title": "Morning news",
+    "prompt": "The main news",
+    "model": "small-model",
+    "search": true,
+    "cadence": {
+     "kind": "daily",
+     "hour": 8
+    },
+    "tz": "Europe/Lisbon",
+    "paused": false,
+    "nextRunAt": 1767340800000,
+    "lastError": "",
+    "createdAt": 1,
+    "often": "Every day at 08:00",
+    "next": "Fri, Jan 2, 08:00 AM"
+   },
+   {
+    "id": "s2",
+    "chatId": "c1",
+    "title": "Morning news",
+    "prompt": "The main news",
+    "model": "small-model",
+    "search": true,
+    "cadence": {
+     "kind": "weekly",
+     "hour": 9,
+     "weekday": 1
+    },
+    "tz": "Europe/Lisbon",
+    "paused": true,
+    "nextRunAt": null,
+    "lastError": "The model isn't there any more.",
+    "createdAt": 1,
+    "often": "Every Monday at 09:00",
+    "next": null
+   }
+  ],
+  "models": [
+   "small-model",
+   "ext:here:m"
+  ],
+  "tz": "UTC",
+  "days": [
+   "Sunday",
+   "Monday",
+   "Tuesday",
+   "Wednesday",
+   "Thursday",
+   "Friday",
+   "Saturday"
+  ]
+ },
+ "canvas": {
+  "title": "Tide table",
+  "language": "python",
+  "content": "print(1)",
+  "versions": 2,
+  "open": true,
+  "file": "tide-table.py",
+  "quick": [
+   "bugs",
+   "comments",
+   "logs",
+   "cleanUp"
+  ]
+ }
+}

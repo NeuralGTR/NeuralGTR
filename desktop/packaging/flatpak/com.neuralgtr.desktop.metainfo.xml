@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.neuralgtr.desktop</id>
+  <name>NeuralGTR</name>
+  <summary>A free AI workspace for local models</summary>
+  <developer id="com.neuralgtr">
+    <name>Cemal Shabinas</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <description>
+    <p>Run open models on your own computer and use them for chats, documents and a coding agent. Nothing you
+      send to a local model leaves the computer. Or bring an API key for any provider or an OpenAI-compatible
+      endpoint, or use hosted models. Free, and no account needed.</p>
+    <p>NeuralGTR Code works in your project folders and runs their commands with your computer's own tools, optionally
+      in a sandbox.</p>
+  </description>
+  <launchable type="desktop-id">com.neuralgtr.desktop.desktop</launchable>
+  <url type="homepage">https://github.com/NeuralGTR/NeuralGTR</url>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.6.2" date="2026-12-25"/>
+    <release version="0.5.0" date="2026-12-21"/>
+    <release version="0.4.1" date="2026-12-19"/>
+    <release version="0.4.0" date="2026-12-19"/>
+    <release version="0.3.0" date="2026-12-13"/>
+    <release version="0.2.0" date="2026-12-10"/>
+    <release version="0.1.1" date="2026-12-08"/>
+    <release version="0.1.0" date="2026-11-26"/>
+  </releases>
+</component>

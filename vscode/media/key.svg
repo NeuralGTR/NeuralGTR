@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 300" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <rect x="60" y="100" width="360" height="100" rx="14" fill="var(--vscode-editorWidget-background)" stroke="var(--vscode-editorWidget-border, var(--vscode-foreground))"/>
+  <circle cx="112" cy="150" r="15" stroke="var(--vscode-button-background)" stroke-width="7"/>
+  <path d="M127 150h52m-14 0v14m14-14v18" stroke="var(--vscode-button-background)" stroke-width="7"/>
+  <circle cx="214" cy="150" r="6" fill="var(--vscode-descriptionForeground)"/>
+  <circle cx="236" cy="150" r="6" fill="var(--vscode-descriptionForeground)"/>
+  <circle cx="258" cy="150" r="6" fill="var(--vscode-descriptionForeground)"/>
+  <circle cx="280" cy="150" r="6" fill="var(--vscode-descriptionForeground)"/>
+  <circle cx="302" cy="150" r="6" fill="var(--vscode-descriptionForeground)"/>
+  <circle cx="324" cy="150" r="6" fill="var(--vscode-descriptionForeground)"/>
+  <circle cx="346" cy="150" r="6" fill="var(--vscode-descriptionForeground)"/>
+  <circle cx="368" cy="150" r="6" fill="var(--vscode-descriptionForeground)"/>
+</svg>

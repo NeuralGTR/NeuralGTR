@@ -1,0 +1,18 @@
+[package]
+name = "ngtr-protocol"
+description = "agent-protocol/v1: its messages, and the view a client folds from events (docs/product/agent-host.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+pretty_assertions.workspace = true

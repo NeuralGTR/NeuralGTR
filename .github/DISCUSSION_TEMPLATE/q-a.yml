@@ -1,0 +1,37 @@
+title: "[Question] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ask anything about using, running or building NeuralGTR. Search the
+        [docs](https://docs.neuralgtr.com) and earlier questions first; when an answer helps, mark it as the answer.
+        Something broken? Open a [bug report](https://github.com/NeuralGTR/NeuralGTR/issues/new/choose) instead.
+        Security problems go to [SECURITY.md](https://github.com/NeuralGTR/NeuralGTR/blob/main/SECURITY.md), never here.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - Web app
+        - Desktop app
+        - NeuralGTR Code or ngtr
+        - Browser or VS Code extension
+        - Local models
+        - Providers and your own keys
+        - Self-hosting
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you're trying to do and what you've tried. Leave out keys, passwords and private chats.
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Setup
+      description: System, app version and the model or provider, if it matters.
+      placeholder: macOS 26, desktop app build abc1234, a local model

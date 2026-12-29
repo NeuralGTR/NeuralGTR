@@ -1,0 +1,10 @@
+{
+  "id": "rename-across",
+  "task": "Rename getUserById to findUser across the whole project, tests and comments included. Behaviour stays the same.",
+  "check": [
+    "node",
+    "{case}/check.mjs"
+  ],
+  "writes": true,
+  "noPaste": true
+}

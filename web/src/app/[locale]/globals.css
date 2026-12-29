@@ -1,0 +1,673 @@
+@import "tailwindcss";
+
+/* `dark:` follows the theme picked in the app, not only the OS setting, as the tokens below do. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]) *) {
+      @slot;
+    }
+  }
+  &:where(:root[data-theme="dark"] *) {
+    @slot;
+  }
+}
+
+/* Design tokens (docs/product/web.md#design): plain black and white, neutral greys, no colour accent.
+   Flat: hairline borders instead of cards, shadows only on menus and dialogs. --accent is the
+   fill for primary buttons (black in light, white in dark, with --accent-foreground text on
+   it); --accent-ink is for text and outlines; --accent-soft is the light grey behind the
+   user's messages and modes that are on.
+   Light is the default; dark applies via the OS setting unless the
+   user picked a theme (data-theme on <html>, set before paint by the root layout). */
+:root {
+  color-scheme: light;
+  --backdrop: #ffffff;
+  --background: #ffffff;
+  --foreground: #0d0d0d;
+  --sidebar: #f9f9f9;
+  --surface: #f4f4f4;
+  --hover: #ececec;
+  --border: #e5e5e5;
+  --muted: #5d5d5d;
+  --accent: #0d0d0d;
+  --accent-foreground: #ffffff;
+  --accent-ink: #0d0d0d;
+  --accent-soft: #f1f1f1;
+  --danger: #d0342c;
+  /* Status green (live dot) and its text ink for a change for the better (docs/product/analytics.md#the-console). */
+  --good: #0aac23;
+  --good-ink: #006c10;
+  --code: #f7f7f7;
+  --overlay: rgb(0 0 0 / 0.35);
+  --shadow: 0 2px 4px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
+  --shadow-soft: 0 1px 3px rgb(0 0 0 / 0.05);
+  /* Bar charts (components/account/ui.tsx Bars): the text colour here, the console's accent there (admin/console.css).
+     Declared once: var() resolves on :root, so it follows the dark tokens too. */
+  --chart: color-mix(in srgb, var(--foreground) 80%, transparent);
+  --chart-strong: var(--foreground);
+}
+
+/* Dark tokens: the same block twice (OS dark unless forced light; or forced dark). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --backdrop: #212121;
+    --background: #212121;
+    --foreground: #ececec;
+    --sidebar: #171717;
+    --surface: #2a2a2a;
+    --hover: #303030;
+    --border: #383838;
+    --muted: #a3a3a3;
+    --accent: #ececec;
+    --accent-foreground: #0d0d0d;
+    --accent-ink: #ffffff;
+    --accent-soft: #303030;
+    --danger: #ff6b61;
+    --good: #0aac23;
+    --good-ink: #53c556;
+    --code: #171717;
+    --overlay: rgb(0 0 0 / 0.6);
+    --shadow: 0 2px 4px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
+    --shadow-soft: 0 1px 3px rgb(0 0 0 / 0.3);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --backdrop: #212121;
+  --background: #212121;
+  --foreground: #ececec;
+  --sidebar: #171717;
+  --surface: #2a2a2a;
+  --hover: #303030;
+  --border: #383838;
+  --muted: #a3a3a3;
+  --accent: #ececec;
+  --accent-foreground: #0d0d0d;
+  --accent-ink: #ffffff;
+  --accent-soft: #303030;
+  --danger: #ff6b61;
+  --good: #0aac23;
+  --good-ink: #53c556;
+  --code: #171717;
+  --overlay: rgb(0 0 0 / 0.6);
+  --shadow: 0 2px 4px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.4);
+  --shadow-soft: 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+@theme inline {
+  --color-backdrop: var(--backdrop);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar: var(--sidebar);
+  --color-surface: var(--surface);
+  --color-hover: var(--hover);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-danger: var(--danger);
+  --color-code: var(--code);
+  --shadow-soft: var(--shadow-soft);
+  --shadow-pop: var(--shadow);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@layer base {
+  /* Scrolling past the edges, as big sites do it (docs/product/web.md#interface). The app is an app: the
+     page doesn't bounce or pull to refresh (a pull would reload it mid-reply), and a scroll area at its end
+     doesn't drag the page along. The website and the docs are documents: they keep the browser's own
+     bounce and pull-to-refresh, and the page's canvas takes their background (site.css, docs.css), so the
+     bounce shows the page's colour, not a band of another. Vertical only, so swiping back still works. */
+  html,
+  .overflow-auto,
+  .overflow-y-auto,
+  .docs-sheet-panel {
+    overscroll-behavior-y: none;
+  }
+  html:has(.site, .docs) {
+    overscroll-behavior-y: auto;
+  }
+  html:has(.site) {
+    background: var(--site-bg);
+  }
+  html:has(.docs) {
+    background: var(--d-bg);
+  }
+
+  body {
+    background: var(--backdrop);
+    color: var(--foreground);
+    font-family: var(--font-sans), system-ui, sans-serif;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-ink);
+    outline-offset: 2px;
+  }
+
+  /* Thin, quiet scrollbars. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  dialog::backdrop {
+    background: var(--overlay);
+  }
+}
+
+/* Rendered markdown in assistant replies. */
+.prose-chat {
+  font-size: 16px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.prose-chat > :first-child {
+  margin-top: 0;
+}
+.prose-chat > :last-child {
+  margin-bottom: 0;
+}
+.prose-chat p,
+.prose-chat ul,
+.prose-chat ol,
+.prose-chat blockquote,
+.prose-chat pre,
+.prose-chat table {
+  margin: 0.85em 0;
+}
+.prose-chat h1,
+.prose-chat h2,
+.prose-chat h3,
+.prose-chat h4 {
+  margin: 1.4em 0 0.5em;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+.prose-chat h1 {
+  font-size: 1.5em;
+}
+.prose-chat h2 {
+  font-size: 1.25em;
+}
+.prose-chat h3 {
+  font-size: 1.1em;
+}
+.prose-chat ul {
+  list-style: disc;
+  padding-left: 1.5em;
+}
+.prose-chat ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+.prose-chat li {
+  margin: 0.25em 0;
+}
+.prose-chat li::marker {
+  color: var(--muted);
+}
+.prose-chat a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+}
+.prose-chat a:hover {
+  text-decoration-color: var(--foreground);
+}
+.prose-chat strong {
+  font-weight: 600;
+}
+.prose-chat blockquote {
+  border-left: 2px solid var(--border);
+  padding-left: 1em;
+  color: var(--muted);
+}
+.prose-chat hr {
+  margin: 1.5em 0;
+  border-color: var(--border);
+}
+.prose-chat :not(pre) > code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-size: 0.875em;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 0.15em 0.4em;
+}
+.prose-chat pre {
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.prose-chat pre code {
+  font-family: var(--font-mono), ui-monospace, monospace;
+}
+.prose-chat table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 0.925em;
+}
+.prose-chat th,
+.prose-chat td {
+  border: 1px solid var(--border);
+  padding: 0.45em 0.8em;
+  text-align: left;
+}
+.prose-chat th {
+  background: var(--surface);
+  font-weight: 600;
+}
+
+/* Small quiet text: group headings, hints, counts. */
+.label {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+/* A private chat puts a dashed line around the chat panel. */
+.frame-private {
+  outline: 1.5px dashed var(--muted);
+  outline-offset: -6px;
+}
+
+/* Three soft dots: the loading state (a reply that has not started yet). */
+@keyframes typing {
+  0%,
+  60%,
+  100% {
+    opacity: 0.25;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
+}
+.typing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--muted);
+  animation: typing 1.2s infinite ease-in-out both;
+}
+
+/* The start-up mark: appears only if starting takes a moment, then breathes. */
+@keyframes splash-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+  }
+}
+.app-splash {
+  animation:
+    splash-in 0.4s ease-out 0.35s both,
+    breathe 1.6s ease-in-out 0.75s infinite;
+}
+
+/* A soft light sweeping across a status line (the wait line, loading screens). */
+@keyframes shimmer {
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+.shimmer-text {
+  color: transparent;
+  background: linear-gradient(90deg, var(--muted) 35%, var(--foreground) 50%, var(--muted) 65%) 0 0 / 250% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  animation: shimmer 2.2s linear infinite;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.25s ease-out both;
+}
+
+/* First-run tips (components/chat/feature-tips.tsx): the tip fades in, its control gets a soft ring
+   that pulses twice and stays until the tip closes. */
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-tip-in {
+  animation: tip-in 0.2s ease-out both;
+}
+@keyframes tip-ring {
+  50% {
+    outline-color: transparent;
+  }
+}
+[data-tip-active] {
+  outline: 2px solid var(--accent-ink);
+  outline-offset: 2px;
+  animation: tip-ring 1.4s ease-in-out 2;
+}
+
+/* Chats ↔ Code (switchView in components/chat/chat-app.tsx). Only what changes moves: the main column and the sidebar's
+   list (when Code fills it) slide a few pixels toward where you're going while they fade. The rest of
+   the window (the sidebar's top and bottom) is the root snapshot, which doesn't animate, so it holds still. The names
+   are set only during this switch, so no other view transition picks them up. */
+:root[data-view-switch="code"] {
+  --view-dir: 1;
+}
+:root[data-view-switch="chat"] {
+  --view-dir: -1;
+}
+:root[data-view-switch] .app-main {
+  view-transition-name: app-main;
+}
+:root[data-view-switch] .app-nav[data-swaps] {
+  view-transition-name: app-nav;
+}
+:root[data-view-switch]::view-transition-old(root),
+:root[data-view-switch]::view-transition-new(root) {
+  animation: none;
+}
+:root[data-view-switch]::view-transition-group(*) {
+  animation-duration: 0.28s;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes view-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--view-dir) * -10px));
+  }
+}
+@keyframes view-in {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--view-dir) * 14px));
+  }
+}
+:root[data-view-switch]::view-transition-old(app-main),
+:root[data-view-switch]::view-transition-old(app-nav) {
+  animation: view-out 0.12s ease-in both;
+}
+:root[data-view-switch]::view-transition-new(app-main),
+:root[data-view-switch]::view-transition-new(app-nav) {
+  animation: view-in 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) 0.04s both;
+}
+/* The browser's default blend adds the two images, which would flash brighter midway. */
+:root[data-view-switch]::view-transition-old(*),
+:root[data-view-switch]::view-transition-new(*) {
+  mix-blend-mode: normal;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .typing-dot,
+  .animate-fade-up,
+  .animate-tip-in,
+  [data-tip-active] {
+    animation: none;
+  }
+  .app-splash {
+    animation: none;
+    opacity: 1;
+  }
+  .shimmer-text {
+    animation: none;
+    color: var(--muted);
+    background: none;
+  }
+  .typing-dot {
+    opacity: 0.6;
+  }
+}
+
+/* Code highlighting (highlight.js classes from rehype-highlight), tuned for both themes. */
+:root {
+  --hl-keyword: #c2185b;
+  --hl-string: #2e7d32;
+  --hl-number: #b45309;
+  --hl-comment: #8a8984;
+  --hl-title: #1d4ed8;
+  --hl-type: #7c3aed;
+  --hl-attr: #0e7490;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --hl-keyword: #f472b6;
+    --hl-string: #86efac;
+    --hl-number: #fdba74;
+    --hl-comment: #8f8e89;
+    --hl-title: #93c5fd;
+    --hl-type: #c4b5fd;
+    --hl-attr: #67e8f9;
+  }
+}
+:root[data-theme="dark"] {
+  --hl-keyword: #f472b6;
+  --hl-string: #86efac;
+  --hl-number: #fdba74;
+  --hl-comment: #8f8e89;
+  --hl-title: #93c5fd;
+  --hl-type: #c4b5fd;
+  --hl-attr: #67e8f9;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-literal,
+.hljs-built_in,
+.hljs-meta .hljs-keyword {
+  color: var(--hl-keyword);
+}
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-template-string {
+  color: var(--hl-string);
+}
+.hljs-number,
+.hljs-symbol,
+.hljs-bullet {
+  color: var(--hl-number);
+}
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-section {
+  color: var(--hl-title);
+}
+.hljs-type,
+.hljs-title.class_,
+.hljs-class .hljs-title {
+  color: var(--hl-type);
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-property,
+.hljs-variable,
+.hljs-params,
+.hljs-selector-class,
+.hljs-name {
+  color: var(--hl-attr);
+}
+.hljs-deletion {
+  color: var(--danger);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 600;
+}
+
+/* Display math scrolls sideways instead of overflowing the column. */
+.prose-chat .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.25em 0;
+}
+
+/* Artwork with a light and a dark version: the brand lockup (components/ui/icons.tsx), screenshots
+   (components/code/code-page.tsx). */
+.brand-dark {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand-light {
+    display: none;
+  }
+  :root:not([data-theme="light"]) .brand-dark {
+    display: block;
+  }
+}
+:root[data-theme="dark"] .brand-light {
+  display: none;
+}
+:root[data-theme="dark"] .brand-dark {
+  display: block;
+}
+
+/* Visual answers (components/chat/visuals): an interactive table fills its frame, with a
+   sticky header row; tables still streaming scroll on their own. */
+.prose-chat .data-table table {
+  display: table;
+  width: 100%;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.prose-chat .data-table th,
+.prose-chat .data-table td {
+  border: 0;
+  border-bottom: 1px solid var(--border);
+}
+.prose-chat .data-table th + th,
+.prose-chat .data-table td + td {
+  border-left: 1px solid var(--border);
+}
+.prose-chat .data-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.prose-chat .data-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.prose-chat .data-table tbody tr:hover td {
+  background: var(--surface);
+}
+.prose-chat figure {
+  margin: 1em 0;
+}
+.prose-chat figure pre {
+  margin: 0;
+}
+
+/* NeuralGTR Desktop (docs/product/desktop.md#native-feel): <html data-desktop="darwin|win32|linux"> is set
+   by lib/desktop/desktop-app.ts inside the app only. A native title bar, a translucent sidebar over the
+   window's vibrancy, no web-page behavior (rubber-band scrolling, hand cursors, selectable chrome). */
+html[data-desktop] {
+  overscroll-behavior: none;
+}
+html[data-desktop] body {
+  background: transparent;
+}
+html[data-desktop] .bg-sidebar {
+  background-color: color-mix(in srgb, var(--sidebar) 62%, transparent);
+}
+html[data-desktop] [data-titlebar] {
+  -webkit-app-region: drag;
+}
+html[data-desktop] [data-titlebar] :is(button, a, input, select, textarea, [role="button"], [role="combobox"]) {
+  -webkit-app-region: no-drag;
+}
+/* Electron gives a drag region the click even when something is drawn over it, so a menu or popup that reaches
+   the top of the window (the model picker opening upward) must carve itself out, or its top row can't be clicked. */
+html[data-desktop] :is(.shadow-pop, [role="dialog"], [role="menu"], [role="listbox"]) {
+  -webkit-app-region: no-drag;
+}
+/* Room for the window's traffic lights on macOS: in the sidebar's top row, or in the chat's top
+   row when the sidebar is closed or a drawer. */
+html[data-desktop="darwin"] [data-titlebar="sidebar"],
+html[data-desktop="darwin"] [data-titlebar="main"][data-sidebar-closed],
+html[data-desktop="darwin"] [data-titlebar="page"] {
+  padding-left: 92px;
+}
+/* No brand logo in the desktop app (the window and Dock already say NeuralGTR): the sidebar's top row
+   is the window's buttons and the sidebar button only. */
+html[data-desktop] [data-titlebar="sidebar"] {
+  justify-content: flex-end;
+}
+html[data-desktop] [data-logo] {
+  display: none;
+}
+@media (max-width: 767px) {
+  html[data-desktop="darwin"] [data-titlebar="main"] {
+    padding-left: 92px;
+  }
+}
+/* Windows and Linux: the window's minimize/maximize/close buttons sit over the top right corner
+   (titleBarOverlay in desktop/src/main.ts), so the rows there leave room for them. */
+html:is([data-desktop="win32"], [data-desktop="linux"]) :is([data-titlebar="main"], [data-titlebar="page"], [data-titlebar="panel"]) {
+  padding-right: 150px;
+}
+/* Code's session tabs are the window's top row (components/code/session-tabs.tsx): the headers below it are lower, and
+   leave no room for the window's buttons. */
+[data-under-tabs] :is([data-titlebar="main"], [data-titlebar="panel"]):not([data-under-tabs] > [data-titlebar]) {
+  height: 3.25rem;
+}
+html[data-desktop] [data-under-tabs] :is([data-titlebar="main"], [data-titlebar="panel"]):not([data-under-tabs] > [data-titlebar]) {
+  padding-right: 0.75rem;
+  padding-left: 1rem;
+}
+html[data-desktop] :is(button, a, summary, label, [role="button"], [role="menuitem"], [role="tab"]) {
+  cursor: default;
+}
+html[data-desktop] :is(button, nav, aside, header, [role="menu"], [role="tablist"]) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* NeuralGTR Code diffs (components/code/diff-view.tsx): readable in light and dark. */
+.diff-add {
+  background-color: color-mix(in srgb, #22c55e 16%, transparent);
+}
+.diff-del {
+  background-color: color-mix(in srgb, var(--danger) 16%, transparent);
+}

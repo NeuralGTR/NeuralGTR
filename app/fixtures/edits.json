@@ -1,0 +1,10 @@
+[
+{"before":"","after":"","added":0,"removed":0,"hunks":[]},
+{"before":"","after":"x\ny","added":2,"removed":0,"hunks":[{"oldStart":1,"newStart":1,"lines":2}]},
+{"before":"x\ny\n","after":"","added":0,"removed":3,"hunks":[{"oldStart":1,"newStart":1,"lines":3}]},
+{"before":"a\nb\nc\nd","after":"a\nB\nc\nd\ne","added":2,"removed":1,"hunks":[{"oldStart":1,"newStart":1,"lines":6}]},
+{"before":"same\n","after":"same\n","added":0,"removed":0,"hunks":[]},
+{"before":"no newline","after":"no newline\n","added":1,"removed":0,"hunks":[{"oldStart":1,"newStart":1,"lines":2}]},
+{"before":"line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39","after":"line 0\nline 1\nline 2\nline 3\nline 4\nchanged 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nchanged 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39","added":2,"removed":2,"hunks":[{"oldStart":3,"newStart":3,"lines":8},{"oldStart":28,"newStart":28,"lines":8}]},
+{"before":"a\r\nb\r\n","after":"a\r\nc\r\n","added":1,"removed":1,"hunks":[{"oldStart":1,"newStart":1,"lines":4}]}
+]

@@ -1,0 +1,6 @@
+data: {"id":"chatcmpl-t3","object":"chat.completion.chunk","created":1764300000,"model":"gpt-test","choices":[{"index":0,"delta":{"content":"Read it."},"finish_reason":null}]}
+
+data: {"id":"chatcmpl-t3","object":"chat.completion.chunk","created":1764300000,"model":"gpt-test","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+
+data: [DONE]
+

@@ -1,0 +1,81 @@
+{
+  "placeholder": {
+    "default": "Ask anything",
+    "dropping": "Drop files to attach",
+    "listening": "Listening…",
+    "transcribing": "Transcribing…",
+    "busy": "Write the next message; it's sent when the reply finishes"
+  },
+  "message": "Message",
+  "tools": {
+    "search": "Search the web",
+    "searchHint": "Always search first",
+    "research": "Deep research",
+    "researchHint": "A long, cited report",
+    "think": "Think",
+    "thinkHint": "Slower, for hard questions",
+    "canvas": "Canvas",
+    "canvasHint": "A document to edit together",
+    "knowledge": "Knowledge",
+    "knowledgeHint": "Search your own documents"
+  },
+  "attach": {
+    "label": "Attach files",
+    "hint": "{media, select, imagesVideos {Images, videos, text, code, PDF or zip} images {Images, text, code, PDF or zip} videos {Videos, text, code, PDF or zip} other {Text, code, PDF or zip}}",
+    "dragFolder": "Or drag a folder into the box",
+    "menu": "Attach and tools",
+    "menuTitle": "{images, select, true {Attach images, files or a folder; Search, Research, Think, Canvas} other {Attach files or a folder; Search, Research, Think, Canvas}}",
+    "reading": "Reading file…",
+    "emptyFolder": "No text, code, PDF or zip files in that folder.",
+    "folderCapped": "Read the first {count, number} files of the folder."
+  },
+  "queue": {
+    "label": "Queued messages",
+    "files": "{count, plural, one {# file} other {# files}}",
+    "next": "Next",
+    "position": "#{position, number}",
+    "sendNow": "Send now",
+    "sendNowTitle": "{streaming, select, true {Stop the current reply and send this now} other {Send this now}}",
+    "remove": "Remove from queue",
+    "removeTitle": "Remove from queue (back into the box to edit)",
+    "queue": "Queue",
+    "queueLabel": "Queue message",
+    "queueTitle": "Queue: sent when the reply finishes (Enter)"
+  },
+  "chips": {
+    "search": "Search",
+    "searchTitle": "{on, select, true {Always searching the web (click for automatic)} other {Always search the web before answering}}",
+    "research": "Research",
+    "researchTitle": "{on, select, true {Deep research is on (several searches, a long cited report)} other {Deep research: several searches and a long, cited report}}",
+    "think": "Think",
+    "thinkLabel": "Think before answering",
+    "thinkTitle": "{on, select, true {Thinking before answering (slower, better for hard questions)} other {Think before answering}}",
+    "knowledge": "{count, plural, other {# collections}}",
+    "knowledgeLabel": "Knowledge: {names}"
+  },
+  "voice": {
+    "input": "Voice input",
+    "stop": "Stop voice input",
+    "inputTitle": "{engine, select, server {Voice input (local Whisper)} device {Voice input (on this device)} other {Voice input}}",
+    "mode": "Voice mode",
+    "modeTitle": "Voice mode: talk hands-free",
+    "cancel": "Cancel voice input",
+    "turningOn": "Turning on the microphone…",
+    "ready": "Voice input is ready. Press the microphone and speak.",
+    "staysHere": "The recording stays on this computer.",
+    "goesToOpenai": "What you say goes to OpenAI, with your own key."
+  },
+  "stop": "Stop generating",
+  "stopTitle": "Stop",
+  "send": "Send message",
+  "sendTitle": "Send",
+  "tooLong": "Attachments are about {tokens, number} tokens, more than this model reads at once ({context, number}), so the model reads the parts that match each question.",
+  "errors": {
+    "speechServiceDown": "This browser''s speech service can''t be reached, so voice input now runs on this device. Tap the mic again (the first time loads the speech model).",
+    "micBlocked": "Microphone access was blocked.",
+    "noTranscriber": "Voice input needs a model that transcribes. Get one in Settings → Models → On this computer, and turn on “Use it for voice input” there.",
+    "micRefused": "NeuralGTR may not use the microphone. Allow it in this computer''s privacy settings, then try again.",
+    "voiceInputError": "Voice input error: {error}"
+  },
+  "skillHint": "{name, select, summarize {text, link or file} translate {text, and into what} proofread {the text} explainSimply {the topic} brainstorm {what for} browser {what to do, on which site} other {the task}}"
+}

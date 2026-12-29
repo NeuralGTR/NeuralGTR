@@ -1,0 +1,52 @@
+{
+  "phoneApp": {
+    "allSessions": "All sessions",
+    "onYourComputerOpen": "On your computer, open NeuralGTR → Settings → Code → <b>Phones</b> → <b>Pair a phone</b>, and scan the code with this phone's camera.",
+    "waitingForYourAnswer": "Waiting for your answer",
+    "working": "Working…",
+    "noCodeSessionsOn": "No Code sessions on your computer yet.",
+    "unpairThisPhone": "Unpair this phone",
+    "notifications": "Notifications",
+    "whenASessionWaits": "When a session waits for your answer or finishes",
+    "sentWhenThisTurn": "Sent when this turn ends",
+    "addedBeforeTheNext": "Added before the next step",
+    "theAgentAsksTo": "The agent asks to",
+    "secretAtComputer": "It is typed at the computer, never here. You can decline it.",
+    "cantShow": "This page can''t show all of what this would do. Answer at the computer, or deny it here.",
+    "allow": "Allow",
+    "always": "Always",
+    "deny": "Deny",
+    "steerTellTheAgent": "Steer: tell the agent something",
+    "steerTheRunningTurn": "Steer the running turn",
+    "send": "Send",
+    "sendWhenThisTurn": "Send when this turn ends",
+    "stop": "Stop",
+    "notRunningStartNew": "Not running. Start new work from your computer.",
+    "watchOnly": "This phone can only watch. To answer and steer from it, choose “Answer and steer” for it in NeuralGTR on your computer: Settings → Code → Phones and browsers."
+  },
+  "phone": {
+    "linkIncomplete": "This pairing link isn''t complete. Scan the code again.",
+    "codeGone": "Your computer isn''t showing the code any more. Make a new one and scan it.",
+    "notPaired": "This phone isn''t paired any more. Scan the code on your computer.",
+    "notificationsDenied": "Notifications weren''t allowed.",
+    "status": {
+      "starting": "Starting…",
+      "insecure": "This page needs a secure connection (HTTPS) to pair with your computer.",
+      "unpaired": "Not paired with a computer yet.",
+      "joining": "Pairing with your computer…",
+      "relayOff": "This server doesn''t run the phone relay any more.",
+      "relayOffline": "Can''t reach the relay. Trying again…",
+      "waiting": "Waiting for your computer. Keep NeuralGTR open on it (it can run in the background).",
+      "live": "Connected to your computer",
+      "allow": "Allow this browser on your computer. Its NeuralGTR dialog shows the code {code}."
+    }
+  },
+  "push": {
+    "install": "To get notifications on an iPhone or iPad, add this page to your Home Screen (Share → Add to Home Screen) and open it from there.",
+    "insecure": "Notifications need this page over HTTPS.",
+    "unsupported": "This browser can''t show notifications from a page.",
+    "denied": "Notifications are blocked for this site. Allow them in the browser''s site settings, then reload.",
+    "turningOn": "Turning on…",
+    "turningOff": "Turning off…"
+  }
+}

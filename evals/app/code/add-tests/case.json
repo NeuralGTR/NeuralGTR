@@ -1,0 +1,10 @@
+{
+  "id": "add-tests",
+  "task": "Add unit tests for slugify in text.py (unittest), covering spaces, punctuation and accented letters.",
+  "check": [
+    "python3",
+    "{case}/check.py"
+  ],
+  "writes": true,
+  "noPaste": true
+}

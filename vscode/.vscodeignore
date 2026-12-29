@@ -1,0 +1,8 @@
+src/
+scripts/
+node_modules/
+**/*.test.ts
+tsconfig.json
+eslint.config.js
+.gitignore
+vitest.config.mjs

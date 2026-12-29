@@ -1,0 +1,25 @@
+[package]
+name = "ngtr-fetch"
+description = "Fetches the browser engine when it is first needed, and checks it before each start (docs/product/desktop-core.md#fetching-the-engine)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+aws-lc-rs.workspace = true
+fs4.workspace = true
+ruzstd.workspace = true
+rustls.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tar.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1.1.7", features = ["process"] }

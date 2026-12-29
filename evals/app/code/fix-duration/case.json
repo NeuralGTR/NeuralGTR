@@ -1,0 +1,10 @@
+{
+  "id": "fix-duration",
+  "task": "formatDuration shows 1:62:05 for an hour, two minutes and five seconds. Fix it.",
+  "check": [
+    "node",
+    "--test"
+  ],
+  "writes": true,
+  "noPaste": true
+}

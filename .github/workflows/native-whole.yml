@@ -1,0 +1,82 @@
+# The native app as a person uses it (docs/product/desktop-core.md#the-whole-app-without-a-screen): its window's code without a screen, its
+# real host, web server and agent, and a made-up provider that breaks off, on macOS, Windows and Linux. Its host is killed in the middle, it
+# is closed and started again, and nothing may run on after quitting. Beside ci.yml, as the web app has to be built for it first.
+name: Native app, whole
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - app/crates/**
+      - app/Cargo.lock
+      - desktop/src/app-host/**
+      - desktop/src/code/**
+      - web/src/lib/agent/**
+      - .github/workflows/native-whole.yml
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-whole-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shared:
+    # The host and the web app: the same files on every system.
+    name: Host and web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            desktop/package-lock.json
+            web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npm ci --ignore-scripts
+        working-directory: desktop
+      - run: for s in main agent web; do node "scripts/build-$s.mjs"; done
+        working-directory: desktop
+      - run: tar -czf shared.tar.gz desktop/dist desktop/build/web desktop/build/agent-host
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shared
+          path: shared.tar.gz
+          retention-days: 1
+
+  whole:
+    name: Used on ${{ matrix.os }}
+    needs: shared
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    env:
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
+    steps:
+      - uses: actions/checkout@v7
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y libwebkit2gtk-4.1-dev libasound2-dev
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: shared
+      - run: tar -xzf shared.tar.gz
+      - run: cargo build --locked -p ngtr-native --example whole
+        working-directory: app
+      - run: node --test --test-timeout=600000 crates/ngtr-native/tests/whole/whole.test.mjs
+        working-directory: app

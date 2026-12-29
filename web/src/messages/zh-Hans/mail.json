@@ -1,0 +1,33 @@
+{
+  "footer": "这封邮件与你的 NeuralGTR 账号有关。它是因为账号上发生的某件事而发送的；NeuralGTR 从不发送广告。",
+  "notYou": "如果这不是你本人，请立即设置新密码，并在设置中让所有设备退出登录：",
+  "passwordReset": {
+    "subject": "设置新的 NeuralGTR 密码",
+    "body": "有人请求为 NeuralGTR 账号 {email} 设置新密码。此链接只能使用一次，有效期 {hours, plural, other {# 小时}}。",
+    "button": "设置新密码",
+    "ignore": "如果这不是你的请求，请忽略此邮件：你的密码保持不变。"
+  },
+  "confirmEmail": {
+    "subject": "确认你的 NeuralGTR 邮箱地址",
+    "body": "请确认 {email} 是你的 NeuralGTR 账号的邮箱地址。此链接的有效期为 {hours, plural, other {# 小时}}。",
+    "button": "确认邮箱地址",
+    "ignore": "如果你没有创建 NeuralGTR 账号，请忽略此邮件：在该地址被确认之前，除了有人请求的密码重置链接之外，它不会再收到任何关于此账号的邮件。"
+  },
+  "newDevice": {
+    "subject": "你的 NeuralGTR 账号有新的登录",
+    "body": "你的 NeuralGTR 账号 {email} 在一台新设备上登录：{device}，时间 {time}（UTC），来自 {ip}。"
+  },
+  "passwordChanged": {
+    "subject": "你的 NeuralGTR 密码已更改",
+    "body": "你的 NeuralGTR 账号 {email} 的密码已于 {time}（UTC）更改。所有其他设备均已退出登录。"
+  },
+  "emailChanged": {
+    "subject": "你的 NeuralGTR 邮箱地址已更改",
+    "body": "你的 NeuralGTR 账号的邮箱地址已于 {time}（UTC）从 {email} 更改为 {next}。今后有关此账号的邮件将发送到新地址。"
+  },
+  "twoStepOff": {
+    "subject": "两步登录已关闭",
+    "body": "你的 NeuralGTR 账号 {email} 的两步登录已于 {time}（UTC）关闭。"
+  },
+  "accountLink": "设置中的你的账号"
+}
