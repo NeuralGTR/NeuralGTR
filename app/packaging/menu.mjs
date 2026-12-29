@@ -1,7 +1,7 @@
 // "Show in the apps menu" of a copy on Linux that nothing installed (try.mjs menu), on a desktop: it isn't in the menu, a press in Settings puts it
 // there, the menu starts it, links open it, and it is gone again once that is off or the copy is deleted (docs/product/desktop-core.md#links-that-open-the-app).
 // The desktop is Xfce (press/desktop.sh), whose application finder has the entries of its menu.
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -25,6 +25,8 @@ export async function opensFromMenu(command, folder) {
   const entry = path.join(share, "applications", `${ID}.desktop`);
   const icon = path.join(share, "icons", "hicolor", "512x512", "apps", `${ID}.png`);
   if (existsSync(entry)) throw new Error(`${entry} is there already.`);
+  /** What `TryExec` names when the program's own path has a space. */
+  const link = path.join(share, "applications", `${ID}.program`);
   const s = screen(folder);
   const own = programs({});
   const begun = Date.now();
@@ -99,6 +101,7 @@ export async function opensFromMenu(command, folder) {
     await settings();
     await s.tap(APP, SWITCH);
     await isThere(false);
+    if (lstatSync(link, { throwIfNoEntry: false })) throw new Error(`${link} is still there.`);
     await closes();
     await finds(false);
     step("Turned off, nothing of it is left.");
@@ -120,6 +123,6 @@ export async function opensFromMenu(command, folder) {
     await own.stopAll();
     // One that the menu or a link started isn't a child of this.
     await run("pkill", ["-f", "^([^ ]*/)?neuralgtr-native( |$)"], 1).catch(() => undefined);
-    for (const f of [data, entry, icon]) rmSync(f, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+    for (const f of [data, entry, icon, link]) rmSync(f, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 }

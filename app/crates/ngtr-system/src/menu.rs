@@ -1,8 +1,9 @@
 //! The app in the desktop's menu, and as what opens its links, for a copy on Linux that nothing installed: an AppImage or an unpacked
-//! archive (docs/product/desktop-core.md#links-that-open-the-app). Two files of the user's own, and what is there is the setting itself.
+//! archive (docs/product/desktop-core.md#links-that-open-the-app). The user's own files, and what is there is the setting itself.
 
 use std::fs;
 use std::io::ErrorKind;
+use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -17,6 +18,9 @@ pub struct Menu {
     words: String,
     icon: PathBuf,
     icon_from: PathBuf,
+    /// A link to the program, where its own path can't be named in `TryExec`.
+    link: PathBuf,
+    linked: Option<PathBuf>,
     /// Which app the user has for what.
     choices: Option<PathBuf>,
 }
@@ -40,12 +44,16 @@ impl Menu {
         let entry = Path::new("applications").join(format!("{id}.desktop"));
         let icon = Path::new("icons/hicolor/512x512/apps").join(format!("{id}.png"));
         let exec: Vec<_> = start.iter().map(|s| quoted(s)).collect();
-        // Once the file is gone, the desktop doesn't show the entry any more. Xfce splits this one into words as a shell does and GNOME
-        // doesn't, so a path that differs there would hide the entry on one of them. Both look at Exec too.
-        let tried = if program.contains([' ', '\'', '"', '\\']) {
-            String::new()
+        // Once the file is gone, the desktop doesn't show the entry any more. For that Xfce before 4.20 looks at this one alone, and splits it
+        // into words as a shell does, which GNOME doesn't. So a path that the two read differently is named by a link to it.
+        let plain = |p: &str| !p.contains([' ', '\'', '"', '\\']);
+        let link = own.join("applications").join(format!("{id}.program"));
+        let linked = (!plain(program)).then(|| PathBuf::from(program));
+        let named = if linked.is_some() { link.to_str()? } else { program };
+        let tried = if plain(named) {
+            format!("TryExec={named}\n")
         } else {
-            format!("TryExec={program}\n")
+            String::new()
         };
         let words = fs::read_to_string(share.join(&entry)).ok()?;
         let words = words.lines().map(|l| {
@@ -60,21 +68,28 @@ impl Menu {
             entry: own.join(entry),
             icon_from: share.join(&icon),
             icon: own.join(icon),
+            link,
+            linked,
             choices: None,
         })
     }
 
     /// Whether the desktop starts this copy. An entry for another one, or that was changed, is not ours.
     pub fn on(&self) -> bool {
-        fs::read_to_string(&self.entry).is_ok_and(|w| w == self.words)
+        fs::read_to_string(&self.entry).is_ok_and(|w| w == self.words) && fs::read_link(&self.link).ok() == self.linked
     }
 
     /// The error is for the user.
     pub fn set(&self, on: bool) -> Result<(), String> {
         let done = if on {
-            put(&self.icon, || fs::read(&self.icon_from)).and_then(|()| put(&self.entry, || Ok(self.words.clone().into_bytes())))
+            put(&self.icon, |new| fs::write(new, fs::read(&self.icon_from)?))
+                .and_then(|()| match &self.linked {
+                    Some(program) => put(&self.link, |new| symlink(program, new)),
+                    None => gone(&self.link),
+                })
+                .and_then(|()| put(&self.entry, |new| fs::write(new, &self.words)))
         } else {
-            gone(&self.entry).and_then(|()| gone(&self.icon))
+            gone(&self.entry).and_then(|()| gone(&self.icon)).and_then(|()| gone(&self.link))
         };
         done.map_err(|(file, e)| format!("{}: {e}", file.display()))?;
         self.tell_desktop(on);
@@ -113,12 +128,14 @@ fn unchoose(choices: &Path, entry: &str) -> std::io::Result<()> {
 type Done = Result<(), (PathBuf, std::io::Error)>;
 
 /// Whole or not at all: the desktop reads it at any moment.
-fn put(file: &Path, what: impl FnOnce() -> std::io::Result<Vec<u8>>) -> Done {
+fn put(file: &Path, make: impl FnOnce(&Path) -> std::io::Result<()>) -> Done {
     let done = || {
         let folder = file.parent().unwrap_or(file);
         fs::create_dir_all(folder)?;
         let new = file.with_extension("ngtr-new");
-        fs::write(&new, what()?)?;
+        // What a run that broke off left: a link can't be made over it.
+        gone(&new).map_err(|(_, e)| e)?;
+        make(&new)?;
         fs::rename(&new, file)
     };
     done().map_err(|e| (file.to_owned(), e))
@@ -150,19 +167,41 @@ mod tests {
             fs::write(share.join(file), words).unwrap();
         }
         let menu = |program: &str| Menu::at(&own, "com.example.notes", &share, &[program.to_owned()]);
-        let here = menu("/home/a b/100%.AppImage").unwrap();
+        let program = dir.join("a b").join("100%.AppImage");
+        fs::create_dir_all(program.parent().unwrap()).unwrap();
+        fs::write(&program, "the app").unwrap();
+        let program = program.to_str().unwrap();
+        let here = menu(program).unwrap();
         assert!(!here.on());
         here.set(false).unwrap();
         here.set(true).unwrap();
         assert!(here.on() && here.icon.exists());
         let words = fs::read_to_string(&here.entry).unwrap();
         assert!(
-            words.contains("\nExec=\"/home/a b/100%%.AppImage\" %u\n") && !words.contains("TryExec"),
+            words.contains(&format!("\nExec=\"{}\" %u\n", program.replace('%', "%%"))),
             "{words}"
         );
+        // What the desktop looks for has no space, is there with the program, and goes with it.
+        let tried = words.lines().find_map(|l| l.strip_prefix("TryExec=")).unwrap();
+        assert!(!tried.contains(' ') && Path::new(tried).exists(), "{words}");
+        fs::remove_file(program).unwrap();
+        assert!(!Path::new(tried).exists());
+        fs::remove_file(tried).unwrap();
+        assert!(!here.on(), "without the link the desktop hides it");
+        here.set(true).unwrap();
+        assert!(here.on());
+        let spaced = Menu::at(&dir.join("o wn"), "com.example.notes", &share, &[program.to_owned()]).unwrap();
+        assert!(!spaced.words.contains("TryExec"), "the link's own path has a space");
         let words = menu("/home/ab/Notes.AppImage").unwrap().words;
         assert!(words.contains("\nTryExec=/home/ab/Notes.AppImage\nExec="), "{words}");
         assert!(words.ends_with("MimeType=x-scheme-handler/neuralgtr;\n"));
+        let there = menu("/home/ab/Notes.AppImage").unwrap();
+        there.set(true).unwrap();
+        assert!(
+            there.on() && !here.on() && !there.link.is_symlink(),
+            "a copy without a space needs no link"
+        );
+        here.set(true).unwrap();
         assert!(!menu("/elsewhere.AppImage").unwrap().on(), "it was moved since");
         assert!(menu("/a\nExec=/evil").is_none());
         let choices = dir.join("mimeapps.list");
@@ -180,7 +219,7 @@ mod tests {
             fs::read_to_string(choices).unwrap(),
             "[Default Applications]\ntext/plain=a.desktop\n"
         );
-        assert!(!here.on() && !here.entry.exists() && !here.icon.exists());
+        assert!(!here.on() && !here.entry.exists() && !here.icon.exists() && !here.link.is_symlink());
         fs::remove_dir_all(dir).unwrap();
     }
 }

@@ -1736,11 +1736,12 @@ Any web page can hold such a link, so it can only show things (`address.rs` in `
 The packages register the address with the system. The AppImage and the `.tar.xz` install nothing, so there the user turns it on: **Settings →
 General → Show in the apps menu** (`menu.rs` in `ngtr-system`) writes the package's own menu entry, with this copy's path, and its icon to
 `~/.local/share`, and makes the app the one that opens these links. Turning it off takes the files and that choice away. The entry is the setting: one
-for another copy counts as off, so after moving the app it is turned on again. Desktops stop showing it once the app is deleted: they look for the program in `Exec`, and it is named in `TryExec` too,
-except with a space or a quote in its path, as Xfce reads that line as a shell would and then never shows the entry.
+for another copy counts as off, so after moving the app it is turned on again. Desktops stop showing it once the app is deleted: they look for the program that `TryExec` names.
+Xfce reads that line as a shell would and GNOME doesn't, so for a path with a space or a quote it names a link to the program, `com.neuralgtr.native.program` beside the entry, which goes with it. When the user's home folder has a space too,
+the line is left out, and an Xfce before 4.20 then goes on showing a deleted app.
 `.github/workflows/native-menu.yml` tries that on Xfce without a screen, by hand, with an earlier run's AppImage and `.tar.xz` (`try.mjs menu`): the press in Settings, starting it from the desktop's
-own application finder, links with the app closed and open, turning it off, and a deleted program. **Status (2026-12-28):** the
-`.tar.xz` passed all of it. The AppImage hasn't yet: it is tried in a folder with a space, where Xfce hid the entry. That is fixed, and waits for a run with new packages. It says nothing about GNOME or KDE, or how the entry and its icon look on a real screen.
+own application finder, links with the app closed and open, turning it off, and a deleted program. **Status (2026-12-29):** the
+`.tar.xz` passed all of it. The AppImage, tried in a folder with a space, passed all but the last: Xfce went on showing it after it was deleted. The link is there for that, and waits for a run with new packages. It says nothing about GNOME or KDE, or how the entry and its icon look on a real screen.
 
 The app doesn't show or copy these addresses anywhere yet.
 
