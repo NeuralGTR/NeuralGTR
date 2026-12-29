@@ -493,8 +493,14 @@ app stays on Electron (docs/project/decisions.md, 2026-12-06).
 
 ### A window that stays at its loading screen
 
-A page that loses one of its scripts never starts, and nothing in it can notice. Handover trials saw that twice in 2026-12, once on Windows and once in the Flatpak. Why the
-script was lost isn't known yet. Two things keep a user from it:
+A page can stay at its loading screen for good, and nothing in it can notice. Handover trials in 2026-12 showed two causes:
+
+- A script didn't come, for example because the computer's network changed while the page loaded (`net::ERR_NETWORK_CHANGED`,
+  also for a server on the same computer).
+- A script came at a bad moment and React repeated one step without end. Since 2026-12-30 nothing in the page's `<head>` waits
+  for a script, which ended that ([Nothing in head waits](web.md#nothing-in-head-waits)).
+
+Two things help with whatever is left:
 
 - What the window only reads from the bundled server is asked again when no answer comes, twice at most (`askServer` in `src/policy.ts`).
 - A window still at its loading screen 10 seconds after its page came loads it again, once, without the cache (`src/start-again.ts`).
