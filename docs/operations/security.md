@@ -405,8 +405,8 @@ Known gaps:
 
 ### Websites in the native app
 
-The [native app](../product/desktop-core.md#the-built-in-browser) shows only the user's own servers and the project's pages so far. Websites are off, and will open in
-[the browser engine](../product/desktop-core.md#the-browser-engine) only, system by system ([Switching websites on](#switching-websites-on)). The system's web view opens them only in an app from source with
+The [native app](../product/desktop-core.md#the-built-in-browser) opens websites on macOS and Linux (in the code since 2026-12-29; no release has it yet), in
+[the browser engine](../product/desktop-core.md#the-browser-engine) only ([Switching websites on](#switching-websites-on)). The system's web view opens them only in an app from source with
 `NEURALGTR_NATIVE_WEBSITES=on`, for trying. Neither asks the app about each request, so websites have one way out: a proxy
 in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where the web view can't take one, no website loads.
 
@@ -602,13 +602,13 @@ and send them away.
 
 #### Switching websites on
 
-One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems and processors, empty today. The user's environment has no say in a package, and from source it can only switch
-them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silicon, and nothing elsewhere. A Mac with Intel needs a trial of its own; in CI one of the engine's tests still fails there now and then (2026-12-28), about [extensions](../product/desktop-core.md#the-engine-on-macs-with-intel):
+One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems and processors. It has macOS and Linux, on both processors. The user's environment has no say in a package, and from source it can only switch
+them on. Taking a line out switches them off there with the next release. What a line does:
 
 - An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, as in the [packages for Linux that have none](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
 - An engine that the system doesn't lock in doesn't start, and none starts without the proxy. The tab then says that the page wasn't opened and why. There is a test for each.
 - Settings gets **Browser**, with bringing sign-ins over from another browser, after two native questions.
-- The agent's `browser_*` tools, which have only the user's own servers and the project's pages until then, may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
+- The agent's `browser_*` tools, which have only the user's own servers and the project's pages elsewhere, may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
 - Websites may ask for the clipboard, the place, notifications, downloads and a password, each answered by the user. On macOS the system asks for the microphone too (below).
 - Extensions have a switch of their own and stay off.
 
@@ -617,7 +617,7 @@ with the system's own keychain. In the run of 2026-12-26 on `866bec3c` the proof
 takes for a way that wasn't tried. It asks twice since then. In the run on `bc403e80` macOS failed again, and again nothing had reached the computer: the engine's page was still busy when it was pressed, so it opened no window, and eight loud
 pages took too long to end. Sealing passed there. Both faults are closed (2026-12-27), and that hasn't run in CI yet.
 
-What it exposes is that strangers' pages run on the user's computer, in a Chromium that we ship. What is still open on macOS:
+What websites expose is that strangers' pages run on the user's computer, in a Chromium that we ship. What is still open on macOS:
 
 | Open | What it means | Closed by |
 | --- | --- | --- |
@@ -626,11 +626,11 @@ What it exposes is that strangers' pages run on the user's computer, in a Chromi
 | A taken-over engine | Its main process can't reach the network, but can read and write the user's files. That of websites can also plant cookies for any site, or empty them, and what it leaves comes back at every start, until the user clears it | Keeping it to its own folders |
 | Harmful sites and files | No Safe Browsing, as it sends addresses to Google. There is the user's yes and the system's mark on a file | Accepted for now |
 | The microphone | The app asks for each site, and macOS once for the app. In a release only the engine's main program has the entitlement for it. Nobody has let a website listen on a Mac yet | A trial in a signed package |
-| The Privacy Policy | What websites store is kept too, sealed ([how](../product/desktop-core.md#what-websites-store)). The owner has agreed to the sentence that says so (2026-12-29) | That sentence, in every language, with a new `LEGAL_VERSION`, before the switch |
+| The Privacy Policy | What websites store is kept too, sealed ([how](../product/desktop-core.md#what-websites-store)). The owner has agreed to the sentence that says so (2026-12-29) | That sentence, in every language, with a new `LEGAL_VERSION`, before a release has websites |
 | Patents | Our own Chromium plays H.264 and AAC, and HEVC with a decoder of the system. Patents hold on them in some countries | Decided by the owner on 2026-12-27: we ship them on every system, as other apps with their own Chromium do ([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). That isn't a finding that no licence is needed |
 | Near networks | Another subnet of the same home looks like the internet (above) | Accepted, as in the Electron app |
 
-On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in CI (`27a2754f`, 2026-12-27). Neither goes on the list before a review has passed on it too. What each still lacks for the same proof as on macOS:
+On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in CI (`27a2754f`, 2026-12-27). What each still lacks for the same proof as on macOS:
 
 | | Linux | Windows |
 | --- | --- | --- |
@@ -641,7 +641,7 @@ On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in
 | Certificates that the user or a company added | The engine finds none, neither trusted nor distrusted ones | Read in Chromium's code, not tried |
 | Chromium's sandbox in a package | Tried in CI for the `.deb` with Ubuntu's rule on, the Snap, and an archive and a Flatpak after [their setup](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package) (2026-12-28). Without its sandbox the engine doesn't start | The starter wants [three files signed alike](../product/desktop-core.md#the-engine-on-linux-and-windows). Tried in CI in unsigned packages. In signed ones it looks at the certificate without the network, so a computer that doesn't know its issuer yet may refuse; not tried |
 | MP4 videos | Not in CEF's build | Not in CEF's build |
-| A review of websites, as on macOS | Not done | Not done |
+| A review of websites, as on macOS | The lock's code was reviewed (2026-12-29); websites as a whole weren't | Not done |
 
 On Windows on ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel the lock's tests and both proofs passed in CI, and one of the engine's still fails there now and then, about extensions ([why](../product/desktop-core.md#the-engine-on-macs-with-intel)).
 
@@ -680,10 +680,10 @@ The proof had passed on macOS, Windows and Linux. What the review found:
 | Finding | What came of it |
 | --- | --- |
 | The native app's data folder and its web view's folders weren't among those hidden from commands and computer access, so either could read its chats and the cookies of websites | Fixed: they are in `PRIVATE_HOME_PATHS`, with the data of both apps' Flatpaks, and a test holds them to the names the app is packaged with |
-| Cookies are plain text on macOS and Linux | Open: the owner decides whether websites may be turned on so |
-| Nothing makes the web view's folder on Linux readable by its user alone; where a home folder is open to others, they might read the cookies | Open: to be closed in Everglass before websites are turned on there |
+| Cookies are plain text on macOS and Linux | Closed by the engine, which opens websites in place of the web view and writes no cookie; the app keeps them sealed |
+| Nothing makes the web view's folder on Linux readable by its user alone; where a home folder is open to others, they might read the cookies | No longer about websites, which open in the engine. Its folder is for the user alone |
 
-Websites open on a system once the proof passes there and nothing in this table is open for it.
+Websites open in the engine only. The table is about the web view, which opens them only in an app from source.
 
 ## Reporting a problem
 
