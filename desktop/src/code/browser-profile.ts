@@ -8,7 +8,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { copyFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 
@@ -212,6 +212,7 @@ function startDownload(e: { preventDefault: () => void }, item: DownloadItem, wc
         await copyFile(staged, d.saved);
         await rm(staged, { force: true });
       });
+      info.unmarked = !(await isMarked(d.saved));
       set("done");
     } catch {
       set("failed");
@@ -253,6 +254,13 @@ async function markFromInternet(file: string): Promise<void> {
   if (process.platform === "win32") await writeFile(`${file}:Zone.Identifier`, "[ZoneTransfer]\r\nZoneId=3\r\n").catch(() => undefined);
   if (process.platform === "darwin")
     await promisify(execFile)("/usr/bin/xattr", ["-w", "com.apple.quarantine", `0083;${Math.floor(Date.now() / 1000).toString(16)};NeuralGTR;`, file]).catch(() => undefined);
+}
+
+/** Whether the system will warn. Not on a disk that keeps no such marks, as many USB sticks. Linux has none. */
+async function isMarked(file: string): Promise<boolean> {
+  if (process.platform === "win32") return readFile(`${file}:Zone.Identifier`, "utf8").then((m) => /^ZoneId=3\s*$/m.test(m), () => false);
+  if (process.platform === "darwin") return promisify(execFile)("/usr/bin/xattr", ["-p", "com.apple.quarantine", file]).then(() => true, () => false);
+  return true;
 }
 
 export function cancelDownload(id: string): void {

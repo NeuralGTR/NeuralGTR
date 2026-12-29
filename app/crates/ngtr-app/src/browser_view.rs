@@ -1118,6 +1118,7 @@ impl Look<'_> {
                 let args = [("done", (&w.bytes(d.received)).into()), ("total", (&w.bytes(d.total)).into())];
                 w.say("code.browserPanel.download.running", &args)
             }
+            Saving::Done if d.unmarked => self.t("code.browserPanel.download.unmarked"),
             Saving::Running | Saving::Done => w.bytes(d.received),
             Saving::Failed => self.t("code.browserPanel.download.failed"),
             Saving::Cancelled => self.t("code.browserPanel.download.cancelled"),
@@ -1127,7 +1128,11 @@ impl Look<'_> {
         } else {
             text(&d.name)
         };
-        let ink = if d.state == Saving::Failed { t.danger } else { t.muted };
+        let ink = if d.state == Saving::Failed || d.unmarked {
+            t.danger
+        } else {
+            t.muted
+        };
         let bar = (d.state == Saving::Running).then(|| {
             let part = if d.total > 0 {
                 (d.received as f32 / d.total as f32).min(1.0)

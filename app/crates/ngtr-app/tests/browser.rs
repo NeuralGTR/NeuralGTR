@@ -550,10 +550,16 @@ fn the_history_and_the_downloads_are_pages_of_the_browser() {
         let downloads = json!([
             { "id": "d1", "name": "a.zip", "site": "example.com", "state": "running", "received": 1_572_864, "total": 3_145_728 },
             { "id": "d2", "name": "b.pdf", "site": "example.com", "state": "done", "received": 2048, "total": 2048 },
+            { "id": "d3", "name": "c.exe", "site": "example.com", "state": "done", "received": 2048, "total": 2048, "unmarked": true },
         ]);
         p.page("web", "https://example.com/", json!({ "downloads": downloads }));
         p.press("#browser-downloads");
         assert!(p.s.look().contains("1.5 MB of 3 MB · example.com"), "{size}: {}", p.s.look());
+        assert!(
+            p.s.look().contains("without the system’s warning · example.com"),
+            "{size}: {}",
+            p.s.look()
+        );
         assert_eq!(p.s.audit(), [], "{size}");
         p.asked();
         p.press("#download-d1");

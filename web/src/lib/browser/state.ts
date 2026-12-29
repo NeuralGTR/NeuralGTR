@@ -25,6 +25,8 @@ export interface BrowserDownload {
   received: number;
   /** 0 when the site doesn't say. */
   total: number;
+  /** It is there, but the system won't warn before it first runs, as it does for other downloads. */
+  unmarked?: boolean;
 }
 
 export interface BrowserState {

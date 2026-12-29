@@ -4,6 +4,7 @@
  * as the app does, and runs the scripts it is given on a page of this test's.
  */
 
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -426,6 +427,10 @@ describe("what a website wants", () => {
     // The page's process never learns the user's folder.
     expect((orders.find((o) => o.do === "save") as { to: string }).to).toContain("browser-downloads");
     expect(readFileSync(saveTo, "utf8")).toBe("bytes");
+    // The system warns before a program from the internet first runs.
+    if (process.platform === "win32") expect(readFileSync(`${saveTo}:Zone.Identifier`, "utf8")).toContain("ZoneId=3");
+    if (process.platform === "darwin") expect(execFileSync("/usr/bin/xattr", ["-p", "com.apple.quarantine", saveTo], { encoding: "utf8" })).toMatch(/^0083;.*NeuralGTR/);
+    expect((await downloads())[0]).toMatchObject({ unmarked: false });
   });
 
   it("is a download that ends when it can't be saved, and the page stays as it is", async () => {

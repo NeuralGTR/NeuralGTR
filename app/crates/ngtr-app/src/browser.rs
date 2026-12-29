@@ -55,6 +55,9 @@ pub(crate) struct Download {
     pub received: u64,
     /// 0 when the site doesn't say.
     pub total: u64,
+    /// It is there, but the system won't warn before it first runs.
+    #[serde(default)]
+    pub unmarked: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

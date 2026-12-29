@@ -177,7 +177,8 @@
       "asking": "Choisissez où l’enregistrer",
       "running": "{done} sur {total}",
       "failed": "Non terminé",
-      "cancelled": "Annulé"
+      "cancelled": "Annulé",
+      "unmarked": "Enregistré, mais sans l’avertissement du système"
     },
     "noDownloads": "Aucun téléchargement",
     "noDownloadsHint": "Les fichiers que vous enregistrez depuis des sites s’affichent ici jusqu’à la fermeture de l’app.",
