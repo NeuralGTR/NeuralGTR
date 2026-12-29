@@ -86,6 +86,15 @@ fn never_replaces_a_key_it_cannot_read() {
     assert_eq!(kept.get_secret().unwrap(), b"short");
 }
 
+/// For a computer without a Secret Service, as in CI before one is installed: the app then keeps nothing, instead of keeping it unsealed.
+#[cfg(target_os = "linux")]
+#[test]
+#[ignore = "needs a computer without a keychain"]
+fn seals_nothing_where_the_system_has_no_keychain() {
+    let sealed = Keychain::system("NeuralGTR test").and_then(|k| k.seal("secret"));
+    assert!(matches!(sealed, Err(KeychainError::Unavailable(_))));
+}
+
 /// Makes an entry in your own keychain and removes it again: `cargo test -p ngtr-keychain -- --ignored`.
 #[test]
 #[ignore = "uses the system's own keychain"]
