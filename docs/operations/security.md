@@ -571,7 +571,6 @@ and send them away.
   site's own page. Tests on macOS look for traces: a site with a service worker counts one page, and functions that it replaced aren't called. Others check that another port, a subdomain and another site's frame get nothing, that what was deleted
   or cleared doesn't come back, that a page without storage or one that hangs takes nothing away, and that one file put in another's place gives nobody anybody else's data. What stays: somebody who has taken over the engine can plant data for a site
   that was opened, and can ask the app for the data of any site whose address they name, as the engine asks before a page is there. They have all cookies already.
-- **Finding words** runs one script of the engine's in the page, as this release of CEF doesn't scroll to what it finds (`shown.js`). The page learns where it was scrolled to, and nothing of the words; it gets no press by it.
 - **Downloads** (2026-12-26). Chromium takes no pause before it knows where a file goes, and one that nobody had answered for filled the disk at the
   server's speed. So the engine writes it into the app's folder for held downloads and stops it there: about 1 MB of it comes before a yes, and what one second brings at most. The
   engine takes no other folder, no name that is taken, and no download from the user's own pages, whatever the app says. Chromium's Safe Browsing is off, as it sends Google the
@@ -632,7 +631,7 @@ What it exposes is that strangers' pages run on the user's computer, in a Chromi
 | Open | What it means | Closed by |
 | --- | --- | --- |
 | No signed package was tried | The packages have the engine, but none was built with a developer's signature yet, which the lock needs | A build with `APPLE_SIGN_IDENTITY`, tried on a Mac |
-| Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days, and on macOS a build of our own before it. At best that is four days after Chrome's, often a week or more. The branch pinned now gets no fixes any more | [The routine](chromium-updates.md), gone through once with a branch that is alive, before the switch |
+| Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days, and on macOS a build of our own before it. At best that is four days after Chrome's, often a week or more. The engine is on 160, a beta until 2027-01-05, which has fixes that 158 doesn't get | [The routine](chromium-updates.md), gone through once, with 160's first stable build |
 | A taken-over engine | Its main process can't reach the network, but can read and write the user's files. That of websites can also plant cookies for any site, or empty them, and what it leaves comes back at every start, until the user clears it | Keeping it to its own folders |
 | Harmful sites and files | No Safe Browsing, as it sends addresses to Google. There is the user's yes and the system's mark on a file | Accepted for now |
 | Sound on Linux | The engine reaches no sound service, as that would give one that was taken over the microphone and what other programs play. It hands the samples of a page to the app, which takes no more than a second of it at a time and no number that is none | The app's part, which plays them |
