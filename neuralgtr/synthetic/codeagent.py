@@ -3114,7 +3114,7 @@ def sb_files(sb: Sandbox) -> list[str]:
 # MEDIA_OFFERS, checked by a test. Chat rows (apptools.py) use the same table.
 MEDIA_PROVIDERS = [
     ("OpenAI", "gpt-image-2", 0.053, None, 0.0),
-    ("xAI", "grok-imagine-image", 0.02, "grok-imagine-video", 0.05),
+    ("xAI", "grok-imagine-image", 0.02, "grok-imagine-video", 0.07),
     ("Google Gemini", "imagen-4.0-generate-001", 0.04, "veo-3.1-fast-generate-preview", 0.1),
 ]
 # The smallest valid PNG: what a made picture is in a row's project (rows are text; the bytes never reach the model).
