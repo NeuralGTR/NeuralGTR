@@ -923,7 +923,9 @@
   },
   "missing": {
     "sound": "Ni son ni micro",
-    "soundHint": "Il manque WebKitGTK 4.1 ou ALSA sur cet ordinateur : NeuralGTR fonctionne donc sans son, sans micro et sans certains aperçus. Installez les deux, puis relancez l’application : libwebkit2gtk-4.1-0 et libasound2t64 sous Debian et Ubuntu (libasound2 sur les versions plus anciennes), webkit2gtk4.1 et alsa-lib sous Fedora, webkit2gtk-4.1 et alsa-lib sous Arch."
+    "soundHint": "Il manque WebKitGTK 4.1 ou ALSA sur cet ordinateur : NeuralGTR fonctionne donc sans son, sans micro et sans certains aperçus. Installez les deux, puis relancez l’application : libwebkit2gtk-4.1-0 et libasound2t64 sous Debian et Ubuntu (libasound2 sur les versions plus anciennes), webkit2gtk4.1 et alsa-lib sous Fedora, webkit2gtk-4.1 et alsa-lib sous Arch.",
+    "spelling": "Les fautes d’orthographe ne sont pas signalées",
+    "spellingHint": "Cet ordinateur n’a ni hunspell ni aspell. Installez hunspell et le dictionnaire de votre langue, par exemple hunspell-fr sous Debian, Ubuntu et Fedora."
   },
   "engineLock": {
     "title": "Navigateur intégré",

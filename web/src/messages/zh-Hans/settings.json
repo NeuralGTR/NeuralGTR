@@ -923,7 +923,9 @@
   },
   "missing": {
     "sound": "没有声音和麦克风",
-    "soundHint": "这台电脑缺少 WebKitGTK 4.1 或 ALSA，因此 NeuralGTR 运行时没有声音、麦克风和部分预览。请安装这两者，然后重新启动应用：Debian 和 Ubuntu 上为 libwebkit2gtk-4.1-0 和 libasound2t64（较旧版本为 libasound2），Fedora 上为 webkit2gtk4.1 和 alsa-lib，Arch 上为 webkit2gtk-4.1 和 alsa-lib。"
+    "soundHint": "这台电脑缺少 WebKitGTK 4.1 或 ALSA，因此 NeuralGTR 运行时没有声音、麦克风和部分预览。请安装这两者，然后重新启动应用：Debian 和 Ubuntu 上为 libwebkit2gtk-4.1-0 和 libasound2t64（较旧版本为 libasound2），Fedora 上为 webkit2gtk4.1 和 alsa-lib，Arch 上为 webkit2gtk-4.1 和 alsa-lib。",
+    "spelling": "拼写错误不会被标出",
+    "spellingHint": "这台电脑上既没有 hunspell 也没有 aspell。请安装 hunspell 和所用语言的词典，例如英语词典在 Debian 和 Ubuntu 上为 hunspell-en-us，在 Fedora 上为 hunspell-en，在 Arch 上为 hunspell-en_us。"
   },
   "engineLock": {
     "title": "内置浏览器",

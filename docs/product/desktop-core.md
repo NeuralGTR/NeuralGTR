@@ -1585,7 +1585,8 @@ turns it on, also in the program without pages and sound. The window asks once t
 ([Settings](#settings)).
 
 On Linux two more things come from programs of the computer, which the `.deb` and `.rpm` recommend and the Arch package names as optional: `hunspell`
-marks misspelled words, and `espeak-ng` reads aloud with a voice of the computer. The app works without them. The Flatpak has both: `hunspell` is in its
+marks misspelled words, and `espeak-ng` reads aloud with a voice of the computer. The app works without them, and **Settings → General** says so
+where there is neither `hunspell` nor `aspell`. The Flatpak has both: `hunspell` is in its
 runtime, and it brings eSpeak NG itself. The Snap uses the computer's own; CI checks spelling in both.
 
 - **The last three can't ask for a library,** and WebKitGTK can't be carried along: it starts programs of its own from fixed folders. A

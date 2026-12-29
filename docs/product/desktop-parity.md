@@ -219,7 +219,7 @@ Accepted on 2026-12-29, with the reason beside each in the tables above. They ar
 | Making everything larger or smaller: **View → Zoom In**, **Zoom Out**, **Actual Size** (⌘+, ⌘-, ⌘0) | Yes, in all windows and kept for the next start; not tried on a real screen | T |
 | Right click on text: cut, copy, paste, select all, what a word may have meant | Yes, with **Learn Spelling**, and **Look Up** on macOS; neither was tried with the system's own dictionary | T |
 | Right click on a link: open it, copy its address | Yes | T |
-| Spelling: marks and suggestions while typing | In every field for prose, in chats and Code. On Linux only with `hunspell` or `aspell` on the computer, which the `.deb` and `.rpm` recommend | T |
+| Spelling: marks and suggestions while typing | In every field for prose, in chats and Code. On Linux only with `hunspell` or `aspell` on the computer, which the `.deb` and `.rpm` recommend; Settings names what to install where there is neither | T |
 | Tray, running on without a window, the number on the Dock's icon | Yes | T |
 | **Help → Troubleshooting**: the logs, a bug report, profiles | Yes | T, H |
 | Chats or sessions that can't be saved, as on a full disk: said once, and tried again until it works | Yes | T, H: a file that refuses to be written |

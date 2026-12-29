@@ -923,7 +923,9 @@
   },
   "missing": {
     "sound": "音声とマイクが使えません",
-    "soundHint": "このコンピューターには WebKitGTK 4.1 または ALSA がないため、NeuralGTR は音声、マイク、一部のプレビューなしで動作しています。両方をインストールして、アプリを起動し直してください。Debian と Ubuntu では libwebkit2gtk-4.1-0 と libasound2t64（古いバージョンでは libasound2）、Fedora では webkit2gtk4.1 と alsa-lib、Arch では webkit2gtk-4.1 と alsa-lib です。"
+    "soundHint": "このコンピューターには WebKitGTK 4.1 または ALSA がないため、NeuralGTR は音声、マイク、一部のプレビューなしで動作しています。両方をインストールして、アプリを起動し直してください。Debian と Ubuntu では libwebkit2gtk-4.1-0 と libasound2t64（古いバージョンでは libasound2）、Fedora では webkit2gtk4.1 と alsa-lib、Arch では webkit2gtk-4.1 と alsa-lib です。",
+    "spelling": "スペルミスに印が付きません",
+    "spellingHint": "このコンピューターには hunspell も aspell もありません。hunspell と、お使いの言語の辞書をインストールしてください。英語の辞書は、Debian と Ubuntu では hunspell-en-us、Fedora では hunspell-en、Arch では hunspell-en_us です。"
   },
   "engineLock": {
     "title": "内蔵ブラウザー",

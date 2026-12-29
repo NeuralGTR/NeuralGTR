@@ -105,6 +105,8 @@ impl OnSystem {
 pub enum Missing {
     /// The libraries for web pages or for sound, on Linux.
     Sound,
+    /// A program with a dictionary, on Linux.
+    Spelling,
 }
 
 /// The program answers this too. There is nothing to say where it doesn't.

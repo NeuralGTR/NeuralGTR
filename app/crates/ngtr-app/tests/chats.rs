@@ -1444,7 +1444,10 @@ fn settings_name_what_to_install_only_where_it_is_missing() {
     assert!(!says(json!([])).contains(SOUND));
     let look = says(json!(["sound"]));
     assert!(look.contains("No sound or microphone") && look.contains(SOUND), "{look}");
-    assert!(!says(json!([])).contains(SOUND), "it was installed");
+    let look = says(json!(["spelling"]));
+    assert!(look.contains("neither hunspell nor aspell") && !look.contains(SOUND), "{look}");
+    assert_eq!(says(json!(["sound", "spelling"])).matches("on Debian and Ubuntu").count(), 2);
+    assert!(!says(json!([])).contains("on Debian and Ubuntu"), "all was installed");
 }
 
 #[test]

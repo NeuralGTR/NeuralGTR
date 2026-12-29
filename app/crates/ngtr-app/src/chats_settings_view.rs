@@ -1496,6 +1496,7 @@ impl Page<'_> {
     fn missing(&self, what: Missing) -> El<Msg> {
         let (name, hint) = match what {
             Missing::Sound => ("settings.missing.sound", "settings.missing.soundHint"),
+            Missing::Spelling => ("settings.missing.spelling", "settings.missing.spellingHint"),
         };
         self.what(self.word(name), Some(self.word(hint)))
     }

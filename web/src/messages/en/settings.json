@@ -923,7 +923,9 @@
   },
   "missing": {
     "sound": "No sound or microphone",
-    "soundHint": "This computer lacks WebKitGTK 4.1 or ALSA, so NeuralGTR runs without sound, the microphone and some previews. Install both, then start the app again: libwebkit2gtk-4.1-0 and libasound2t64 on Debian and Ubuntu (libasound2 on older versions), webkit2gtk4.1 and alsa-lib on Fedora, webkit2gtk-4.1 and alsa-lib on Arch."
+    "soundHint": "This computer lacks WebKitGTK 4.1 or ALSA, so NeuralGTR runs without sound, the microphone and some previews. Install both, then start the app again: libwebkit2gtk-4.1-0 and libasound2t64 on Debian and Ubuntu (libasound2 on older versions), webkit2gtk4.1 and alsa-lib on Fedora, webkit2gtk-4.1 and alsa-lib on Arch.",
+    "spelling": "Misspelled words aren't marked",
+    "spellingHint": "This computer has neither hunspell nor aspell. Install hunspell and the dictionary for your language, such as hunspell-en-us on Debian and Ubuntu, hunspell-en on Fedora or hunspell-en_us on Arch."
   },
   "engineLock": {
     "title": "Built-in browser",

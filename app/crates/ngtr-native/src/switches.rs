@@ -63,7 +63,10 @@ pub fn missing(inner: Connect) -> Connect {
         let out = inner(to.clone());
         Box::new(move |o| match o {
             Out::Call(tag, "missing:get", _) => {
-                to.send(Msg::Reply(tag, Ok(json!({ "ok": true, "value": lacks(cfg!(feature = "sound")) }))));
+                to.send(Msg::Reply(
+                    tag,
+                    Ok(json!({ "ok": true, "value": lacks(cfg!(feature = "sound"), &std::env::var_os("PATH").unwrap_or_default()) })),
+                ));
             }
             o => out(o),
         })
@@ -72,8 +75,14 @@ pub fn missing(inner: Connect) -> Connect {
 
 /// `whole`: this is the program with pages and sound, which can't even start without their libraries (`packaging/linux/start.sh`).
 #[cfg(any(target_os = "linux", test))]
-fn lacks(whole: bool) -> Vec<&'static str> {
-    (!whole).then_some("sound").into_iter().collect()
+/// Everglass asks either of the two programs for misspelled words, wherever `path` has it.
+fn lacks(whole: bool, path: &std::ffi::OsStr) -> Vec<&'static str> {
+    let has = |name| std::env::split_paths(path).any(|folder| folder.join(name).is_file());
+    let spells = has("hunspell") || has("aspell");
+    [("sound", whole), ("spelling", spells)]
+        .into_iter()
+        .filter_map(|(name, there)| (!there).then_some(name))
+        .collect()
 }
 
 fn answer(switch: &impl Switch, call: &str, arg: Option<&Value>) -> Value {
@@ -93,8 +102,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn sound_is_missing_only_in_the_program_without_it() {
-        assert!(lacks(true).is_empty());
-        assert_eq!(lacks(false), ["sound"]);
+    fn only_what_the_computer_lacks_is_named() {
+        let (one, two) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let path = std::env::join_paths([one.path(), two.path()]).unwrap();
+        assert_eq!(lacks(true, &path), ["spelling"]);
+        assert_eq!(lacks(false, &path), ["sound", "spelling"]);
+        for program in ["hunspell", "aspell"] {
+            let file = two.path().join(program);
+            std::fs::write(&file, "").unwrap();
+            assert!(lacks(true, &path).is_empty(), "{program}");
+            assert_eq!(lacks(false, &path), ["sound"], "{program}");
+            std::fs::remove_file(file).unwrap();
+        }
     }
 }
