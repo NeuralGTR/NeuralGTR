@@ -170,8 +170,6 @@ thread_local! {
     /// The pages the agent uses. What their developer tools show is for these only.
     static INSPECTED: RefCell<BTreeSet<i32>> = const { RefCell::new(BTreeSet::new()) };
     static WORLDS: RefCell<BTreeMap<i32, Worlds>> = const { RefCell::new(BTreeMap::new()) };
-    /// Pages in which somebody looks for words and hasn't been shown any yet.
-    static SOUGHT: RefCell<BTreeSet<i32>> = const { RefCell::new(BTreeSet::new()) };
     /// The downloads that aren't over, by Chromium's numbers.
     static LOADS: RefCell<BTreeMap<u32, Load>> = const { RefCell::new(BTreeMap::new()) };
     /// The files of those that were dropped, until Chromium is done with them.
@@ -669,21 +667,6 @@ fn client(proxy: &Proxy) -> Client {
     Page::new(proxy.clone())
 }
 
-/// Scrolls a page to the words that were found. This release of CEF tells Chromium not to (fixed after branch 8127, and then this
-/// goes). It runs among the page's own scripts, which learn no more than where the page scrolls to.
-fn shown(page: i32, at: Option<&Rect>) {
-    let (Some(r), Some(h), Some(frame)) = (at.filter(|r| r.width > 0), host(page), main_frame(page, None)) else {
-        return;
-    };
-    // The rectangle is in the window's points, and a script counts in the page's.
-    let zoom = 1.2_f64.powf(h.zoom_level());
-    let (x, y) = (
-        (f64::from(r.x) + f64::from(r.width) / 2.0) / zoom,
-        (f64::from(r.y) + f64::from(r.height) / 2.0) / zoom,
-    );
-    frame.execute_java_script(Some(&format!("({})({x},{y})", include_str!("shown.js")).as_str().into()), None, 0);
-}
-
 /// Somebody does something on the page.
 fn used(page: i32) {
     PAGES.with_borrow_mut(|p| {
@@ -803,7 +786,6 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
         }
         Order::Find { page, text, back } => {
             if let Some(h) = host(page) {
-                SOUGHT.with_borrow_mut(|s| s.insert(page));
                 // The last one: go to a match, the first too. Chromium sees by itself whether the words are new.
                 h.find(Some(&text.as_str().into()), (!back).into(), 0, 1);
             }
@@ -1418,13 +1400,8 @@ wrap_load_handler! {
 wrap_find_handler! {
     struct Finds;
     impl FindHandler {
-        fn on_find_result(&self, browser: Option<&mut Browser>, _identifier: c_int, count: c_int, selection_rect: Option<&Rect>, active_match_ordinal: c_int, final_update: c_int) {
+        fn on_find_result(&self, browser: Option<&mut Browser>, _identifier: c_int, count: c_int, _selection_rect: Option<&Rect>, active_match_ordinal: c_int, final_update: c_int) {
             if final_update != 0 {
-                // Once for each time somebody looks, as a page that changes is counted again.
-                let page = browser.as_ref().map_or(0, |b| b.identifier());
-                if active_match_ordinal > 0 && SOUGHT.with_borrow_mut(|s| s.remove(&page)) {
-                    shown(page, selection_rect);
-                }
                 OUT.say(number(browser), &Said::Found { matches: count, at: active_match_ordinal });
             }
         }

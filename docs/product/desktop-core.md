@@ -986,7 +986,6 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
 - **A site whose certificate isn't valid isn't opened,** and nothing in a page comes from one. There is no way past it: Chromium's own page about it opens the site for some words typed on it, and a
   setting stops that, with a test that types them. The user is never named to a website by a certificate of theirs.
 - **What pages keep is in memory** and goes with the engine, but for [what the app keeps of websites](#what-websites-keep). Chromium writes no log.
-- **Finding words scrolls to them by a script of the engine's** (`shown.js`): CEF's branch 8127 tells Chromium not to. The branch after it does it itself, and then the script goes.
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
   of them are of pages that count as seen. The window hides them.
 - **Pages that never stop saying things are stopped.** Titles, icons, console lines, frames and refused addresses can come faster than Chromium takes them. They wait

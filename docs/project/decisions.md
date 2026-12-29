@@ -4367,3 +4367,11 @@ The weekly check, with the owner's go-ahead. The Rust part has its own entry abo
   `gpt-image-2` ends in February 2027.
 - **Read again:** the README and the products the model is told about, which still hold, and the privacy promises, where nothing changed since the last check speaks against one. In the comparison table only the cells about
   Linux and Bionic were checked again, and they hold. Three links in the docs were put right.
+
+## 2026-12-29: The built-in browser starts on a beta of Chromium
+
+- **The owner decided that the native app's first version may have the beta of Chromium 160** (CEF's 160.1.0), as 160's stable build isn't there yet.
+- **Why:** 158, the last stable branch CEF has built, gets no security fixes any more, and 160 has fixes that 158 will never get. An old browser with known holes is worse for people who open websites than a new one with less wear. The engine's tests and the proof
+  for websites passed with the beta on every system but Macs with Intel, where two tests ran out of time ([what was tried](../operations/chromium-updates.md#which-chromium-we-take)).
+- **What it costs:** a beta gets fixes only with the next beta, and may have faults that a stable build no longer has.
+- **It is for as short as possible:** the stable build of 160 replaces it as soon as CEF has it, about 2027-01-08 to 2027-01-13. The daily look at Chromium's releases says each time that a beta is pinned, and fails once there is something better.

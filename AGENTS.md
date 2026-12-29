@@ -243,7 +243,7 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
                       engine-container.yml (a trial: whether a Windows container can keep the browser engine to its proxy; by hand)
                       browser-engine.yml (its browser engine on Linux, Windows and Macs with Intel, not in CI yet; by hand and on pull requests)
                       engine-parts.yml (builds the browser engine for the packages; called by native-system.yml and desktop-builds.yml)
-                      chromium-news.yml (fails when the browser engine's Chromium misses a security fix; by hand, daily once 158 is replaced)
+                      chromium-news.yml (fails when the browser engine's Chromium misses a security fix, and says when it is a beta; daily)
                       native-whole.yml (the native app used without a screen, with its real host and a made-up provider; when its code changes, and by hand)
                       native-closing.yml (what an earlier run's Windows packages wait for while they close; by hand)
                       native-msix.yml (what of the native app works in an MSIX package, from an earlier run's installer; by hand)
@@ -672,7 +672,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   change it. Linux and Windows have passed, Macs with Intel haven't yet; a system that does joins the macOS job in `ci.yml` (docs/product/desktop-core.md#the-engine-on-linux-and-windows).
 - `.github/workflows/engine-parts.yml` builds the browser engine for the packages, once for each system and processor, without secrets; `native-system.yml` and
   `desktop-builds.yml` call it (docs/product/desktop-core.md#the-engine-in-ci).
-- `.github/workflows/chromium-news.yml` reads CEF's and Chrome's public lists, by hand until a branch that gets fixes is pinned and daily from then on, and fails when the browser engine's Chromium misses a security fix or
+- `.github/workflows/chromium-news.yml` reads CEF's and Chrome's public lists every day, warns while a beta is pinned, and fails when the browser engine's Chromium misses a security fix or
   gets none any more. That is no fault of a commit: go by docs/operations/chromium-updates.md.
 - `.github/workflows/native-builds.yml` builds the native app's packages, starts each and tries an update; by hand and on pull requests that
   change them, never on a release, without secrets (docs/product/desktop-core.md#packages). It calls `native-system.yml` once for each system, so that one without a machine keeps no other waiting. `native-closing.yml` tries an earlier

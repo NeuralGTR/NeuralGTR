@@ -1199,7 +1199,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
     - [ ] MP4 videos on every system, with Chromium builds of our own. The workflows for them are written and were never started (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md#how-long-it-takes))
     - [x] How we learn of Chromium's security releases, and the way of one into the app, written (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md))
     - [ ] Chromium 160, as 158 gets no fixes any more, and that way gone through once with it
-    - [ ] With its pins, the daily schedule of `chromium-news.yml`, which is started by hand until then
+    - [x] The daily schedule of `chromium-news.yml`, which also says each time that a beta is pinned (2026-12-29)
     - [ ] Memory shared with the graphics card for them
     - [x] Fetched on first use, checked at each start, switched off (2026-12-26; [desktop-core.md](../product/desktop-core.md#fetching-the-engine))
     - [ ] Before it is fetched for everyone: where the files are served from, the Privacy Policy, notarizing on macOS and signing on Windows, a trial on Windows and Linux
