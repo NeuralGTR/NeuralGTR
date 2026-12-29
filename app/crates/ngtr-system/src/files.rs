@@ -153,6 +153,8 @@ mod system {
                 "-Command",
                 "[System.Media.SystemSounds]::Beep.Play()",
             ])
+            // PowerShell 7, which may have started the app, names its own modules there (desktop/src/start.ts).
+            .env_remove("PSModulePath")
             .creation_flags(CREATE_NO_WINDOW)
             .status();
     }

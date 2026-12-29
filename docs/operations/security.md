@@ -328,7 +328,8 @@ programs of an ordinary PATH. It guarantees:
   character is escaped. No caller puts a path into a shell's line for it.
 - **On Windows, Windows PowerShell loads its own modules.** PowerShell 7 names its modules in `PSModulePath`, which what it
   starts inherits, and Windows PowerShell can't load them. It is started without that variable, so a picture is pasted and a
-  graphics card found also when `ngtr` or the app was started from PowerShell 7.
+  graphics card found also when `ngtr` or the app was started from PowerShell 7. The native app does the same for its two calls
+  (`files.rs` and `proxy.rs` in `ngtr-system`).
 - **git has its guards** (`gitArgs`): it starts no monitor that a repository's settings name, and only the project's own git
   runs a project's hooks. A start of git that lacks them is refused, so that none is forgotten.
 

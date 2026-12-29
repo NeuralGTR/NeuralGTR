@@ -209,6 +209,8 @@ mod system {
         let mut run = Command::new(root.join(r"System32\WindowsPowerShell\v1.0\powershell.exe"));
         run.args(["-NoProfile", "-NonInteractive", "-Command", ASK])
             .env("NGTR_URL", url)
+            // PowerShell 7, which may have started the app, names its own modules there (desktop/src/start.ts).
+            .env_remove("PSModulePath")
             .creation_flags(CREATE_NO_WINDOW);
         let said = String::from_utf8(ask(&mut run, Vec::new(), Duration::from_secs(15))?).ok()?;
         match said.trim() {
