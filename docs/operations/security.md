@@ -622,10 +622,9 @@ them on. Taking a line out switches them off there with the next release. What a
 - Websites may ask for the clipboard, the place, notifications, downloads and a password, each answered by the user. On macOS the system asks for the microphone too (below).
 - Extensions have a switch of their own and stay off.
 
-**Before a system goes on the list,** one CI run of `main` has to pass there with all of these: the engine's tests with the page that never stops, the proof (**Websites reach nothing here**, and the same proof on the engine) and sealing
-with the system's own keychain. In the run of 2026-12-26 on `866bec3c` the proof failed on macOS and Linux. Nothing had reached the computer: one request to a website among a hundred was lost, probably by the system's web view, which the proof
-takes for a way that wasn't tried. It asks twice since then. In the run on `bc403e80` macOS failed again, and again nothing had reached the computer: the engine's page was still busy when it was pressed, so it opened no window, and eight loud
-pages took too long to end. Sealing passed there. Both faults are closed (2026-12-27), and that hasn't run in CI yet.
+**Before a system goes on the list,** one CI run has to pass there with all of these: the engine's tests with the page that never stops, the proof (**Websites reach nothing here**, and the same proof on the engine) and sealing
+with the system's own keychain. All six did on 2026-12-29 (`884c779e`): macOS, Windows and Linux, each on both processors. Sealing and the proof on the system's web view are tried on one of the two. The packages of that run started their engine too, on every system. On Fedora and Arch CI's containers give Chromium no sandbox, so there only
+its refusal to start is tried.
 
 What websites expose is that strangers' pages run on the user's computer, in a Chromium that we ship. What is still open on macOS:
 
@@ -651,14 +650,14 @@ On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in
 | Cookies and site data sealed with the system's own keychain | A test in CI, with GNOME's keyring. Without one nothing is kept, and another test asks for that. KDE's wallet isn't tried | A test in CI |
 | Certificates that the user or a company added | The engine finds none, neither trusted nor distrusted ones | Read in Chromium's code, not tried |
 | Chromium's sandbox in a package | Tried in CI for the `.deb` with Ubuntu's rule on, the Snap, and an archive and a Flatpak after [their setup](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package) (2026-12-28). Without its sandbox the engine doesn't start | The starter wants [three files signed alike](../product/desktop-core.md#the-engine-on-linux-and-windows). Tried in CI in unsigned packages. In signed ones it looks at the certificate without the network, so a computer that doesn't know its issuer yet may refuse; not tried |
-| MP4 videos | Not in CEF's build | Not in CEF's build |
+| MP4 videos | Not in CEF's build, which every system has with Chromium 160 | The same |
 | A review of websites, as on macOS | The lock's code was reviewed (2026-12-29); websites as a whole weren't | Not done |
 
 **What Windows doesn't have.** On macOS and Linux the system itself keeps the engine to the app's proxy, whatever happens inside it. On Windows nothing of ours does that. There, pages are held by Chromium's own sandbox, as in Chrome and in the Electron app today, and that the engine goes
 nowhere but through the proxy rests on how the app starts it. The proof that a hostile page reaches nothing on the computer or its network passes on Windows too. The difference is a second wall for the case that somebody gets out of Chromium's sandbox: with it they would still be shut in, without it they aren't. The owner
 decided on 2026-12-29 that this is enough for the first version ([decision](../project/decisions.md#2026-12-29-websites-on-windows-without-a-lock-of-our-own)).
 
-On Windows on ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel the lock's tests and both proofs passed in CI, and one of the engine's still fails there now and then, about extensions ([why](../product/desktop-core.md#the-engine-on-macs-with-intel)).
+On Windows on ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel everything passed in CI on 2026-12-29. Before that one of the engine's tests failed there now and then, about extensions ([why](../product/desktop-core.md#the-engine-on-macs-with-intel)).
 
 **Tried on real websites** (2026-12-26, macOS, by script, through the app's real proxy, without signing in anywhere): 24 well-known sites, a long article, going back to where one was, new tabs and windows, forms, accents and an
 input method, a map that is dragged, 3D, two videos (WebM), a saved download, 25 tabs at once (3.7 GB, and 60 to 480 ms to show one again), a killed page and a stopped engine. Nothing crashed by itself. It found three faults, all
@@ -685,8 +684,8 @@ closed with tests: finding words didn't scroll to them, websites got English wha
   for one name, for programs only, with no right to sign or for one step only isn't trusted for more. An order, a page and the agent's tools add none. By hand, a real website was refused once the public authority above it was
   handed over as distrusted, and an authority whose dates are over didn't count. Settings that can't be read stop the start, so that no distrust gets lost. A taken-over engine learns which authorities these are, which says something about the company or tools on the
   computer. **Not tried:** one that is really in a keychain, as that would change the user's trust settings; the reader's test has made-up settings in the system's format.
-- To be checked before a package has the engine: macOS may count a program that the app starts as the app itself for the system's permissions (microphone,
-  screen, accessibility), and the engine's main process can still read the user's files.
+- **What the engine shares with the app:** macOS counts a program that the app starts as the app itself for the system's permissions (microphone,
+  screen, accessibility; [what that means](../product/desktop-core.md#the-browser-engine)), and the engine's main process can still read the user's files.
 
 **The security review** (2026-12-25) read the proxy and its address rules, the app's side of each page, the agent's tools and questions, the import of
 sign-ins, and how the web view gets the proxy's password on each system: only the proxy is given it, never a website that asks for one.

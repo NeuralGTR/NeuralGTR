@@ -33,7 +33,7 @@ so **160's stable build replaces it as soon as CEF has it**, about 2027-01-08 to
 - It lives longest: CEF counts it as Extended and as LTS, with a last refresh on 2027-09-01. For about its first eight weeks it gets all fixes, and after that only those that aren't about one system.
 - **Tried as a beta** (2026-12-27, CEF's 160.1.0+chromium-160.0.8195.19, macOS on Apple silicon): the engine's tests, the host's on it, a person's steps in the app's window and the proof for websites all pass. The `cef` crate made for 158 runs with 160's files, so nothing has to wait for the new one.
   On **Linux on x64** (2026-12-29, our own build of the same beta, in CI on a branch of its own) all passed too, with MP4 videos and the proof for extensions, and with 158's crate.
-  **CEF's own build on all six systems** (2026-12-29, in CI): everything passed but on Macs with Intel, where two of the engine's tests ran out of time.
+  **CEF's own build on all six systems** (2026-12-29, in CI): everything passed, on Macs with Intel in a later full run only, as two of the engine's tests had run out of time there.
 - **What is left for the day it is stable:** the pins, the crate when it is there, CI on every system.
 - **What is new for pages in 159 and 160** was looked at beside [what the engine refuses](security.md#websites-in-the-native-app) (2026-12-28, Chrome's own lists for both, tried on 158 where it is there):
 
@@ -112,7 +112,7 @@ Each of our builds is a chain of jobs of under six hours on GitHub's free machin
 | --- | --- | --- |
 | Macs with Apple silicon | 17 | Measured: 17 h 14 min, in four parts |
 | Macs with Intel | About 17 | The same machine and the same work |
-| Linux on x64 | 8 to 12 | A public build of Chromium on the same machines took about 7.5 |
+| Linux on x64 | 7 | Measured with 160: 6 h 42 min, in two parts |
 | Linux on ARM | 13 to 18 | The same, about 12.3 |
 | Windows on x64 | 32 to 40 | The same, about 32 |
 | Windows on ARM | 50 to 60 | The same, about 50 |

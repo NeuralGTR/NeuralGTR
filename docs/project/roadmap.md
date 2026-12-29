@@ -1176,7 +1176,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
   - [ ] The chats an Electron install already has
 - [ ] **The built-in browser** in the native app ([desktop-core.md](../product/desktop-core.md#the-built-in-browser))
   - [x] The user's own servers and the project's pages, in the web app's panel (2026-12-25)
-  - [x] Websites and the agent's tools, built and off (2026-12-25)
+  - [x] Websites and the agent's tools, built (2026-12-25)
   - [x] The agent's tools on the user's own servers and the project's pages, on (2026-12-29)
   - [x] The proof that websites reach nothing on the computer or its network, on macOS, Windows and Linux, and the security review (2026-12-25)
   - [x] Websites' cookies outlive a restart, sealed with a key from the keychain, with Chromium (2026-12-26)
@@ -1191,26 +1191,29 @@ fix, until the last stage. Every step of the change itself, who does it and how 
         ([decisions.md](decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium))
     - [x] The engine on macOS with Apple silicon, its refusals and the proof for websites (2026-12-25;
           [desktop-core.md](../product/desktop-core.md#the-browser-engine))
-    - [x] Its rules, a person's mouse and keys in it, and the host's side of its pages, switched off (2026-12-25)
+    - [x] Its rules, a person's mouse and keys in it, and the host's side of its pages (2026-12-25)
     - [x] Its pages in the app's window with plain pixels, for apps from source (`--engine`; 2026-12-26)
     - [x] The engine on Linux and Windows, on x64 and ARM: its own tests and the proof for websites pass in CI (2026-12-27)
           ([desktop-core.md](../product/desktop-core.md#the-engine-on-linux-and-windows))
-    - [ ] The engine on Macs with Intel: its tests and the proof pass in CI, but the one with eight loud pages (2026-12-27); what was done about that hasn't run there ([desktop-core.md](../product/desktop-core.md#the-engine-on-macs-with-intel))
-    - [ ] MP4 videos on every system, with Chromium builds of our own. The workflows for them are written and were never started (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md#how-long-it-takes))
+    - [x] The engine on Macs with Intel: all its tests and both proofs pass in CI (2026-12-29; [desktop-core.md](../product/desktop-core.md#the-engine-on-macs-with-intel))
+    - [ ] MP4 videos on every system, with Chromium builds of our own. The one for Linux on x64 passed its trial (2026-12-29), the others are being built, and none is published ([chromium-updates.md](../operations/chromium-updates.md#how-long-it-takes))
     - [x] How we learn of Chromium's security releases, and the way of one into the app, written (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md))
-    - [ ] Chromium 160, as 158 gets no fixes any more, and that way gone through once with it
+    - [x] Chromium 160 as a beta, as 158 gets no fixes any more (2026-12-29)
+    - [ ] Its stable build, and that way gone through once with it
     - [x] The daily schedule of `chromium-news.yml`, which also says each time that a beta is pinned (2026-12-29)
     - [ ] Memory shared with the graphics card for them
     - [x] Fetched on first use, checked at each start, switched off (2026-12-26; [desktop-core.md](../product/desktop-core.md#fetching-the-engine))
     - [ ] Before it is fetched for everyone: where the files are served from, the Privacy Policy, notarizing on macOS and signing on Windows, a trial on Windows and Linux
-    - [ ] In the app's packages, checked at each start (2026-12-27: the app's side and what each Linux package can do; [desktop-core.md](../product/desktop-core.md#the-engine-in-the-package)). The packages' scripts don't take it yet
+    - [x] In the app's packages, checked at each start: it started from a package of every system in CI (2026-12-29; [desktop-core.md](../product/desktop-core.md#the-engine-in-the-package))
+    - [ ] The same in packages signed with a developer's signature
     - [x] What macOS lets the engine do in the app's name (microphone, screen, accessibility): what the app may (2026-12-26)
     - [x] On macOS the system lets the engine connect to the proxy only (2026-12-26)
-    - [ ] The same on Linux and Windows, and the user's files out of reach of the engine's main process
+    - [x] The same on Linux (2026-12-29). Windows has no such lock in the first version ([decision](decisions.md#2026-12-29-websites-on-windows-without-a-lock-of-our-own))
+    - [ ] The user's files out of reach of the engine's main process
   - [x] The agent's console, network and performance tools, with Chromium: only in tabs it uses, without secrets (2026-12-26)
   - [ ] Extensions, with Chromium: only behind a lock of the system's, as the background of one gets past the proxy without it. On macOS it is built, the app's side too, and off (2026-12-28). Open: the first run of the lock on Linux, and one for Windows, whose trial is written
         ([engine-extensions.md](../product/engine-extensions.md))
-  - [x] MP4 videos (H.264 and AAC) on Macs with Apple silicon, with our own build of Chromium (2026-12-26)
+  - [x] MP4 videos (H.264 and AAC) on Macs with Apple silicon, with our own build of Chromium 158 (2026-12-26). With 160 every system has CEF's build, which doesn't play them, until ours is published
   - [x] Downloads of websites, with Chromium: held until the user says yes (2026-12-26)
   - [x] Permissions of websites, with Chromium: the microphone and the clipboard, asked for by the app (2026-12-26)
   - [x] Websites that ask for a name and a password themselves, and no way past a bad certificate, with Chromium (2026-12-26)

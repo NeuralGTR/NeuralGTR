@@ -103,7 +103,7 @@ They open in the app's own Chromium only ([the engine](desktop-core.md#the-brows
 | What the Electron app does | Native | Where |
 | --- | --- | --- |
 | Opens websites | The Flatpak [sets the engine up first](desktop-core.md#the-engines-sandbox-in-each-linux-package), with the user's password, as the AppImage and the `.tar.xz` do on Ubuntu. Passed in CI on 2026-12-28 for the Flatpak | Linux |
-| Plays MP4 videos | On Macs with Apple silicon only, until our own Chromium is built for the others | Windows, Linux, Macs with Intel |
+| Plays MP4 videos | Not with Chromium 160, which is CEF's build so far. Our own plays them, and isn't published yet; the one for Linux on x64 passed its trial (2026-12-29) | All |
 | Keeps all that a site stores | Its cookies, `localStorage` and IndexedDB, sealed with the system's keychain; without one nothing, and the app says so once. Caches and workers are gone after a restart | All |
 | Plays a website's sound | Yes. On Linux the engine hands it to the app, which plays it ([why](desktop-core.md#the-engine-on-linux-and-windows)); on macOS and Windows Chromium does. Nobody has listened yet | - |
 | Asks whether a site may have the microphone | Yes, for each site, and macOS asks once for the app. No website has listened with a real microphone yet, and it wasn't tried in a signed package | macOS |
@@ -251,4 +251,4 @@ Accepted on 2026-12-29, with the reason beside each in the tables above. They ar
 - **Starting at login** by signing in to a computer.
 - **Wayland:** the app runs through XWayland there, which nobody has tried on a real desktop. Without XWayland its own pages are the browser engine's, and an app
   that was closed while a turn ran stays open, made small, after the turn. Files dropped there were tried in a window of Everglass only, not in the app.
-- **An Intel Mac:** CI has a job for the app and one for its browser engine on such a Mac; neither has passed yet.
+- **An Intel Mac:** in CI the package started on such a Mac and its browser engine passed all its tests (2026-12-29). Nobody has used the app on one.

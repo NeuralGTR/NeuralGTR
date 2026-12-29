@@ -900,8 +900,8 @@ any other address, whatever it asks for. **Settings → Code → Agent browser**
 ([what a line there does, and what is still open](../operations/security.md#switching-websites-on)). `NEURALGTR_NATIVE_WEBSITES=on` turns them on elsewhere for trying them, in an app from source only: a package drops it. When what websites keep can't
 be stored, the app says so once.
 
-**Coming:** Chromium in place of the system's web view ([why](../project/decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium)). Its
-[engine](#the-browser-engine) is built, and so is its place in the window, but no package has it yet. What follows is about the web view, which is what the app has today.
+**Two ways to show a page:** where the app has [its engine](#the-browser-engine), as its packages do, the panel's pages are Chromium's ([why](../project/decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium)). What follows is about the system's web view, which shows
+the user's own servers and the project's pages where there is no engine.
 
 Not there yet, or not on every system:
 
@@ -915,8 +915,8 @@ Not there yet, or not on every system:
 ### The browser engine
 
 `app/browser/` is Chromium without a window, in a program of its own: pinned in `chromium.json` by its SHA-256, with
-`ngtr-browser` on top. On Windows, Linux and Macs with Intel it is the CEF project's own build. For Macs with Apple silicon it is [ours](https://github.com/NeuralGTR/cef-builds), of the same sources, with H.264 and AAC. **No package has it;** an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS, Linux and Windows, and has
-passed its tests on Macs with Apple silicon, and in CI on Linux and Windows: see [Linux and Windows](#the-engine-on-linux-and-windows) and [Macs with Intel](#the-engine-on-macs-with-intel). It is apart from
+`ngtr-browser` on top. It is the CEF project's own build of Chromium 160's beta on every system. [Our own](https://github.com/NeuralGTR/cef-builds), of the same sources, has H.264 and AAC for MP4 videos, and isn't published for 160 yet. The app's packages have the engine (no release does yet); an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS, Linux and Windows, and has
+passed its tests in CI on all three, each on both processors: see [Linux and Windows](#the-engine-on-linux-and-windows) and [Macs with Intel](#the-engine-on-macs-with-intel). It is apart from
 the app's workspace, as it needs Chromium to build and has the `unsafe` for calling it.
 
 The app starts it and speaks with it over its own pipes. It opens no port, takes no options from its command line, and writes no log.
@@ -1039,7 +1039,7 @@ Not kept:
 - What a site inside another site's page stores.
 - What a site changes in the very moment it is left for another one. A sign-out that happens only then may come back.
 
-**The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that was started with `--engine` or `--fetch-engine` sets it for its host, and it drops one from the user's environment.
+**The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that starts an engine, its package's own or one named with `--engine` or `--fetch-engine`, sets it for its host, and it drops one from the user's environment.
 
 - `code/browser.ts` and `web-view.ts` stay as they are for the system's web view. `engine-pages.ts` turns their orders into the engine's, and
   what the engine says into what a web view would have said. The agent gets its snapshot, script, console, network, performance and memory tools with it.
@@ -1113,7 +1113,7 @@ Beside it are `licenses/`, and `files.txt`: a line for each file with its SHA-25
 **Status (2026-12-27):** on macOS the finished engine was laid into a made-up app, signed for this computer only, zipped and unpacked. The app's signature held, the engine passed its tests there, and a changed file was refused.
 It makes the `.zip` 156 MB larger, and the `.dmg` 119 MB, which is compressed with `ULMO` for that. The packages' scripts take it now. On
 Windows both packages were built with it, and it loaded a page there (2026-12-27); they are 198 and 217 MB. On Fedora, on ARM, the engine built for the packages loaded a page with only what the `.rpm` asks for, and in a container
-without user namespaces it refused. On Arch, on x64, no library was missing. **No package with it was tried yet on a Mac, on Linux as a whole, or with a developer's signature.**
+without user namespaces it refused. On Arch, on x64, no library was missing. In CI the engine started from a package of every system (2026-12-29); on Fedora and Arch only its refusal is tried. **No package with a developer's signature was tried yet.**
 
 **What tries it:** `--check` starts the package's own engine and has it load an empty page. It says `engine: yes`, or `none`, `damaged`, `ended`, `crashed` or `late`. `try.mjs start` expects a yes unless `NGTR_TRY_ENGINE` says
 otherwise: `none` for packages without one, `there` for the app for Intel on a Mac with Apple silicon, which can't say how it runs, and `ended` in the containers of Fedora and Arch, which give Chromium no sandbox, so that the engine has to refuse. So **on Fedora and Arch only the refusal is tried in CI**.
@@ -1260,8 +1260,8 @@ macOS shows for the microphone are in the engine's app too, in every language of
 
 #### The engine on Macs with Intel
 
-**Status (2026-12-28): it runs in CI, and one test about extensions, which are off, still fails now and then.** On `866a2452` 80 of the engine's tests passed on GitHub's Mac with Intel and two failed, both about what an extension stored. The host's, the app's own pages, the window's and both proofs passed. With what is said here
-the two pass, tried with the extensions' tests alone. All of them together haven't run there since.
+**Status (2026-12-29): everything passed in CI** (`884c779e`): 86 of the engine's tests, with 7 that are for other systems, the ordinary pages, the host's, the app's own pages, the window's and both proofs. What follows is how it got there. On `866a2452` (2026-12-28) 80 of the engine's tests passed on GitHub's Mac with Intel and two failed, both about what an extension stored. The host's, the app's own pages, the window's and both proofs passed. With what is said here
+the two pass.
 
 - **What an extension stored reached the app too late.** Our script in its background waited 200 ms with a timer before it said what had changed, and there that timer took 12 to 20 seconds. Chromium gives processes without a page to show macOS's lowest priority, which is probably why. The script now says a change at once, and the
   engine lets it say the next one 200 ms later (`first.js`, `Hears`). Slow looks at the computer's processes, which were taken for the reason before, take a second at most.
@@ -1275,9 +1275,9 @@ Closed since `5ad1ab83`, where four failed too: a site was opened without what t
 system's lock included. A Mac with Apple silicon can link it, but not run it without Rosetta.
 
 `browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. Websites open
-on those Macs too (`WEBSITES`), as the lock's tests and both proofs passed there; some of the engine's own tests still run out of time (below). MP4 videos don't play there until our own build.
+on those Macs too (`WEBSITES`), as the engine's tests, the lock's and both proofs pass there (2026-12-29). MP4 videos don't play there until our own build.
 
-**It stays out of `ci.yml`,** as the one exception among the systems (2026-12-29). A run takes about 41 minutes there, where all of CI should take about five, and it isn't steady: in the last full run loud pages weren't all stopped in time, and a text of 32 MB didn't reach the app within 20 seconds. Pull requests that change the engine
+**It stays out of `ci.yml`,** as the one exception among the systems (2026-12-29). A run takes about 41 minutes there, where all of CI should take about five, and it isn't known to be steady: it passed whole on 2026-12-29, but in the full run before loud pages weren't all stopped in time, and a text of 32 MB didn't reach the app within 20 seconds. Pull requests that change the engine
 and runs by hand still try it. It joins when it passes again and again, and a run is short enough.
 
 #### The engine on Linux and Windows
