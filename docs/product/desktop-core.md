@@ -1607,7 +1607,7 @@ has to go to the sound service, for which ALSA needs a plugin of the computer's:
 | Package | The way to PipeWire or PulseAudio |
 | --- | --- |
 | `.deb` | Recommends `pipewire-alsa`, or `libasound2-plugins` where PulseAudio is installed, so `apt` installs what is missing. Ubuntu's own desktop has it, Kubuntu 24.04 doesn't |
-| `.rpm` | Recommends `pipewire-alsa` or `alsa-plugins-pulseaudio`. Fedora installs the first with PipeWire |
+| `.rpm` | Recommends `pipewire-alsa` or `alsa-plugins-pulseaudio`, and `dnf` installs one of them where neither is there |
 | Arch | Names `pipewire-alsa` and `pulseaudio-alsa` as optional, as the user chooses there |
 | Flatpak | In the runtime, set as the default. `--socket=pulseaudio` lets the app reach the service |
 | AppImage, archive, Snap | The computer's own ALSA with what is installed there. Where websites are silent, installing `pipewire-alsa` helps. They can't bring ALSA along, as it looks for its plugins in folders that each distribution names in its own way |

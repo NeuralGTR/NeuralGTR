@@ -345,8 +345,8 @@ jobs:
       - name: Use it
         run: |
           dnf install -y dbus-daemon at-spi2-core python3-gobject ImageMagick xwininfo xdotool wmctrl openbox glib2 procps-ng
-          # ALSA's way to PipeWire has come with the .rpm.
-          rpm -q pipewire-alsa
+          # ALSA's way to the loudspeakers has come with the .rpm: one of the two it recommends, whichever dnf took.
+          rpm -q pipewire-alsa || rpm -q alsa-plugins-pulseaudio
           dnf install -y pipewire-pulseaudio wireplumber pulseaudio-utils
           dbus-run-session node app/packaging/sound.mjs python3
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /usr/bin/neuralgtr-native -- \
