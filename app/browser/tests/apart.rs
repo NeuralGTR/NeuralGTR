@@ -11,6 +11,8 @@ fn main() {
         os::unix::net::{UnixListener, UnixStream},
         process::Command,
     };
+    let own_folder = || std::path::PathBuf::from("/tmp/ngtr-apart-own");
+    let listens = || "/tmp/ngtr-apart-listens";
     let tries = |proxy: SocketAddr, other: SocketAddr, own: SocketAddr| {
         let says = |to: SocketAddr| {
             let mut s = TcpStream::connect(to).ok()?;
@@ -28,6 +30,7 @@ fn main() {
             ("another computer", udp.is_ok()),
             ("a name", "example.com:80".to_socket_addrs().is_ok()),
             ("programs that listen in /run", std::fs::read_dir("/run").unwrap().count() > 0),
+            ("one that listens in /tmp", UnixStream::connect(listens()).is_ok()),
         ]
     };
     let started: Vec<String> = std::env::args().collect();
@@ -38,13 +41,19 @@ fn main() {
         let [proxy, other, own] = line.split_whitespace().map(|a| a.parse().unwrap()).collect::<Vec<SocketAddr>>()[..] else {
             panic!()
         };
-        ngtr_browser::apart::lock(proxy, &std::env::temp_dir(), std::io::stdin()).unwrap();
+        ngtr_browser::apart::lock(proxy, &[&own_folder()], std::io::stdin()).unwrap();
         for (what, reached) in tries(proxy, other, own) {
             assert_eq!(reached, what == "the proxy", "{what}");
         }
         // It can't take the lock off, nor can a program that it starts.
         let off = Command::new("umount").arg("/run").output();
         assert!(off.is_err() || !off.unwrap().status.success());
+        // Of what is in /tmp only its own folder is there, and what it writes elsewhere stays with it.
+        let there: Vec<_> = std::fs::read_dir("/tmp").unwrap().map(|e| e.unwrap().path()).collect();
+        assert_eq!(there, [own_folder()]);
+        assert_eq!(std::fs::read_to_string(own_folder().join("from-outside")).unwrap(), "in");
+        std::fs::write(own_folder().join("from-inside"), "out").unwrap();
+        std::fs::write("/tmp/ngtr-apart-for-a-moment", "").unwrap();
         // What the user's programs open in there would be theirs alone.
         assert!(UnixListener::bind("/run/mine").is_err());
         assert!(UnixStream::connect("/run/systemd/resolve/io.systemd.Resolve").is_err());
@@ -70,6 +79,11 @@ fn main() {
     let probe = UdpSocket::bind("0.0.0.0:0").unwrap();
     probe.connect("192.0.2.1:9").expect("this machine needs a network for the test");
     let own = answers("this computer", &probe.local_addr().unwrap().ip().to_string());
+    let _ = std::fs::remove_dir_all(own_folder());
+    std::fs::create_dir(own_folder()).unwrap();
+    std::fs::write(own_folder().join("from-outside"), "in").unwrap();
+    let _ = std::fs::remove_file(listens());
+    let _listens = UnixListener::bind(listens()).unwrap();
     // Without the lock all is reached. A name may not be there on a machine for tests.
     for (what, reached) in tries(proxy, other, own) {
         assert!(reached || what == "a name", "{what} isn't reached without the lock either");
@@ -80,5 +94,9 @@ fn main() {
     let mut said = String::new();
     out.read_to_string(&mut said).unwrap();
     assert_eq!((code, said.as_str()), (7, "locked"));
+    assert_eq!(std::fs::read_to_string(own_folder().join("from-inside")).unwrap(), "out");
+    assert!(!std::path::Path::new("/tmp/ngtr-apart-for-a-moment").exists());
+    std::fs::remove_dir_all(own_folder()).unwrap();
+    std::fs::remove_file(listens()).unwrap();
     println!("A process in the lock reaches the proxy and nothing else.");
 }

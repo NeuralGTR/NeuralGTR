@@ -108,6 +108,7 @@ They open in the app's own Chromium only ([the engine](desktop-core.md#the-brows
 | Asks whether a site may have the microphone | Yes, for each site, and macOS asks once for the app. No website has listened with a real microphone yet, and it wasn't tried in a signed package | macOS |
 | Asks whether a site may read the clipboard | Yes, for each site. Tested on macOS only; not tried on a real Linux desktop or in a package | Linux |
 | Asks whether a site may know the place or show notifications | Yes, for each site, and only a clear yes counts. The place comes from the system, to about a kilometre. A notification begins with the site's name and comes only from an open page; pressing it shows its tab. Tested on macOS only; no real place or notification yet, and not tried in a package | All |
+| Shows a site's video in a small window over the others, and lets a site pick a file, a folder or a color, share, pay, or use devices, by a window of Chromium's own | No: such a window would ask and answer without our rules. A site finds these missing and goes its other way | All |
 | Runs unpacked extensions | No | All |
 
 ### How close Code looks

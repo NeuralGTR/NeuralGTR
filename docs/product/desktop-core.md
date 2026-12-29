@@ -949,6 +949,9 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   for the user's own pages, addresses that aren't web pages, and windows that open without a press. `alert`, `confirm` and `prompt` show
   nothing and answer no. Passkeys and printing are switched off, as Chromium would ask in a window of its own;
   a website that asks for a passkey all the same waits until its own time is up.
+- **Nothing that Chromium would ask about in a window of its own is there for a page** (`ITS_OWN_WINDOWS` in `lib.rs`): a page over all other windows, the pickers for files, folders and colors, sharing, paying, signing in with another site's account or a wallet, another screen, and devices. A site finds
+  that they are missing. The folder that a site has for itself stays, as nobody is asked for that.
+- **Chromium looks up no name, and signs in nowhere by itself.** The proxy looks names up and judges the address, on every system. A website that asks for the account of the user's computer, as a company's may, doesn't get it.
 - **Speech recognition, translation and naming a language aren't there for a page** (`NOT_OFFERED` in `lib.rs`). Chromium has speech written down by its maker's servers, and the user is asked for the microphone only: a yes
   to one site would send what is said to another company. The models for the other two would come from there too, and as the engine fetches nothing by itself, a page would wait for ever. Websites see that these are missing and go
   another way. Of the models that run on this computer (`LanguageModel`, `Summarizer`) Chromium says itself that there are none.
@@ -987,10 +990,9 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
   of them are of pages that count as seen. The window hides them.
 - **Pages that never stop saying things are stopped.** Titles, icons, console lines, frames and refused addresses can come faster than Chromium takes them. They wait
-  in its memory and hold up the other pages. The engine looks at itself four times a second (`watch` in `engine.rs`): when its main thread is half a second
-  behind, or behind at all with more than 600 MB in use, and all pages together say much, the one that says the most has its process ended,
-  and at the next look the next, if that wasn't enough. One that says little over the whole time the engine is behind is never stopped, though what it
-  said may come all at once. The console says why, and a stopped page can be loaded again.
+  in its memory and hold up the other pages. The engine looks at itself four times a second (`watch` in `engine.rs`): once its main thread
+  has cost the others about two seconds in all by answering late, the page that says the most has its process ended, and with it those that say more than a quarter as much
+  ([the rule, and when an honest page goes too](../operations/security.md#websites-in-the-native-app)). The console says why, and a stopped page can be loaded again.
 - **MP4 videos play on Macs with Apple silicon only.** The CEF project's builds, which all others have, come without H.264 and AAC; our own has them. `h264` in `chromium.json` says it for each system, and a test holds the build to it. Ours
   also plays HEVC where macOS can decode it; no decoder for it is in our files.
   The other systems get builds of our own [with Chromium 160](../operations/chromium-updates.md#the-steps), with the same formats. Patents hold on them in some countries
@@ -1073,7 +1075,7 @@ cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --ap
 `test/engine.test.mjs` tries the engine, `test/host.test.mjs` the app's browser tools on it through the host, with the window played by the test, and
 `test/window.test.mjs` a person's steps on a page in the app's window, with the real host, which crashes in the middle.
 `test/python.test.mjs` runs the page for Python with a made-up Pyodide. `test/pages.test.mjs` has [the app's own pages](#the-apps-own-pages) in
-[the whole app](#the-whole-app-without-a-screen); it runs on Linux, Windows and Macs with Intel in `browser-engine.yml`, not in `ci.yml`.
+[the whole app](#the-whole-app-without-a-screen); it runs on Linux, Windows and Macs with Intel in `browser-engine.yml`, which `ci.yml` calls for Linux.
 `test/proof.mjs` runs [the proof for websites](../operations/security.md#websites-in-the-native-app) on the engine. `ci.yml` does all the
 others on macOS, the proof also when another failed.
 
@@ -1275,7 +1277,12 @@ system's lock included. A Mac with Apple silicon can link it, but not run it wit
 `browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. Until all of them
 have passed there, no website opens in it on those Macs: the app's list of where websites may open (`WEBSITES`) goes by system and processor. MP4 videos don't play there until our own build.
 
+**It stays out of `ci.yml`,** as the one exception among the systems (2026-12-29). A run takes about 41 minutes there, where all of CI should take about five, and it isn't steady: in the last full run loud pages weren't all stopped in time, and a text of 32 MB didn't reach the app within 20 seconds. Pull requests that change the engine
+and runs by hand still try it. It joins when it passes again and again, and a run is short enough.
+
 #### The engine on Linux and Windows
+
+**In `ci.yml`: Linux, on x64 and ARM** (2026-12-29), after five full runs in a row that passed on both. `ci.yml` calls `browser-engine.yml` with the systems that belong there, so each system's steps are written once. Pull requests start the workflow by itself for Windows and Macs with Intel. Windows joins, by a word in that list, once it passes as steadily.
 
 **Status (2026-12-28): it passed on Linux and on Windows, on x64 and ARM** (on `a147daf2` and `866a2452`, with the extensions' tests on Linux and the profile for Ubuntu, the host's tools and the proof). On Windows on x64 a page that [sets short titles without end](../operations/security.md) held up another for up to 14.8 seconds; what was done about it was tried there alone, not with all tests.
 On `27a2754f` (2026-12-27) all four had passed. What follows is how it got there. The workflow **Browser engine on Linux, Windows and Intel Macs** (`.github/workflows/browser-engine.yml`) builds and tries it on x64 and ARM: by hand, and on
@@ -1994,7 +2001,7 @@ only make copies wait longer, never shorter, and whoever could send it could hol
 **The app's own update doesn't look at Windows' signature,** so it goes from an unsigned version to another and to a signed one. What it demands on every system is the update key's signature on the answer and the file's SHA-256 in it.
 `native-builds.yml` tries that with a forged answer and a changed file: on ARM between two unsigned versions, on x64 to one that a certificate made in the run has signed.
 
-**Status (2026-12-29): never run on GitHub,** nor has the update to a signed version. `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: real signing, and the Azure tool on Windows on ARM.
+**Status (2026-12-29): the release job has never run on GitHub.** On Windows x64 an unsigned app updated itself there to a version signed with a certificate made for the run, and on ARM to another unsigned one. `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: real signing, and the Azure tool on Windows on ARM.
 
 ### Flatpak, Snap and Arch
 
