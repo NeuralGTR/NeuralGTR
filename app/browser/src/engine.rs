@@ -442,7 +442,7 @@ pub fn memory() -> Option<RequestContext> {
 pub fn quits() -> bool {
     QUITTING.get()
 }
-fn number(browser: Option<&mut Browser>) -> i32 {
+pub fn number(browser: Option<&mut Browser>) -> i32 {
     browser.map_or(0, |b| b.identifier())
 }
 fn size(page: i32) -> Size {
@@ -822,6 +822,7 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
         Order::Mute { page, on } => {
             if let Some(h) = host(page) {
                 h.set_audio_muted(on.into());
+                crate::sound::mute(page, on);
             }
         }
         Order::Mouse {
@@ -1521,6 +1522,7 @@ wrap_life_span_handler! {
             drop_loads(|of, _| of == page);
             wishes_over(page);
             OUT.forget(page);
+            crate::sound::forget(page);
             OUT.say(page, &Said::Closed);
             sites::gone(page);
             own::closed(page);
@@ -1792,6 +1794,9 @@ wrap_client! {
         }
         fn permission_handler(&self) -> Option<PermissionHandler> {
             Some(Permissions::new())
+        }
+        fn audio_handler(&self) -> Option<AudioHandler> {
+            cfg!(target_os = "linux").then(crate::sound::Sounds::new)
         }
         fn on_process_message_received(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, _source: ProcessId, message: Option<&mut ProcessMessage>) -> c_int {
             if is_own() {

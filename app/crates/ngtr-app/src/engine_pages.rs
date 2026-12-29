@@ -507,6 +507,7 @@ impl Engines {
                         }
                         return;
                     }
+                    Heard::Sound(..) => return,
                     Heard::Tools(page, message) => json!({ "page": page, "tools": message }),
                     // The host has no use for them. An engine that was replaced still says its last ones.
                     Heard::Said(_, said) if said["said"] == "cookies" => {

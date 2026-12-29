@@ -22,6 +22,7 @@ mod own;
 mod picture;
 mod rules;
 mod sites;
+mod sound;
 #[cfg(windows)]
 mod windows;
 
