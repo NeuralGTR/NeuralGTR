@@ -1072,7 +1072,7 @@ To try it, after building the engine and the host:
 cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data <folder> --engine "$PWD/browser/build/ngtr-browser.app/Contents/MacOS/ngtr-browser"
 ```
 
-`test/engine.test.mjs` tries the engine, `test/host.test.mjs` the app's browser tools on it through the host, with the window played by the test, and
+`test/engine.test.mjs` tries the engine, `test/ordinary.test.mjs` that pages which do nothing wrong stay whole beside others that flood, `test/host.test.mjs` the app's browser tools on it through the host, with the window played by the test, and
 `test/window.test.mjs` a person's steps on a page in the app's window, with the real host, which crashes in the middle.
 `test/python.test.mjs` runs the page for Python with a made-up Pyodide. `test/pages.test.mjs` has [the app's own pages](#the-apps-own-pages) in
 [the whole app](#the-whole-app-without-a-screen); it runs on Linux, Windows and Macs with Intel in `browser-engine.yml`, which `ci.yml` calls for Linux.

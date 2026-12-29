@@ -94,6 +94,11 @@ jobs:
       - name: The engine
         timeout-minutes: 20
         run: node --test --test-force-exit --test-concurrency=1 test/engine.test.mjs test/sites.test.mjs test/own.test.mjs test/extensions.test.mjs
+      # Pages that do nothing wrong, alone and beside others that flood: none may be stopped, or lose what somebody typed.
+      - name: Ordinary pages
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        timeout-minutes: 10
+        run: node --test --test-force-exit test/ordinary.test.mjs
       - name: The app's browser tools on the engine
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
         run: |

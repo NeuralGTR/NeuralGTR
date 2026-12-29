@@ -44,7 +44,12 @@ let read = 0;
 go(first);
 for (let done = false, begun = false; !done; await wait(20)) {
   for (; read < e.said.length; read++) {
-    const { page: of, said, url } = e.said[read];
+    const { page: of, said, url, text } = e.said[read];
+    // A page that says nothing any more would be a riddle: what ended it is said, and nothing is waited for.
+    if (said === "crashed" || /^This page was stopped/.test(text)) {
+      console.log(`lost: the engine's page ${of} at ${last}: ${text ?? "its process ended"}`);
+      if (said === "crashed") process.exit(3);
+    }
     if (of !== page || !(said === "arrived" || (said === "unreachable" && url !== last))) continue;
     last = url;
     console.log("at", url);

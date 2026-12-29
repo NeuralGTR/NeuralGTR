@@ -7,9 +7,14 @@
 //! now and then. How often that was is in docs/operations/security.md. Finer comparisons only moved it elsewhere.
 
 /// So much all pages have to have said together since the engine is behind, or nobody is stopped: letters, where each thing said counts as `EACH` more.
-/// A page that opens with 100 frames says less.
+/// A page that opens with 100 frames says less. One with hundreds says more, and is only spared as long as nobody else is loud (`Talk::framed`).
 const MUCH: usize = 400_000;
 const EACH: usize = 100;
+/// A frame that goes somewhere is far more work than its address: with 80 waiting there are too many.
+const FRAME: usize = 2500;
+/// So many of a page's frames may count as opened. Chromium gives a page a thousand at once, and a flood of them is to be stopped before that many
+/// were made.
+const OPENS: usize = 300;
 /// An answer may take so long, in ms: what is done in a page takes about three. What each takes longer is added up, and what one takes less is taken
 /// off again. Counting slow answers didn't do: with one of 400 ms and one of none in turn an engine never was slow for long.
 const MAY: u32 = 75;
@@ -58,6 +63,15 @@ pub struct Now {
 pub struct Talk {
     since: u32,
     all: usize,
+    /// What of it were frames that are still there.
+    opened: usize,
+    /// How often one of its frames went somewhere in that time, but for those in `opened`.
+    moved: usize,
+    /// How many frames it had at most, ever, and for how many of them none has been put into `opened` yet.
+    most: usize,
+    new: usize,
+    /// The page it belongs to: itself, or the one that opened it.
+    with: i32,
     /// Its long texts in that time, in bytes.
     carried: usize,
     /// The question at which it was last heard.
@@ -70,11 +84,21 @@ pub struct Talk {
 
 impl Talk {
     /// Of a page that opens now.
-    pub fn new(look: u32) -> Talk {
+    pub fn new(look: u32, with: i32) -> Talk {
         Talk {
             since: look,
+            with,
             ..Talk::default()
         }
+    }
+
+    pub fn with(&self) -> i32 {
+        self.with
+    }
+
+    /// The user went elsewhere with it, so what it has there is new.
+    pub fn goes(&mut self) {
+        (self.most, self.new) = (0, 0);
     }
 
     /// Its process is gone, as Chromium says behind all that the page said.
@@ -85,15 +109,30 @@ impl Talk {
     pub fn said(&mut self, now: Now, letters: usize) {
         // It was loaded again.
         if self.ended {
-            *self = Talk::new(now.look);
+            *self = Talk::new(now.look, self.with);
         }
         if self.since < now.since {
-            (self.since, self.all, self.carried) = (now.since, 0, 0);
+            (self.since, self.all, self.carried, self.opened, self.moved) = (now.since, 0, 0, 0, 0);
         }
         // What still waits of one that was stopped is no measure for the others.
         if self.stopped.is_none() {
             self.question = now.question;
             self.all += letters + EACH;
+        }
+    }
+
+    /// One of its frames goes somewhere, and it has `there` of them. A page that opens has them all still there, and a flood puts new ones in their
+    /// place. So each counts as opened once, up to `OPENS`, and everything after that as what a flood does.
+    pub fn framed(&mut self, now: Now, letters: usize, there: usize) {
+        self.said(now, letters + FRAME);
+        if self.stopped.is_none() {
+            let there = there.min(OPENS);
+            self.new += there.saturating_sub(self.most);
+            self.most = self.most.max(there);
+            self.moved += 1;
+            let stay = self.moved.min(self.new);
+            (self.moved, self.new) = (self.moved - stay, self.new - stay);
+            self.opened += stay * FRAME;
         }
     }
 
@@ -124,10 +163,14 @@ pub fn too_loud<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) 
     // anew. An engine that never catches up in between would measure all that come later by the loudest there ever was.
     let gone = |t: &Talk| t.ended && t.all > 0;
     if !flooded && pages.iter().any(|(_, t)| gone(t)) && pages.iter().all(|(_, t)| !gone(t) || now.question > t.question + 1) {
-        pages.iter_mut().for_each(|(_, t)| t.all = 0);
+        pages.iter_mut().for_each(|(_, t)| (t.all, t.opened) = (0, 0));
         return vec![];
     }
-    let together: usize = there().map(|(_, t)| t.all).sum();
+    // A page alone, with the windows it opened, isn't stopped for opening. Beside another loud one nobody can tell in time which of them only opens.
+    let mut loud = there().filter(|(_, t)| t.all > FLOODED).map(|(_, t)| t.with);
+    let first = loud.next();
+    let alone = loud.all(|with| Some(with) == first);
+    let together: usize = there().map(|(_, t)| t.all - if alone { t.opened } else { 0 }).sum();
     if !flooded && together < MUCH {
         return vec![];
     }
@@ -159,7 +202,7 @@ mod tests {
     fn with(holds: bool, takes: impl Fn(u32) -> usize, count: usize, says: impl Fn(usize, u32) -> usize, looks: u32) -> BTreeMap<i32, u32> {
         let (mut now, mut slow, mut held, mut asked) = (Now::default(), 0, 0, 0);
         let mut answered = 0;
-        let mut pages: BTreeMap<i32, Talk> = (0..count).map(|n| (n as i32, Talk::new(0))).collect();
+        let mut pages: BTreeMap<i32, Talk> = (0..count).map(|n| (n as i32, Talk::new(0, n as i32))).collect();
         let mut waiting = std::collections::VecDeque::from([None]);
         let mut out = BTreeMap::new();
         for look in 1..=looks {
@@ -375,7 +418,7 @@ mod tests {
     fn a_page_that_says_long_texts_without_end_is_stopped_however_few_the_engine_carries() {
         // `behind`: the engine is so from the first look on. Gives the look in which it is stopped.
         let stops = |behind: bool, says: &dyn Fn(u32) -> usize| {
-            let mut page = Talk::new(0);
+            let mut page = Talk::new(0, 0);
             (1..=240).find(|&look| {
                 let since = if behind { 0 } else { look };
                 let now = Now {
@@ -393,9 +436,68 @@ mod tests {
         assert_eq!(stops(true, &|look| (32 << 20) * usize::from(look <= 2)), None);
         assert_eq!(stops(false, &|_| 32 << 20), None);
         // It is said once.
-        let mut page = Talk::new(0);
+        let mut page = Talk::new(0, 0);
         let now = Now { look: 9, ..Now::default() };
         assert_eq!([page.carried(now, 97 << 20), page.carried(now, 97 << 20)], [true, false]);
+    }
+
+    /// As in CI on a Mac with Intel: a page opened with 170 frames, and a window of its own with as many more, and both were stopped.
+    #[test]
+    fn a_page_alone_may_open_with_hundreds_of_frames() {
+        let now = Now {
+            tired: LASTS,
+            question: 1,
+            ..Now::default()
+        };
+        // Each page: whose it is, how many frames go somewhere, and how many of them it has at most.
+        let stopped = |pages: &[(i32, usize, usize)]| {
+            let mut all: Vec<_> = pages.iter().map(|(with, ..)| Talk::new(0, *with)).collect();
+            let mut out = vec![];
+            for n in 0..pages.iter().map(|p| p.1).max().unwrap() {
+                for (page, (_, _, there)) in pages.iter().enumerate().filter(|(_, p)| n < p.1) {
+                    all[page].framed(now, 30, (n + 1).min(*there));
+                    out.extend(too_loud(now, all.iter_mut().enumerate().map(|(n, t)| (n as i32, t))));
+                }
+            }
+            out
+        };
+        const NOBODY: [i32; 0] = [];
+        assert_eq!(stopped(&[(0, 430, 430)]), NOBODY);
+        assert_eq!(stopped(&[(0, 340, 340), (0, 340, 340)]), NOBODY);
+        // One that says little beside it, or opens with a few, changes nothing.
+        assert_eq!(stopped(&[(0, 400, 400), (1, 15, 15)]), NOBODY);
+        // One that puts new ones in their place is stopped, also when it had many at first, and so are two that are loud.
+        assert_eq!(stopped(&[(0, 1000, 60)]), [0]);
+        assert_eq!(stopped(&[(0, 500, 500)]), [0]);
+        assert_eq!(stopped(&[(0, 1000, 60), (1, 1000, 60)]), [0, 1]);
+        // Nor does it help to spread them over windows that each have fewer: what is spared is spared once, not at every moment.
+        let windows = stopped(&[(0, 5000, 290); 8]);
+        assert_eq!(windows.len(), 8, "{windows:?}");
+        // One was stopped and is gone, and the count begins anew while another one opens.
+        let mut all = [Talk::new(0, 0), Talk::new(0, 1)];
+        all[0].said(now, 9_000_000);
+        all[0].stopped = Some(0);
+        all[0].ended(now);
+        (1..=100).for_each(|n| all[1].framed(now, 30, n));
+        let later = Now { question: 3, ..now };
+        for n in 101..=200 {
+            all[1].framed(later, 30, n);
+            assert_eq!(too_loud(later, all.iter_mut().enumerate().map(|(n, t)| (n as i32, t))), NOBODY);
+        }
+        // It opens once: what it has after it was gone counts, until the user goes elsewhere with it.
+        let mut page = Talk::new(0, 0);
+        let mut open = |again: bool| {
+            if again {
+                page.goes();
+            }
+            let before = page.all - page.opened;
+            (1..=100).for_each(|n| page.framed(now, 0, n));
+            page.all - page.opened - before
+        };
+        assert_eq!(
+            [open(false), open(false), open(true)],
+            [100 * EACH, 100 * (FRAME + EACH), 100 * EACH]
+        );
     }
 
     /// A page with 100 frames was stopped on slow computers while it opened, and one that writes 2000 lines a second beside it, which

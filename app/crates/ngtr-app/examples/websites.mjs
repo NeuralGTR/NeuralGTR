@@ -249,6 +249,7 @@ const faults = [
   wrong.length && `Went out for a place that is here:\n  ${[...new Set(wrong)].join("\n  ")}`,
   missing.length && `Never tried, or lost on the way, for the website: ${missing.join(", ")}`,
   (code !== 0 || !/^ended$/m.test(said)) && `It didn't get to its end (step ${last} of ${visits.length}, code ${code}).`,
+  ...(said.match(/^lost: .*/gm) ?? []),
 ].filter(Boolean);
 if (faults.length || process.env.NGTR_TRIAL_TELL) console.log(said.slice(0, 12_000), came.map((c, i) => `${times[i]} ${c}`).join("\n"));
 if (faults.length) {

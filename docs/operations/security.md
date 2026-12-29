@@ -512,6 +512,10 @@ and send them away.
   - **Once the others have lost about two seconds to it, the loudest page is stopped,** however little is heard of it at a time. An answer may take 75 ms. What each takes longer is added up, a quarter of a second at most for one, and what one takes less is taken off again. Two things have to be so as well: all pages
     together have said 400,000 letters since the engine is behind, where each thing said counts as 100 more, and the engine isn't answering at that moment. When what waits takes too much memory, it doesn't wait those two seconds.
   - **With it, and until the engine answers in time again,** goes every page that has said more than a quarter of what the loudest had, and 50,000 letters at least, as soon as that was heard.
+  - **A page that opens with hundreds of frames is spared as long as no other is loud.** Each frame counts as 2,500 letters, as it is far more work than its address. For one page alone, with the windows it opened, up to 300 frames each that are still there don't count,
+    once until the user goes elsewhere with it. One that keeps putting new frames in their place gets no more than that. Without this the page of the proof below was stopped on CI's Macs with Intel, in 14 of 18 tries on 2026-12-29: it opens with about 170 frames, and so does its window. Beside another
+    loud page nobody can tell in time which of them only opens, so there all of them count.
+    **300 is a limit that was set, not a safe value that was measured:** a page with more frames has no such promise, and can be stopped while it opens although nothing else is loud.
   - **Why nothing finer:** the engine hears one page after the other. Of eight equally loud pages it had heard 86,000 and 351,000 letters of two and nothing of five when it had to decide. Until 2026-12-29 there were rules for how fast a page speaks and how long an answer takes. On slow computers they stopped such pages in
     waves of about 20 seconds, and never stopped one that wrote lines and made each answer take half a second. Each repair moved the fault elsewhere.
   - **What stays:** an honest page that says much, beside a flood or on a slow computer, can be stopped with it. It says why, and one press loads it again. Measured on 2026-12-29 with a page that replaces 40 frames every two seconds, beside eight that make frames
@@ -527,6 +531,10 @@ and send them away.
 
     So on a slow computer it is the rule, not the exception, that such a page goes too while others flood.
     A very loud page goes after about two seconds, where it was one before.
+  - **A known limit:** a page that goes on replacing 40 frames every second can be stopped on a slow computer although nothing else is loud. On CI's Macs with Intel it was in 6 of 11 rounds of half a minute (2026-12-29), and in another one it took over ten seconds to answer; on Linux, Windows and a Mac with Apple silicon,
+    also on its slow cores, it never was. It wasn't stopped while it opened, and one press loads it again. Pages that people use lost nothing beside floods in 16 of 16 rounds on Linux and Windows and in 11 of 11 on those Macs: one that stands still, one with a film, one that goes on loading and one with a half-written form.
+  - **Since frames that stay are spared** (2026-12-29) every flood was still stopped, in 36 of 36 rounds in CI. The honest page went with it in 8 of 12 on Macs with Intel, in 3 of 12 on Linux and in 1 of 12 on Windows. Pages with 300 frames that stay weren't tried yet on a Mac with Intel and on Windows on ARM. There a test with 400 took longer than
+    its minute, and didn't say whether the page was slow or had been stopped.
 - **Other pages hung meanwhile** (closed on macOS as far as measured, 2026-12-27): Chromium goes through all it has taken in, also from pages that were told to stop, and nothing else is answered until then. Now, whenever its main thread hasn't answered
   for a quarter of a second, the engine holds the processes of all pages until it does (`app/browser/src/hold.rs`), for two seconds at most at a time. What waits stays shorter so. How long another page gave no answer with eight pages flooding, on one Mac with Apple silicon, three or four runs each:
 
