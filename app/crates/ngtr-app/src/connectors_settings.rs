@@ -472,10 +472,16 @@ impl Page<'_> {
             .on_input(|s| go(Plug::Token(Typed(s))))
             .on_submit(go(Plug::SendToken));
         let make = o.make_token.as_ref().map(|url| {
-            rich(vec![Span::new(self.plug("makeToken")).color(t.muted).link(url.clone()).underline()])
-                .font_size(12.0)
-                .line_height(16.0 / 12.0)
-                .on_link(Msg::Link)
+            rich(vec![
+                Span::new(self.plug("makeToken"))
+                    .color(t.muted)
+                    .link(url.clone())
+                    .underline()
+                    .hover_underline_color(t.text),
+            ])
+            .font_size(12.0)
+            .line_height(16.0 / 12.0)
+            .on_link(Msg::Link)
         });
         let send = style::main_button(t, self.plug("connect"), go(Plug::SendToken))
             .key("send-token")

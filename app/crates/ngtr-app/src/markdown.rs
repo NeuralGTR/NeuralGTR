@@ -652,7 +652,12 @@ impl Paper<'_> {
                 Inline::Emphasis(inside) => self.add(inside, size, &|s| look(s.italic()), out),
                 Inline::Strong(inside) => self.add(inside, size, &|s| look(s.bold()), out),
                 Inline::Strikethrough(inside) => self.add(inside, size, &|s| look(s.strike()), out),
-                Inline::Link { href, content } if opens(href) => self.add(content, size, &|s| look(s.link(href.clone())), out),
+                // `.prose-chat a` in `globals.css`.
+                Inline::Link { href, content } if opens(href) => {
+                    let (rest, lit) = (self.t.muted, self.t.text);
+                    let link = |s: Span| look(s.link(href.clone()).underline_color(rest).hover_underline_color(lit));
+                    self.add(content, size, &link, out);
+                }
                 Inline::Link { content, .. } => self.add(content, size, look, out),
                 Inline::Image { alt, src } => out.push(look(self.picture_in(src, alt, size))),
                 Inline::FootnoteMark(name) => out.push(look(Span::new(format!("[{name}]")))),

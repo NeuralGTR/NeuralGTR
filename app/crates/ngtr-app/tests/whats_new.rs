@@ -122,3 +122,44 @@ fn it_fits_a_small_window_in_every_language() {
         assert!(s.audit().is_empty(), "{lang}: {:?}", s.audit());
     }
 }
+
+/// The color of the longest line in a part of the window, as it is painted.
+fn line_in(s: &mut Session, what: &str) -> [u8; 3] {
+    let r = s.find(what).unwrap().rect;
+    let p = s.picture();
+    let (wide, scale) = (p.width as usize, f64::from(p.width) / 1280.0);
+    let at = |x: usize, y: usize| <[u8; 3]>::try_from(&p.rgba[(y * wide + x) * 4..][..3]).unwrap();
+    let edge = |v: f64| (v * scale) as usize;
+    let ground = at(edge(r.x0), edge(r.y0));
+    let mut longest = (0, ground);
+    for y in edge(r.y0)..edge(r.y1) {
+        let mut run = (0, ground);
+        for x in edge(r.x0)..edge(r.x1) {
+            let here = at(x, y);
+            run = if here == run.1 { (run.0 + 1, here) } else { (1, here) };
+            if here != ground && run.0 > longest.0 {
+                longest = run;
+            }
+        }
+    }
+    longest.1
+}
+
+#[test]
+fn the_line_under_a_link_is_paler_than_its_words_until_the_pointer_is_there() {
+    const LINK: &str = "link \"all chats\"";
+    let (mut s, stage) = open("en", Some(chats_sample::start()));
+    s.set("size 1280x860").unwrap();
+    say(&mut s, &stage, Ok(two()));
+    // A thin line that lies between two rows of pixels is paler than its color, in both by the same part.
+    let ink = |[r, g, b]: [u8; 3]| {
+        assert!(r == g && g == b, "grey");
+        f64::from(255 - r)
+    };
+    let rest = ink(line_in(&mut s, LINK));
+    s.step(&format!("hover {LINK}")).unwrap();
+    let lit = ink(line_in(&mut s, LINK));
+    // `--muted` and `--foreground` in the web app's globals.css.
+    let should = f64::from(255 - 0x5d) / f64::from(255 - 0x0d);
+    assert!((rest / lit - should).abs() < 0.02, "{rest} and {lit}");
+}

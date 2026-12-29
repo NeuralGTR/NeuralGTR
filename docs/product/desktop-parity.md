@@ -124,7 +124,7 @@ most 3 pixels apart. Not measured: a website in the browser, which is still off.
 | Difference | Why |
 | --- | --- |
 | The columns of a table are shared out up to 15 pixels differently | A browser's own rule for the widths of a table |
-| A link in a sentence keeps its color under the pointer | Everglass changes the color of a whole text, not of a part of it |
+| The words of a small link in Settings keep their color under the pointer; the line under them changes | Everglass changes the color of a whole text, not of a part of it |
 | Buttons are taller where the screen is touched | A finger needs the room |
 | A card that asks for approval is always open, and has no arrow to fold it | What is asked about is never hidden |
 | Menus open 2 pixels further from their button | Everglass has one distance for all of them |

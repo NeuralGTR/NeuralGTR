@@ -29,7 +29,7 @@ arboard = { version = "3.7.0", default-features = false, features = ["wayland-da
 aws-lc-rs = "1.20.0"
 base64 = "0.23.1"
 chacha20poly1305 = { version = "0.11.0", features = ["getrandom"] }
-everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "c8679d54185a041814d30efc79f6899476e20c13", default-features = false }
+everglass = { git = "https://github.com/NeuralGTR/everglass", rev = "37ec65ee84d91e397da8661dcee54b70947e47e6", default-features = false }
 clap = { version = "4.6.10", features = ["derive"] }
 comrak = { version = "1.4.0", default-features = false }
 fs4 = "1.1.1"

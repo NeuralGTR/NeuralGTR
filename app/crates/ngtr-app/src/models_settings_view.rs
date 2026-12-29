@@ -324,7 +324,8 @@ impl Page<'_> {
             let span = Span::new(self.word("settings.models.getAnApiKey"))
                 .link(url.clone())
                 .underline()
-                .color(t.muted);
+                .color(t.muted)
+                .hover_underline_color(t.text);
             rich(vec![span]).font_size(12.0).line_height(16.0 / 12.0).color(t.muted)
         });
         let head = row().gap(12.0).child(tile(t, &kind.kind, Some(&kind.tile))).child(
