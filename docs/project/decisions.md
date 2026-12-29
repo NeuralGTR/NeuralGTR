@@ -4343,3 +4343,9 @@ Until now the native app offered none of the `browser_*` tools without websites,
 
 - The native app and the desktop app's helpers are on the latest stable versions, with zbus 6.9.0 and 5.19.1, a security fix for Linux. The rest of the check, and `app/browser`, follow on their own.
 - **Held:** `zbus` 5.x where the app, its keychain and the screen control helper ask for it, and with it `zbus-secret-service-keyring-store` 1.x (the reasons above); `windows` 0.62, `generic-array`, `target-lexicon` and the `wesl` crates, which other packages hold back.
+
+## 2026-12-29: No Microsoft Store for the native app
+
+- **The owner decided against the Microsoft Store.** This replaces "On Windows the app also comes through the Microsoft Store" of 2026-12-27. On Windows the app comes as our own installer, from the website and the release, and later through
+  winget. The installer isn't signed until there is a certificate, and the download page says so.
+- The trial of an MSIX package stays as a record of what works in one.
