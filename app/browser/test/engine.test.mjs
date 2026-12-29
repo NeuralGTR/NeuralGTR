@@ -895,7 +895,7 @@ test("the user's own pages get neither the place nor notifications", async () =>
 const MICROPHONE = "navigator.mediaDevices.getUserMedia({ audio: true })";
 const CLIPBOARD = "navigator.clipboard.readText()";
 /** Has a page ask for something. `got` is then "waits", "given" or the name of the refusal: never what was on the clipboard. */
-const wants = (engine, page, what) => engine.js(page, `got = "waits", ${what}.then(() => got = "given", (e) => got = e.name), 1`);
+const wants = (engine, page, what) => engine.js(page, `got = "waits", ${what}.then(() => got = "given", (e) => got = e.name + ": " + e.message), 1`);
 
 test("a website waits for the user's answer about the microphone and the clipboard, and no is no", async () => {
   // There is no yes here: on a Mac the system would then ask whoever runs this.
