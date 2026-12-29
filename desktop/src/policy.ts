@@ -130,6 +130,28 @@ export function serverEnv(opts: {
   };
 }
 
+/** The page's own files: a script of these that is lost leaves the window at its loading screen for good, as nothing asks for it again. */
+const isPageFile = (pathname: string) => pathname.startsWith("/_next/static/");
+
+/**
+ * A request of the window to the bundled server. One that only reads is asked again when no answer came, twice at most, and a
+ * file of the page also when the answer broke off. Every failure is told, so that the log says why.
+ */
+export async function askServer(method: string, pathname: string, ask: () => Promise<Response>, failed: (why: string) => void): Promise<Response> {
+  const reads = method === "GET" || method === "HEAD";
+  for (let left = reads ? 2 : 0; ; left--) {
+    try {
+      const res = await ask();
+      if (!isPageFile(pathname) || !res.ok || !res.body) return res;
+      return new Response(await res.arrayBuffer(), { status: res.status, statusText: res.statusText, headers: res.headers });
+    } catch (err) {
+      failed(`${method} ${pathname}: ${err instanceof Error ? err.message : err}${left > 0 ? ", asked again" : ""}`);
+      if (left <= 0) throw err;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+}
+
 /**
  * `NEURALGTR_*` settings from an env file (KEY=value lines, # comments, optional quotes). The desktop
  * app reads `<userData>/neuralgtr.env`, and while developing also web/.env.local (without its model servers: a run

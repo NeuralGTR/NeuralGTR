@@ -21,7 +21,7 @@ import { appLocale, chosenLanguage } from "./app-locale.js";
 import { translator } from "./i18n.js";
 import { managedPolicy } from "./managed-policy.js";
 import { networkChildEnv } from "./network-electron.js";
-import { WEB_ENV_SKIPPED, parseEnvFile, rewriteLocation, serverEnv } from "./policy.js";
+import { WEB_ENV_SKIPPED, askServer, parseEnvFile, rewriteLocation, serverEnv } from "./policy.js";
 
 const t = translator("desktop.app", appLocale);
 
@@ -148,9 +148,8 @@ async function answer(req: Request, serverOrigin: string, token: string): Promis
   headers.set(DESKTOP_LANGUAGE_HEADER, chosenLanguage() ?? "auto");
   headers.set(DESKTOP_HEADER, token);
   const hasBody = req.method !== "GET" && req.method !== "HEAD";
-  let res: Response;
-  try {
-    res = await net.fetch(`${serverOrigin}${url.pathname}${url.search}`, {
+  const ask = () =>
+    net.fetch(`${serverOrigin}${url.pathname}${url.search}`, {
       method: req.method,
       headers,
       body: hasBody ? req.body : undefined,
@@ -158,9 +157,11 @@ async function answer(req: Request, serverOrigin: string, token: string): Promis
       // Streams the request body (uploads) instead of buffering it.
       ...(hasBody ? { duplex: "half" } : {}),
     } as RequestInit);
-  } catch (err) {
+  let res: Response;
+  try {
+    res = await askServer(req.method, url.pathname, ask, (why) => console.warn(`[app] The local server gave no answer to ${why}`));
+  } catch {
     // The page cancelled the request, or the server is restarting.
-    if (!app.isPackaged) console.warn(`[app] ${req.method} ${url.pathname} failed: ${err instanceof Error ? err.message : err}`);
     return new Response("Bad gateway", { status: 502 });
   }
   const location = res.headers.get("location");

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { APP_ORIGIN, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent } from "./policy";
+import { APP_ORIGIN, askServer, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent } from "./policy";
 
 const origin = APP_ORIGIN;
 
@@ -116,5 +116,51 @@ describe("Windows installer events", () => {
     { platform: "darwin", argv: ["NeuralGTR", "--squirrel-install"], want: null },
   ])("$platform $argv.1", ({ platform, argv, want }) => {
     expect(squirrelEvent(platform, argv, exe)).toEqual(want);
+  });
+});
+
+describe("a request to the bundled server that gets no answer", () => {
+  const SCRIPT = "/_next/static/chunks/a.js";
+  /** Answers with each of these in turn, and says how often it was asked. */
+  const server = (...answers: (Response | Error)[]) => {
+    const asked = { times: 0 };
+    const ask = async () => {
+      const next = answers[asked.times++];
+      if (next instanceof Response) return next;
+      throw next ?? new Error("asked too often");
+    };
+    return { ask, asked };
+  };
+  const brokenOff = () =>
+    new Response(new ReadableStream({ start: (c) => (c.enqueue(new TextEncoder().encode("half")), c.error(new Error("broke off"))) }));
+
+  it("is asked again when it only reads, and the log hears why", async () => {
+    const said: string[] = [];
+    const { ask, asked } = server(new Error("net::ERR_NETWORK_CHANGED"), new Response("ok", { headers: { "content-type": "text/javascript" } }));
+    const res = await askServer("GET", SCRIPT, ask, (why) => said.push(why));
+    expect([await res.text(), res.headers.get("content-type"), asked.times]).toEqual(["ok", "text/javascript", 2]);
+    expect(said).toEqual([`GET ${SCRIPT}: net::ERR_NETWORK_CHANGED, asked again`]);
+  });
+
+  it("gets a file of the page whole even when the first answer broke off, and leaves other answers streaming", async () => {
+    const file = server(brokenOff(), new Response("whole"));
+    expect(await (await askServer("GET", SCRIPT, file.ask, () => {})).text()).toBe("whole");
+    const reply = server(brokenOff());
+    await expect((await askServer("GET", "/api/x", reply.ask, () => {})).text()).rejects.toThrow("broke off");
+    expect(reply.asked.times).toBe(1);
+  });
+
+  it("fails after three times, and what changes something is sent once only", async () => {
+    const gone = () => [1, 2, 3, 4].map(() => new Error("refused"));
+    const reads = server(...gone());
+    await expect(askServer("GET", "/app", reads.ask, () => {})).rejects.toThrow("refused");
+    const sends = server(...gone());
+    await expect(askServer("POST", "/api/chat", sends.ask, () => {})).rejects.toThrow("refused");
+    expect([reads.asked.times, sends.asked.times]).toEqual([3, 1]);
+  });
+
+  it("passes on an answer that says no as it is", async () => {
+    const { ask, asked } = server(new Response("gone", { status: 404 }));
+    expect([(await askServer("GET", SCRIPT, ask, () => {})).status, asked.times]).toEqual([404, 1]);
   });
 });

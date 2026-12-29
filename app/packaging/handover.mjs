@@ -84,7 +84,7 @@ const HAS = `(async () => {
 })()`;
 
 /** How far the page came: what it loaded, how long each took, and what came back. */
-const PAGE = `JSON.stringify({ state: document.readyState, scripts: document.scripts.length, loaded: performance.getEntriesByType("resource").map((r) => [r.name.slice(-60), Math.round(r.duration), r.responseStatus]) })`;
+const PAGE = `JSON.stringify({ state: document.readyState, scripts: document.scripts.length, react: Object.keys(document).some((k) => k.startsWith("__react")) })`;
 
 export async function handsOver(all, folder) {
   const middle = all.indexOf("--");
@@ -323,7 +323,7 @@ export async function handsOver(all, folder) {
     step("Back in the Electron app, everything is as it was.");
   } catch (e) {
     await s.picture(path.join(process.cwd(), "screen.png"));
-    // Whether the page answers at all, and what it still waits for.
+    // Whether the page answers at all, and whether its scripts have started it. The log, told below, names a file that didn't come.
     console.log("The Electron app's page:", await evaluate(PORT, PAGE).catch((no) => no.message));
     tellLogs([native, other]);
     throw e;

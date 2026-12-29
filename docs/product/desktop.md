@@ -491,6 +491,16 @@ launch after an install takes a few seconds longer while macOS checks the new ap
 Chromium starting; a Rust shell (Tauri) would start a little faster but draw with each system's own web view, so the
 app stays on Electron (docs/project/decisions.md, 2026-12-06).
 
+### A window that stays at its loading screen
+
+A page that loses one of its scripts never starts, and nothing in it can notice. Handover trials saw that twice in 2026-12, once on Windows and once in the Flatpak. Why the
+script was lost isn't known yet. Two things keep a user from it:
+
+- What the window only reads from the bundled server is asked again when no answer comes, twice at most (`askServer` in `src/policy.ts`).
+- A window still at its loading screen 10 seconds after its page came loads it again, once, without the cache (`src/start-again.ts`).
+
+`main.log` says when either happens, and for a request also why.
+
 ## Updates
 
 Status (2026-12-10): built for every system; live from 0.1.1, with the rollout over a week from 0.2.0. Version 0.1.0

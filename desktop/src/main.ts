@@ -35,6 +35,7 @@ import { startServices, stopServices } from "./services.js";
 import { installShortcuts } from "./shortcuts.js";
 import { mainLogFile } from "./troubleshooting.js";
 import { buildFeed, holdUpdates, installUpdates, movedAway, updating } from "./updates.js";
+import { loadsAgainIfStuck } from "./start-again.js";
 import { envFileSettings, startWebServer, type WebServer } from "./web-server.js";
 import { appWindows, type AppWindows } from "./windows.js";
 import { parseSaved, placeOn, toSave, type WindowRecord, type Windows } from "./windows-machine.js";
@@ -196,6 +197,7 @@ function createWindow(origin: string, ready: Promise<void>, record: WindowRecord
     win.setTitle(windowTitle(title));
   });
   installContextMenu(win.webContents);
+  loadsAgainIfStuck(win.webContents, (what) => console.warn(what));
 
   // Links to other sites open in the user's browser; the window only ever shows the app.
   win.webContents.setWindowOpenHandler(({ url }) => {
