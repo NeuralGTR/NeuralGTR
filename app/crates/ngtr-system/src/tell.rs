@@ -75,7 +75,7 @@ mod system {
 
     use crate::bus;
 
-    /// Every desktop brings its own, so they have no one place.
+    /// Every desktop brings its own, so they have no one place. Not `xmessage`: it cuts long lines off and knows only Latin letters.
     pub fn dialogs(title: &str, text: &str, button: &str) -> Vec<Command> {
         let with = |name: &str, args: &[&str]| {
             let mut run = Command::new(name);
@@ -83,24 +83,24 @@ mod system {
             run
         };
         let whole = format!("{title}\n\n{text}");
-        vec![
-            with(
-                "zenity",
-                &[
-                    "--error",
-                    "--no-markup",
-                    "--width=460",
-                    "--title",
-                    title,
-                    "--text",
-                    &whole,
-                    "--ok-label",
-                    button,
-                ],
-            ),
-            with("kdialog", &["--title", title, "--error", text]),
-            with("xmessage", &["-center", "-buttons", button, &whole]),
-        ]
+        let mut zenity = with(
+            "zenity",
+            &[
+                "--error",
+                "--no-markup",
+                "--width=460",
+                "--title",
+                title,
+                "--text",
+                &whole,
+                "--ok-label",
+                button,
+            ],
+        );
+        // At its start it asks the desktop's portal a few things, and waits 25 seconds for each where that doesn't answer. It needs
+        // none of them for this, so it gets no way to ask.
+        zenity.env("DBUS_SESSION_BUS_ADDRESS", "disabled:");
+        vec![zenity, with("kdialog", &["--title", title, "--error", text])]
     }
 
     /// A notification that stays until it is closed.
