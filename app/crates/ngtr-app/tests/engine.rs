@@ -100,6 +100,18 @@ fn played() {
             let body = [&w.to_le_bytes()[..], &h.to_le_bytes(), &PAINT.repeat((w * h) as usize)].concat();
             frame(b'p', size["page"].as_i64().unwrap() as i32, &body);
         }
+        // So many moments of a tone, or that it is over.
+        if let Some(play) = order.get("play") {
+            let long = play["long"].as_u64().unwrap() as usize;
+            let (rate, sides) = if long == 0 { (0, 0) } else { (48_000_u32, 2_u32) };
+            let body = [
+                &rate.to_le_bytes()[..],
+                &sides.to_le_bytes(),
+                &0.25_f32.to_le_bytes().repeat(long * 2),
+            ]
+            .concat();
+            frame(b'a', play["page"].as_i64().unwrap() as i32, &body);
+        }
         // What a page would do for a press at the left: there is a field.
         if order["mouse"]["what"] == "down" {
             let page = order["mouse"]["page"].as_i64().unwrap() as i32;
@@ -172,6 +184,8 @@ struct Trial {
     marks: u32,
     kind: &'static str,
     data: TempDir,
+    /// What the window was given to play.
+    sounds: Vec<LiveSound>,
 }
 
 impl Trial {
@@ -203,6 +217,7 @@ impl Trial {
             marks: 0,
             kind: "local",
             data,
+            sounds: Vec::new(),
         };
         t.start();
         t.ready();
@@ -233,6 +248,9 @@ impl Trial {
     /// Carries what came to where it goes.
     fn pump(&mut self) {
         while let Ok(msg) = self.to_window.try_recv() {
+            if let Msg::PageSound(_, sound) = &msg {
+                self.sounds.push(sound.clone());
+            }
             self.stage.say(msg);
         }
         while let Ok(mut said) = self.to_host.try_recv() {
@@ -484,6 +502,56 @@ fn a_page_or_an_engine_that_is_gone_is_gone_from_the_window() {
     t.engines.close();
     t.until("the end", |t| t.heard.contains(&json!({ "kind": "local", "ended": true })));
     assert!(t.s.find("#engine-page-v1").is_err());
+}
+
+fn what_a_page_plays_is_played_here_until_it_is_over() {
+    let mut t = Trial::new();
+    t.page(1, "v1");
+    t.page(2, "v2");
+    let plays = |t: &mut Trial, page: i32, long: usize| t.tell(json!({ "play": { "page": page, "long": long } }));
+    let heard = |t: &mut Trial| t.s.look().to_string().matches("the app plays a sound: /page").count();
+    let waits = |t: &Trial| t.sounds.iter().map(LiveSound::waiting).collect::<Vec<_>>();
+    // One that isn't there, and the end of what never began.
+    plays(&mut t, 9, 960);
+    plays(&mut t, 1, 0);
+    t.calm();
+    assert_eq!((t.sounds.len(), heard(&mut t)), (0, 0));
+    // In pieces, each page by itself.
+    for page in [1, 2, 1] {
+        plays(&mut t, page, 9600);
+    }
+    t.calm();
+    assert_eq!((t.sounds.len(), heard(&mut t)), (2, 2), "{}", t.s.look());
+    assert!(waits(&t)[0] > 0.2 && waits(&t)[1] > 0.0, "{:?}", waits(&t));
+    // It is over: nothing that waits is heard, and the page may play again.
+    plays(&mut t, 1, 0);
+    t.calm();
+    assert_eq!(waits(&t)[0], 0.0);
+    plays(&mut t, 1, 19_200);
+    plays(&mut t, 2, 19_200);
+    t.calm();
+    assert!(t.sounds.len() == 2 && waits(&t).iter().all(|w| *w > 0.2), "{:?}", waits(&t));
+    // With the page it ends at once, and with the engine all of it.
+    t.tell(json!({ "close": { "page": 1 } }));
+    t.calm();
+    assert!(waits(&t)[0] == 0.0 && waits(&t)[1] > 0.1, "{:?}", waits(&t));
+    t.until("the end of the one", |t| heard(t) == 1);
+    plays(&mut t, 1, 9600);
+    plays(&mut t, 2, 19_200);
+    t.calm();
+    assert_eq!(waits(&t)[0], 0.0, "a closed page plays nothing");
+    let (engines, window) = (t.engines.clone(), t.window.clone());
+    engines.stop(&window);
+    assert_eq!(waits(&t), [0.0, 0.0]);
+    t.until("silence", |t| heard(t) == 0);
+    // The host has no use for any of it.
+    assert!(
+        t.heard
+            .iter()
+            .all(|h| ["opened", "closed"].contains(&h["said"]["said"].as_str().unwrap_or("?"))),
+        "{:?}",
+        t.heard
+    );
 }
 
 fn the_app_waits_for_an_engine_that_was_told_to_end_before() {
@@ -1099,6 +1167,7 @@ fn main() {
         s.spawn(a_page_is_in_one_window_only);
         s.spawn(what_a_person_does_reaches_the_page);
         s.spawn(a_page_or_an_engine_that_is_gone_is_gone_from_the_window);
+        s.spawn(what_a_page_plays_is_played_here_until_it_is_over);
         s.spawn(the_app_waits_for_an_engine_that_was_told_to_end_before);
         s.spawn(what_websites_keep_is_there_after_a_restart_until_it_is_cleared);
         s.spawn(what_websites_store_is_there_when_they_are_opened_again);
@@ -1120,5 +1189,5 @@ fn main() {
         s.spawn(|| one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one("REFUSED"));
         s.spawn(without_an_engine_the_app_says_that_it_has_no_pages);
     });
-    println!("The browser engine's pages in the window: 21 tests passed");
+    println!("The browser engine's pages in the window: 22 tests passed");
 }

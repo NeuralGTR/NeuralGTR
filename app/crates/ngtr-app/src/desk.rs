@@ -280,6 +280,8 @@ pub enum Msg {
     Page(Arc<str>, u32, WebEvent),
     /// A page of the browser engine, by the host's name for it, or none any more.
     EnginePage(Arc<str>, Option<crate::engine_pages::EnginePage>),
+    /// A page of it began to play something, which the engine can't do itself on Linux. It ends with the page.
+    PageSound(u64, LiveSound),
     /// The app's own pages are the engine's.
     OwnPages(crate::own_pages::OwnPages),
     /// Something of one of them, by its number.
@@ -1594,6 +1596,7 @@ impl App for Desk {
                     None => self.engine_pages.remove(&id),
                 };
             }
+            Msg::PageSound(n, sound) => cx.play_live(format!("page {n}"), &sound),
             Msg::OwnPages(engine) => self.shower.through(engine),
             Msg::OwnPage(n, event) => {
                 if let Some(msg) = self.shower.heard(n, event) {
