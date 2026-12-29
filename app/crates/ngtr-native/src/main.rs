@@ -501,6 +501,8 @@ const WEBSITES: &[(&str, &str)] = &[
     ("macos", "x86_64"),
     ("linux", "x86_64"),
     ("linux", "aarch64"),
+    ("windows", "x86_64"),
+    ("windows", "aarch64"),
 ];
 
 fn opens_websites() -> bool {

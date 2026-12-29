@@ -896,7 +896,7 @@ tab offers to open it in the user's own browser. Where [the engine has to be set
 The agent's browser tools are offered for these pages and, where they open, for websites, on each site that the user allowed. Where websites are off, the model is told nothing about them (`browserToolIn`, `agentBrowserHow` in `web/src/lib/browser/agent-browser.ts`). The host then refuses it
 any other address, whatever it asks for. **Settings → Code → Agent browser** turns them off, and says there that websites open in the user's own browser.
 
-**Websites,** for the user and the agent, open on macOS and Linux (2026-12-29, in no release yet). `WEBSITES` in `ngtr-native/src/main.rs` lists the systems and processors, in the [engine](#the-browser-engine) only
+**Websites,** for the user and the agent, open on macOS, Windows and Linux (2026-12-29, in no release yet; [what Windows doesn't have](../operations/security.md#switching-websites-on)). `WEBSITES` in `ngtr-native/src/main.rs` lists the systems and processors, in the [engine](#the-browser-engine) only
 ([what a line there does, and what is still open](../operations/security.md#switching-websites-on)). `NEURALGTR_NATIVE_WEBSITES=on` turns them on elsewhere for trying them, in an app from source only: a package drops it. When what websites keep can't
 be stored, the app says so once.
 
