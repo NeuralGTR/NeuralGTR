@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest]
     env:
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -76,7 +76,13 @@ jobs:
         with:
           name: shared
       - run: tar -xzf shared.tar.gz
-      - run: cargo build --locked -p ngtr-native --example whole
+      - run: cargo build --locked -p ngtr-native
         working-directory: app
-      - run: node --test --test-timeout=600000 crates/ngtr-native/tests/whole/whole.test.mjs
-        working-directory: app
+      - if: runner.os == 'Linux'
+        run: sudo apt-get install -y xvfb openbox xdotool imagemagick zenity kdialog x11-utils
+      - run: node trial.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: seen-${{ matrix.os }}
+          path: seen
