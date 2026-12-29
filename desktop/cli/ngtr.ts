@@ -34,7 +34,7 @@ import { cleanHandoff, normalizeHandoffCode } from "@/lib/agent/handoff";
 import { browserLink } from "@/lib/agent/node/browser-link";
 import { LINK_PORTS } from "@/lib/browser/link";
 import { newId, type AgentItem } from "@/lib/agent/loop";
-import { fileStore, unreadLines } from "@/lib/agent/node/file-store";
+import { fileStore } from "@/lib/agent/node/file-store";
 import { quickjs } from "@/lib/agent/node/script-engine";
 import { applyEvent, type Approval, type CodeSession, type RunContext } from "@/lib/agent/protocol";
 import { questionOf, waitingCall, wouldRun, yesGuard } from "@/lib/agent/question";
@@ -665,7 +665,7 @@ async function main(): Promise<void> {
     skillsOff: () => new Set(),
     // "Always" lasts for this run only: ngtr doesn't write the app's saved approvals.
     rules: { read: (id) => rules[id] ?? [], write: (id, list) => void (rules[id] = [...list]) },
-    store: fileStore(path.join(dir, "sessions"), { log: process.env.NEURALGTR_SESSION_LOG === "1", unread: (u) => unreadLines(u).forEach((line) => logTo(path.join(dir, "ngtr.log"))("warn", line)) }),
+    store: fileStore(path.join(dir, "sessions"), { log: process.env.NEURALGTR_SESSION_LOG === "1" }),
     // The user's own browser, through the extension: ngtr takes the first free port after the desktop app's.
     userBrowser: browserLink({ dir, ports: LINK_PORTS.slice(1), name: "ngtr", client: "ngtr" }),
   });

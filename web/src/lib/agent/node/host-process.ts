@@ -37,7 +37,7 @@ import { LINK_PORTS } from "@/lib/browser/link";
 
 import { type BrowserLink, browserLink } from "./browser-link";
 import { diagnose, type Diagnose } from "./diagnostics";
-import { automationStore, fileStore, type Unread, unreadLines, workspaceStore } from "./file-store";
+import { automationStore, fileStore, workspaceStore } from "./file-store";
 import { WORKSPACES_FILE } from "@/lib/chat/projects";
 import { localModelsIn } from "./anywhere";
 import { phoneLinks, type GuestUsage, type PhoneLinks } from "./phones";
@@ -102,9 +102,7 @@ export type FromHost =
   /** Requests other browsers have running on this computer's models (docs/product/local-anywhere.md): it stays awake for them. */
   | { t: "anywhere"; working: number }
   /** Why sessions can't be saved now, and null when they can again. */
-  | { t: "unsaved"; error: string | null }
-  /** Sessions or automations that can't be read, and where they are. */
-  | { t: "unread"; what: Unread["what"]; ids: string[]; where: string };
+  | { t: "unsaved"; error: string | null };
 
 /** Electron's `process.parentPort` in a utility process. */
 export interface Port {
@@ -157,11 +155,6 @@ export function startHostProcess(port: Port): void {
       if (search) headers.set(SEARCH_HEADER, search);
       return send(`${m.origin}${input}`, { ...init, headers });
     };
-    // What the host prints is in the app's log.
-    const unread = (u: Unread) => {
-      for (const line of unreadLines(u)) console.warn(line);
-      if (u.left.length) port.postMessage({ t: "unread", what: u.what, ids: u.left.map((l) => l.id), where: u.where });
-    };
     host = createHost({
       call,
       complete: streamCompletion,
@@ -177,11 +170,11 @@ export function startHostProcess(port: Port): void {
           port.postMessage({ t: "rules", projectId, rules });
         },
       },
-      store: fileStore(path.join(m.dir, "code-sessions"), { log: m.sessionLog === true, unread }),
+      store: fileStore(path.join(m.dir, "code-sessions"), { log: m.sessionLog === true }),
       unsaved: (error) => port.postMessage({ t: "unsaved", error }),
       // The app's one host owns this folder, so it continues turns a crash or quit cut off (ngtr's hosts share theirs).
       recover: true,
-      automations: automationStore(path.join(m.dir, "code-automations.json"), unread),
+      automations: automationStore(path.join(m.dir, "code-automations.json")),
       workspaces: workspaceStore(path.join(m.dir, WORKSPACES_FILE)),
       browser: m.browser ?? true,
       // The agent's session and worktree tools (docs/product/code.md#session-and-worktree-tools).

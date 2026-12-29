@@ -232,30 +232,6 @@ describe("sessions that can't be saved", () => {
   });
 });
 
-describe("sessions and automations that can't be read", () => {
-  it("are said once for each, also after a start, with where they are", async () => {
-    await launch();
-    const say = async (what: string, ids: string[]) => {
-      e.host!.emit("message", { t: "unread", what, ids, where: "/data/there" });
-      await new Promise((r) => setTimeout(r, 0));
-    };
-    e.asked.length = 0;
-    await say("sessions", ["s1", "s2"]);
-    expect(e.asked).toHaveLength(1);
-    expect(e.asked[0]).toContain("2 Code sessions couldn’t be read");
-    expect(e.asked[0]).toContain("/data/there");
-    await launch();
-    e.asked.length = 0;
-    await say("sessions", ["s1", "s2"]);
-    expect(e.asked).toHaveLength(0);
-    await say("sessions", ["s1", "s3"]);
-    await say("automations", ["s1"]);
-    expect(e.asked).toHaveLength(2);
-    expect(e.asked[0]).toContain("A Code session couldn’t be read");
-    expect(e.asked[1]).toContain("An automation couldn’t be read");
-  });
-});
-
 describe("quitting", () => {
   it.each([
     ["once the sessions are written", true],

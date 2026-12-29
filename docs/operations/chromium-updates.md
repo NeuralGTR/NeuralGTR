@@ -31,7 +31,8 @@ next branch about every eight weeks, and gets that branch's fixes in between.
 - It lives longest: CEF counts it as Extended and as LTS, with a last refresh on 2027-09-01. For about its first eight weeks it gets all fixes, and after that only those that aren't about one system.
 - **Tried as a beta** (2026-12-27, CEF's 160.1.0+chromium-160.0.8195.19, macOS on Apple silicon): the engine's tests, the host's on it, a person's steps in the app's window and the proof for websites all pass. One thing changes:
   Chromium scrolls to found words by itself again, so `shown.js` and what calls it go. The `cef` crate made for 158 runs with 160's files, so the Mac's engine doesn't have to wait for the new one.
-  Windows and Linux weren't tried, nor MP4 videos, which CEF's build doesn't have.
+  On **Linux on x64** (2026-12-29, our own build of the same beta, in CI on a branch of its own) all passed too, with MP4 videos and the proof for extensions, and with 158's crate.
+  Windows, Linux on ARM and Macs with Intel haven't been tried.
 - **What is left for the day it is stable:** our builds for all six systems, the pins, the crate when it is there, the script out, CI on every system.
 - **What is new for pages in 159 and 160** was looked at beside [what the engine refuses](security.md#websites-in-the-native-app) (2026-12-28, Chrome's own lists for both, tried on 158 where it is there):
 

@@ -3,11 +3,12 @@
 //!
 //! - `s`: something said about the engine or a page (`Said`), in JSON
 //! - `t`: a message of the page's developer tools, as it is
+//! - `a`: what a page plays, on Linux: how many moments a second and samples in each (four bytes each), then the samples. Without any, it is over
 //! - `p`: a picture: its width and height (four bytes each), then its rows, blue, green, red and a byte that isn't used
 //!
 //! A page decides how often it changes its title or writes a line, so it mustn't fill the app with them: of its title, its pointer
 //! and its caret only the newest is said, every `EVERY`, and of its lines so many a second. An app that is slow gets fewer pictures,
-//! only ever the newest of each page. All else arrives, in its order, up to `MOST` bytes waiting.
+//! only ever the newest of each page, and of what a page plays the last half second. All else arrives, in its order, up to `MOST` bytes waiting.
 use crate::{orders::Cookie, sites::Kept};
 use serde::Serialize;
 use serde_json::Value;
@@ -24,6 +25,8 @@ const EVERY: Duration = Duration::from_millis(50);
 const LINES: u32 = 1000;
 /// With so much waiting, the developer tools' news is left out. Their answers aren't.
 const NEWS: usize = 16 << 20;
+/// So many samples of a page may wait. What is late is worse than a gap.
+const HEARD: usize = 48_000;
 
 #[derive(Serialize)]
 #[serde(tag = "said", rename_all = "kebab-case")]
@@ -199,6 +202,8 @@ struct Waiting {
     messages: VecDeque<Vec<u8>>,
     bytes: usize,
     pictures: BTreeMap<i32, Vec<u8>>,
+    /// Not more than each page says in a moment, so it goes before all else.
+    sounds: VecDeque<(i32, Vec<u8>)>,
     ended: bool,
 }
 
@@ -348,6 +353,44 @@ impl Out {
         self.more.notify_one();
     }
 
+    /// `samples` has `sides` of them for each moment.
+    pub fn sound(&self, page: i32, rate: u32, sides: u32, samples: &[f32]) {
+        let mut all = head(b'a', page, 8 + samples.len() * 4);
+        all.extend(rate.to_le_bytes());
+        all.extend(sides.to_le_bytes());
+        samples.iter().for_each(|s| all.extend(s.to_le_bytes()));
+        let mut w = self.waiting();
+        if w.ended {
+            return;
+        }
+        w.sounds.push_back((page, all));
+        let mut room = HEARD * 4;
+        let mut late: Vec<bool> = w
+            .sounds
+            .iter()
+            .rev()
+            .map(|(of, s)| {
+                *of == page && {
+                    let fits = s.len() <= room;
+                    room = if fits { room - s.len() } else { 0 };
+                    !fits
+                }
+            })
+            .collect();
+        w.sounds.retain(|_| !late.pop().unwrap_or(false));
+        self.more.notify_one();
+    }
+
+    /// The page plays nothing more, and what of it waits isn't wanted.
+    pub fn silence(&self, page: i32) {
+        let mut w = self.waiting();
+        if !w.ended {
+            w.sounds.retain(|(of, _)| *of != page);
+            w.sounds.push_back((page, message(b'a', page, &[0; 8])));
+            self.more.notify_one();
+        }
+    }
+
     /// The page is gone, and so is a picture of it that nobody has seen.
     pub fn forget(&self, page: i32) {
         self.waiting().pictures.remove(&page);
@@ -365,7 +408,7 @@ impl Out {
             loop {
                 let ended = w.ended;
                 w.catch_up(|_, l| ended || l.at <= Instant::now());
-                if !w.messages.is_empty() || !w.pictures.is_empty() || w.ended {
+                if !w.messages.is_empty() || !w.pictures.is_empty() || !w.sounds.is_empty() || w.ended {
                     break;
                 }
                 w = match w.next() {
@@ -378,6 +421,12 @@ impl Out {
             }
             if w.bytes > MOST {
                 return Err(std::io::Error::other("The app doesn't read any more."));
+            }
+            if let Some((_, sound)) = w.sounds.pop_front() {
+                drop(w);
+                to.write_all(&sound)?;
+                to.flush()?;
+                continue;
             }
             let next = w.messages.pop_front();
             w.bytes -= next.as_ref().map_or(0, Vec::len);
@@ -411,6 +460,25 @@ mod tests {
         let mut all = vec![];
         out.write(&mut all).unwrap();
         read(&all)
+    }
+
+    #[test]
+    fn a_slow_app_gets_the_last_of_what_a_page_plays_and_nothing_once_it_is_over() {
+        let out = Out::default();
+        out.sound(2, 48_000, 2, &[0.5; 4]);
+        for n in 0..100 {
+            out.sound(1, 48_000, 2, &[n as f32 / 100.0; 1920]);
+        }
+        let first = |body: &[u8]| f32::from_le_bytes(body[8..12].try_into().unwrap());
+        let got = written(&out);
+        assert_eq!((got[0].1, first(&got[0].2)), (2, 0.5));
+        assert!(got[1..].iter().all(|(kind, page, _)| (*kind, *page) == ('a', 1)));
+        assert_eq!((got.len() - 1, first(&got.last().unwrap().2)), (24, 0.99));
+
+        let out = Out::default();
+        out.sound(1, 48_000, 1, &[0.5]);
+        out.silence(1);
+        assert_eq!(written(&out), [('a', 1, vec![0; 8])]);
     }
 
     #[test]

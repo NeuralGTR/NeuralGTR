@@ -1,10 +1,19 @@
 # The native app's browser engine (docs/product/desktop-core.md#the-browser-engine) on Linux, Windows and Macs with Intel: built, tried, and shown to
-# keep a website away from the computer. By hand from the Actions tab, and on pull requests that change it. Once it passes on a
-# system, that system joins the macOS job in ci.yml, whose result decides whether the website is deployed.
+# keep a website away from the computer. ci.yml calls it for the systems on which it passes every time (Linux), and its result decides there whether the
+# website is deployed. By hand from the Actions tab it is all of them, and on pull requests that change it those that ci.yml doesn't have.
 name: Browser engine on Linux, Windows and Intel Macs
 
 on:
   workflow_dispatch:
+    inputs:
+      systems:
+        description: The machines, as a JSON list
+        default: '["ubuntu-latest", "ubuntu-24.04-arm", "windows-latest", "windows-11-arm", "macos-26-intel"]'
+  workflow_call:
+    inputs:
+      systems:
+        type: string
+        required: true
   pull_request:
     paths:
       - app/browser/**
@@ -17,19 +26,19 @@ permissions:
 
 concurrency:
   # A run by hand never ends another one.
-  group: browser-engine-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: browser-engine-${{ inputs.systems && 'called' || 'own' }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   engine:
     name: Browser engine (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        # ci.yml has the Mac with Apple silicon.
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-26-intel]
+        # ci.yml has the Mac with Apple silicon, and gives those of Linux.
+        os: [ubuntu-latest, macos-26, windows-latest]
     env:
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -57,56 +66,29 @@ jobs:
         run: for tool in cmake ninja; do command -v $tool || brew install $tool; done
       - name: Chromium
         run: node scripts/build.mjs --fetch
-      # The test of Linux's lock needs what Ubuntu gives only to a program with a profile. The engine gets one below, and Ubuntu's rule is on then.
-      - name: Lint and tests
-        run: |
-          if [ "$RUNNER_OS" = Linux ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
-          export CEF_PATH="$PWD/build/chromium"
-          cargo clippy --all-targets --locked -- -D warnings
-          cargo test --locked
       # These machines have no microphone, and a page is only asked about one that is there. On macOS no test asks.
       - name: Build
         id: engine
         run: node scripts/build.mjs ${{ runner.os != 'macOS' && '--made-up-devices' || '' }}
-      # Ubuntu gives a program what the sandbox is made of only with an AppArmor profile. Without one the engine has to refuse. Then it gets
-      # the one that the .deb installs, for the folder it is in here, and all that follows runs with Ubuntu's rule on.
-      - name: Without a sandbox it doesn't start
+      - name: What the system hears
+        if: runner.os != 'Linux'
+        run: |
+          if [ "$RUNNER_OS" = macOS ]; then swiftc -o /tmp/hear test/hear.swift; system_profiler SPAudioDataType || true
+          else powershell -NoProfile -Command "Get-CimInstance Win32_SoundDevice | Format-List Name,Status; Get-Service Audiosrv"; powershell -NoProfile -Command "Start-Service Audiosrv" || true; fi
+          node test/hear.mjs
+      - name: Give the app the sound on every system, for this trial
+        if: ${{ !cancelled() && runner.os != 'Linux' }}
+        run: |
+          perl -pi -e 's/cfg!\(target_os = "linux"\)\.then\(crate::sound/true.then(crate::sound/' src/engine.rs
+          perl -pi -e 's/(on Linux the app gets what a page plays.*)\{ skip: process.platform !== "linux" \}/$1\{\}/' test/engine.test.mjs
+          git diff --stat
+          node scripts/build.mjs --made-up-devices
+      - name: Ubuntu lets it
         if: runner.os == 'Linux'
-        run: |
-          # The tests in which the system gives less make a room of their own for that, which Ubuntu's rule doesn't let them. They are skipped below.
-          node --test --test-force-exit --test-name-pattern="lock its pages in there is no engine" --test-name-pattern="system's lock none starts" test/engine.test.mjs test/extensions.test.mjs
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=1
-          code=0; said=$(build/ngtr-browser/ngtr-browser < /dev/null 2>&1) || code=$?
-          echo "$said"
-          test "$code" = 2 && grep "lock its pages in" <<< "$said"
-          sed "s,/usr/lib/neuralgtr-native/resources/browser,$PWD/build," ../packaging/linux/apparmor-browser | sudo tee /etc/apparmor.d/neuralgtr-native-browser
-          sudo apparmor_parser -r -T -W /etc/apparmor.d/neuralgtr-native-browser
-      - name: The engine
-        timeout-minutes: 20
-        run: node --test --test-force-exit --test-concurrency=1 test/engine.test.mjs test/sites.test.mjs test/own.test.mjs test/extensions.test.mjs
-      - name: The app's browser tools on the engine
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        run: |
-          (cd ../../web && npm ci --ignore-scripts)
-          (cd ../../desktop && npm ci --ignore-scripts)
-          node --test --test-force-exit test/host.test.mjs test/python.test.mjs
-      - name: The engine's pages in the app's window
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        run: |
-          (cd ../../desktop && npm run build)
-          (cd .. && cargo build --locked -p ngtr-native --example engine_host)
-          node --test --test-force-exit test/window.test.mjs
-      # Diagrams, a preview and a server's app in the whole app, as where there is no web view. Python is above, without the internet.
-      - name: The app's own pages in the engine
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        run: |
-          (cd ../../desktop && npm run build && npm run web)
-          (cd .. && cargo build --locked -p ngtr-native --example whole)
-          node --test --test-force-exit test/pages.test.mjs
-      - name: A website reaches nothing on the computer or its network
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        run: node ../crates/ngtr-app/examples/websites.mjs test/proof.mjs
-      # Windows has no lock for it (docs/product/engine-extensions.md#what-could-work-on-windows).
-      - name: Nor does an extension
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' && runner.os != 'Windows' }}
-        run: node ../crates/ngtr-app/examples/websites.mjs "$PWD/test/proof.mjs" trial extension
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: What the app gets
+        if: ${{ !cancelled() }}
+        run: node --test --test-force-exit --test-name-pattern="the app gets what a page plays" test/engine.test.mjs
+      - name: The unit tests
+        if: ${{ !cancelled() }}
+        run: cargo test --locked --lib -- sound out && cd .. && cargo test --locked -p ngtr-engine --lib

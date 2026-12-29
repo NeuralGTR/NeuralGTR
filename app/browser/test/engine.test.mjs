@@ -57,6 +57,7 @@ const PAGES = {
   "/inside": `<script>navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => 0)</script>`,
   "/hands-on": `<body style='margin:0'><iframe style='border:0;width:400px;height:300px' allow="microphone *; clipboard-read *" src="http://other.localhost/reads"></iframe>`,
   "/reads": `<body style='margin:0;height:100vh'>in<script>onclick = () => navigator.clipboard.readText().then(() => "given", (e) => e.name).then((w) => parent.postMessage(w, "*"))</script>`,
+  "/tone": `<body style="margin:0;height:300px;font-size:60px">Press here<script>addEventListener("mousedown", () => { const c = new AudioContext(), o = c.createOscillator(); o.frequency.value = 440; o.connect(c.destination); o.start(); window.c = c; })</script>`,
   "/to-and-fro": `<script>navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => { location = (location.hostname === "site.localhost" ? "http://other.localhost" : "http://site.localhost") + "/to-and-fro"; })</script>`,
   "/own": `<body style='margin:0'>press<iframe style='border:0;width:400px;height:300px;margin-top:100px' allow="geolocation *" src="http://other.localhost/own-inside"></iframe>`,
   "/own-inside": `<body><script>
@@ -237,7 +238,10 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   // One of its own, or what is left of the flood would slow the tests after it.
   const e = start(proxy);
   await e.heard("ready");
+  const opens = Date.now();
   const other = await e.open(at("/red"));
+  // How long a page with nothing in it takes to open here, when nobody holds the engine up.
+  const pace = Date.now() - opens;
   const of = (page, what) => e.said.filter((s) => s.page === page && s.said === what);
   const memory = () => memoryOf(e.child.pid);
   const busy = await e.open(at("/busy"));
@@ -247,8 +251,10 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   await until("the words for what is left out", () => of(busy, "console").some((s) => /left out/.test(s.text)));
   assert.equal(await e.run(busy, "1"), 1);
   // Many frames at once are no reason to stop a page.
-  const many = await e.open(at("/many-frames"));
+  // A hundred of them beside the busy one take a slow computer longer than ten seconds.
+  const many = await e.open(at("/many-frames"), undefined, 10_000 + 40 * pace);
   await e.heard("loaded", many);
+  t.diagnostic(`${pace} ms for an empty page`);
   // What the same number of titles and of lines costs the engine here: with short titles Windows on x64 needs far longer than all others.
   const costs = [];
   for (const [name, what] of [["titles", "document.title = i % 10"], ["lines", "console.log(i)"]]) {
@@ -257,7 +263,16 @@ test("a page that says things without end doesn't fill the engine or stop the ot
     assert.equal(await e.run(other, "1"), 1);
     costs.push(`${Date.now() - began} ms for 1500 ${name}`);
   }
-  t.diagnostic(costs.join(", "));
+  // And what an answer takes before anything floods.
+  const calm = [];
+  for (let i = 0; i < 20; i++) {
+    const began = Date.now();
+    assert.equal(await e.run(other, "1"), 1);
+    calm.push(Date.now() - began);
+    await wait(100);
+  }
+  calm.sort((a, b) => a - b);
+  t.diagnostic(`${costs.join(", ")}, ${calm[10]} ms for an answer and ${calm[19]} ms for one before the first flood`);
   // One that says more than Chromium can take is stopped before that fills the memory, and can be loaded again. An engine
   // may keep up with one: then it may go on, as long as the memory doesn't go on growing and the other pages answer. Linux doesn't
   // give back what was needed at the start. One answer may be late, as a page that starts is work too.
@@ -302,8 +317,8 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   // A Mac doesn't keep up with one that makes frames. Linux in CI does with each of them, and eight at once are below.
   if (process.platform === "darwin") assert.ok(stopped > 0);
   assert.ok(of(flood, "console").filter((s) => /never stopped saying things/.test(s.text)).length >= stopped);
-  // Pages that are too much only together are stopped one by one, until the rest is no longer too much.
-  // What an honest one said in the meantime comes all at once then, and is no reason to stop it.
+  // Pages that are too much only together are stopped until the rest is no longer too much. On a slow computer an honest one that makes
+  // frames now and then can go with them (src/crowd.rs), as little is heard of each while they are held. It has to come back then.
   const honest = await e.open(at("/new-frames"));
   const some = [];
   for (let i = 0; i < 8; i++) some.push(await e.open());
@@ -324,8 +339,20 @@ test("a page that says things without end doesn't fill the engine or stop the ot
   // Chromium first goes through what it had taken in from them (docs/operations/security.md).
   await until("an answer of another page", () => e.run(other, "1").then((n) => n === 1, () => false), 45_000);
   // Not the busy one's: it says thousands of things a second itself, and may be stopped with the others.
-  assert.deepEqual([other, many, honest].flatMap((page) => of(page, "crashed")), []);
+  assert.deepEqual([other, many].flatMap((page) => of(page, "crashed")), []);
   await until("all to go on", async () => !(await looks.paused()).length);
+  // It can still be stopped while the engine goes through the last of what the others said.
+  let wrong = 0;
+  await until("the honest page", () => {
+    if (of(honest, "crashed").length > wrong) {
+      wrong++;
+      e.tell({ go: { page: honest, url: at("/new-frames") } });
+    }
+    // Nobody answers a question to a page that ends just then, so it is asked again.
+    return Promise.race([e.js(honest, "document.title").then((title) => title === "new", () => false), wait(3000)]);
+  }, 30_000);
+  t.diagnostic(`the honest page ${wrong ? "was stopped too" : "stayed"}`);
+  assert.ok(wrong < 2, "it came back and was stopped again");
   // `ps` also counts what Chromium gave back and macOS hasn't taken yet, some of it from each flood.
   assert.ok(memory() < 2500, `${memory()} MB`);
   e.tell({ go: { page: flood, url: at("/red") } });
@@ -1028,6 +1055,38 @@ test("without the system's lock there is no engine", { skip: process.platform !=
   assert.deepEqual(its.said, []);
 });
 
+test("where Linux gives out no network of its own there is no engine", { skip: process.platform !== "linux" || noRoom() }, async () => {
+  // Chromium could still lock its pages in.
+  const its = start(proxy, { inside: noMore("max_net_namespaces") });
+  assert.equal(await its.ended, 2, its.errors());
+  assert.match(its.errors(), /The system doesn't lock the engine in/);
+  assert.deepEqual(its.said, []);
+});
+
+test("on Linux each engine is in a network of its own, keeps nothing of a crash and never outlives the one outside", { skip: process.platform !== "linux" }, async () => {
+  for (const pages of ["web", "local", "own"]) {
+    const one = start(proxy, { pages });
+    await one.heard("ready");
+    const inner = processes(one.child.pid).find((p) => p.parent === one.child.pid && p.command.includes("--apart"));
+    assert.ok(inner, pages);
+    const of = (pid, what) => readFileSync(`/proc/${pid}/${what}`, "utf8");
+    const ways = (pid) => of(pid, "net/dev").split("\n").slice(2).filter(Boolean).map((l) => l.split(":")[0].trim());
+    assert.deepEqual(ways(inner.pid), ["lo"], pages);
+    assert.ok(ways(one.child.pid).length > 1, "the test needs a network outside");
+    for (const pid of [one.child.pid, inner.pid]) assert.match(of(pid, "limits"), /^Max core file size +1 +1 /m);
+    one.child.kill("SIGKILL");
+    await until("the end of the one inside", () => {
+      try { return /^State:\s*Z/m.test(of(inner.pid, "status")); } catch { return true; }
+    });
+  }
+});
+
+test("it starts on a Linux that allows no crash files at all", { skip: process.platform !== "linux" }, async () => {
+  const one = start(proxy, { inside: ["prlimit", "--core=0:0"] });
+  await one.heard("ready");
+  await one.stop();
+});
+
 // A Mac would then ask whoever runs this, so it isn't tried there.
 test("a yes is for the page that asked, until it is left", { skip: process.platform === "darwin" }, async () => {
   const page = await e.open("http://site.localhost/ask");
@@ -1098,13 +1157,15 @@ test("a website's download is held until the app says yes, and is then a file on
     count++;
     return until(`the download of ${address}`, () => said("download")[count - 1]);
   };
-  const over = (n) => until(`the end of ${n}`, () => said("downloaded").find((s) => s.n === n));
+  // Chromium has Windows check a file before it says that it is there. In CI that wasn't over after ten seconds once.
+  const over = (n) => until(`the end of ${n}`, () => said("downloaded").find((s) => s.n === n), process.platform === "win32" ? 60_000 : undefined);
   const files = () => readdirSync(loads);
 
   // It never ends. Without an answer it stops, whatever its server has.
   const endless = await ask("/endless");
   assert.deepEqual([endless.url, endless.name], ["http://site.localhost/endless", "_.._passwd.zip"]);
-  const held = await until("a file", () => files()[0]);
+  // Chromium begins it under a name of its own, and gives it the engine's at once.
+  const held = await until("a file", () => files().find((name) => name.endsWith(".part")));
   const size = () => statSync(path.join(loads, held)).size;
   await until("a rest", async () => {
     const was = size();
@@ -1194,6 +1255,33 @@ test("Chromium asks nobody about the pages, their forms and their downloads eith
   // No address outside a test ends in .test.
   const known = /^(http:\/\/)?([a-z.-]+\.test|(site|other)\.localhost|p-1\.project\.invalid|xproject\.invalid|192\.168\.1\.1|127\.0\.0\.1|localhost|\[::1\])[:/]/;
   assert.deepEqual(proxy.asked.filter((u) => !known.test(u)), []);
+});
+
+test("on Linux the app gets what a page plays, until the page is muted or gone", { skip: process.platform !== "linux" }, async () => {
+  const page = await e.open(at("/tone"));
+  const loud = () => e.sounds.filter((s) => s.page === page && s.samples.some((v) => Math.abs(v) > 0.1));
+  e.tell({ focus: { page, on: true } });
+  await e.press(page, 50, 20);
+  await until("the tone's clock", () => e.js(page, "window.c?.currentTime > 1"));
+  assert.equal(loud().length, 0, "a muted page is heard");
+  e.tell({ mute: { page, on: false } });
+  await until("a second of it", () => loud().length >= 40);
+  const got = loud().slice(5, 40);
+  assert.ok(got.every((s) => s.rate === 48000 && s.sides === 2 && s.samples.length >= 200 && s.samples.length <= 9600), JSON.stringify(got.map((s) => [s.rate, s.sides, s.samples.length])));
+  // 440 a second, on both sides.
+  const left = got.flatMap((s) => s.samples.filter((_, i) => i % 2 === 0));
+  const ups = left.filter((v, i) => i && left[i - 1] < 0 && v >= 0).length / (left.length / 48000);
+  assert.ok(ups > 400 && ups < 480, `${ups} a second`);
+  e.tell({ mute: { page, on: true } });
+  await until("its end", () => e.sounds.findLast((s) => s.page === page).samples.length === 0);
+  const then = loud().length;
+  await wait(1000);
+  assert.equal(loud().length, then, "it goes on");
+  e.tell({ mute: { page, on: false } });
+  await until("it again", () => loud().length > then + 5);
+  e.tell({ close: { page } });
+  await e.heard("closed", page);
+  await until("the end of a page that is gone", () => e.sounds.findLast((s) => s.page === page).samples.length === 0);
 });
 
 test(`an MP4 video ${h264 ? "plays, with its picture and its sound" : "says that it can't be played"}, as chromium.json has it`, async () => {

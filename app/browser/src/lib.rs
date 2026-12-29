@@ -22,6 +22,7 @@ mod own;
 mod picture;
 mod rules;
 mod sites;
+mod sound;
 #[cfg(windows)]
 mod windows;
 
@@ -285,6 +286,22 @@ pub fn run(sandbox: *mut u8) -> u8 {
         eprintln!("{why}");
         2
     };
+    // What a crash leaves behind would have the cookies in it, unsealed.
+    #[cfg(unix)]
+    {
+        use rustix::process::{Resource, Rlimit, getrlimit, setrlimit};
+        // Linux hands the memory to a program that collects crashes, such as systemd's, at a limit of 0 too, and only at 1 it doesn't.
+        // Where the system allows none at all, nobody may raise it.
+        let wanted = u64::from(cfg!(target_os = "linux"));
+        let least = Some(getrlimit(Resource::Core).maximum.map_or(wanted, |most| most.min(wanted)));
+        let none = Rlimit {
+            current: least,
+            maximum: least,
+        };
+        if setrlimit(Resource::Core, none).is_err() {
+            return failed("The system would keep what a crash leaves.");
+        }
+    }
     #[cfg(target_os = "linux")]
     if !linux::sandbox(|path| std::fs::read_to_string(path).ok()) {
         return failed("This system doesn't let Chromium lock its pages in.");
@@ -311,7 +328,7 @@ pub fn run(sandbox: *mut u8) -> u8 {
             if let Err(why) = apart::lock(start.proxy.address, &start.folder, orders.get_ref()) {
                 return not(why);
             }
-        } else if !start.extensions.is_empty() {
+        } else {
             return apart::start(&first, orders, out, start.proxy.address).unwrap_or_else(not);
         }
     }

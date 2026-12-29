@@ -1,4 +1,4 @@
-//! Linux keeps an engine with extensions to the proxy itself. The engine starts itself once more, and that one takes a network of its
+//! Linux keeps the engine to the proxy itself. The engine starts itself once more, and that one takes a network of its
 //! own before Chromium is there: it has no way out and nobody in it, so whatever Chromium or an extension wants, nothing leaves. It
 //! opens the proxy's port in there and hands that to the first one, which stays outside and carries each connection to the proxy.
 //! Without all of this it doesn't start.
@@ -9,7 +9,7 @@ use rustix::{
         AddressFamily, RecvAncillaryBuffer, RecvAncillaryMessage, RecvFlags, SendAncillaryBuffer, SendAncillaryMessage, SendFlags,
         SocketFlags, SocketType, netlink::SocketAddrNetlink, recv, recvmsg, sendmsg, sendto, socket_with,
     },
-    process::{getegid, geteuid},
+    process::{Signal, getegid, geteuid, set_parent_process_death_signal},
     thread::{CapabilitySet, CapabilitySets, set_capabilities},
 };
 use std::{
@@ -140,6 +140,8 @@ pub fn lock(proxy: SocketAddr, folder: &Path, outside: impl AsFd) -> Result<()> 
             inheritable: none,
         },
     )?;
+    // It never outlives the one outside, however that ends. Giving up the rights above would have undone this.
+    set_parent_process_death_signal(Some(Signal::KILL))?;
     if which()? == before || !alone(&fs::read_to_string("/proc/self/net/dev")?) {
         return Err(ErrorKind::PermissionDenied.into());
     }

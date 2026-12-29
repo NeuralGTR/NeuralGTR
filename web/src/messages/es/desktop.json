@@ -482,9 +482,6 @@
     "noVoice": "No hay ninguna voz en este equipo. Instala eSpeak NG (el paquete espeak-ng) o elige un modelo que hable en Ajustes → Modelos → En este equipo.",
     "unsavedTitle": "No se pueden guardar los chats ni las sesiones de Code",
     "unsavedDetail": "NeuralGTR no pudo escribir en el disco de este equipo. Lo nuevo se perdería si cierras la aplicación ahora. Libera algo de espacio: seguirá intentándolo.\n\n{error}",
-    "unreadSessions": "{count, plural, one {No se pudo leer una sesión de Code} other {No se pudieron leer # sesiones de Code}}",
-    "unreadAutomations": "{count, plural, one {No se pudo leer una automatización} other {No se pudieron leer # automatizaciones}}",
-    "unreadDetail": "Puede que haya datos dañados o de una versión más reciente de NeuralGTR. No se eliminó nada y todo lo demás funciona como antes. Están aquí:\n\n{where}",
     "agentStopped": "El host del agente se detuvo. Envía el mensaje de nuevo.",
     "pairingKeychain": "Para vincular un teléfono hace falta el llavero del sistema, que no está disponible."
   },

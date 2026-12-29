@@ -40,7 +40,7 @@ import { accountRequest, accountService, browserLinkKey, signedInService, watchA
 import { appendLog } from "../log-file.js";
 import { withGateway } from "../local-models.js";
 import { networkChildEnv } from "../network-electron.js";
-import { tellUnread, tellUnsaved } from "../unsaved.js";
+import { tellUnsaved } from "../unsaved.js";
 import { isAppUrl, systemEnv } from "../policy.js";
 import { deviceKeysFrom, parseDeviceKeys, serializeDeviceKeys, type DeviceKeys } from "./device-keys.js";
 import { mainLogFile, useDiagnostics } from "../troubleshooting.js";
@@ -64,7 +64,6 @@ type FromHost =
   | { t: "paired"; pairing: Pairing }
   | { t: "phone-push"; id: string; push: unknown }
   | { t: "unsaved"; error: string | null }
-  | { t: "unread"; what: "sessions" | "automations"; ids: string[]; where: string }
   | { t: "lobby-offer"; offer: { room: string; desktopKey: string } | null }
   | { t: "lobby-ask"; id: number; name: string; code: string; use?: unknown }
   | { t: "anywhere"; working: number }
@@ -419,8 +418,6 @@ export async function installAgentHost(server: { origin: string; token: string }
         }
         case "unsaved":
           return tellUnsaved("sessions", m.error);
-        case "unread":
-          return tellUnread(m.what, m.ids, m.where);
         case "anywhere":
           anywhereWorking = m.working;
           return report();

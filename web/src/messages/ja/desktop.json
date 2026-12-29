@@ -482,9 +482,6 @@
     "noVoice": "このコンピューターには音声がありません。eSpeak NG（パッケージ名 espeak-ng）をインストールするか、設定 → モデル → このコンピューター で読み上げができるモデルを選んでください。",
     "unsavedTitle": "チャットと Code のセッションを保存できません",
     "unsavedDetail": "NeuralGTR がこのコンピューターのディスクに書き込めませんでした。今アプリを閉じると、新しい内容は失われます。空き容量を増やしてください。保存は引き続き試みます。\n\n{error}",
-    "unreadSessions": "{count, plural, other {# 件の Code セッションを読み込めませんでした}}",
-    "unreadAutomations": "{count, plural, other {# 件の自動化を読み込めませんでした}}",
-    "unreadDetail": "データが破損しているか、新しいバージョンの NeuralGTR のものである可能性があります。何も削除されておらず、ほかはこれまでどおり使えます。保存場所：\n\n{where}",
     "agentStopped": "エージェントホストが停止しました。もう一度メッセージを送信してください。",
     "pairingKeychain": "スマートフォンのペアリングにはシステムのキーチェーンが必要ですが、利用できません。"
   },

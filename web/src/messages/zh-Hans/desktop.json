@@ -482,9 +482,6 @@
     "noVoice": "这台电脑上没有语音。请安装 eSpeak NG（软件包 espeak-ng），或在“设置 → 模型 → 在这台电脑上”选择一个能说话的模型。",
     "unsavedTitle": "无法保存聊天和 Code 会话",
     "unsavedDetail": "NeuralGTR 无法写入这台电脑的磁盘。如果现在关闭应用，新内容将会丢失。请腾出一些空间，应用会继续尝试保存。\n\n{error}",
-    "unreadSessions": "{count, plural, other {有 # 个 Code 会话无法读取}}",
-    "unreadAutomations": "{count, plural, other {有 # 个自动化无法读取}}",
-    "unreadDetail": "数据可能已损坏，或来自更新版本的 NeuralGTR。没有删除任何内容，其他一切照常可用。文件位于：\n\n{where}",
     "agentStopped": "智能体主机已停止。请重新发送消息。",
     "pairingKeychain": "配对手机需要系统钥匙串，但它不可用。"
   },

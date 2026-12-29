@@ -41,6 +41,8 @@ pub enum Heard<'a> {
     /// A message of the page's developer tools.
     Tools(i32, Value),
     Picture(i32, Picture<'a>),
+    /// A piece of what the page plays, on Linux, where it can't by itself. One without samples: it is over, and what waits isn't wanted.
+    Sound(i32, Tone),
     /// Its program is gone. Nothing comes after this. `unloaded`: the system couldn't even load it, as a library is missing or too old.
     Ended {
         unloaded: bool,
@@ -53,6 +55,17 @@ pub struct Picture<'a> {
     pub height: u32,
     /// Blue, green, red and a byte that isn't used, for each pixel.
     pub rows: &'a [u8],
+}
+
+/// How loud it is at each moment, from -1 to 1.
+#[derive(Debug, PartialEq)]
+pub struct Tone {
+    /// So many moments a second.
+    pub rate: u32,
+    /// 1, or 2 for left and right.
+    pub channels: u16,
+    /// One for each channel, then the next moment.
+    pub samples: Vec<f32>,
 }
 
 pub struct Engine {
@@ -364,6 +377,9 @@ fn next<'a>(from: &mut impl Read, rows: &'a mut Vec<u8>) -> io::Result<Option<He
         body(from, long - 8, rows)?;
         return Ok(Some(Heard::Picture(page, Picture { width, height, rows })));
     }
+    if kind[0] == b'a' {
+        return Ok(Some(Heard::Sound(page, tone(from, long)?.ok_or_else(no)?)));
+    }
     if long > MOST {
         return Err(no());
     }
@@ -375,6 +391,34 @@ fn next<'a>(from: &mut impl Read, rows: &'a mut Vec<u8>) -> io::Result<Option<He
         b't' => Ok(Some(Heard::Tools(page, what))),
         _ => Err(no()),
     }
+}
+
+/// None if that is no sound.
+fn tone(from: &mut impl Read, long: usize) -> io::Result<Option<Tone>> {
+    let (rate, sides) = (u32::from_le_bytes(four(from)?), u32::from_le_bytes(four(from)?));
+    if (rate, sides, long) == (0, 0, 8) {
+        return Ok(Some(Tone {
+            rate: 0,
+            channels: 0,
+            samples: vec![],
+        }));
+    }
+    let bytes = long.saturating_sub(8);
+    let whole = (1..=2).contains(&sides) && bytes > 0 && bytes.is_multiple_of(4 * sides as usize);
+    // Not more than a second, before any room is made for it.
+    if !whole || !(8000..=192_000).contains(&rate) || bytes > rate as usize * sides as usize * 4 {
+        return Ok(None);
+    }
+    let mut all = Vec::new();
+    body(from, bytes, &mut all)?;
+    let samples = all.chunks_exact(4).map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    // A number that is none would be heard as a crack, or in all that plays with it.
+    let samples = samples.map(|s| if s.is_finite() { s.clamp(-1.0, 1.0) } else { 0.0 });
+    Ok(Some(Tone {
+        rate,
+        channels: sides as u16,
+        samples: samples.collect(),
+    }))
 }
 
 fn four(from: &mut impl Read) -> io::Result<[u8; 4]> {
@@ -405,6 +449,31 @@ mod tests {
     fn picture(width: u32, height: u32, rows: usize) -> Vec<u8> {
         let body = [&width.to_le_bytes()[..], &height.to_le_bytes(), &vec![7; rows]].concat();
         sent(b'p', 3, body.len() as u32, &body)
+    }
+
+    fn sound(rate: u32, sides: u32, samples: &[f32]) -> Vec<u8> {
+        let mut body = [rate.to_le_bytes(), sides.to_le_bytes()].concat();
+        samples.iter().for_each(|s| body.extend(s.to_le_bytes()));
+        sent(b'a', 4, body.len() as u32, &body)
+    }
+
+    #[test]
+    fn what_a_page_plays_is_never_louder_than_loud() {
+        let all = [sound(48_000, 2, &[0.5, 7.0, f32::NAN, f32::NEG_INFINITY]), sound(0, 0, &[])].concat();
+        let (mut from, mut rows) = (&all[..], Vec::new());
+        let tone = |rate, channels, samples: &[f32]| {
+            Heard::Sound(
+                4,
+                Tone {
+                    rate,
+                    channels,
+                    samples: samples.into(),
+                },
+            )
+        };
+        assert_eq!(next(&mut from, &mut rows).unwrap(), Some(tone(48_000, 2, &[0.5, 1.0, 0.0, 0.0])));
+        assert_eq!(next(&mut from, &mut rows).unwrap(), Some(tone(0, 0, &[])));
+        assert_eq!(next(&mut from, &mut rows).unwrap(), None);
     }
 
     #[test]
@@ -440,6 +509,15 @@ mod tests {
     fn what_makes_no_sense_ends_it() {
         for (what, sent) in [
             ("an unknown kind", sent(b'x', 1, 2, b"{}")),
+            ("a sound without a head", sent(b'a', 1, 2, b"{}")),
+            ("a sound of three sides", sound(48_000, 3, &[0.0; 3])),
+            ("a sound of half a moment", sound(48_000, 2, &[0.0; 3])),
+            ("a sound without a rate", sound(0, 2, &[0.0; 2])),
+            ("a sound that is too fast", sound(400_000, 1, &[0.0])),
+            (
+                "a sound that is too long",
+                sent(b'a', 1, 8 + 48_001 * 8, &[128, 187, 0, 0, 2, 0, 0, 0]),
+            ),
             ("no JSON", sent(b's', 1, 2, b"{x")),
             ("less than it says", sent(b's', 1, 9, b"{}")),
             ("half a head", vec![b's', 1]),

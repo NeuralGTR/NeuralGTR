@@ -164,7 +164,7 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
   const [command, ...options] = [...inside, at, ...args];
   const child = spawn(command, options, { stdio: ["pipe", "pipe", "pipe"], cwd: folder, env: environment(folder), detached: process.platform !== "win32" });
   const began = Date.now(), times = [];
-  const said = [], pictures = new Map(), answers = new Map(), events = [];
+  const said = [], sounds = [], pictures = new Map(), answers = new Map(), events = [];
   let rest = Buffer.alloc(0), errors = "", id = 0, left;
   child.stderr.on("data", (d) => (errors += d));
   child.stdin.on("error", () => undefined);
@@ -174,6 +174,7 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
       const [kind, page, body] = [String.fromCharCode(rest[0]), rest.readInt32LE(1), rest.subarray(9, 9 + rest.readUInt32LE(5))];
       rest = rest.subarray(9 + body.length);
       if (kind === "p") pictures.set(page, { width: body.readUInt32LE(0), height: body.readUInt32LE(4), rows: Buffer.from(body.subarray(8)), count: (pictures.get(page)?.count ?? 0) + 1 });
+      else if (kind === "a") sounds.push({ page, rate: body.readUInt32LE(0), sides: body.readUInt32LE(4), samples: Array.from({ length: (body.length - 8) / 4 }, (_, i) => body.readFloatLE(8 + i * 4)) });
       else if (kind === "s") {
         const m = JSON.parse(body);
         said.push({ page, ...m });
@@ -230,7 +231,7 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
     return JSON.parse(ok);
   };
   let asks = 0;
-  async function open(url, size = { width: 400, height: 300, scale: 1 }) {
+  async function open(url, size = { width: 400, height: 300, scale: 1 }, ms = undefined) {
     const ask = ++asks;
     tell({ open: { ask, size } });
     const { page } = await until("the page", () => said.find((s) => s.said === "opened" && s.ask === ask));
@@ -240,7 +241,7 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
       await until(url, () => {
         if (gone()) throw new Error(`${url} was stopped while it opened, or its process ended`);
         return js(page, `location.href === ${JSON.stringify(url)} && document.readyState === "complete"`).catch(() => false);
-      });
+      }, ms);
       // Chromium passes over presses on a page that nobody has seen yet.
       await js(page, "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => 1)");
     }
@@ -273,7 +274,7 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
     const all = child.exitCode === null ? processes(child.pid).map((p) => `${p.pid} of ${p.parent}, ${p.doing ?? ""} ${Math.round(p.memory)} MB: ${p.command.slice(0, 200)}${p.command.includes("--extension-process") ? " (an extension's)" : ""}`) : [`It ended with ${child.exitCode}.`];
     return ["What the engine said last:", ...last, "Its errors:", errors.slice(-2000), "Its processes:", ...all].join("\n  ");
   };
-  const its = { child, folder, said, began, times, pictures, events, tell, heard, tools, run, js, open, press, color, ended, stop, kill, story, errors: () => errors, left: () => left };
+  const its = { child, folder, said, sounds, began, times, pictures, events, tell, heard, tools, run, js, open, press, color, ended, stop, kill, story, errors: () => errors, left: () => left };
   engines.add(its);
   return its;
 }

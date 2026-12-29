@@ -70,7 +70,7 @@ mod system {
     }
 
     fn all() -> Vec<Page> {
-        let ids = page_ids(&listed(ProcessesToUpdate::All));
+        let ids = page_ids(&listed(ProcessesToUpdate::All, true));
         ids.into_iter()
             .filter_map(|pid| Pid::from_raw(pid.cast_signed()).map(Page))
             .collect()
@@ -116,10 +116,15 @@ mod system {
         }
     }
 
-    /// Those that aren't held yet. What a number belongs to is asked once it is open, so that it can't become another's in between.
+    /// Those that aren't held yet. Which are the engine's is known without their command lines: to read those of all the computer's processes took
+    /// 3.6 seconds once in CI, in which a loud page went on. What a number belongs to is asked once it is open, so that it can't become
+    /// another's in between.
     pub fn pages(held: &[Page]) -> Vec<Page> {
-        let new = page_ids(&listed(ProcessesToUpdate::All))
+        let engine = std::process::id();
+        let new = listed(ProcessesToUpdate::All, false)
             .into_iter()
+            .filter(|o| o.parent == engine)
+            .map(|o| o.pid)
             .filter(|id| !held.iter().any(|p| p.0 == *id));
         let open: Vec<Page> = new
             .filter_map(|id| Some(Page(id, HPROCESS::OpenProcess(co::PROCESS::SUSPEND_RESUME, false, id).ok()?)))
@@ -129,7 +134,7 @@ mod system {
             .map(|p| Pid::from_u32(p.0))
             .chain([Pid::from_u32(std::process::id())])
             .collect();
-        let still = page_ids(&listed(ProcessesToUpdate::Some(&numbers)));
+        let still = page_ids(&listed(ProcessesToUpdate::Some(&numbers), true));
         open.into_iter().filter(|p| still.contains(&p.0)).collect()
     }
 
@@ -150,10 +155,13 @@ pub fn slow(whose: &str, began: Instant) {
     }
 }
 
-fn listed(which: ProcessesToUpdate) -> Vec<One> {
+/// `what_they_are`: with their programs or command lines, which takes far longer.
+fn listed(which: ProcessesToUpdate, what_they_are: bool) -> Vec<One> {
     let Ok(mut all) = System::new() else { return vec![] };
     let what = ProcessRefreshKind::nothing().without_tasks();
-    let what = if cfg!(target_os = "macos") {
+    let what = if !what_they_are {
+        what
+    } else if cfg!(target_os = "macos") {
         what.with_exe(UpdateKind::Always)
     } else {
         what.with_cmd(UpdateKind::Always)
