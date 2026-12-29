@@ -79,7 +79,7 @@ test("a page that says much and is alone is never stopped while it opens, and co
   await e.ended;
 });
 
-test("a page that opens with hundreds of frames is never stopped as long as no other is loud", { timeout: 420_000 }, async (t) => {
+test("a page that opens with hundreds of frames is never stopped as long as no other is loud", { timeout: 480_000 }, async (t) => {
   const e = start(proxy);
   await e.heard("ready");
   const still = await e.open(at("/still"));
@@ -97,8 +97,8 @@ test("a page that opens with hundreds of frames is never stopped as long as no o
   await e.press(page, 50, 50);
   const { page: window } = await until("its window", () => e.said.find((s) => s.said === "opened" && s.by === page), 20_000);
   e.tell({ go: { page, url: at("/many") } });
-  // Twice the work at once, and nobody else is there to wait for it. A slow computer has the time it took itself.
-  const both = [await opens(window, "window", 60_000 + 4 * first), await opens(page, "page again", 60_000 + 4 * first)];
+  // Twice the work at once, and nobody else is there to wait for it: 79 seconds on a Mac with Intel. A slow computer has the time it took itself.
+  const both = [await opens(window, "window", 120_000 + 4 * first), await opens(page, "page again", 120_000 + 4 * first)];
   t.diagnostic(`${first} ms for the page, then ${both.join(" and ")} ms for its window and for it again`);
   for (const [name, of] of Object.entries({ page, window, still })) assert.deepEqual(stopped(e, of), [], name);
   e.child.stdin.end();
