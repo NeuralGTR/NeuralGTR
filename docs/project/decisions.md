@@ -4375,3 +4375,11 @@ The weekly check, with the owner's go-ahead. The Rust part has its own entry abo
   for websites passed with the beta on every system but Macs with Intel, where two tests ran out of time ([what was tried](../operations/chromium-updates.md#which-chromium-we-take)).
 - **What it costs:** a beta gets fixes only with the next beta, and may have faults that a stable build no longer has.
 - **It is for as short as possible:** the stable build of 160 replaces it as soon as CEF has it, about 2027-01-08 to 2027-01-13. The daily look at Chromium's releases says each time that a beta is pinned, and fails once there is something better.
+
+## 2026-12-29: Websites on Windows without a lock of our own
+
+- **The owner decided that the native app opens websites on Windows from its first version,** though the system's lock that keeps the browser's engine to the app's proxy exists on macOS and Linux only.
+- **Why:** Windows has Chromium's own sandbox around every page, the same protection that Chrome gives and that the Electron app has today, so nobody is worse off than now. The tests of what the engine refuses, and the proof that a hostile page reaches nothing on the
+  computer or its network, pass there too. Every system gets every feature unless something blocks it.
+- **What Windows doesn't have** is the second wall, which holds when the first one fails. The docs say so plainly ([security.md](../operations/security.md#switching-websites-on)).
+- **Later:** a lock for Windows was tried on a branch and stays out of the first version, as it needs more `unsafe` calls and more trials.

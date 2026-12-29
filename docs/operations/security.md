@@ -405,7 +405,7 @@ Known gaps:
 
 ### Websites in the native app
 
-The [native app](../product/desktop-core.md#the-built-in-browser) opens websites on macOS and Linux (in the code since 2026-12-29; no release has it yet), in
+The [native app](../product/desktop-core.md#the-built-in-browser) opens websites on macOS, Windows and Linux (in the code since 2026-12-29; no release has it yet), in
 [the browser engine](../product/desktop-core.md#the-browser-engine) only ([Switching websites on](#switching-websites-on)). The system's web view opens them only in an app from source with
 `NEURALGTR_NATIVE_WEBSITES=on`, for trying. Neither asks the app about each request, so websites have one way out: a proxy
 in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where the web view can't take one, no website loads.
@@ -602,7 +602,7 @@ and send them away.
 
 #### Switching websites on
 
-One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems and processors. It has macOS and Linux, on both processors. The user's environment has no say in a package, and from source it can only switch
+One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems and processors. It has macOS, Windows and Linux, on both processors. The user's environment has no say in a package, and from source it can only switch
 them on. Taking a line out switches them off there with the next release. What a line does:
 
 - An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, as in the [packages for Linux that have none](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
@@ -636,12 +636,16 @@ On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in
 | --- | --- | --- |
 | A passing run in CI | Passed on x64 and ARM (2026-12-27) | Passed on x64 and ARM (2026-12-27) |
 | Nothing of a website on the disk | Passed (2026-12-27) | Passed |
-| A lock of the system's that lets the engine reach only the proxy | [Built](../product/engine-extensions.md#the-lock-on-linux), for every engine | None. Chromium's settings alone hold it, and its own sandbox around the pages |
+| A lock of the system's that lets the engine reach only the proxy | [Built](../product/engine-extensions.md#the-lock-on-linux), for every engine | **None**, by the owner's decision (below). Chromium's own sandbox is around the pages |
 | Cookies and site data sealed with the system's own keychain | A test in CI, with GNOME's keyring. Without one nothing is kept, and another test asks for that. KDE's wallet isn't tried | A test in CI |
 | Certificates that the user or a company added | The engine finds none, neither trusted nor distrusted ones | Read in Chromium's code, not tried |
 | Chromium's sandbox in a package | Tried in CI for the `.deb` with Ubuntu's rule on, the Snap, and an archive and a Flatpak after [their setup](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package) (2026-12-28). Without its sandbox the engine doesn't start | The starter wants [three files signed alike](../product/desktop-core.md#the-engine-on-linux-and-windows). Tried in CI in unsigned packages. In signed ones it looks at the certificate without the network, so a computer that doesn't know its issuer yet may refuse; not tried |
 | MP4 videos | Not in CEF's build | Not in CEF's build |
 | A review of websites, as on macOS | The lock's code was reviewed (2026-12-29); websites as a whole weren't | Not done |
+
+**What Windows doesn't have.** On macOS and Linux the system itself keeps the engine to the app's proxy, whatever happens inside it. On Windows nothing of ours does that. There, pages are held by Chromium's own sandbox, as in Chrome and in the Electron app today, and that the engine goes
+nowhere but through the proxy rests on how the app starts it. The proof that a hostile page reaches nothing on the computer or its network passes on Windows too. The difference is a second wall for the case that somebody gets out of Chromium's sandbox: with it they would still be shut in, without it they aren't. The owner
+decided on 2026-12-29 that this is enough for the first version ([decision](../project/decisions.md#2026-12-29-websites-on-windows-without-a-lock-of-our-own)).
 
 On Windows on ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel the lock's tests and both proofs passed in CI, and one of the engine's still fails there now and then, about extensions ([why](../product/desktop-core.md#the-engine-on-macs-with-intel)).
 

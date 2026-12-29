@@ -79,7 +79,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Worktrees: make, merge, remove | Yes | T, W: also a merge refused for uncommitted work and for a conflict |
 | Automations | Yes | T, W: also a schedule that came due by itself |
 | Inspector: Overview, Files, Changes, Terminal, Skills | Yes | T, P, W |
-| Inspector: Browser | Yes: the user's own servers, the project's pages and, on macOS and Linux, websites (2026-12-29); [what is different](#websites) | T, H, P |
+| Inspector: Browser | Yes: the user's own servers, the project's pages and websites (2026-12-29); [what is different](#websites) | T, H, P |
 | The agent's tools for the built-in browser | Yes: on the user's own servers and the project's pages, and on websites where those open (2026-12-29). Without the browser engine five tools that need developer tools aren't offered ([which](desktop-core.md#the-built-in-browser)) | T |
 | File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P, W: not PowerPoint; a damaged Word file too |
 | Comments on lines, side questions | Yes | T, P, W |
