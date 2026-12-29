@@ -1965,12 +1965,13 @@ made as before, unless the repository variable `NEURALGTR_NATIVE_RELEASE` is `on
 | `NGTR_UPDATE_SIGNING_KEY` | secret | The private update key. Only the job that looks at the settings and the one that makes the draft get it |
 | `NGTR_UPDATE_KEYS` | variable | The public update key and that of a spare, with a comma between them |
 | `NGTR_UPDATE_FEED` | variable | `https://<the website>/updates/native/latest.json` |
-| The Apple, Azure and Linux ones | [as for the Electron app](desktop.md#publishing-a-release) | All of them. That release goes on without Windows signing or the Linux key; this one doesn't |
+| The Apple and Linux ones | [as for the Electron app](desktop.md#publishing-a-release) | All of them. That release goes on without the Linux key; this one doesn't |
+| The six Azure ones | [as for the Electron app](desktop.md#publishing-a-release) | All or none. With none the Windows installers are unsigned, and the build's log and the draft's notes say so; with some of them there is no release |
 
 - `engine-passed.mjs` refuses when the [browser engine](#the-browser-engine)'s own tests didn't pass on the very commit of the tag: `browser-engine.yml` on Linux and Windows, `ci.yml` on macOS. Start both by hand on it
   before tagging: `ci.yml` skips the engine for a commit that didn't touch it, and skipped isn't passed. Nor is a run that isn't there or can't be read.
 - `draft.mjs ready` says what is missing before anything is built, and that the private key belongs to a public one.
-- Each system builds its packages, looks at the signatures in what it built (on macOS the notarization too, on Windows those of the installed programs) and starts them.
+- Each system builds its packages, looks at the signatures in what it built (on macOS the notarization too, on Windows those of the installed programs) and starts them. Without a certificate for Windows ours must have none; a broken one is refused.
 - The Flatpak and the Snap are made from the archives of that run, for both processors, and installed and started. The Arch package is built from the run's `.deb` for x64, installed and started.
 - `draft.mjs gather` stops when one of the 18 packages is missing, writes [Arch's recipe](#flatpak-snap-and-arch), signs the `.rpm` files, the [Linux repositories](#linux-repositories) and the update answer, checks that answer with the public keys, and writes the checksums again.
 
@@ -1983,7 +1984,10 @@ don't have the fix yet wait for it again.
 **The days begin when the release is published.** The signed answer has the date of the draft, so the website adds when GitHub published it (`publishedAt`), and the app counts from the later of the two. Nobody signs that date. A false one can
 only make copies wait longer, never shorter, and whoever could send it could hold back the whole answer as well. A release for everybody at once waits for no date.
 
-**Status (2026-12-26): never run on GitHub.** `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: real signing, and the Azure tool on Windows on ARM.
+**The app's own update doesn't look at Windows' signature,** so it goes from an unsigned version to another and to a signed one. What it demands on every system is the update key's signature on the answer and the file's SHA-256 in it.
+`native-builds.yml` tries that with a forged answer and a changed file: on ARM between two unsigned versions, on x64 to one that a certificate made in the run has signed.
+
+**Status (2026-12-29): never run on GitHub,** nor has the update to a signed version. `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: real signing, and the Azure tool on Windows on ARM.
 
 ### Flatpak, Snap and Arch
 

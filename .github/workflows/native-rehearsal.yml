@@ -88,10 +88,10 @@ jobs:
           NGTR_UPDATE_SIGNING_KEY="$(cat "$RUNNER_TEMP/update-key.pem")"; export NGTR_UPDATE_SIGNING_KEY
           # Without the certificates it refuses, and names each.
           if node app/packaging/draft.mjs ready > ready.txt 2>&1; then echo "It would release without certificates."; exit 1; fi
-          grep -c "is missing" ready.txt | grep -x 12
-          for n in APPLE_CERTIFICATE_P12 APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER AZURE_ARTIFACT_SIGNING_ENDPOINT \
-            AZURE_ARTIFACT_SIGNING_ACCOUNT AZURE_ARTIFACT_SIGNING_PROFILE AZURE_CLIENT_ID AZURE_CLIENT_SECRET AZURE_TENANT_ID LINUX_REPO_GPG_KEY; do export "$n=made up"; done
-          node app/packaging/draft.mjs ready
+          grep -c "is missing" ready.txt | grep -x 6
+          for n in APPLE_CERTIFICATE_P12 APPLE_CERTIFICATE_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER LINUX_REPO_GPG_KEY; do export "$n=made up"; done
+          node app/packaging/draft.mjs ready | tee ready.txt
+          grep "will not be signed" ready.txt
       - name: ngtr
         run: |
           (cd web && npm ci) && (cd desktop && npm ci --ignore-scripts)

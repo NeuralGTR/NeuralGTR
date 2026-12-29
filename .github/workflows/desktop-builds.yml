@@ -411,7 +411,7 @@ jobs:
           if-no-files-found: error
 
   native-shared:
-    # First that everything a signed release needs is set: without it nothing is built, and there is no draft.
+    # First that everything a release needs is set: without it nothing is built, and there is no draft.
     name: The native app's host and web app
     needs: tested
     if: startsWith(github.ref, 'refs/tags/v') && vars.NEURALGTR_NATIVE_RELEASE == 'on'
@@ -549,9 +549,12 @@ jobs:
             # Whether the one for Intel runs, this Mac can't say (native-builds.yml does).
             NGTR_TRY_ENGINE=$([ "$arch" = aarch64 ] && echo yes || echo there) node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
           done
-      - name: The Windows app is signed and starts
+      # Without a certificate ours have no signature; one that is broken is an error either way.
+      - name: The Windows app is signed, if a certificate is set up, and starts
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          SIGNED: ${{ vars.AZURE_ARTIFACT_SIGNING_ACCOUNT != '' }}
         run: |
           $setup = Get-Item app/packaging/build/packages/*.exe
           $app = "$env:LOCALAPPDATA\Programs\NeuralGTR"
@@ -559,7 +562,7 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
           foreach ($file in @($setup) + @(Get-ChildItem $app -Recurse -Include "neuralgtr-native.exe", "ngtr-*.exe", "rg.exe") + @(Get-ChildItem "$app\*\browser" -Recurse -Include "*.exe", "*.dll")) {
             $state = (Get-AuthenticodeSignature $file.FullName).Status
-            if ($state -ne "Valid") { throw "the signature of $($file.Name) is $state" }
+            if ($state -ne "Valid" -and ($env:SIGNED -eq "true" -or $state -ne "NotSigned")) { throw "the signature of $($file.Name) is $state" }
           }
           node app/packaging/try.mjs start "$app\neuralgtr-native.exe"
           if ($LASTEXITCODE -ne 0) { throw "it didn't start" }
@@ -703,6 +706,10 @@ jobs:
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
+          UNSIGNED: ${{ vars.NEURALGTR_NATIVE_RELEASE == 'on' && vars.AZURE_ARTIFACT_SIGNING_ACCOUNT == '' }}
         run: |
           v="${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "NeuralGTR $v" --generate-notes out/release/"$v"/*
+          notes=""
+          # In front of the notes that GitHub makes. `draft.mjs ready` has refused a certificate that is set up in part.
+          if [ "$UNSIGNED" = true ]; then notes="The Windows installer isn't signed yet, so Windows may warn you: choose **More info → Run anyway**."; fi
+          gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "NeuralGTR $v" --notes "$notes" --generate-notes out/release/"$v"/*

@@ -1,6 +1,6 @@
 // The native app's part of a release (docs/product/desktop-core.md#in-a-release), for .github/workflows/desktop-builds.yml while the
 // repository variable NEURALGTR_NATIVE_RELEASE is `on`:
-//   node app/packaging/draft.mjs ready                                     everything a signed release needs is set, else it lists what isn't
+//   node app/packaging/draft.mjs ready                                     everything a release needs is set, else it lists what isn't
 //   node app/packaging/draft.mjs gather <artifacts> <release> <version> <address>
 // `gather` puts every package into the release's folder, signs the .rpm files, the Linux repositories and the update answer, and writes SHA256SUMS.txt again.
 import { execFileSync } from "node:child_process";
@@ -18,11 +18,12 @@ const PACKAGES = { macos: ["dmg", "zip"], windows: ["exe"], linux: ["deb", "rpm"
 const PROCESSORS = ["aarch64", "x86_64"];
 /** Over how many days a release reaches everyone, by version: 0 is everybody at once, for a security fix. The others take a week. */
 const ROLLOUT = path.join(import.meta.dirname, "rollout.json");
+/** All of these or none. Without them the Windows app is unsigned, as the Electron one is, and the draft says so. */
+const WINDOWS = ["AZURE_ARTIFACT_SIGNING_ENDPOINT", "AZURE_ARTIFACT_SIGNING_ACCOUNT", "AZURE_ARTIFACT_SIGNING_PROFILE", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"];
 /** What else must be set: by the signing steps and the release job. */
 const NEEDED = {
   "a Mac certificate": ["APPLE_CERTIFICATE_P12", "APPLE_CERTIFICATE_PASSWORD"],
   "Apple's notarization": ["APPLE_API_KEY_P8", "APPLE_API_KEY_ID", "APPLE_API_ISSUER"],
-  "Windows signing": ["AZURE_ARTIFACT_SIGNING_ENDPOINT", "AZURE_ARTIFACT_SIGNING_ACCOUNT", "AZURE_ARTIFACT_SIGNING_PROFILE", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"],
   "the .rpm files' and the Linux repositories' signature": ["LINUX_REPO_GPG_KEY"],
 };
 
@@ -58,7 +59,9 @@ function updateKey() {
 }
 
 function ready() {
-  const wrong = Object.entries(NEEDED).flatMap(([what, names]) => names.filter((n) => !process.env[n]).map((n) => `${n} is missing, for ${what}.`));
+  const signsWindows = WINDOWS.some((n) => process.env[n]);
+  const needed = signsWindows ? { ...NEEDED, "Windows signing": WINDOWS } : NEEDED;
+  const wrong = Object.entries(needed).flatMap(([what, names]) => names.filter((n) => !process.env[n]).map((n) => `${n} is missing, for ${what}.`));
   for (const check of [updateKey, rollout]) {
     try {
       check();
@@ -69,7 +72,8 @@ function ready() {
   const feed = URL.parse(process.env.NGTR_UPDATE_FEED ?? "");
   if (feed?.protocol !== "https:" || feed.pathname !== FEED || feed.search || feed.hash) wrong.push(`NGTR_UPDATE_FEED must be the website's https address with ${FEED}.`);
   if (wrong.length) throw new Error(`The native app can't be released:\n${wrong.map((w) => `  ${w}`).join("\n")}`);
-  console.log("Everything a signed release of the native app needs is set.");
+  console.log("Everything a release of the native app needs is set.");
+  if (!signsWindows) console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}The Windows installers will not be signed: none of ${WINDOWS.join(", ")} is set.`);
 }
 
 function gather(artifacts, release, version, address) {
