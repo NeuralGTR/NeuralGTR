@@ -4,9 +4,11 @@
 
 use std::process::ExitCode;
 
-/// The engine never ends with this one.
 #[cfg(windows)]
 const REFUSED: u8 = 125;
+/// All that the engine may know of the environment, as Chromium reads options there.
+#[cfg(windows)]
+const KNOWN: [&str; 3] = ["SystemRoot", "TEMP", "TMP"];
 
 #[cfg(windows)]
 fn main() -> ExitCode {
@@ -14,7 +16,8 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     match run() {
-        Ok(code) => ExitCode::from(u8::try_from(code).unwrap_or(1)),
+        // Only a refusal has that one.
+        Ok(code) => ExitCode::from(u8::try_from(code).ok().filter(|c| *c != REFUSED).unwrap_or(1)),
         Err(why) => {
             use std::io::Write;
             let _ = writeln!(std::io::stderr(), "{why}");
@@ -29,10 +32,9 @@ fn run() -> Result<u32, ngtr_browser_box::Refused> {
     let no = |e: std::io::Error| Refused::Start(e.to_string());
     let engine = std::env::current_exe().map_err(no)?.with_file_name("ngtr-browser.exe");
     let folder = std::env::current_dir().map_err(no)?;
-    // The app gives only what the engine may know.
-    let env: Vec<_> = std::env::vars_os()
-        .filter(|(name, _)| !name.to_string_lossy().starts_with('='))
-        .collect();
+    // Windows looks for libraries in the current folder too, and the engine may write into its own.
+    std::env::set_current_dir(engine.parent().unwrap_or(&engine)).map_err(no)?;
+    let env: Vec<_> = KNOWN.iter().filter_map(|n| Some(((*n).into(), std::env::var_os(n)?))).collect();
     let container = Container::enter("NeuralGTR.Browser")?;
     container.give(&folder)?;
     pass(container.start(&engine, &[], &folder, &env)?).map_err(Refused::Start)

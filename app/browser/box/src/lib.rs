@@ -1,6 +1,8 @@
 //! Starts a program in a Windows AppContainer without any right, on a window station and a desktop where it can draw. From in there nothing on the
 //! network and no other program of this computer is reached. There is no other way to start it: when a step fails, nothing is started.
 
+#[cfg(windows)]
+mod locked;
 #[cfg_attr(not(windows), allow(dead_code))]
 mod rights;
 #[cfg(windows)]
@@ -8,6 +10,8 @@ mod start;
 #[cfg(windows)]
 mod station;
 
+#[cfg(windows)]
+pub use locked::locked;
 #[cfg(windows)]
 pub use start::{Container, Started, pass};
 
@@ -25,6 +29,8 @@ pub enum Refused {
     Desktop(String),
     /// A folder that the program has to read or write in there.
     Folder(String),
+    /// What ends all of it together with this program.
+    Job(String),
     Start(String),
 }
 
@@ -39,6 +45,7 @@ impl fmt::Display for Refused {
             Refused::Entry(why) => write!(f, "the container can't be let onto the session's window station ({why})"),
             Refused::Desktop(why) => write!(f, "there is no desktop for it ({why})"),
             Refused::Folder(why) => write!(f, "it can't be given its folder ({why})"),
+            Refused::Job(why) => write!(f, "nothing would end it with the app ({why})"),
             Refused::Start(why) => write!(f, "it doesn't start in the container ({why})"),
         }
     }

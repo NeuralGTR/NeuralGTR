@@ -43,13 +43,18 @@ jobs:
             Push-Location $its
             cargo fmt --check; if ($LASTEXITCODE) { exit $LASTEXITCODE }
             cargo clippy --locked --all-targets -- -D warnings; if ($LASTEXITCODE) { exit $LASTEXITCODE }
-            cargo build --locked; if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            cargo build --locked --bins --examples; if ($LASTEXITCODE) { exit $LASTEXITCODE }
             Pop-Location
           }
       - name: Its own tests
         if: ${{ !cancelled() && steps.built.outcome == 'success' && matrix.part == 'station' }}
         working-directory: app/browser/box
         run: cargo test --locked
+      - name: What is reached from in there, and without the lock
+        if: ${{ !cancelled() && steps.built.outcome == 'success' && matrix.part == 'station' }}
+        shell: pwsh
+        working-directory: app/browser/box
+        run: ./locked.ps1 "$PWD\target\debug\ngtr-browser-box.exe" "$PWD\target\debug\examples\probe.exe"
       - name: Without the lock the engine doesn't start
         if: ${{ !cancelled() && steps.built.outcome == 'success' && matrix.part == 'station' }}
         shell: pwsh

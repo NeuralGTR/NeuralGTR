@@ -19,5 +19,7 @@ multiple_unsafe_ops_per_block = "deny"
 
 [target.'cfg(windows)'.dependencies]
 rappct = "0.13.3"
+# The one that rappct has, for the type of its handles alone.
+windows = { version = "0.62.2", features = ["Win32_Foundation"] }
 windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_StationsAndDesktops"] }
 winsafe = { version = "0.0.29", features = ["user"] }

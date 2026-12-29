@@ -41,9 +41,10 @@ public static class Held {
 '@
 $ok = $true
 $first = '{"pages":"web","proxy":{"address":"127.0.0.1:9","user":"trial","password":"trial"},"folder":FOLDER}'
-function Try-It($what, $program, $wanted) {
-  $folder = Join-Path ([IO.Path]::GetTempPath()) ("box-" + [guid]::NewGuid().ToString("N"))
+function Try-It($what, $program, $wanted, $name = "ngtr-browser-", $change = {}) {
+  $folder = Join-Path ([IO.Path]::GetTempPath()) ($name + [guid]::NewGuid().ToString("N"))
   New-Item -ItemType Directory $folder | Out-Null
+  & $change
   $how = [Diagnostics.ProcessStartInfo]::new($program)
   $how.WorkingDirectory = $folder
   $how.UseShellExecute = $false
@@ -62,9 +63,11 @@ function Try-It($what, $program, $wanted) {
   $left = @(Get-Process ngtr-browser -ErrorAction SilentlyContinue).Count
   # Chromium writes there as soon as it starts.
   $files = @(Get-ChildItem -Force $folder).Count
-  $good = if ($wanted) { $its.ExitCode -eq 125 -and $wrong.StartsWith("Windows doesn't lock the engine in, so it isn't started: $wanted") -and $out -eq "" -and $left -eq 0 -and $files -eq 0 }
+  # A container's name begins like this. The folder may be a link, and then this is of what it leads to.
+  $given = (icacls "$folder\." | Out-String) -match "S-1-15-2-|NeuralGTR"
+  $good = if ($wanted) { $its.ExitCode -eq 125 -and $wrong.StartsWith("Windows doesn't lock the engine in, so it isn't started: $wanted") -and $out -eq "" -and $left -eq 0 -and $files -eq 0 -and -not $given }
           else { $its.ExitCode -eq 0 -and $out.Contains('"said":"ready"') -and $left -eq 0 }
-  Write-Host "$(if ($good) { "as wanted " } else { "NOT WANTED" }) ${what}: code $($its.ExitCode), $($out.Length) letters said, $left processes left, $files files, `"$wrong`""
+  Write-Host "$(if ($good) { "as wanted " } else { "NOT WANTED" }) ${what}: code $($its.ExitCode), $($out.Length) letters said, $left processes left, $files files, given to a container: $given, `"$wrong`""
   if (-not $good) { $script:ok = $false }
   Remove-Item -Recurse -Force $folder -ErrorAction SilentlyContinue
 }
@@ -84,6 +87,17 @@ try {
   Try-It "a station on which there is no room for an entry" "$at\ngtr-browser-box.exe" "the container can't be let onto the session's window station"
   [Held]::Leave()
   Try-It "an engine that isn't there" "$alone\ngtr-browser-box.exe" "it doesn't start in the container"
+  $box = "$at\ngtr-browser-box.exe"
+  Try-It "a folder that wasn't made for it" $box "it can't be given its folder (it isn't one that was made for it)" "box-"
+  Try-It "a folder that leads to another" $box "it can't be given its folder (it is no folder of its own)" -change {
+    Move-Item $folder "$folder-real"
+    New-Item -ItemType Junction -Path $folder -Target "$folder-real" | Out-Null
+  }
+  # Everything but to say who may do what, for its owner too.
+  Try-It "a folder that can't be given away" $box "it can't be given its folder" -change {
+    $me = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    icacls $folder /inheritance:r /grant "*S-1-3-4:(OI)(CI)M" "*${me}:(OI)(CI)M" /Q | Out-Null
+  }
   Try-It "the engine starts again" "$at\ngtr-browser-box.exe" $null
 } finally { Remove-Item "$at\ngtr-browser-box.exe" -ErrorAction SilentlyContinue }
 exit [int](-not $ok)

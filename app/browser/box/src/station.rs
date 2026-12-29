@@ -63,7 +63,7 @@ impl Station {
         // SAFETY: the station is open. There is no room for an answer and it is told so, so it only writes how much it needs, into `size`.
         unsafe { GetUserObjectSecurity(self.0, &DACL_SECURITY_INFORMATION, null_mut(), 0, &mut size) };
         if size == 0 || size > MOST {
-            return Err(io::Error::last_os_error());
+            return Err(io::Error::other(format!("Windows says that they have {size} bytes")));
         }
         let mut all = vec![0_u32; size.div_ceil(4) as usize];
         // SAFETY: the station is open, and `all` has room for `size` bytes, which is what it is told.
