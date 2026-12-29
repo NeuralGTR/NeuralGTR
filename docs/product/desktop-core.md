@@ -1323,7 +1323,9 @@ In the first run, before those:
 - **Windows left the engine's folder,** as other processes still had files in it open. The engine now tries for two seconds, as the app does.
 - **Linux's engine plays nothing itself** (2026-12-29). Its lock keeps it from the system's sound service, through which one that somebody took over could hear the microphone and other programs. So Chromium gives what a page plays to the
   engine (`sound.rs`), which hands it to the app: 48,000 moments a second, left and right, in pieces of 20 ms, and an empty piece once it is over or the page is muted. An app that is slow gets the last half second, as what is late is worse
-  than a gap. **The app doesn't play it yet:** it leaves these pieces (`Heard::Sound` in `ngtr-engine`) alone, so websites are silent on Linux until it does. A test in CI has a page play a tone and counts its waves. On macOS and Windows Chromium plays by itself.
+  than a gap. The app plays each page by itself (`Heard::Sound` in `engine_pages.rs`, Everglass's `play_live`), straight from the thread that reads the engine. Half a second waits at most, it begins once 80 ms are there, and what waits is
+  dropped when the page is muted, closed or gone. Nothing of it is kept or goes to the host. The program without sound ([packages](#web-pages-and-sound)) stays silent. A test in CI has a page play a tone and counts its waves, and one with
+  made-up pieces shows what the app plays and when it ends. Nobody has listened to it yet. On macOS and Windows Chromium plays by itself.
   **The microphone stays a gap on Linux:** a site can ask and the user can say yes, but behind the lock Chromium reaches no real microphone.
 - **The machines have no microphone,** and Chromium tells a page so without a question. Their build has Chromium's made-up one (`scripts/build.mjs --made-up-devices`), with which a release can't be built.
 - **The tests looked in the wrong place** for pages' processes on Linux, where Chromium makes them from another one, and read files on Windows that Chromium locks. So the sandbox on Linux isn't shown yet.
