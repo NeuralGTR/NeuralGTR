@@ -37,8 +37,17 @@ pub(crate) const PREFERS_X11: bool = cfg!(feature = "pages");
 
 /// Whether the app's windows are Wayland's own, which they are where there is no XWayland.
 pub(crate) fn on_wayland() -> bool {
+    windows_on_wayland(PREFERS_X11)
+}
+
+/// Whether this is a Wayland desktop without X11, where no program has the system's web view in its window.
+pub fn without_x11() -> bool {
+    windows_on_wayland(true)
+}
+
+fn windows_on_wayland(prefers_x11: bool) -> bool {
     let set = |name| std::env::var_os(name).is_some_and(|v| !v.is_empty());
-    cfg!(target_os = "linux") && wayland(set("WAYLAND_DISPLAY") || set("WAYLAND_SOCKET"), set("DISPLAY"), PREFERS_X11)
+    cfg!(target_os = "linux") && wayland(set("WAYLAND_DISPLAY") || set("WAYLAND_SOCKET"), set("DISPLAY"), prefers_x11)
 }
 
 fn wayland(there: bool, x11: bool, prefers_x11: bool) -> bool {

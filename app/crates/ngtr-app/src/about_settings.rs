@@ -51,6 +51,17 @@ pub struct Update {
 pub struct Newer {
     pub version: String,
     pub url: Option<String>,
+    /// What brings it, where that isn't the app or the user.
+    #[serde(default)]
+    pub brought: Option<Brought>,
+}
+
+/// What brings a new version to a copy that a store or a Linux repository updates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Brought {
+    Store,
+    Repository,
 }
 
 #[derive(Default)]
@@ -184,6 +195,7 @@ impl Page<'_> {
             }
         };
         let detail = |id: &str| self.word(&format!("settings.about.details.{id}"));
+        let brought = u.newer.as_ref().and_then(|n| n.brought);
         let check = || Some(("settings.about.checkNow", false, set(CHECK)));
         let (icon, title, detail, button) = match (u.status, by_hand) {
             (UpdateStatus::Off, _) => (Pic::Alert, title("off"), detail("off"), None),
@@ -197,6 +209,13 @@ impl Page<'_> {
             (UpdateStatus::Idle, Some(url)) => {
                 let get = Some(("settings.about.download", true, Msg::Link(url)));
                 (Pic::Download, title("available"), detail("download"), get)
+            }
+            (UpdateStatus::Idle, None) if let Some(by) = brought => {
+                let words = match by {
+                    Brought::Store => "desktop.updates.storeDetail",
+                    Brought::Repository => "desktop.updates.repositoryDetail",
+                };
+                (Pic::Download, title("available"), self.word(words), check())
             }
             (UpdateStatus::Idle, None) => match u.checked_at {
                 None => (Pic::Check, title("upToDate"), detail("notChecked"), check()),

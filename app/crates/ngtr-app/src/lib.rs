@@ -48,7 +48,7 @@ mod joins;
 mod kept_cookies;
 mod kept_sites;
 mod knowledge_settings;
-mod life;
+pub mod life;
 mod limits;
 pub mod link;
 mod live;

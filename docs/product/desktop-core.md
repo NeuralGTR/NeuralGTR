@@ -465,7 +465,7 @@ Where there is no web view, the source is shown with a note.
 
 The words are part of the drawing, not HTML as in the web app. Bold, italic, underlined, struck-through and colored ones are drawn so (`wording` in
 `diagrams.ts`); other tags in them are left out, so a `<span>` with a size is as large as the rest. **On Linux** they need X11 and WebKitGTK ([packages](#web-pages-and-sound));
-on Wayland without XWayland a diagram shows its source.
+on Wayland without XWayland [the browser engine](#the-apps-own-pages) draws them, and without one a diagram shows its source.
 
 ##### Previews of pages
 
@@ -487,11 +487,18 @@ Different from the web app: a link in a page opens nothing (the web app opens a 
 ##### The app's own pages
 
 Diagrams, previews, Python, servers' apps, plugins' panels and made videos all go through one place, `Shower` in `pages.rs`. It shows a page in the system's web view, or in the
-[browser engine](#the-browser-engine), for a window that has no web view: one on Wayland without XWayland. What shows the page doesn't know which it is.
+[browser engine](#the-browser-engine), where the window can have no web view. What shows the page doesn't know which it is.
 
-**The engine's way is off.** It is complete: the engine has a kind of page, `own`, which keeps nothing and gets its HTML from the window. On macOS on Apple silicon the whole app was tried with it:
-diagrams, a preview, Python and a server's app, also after the engine was ended in the middle (2026-12-28). Panels and made videos weren't tried in the app, and Linux and Windows not at all.
-From source, an app started with `--engine` uses it with `NEURALGTR_OWN_PAGES=engine`, on any system; a package drops it.
+**The engine shows them by itself in one case** (since 2026-12-29): on Linux, in a window on Wayland where there is no X11, when the app has an engine that may start. Everywhere else it is the system's web view, so nobody else pays for a
+second Chromium. `draws_own` in `ngtr-native` decides it at the start.
+
+- **An engine that may start** is one in the `.deb`, `.rpm`, Arch's package and the Snap, and in an AppImage or archive where the system asks for no profile. Where [its setup](#the-engines-sandbox-in-each-linux-package) is still
+  missing, there is none: on Ubuntu for an AppImage or archive, and in every Flatpak. The app doesn't offer the setup for these pages alone, so a Flatpak on Wayland shows none yet.
+- **Without one, or with one that doesn't start,** it is as before: a diagram shows its source, and the rest a note.
+- **`NEURALGTR_OWN_PAGES=off`** keeps them out of the engine, in a package too. From source, an app started with `--engine` has them there on any system with `NEURALGTR_OWN_PAGES=engine`; a package takes no notice of that.
+- **What it costs there:** 230 to 310 MB while a page shows, measured on a Mac.
+- **Tried:** the whole app with its pages in the engine, on macOS, Linux and Windows without a screen (2026-12-28): diagrams, a preview, Python and a server's app, also after the engine was ended in the middle. Panels and made videos weren't
+  tried in the app, and nothing of it on a real Wayland desktop.
 
 - The window opens, fills and closes these pages itself (`own_pages.rs`). A page is there for as long as its element is on screen, as in a web view.
 - The engine starts with the first page, gets a minute for that, and ends half a minute after the last page is gone. One that isn't on this computer yet is not downloaded for a diagram.
@@ -542,7 +549,7 @@ the frame says that the page can't be shown.
 Code that a model runs in a chat ([web.md](web.md#how-it-works)) runs as in the web app: Pyodide in a browser's worker, by the
 same code (`web/src/lib/chat/python-runner.ts`). The host makes the page (`desktop/src/app-host/python.ts`), and the window opens it in the
 system's web view, too small to be seen (`python.rs`). It is there from the first run until ten minutes after the last one, since Python takes a while to
-load. The model is offered it only where the window can show a page: not on Wayland without XWayland, nor where the system's web view is missing, and the switch in Settings
+load. The model is offered it only where the window can show a page: not on Wayland without XWayland and without [the engine](#the-apps-own-pages), nor where the system's web view is missing, and the switch in Settings
 isn't there then either.
 
 - **It reaches Pyodide's own files and nothing else.** The page's policy, which the worker takes with it, names that one folder of the
@@ -702,8 +709,8 @@ Electron app; a window of its own for a session has no canvas, and no button for
 **Pictures and videos the model made** show open on their own card, as in the web app, and **Download** writes the file where the user
 picks. The host keeps them beside the chats (`web/src/lib/workspace/media-commands.ts`), and the window asks for those of the chat that
 is open. A video plays in the system's web view (`made_video.rs`), with the decoders the computer already has; the app ships none. Its page is
-the app's own, may load nothing and is told the video in pieces. Where there is no web view (Wayland without XWayland), or the system can't play it (Linux
-without the GStreamer codecs), the card shows its name. A file made on another device isn't here, and the card says so.
+the app's own, may load nothing and is told the video in pieces. Where there is no page for it (Wayland without XWayland and without [the engine](#the-apps-own-pages)), or it can't be played (Linux
+without the GStreamer codecs; an MP4 in the engine, except on Macs with Apple silicon), the card shows its name. A file made on another device isn't here, and the card says so.
 `NGTR_SAMPLE_CHATS=media` shows the cards.
 
 A hint in an empty field or line is darker than in the web app, so it can be read. As there,
@@ -897,7 +904,7 @@ Not there yet, or not on every system:
   one.
 - The agent's `browser_snapshot`, `browser_eval`, `browser_network`, `browser_performance` and `browser_heap` need a browser's developer tools and aren't offered.
 - macOS: muting a page, and how many places finding has found. Before macOS 14 no website can open, as the web view takes no proxy.
-- Wayland without XWayland: no page shows ([Web pages and sound](#web-pages-and-sound)).
+- Wayland without XWayland: the system's web view shows no page. The app's own are [the engine's](#the-apps-own-pages) there.
 
 ### The browser engine
 
@@ -1557,7 +1564,7 @@ runtime, and it brings eSpeak NG itself. The Snap uses the computer's own; CI ch
   sound where the other can't run.
 - **On a Wayland desktop the app runs through XWayland** (`App::prefers_x11`), as the web view needs X11. On a screen with a scale such as
   125% many desktops then draw the whole app a little blurred. Without XWayland, and in the program without pages, the windows are Wayland's own
-  and there are no pages. That is still so in the Flatpak, whose `fallback-x11` gives it no X11 on such a desktop. Not tried on a real Wayland desktop yet.
+  and the system's web view shows no pages: the app's own are then [the browser engine's](#the-apps-own-pages), if it may start. The Flatpak's `fallback-x11` gives it no X11 on any Wayland desktop, and its engine wants a setup first, so it has none there. Not tried on a real Wayland desktop yet.
 - **Building on Linux** needs `libwebkit2gtk-4.1-dev` and `libasound2-dev`, or `--no-default-features --features location`.
 - `--check` says whether a page came, and `try.mjs` fails when none did; `NGTR_TRY_PAGES=no` expects none. Nothing tries the
   microphone or the loudspeaker of a packaged app yet.
@@ -1903,8 +1910,9 @@ their updates from this computer, so they can't be given one either.
 | The Mac app | Unpacked beside the old one, checked, then swapped by renaming |
 | Windows | The new installer runs without a window once the app has closed |
 | AppImage | The file is replaced in one step |
-| `.deb`, `.rpm` | With the system's updates, from [our repositories](#linux-repositories); the app only says that a new version is out |
-| Flatpak, Snap, Arch, `.tar.xz` | By what installed it; the app only says that a new version is out |
+| `.deb`, `.rpm` with [our repository](#linux-repositories) | With the system's updates. **Settings → About** says that a new version is out and that the system installs it, and no dialog comes |
+| Snap from the store | With the store's updates, said in the same way |
+| Arch, `.tar.xz`, Flatpak, a Snap from a file, a `.deb` or `.rpm` whose repository was taken out | By hand; the app says once that a new version is out, and leads to its page |
 
 `release.mjs` makes the feed's answer, signed with the private key in `NGTR_UPDATE_SIGNING_KEY`, and `release.mjs key FILE` makes a pair of
 keys. A release reaches everyone over some days (seven by default); a check the user asks for doesn't wait.

@@ -7,10 +7,10 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use everglass::Proxy;
-use ngtr_app::about_settings::{CHECK, Newer, RESTART, UPDATES, Update, UpdateStatus};
+use ngtr_app::about_settings::{Brought, CHECK, Newer, RESTART, UPDATES, Update, UpdateStatus};
 use ngtr_app::words::Words;
 use ngtr_app::{Connect, Msg, Out};
-use ngtr_package::VERSION;
+use ngtr_package::{Brings, VERSION};
 use ngtr_protocol::{Answer, Ask, MessageDialog, MessageKind};
 use ngtr_update::{By, State, Updates};
 use serde_json::json;
@@ -29,16 +29,23 @@ pub struct Notice {
     restart: Arc<AtomicBool>,
     /// The page of the release that has to be installed by hand.
     page: Arc<Mutex<Option<String>>>,
+    /// What brings this copy its new versions, if something does. Then the user has nothing to do, and only About says that one is out.
+    brings: Option<Brings>,
     /// What About was told last.
     about: Arc<Mutex<Update>>,
 }
 
 /// The state as About shows it; `before` knows when the server last answered.
-fn about(state: &State, before: &Update, now: i64) -> Update {
-    let newer = |version: &String, url: Option<&String>| {
+fn about(state: &State, brings: Option<Brings>, before: &Update, now: i64) -> Update {
+    let newer = |version: &String, page: Option<&String>| {
+        let brought = brings.filter(|_| page.is_some()).map(|b| match b {
+            Brings::Store => Brought::Store,
+            Brings::Repository => Brought::Repository,
+        });
         Some(Newer {
             version: version.clone(),
-            url: url.cloned(),
+            url: page.filter(|_| brought.is_none()).cloned(),
+            brought,
         })
     };
     let (status, error, answered, newer) = match state {
@@ -64,11 +71,12 @@ fn told(update: &Update) -> Msg {
 }
 
 impl Notice {
-    pub fn new(language: &str) -> Self {
+    pub fn new(language: &str, brings: Option<Brings>) -> Self {
         Self {
             words: Arc::new(Words::new(language)),
             restart: Arc::default(),
             page: Arc::default(),
+            brings,
             about: Arc::new(Mutex::new(Update {
                 version: VERSION.to_owned(),
                 status: UpdateStatus::Off,
@@ -108,7 +116,7 @@ impl Notice {
     fn tell_about(&self, state: &State, to: &ToWindow) {
         let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as i64);
         let mut last = self.about.lock().unwrap_or_else(PoisonError::into_inner);
-        *last = about(state, &last, now);
+        *last = about(state, self.brings, &last, now);
         if let Some(to) = to.get() {
             to.send(told(&last));
         }
@@ -124,7 +132,7 @@ impl Notice {
             self.tell_about(&state, &to);
             let (id, version) = match state {
                 State::Ready { version } => (READY, version),
-                State::Available { version, page } => {
+                State::Available { version, page } if self.brings.is_none() => {
                     *self.page.lock().unwrap_or_else(PoisonError::into_inner) = Some(page);
                     (ELSEWHERE, version)
                 }
@@ -184,10 +192,10 @@ mod tests {
 
     #[test]
     fn about_says_the_state_and_when_the_server_answered() {
-        let start = Notice::new("en").about.lock().unwrap().clone();
+        let start = Notice::new("en", None).about.lock().unwrap().clone();
         let version = || "1.2.3".to_owned();
         let after = |states: &[State]| {
-            let step = |(u, now): (Update, i64), s: &State| (about(s, &u, now), now + 1);
+            let step = |(u, now): (Update, i64), s: &State| (about(s, None, &u, now), now + 1);
             states.iter().fold((start.clone(), 1), step).0
         };
         let checking = State::Checking { by: By::User };
@@ -205,7 +213,10 @@ mod tests {
             page: "https://example.test".into(),
         };
         let url = |u: Update| u.newer.and_then(|n| n.url);
-        assert_eq!(url(after(&[by_hand])).as_deref(), Some("https://example.test"));
+        assert_eq!(url(after(std::slice::from_ref(&by_hand))).as_deref(), Some("https://example.test"));
+        // Brought by the system: there is nothing to download.
+        let brought = about(&by_hand, Some(Brings::Repository), &start, 1).newer.unwrap();
+        assert_eq!((brought.url, brought.brought), (None, Some(Brought::Repository)));
         // Installed by itself: there is no page to open.
         assert_eq!(url(after(&[State::Ready { version: version() }])), None);
     }
@@ -213,7 +224,7 @@ mod tests {
     #[test]
     fn it_has_words_in_every_language() {
         for locale in Words::locales() {
-            let n = Notice::new(locale);
+            let n = Notice::new(locale, None);
             for (message, detail, button) in [
                 ("ready", "restartDetail", "restartNow"),
                 ("available", "availableDetail", "download"),

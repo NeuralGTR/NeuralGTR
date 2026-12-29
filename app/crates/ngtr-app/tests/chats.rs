@@ -1470,6 +1470,15 @@ fn about_says_how_the_updates_are_and_what_can_be_done() {
     assert!(look.contains("Version 0.4.0 is available"), "{look}");
     s.click("#update").unwrap();
     assert_eq!(s.opened(), ["https://example.test/0.4.0"]);
+    // One that a store or a Linux repository brings: there is nothing to download.
+    for (by, words) in [("store", "from the store you got"), ("repository", "software updates")] {
+        let look = tell(&mut s, json!({ "newer": { "version": "0.4.0", "url": null, "brought": by } }));
+        assert!(look.contains("Version 0.4.0 is available") && look.contains(words), "{look}");
+        assert_eq!(s.audit(), [], "{by}");
+        stage.take();
+        s.click("#update").unwrap();
+        assert_eq!(calls(&stage), ["updates:check"]);
+    }
     tell(&mut s, json!({ "status": "ready", "newer": { "version": "0.4.0", "url": null } }));
     s.click("#update").unwrap();
     assert_eq!(calls(&stage), ["updates:restart"]);

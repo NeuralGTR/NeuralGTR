@@ -13,6 +13,7 @@ A change that closes or opens a gap changes its row in the same change.
 - [How each was checked](#how-each-was-checked)
 - [Chats](#chats)
 - [Code](#code)
+- [Differences that stay](#differences-that-stay)
 - [Settings](#settings)
 - [The app itself](#the-app-itself)
 - [What nobody has tried](#what-nobody-has-tried)
@@ -46,13 +47,13 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Model menu: an id that isn't listed, a local model on offer to download or start, how open a model is (its tags) | Yes | T, P |
 | The button that shows which local models run, with **Stop** | Yes | T, P |
 | Charts, tables, choices, quizzes, flashcards, callouts, formulas | Yes | T, P, W |
-| Mermaid diagrams, also opened large, HTML previews, running a canvas's page | Yes, not on Wayland without XWayland | T; diagrams P |
-| Pages of MCP apps | Yes, not on Wayland without XWayland | T |
+| Mermaid diagrams, also opened large, HTML previews, running a canvas's page | Yes; [on Wayland without XWayland](#wayland-without-xwayland) in the browser engine | T; diagrams P |
+| Pages of MCP apps | Yes; [on Wayland without XWayland](#wayland-without-xwayland) in the browser engine | T |
 | Forms from MCP servers | Yes | T, H |
 | Made pictures | Yes | T |
-| Made videos | Yes, in the system's web view; named only on Wayland without XWayland | T |
+| Made videos | Yes, in the system's web view; [on Wayland without XWayland](#wayland-without-xwayland) an MP4 is named only | T |
 | Canvas | Yes | T, W |
-| Python in chats | Yes, not on Wayland without XWayland | T |
+| Python in chats | Yes; [on Wayland without XWayland](#wayland-without-xwayland) in the browser engine | T |
 | Dictation | Yes, with a local model, which it offers to get when there is none, or a Whisper server; not tried with a real microphone | T |
 | Read aloud, and the natural voice (Kokoro) | Yes, with a model that speaks, which Settings → Voice offers to get, or the computer's own voice | T |
 | Voice mode | Yes, talking over the reply too; not tried with a real microphone | T |
@@ -86,7 +87,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Folders over SSH and in WSL | Yes | T, P |
 | Sessions on a cloud computer (behind a flag) | Yes | T, H: with a made-up account and the real worker; not tried on a provider's computer |
 | Plugins: installing, buttons, sections | Yes | T, W: one of the project's own, with a button, a section and a command |
-| Plugins: their own pages | Yes, not on Wayland without XWayland | T |
+| Plugins: their own pages | Yes; [on Wayland without XWayland](#wayland-without-xwayland) in the browser engine | T |
 | Plugins: themes | Yes | T, W: one from a plugin of your own is offered |
 | Screen control: glow, cursor, bar, Esc | Yes | T |
 | Screen control: the setup of macOS's permissions | Yes | T |
@@ -101,7 +102,7 @@ They open in the app's own Chromium only ([the engine](desktop-core.md#the-brows
 
 | What the Electron app does | Native | Where |
 | --- | --- | --- |
-| Opens websites | Not in the Flatpak, which has [no engine](desktop-core.md#the-engines-sandbox-in-each-linux-package). The AppImage and the `.tar.xz` set it up first on Ubuntu, with the user's password. The Snap may refuse. Not run in CI yet | Linux |
+| Opens websites | The Flatpak [sets the engine up first](desktop-core.md#the-engines-sandbox-in-each-linux-package), with the user's password, as the AppImage and the `.tar.xz` do on Ubuntu. Passed in CI on 2026-12-28 for the Flatpak | Linux |
 | Plays MP4 videos | On Macs with Apple silicon only, until our own Chromium is built for the others | Windows, Linux, Macs with Intel |
 | Keeps all that a site stores | Its cookies only. A site that keeps its sign-in elsewhere asks again after a restart | All |
 | Asks whether a site may have the microphone | Yes, for each site, and macOS asks once for the app. No website has listened with a real microphone yet, and it wasn't tried in a signed package | macOS |
@@ -169,13 +170,27 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | The calendar and the clock beside a date or a time are our own. The clock has every fifth minute; the others are typed | A browser draws the system's or its own |
 | Words in a diagram that HTML gives a size are as large as the others; colors, bold, italic and lines are drawn | A diagram comes back as a picture, which can hold no HTML, and its boxes are measured before the looks are drawn |
 | A link in a preview opens nothing, unless it leads to a part of the page, and `http` addresses don't load there | The page is a stranger's and may go nowhere |
-| AVIF pictures show no preview on Wayland without XWayland | The page that draws diagrams reads them |
+| AVIF pictures show no preview on Wayland without XWayland where no engine may start | The page that draws diagrams reads them |
+
+### Wayland without XWayland
+
+The system's web view needs X11. On a Wayland desktop that has none, the app's own pages are shown by [its browser engine](desktop-core.md#the-apps-own-pages), where one may start: in the `.deb`, `.rpm`, Arch's package and the Snap, and in an
+AppImage or archive outside of Ubuntu. Elsewhere, so in every Flatpak on Wayland, a diagram shows its source, a preview, a server's app and a plugin's page a note, and Python isn't offered. Not tried on a real desktop.
 
 ### The window itself
 
 | Difference | Why |
 | --- | --- |
 | On Windows and Linux the panel of a session, a chat's head and the open sidebar have a line above them for the window's buttons where the window is narrow | The web app keeps room beside them, which leaves the model's name none |
+
+## Differences that stay
+
+Accepted on 2026-12-29, with the reason beside each in the tables above. They are no gaps, so the switch from the Electron app doesn't wait for them.
+
+- **The native app is easier to read or to press:** taller buttons, descriptions and icons where the screen is touched, the usual grey for what isn't set, a solid sidebar over a chat, the whole title of a canvas, voice mode's words over its
+  circle and where its recording goes, a card that asks for approval always open, **Rewind** and a worktree's menu at their button.
+- **A browser's own looks aren't copied:** the color of checkboxes, the arrow of a list and of "Settings → Code", a slider's line and knob, how a table shares out its columns, 14 pixel words in the box for a key.
+- **What the interface framework does the same way everywhere:** menus 2 pixels further from their button, and whole pixels for a line of text, which keep letters sharp.
 
 ## Settings
 
@@ -210,7 +225,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | Links that open the app | Yes; for the AppImage and the `.tar.xz` after a press in **Settings → General → Show in the apps menu**, tried on Xfce without a screen with the `.tar.xz`, not yet passed with the AppImage | T; opened by the system on CI's macOS, Windows and Linux (`.deb`) |
 | Starting at login (the Electron app has none) | Yes | T |
 | One running copy, the lock on its data | Yes | T |
-| Updates | Yes, but no feed is set. A copy from a store or a Linux repository is told to download the new version, not that its system brings it | I: macOS, Windows, Linux (AppImage) |
+| Updates | Yes, but no feed is set. A copy from a store or a Linux repository says that its system brings the new version | I: macOS, Windows, Linux (AppImage) |
 | The offer to move to **Applications**, when a Mac app is opened from Downloads or its disk image | Yes ([how](desktop-core.md#moving-to-applications)) | T: the question and the move; not tried with a signed app from a real disk image |
 | Bringing over what the Electron app has, its downloaded models too, which take no space twice | Yes; with models not yet tried in packages | T |
 | What's new after an update | Yes, but no feed is set | T |
@@ -232,6 +247,6 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 - **A real microphone** and sound: dictation, voice mode and reading aloud.
 - **Opening in a real editor,** folders over SSH and in WSL on another computer, and sessions on a provider's cloud computer.
 - **Starting at login** by signing in to a computer.
-- **Wayland:** the app runs through XWayland there, which nobody has tried on a real desktop. Without XWayland it has no web pages, and an app
+- **Wayland:** the app runs through XWayland there, which nobody has tried on a real desktop. Without XWayland its own pages are the browser engine's, and an app
   that was closed while a turn ran stays open, made small, after the turn. Files dropped there were tried in a window of Everglass only, not in the app.
 - **An Intel Mac:** CI has a job for the app and one for its browser engine on such a Mac; neither has passed yet.

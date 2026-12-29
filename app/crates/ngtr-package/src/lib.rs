@@ -47,6 +47,21 @@ pub enum Install {
     Other,
 }
 
+/// What brings a new version to a copy that something else updates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Brings {
+    /// The store it came from.
+    Store,
+    /// The system's updates, from our repository.
+    Repository,
+}
+
+/// What a `.deb` or an `.rpm` writes to add our repository (`app/packaging/linux/`).
+const REPOSITORIES: [&str; 2] = [
+    "/etc/apt/sources.list.d/neuralgtr-native.sources",
+    "/etc/yum.repos.d/neuralgtr-native.repo",
+];
+
 /// The parts of an installed app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Package {
@@ -111,6 +126,12 @@ impl Package {
         in_flatpak(|name| std::env::var_os(name))
     }
 
+    /// What brings this copy its updates; none for one that updates itself, or that the user has to download anew: an archive, a package
+    /// without our repository, a Snap from a file, and a Flatpak, which is in no store yet.
+    pub fn brings(&self) -> Option<Brings> {
+        brings(self, |name| std::env::var_os(name), |file| Path::new(file).exists())
+    }
+
     /// The browser engine's folder.
     pub fn engine(&self) -> PathBuf {
         self.resources.join("browser")
@@ -130,6 +151,18 @@ fn loose_share(package: &Package, env: impl Fn(&str) -> Option<OsString>) -> Opt
     let usr = package.resources.ancestors().nth(3)?;
     let installed = usr == Path::new("/usr") || in_flatpak(&env) || env("SNAP").is_some_and(|dir| usr.starts_with(dir));
     (cfg!(target_os = "linux") && !installed).then(|| usr.join("share"))
+}
+
+fn brings(package: &Package, env: impl Fn(&str) -> Option<OsString>, exists: impl Fn(&str) -> bool) -> Option<Brings> {
+    if !cfg!(target_os = "linux") || package.install != Install::Other || in_flatpak(&env) {
+        return None;
+    }
+    if let Some(snap) = env("SNAP").map(PathBuf::from).filter(|dir| package.resources.starts_with(dir)) {
+        // Its folder is named by its revision: a number from the store, x1, x2 and so on from a file.
+        let revision = snap.file_name()?.to_str()?;
+        return revision.bytes().all(|b| b.is_ascii_digit()).then_some(Brings::Store);
+    }
+    (package.resources.starts_with("/usr") && REPOSITORIES.into_iter().any(exists)).then_some(Brings::Repository)
 }
 
 fn starts(install: &Install, program: &Path, env: impl Fn(&str) -> Option<OsString>) -> Option<Vec<String>> {
@@ -293,6 +326,50 @@ mod tests {
             None
         );
         assert_eq!(of("/app/lib/neuralgtr-native/resources", "FLATPAK_ID", ID), None);
+    }
+
+    #[test]
+    fn a_store_or_our_repository_brings_only_what_came_from_it() {
+        let of = |install: Install, resources: &str, (name, value): (&'static str, &'static str), file: &'static str| {
+            let resources = resources.into();
+            brings(
+                &Package { resources, install },
+                move |n| (n == name).then(|| value.into()),
+                |f| f == file,
+            )
+        };
+        let (deb, snap, x1) = (
+            "/usr/lib/neuralgtr-native/resources",
+            "/snap/neuralgtr-native/7/usr/lib/neuralgtr-native/resources",
+            "/snap/neuralgtr-native/x1/usr/lib/neuralgtr-native/resources",
+        );
+        let [apt, dnf] = REPOSITORIES;
+        let (none, linux) = (("", ""), |b| cfg!(target_os = "linux").then_some(b));
+        assert_eq!(of(Install::Other, deb, none, apt), linux(Brings::Repository));
+        assert_eq!(of(Install::Other, deb, none, dnf), linux(Brings::Repository));
+        assert_eq!(
+            of(Install::Other, snap, ("SNAP", "/snap/neuralgtr-native/7"), ""),
+            linux(Brings::Store)
+        );
+        // Started from a terminal inside another Snap.
+        assert_eq!(of(Install::Other, deb, ("SNAP", "/snap/code/1"), apt), linux(Brings::Repository));
+        for (install, resources, env, file) in [
+            // Arch's, or one whose repository was taken out.
+            (Install::Other, deb, none, ""),
+            // The repository of the Electron app.
+            (Install::Other, deb, none, "/etc/apt/sources.list.d/neuralgtr.sources"),
+            (Install::Other, x1, ("SNAP", "/snap/neuralgtr-native/x1"), apt),
+            (Install::Other, "/home/a/usr/lib/neuralgtr-native/resources", none, apt),
+            (Install::Other, "/app/lib/neuralgtr-native/resources", ("FLATPAK_ID", ID), apt),
+            (
+                Install::AppImage("/home/a/A.AppImage".into()),
+                "/tmp/.mount/usr/lib/resources",
+                none,
+                apt,
+            ),
+        ] {
+            assert_eq!(of(install, resources, env, file), None, "{resources} {env:?} {file}");
+        }
     }
 
     #[test]

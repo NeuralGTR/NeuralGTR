@@ -90,6 +90,8 @@ struct Parts {
     node: PathBuf,
     host: PathBuf,
     engine: Option<FromWhere>,
+    /// Not where the system first wants a profile for it: there it would only refuse.
+    engine_may_start: bool,
     package: Option<Package>,
 }
 
@@ -179,6 +181,7 @@ fn parts(cli: &Cli) -> Result<Parts, Box<dyn std::error::Error>> {
             node,
             host,
             engine,
+            engine_may_start: true,
             package: None,
         });
     }
@@ -192,9 +195,13 @@ fn parts(cli: &Cli) -> Result<Parts, Box<dyn std::error::Error>> {
             .map(FromWhere::Packed)
     };
     #[cfg(not(target_os = "linux"))]
-    let engine = own();
+    let (engine, engine_may_start) = (own(), true);
     #[cfg(target_os = "linux")]
-    let engine = match to_lock(&package).filter(ngtr_system::Locked::on) {
+    let locked = to_lock(&package);
+    #[cfg(target_os = "linux")]
+    let engine_may_start = locked.as_ref().is_none_or(ngtr_system::Locked::on);
+    #[cfg(target_os = "linux")]
+    let engine = match locked.filter(|_| engine_may_start) {
         Some(_) if package.in_flatpak() => packed(ngtr_system::Locked::home().to_owned()).map(FromWhere::Outside),
         Some(_) => packed(ngtr_system::Locked::home().to_owned()).map(FromWhere::Packed),
         // Its own could never run.
@@ -205,6 +212,7 @@ fn parts(cli: &Cli) -> Result<Parts, Box<dyn std::error::Error>> {
         node: package.node(),
         host: package.host(),
         engine: engine.or(fetched),
+        engine_may_start,
         package: Some(package),
     })
 }
@@ -260,9 +268,11 @@ fn count_feed(cli: &Cli, updates: bool) -> Option<String> {
 }
 
 fn update(updater: Option<Updater>, first: First) -> Ended {
+    let brings = Package::here().and_then(|p| p.brings());
     let updater = updater.ok_or("This copy doesn't update itself.")?;
     match updater.check(By::User)? {
         Found::Nothing => println!("{NAME} {VERSION} is up to date."),
+        Found::Elsewhere(r) if brings.is_some() => println!("{NAME} {} is out. It comes with your system's updates.", r.version),
         Found::Elsewhere(r) => println!("{NAME} {} is out. This copy can't install it: {}", r.version, r.page),
         Found::Update(r) => {
             let ready = updater.download(&r)?;
@@ -330,6 +340,7 @@ fn window(
         .as_ref()
         .filter(|_| !cli.check && cli.data.is_none())
         .and_then(|p| ngtr_update::Settle::offered(&p.install));
+    let brings = parts.package.as_ref().and_then(Package::brings);
     let windows = data.join(places::FILE);
     let (engine_data, chosen_in) = (data.clone(), data.clone());
     let host = AppHost {
@@ -348,6 +359,12 @@ fn window(
             team: TEAM.map(str::to_owned),
         }),
     };
+    // The app's own pages, where the system has no web view for them.
+    let draws_own = draws_own(
+        std::env::var_os(OWN_PAGES),
+        PACKAGED,
+        ngtr_app::life::without_x11() && parts.engine_may_start,
+    );
     let engines = parts.engine.map(|from| match from {
         FromWhere::Here(program) => Engines::new(program, &engine_data),
         FromWhere::Packed(packed) => Engines::packed(packed, &engine_data),
@@ -355,7 +372,7 @@ fn window(
         FromWhere::Outside(packed) => Engines::packed_through(packed, ngtr_system::outside, &engine_data),
         FromWhere::Fetched(config) => Engines::fetched(config, &engine_data, engine_waits),
     });
-    if let Some(engines) = engines.as_ref().filter(|_| draws_own(std::env::var_os(OWN_PAGES), PACKAGED)) {
+    if let Some(engines) = engines.as_ref().filter(|_| draws_own) {
         engines.draw_own();
     }
     let (client, from_host) = Client::start_own(
@@ -369,7 +386,7 @@ fn window(
         Updates::start(updater.filter(|_| !cli.check))
     };
     let to_window = Arc::new(OnceLock::new());
-    let notice = Notice::new(Words::chosen(&chosen_in).unwrap_or(&language));
+    let notice = Notice::new(Words::chosen(&chosen_in).unwrap_or(&language), brings);
     #[cfg(target_os = "linux")]
     let locks = locked
         .clone()
@@ -485,12 +502,18 @@ fn opens_websites() -> bool {
     WEBSITES.contains(&(std::env::consts::OS, std::env::consts::ARCH))
 }
 
-/// Set to `engine`, the app's own pages (diagrams, previews, Python, servers' apps) are the browser engine's and not the system's web
-/// view's, to try them. Only from source, until the engine has its part of it (docs/product/desktop-core.md#the-apps-own-pages).
+/// The app's own pages (diagrams, previews, Python, servers' apps) are the system's web view's, and the browser engine's where the window
+/// can't have that one (docs/product/desktop-core.md#the-apps-own-pages). Set to `off` there are none in the engine; set to `engine` they are
+/// the engine's everywhere, to try them, from source only.
 const OWN_PAGES: &str = "NEURALGTR_OWN_PAGES";
 
-fn draws_own(set: Option<OsString>, packaged: bool) -> bool {
-    !packaged && set.is_some_and(|v| v == "engine")
+/// `alone`: there is no web view, and an engine that may start.
+fn draws_own(set: Option<OsString>, packaged: bool, alone: bool) -> bool {
+    match set {
+        Some(v) if v == "off" => false,
+        Some(v) if v == "engine" && !packaged => true,
+        _ => alone,
+    }
 }
 
 /// What the host gets of the app's environment. It gives its browser's pages to an engine only when the app starts one. Websites
@@ -640,10 +663,26 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_apps_own_pages_are_the_engines_only_from_source_and_when_asked() {
-        let set = |v: &str| Some(OsString::from(v));
-        assert!(draws_own(set("engine"), false));
-        assert!(!draws_own(set("engine"), true) && !draws_own(set("on"), false) && !draws_own(None, false));
+    fn the_apps_own_pages_are_the_engines_where_there_is_no_web_view() {
+        for packaged in [true, false] {
+            for (set, alone, want) in [
+                (None, true, true),
+                (None, false, false),
+                (Some("off"), true, false),
+                (Some("off"), false, false),
+                (Some("on"), true, true),
+                (Some("on"), false, false),
+                (Some("engine"), true, true),
+                // To try them, which a package doesn't let the environment choose.
+                (Some("engine"), false, !packaged),
+            ] {
+                assert_eq!(
+                    draws_own(set.map(OsString::from), packaged, alone),
+                    want,
+                    "{set:?} {packaged} {alone}"
+                );
+            }
+        }
     }
 
     #[test]
