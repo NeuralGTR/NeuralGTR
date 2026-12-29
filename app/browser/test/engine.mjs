@@ -196,7 +196,8 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
   const ended = new Promise((done) => child.on("exit", (code) => ((left = existsSync(folder) ? readdirSync(folder, { recursive: true }) : []), rmSync(folder, { recursive: true, force: true, maxRetries: 5 }), done(code))));
   const tell = (order) => child.stdin.write(`${JSON.stringify(order)}\n`);
   tell(first ?? { pages, proxy: { address: proxy.address, user: proxy.user, password: proxy.password }, folder, downloads, certificates, cookies, languages, sites: !!sites, extensions: extensions?.map((e) => (typeof e === "string" ? { folder: e } : e)).map((e) => ({ ...e, sum: e.sum ?? sumOf(e.folder) })) });
-  const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)));
+  /** To start it has a minute, as the app gives it for its own pages (`BEGINS` in own_pages.rs). */
+  const heard = (what, page) => until(`${what} of page ${page ?? "any"}`, () => said.find((s) => s.said === what && (page === undefined || s.page === page)), what === "ready" ? 60_000 : undefined);
 
   const tools = (page, method, params = {}) =>
     Promise.race([

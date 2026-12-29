@@ -1386,8 +1386,12 @@ test("Chromium looks no name up itself", { skip: process.platform !== "win32" &&
   // Three that are there for examples. What Windows was asked for stays in its list for a while.
   const [known, page1, page2] = ["www.example.com", "www.example.org", "www.example.net"];
   execFileSync("ipconfig.exe", ["/flushdns"]);
-  await lookup(known);
-  const before = lookedUp();
+  // It is gone from there when its time is over, which can be a second after it came.
+  let before = [];
+  for (let tries = 0; tries < 5 && !before.includes(known); tries++) {
+    await lookup(known);
+    before = lookedUp();
+  }
   assert.ok(before.includes(known) && !before.includes(page1) && !before.includes(page2), `Windows' list has what was looked up: ${before}`);
   const page = await e.open("http://site.localhost/ask");
   await e.js(
@@ -1398,9 +1402,8 @@ test("Chromium looks no name up itself", { skip: process.platform !== "win32" &&
       c.createDataChannel("x"); await c.setLocalDescription();
     })()`,
   );
-  await wait(5000);
-  const all = lookedUp();
-  assert.deepEqual(all.filter((n) => n === page1 || n === page2), []);
+  // For the same reason it looks all the while, and not only at the end.
+  for (const end = Date.now() + 5000; Date.now() < end; ) assert.deepEqual(lookedUp().filter((n) => n === page1 || n === page2), []);
 });
 
 test("what a page stores is on no disk", async () => {
