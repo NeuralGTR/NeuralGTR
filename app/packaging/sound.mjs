@@ -47,8 +47,10 @@ async function listens(command) {
       await wait(200);
     }
     for (const words of [["load-module", "module-null-sink", "sink_name=nobody"], ["set-default-sink", "nobody"]]) {
-      const { status, stderr } = pactl(...words);
-      if (status !== 0) throw new Error(`pactl ${words[0]}: ${stderr}`);
+      // PipeWire answers before its session manager is there, and until then it has no loudspeaker to choose ("Not supported").
+      let last;
+      for (let i = 0; i < 50 && (last = pactl(...words)).status !== 0; i++) await wait(200);
+      if (last.status !== 0) throw new Error(`pactl ${words[0]}: ${last.stderr}`);
     }
     const heard = [];
     start(["parec", "--device=nobody.monitor", "--format=float32le", `--rate=${RATE}`, "--channels=2", "--raw"]).stdout.on("data", (d) => heard.push(d));

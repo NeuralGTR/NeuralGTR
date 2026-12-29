@@ -205,6 +205,8 @@ export function programs(more) {
       const words = flatpak ? [...command.slice(1, -1), ...Object.entries(more).map(([k, v]) => `--env=${k}=${v}`), flatpak] : command.slice(1);
       const child = spawn(command[0], [...words, ...args], { env: { ...env, ...more }, stdio: "inherit", detached: !windows, ...asIs(command[0]) });
       child.flatpak = flatpak;
+      // So that a window that stops answering can be told from an app that crashed.
+      child.on("exit", (code, signal) => console.log(`${path.basename(flatpak ?? command[0])} ended: ${signal ?? code}`));
       all.push(child);
       return child;
     },
