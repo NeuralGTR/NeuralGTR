@@ -69,7 +69,7 @@ describe("what the app wrote", () => {
 describe("a session that is wrong in part", () => {
   it("is read without what nothing depends on", () => {
     const wrong = {
-      ...{ ...base, title: 1, mode: null, todos: [null, { content: "x", status: "pending" }], goal: "x", unread: "x", redo: "x", mcpSkills: [1, "x"], claim: { attempts: 0 } },
+      ...{ ...base, title: 1, mode: null, todos: [null, { content: "x", status: "pending" }], goal: "x", unread: "x", redo: "x", claim: { attempts: 0 } },
       items: [
         { ...user, at: "x", attachments: [null, { id: "f", name: "a", kind: "text", text: "x" }] },
         { ...reply, usage: { input: 1, output: null }, cost: "x", retries: "x", model: 3 },
@@ -79,7 +79,7 @@ describe("a session that is wrong in part", () => {
     };
     const got = sessionOf(asWritten(wrong));
     expect(got.value).toEqual({
-      ...{ ...base, title: "", mode: "ask", todos: [{ content: "x", status: "pending" }], redo: "x", mcpSkills: ["x"] },
+      ...{ ...base, title: "", mode: "ask", todos: [{ content: "x", status: "pending" }], redo: "x" },
       items: [{ kind: "user", id: "u", text: "hi", attachments: [{ id: "f", name: "a", kind: "text", text: "x", size: 0, truncated: false }] }, reply, { ...tool, edits: [] }, { kind: "later", id: "l", any: 1 }],
     });
     expect(got.wrong).toContain("items[1].usage.output");
@@ -87,7 +87,7 @@ describe("a session that is wrong in part", () => {
     expect(sessionOf(got.value).wrong).toEqual([]);
   });
 
-  it.each(["local", "computer", "agent", "workProjectId", "lead", "automation", "cloud"])("isn't read when its %s can't be, as it would then be allowed more or work elsewhere", (name) => {
+  it.each(["local", "computer", "agent", "workProjectId", "lead", "automation", "cloud", "mcpSkills"])("isn't read when its %s can't be, as it would then be allowed more or work elsewhere", (name) => {
     expect(sessionOf({ ...base, items: [], [name]: 1 })).toEqual({ value: null, wrong: [name] });
   });
   it("nor is an automation without its sandbox, its command or its worktree", () => {

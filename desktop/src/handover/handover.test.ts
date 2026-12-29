@@ -679,6 +679,7 @@ describe("what comes in", () => {
       "part of a millisecond": { updatedAt: 1.5 },
       "day beyond all days": { updatedAt: 1e300 },
       "a place of another kind": { workProjectId: 1 },
+      "skills of another kind": { mcpSkills: ["x", 1] },
     };
     const automations: Record<string, object> = {
       "no count of runs": { runs: undefined },
@@ -693,7 +694,7 @@ describe("what comes in", () => {
       jsonItem("code", "project/p1", { id: "p1", name: "One", root: path.join(base, "one"), network: true, addedAt: 1 }),
       ...Object.entries(sessions).map(([title, more], i) => jsonItem("code", `session/s${i}`, session(`s${i}`, { title, ...more }))),
       // What nothing depends on is left out of a session or an automation, not the whole of it.
-      jsonItem("code", "session/good", session("good", { items: all, todos: [null], mcpSkills: "x", goal: { status: "done", objective: "x", round: -1 } })),
+      jsonItem("code", "session/good", session("good", { items: all, todos: [null], goal: { status: "done", objective: "x", round: -1 } })),
       ...Object.entries(automations).map(([name, more], i) => automation(`a${i}`, { name, ...more })),
       automation("good", { history: [null, { at: 1, status: "started" }], lastRun: "x" }),
     ]);

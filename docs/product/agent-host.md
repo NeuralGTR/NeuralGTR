@@ -201,7 +201,7 @@ With the background host, each session is one JSON file in `code-sessions/` in t
 host (`web/src/lib/agent/node/file-store.ts`): written to a temporary file and renamed into place, so a crash leaves the
 previous version, and only files named by a session id are read. One damaged file never keeps the others from
 loading: a session or automation is read without the fields that are wrong and that nothing depends on, such as a cost or a title (`web/src/lib/agent/shapes.ts`). One whose
-words, steps or place can't be read, or whose limits can't (its sandbox, whether it stays on this computer), isn't loaded and stays in its file. The log names each, with the names of the
+words, steps or place can't be read, or whose limits can't (its sandbox, whether it stays on this computer, whether every command is asked about), isn't loaded and stays in its file. The log names each, with the names of the
 fields and never what is in them, and the app says once for each in a dialog that it couldn't be read, and where it is; `ngtr` only writes it to its log. A session is saved 600 ms after its last change, and
 within three seconds while it keeps changing, as during a reply. A running turn's **claim** and the user's message are written
 at once, so the desktop app can continue a turn a crash cut off ([After a crash](code.md#after-a-crash)); of the reply, its

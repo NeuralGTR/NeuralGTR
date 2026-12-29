@@ -121,7 +121,7 @@ const KEPT = fields({ text: orNull(text), compaction: orNull(text) });
 const SESSION = fields({
   ...{ id: text, projectId: text, title: or(text, () => ""), createdAt: when, updatedAt: when, items, todos: or(some(fields({ content: text, status: text })), () => []), mode: or(text, () => "ask"), workMode: maybe(text) },
   ...{ model: maybe(text), variant: maybe(text), agent: limit(text), workProjectId: limit(text), branch: maybe(text), lead: limit(text), automation: limit(text) },
-  ...{ computer: limit(yesNo), local: limit(yesNo), mcpSkills: maybe(some(text)), cloud: limit(fields({ repo: text, commit: text })), unread: maybe(yesNo), archived: maybe(yesNo) },
+  ...{ computer: limit(yesNo), local: limit(yesNo), mcpSkills: limit(list(text)), cloud: limit(fields({ repo: text, commit: text })), unread: maybe(yesNo), archived: maybe(yesNo) },
   goal: maybe(fields({ status: text, objective: text, round: counts, quiet: maybe(counts), reason: maybe(text) })),
   ...{ pluginContext: maybe(text), instructionBaseline: maybe(isFields), projectMap: maybe(KEPT), projectChecks: maybe(KEPT), claim: maybe(fields({ ctx: isContext, attempts: counts })) },
 } satisfies Shape<CodeSession>);
