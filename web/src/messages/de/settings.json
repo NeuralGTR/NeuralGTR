@@ -56,6 +56,7 @@
     "webSearchAndFetch": "web_search und fetch_url, für Dokus, Fehlermeldungen und Paketversionen. Läuft über den Server dieser App, wie in Chats.",
     "agentBrowser": "Agent-Browser",
     "aBrowserTheAgent": "Ein echter Browser, den du und der Agent teilen, im Browser-Tab des Inspektors. Der Agent prüft dort deinen Dev-Server und die Seiten des Projekts und fragt, bevor er eine Website verwendet.",
+    "aBrowserForOwnPages": "Ein Browser, den du und der Agent teilen, im Browser-Tab des Inspektors. Der Agent prüft dort deinen Dev-Server und die Seiten des Projekts. Websites öffnen sich in deinem eigenen Browser.",
     "checkpoints": "Checkpoints",
     "saveTheProjectBefore": "Das Projekt vor jeder Nachricht sichern, damit du dorthin zurückspulen kannst. Aus spart bei großen Projekten etwas Zeit; Zurückspulen ist dann nicht verfügbar.",
     "subfolderInstructions": "Anweisungen in Unterordnern",

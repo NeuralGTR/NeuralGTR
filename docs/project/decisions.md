@@ -4333,3 +4333,8 @@ This replaces "the Flatpak has none" of 2026-12-27; nothing changes in the rule 
 - **A link in a preview opens in the user's browser after a question,** as a link that does nothing looks broken. The web app opens it at once, but the system's web view can't tell a press from a script.
 - **Looks that differ from the Electron app and stay** are [in the checklist](../product/desktop-parity.md#differences-that-stay). The slider, the columns of a table, the distance of menus and whole pixels for lines are among them:
   an interface framework has its own controls, as every system does, and nothing is easier to use when they are a browser's to the pixel.
+
+## 2026-12-29: The agent has its browser for the user's own pages also where no website opens
+
+Until now the native app offered none of the `browser_*` tools without websites, so the agent couldn't look at the server it was working on, which the Electron app's can. What a browser can do goes to the agent as two facts
+(`BrowserHas`: websites, developer tools), and its tools and prompt speak only of what is there. A switch that does nothing, or a tool that always refuses, would be worse than none. The host refuses every other address by itself.

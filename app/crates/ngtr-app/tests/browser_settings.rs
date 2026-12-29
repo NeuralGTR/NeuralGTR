@@ -57,6 +57,19 @@ fn there_is_no_section_where_no_website_opens() {
 }
 
 #[test]
+fn the_agents_browser_speaks_of_websites_only_where_they_open() {
+    for (info, opens) in [(Value::Null, false), (full(), true)] {
+        let (mut s, _stage) = settings(info);
+        s.click("tab \"Code\"").unwrap();
+        s.settle();
+        assert!(s.find("#code-browser").is_ok());
+        let look = s.look();
+        assert_eq!(look.contains("asks before it uses a website"), opens);
+        assert_eq!(look.contains("Websites open in your own browser."), !opens);
+    }
+}
+
+#[test]
 fn what_was_allowed_can_be_taken_back() {
     let (mut s, stage) = settings(full());
     s.click("tab \"Browser\"").unwrap();

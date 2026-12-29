@@ -80,7 +80,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Automations | Yes | T, W: also a schedule that came due by itself |
 | Inspector: Overview, Files, Changes, Terminal, Skills | Yes | T, P, W |
 | Inspector: Browser | **In part:** the user's own servers and the project's pages. Websites are built and off on every system; [what stays different once they are on](#websites-once-they-are-on) | T, H, P |
-| The agent's tools for the built-in browser, on websites and on the user's own servers | **No:** built and off, with websites ([what is missing](desktop-core.md#the-built-in-browser)) | T |
+| The agent's tools for the built-in browser | **In part:** on the user's own servers and the project's pages (2026-12-29). For websites they are built and off, with websites; the agent is told of none. Without the browser engine five tools that need developer tools aren't offered ([which](desktop-core.md#the-built-in-browser)) | T |
 | File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P, W: not PowerPoint; a damaged Word file too |
 | Comments on lines, side questions | Yes | T, P, W |
 | Several folders in a project: picked or dropped one at a time, put in order | Yes | T, H, W: a folder picked and added |

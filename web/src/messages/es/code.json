@@ -135,6 +135,7 @@
     "startLocalHint": "Abre tu propio servidor en este ordenador, como localhost:3000 o solo 3000. Nada de lo que guarde se conserva al salir.",
     "websitesElsewhere": "Los sitios web se abren en tu navegador",
     "websitesElsewhereHint": "Este navegador es para servidores de este ordenador. {site} no es uno de ellos.",
+    "setUpInSettings": "Configurar en Ajustes",
     "openInYourBrowser": "Abrir en tu navegador",
     "loading": "Cargando…",
     "recentSites": "Sitios recientes",

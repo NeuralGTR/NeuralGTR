@@ -18,6 +18,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import type { BrowserHas } from "@/lib/browser/agent-browser";
 import { fetchModels, streamCompletion } from "@/lib/chat/api-client";
 import { describeAttachments } from "@/lib/chat/image-describe";
 import { PROVIDERS_HEADER } from "@/lib/models/providers";
@@ -54,7 +55,7 @@ export interface HostConfig {
 
 /** Main process -> host. */
 export type ToHost =
-  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[]; sessionLog?: boolean; /** This computer, as a browser using its models sees it. */ computer?: { name: string; platform: string }; /** What the agent gets of the built-in browser (`browserTools` in desktop/src/code/browser.ts). */ browser?: boolean | "pages" }
+  | { t: "init"; origin: string; token: string; dir: string; providers: string | null; search?: string | null; phones: PhonePairing[]; sessionLog?: boolean; /** This computer, as a browser using its models sees it. */ computer?: { name: string; platform: string }; /** What the agent gets of the built-in browser (`browserTools` in desktop/src/code/browser.ts). */ browser?: boolean | BrowserHas }
   /** What the user reads the app in: a session's notes and errors are in it. */
   | { t: "language"; locale: Locale }
   | { t: "command"; id: number; cmd: HostCommand }

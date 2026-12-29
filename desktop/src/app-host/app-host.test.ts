@@ -156,9 +156,9 @@ describe("calls", () => {
     expect(child.said).toHaveLength(said);
   });
 
-  it("gives the models with the app's connections, and says the app has no browser", async () => {
+  it("gives the models with the app's connections, and says that its browser opens no websites", async () => {
     expect(await call("code:models")).toMatchObject({ ok: true, value: [{ id: "m1", title: "m1", describer: null }] });
-    expect(child.said.slice(0, 2)).toMatchObject([{ t: "language", locale: "en" }, { t: "init", browser: false }]);
+    expect(child.said.slice(0, 2)).toMatchObject([{ t: "language", locale: "en" }, { t: "init", browser: { websites: false, devtools: false } }]);
   });
 
   it("offers no cloud computer while that is off, and starts none", async () => {

@@ -135,6 +135,7 @@
     "startLocalHint": "Öffne deinen eigenen Server auf diesem Computer, zum Beispiel localhost:3000 oder einfach 3000. Was er speichert, wird nach dem Beenden gelöscht.",
     "websitesElsewhere": "Websites öffnen sich in deinem eigenen Browser",
     "websitesElsewhereHint": "Dieser Browser ist für Server auf diesem Computer. {site} gehört nicht dazu.",
+    "setUpInSettings": "In den Einstellungen einrichten",
     "openInYourBrowser": "Im eigenen Browser öffnen",
     "loading": "Wird geladen…",
     "recentSites": "Zuletzt besucht",

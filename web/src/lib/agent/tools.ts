@@ -9,7 +9,7 @@
 
 import { visible } from "@/lib/agent/visible";
 import { describeMediaCall, isMediaTool, mediaKindOf, type MediaKind } from "@/lib/media/media";
-import { AGENT_BROWSER_TOOLS, DEVTOOLS_BROWSER_TOOLS } from "@/lib/browser/agent-browser";
+import { AGENT_BROWSER_TOOLS, type BrowserHas, browserToolIn } from "@/lib/browser/agent-browser";
 import { describeBrowserCall, isUserBrowserTool, READING_USER_BROWSER_TOOLS, USER_BROWSER_TOOLS } from "@/lib/browser/tools";
 import { ACTING_COMPUTER_TOOLS, computerTools, describeComputerCall, isComputerTool } from "@/lib/desktop/computer";
 import { READING_SCREEN_TOOLS, SCREEN_TOOLS, isScreenTool } from "@/lib/desktop/screen";
@@ -620,8 +620,8 @@ export function toolsFor(
     subagents?: boolean;
     mcp?: readonly McpToolInfo[];
     codeMode?: boolean;
-    /** "pages": without the tools that need a browser's developer tools. */
-    browser?: boolean | "pages";
+    /** The built-in browser, or what of it this app has: only the tools it can answer are offered. */
+    browser?: boolean | BrowserHas;
     userBrowser?: boolean;
     team?: "full" | "helper";
     /** The session tools: `rename_session`, and with "worktrees" the worktree tools too; unset, none (subagents, automations). */
@@ -635,7 +635,6 @@ export function toolsFor(
     (opts.subagents === false && t.name === "task") ||
     (!opts.codeMode && t.name === "run_script") ||
     (!opts.browser && isBrowserTool(t.name)) ||
-    (opts.browser === "pages" && (DEVTOOLS_BROWSER_TOOLS as readonly string[]).includes(t.name)) ||
     (TEAM_TOOLS.has(t.name) && !opts.team) ||
     (LEAD_TOOLS.has(t.name) && opts.team !== "full") ||
     (SESSION_TOOLS.has(t.name) && !opts.session) ||
@@ -649,7 +648,9 @@ export function toolsFor(
       : mode === "plan"
       ? (t.kind === "read" && !BACKGROUND.has(t.name)) || ["propose_plan", "update_todos", "task", "ask_user", "run_script", "team_board", "message_session", "wait_for_sessions", "rename_session", "list_worktrees", ...WEB].includes(t.name)
       : t.name !== "propose_plan",
-  ).map(spec);
+  )
+    .flatMap((t) => (opts.browser && isBrowserTool(t.name) ? (browserToolIn(t, opts.browser) ?? []) : t))
+    .map(spec);
   // Plan mode only reads, so it gets the computer tools that only look (still asked about in the app).
   const computer = [...computerTools(!!opts.screen), ...(opts.screen ? SCREEN_TOOLS : [])].filter((t) =>
     mode !== "plan" ? true : isScreenTool(t.function.name) ? READING_SCREEN_TOOLS.includes(t.function.name) : !ACTING_COMPUTER_TOOLS.includes(t.function.name),

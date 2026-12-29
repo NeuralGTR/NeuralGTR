@@ -5,6 +5,7 @@
  * model, settings, rules, storage) comes in through `HostEnv`; nothing here touches the window, React or storage.
  */
 
+import type { BrowserHas } from "@/lib/browser/agent-browser";
 import type { ScriptPage } from "@/lib/browser/state";
 import { readWorkspaces, workspaceInstructions, type WorkspaceContext } from "@/lib/chat/projects";
 import { generateMedia, madeNote } from "@/lib/media/client";
@@ -138,7 +139,7 @@ export interface HostEnv {
    */
   app?: "desktop" | "ngtr" | "web";
   /** The desktop app runs the agent's browser (`code:browser`); `ngtr` has none. */
-  browser?: boolean | "pages";
+  browser?: boolean | BrowserHas;
   /** The desktop app keeps the projects' worktrees, so the agent gets its worktree tools (`code:agent-worktree-*`); `ngtr` doesn't. */
   worktrees?: boolean;
   /**

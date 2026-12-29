@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use url::Url;
 
 use crate::browser_settings::Info;
+use crate::chats_settings::Setup;
 use crate::desk::{Desk, Msg, Out, Panel, Tag};
 use crate::engine_pages::FetchAsk;
 use crate::joins::read;
@@ -485,6 +486,9 @@ impl Desk {
             b.error = trouble;
         }
         if asked == Asked::State {
+            if self.browser.elsewhere.is_some() {
+                Setup::ask_engine(&|o| self.out(o));
+            }
             self.start_page();
             if std::mem::take(&mut self.browser.entered) {
                 self.focus_page(cx);

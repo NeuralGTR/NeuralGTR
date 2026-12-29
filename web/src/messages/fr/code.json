@@ -135,6 +135,7 @@
     "startLocalHint": "Ouvrez votre propre serveur sur cet ordinateur, comme localhost:3000 ou simplement 3000. Rien de ce qu’il enregistre n’est conservé une fois l’application quittée.",
     "websitesElsewhere": "Les sites web s’ouvrent dans votre navigateur",
     "websitesElsewhereHint": "Ce navigateur est réservé aux serveurs de cet ordinateur. {site} n’en fait pas partie.",
+    "setUpInSettings": "Configurer dans Réglages",
     "openInYourBrowser": "Ouvrir dans votre navigateur",
     "loading": "Chargement…",
     "recentSites": "Sites récents",

@@ -17,7 +17,7 @@ import type { WebOrder } from "./web-view";
 
 vi.mock("electron", () => import("./electron"));
 
-const { browserTool, browserView, closeBrowser, limitBrowser, setBrowserEmitter } = await import("../code/browser");
+const { browserTool, browserTools, browserView, closeBrowser, limitBrowser, setBrowserEmitter } = await import("../code/browser");
 const { BrowserWindow, configure } = await import("./electron");
 const { askThrough } = await import("./native");
 const { fromPartition, webSaid, setWebOrders, WebContents, whenUnkept } = await import("./web-view");
@@ -155,6 +155,19 @@ describe("the user's own servers and files", () => {
       arrive(id, url);
       expect((await view({ op: "state" })).url, url).toBe(url);
     }
+  });
+
+  it("are the agent's to look at and to use where no website opens, and it gets no further than them", async () => {
+    limitBrowser({ websites: false });
+    expect(browserTools()).toEqual({ websites: false, devtools: false });
+    words["http://localhost:3000/"] = "My app";
+    expect((await tool("browser_open", { url: "3000" })).output).toContain("Words of http://localhost:3000/");
+    await expect(tool("browser_screenshot")).resolves.toMatchObject({ image: expect.any(String) as string });
+    expect((await tool("browser_tabs")).output).toContain("1. http://localhost:3000/");
+    for (const url of ["https://example.com", "http://192.168.1.1/", "http://169.254.169.254/latest"]) await expect(tool("browser_open", { url }), url).rejects.toThrow("opens only this computer's servers");
+    await expect(tool("browser_open", { url: "../outside.html" })).rejects.toThrow();
+    expect(orders.filter((o) => o.do === "open")).toHaveLength(1);
+    expect(asked).toEqual([]);
   });
 
   it("have no tools that a system's web view can't answer", async () => {

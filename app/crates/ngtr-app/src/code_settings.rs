@@ -327,10 +327,18 @@ impl Page<'_> {
             let names = names.when(!self.narrow, |f| f.w(224.0));
             rows.push(self.line(self.code_word(words), Some(self.code_word("inCodeModeMcp")), names));
         }
+        rows.push(self.turn("cacheWarming", "keepThePromptCache", "whileASessionWaits"));
+        rows.push(self.turn("web", "webSearchInCode", "webSearchAndFetch"));
+        let browser = now.on("browser");
+        let words = self.code_word("agentBrowser");
+        let switch = self.switch(browser, words.clone(), set("browser", json!(!browser)));
+        let hint = self.word(if self.setup().web.there() {
+            "settings.code.aBrowserTheAgent"
+        } else {
+            "settings.code.aBrowserForOwnPages"
+        });
+        rows.push(self.line(words, Some(hint), switch.key("code-browser")));
         let turns = [
-            ("cacheWarming", "keepThePromptCache", "whileASessionWaits"),
-            ("web", "webSearchInCode", "webSearchAndFetch"),
-            ("browser", "agentBrowser", "aBrowserTheAgent"),
             ("checkpoints", "checkpoints", "saveTheProjectBefore"),
             ("nestedInstructions", "subfolderInstructions", "whenTheAgentWorks"),
             ("projectMap", "projectMap", "projectMapHint"),

@@ -135,6 +135,7 @@
     "startLocalHint": "打开这台电脑上你自己的服务器，例如 localhost:3000，或只输入 3000。它存储的内容在退出后不会保留。",
     "websitesElsewhere": "网站会在你自己的浏览器中打开",
     "websitesElsewhereHint": "此浏览器用于这台电脑上的服务器。{site} 不在这台电脑上。",
+    "setUpInSettings": "在设置中进行设置",
     "openInYourBrowser": "在你的浏览器中打开",
     "loading": "正在加载…",
     "recentSites": "最近访问的网站",

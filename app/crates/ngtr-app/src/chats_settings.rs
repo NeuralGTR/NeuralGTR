@@ -208,6 +208,20 @@ pub(crate) struct Setup {
 }
 
 impl Setup {
+    /// Whether the system still has to be told to let the browser's engine run, which opens websites.
+    pub fn engine_waits(&self) -> bool {
+        [OnSystem::EngineLock, OnSystem::EngineOutside]
+            .iter()
+            .any(|w| self.on_system[*w as usize].0 == Some(false))
+    }
+
+    /// Asks how that is. Where the system wants nothing, there is no answer.
+    pub fn ask_engine(out: &dyn Fn(Out)) {
+        for what in [OnSystem::EngineLock, OnSystem::EngineOutside] {
+            call(Asked::System(what, None), what.get(), None, out);
+        }
+    }
+
     pub fn typed(&self, field: Field) -> Option<&str> {
         self.typed.get(&field).map(|t| t.0.as_str())
     }

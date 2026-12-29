@@ -56,6 +56,7 @@
     "webSearchAndFetch": "web_search and fetch_url, for docs, error messages and package versions. Run by this app's server, like in chats.",
     "agentBrowser": "Agent browser",
     "aBrowserTheAgent": "A real browser that you and the agent share, in the Inspector's Browser tab. It checks your dev server and the project's pages there, and asks before it uses a website.",
+    "aBrowserForOwnPages": "A browser that you and the agent share, in the Inspector's Browser tab. The agent checks your dev server and the project's pages there. Websites open in your own browser.",
     "checkpoints": "Checkpoints",
     "saveTheProjectBefore": "Save the project before each message, so you can rewind to it. Off saves a little time on big projects; rewind is then not available.",
     "subfolderInstructions": "Subfolder instructions",

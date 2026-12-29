@@ -891,9 +891,12 @@ When the host starts again its tabs are gone, but what is typed in the address f
 **On now:** the user's own servers and the project's pages, with zoom, finding words and stopping. A page, a redirect or a frame goes only to
 `localhost`, `*.localhost`, `127.*` or `[::1]`, or, on a page of the project, to another of its files; links on disk that lead out of the project
 give nothing, nor do hidden files and data ([why](../operations/security.md#websites-in-the-native-app)). Downloads, the camera, the microphone and every other permission are refused, and nothing a page stores is kept. A website that is typed isn't loaded: the
-tab offers to open it in the user's own browser.
+tab offers to open it in the user's own browser. Where [the engine has to be set up first](#the-engines-sandbox-in-each-linux-package), it also leads to the switch for that.
 
-**Built, and off:** websites and the agent's browser tools. `WEBSITES` in `ngtr-native/src/main.rs` lists the systems and processors on which they open, in the [engine](#the-browser-engine) only, and is empty
+The agent's browser tools are offered for these pages, with nothing about websites in what the model is told (`browserToolIn`, `agentBrowserHow` in `web/src/lib/browser/agent-browser.ts`). The host refuses it
+any other address, whatever it asks for. **Settings → Code → Agent browser** turns them off, and says that websites open in the user's own browser.
+
+**Built, and off:** websites, for the user and the agent. `WEBSITES` in `ngtr-native/src/main.rs` lists the systems and processors on which they open, in the [engine](#the-browser-engine) only, and is empty
 ([what adding one does, and what is still open](../operations/security.md#switching-websites-on)). `NEURALGTR_NATIVE_WEBSITES=on` turns them on for trying them, in an app from source only: a package drops it. When what websites keep can't
 be stored, the app says so once.
 
@@ -2108,7 +2111,7 @@ hangs or speaks another version.
 - **What [the checklist](desktop-parity.md) names,** row by row.
 - **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
-- **Websites in the built-in browser** are off, and the agent isn't offered the browser tools ([what is missing](#the-built-in-browser)).
+- **Websites in the built-in browser** are off, for the user and the agent ([what is missing](#the-built-in-browser)).
 - **Calls of the Electron app's window and package** (`windows:*`, `shortcuts:set`, `updates:check`, `updates:restart`, `updates:status`) are refused by the host: the app has its own windows, asks
   `ngtr-native` for updates, and its menus take the user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
 - **Around the package:** the stores: Flathub, the Snap Store and the AUR ([as files until then](#flatpak-snap-and-arch)).

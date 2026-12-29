@@ -602,9 +602,9 @@ them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silic
 - An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, as in the [packages for Linux that have none](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
 - An engine that the system doesn't lock in doesn't start, and none starts without the proxy. The tab then says that the page wasn't opened and why. There is a test for each.
 - Settings gets **Browser**, with bringing sign-ins over from another browser, after two native questions.
-- The agent's `browser_*` tools may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
+- The agent's `browser_*` tools, which have only the user's own servers and the project's pages until then, may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
 - Websites may ask for the clipboard, the place, notifications, downloads and a password, each answered by the user. On macOS the system asks for the microphone too (below).
-- Extensions, and the handover from the Electron app, have switches of their own and stay off.
+- Extensions have a switch of their own and stay off.
 
 **Before a system goes on the list,** one CI run of `main` has to pass there with all of these: the engine's tests with the page that never stops, the proof (**Websites reach nothing here**, and the same proof on the engine) and sealing
 with the system's own keychain. In the run of 2026-12-26 on `866bec3c` the proof failed on macOS and Linux. Nothing had reached the computer: one request to a website among a hundred was lost, probably by the system's web view, which the proof

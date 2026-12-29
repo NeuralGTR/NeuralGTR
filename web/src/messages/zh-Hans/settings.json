@@ -56,6 +56,7 @@
     "webSearchAndFetch": "web_search 和 fetch_url，用于查文档、错误信息和包版本。和对话中一样，由此应用的服务器运行。",
     "agentBrowser": "智能体浏览器",
     "aBrowserTheAgent": "你与智能体共用的真正浏览器，位于检查器的“浏览器”标签页。智能体在其中检查你的开发服务器和项目页面，使用网站前会先询问。",
+    "aBrowserForOwnPages": "你与智能体共用的浏览器，位于检查器的“浏览器”标签页。智能体在其中检查你的开发服务器和项目页面。网站会在你自己的浏览器中打开。",
     "checkpoints": "检查点",
     "saveTheProjectBefore": "在每条消息之前保存项目，以便你回退到那里。关闭可以在大型项目上节省一点时间，但之后无法回退。",
     "subfolderInstructions": "子文件夹说明",

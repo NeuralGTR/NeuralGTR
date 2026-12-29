@@ -1421,7 +1421,8 @@ the computer: it doesn't survive a restart of the system).
 
 The desktop app has a browser of its own, in the Inspector's **Browser** tab, that you and the agent share. It opens
 your dev server and the project's pages, and any website. To let the agent use your own Chrome, signed in where you
-are, use the [browser extension](browser-extension.md) instead.
+are, use the [browser extension](browser-extension.md) instead. In the [native app](desktop-core.md#the-built-in-browser)
+it opens no websites yet: what follows about them is the Electron app's.
 
 It has two kinds of tabs, which never mix:
 

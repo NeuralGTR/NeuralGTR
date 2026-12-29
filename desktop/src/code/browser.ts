@@ -25,7 +25,7 @@ import { Script } from "node:vm";
 
 import { BaseWindow, WebContentsView, session, type BrowserWindow, type Certificate, type NativeImage, type Session, type WebContents } from "electron";
 
-import { DEVTOOLS_BROWSER_TOOLS } from "@/lib/browser/agent-browser";
+import { DEVTOOLS_BROWSER_TOOLS, type BrowserHas } from "@/lib/browser/agent-browser";
 import { siteOf } from "@/lib/browser/policy";
 import { formatTree, type AXNode } from "@/lib/browser/snapshot";
 import type { BrowserSettingsInfo, BrowserState, BrowserSuggestions, BrowserTab, ScriptPage } from "@/lib/browser/state";
@@ -96,8 +96,8 @@ import type { Project, ToolResult } from "./tools.js";
  */
 const can = { websites: true, devtools: true, extensions: true };
 export const limitBrowser = (o: Partial<typeof can>): void => void Object.assign(can, o);
-/** The browser tools the agent gets: all, those that need no developer tools, or none where no website opens. */
-export const browserTools = (): boolean | "pages" => can.websites && (can.devtools || "pages");
+/** What the agent is offered of the browser (`browserToolIn`). Without websites it still has the user's own servers and the project's pages. */
+export const browserTools = (): BrowserHas => ({ websites: can.websites, devtools: can.devtools });
 
 export const BROWSER_TOOLS = new Set([
   "browser_open",
@@ -118,7 +118,7 @@ export const BROWSER_TOOLS = new Set([
 /** Those that show what a page says, asks for, does and holds. Each call names its tab, and each answer. */
 const INSPECTS = new Set(["browser_console", "browser_network", "browser_performance", "browser_heap", "browser_audit"]);
 /** Those that read what only a browser's developer tools show. */
-const DEVTOOLS = new Set<string>(DEVTOOLS_BROWSER_TOOLS);
+const DEVTOOLS = new Set(DEVTOOLS_BROWSER_TOOLS);
 
 /** A heap snapshot bigger than this isn't read (it would take the main process's memory with it). */
 const MAX_HEAP_SNAPSHOT_CHARS = 300_000_000;
@@ -1009,7 +1009,7 @@ async function runTool(p: Owner, name: string, a: Record<string, unknown>, asked
   if (name === "browser_open") {
     const to = await meaning(p, String(a.url ?? ""), false);
     // Asked before the page is even requested: opening an address can already tell a site something.
-    if (to.kind === "web" && !can.websites) throw new ToolError("This version of the app opens only this computer's servers and the project's pages.");
+    if (to.kind === "web" && !can.websites) throw new ToolError("This browser opens only this computer's servers and the project's pages here, no websites.");
     if (to.kind === "web") {
       // Nobody is asked about an address that opens for no one.
       const { hostname, port } = new URL(to.url);
@@ -1328,7 +1328,7 @@ export async function browserSettings(win: BrowserWindow, op: ViewOp, nameOf: (i
   if (!can.websites) {
     // There is no section for it then.
     if (op.op === "settings") return null;
-    throw new ToolError("This version of the app opens no websites yet.");
+    throw new ToolError("This browser opens no websites here.");
   }
   switch (op.op) {
     case "clear":

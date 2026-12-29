@@ -4,9 +4,8 @@
 use everglass::agent::Session;
 use everglass::prelude::*;
 use everglass::{Across, Cookie};
-use ngtr_app::Msg;
-use ngtr_app::Out;
 use ngtr_app::sample::{self, Stage};
+use ngtr_app::{Msg, Out, chats_sample};
 use ngtr_client::State;
 use serde_json::{Value, json};
 
@@ -29,6 +28,20 @@ impl Played {
         let mut s = everglass::test(desk);
         s.set(size).unwrap();
         s.settle();
+        Self::on(s, stage)
+    }
+
+    /// In an app that has chats too, and so settings.
+    fn beside_chats() -> Self {
+        let (desk, stage) = sample::desk_with("en", sample::view(), Some(chats_sample::start()));
+        let mut s = everglass::test(desk);
+        s.settle();
+        s.click("#to-code").unwrap();
+        s.settle();
+        Self::on(s, stage)
+    }
+
+    fn on(mut s: Session, stage: Stage) -> Self {
         stage.take();
         s.click("#side-browser").unwrap();
         s.settle();
@@ -331,7 +344,7 @@ fn the_profile_is_cleared_and_given_cookies_by_a_page_nobody_sees() {
 
 #[test]
 fn a_website_that_opens_nowhere_here_opens_outside_when_pressed() {
-    let mut p = Played::new(SIZES[0]);
+    let mut p = Played::beside_chats();
     p.is(json!({ "localOnly": true }));
     p.s.fill("#browser-address", "example.com/a").unwrap();
     p.s.step("key Enter").unwrap();
@@ -347,9 +360,22 @@ fn a_website_that_opens_nowhere_here_opens_outside_when_pressed() {
     p.stage.say(Msg::Reply(tag.unwrap(), Ok(state)));
     p.s.settle();
     assert!(p.s.look().contains("example.com isn’t one of them"), "{}", p.s.look());
+    let asked_lock = p.stage.take().into_iter().find_map(|o| match o {
+        Out::Call(tag, "engine-lock:get", _) => Some(tag),
+        _ => None,
+    });
     assert_eq!(p.s.opened(), [] as [&str; 0]);
     p.press("#browser-outside");
     assert_eq!(p.s.opened(), ["https://example.com/a"]);
+
+    // Where the system has to let the engine run first, the page leads to the switch for it.
+    assert!(p.s.find("#browser-set-up").is_err());
+    let lock = asked_lock.expect("asked how the engine is");
+    p.stage.say(Msg::Reply(lock, Ok(json!({ "ok": true, "value": false }))));
+    p.s.settle();
+    assert_eq!(p.s.audit(), []);
+    p.press("#browser-set-up");
+    assert!(p.s.find("#engine-lock").is_ok(), "{}", p.s.look());
 }
 
 #[test]

@@ -1177,6 +1177,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
 - [ ] **The built-in browser** in the native app ([desktop-core.md](../product/desktop-core.md#the-built-in-browser))
   - [x] The user's own servers and the project's pages, in the web app's panel (2026-12-25)
   - [x] Websites and the agent's tools, built and off (2026-12-25)
+  - [x] The agent's tools on the user's own servers and the project's pages, on (2026-12-29)
   - [x] The proof that websites reach nothing on the computer or its network, on macOS, Windows and Linux, and the security review (2026-12-25)
   - [x] Websites' cookies outlive a restart, sealed with a key from the keychain, with Chromium (2026-12-26)
   - [x] What websites store besides cookies (`localStorage`, databases) can be kept the same way, built and off (2026-12-28)

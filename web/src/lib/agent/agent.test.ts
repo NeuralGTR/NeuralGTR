@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { agentBrowserHow, type BrowserHas } from "@/lib/browser/agent-browser";
 import { StreamCut, type StreamHandlers } from "@/lib/chat/api-client";
 import type { Usage } from "@/lib/chat/sse";
 
@@ -985,6 +986,23 @@ describe("subagents", () => {
     expect(needsApproval("browser_click", { ref: "1" }, "ask", rules)).toBe(true);
     expect(needsApproval("browser_type", { ref: "1", value: "x" }, "auto-edit", rules)).toBe(false);
     expect(describeCall("browser_click", { text: "Sign up" })).toBe("Clicked Sign up");
+  });
+
+  it("offers and describes only what the app's browser can do: no word of websites where it opens none", () => {
+    const said = (browser: true | BrowserHas) => {
+      const tools = toolsFor("ask", { browser }).filter((t) => t.function.name.startsWith("browser_"));
+      return { names: tools.map((t) => t.function.name), all: JSON.stringify(tools) + agentBrowserHow(browser) };
+    };
+    const whole = said(true);
+    expect(said({ websites: true, devtools: true })).toEqual(whole);
+    expect(whole.all).toContain("https://example.com");
+    const own = said({ websites: false, devtools: true });
+    expect(own.names).toEqual(whole.names);
+    expect(own.all).toContain("localhost:3000");
+    expect(own.all).not.toMatch(/https:|website's address|new site/);
+    expect(own.all.match(/website[^.]*\./g)).toEqual(["websites.", "websites."]);
+    const plain = said({ websites: false, devtools: false }).names;
+    expect(plain).toEqual(["browser_open", "browser_tabs", "browser_read", "browser_screenshot", "browser_console", "browser_audit", "browser_click", "browser_type"]);
   });
 
   it("offers the user's own browser (the extension) only while one is paired, and only its reading tools in Plan mode", () => {

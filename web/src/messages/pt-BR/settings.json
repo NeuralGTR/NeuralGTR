@@ -56,6 +56,7 @@
     "webSearchAndFetch": "web_search e fetch_url, para documentação, mensagens de erro e versões de pacotes. Executados pelo servidor deste app, como nos chats.",
     "agentBrowser": "Navegador do agente",
     "aBrowserTheAgent": "Um navegador de verdade que você e o agente compartilham, na aba Navegador do Inspetor. Nela ele confere seu servidor de desenvolvimento e as páginas do projeto, e pergunta antes de usar um site.",
+    "aBrowserForOwnPages": "Um navegador que você e o agente compartilham, na aba Navegador do Inspetor. Nela o agente confere seu servidor de desenvolvimento e as páginas do projeto. Sites abrem no seu navegador.",
     "checkpoints": "Checkpoints",
     "saveTheProjectBefore": "Salva o projeto antes de cada mensagem, para você poder voltar a ela. Desativado, economiza um pouco de tempo em projetos grandes; aí não é possível voltar.",
     "subfolderInstructions": "Instruções de subpastas",

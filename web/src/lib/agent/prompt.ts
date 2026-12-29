@@ -8,7 +8,7 @@
  * `subagentSystemPrompt` is the prompt of the read-only subagents the `task` tool starts.
  */
 
-import { agentBrowserHow } from "@/lib/browser/agent-browser";
+import { agentBrowserHow, type BrowserHas } from "@/lib/browser/agent-browser";
 import { BROWSER_HOW } from "@/lib/browser/tools";
 import { SCREEN_PROMPT } from "@/lib/desktop/screen";
 import { subagentLines, type AgentDef } from "./agents";
@@ -43,7 +43,7 @@ export interface PromptContext {
   /** Screen control on (docs/product/code.md#screen-control): the app_* and screen_* tools are offered too. */
   screen?: boolean;
   /** The app's built-in browser is on: the browser_* tools are offered (docs/product/code.md#the-agent-browser). */
-  browser?: boolean | "pages";
+  browser?: boolean | BrowserHas;
   /** The user's own browser is paired through the extension: the user_browser_* tools are offered (docs/product/browser-extension.md). */
   userBrowser?: boolean;
   /** Skills the agent can load with the skill tool. */

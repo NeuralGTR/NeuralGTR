@@ -1349,7 +1349,11 @@ impl Desk {
                     let open =
                         style::outline(t, look.t("code.browserPanel.openInYourBrowser"), Msg::Link(site.clone())).key("browser-outside");
                     let page = empty(t, pic(Pic::Globe, 20.0), title, Some(hint)).key("browser-elsewhere");
-                    Some(page.child(open.margin(4.0, 0.0, 0.0, 0.0)))
+                    let set_up = self.chats.setup.engine_waits().then(|| {
+                        let general = Msg::Chat(crate::chats::Act::Setting(Setting::Open(Some(Section::General))));
+                        style::outline(t, look.t("code.browserPanel.setUpInSettings"), general).key("browser-set-up")
+                    });
+                    Some(page.child(open.margin(4.0, 0.0, 0.0, 0.0)).maybe(set_up))
                 }
                 // Before the page that was asked for is there, the panel is still at its start.
                 _ if fetch.is_some() => fetch,
