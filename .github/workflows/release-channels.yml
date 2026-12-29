@@ -84,6 +84,8 @@ jobs:
         if: env.TAP_KEY != ''
         run: |
           brew tap neuralgtr/tap "$GITHUB_WORKSPACE/tap"
+          # That is a clone, which has only what is committed: the files this release gets are put into it.
+          cp -R tap/Formula tap/Casks "$(brew --repository neuralgtr/tap)/"
           # Homebrew loads formulae only from taps you trust; this one is our own checkout.
           brew trust neuralgtr/tap
           brew style neuralgtr/tap
