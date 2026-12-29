@@ -7,19 +7,18 @@
 import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import type { Automation } from "@/lib/agent/automations";
-import type { CodeSession } from "@/lib/agent/protocol";
 import { ITEM_KINDS, type Item, type ItemKind } from "@/lib/handover/items";
 import { mergeHandover } from "@/lib/handover/merge";
 
 import { CODE_SETTINGS } from "../app-host/settings.js";
 import type { StoredProject } from "../code/host.js";
 import { parseServer, type McpServer } from "../code/mcp.js";
-import { CODE_PROJECTS_FILE } from "../code/rules.js";
+import { CODE_PROJECTS_FILE, CODE_TRUST_FILE } from "../code/rules.js";
 
-import { AUTOMATIONS, SESSIONS, SESSION_ID, SNAPSHOT, SNAPSHOTS, automationHere, ofStore, projectHere, sessionHere, storeConfig, worktreeHere } from "./code-data.js";
+import { AUTOMATIONS, ID, SESSIONS, SNAPSHOT, SNAPSHOTS, automationHere, ofStore, projectHere, projectOf, sessionHere, storeConfig, worktreeHere } from "./code-data.js";
 import type { Again, Kind, Missed } from "./format.js";
 import { addModels } from "./models.js";
+import { isFields, type Fields } from "./shapes.js";
 import { dropStaged, staged, stagedBytes, stagedPath, type Staged } from "./staging.js";
 
 export const HANDED_OVER = "handed-over.json";
@@ -54,9 +53,6 @@ function write(file: string, text: string): void {
   renameSync(`${file}.handover`, file);
 }
 export const keepHandedOver = (data: string, h: HandedOver): void => write(path.join(data, HANDED_OVER), JSON.stringify(h));
-
-type Fields = Record<string, unknown>;
-const isFields = (v: unknown): v is Fields => !!v && typeof v === "object" && !Array.isArray(v);
 
 /** A file of ours as it is; null when there is none. One that can't be read stops the merge: it isn't ours to replace. */
 function own<T>(file: string, is: (v: unknown) => v is T): T | null {
@@ -132,9 +128,10 @@ function addCode(r: Run): void {
   const inFolder = (start: string) => code.filter((i) => i.id.startsWith(start)).map((i) => ({ ...i, name: i.id.slice(start.length) }));
 
   for (const s of inFolder("session/")) {
-    const v = r.value(s.file) as CodeSession | null;
-    if (!SESSION_ID.test(s.name) || !isFields(v) || v.id !== s.name || !Array.isArray(v.items) || typeof v.projectId !== "string") {
-      r.leave("code", typeof v?.title === "string" ? v.title : s.name);
+    const v = r.value(s.file);
+    const made = ID.test(s.name) && isFields(v) && v.id === s.name ? sessionHere(v) : null;
+    if (!made) {
+      r.leave("code", isFields(v) && typeof v.title === "string" ? v.title : s.name);
       continue;
     }
     const folder = path.join(data, SESSIONS);
@@ -144,7 +141,7 @@ function addCode(r: Run): void {
       continue;
     }
     mkdirSync(folder, { recursive: true, mode: 0o700 });
-    write(path.join(folder, `${s.name}.json`), JSON.stringify(sessionHere(v)));
+    write(path.join(folder, `${s.name}.json`), JSON.stringify(made));
     r.count("code", s.id, "added");
   }
 
@@ -197,7 +194,7 @@ function addCode(r: Run): void {
         return [];
       }
       const v = r.value(i.file);
-      return [{ ...i, v: isFields(v) && v.id === i.name ? v : null }];
+      return [{ ...i, v: isFields(v) && v.id === i.name && ID.test(i.name) ? v : null }];
     });
     type Fresh = (typeof fresh)[number];
     return {
@@ -216,12 +213,11 @@ function addCode(r: Run): void {
   const projects = list(CODE_PROJECTS_FILE, "project/");
   const project = (id: unknown) => projects.all.find((p) => p.id === id) as StoredProject | undefined;
   const automations = list(AUTOMATIONS, "automation/");
-  // Rules and automations of the user's stay after their project is removed. They mustn't count for another folder that brings its id.
-  const spokenFor = new Set([...rulesHere(data), ...automations.all.map((a) => (a.ctx as Automation["ctx"] | undefined)?.project?.id)]);
+  // Rules, approvals and automations of the user's stay after their project is removed. They mustn't count for another folder that brings its id.
+  const spokenFor = new Set<unknown>([...rulesHere(data), ...approvedHere(data), ...automations.all.map(projectOf)]);
   let trees = projects.fresh.filter((i) => i.v?.worktreeOf !== undefined);
   for (const i of projects.fresh.filter((i) => !trees.includes(i))) {
-    const ok = i.v && typeof i.v.name === "string" && typeof i.v.root === "string" && path.isAbsolute(i.v.root) && !spokenFor.has(i.name);
-    projects.add(i, ok ? projectHere(i.v!) : null);
+    projects.add(i, i.v && !spokenFor.has(i.name) ? projectHere(i.v) : null);
   }
   // One can be made from another, in any order.
   for (let next = trees; next.length; trees = trees.filter((i) => !next.includes(i))) {
@@ -232,21 +228,24 @@ function addCode(r: Run): void {
   projects.keep();
 
   for (const i of automations.fresh) {
-    const a = i.v && typeof i.v.name === "string" && isFields(i.v.ctx) && isFields(i.v.schedule) ? (i.v as unknown as Automation) : null;
-    const where = project(a?.ctx.project?.id);
-    automations.add(i, a && where ? (automationHere(a, where) as unknown as Fields) : null);
+    const where = i.v && project(projectOf(i.v));
+    automations.add(i, where && !spokenFor.has(i.name) ? (automationHere(i.v!, where) as Fields | null) : null);
   }
   automations.keep();
 }
 
-/** The projects the user made rules for here. */
-function rulesHere(data: string): Set<string> {
+/** The names in a file of settings; none when it isn't there or can't be read, as then nothing in it counts. */
+function names(file: string, of: (v: { rules?: object }) => object | undefined): string[] {
   try {
-    return new Set(Object.keys((JSON.parse(readFileSync(path.join(data, CODE_SETTINGS), "utf8")) as { rules?: object }).rules ?? {}));
+    return Object.keys(of(JSON.parse(readFileSync(file, "utf8")) as object) ?? {});
   } catch {
-    return new Set();
+    return [];
   }
 }
+/** The projects the user made rules for here. */
+const rulesHere = (data: string) => names(path.join(data, CODE_SETTINGS), (v) => v.rules);
+/** The projects and automations with something the user approved. Their ids are parts of the names (code/trust.ts); other parts are no ids of ours. */
+const approvedHere = (data: string) => names(path.join(data, CODE_TRUST_FILE), (v) => v).flatMap((name) => name.split(/[:/]/));
 
 const MOST_SERVERS = 20;
 

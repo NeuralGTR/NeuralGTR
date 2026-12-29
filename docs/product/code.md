@@ -1015,7 +1015,7 @@ Exit 0 is silent. Hooks come from two files, read fresh before every call:
   that exact file in a native dialog (the main process remembers the file's hash per project; a changed file is
   asked about again, and **Don't run** holds until the app quits). **Inspector → Project → Hooks** shows them and
   **Ask again before they run** forgets the approval; once the file was changed or removed it is **Forget the approval**
-  ([automations wait](#what-a-run-starts-by-itself) until then).
+  ([automations wait](#what-a-run-starts-by-itself) until then). Removing a project forgets everything approved for it.
 
 ```json
 {

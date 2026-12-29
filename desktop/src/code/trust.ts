@@ -13,11 +13,13 @@ import { BrowserWindow, app, dialog, type IpcMainInvokeEvent } from "electron";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 
+import { CODE_TRUST_FILE } from "./rules.js";
+
 const say = translator("desktop.dialogs", appLocale);
 
 export type TrustKind = "hooks" | "mcp" | "plugin" | "command" | "references" | "automation" | "mcp-skill";
 
-const file = () => path.join(app.getPath("userData"), "code-hooks-trust.json");
+const file = () => path.join(app.getPath("userData"), CODE_TRUST_FILE);
 // Hooks were stored under the bare project id before MCP servers needed approval too.
 const key = (kind: TrustKind, projectId: string) => (kind === "hooks" ? projectId : `${kind}:${projectId}`);
 
@@ -42,6 +44,14 @@ export function forget(kind: TrustKind, projectId: string): void {
   const t = read();
   delete t[key(kind, projectId)];
   writeFileSync(file(), JSON.stringify(t, null, 2));
+}
+
+/** Everything approved for a project that is removed: another one must never find it under the same id. */
+export function forgetProject(projectId: string): void {
+  const t = read();
+  // `<project>` for hooks, else `<kind>:<project>`, alone or followed by which command, plugin or skill.
+  const left = Object.entries(t).filter(([k]) => k !== projectId && k.slice(k.indexOf(":") + 1).split(/[:/]/)[0] !== projectId);
+  if (left.length < Object.keys(t).length) writeFileSync(file(), JSON.stringify(Object.fromEntries(left), null, 2));
 }
 
 const declined = new Set<string>();

@@ -46,7 +46,7 @@ const source = (): Source => ({
   missed: [],
   again: [{ what: "account", name: "" }],
   items: (async function* () {
-    yield jsonItem("code", "project/p1", { id: "p1", name: "One", root: path.join(base, "one") });
+    yield jsonItem("code", "project/p1", { id: "p1", name: "One", root: path.join(base, "one"), network: true, addedAt: 1 });
   })(),
 });
 const electronGives = async () => {
@@ -214,7 +214,7 @@ describe("without the other app, NeuralGTR Code's files", () => {
     await fileStore(path.join(electronData, "code-sessions")).put(session("whole"));
     await fileStore(path.join(electronData, "code-sessions"), { log: true }).put(session("logged", { claim: { ctx, attempts: 0 }, redo: 2 }));
     put("code-sessions/logged.json", session("logged", { title: "older" }));
-    put("code-automations.json", [{ id: "a1", name: "Nightly", prompt: "Test it", ctx, mode: "ask", schedule: { type: "daily", time: "03:00" }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } }]);
+    put("code-automations.json", [{ id: "a1", name: "Nightly", prompt: "Test it", ctx, mode: "ask", schedule: { kind: "daily", time: "03:00", days: [] }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } }]);
     put(`snapshots/${GIT}/HEAD`, "ref: refs/heads/main");
     put(`snapshots/${GIT}/index.lock`, "");
     for (const secret of ["account.bin", "code-providers.bin", "mcp-auth.json", "mcp-servers.json", "remembered-approvals.json", "code-hooks-trust.json", "computer-id.txt"]) put(secret, "{}");

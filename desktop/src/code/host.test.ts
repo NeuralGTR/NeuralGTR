@@ -1122,6 +1122,21 @@ describe("what comes with a project and isn't approved, in an automation (docs/p
     expect(r.last.note).not.toMatch(/hooks/);
   });
 
+  it("forgets what was approved for a project when it is removed, and nothing of another one", async () => {
+    const p = await brings();
+    await p.approve();
+    const file = path.join(ipc.userData, "code-hooks-trust.json");
+    const approved = () => JSON.parse(readFileSync(file, "utf8")) as Record<string, string>;
+    const own = { [`command:${p.id}:deploy`]: "x", [`plugin:${p.id}/lint`]: "x", [`mcp-skill:${p.id}:project:team:skill://a`]: "x" };
+    const others = { other: "x", "mcp:other": "x", "plugin:user/lint": "x", [`command:other:${p.id}`]: "x", "automation:a1": "x" };
+    writeFileSync(file, JSON.stringify({ ...approved(), ...own, ...others }));
+    const names = (id: string) => Object.keys(approved()).filter((k) => k.split(/[:/]/).slice(0, 2).includes(id));
+    expect(names(p.id)).toHaveLength(6);
+    await value(invoke("code:remove-project", { project: p.id }));
+    expect(names(p.id)).toEqual([]);
+    expect(approved()).toMatchObject(others);
+  });
+
   describe("once the approved hooks are changed or gone", () => {
     type P = Awaited<ReturnType<typeof brings>>;
     const file = (p: P) => path.join(p.root, ".neuralgtr/hooks.json");

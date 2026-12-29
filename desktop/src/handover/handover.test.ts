@@ -7,12 +7,15 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { fileStore } from "@/lib/agent/node/file-store";
+import { createHost, type HostEnv } from "@/lib/agent/host";
+import { automationStore, fileStore } from "@/lib/agent/node/file-store";
 import type { CodeSession } from "@/lib/agent/protocol";
 import { readHandover } from "@/lib/handover/read";
 import { openStorage } from "@/lib/workspace/page/storage";
 
+import { configure } from "../app-host/electron";
 import { Snapshots } from "../code/snapshots";
+import type { TrustKind } from "../code/trust";
 
 import { copiedWrong, madeCheckpoint, sums, wentBack } from "../../../app/packaging/checkpoints.mjs";
 
@@ -28,6 +31,7 @@ const { give } = await import("./give");
 const { handedOver, mergeStaged } = await import("./merge");
 const { stage, staged } = await import("./staging");
 const { take } = await import("./take");
+const { trust } = await import("../code/trust");
 
 const KEY = "sk-made-up-and-never-to-be-seen";
 const GIT = `${"ab".repeat(12)}.git`;
@@ -141,7 +145,7 @@ beforeEach(async () => {
   put("code-projects.json", [{ id: "p1", name: "One", root: path.join(base, "one"), sandbox: true, addedAt: 1 }]);
   await fileStore(path.join(from, "code-sessions")).put(session("whole"));
   await fileStore(path.join(from, "code-sessions"), { log: true }).put(session("logged", { claim: { attempts: 0 }, redo: 2 }));
-  put("code-automations.json", [{ id: "a1", name: "Nightly", prompt: "Test", ctx: { project: { id: "p1" }, model: "m" }, mode: "ask", schedule: { type: "daily", time: "03:00" }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } }]);
+  put("code-automations.json", [{ id: "a1", name: "Nightly", prompt: "Test", ctx: { project: { id: "p1" }, model: "m" }, mode: "ask", schedule: { kind: "daily", time: "03:00", days: [] }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } }]);
   put(`snapshots/${GIT}/HEAD`, "ref: refs/heads/main");
   put(`snapshots/${GIT}/objects/ab/cdef`, "an object");
   put(`snapshots/${GIT}/index.lock`, "");
@@ -465,6 +469,8 @@ describe("what comes in", () => {
     expect(local("neuralgtr.providers.v1")).toBeNull();
   });
 
+  const automation = (id: string, more: object = {}) =>
+    jsonItem("code", `automation/${id}`, { id, name: id, prompt: "x", ctx: { project: { id: "p1" }, model: "m" }, mode: "ask", schedule: { kind: "daily", time: "03:00", days: [] }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 }, ...more });
   const brought = async (items: Item[]) => {
     const lines: string[] = [];
     for await (const l of linesFrom({ count: items.length, missed: [], again: [], items: (async function* () { yield* items; })() })) lines.push(l);
@@ -567,8 +573,96 @@ describe("what comes in", () => {
     expect((read("code-projects.json") as { id: string }[]).map((p) => p.id)).toEqual(["p2"]);
   });
 
+  it("gives no other folder, and no other automation, what the user approved here", async () => {
+    configure({ data: to, logs: to, downloads: to });
+    const approved = { hooks: "p1", mcp: "p2", references: "p3", command: "p4:deploy", plugin: "p5/lint", "mcp-skill": "p6:project:docs:skill://x", automation: "a1" } as const;
+    for (const [kind, id] of Object.entries(approved)) trust(kind as TrustKind, id, "the same text");
+    const project = (id: string) => jsonItem("code", `project/${id}`, { id, name: id, root: path.join(base, id), network: true, addedAt: 1 });
+    const ids = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "mcp:p7", "../../p7", "__proto__"];
+    const done = await brought([...ids.map(project), automation("a1", { ctx: { project: { id: "p7" }, model: "m" } }), automation("a2", { ctx: { project: { id: "p7" }, model: "m" } })]);
+    expect(done.missed.map((m) => m.name)).toEqual([...ids.filter((id) => id !== "p7"), "a1"]);
+    expect((read("code-projects.json") as { id: string }[]).map((p) => p.id)).toEqual(["p7"]);
+    expect((read("code-automations.json") as { id: string }[]).map((a) => a.id)).toEqual(["a2"]);
+  });
+
+  it("brings no project that the app itself wouldn't open", async () => {
+    const home = path.join(base, "home");
+    for (const name of ["HOME", "USERPROFILE"]) vi.stubEnv(name, home);
+    mkdirSync(home, { recursive: true });
+    symlinkSync(home, path.join(base, "same"), "junction");
+    const [mine, other] = [path.join(home, "mine"), path.join(home, "other")];
+    const bad: Record<string, object> = {
+      home: { root: home },
+      disk: { root: path.parse(home).root },
+      dots: { root: `${mine}${path.sep}..` },
+      link: { root: path.join(base, "same") },
+      above: { root: base },
+      relative: { root: "mine" },
+      "home beside it": { root: mine, folders: [home] },
+      "the disk beside it": { root: mine, folders: [path.parse(home).root] },
+      "one in the other": { root: mine, folders: [path.join(mine, "deeper")] },
+      ...(process.platform === "win32" ? { share: { root: "\\\\localhost\\share" }, "share beside it": { root: mine, folders: ["//localhost/share"] } } : { system: { root: "/usr/local/x" } }),
+      "folders of another kind": { root: mine, folders: "x" },
+      "no day": { root: mine, addedAt: "x" },
+      "sandbox of another kind": { root: mine, sandbox: "yes" },
+    };
+    const project = (id: string, name: string, more: object) => jsonItem("code", `project/${id}`, { id, name, network: true, addedAt: 1, ...more });
+    const done = await brought([...Object.entries(bad).map(([name, more], i) => project(`p${i}`, name, more)), project("good", "Good", { root: mine, folders: [other] })]);
+    vi.unstubAllEnvs();
+    expect(done.missed.map((m) => m.name)).toEqual(Object.keys(bad));
+    expect(read("code-projects.json")).toEqual([{ id: "good", name: "Good", root: mine, folders: [other], network: true, addedAt: 1 }]);
+  });
+
+  it("leaves out a session or an automation that would keep Code from starting", async () => {
+    let deep: object = {};
+    for (let i = 0; i < 200; i++) deep = { deep };
+    const tool = { kind: "tool", id: "t", callId: "c", name: "read_file", args: {}, status: "done", output: "" };
+    const sessions: Record<string, object> = {
+      "no item": { items: [null] },
+      "no items": { items: "x" },
+      "item without words": { items: [{ kind: "user", id: "u" }] },
+      "calls of another kind": { items: [{ kind: "assistant", id: "a", text: "", calls: [null], at: 1 }] },
+      "steps of another kind": { items: [{ ...tool, sub: [null] }] },
+      "too deep": { items: [{ ...tool, args: deep }] },
+      "no todo": { todos: [null] },
+      "day in words": { updatedAt: "x" },
+      "no day": { createdAt: undefined },
+      "part of a millisecond": { updatedAt: 1.5 },
+      "day beyond all days": { updatedAt: 1e300 },
+      "skills of another kind": { mcpSkills: "x" },
+      "goal of another kind": { goal: { status: "done", objective: "x", round: -1 } },
+    };
+    const automations: Record<string, object> = {
+      "history of another kind": { history: "x" },
+      "no run in the history": { history: [null] },
+      "no count of runs": { runs: undefined },
+      "last run of another kind": { lastRun: "x" },
+      "no schedule": { schedule: {} },
+      "time of another kind": { schedule: { kind: "daily", time: 3, days: [] } },
+      "no words": { prompt: 1 },
+      "no model": { ctx: { project: { id: "p1" } } },
+      "context of another kind": { ctx: { project: { id: "p1" }, model: "m", contextTokens: "x" } },
+      "no project": { ctx: { project: null, model: "m" } },
+    };
+    const all = [{ kind: "user", id: "u", text: "hi", at: 1 }, { kind: "assistant", id: "a", text: "", calls: [{ id: "c", name: "read_file", arguments: "{}" }], at: 2 }, { ...tool, sub: [tool] }, { kind: "later", id: "l" }];
+    const done = await brought([
+      jsonItem("code", "project/p1", { id: "p1", name: "One", root: path.join(base, "one"), network: true, addedAt: 1 }),
+      ...Object.entries(sessions).map(([title, more], i) => jsonItem("code", `session/s${i}`, session(`s${i}`, { title, ...more }))),
+      jsonItem("code", "session/good", session("good", { items: all })),
+      ...Object.entries(automations).map(([name, more], i) => automation(`a${i}`, { name, ...more })),
+      automation("good", { history: [{ at: 1, status: "started" }] }),
+    ]);
+    expect(done.missed.map((m) => m.name)).toEqual([...Object.keys(sessions), ...Object.keys(automations)]);
+
+    const host = createHost({ store: fileStore(path.join(to, "code-sessions")), automations: automationStore(path.join(to, "code-automations.json")), settings: () => ({}), rules: { read: () => [] }, skillsOff: () => [], call: async () => null } as unknown as HostEnv);
+    await host.load();
+    const view = host.snapshot();
+    expect([view.loaded, Object.keys(view.sessions), view.automations.map((a) => a.id)]).toEqual([true, ["good"], ["good"]]);
+    expect(view.sessions.good.items).toEqual(all);
+  });
+
   it("gives no other folder an automation whose project was removed here", async () => {
-    const automation = { id: "a1", name: "Nightly", prompt: "x", ctx: { project: { id: "p1", root: path.join(base, "one") }, model: "m", sandbox: true }, mode: "full-auto", schedule: { type: "daily", time: "03:00" }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } };
+    const automation = { id: "a1", name: "Nightly", prompt: "x", ctx: { project: { id: "p1", root: path.join(base, "one") }, model: "m", sandbox: true }, mode: "full-auto", schedule: { kind: "daily", time: "03:00", days: [] }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } };
     put("code-automations.json", [automation], to);
     const project = (id: string) => jsonItem("code", `project/${id}`, { id, name: id, root: base, network: true, addedAt: 1 });
     expect((await brought([project("p1"), project("p2")])).missed).toEqual([{ kind: "code", name: "p1", why: "unreadable" }]);
@@ -645,7 +739,7 @@ describe("what comes in", () => {
     });
 
     it("isn't what an automation runs with: that is the project as it is here", async () => {
-      const automation = (id: string, ctx: object) => code(`automation/${id}`, { id, name: id, prompt: "x", ctx: { model: "m", sandbox: true, ...ctx }, mode: "ask", schedule: { type: "daily", time: "03:00" }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } });
+      const automation = (id: string, ctx: object) => code(`automation/${id}`, { id, name: id, prompt: "x", ctx: { model: "m", sandbox: true, ...ctx }, mode: "ask", schedule: { kind: "daily", time: "03:00", days: [] }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } });
       const plain = { id: "p2", name: "Two", root: path.join(base, "two"), network: true, addedAt: 1 };
       const done = await brought([
         automation("a1", { project: { id: "p1", root: base, sandbox: false, folders: [base], worktreeOf: "p2" } }),
@@ -666,7 +760,7 @@ describe("what comes in", () => {
     const kept = { local: true, mcpSkills: ["s"], cloud: { repo: "a/b", commit: "c" }, workProjectId: "p2", branch: "b", archived: true };
     const ended = { ...goal, status: "done", reason: "met" };
     const project = { id: "p1", name: "One", root: path.join(base, "one"), network: true, sandbox: true, addedAt: 1 };
-    const automation = { id: "a1", name: "Nightly", prompt: "x", ctx: { project: { id: "p1" }, model: "m" }, mode: "full-auto", schedule: { type: "daily", time: "03:00" }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } };
+    const automation = { id: "a1", name: "Nightly", prompt: "x", ctx: { project: { id: "p1" }, model: "m" }, mode: "full-auto", schedule: { kind: "daily", time: "03:00", days: [] }, enabled: true, nextAt: 5, createdAt: 1, lastRun: null, runs: { day: "", count: 0 } };
     const done = await brought([
       jsonItem("code", "session/s1", session("s1", { ...granted, ...kept })),
       jsonItem("code", "session/s2", session("s2", { goal: ended })),

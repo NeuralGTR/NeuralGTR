@@ -48,7 +48,7 @@ import { readZip } from "./zip.js";
 import { projectFiles } from "./project-files.js";
 import { projectMap } from "./project-map.js";
 import { approvalDetail, listReferences, referencesForPrompt, setReferenceApproval } from "./references.js";
-import { approveFile, forget, isChanged, isTrusted, trust } from "./trust.js";
+import { approveFile, forget, forgetProject, isChanged, isTrusted, trust } from "./trust.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
 import { browserSettings, browserTool, browserView, closeBrowser, scriptPage, setBrowserEmitter } from "./browser.js";
 import { parseViewOp } from "./browser-rules.js";
@@ -622,6 +622,7 @@ export function installCodeHost(): void {
     closeBrowser(String(a.project));
     // Its worktree sessions' entries go too (their folders stay until git's `worktree prune` or you remove them).
     save(load().filter((p) => p.id !== a.project && p.worktreeOf !== a.project));
+    forgetProject(String(a.project));
     void closeTerminal(String(a.project));
     return true;
   });
