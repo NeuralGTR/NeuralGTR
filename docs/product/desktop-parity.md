@@ -222,7 +222,7 @@ Accepted on 2026-12-29, with the reason beside each in the tables above. They ar
 | **Help → Troubleshooting**: the logs, a bug report, profiles | Yes | T, H |
 | Chats or sessions that can't be saved, as on a full disk: said once, and tried again until it works | Yes | T, H: a file that refuses to be written |
 | Several windows, and their places at the next start | Yes | T, W: a session moved to a window of its own, used there and closed |
-| Links that open the app | Yes; for the AppImage and the `.tar.xz` after a press in **Settings → General → Show in the apps menu**, tried on Xfce without a screen with the `.tar.xz`, not yet passed with the AppImage | T; opened by the system on CI's macOS, Windows and Linux (`.deb`) |
+| Links that open the app | Yes; for the AppImage and the `.tar.xz` after a press in **Settings → General → Show in the apps menu**, tried on Xfce without a screen, both passed (2026-12-29) | T; opened by the system on CI's macOS, Windows and Linux (`.deb`) |
 | Starting at login (the Electron app has none) | Yes | T |
 | One running copy, the lock on its data | Yes | T |
 | Updates | Yes, but no feed is set. A copy from a store or a Linux repository says that its system brings the new version | I: macOS, Windows, Linux (AppImage) |
