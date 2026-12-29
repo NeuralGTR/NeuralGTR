@@ -111,6 +111,22 @@ jobs:
           (cd ../../desktop && npm run build)
           (cd .. && cargo build --locked -p ngtr-native --example engine_host)
           node --test --test-force-exit test/window.test.mjs
+      # A person presses a website's page in the app's real window, and its tone has to come out of a loudspeaker that no one hears: from the app
+      # alone, close to the page's own clock, and not once it is muted or closed. The same app without sound has to be silent.
+      - name: What a website plays is heard
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' && runner.os == 'Linux' }}
+        timeout-minutes: 15
+        working-directory: app
+        run: |
+          sudo apt-get install -y pulseaudio pulseaudio-utils libasound2-plugins xvfb xdotool openbox xterm
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=none
+          pactl set-default-sink none
+          cargo build --locked -p ngtr-native --example engine_sound --no-default-features --features pages,location
+          mv target/debug/examples/engine_sound "$RUNNER_TEMP/without-sound"
+          cargo build --locked -p ngtr-native --example engine_sound
+          xvfb-run -a -s "-screen 0 1280x1024x24" node crates/ngtr-native/examples/engine_sound.mjs target/debug/examples/engine_sound
+          xvfb-run -a -s "-screen 0 1280x1024x24" node crates/ngtr-native/examples/engine_sound.mjs "$RUNNER_TEMP/without-sound" silent
       # Diagrams, a preview and a server's app in the whole app, as where there is no web view. Python is above, without the internet.
       - name: The app's own pages in the engine
         if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
