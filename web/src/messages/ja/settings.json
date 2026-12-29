@@ -192,7 +192,7 @@
   "models": {
     "account": "アカウント",
     "thisDevice": "このデバイス",
-    "untilQuit": "このコンピューターにはこのキーを暗号化するキーチェーンがないため、アプリを終了すると NeuralGTR はキーを忘れます。{system, select, linux {保存するには、gnome-keyring や KWallet などのキーチェーンサービスをインストールして、アプリを起動し直してください。} other {}}",
+    "untilQuit": "このコンピューターのキーチェーンがない、ロックされている、または拒否したため、NeuralGTR はこのキーを暗号化できませんでした。キーは保存されず、アプリを終了すると失われます。{system, select, linux {保存するには、キーチェーンのロックを解除するか、gnome-keyring や KWallet などのサービスをインストールし、アプリを起動し直してキーをもう一度追加してください。} other {保存するには、キーチェーンのロックを解除し、アプリを起動し直してキーをもう一度追加してください。}}",
     "itIsnTUsed": "{providerRefusal} 使われません。",
     "key": " · キー …{keyHint}",
     "model": " · {length, plural, one {# 個のモデル} other {# 個のモデル}}",

@@ -10,7 +10,10 @@ import { LOCAL_KEYS } from "@/lib/desktop/device-keys";
 
 const { DatabaseSync: Database } = process.getBuiltinModule("node:sqlite");
 
-/** Provider and search keys come here only where no keychain can seal them (lib/desktop/device-keys.ts). They stay in memory. */
+/**
+ * Provider and search keys are the host's to keep (lib/desktop/device-keys.ts): none is written here. A copy that an earlier
+ * build wrote is read, and goes for good once the host has it.
+ */
 const UNSEALED: ReadonlySet<string> = new Set(Object.values(LOCAL_KEYS));
 
 /** A chat being written is saved many times a second: the file hears of it this often at most. */
@@ -44,6 +47,7 @@ export function openStorage(file: string, heard: (error: string | null) => void 
     /** Writes what is waiting, and closes the file. */
     close() {
       local.flush();
+      local.wipe();
       db.close();
     },
   };
@@ -79,10 +83,14 @@ function keptLocally(db: DatabaseSync, heard: (error: string | null) => void) {
   const drop = db.prepare("DELETE FROM local WHERE key = ?");
   const waiting = new Set<string>();
   let timer: ReturnType<typeof setTimeout> | null = null;
+  let traces = false;
   const flush = () => {
     if (timer) clearTimeout(timer);
     timer = null;
     if (!waiting.size) return;
+    const secret = [...waiting].some((key) => UNSEALED.has(key));
+    // What is deleted is overwritten too, which SQLite otherwise leaves for later.
+    if (secret) db.exec("PRAGMA secure_delete = ON");
     db.exec("BEGIN IMMEDIATE");
     try {
       for (const key of waiting) {
@@ -95,7 +103,22 @@ function keptLocally(db: DatabaseSync, heard: (error: string | null) => void) {
     } catch (e) {
       db.exec("ROLLBACK");
       throw e;
+    } finally {
+      if (secret) db.exec("PRAGMA secure_delete = OFF");
     }
+    traces ||= secret;
+  };
+  /** Empties the log beside the file, which still has what was deleted. Not while something else reads there: then it is tried again. */
+  const wipe = () => {
+    if (!traces) return true;
+    // It doesn't wait for the other: the chats would stand still.
+    db.exec("PRAGMA busy_timeout = 0");
+    try {
+      traces = db.prepare("PRAGMA wal_checkpoint(TRUNCATE)").get()?.busy !== 0;
+    } finally {
+      db.exec("PRAGMA busy_timeout = 5000");
+    }
+    return !traces;
   };
   let failing = false;
   /** A full disk or a locked file: said once, and what is waiting is tried again until it is saved. */
@@ -104,6 +127,7 @@ function keptLocally(db: DatabaseSync, heard: (error: string | null) => void) {
       flush();
       if (failing) heard(null);
       failing = false;
+      if (!wipe()) timer = setTimeout(later, RETRY_MS);
     } catch (e) {
       timer = setTimeout(later, RETRY_MS);
       if (failing) return;
@@ -117,13 +141,7 @@ function keptLocally(db: DatabaseSync, heard: (error: string | null) => void) {
     waiting.add(key);
     timer ??= setTimeout(later, FLUSH_MS);
   });
-  // One that an earlier build wrote down goes from the file, overwritten, and lasts until the app quits.
-  if ([...UNSEALED].some((key) => kept.has(key))) {
-    db.exec("PRAGMA secure_delete = ON");
-    UNSEALED.forEach((key) => waiting.add(key));
-    later();
-  }
-  return { storage, flush };
+  return { storage, flush, wipe };
 }
 
 /** A request that answers in a moment, as IndexedDB's do. */

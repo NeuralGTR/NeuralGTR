@@ -11,6 +11,7 @@ import { readFiles } from "./attachments.js";
 import { computerKeys } from "./computers.js";
 import { addDocuments } from "./documents.js";
 import { app, invoke } from "./electron.js";
+import { heldKeys } from "./held-keys.js";
 import type { openPython } from "./python.js";
 import type { codeSettingsIn } from "./settings.js";
 import { systemVoice } from "./system-voice.js";
@@ -41,7 +42,7 @@ export function openChats(o: { door: { origin: string; key: string }; settings: 
       if (channel === "voice:tell") return o.notice("chat:voice", arg);
       if (channel === "voice:system") return systemVoice((arg ?? {}) as Record<string, unknown>);
       if (!CALLS.has(channel) || channel === "agent:config") throw new Error("Chats can't do that.");
-      return invoke(channel, arg);
+      return heldKeys(channel, await invoke(channel, arg));
     },
     notice: o.notice,
     unsaved: (error) => tellUnsaved("chats", error),

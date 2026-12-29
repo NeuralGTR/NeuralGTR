@@ -288,7 +288,7 @@ in its first half second, and never answers it by itself, and nothing the agent 
 and seals each text with it (XChaCha20-Poly1305). The host writes the sealed text to the same files as the Electron app.
 
 - A key that can't be read now, because the keychain is locked, is never replaced: that would lose every secret.
-- Without a keychain, sign-ins and keys last until the app quits. Settings says so beside a provider's or a search engine's key and names what to install on Linux. No key is written down unsealed instead.
+- Without a keychain, or with one that is locked or refuses, sign-ins and keys last until the app quits. Settings says so beside a provider's or a search engine's key and names what to install on Linux. No key is written down unsealed instead.
 - Calls may wait for the user to unlock the keychain, so they never go on the thread that draws.
 - Texts the Electron app sealed can't be opened with this key, and the native app never asks for the Electron app's (**NeuralGTR Safe Storage**): macOS would ask the user for their password.
   So no key and no sign-in is carried over ([the whole handover](#the-whole-handover)).

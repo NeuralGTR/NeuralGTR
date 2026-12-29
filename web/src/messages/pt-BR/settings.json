@@ -192,7 +192,7 @@
   "models": {
     "account": "Conta",
     "thisDevice": "Este dispositivo",
-    "untilQuit": "Este computador não tem um chaveiro para criptografar esta chave, então o NeuralGTR a esquece quando você sai do app.{system, select, linux { Para mantê-la, instale um serviço de chaveiro como gnome-keyring ou KWallet e inicie o app de novo.} other {}}",
+    "untilQuit": "O NeuralGTR não conseguiu criptografar esta chave com o chaveiro deste computador, porque ele não existe, está bloqueado ou recusou. Por isso ela não é salva e é esquecida quando você sai.{system, select, linux { Para mantê-la, desbloqueie o chaveiro ou instale um serviço como gnome-keyring ou KWallet, inicie o app de novo e adicione a chave outra vez.} other { Para mantê-la, desbloqueie o chaveiro, inicie o app de novo e adicione a chave outra vez.}}",
     "itIsnTUsed": "{providerRefusal} Ele não é usado.",
     "key": " · chave …{keyHint}",
     "model": " · {length, plural, one {# modelo} other {# modelos}}",

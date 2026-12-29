@@ -1613,7 +1613,7 @@ fn a_provider_is_connected_with_a_key_that_is_then_forgotten() {
 fn a_key_that_no_keychain_seals_says_at_its_provider_how_long_it_lasts() {
     let (mut s, stage) = settings("Models");
     s.click("tab \"API keys\"").unwrap();
-    const WARNS: &str = "forgets it when you quit";
+    const WARNS: &str = "is forgotten when you quit";
     assert!(!s.look().contains(WARNS), "{}", s.look());
     s.click("#add-mistral").unwrap();
     s.fill("#provider-key", "sk-made-up-1234").unwrap();

@@ -95,8 +95,10 @@ works with a Gemini API key.
   `desktop/src/code/device-keys.ts`); the search backend's key is kept the same way. Keys an earlier version left in
   Local Storage move into the keychain on the first launch, and the plain copies are deleted (Chromium may keep old
   bytes on disk until it compacts that storage). Without a keychain the
-  Electron app keeps them as a browser does. The native app writes none down: they last until it quits, which **Settings → Models** says at
-  each provider, with what to install on Linux (`UNSEALED` in `lib/workspace/page/storage.ts`).
+  Electron app keeps them as a browser does. In the native app
+  its host holds the keys. One that the keychain doesn't take, because it is missing, locked or refuses, is written nowhere and lasts until
+  the app quits: **Settings → Models** says so at the provider, and the log why. A plain copy that an earlier build left goes once the
+  keychain has the key, or at once into memory where there is no keychain, and is overwritten in the file (`lib/workspace/page/storage.ts`).
 - **Account** (signed in): AES-256-GCM with the user's own key (the one [sync.md](sync.md) uses),
   the row's identity as associated data. Header values are encrypted the same way. Listings return
   the key's last four characters and the header names only; a key is never sent back to the browser.

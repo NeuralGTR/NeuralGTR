@@ -34,13 +34,13 @@ const MAX_SETUP_FILE = 4_000_000;
 const providersInAccount = ({ user, features }: Workspace) => !!user && !features.off("providers");
 
 /** A saved connection without its secrets. */
-function view(c: AccountConnection | DeviceConnection, where: (typeof KEPT)[number], policy: ManagedPolicy | null) {
+function view(c: AccountConnection | DeviceConnection, where: (typeof KEPT)[number], policy: ManagedPolicy | null, unsealed = false) {
   const { id, kind, label, baseUrl, models } = c;
   const hint = "key" in c ? keyHint(c.key) : c.keyHint;
   const headers = "headerNames" in c ? c.headerNames : Object.keys(("headers" in c && c.headers) || {});
   const why = providerRefusal(policy, c);
   const refused = why && translator("settings")("models.itIsnTUsed", { providerRefusal: why });
-  return { id, kind, label, baseUrl, models, where, keyHint: hint, headerNames: headers ?? [], ...(refused ? { refused } : {}), ...(where === "device" && hint && deviceKeysUnsealed() ? { untilQuit: true } : {}) };
+  return { id, kind, label, baseUrl, models, where, keyHint: hint, headerNames: headers ?? [], ...(refused ? { refused } : {}), ...(hint && unsealed ? { untilQuit: true } : {}) };
 }
 
 const draft = (a: Fields): ConnectionDraft => ({
@@ -70,9 +70,10 @@ export const providerCommands: Record<string, Command> = {
     // The server refuses what it forbids either way.
     const policy = await managedPolicy().then((p) => p.policy, () => null);
     const allowed = PROVIDER_KINDS.filter((k) => !policy?.providers.allow || policy.providers.allow.includes(k));
+    const unsealed = await deviceKeysUnsealed();
     return {
       kinds: await Promise.all(allowed.map(async (kind) => ({ kind, ...PROVIDERS[kind], tile: await providerTile(kind) }))),
-      connections: [...account.map((c) => view(c, "account", policy)), ...deviceConnections().map((c) => view(c, "device", policy))],
+      connections: [...account.map((c) => view(c, "account", policy)), ...deviceConnections().map((c) => view(c, "device", policy, unsealed))],
       error,
     };
   },
@@ -120,12 +121,13 @@ export const providerCommands: Record<string, Command> = {
 
   /** What the chats search the web with (docs/product/search.md#search-backends): null is our own search. */
   "search.engine": async (_a, { now }) => {
+    const unsealed = await deviceKeysUnsealed();
     const device = deviceSearchBackend();
     const account = providersInAccount(now()) ? await loadAccountSearch().catch(() => null) : null;
     return {
       kinds: SEARCH_BACKENDS,
       engine: device
-        ? { kind: device.kind, hint: device.kind === "searxng" ? device.url : keyHint(device.key), where: "device", ...("key" in device && deviceKeysUnsealed() ? { untilQuit: true } : {}) }
+        ? { kind: device.kind, hint: device.kind === "searxng" ? device.url : keyHint(device.key), where: "device", ...("key" in device && unsealed ? { untilQuit: true } : {}) }
         : account && { kind: account.kind, hint: account.hint, where: "account" },
     };
   },

@@ -192,7 +192,7 @@
   "models": {
     "account": "Compte",
     "thisDevice": "Cet appareil",
-    "untilQuit": "Cet ordinateur n’a pas de trousseau pour chiffrer cette clé : NeuralGTR l’oublie quand vous quittez l’application.{system, select, linux { Pour la conserver, installez un service de trousseau comme gnome-keyring ou KWallet, puis relancez l’application.} other {}}",
+    "untilQuit": "NeuralGTR n’a pas pu chiffrer cette clé avec le trousseau de cet ordinateur, car il est absent, verrouillé ou a refusé. Elle n’est donc pas enregistrée et sera oubliée quand vous quitterez l’application.{system, select, linux { Pour la conserver, déverrouillez le trousseau ou installez un service comme gnome-keyring ou KWallet, relancez l’application et ajoutez de nouveau la clé.} other { Pour la conserver, déverrouillez le trousseau, relancez l’application et ajoutez de nouveau la clé.}}",
     "itIsnTUsed": "{providerRefusal} Il n’est pas utilisé.",
     "key": " · clé …{keyHint}",
     "model": " · {length, plural, one {# modèle} other {# modèles}}",

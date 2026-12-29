@@ -5,7 +5,7 @@
  */
 
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -22,6 +22,8 @@ const e = vi.hoisted(() => ({
   awake: 0,
   killed: 0,
   keychain: true,
+  /** It is there, and says no to every key. */
+  refuses: false,
 }));
 
 vi.mock("electron", () => {
@@ -31,7 +33,7 @@ vi.mock("electron", () => {
     app: { getPath: () => e.userData, getVersion: () => "0.0.0", on: vi.fn(), isPackaged: true, getPreferredSystemLanguages: () => ["en-US"] },
     dialog: { showMessageBox: async (o: { message: string; detail: string }) => (e.asked.push(`${o.message} ${o.detail}`), e.answer) },
     powerSaveBlocker: { start: () => (e.awake++, 1), stop: () => void e.awake-- },
-    safeStorage: { isAsyncEncryptionAvailable: async () => e.keychain, encryptStringAsync: async (s: string) => Buffer.from(s).reverse(), decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from(b).reverse().toString(), shouldReEncrypt: false }), },
+    safeStorage: { isAsyncEncryptionAvailable: async () => e.keychain, encryptStringAsync: async (s: string) => { if (e.refuses) throw new Error("The user said no."); return Buffer.from(s).reverse(); }, decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from(b).reverse().toString(), shouldReEncrypt: false }), },
     BrowserWindow: { getAllWindows: () => [], getFocusedWindow: () => null, fromWebContents: () => null },
     Notification: class {
       static isSupported = () => false;
@@ -91,6 +93,7 @@ beforeEach(() => {
   e.asked = [];
   e.awake = 0;
   e.keychain = true;
+  e.refuses = false;
   work = null;
 });
 afterEach(() => {
@@ -209,6 +212,35 @@ describe("the names of the keys typed for this device", () => {
     await vi.waitFor(() => readFileSync(path.join(e.userData, "code-providers.bin")));
     await launch();
     expect((await import("./agent-host")).deviceKeyNames()).toEqual({ providers: ["Mistral", "models.test"], search: true });
+  });
+});
+
+describe("the native app's host and the keys it holds", () => {
+  const KEY = "sk-typed-0123456789";
+  const providers = encodeDeviceConnections([normalizeConnection({ kind: "custom", label: "Mine", baseUrl: "https://models.test/v1", key: KEY })]);
+
+  it.each([
+    [true, false, true],
+    [false, false, false],
+    [true, true, false],
+  ])("says how the keychain (there: %s, refuses: %s) took them, has them either way, and writes none down unsealed", async (keychain, refuses, sealed) => {
+    Object.assign(e, { keychain, refuses });
+    const call = await launch();
+    const { heldKeys } = await import("../app-host/held-keys");
+    const said = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const ask = async (channel: string, arg?: unknown) => heldKeys(channel, (await call(channel, arg)).value);
+
+    expect(await ask("agent:providers-get")).toMatchObject({ providers: null, held: { sealed: true } });
+    expect(await ask("agent:providers", { value: providers, search: null })).toEqual({ sealed });
+    expect(await ask("agent:providers-get")).toMatchObject({ providers, keychain, held: { sealed } });
+    expect(said.mock.calls).toHaveLength(sealed ? 0 : 1);
+    expect(JSON.stringify(said.mock.calls)).not.toMatch(new RegExp(`${KEY}|${providers.slice(0, 40)}`));
+    if (refuses) expect(JSON.stringify(said.mock.calls)).toContain("The user said no.");
+    said.mockRestore();
+    const file = path.join(e.userData, "code-providers.bin");
+    expect(existsSync(file)).toBe(sealed);
+    // Another question's answer goes through as it is.
+    expect(await heldKeys("code:projects", true)).toBe(true);
   });
 });
 

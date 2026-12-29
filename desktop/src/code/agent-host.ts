@@ -94,12 +94,17 @@ export function deviceKeyNames(): { providers: string[]; search: boolean } {
   return { providers: decodeDeviceConnections(keys.providers).map((c) => (URL.canParse(c.label) ? new URL(c.label).host : c.label)), search: !!keys.search };
 }
 
+/** Why the keychain doesn't have the newest keys, null when it has them. The native app's host asks (src/app-host/held-keys.ts). */
+let unsealed: Promise<string | null> = Promise.resolve(null);
+export const deviceKeysUnsealed = (): Promise<string | null> => unsealed;
+
 function saveDeviceKeys(keys: DeviceKeys): void {
   // Without the keychain they aren't written down; the host keeps them in memory until the app quits, and the window
   // keeps its own copy in Local Storage (web/src/lib/desktop/device-keys.ts).
   const value = serializeDeviceKeys(keys);
-  if (value && !keychainAvailable()) return;
-  void writeSealed(providersFile(), value || null).catch(() => undefined); // on failure, kept in memory
+  if (value && !keychainAvailable()) return void (unsealed = Promise.resolve("The system keychain isn't available."));
+  // On failure, kept in memory.
+  unsealed = writeSealed(providersFile(), value || null).then(() => null, (e: unknown) => (e instanceof Error ? e.message : String(e)));
 }
 
 const phonesFile = () => path.join(app.getPath("userData"), "phone-pairings.bin");

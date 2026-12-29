@@ -192,7 +192,7 @@
   "models": {
     "account": "Cuenta",
     "thisDevice": "Este dispositivo",
-    "untilQuit": "Este equipo no tiene un llavero con el que cifrar esta clave, así que NeuralGTR la olvida al salir de la app.{system, select, linux { Para conservarla, instala un servicio de llavero como gnome-keyring o KWallet y vuelve a iniciar la app.} other {}}",
+    "untilQuit": "NeuralGTR no ha podido cifrar esta clave con el llavero de este equipo, porque falta, está bloqueado o lo ha rechazado, así que no se guarda y se olvida al salir.{system, select, linux { Para conservarla, desbloquea el llavero o instala un servicio como gnome-keyring o KWallet, vuelve a iniciar la app y añade la clave de nuevo.} other { Para conservarla, desbloquea el llavero, vuelve a iniciar la app y añade la clave de nuevo.}}",
     "itIsnTUsed": "{providerRefusal} No se usa.",
     "key": " · clave …{keyHint}",
     "model": " · {length, plural, one {# modelo} other {# modelos}}",

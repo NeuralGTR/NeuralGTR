@@ -46,47 +46,125 @@ it("says once that nothing can be saved, tries again by itself, and says when it
 const KEY = "sk-ant-MADEUP0123456789";
 const onDisk = () => readdirSync(dir).some((f) => readFileSync(path.join(dir, f)).includes(KEY));
 
-/** The app's own code for provider keys, over this storage, on a computer with a keychain or without. */
-async function providers(local: Storage, keychain: boolean) {
-  vi.resetModules();
-  const call = async (channel: string) => ({ ok: true, value: channel === "agent:providers-get" ? { providers: null, search: null, keychain } : true });
-  vi.stubGlobal("window", { localStorage: local, neuralgtrDesktop: { call } });
-  const keys = await import("@/lib/desktop/device-keys");
-  await keys.deviceKeysReady();
-  return { ...(await import("@/lib/models/device-providers")), unsealed: keys.deviceKeysUnsealed() };
+/** The native app's host (desktop/src/app-host/held-keys.ts): it has the keys until it quits; `takes` says whether the keychain does. */
+function hostWith(keychain: boolean, takes = keychain) {
+  const host = { keychain, takes, sealed: true, keys: { providers: null as string | null, search: null as string | null }, vault: null as string | null };
+  const call = async (channel: string, arg?: { value: string | null; search: string | null }) => {
+    if (channel === "agent:providers-get") return { ok: true, value: { ...host.keys, keychain, held: { sealed: host.sealed } } };
+    host.keys = { providers: arg!.value, search: arg!.search };
+    host.sealed = host.takes;
+    if (host.takes) host.vault = JSON.stringify(host.keys);
+    return { ok: true, value: { sealed: host.sealed } };
+  };
+  return Object.assign(host, { call });
 }
 
-it("never writes down a provider's key that no keychain can seal, and has it until it closes", async () => {
-  const file = path.join(dir, "chats.db");
-  const kept = openStorage(file);
-  const p = await providers(kept.local, false);
-  expect(p.unsealed).toBe(true);
-  p.setDeviceConnections([normalizeConnection({ kind: "anthropic", key: KEY })]);
-  kept.local.setItem("chat", "Hello");
+/** The app's own code for provider keys, over this storage, as the chats' thread has it from its start. */
+async function providers(local: Storage, host: ReturnType<typeof hostWith>) {
+  vi.resetModules();
+  vi.stubGlobal("window", { localStorage: local, neuralgtrDesktop: { call: host.call } });
+  const keys = await import("@/lib/desktop/device-keys");
+  await keys.deviceKeysReady();
   vi.advanceTimersByTime(1000);
-  expect(p.deviceConnections()).toMatchObject([{ key: KEY }]);
+  return { ...(await import("@/lib/models/device-providers")), unsealed: keys.deviceKeysUnsealed };
+}
+
+const connection = () => normalizeConnection({ kind: "anthropic", key: KEY });
+
+/** As an earlier build left it, with the key in the log beside the file too. */
+function leftByAnEarlierBuild(file: string) {
+  openStorage(file).close();
+  const old = new DatabaseSync(file);
+  const put = old.prepare("INSERT INTO local (key, value) VALUES (?, ?)");
+  put.run("neuralgtr.providers.v1", JSON.stringify([connection()]));
+  put.run("chat", "Hello");
+  old.close();
+  expect(onDisk()).toBe(true);
+}
+
+it.each([[false, false], [true, false]])("writes down no key that the keychain (there: %s) doesn't take, and has it until the app quits", async (keychain, takes) => {
+  const file = path.join(dir, "chats.db");
+  const host = hostWith(keychain, takes);
+  const kept = openStorage(file);
+  const p = await providers(kept.local, host);
+  expect(await p.unsealed()).toBe(false);
+  p.setDeviceConnections([connection()]);
+  expect(await p.unsealed()).toBe(true);
+  vi.advanceTimersByTime(1000);
   expect(onDisk()).toBe(false);
   kept.close();
   expect(onDisk()).toBe(false);
 
+  // The chats' thread starts again, as on signing in, while the app runs on.
   const again = openStorage(file);
-  expect(again.local.getItem("chat")).toBe("Hello");
-  expect((await providers(again.local, false)).deviceConnections()).toEqual([]);
+  const q = await providers(again.local, host);
+  expect(q.deviceConnections()).toMatchObject([{ key: KEY }]);
+  expect(await q.unsealed()).toBe(true);
   again.close();
+  expect(onDisk()).toBe(false);
   vi.unstubAllGlobals();
 });
 
-it("takes a key that an earlier build wrote down out of the file, and still has it", async () => {
+it.each([[true], [false]])("overwrites a key that an earlier build wrote down once the host has it (keychain: %s), and only that", async (keychain) => {
   const file = path.join(dir, "chats.db");
-  openStorage(file).close();
-  const old = new DatabaseSync(file);
-  old.prepare("INSERT INTO local (key, value) VALUES (?, ?)").run("neuralgtr.providers.v1", JSON.stringify([normalizeConnection({ kind: "anthropic", key: KEY })]));
-  old.close();
-  expect(onDisk()).toBe(true);
-
+  leftByAnEarlierBuild(file);
+  const host = hostWith(keychain);
   const kept = openStorage(file);
-  expect((await providers(kept.local, false)).deviceConnections()).toMatchObject([{ key: KEY }]);
+  const p = await providers(kept.local, host);
+  expect(p.deviceConnections()).toMatchObject([{ key: KEY }]);
+  expect(await p.unsealed()).toBe(!keychain);
+  expect(host.vault !== null).toBe(keychain);
+  // Also while the file is still open: its log is there too.
+  expect(onDisk()).toBe(false);
+  expect(kept.local.getItem("chat")).toBe("Hello");
   kept.close();
   expect(onDisk()).toBe(false);
+  vi.unstubAllGlobals();
+});
+
+it("leaves the earlier copy where the keychain refuses, until it takes the key or the user changes it", async () => {
+  const file = path.join(dir, "chats.db");
+  leftByAnEarlierBuild(file);
+  // Twice in one run of the app: the second start of the thread must not take the copy for a moved one.
+  const refusing = hostWith(true, false);
+  for (let n = 0; n < 2; n++) {
+    const kept = openStorage(file);
+    const p = await providers(kept.local, refusing);
+    expect(p.deviceConnections()).toMatchObject([{ key: KEY }]);
+    expect(await p.unsealed()).toBe(true);
+    kept.close();
+    expect(onDisk()).toBe(true);
+  }
+  // Removed by the user: it must not come back at the next start.
+  const kept = openStorage(file);
+  (await providers(kept.local, refusing)).setDeviceConnections([]);
+  kept.close();
+  expect(onDisk()).toBe(false);
+
+  rmSync(file);
+  leftByAnEarlierBuild(file);
+  const taking = hostWith(true);
+  const last = openStorage(file);
+  await providers(last.local, taking);
+  last.close();
+  expect(taking.vault).not.toBeNull();
+  expect(onDisk()).toBe(false);
+  vi.unstubAllGlobals();
+});
+
+it("tries again to empty the file's log while something else reads there", async () => {
+  const file = path.join(dir, "chats.db");
+  leftByAnEarlierBuild(file);
+  const kept = openStorage(file);
+  const other = new DatabaseSync(file);
+  other.exec("BEGIN");
+  other.prepare("SELECT count(*) FROM local").get();
+  await providers(kept.local, hostWith(false));
+  expect(onDisk()).toBe(true);
+  other.exec("COMMIT");
+  vi.advanceTimersByTime(5000);
+  expect(onDisk()).toBe(false);
+  other.close();
+  kept.close();
   vi.unstubAllGlobals();
 });

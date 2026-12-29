@@ -192,7 +192,7 @@
   "models": {
     "account": "账号",
     "thisDevice": "此设备",
-    "untilQuit": "这台电脑没有可用来加密此密钥的钥匙串，因此退出应用后 NeuralGTR 会忘记它。{system, select, linux {若要保留，请安装 gnome-keyring 或 KWallet 等钥匙串服务，然后重新启动应用。} other {}}",
+    "untilQuit": "NeuralGTR 无法用这台电脑的钥匙串加密此密钥，因为钥匙串不存在、已锁定或拒绝了请求，所以密钥不会保存，退出应用后就会被忘记。{system, select, linux {若要保留，请解锁钥匙串，或安装 gnome-keyring 或 KWallet 等服务，然后重新启动应用并再次添加密钥。} other {若要保留，请解锁钥匙串，然后重新启动应用并再次添加密钥。}}",
     "itIsnTUsed": "{providerRefusal} 因此不会使用它。",
     "key": " · 密钥 …{keyHint}",
     "model": " · {length, plural, one {# 个模型} other {# 个模型}}",
