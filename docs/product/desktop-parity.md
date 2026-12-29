@@ -105,6 +105,7 @@ They open in the app's own Chromium only ([the engine](desktop-core.md#the-brows
 | Opens websites | The Flatpak [sets the engine up first](desktop-core.md#the-engines-sandbox-in-each-linux-package), with the user's password, as the AppImage and the `.tar.xz` do on Ubuntu. Passed in CI on 2026-12-28 for the Flatpak | Linux |
 | Plays MP4 videos | Not with Chromium 160, which is CEF's build so far. Our own plays them, and isn't published yet; the ones for Linux and Windows on x64 passed their trials (2026-12-29) | All |
 | Keeps all that a site stores | Its cookies, `localStorage` and IndexedDB, sealed with the system's keychain; without one nothing, and the app says so once. Caches and workers are gone after a restart | All |
+| Opens a site whose certificate the user or their company added to the system | On macOS and Windows. On Linux not: such a site is refused, as the engine sees only Chromium's own list ([why](desktop-core.md#the-engine-on-linux-and-windows)). Read in the code, not tried | Linux |
 | Plays a website's sound | Yes. On Linux the engine hands it to the app, which plays it ([why](desktop-core.md#the-engine-on-linux-and-windows)); on macOS and Windows Chromium does. CI hears it on Linux, and on macOS the system said that the engine was playing while a page did, and not once it was muted (2026-12-29); no person has listened yet | - |
 | Asks whether a site may have the microphone | Yes, for each site, and macOS asks once for the app. No website has listened with a real microphone yet, and it wasn't tried in a signed package | macOS |
 | Asks whether a site may read the clipboard | Yes, for each site. Tested on macOS only; not tried on a real Linux desktop or in a package | Linux |
@@ -172,6 +173,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | The calendar and the clock beside a date or a time are our own. The clock has every fifth minute; the others are typed | A browser draws the system's or its own |
 | Words in a diagram that HTML gives a size are as large as the others; colors, bold, italic and lines are drawn | A diagram comes back as a picture, which can hold no HTML, and its boxes are measured before the looks are drawn |
 | A link in a preview is asked about before the browser opens it, and pictures and data from `http` addresses don't load there | The page is a stranger's, and the system's web view can't tell a press from a script |
+| On a Wayland screen with a scale such as 125% many desktops draw the whole app a little blurred | It runs through XWayland there, as the system's web view needs X11 |
 | AVIF pictures show no preview on Wayland without XWayland where no engine may start | The page that draws diagrams reads them |
 
 ### Wayland without XWayland
@@ -232,6 +234,7 @@ Accepted on 2026-12-29, with the reason beside each in the tables above. They ar
 | Bringing over what the Electron app has, its downloaded models too, which take no space twice | Yes; with models not yet tried in packages | T |
 | What's new after an update | Yes, but no feed is set | T |
 | Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes; a release has the Flatpak and the Snap for x64 and ARM, and Arch's recipe as a `.tar.gz`, but there was none yet | I: each started, reached its host and showed a page on 2026-12-25. With the browser engine in it, only Windows' have started so far |
+| The Windows installer's signature | Not yet, as for the [Electron app's](desktop.md#signing-on-windows): SmartScreen warns before an unsigned one runs | - |
 | Linux repositories | Made with a release only; none is published | T |
 | Homebrew and winget | They get the native app with the first release that has it | Nothing sent yet |
 | Stores | **No** | Nothing to try yet |
