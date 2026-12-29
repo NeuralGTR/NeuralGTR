@@ -60,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest]
     env:
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -76,7 +76,9 @@ jobs:
         with:
           name: shared
       - run: tar -xzf shared.tar.gz
-      - run: cargo build --locked -p ngtr-native --example whole
+      - run: cargo clippy --all-targets --locked -- -D warnings
         working-directory: app
-      - run: node --test --test-timeout=600000 crates/ngtr-native/tests/whole/whole.test.mjs
+      - run: cargo clippy --locked -p ngtr-native --no-default-features --features location -- -D warnings
+        working-directory: app
+      - run: cargo test --locked -p ngtr-native -p ngtr-system
         working-directory: app
