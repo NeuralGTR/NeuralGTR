@@ -10,12 +10,13 @@ import { cpSync, createReadStream, createWriteStream, existsSync, mkdirSync, mkd
 import { rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import type { Locale } from "@/messages";
 
-import { execFile, execFileSync } from "./start.js";
+import { execFile } from "./start.js";
 import { translator } from "./i18n.js";
 import {
   BUILD,
@@ -194,7 +195,7 @@ export function createEngines(o: { dir: () => string; words: EngineWords }) {
     rmSync(out, { recursive: true, force: true });
     mkdirSync(out, { recursive: true });
     try {
-      for (const a of archives) unpack(path.join(cache, a.file), out);
+      for (const a of archives) await unpack(path.join(cache, a.file), out);
       if (!existsSync(path.join(out, EXE))) throw new Error(o.words.noBuild());
       const listed = await run(path.join(out, EXE), ["--list-devices"], 60_000);
       const devices = devicesIn(listed);
@@ -236,10 +237,10 @@ export function createEngines(o: { dir: () => string; words: EngineWords }) {
  * Unpacks an archive (bsdtar reads zips on macOS and Windows; Linux only gets .tar.gz) into `out`, flattening the one
  * top folder llama.cpp's Linux archives have and keeping links (the libraries' loader names).
  */
-function unpack(file: string, out: string): void {
+async function unpack(file: string, out: string): Promise<void> {
   const tmp = mkdtempSync(path.join(os.tmpdir(), "llama-engine-"));
   try {
-    execFileSync("tar", ["-xf", file, "-C", tmp], { stdio: "ignore" });
+    await promisify(execFile)("tar", ["-xf", file, "-C", tmp], { windowsHide: true });
     const top = readdirSync(tmp);
     const dir = top.length === 1 && statSync(path.join(tmp, top[0])).isDirectory() ? path.join(tmp, top[0]) : tmp;
     cpSync(dir, out, { recursive: true, verbatimSymlinks: true });

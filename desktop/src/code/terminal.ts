@@ -20,6 +20,7 @@ import { realpath } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
+// eslint-disable-next-line no-restricted-syntax -- for macOS and Linux only (Windows has the terminal service)
 import { execFileSync, spawn } from "../start.js";
 import { onHost } from "./host-command.js";
 import { ToolError, commandEnv } from "./rules.js";

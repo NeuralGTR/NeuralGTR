@@ -58,7 +58,7 @@ const isFull = (e: unknown) => ["ENOSPC", "EDQUOT"].includes((e as NodeJS.ErrnoE
 export async function stage(data: string, lines: AsyncIterable<string>, tell: (p: Progress) => void, more: Pick<Staged, "copy" | "models"> = {}): Promise<void> {
   dropStaged(data);
   mkdirSync(data, { recursive: true });
-  ownFolder(folderIn(data));
+  await ownFolder(folderIn(data));
   let writing: { kind: Kind; id: string; file: string; size: number; to: FileHandle } | null = null;
   try {
     const all: Staged = { items: [], missed: [], again: [], ...more };

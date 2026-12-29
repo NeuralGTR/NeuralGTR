@@ -67,7 +67,7 @@ import { automationWatcher } from "./automation-watch.js";
 import { Secrets } from "./secrets.js";
 import { computerId, computerName } from "./this-computer.js";
 import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
-import { backgroundEnded, backgroundRunning, gitCommit, locate, networkOffReady, projectChecks, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, sandboxed, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
+import { backgroundEnded, backgroundRunning, gitCommit, locate, networkOffReady, projectChecks, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, sandboxKnown, sandboxed, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
@@ -266,6 +266,8 @@ function checkPolicy(name: string, args: Args): void {
 /** Errors the page should show as text, not as a crash. */
 async function guarded<T>(fn: () => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: string }> {
   try {
+    // What runs below asks whether there is a sandbox, and must not stand still for the answer.
+    await sandboxKnown();
     return { ok: true, value: await fn() };
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : String(e) };

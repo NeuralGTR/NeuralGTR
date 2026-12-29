@@ -16,6 +16,7 @@ import type { Writable } from "node:stream";
 
 import { CHECK_FILES, projectChecks as checksFrom } from "@/lib/agent/project-checks";
 
+// eslint-disable-next-line no-restricted-syntax -- for ngtr, which has no window; the apps wait for sandboxKnown
 import { execFile, gitArgs, NOT_FROM_HERE, programFile, spawn, spawnSync, withoutShim, type ChildProcess } from "../start.js";
 import { doorFolder } from "../handover/door.js";
 import { managedPolicy } from "../managed-policy.js";
@@ -535,10 +536,60 @@ let windowsHelper: string | null = null;
 export function useSandboxHelper(file: string): void {
   windowsHelper = file;
   sandboxer = undefined;
+  offReady = undefined;
+  looking = null;
 }
 
 const comspec = () => process.env.ComSpec ?? path.win32.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe");
 const windowsArgs = (policy: SandboxPolicy, tools = process.env.PATH ?? "") => windowsSandboxArgs(policy, tools, process.env.SystemRoot ?? "C:\\Windows");
+
+/** What tells whether a sandbox works: its program, started once. */
+type Start = [file: string, args: string[], options: { stdio: "ignore"; timeout: number; windowsHide: true; env?: NodeJS.ProcessEnv; cwd?: string }];
+
+/** The sandbox this computer should have, and the start that shows whether it works (null: it needs none). */
+function expected(): { sandbox: Sandboxer; probe: Start | null } | null {
+  const home = os.homedir();
+  if (process.platform === "darwin" && existsSync(SEATBELT)) return { sandbox: { kind: "seatbelt", path: SEATBELT }, probe: null };
+  if (process.platform === "linux") {
+    const bwrap = BWRAP.find((p) => existsSync(hostPath(p)));
+    if (!bwrap) return null;
+    const [c, a, env] = onHost(bwrap, [...bwrapArgs({ write: [], network: false, home }, () => null), "--", "/bin/true"], home, {});
+    return { sandbox: { kind: "bwrap", path: bwrap }, probe: [c, a, { stdio: "ignore", timeout: 5000, windowsHide: true, env }] };
+  }
+  if (process.platform !== "win32" || !windowsHelper || !existsSync(windowsHelper)) return null;
+  // With the network on: off needs the one-time setup (networkOffReady), and the sandbox works without it. And without the
+  // tools on PATH, which cmd.exe doesn't need: the first command that gets them has Windows change the permissions of
+  // everything in their folders, which can take longer than this may, while Code waits.
+  const args = [...windowsArgs({ write: [], network: true, home }, ""), "--", comspec(), "/d", "/c", "exit 0"];
+  return { sandbox: { kind: "restricted", path: windowsHelper }, probe: [windowsHelper, args, { stdio: "ignore", timeout: 15_000, windowsHide: true, cwd: os.tmpdir() }] };
+}
+
+const networkOffStart = (helper: string): Start => [helper, ["--status"], { stdio: "ignore", timeout: 15_000, windowsHide: true }];
+
+/** Whether a start ends well, without standing still meanwhile. */
+const endsWell = ([file, args, options]: Start): Promise<boolean> =>
+  new Promise((resolve) => {
+    const child = spawn(file, args, options);
+    child.once("error", () => resolve(false));
+    child.once("exit", (code) => resolve(code === 0));
+  });
+
+let looking: Promise<void> | null = null;
+
+/**
+ * Finds out what `sandboxAvailable` and `networkOffReady` say, without standing still. An app with a window waits for this
+ * before it asks them (`guarded` in host.ts): they start programs themselves otherwise, and wait, which on Windows can last
+ * for ever while a screen reader is on (docs/operations/security.md#starting-programs).
+ */
+export function sandboxKnown(): Promise<void> {
+  return (looking ??= (async () => {
+    if (sandboxer === undefined) {
+      const e = expected();
+      sandboxer = e && (!e.probe || (await endsWell(e.probe))) ? e.sandbox : null;
+    }
+    if (sandboxer?.kind === "restricted" && offReady === undefined) offReady = await endsWell(networkOffStart(sandboxer.path));
+  })());
+}
 
 /**
  * The sandbox this computer has: Seatbelt on macOS; on Linux, bubblewrap when it is installed and works (a kernel or
@@ -547,28 +598,8 @@ const windowsArgs = (policy: SandboxPolicy, tools = process.env.PATH ?? "") => w
  */
 function findSandbox(): Sandboxer | null {
   if (sandboxer !== undefined) return sandboxer;
-  sandboxer = null;
-  const home = os.homedir();
-  if (process.platform === "darwin" && existsSync(SEATBELT)) sandboxer = { kind: "seatbelt", path: SEATBELT };
-  else if (process.platform === "linux") {
-    const bwrap = BWRAP.find((p) => existsSync(hostPath(p)));
-    if (bwrap) {
-      const [c, a, env] = onHost(bwrap, [...bwrapArgs({ write: [], network: false, home }, () => null), "--", "/bin/true"], home, {});
-      if (spawnSync(c, a, { stdio: "ignore", timeout: 5000, env }).status === 0) sandboxer = { kind: "bwrap", path: bwrap };
-    }
-  } else if (process.platform === "win32" && windowsHelper && existsSync(windowsHelper)) {
-    // With the network on: off needs the one-time setup (networkOffReady), and the sandbox works without it. And without the
-    // tools on PATH, which cmd.exe doesn't need: the first command that gets them has Windows change the permissions of
-    // everything in their folders, which can take longer than this may, while the app waits.
-    const probe = spawnSync(windowsHelper, [...windowsArgs({ write: [], network: true, home }, ""), "--", comspec(), "/d", "/c", "exit 0"], {
-      stdio: "ignore",
-      timeout: 15_000,
-      windowsHide: true,
-      cwd: os.tmpdir(),
-    });
-    if (probe.status === 0) sandboxer = { kind: "restricted", path: windowsHelper };
-  }
-  return sandboxer;
+  const e = expected();
+  return (sandboxer = e && (!e.probe || spawnSync(...e.probe).status === 0) ? e.sandbox : null);
 }
 
 /** Whether commands can run sandboxed here (macOS, Linux with bubblewrap, Windows with the helper); elsewhere they run only with the user's approval each time. */
@@ -582,7 +613,7 @@ export const sandboxAvailable = () => findSandbox() !== null;
 export function networkOffReady(): boolean {
   const sb = findSandbox();
   if (sb?.kind !== "restricted") return true;
-  offReady ??= spawnSync(sb.path, ["--status"], { stdio: "ignore", timeout: 15_000, windowsHide: true }).status === 0;
+  offReady ??= spawnSync(...networkOffStart(sb.path)).status === 0;
   return offReady;
 }
 let offReady: boolean | undefined;
@@ -593,8 +624,10 @@ export function setUpNetworkOff(): Promise<string | null> {
   if (sb?.kind !== "restricted") return Promise.resolve(null);
   return new Promise((resolve) =>
     execFile(sb.path, ["--setup"], { windowsHide: true, timeout: 10 * 60_000 }, (err, _out, stderr) => {
+      const error = err ? String(stderr).replace(/^ngtr-sandbox: /, "").trim() || err.message : null;
       offReady = undefined;
-      resolve(err ? String(stderr).replace(/^ngtr-sandbox: /, "").trim() || err.message : null);
+      looking = null;
+      void sandboxKnown().then(() => resolve(error));
     }),
   );
 }

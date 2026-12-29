@@ -138,7 +138,7 @@ export function hasRoom(electronData: string): boolean {
 export async function writeCopy(electronData: string, source: Source, stop: AbortSignal, tell: (items: number) => void): Promise<Copy> {
   const folder = copyFolder(electronData);
   const [whole, part] = [path.join(folder, WHOLE), path.join(folder, PART)];
-  ownFolder(folder);
+  await ownFolder(folder);
   let fd: number | null = null;
   try {
     // Before there is anything in it. If the system won't, there is no copy. It can take ten seconds and more.

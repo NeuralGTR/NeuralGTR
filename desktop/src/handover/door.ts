@@ -54,7 +54,7 @@ export interface Door {
 }
 
 export async function openDoor(folder: string, openMs = OPEN_MS): Promise<Door> {
-  ownFolder(folder);
+  await ownFolder(folder);
   const address = process.platform === "win32" ? `\\\\.\\pipe\\neuralgtr-handover-${randomBytes(16).toString("hex")}` : socketIn(folder);
   if (process.platform !== "win32" && Buffer.byteLength(address) > LONGEST_SOCKET) throw new Error(`${address} is too long for a socket.`);
   clean(folder);

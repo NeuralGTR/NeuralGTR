@@ -15,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { MessageBoxOptions, MessageBoxReturnValue, OpenDialogOptions, OpenDialogReturnValue, SaveDialogOptions, SaveDialogReturnValue } from "electron";
 
+// eslint-disable-next-line no-restricted-syntax -- macOS only, and in a process without a window
 import { fork, spawnSync, type ChildProcess } from "../start.js";
 import { APP_ORIGIN } from "../policy.js";
 

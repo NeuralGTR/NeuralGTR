@@ -12,34 +12,37 @@ import { computerPolicy, projectPolicy } from "./rules";
 import { Snapshots } from "./snapshots";
 import {
   backgroundEnded,
+  type BackgroundState,
   backgroundTransition,
   editFile,
   gitBlame,
-  gitCommitTool,
   gitCommit,
+  gitCommitTool,
   gitDiff,
   gitStatus,
   globTool,
   grepTool,
   listDir,
+  networkOffReady,
   outlineTool,
+  type Project,
   projectChecks,
   projectInstructions,
   readBackground,
-  readFileTool,
   readFilesTool,
+  readFileTool,
   run,
   runCommand,
   sandboxArgv,
   sandboxAvailable,
+  sandboxKnown,
   showArtifact,
   statusNote,
-  useRipgrep,
   stopAllBackground,
-  writeMedia,
+  useRipgrep,
+  useSandboxHelper,
   writeFileTool,
-  type BackgroundState,
-  type Project,
+  writeMedia,
 } from "./tools";
 
 let p: Project;
@@ -615,5 +618,48 @@ describe.runIf(sandboxAvailable())("commands in the sandbox", () => {
     // Without it in the project, the same write is refused.
     const r2 = await runCommand({ ...sp, folders: [] }, { command: `echo hi > ${JSON.stringify(path.join(other, "again.txt"))}` });
     expect(r2.exitCode).not.toBe(0);
+  });
+});
+
+describe.skipIf(process.platform === "win32")("finding out whether there is a sandbox", () => {
+  it("doesn't stand still for it, and what asks afterwards starts nothing", async () => {
+    const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-known-")));
+    const starts = path.join(dir, "starts");
+    // The helper as Windows' computers have it, which takes a while: --status says that network off isn't set up.
+    const helper = path.join(dir, "ngtr-sandbox.exe");
+    writeFileSync(helper, `#!/bin/sh\necho x >> "${starts}"\nsleep 0.3\n[ "$1" != --status ]\n`, { mode: 0o755 });
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    onTestFinished(() => {
+      Object.defineProperty(process, "platform", platform);
+      useSandboxHelper("");
+      rmSync(dir, { recursive: true, force: true });
+    });
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    useSandboxHelper(helper);
+    let turns = 0;
+    const ticking = setInterval(() => turns++, 10);
+    await Promise.all([sandboxKnown(), sandboxKnown()]);
+    clearInterval(ticking);
+    expect(turns).toBeGreaterThan(10);
+    const started = () => readFileSync(starts, "utf8").trim().split("\n").length;
+    expect(started()).toBe(2);
+    expect([sandboxAvailable(), networkOffReady()]).toEqual([true, false]);
+    expect(started()).toBe(2);
+  });
+
+  it("says there is none when the helper can't start a command", async () => {
+    const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-known-")));
+    const helper = path.join(dir, "ngtr-sandbox.exe");
+    writeFileSync(helper, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+    onTestFinished(() => {
+      Object.defineProperty(process, "platform", platform);
+      useSandboxHelper("");
+      rmSync(dir, { recursive: true, force: true });
+    });
+    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
+    useSandboxHelper(helper);
+    await sandboxKnown();
+    expect(sandboxAvailable()).toBe(false);
   });
 });

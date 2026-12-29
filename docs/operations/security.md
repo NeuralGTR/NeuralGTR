@@ -332,6 +332,11 @@ programs of an ordinary PATH. It guarantees:
   starts inherits, and Windows PowerShell can't load them. It is started without that variable, so a picture is pasted and a
   graphics card found also when `ngtr` or the app was started from PowerShell 7. The native app does the same for its two calls
   (`files.rs` and `proxy.rs` in `ngtr-system`).
+- **The app doesn't stand still for a program.** On Windows a start that waits (`spawnSync`, `execFileSync`) learns of the
+  program's end from a thread of the system's. While a screen reader is on, that thread can itself be waiting for the app's
+  main thread, and then the app hangs until it is ended, whatever limit the start has. The linter refuses these two,
+  except where there is no window or no Windows. Whether there is a command sandbox is found out before anything of Code asks
+  (`sandboxKnown` in `code/tools.ts`).
 - **git has its guards** (`gitArgs`): it starts no monitor that a repository's settings name, and only the project's own git
   runs a project's hooks. A start of git that lacks them is refused, so that none is forgotten.
 
