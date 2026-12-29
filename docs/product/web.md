@@ -1840,6 +1840,17 @@ lazy module shares with the shell lives in a small module of its own (`component
 static import of anything in a module brings the whole module. `npx next analyze` (in `web/`) shows what each route
 loads and why.
 
+### Nothing in head waits
+
+The root layout's `<head>` holds only plain text and values, never something from a `"use client"` file, not even a
+constant. The page would get such a constant as a reference to a script file, and `<head>` would wait for that file while
+React takes the page over. When the file came within the few milliseconds after React started, React 19.3.1 did `<head>`
+twice, lost its place in the page and tried the same step again without end: the page stayed at its loading screen with
+the processor busy, on the website and in the desktop app. Measured on 2026-12-30 on a busy Mac without the browser's
+cache, 23 of 510 loads hung with one such constant in `<head>`, and none of 1,808 without it.
+`web/src/lib/root-head.test.ts` checks the layout. The desktop app also loads a page that is stuck
+[once more](desktop.md#a-window-that-stays-at-its-loading-screen).
+
 ## Layout and naming
 
 ```

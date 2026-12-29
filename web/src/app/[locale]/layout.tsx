@@ -10,7 +10,7 @@ import { SHARE_IMAGES } from "@/components/site/seo";
 import { isLocale } from "@/lib/i18n/locale";
 import { pickMessages, WEBSITE_CLIENT_MESSAGES } from "@/lib/i18n/website-messages";
 import { CDN_META, cdnBase } from "@/lib/cdn";
-import { DESKTOP_SCRIPT } from "@/lib/desktop/desktop-app";
+import { DESKTOP_SCRIPT } from "@/lib/desktop/desktop-script";
 import { SITE_URL } from "@/lib/site-url";
 import { THEME_COLORS, THEME_SCRIPT } from "@/lib/theme";
 import { LOCALES } from "@/messages/locales";
@@ -95,9 +95,10 @@ export default async function RootLayout({ children }: LayoutProps<"/[locale]">)
   return (
     // suppressHydrationWarning: the inline script sets data-theme before React hydrates.
     <html lang={locale} suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
+      {/* Nothing in here may come from a "use client" file (docs/product/web.md#nothing-in-head-waits). */}
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-        {/* Marks <html data-desktop> inside NeuralGTR Desktop, before first paint (lib/desktop/desktop-app.ts). */}
+        {/* Marks <html data-desktop> inside NeuralGTR Desktop, before first paint (lib/desktop/desktop-script.ts). */}
         <script dangerouslySetInnerHTML={{ __html: DESKTOP_SCRIPT }} />
         {/* Where the page loads Pyodide, Mermaid and the voice libraries from (lib/cdn.ts, NEURALGTR_CDN_URL). */}
         <meta name={CDN_META} content={cdnBase(process.env.NEURALGTR_CDN_URL)} />
