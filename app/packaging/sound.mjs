@@ -3,10 +3,11 @@
 // such as `python3`, or `flatpak run --command=python3 com.neuralgtr.native`. It starts PipeWire, or PulseAudio where that is what is installed, with a
 // loudspeaker that nobody hears, has press/tone.py play there, and listens. On a machine without a sound card, such as CI's, there is no other way to be heard.
 // It needs pactl and parec. The app itself plays nothing here: its own part is tried in crates/ngtr-app.
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { promisify } from "node:util";
 
 const RATE = 48_000;
 
@@ -53,8 +54,10 @@ async function listens(command) {
     start(["parec", "--device=nobody.monitor", "--format=float32le", `--rate=${RATE}`, "--channels=2", "--raw"]).stdout.on("data", (d) => heard.push(d));
     await wait(1000);
     const [program, ...words] = command;
-    const { status, stdout, stderr, error } = spawnSync(program, [...words, path.join(import.meta.dirname, "press", "tone.py")], { env, encoding: "utf8", timeout: 60_000 });
-    if (status !== 0) throw new Error(`Nothing could be played: ${error?.message ?? ""}${stdout}${stderr}`);
+    // Not spawnSync: parec's pipe has to be read all the while, or it is full after a fifth of a second.
+    await promisify(execFile)(program, [...words, path.join(import.meta.dirname, "press", "tone.py")], { env, timeout: 60_000 }).catch((e) => {
+      throw new Error(`Nothing could be played: ${e.message}${e.stdout ?? ""}`);
+    });
     await wait(1000);
     const waves = pitch(Buffer.concat(heard));
     if (Math.abs(waves - 440) > 10) throw new Error(`440 waves a second were played, and ${waves} arrived.`);
