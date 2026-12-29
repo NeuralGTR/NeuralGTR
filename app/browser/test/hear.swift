@@ -1,21 +1,23 @@
 import CoreAudio
 import Foundation
-func get<T>(_ of: AudioObjectID, _ what: AudioObjectPropertySelector, _ value: T) -> T? {
-  var at = AudioObjectPropertyAddress(mSelector: what, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-  var (v, size) = (value, UInt32(MemoryLayout<T>.size))
-  return AudioObjectGetPropertyData(of, &at, 0, nil, &size, &v) == noErr ? v : nil
+
+func address(_ what: AudioObjectPropertySelector) -> AudioObjectPropertyAddress {
+  AudioObjectPropertyAddress(mSelector: what, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
+}
+/// The numbers that macOS keeps under this name, or none if it doesn't say.
+func numbers(_ of: AudioObjectID, _ what: AudioObjectPropertySelector) -> [UInt32]? {
+  var at = address(what), size: UInt32 = 0
+  guard AudioObjectGetPropertyDataSize(of, &at, 0, nil, &size) == noErr else { return nil }
+  if size == 0 { return [] }
+  let room = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: 8)
+  defer { room.deallocate() }
+  guard AudioObjectGetPropertyData(of, &at, 0, nil, &size, room) == noErr else { return nil }
+  return (0..<Int(size) / 4).map { room.load(fromByteOffset: $0 * 4, as: UInt32.self) }
 }
 let system = AudioObjectID(kAudioObjectSystemObject)
-print("  output device:", get(system, kAudioHardwarePropertyDefaultOutputDevice, AudioObjectID(0)) ?? 0)
-var at = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyProcessObjectList, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-var size: UInt32 = 0
-AudioObjectGetPropertyDataSize(system, &at, 0, nil, &size)
-var all = [AudioObjectID](repeating: 0, count: Int(size) / MemoryLayout<AudioObjectID>.size)
-AudioObjectGetPropertyData(system, &at, 0, nil, &size, &all)
-for one in all where (get(one, kAudioProcessPropertyIsRunningOutput, UInt32(0)) ?? 0) != 0 {
-  let pid = get(one, kAudioProcessPropertyPID, pid_t(0)) ?? 0
-  let p = Process(); let out = Pipe()
-  p.executableURL = URL(fileURLWithPath: "/bin/ps"); p.arguments = ["-o", "comm=", "-p", "\(pid)"]; p.standardOutput = out
-  try! p.run(); p.waitUntilExit()
-  print("  plays:", (String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? "").split(separator: "/").last ?? "?")
+print("  output device:", numbers(system, kAudioHardwarePropertyDefaultOutputDevice)?.first ?? 0)
+guard let all = numbers(system, kAudioHardwarePropertyProcessObjectList) else { print("  macOS doesn't say who plays"); exit(1) }
+print("  programs that macOS knows for sound:", all.count)
+for one in all where (numbers(one, kAudioProcessPropertyIsRunningOutput)?.first ?? 0) != 0 {
+  print("  plays: process", numbers(one, kAudioProcessPropertyPID)?.first ?? 0)
 }
