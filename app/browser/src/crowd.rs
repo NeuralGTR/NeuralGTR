@@ -30,7 +30,11 @@ const TIMES: usize = 4;
 
 /// Whether one that said so much in all is about as loud as one that said `loudest`.
 fn as_loud(all: usize, loudest: usize) -> bool {
-    all > (loudest * 3 / 4).max(MUCH)
+    all > MUCH && near(all, loudest)
+}
+
+fn near(all: usize, loudest: usize) -> bool {
+    all > loudest * 3 / 4
 }
 
 /// The app's own pages say long texts, which are only carried on and count as little (`own.rs`). An engine that carries three of 4 MB in a
@@ -170,7 +174,7 @@ pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -
     // is so only while theirs still comes: after it an honest page is heard with all it said in the meantime.
     let loud = pages
         .iter()
-        .filter(|(_, t)| t.is_over(now) && now.look <= t.heard + 1)
+        .filter(|(_, t)| t.is_over(now) && !t.ended && now.look <= t.heard + 1)
         .map(|(_, t)| t.all)
         .max();
     let going: Vec<usize> = pages.iter().filter(|(_, t)| t.goes_on(now)).map(|(_, t)| t.all).collect();
@@ -195,12 +199,13 @@ pub fn loudest<'a>(now: Now, pages: impl Iterator<Item = (i32, &'a mut Talk)>) -
         if slowly && as_loud(t.all, most) && t.all / looks >= LITTLE {
             return false;
         }
-        if !held_up && !too_much {
+        // The loudest went in this look. One of which far less came is looked at again once they are gone.
+        if !held_up && !too_much || first.is_some_and(|(_, all)| !near(t.all, all)) {
             return true;
         }
         let looks = (now.look.saturating_sub(t.since) as usize + 1).max(OPENS);
         let little = if now.late { LITTLE } else { MUCH };
-        let like_them = t.waited > MUCH && loud.is_some_and(|l| t.all > l / 2) || held_up && as_loud(t.all, most);
+        let like_them = t.waited > MUCH && loud.is_some_and(|l| near(t.all, l)) || held_up && as_loud(t.all, most);
         t.all / looks < little && !long && !like_them || t.all < everything / PART
     };
     let (page, talk) = pages.into_iter().filter(|(_, t)| !honest(t)).max_by_key(|(_, t)| t.waited)?;
@@ -382,6 +387,57 @@ mod tests {
         assert_eq!(tired(0, true), CALM);
         // However long it was slow, it is over after a while.
         assert_eq!((0..1000).fold(0, |t, _| tired(t, true)), LASTS);
+    }
+
+    /// As in CI on Windows (2026-12-28), in the numbers it had: an honest page with many frames went with eight that never stopped, as what it
+    /// had said in seconds came at once.
+    #[test]
+    fn an_honest_page_that_is_heard_at_last_isnt_one_of_those_that_were_stopped() {
+        /// All it said, what of it waited, and the look in which it was stopped.
+        type Said = (usize, usize, Option<u32>);
+        let stops = |now: Now, gone: &[Said], there: &[Said]| {
+            let page = |&(all, waited, stopped): &Said, ended| Talk {
+                question: now.question,
+                waited,
+                since: now.since,
+                all,
+                heard: now.look,
+                stopped: stopped.map(|look| (now.question - u32::from(look < now.look), look)),
+                till_then: if stopped.is_some() { all } else { 0 },
+                ended,
+                ..Talk::default()
+            };
+            let pages = there.iter().map(|p| page(p, false)).chain(gone.iter().map(|p| page(p, true)));
+            let mut pages: Vec<_> = (0..).zip(pages).collect();
+            loudest(now, pages.iter_mut().map(|(n, t)| (*n, t)))
+        };
+        let late = |look, question, asked, since, rounds, tired| Now {
+            look,
+            question,
+            asked,
+            since,
+            late: true,
+            there: false,
+            rounds,
+            tired,
+        };
+        // Seven were stopped, one of them hadn't ended, and it had said two thirds as much as that one.
+        let now = late(92, 59, 84, 73, 2, 22);
+        let gone = [301_489, 310_686, 327_144, 330_936, 323_433, 325_934].map(|all| (all, 108_000, Some(82)));
+        let others = [(304_152, 115_368, None), (301_530, 102_258, Some(82))];
+        let with = |all| stops(now, &gone, &[[(all, 201_997, None)].as_slice(), &others].concat());
+        assert_eq!(with(201_997), None);
+        // One that said as much as they did still goes with them.
+        assert_eq!(with(301_997), Some(0));
+        // All eight had ended, and only it was left.
+        let now = late(106, 59, 100, 12, 3, 32);
+        let gone = [399_037, 608_191, 402_264, 346_436, 338_570, 561_440, 304_484, 354_302].map(|all| (all, 50_000, Some(98)));
+        assert_eq!(stops(now, &gone, &[(417_624, 201_997, None), (408_774, 0, None)]), None);
+        // The last three went in this look, and it had said half as much as they did, but more than a twentieth of all.
+        let now = late(117, 70, 109, 11, 2, 32);
+        let gone = [2_103_320, 1_325_984, 421_304, 410_211, 527_918, 506_297, 474_228].map(|all| (all, 30_000, Some(89)));
+        let last = [1_112_060, 1_206_452, 1_091_084].map(|all| (all, 230_000, Some(117)));
+        assert_eq!(stops(now, &gone, &[[(519_985, 204_722, None)].as_slice(), &last].concat()), None);
     }
 
     /// As in CI on a Mac with Intel: three texts of 4 MB in a second, as the pages are held, and a queue that never grows.

@@ -1,10 +1,19 @@
 # The native app's browser engine (docs/product/desktop-core.md#the-browser-engine) on Linux, Windows and Macs with Intel: built, tried, and shown to
-# keep a website away from the computer. By hand from the Actions tab, and on pull requests that change it. Once it passes on a
-# system, that system joins the macOS job in ci.yml, whose result decides whether the website is deployed.
+# keep a website away from the computer. ci.yml calls it for the systems on which it passes every time (Linux), and its result decides there whether the
+# website is deployed. By hand from the Actions tab it is all of them, and on pull requests that change it those that ci.yml doesn't have.
 name: Browser engine on Linux, Windows and Intel Macs
 
 on:
   workflow_dispatch:
+    inputs:
+      systems:
+        description: The machines, as a JSON list
+        default: '["ubuntu-latest"]'
+  workflow_call:
+    inputs:
+      systems:
+        type: string
+        required: true
   pull_request:
     paths:
       - app/browser/**
@@ -17,7 +26,7 @@ permissions:
 
 concurrency:
   # A run by hand never ends another one.
-  group: browser-engine-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  group: browser-engine-${{ inputs.systems && 'called' || 'own' }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -28,8 +37,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # ci.yml has the Mac with Apple silicon.
-        os: [ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm, macos-26-intel]
+        # ci.yml has the Mac with Apple silicon, and gives those of Linux.
+        os: ${{ fromJSON(inputs.systems || '["windows-latest", "windows-11-arm", "macos-26-intel"]') }}
     env:
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
@@ -55,11 +64,19 @@ jobs:
       - name: macOS tools
         if: runner.os == 'macOS'
         run: for tool in cmake ninja; do command -v $tool || brew install $tool; done
+      # Our own build, which isn't published. It is checked against its SHA-256 like any other.
       - name: Chromium
-        run: node scripts/build.mjs --fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52377401794 -R NeuralGTR/cef-builds -n cef-linux64 -D "$RUNNER_TEMP/cef"
+          mkdir -p ../../desktop/build/cache
+          find "$RUNNER_TEMP/cef" -name '*_minimal.tar.bz2' -exec mv {} ../../desktop/build/cache/ \;
+          node scripts/build.mjs --fetch
       # The test of Linux's lock needs what Ubuntu gives only to a program with a profile. The engine gets one below, and Ubuntu's rule is on then.
       - name: Lint and tests
         run: |
+          cargo fmt --check
           if [ "$RUNNER_OS" = Linux ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; fi
           export CEF_PATH="$PWD/build/chromium"
           cargo clippy --all-targets --locked -- -D warnings
