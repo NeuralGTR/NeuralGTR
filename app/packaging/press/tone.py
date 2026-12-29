@@ -1,4 +1,5 @@
-# Two seconds of 440 Hz on ALSA's "default", by the calls the app makes (sound.mjs). It loads libasound itself, so it is the one of wherever it runs.
+# Two seconds of 440 Hz on ALSA's "default", by the calls the app makes (sound.mjs). It loads libasound itself,
+# so it is the one of wherever it runs.
 import array
 import ctypes
 import math
