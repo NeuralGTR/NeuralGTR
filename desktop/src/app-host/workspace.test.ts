@@ -151,6 +151,19 @@ describe("the chats' worker", () => {
     await expect(w.command({ type: "nonsense" })).rejects.toThrow("can't do that");
   });
 
+  it("has a notice wait at the first start until the welcome is closed, and no longer", async () => {
+    expect((await load()).welcome).toBeTruthy();
+    let told = false;
+    const notice = w.welcomed().then(() => (told = true));
+    // Asked after it, so the notice has had its answer by now.
+    await w.state();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(told).toBe(false);
+    await w.command({ type: "welcome.close" });
+    await notice;
+    await w.welcomed();
+  });
+
   it("takes Code's settings from the host and gives changes back", async () => {
     await w.command({ type: "look", theme: "dark" });
     expect(state!.look.theme).toBe("dark");

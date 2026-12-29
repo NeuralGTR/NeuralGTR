@@ -1012,7 +1012,7 @@ engine ends, and so are cookies that a site made for one visit.
   in its first line, before a page opens. The window never has them, and the host only those of an import.
 - Only websites' engine that was started last writes there, never that of the user's own pages. The next one waits until the last cookies of the one before are written. Clearing in Settings ends the engine, removes the file at once, and then says so.
 - The app takes only what can be a cookie, and at most 10,000. When it can't write them down, it asks the engine for them again (`cookies-again`), every ten seconds until it can.
-- Without a keychain, or with a locked one, none is kept, a file that is there stays as it is, and the app says so once. A file that this computer's key doesn't open counts as empty.
+- Without a keychain, or with a locked one, none is kept, a file that is there stays as it is, and the app says so once, after the welcome when that is open (`welcomed` in `workspace.ts`). A file that this computer's key doesn't open counts as empty.
 - Bringing sign-ins over from another browser puts them into the engine, and from there they go the same way.
 - The user's own pages keep nothing.
 

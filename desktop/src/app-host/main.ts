@@ -19,6 +19,7 @@ import { toLine } from "@/lib/workspace/wire";
 
 import { appLocale, chosenLanguage, followLanguage } from "../app-locale.js";
 import { EVENTS } from "../bridge-calls.js";
+import { tellUnkept } from "../code/browser-dialogs.js";
 import { doorFolder, sweepDoor } from "../handover/door.js";
 import { installCounting } from "../install-count.js";
 import { appendLog, logConsole } from "../log-file.js";
@@ -42,6 +43,7 @@ import { openPython } from "./python.js";
 import { refresh } from "./screen-system.js";
 import { serveApp } from "./serve.js";
 import { CODE_SETTINGS, codeSettingsIn } from "./settings.js";
+import { whenUnkept } from "./web-view.js";
 
 async function run(): Promise<void> {
   // stdout is the connection: whatever else prints goes to stderr, which the app keeps for its error.
@@ -140,6 +142,8 @@ async function run(): Promise<void> {
     restart: () => end(0),
   });
   const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }), notice, python, elsewhere, handover);
+  // At the first start the welcome is open: this comes after it.
+  whenUnkept((why) => void started.then(() => chats?.welcomed()).then(() => tellUnkept(why)));
   reached("handed over data");
   await useNetwork({ ...envFileSettings(), ...process.env });
   reached("network");

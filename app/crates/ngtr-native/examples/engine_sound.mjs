@@ -179,11 +179,11 @@ try {
   const opened = Date.now();
   const id = x("search", "--onlyvisible", "--name", "NeuralGTR trial").split("\n")[0];
   const size = Object.fromEntries(x("getwindowgeometry", "--shell", id).split("\n").map((l) => l.split("=")));
-  // Two dialogs lie over the page at a first start here: that websites can't stay signed in, as there is no keychain, and the welcome.
-  // Escape closes one at a time, and does nothing once they are gone.
-  for (let n = 0; n < 4; n++) {
+  // At a first start the welcome lies over the page. Closing it makes way for the notice that websites can't stay signed in, as
+  // there is no keychain here. Each takes one Escape.
+  for (const _dialog of ["the welcome", "the notice"]) {
     x("key", "Escape");
-    await wait(800);
+    await wait(1500);
   }
   holds("nothing is heard before the press", loudest(between(opened - 1000, Date.now() - 200)) < 0.01);
   // Another program has the keyboard, as when somebody comes back to the app: their first press has to count.

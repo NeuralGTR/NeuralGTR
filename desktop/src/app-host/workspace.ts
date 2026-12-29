@@ -8,6 +8,7 @@
 import { chmodSync, closeSync, openSync } from "node:fs";
 import { Worker } from "node:worker_threads";
 
+import type { ChatEvent, ChatState } from "@/lib/workspace/protocol";
 import type { CodePart, FromWorkspace, ToWorkspace, WorkspaceData } from "@/lib/workspace/worker";
 import { fromLine, toLine } from "@/lib/workspace/wire";
 import { translator } from "@/lib/i18n/core";
@@ -38,6 +39,9 @@ const words = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export function openWorkspace(o: WorkspaceHost) {
   const waiting = new Map<number, Waiting>();
+  /** Who waits until the first start's welcome is closed. */
+  const welcomed: (() => void)[] = [];
+  const noWelcome = () => welcomed.splice(0).forEach((go) => go());
   let lastId = 0;
   let now: { status: "starting" | "running"; worker: Worker; since: number; listens: Set<string> } | { status: "stopped"; why: string } = { status: "stopped", why: "" };
   let quits = 0;
@@ -62,8 +66,11 @@ export function openWorkspace(o: WorkspaceHost) {
           if (!first) o.notice("chat:reset", null);
           for (const [id, w] of waiting) post(worker, { t: "ask", id, what: w.what, arg: w.arg });
           return;
-        case "chat":
-          return o.notice("chat:event", m.ev);
+        case "chat": {
+          const ev = m.ev as ChatEvent;
+          if (ev.type === "part" && ev.name === "welcome" && !ev.value) noWelcome();
+          return o.notice("chat:event", ev);
+        }
         case "answer": {
           const w = waiting.get(m.id);
           waiting.delete(m.id);
@@ -87,6 +94,8 @@ export function openWorkspace(o: WorkspaceHost) {
     worker.on("error", (e) => console.error("The chats' thread failed:", e));
     worker.on("exit", () => {
       if (now !== mine) return;
+      // Whether it is still open isn't known now, and what waits for it must not be lost.
+      noWelcome();
       // A command may have been done or not: the app is told, rather than it being done twice. Reading again is safe.
       for (const [id, w] of waiting) {
         if (w.what === "state" || mine.status === "starting") continue;
@@ -114,6 +123,12 @@ export function openWorkspace(o: WorkspaceHost) {
   return {
     state: () => ask("state"),
     command: (cmd: unknown) => ask("command", cmd),
+    /** Done once no welcome is open, which a notice at the first start waits for: one dialog at a time. */
+    async welcomed(): Promise<void> {
+      const closed = new Promise<void>((resolve) => welcomed.push(resolve));
+      const state = (await ask("state").catch(() => null)) as ChatState | null;
+      if (state?.welcome) await closed;
+    },
     /** What the main process tells its windows. */
     event(channel: string, data: unknown): void {
       if (now.status !== "stopped" && now.listens.has(channel)) post(now.worker, { t: "event", channel, data });

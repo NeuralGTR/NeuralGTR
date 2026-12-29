@@ -25,8 +25,7 @@ import { skillOf, skillsOf } from "./skills.js";
 import { openEngine } from "./engine-pages.js";
 import { visualOf } from "./visuals.js";
 import { agentsOf, commandAction, commandsOf } from "./slash.js";
-import { type Session as WebSession, setWebOrders, takesExtensions, webSaid, whenUnkept } from "./web-view.js";
-import { tellUnkept } from "../code/browser-dialogs.js";
+import { type Session as WebSession, setWebOrders, takesExtensions, webSaid } from "./web-view.js";
 import { ENGINE_HAS } from "../code/browser-extension-rules.js";
 import { setExtensionHome } from "../code/browser-extensions.js";
 import { limitBrowser } from "../code/browser.js";
@@ -50,7 +49,6 @@ export interface AppInfo {
 export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>, elsewhere?: ReturnType<typeof openElsewhere>, handover?: ReturnType<typeof openHandover>) {
   // The app says it, system by system (docs/operations/security.md#switching-websites-on).
   limitBrowser({ websites: process.env.NEURALGTR_NATIVE_WEBSITES === "on", devtools: ENGINE, extensions: takesExtensions() && (!ENGINE || process.platform === "darwin") });
-  whenUnkept(tellUnkept);
   const engine = ENGINE ? openEngine((o) => notice("app:engine", o)) : null;
   // Only on macOS does the system keep the engine to the proxy, whatever an extension does (docs/product/engine-extensions.md).
   if (engine)

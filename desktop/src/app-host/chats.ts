@@ -61,6 +61,7 @@ export function openChats(o: { door: { origin: string; key: string }; settings: 
       return answer;
     },
     event: workspace.event,
+    welcomed: workspace.welcomed,
     stop: workspace.stop,
   };
 }
