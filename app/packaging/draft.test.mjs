@@ -1,4 +1,4 @@
-// What keeps an unsigned or incomplete native app out of a release: node --test app/packaging/draft.test.mjs. Its keys are made here
+// What keeps an incomplete native app, or one unsigned by mistake, out of a release: node --test app/packaging/draft.test.mjs. Its keys are made here
 // and thrown away. What signs the Linux files is played by a script (skipped on Windows, where no release is gathered).
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -36,10 +36,14 @@ const pair = (name) => {
 const [inUse, spare, other] = ["in-use", "spare", "other"].map(pair);
 
 const SET = Object.fromEntries(
-  ["APPLE_CERTIFICATE_P12", "APPLE_CERTIFICATE_PASSWORD", "APPLE_API_KEY_P8", "APPLE_API_KEY_ID", "APPLE_API_ISSUER", "AZURE_ARTIFACT_SIGNING_ENDPOINT", "AZURE_ARTIFACT_SIGNING_ACCOUNT", "AZURE_ARTIFACT_SIGNING_PROFILE", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID", "LINUX_REPO_GPG_KEY"].map((n) => [n, "made up"]),
+  ["APPLE_CERTIFICATE_P12", "APPLE_CERTIFICATE_PASSWORD", "APPLE_API_KEY_P8", "APPLE_API_KEY_ID", "APPLE_API_ISSUER", "LINUX_REPO_GPG_KEY"].map((n) => [n, "made up"]),
+);
+const WINDOWS = Object.fromEntries(
+  ["AZURE_ARTIFACT_SIGNING_ENDPOINT", "AZURE_ARTIFACT_SIGNING_ACCOUNT", "AZURE_ARTIFACT_SIGNING_PROFILE", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"].map((n) => [n, "made up"]),
 );
 const env = {
   ...SET,
+  ...WINDOWS,
   NGTR_UPDATE_SIGNING_KEY: inUse.private,
   NGTR_UPDATE_KEYS: `${inUse.public},${spare.public}`,
   NGTR_UPDATE_FEED: "https://example.com/updates/native/latest.json",
@@ -55,6 +59,18 @@ test("with everything set it is ready, and with any one thing missing it isn't a
   for (const name of Object.keys(env).filter((n) => n !== "NEURALGTR_LINUX_REPO_KEY")) {
     const { ok, said } = draft(["ready"], { [name]: "" });
     assert.ok(!ok && said.includes(name), `${name}: ${said}`);
+  }
+});
+
+test("Windows may go unsigned when nothing of its signing is set, which is said, and never with a part of it", () => {
+  const none = Object.fromEntries(Object.keys(WINDOWS).map((n) => [n, ""]));
+  const { ok, said } = draft(["ready"], none);
+  assert.ok(ok && said.includes("will not be signed"), said);
+  assert.ok(!draft(["ready"]).said.includes("will not be signed"));
+  for (const name of Object.keys(WINDOWS)) assert.ok(!draft(["ready"], { ...none, [name]: "made up" }).ok, name);
+  for (const name of Object.keys(env).filter((n) => !(n in WINDOWS) && n !== "NEURALGTR_LINUX_REPO_KEY")) {
+    const without = draft(["ready"], { ...none, [name]: "" });
+    assert.ok(!without.ok && without.said.includes(name), name);
   }
 });
 

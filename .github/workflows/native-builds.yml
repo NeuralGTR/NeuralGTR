@@ -1,12 +1,18 @@
 # The native app's packages (docs/product/desktop-core.md#packages): built on each system for each processor, started there, updated from one
 # version to the next, and used as a person would, up to uninstalling (docs/product/desktop-core.md#using-a-package). By hand from the Actions tab, and on pull requests that change
-# how it is packaged. Never on a release: the app people install is the Electron one (desktop-builds.yml).
+# how it is packaged; by hand also one system alone (-f system=Windows). Never on a release: the app people install is the Electron one (desktop-builds.yml).
 #
 # Nothing here is signed for users, and no secret is read. The update feed and key are for this run only.
 name: Native app builds
 
 on:
   workflow_dispatch:
+    inputs:
+      system:
+        description: Which system to build
+        type: choice
+        options: [all, macOS, Windows, Linux]
+        default: all
   pull_request:
     paths:
       - app/packaging/**
@@ -64,6 +70,7 @@ jobs:
   # Each system by itself. What comes after runs as soon as its packages are there, and is skipped when they weren't made.
   mac:
     name: macOS
+    if: ${{ contains(fromJSON('["", "all", "macOS"]'), inputs.system || '') }}
     needs: shared
     uses: ./.github/workflows/native-system.yml
     with:
@@ -71,6 +78,7 @@ jobs:
 
   windows:
     name: Windows
+    if: ${{ contains(fromJSON('["", "all", "Windows"]'), inputs.system || '') }}
     needs: shared
     uses: ./.github/workflows/native-system.yml
     with:
@@ -78,6 +86,7 @@ jobs:
 
   linux:
     name: Linux
+    if: ${{ contains(fromJSON('["", "all", "Linux"]'), inputs.system || '') }}
     needs: shared
     uses: ./.github/workflows/native-system.yml
     with:

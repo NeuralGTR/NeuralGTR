@@ -184,6 +184,24 @@ jobs:
       - id: packages
         run: echo "packages-${{ runner.arch }}=made" >> "$GITHUB_OUTPUT"
 
+      # On x64 an unsigned version updates to a signed one, as when a certificate comes later; on ARM both are unsigned. The certificate is
+      # made here, and only this machine trusts it.
+      - name: A certificate for the next Windows version
+        if: matrix.script == 'windows' && matrix.update == 'x64'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $was = (Get-AuthenticodeSignature "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe").Status
+          if ($was -ne "NotSigned") { throw "the first version's signature is $was" }
+          $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=Throwaway for a trial" -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
+          $password = [guid]::NewGuid().ToString()
+          Export-PfxCertificate -Cert $c -FilePath "$env:RUNNER_TEMP\trial.pfx" -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+          Export-Certificate -Cert $c -FilePath "$env:RUNNER_TEMP\trial.cer" | Out-Null
+          Import-Certificate "$env:RUNNER_TEMP\trial.cer" -CertStoreLocation Cert:\LocalMachine\Root | Out-Null
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match '\\x64\\' } | Sort-Object FullName -Descending | Select-Object -First 1
+          "WINDOWS_CERTIFICATE_FILE=$env:RUNNER_TEMP\trial.pfx" >> $env:GITHUB_ENV
+          "WINDOWS_CERTIFICATE_PASSWORD=$password" >> $env:GITHUB_ENV
+          "WINDOWS_SIGNTOOL_PATH=$($signtool.FullName)" >> $env:GITHUB_ENV
       # The installed app finds the next version, refuses a changed file, installs the right one and starts.
       - name: Update it to a next version
         if: matrix.update != ''
@@ -203,6 +221,12 @@ jobs:
               cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Native.AppImage"
               xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
           esac
+      - name: The updated Windows app is the signed one
+        if: matrix.script == 'windows' && matrix.update == 'x64'
+        shell: pwsh
+        run: |
+          $is = Get-AuthenticodeSignature "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"
+          if ($is.Status -ne "Valid" -or $is.SignerCertificate.Subject -ne "CN=Throwaway for a trial") { throw "its signature is $($is.Status)" }
       # For the packages that something else updates, in the jobs below.
       - uses: actions/upload-artifact@v7
         if: matrix.script == 'linux' && runner.arch == 'X64'
