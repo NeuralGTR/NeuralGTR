@@ -672,35 +672,29 @@ describe("what comes in", () => {
       "no items": { items: "x" },
       "item without words": { items: [{ kind: "user", id: "u" }] },
       "calls of another kind": { items: [{ kind: "assistant", id: "a", text: "", calls: [null], at: 1 }] },
-      "steps of another kind": { items: [{ ...tool, sub: [null] }] },
       "too deep": { items: [{ ...tool, args: deep }] },
-      "no todo": { todos: [null] },
       "day in words": { updatedAt: "x" },
       "no day": { createdAt: undefined },
       "part of a millisecond": { updatedAt: 1.5 },
       "day beyond all days": { updatedAt: 1e300 },
-      "skills of another kind": { mcpSkills: "x" },
-      "goal of another kind": { goal: { status: "done", objective: "x", round: -1 } },
+      "a place of another kind": { workProjectId: 1 },
     };
     const automations: Record<string, object> = {
-      "history of another kind": { history: "x" },
-      "no run in the history": { history: [null] },
       "no count of runs": { runs: undefined },
-      "last run of another kind": { lastRun: "x" },
       "no schedule": { schedule: {} },
       "time of another kind": { schedule: { kind: "daily", time: 3, days: [] } },
       "no words": { prompt: 1 },
       "no model": { ctx: { project: { id: "p1" } } },
-      "context of another kind": { ctx: { project: { id: "p1" }, model: "m", contextTokens: "x" } },
       "no project": { ctx: { project: null, model: "m" } },
     };
     const all = [{ kind: "user", id: "u", text: "hi", at: 1 }, { kind: "assistant", id: "a", text: "", calls: [{ id: "c", name: "read_file", arguments: "{}" }], at: 2 }, { ...tool, sub: [tool] }, { kind: "later", id: "l" }];
     const done = await brought([
       jsonItem("code", "project/p1", { id: "p1", name: "One", root: path.join(base, "one"), network: true, addedAt: 1 }),
       ...Object.entries(sessions).map(([title, more], i) => jsonItem("code", `session/s${i}`, session(`s${i}`, { title, ...more }))),
-      jsonItem("code", "session/good", session("good", { items: all })),
+      // What nothing depends on is left out of a session or an automation, not the whole of it.
+      jsonItem("code", "session/good", session("good", { items: all, todos: [null], mcpSkills: "x", goal: { status: "done", objective: "x", round: -1 } })),
       ...Object.entries(automations).map(([name, more], i) => automation(`a${i}`, { name, ...more })),
-      automation("good", { history: [{ at: 1, status: "started" }] }),
+      automation("good", { history: [null, { at: 1, status: "started" }], lastRun: "x" }),
     ]);
     expect(done.missed.map((m) => m.name)).toEqual([...Object.keys(sessions), ...Object.keys(automations)]);
 
@@ -709,6 +703,9 @@ describe("what comes in", () => {
     const view = host.snapshot();
     expect([view.loaded, Object.keys(view.sessions), view.automations.map((a) => a.id)]).toEqual([true, ["good"], ["good"]]);
     expect(view.sessions.good.items).toEqual(all);
+    expect(view.sessions.good).toMatchObject({ todos: [] });
+    expect(view.sessions.good).not.toHaveProperty("goal");
+    expect(view.automations[0]).toMatchObject({ history: [{ at: 1 }], lastRun: null });
   });
 
   it("gives no other folder an automation whose project was removed here", async () => {

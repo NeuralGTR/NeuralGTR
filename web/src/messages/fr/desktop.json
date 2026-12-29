@@ -482,6 +482,9 @@
     "noVoice": "Il n’y a pas de voix sur cet ordinateur. Installez eSpeak NG (le paquet espeak-ng) ou choisissez un modèle qui parle dans Paramètres → Modèles → Sur cet ordinateur.",
     "unsavedTitle": "Impossible d’enregistrer les discussions et les sessions Code",
     "unsavedDetail": "NeuralGTR n’a pas pu écrire sur le disque de cet ordinateur. Les nouveautés seraient perdues si vous fermiez l’application maintenant. Libérez de l’espace : elle continue d’essayer.\n\n{error}",
+    "unreadSessions": "{count, plural, one {Une session Code n’a pas pu être lue} other {# sessions Code n’ont pas pu être lues}}",
+    "unreadAutomations": "{count, plural, one {Une automatisation n’a pas pu être lue} other {# automatisations n’ont pas pu être lues}}",
+    "unreadDetail": "Des données sont peut-être endommagées ou proviennent d’une version plus récente de NeuralGTR. Rien n’a été supprimé et tout le reste fonctionne comme avant. Elles se trouvent ici :\n\n{where}",
     "agentStopped": "L’hôte de l’agent s’est arrêté. Envoyez de nouveau le message.",
     "pairingKeychain": "L’association d’un téléphone nécessite le trousseau du système, qui n’est pas disponible."
   },

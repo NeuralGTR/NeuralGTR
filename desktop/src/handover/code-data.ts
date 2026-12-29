@@ -11,7 +11,7 @@ import { checkInput, type Automation } from "@/lib/agent/automations";
 import { goalActive } from "@/lib/agent/goal";
 import { replayLog } from "@/lib/agent/node/session-log";
 import type { CodeSession } from "@/lib/agent/protocol";
-import { fields, isAutomation, isFields, isSession, list, maybe, shallow, text, when, yesNo, type Fields } from "@/lib/agent/shapes";
+import { automationOf, fields, isFields, list, maybe, sessionOf, shallow, text, when, yesNo, type Fields } from "@/lib/agent/shapes";
 
 import type { StoredProject } from "../code/host.js";
 import { addFolders, isInside, projectFolderAllowed } from "../code/rules.js";
@@ -56,8 +56,8 @@ const OF_SESSION = ["id", "projectId", "title", "createdAt", "updatedAt", "items
 
 /** Null when a part of it isn't what the app writes. */
 export function sessionHere(v: Fields): CodeSession | null {
-  const s: unknown = { ...pick<CodeSession>(v, OF_SESSION), mode: "ask" };
-  if (!isSession(s)) return null;
+  const s = sessionOf({ ...pick<CodeSession>(v, OF_SESSION), mode: "ask" }).value;
+  if (!s) return null;
   // A goal that is still going would send messages by itself.
   if (goalActive(s.goal)) delete s.goal;
   return s;
@@ -142,8 +142,7 @@ export function automationHere(v: Fields, project: StoredProject): Automation | 
   if (!shallow(v)) return null;
   const { id, createdAt, lastRun, history, runs } = v as unknown as Automation;
   try {
-    const a: unknown = turnedOff({ ...checkInput({ ...v, ctx: contextHere(v.ctx as Fields, project) }), id, createdAt, lastRun, history, runs, nextAt: null });
-    return isAutomation(a) ? a : null;
+    return automationOf(turnedOff({ ...checkInput({ ...v, ctx: contextHere(v.ctx as Fields, project) }), id, createdAt, lastRun, history, runs, nextAt: null })).value;
   } catch {
     return null;
   }
