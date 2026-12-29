@@ -195,7 +195,6 @@ struct Inner {
     /// What websites keep.
     cookies: Arc<Cookies>,
     sites: Arc<Sites>,
-    keeps_sites: AtomicBool,
     /// What their extensions keep.
     extensions: Arc<Sites>,
     /// Where the download's progress goes: the window that the last engine was started for.
@@ -238,11 +237,6 @@ impl Engines {
         let _ = self.0.cookies.keychain.set(keychain);
     }
 
-    /// What websites store besides cookies is kept too. Off in what ships until the Privacy Policy says it.
-    pub fn keep_sites(&self) {
-        self.0.keeps_sites.store(true, Ordering::Relaxed);
-    }
-
     /// The program is fetched into the app's data folder. `waits`: why a download should wait now.
     pub fn fetched(config: Config, data: &Path, waits: impl Fn() -> Option<Wait> + Send + Sync + 'static) -> Engines {
         let window: Arc<Mutex<Option<ToWindow>>> = Arc::default();
@@ -264,7 +258,6 @@ impl Engines {
             through: std::sync::OnceLock::new(),
             cookies: Arc::new(Cookies::new(data)),
             sites: Arc::new(Sites::new(data)),
-            keeps_sites: AtomicBool::new(false),
             extensions: Arc::new(Sites::of_extensions(data)),
             window,
             closed: AtomicBool::new(false),
@@ -485,9 +478,7 @@ impl Engines {
                 Err(_) => return,
             }
             // Why it can't be, the cookies have said.
-            if self.0.keeps_sites.load(Ordering::Relaxed) {
-                sites_turn = self.0.sites.begin().ok();
-            }
+            sites_turn = self.0.sites.begin().ok();
             start["sites"] = sites_turn.is_some().into();
             extensions.begin(&self.0.extensions, &mut start);
         }
@@ -507,7 +498,6 @@ impl Engines {
                         }
                         return;
                     }
-                    Heard::Sound(..) => return,
                     Heard::Tools(page, message) => json!({ "page": page, "tools": message }),
                     // The host has no use for them. An engine that was replaced still says its last ones.
                     Heard::Said(_, said) if said["said"] == "cookies" => {

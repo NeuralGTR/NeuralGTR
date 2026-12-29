@@ -122,14 +122,6 @@ export interface Run {
   leave(kind: Kind, name: string): void;
 }
 
-/** Whether two of these files can't both be on a disk: one is also a folder, or both have one name. In small letters, as many disks take "A" for "a". */
-function clash(files: string[][]): boolean {
-  const names = new Set(files.map((parts) => parts.join("/").toLowerCase()));
-  if (names.size < files.length) return true;
-  // Looked at before anything is copied, as each system fails in its own way: Windows says EPERM, like for a real lack of rights.
-  return [...names].some((n) => [...n.matchAll(/\//g)].some((slash) => names.has(n.slice(0, slash.index))));
-}
-
 /** Projects come after the sessions, as one without its project is only not shown, and before the automations, which run in one. */
 function addCode(r: Run): void {
   const { data } = r;
@@ -159,7 +151,7 @@ function addCode(r: Run): void {
   const broken = new Set(r.all.missed.filter((s) => s.id.startsWith("snapshot/")).map((s) => s.id.split("/")[1]));
   for (const [name, files] of snapshots) {
     const made = path.join(data, SNAPSHOTS, name);
-    if (!SNAPSHOT.test(name) || broken.has(name) || clash(files.map((f) => f.name.split("/").slice(1)).filter(ofStore))) {
+    if (!SNAPSHOT.test(name) || broken.has(name)) {
       if (!broken.has(name)) r.leave("code", name);
       continue;
     }
@@ -181,8 +173,8 @@ function addCode(r: Run): void {
           mkdirSync(path.dirname(to), { recursive: true, mode: 0o700 });
           copyFileSync(stagedPath(data, f.file), to);
         } catch (e) {
-          // A name that this disk doesn't take. Any other trouble is the disk's, and all of it is tried again.
-          if (!["ENAMETOOLONG", "EINVAL", "ENOENT"].includes(String((e as NodeJS.ErrnoException).code))) throw e;
+          // A name that is a file and a folder, or none that this disk takes. Any other trouble is the disk's, and all of it is tried again.
+          if (!["EEXIST", "ENOTDIR", "EISDIR", "ENAMETOOLONG", "EINVAL", "ENOENT"].includes(String((e as NodeJS.ErrnoException).code))) throw e;
           whole = false;
         }
       }

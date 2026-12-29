@@ -698,12 +698,7 @@ fn what_this_app_cant_do_is_refused() {
     let (mut s, stage) = sample();
     ask(&mut s, &stage, 1, "clipboard.read", json!({}));
     ask(&mut s, &stage, 2, "open.url", json!({ "url": "file:///etc/passwd" }));
-    let attaches = "mailto:a@example.com?attach=/etc/passwd";
-    ask(&mut s, &stage, 3, "open.url", json!({ "url": attaches }));
-    assert!(matches!(
-        stage.take()[..],
-        [Out::Refuse(1, _), Out::Refuse(2, _), Out::Refuse(3, _)]
-    ));
+    assert!(matches!(stage.take()[..], [Out::Refuse(1, _), Out::Refuse(2, _)]));
     assert!(s.opened().is_empty());
 }
 

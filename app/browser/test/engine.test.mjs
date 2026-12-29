@@ -60,7 +60,6 @@ const PAGES = {
   "/inside": `<script>navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => 0)</script>`,
   "/hands-on": `<body style='margin:0'><iframe style='border:0;width:400px;height:300px' allow="microphone *; clipboard-read *" src="http://other.localhost/reads"></iframe>`,
   "/reads": `<body style='margin:0;height:100vh'>in<script>onclick = () => navigator.clipboard.readText().then(() => "given", (e) => e.name).then((w) => parent.postMessage(w, "*"))</script>`,
-  "/tone": `<body style="margin:0;height:300px;font-size:60px">Press here<script>addEventListener("mousedown", () => { const c = new AudioContext(), o = c.createOscillator(); o.frequency.value = 440; o.connect(c.destination); o.start(); window.c = c; })</script>`,
   "/to-and-fro": `<script>navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => { location = (location.hostname === "site.localhost" ? "http://other.localhost" : "http://site.localhost") + "/to-and-fro"; })</script>`,
   "/own": `<body style='margin:0'>press<iframe style='border:0;width:400px;height:300px;margin-top:100px' allow="geolocation *" src="http://other.localhost/own-inside"></iframe>`,
   "/own-inside": `<body><script>
@@ -1268,33 +1267,6 @@ test("Chromium asks nobody about the pages, their forms and their downloads eith
   // No address outside a test ends in .test.
   const known = /^(http:\/\/)?([a-z.-]+\.test|(site|other)\.localhost|p-1\.project\.invalid|xproject\.invalid|192\.168\.1\.1|127\.0\.0\.1|localhost|\[::1\])[:/]/;
   assert.deepEqual(proxy.asked.filter((u) => !known.test(u)), []);
-});
-
-test("on Linux the app gets what a page plays, until the page is muted or gone", { skip: process.platform !== "linux" }, async () => {
-  const page = await e.open(at("/tone"));
-  const loud = () => e.sounds.filter((s) => s.page === page && s.samples.some((v) => Math.abs(v) > 0.1));
-  e.tell({ focus: { page, on: true } });
-  await e.press(page, 50, 20);
-  await until("the tone's clock", () => e.js(page, "window.c?.currentTime > 1"));
-  assert.equal(loud().length, 0, "a muted page is heard");
-  e.tell({ mute: { page, on: false } });
-  await until("a second of it", () => loud().length >= 40);
-  const got = loud().slice(5, 40);
-  assert.ok(got.every((s) => s.rate === 48000 && s.sides === 2 && s.samples.length >= 200 && s.samples.length <= 9600), JSON.stringify(got.map((s) => [s.rate, s.sides, s.samples.length])));
-  // 440 a second, on both sides.
-  const left = got.flatMap((s) => s.samples.filter((_, i) => i % 2 === 0));
-  const ups = left.filter((v, i) => i && left[i - 1] < 0 && v >= 0).length / (left.length / 48000);
-  assert.ok(ups > 400 && ups < 480, `${ups} a second`);
-  e.tell({ mute: { page, on: true } });
-  await until("its end", () => e.sounds.findLast((s) => s.page === page).samples.length === 0);
-  const then = loud().length;
-  await wait(1000);
-  assert.equal(loud().length, then, "it goes on");
-  e.tell({ mute: { page, on: false } });
-  await until("it again", () => loud().length > then + 5);
-  e.tell({ close: { page } });
-  await e.heard("closed", page);
-  await until("the end of a page that is gone", () => e.sounds.findLast((s) => s.page === page).samples.length === 0);
 });
 
 test(`an MP4 video ${h264 ? "plays, with its picture and its sound" : "says that it can't be played"}, as chromium.json has it`, async () => {

@@ -4,8 +4,6 @@
 # same machine then has the release (app/packaging/rehearse.mjs): the website reads it there, and the app, apt, dnf and winget get it through the website.
 # What only real certificates can show isn't here: signing and notarization, and the systems' own questions.
 #   gh workflow run native-rehearsal.yml -f run=<the number of that run>
-# Homebrew's and winget's part alone, with the entries that a rehearsal with the same packages made within a day:
-#   gh workflow run native-rehearsal.yml -f run=<the number of that run> -f entries=<the number of the rehearsal>
 name: Native app release rehearsal
 
 on:
@@ -14,8 +12,6 @@ on:
       run:
         description: The number of a "Native app builds" run of the last 24 hours
         required: true
-      entries:
-        description: Only Homebrew's and winget's part, with the entries of this earlier rehearsal, which had the same packages
 
 permissions:
   contents: read
@@ -32,7 +28,6 @@ defaults:
 jobs:
   release:
     name: The release, its feed and the Linux updates
-    if: inputs.entries == ''
     # The system that a release's Linux packages are built on.
     runs-on: ubuntu-22.04
     timeout-minutes: 150
@@ -136,6 +131,18 @@ jobs:
           node desktop/scripts/homebrew.mjs release tap
           (cd tap && git --no-pager diff --stat)
           node app/packaging/winget.mjs release "$VERSION" "$(date -u +%F)" entry
+      - name: brew style and audit
+        if: ${{ !cancelled() && steps.entries.outcome == 'success' }}
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew update --quiet
+          brew tap neuralgtr/tap "$PWD/tap"
+          cp -R tap/Formula tap/Casks "$(brew --repository neuralgtr/tap)/"
+          grep -q "version \"$VERSION\"" "$(brew --repository neuralgtr/tap)/Casks/neuralgtr.rb"
+          brew trust neuralgtr/tap
+          brew style neuralgtr/tap
+          brew audit --strict --formula neuralgtr/tap/ngtr
+          brew audit --strict --cask neuralgtr/tap/neuralgtr
       - uses: actions/upload-artifact@v7
         id: kept
         if: ${{ !cancelled() && steps.entries.outcome == 'success' }}
@@ -144,7 +151,6 @@ jobs:
           path: |
             entry
             tap/Casks
-            tap/Formula
             release/SHA256SUMS.txt
           retention-days: 1
           if-no-files-found: error
@@ -223,36 +229,10 @@ jobs:
         if: always()
         run: tail -n 60 stand-in.log website.log || true
 
-  audit:
-    name: brew style and audit
-    needs: release
-    if: ${{ !cancelled() && (inputs.entries != '' || needs.release.outputs.entries == 'success') }}
-    runs-on: ubuntu-22.04
-    timeout-minutes: 20
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: entries
-          run-id: ${{ inputs.entries || github.run_id }}
-          github-token: ${{ github.token }}
-          path: entries
-      - name: brew style and audit
-        run: |
-          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-          brew update --quiet
-          brew tap neuralgtr/tap
-          cp -R entries/tap/. "$(brew --repository neuralgtr/tap)/"
-          grep -q "version \"$VERSION\"" "$(brew --repository neuralgtr/tap)/Casks/neuralgtr.rb"
-          brew trust neuralgtr/tap
-          brew style neuralgtr/tap
-          brew audit --strict --formula neuralgtr/tap/ngtr
-          # For both processors, on the last macOS that has both. Without a version, Homebrew on Linux asks for a list of packages that isn't there.
-          brew audit --strict --cask --os=tahoe --arch=all neuralgtr/tap/neuralgtr
-
   winget:
     name: winget
     needs: release
-    if: ${{ !cancelled() && (inputs.entries != '' || needs.release.outputs.entries == 'success') }}
+    if: ${{ !cancelled() && needs.release.outputs.entries == 'success' }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -263,8 +243,6 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: entries
-          run-id: ${{ inputs.entries || github.run_id }}
-          github-token: ${{ github.token }}
           path: entries
       - uses: actions/download-artifact@v8
         with:
@@ -274,7 +252,6 @@ jobs:
           path: made
       - name: Install it by its entry
         shell: pwsh
-        timeout-minutes: 12
         run: |
           $ErrorActionPreference = "Stop"
           function must { if ($LASTEXITCODE -ne 0) { throw "it ended with $LASTEXITCODE" } }
@@ -290,38 +267,13 @@ jobs:
           Start-Process node -NoNewWindow -ArgumentList "app/packaging/rehearse.mjs", "serve", "release", "certificate", $env:VERSION, "releases.json", "state"
           Start-Sleep 3
           winget settings --enable LocalManifestFiles; must
-          # From an entry on this computer, winget marks the installer as a file from the internet, and Windows asks about it in a window
-          # that nobody sees here. Microsoft's own trial of an entry turns that question off too (winget-pkgs, Tools/SandboxTest.ps1).
-          $associations = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Policies\Associations"
-          New-Item $associations -Force | Out-Null
-          Set-ItemProperty $associations ModRiskFileTypes ".exe"
-          $words = "install", "--manifest", "entries\entry", "--accept-source-agreements", "--accept-package-agreements", "--disable-interactivity", "--verbose-logs"
-          $p = Start-Process winget -ArgumentList $words -NoNewWindow -PassThru
-          $null = $p.Handle # Without it there is no exit code later.
-          if (-not $p.WaitForExit(300000)) {
-            "== It still waits after 5 minutes. The windows:"
-            Get-Process | Where-Object MainWindowTitle | Format-Table Id, ProcessName, MainWindowTitle -AutoSize | Out-String -Width 200
-            "== What runs of it:"
-            Get-CimInstance Win32_Process | Where-Object { "$($_.Name) $($_.CommandLine)" -match "winget|neuralgtr|webview2|\\is-" } | Format-Table ProcessId, ParentProcessId, CommandLine -Wrap | Out-String -Width 300
-            "== winget's own log:"
-            Get-ChildItem "$env:LOCALAPPDATA\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir\*.log" | Sort-Object LastWriteTime | Select-Object -Last 1 | Get-Content -Tail 60
-            powershell.exe -NoProfile -ExecutionPolicy Bypass -File app\packaging\press\windows.ps1 picture "$pwd\screen.png"
-            throw "winget didn't end"
-          }
-          if ($p.ExitCode -ne 0) { throw "winget ended with $($p.ExitCode)" }
+          winget install --manifest entries\entry --accept-source-agreements --accept-package-agreements --disable-interactivity; must
           node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"; must
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: screen of winget
-          path: screen.png
-          retention-days: 1
-          if-no-files-found: ignore
 
   homebrew:
     name: Homebrew's cask
     needs: release
-    if: ${{ !cancelled() && (inputs.entries != '' || (needs.release.outputs.entries == 'success' && needs.release.outputs.mac == 'yes')) }}
+    if: ${{ !cancelled() && needs.release.outputs.entries == 'success' && needs.release.outputs.mac == 'yes' }}
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
@@ -332,8 +284,6 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: entries
-          run-id: ${{ inputs.entries || github.run_id }}
-          github-token: ${{ github.token }}
           path: entries
       - uses: actions/download-artifact@v8
         with:

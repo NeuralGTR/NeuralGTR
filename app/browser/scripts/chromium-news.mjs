@@ -26,7 +26,9 @@ const least = (all) => all.toSorted(compare)[0];
 export function news(pinned, cef, chrome, now) {
   const ours = /\+chromium-(\d+\.\d+\.\d+\.\d+)$/.exec(pinned.release)?.[1];
   if (!ours) throw new Error("chromium.json names no version of Chromium");
-  const lines = [`Pinned: Chromium ${ours} (CEF ${pinned.release.split("+")[0]})`];
+  const beta = pinned.beta === true;
+  if (!beta && Object.values(pinned.archives).some((a) => /_beta_/.test(a.file ?? ""))) throw new Error("chromium.json pins a beta and doesn't say so");
+  const lines = [`Pinned: Chromium ${ours} (CEF ${pinned.release.split("+")[0]})${beta ? ", a BETA until CEF has the stable build" : ""}`];
   let act = false;
   const todo = (line) => {
     act = true;
@@ -40,14 +42,22 @@ export function news(pinned, cef, chrome, now) {
   const builds = Object.keys(pinned.archives).map((system) => {
     const all = cef[SYSTEMS[system]]?.versions?.filter((v) => v.channel === "stable");
     if (!all?.length) throw new Error(`CEF's list has no stable build for ${system}`);
-    return { system, all };
+    // Only who is on a beta is told of a newer one.
+    const betas = beta ? cef[SYSTEMS[system]].versions.filter((v) => v.channel === "beta") : [];
+    return { system, all, betas };
   });
   const newest = (all, m) => all.filter((v) => milestone(v.chromium_version) === m).toSorted((a, b) => compare(b.chromium_version, a.chromium_version))[0];
   const made = (v) => Math.max(...v.files.map((f) => Date.parse(f.last_modified)));
   const ago = (time) => `${Math.floor((now - time) / DAY)} days ago`;
 
   const m = milestone(ours);
-  if (!alive.includes(m)) {
+  if (beta) {
+    const [has, not] = [builds.filter((b) => newest(b.all, m)), builds.filter((b) => !newest(b.all, m))];
+    if (!not.length) todo(`CEF has ${m} as stable for every system: ${least(has.map((b) => newest(b.all, m).chromium_version))}. It replaces the beta`);
+    else lines.push(`CEF hasn't ${m} as stable yet${has.length ? ` for ${not.map((b) => b.system).join(", ")}` : ""}`);
+  }
+  if (beta && alive.every((other) => other < m)) lines.push(`Chrome gives ${m} to nobody but its testers yet`);
+  else if (!alive.includes(m)) {
     todo(`Chrome gives nobody ${m} any more, so it gets no fixes. Chrome gives out ${alive.toSorted((a, b) => a - b).join(" and ")}.`);
     for (const other of alive) {
       const has = builds.map((b) => newest(b.all, other));
@@ -56,7 +66,7 @@ export function news(pinned, cef, chrome, now) {
     }
   }
 
-  const later = builds.map(({ system, all }) => ({ system, build: newest(all, m) })).filter((b) => b.build && compare(b.build.chromium_version, ours) > 0);
+  const later = builds.map(({ system, all, betas }) => ({ system, build: newest([...all, ...betas], m) })).filter((b) => b.build && compare(b.build.chromium_version, ours) > 0);
   if (later.length)
     for (const { system, build } of later) todo(`CEF has ${build.chromium_version} for ${system}, made ${ago(made(build))}: ${build.cef_version}`);
   else lines.push(`CEF has no newer build of ${m}`);
@@ -74,7 +84,7 @@ export function news(pinned, cef, chrome, now) {
       else lines.push(`${line}, and CEF hasn't built it for every system yet`);
     }
   }
-  return { act, lines };
+  return { act, beta, lines };
 }
 
 async function json(address) {
@@ -93,8 +103,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const pinned = JSON.parse(readFileSync(new URL("../chromium.json", import.meta.url), "utf8"));
     const [cef, mac, win] = await Promise.all([json("https://cef-builds.spotifycdn.com/index.json"), released("mac"), released("win")]);
-    const { act, lines } = news(pinned, cef, { mac, win }, Date.now());
+    const { act, beta, lines } = news(pinned, cef, { mac, win }, Date.now());
     console.log(lines.join("\n"));
+    // A run that passes says it too, where GitHub shows it above the log.
+    if (beta && process.env.GITHUB_ACTIONS) console.log(`::warning title=The built-in browser runs on a beta::${lines[0]}`);
     if (act) console.log("What to do: docs/operations/chromium-updates.md");
     process.exitCode = act ? 1 : 0;
   } catch (e) {

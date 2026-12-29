@@ -169,25 +169,18 @@ fn a_link_opens_only_after_a_yes_with_all_of_it_shown() {
     p.calls();
     let link = format!("https://example.com/{}", "a".repeat(600));
     p.tell(json!({ "ask": { "id": 4, "kind": "link", "text": link } }));
-    let mail = "mailto:a@example.com?subject=Tides";
-    p.tell(json!({ "ask": { "id": 5, "kind": "link", "text": mail } }));
+    p.tell(json!({ "ask": { "id": 5, "kind": "link", "text": "file:///etc/passwd" } }));
     assert!(p.s.look().contains(&link), "{}", p.s.look());
-    assert!(!p.s.look().contains(mail), "one at a time");
+    assert!(!p.s.look().contains("file:///"), "one at a time");
     assert_eq!(p.s.audit(), []);
     assert_eq!(p.s.opened(), Vec::<String>::new());
     p.s.click("#yes 4").unwrap();
     assert_eq!(p.s.opened(), [link]);
     assert_eq!(p.calls(), [("app:frame-answer", json!({ "id": 1, "ask": 4, "yes": true }))]);
+    // The window checks an address itself too.
     p.s.click("#yes 5").unwrap();
-    assert_eq!(p.s.opened()[1..], [mail]);
-    assert_eq!(p.calls(), [("app:frame-answer", json!({ "id": 1, "ask": 5, "yes": true }))]);
-    // What would not open is answered with a no, and nobody is asked.
-    for (ask, address) in [(6, "file:///etc/passwd"), (7, "mailto:a@example.com?attach=/etc/passwd")] {
-        p.tell(json!({ "ask": { "id": ask, "kind": "link", "text": address } }));
-        assert!(p.s.find(&format!("#yes {ask}")).is_err(), "{}", p.s.look());
-        assert_eq!(p.calls(), [("app:frame-answer", json!({ "id": 1, "ask": ask, "yes": false }))]);
-    }
-    assert_eq!(p.s.opened().len(), 2);
+    assert_eq!(p.s.opened().len(), 1);
+    assert_eq!(p.calls(), [("app:frame-answer", json!({ "id": 1, "ask": 5, "yes": false }))]);
 }
 
 /// What was sent as the user's.

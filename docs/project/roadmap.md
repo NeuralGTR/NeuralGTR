@@ -1158,7 +1158,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
 - [x] **The Inspector's overview, files and changes in the Code window** (2026-12-22): status, permissions, project, figures,
       checkpoints, the project's files, diffs, committing and undoing
       ([desktop-core.md](../product/desktop-core.md#the-inspector))
-- [ ] **The rest of the Code window:** websites in the Inspector's Browser tab, and the small differences listed under
+- [ ] **The rest of the Code window:** the small differences listed under
       each part ([desktop-core.md](../product/desktop-core.md#the-window)); file previews, and diagrams on Linux except on
       Wayland, are done
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
@@ -1180,11 +1180,10 @@ fix, until the last stage. Every step of the change itself, who does it and how 
   - [x] The agent's tools on the user's own servers and the project's pages, on (2026-12-29)
   - [x] The proof that websites reach nothing on the computer or its network, on macOS, Windows and Linux, and the security review (2026-12-25)
   - [x] Websites' cookies outlive a restart, sealed with a key from the keychain, with Chromium (2026-12-26)
-  - [x] What websites store besides cookies (`localStorage`, databases) can be kept the same way, built and off (2026-12-28)
+  - [x] What websites store besides cookies (`localStorage`, databases) is kept the same way (2026-12-29)
   - [x] The app's own pages (diagrams, previews, Python) in the engine, for windows without a web view: the engine's part (2026-12-28), and on by itself on Wayland without X11 (2026-12-29)
-  - [ ] That turned on, once the Privacy Policy says it and its tests pass on Linux and Windows
-  - [x] One switch for each system in the app, still off, and real websites tried on macOS (2026-12-26)
-  - [ ] Websites turned on, system by system, once the proof and a security review pass there with Chromium
+  - [x] One switch for each system in the app, and real websites tried on macOS (2026-12-26)
+  - [x] Websites turned on, on macOS, Windows and Linux (2026-12-29), in no release yet. What is still open is listed under each system
         ([security.md](../operations/security.md#websites-in-the-native-app))
   - [x] Sign-in windows of websites, and clearing what they keep (2026-12-25)
   - [x] Importing sign-ins (2026-12-25)
@@ -1200,7 +1199,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
     - [ ] MP4 videos on every system, with Chromium builds of our own. The workflows for them are written and were never started (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md#how-long-it-takes))
     - [x] How we learn of Chromium's security releases, and the way of one into the app, written (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md))
     - [ ] Chromium 160, as 158 gets no fixes any more, and that way gone through once with it
-    - [ ] With its pins, the daily schedule of `chromium-news.yml`, which is started by hand until then
+    - [x] The daily schedule of `chromium-news.yml`, which also says each time that a beta is pinned (2026-12-29)
     - [ ] Memory shared with the graphics card for them
     - [x] Fetched on first use, checked at each start, switched off (2026-12-26; [desktop-core.md](../product/desktop-core.md#fetching-the-engine))
     - [ ] Before it is fetched for everyone: where the files are served from, the Privacy Policy, notarizing on macOS and signing on Windows, a trial on Windows and Linux
@@ -1217,7 +1216,6 @@ fix, until the last stage. Every step of the change itself, who does it and how 
   - [x] Websites that ask for a name and a password themselves, and no way past a bad certificate, with Chromium (2026-12-26)
   - [x] Certificates that the user, a company or a developer added or distrusted on macOS, with Chromium, read by the app outside the engine's lock (2026-12-26)
   - [x] Their notifications, the place, and the clipboard on Linux, asked for by the app (2026-12-28)
-  - [ ] What websites play on Linux, where the engine reaches no sound service: the engine hands it to the app (2026-12-29); the app doesn't play it yet
   - [ ] A yes to the microphone, a place and a notification tried in a package, on each system
 - [ ] **The system around it:**
   - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;
