@@ -1158,7 +1158,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
 - [x] **The Inspector's overview, files and changes in the Code window** (2026-12-22): status, permissions, project, figures,
       checkpoints, the project's files, diffs, committing and undoing
       ([desktop-core.md](../product/desktop-core.md#the-inspector))
-- [ ] **The rest of the Code window:** websites in the Inspector's Browser tab, and the small differences listed under
+- [ ] **The rest of the Code window:** the small differences listed under
       each part ([desktop-core.md](../product/desktop-core.md#the-window)); file previews, and diagrams on Linux except on
       Wayland, are done
 - [ ] **The rest of the app:** chats, local models, Settings, sign-in, sync, the welcome, every language from the same catalogs
@@ -1182,8 +1182,8 @@ fix, until the last stage. Every step of the change itself, who does it and how 
   - [x] Websites' cookies outlive a restart, sealed with a key from the keychain, with Chromium (2026-12-26)
   - [x] What websites store besides cookies (`localStorage`, databases) is kept the same way (2026-12-29)
   - [x] The app's own pages (diagrams, previews, Python) in the engine, for windows without a web view: the engine's part (2026-12-28), and on by itself on Wayland without X11 (2026-12-29)
-  - [x] One switch for each system in the app, still off, and real websites tried on macOS (2026-12-26)
-  - [ ] Websites turned on, system by system, once the proof and a security review pass there with Chromium
+  - [x] One switch for each system in the app, and real websites tried on macOS (2026-12-26)
+  - [x] Websites turned on, on macOS and Linux (2026-12-29), in no release yet. What is still open is listed under each system
         ([security.md](../operations/security.md#websites-in-the-native-app))
   - [x] Sign-in windows of websites, and clearing what they keep (2026-12-25)
   - [x] Importing sign-ins (2026-12-25)

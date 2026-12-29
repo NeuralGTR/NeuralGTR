@@ -757,7 +757,7 @@ A model that decides can be tried.
 server, the user's own devices, and the people invited with their limit and end.
 
 **Browser** (`browser_settings.rs`) has the search engine, the sites the agent may use, what websites were answered, and clearing it all,
-which the host asks about in the app's own dialog. The section is there only when the host says so: not until websites open
+which the host asks about in the app's own dialog. The section is there only when the host says so: where websites open
 ([The built-in browser](#the-built-in-browser)). When the web view can't clear what pages keep, it says so and nothing is forgotten. **Import sign-ins**
 (`browser_import.rs`) copies the cookies of picked sites from another browser ([code.md](code.md#importing-sign-ins)); other browsers are looked for only
 when this section opens. **Extensions** are on macOS alone, and off for now ([why](../operations/security.md#websites-in-the-native-app)): each with
@@ -888,16 +888,16 @@ When the host starts again its tabs are gone, but what is typed in the address f
 | Electron's `WebContentsView` and `Session`, played by orders to the app (`app:web`) and what it says back (`app:web-said`) | `desktop/src/app-host/web-view.ts` |
 | The way out for websites | `desktop/src/app-host/web-proxy.ts` ([Websites in the native app](../operations/security.md#websites-in-the-native-app)) |
 
-**On now:** the user's own servers and the project's pages, with zoom, finding words and stopping. A page, a redirect or a frame goes only to
+**Everywhere:** the user's own servers and the project's pages, with zoom, finding words and stopping. Such a page, a redirect or a frame goes only to
 `localhost`, `*.localhost`, `127.*` or `[::1]`, or, on a page of the project, to another of its files; links on disk that lead out of the project
-give nothing, nor do hidden files and data ([why](../operations/security.md#websites-in-the-native-app)). Downloads, the camera, the microphone and every other permission are refused, and nothing a page stores is kept. A website that is typed isn't loaded: the
+give nothing, nor do hidden files and data ([why](../operations/security.md#websites-in-the-native-app)). Downloads, the camera, the microphone and every other permission are refused, and nothing a page stores is kept. Where websites are off, one that is typed isn't loaded: the
 tab offers to open it in the user's own browser. Where [the engine has to be set up first](#the-engines-sandbox-in-each-linux-package), it also leads to the switch for that.
 
-The agent's browser tools are offered for these pages, with nothing about websites in what the model is told (`browserToolIn`, `agentBrowserHow` in `web/src/lib/browser/agent-browser.ts`). The host refuses it
-any other address, whatever it asks for. **Settings → Code → Agent browser** turns them off, and says that websites open in the user's own browser.
+The agent's browser tools are offered for these pages and, where they open, for websites, on each site that the user allowed. Where websites are off, the model is told nothing about them (`browserToolIn`, `agentBrowserHow` in `web/src/lib/browser/agent-browser.ts`). The host then refuses it
+any other address, whatever it asks for. **Settings → Code → Agent browser** turns them off, and says there that websites open in the user's own browser.
 
-**Built, and off:** websites, for the user and the agent. `WEBSITES` in `ngtr-native/src/main.rs` lists the systems and processors on which they open, in the [engine](#the-browser-engine) only, and is empty
-([what adding one does, and what is still open](../operations/security.md#switching-websites-on)). `NEURALGTR_NATIVE_WEBSITES=on` turns them on for trying them, in an app from source only: a package drops it. When what websites keep can't
+**Websites,** for the user and the agent, open on macOS and Linux (2026-12-29, in no release yet). `WEBSITES` in `ngtr-native/src/main.rs` lists the systems and processors, in the [engine](#the-browser-engine) only
+([what a line there does, and what is still open](../operations/security.md#switching-websites-on)). `NEURALGTR_NATIVE_WEBSITES=on` turns them on elsewhere for trying them, in an app from source only: a package drops it. When what websites keep can't
 be stored, the app says so once.
 
 **Coming:** Chromium in place of the system's web view ([why](../project/decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium)). Its
@@ -1155,7 +1155,7 @@ allows to any program that puts itself there. So the profile names a place that 
 - **An update of the app that changes the engine asks again.** An older copy in `/opt` is never started; until then websites open in the user's own browser.
 - **What it opens to other programs** is what the `.deb`'s and Chrome's profile do: a program of the user's can start the engine, but not replace it.
 - **Uninstalling:** turn the switch off first. The files in `/opt` and the profile stay otherwise, and do nothing by themselves.
-- **It isn't asked yet,** as no website opens in the app so far (`WEBSITES` in `ngtr-native`).
+- **It is asked** where websites open (`WEBSITES` in `ngtr-native`).
 - **Tried:** the script with made-up files. `native-builds.yml` sets up a real engine on Ubuntu with its rule on, starts it and takes it away.
   **Passed on 2026-12-28** (`5ad1ab83`) on both processors, with what it has to refuse: an `/opt` that others can write to, and another list of files than the engine's.
 
@@ -1274,8 +1274,8 @@ Closed since `5ad1ab83`, where four failed too: a site was opened without what t
 `chromium.json` has the CEF project's own build for them, which needs macOS 13; the app asks for 13.5. CEF makes one of Chromium 160 too. Its code is the same as on Apple silicon, the
 system's lock included. A Mac with Apple silicon can link it, but not run it without Rosetta.
 
-`browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. Until all of them
-have passed there, no website opens in it on those Macs: the app's list of where websites may open (`WEBSITES`) goes by system and processor. MP4 videos don't play there until our own build.
+`browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. Websites open
+on those Macs too (`WEBSITES`), as the lock's tests and both proofs passed there; some of the engine's own tests still run out of time (below). MP4 videos don't play there until our own build.
 
 **It stays out of `ci.yml`,** as the one exception among the systems (2026-12-29). A run takes about 41 minutes there, where all of CI should take about five, and it isn't steady: in the last full run loud pages weren't all stopped in time, and a text of 32 MB didn't reach the app within 20 seconds. Pull requests that change the engine
 and runs by hand still try it. It joins when it passes again and again, and a run is short enough.
@@ -2131,7 +2131,7 @@ hangs or speaks another version.
 - **What [the checklist](desktop-parity.md) names,** row by row.
 - **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
-- **Websites in the built-in browser** are off, for the user and the agent ([what is missing](#the-built-in-browser)).
+- **Extensions in the built-in browser** are off ([what is built](engine-extensions.md#what-is-built)), and [some of its parts](#the-built-in-browser) aren't on every system.
 - **Calls of the Electron app's window and package** (`windows:*`, `shortcuts:set`, `updates:check`, `updates:restart`, `updates:status`) are refused by the host: the app has its own windows, asks
   `ngtr-native` for updates, and its menus take the user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
 - **Around the package:** the stores: Flathub, the Snap Store and the AUR ([as files until then](#flatpak-snap-and-arch)).
