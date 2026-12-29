@@ -9,16 +9,17 @@ const { status } = spawnSync(process.execPath, ["--test", "--test-timeout=120000
 process.exit(status ?? 1);
 "@ | Set-Content "$place\run.mjs"
 $node = (Get-Command node).Source
-foreach ($swapped in $false, $true) {
-  if ($swapped) {
-    Move-Item $at $real; New-Item -ItemType Directory -Force $at | Out-Null
-    Copy-Item $Program "$at\ngtr-browser.exe"; "$real\ngtr-browser.exe`nfree" | Set-Content -NoNewline "$at\for-tests"
-  }
-  foreach ($station in $false, $true) {
-    foreach ($n in 1, 2) {
-      if ($station) { & "$PSScriptRoot\desktop.ps1" $node "$place\run.mjs" } else { & $node "$place\run.mjs" }
-      Write-Host "RESULT the trial's program $swapped, its station ${station}: $LASTEXITCODE"
-    }
-  }
+function Swap($on) {
+  if ($on) { Move-Item $at $real; New-Item -ItemType Directory -Force $at | Out-Null; Copy-Item $Program "$at\ngtr-browser.exe"; "$real\ngtr-browser.exe`nfree" | Set-Content -NoNewline "$at\for-tests" }
+  else { Remove-Item -Recurse -Force $at; Move-Item $real $at }
+}
+# As it is before and after each of the others, so that the order can't be what makes the difference.
+foreach ($way in "plain", "program", "plain", "station", "plain", "folder", "plain", "program", "plain", "station", "plain") {
+  if ($way -eq "program") { Swap $true }
+  if ($way -eq "folder") { $env:TRIAL_LOCALAPPDATA = "1" } else { Remove-Item Env:TRIAL_LOCALAPPDATA -ErrorAction SilentlyContinue }
+  if ($way -eq "station") { & "$PSScriptRoot\desktop.ps1" $node "$place\run.mjs" } else { & $node "$place\run.mjs" }
+  Write-Host "RESULT ${way}: $LASTEXITCODE"
+  Start-Sleep 1
+  if ($way -eq "program") { Swap $false }
 }
 exit 0
