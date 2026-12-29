@@ -4023,3 +4023,21 @@ fn settings_in_a_narrow_window_leave_room_for_the_buttons_of_a_mac() {
     s.click("#close-settings").unwrap();
     assert!(s.find("#close-settings").is_err());
 }
+
+#[test]
+fn escape_closes_the_welcome_over_code_too() {
+    let (mut s, stage) = open(chats_sample::start());
+    part(
+        &mut s,
+        &stage,
+        1,
+        "welcome",
+        json!({ "pick": null, "working": false, "error": null }),
+    );
+    // An address opened the app there, and the message field has the keyboard.
+    stage.say(Msg::Chat(ngtr_app::ChatAct::Show(false)));
+    s.settle();
+    assert!(s.find("#welcome").is_ok() && s.find("#message").unwrap().focused, "{}", s.look());
+    s.key("escape").unwrap();
+    assert!(s.find("#welcome").is_err(), "{}", s.look());
+}

@@ -98,7 +98,7 @@ jobs:
             # The browser engine is apart from the app's workspace.
             case "$f" in app/browser/*) ;; app/*|web/src/messages/*) app=true ;; esac
             # Its proof starts the host's proxy, which reads the Electron app's address rules.
-            case "$f" in app/browser/*|.github/workflows/browser-engine.yml|app/packaging/linux/apparmor-browser|app/crates/ngtr-engine/*|app/crates/ngtr-app/src/engine_*.rs|app/crates/ngtr-app/src/link.rs|app/crates/ngtr-native/examples/engine_host.rs|app/crates/ngtr-app/examples/websites.mjs|desktop/src/app-host/web-*.ts|desktop/src/app-host/engine-pages.ts|desktop/src/app-host/page-files.ts|desktop/src/app-host/python.ts|web/src/lib/chat/python-runner.ts|desktop/scripts/native-host.mjs|desktop/src/code/browser*.ts|desktop/scripts/pinned-archive.mjs) browser=true ;; esac
+            case "$f" in app/browser/*|.github/workflows/browser-engine.yml|app/packaging/linux/apparmor-browser|app/crates/ngtr-engine/*|app/crates/ngtr-app/src/engine_*.rs|app/crates/ngtr-app/src/link.rs|app/crates/ngtr-native/examples/engine_host.rs|app/crates/ngtr-native/examples/engine_sound.*|app/crates/ngtr-app/examples/websites.mjs|desktop/src/app-host/web-*.ts|desktop/src/app-host/engine-pages.ts|desktop/src/app-host/page-files.ts|desktop/src/app-host/python.ts|web/src/lib/chat/python-runner.ts|desktop/scripts/native-host.mjs|desktop/src/code/browser*.ts|desktop/scripts/pinned-archive.mjs) browser=true ;; esac
             # The app's websites are tried in a real window with the host's proxy and address rules (examples/websites.mjs), and with the
             # whole host (websites_host.mjs).
             # The packaging's own tests read what a release and the engine's jobs are made of.
