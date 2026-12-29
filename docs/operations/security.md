@@ -384,7 +384,6 @@ of its own.
 | Secrets reach the model | Password, code and card fields are never read or typed into and are blank in screenshots; token-like parameters are hidden; there is no cookie, header, console or script tool for websites |
 | The page's own scripts fool the reader | Reading scripts run in an isolated world with their own built-ins |
 | A bad certificate | The page isn't opened and there is no way past it. Client certificates are never offered |
-| A website asks for the account of the user's computer | None gets it by itself, also not one that Windows counts as the user's own network. In the Electron app that holds for the whole app (`auth-server-whitelist` in `main.ts`; `computer-account.test.ts` tries it on Windows). A proxy that asks for the account still gets it |
 | A harmful download | Held in the app's folder until the user picks a place in the system's dialog; never opened; marked as from the internet before it has its name there. The name offered has no folder, nothing invisible, and its ending in sight |
 | Theft of the profile | Cookies are encrypted with a key in the system's keychain. The agent's file tools and sandbox don't reach the app's data folder. It is never synced and paired devices can't reach it |
 | Import reads more than the user meant | Two native questions, a list of sites from the browser itself, values only in the main process, and a private copy that is deleted. App-bound encryption and Safari's protection are reported, not worked around |
@@ -406,8 +405,8 @@ Known gaps:
 
 ### Websites in the native app
 
-The [native app](../product/desktop-core.md#the-built-in-browser) shows only the user's own servers and the project's pages so far. Websites are off, and will open in
-[the browser engine](../product/desktop-core.md#the-browser-engine) only, system by system ([Switching websites on](#switching-websites-on)). The system's web view opens them only in an app from source with
+The [native app](../product/desktop-core.md#the-built-in-browser) opens websites on macOS, Windows and Linux (in the code since 2026-12-29; no release has it yet), in
+[the browser engine](../product/desktop-core.md#the-browser-engine) only ([Switching websites on](#switching-websites-on)). The system's web view opens them only in an app from source with
 `NEURALGTR_NATIVE_WEBSITES=on`, for trying. Neither asks the app about each request, so websites have one way out: a proxy
 in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where the web view can't take one, no website loads.
 
@@ -552,18 +551,17 @@ and send them away.
   So a page's process or an engine that was taken over reaches no port of this computer, no local network and no name lookup, and learns no address of the user's. If a step fails the engine doesn't start. It ends with the part of it that stays outside, however that one ends
   ([how it works, and what it leaves](../product/engine-extensions.md#the-lock-on-linux)).
 - **Nothing of a crash is kept** on macOS and Linux (2026-12-29): the engine sets the system's limit for such files before it hears a cookie, for all that it starts too. It is 0 on macOS and 1 on Linux, which hands the memory to a program that collects crashes (systemd's, Ubuntu's) at every limit but 1. Where the system allows a program no such files at all, it stays at 0, as nobody may raise it: a collector may get the memory there. Windows has no such limit for a program. It keeps the whole memory of one that crashed only when somebody has set it to.
-- **Cookies** (2026-12-26) are the only thing in what ships that outlives the engine, and only sealed: with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
+- **Cookies** (2026-12-26) and what websites store (below) are the only things that outlive the engine, and only sealed: cookies with a key from the system's keychain, in `browser-cookies` in the app's data folder, for the user alone, where the
   agent's file tools and sandbox don't reach ([What websites keep](../product/desktop-core.md#what-websites-keep)). The engine itself has them in memory and writes none; a test looks for them in everything it left on the disk. It can't
   reach the keychain, so the app seals them, outside the window and the host, and no log or message of the app's says one (read in the code, not tested). Only an import goes through the host, which reads those cookies from the other browser. Without a keychain, or with a locked one, none is kept and the user is told. What stays: a program that runs as the
   user can ask the keychain, as with any browser, and somebody who has taken over the engine has the cookies in its memory. The key was tried with a stand-in, and in CI with the system's own keychain on macOS (2026-12-26).
 - **A review of the cookies** (2026-12-26) found three things, all closed with tests: the engine of the user's own pages could have replaced websites' cookies, had it been taken over; one that started right after the user cleared them could still
   get the old ones; and one bad entry would have kept every later engine from starting. What can't be a cookie is now left out, at most 10,000 are kept, and a clear waits for nobody. An engine that takes another's place waits for
   that one's last cookies, and what the disk had no room for is written later. What stays: a crash loses the last 10 seconds, and without the keychain's key all of them are lost, and new ones take their place.
-- **What websites store** (2026-12-28; `localStorage` and IndexedDB) can be kept as the cookies are, sealed by the app and never written by the engine. [It is off](../product/desktop-core.md#what-websites-store). It is read in a world apart in the
+- **What websites store** (2026-12-28; `localStorage` and IndexedDB) is kept as the cookies are, sealed by the app and never written by the engine ([how](../product/desktop-core.md#what-websites-store)). It is read in a world apart in the
   site's own page. Tests on macOS look for traces: a site with a service worker counts one page, and functions that it replaced aren't called. Others check that another port, a subdomain and another site's frame get nothing, that what was deleted
   or cleared doesn't come back, that a page without storage or one that hangs takes nothing away, and that one file put in another's place gives nobody anybody else's data. What stays: somebody who has taken over the engine can plant data for a site
   that was opened, and can ask the app for the data of any site whose address they name, as the engine asks before a page is there. They have all cookies already.
-- **Finding words** runs one script of the engine's in the page, as this release of CEF doesn't scroll to what it finds (`shown.js`). The page learns where it was scrolled to, and nothing of the words; it gets no press by it.
 - **Downloads** (2026-12-26). Chromium takes no pause before it knows where a file goes, and one that nobody had answered for filled the disk at the
   server's speed. So the engine writes it into the app's folder for held downloads and stops it there: about 1 MB of it comes before a yes, and what one second brings at most. The
   engine takes no other folder, no name that is taken, and no download from the user's own pages, whatever the app says. Chromium's Safe Browsing is off, as it sends Google the
@@ -604,13 +602,13 @@ and send them away.
 
 #### Switching websites on
 
-One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems and processors, empty today. The user's environment has no say in a package, and from source it can only switch
-them on. Adding `("macos", "aarch64")` there does this on a Mac with Apple silicon, and nothing elsewhere. A Mac with Intel needs a trial of its own; in CI one of the engine's tests still fails there now and then (2026-12-28), about [extensions](../product/desktop-core.md#the-engine-on-macs-with-intel):
+One line in the app decides it: `WEBSITES` in `app/crates/ngtr-native/src/main.rs`, a list of systems and processors. It has macOS, Windows and Linux, on both processors. The user's environment has no say in a package, and from source it can only switch
+them on. Taking a line out switches them off there with the next release. What a line does:
 
 - An address that is typed, a link and a redirect may go to a website, in the engine. Without an engine websites stay off, as in the [packages for Linux that have none](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package).
 - An engine that the system doesn't lock in doesn't start, and none starts without the proxy. The tab then says that the page wasn't opened and why. There is a test for each.
 - Settings gets **Browser**, with bringing sign-ins over from another browser, after two native questions.
-- The agent's `browser_*` tools, which have only the user's own servers and the project's pages until then, may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
+- The agent's `browser_*` tools, which have only the user's own servers and the project's pages elsewhere, may use websites, by the rules of [the built-in browser](#the-built-in-browser): the user allows each site, and risky steps are asked.
 - Websites may ask for the clipboard, the place, notifications, downloads and a password, each answered by the user. On macOS the system asks for the microphone too (below).
 - Extensions have a switch of their own and stay off.
 
@@ -619,32 +617,35 @@ with the system's own keychain. In the run of 2026-12-26 on `866bec3c` the proof
 takes for a way that wasn't tried. It asks twice since then. In the run on `bc403e80` macOS failed again, and again nothing had reached the computer: the engine's page was still busy when it was pressed, so it opened no window, and eight loud
 pages took too long to end. Sealing passed there. Both faults are closed (2026-12-27), and that hasn't run in CI yet.
 
-What it exposes is that strangers' pages run on the user's computer, in a Chromium that we ship. What is still open on macOS:
+What websites expose is that strangers' pages run on the user's computer, in a Chromium that we ship. What is still open on macOS:
 
 | Open | What it means | Closed by |
 | --- | --- | --- |
 | No signed package was tried | The packages have the engine, but none was built with a developer's signature yet, which the lock needs | A build with `APPLE_SIGN_IDENTITY`, tried on a Mac |
-| Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days, and on macOS a build of our own before it. At best that is four days after Chrome's, often a week or more. The branch pinned now gets no fixes any more | [The routine](chromium-updates.md), gone through once with a branch that is alive, before the switch |
+| Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days, and on macOS a build of our own before it. At best that is four days after Chrome's, often a week or more. The engine is on 160, a beta until 2027-01-05, which has fixes that 158 doesn't get | [The routine](chromium-updates.md), gone through once, with 160's first stable build |
 | A taken-over engine | Its main process can't reach the network, but can read and write the user's files. That of websites can also plant cookies for any site, or empty them, and what it leaves comes back at every start, until the user clears it | Keeping it to its own folders |
-| Site data | `localStorage` and databases end with the engine, so a site that keeps its sign-in there asks again | [Built and off](../product/desktop-core.md#what-websites-store): the owner's yes, the Privacy Policy, and passing tests on Linux and Windows |
 | Harmful sites and files | No Safe Browsing, as it sends addresses to Google. There is the user's yes and the system's mark on a file | Accepted for now |
 | The microphone | The app asks for each site, and macOS once for the app. In a release only the engine's main program has the entitlement for it. Nobody has let a website listen on a Mac yet | A trial in a signed package |
-| The Privacy Policy | It says that site data stays until it is cleared. In the engine only cookies do | That sentence, in every language, with a new `LEGAL_VERSION`, before the switch |
+| The Privacy Policy | What websites store is kept too, sealed ([how](../product/desktop-core.md#what-websites-store)). The owner has agreed to the sentence that says so (2026-12-29) | That sentence, in every language, with a new `LEGAL_VERSION`, before a release has websites |
 | Patents | Our own Chromium plays H.264 and AAC, and HEVC with a decoder of the system. Patents hold on them in some countries | Decided by the owner on 2026-12-27: we ship them on every system, as other apps with their own Chromium do ([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). That isn't a finding that no licence is needed |
 | Near networks | Another subnet of the same home looks like the internet (above) | Accepted, as in the Electron app |
 
-On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in CI (`27a2754f`, 2026-12-27). Neither goes on the list before a review has passed on it too. What each still lacks for the same proof as on macOS:
+On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in CI (`27a2754f`, 2026-12-27). What each still lacks for the same proof as on macOS:
 
 | | Linux | Windows |
 | --- | --- | --- |
 | A passing run in CI | Passed on x64 and ARM (2026-12-27) | Passed on x64 and ARM (2026-12-27) |
 | Nothing of a website on the disk | Passed (2026-12-27) | Passed |
-| A lock of the system's that lets the engine reach only the proxy | [Built](../product/engine-extensions.md#the-lock-on-linux), for every engine | None. Chromium's settings alone hold it, and its own sandbox around the pages |
-| Cookies sealed with the system's own keychain | Not tried | Not tried |
+| A lock of the system's that lets the engine reach only the proxy | [Built](../product/engine-extensions.md#the-lock-on-linux), for every engine | **None**, by the owner's decision (below). Chromium's own sandbox is around the pages |
+| Cookies and site data sealed with the system's own keychain | A test in CI, with GNOME's keyring. Without one nothing is kept, and another test asks for that. KDE's wallet isn't tried | A test in CI |
 | Certificates that the user or a company added | The engine finds none, neither trusted nor distrusted ones | Read in Chromium's code, not tried |
-| Chromium's sandbox in a package | The `.deb` brings the AppArmor profile that Ubuntu since 24.04 needs; not tried. Without its sandbox the engine doesn't start, so an AppImage on Ubuntu and a Flatpak on every system first [set up a copy that only root writes to](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package) | The starter wants [three files signed alike](../product/desktop-core.md#the-engine-on-linux-and-windows). It looks at the certificate without the network, so a computer that doesn't know its issuer yet may refuse; not tried |
+| Chromium's sandbox in a package | Tried in CI for the `.deb` with Ubuntu's rule on, the Snap, and an archive and a Flatpak after [their setup](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package) (2026-12-28). Without its sandbox the engine doesn't start | The starter wants [three files signed alike](../product/desktop-core.md#the-engine-on-linux-and-windows). Tried in CI in unsigned packages. In signed ones it looks at the certificate without the network, so a computer that doesn't know its issuer yet may refuse; not tried |
 | MP4 videos | Not in CEF's build | Not in CEF's build |
-| A review of websites, as on macOS | Not done | Not done |
+| A review of websites, as on macOS | The lock's code was reviewed (2026-12-29); websites as a whole weren't | Not done |
+
+**What Windows doesn't have.** On macOS and Linux the system itself keeps the engine to the app's proxy, whatever happens inside it. On Windows nothing of ours does that. There, pages are held by Chromium's own sandbox, as in Chrome and in the Electron app today, and that the engine goes
+nowhere but through the proxy rests on how the app starts it. The proof that a hostile page reaches nothing on the computer or its network passes on Windows too. The difference is a second wall for the case that somebody gets out of Chromium's sandbox: with it they would still be shut in, without it they aren't. The owner
+decided on 2026-12-29 that this is enough for the first version ([decision](../project/decisions.md#2026-12-29-websites-on-windows-without-a-lock-of-our-own)).
 
 On Windows on ARM the engine was slow enough in CI for the flood of loud pages to hold up others for over ten seconds. On Macs with Intel the lock's tests and both proofs passed in CI, and one of the engine's still fails there now and then, about extensions ([why](../product/desktop-core.md#the-engine-on-macs-with-intel)).
 
@@ -654,8 +655,8 @@ closed with tests: finding words didn't scroll to them, websites got English wha
 - **A review of websites' questions** (2026-12-26) found four things to close before websites are switched on. All are closed, with tests: a page could read the names and numbers of the computer's
   microphones, cameras and loudspeakers without a question; a question for a password could name a site with a certificate while what was typed went out in the clear, to the same name and port without one;
   a page inside another, which that one let read the clipboard, asked in the outer page's name; and two sites that led to each other could ask for the microphone without end. The names are kept back
-  by a script in each page, as Chromium has no setting for it. It holds as long as it runs before the page's own scripts, which a test checks for a page and three kinds of frames; the same start on Windows and
-  Linux **isn't tried yet**, and has to be before websites are switched on there. If the script ever fails, the page has Chromium's own functions and only that test says so. It works inside the page's process, so it
+  by a script in each page, as Chromium has no setting for it. It holds as long as it runs before the page's own scripts, which a test checks for a page and three kinds of frames; in CI on Windows and
+  Linux too. If the script ever fails, the page has Chromium's own functions and only that test says so. It works inside the page's process, so it
   is no help against a page that has broken into that. After a yes for the microphone a page gets the cameras' names too. The review also found smaller things, closed too: the save dialog named the page for a file that a frame made, and a file's name could hide its ending behind blank characters.
 - **The system's lock on macOS** (2026-12-26; `app/browser/src/lock.rs`). Until then one setting of Chromium's sent everything through the proxy, and nothing would have shown if a part of Chromium didn't keep to it. Now
   the system refuses every other connection that the engine's processes make, with Chromium's own sandbox still on. The first version looked right and wasn't: a rule for the whole network doesn't take back an earlier one for
@@ -683,10 +684,10 @@ The proof had passed on macOS, Windows and Linux. What the review found:
 | Finding | What came of it |
 | --- | --- |
 | The native app's data folder and its web view's folders weren't among those hidden from commands and computer access, so either could read its chats and the cookies of websites | Fixed: they are in `PRIVATE_HOME_PATHS`, with the data of both apps' Flatpaks, and a test holds them to the names the app is packaged with |
-| Cookies are plain text on macOS and Linux | Open: the owner decides whether websites may be turned on so |
-| Nothing makes the web view's folder on Linux readable by its user alone; where a home folder is open to others, they might read the cookies | Open: to be closed in Everglass before websites are turned on there |
+| Cookies are plain text on macOS and Linux | Closed by the engine, which opens websites in place of the web view and writes no cookie; the app keeps them sealed |
+| Nothing makes the web view's folder on Linux readable by its user alone; where a home folder is open to others, they might read the cookies | No longer about websites, which open in the engine. Its folder is for the user alone |
 
-Websites open on a system once the proof passes there and nothing in this table is open for it.
+Websites open in the engine only. The table is about the web view, which opens them only in an app from source.
 
 ## Reporting a problem
 

@@ -50,8 +50,6 @@ const ROOM: usize = 600 << 20;
 /// So long pages are held at a time, should the main thread ever wait for one of them, and so often it is looked whether it is there.
 const HOLD: u32 = 8;
 const GLANCE: Duration = Duration::from_millis(25);
-/// A frame that goes somewhere is far more work than its address: with 80 waiting there are too many (`crowd.rs`).
-const FRAME: usize = 2500;
 /// It is behind, and what waits takes too much memory.
 static FULL: AtomicBool = AtomicBool::new(false);
 /// The main thread has come to the last thing it was given.
@@ -170,8 +168,6 @@ thread_local! {
     /// The pages the agent uses. What their developer tools show is for these only.
     static INSPECTED: RefCell<BTreeSet<i32>> = const { RefCell::new(BTreeSet::new()) };
     static WORLDS: RefCell<BTreeMap<i32, Worlds>> = const { RefCell::new(BTreeMap::new()) };
-    /// Pages in which somebody looks for words and hasn't been shown any yet.
-    static SOUGHT: RefCell<BTreeSet<i32>> = const { RefCell::new(BTreeSet::new()) };
     /// The downloads that aren't over, by Chromium's numbers.
     static LOADS: RefCell<BTreeMap<u32, Load>> = const { RefCell::new(BTreeMap::new()) };
     /// The files of those that were dropped, until Chromium is done with them.
@@ -669,21 +665,6 @@ fn client(proxy: &Proxy) -> Client {
     Page::new(proxy.clone())
 }
 
-/// Scrolls a page to the words that were found. This release of CEF tells Chromium not to (fixed after branch 8127, and then this
-/// goes). It runs among the page's own scripts, which learn no more than where the page scrolls to.
-fn shown(page: i32, at: Option<&Rect>) {
-    let (Some(r), Some(h), Some(frame)) = (at.filter(|r| r.width > 0), host(page), main_frame(page, None)) else {
-        return;
-    };
-    // The rectangle is in the window's points, and a script counts in the page's.
-    let zoom = 1.2_f64.powf(h.zoom_level());
-    let (x, y) = (
-        (f64::from(r.x) + f64::from(r.width) / 2.0) / zoom,
-        (f64::from(r.y) + f64::from(r.height) / 2.0) / zoom,
-    );
-    frame.execute_java_script(Some(&format!("({})({x},{y})", include_str!("shown.js")).as_str().into()), None, 0);
-}
-
 /// Somebody does something on the page.
 fn used(page: i32) {
     PAGES.with_borrow_mut(|p| {
@@ -751,6 +732,7 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
                 );
             }
             used(page);
+            goes(page);
             if let Some(f) = main_frame(page, None) {
                 f.load_url(Some(&url.as_str().into()));
             }
@@ -758,6 +740,7 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
         Order::Move { page, to } => {
             let Some(b) = browser(page) else { return };
             used(page);
+            goes(page);
             match to {
                 Move::Back => b.go_back(),
                 Move::Forward => b.go_forward(),
@@ -803,7 +786,6 @@ pub fn carry_out(order: Order, proxy: &Proxy) {
         }
         Order::Find { page, text, back } => {
             if let Some(h) = host(page) {
-                SOUGHT.with_borrow_mut(|s| s.insert(page));
                 // The last one: go to a match, the first too. Chromium sees by itself whether the words are new.
                 h.find(Some(&text.as_str().into()), (!back).into(), 0, 1);
             }
@@ -1286,13 +1268,22 @@ fn now() -> Now {
 
 /// Counts what a page made Chromium say, and stops those that say too much.
 pub fn counted(page: i32, letters: usize) {
+    heard(page, |talk, now| talk.said(now, letters));
+}
+
+fn heard(page: i32, what: impl FnOnce(&mut Talk, Now)) {
     let now = now();
     let too_much = PAGES.with_borrow_mut(|p| {
         let Some(open) = p.get_mut(&page) else { return vec![] };
-        open.talk.said(now, letters);
+        what(&mut open.talk, now);
         crowd::too_loud(now, p.iter_mut().map(|(page, open)| (*page, &mut open.talk)))
     });
     too_much.into_iter().for_each(stop);
+}
+
+/// The user went elsewhere with the page.
+fn goes(page: i32) {
+    PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| o.talk.goes()));
 }
 
 /// Counts a long text of a page's too, after `counted`.
@@ -1418,13 +1409,8 @@ wrap_load_handler! {
 wrap_find_handler! {
     struct Finds;
     impl FindHandler {
-        fn on_find_result(&self, browser: Option<&mut Browser>, _identifier: c_int, count: c_int, selection_rect: Option<&Rect>, active_match_ordinal: c_int, final_update: c_int) {
+        fn on_find_result(&self, browser: Option<&mut Browser>, _identifier: c_int, count: c_int, _selection_rect: Option<&Rect>, active_match_ordinal: c_int, final_update: c_int) {
             if final_update != 0 {
-                // Once for each time somebody looks, as a page that changes is counted again.
-                let page = browser.as_ref().map_or(0, |b| b.identifier());
-                if active_match_ordinal > 0 && SOUGHT.with_borrow_mut(|s| s.remove(&page)) {
-                    shown(page, selection_rect);
-                }
                 OUT.say(number(browser), &Said::Found { matches: count, at: active_match_ordinal });
             }
         }
@@ -1504,7 +1490,8 @@ wrap_life_span_handler! {
             host.send_dev_tools_message(Some(format!(r#"{{"id":{OURS},"method":"WebAuthn.enable","params":{{}}}}"#).as_bytes()));
             sites::opened(&host);
             own::opened(page);
-            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), talk: Talk::new(LOOKS.load(Ordering::Relaxed)), ending: false, may_load: true, may_sign: true, may_wish: true, pressed: None, notifies: String::new(), noticed: vec![], next: String::new(), _tools: tools }));
+            let with = by.map_or(page, |by| PAGES.with_borrow(|p| p.get(&by).map_or(by, |o| o.talk.with())));
+            PAGES.with_borrow_mut(|p| p.insert(page, Open { browser, size, picture: Picture::default(), talk: Talk::new(LOOKS.load(Ordering::Relaxed), with), ending: false, may_load: true, may_sign: true, may_wish: true, pressed: None, notifies: String::new(), noticed: vec![], next: String::new(), _tools: tools }));
             let url = GOES.take();
             OUT.say(page, &Said::Opened { ask: ask.filter(|_| by.is_none()), by, url: if by.is_some() { &url } else { "" } });
             if QUITTING.get() {
@@ -1590,8 +1577,9 @@ wrap_request_handler! {
             1
         }
         /// Every page and frame that is gone to, by an order, a link, a script or an answer that leads elsewhere.
-        fn on_before_browse(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, request: Option<&mut Request>, _user_gesture: c_int, _is_redirect: c_int) -> c_int {
+        fn on_before_browse(&self, browser: Option<&mut Browser>, frame: Option<&mut Frame>, request: Option<&mut Request>, user_gesture: c_int, _is_redirect: c_int) -> c_int {
             let main = frame.is_none_or(|f| f.is_main() != 0);
+            let there = if main { 0 } else { browser.as_ref().map_or(0, |b| b.frame_count()) };
             let url = request.map(|r| words(Some(&CefString::from(&r.url())))).unwrap_or_default();
             let its = main && own::may_go(browser.as_ref().map_or(0, |b| b.identifier()), &url);
             if its || may_open(&url, main) {
@@ -1599,10 +1587,13 @@ wrap_request_handler! {
                     let page = number(browser);
                     left(page);
                     PAGES.with_borrow_mut(|p| p.get_mut(&page).map(|o| (o.next, o.ending) = (url, false)));
+                    if user_gesture != 0 {
+                        goes(page);
+                    }
                 } else {
                     let page = number(browser);
                     // Also of a page that was stopped, or an honest one would seem to have said most of it.
-                    counted(page, url.len() + FRAME);
+                    heard(page, |talk, now| talk.framed(now, url.len(), there));
                     // Thousands of them may wait, each with a request, and would hold up the other pages for minutes.
                     if PAGES.with_borrow(|p| p.get(&page).is_some_and(|o| o.ending)) {
                         return 1;

@@ -79,8 +79,8 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Worktrees: make, merge, remove | Yes | T, W: also a merge refused for uncommitted work and for a conflict |
 | Automations | Yes | T, W: also a schedule that came due by itself |
 | Inspector: Overview, Files, Changes, Terminal, Skills | Yes | T, P, W |
-| Inspector: Browser | **In part:** the user's own servers and the project's pages. Websites are built and off on every system; [what stays different once they are on](#websites-once-they-are-on) | T, H, P |
-| The agent's tools for the built-in browser | **In part:** on the user's own servers and the project's pages (2026-12-29). For websites they are built and off, with websites; the agent is told of none. Without the browser engine five tools that need developer tools aren't offered ([which](desktop-core.md#the-built-in-browser)) | T |
+| Inspector: Browser | Yes: the user's own servers, the project's pages and websites (2026-12-29); [what is different](#websites) | T, H, P |
+| The agent's tools for the built-in browser | Yes: on the user's own servers and the project's pages, and on websites where those open (2026-12-29). Without the browser engine five tools that need developer tools aren't offered ([which](desktop-core.md#the-built-in-browser)) | T |
 | File previews: text, Markdown, pictures, PDF, Word, Excel, PowerPoint | Yes | T, H, P, W: not PowerPoint; a damaged Word file too |
 | Comments on lines, side questions | Yes | T, P, W |
 | Several folders in a project: picked or dropped one at a time, put in order | Yes | T, H, W: a folder picked and added |
@@ -96,7 +96,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 | Opening in an editor | Yes | T, H: a stand-in editor is started on Linux and Windows; no real one was |
 | Notifications when Code waits or is done; pressing one opens its session | Yes, without a sound when **Sound when Code needs you** is off; the sound itself was never heard | T, W: that one is sent |
 
-### Websites, once they are on
+### Websites
 
 They open in the app's own Chromium only ([the engine](desktop-core.md#the-browser-engine)). Read in the code and in its tests on 2026-12-27.
 
@@ -104,7 +104,7 @@ They open in the app's own Chromium only ([the engine](desktop-core.md#the-brows
 | --- | --- | --- |
 | Opens websites | The Flatpak [sets the engine up first](desktop-core.md#the-engines-sandbox-in-each-linux-package), with the user's password, as the AppImage and the `.tar.xz` do on Ubuntu. Passed in CI on 2026-12-28 for the Flatpak | Linux |
 | Plays MP4 videos | On Macs with Apple silicon only, until our own Chromium is built for the others | Windows, Linux, Macs with Intel |
-| Keeps all that a site stores | Its cookies only. A site that keeps its sign-in elsewhere asks again after a restart | All |
+| Keeps all that a site stores | Its cookies, `localStorage` and IndexedDB, sealed with the system's keychain; without one nothing, and the app says so once. Caches and workers are gone after a restart | All |
 | Asks whether a site may have the microphone | Yes, for each site, and macOS asks once for the app. No website has listened with a real microphone yet, and it wasn't tried in a signed package | macOS |
 | Asks whether a site may read the clipboard | Yes, for each site. Tested on macOS only; not tried on a real Linux desktop or in a package | Linux |
 | Asks whether a site may know the place or show notifications | Yes, for each site, and only a clear yes counts. The place comes from the system, to about a kilometre. A notification begins with the site's name and comes only from an open page; pressing it shows its tab. Tested on macOS only; no real place or notification yet, and not tried in a package | All |
@@ -120,7 +120,7 @@ Inspector's other tabs but the browser, the menus of a project, a tab, `/` and `
 selected lines, a question with its choices, a key the agent asks for, a side question, sharing a session, the models that run, the browser's empty
 page and one that can't be opened, screen control's setup, the Paper and Ember themes, windows 375 and 390 pixels wide, and a made-up session on
 another computer: choosing it, agreeing to what is installed, the folders there and a lost connection. Colors are the same, and texts and boxes are at
-most 3 pixels apart. Not measured: a website in the browser, which is still off. What still differs:
+most 3 pixels apart. Not measured: a website in the browser. What still differs:
 
 | Difference | Why |
 | --- | --- |
@@ -141,8 +141,8 @@ same sample data, at 1280 x 1000 in light, dark and the Ember theme and at 375 x
 screen, a chat with every kind of answer, a private chat, the canvas, voice mode, the model, **+** and chat menus, the dialogs for searching chats, projects, moving
 and deleting, **Continue in Code** and scheduled chats, a project's page with its five tabs and its settings, the account's menu and pages, and sharing
 a chat or a project, a chat shared by someone else and reporting one. The settings pages were measured from top to bottom, in windows 4,096 pixels
-high. Voice mode was measured while it starts, listens, hears, writes down, thinks and speaks, with made-up sound. Not measured: the browser's page, as
-websites are still off. Colors are the same, and texts are at most 3 pixels apart, except as listed here. The sidebar's color was read from the web
+high. Voice mode was measured while it starts, listens, hears, writes down, thinks and speaks, with made-up sound. Not measured: the browser's page, which
+was hidden then. Colors are the same, and texts are at most 3 pixels apart, except as listed here. The sidebar's color was read from the web
 app's pixels, since the desktop app lays a color that lets 38% through on the window's background, twice; ours is that mix, at most 1 of 255 off.
 
 At phone width a second page of Settings can look chosen, such as **Connectors** after a press on **Responses**: the row moves the chosen one to the
@@ -205,7 +205,7 @@ Accepted on 2026-12-29, with the reason beside each in the tables above. They ar
 | Finding the user's place | Yes; not tried on a real screen | T |
 | Remembered approvals: seeing and removing them | Yes | T, H |
 | Screen control's switches | Yes | T |
-| The built-in browser's settings | Yes, hidden until websites open; extensions stay off then ([why](desktop-core.md#the-built-in-browser)) | T, H |
+| The built-in browser's settings | Yes, where websites open; extensions stay off ([why](desktop-core.md#the-built-in-browser)) | T, H |
 | Managed by your organization: what the policy fixes, and why it can't be read | Yes | T, H |
 | The usage statistics switch | Yes; counted from the first release that is built for it | T |
 | The Admin label and its link | Yes | T |

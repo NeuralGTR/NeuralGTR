@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 use everglass::kurbo::{BezPath, RoundedRect};
 use everglass::prelude::*;
-use everglass::{Color, Size, Track, opens_outside};
+use everglass::{Color, Size, Track};
 use ngtr_text::markdown::{self as md, Block, Callout, Inline};
 use ngtr_text::table;
 
@@ -653,7 +653,7 @@ impl Paper<'_> {
                 Inline::Strong(inside) => self.add(inside, size, &|s| look(s.bold()), out),
                 Inline::Strikethrough(inside) => self.add(inside, size, &|s| look(s.strike()), out),
                 // `.prose-chat a` in `globals.css`.
-                Inline::Link { href, content } if opens_outside(href) => {
+                Inline::Link { href, content } if opens(href) => {
                     let (rest, lit) = (self.t.muted, self.t.text);
                     let link = |s: Span| look(s.link(href.clone()).underline_color(rest).hover_underline_color(lit));
                     self.add(content, size, &link, out);
@@ -665,6 +665,12 @@ impl Paper<'_> {
             }
         }
     }
+}
+
+/// What a link in a reply may open: a page or a letter, in the user's own programs.
+pub fn opens(address: &str) -> bool {
+    let a = address.to_ascii_lowercase();
+    a.starts_with("https://") || a.starts_with("http://") || a.starts_with("mailto:")
 }
 
 /// The box behind code in a sentence (`.prose-chat :not(pre) > code` in `globals.css`), its edge included.

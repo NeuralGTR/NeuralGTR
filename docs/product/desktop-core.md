@@ -535,7 +535,7 @@ Its security, reviewed on 2026-12-24:
 - **Only our page is heard.** A message counts when it comes from `about:blank`; one the frame sends past our page is dropped. Where a
   system can't tell the two apart, the frame gains nothing, since what our page passes on is the frame's words anyway.
 - **What it wants is asked outside it.** A link or a message to send is shown whole, over the page, and done by the window after a
-  yes. An address that wouldn't open (only a website's and a plain `mailto:` do) is refused without a question. In Code nothing is sent while a turn runs, and a panel in Settings can't ask to.
+  yes. The window checks the address again. In Code nothing is sent while a turn runs, and a panel in Settings can't ask to.
 - **Its tools are the server's own, approved as the model's are.** The name of the call comes from the chat or session, never from the page.
 - **It can't wear the app down.** Too many messages, questions, starts or frames, or a message of more than 4 MB, end it or are refused, and one that never
   greets is ended after a while. Leaving the chat or the session, hiding it, or losing the host closes it.
@@ -757,7 +757,7 @@ A model that decides can be tried.
 server, the user's own devices, and the people invited with their limit and end.
 
 **Browser** (`browser_settings.rs`) has the search engine, the sites the agent may use, what websites were answered, and clearing it all,
-which the host asks about in the app's own dialog. The section is there only when the host says so: not until websites open
+which the host asks about in the app's own dialog. The section is there only when the host says so: where websites open
 ([The built-in browser](#the-built-in-browser)). When the web view can't clear what pages keep, it says so and nothing is forgotten. **Import sign-ins**
 (`browser_import.rs`) copies the cookies of picked sites from another browser ([code.md](code.md#importing-sign-ins)); other browsers are looked for only
 when this section opens. **Extensions** are on macOS alone, and off for now ([why](../operations/security.md#websites-in-the-native-app)): each with
@@ -888,16 +888,16 @@ When the host starts again its tabs are gone, but what is typed in the address f
 | Electron's `WebContentsView` and `Session`, played by orders to the app (`app:web`) and what it says back (`app:web-said`) | `desktop/src/app-host/web-view.ts` |
 | The way out for websites | `desktop/src/app-host/web-proxy.ts` ([Websites in the native app](../operations/security.md#websites-in-the-native-app)) |
 
-**On now:** the user's own servers and the project's pages, with zoom, finding words and stopping. A page, a redirect or a frame goes only to
+**Everywhere:** the user's own servers and the project's pages, with zoom, finding words and stopping. Such a page, a redirect or a frame goes only to
 `localhost`, `*.localhost`, `127.*` or `[::1]`, or, on a page of the project, to another of its files; links on disk that lead out of the project
-give nothing, nor do hidden files and data ([why](../operations/security.md#websites-in-the-native-app)). Downloads, the camera, the microphone and every other permission are refused, and nothing a page stores is kept. A website that is typed isn't loaded: the
+give nothing, nor do hidden files and data ([why](../operations/security.md#websites-in-the-native-app)). Downloads, the camera, the microphone and every other permission are refused, and nothing a page stores is kept. Where websites are off, one that is typed isn't loaded: the
 tab offers to open it in the user's own browser. Where [the engine has to be set up first](#the-engines-sandbox-in-each-linux-package), it also leads to the switch for that.
 
-The agent's browser tools are offered for these pages, with nothing about websites in what the model is told (`browserToolIn`, `agentBrowserHow` in `web/src/lib/browser/agent-browser.ts`). The host refuses it
-any other address, whatever it asks for. **Settings → Code → Agent browser** turns them off, and says that websites open in the user's own browser.
+The agent's browser tools are offered for these pages and, where they open, for websites, on each site that the user allowed. Where websites are off, the model is told nothing about them (`browserToolIn`, `agentBrowserHow` in `web/src/lib/browser/agent-browser.ts`). The host then refuses it
+any other address, whatever it asks for. **Settings → Code → Agent browser** turns them off, and says there that websites open in the user's own browser.
 
-**Built, and off:** websites, for the user and the agent. `WEBSITES` in `ngtr-native/src/main.rs` lists the systems and processors on which they open, in the [engine](#the-browser-engine) only, and is empty
-([what adding one does, and what is still open](../operations/security.md#switching-websites-on)). `NEURALGTR_NATIVE_WEBSITES=on` turns them on for trying them, in an app from source only: a package drops it. When what websites keep can't
+**Websites,** for the user and the agent, open on macOS, Windows and Linux (2026-12-29, in no release yet; [what Windows doesn't have](../operations/security.md#switching-websites-on)). `WEBSITES` in `ngtr-native/src/main.rs` lists the systems and processors, in the [engine](#the-browser-engine) only
+([what a line there does, and what is still open](../operations/security.md#switching-websites-on)). `NEURALGTR_NATIVE_WEBSITES=on` turns them on elsewhere for trying them, in an app from source only: a package drops it. When what websites keep can't
 be stored, the app says so once.
 
 **Coming:** Chromium in place of the system's web view ([why](../project/decisions.md#2026-12-25-the-native-apps-browser-moves-to-chromium)). Its
@@ -986,7 +986,6 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
 - **A site whose certificate isn't valid isn't opened,** and nothing in a page comes from one. There is no way past it: Chromium's own page about it opens the site for some words typed on it, and a
   setting stops that, with a test that types them. The user is never named to a website by a certificate of theirs.
 - **What pages keep is in memory** and goes with the engine, but for [what the app keeps of websites](#what-websites-keep). Chromium writes no log.
-- **Finding words scrolls to them by a script of the engine's** (`shown.js`): CEF's branch 8127 tells Chromium not to. The branch after it does it itself, and then the script goes.
 - **Pages that nobody sees are to be hidden** (`hide`). Chromium keeps about ten pictures, a page's open menu among them, and draws no menu when all
   of them are of pages that count as seen. The window hides them.
 - **Pages that never stop saying things are stopped.** Titles, icons, console lines, frames and refused addresses can come faster than Chromium takes them. They wait
@@ -1000,7 +999,7 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
 
 #### What websites keep
 
-A website's cookies outlive a restart of the app, so the user stays signed in. So can what it stores in `localStorage` and IndexedDB, which is [built and off](#what-websites-store). Everything else (caches, workers, `sessionStorage`) is gone when the
+A website's cookies outlive a restart of the app, so the user stays signed in. So can what it stores in `localStorage` and IndexedDB, [in the same way](#what-websites-store). Everything else (caches, workers, `sessionStorage`) is gone when the
 engine ends, and so are cookies that a site made for one visit.
 
 - The engine looks at its cookies every ten seconds, and once more before it ends, and tells the app all of them when one has changed (`keep.rs`). It asks through a page of its own that is never shown: Chromium's other way to them leads to a
@@ -1015,17 +1014,18 @@ engine ends, and so are cookies that a site made for one visit.
 
 ##### What websites store
 
-Some sites have their sign-in in `localStorage` or a database and not in a cookie. The app can keep these too. **It is off** (`Engines::keep_sites`, which nothing that ships calls) until the Privacy Policy says it and the owner has agreed. Tried on
-macOS on Apple silicon only.
+Some sites have their sign-in in `localStorage` or a database and not in a cookie. The app keeps these too, on this computer until the user clears them (the owner's yes to the Privacy Policy's sentence: 2026-12-29). **Without a keychain, or with a
+locked one, nothing is kept,** neither this nor a cookie: nothing is ever written unsealed, sites forget their sign-ins when the app is quit, and the app says so once.
 
 - **Reading** (`sites.rs`, `take.js`): shortly after a site changed something, the engine reads it in the page that is open, in a world of its own beside the site's scripts. The site can't find it, and it only reads. It opens only databases that are
   there, lets go at once when the site wants to change one, and stops after half a second or at 10 MB.
 - **Telling the app:** the whole of the site's data, once a second at most and less often the more there is. What a site takes away is told at once. A page is read once more before it closes, which can take up to 0.7 seconds.
 - **Putting back** (`put.js`): the first page of a site waits, 2 seconds at most, until the app has said what it has, and when that is something, up to 6 more until it is in, which only a slow computer needs. An empty page of the engine's at the site's address puts it in, before anything of the site runs, and sends nothing. If that
-  fails or comes too late, the site is left alone until the engine ends: nothing is put in, and what the app has isn't replaced.
+  fails or comes too late, what was put in by then is cleared first, and the site is left alone until the engine ends: nothing is put in, and what the app has isn't replaced.
 - **Keeping** (`kept_sites.rs`): one file for each site in `browser-sites` in the app's data folder, sealed as the cookies are, with the site's address inside. The names are random, and a sealed list says whose they are. The app takes data only for
   sites whose address a page was at. When a new state can't be written, the old one goes too, so that nobody is signed in again after signing out.
 - **Clearing** goes with the cookies.
+- **Caches** are in the engine's memory only, so they are gone when it ends, also after a crash. A test looks for them on the disk.
 
 | | Limit | Beyond it |
 | --- | --- | --- |
@@ -1155,7 +1155,7 @@ allows to any program that puts itself there. So the profile names a place that 
 - **An update of the app that changes the engine asks again.** An older copy in `/opt` is never started; until then websites open in the user's own browser.
 - **What it opens to other programs** is what the `.deb`'s and Chrome's profile do: a program of the user's can start the engine, but not replace it.
 - **Uninstalling:** turn the switch off first. The files in `/opt` and the profile stay otherwise, and do nothing by themselves.
-- **It isn't asked yet,** as no website opens in the app so far (`WEBSITES` in `ngtr-native`).
+- **It is asked** where websites open (`WEBSITES` in `ngtr-native`).
 - **Tried:** the script with made-up files. `native-builds.yml` sets up a real engine on Ubuntu with its rule on, starts it and takes it away.
   **Passed on 2026-12-28** (`5ad1ab83`) on both processors, with what it has to refuse: an `/opt` that others can write to, and another list of files than the engine's.
 
@@ -1274,8 +1274,8 @@ Closed since `5ad1ab83`, where four failed too: a site was opened without what t
 `chromium.json` has the CEF project's own build for them, which needs macOS 13; the app asks for 13.5. CEF makes one of Chromium 160 too. Its code is the same as on Apple silicon, the
 system's lock included. A Mac with Apple silicon can link it, but not run it without Rosetta.
 
-`browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. Until all of them
-have passed there, no website opens in it on those Macs: the app's list of where websites may open (`WEBSITES`) goes by system and processor. MP4 videos don't play there until our own build.
+`browser-engine.yml` has GitHub's Mac with Intel (`macos-26-intel`), where the engine's tests, the host's on it, its pages in the app's window and the proof for websites run. Websites open
+on those Macs too (`WEBSITES`), as the lock's tests and both proofs passed there; some of the engine's own tests still run out of time (below). MP4 videos don't play there until our own build.
 
 **It stays out of `ci.yml`,** as the one exception among the systems (2026-12-29). A run takes about 41 minutes there, where all of CI should take about five, and it isn't steady: in the last full run loud pages weren't all stopped in time, and a text of 32 MB didn't reach the app within 20 seconds. Pull requests that change the engine
 and runs by hand still try it. It joins when it passes again and again, and a run is short enough.
@@ -2053,10 +2053,9 @@ sends nothing anywhere: no tag, no draft, no upload. It builds two Linux version
 
 ```bash
 gh workflow run native-rehearsal.yml -f run=<the number of the run>
-gh workflow run native-rehearsal.yml -f run=<the number of the run> -f entries=<the number of a rehearsal>   # Homebrew's and winget's part alone, with what that one made for them
 ```
 
-**Status (2026-12-29): all but winget and Homebrew passed.** The 18 packages were made, signed and gathered, the `.rpm` signatures are right, the website answered for a draft, a pre-release and a published release as it should, and the AppImage, apt and dnf updated the app. `brew audit` on Linux failed on Homebrew's own list for Macs, which it now gets by naming a macOS version. winget's install never ended, most likely on a question that Windows asks about files from the internet, which is now off there; should it wait again, the run says for what. Users don't get that question: winget marks what it installs from its own list as trusted, and only an entry on the computer itself as from the internet. Both still have to pass, as does the install by the cask, which got no machine. A step that fails doesn't keep the later ones from being tried. It can't show real certificates, notarization, the token for winget, or a release on GitHub itself. How a release reaches copies over days is tested in `ngtr-update`.
+**Status (2026-12-29): the first half passed.** The 18 packages, their signatures and the lists were made and gathered. The run then stopped at the rehearsal's own check of the `.rpm` signatures, which looked for the key in the wrong place, so what comes after hasn't run yet. A step that fails no longer keeps the later ones from being tried. It can't show real certificates, notarization, the token for winget, or a release on GitHub itself. How a release reaches copies over days is tested in `ngtr-update`.
 
 **With real signatures it also has to show that macOS asks nothing,** on a Mac that never had the app: save a provider's key in the older version, let it update itself, and use that key in the newer one. No question
 about the keychain may come up, neither at the first start nor after the update ([why](#the-keychain)). Nothing else shows this: [the packages' trial can't](#the-keychain-in-the-trial).
@@ -2127,7 +2126,7 @@ hangs or speaks another version.
 - **What [the checklist](desktop-parity.md) names,** row by row.
 - **Try it for a model that listens** (`speech_trial.rs`) takes WAV, MP3 and FLAC files of up to 20 MB, not the other kinds a browser can read.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
-- **Websites in the built-in browser** are off, for the user and the agent ([what is missing](#the-built-in-browser)).
+- **Extensions in the built-in browser** are off ([what is built](engine-extensions.md#what-is-built)), and [some of its parts](#the-built-in-browser) aren't on every system.
 - **Calls of the Electron app's window and package** (`windows:*`, `shortcuts:set`, `updates:check`, `updates:restart`, `updates:status`) are refused by the host: the app has its own windows, asks
   `ngtr-native` for updates, and its menus take the user's keys from the chats' state, which is what `shortcuts:set` is for in the Electron app.
 - **Around the package:** the stores: Flathub, the Snap Store and the AUR ([as files until then](#flatpak-snap-and-arch)).
