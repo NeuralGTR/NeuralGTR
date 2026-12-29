@@ -169,7 +169,7 @@ middle, and the next comes to lie under the pointer. The web app does the same w
 | --- | --- |
 | The calendar and the clock beside a date or a time are our own. The clock has every fifth minute; the others are typed | A browser draws the system's or its own |
 | Words in a diagram that HTML gives a size are as large as the others; colors, bold, italic and lines are drawn | A diagram comes back as a picture, which can hold no HTML, and its boxes are measured before the looks are drawn |
-| A link in a preview opens nothing, unless it leads to a part of the page, and `http` addresses don't load there | The page is a stranger's and may go nowhere |
+| A link in a preview is asked about before the browser opens it, and pictures and data from `http` addresses don't load there | The page is a stranger's, and the system's web view can't tell a press from a script |
 | AVIF pictures show no preview on Wayland without XWayland where no engine may start | The page that draws diagrams reads them |
 
 ### Wayland without XWayland

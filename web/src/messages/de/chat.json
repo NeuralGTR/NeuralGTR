@@ -334,7 +334,8 @@
     "ended": "Die Seite wurde unerwartet beendet.",
     "noPages": "Dieser Computer kann hier keine Seiten anzeigen. Speichere die Seite und öffne sie in deinem Browser.",
     "tooLarge": "Diese Seite ist zu groß, um hier angezeigt zu werden. Speichere sie und öffne sie in deinem Browser.",
-    "save": "Seite speichern"
+    "save": "Seite speichern",
+    "askLink": "Die Seite möchte diese Adresse in deinem Browser öffnen:"
   },
   "projectDialog": {
     "newProject": "Neues Projekt",

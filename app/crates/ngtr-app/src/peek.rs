@@ -14,9 +14,12 @@ use crate::markdown::{Paper, SIZE};
 use crate::pages::{self, Page};
 use crate::style::{self, Pic, pic};
 use crate::view::{round, top};
+use crate::websites::opens;
 
 /// The least of the talk that is of use beside it.
 const TALK: f32 = 300.0;
+/// The longest address a page may ask for.
+const LONGEST: usize = 8192;
 /// How many pixels a shared picture has on its longer side.
 const SIDE: u32 = 2048;
 
@@ -49,6 +52,8 @@ pub enum Peek {
     Close,
     /// What the page of that turn says of itself.
     Page(u64, WebEvent),
+    /// The answer to the address that the page of that turn wants to open.
+    Link(u64, bool),
     Drawn(u64, Option<Image>),
 }
 
@@ -69,6 +74,21 @@ pub(crate) struct Peeked {
     inside: Inside,
     /// Counts what was opened or loaded again, so each is a new page.
     turn: u64,
+    link: Link,
+}
+
+/// An address that the page wants. The system's web view can't tell a press on a link from a script, so the user is asked.
+enum Link {
+    None,
+    Asks(String),
+    /// The user said no: this page asks for nothing more, or a script could ask without end.
+    Never,
+}
+
+/// Whether the user may be asked about an address: a website's, and not one within a page of the engine (`https://own-1.invalid`).
+fn may_ask(address: &str) -> bool {
+    let nowhere = |u: url::Url| u.host_str().is_some_and(|h| h.trim_end_matches('.').ends_with(".invalid"));
+    address.len() <= LONGEST && opens(address) && !url::Url::parse(address).is_ok_and(nowhere)
 }
 
 /// `previewLang` in `web/src/lib/visuals/preview.ts`, but for what is drawn in the reply itself.
@@ -106,9 +126,20 @@ impl Desk {
             (Peek::Page(turn, event), Some(now)) if turn == now.turn && matches!(now.inside, Inside::Page) => match event {
                 WebEvent::Failed(_) => now.inside = Inside::NoPage,
                 WebEvent::Gone => now.inside = Inside::Ended,
-                // Where it wanted to go, or a window it wanted: a page here goes nowhere.
+                WebEvent::Refused(WebAsk::Go(address)) if matches!(now.link, Link::None) && may_ask(&address) => {
+                    now.link = Link::Asks(address);
+                }
+                // A page here goes nowhere itself, and a window is a script's wish.
                 _ => {}
             },
+            (Peek::Link(turn, yes), Some(now)) if turn == now.turn => {
+                let after = if yes { Link::None } else { Link::Never };
+                if let Link::Asks(address) = std::mem::replace(&mut now.link, after)
+                    && yes
+                {
+                    cx.open(address);
+                }
+            }
             (Peek::Drawn(turn, image), Some(now)) if turn == now.turn => now.inside = Inside::Picture(image),
             _ => {}
         }
@@ -135,7 +166,12 @@ impl Desk {
         if let Inside::Blocks(blocks) = &inside {
             self.draw_visuals(blocks);
         }
-        self.peeked = Some(Peeked { what, inside, turn });
+        self.peeked = Some(Peeked {
+            what,
+            inside,
+            turn,
+            link: Link::None,
+        });
     }
 
     /// How wide it is beside a session.
@@ -220,7 +256,7 @@ impl Desk {
                 let page = Page {
                     html: pages::document(&now.what.code).into(),
                     key: format!("peek-page-{}", now.turn),
-                    label: name,
+                    label: name.clone(),
                     talks: false,
                     parts: Some("about:blank#"),
                 };
@@ -276,12 +312,27 @@ impl Desk {
                     .py(16.0)
                     .child(paper.blocks(blocks).fixed())
             }
-            Inside::Picture(None) => col().grow().center().child(ui::spinner(t, name)),
+            Inside::Picture(None) => col().grow().center().child(ui::spinner(t, name.clone())),
             Inside::Picture(Some(i)) => col()
                 .grow()
                 .center()
                 .p(16.0)
-                .child(image(i).fit(Fit::Contain).w_full().h_full().label(name)),
+                .child(image(i).fit(Fit::Contain).w_full().h_full().label(name.clone())),
+        };
+        let asks = match (&now.inside, &now.link) {
+            (Inside::Page, Link::Asks(address)) => Some(crate::frames::wants(
+                t,
+                name.clone(),
+                w.t("chat.previewPanel.askLink"),
+                address,
+                ("peek-no".to_owned(), w.t("chat.mcpApp.no"), Msg::Peek(Peek::Link(now.turn, false))),
+                (
+                    "peek-yes".to_owned(),
+                    w.t("chat.mcpApp.openLink"),
+                    Msg::Peek(Peek::Link(now.turn, true)),
+                ),
+            )),
+            _ => None,
         };
         let panel = col()
             .key("peek")
@@ -292,6 +343,7 @@ impl Desk {
             .maybe(crate::view::above(env).filter(|_| narrow))
             .child(head)
             .child(ui::divider(t))
+            .maybe(asks.map(|a| col().fixed().align(Align::Stretch).child(a).child(ui::divider(t))))
             .child(body);
         Some(match wide {
             _ if narrow => panel.layer().absolute(Some(0.0), Some(0.0), Some(0.0), Some(0.0)),

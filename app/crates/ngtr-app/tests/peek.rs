@@ -88,6 +88,83 @@ fn a_page_may_do_nothing_but_be_there() {
 }
 
 #[test]
+fn a_link_in_a_page_opens_in_the_browser_once_the_user_says_so() {
+    for size in ["size 1280x860", "size 375x812, dark"] {
+        let (mut s, _) = open(canvas("html", HTML));
+        s.set(size).unwrap();
+        s.click("#canvas-run").unwrap();
+        let page = "#peek-page-1";
+        for link in ["https://example.test/a?b=c", "http://example.test/"] {
+            assert!(!s.page_asks(page, WebAsk::Go(link.to_owned())).unwrap(), "never in the preview");
+            assert!(s.look().contains(link), "{}", s.look());
+            assert_eq!(s.audit(), [], "{size}");
+            // Another one meanwhile takes no place of the one that is read.
+            s.page_asks(page, WebAsk::Go("https://other.test/".to_owned())).unwrap();
+            assert!(!s.look().contains("other.test"));
+            assert!(!s.opened().contains(&link.to_owned()), "not before the yes");
+            s.click("#peek-yes").unwrap();
+            assert_eq!(s.opened().last().map(String::as_str), Some(link));
+            assert!(s.find("#peek-yes").is_err() && s.find(page).is_ok());
+        }
+        assert_eq!(s.opened().len(), 2);
+    }
+}
+
+#[test]
+fn a_page_whose_link_was_refused_asks_no_more_until_it_is_loaded_again() {
+    let (mut s, stage) = open(canvas("html", HTML));
+    s.set("size 1280x860").unwrap();
+    s.click("#canvas-run").unwrap();
+    let go = |to: &str| WebAsk::Go(format!("https://{to}.test/"));
+    s.page_asks("#peek-page-1", go("one")).unwrap();
+    s.click("#peek-no").unwrap();
+    s.page_asks("#peek-page-1", go("two")).unwrap();
+    assert!(s.find("#peek-yes").is_err(), "{}", s.look());
+    s.click("#peek-again").unwrap();
+    s.page_asks("#peek-page-2", go("three")).unwrap();
+    // An answer to the page before is none to this one's question.
+    stage.say(Msg::Peek(ngtr_app::Peek::Link(1, true)));
+    s.settle();
+    assert!(s.find("#peek-yes").is_ok());
+    // The question goes with its page.
+    s.page("#peek-page-2", WebEvent::Gone).unwrap();
+    assert!(s.find("#peek-yes").is_err(), "{}", s.look());
+    assert_eq!(s.opened(), Vec::<String>::new());
+}
+
+#[test]
+fn nothing_but_a_websites_address_is_asked_about() {
+    let (mut s, _) = open(canvas("html", HTML));
+    s.set("size 1280x860").unwrap();
+    s.click("#canvas-run").unwrap();
+    let web = || "https://example.test/".to_owned();
+    let mut asks = vec![
+        WebAsk::Window(web()),
+        WebAsk::Frame(web()),
+        WebAsk::Download(web()),
+        WebAsk::Go(format!("{}{}", web(), "a".repeat(8192))),
+    ];
+    let others = [
+        "file:///etc/passwd",
+        "mailto:a@example.test",
+        "neuralgtr://chat",
+        "javascript:alert(1)",
+        "data:text/html,x",
+        "http://localhost:3000/",
+        "http://127.0.0.1/",
+        "https://example.test@evil.test/",
+        "https://own-1.invalid/inside",
+        "",
+    ];
+    asks.extend(others.map(|a| WebAsk::Go(a.to_owned())));
+    for ask in asks {
+        assert!(!s.page_asks("#peek-page-1", ask.clone()).unwrap(), "{ask:?}");
+        assert!(s.find("#peek-yes").is_err(), "{ask:?}");
+    }
+    assert_eq!(s.opened(), Vec::<String>::new());
+}
+
+#[test]
 fn where_there_are_no_pages_it_can_be_saved() {
     let (mut s, _) = open(canvas("html", HTML));
     s.set("size 1280x860").unwrap();

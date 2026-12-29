@@ -334,7 +334,8 @@
     "ended": "A página foi encerrada inesperadamente.",
     "noPages": "Este computador não consegue mostrar páginas aqui. Salve a página e abra-a no navegador.",
     "tooLarge": "Esta página é grande demais para ser mostrada aqui. Salve-a e abra-a no navegador.",
-    "save": "Salvar página"
+    "save": "Salvar página",
+    "askLink": "A página quer abrir este endereço no seu navegador:"
   },
   "projectDialog": {
     "newProject": "Novo projeto",

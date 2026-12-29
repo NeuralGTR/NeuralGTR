@@ -82,6 +82,16 @@ fn played() {
                 if html.as_str().unwrap().contains("CRASHES") {
                     say(pages, json!({ "said": "crashed" }));
                 }
+                if html.as_str().unwrap().contains("LINKED") {
+                    for (what, url) in [
+                        ("window", "https://window.test/"),
+                        ("frame", "https://frame.test/"),
+                        ("address", "https://own-1.invalid/inside"),
+                        ("address", "https://example.test/tides"),
+                    ] {
+                        say(pages, json!({ "said": "refused", "what": what, "url": url }));
+                    }
+                }
             }
         }
         if let Some(size) = order.get("size") {
@@ -1016,6 +1026,16 @@ fn one_of_the_apps_own_pages_that_is_closed_before_the_engine_began_never_opens(
     t.engines.close();
 }
 
+fn a_link_in_a_preview_of_the_engine_is_asked_about_too() {
+    let mut t = OwnTrial::beside("<h1>LINKED</h1>");
+    t.s.click("#canvas-run").unwrap();
+    t.until("the question", |t, _| t.s.find("#peek-yes").is_ok());
+    assert!(t.s.look().contains("https://example.test/tides"), "{}", t.s.look());
+    t.s.click("#peek-yes").unwrap();
+    assert_eq!(t.s.opened(), ["https://example.test/tides"]);
+    t.engines.close();
+}
+
 fn one_of_the_apps_own_pages_that_is_closed_while_it_opens_is_closed_once_it_is_there() {
     let mut t = OwnTrial::beside("<h1>HELD</h1>");
     t.python(json!({ "id": 1, "code": "1" }));
@@ -1096,10 +1116,11 @@ fn main() {
         s.spawn(the_apps_own_pages_are_the_engines_and_hear_what_they_are_told);
         s.spawn(one_of_the_apps_own_pages_is_closed_once_it_is_not_on_screen);
         s.spawn(one_of_the_apps_own_pages_that_is_closed_before_the_engine_began_never_opens);
+        s.spawn(a_link_in_a_preview_of_the_engine_is_asked_about_too);
         s.spawn(one_of_the_apps_own_pages_that_is_closed_while_it_opens_is_closed_once_it_is_there);
         s.spawn(|| one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one("CRASHES"));
         s.spawn(|| one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one("REFUSED"));
         s.spawn(without_an_engine_the_app_says_that_it_has_no_pages);
     });
-    println!("The browser engine's pages in the window: 20 tests passed");
+    println!("The browser engine's pages in the window: 21 tests passed");
 }

@@ -285,6 +285,9 @@ impl Own {
                     ("crashed" | "closed", _) => WebEvent::Gone,
                     // More than the engine passes on: what the page was asked for never comes.
                     ("refused", _) if said["what"] == "message" => WebEvent::Gone,
+                    ("refused", _) if said["what"] == "address" => {
+                        WebEvent::Refused(WebAsk::Go(said["url"].as_str().unwrap_or_default().to_owned()))
+                    }
                     _ => return,
                 };
                 let is = |p: &Arc<Page>| matches!(&*held(&p.now), Now::Here(there) if there.number() == number);

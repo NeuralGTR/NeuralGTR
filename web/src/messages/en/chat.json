@@ -334,7 +334,8 @@
     "ended": "The page stopped unexpectedly.",
     "noPages": "This computer can't show pages here. Save it and open it in your browser.",
     "tooLarge": "This page is too large to be shown here. Save it and open it in your browser.",
-    "save": "Save page"
+    "save": "Save page",
+    "askLink": "The page wants to open this address in your browser:"
   },
   "projectDialog": {
     "newProject": "New project",

@@ -334,7 +334,8 @@
     "ended": "La página se cerró de forma inesperada.",
     "noPages": "Este ordenador no puede mostrar páginas aquí. Guárdala y ábrela en tu navegador.",
     "tooLarge": "Esta página es demasiado grande para mostrarla aquí. Guárdala y ábrela en tu navegador.",
-    "save": "Guardar página"
+    "save": "Guardar página",
+    "askLink": "La página quiere abrir esta dirección en tu navegador:"
   },
   "projectDialog": {
     "newProject": "Nuevo proyecto",

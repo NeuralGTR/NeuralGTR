@@ -19,6 +19,11 @@ use crate::own_pages::{Kept, OwnPages};
 const POLICY: &str = "default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; frame-src 'none'; child-src 'none'; \
      worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
 
+/// A link that wants a window goes through the same question as any other (`peek.rs`): a page here gets no window. It is only for that, as
+/// the page can take it out.
+const LINKS: &str = "<script>addEventListener('click',e=>{for(const n of e.composedPath())\
+     if(n.matches?.('a[target],area[target]'))n.setAttribute('target','_self')},true)</script>";
+
 /// Windows takes no page of more than 2 MB, as UTF-16.
 const MOST: usize = 2 * 1024 * 1024;
 
@@ -27,7 +32,7 @@ const MOST: usize = 2 * 1024 * 1024;
 pub(crate) fn document(html: &str) -> String {
     format!(
         "<!doctype html><html><head><meta http-equiv=\"Content-Security-Policy\" content=\"{POLICY}\"><meta charset=\"utf-8\">\
-         <meta name=\"referrer\" content=\"no-referrer\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">{html}"
+         <meta name=\"referrer\" content=\"no-referrer\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">{LINKS}{html}"
     )
 }
 

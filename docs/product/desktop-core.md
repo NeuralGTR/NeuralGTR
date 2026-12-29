@@ -476,13 +476,15 @@ Markdown and pictures in it are drawn by the window. HTML runs in the system's w
 - it is HTML the window is given, not an address, so it has no site, no storage and nothing of the user's
 - its first line is our Content-Security-Policy, which one of its own can't loosen: scripts, styles, pictures and requests over
   `https` only, so nothing on this computer or its network that speaks plain `http`, no frames, no plugins, no forms
-- it may go nowhere, open no window, download nothing, and use neither the camera nor the microphone. A press on a link does nothing, unless it leads to a part of the same page
+- it may go nowhere, open no window, download nothing, and use neither the camera nor the microphone
+- a link to a website (`http` or `https`) opens in the user's browser, after a question over the page that shows the whole address. The system's web view doesn't tell a press on a link from a script that goes there, so every one
+  is asked about. After a no the page asks nothing more until it is loaded again. Nothing else asks: no window of a script's, no frame, no form, no other kind of address and none on this computer. A link to a part of the page goes there
 - it can't talk to the window
 
 **Reload** starts a new page, and closing the preview ends it. Where the system has no web view, and on Windows for a page of more than
 2 MB, the panel says so and offers to save the page. When the page's process ends, it says that and offers to load it again.
 
-Different from the web app: a link in a page opens nothing (the web app opens a tab), and `http` addresses don't load.
+Different from the web app: a link in a page is asked about first (the web app opens one that wants a tab at once), and pictures and data from `http` addresses don't load.
 
 ##### The app's own pages
 
@@ -493,7 +495,8 @@ Diagrams, previews, Python, servers' apps, plugins' panels and made videos all g
 second Chromium. `draws_own` in `ngtr-native` decides it at the start.
 
 - **An engine that may start** is one in the `.deb`, `.rpm`, Arch's package and the Snap, and in an AppImage or archive where the system asks for no profile. Where [its setup](#the-engines-sandbox-in-each-linux-package) is still
-  missing, there is none: on Ubuntu for an AppImage or archive, and in every Flatpak. The app doesn't offer the setup for these pages alone, so a Flatpak on Wayland shows none yet.
+  missing, there is none: on Ubuntu for an AppImage or archive, and in every Flatpak. The app doesn't offer the setup for these pages alone, on purpose: a password is too much for a few previews. It comes with websites, and until
+  then a Flatpak on Wayland shows none.
 - **Without one, or with one that doesn't start,** it is as before: a diagram shows its source, and the rest a note.
 - **`NEURALGTR_OWN_PAGES=off`** keeps them out of the engine, in a package too. From source, an app started with `--engine` has them there on any system with `NEURALGTR_OWN_PAGES=engine`; a package takes no notice of that.
 - **What it costs there:** 230 to 310 MB while a page shows, measured on a Mac.

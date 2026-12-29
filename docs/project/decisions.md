@@ -4328,6 +4328,8 @@ This replaces "the Flatpak has none" of 2026-12-27; nothing changes in the rule 
 ## 2026-12-29: The app's own pages in its engine on Wayland without X11, and what may differ
 
 - **On a Wayland desktop without X11 the native app shows its own pages in its browser engine by itself** ([how](../product/desktop-core.md#the-apps-own-pages)): the system's web view can't show there. Nowhere else, as it would cost everybody the
-  memory of a second Chromium. Its engine's setup, which wants a password, isn't offered for these pages alone, so the Flatpak has none there yet.
+  memory of a second Chromium. Its engine's setup, which wants a password, isn't offered for these pages alone: that is too much for a few previews. It comes with websites, and until then
+  the Flatpak has none there.
+- **A link in a preview opens in the user's browser after a question,** as a link that does nothing looks broken. The web app opens it at once, but the system's web view can't tell a press from a script.
 - **Looks that differ from the Electron app and stay** are [in the checklist](../product/desktop-parity.md#differences-that-stay). The slider, the columns of a table, the distance of menus and whole pixels for lines are among them:
   an interface framework has its own controls, as every system does, and nothing is easier to use when they are a browser's to the pixel.

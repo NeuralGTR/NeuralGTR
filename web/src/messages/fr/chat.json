@@ -334,7 +334,8 @@
     "ended": "La page s’est arrêtée de façon inattendue.",
     "noPages": "Cet ordinateur ne peut pas afficher de pages ici. Enregistrez la page et ouvrez-la dans votre navigateur.",
     "tooLarge": "Cette page est trop volumineuse pour être affichée ici. Enregistrez-la et ouvrez-la dans votre navigateur.",
-    "save": "Enregistrer la page"
+    "save": "Enregistrer la page",
+    "askLink": "La page veut ouvrir cette adresse dans votre navigateur :"
   },
   "projectDialog": {
     "newProject": "Nouveau projet",

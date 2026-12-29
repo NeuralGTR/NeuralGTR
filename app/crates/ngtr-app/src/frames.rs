@@ -657,10 +657,17 @@ fn question(t: &Theme, w: &Words, who: &Who, q: &Question) -> El<Msg> {
         Kind::Link => ("askLink", "openLink"),
         Kind::Message => ("askMessage", "send"),
     };
-    let line = |s: String| text(s).font_size(14.0).line_height(20.0 / 14.0);
     let answer = |yes| Msg::Frame(Framing::Answer(who.key.clone(), q.id, yes));
+    let no = (format!("no {}", q.id), say("no"), answer(false));
+    let yes = (format!("yes {}", q.id), say(yes), answer(true));
+    wants(t, say("asks"), say(words), &q.text, no, yes)
+}
+
+/// What a stranger's page wants, whole, with a no and a yes: the key of each, its words and what it does.
+pub(crate) fn wants(t: &Theme, name: String, words: String, what: &str, no: (String, String, Msg), yes: (String, String, Msg)) -> El<Msg> {
+    let line = |s: String| text(s).font_size(14.0).line_height(20.0 / 14.0);
     let no = row()
-        .key(format!("no {}", q.id))
+        .key(no.0)
         .fixed()
         .center()
         .min_h(36.0)
@@ -670,10 +677,10 @@ fn question(t: &Theme, w: &Words, who: &Who, q: &Question) -> El<Msg> {
         .hover_color(t.text)
         .hover_fill(hover(t))
         .target()
-        .on_press(answer(false))
-        .child(line(say("no")));
+        .on_press(no.2)
+        .child(line(no.1));
     let yes = row()
-        .key(format!("yes {}", q.id))
+        .key(yes.0)
         .fixed()
         .center()
         .min_h(36.0)
@@ -682,16 +689,16 @@ fn question(t: &Theme, w: &Words, who: &Who, q: &Question) -> El<Msg> {
         .fill(t.accent)
         .color(t.on_accent)
         .target()
-        .on_press(answer(true))
-        .child(line(say(yes)).weight(500.0));
+        .on_press(yes.2)
+        .child(line(yes.1).weight(500.0));
     col()
         .role(Role::Dialog)
-        .label(say("asks"))
+        .label(name)
         .align(Align::Stretch)
         .gap(8.0)
         .px(12.0)
         .py(10.0)
-        .child(line(say(words)))
+        .child(line(words))
         .child(
             col()
                 .align(Align::Stretch)
@@ -701,7 +708,7 @@ fn question(t: &Theme, w: &Words, who: &Who, q: &Question) -> El<Msg> {
                 .fill(t.surface)
                 .px(12.0)
                 .py(8.0)
-                .child(text(q.text.clone()).font_size(13.0).line_height(19.5 / 13.0).selectable(true)),
+                .child(text(what.to_owned()).font_size(13.0).line_height(19.5 / 13.0).selectable(true)),
         )
         .child(row().wrap().justify(Justify::End).gap(8.0).child(no).child(yes))
 }
