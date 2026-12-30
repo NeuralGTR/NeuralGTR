@@ -518,7 +518,6 @@ impl Look<'_> {
             .grow()
             .align(Align::Stretch)
             .fill(style::sidebar(t))
-            .when(!self.narrow, |c| c.desktop_fill(style::over_desktop(t)))
             .maybe(above_side(env))
             .child(
                 top(env, TOP).pe(12.0).child(spacer()).child(

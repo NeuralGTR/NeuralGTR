@@ -182,28 +182,25 @@ fn the_buttons_of_the_window_have_names_in_the_language_of_the_app() {
     }
 }
 
+/// The web app's `.bg-sidebar` (`html[data-desktop]` in `globals.css`) twice over its window's `bg-background`, worked out by hand.
 #[test]
-fn a_mac_shows_the_desktop_through_the_sidebar_and_nowhere_else() {
+fn the_sidebar_has_the_colour_of_the_web_apps_and_lets_no_desktop_through() {
     let (desk, _) = sample::desk_with("en", sample::view(), None);
-    assert!(windows("en", desk).shows_desktop(), "the program asks for it");
+    assert!(!windows("en", desk).shows_desktop(), "a window that shows it costs more to draw");
     for (chats, side) in [(None, "#sidebar"), (Some(chats_sample::start()), "#chat-sidebar")] {
         let (mut s, _) = open(chats);
-        s.set("size 1280x860").unwrap();
-        let bottom = |r: Rect| Rect::new(r.x0 + 4.0, r.y1 - 6.0, r.x0 + 40.0, r.y1 - 2.0);
-        let r = bottom(s.find(side).unwrap().rect);
-        assert!(pixels(&mut s, r).iter().all(|p| p[3] == 255), "{side}: solid without it");
-        s.set("desktop").unwrap();
-        assert!(pixels(&mut s, r).iter().all(|p| p[3] < 255), "{side}");
-        let beside = Rect::new(700.0, 400.0, 720.0, 404.0);
-        assert!(pixels(&mut s, beside).iter().all(|p| p[3] == 255), "{side}");
-        s.click("#close-panel").ok();
-        s.set("size 375x812").unwrap();
-        s.click("#open-sidebar").unwrap();
-        s.wait(2.0);
-        assert!(
-            pixels(&mut s, r.with_origin((10.0, 780.0))).iter().all(|p| p[3] == 255),
-            "over a chat it is solid"
-        );
+        s.set("size 1280x860, desktop").unwrap();
+        for (look, colour) in [("dark", 0x18), ("no dark", 0xfa)] {
+            s.set(look).unwrap();
+            let r = s.find(side).unwrap().rect;
+            let bottom = Rect::new(r.x0 + 4.0, r.y1 - 6.0, r.x0 + 40.0, r.y1 - 2.0);
+            let seen = pixels(&mut s, bottom);
+            assert!(
+                seen.iter().all(|p| *p == [colour, colour, colour, 255]),
+                "{side}, {look}: {:?}",
+                seen[0]
+            );
+        }
     }
 }
 

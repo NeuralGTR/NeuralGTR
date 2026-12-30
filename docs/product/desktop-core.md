@@ -335,8 +335,8 @@ projects and their sessions ([below](#sessions-and-tabs)), [the transcript](#the
 On a narrow window the session list becomes a drawer. It has the web app's look: the same colors, icons and font, and on macOS
 it draws up to the top edge with the window's own buttons in the sidebar. On Windows and Linux Everglass draws
 those buttons at the top right (`window_buttons` in `desk.rs` has their names), and what reaches that corner leaves them room: `corner` in
-`view.rs` at the end of a row, `above` as a line of its own where a row in a narrow window has none to give. On a Mac the desktop shows
-through the sidebar beside a chat or a session (`shows_desktop`, `style::over_desktop`), and nowhere else. Its words come from the web app's catalogs, in every language.
+`view.rs` at the end of a row, `above` as a line of its own where a row in a narrow window has none to give. The sidebar
+has the web app's colour (`style::sidebar`) and lets no desktop through. Its words come from the web app's catalogs, in every language.
 
 When no window can be opened, as without a graphics driver, a dialog says so with the reason and what to do, in the app's language, and
 the reason is in `main.log` (`no_window.rs`). The dialog is one the system has by itself (`ngtr-system`'s `tell.rs`): `osascript` on macOS, a

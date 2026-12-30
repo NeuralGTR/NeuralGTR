@@ -108,14 +108,7 @@ impl Desk {
                 .fixed()
                 .w(280.0)
                 .align(Align::Stretch)
-                .child(
-                    col()
-                        .grow()
-                        .align(Align::Stretch)
-                        .fill(style::sidebar(t))
-                        .desktop_fill(style::over_desktop(t))
-                        .child(top(env, 64.0)),
-                )
+                .child(col().grow().align(Align::Stretch).fill(style::sidebar(t)).child(top(env, 64.0)))
                 .child(row().fixed().w(1.0).fill(t.border))
         });
         let main = col()

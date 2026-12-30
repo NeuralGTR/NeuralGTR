@@ -320,7 +320,6 @@ impl Desk {
             .w(WIDTH)
             .align(Align::Stretch)
             .fill(style::sidebar(t))
-            .when(!phone, |r| r.desktop_fill(style::over_desktop(t)))
             .child(inside)
             .child(row().fixed().w(1.0).fill(t.border))
     }

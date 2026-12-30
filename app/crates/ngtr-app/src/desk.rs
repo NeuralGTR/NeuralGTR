@@ -1364,10 +1364,6 @@ impl App for Desk {
         true
     }
 
-    fn shows_desktop(&self) -> bool {
-        true
-    }
-
     fn window_buttons(&self, _: &Env) -> WindowButtons {
         let w = &self.words;
         WindowButtons {

@@ -159,17 +159,12 @@ const THROUGH: f32 = 0.38;
 
 /// Behind the session tabs: one layer on the window's background.
 pub fn strip(t: &Theme) -> Color {
-    everglass::over(more(t).sidebar.with_alpha(1.0 - THROUGH), t.background)
+    everglass::over(more(t).sidebar.multiply_alpha(1.0 - THROUGH), t.background)
 }
 
-/// Behind the sidebar: two layers, as the web app draws it.
+/// Behind the sidebar: two layers, as the web app draws it. The window's own background is below them and lets no desktop through.
 pub fn sidebar(t: &Theme) -> Color {
-    everglass::over(more(t).sidebar.with_alpha(1.0 - THROUGH), strip(t))
-}
-
-/// The same over the desktop, which a Mac shows through it.
-pub fn over_desktop(t: &Theme) -> Color {
-    more(t).sidebar.with_alpha(1.0 - THROUGH)
+    everglass::over(more(t).sidebar.multiply_alpha(1.0 - THROUGH), strip(t))
 }
 
 /// Behind what is under the pointer or chosen.

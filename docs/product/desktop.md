@@ -415,7 +415,8 @@ The app should feel like a Mac app, not a web page in a frame:
   (`data-titlebar="page"`). On Windows and Linux the window has no frame and the system's
   minimize/maximize/close buttons sit over the top right (`titleBarOverlay`); the top rows leave
   150px for them.
-- **Vibrancy:** the sidebar is translucent over the window's `sidebar` material.
+- **Sidebar:** its colour is mixed with the page's own background, which lets no desktop through (`html[data-desktop] .bg-sidebar` in
+  `globals.css`).
 - **Menus** (`desktop/src/menu.ts`): the app menu (About, Check for Updates…, Settings ⌘,), File
   (New Chat ⌘N, New Window ⇧⌘N, New Private Chat, Search Chats ⌘K, Open Code ⌘⇧C, Close Tab ⌘W, Reopen Closed Tab ⇧⌘T, Close Window ⇧⌘W), Edit,
   View (Toggle Sidebar ⌘B, zoom, full screen), Window (Next Tab ⌃Tab, Previous Tab ⌃⇧Tab), Help
