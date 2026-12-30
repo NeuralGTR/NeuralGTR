@@ -150,7 +150,13 @@ export function loadNetworkSettings(env: Record<string, string | undefined> = pr
   return parseNetworkSettings(json, env);
 }
 
-/** Whether the settings change anything from Node's defaults (then nothing is installed). */
+/**
+ * How every `fetch` of ours connects. undici 8 speaks HTTP/2 where the server does, and lets each reply have so little on the
+ * way that a big file came at 1 MB/s on a line that gives 25 over HTTP/1.1 (a model from Hugging Face, 2026-12-30).
+ */
+const CONNECTS = { allowH2: false };
+
+/** Whether the settings change anything from Node's defaults (then only how `fetch` connects is installed). */
 export const changesNetwork = (s: NetworkSettings, env: Record<string, string | undefined> = process.env) =>
   s.proxy !== "system" || s.caFiles.length > 0 || s.systemCa || !!s.clientCert || !!(env.HTTPS_PROXY ?? env.https_proxy ?? env.HTTP_PROXY ?? env.http_proxy);
 
@@ -162,12 +168,22 @@ const read = (file: string, what: string) => {
   }
 };
 
+/** Has the whole process's `fetch` go through this one; returns a function that puts the previous one back. */
+function installFetch(dispatcher: Dispatcher): () => void {
+  const previous = getGlobalDispatcher();
+  setGlobalDispatcher(dispatcher);
+  return () => {
+    setGlobalDispatcher(previous);
+    void dispatcher.close().catch(() => undefined);
+  };
+}
+
 /**
  * Installs the settings for this whole process; returns a function that puts the previous ones back. Throws
  * NetworkError when a file can't be read or a certificate can't be loaded, before anything is changed.
  */
 export function applyNetwork(s: NetworkSettings, env: Record<string, string | undefined> = process.env): () => void {
-  if (!changesNetwork(s, env)) return () => undefined;
+  if (!changesNetwork(s, env)) return installFetch(new Agent(CONNECTS));
   // Everything is read and checked first, so a broken file changes nothing.
   const extra = s.caFiles.map((f) => read(f, "certificate authority file").toString("utf8"));
   for (const [i, pem] of extra.entries()) if (!/-----BEGIN CERTIFICATE-----/.test(pem)) throw new NetworkError(`${s.caFiles[i]} has no PEM certificate in it.`);
@@ -207,16 +223,11 @@ export function applyNetwork(s: NetworkSettings, env: Record<string, string | un
       Object.assign(https.globalAgent.options, before);
     });
   }
-  const previous = getGlobalDispatcher();
   const connect = client ?? undefined;
   const dispatcher: Dispatcher = proxy
-    ? new EnvHttpProxyAgent({ httpProxy: proxy, httpsProxy: proxy, noProxy, ...(connect ? { connect, requestTls: connect } : {}) })
-    : new Agent(connect ? { connect } : {});
-  setGlobalDispatcher(dispatcher);
-  undo.push(() => {
-    setGlobalDispatcher(previous);
-    void dispatcher.close().catch(() => undefined);
-  });
+    ? new EnvHttpProxyAgent({ ...CONNECTS, httpProxy: proxy, httpsProxy: proxy, noProxy, ...(connect ? { connect, requestTls: connect } : {}) })
+    : new Agent({ ...CONNECTS, ...(connect ? { connect } : {}) });
+  undo.push(installFetch(dispatcher));
   return () => {
     for (const fn of undo.reverse()) fn();
   };

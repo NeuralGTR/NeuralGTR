@@ -2,10 +2,12 @@
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
+import http2 from "node:http2";
 import https from "node:https";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import tls from "node:tls";
 import type { AddressInfo } from "node:net";
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
@@ -155,6 +157,34 @@ describe("applying the settings to real traffic", () => {
     restore = applyNetwork(settings({ proxy: "system", caFiles: [f("ca.pem")] }), { HTTPS_PROXY: `http://127.0.0.1:${proxyPort}`, NO_PROXY: "skip.test" });
     await expect(get(`https://corp.test:${serverPort}/`)).resolves.toBe("hello stranger");
     expect(tunnels).toEqual([`corp.test:${serverPort}`]);
+  });
+
+  // Over HTTP/2 a model came at 1 MB/s where HTTP/1.1 gives 25.
+  it.each([
+    ["directly", {}, {}, "localhost"],
+    ["with a client certificate", { clientCert: { pfx: "cli.p12", passphrase: "secret" } }, {}, "localhost"],
+    ["through a proxy", { proxy: "system" }, { HTTPS_PROXY: "proxy" }, "corp.test"],
+    ["with settings that change nothing", { proxy: "system" }, {}, "localhost"],
+  ] as const)("fetches over HTTP/1.1 from a server that also speaks HTTP/2, %s", async (how, s, env, host) => {
+    const both = http2.createSecureServer({ key: fs.readFileSync(f("srv.key")), cert: fs.readFileSync(f("srv.pem")), allowHTTP1: true }, (req, res) => void res.end(req.httpVersion));
+    await new Promise<void>((r) => both.listen(0, "127.0.0.1", r));
+    const port = (both.address() as AddressInfo).port;
+    const trusted = tls.getCACertificates("default");
+    const usual = serverPort;
+    try {
+      const plain = how === "with settings that change nothing";
+      if (plain) tls.setDefaultCACertificates([...trusted, fs.readFileSync(f("ca.pem"), "utf8")]);
+      serverPort = port;
+      const client = "clientCert" in s ? { clientCert: { ...s.clientCert, pfx: f(s.clientCert.pfx) } } : {};
+      restore = applyNetwork(settings({ ...s, ...client, caFiles: plain ? [] : [f("ca.pem")] }), "HTTPS_PROXY" in env ? { HTTPS_PROXY: `http://127.0.0.1:${proxyPort}` } : {});
+      await expect(get(`https://${host}:${port}/`)).resolves.toBe("1.1");
+    } finally {
+      restore?.();
+      restore = null;
+      serverPort = usual;
+      tls.setDefaultCACertificates(trusted);
+      both.close();
+    }
   });
 
   it("changes nothing when a file is missing or a passphrase is wrong", async () => {

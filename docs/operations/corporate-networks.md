@@ -60,6 +60,9 @@ server and the agent host as the `NEURALGTR_*` variables (`desktop/src/network.t
 them before anything goes out (`web/src/instrumentation.ts`, `web/src/lib/agent/node/host-main.ts`, with
 `web/src/lib/network/corporate.ts`). Change the file, then restart the app.
 
+Whatever the settings, `fetch` in the desktop app and in `ngtr` speaks HTTP/1.1, also where a server offers HTTP/2: over HTTP/2 Node's
+`fetch` took a large file at 1 MB/s on a line that gives 25 (a model from Hugging Face, 2026-12-30).
+
 ## Proxies
 
 - **`"system"`.** Node doesn't read the operating system's proxy settings, so the desktop app asks Chromium which
