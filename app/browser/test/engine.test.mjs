@@ -23,8 +23,28 @@ const { h264 } = JSON.parse(readFileSync(new URL("../chromium.json", import.meta
 const accounts = [];
 /** Three seconds of green with a tone: H.264 and AAC. It says which colors it has, or a player guesses those of old television. */
 const FILM = readFileSync(new URL("green.mp4", import.meta.url));
+/** That, the same cut into parts as sites that hand a video over piece by piece have it, and hiss in HE-AAC, whose upper half is kept apart. */
+const FILMS = { "/green.mp4": FILM, "/green-in-parts.mp4": readFileSync(new URL("green-in-parts.mp4", import.meta.url)), "/hiss.m4a": readFileSync(new URL("hiss.m4a", import.meta.url)) };
+/** Plays `v` at the press of a button into nothing, so that nobody hears it, and says how high and how loud it is, and how much of it is above 12 kHz. */
+const LISTENS = `<script>
+  onclick = async () => {
+    const c = new AudioContext({ sinkId: { type: "none" } }), a = c.createAnalyser();
+    a.fftSize = 8192, a.smoothingTimeConstant = 0;
+    c.createMediaElementSource(v).connect(a);
+    window.heard = () => {
+      const wave = new Float32Array(a.fftSize), parts = new Float32Array(a.frequencyBinCount);
+      a.getFloatTimeDomainData(wave), a.getFloatFrequencyData(parts);
+      const power = parts.map((p) => 10 ** (p / 10)), high = Math.round(12000 / c.sampleRate * a.fftSize), all = (p) => p.reduce((x, y) => x + y, 0);
+      return { pitch: wave.filter((w, i) => i && wave[i - 1] < 0 && w >= 0).length / wave.length * c.sampleRate, loud: Math.sqrt(all(wave.map((w) => w * w)) / wave.length), high: all(power.slice(high)) / all(power) };
+    };
+    await v.play().catch(() => 0);
+  };</script>`;
 const PAGES = {
-  "/film": "<body style='margin:0' onclick='v.play().catch(() => 0)'><video id=v src=/green.mp4 loop style='display:block;width:200px;height:200px'></video>",
+  "/film": `<body style="margin:0"><video id=v src=/green.mp4 loop style="display:block;width:200px;height:200px"></video>${LISTENS}`,
+  "/film-in-parts": `<body style="margin:0"><video id=v loop style="display:block;width:200px;height:200px"></video>${LISTENS}<script>
+    const all = new MediaSource(); v.src = URL.createObjectURL(all);
+    all.onsourceopen = async () => { const b = all.addSourceBuffer('video/mp4; codecs="avc1.64000a, mp4a.40.2"'); b.onupdateend = () => all.readyState === "open" && all.endOfStream(); b.appendBuffer(await (await fetch("/green-in-parts.mp4")).arrayBuffer()); };</script>`,
+  "/hiss": `<body style="margin:0"><video id=v src=/hiss.m4a loop style="display:block;width:200px;height:200px"></video>${LISTENS}`,
   "/red": "<body style='margin:0;background:rgb(255,0,0)'>",
   "/type": "<body style='margin:0'><input id=t style='width:200px;height:40px'><a href=/red style='position:absolute;left:0;top:100px;width:100px;height:50px;display:block'>go</a>",
   "/menu": "<body style='margin:0;background:rgb(0,0,255)'><select style='width:100px;height:30px'><option>1<option>2<option>3<option>4<option>5<option>6</select>",
@@ -94,7 +114,8 @@ const site = (url, s, q) => {
   if (url.pathname === "/language") return s.writeHead(200, { "content-type": "text/html" }).end(`<title>${q.headers["accept-language"]}</title>`);
   if (url.pathname === "/got") return s.writeHead(200, { "content-type": "text/html" }).end(`<title>${q.headers.cookie ?? "none"}</title>`);
   if (url.pathname === "/sign-in") return s.writeHead(200, { "content-type": "text/html", "set-cookie": ["new=n3w-5312; Max-Age=9000; HttpOnly; SameSite=Lax", "stay=changed; Max-Age=9000", "tab=until-closed"] }).end();
-  if (url.pathname === "/green.mp4") return s.writeHead(200, { "content-type": "video/mp4", "content-length": FILM.length }).end(FILM);
+  const film = FILMS[url.pathname];
+  if (film) return s.writeHead(200, { "content-type": "video/mp4", "content-length": film.length }).end(film);
   if (url.pathname === "/private" && q.headers.authorization === `Basic ${btoa("ada:engine-1843")}`) return s.writeHead(200, { "content-type": "text/html" }).end("<title>in</title>");
   if (url.pathname === "/system-account") {
     accounts.push(q.headers.authorization);
@@ -1307,13 +1328,58 @@ test(`an MP4 video ${h264 ? "plays, with its picture and its sound" : "says that
   const page = await e.open(at("/film"));
   await until("the video, or its error", () => e.js(page, "v.readyState >= 2 || v.error !== null"));
   if (!h264) return assert.equal(await e.js(page, "v.error?.code"), 4);
+  await plays(page);
+  // From another place in it, where a decoder starts afresh.
+  await e.js(page, "v.currentTime = 2, 1");
+  await until("the rest of it", () => e.js(page, "!v.seeking && v.currentTime > 2.2"));
+  await until("its tone again", () => tone(page));
+});
+
+/** The film's tone, which is 440 Hz. */
+const tone = async (page) => {
+  const { pitch, loud } = JSON.parse(await e.js(page, "JSON.stringify(heard())"));
+  return pitch > 420 && pitch < 460 && loud > 0.05;
+};
+const plays = async (page) => {
   await e.press(page, 50, 50);
   await until("a second of it", () => e.js(page, "v.currentTime > 1"));
-  await until("its sound", () => e.js(page, "v.webkitAudioDecodedByteCount > 0"));
+  await until("its tone", () => tone(page));
   await until("its green", () => {
     const [r, g, b] = (e.color(page, 50, 50) ?? "").split(",").map(Number);
     return g > 200 && r < 60 && b < 60;
   });
+};
+
+test("an MP4 video that a site hands over in parts plays, with its picture and its sound", { skip: !h264 }, async () => {
+  const page = await e.open(at("/film-in-parts"));
+  await until("the video", () => e.js(page, "v.readyState >= 2"));
+  await plays(page);
+});
+
+test("sound in HE-AAC has its upper half too", { skip: !h264 }, async () => {
+  const page = await e.open(at("/hiss"));
+  await until("the sound", () => e.js(page, "v.readyState >= 2"));
+  await e.press(page, 50, 50);
+  await until("a second of it", () => e.js(page, "v.currentTime > 1"));
+  // Without it there is nothing at all above 11 kHz.
+  await until("what is above 12 kHz", async () => (await e.js(page, "heard().high")) > 0.05);
+});
+
+test("a site gets the sound of an MP4 file to work with", { skip: !h264 }, async () => {
+  const page = await e.open(at("/film"));
+  const got = await e.js(page, `fetch("/green.mp4").then((r) => r.arrayBuffer()).then((b) => new OfflineAudioContext(1, 1, 44100).decodeAudioData(b)).then((b) => {
+    const wave = b.getChannelData(0).slice(44100, 88200);
+    return [Math.round(b.duration), wave.filter((w, i) => i && wave[i - 1] < 0 && w >= 0).length].join();
+  }, String)`);
+  assert.match(got, /^3,4[34]\d$/);
+});
+
+test(`the engine has ${h264 === true ? "" : "no "}decoders for H.264 and AAC of its own, as chromium.json has it`, () => {
+  const library = { darwin: "../../Frameworks/Chromium Embedded Framework.framework/Chromium Embedded Framework", linux: "../libcef.so", win32: "../libcef.dll" }[process.platform];
+  const all = readFileSync(path.resolve(program, library));
+  // Names of options that only FFmpeg's two decoders have, and what OpenH264 logs.
+  const said = ["enable_er", "nal_length_size", "dual_mono_mode", "[OpenH264]"].filter((word) => all.includes(word));
+  assert.equal(said.length, h264 === true ? 4 : 0, said.join());
 });
 
 test("no page brings up a window of Chromium's own, or gets a yes that nobody gave", async () => {
