@@ -333,7 +333,8 @@ The question a session waits with is `HostView::question`, also when a subagent 
 `ngtr-app` draws NeuralGTR Code with [Everglass](https://github.com/NeuralGTR/everglass), our interface framework. So far it has the
 projects and their sessions ([below](#sessions-and-tabs)), [the transcript](#the-transcript), approvals, plans, the permission mode, the model, and adding to a running task.
 On a narrow window the session list becomes a drawer. It has the web app's look: the same colors, icons and font, and on macOS
-it draws up to the top edge with the window's own buttons in the sidebar. On Windows and Linux Everglass draws
+it draws up to the top edge with the window's own buttons in the sidebar, in the middle of its top row of 64 points (`title_bar_height`
+in `desk.rs`), as in the Electron app. On Windows and Linux Everglass draws
 those buttons at the top right (`window_buttons` in `desk.rs` has their names), and what reaches that corner leaves them room: `corner` in
 `view.rs` at the end of a row, `above` as a line of its own where a row in a narrow window has none to give. The sidebar
 has the web app's colour (`style::sidebar`) and lets no desktop through. Its words come from the web app's catalogs, in every language.

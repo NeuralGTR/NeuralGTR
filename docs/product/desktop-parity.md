@@ -185,7 +185,7 @@ AppImage or archive outside of Ubuntu. Elsewhere, so in every Flatpak on Wayland
 
 | Difference | Why |
 | --- | --- |
-| On Windows and Linux the panel of a session, a chat's head and the open sidebar have a line above them for the window's buttons where the window is narrow | The web app keeps room beside them, which leaves the model's name none |
+| On Windows and Linux the panel of a session, a chat's head and the open sidebar have a line above them for the window's buttons where the window is narrow; on a Mac the panel has one where it reaches under them | The web app keeps room beside them, which leaves the model's name none |
 
 ## Differences that stay
 

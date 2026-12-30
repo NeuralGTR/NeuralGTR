@@ -2,7 +2,7 @@
 //! desktop behind the sidebar on a Mac, and words that stand out under the pointer.
 
 use everglass::agent::Session;
-use everglass::{App, Rect};
+use everglass::{App, Env, Fonts, Rect, Role, Runtime, Size};
 use ngtr_app::sample::{self, Stage};
 use ngtr_app::windows::{Saved, Windows};
 use ngtr_app::{Desk, Msg, chats_sample};
@@ -45,19 +45,86 @@ fn darkest(s: &mut Session, what: &str) -> u32 {
         .unwrap()
 }
 
-#[test]
-fn nothing_lies_under_the_buttons_of_the_window() {
-    type Chats = fn() -> Option<Value>;
+type Chats = fn() -> Option<Value>;
+
+fn pages() -> [(&'static str, Chats, Option<Msg>); 6] {
     let code: Chats = || None;
-    let pages: [(&str, Chats, Option<Msg>); 6] = [
+    [
         ("a session", code, None),
         ("a session's panel", code, Some(Msg::Panel(true))),
         ("the sidebar", code, Some(Msg::Sidebar(true))),
         ("the start", || Some(chats_sample::start()), None),
         ("a chat", || Some(chats_sample::talk()), None),
         ("the canvas", || Some(canvas()), None),
-    ];
-    for (name, chats, then) in pages {
+    ]
+}
+
+/// The same on a Mac, where the system's own buttons lie over the start of the window. This is what a window tells there.
+fn on_a_mac(chats: Option<Value>, width: f64, height: f64) -> (Session, Stage) {
+    let (desk, stage) = sample::desk_with("en", sample::view(), chats);
+    let env = Env {
+        size: Size::new(width, height),
+        title_room: Size::new(92.0, 52.0),
+        ..Env::default()
+    };
+    let mut s = Session::new(Runtime::new(windows("en", desk), env, Fonts::Bundled));
+    s.wait(0.1);
+    s.settle();
+    (s, stage)
+}
+
+#[test]
+fn a_macs_buttons_are_level_with_the_one_that_closes_the_sidebar() {
+    for (name, chats) in [
+        ("Code", None),
+        ("the start", Some(chats_sample::start())),
+        ("a chat", Some(chats_sample::talk())),
+    ] {
+        let (mut s, stage) = on_a_mac(chats, 1280.0, 860.0);
+        stage.say(Msg::Sidebar(true));
+        s.settle();
+        assert_eq!(s.app().title_bar_height(), Some(64.0), "{name}");
+        let middle = s.app().env().title_room.height / 2.0;
+        assert_eq!(s.find("#close-sidebar").unwrap().rect.center().y, middle, "{name}");
+        // Everything as large as the user wants it: the row grows, and they stay in its middle.
+        s.key("primary+=").unwrap();
+        s.settle();
+        let env = s.app().env();
+        assert!(env.zoom > 1.0, "{name}");
+        let (zoom, middle) = (env.zoom, env.title_room.height / 2.0);
+        assert!((s.app().title_bar_height().unwrap() - 64.0 * zoom).abs() < 0.01, "{name}");
+        let close = s.find("#close-sidebar").unwrap().rect.center().y;
+        assert!((close - middle).abs() < 0.6, "{name}: {close} and {middle}");
+    }
+}
+
+#[test]
+fn nothing_lies_under_the_buttons_of_a_mac() {
+    for (name, chats, then) in pages() {
+        for (width, height) in [(1280.0, 860.0), (1024.0, 720.0), (800.0, 700.0), (500.0, 700.0), (375.0, 812.0)] {
+            for side in [true, false] {
+                let (mut s, stage) = on_a_mac(chats(), width, height);
+                stage.say(Msg::Sidebar(side));
+                then.clone().into_iter().for_each(|m| stage.say(m));
+                s.wait(1.0);
+                s.settle();
+                let room = s.app().env().title_room;
+                // They are 14 high, in the middle of that height.
+                let buttons = Rect::new(0.0, room.height / 2.0 - 10.0, room.width, room.height / 2.0 + 10.0);
+                let nodes = s.nodes();
+                let under = nodes
+                    .iter()
+                    .filter(|n| (n.pressable || n.takes_text || n.role == Role::Label) && n.visible.overlaps(buttons));
+                let found: Vec<_> = under.map(|n| (n.role, &n.key, &n.name, n.visible)).collect();
+                assert!(found.is_empty(), "{name} at {width}, sidebar {side}: {found:#?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn nothing_lies_under_the_buttons_of_the_window() {
+    for (name, chats, then) in pages() {
         for size in ["1280x860", "1024x720", "800x700", "375x812"] {
             let (mut s, stage) = open(chats());
             s.set(&format!("size {size}")).unwrap();

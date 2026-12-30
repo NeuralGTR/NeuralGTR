@@ -809,6 +809,10 @@ impl App for Windows {
         self.all[0].desk.merged_title_bar()
     }
 
+    fn title_bar_height(&self) -> Option<f64> {
+        self.all[0].desk.title_bar_height()
+    }
+
     fn window_buttons(&self, env: &Env) -> WindowButtons {
         self.all[0].desk.window_buttons(env)
     }

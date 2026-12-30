@@ -256,9 +256,9 @@ impl Desk {
                         .fill(everglass::Color::BLACK.with_alpha(0.4))
                         .child(
                             panel
-                                .w((env.size.width as f32).min(448.0))
+                                .w((env.size.width as f32).min(OVER))
                                 .motion(Spring::smooth())
-                                .enter(Enter::from(448.0, 0.0))
+                                .enter(Enter::from(f64::from(OVER), 0.0))
                                 .on_dismiss(Msg::Panel(false)),
                         )
                 }
@@ -323,7 +323,7 @@ impl Desk {
             .moves_window()
             .child(tabs)
             .child(close);
-        let line = above(env).filter(|_| !beside);
+        let line = above(env).or_else(|| above_start(env, OVER)).filter(|_| !beside);
         Some(line.into_iter().chain([head, ui::divider(t)]).chain(inside).collect())
     }
 
@@ -687,6 +687,8 @@ fn line(words: String) -> El<Msg> {
 
 /// How tall the top edge is, as tall as a title bar with the window's buttons in it.
 const TOP: f32 = 51.0;
+/// How wide the panel is over a session, at most.
+const OVER: f32 = 448.0;
 
 /// The buttons of a page with nothing else on it.
 fn tall(button: El<Msg>) -> El<Msg> {
@@ -713,6 +715,13 @@ pub(crate) fn corner(env: &Env) -> Option<El<Msg>> {
 pub(crate) fn above(env: &Env) -> Option<El<Msg>> {
     let room = env.title_end.height as f32;
     (room > 0.0).then(|| row().fixed().h(room).moves_window())
+}
+
+/// The same on a Mac, above a panel this wide at the window's end, where the window is so narrow that it reaches under them.
+fn above_start(env: &Env, wide: f32) -> Option<El<Msg>> {
+    let room = env.title_room;
+    let reaches = room.width > 0.0 && env.size.width - f64::from(wide) < room.width;
+    reaches.then(|| row().fixed().h(room.height as f32).moves_window())
 }
 
 /// The same above a sidebar at the window's start, where the window is so narrow that they reach over it.
