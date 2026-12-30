@@ -351,7 +351,7 @@ cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --ap
 | `--data FOLDER` | Where it keeps its data. Use a folder of its own, never the Electron app's; only one copy opens it at a time |
 | `--language TAG` | The language, instead of the system's. One picked in Settings goes before both, and shows from the next start |
 
-Its secrets are sealed with a key in the system's keychain, named "NeuralGTR Native". The host may ask for them, so **a packaged program
+Its secrets are sealed with a key in the system's keychain, named "NeuralGTR Desktop". The host may ask for them, so **a packaged program
 refuses `--node` and `--app-host`**, also when it is copied out of its package: another program could otherwise start the installed app with
 a host of its own and be given every key.
 
@@ -1109,7 +1109,7 @@ The first release has the engine in the app's package ([decision](../project/dec
 | --- | --- |
 | macOS | `NeuralGTR.app/Contents/Resources/browser/`, with `ngtr-browser.app` in it |
 | Windows | `%LOCALAPPDATA%\Programs\NeuralGTR\<version>\browser\`, with `ngtr-browser\ngtr-browser.exe` in it |
-| Linux | `/usr/lib/neuralgtr-native/resources/browser/`, with `ngtr-browser/ngtr-browser` in it |
+| Linux | `/usr/lib/neuralgtr-desktop/resources/browser/`, with `ngtr-browser/ngtr-browser` in it |
 
 Beside it are `licenses/`, and `files.txt`: a line for each file with its SHA-256, its size and whether it runs. `app/packaging/engine-files.mjs` makes all of it for a package's script:
 
@@ -1151,7 +1151,7 @@ Chromium locks each website in with user namespaces. Not every system and packag
 
 | Package | Has the engine | Why |
 | --- | --- | --- |
-| `.deb` | Yes, with an AppArmor profile (`app/packaging/linux/apparmor-browser`) | Ubuntu since 24.04 gives them only to programs with a profile, which names the program by its path. The package installs it as `/etc/apparmor.d/neuralgtr-native-browser` where `/etc/apparmor.d/abi/4.0` is there, as Chrome's does; older systems can't read it and don't need it |
+| `.deb` | Yes, with an AppArmor profile (`app/packaging/linux/apparmor-browser`) | Ubuntu since 24.04 gives them only to programs with a profile, which names the program by its path. The package installs it as `/etc/apparmor.d/neuralgtr-desktop-browser` where `/etc/apparmor.d/abi/4.0` is there, as Chrome's does; older systems can't read it and don't need it |
 | `.rpm`, Arch | Yes | Fedora and Arch give them to every program. The path is the same, so a profile could be added. Arch's package is made from the `.deb` |
 | AppImage, `.tar.xz` | Yes. Where the system wants a profile, once the user set it up | They lie at another path on each computer and install nothing. See below |
 | Snap | Yes | A classic Snap runs under a profile of `snapd`'s. With it Ubuntu gives them: `native-builds.yml` started the engine in the Snap with Ubuntu's rule on (2026-12-28) |
@@ -1166,7 +1166,7 @@ allows to any program that puts itself there. So the profile names a place that 
 2. After a yes the system asks for the password (`pkexec`), and root runs one script, `app/packaging/linux/engine-root.sh`. The app has it built in and hands over its text, not a file that could be changed.
 3. The script goes on only where nobody but root can write to `/opt`. Root gets the engine's files from the app, as it can't read an AppImage's. It unpacks them into a new folder and checks them against the list whose SHA-256 the app was built with. One
    file more, one less, a link or a changed one, and nothing is installed.
-4. The folder becomes `/opt/neuralgtr-native-browser`, and `/etc/apparmor.d/neuralgtr-native-browser-own` the profile for it. The app uses that copy from its next start, and checks it before each start as it does the one in its package.
+4. The folder becomes `/opt/neuralgtr-desktop-browser`, and `/etc/apparmor.d/neuralgtr-desktop-browser-own` the profile for it. The app uses that copy from its next start, and checks it before each start as it does the one in its package.
 
 - **An update of the app that changes the engine asks again.** An older copy in `/opt` is never started; until then websites open in the user's own browser.
 - **What it opens to other programs** is what the `.deb`'s and Chrome's profile do: a program of the user's can start the engine, but not replace it.
@@ -1393,26 +1393,43 @@ the Electron app was, and is another app than that one, with an id, data folder,
 
 ### Its name
 
-What people see can change. What identifies the app and its data can't, or an update would leave the user's data behind, so the two are apart (`NAME` and `OWN` in `ngtr-package`, `stage.mjs`):
+People see **NeuralGTR**. What the system and the packages go by has a name of its own, so that nothing is taken for the Electron app's (`ngtr-package`, `stage.mjs`):
 
-| People see **NeuralGTR** | Never changes |
+| What | Name | In 0.7.0 |
+| --- | --- | --- |
+| The program, the `.deb`, `.rpm` and Snap, and the folder in `/usr/lib` | `neuralgtr-desktop` | `neuralgtr-native` |
+| Arch's package | `neuralgtr-desktop-bin` | `neuralgtr-native-bin` |
+| The data folder and the entry in the keychain | `NeuralGTR Desktop` | `NeuralGTR Native` |
+| The id on Linux: menu entry, icon, start at login, Flatpak | `com.neuralgtr.NeuralGTR` | `com.neuralgtr.native` |
+| The id on macOS and Windows | `com.neuralgtr.native` | The same |
+| The feed's address, and its file in a release | `/updates/app/latest.json`, `NeuralGTR-latest.json` | `/updates/native/latest.json`, `NeuralGTR-Native-latest.json` |
+
+| Data on | Folder |
 | --- | --- |
-| `NeuralGTR.app`, the window, the menus, notifications, the Linux menu entry | The id `com.neuralgtr.native`, and the installer's own on Windows |
-| The Windows installer and its folder, `%LOCALAPPDATA%\Programs\NeuralGTR` (the Electron app's is `%LOCALAPPDATA%\NeuralGTR`) | The program `neuralgtr-native`, `neuralgtr-native.exe` on Windows, whose name the web view's folder has there and on Linux |
-| Downloads: `NeuralGTR-<version>-<system>-<processor>.<ending>`, none of which is a name of the Electron app's | The data folder and the keychain's entry, both `NeuralGTR Native` |
-| | The Linux packages `neuralgtr-native`: as `neuralgtr` they would take the Electron app's place at the next system update |
-| | The update's product name and what its signature covers, and the feed's file `NeuralGTR-Native-latest.json` |
+| macOS | `~/Library/Application Support/NeuralGTR Desktop` |
+| Windows | `%APPDATA%\NeuralGTR Desktop` |
+| Linux | `$XDG_CONFIG_HOME/NeuralGTR Desktop`, or `~/.config/NeuralGTR Desktop` |
 
-- `app/packaging/names.test.mjs` holds the right column, in the app and the packages, and that the agent may read none of its folders.
-- **The inner name is seen** in macOS' question about the keychain, in Linux package lists and in folder names.
-- **On a Mac both apps are `NeuralGTR.app`,** so in one folder one replaces the other. On Windows and Linux both can be installed.
-- **Status (2026-12-27):** not tried in CI since the change. Under Wayland the window doesn't say which app it is, so a desktop may show it without its icon; that is Everglass's to add.
+- **Why the id stays on macOS:** 0.7.0 takes no update with another one. Saved keys and permissions such as the microphone go by the id and the team too, so with another id macOS would ask for all of them again. No window shows it.
+- **Why not `neuralgtr` on Linux:** the Electron app's packages have that name, and the next system update would have put this app in its place. Its data folder is `NeuralGTR`, which this app never changes or deletes.
+- `app/packaging/names.test.mjs` holds these names in the app and the packages, and that the agent may read none of its folders.
+- **On a Mac the Electron app is `NeuralGTR.app` too,** so in one folder one replaces the other. On Windows and Linux both can be installed.
 
-| | |
-| --- | --- |
-| Data on macOS | `~/Library/Application Support/NeuralGTR Native` |
-| Data on Windows | `%APPDATA%\NeuralGTR Native` |
-| Data on Linux | `$XDG_CONFIG_HOME/NeuralGTR Native`, or `~/.config/NeuralGTR Native` |
+**From 0.7.0 to a newer version** everything that the app kept goes along:
+
+- **The data folder** is renamed in one step at the first start, before anything in it is opened (`moved.rs` in `ngtr-package`). While that fails, or 0.7.0 is still open, the old folder goes on being used. Where both are there, the
+  new one is used and the old one is left alone.
+- **The key in the keychain** gets a second entry under the new name, read back and compared. The old entry stays. What is sealed is bound to the old name for good, which nobody sees.
+- **Full paths to the old folder** in the list of local models and in the MLX engine's environment are put right when they are read (`local-core.ts`, `local-mlx.ts` in `desktop/src/`).
+- **Start at login and the menu entry** that Settings wrote are written anew. What the user turned off stays off.
+- **The Windows installer** waits for the program under either name, leads the user's own shortcuts on the desktop and in the taskbar to the new one, and deletes the old program last.
+- **The `.deb` and the `.rpm`** take the place of the old packages. `/usr/lib/neuralgtr-native` stays as a link where 0.7.0 was, for a copy that is open during the update. The old AppArmor profile and repository file go, with the user's own changes carried over.
+- **By hand:** a Snap can't be renamed, so the new one is installed from its file and the old one removed; both use the same data. A Flatpak with another id has a folder of its own: close the old one, and before the first start of the new
+  one move `~/.var/app/com.neuralgtr.native/config/NeuralGTR Native` to `~/.var/app/com.neuralgtr.NeuralGTR/config/`. On Linux an app that was pinned has to be pinned again.
+- **Going back to 0.7.0** starts it as new. The data is in `NeuralGTR Desktop`, and with the folder's old name it is there again.
+
+`try.mjs earlier` updates an installed 0.7.0 with a session, a provider's key and the start at login in it, breaks the update and the first start off, and tries both folders (`native-builds.yml` with `earlier` on). **Status (2026-12-31):** its first run isn't
+through yet.
 
 `app/packaging/` has one script per system. Each builds what it needs and puts the packages in `app/packaging/build/packages/`:
 
@@ -1448,7 +1465,7 @@ The installed program takes `--data` and `--language` as [the window](#the-windo
 host to answer and closes it again. `try.mjs` uses it to try a package with a data folder of its own and no Node in reach:
 
 ```bash
-node app/packaging/try.mjs start "/path/to/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
+node app/packaging/try.mjs start "/path/to/NeuralGTR.app/Contents/MacOS/neuralgtr-desktop"
 ```
 
 `try.mjs changed` alters one file of a Mac app's host at a time and expects the app to refuse each.
@@ -1633,7 +1650,7 @@ system has is the setting, with no copy of ours, so turning it off in the system
 | --- | --- |
 | macOS | A launch agent, `~/Library/LaunchAgents/com.neuralgtr.native.plist`, listed in System Settings under Login Items |
 | Windows | The user's `Run` key in the registry, listed in Task Manager |
-| Linux | `com.neuralgtr.native.desktop` in `~/.config/autostart` |
+| Linux | `com.neuralgtr.NeuralGTR.desktop` in `~/.config/autostart` |
 
 - **It starts what an update leaves in place:** the `.app` through `open`, the installed program, the AppImage, or the Flatpak's or Snap's own
   command (`starts` in `ngtr-package`). An entry for another copy counts as off; turning it on writes this one's.
@@ -1779,7 +1796,7 @@ The packages register the address with the system. The AppImage and the `.tar.xz
 General → Show in the apps menu** (`menu.rs` in `ngtr-system`) writes the package's own menu entry, with this copy's path, and its icon to
 `~/.local/share`, and makes the app the one that opens these links. Turning it off takes the files and that choice away. The entry is the setting: one
 for another copy counts as off, so after moving the app it is turned on again. Desktops stop showing it once the app is deleted: they look for the program that `TryExec` names.
-Xfce reads that line as a shell would and GNOME doesn't, so for a path with a space or a quote it names a link to the program, `com.neuralgtr.native.program` beside the entry, which goes with it. When the user's home folder has a space too,
+Xfce reads that line as a shell would and GNOME doesn't, so for a path with a space or a quote it names a link to the program, `com.neuralgtr.NeuralGTR.program` beside the entry, which goes with it. When the user's home folder has a space too,
 the line is left out, and an Xfce before 4.20 then goes on showing a deleted app.
 `.github/workflows/native-menu.yml` tries that on Xfce without a screen, by hand, with an earlier run's AppImage and `.tar.xz` (`try.mjs menu`): the press in Settings, starting it from the desktop's
 own application finder, links with the app closed and open, turning it off, and a deleted program. **Status (2026-12-29):** the
@@ -1827,11 +1844,12 @@ GitHub Release, to which the website redirects ([how it works](desktop.md#linux-
 
 | | Address | Added as |
 | --- | --- | --- |
-| apt | `https://<site>/linux/native/apt` | `/etc/apt/sources.list.d/neuralgtr-native.sources`, key in `/usr/share/keyrings/neuralgtr-native.asc` |
-| dnf | `https://<site>/linux/native/rpm` | `/etc/yum.repos.d/neuralgtr-native.repo`, key in `/etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-native` |
+| apt | `https://<site>/linux/desktop/apt` | `/etc/apt/sources.list.d/neuralgtr-desktop.sources`, key in `/usr/share/keyrings/neuralgtr-desktop.asc` |
+| dnf | `https://<site>/linux/desktop/rpm` | `/etc/yum.repos.d/neuralgtr-desktop.repo`, key in `/etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-desktop` |
 
 - **Why files of its own:** purging the Electron app's `.deb`, or removing its `.rpm`, deletes that app's file and key. A shared one would go too, and the native app would never hear of an update again.
 - **Why an address of its own:** apt refuses one address that two files give different keys for, and then no update of the whole system works.
+- **0.7.0 asks at `/linux/native/`,** which gives the same newest release. There `neuralgtr-native` is an empty package that brings `neuralgtr-desktop`; dnf goes by what the new `.rpm` says it replaces.
 - **Only a release's package adds it,** one built with an `https` update feed. `add_repository=false` in `/etc/default/neuralgtr` keeps both apps' out. The scripts are in `app/packaging/linux/`.
 - **Status:** 0.7.0 is the first release that has it. `linux-repo.test.mjs` runs the scripts of this app and the Electron app's on a made-up system. `native-builds.yml` makes the lists with a throwaway key.
   In its first run apt's were empty, as they went by the files' names; since then [every package has to be in them](desktop.md#linux-repositories). With that, small made-up packages under the real names were
@@ -1839,9 +1857,10 @@ GitHub Release, to which the website redirects ([how it works](desktop.md#linux-
 
 ### The served feed
 
-The website answers `/updates/native/latest.json` (`web/src/lib/changelog/native-feed.ts`), apart from the Electron app's `/updates/desktop`. It looks for
-the file `NeuralGTR-Native-latest.json` in the newest stable GitHub release that has one, and hands out what is signed as it is: that was done when the release was made, with a key the website doesn't have. It adds only [when the release was published](#in-a-release).
+The website answers `/updates/app/latest.json` (`web/src/lib/changelog/native-feed.ts`), apart from the Electron app's `/updates/desktop`. It looks for
+the file `NeuralGTR-latest.json` in the newest stable GitHub release that has one, and hands out what is signed as it is: that was done when the release was made, with a key the website doesn't have. It adds only [when the release was published](#in-a-release).
 
+- **0.7.0 asks at `/updates/native/latest.json`** and knows only the words of its time. So each release also has the same answer in those, `NeuralGTR-Native-latest.json`, and the website goes on giving it out there.
 - Pre-releases, drafts and tags other than `vX.Y.Z` are passed over, so a beta is never offered as an update. A newer release without the native app is passed over too.
 - An answer that isn't its release's own gets a 404 as well: another version than the tag's, another app, no files, or a file that release doesn't have.
 - When GitHub can't be reached, the last list the website read counts for a day; without one the answer is 503, and nothing keeps it. The website [reads the list every five minutes](web.md#changelog), so a new release shows within minutes.
@@ -1854,7 +1873,7 @@ the file `NeuralGTR-Native-latest.json` in the newest stable GitHub release that
 | --- | --- | --- |
 | `NGTR_UPDATE_SIGNING_KEY` | secret | The private update key. Only the job that looks at the settings and the one that makes the draft get it |
 | `NGTR_UPDATE_KEYS` | variable | The public update key and that of a spare, with a comma between them |
-| `NGTR_UPDATE_FEED` | variable | `https://<the website>/updates/native/latest.json` |
+| `NGTR_UPDATE_FEED` | variable | `https://<the website>/updates/app/latest.json` |
 | The Apple and Linux ones | [the table there](desktop.md#publishing-a-release) | All of them |
 | The six Azure ones | [the table there](desktop.md#publishing-a-release) | All or none. With none the Windows installers are unsigned, and the build's log and the draft's notes say so; with some of them there is no release |
 
@@ -1892,7 +1911,7 @@ A release has them as files. None is in a store: Flathub, the Snap Store and the
 | Arch | Unpack `NeuralGTR-<version>-linux-aur.tar.gz`, then `makepkg -si` in its folder | The same with the new one |
 
 - **The app says that a new version is out** and opens the release's page. It installs nothing over a package that something else put there.
-- **Arch's recipe** (`app/packaging/aur.mjs`, from `linux/PKGBUILD` and `linux/SRCINFO`) names the release's two `.deb` files with their SHA-256. It is what the AUR takes, as `neuralgtr-native-bin`. CI
+- **Arch's recipe** (`app/packaging/aur.mjs`, from `linux/PKGBUILD` and `linux/SRCINFO`) names the release's two `.deb` files with their SHA-256. It is what the AUR takes, as `neuralgtr-desktop-bin`. CI
   compares `SRCINFO` with what `makepkg` says of the `PKGBUILD`.
 - `native-builds.yml` makes and uses the x64 ones.
 
@@ -1905,7 +1924,7 @@ itself, refuses an older version that is signed with the right key, and starts. 
 node app/packaging/release.mjs key key.pem                                       # prints the public key
 export NGTR_UPDATE_KEYS=<public key> NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json
 NGTR_APP_VERSION=0.90.0 node app/packaging/mac.mjs arm64                         # again with 0.91.0, whose packages go to a folder of their own
-NGTR_UPDATE_SIGNING_KEY="$(cat key.pem)" node app/packaging/try.mjs update "<the older app>/Contents/MacOS/neuralgtr-native" <folder> 0.91.0
+NGTR_UPDATE_SIGNING_KEY="$(cat key.pem)" node app/packaging/try.mjs update "<the older app>/Contents/MacOS/neuralgtr-desktop" <folder> 0.91.0
 ```
 
 **The whole release** is rehearsed by `.github/workflows/native-rehearsal.yml`, by hand, with the number of a **Native app builds** run of the last 24 hours. Its keys are made there, and it

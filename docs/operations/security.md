@@ -438,7 +438,7 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
   the page can't be covered.
 
 - In the system's web view, what websites keep is outside the app's data folder: `~/Library/WebKit/com.neuralgtr.native` on macOS,
-  `~/.local/share/neuralgtr-native` on Linux, `%LOCALAPPDATA%\neuralgtr-native` on Windows. The agent's file tools and sandbox reach none of them
+  `~/.local/share/neuralgtr-desktop` on Linux, `%LOCALAPPDATA%\neuralgtr-desktop` on Windows, and what 0.7.0 left under `neuralgtr-native`. The agent's file tools and sandbox reach none of them
   (`PRIVATE_HOME_PATHS`).
 - Known gap of the system's web view, and one reason why websites open in the engine instead: **it doesn't encrypt cookies on macOS and Linux.** It writes them as plain text, as Safari's does, and offers no
   key. A program or a command without the sandbox that runs as the user can read

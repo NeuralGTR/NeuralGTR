@@ -4401,3 +4401,15 @@ The weekly check, with the owner's go-ahead. The Rust part has its own entry abo
 - **What it costs:** a security fault in the Electron app has no fix any more. The answer is to move to today's app.
 - **The move of the data goes too,** both sides of it. 0.7.0 of both apps, which stays on GitHub, can still do it. Today's app never changes or deletes the Electron app's folder.
 - **A window of the bundled web app no longer exists,** so its session tabs and update row went too. What the shared pages still ask of the desktop bridge is what the app's host uses to run them.
+
+## 2026-12-31: No "native" in the desktop app's names
+
+- **The owner decided that what a user can see of the app no longer says "native",** from the version after 0.7.0. That word only told it apart from the Electron app, which is gone ([the names](../product/desktop-core.md#its-name)).
+- **The same version does it all:** every later one would have more installed copies to bring along.
+- **The id on macOS stays `com.neuralgtr.native`** ([#110](https://github.com/NeuralGTR/NeuralGTR/issues/110)). 0.7.0 refuses an update with another id, and macOS ties saved keys and permissions to it. No window shows it.
+- **`neuralgtr-desktop`, not `neuralgtr`:** that name is the Electron app's on Linux, and its data folder is `NeuralGTR`. Both stay their user's.
+- **The word that seals keys and sign-ins stays as it was.** With another one nothing that was saved could be opened, and nobody sees it.
+- **The old feed and repository addresses answer on,** and every release has its answer in the old words too: a copy of 0.7.0 that is opened years later still gets to the newest version in one step.
+- **Snap, Flatpak, Arch and the archive are changed by hand.** Few have them, and the first two can't be renamed by an update.
+- **What it costs:** an old Electron app and an older `ngtr` don't know the new data folder as a private one. An agent there could read chats in it, but no key or sign-in, as those are sealed.
+- **Names that only the code has** (the crate `ngtr-native`, the workflows `native-*.yml`) follow later, apart from this version.

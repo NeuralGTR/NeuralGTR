@@ -1,7 +1,7 @@
 # Switching the desktop app from Electron
 
 Every step that takes NeuralGTR Desktop from the Electron app to the native one ([desktop-core.md](desktop-core.md)), in order, with who does it and how it
-is undone. **Status (2026-12-31): switched, kept as a record.** The move of the data that it describes is gone from the code since then, too. 0.7.0 came out on 2026-12-30 with both apps, and the Electron app has left the repository since ([what its copies still get](desktop.md#the-electron-app)). The steps
+is undone. **Status (2026-12-31): switched, kept as a record.** The move of the data that it describes is gone from the code since then, too. 0.7.0 came out on 2026-12-30 with both apps, and the Electron app has left the repository since ([what its copies still get](desktop.md#the-electron-app)). The names with "native" in them went too ([its name](desktop-core.md#its-name)). The steps
 below are as they were planned; what they call prepared or not released is no longer so.
 
 **We** are those who work on the code. **CI** is GitHub Actions. **The owner** alone can do what needs an account, a key, money, a release or a decision.
