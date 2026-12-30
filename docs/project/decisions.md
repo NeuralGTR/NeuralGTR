@@ -4383,3 +4383,10 @@ The weekly check, with the owner's go-ahead. The Rust part has its own entry abo
   computer or its network, pass there too. Every system gets every feature unless something blocks it.
 - **What Windows doesn't have** is the second wall, which holds when the first one fails. The docs say so plainly ([security.md](../operations/security.md#switching-websites-on)).
 - **Later:** a lock for Windows was tried on a branch and stays out of the first version, as it needs more `unsafe` calls and more trials.
+
+## 2026-12-30: The first version has our own builds of Chromium where they are ready
+
+- **The owner decided to publish our own builds of Chromium 160's beta for Linux (x64 and ARM), Windows on x64 and Macs with Apple silicon,** and that the native app's first version has them. They are on the [releases page of cef-builds](https://github.com/NeuralGTR/cef-builds/releases).
+- **Why:** they are CEF's unchanged sources with H.264 and AAC switched on. Without them no video that a website offers only as MP4 plays, and many websites have such videos. Each of the four passed its trial, the proof that a website reaches nothing included.
+- **Windows on ARM and Macs with Intel keep the CEF project's build** of the same version until ours are built and tried there. A gap like this between systems is one to close, not a design.
+- **What it costs:** patents hold on these formats in some countries, as [decided before](#2026-12-27-the-switch-from-electron-begins) for the build of 158. And the stable build of 160 has to be built by us again, or those four systems would lose MP4 when it replaces the beta.
