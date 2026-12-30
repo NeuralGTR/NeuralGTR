@@ -300,8 +300,9 @@ jobs:
         if: inputs.earlier && matrix.name != 'Linux (arm64)' && matrix.name != 'Windows (arm64)'
         run: |
           tar -xzf shared-earlier.tar.gz -C earlier && rm shared-earlier.tar.gz
-          # What this run built already is taken again where it is the same.
-          CARGO_TARGET_DIR="$(node -p 'path.resolve("app/target")')"; export CARGO_TARGET_DIR
+          # What this run built already is taken again where it is the same. No step after this one builds the app. CARGO_TARGET_DIR would do
+          # it too, but 0.7.0's scripts look for the helper programs beside their code.
+          if [ -d app/target ]; then mv app/target earlier/app/target; fi
           # Unsigned, as Windows' 0.7.0 was.
           unset WINDOWS_CERTIFICATE_FILE WINDOWS_CERTIFICATE_PASSWORD
           (cd earlier && node app/packaging/${{ matrix.script }}.mjs ${{ matrix.script != 'linux' && matrix.update || '' }})
