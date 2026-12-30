@@ -229,6 +229,8 @@ pub enum Msg {
     Walk(Arc<str>),
     /// A new session where the user is, unless the one that is open is still empty.
     NewHere,
+    /// The same in one more tab, also beside an empty one.
+    NewTab,
     /// The pointer came over a row or left it.
     Over(String, bool),
     /// A project's archived sessions, shown or folded away.
@@ -1661,16 +1663,12 @@ impl App for Desk {
                 cx.focus(format!("tab-{id}"));
                 self.tab(TabsEvent::Open(id), cx);
             }
-            Msg::NewHere => {
-                // One with nothing in it yet is already a new one.
-                if self.session().is_some_and(|s| s.items.is_empty()) {
-                    return;
-                }
-                match self.project.clone() {
-                    Some(project) => self.start_session(project, None, cx),
-                    None => self.out(Out::Call(Tag::Opened, "code:new-scratch", None)),
-                }
-            }
+            // One with nothing in it yet is already a new one.
+            Msg::NewHere if self.session().is_some_and(|s| s.items.is_empty()) => {}
+            Msg::NewHere | Msg::NewTab => match self.project.clone() {
+                Some(project) => self.start_session(project, None, cx),
+                None => self.out(Out::Call(Tag::Opened, "code:new-scratch", None)),
+            },
             Msg::Over(row, true) => self.over = Some(row),
             Msg::Over(row, false) => {
                 if self.over.as_ref() == Some(&row) {

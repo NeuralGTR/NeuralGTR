@@ -389,7 +389,7 @@ Different from the web app: sessions there have tabs too, which aren't kept, and
 
 The sidebar has the open projects with their sessions, what each is doing and what waits for you, archived ones folded away, and
 each project's menu; **⌘K** searches titles, messages and changed files. Open sessions are tabs across the top, as in the
-Electron app ([code.md](code.md#session-tabs)): drag one to move it, or use the arrow keys, Delete and the menu. **⌘T** starts a session in a new one, but not from behind a dialog. The window starts with
+Electron app ([code.md](code.md#session-tabs)): drag one to move it, or use the arrow keys, Delete and the menu. **⌘T** and **+** always start a session in a new one, but not from behind a dialog. The window starts with
 the first project's latest session. Which tabs are open, what a search finds and how a folder's path is shown follow the web app's
 code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). Deleting a session and removing a project are asked about first.
 **Open folders…** and a project's **Add folders…** open the web app's dialog (`folders.rs`): folders are picked or dropped a few at a

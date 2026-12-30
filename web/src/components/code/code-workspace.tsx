@@ -403,11 +403,12 @@ export function CodeWorkspace({
   }, [open, sendTabs]);
 
   // ⌘O: a new session in the open project (or a new folderless one); ⌘K: find a session by name.
-  const newRef = useRef<() => void>(() => undefined);
+  const newRef = useRef<(tab?: boolean) => void>(() => undefined);
   useEffect(() => {
-    newRef.current = () => {
-      // An open session that has nothing in it yet is already a new one: reuse it rather than pile up empty ones.
-      if (session && session.projectId === project?.id && !session.items.length) return;
+    newRef.current = (tab = false) => {
+      // An open session that has nothing in it yet is already a new one: reuse it rather than pile up empty ones. A new
+      // tab (⌘T, **+**) is always one more, as in a browser.
+      if (!tab && session && session.projectId === project?.id && !session.items.length) return;
       if (project) sendTabs({ type: "open", id: createSession(project.id).id });
       else void startScratch();
     };
@@ -429,7 +430,7 @@ export function CodeWorkspace({
   // The tabs' keys, and the same from the desktop app's menu. With no tab to close, the window closes, as anywhere else.
   const tabKeys = {
     // Not from behind a dialog, where nobody would see it.
-    newTab: () => (document.querySelector('dialog[open], [aria-modal="true"]') ? false : newRef.current()),
+    newTab: () => (document.querySelector('dialog[open], [aria-modal="true"]') ? false : newRef.current(true)),
     closeTab: () => (sessionId ? sendTabs({ type: "close", id: sessionId }) : closeWindow()),
     reopenTab: () => sendTabs({ type: "reopen" }),
     nextTab: () => sendTabs({ type: "next" }),
@@ -604,7 +605,7 @@ export function CodeWorkspace({
             mine={mine}
             sidebarOpen={sidebar}
             onOpenSidebar={() => setSidebar(true)}
-            onNew={() => newRef.current()}
+            onNew={() => newRef.current(true)}
             onMove={(id, to) => void moveSession(id, to)}
           />
         )}

@@ -63,7 +63,7 @@ impl Desk {
             // Not from behind a dialog, where nobody would see it.
             "newTab" if self.covered.get() => None,
             "newTab" if self.tab_typed_in().is_some() => Some(Msg::Browse(Browse::New)),
-            "newTab" => Some(Msg::NewHere),
+            "newTab" => Some(Msg::NewTab),
             "closeTab" if let Some(tab) = self.tab_typed_in() => Some(Msg::Browse(Browse::Close(tab.to_owned()))),
             "closeTab" => Some(self.open.clone().map_or(Msg::CloseWindow, |id| Msg::Tab(TabsEvent::Close(id)))),
             "reopenTab" => Some(Msg::Tab(TabsEvent::Reopen)),

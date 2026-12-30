@@ -104,7 +104,7 @@ impl Desk {
             .align(Align::End)
             .maybe(menu_button.map(|b| b.margin(0.0, 0.0, 2.0, 0.0)))
             .child(tabs)
-            .child(button(Pic::Plus, 16.0, new, Msg::NewHere).key("new-tab").margin(0.0, 0.0, 2.0, 0.0))
+            .child(button(Pic::Plus, 16.0, new, Msg::NewTab).key("new-tab").margin(0.0, 0.0, 2.0, 0.0))
             .child(spacer())
             .maybe(away.map(|b| b.margin(0.0, 0.0, 2.0, 0.0)))
             .maybe(options.map(|b| b.margin(0.0, 0.0, 2.0, 0.0)))

@@ -274,7 +274,7 @@ sidebar, and a turn it is running goes on.
 
 - **What each is doing:** a pulsing dot while it works, an amber one while it waits for you, and a plain dot with a bolder
   name when it finished while you were in another tab. Screen readers get the same in words.
-- **+** or ⌘T starts a session in the same project; one with nothing in it yet is used instead of another. The **×** on a tab, a middle click or ⌘W closes it; ⇧⌘T opens the last
+- **+** or ⌘T starts a session in the same project in one more tab, also beside an empty one; **New session** (⌘O) uses the open one if it is still empty. The **×** on a tab, a middle click or ⌘W closes it; ⇧⌘T opens the last
   closed one again, where it was; ⌃Tab and ⌃⇧Tab go through them ([your own keys](web.md#keyboard-shortcuts) work too).
   With the last tab closed, the page offers **New session** and **Reopen closed tab**.
 - **Reorder** by dragging, or with **Move left** and **Move right** in the **⋯** menu (also a right click on a tab), which

@@ -2005,7 +2005,6 @@ fn a_new_session_that_is_still_empty_is_used_again() {
     s.key("primary+o").unwrap();
     assert!(matches!(&commands(&stage)[..], [HostCommand::Create { session }] if session.project_id == "p1"));
     s.key("primary+o").unwrap();
-    s.click("#new-tab").unwrap();
     assert!(commands(&stage).is_empty());
 }
 
@@ -2020,8 +2019,14 @@ fn a_new_tab_has_a_key_as_in_a_browser() {
     s.click("#message").unwrap();
     s.key("primary+t").unwrap();
     assert_eq!(made(&stage).as_deref(), Some("p1"), "also while something is written");
+    // One more each time, also beside one with nothing in it; the button does the same.
+    let before = tabs(&mut s).len();
     s.key("primary+t").unwrap();
-    assert_eq!(made(&stage), None, "one with nothing in it is a new one");
+    assert_eq!(made(&stage).as_deref(), Some("p1"));
+    s.click("#new-tab").unwrap();
+    assert_eq!(made(&stage).as_deref(), Some("p1"));
+    s.settle();
+    assert_eq!(tabs(&mut s).len(), before + 2);
     // With no tab left, in the project the user is in.
     while !tabs(&mut s).is_empty() {
         s.key("primary+w").unwrap();
