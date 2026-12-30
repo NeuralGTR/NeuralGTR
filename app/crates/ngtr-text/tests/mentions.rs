@@ -1,4 +1,4 @@
-use ngtr_text::mentions::{parts, put, remove, taken};
+use ngtr_text::mentions::{lost, parts, put, remove, said};
 use serde_json::{Value, json};
 
 #[test]
@@ -23,12 +23,15 @@ fn pictures_are_named_as_the_web_app_names_them() {
 }
 
 #[test]
-fn a_name_taken_out_whole_takes_its_picture_unless_it_is_named_again() {
+fn a_name_that_is_deleted_takes_its_picture_unless_it_is_named_again() {
     let names = ["a.png", "b.png"];
-    assert_eq!(taken("see @a.png now", "see now", &names), Some("a.png"));
-    assert_eq!(taken("see @a.png now", "see  now", &names), Some("a.png"));
-    assert_eq!(taken("@b.png", "", &names), Some("b.png"));
-    assert_eq!(taken("@a.png or @a.png ", "@a.png or ", &names), None);
-    assert_eq!(taken("see @a.png now", "see @a.png no", &names), None);
-    assert_eq!(taken("see @a.png now", "", &names), None);
+    assert_eq!(lost("see @a.png now", "see now", &names), ["a.png"]);
+    assert_eq!(lost("see @a.png and @b.png", "", &names), names);
+    assert_eq!(lost("see @a.png now", "see @a.p now", &names), ["a.png"]);
+    let none: [&str; 0] = [];
+    assert_eq!(lost("@a.png or @a.png ", "@a.png or ", &names), none);
+    assert_eq!(lost("see @a.png now", "see @a.png no", &names), none);
+    assert_eq!(lost("@a.png", "@a.pngs", &names), none);
+    assert_eq!(lost("never named", "", &names), none);
+    assert_eq!(said("see @b.png", &names), ["b.png"]);
 }

@@ -31,7 +31,7 @@ import type { Attachment } from "@/types/chat";
 import { spawn } from "../src/start.js";
 import type { AskPlugin, LocalPlugin } from "../src/code/local-calls.js";
 
-import { insertMentions, pictureName } from "@/lib/chat/image-mentions";
+import { insertMentions, pictureName, picturesAfterEdit } from "@/lib/chat/image-mentions";
 import { completeMention, matchFiles, mentionAt } from "@/lib/agent/mentions";
 
 import { projectFiles } from "../src/code/project-files.js";
@@ -163,6 +163,14 @@ export function runTui(o: TuiOptions): Promise<void> {
   let drawn = false;
   /** Files waiting for the next message: `--file` ones and pasted images. */
   const pendingFiles: Attachment[] = [...o.files];
+  /** Pictures whose name was deleted from the message; naming one again brings it back. */
+  let goneFiles: Attachment[] = [];
+  /** The message was `before` until the user changed it: its pictures go and come with their names. */
+  const edited = (before: string) => {
+    const { lost, back } = picturesAfterEdit(before, editor.text, pendingFiles, goneFiles);
+    goneFiles = [...goneFiles.filter((a) => !back.includes(a) && !lost.some((b) => b.name === a.name)), ...lost];
+    pendingFiles.splice(0, pendingFiles.length, ...pendingFiles.filter((a) => !lost.includes(a)), ...back);
+  };
   let timer: ReturnType<typeof setTimeout> | null = null;
 
   /** What is asked over the input box, one at a time: tool approvals and plugin questions. */
@@ -396,6 +404,7 @@ export function runTui(o: TuiOptions): Promise<void> {
       }
       startedAt = Date.now();
       const files = pendingFiles.splice(0);
+      goneFiles = [];
       void mentionAttachments(text, ctx.project.root, files.map((f) => f.name))
         .then(({ attachments, errors }) => {
           if (errors.length) note = errors.join(" ");
@@ -848,8 +857,11 @@ export function runTui(o: TuiOptions): Promise<void> {
       input.on("keypress", onKey);
       out.write(SCREEN_ON);
       drawn = false;
-      if (code === 0) editor = setText(editor, text);
-      else note = say("endedWithTheMessageIs", { cmd, code: String(code), missing: code === 127 ? "yes" : "no" });
+      if (code === 0) {
+        const before = editor.text;
+        editor = setText(editor, text);
+        edited(before);
+      } else note = say("endedWithTheMessageIs", { cmd, code: String(code), missing: code === 127 ? "yes" : "no" });
       updateMenus();
       draw();
     };
@@ -875,7 +887,9 @@ export function runTui(o: TuiOptions): Promise<void> {
       const img = pastedImagePath(t);
       if (img && existsSync(resolvePath(ctx.project.root, img))) return void attachImage(img);
       const clean = cleanPaste(t);
+      const before = editor.text;
       editor = { ...editor, text: editor.text.slice(0, editor.cursor) + clean + editor.text.slice(editor.cursor), cursor: editor.cursor + clean.length, browse: null };
+      edited(before);
     };
 
     /** Runs a typed line: a slash command, a `!` command, or a message. */
@@ -1203,8 +1217,11 @@ export function runTui(o: TuiOptions): Promise<void> {
       }
       if (k.ctrl && k.name === "c") {
         if (running()) void o.host.handle({ type: "session.stop", id: sessionId });
-        else if (editor.text) editor = emptyEditor(editor.history);
-        else return quit();
+        else if (editor.text) {
+          const before = editor.text;
+          editor = emptyEditor(editor.history);
+          edited(before);
+        } else return quit();
       } else if (k.ctrl && k.name === "d") {
         if (!editor.text) return quit();
       } else if (k.name === "escape") {
@@ -1242,7 +1259,9 @@ export function runTui(o: TuiOptions): Promise<void> {
           void run(text, !!k.meta && running()).then(redraw);
         }
       } else {
+        const before = editor.text;
         editor = edit(editor, k, typed);
+        edited(before);
         if (note && editor.text) note = null;
       }
       updateMenus();

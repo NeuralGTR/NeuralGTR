@@ -239,6 +239,8 @@ const WAITING: &str = "waiting for a chat's reply";
 pub(crate) struct Written {
     pub text: String,
     pub files: Vec<Attachment>,
+    /// See [`Writing::gone`].
+    gone: Vec<Attachment>,
 }
 
 impl Written {
@@ -246,6 +248,7 @@ impl Written {
         Writing {
             text: &mut self.text,
             files: &mut self.files,
+            gone: &mut self.gone,
         }
     }
 }
@@ -896,7 +899,10 @@ impl Chats {
             Act::Suggest(text) => {
                 let chat = self.here();
                 if !self.going.contains_key(&chat) {
-                    let written = Written { text, files: Vec::new() };
+                    let written = Written {
+                        text,
+                        ..Written::default()
+                    };
                     self.send(&chat, &written, None, out);
                     self.going.insert(chat, written);
                 }

@@ -359,8 +359,9 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 - <a id="images-in-a-message"></a>**Images in a message:** a pasted, dropped or picked image is also named where the
   cursor is, as a chip: `@pasted-image-1.png`, or the file's own name as one word. So "make @pasted-image-1.png look
   like @pasted-image-2.png" says which is which, and the model gets each picture with its name. Numbers go on through
-  the chat. Click a thumbnail to name it again; **Backspace** after a chip, or the thumbnail's ×, removes both. More than
-  8 at once are attached without being named (`lib/chat/image-mentions.ts`, `hooks/use-image-mentions.ts`; Code and
+  the chat. Click a thumbnail to name it again; **Backspace** after a chip, or the thumbnail's ×, removes both.
+  Deleting or cutting the name with other words takes the picture too; undoing that, or pasting the name back, returns
+  it. A picture that was never named stays. More than 8 at once are attached without being named (`lib/chat/image-mentions.ts`, `hooks/use-image-mentions.ts`; Code and
   `ngtr` too).
 - **Think:** the **Think** (bulb) button asks the model to reason before
   answering (`chat_template_kwargs.enable_thinking`, with 4096 extra reply

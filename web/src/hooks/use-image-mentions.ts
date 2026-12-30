@@ -2,12 +2,12 @@
 
 import { useCallback, useRef, type RefObject } from "react";
 
-import { insertMentions, MAX_MENTIONED, mentionBefore, namePictures, removeMention } from "@/lib/chat/image-mentions";
+import { insertMentions, MAX_MENTIONED, mentionBefore, namePictures, picturesAfterEdit, removeMention } from "@/lib/chat/image-mentions";
 import type { Attachment } from "@/types/chat";
 
 /**
  * Pictures in a message box (lib/chat/image-mentions.ts), for the chat's composer and Code's: names them as they are
- * attached, writes `@name` at the cursor, and removes a picture together with its name.
+ * attached, writes `@name` at the cursor, and removes a picture together with its name, whichever of them goes.
  */
 export function useImageMentions(o: {
   box: RefObject<HTMLTextAreaElement | null>;
@@ -23,6 +23,21 @@ export function useImageMentions(o: {
 
   // Names given to pictures still being read, so a second paste meanwhile gets the next one.
   const pending = useRef(new Set<string>());
+
+  // Pictures whose name was deleted from the message being written: undoing that, or pasting the name, brings them back.
+  const gone = useRef<Attachment[]>([]);
+
+  /** The user changed the text to `next`: pictures it no longer names go, and ones it names again come back. */
+  const edited = (next: string) => {
+    const { lost, back } = picturesAfterEdit(text, next, attachments, gone.current);
+    if (!lost.length && !back.length) return;
+    gone.current = [...gone.current.filter((a) => !back.includes(a) && !lost.some((b) => b.name === a.name)), ...lost];
+    setAttachments((list) => [...list.filter((a) => !lost.some((b) => b.id === a.id)), ...back]);
+  };
+  /** The message went out. */
+  const sent = useCallback(() => {
+    gone.current = [];
+  }, []);
 
   const place = useCallback(
     (next: { text: string; cursor: number }) => {
@@ -65,10 +80,9 @@ export function useImageMentions(o: {
     if (!at) return false;
     e.preventDefault();
     const cut = text.slice(0, at.start) + text.slice(el.selectionStart);
-    // Named twice: the picture stays for the other mention.
-    if (!cut.includes(`@${at.name}`)) setAttachments((list) => list.filter((a) => a.name !== at.name));
+    edited(cut);
     place({ text: cut, cursor: at.start });
     return true;
   };
-  return { names, rename, added, mention, remove, backspace };
+  return { names, rename, added, mention, remove, backspace, edited, sent };
 }

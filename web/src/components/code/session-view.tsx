@@ -224,6 +224,7 @@ export function SessionView(props: {
   // Pictures named in the text, `@pasted-image-1.png` (lib/chat/image-mentions.ts), counted through the session.
   const taken = useMemo(() => session.items.flatMap((it) => (it.kind === "user" ? (it.attachments ?? []).map((a) => a.name) : [])), [session.items]);
   const images = useImageMentions({ box: input, text: draft, setText: setDraft, attachments, setAttachments, taken });
+  const { sent } = images;
 
   const addFiles = async (picked: File[]) => {
     if (!picked.length) return;
@@ -348,6 +349,7 @@ export function SessionView(props: {
     const go = (message: string, command?: string, run?: CommandRun) => {
       clearDraft();
       setAttachments([]);
+      sent();
       setAttachError(null);
       stick.current = true;
       void send(session.id, message, ctx, attachments, command, run);
@@ -375,6 +377,7 @@ export function SessionView(props: {
       if (!action.objective) return setAttachError(tr("goalMissing"));
       clearDraft();
       setAttachments([]);
+      sent();
       setAttachError(null);
       stick.current = true;
       return void sendGoal(session.id, action.objective, ctx, attachments);
@@ -397,7 +400,7 @@ export function SessionView(props: {
     } catch (e) {
       setAttachError(e instanceof Error ? e.message : String(e));
     }
-  }, [draft, voice, attachments, reading, props, session.id, custom, project.id, side, setInspector, tr]);
+  }, [draft, voice, attachments, reading, props, session.id, custom, project.id, side, setInspector, sent, tr]);
 
   // What goes back is picked in the Rewind menu (docs/product/code.md#rewind), which is the confirmation.
   const doRewind = async (itemId: string, restore: RewindRestore) => {
@@ -738,6 +741,7 @@ export function SessionView(props: {
                 value={draft}
                 onChange={(e) => {
                   voice.typed();
+                  images.edited(e.target.value);
                   setDraft(e.target.value);
                   setCaret(e.target.selectionStart);
                   setMenuIndex(0);

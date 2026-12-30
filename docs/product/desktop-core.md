@@ -815,8 +815,8 @@ An administrator has a link to the admin console there.
 
 Files are attached as in the web app ([code.md](code.md)): with the **+** button, by dropping them on the session, or by pasting files or a
 copied picture. The host reads them with the web app's own code (`readAttachments`), so limits, types and refusals are the
-same; only drawing is Rust's (`ngtr-pictures`). A picture is named in the text where the caret is (`@shot.png`), Backspace after
-the name takes both away, and pressing the picture names it again. A folder dropped on a chat gives its files, up to 200; in Code the project has them. Files are read one lot at a time, for the session or
+same; only drawing is Rust's (`ngtr-pictures`). A picture is named in the text where the caret is (`@shot.png`), deleting
+the name in any way takes the picture too, undoing that or pasting the name brings it back, and pressing the picture names it again. A folder dropped on a chat gives its files, up to 200; in Code the project has them. Files are read one lot at a time, for the session or
 chat they were given to, and it sends nothing while one is read. Chats and Code share this (`Lots` and `Writing` in `attach.rs`).
 
 The names of attached pictures are marked in the message field and in the sent message.
