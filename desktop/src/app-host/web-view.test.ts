@@ -16,10 +16,9 @@ import type { BrowserState } from "@/lib/browser/state";
 import type { ViewOp } from "../code/browser-rules";
 import type { WebOrder } from "./web-view";
 
-vi.mock("electron", () => import("./electron"));
 
 const { browserTool, browserTools, browserView, closeBrowser, limitBrowser, setBrowserEmitter } = await import("../code/browser");
-const { BrowserWindow, configure } = await import("./electron");
+const { BrowserWindow, configure } = await import("./system");
 const { askThrough } = await import("./native");
 const { fromPartition, webSaid, setWebOrders, WebContents, whenUnkept } = await import("./web-view");
 const { tellUnkept } = await import("../code/browser-dialogs");

@@ -6,7 +6,7 @@
 import { pictureInProject, previewText, type PreviewAnswer } from "@/lib/documents/preview";
 import { formatter, translator } from "@/lib/i18n/core";
 
-import { invoke } from "./electron.js";
+import { invoke } from "./system.js";
 import { isOffice, officeOf, type Office } from "./office.js";
 
 export type NativePreview =

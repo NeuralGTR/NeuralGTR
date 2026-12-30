@@ -13,7 +13,7 @@ import { access, copyFile, mkdtemp, readFile, readdir, rm } from "node:fs/promis
 import os from "node:os";
 import path from "node:path";
 
-import { app, type Session } from "electron";
+import { app, type Session } from "../app-host/system.js";
 
 import type { ImportBlock, ImportLook, ImportResult, ImportSource } from "@/lib/browser/state";
 

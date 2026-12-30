@@ -4,7 +4,7 @@
  * dialog first (all but `notify`, which only shows text the user can dismiss); this file does the work.
  */
 
-import { Notification, clipboard, shell } from "electron";
+import { Notification, clipboard, shell } from "../app-host/system.js";
 
 import { ToolError, clip, openableUrl } from "./rules.js";
 import { displays, refresh, sources } from "../app-host/screen-system.js";

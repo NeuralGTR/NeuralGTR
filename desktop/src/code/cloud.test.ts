@@ -12,7 +12,7 @@ const made = vi.hoisted(() => ({
   request: null as unknown as (method: string, path: string, body?: unknown) => Promise<{ status: number; body: unknown }>,
 }));
 const ORIGIN = "https://neuralgtr.test";
-vi.mock("electron", () => ({
+vi.mock("../app-host/system", () => ({
   BrowserWindow: {
     getAllWindows: () => [{ webContents: { getURL: () => "http://127.0.0.1:3000/app", send: (channel: string, data: never) => made.sent.push({ channel, data }) } }],
   },

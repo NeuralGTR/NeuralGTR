@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, dialog } from "electron";
+import { app, dialog } from "./app-host/system.js";
 
 import { appLocale } from "./app-locale.js";
 import { appWindow, inTurn, plain } from "./code/browser-dialogs.js";

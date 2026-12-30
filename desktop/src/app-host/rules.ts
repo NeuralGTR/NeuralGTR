@@ -7,7 +7,7 @@ import type { CodeProject } from "@/lib/desktop/desktop-bridge";
 import { parseStatement, rulesOwner, withRule } from "@/lib/agent/policy";
 import { translator } from "@/lib/i18n/core";
 
-import { invoke } from "./electron.js";
+import { invoke } from "./system.js";
 import type { codeSettingsIn } from "./settings.js";
 
 /** The project's rules in order, after one is added at the end (`add`) or taken out (`remove`). */

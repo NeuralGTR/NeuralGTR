@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, ipcMain } from "electron";
+import { app, ipcMain } from "./app-host/system.js";
 
 import { setCurrentLocale } from "@/lib/i18n/core";
 import { isLocale } from "@/lib/i18n/locale";
@@ -48,9 +48,8 @@ async function settle(choice: Locale | null): Promise<boolean> {
 }
 
 /**
- * Reads the setting once the app is ready, then answers the page's calls for it: `language:current` (synchronous,
- * from the preload, so the page knows the choice as it loads) and `language:set`. `onChange` rebuilds what is
- * already on screen (the menu).
+ * Reads the setting once the app is ready, then answers the call that changes it (`language:set`). `onChange` rebuilds what is
+ * already on screen.
  */
 export async function followLanguage(onChange: () => void): Promise<void> {
   let saved: unknown = null;
@@ -60,9 +59,6 @@ export async function followLanguage(onChange: () => void): Promise<void> {
     // No setting yet: Automatic.
   }
   await settle(isLocale(saved) ? saved : null);
-  ipcMain.on("language:current", (e) => {
-    e.returnValue = isAppUrl(e.senderFrame?.url ?? "") ? chosen : null;
-  });
   ipcMain.handle("language:set", async (e, a: unknown) => {
     if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Not allowed.");
     const next = a && typeof a === "object" ? (a as { language?: unknown }).language : undefined;

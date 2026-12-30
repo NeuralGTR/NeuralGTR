@@ -1,8 +1,9 @@
+import net from "node:net";
 import os from "node:os";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { reachOfAddress, reachOfNamed } from "./browser-reach.js";
+import { reachOfAddress, reachOfName } from "./browser-reach.js";
 
 describe("where an address leads from this computer", () => {
   const at = (address: string, bits: number, family: "IPv4" | "IPv6" = "IPv4") => ({ address, cidr: `${address}/${bits}`, family, netmask: "", mac: "", internal: false, scopeid: 0 }) as os.NetworkInterfaceInfo;
@@ -24,29 +25,9 @@ describe("where an address leads from this computer", () => {
     ["93.184.215.14", "public"],
     ["127.0.0.1", "loopback"],
     ["no address", "loopback"],
-  ] as const)("%s is %s", async (ip, reach) => {
+  ] as const)("%s is %s", (ip, reach) => {
     expect(reachOfAddress(ip)).toBe(reach);
-    // The same when a page's address is that number, or a name leads there.
-    expect(await reachOfNamed(ip.includes(":") ? `[${ip}]` : ip, async () => [ip])).toBe(reach);
-    expect(await reachOfNamed("site.example", async () => ["93.184.215.14", ip])).toBe(reach);
-  });
-});
-
-describe("where a name leads", () => {
-  it.each([
-    // A near name can still be this computer, which no website reaches, not even as a page of its own.
-    ["my-laptop.local", ["127.0.0.1"], "loopback"],
-    ["my-laptop", ["192.168.1.5", "::1"], "loopback"],
-    ["wiki.corp", ["10.1.1.1"], "private"],
-    ["wiki.corp", ["93.184.215.14"], "private"],
-    ["intranet", null, "private"],
-    ["site.example", ["93.184.215.14"], "public"],
-    ["site.example", ["93.184.215.14", "10.1.1.1"], "private"],
-    ["site.example", null, "public"],
-    ["localhost", ["93.184.215.14"], "loopback"],
-    ["192.168.1.1", ["192.168.1.1"], "private"],
-  ] as const)("%s at %j is %s", async (host, at, reach) => {
-    const find = async () => (at ? [...at] : Promise.reject(new Error("no such name")));
-    expect(await reachOfNamed(host, find)).toBe(reach);
+    // The same when a page's address is that number. Where a name leads is the proxy's to find out (web-proxy.test.ts).
+    if (net.isIP(ip)) expect(reachOfName(ip.includes(":") ? `[${ip}]` : ip)).toBe(reach);
   });
 });

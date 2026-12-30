@@ -8,12 +8,11 @@ import { writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { BrowserWindow, app, dialog, shell, type MenuItemConstructorOptions, type MessageBoxOptions } from "electron";
+import { BrowserWindow, app, dialog, shell, type MessageBoxOptions } from "./app-host/system.js";
 
 import type { Diagnose } from "@/lib/agent/node/diagnostics";
 
 import { tailLog } from "./log-file.js";
-import { updatesEnabled } from "./updates.js";
 import { appLocale } from "./app-locale.js";
 import { translator } from "./i18n.js";
 
@@ -62,12 +61,9 @@ const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
 const facts = () => ({
   version: app.getVersion(),
   packaged: app.isPackaged,
-  electron: process.versions.electron,
-  chrome: process.versions.chrome,
   node: process.versions.node,
   platform: `${process.platform} ${process.arch}`,
   os: os.release(),
-  updates: updatesEnabled(),
 });
 
 async function bugReport(): Promise<void> {
@@ -129,15 +125,4 @@ export function troubleshoot(item: unknown): boolean {
   if (typeof item !== "string" || !Object.hasOwn(ITEMS, item)) return false;
   void ITEMS[item as keyof typeof ITEMS]().catch((e: unknown) => failed(t("failed"), e instanceof Error ? e.message : String(e)));
   return true;
-}
-
-export function troubleshootingItems(): MenuItemConstructorOptions[] {
-  const run = (item: keyof typeof ITEMS) => () => void troubleshoot(item);
-  return [
-    { label: t("showLogs"), click: run("logs") },
-    { label: t("saveBugReport"), click: run("report") },
-    { type: "separator" },
-    { label: t("profileMenu"), click: run("profile") },
-    { label: t("heapMenu"), click: run("heap") },
-  ];
 }

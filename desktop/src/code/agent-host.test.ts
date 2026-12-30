@@ -26,7 +26,7 @@ const e = vi.hoisted(() => ({
   refuses: false,
 }));
 
-vi.mock("electron", () => {
+vi.mock("../app-host/system", () => {
   const stub = new Proxy({}, { get: () => vi.fn() });
   return {
     ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => e.handlers.set(channel, fn), on: vi.fn() },

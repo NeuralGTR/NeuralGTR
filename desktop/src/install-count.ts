@@ -8,7 +8,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, ipcMain, net, type IpcMainInvokeEvent } from "electron";
+import { app, ipcMain, net, type IpcMainInvokeEvent } from "./app-host/system.js";
 
 import { dayOf, nextPing, parseLastPing, type LastPing } from "@/lib/analytics/installs";
 

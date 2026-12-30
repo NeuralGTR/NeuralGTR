@@ -9,7 +9,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { hostname } from "node:os";
 import path from "node:path";
 
-import { app } from "electron";
+import { app } from "../app-host/system.js";
 
 const computerIdFile = () => path.join(app.getPath("userData"), "computer-id.txt");
 

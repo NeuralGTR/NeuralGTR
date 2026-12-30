@@ -12,7 +12,7 @@ import { CALLS } from "../bridge-calls.js";
 import { troubleshoot } from "../troubleshooting.js";
 
 import { readFiles, withDescribers } from "./attachments.js";
-import { app, BrowserWindow, invoke } from "./electron.js";
+import { app, BrowserWindow, invoke } from "./system.js";
 import { goesThere, inPlace, type openElsewhere } from "./elsewhere.js";
 import { openFrames } from "./frames.js";
 import { previewFile } from "./preview.js";

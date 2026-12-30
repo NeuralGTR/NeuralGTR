@@ -14,7 +14,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import path from "node:path";
 
-import { BrowserWindow, app, ipcMain, net, shell } from "electron";
+import { BrowserWindow, app, ipcMain, net, shell } from "./app-host/system.js";
 
 import type { ResolvedConnection } from "@/lib/models/providers";
 import { responsesChat } from "@/lib/server/providers/responses";

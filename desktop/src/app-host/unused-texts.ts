@@ -28,11 +28,7 @@ export const UNUSED: { why: string; keys: string }[] = [
   },
   {
     why: "The Electron app's half of handing its data over.",
-    keys: "settings.handover.* desktop.giveOver.* settings.about.titles.moved settings.about.titles.movedNewer",
-  },
-  {
-    why: "Said by Electron's own start; here the system or the app's packages do it.",
-    keys: "desktop.app.*",
+    keys: "settings.handover.* settings.about.titles.moved settings.about.titles.movedNewer",
   },
   {
     why: "Settings has the Browser section only once what it shows is known, so it can't fail to load there.",

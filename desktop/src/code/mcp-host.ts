@@ -24,7 +24,7 @@ import { readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { app, type IpcMainInvokeEvent } from "electron";
+import { app, type IpcMainInvokeEvent } from "../app-host/system.js";
 
 import { accountFeatureOn, accountGet, accountRequest, signedInUserId, watchAccount } from "../account.js";
 import { keychainAvailable, seal as sealText, unseal as unsealText } from "../keychain.js";

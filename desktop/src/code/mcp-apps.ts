@@ -6,7 +6,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, type Event, type WebContents, type WebContentsWillFrameNavigateEventParams } from "electron";
+import { app } from "../app-host/system.js";
 
 const file = () => path.join(app.getPath("userData"), "mcp-apps.json");
 
@@ -20,14 +20,4 @@ export function mcpAppsOn(): boolean {
 
 export function setMcpApps(on: boolean): void {
   writeFileSync(file(), JSON.stringify({ on }));
-}
-
-/**
- * A page written for a frame (an app's, a preview's) stays in it: its policy can't stop it from sending itself to
- * another address, which would carry what it was shown away, or reach the app's own server.
- */
-export function keepFramesInPlace(contents: WebContents): void {
-  contents.on("will-frame-navigate", (e: Event<WebContentsWillFrameNavigateEventParams>) => {
-    if (!e.isMainFrame && e.frame?.url === "about:srcdoc" && !e.url.startsWith("about:srcdoc")) e.preventDefault();
-  });
 }

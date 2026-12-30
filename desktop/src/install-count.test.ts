@@ -13,7 +13,7 @@ const electron = vi.hoisted(() => ({
   sent: [] as { url: string; init: RequestInit }[],
   status: 204,
 }));
-vi.mock("electron", () => ({
+vi.mock("./app-host/system", () => ({
   app: { getPath: () => electron.userData, getVersion: () => electron.version },
   ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => electron.handlers.set(channel, fn) },
   net: {

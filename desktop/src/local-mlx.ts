@@ -14,14 +14,14 @@ import { mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { app } from "electron";
+import { app } from "./app-host/system.js";
 
 import { NETWORK_ENV } from "@/lib/network/corporate";
 
 import { execFile } from "./start.js";
 import pin from "../mlx-engine.json";
 import { mlxSupported } from "./local-mlx-rules.js";
-import { networkChildEnv } from "./network-electron.js";
+import { networkChildEnv } from "./use-network.js";
 
 const root = () => path.join(app.getPath("userData"), "mlx");
 const version = createHash("sha256").update(JSON.stringify(pin)).digest("hex").slice(0, 16);

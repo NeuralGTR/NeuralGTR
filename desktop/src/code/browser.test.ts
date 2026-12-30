@@ -72,8 +72,8 @@ class Page extends EventEmitter {
 }
 
 let shown: Page;
-vi.mock("electron", async () => ({
-  ...(await import("../app-host/electron")),
+vi.mock("../app-host/system", async () => ({
+  ...(await import("../app-host/system")),
   WebContentsView: class {
     webContents = (shown = new Page());
     setBounds = () => undefined;
@@ -81,7 +81,7 @@ vi.mock("electron", async () => ({
 }));
 
 const { browserTool, closeBrowser } = await import("./browser");
-const { configure } = await import("../app-host/electron");
+const { configure } = await import("../app-host/system");
 const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-browser-")));
 configure({ data: base, logs: base, downloads: base, resources: base, version: "1.0.0", languages: ["en-US"], electronData: null, countFeed: null });
 const p = { id: "p1", name: "Site", root: base } as Parameters<typeof browserTool>[0];

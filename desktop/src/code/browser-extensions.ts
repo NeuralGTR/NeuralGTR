@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { copyFile, lstat, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 
-import { app, dialog, type Session } from "electron";
+import { app, dialog, type Session } from "../app-host/system.js";
 
 import type { BrowserExtensionInfo } from "@/lib/browser/state";
 
@@ -116,7 +116,7 @@ const load = async (s: Session, id: string) => {
     throw new Error(t("extensionChanged"));
   }
   // Never file access: an extension reads the web pages it was approved for, not the disk.
-  const e = await s.extensions.loadExtension(folder(id), { allowFileAccess: false });
+  const e = await s.extensions.loadExtension(folder(id));
   loaded.set(id, e.id);
 };
 

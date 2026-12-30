@@ -4,7 +4,7 @@
  * website or a file are cleaned and cut first (`plain`), so they can't rearrange or hide the rest of the question.
  */
 
-import { BrowserWindow, dialog, type BaseWindow } from "electron";
+import { BrowserWindow, dialog } from "../app-host/system.js";
 
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
@@ -37,8 +37,8 @@ export function askNative(o: { message: string; detail: string; buttons: string[
   const no = o.buttons.length - 1;
   return inTurn(async () => {
     if (o.still && !o.still()) return no;
-    const opts = { type: "question" as const, message: o.message, detail: o.detail, buttons: o.buttons, defaultId: no, cancelId: no, noLink: true };
-    const win: BaseWindow | null = appWindow();
+    const opts = { type: "question" as const, message: o.message, detail: o.detail, buttons: o.buttons, defaultId: no, cancelId: no };
+    const win = appWindow();
     const { response } = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
     return response >= 0 && response < o.buttons.length ? response : no;
   });

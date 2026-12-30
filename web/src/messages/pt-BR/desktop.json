@@ -1,32 +1,14 @@
 {
   "updates": {
-    "upToDate": "O NeuralGTR está atualizado.",
-    "version": "Versão {version}",
-    "checkFailed": "Não foi possível verificar se há atualizações",
     "ready": "{name} está pronto",
-    "readyFallbackName": "Uma nova versão do NeuralGTR",
     "restartDetail": "Reinicie o NeuralGTR para usá-la. Tudo o que ainda estiver em execução (uma resposta, uma tarefa de programação) para quando ele reiniciar.",
     "restartNow": "Reiniciar agora",
     "later": "Depois",
-    "off": "As atualizações estão desativadas nesta compilação.",
-    "offDetail": "Compilações feitas sem um feed de atualizações, e execuções a partir do código-fonte, não se atualizam sozinhas.",
-    "checking": "Verificando se há atualizações…",
-    "downloading": "Baixando a atualização…",
     "available": "{name} está disponível",
     "availableDetail": "Esta cópia do NeuralGTR (versão {version}) não consegue instalar atualizações sozinha. Baixe a nova versão e instale-a por cima desta: seus chats e configurações continuam.",
     "download": "Baixar",
-    "serverAnswered": "O servidor de atualizações respondeu {status}.",
-    "badAnswer": "A resposta do servidor de atualizações não foi entendida.",
     "repositoryDetail": "As atualizações de software do seu sistema a instalam junto com seus outros apps (ou execute sudo apt upgrade, ou sudo dnf upgrade).",
-    "storeDetail": "Ela é instalada com as atualizações dos seus outros apps pela loja de onde você baixou o NeuralGTR.",
-    "checksumMismatch": "O download não correspondeu ao checksum da versão, então não foi instalado.",
-    "notReady": "Nenhuma atualização está aguardando uma reinicialização.",
-    "moved": "Você mudou para o novo NeuralGTR",
-    "movedDetail": "Esta versão anterior não se atualiza mais sozinha. O que você tem aqui permanece.",
-    "earlierName": "NeuralGTR (versão anterior)",
-    "earlierOut": "Saiu a versão {version} do NeuralGTR anterior",
-    "earlierOutDetail": "Você mudou para o novo NeuralGTR, então este anterior não se atualiza mais sozinho. Se ainda o usa, baixe a versão mais recente: o que você tem aqui permanece.",
-    "earlierOutOnMac": "Abra-a da pasta Transferências. Em Aplicativos, ela tomaria o lugar do novo NeuralGTR."
+    "storeDetail": "Ela é instalada com as atualizações dos seus outros apps pela loja de onde você baixou o NeuralGTR."
   },
   "localModels": {
     "gated": "Este modelo pede que você aceite os termos dele no Hugging Face primeiro, o que o app não pode fazer por você. Escolha outro modelo.",
@@ -206,9 +188,6 @@
     "open": "Abrir o NeuralGTR",
     "quitStopping": "Sair e parar os turnos em execução",
     "quit": "Sair do NeuralGTR",
-    "stopped": "O NeuralGTR parou",
-    "stoppedDetail": "O servidor web local foi encerrado (código {code}). O NeuralGTR vai fechar.",
-    "cantStart": "Não foi possível iniciar o NeuralGTR",
     "serverStopped": "O servidor web parou durante a inicialização.",
     "serverSlow": "O servidor web não iniciou a tempo.",
     "turnsRunning": "{count, plural, one {# turno do Code em execução} other {# turnos do Code em execução}}",
@@ -219,15 +198,6 @@
     "title": "Configurações de rede",
     "unusable": "Não foi possível usar as configurações de rede: {error}",
     "fallback": "{message}\n\nO NeuralGTR continua com as configurações de rede do sistema. Corrija ~/.neuralgtr/network.json ou as variáveis NEURALGTR_* e reinicie."
-  },
-  "giveOver": {
-    "message": "Copiar seus dados para o novo NeuralGTR?",
-    "detail": "São copiados: as conversas e seus projetos, anexos, telas e imagens criadas, memórias, bases de conhecimento, configurações e atalhos, e os projetos, sessões, pontos de verificação e automações (desativadas) do NeuralGTR Code. Os modelos baixados também vêm, sem ocupar espaço duas vezes.\n\nNão são copiados: o login da sua conta, chaves, outros logins, aprovações e celulares e navegadores pareados. Você configura tudo isso de novo lá.\n\nNada aqui é alterado nem apagado. Nos próximos 5 minutos, o novo NeuralGTR pode vir buscar os dados; outros programas seus também poderiam, já que hoje eles conseguem ler esses arquivos.",
-    "detailFile": "São copiados: as conversas e seus projetos, anexos, telas e imagens criadas, memórias, bases de conhecimento, configurações e atalhos, e os projetos, sessões, pontos de verificação e automações (desativadas) do NeuralGTR Code. Os modelos baixados também vêm, sem ocupar espaço duas vezes.\n\nNão são copiados: o login da sua conta, chaves, outros logins, aprovações e celulares e navegadores pareados. Você configura tudo isso de novo lá.\n\nNada é alterado ou excluído aqui. A cópia espera em um arquivo privado na pasta deste app até que o novo NeuralGTR a tenha adicionado; depois ela é excluída. Você também pode excluí-la em Configurações → Seus dados. Depois de 7 dias, qualquer um dos dois apps a exclui na próxima vez em que for aberto. Se você não abrir mais nenhum deles, ela fica neste Mac. Outros programas seus podem lê-la, como já podem ler estes arquivos.",
-    "copy": "Copiar",
-    "cancel": "Cancelar",
-    "after": "Quando tudo estiver copiado, esta versão anterior não se atualizará mais sozinha.",
-    "afterFile": "Quando a cópia estiver pronta, esta versão anterior não se atualizará mais sozinha, e a página para baixar o novo NeuralGTR abrirá no navegador."
   },
   "dialogs": {
     "allow": "Permitir",

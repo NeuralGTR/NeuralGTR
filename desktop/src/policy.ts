@@ -1,15 +1,11 @@
 /**
- * Pure rules the main process applies (kept free of Electron imports so they can be unit tested):
- * which URLs stay in the app window, which open in the user's browser, which permissions the
- * window may get, the environment the bundled web server runs with, and what the Windows installer asks for.
- * docs/product/desktop.md#security
+ * Pure rules the main process applies (kept free of the system's parts so they can be unit tested):
+ * which addresses are the app's own, the environment the bundled web server runs with, and the feed's addresses.
  */
-
-import path from "node:path";
 
 import { INSTALL_TARGET } from "@/lib/analytics/installs";
 
-/** The address the window loads the app from: a fixed origin, so its storage survives restarts (src/main.ts). */
+/** The address of the app's own pages: a fixed origin, whom calls are checked against. */
 export const APP_SCHEME = "neuralgtr";
 export const APP_ORIGIN = `${APP_SCHEME}://app`;
 
@@ -30,34 +26,6 @@ export function isAppUrl(url: string, appOrigin: string = APP_ORIGIN): boolean {
 /** A Location header from the local server, pointed back at the app's own address. */
 export function rewriteLocation(location: string, serverOrigin: string, appOrigin: string = APP_ORIGIN): string {
   return location.startsWith(serverOrigin) ? appOrigin + location.slice(serverOrigin.length) : location;
-}
-
-/** Links leaving the app open in the user's browser, but only web and mail links: never file:, custom schemes or javascript:. */
-export function opensExternally(url: string): boolean {
-  try {
-    return ["https:", "http:", "mailto:"].includes(new URL(url).protocol);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Permissions the app window may have, and only for its own pages: the microphone (voice input and voice
- * mode), location (Settings -> Location), notifications, and writing to the clipboard (copy buttons).
- * Everything else (camera, USB, HID, serial, MIDI, screen capture, ...) is refused.
- */
-const ALLOWED = new Set(["media", "geolocation", "notifications", "clipboard-sanitized-write", "fullscreen"]);
-
-export function permissionAllowed(
-  permission: string,
-  requestingUrl: string,
-  appOrigin: string,
-  mediaTypes: readonly string[] = [],
-): boolean {
-  if (!ALLOWED.has(permission) || !isAppUrl(requestingUrl, appOrigin)) return false;
-  // The mic only: the app never asks for the camera.
-  if (permission === "media" && mediaTypes.some((t) => t !== "audio")) return false;
-  return true;
 }
 
 /**
@@ -176,20 +144,18 @@ export function parseEnvFile(text: string): Record<string, string> {
 }
 
 /**
- * The update feed for this platform (docs/product/desktop.md#updates): `latest` is `<feed>/<platform>-<arch>/latest.json`
- * (the newest version and its day, on every system), and `squirrel` the address Electron's updater reads:
- * `<feed>/<platform>-<arch>/RELEASES.json` on macOS (Squirrel.Mac's JSON format), `<feed>/<platform>-<arch>` on
- * Windows (Squirrel.Windows adds `/RELEASES`), none on Linux. HTTPS only; null when the build has no feed. The URLs
- * carry only the platform and the version, nothing about the user. `count` is where a copy says once a day that it was
- * used (install-count.ts); null for a system the server doesn't know. `catalog` is the list of recommended local models
- * (desktop/src/local-catalog.ts), asked for with nothing in the address at all.
+ * What the host asks of our server's `/updates/desktop` (docs/product/desktop.md#updates; the app's own updates are Rust's,
+ * app/crates/ngtr-update). HTTPS only; null when the build has no feed. The addresses carry only the platform and the
+ * version, nothing about the user. `count` is where a copy says once a day that it was used (install-count.ts); null for a
+ * system the server doesn't know. `notes` are the releases for What's new (whats-new.ts), and `catalog` is the list of
+ * recommended local models (local-catalog.ts), asked for with nothing in the address at all.
  */
 export function updateFeedUrl(
   feed: string | null | undefined,
   platform: string,
   arch: string,
   version: string,
-): { latest: string; squirrel: string | null; count: string | null; notes: string; catalog: string } | null {
+): { count: string | null; notes: string; catalog: string } | null {
   if (!feed) return null;
   let base: URL;
   try {
@@ -200,30 +166,10 @@ export function updateFeedUrl(
   if (base.protocol !== "https:" || base.username || base.password) return null;
   const root = base.toString().replace(/\/+$/, "");
   const dir = `${root}/${encodeURIComponent(platform)}-${encodeURIComponent(arch)}`;
-  const squirrel = platform === "darwin" ? `${dir}/RELEASES.json?v=${encodeURIComponent(version)}` : platform === "win32" ? dir : null;
   return {
-    latest: `${dir}/latest.json`,
-    squirrel,
     count: INSTALL_TARGET.test(`${platform}-${arch}`) ? `${dir}/count` : null,
     notes: `${dir}/notes.json?v=${encodeURIComponent(version)}`,
     // The recommended local models, the same for every system (web/src/lib/models/local-catalog.ts).
     catalog: `${root}/local-models.json`,
   };
-}
-
-/**
- * What the Windows installer (Squirrel.Windows, forge.config.js) asks of the app when it starts it with a
- * `--squirrel-*` argument while installing, updating or uninstalling: make or remove the Start menu and desktop
- * shortcuts through Squirrel's Update.exe (next to the app's version folder), then quit at once. null when the app
- * was started normally (`--squirrel-firstrun`, the first start after installing, is a normal start).
- */
-export function squirrelEvent(platform: string, argv: readonly string[], exe: string): { update: string; args: string[] } | "quit" | null {
-  if (platform !== "win32") return null;
-  const event = argv.find((a) => a.startsWith("--squirrel-"));
-  if (!event || event === "--squirrel-firstrun") return null;
-  const update = path.win32.resolve(path.win32.dirname(exe), "..", "Update.exe");
-  const name = path.win32.basename(exe);
-  if (event === "--squirrel-install" || event === "--squirrel-updated") return { update, args: [`--createShortcut=${name}`] };
-  if (event === "--squirrel-uninstall") return { update, args: [`--removeShortcut=${name}`] };
-  return "quit";
 }

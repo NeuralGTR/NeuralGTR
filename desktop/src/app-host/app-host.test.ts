@@ -1,6 +1,5 @@
 /**
- * The native app's host through the lines the app writes and reads: the real services of the main process behind the
- * stand-in for Electron, with the app's answers played by the test. Only the agent host's process is a stand-in.
+ * The native app's host through the lines the app writes and reads: the real services, with the app's answers played by the test. Only the agent host's process is a stand-in.
  */
 
 import { EventEmitter } from "node:events";
@@ -19,8 +18,8 @@ import type { ReadFiles } from "./attachments";
 /** The agent host's process: it answers as host-process.ts does. */
 const models = vi.hoisted(() => [{ id: "m1" }] as object[]);
 const child = vi.hoisted(() => ({ said: [] as unknown[], sessions: {} as Record<string, unknown>, now: null as null | { emit(event: string, arg: unknown): void } }));
-vi.mock("electron", async () => ({
-  ...(await import("./electron")),
+vi.mock("./system", async () => ({
+  ...(await import("./system")),
   utilityProcess: {
     fork: () => {
       const p = Object.assign(new EventEmitter(), {
@@ -46,7 +45,7 @@ const { installCounting } = await import("../install-count");
 const { installWhatsNew } = await import("../whats-new");
 const { startServices, stopServices } = await import("../services");
 const { appCalls } = await import("./calls");
-const { answers, configure, invoke, onWindowMessage } = await import("./electron");
+const { answers, configure, invoke, onWindowMessage } = await import("./system");
 const { askThrough } = await import("./native");
 const { openPython } = await import("./python");
 const { serveApp } = await import("./serve");
@@ -117,31 +116,8 @@ afterAll(() => {
 });
 
 describe("calls", () => {
-  it("has every call a window has, except these", () => {
-    // Windows and menus are the native app's own; the rest is listed in docs/product/desktop-core.md#what-it-doesnt-do-yet.
-    expect([...CALLS].filter((c) => !answers(c)).sort()).toMatchInlineSnapshot(`
-      [
-        "give:delete",
-        "give:item",
-        "give:plan",
-        "give:read",
-        "give:start",
-        "give:state",
-        "give:stop",
-        "shortcuts:set",
-        "updates:check",
-        "updates:restart",
-        "updates:status",
-        "windows:close",
-        "windows:look",
-        "windows:main",
-        "windows:move",
-        "windows:new",
-        "windows:ready",
-        "windows:show",
-        "windows:tabs",
-      ]
-    `);
+  it("answers every call a window may make", () => {
+    expect([...CALLS].filter((c) => !answers(c))).toEqual([]);
   });
 
   it("keeps the first version as seen, so that only an update shows what's new", async () => {

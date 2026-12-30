@@ -11,7 +11,7 @@ import { exportSession, importSession } from "@/lib/agent/session-export";
 import { fileSlug } from "@/lib/chat/chat-export";
 import { translator } from "@/lib/i18n/core";
 
-import { app, dialog } from "./electron.js";
+import { app, dialog } from "./system.js";
 import { inPlace } from "./elsewhere.js";
 
 /** Far above any real session: a wrong file isn't read into memory whole. */

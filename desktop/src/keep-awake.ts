@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, ipcMain, powerSaveBlocker } from "electron";
+import { app, ipcMain, powerSaveBlocker } from "./app-host/system.js";
 
 import { AWAKE_MODES, awakeModeFrom, blockerFor, type AwakeMode } from "./keep-awake-rules.js";
 import { isAppUrl } from "./policy.js";

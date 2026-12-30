@@ -12,7 +12,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
+import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent, type OpenDialogOptions } from "./app-host/system.js";
 import { keychainAvailable, readSealed, writeSealed } from "./keychain.js";
 
 import { localConnectionId } from "@/lib/models/local-label";
@@ -370,9 +370,9 @@ export async function installLocalModels(showWindow: () => void, feed: string | 
     return { id, status: await status() };
   });
 
-  const pickFile = async (e: IpcMainInvokeEvent, title: string, filter: Electron.FileFilter): Promise<string | null> => {
+  const pickFile = async (e: IpcMainInvokeEvent, title: string, filter: { name: string; extensions: string[] }): Promise<string | null> => {
     const win = BrowserWindow.fromWebContents(e.sender);
-    const opts: Electron.OpenDialogOptions = { title, properties: ["openFile"], filters: [filter] };
+    const opts: OpenDialogOptions = { title, properties: ["openFile"], filters: [filter] };
     const got = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
     return got.canceled ? null : (got.filePaths[0] ?? null);
   };

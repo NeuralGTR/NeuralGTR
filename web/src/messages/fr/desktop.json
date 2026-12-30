@@ -1,32 +1,14 @@
 {
   "updates": {
-    "upToDate": "NeuralGTR est à jour.",
-    "version": "Version {version}",
-    "checkFailed": "Impossible de rechercher les mises à jour",
     "ready": "{name} est prêt",
-    "readyFallbackName": "Une nouvelle version de NeuralGTR",
     "restartDetail": "Redémarrez NeuralGTR pour l’utiliser. Tout ce qui est encore en cours (une réponse, une tâche de programmation) s’arrête au redémarrage.",
     "restartNow": "Redémarrer maintenant",
     "later": "Plus tard",
-    "off": "Les mises à jour sont désactivées dans cette version.",
-    "offDetail": "Les versions compilées sans flux de mises à jour, et les exécutions depuis les sources, ne se mettent pas à jour d’elles-mêmes.",
-    "checking": "Recherche de mises à jour…",
-    "downloading": "Téléchargement de la mise à jour…",
     "available": "{name} est disponible",
     "availableDetail": "Cette copie de NeuralGTR (version {version}) ne peut pas installer les mises à jour elle-même. Téléchargez la nouvelle version et installez-la par-dessus celle-ci : vos conversations et vos paramètres sont conservés.",
     "download": "Télécharger",
-    "serverAnswered": "Le serveur de mises à jour a répondu {status}.",
-    "badAnswer": "La réponse du serveur de mises à jour n’a pas été comprise.",
     "repositoryDetail": "Les mises à jour logicielles de votre système l’installent avec vos autres applications (ou exécutez sudo apt upgrade, ou sudo dnf upgrade).",
-    "storeDetail": "Elle s’installe avec les mises à jour de vos autres applications depuis la boutique où vous avez obtenu NeuralGTR.",
-    "checksumMismatch": "Le téléchargement ne correspondait pas à la somme de contrôle de la version, il n’a donc pas été installé.",
-    "notReady": "Aucune mise à jour n’attend de redémarrage.",
-    "moved": "Vous êtes passé au nouveau NeuralGTR",
-    "movedDetail": "Cette version précédente ne se met plus à jour elle-même. Ce que vous avez ici reste.",
-    "earlierName": "NeuralGTR (version précédente)",
-    "earlierOut": "La version {version} de l’ancien NeuralGTR est sortie",
-    "earlierOutDetail": "Vous êtes passé au nouveau NeuralGTR, donc cet ancien ne se met plus à jour lui-même. Si vous l’utilisez encore, téléchargez la version plus récente : ce que vous avez ici reste.",
-    "earlierOutOnMac": "Ouvrez-la depuis votre dossier Téléchargements. Dans Applications, elle prendrait la place du nouveau NeuralGTR."
+    "storeDetail": "Elle s’installe avec les mises à jour de vos autres applications depuis la boutique où vous avez obtenu NeuralGTR."
   },
   "localModels": {
     "gated": "Ce modèle vous demande d’abord d’accepter ses conditions sur Hugging Face, ce que l’application ne peut pas faire pour vous. Choisissez un autre modèle.",
@@ -206,9 +188,6 @@
     "open": "Ouvrir NeuralGTR",
     "quitStopping": "Quitter et arrêter les tours en cours",
     "quit": "Quitter NeuralGTR",
-    "stopped": "NeuralGTR s’est arrêté",
-    "stoppedDetail": "Le serveur Web local s’est arrêté (code {code}). NeuralGTR va se fermer.",
-    "cantStart": "NeuralGTR n’a pas pu démarrer",
     "serverStopped": "Le serveur Web s’est arrêté pendant le démarrage.",
     "serverSlow": "Le serveur Web n’a pas démarré à temps.",
     "turnsRunning": "{count, plural, one {# tour de Code en cours} other {# tours de Code en cours}}",
@@ -219,15 +198,6 @@
     "title": "Paramètres réseau",
     "unusable": "Les paramètres réseau n’ont pas pu être utilisés : {error}",
     "fallback": "{message}\n\nNeuralGTR continue avec les paramètres réseau du système. Corrigez ~/.neuralgtr/network.json ou les variables NEURALGTR_* et redémarrez."
-  },
-  "giveOver": {
-    "message": "Copier vos données vers le nouveau NeuralGTR ?",
-    "detail": "Sont copiés : les discussions et leurs projets, les pièces jointes, les canevas et les images créées, les souvenirs, les bases de connaissances, les réglages et raccourcis, ainsi que les projets, sessions, points de contrôle et automatisations (désactivées) de NeuralGTR Code. Les modèles téléchargés viennent aussi, sans occuper deux fois l’espace.\n\nNe sont pas copiés : la connexion à votre compte, les clés, les autres connexions, les autorisations, ni les téléphones et navigateurs associés. Vous les configurez à nouveau là-bas.\n\nRien n’est modifié ni supprimé ici. Pendant les 5 prochaines minutes, le nouveau NeuralGTR peut venir chercher les données ; vos autres programmes le pourraient aussi, car ils peuvent déjà lire ces fichiers.",
-    "detailFile": "Sont copiés : les discussions et leurs projets, les pièces jointes, les canevas et les images créées, les souvenirs, les bases de connaissances, les réglages et raccourcis, ainsi que les projets, sessions, points de contrôle et automatisations (désactivées) de NeuralGTR Code. Les modèles téléchargés viennent aussi, sans occuper deux fois l’espace.\n\nNe sont pas copiés : la connexion à votre compte, les clés, les autres connexions, les autorisations, ni les téléphones et navigateurs associés. Vous les configurez à nouveau là-bas.\n\nRien n’est modifié ni supprimé ici. La copie attend dans un fichier privé du dossier de cette app jusqu’à ce que le nouveau NeuralGTR l’ait ajoutée, puis elle est supprimée. Vous pouvez aussi la supprimer dans Paramètres → Vos données. Après 7 jours, l’une ou l’autre app la supprime à sa prochaine ouverture. Si vous n’ouvrez plus aucune des deux, elle reste sur ce Mac. Vos autres programmes peuvent la lire, comme ils peuvent déjà lire ces fichiers.",
-    "copy": "Copier",
-    "cancel": "Annuler",
-    "after": "Une fois tout copié, cette version précédente ne se met plus à jour elle-même.",
-    "afterFile": "Une fois la copie prête, cette version précédente ne se met plus à jour elle-même et la page de téléchargement du nouveau NeuralGTR s’ouvre dans votre navigateur."
   },
   "dialogs": {
     "allow": "Autoriser",

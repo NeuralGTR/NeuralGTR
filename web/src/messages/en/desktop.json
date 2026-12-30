@@ -1,32 +1,14 @@
 {
   "updates": {
-    "upToDate": "NeuralGTR is up to date.",
-    "version": "Version {version}",
-    "checkFailed": "Couldn't check for updates",
     "ready": "{name} is ready",
-    "readyFallbackName": "A new version of NeuralGTR",
     "restartDetail": "Restart NeuralGTR to use it. Anything still running (a reply, a coding task) stops when it restarts.",
     "restartNow": "Restart Now",
     "later": "Later",
-    "off": "Updates are off in this build.",
-    "offDetail": "Builds made without an update feed, and runs from source, don't update themselves.",
-    "checking": "Checking for updates…",
-    "downloading": "Downloading the update…",
     "available": "{name} is available",
     "availableDetail": "This copy of NeuralGTR (version {version}) can't install updates itself. Download the new version and install it over this one: your chats and settings stay.",
     "download": "Download",
-    "serverAnswered": "The update server answered {status}.",
-    "badAnswer": "The update server's answer wasn't understood.",
     "repositoryDetail": "Your system's software updates install it with your other apps (or run sudo apt upgrade, or sudo dnf upgrade).",
-    "storeDetail": "It installs with your other apps' updates from the store you got NeuralGTR from.",
-    "checksumMismatch": "The download didn't match the release's checksum, so it wasn't installed.",
-    "notReady": "No update is waiting for a restart.",
-    "moved": "You moved to the new NeuralGTR",
-    "movedDetail": "This earlier version no longer updates itself. What you have here stays.",
-    "earlierName": "NeuralGTR (earlier version)",
-    "earlierOut": "Version {version} of the earlier NeuralGTR is out",
-    "earlierOutDetail": "You moved to the new NeuralGTR, so this earlier one no longer updates itself. If you still use it, download the newer version: what you have here stays.",
-    "earlierOutOnMac": "Open it from your Downloads folder. In Applications it would take the place of the new NeuralGTR."
+    "storeDetail": "It installs with your other apps' updates from the store you got NeuralGTR from."
   },
   "localModels": {
     "gated": "This model asks you to accept its terms on Hugging Face first, which the app can't do for you. Pick another model.",
@@ -206,9 +188,6 @@
     "open": "Open NeuralGTR",
     "quitStopping": "Quit and stop running turns",
     "quit": "Quit NeuralGTR",
-    "stopped": "NeuralGTR stopped",
-    "stoppedDetail": "The local web server exited (code {code}). NeuralGTR will close.",
-    "cantStart": "NeuralGTR couldn't start",
     "serverStopped": "The web server stopped while starting.",
     "serverSlow": "The web server didn't start in time.",
     "turnsRunning": "{count, plural, one {# Code turn running} other {# Code turns running}}",
@@ -219,15 +198,6 @@
     "title": "Network settings",
     "unusable": "The network settings couldn't be used: {error}",
     "fallback": "{message}\n\nNeuralGTR goes on with the system's network settings. Fix ~/.neuralgtr/network.json or the NEURALGTR_* variables and restart."
-  },
-  "giveOver": {
-    "message": "Copy your data to the new NeuralGTR?",
-    "detail": "These are copied: chats and their projects, attachments, canvases and made pictures, memories, knowledge bases, settings and shortcuts, and NeuralGTR Code's projects, sessions, checkpoints and automations (turned off). Downloaded models come too, without taking space twice.\n\nThese aren't: your account sign-in, keys, other sign-ins, approvals, and paired phones and browsers. You set them up again there.\n\nNothing here is changed or deleted. For the next 5 minutes the new NeuralGTR can come for the data; other programs of yours could too, as they can already read these files.",
-    "detailFile": "These are copied: chats and their projects, attachments, canvases and made pictures, memories, knowledge bases, settings and shortcuts, and NeuralGTR Code's projects, sessions, checkpoints and automations (turned off). Downloaded models come too, without taking space twice.\n\nThese aren't: your account sign-in, keys, other sign-ins, approvals, and paired phones and browsers. You set them up again there.\n\nNothing here is changed or deleted. The copy waits in a private file in this app's folder until the new NeuralGTR has added it; then it is deleted. You can also delete it in Settings → Your data. After 7 days, either app deletes it when it is next opened. If you open neither of them again, it stays on this Mac. Other programs of yours can read it, as they can already read these files.",
-    "copy": "Copy",
-    "cancel": "Cancel",
-    "after": "Once everything is copied, this earlier version no longer updates itself.",
-    "afterFile": "Once the copy is ready, this earlier version no longer updates itself, and the page to download the new NeuralGTR opens in your browser."
   },
   "dialogs": {
     "allow": "Allow",

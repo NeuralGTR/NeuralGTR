@@ -22,7 +22,7 @@ import path from "node:path";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 
-import { BrowserWindow, app, ipcMain, net, shell } from "electron";
+import { BrowserWindow, app, ipcMain, net, shell } from "./app-host/system.js";
 import { appLocale } from "./app-locale.js";
 import { keychainAvailable, readSealed, writeSealed } from "./keychain.js";
 
@@ -262,7 +262,7 @@ main{max-width:22rem;padding:2rem;text-align:center}h1{font-size:1.25rem;margin:
 let showApp: () => void = () => undefined;
 function focusApp(): void {
   showApp();
-  if (process.platform === "darwin") app.focus({ steal: true });
+  if (process.platform === "darwin") app.focus();
 }
 
 async function redeem(server: string, code: string, verifier: string): Promise<{ token: string; user: AccountUser } | { error: string }> {

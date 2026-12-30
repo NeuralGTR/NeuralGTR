@@ -12,7 +12,7 @@ import { createServer } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { app, net, utilityProcess, type UtilityProcess } from "electron";
+import { app, net, utilityProcess, type UtilityProcess } from "./app-host/system.js";
 
 import { DESKTOP_HEADER, DESKTOP_LANGUAGE_HEADER } from "@/lib/surface";
 
@@ -20,7 +20,7 @@ import { accountForward, relayForward, startRelay } from "./account.js";
 import { appLocale, chosenLanguage } from "./app-locale.js";
 import { translator } from "./i18n.js";
 import { managedPolicy } from "./managed-policy.js";
-import { networkChildEnv } from "./network-electron.js";
+import { networkChildEnv } from "./use-network.js";
 import { WEB_ENV_SKIPPED, askServer, parseEnvFile, rewriteLocation, serverEnv } from "./policy.js";
 
 const t = translator("desktop.app", appLocale);
@@ -111,8 +111,6 @@ export async function startWebServer(onExit: (code: number) => void): Promise<We
   let child: UtilityProcess | null = utilityProcess.fork(script, [], {
     cwd: path.dirname(script),
     env: serverEnv({ port, token, dataDir, inherited: { ...envFileSettings(), ...process.env, ...networkChildEnv() }, managedPolicy: currentPolicyJson(), relay }),
-    serviceName: "NeuralGTR web server",
-    stdio: "pipe",
   });
   child.stdout?.on("data", (d: Buffer) => process.stdout.write(`[web] ${d}`));
   child.stderr?.on("data", (d: Buffer) => process.stderr.write(`[web] ${d}`));

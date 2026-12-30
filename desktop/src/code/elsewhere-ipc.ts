@@ -9,7 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { app, BrowserWindow, dialog, ipcMain, type WebContents } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, type WindowPage } from "../app-host/system.js";
 
 import { ELSEWHERE_CLOSE, ELSEWHERE_LOOK, ELSEWHERE_OPEN, cleanFolders, type ElsewhereChoices } from "@/lib/elsewhere/protocol";
 import { cleanTarget, targetId, targetName, type Target } from "@/lib/elsewhere/target";
@@ -60,25 +60,25 @@ interface Held {
 }
 
 export function installElsewhere(): void {
-  const held = new Map<WebContents, Held>();
-  const watched = new WeakSet<WebContents>();
-  const drop = (w: WebContents) => {
+  const held = new Map<WindowPage, Held>();
+  const watched = new WeakSet<WindowPage>();
+  const drop = (w: WindowPage) => {
     held.get(w)?.link.close();
     held.delete(w);
   };
-  const mine = (w: WebContents): Held => {
+  const mine = (w: WindowPage): Held => {
     const h = held.get(w);
     if (!h) throw new ToolError("Not connected to another computer.");
     return h;
   };
-  const ask = async (w: WebContents, message: string, detail: string, yes: string): Promise<boolean> => {
-    const options = { type: "question" as const, message, detail, buttons: [say("cancel"), yes], defaultId: 1, cancelId: 0, noLink: true };
+  const ask = async (w: WindowPage, message: string, detail: string, yes: string): Promise<boolean> => {
+    const options = { type: "question" as const, message, detail, buttons: [say("cancel"), yes], defaultId: 1, cancelId: 0 };
     const win = BrowserWindow.fromWebContents(w);
     const { response } = win ? await dialog.showMessageBox(win, options) : await dialog.showMessageBox(options);
     return response === 1;
   };
 
-  const calls: Record<string, (w: WebContents, a: Record<string, unknown>) => unknown> = {
+  const calls: Record<string, (w: WindowPage, a: Record<string, unknown>) => unknown> = {
     "elsewhere:choices": async (): Promise<ElsewhereChoices> => ({ recent: recent(), ssh: insideFlatpak ? [] : sshHosts(), wsl: process.platform === "win32" ? await wslList() : null }),
     "elsewhere:forget": (_w, a) => {
       const t = cleanTarget(a.target);

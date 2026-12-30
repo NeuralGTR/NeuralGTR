@@ -8,10 +8,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import os from "node:os";
 import path from "node:path";
 
-import type { Session } from "electron";
+import type { Session } from "./system";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("electron", () => import("./electron"));
 
 let asked: { message: string; detail: string }[] = [];
 let answer = 0;
@@ -31,7 +30,7 @@ vi.mock("./native", async (real) => ({
   },
 }));
 
-const { configure } = await import("./electron");
+const { configure } = await import("./system");
 const { openEngine } = await import("./engine-pages");
 const { fromPartition, setProfileFolder, setWebOrders, WebContents } = await import("./web-view");
 const { ENGINE_HAS } = await import("../code/browser-extension-rules");

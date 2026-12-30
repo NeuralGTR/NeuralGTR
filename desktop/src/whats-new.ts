@@ -1,18 +1,36 @@
 /**
- * What's new after an update (docs/product/desktop.md#whats-new-after-an-update), for the Electron app (updates.ts) and the
- * native app's host (app-host/main.ts): which version was seen last, and the notes of the releases since then. Which ones
- * those are is worked out here, so the version before never leaves the computer.
+ * What's new after an update (docs/product/desktop.md#whats-new-after-an-update), asked by the app's host
+ * (app-host/main.ts): which version was seen last, and the notes of the releases since then. Which ones those are is worked out here, so the version before never leaves the computer.
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, ipcMain, net, type IpcMainInvokeEvent } from "electron";
+import { app, ipcMain, net, type IpcMainInvokeEvent } from "./app-host/system.js";
 
 import { parseWhatsNew, type WhatsNew } from "@/lib/desktop/whats-new";
+import { newer } from "@/lib/semver";
 
 import { isAppUrl } from "./policy.js";
-import { pickWhatsNew, whatsNewSince } from "./update-machine.js";
+
+/**
+ * What's new after an update (docs/product/desktop.md#whats-new-after-an-update): which notes the dialog asks for, from
+ * the version last seen (whats-new.json, written when the dialog closes) and the running one. `{ since }` asks for the
+ * releases after it; `{ since: null }`, only the running version's: a copy with no record that was used before,
+ * i.e. one updated from a version without the dialog. null: nothing to show, a fresh install
+ * included.
+ */
+export function whatsNewSince(raw: unknown, usedBefore: boolean, running: string): { since: string | null } | null {
+  const seen = (raw as { seen?: unknown } | null)?.seen;
+  if (typeof seen === "string" && /^\d+\.\d+\.\d+(?:-[\w.]+)?$/.test(seen)) return newer(running, seen) ? { since: seen.replace(/-.*$/, "") } : null;
+  return usedBefore ? { since: null } : null;
+}
+
+/** The feed's notes cut to what the dialog shows: the releases after `since`, or only the running version's when null. */
+export function pickWhatsNew(notes: WhatsNew, since: string | null): WhatsNew | null {
+  const releases = notes.releases.filter((r) => (since ? newer(r.version, since) : r.version === notes.version));
+  return releases.length ? { version: notes.version, releases } : null;
+}
 
 const seenFile = () => path.join(app.getPath("userData"), "whats-new.json");
 

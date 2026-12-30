@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { APP_ORIGIN, askServer, isAppUrl, opensExternally, parseEnvFile, permissionAllowed, rewriteLocation, serverEnv, squirrelEvent } from "./policy";
+import { APP_ORIGIN, askServer, isAppUrl, parseEnvFile, rewriteLocation, serverEnv } from "./policy";
 
 const origin = APP_ORIGIN;
 
@@ -15,22 +15,6 @@ describe("window rules", () => {
     expect(rewriteLocation("https://example.com/", "http://127.0.0.1:5000")).toBe("https://example.com/");
     expect(isAppUrl("https://example.com/", origin)).toBe(false);
     expect(isAppUrl("not a url", origin)).toBe(false);
-  });
-
-  it("opens only web and mail links in the browser", () => {
-    expect(opensExternally("https://example.com")).toBe(true);
-    expect(opensExternally("mailto:a@example.com")).toBe(true);
-    expect(opensExternally("file:///etc/passwd")).toBe(false);
-    expect(opensExternally("javascript:alert(1)")).toBe(false);
-    expect(opensExternally("smb://server/share")).toBe(false);
-  });
-
-  it("grants the mic and location to the app only", () => {
-    expect(permissionAllowed("media", `${origin}/`, origin, ["audio"])).toBe(true);
-    expect(permissionAllowed("media", `${origin}/`, origin, ["audio", "video"])).toBe(false);
-    expect(permissionAllowed("geolocation", `${origin}/`, origin)).toBe(true);
-    expect(permissionAllowed("geolocation", "https://example.com/", origin)).toBe(false);
-    expect(permissionAllowed("hid", `${origin}/`, origin)).toBe(false);
   });
 });
 
@@ -100,22 +84,6 @@ describe("env files", () => {
   it("reads only NeuralGTR settings", () => {
     const env = parseEnvFile('# comment\nNEURALGTR_API_URLS="https://a#gtr"\nexport NEURALGTR_API_KEY=k\nAWS_KEY=x\n\nbad line');
     expect(env).toEqual({ NEURALGTR_API_URLS: "https://a#gtr", NEURALGTR_API_KEY: "k" });
-  });
-});
-
-describe("Windows installer events", () => {
-  const exe = "C:\\Users\\me\\AppData\\Local\\NeuralGTR\\app-0.1.0\\NeuralGTR.exe";
-  const update = "C:\\Users\\me\\AppData\\Local\\NeuralGTR\\Update.exe";
-  it.each([
-    { platform: "win32", argv: ["NeuralGTR.exe", "--squirrel-install", "0.1.0"], want: { update, args: ["--createShortcut=NeuralGTR.exe"] } },
-    { platform: "win32", argv: ["NeuralGTR.exe", "--squirrel-updated", "0.1.1"], want: { update, args: ["--createShortcut=NeuralGTR.exe"] } },
-    { platform: "win32", argv: ["NeuralGTR.exe", "--squirrel-uninstall", "0.1.0"], want: { update, args: ["--removeShortcut=NeuralGTR.exe"] } },
-    { platform: "win32", argv: ["NeuralGTR.exe", "--squirrel-obsolete", "0.1.0"], want: "quit" },
-    { platform: "win32", argv: ["NeuralGTR.exe", "--squirrel-firstrun"], want: null },
-    { platform: "win32", argv: ["NeuralGTR.exe"], want: null },
-    { platform: "darwin", argv: ["NeuralGTR", "--squirrel-install"], want: null },
-  ])("$platform $argv.1", ({ platform, argv, want }) => {
-    expect(squirrelEvent(platform, argv, exe)).toEqual(want);
   });
 });
 

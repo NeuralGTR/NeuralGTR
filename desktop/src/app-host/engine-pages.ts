@@ -22,7 +22,7 @@ import { heldDownloads } from "../code/browser-store.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 import { pageFile, readPageFile } from "./page-files.js";
-import { app } from "./electron.js";
+import { app } from "./system.js";
 import { startWebProxy, type WebProxy } from "./web-proxy.js";
 import { companyProxy, fromPartition, OWN, webSaid, type Cookie, type Ground, type WebOrder } from "./web-view.js";
 

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node
 import os from "node:os";
 import path from "node:path";
 
-import type { Session } from "electron";
+import type { Session } from "../app-host/system";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Made-up profiles in a temporary home, and a stand-in for the keychain: this computer's own browsers are never read.
@@ -20,7 +20,7 @@ vi.mock("node:child_process", async (real) => ({
     else done(null, `${h.secret}\n`);
   },
 }));
-vi.mock("electron", () => ({ app: { getPath: () => h.data } }));
+vi.mock("../app-host/system", () => ({ app: { getPath: () => h.data } }));
 vi.mock("../app-locale.js", () => ({ appLocale: () => "en" }));
 vi.mock("./browser-dialogs.js", () => ({
   plain: (s: string) => s,

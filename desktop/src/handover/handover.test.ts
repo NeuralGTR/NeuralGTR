@@ -14,7 +14,7 @@ import { sessionOf } from "@/lib/agent/shapes";
 import { readHandover } from "@/lib/handover/read";
 import { openStorage } from "@/lib/workspace/page/storage";
 
-import { configure } from "../app-host/electron";
+import { configure } from "../app-host/system";
 import { mcpToolName } from "../code/mcp";
 import { Snapshots } from "../code/snapshots";
 import type { TrustKind } from "../code/trust";
@@ -23,7 +23,6 @@ import { copiedWrong, madeCheckpoint, sums, wentBack } from "../../../app/packag
 
 import type { Item } from "./format";
 
-vi.mock("electron", () => import("../app-host/electron"));
 
 const { openDoor, enter, sweepDoor } = await import("./door");
 const { feed } = await import("../test/feed");

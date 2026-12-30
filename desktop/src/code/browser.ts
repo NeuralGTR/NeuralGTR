@@ -23,7 +23,7 @@ import { realpath } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 import { Script } from "node:vm";
 
-import { BaseWindow, WebContentsView, session, type BrowserWindow, type Certificate, type NativeImage, type Session, type WebContents } from "electron";
+import { BaseWindow, WebContentsView, session, type BrowserWindow, type PageKey, type Session, type Shot, type WebContents } from "../app-host/system.js";
 
 import { DEVTOOLS_BROWSER_TOOLS, type BrowserHas } from "@/lib/browser/agent-browser";
 import { siteOf } from "@/lib/browser/policy";
@@ -325,15 +325,12 @@ function stateOf(project: string, more: { opened?: boolean; command?: BrowserSta
 /** The page's address, with the blank page a tab starts on counted as none. */
 const pageUrl = (url: string | undefined) => (!url || url === "about:blank" ? "" : url);
 
-/** What every page runs with: no Node, no preload, no `<webview>`, in Chromium's sandbox. */
-const LOCKED = { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, spellcheck: false, backgroundThrottling: false } as const;
-
-/** A tab around a page: a new one, or (`popup`) the one Chromium made for a website's pop-up. */
+/** A tab around a page: a new one, or (`popup`) the one made for a website's pop-up. */
 async function newTab(p: Owner, kind: Kind, agents: boolean): Promise<Tab> {
   const root = await realpath(p.root);
   const ses = kind === "local" ? localSession() : await webSession();
   if (tabsOf(p.id).length >= MAX_TABS) throw new ToolError(`This project already has ${MAX_TABS} tabs open. Close one first.`);
-  const tab = wrap(p.id, kind, root, new WebContentsView({ webPreferences: { session: ses, ...LOCKED, safeDialogs: true } }), agents);
+  const tab = wrap(p.id, kind, root, new WebContentsView({ session: ses }), agents);
   const wc = tab.wc;
   if (kind === "local") {
     // The DevTools Protocol answers only once the page has a document: a blank one first, so the recording can start
@@ -344,7 +341,7 @@ async function newTab(p: Owner, kind: Kind, agents: boolean): Promise<Tab> {
 }
 
 function wrap(project: string, kind: Kind, root: string, view: WebContentsView, agents: boolean): Tab {
-  const holder = new BaseWindow({ ...HIDDEN, show: false });
+  const holder = new BaseWindow();
   holder.contentView.addChildView(view);
   view.setBounds(HIDDEN);
   const tab: Tab = { id: randomUUID(), kind, project, view, wc: view.webContents, holder, docked: null, root, console: [], net: [], netIds: new Map(), secrets: new Set(), forms: null, pressed: -Infinity, agents };
@@ -353,9 +350,9 @@ function wrap(project: string, kind: Kind, root: string, view: WebContentsView, 
     if (tab.console.length > 300) tab.console.splice(0, tab.console.length - 300);
   };
   const wc = view.webContents;
-  // The native app serves a project's files to its page itself, from this folder (src/app-host/web-view.ts).
-  if ("root" in wc) wc.root = root;
-  if ("onNotice" in wc) wc.onNotice = () => !wc.isDestroyed() && show(tab);
+  // The app serves a project's files to its page itself, from this folder (src/app-host/web-view.ts).
+  wc.root = root;
+  wc.onNotice = () => !wc.isDestroyed() && show(tab);
   const changed = () => tabs.has(tab.id) && emit(stateOf(project));
   // Every page it goes to, by a link, a redirect or a script, stays in its kind: this computer and the project, or the web.
   const guard = (e: { preventDefault: () => void }, url: string) => {
@@ -367,24 +364,12 @@ function wrap(project: string, kind: Kind, root: string, view: WebContentsView, 
     } else log(`[blocked] Not opened: ${url} (this tab only opens this computer's servers and the project's files)`);
   };
   wc.on("will-navigate", guard);
-  wc.on("will-redirect", (e, url, _inPage, main) => main && guard(e, url));
-  wc.on("will-frame-navigate", (e) => {
-    if (e.isMainFrame) guard(e, e.url);
-  });
   if (kind === "local")
-    wc.setWindowOpenHandler(({ url }) => {
+    wc.setWindowOpenHandler((url) => {
       if (pageAllowed(url, root)) void wc.loadURL(url);
       return { action: "deny" };
     });
   else {
-    wc.setWebRTCIPHandlingPolicy("default_public_interface_only");
-    // A page can't keep itself open.
-    wc.on("will-prevent-unload", (e) => e.preventDefault());
-    // The user's own certificates aren't offered to a website: Chromium would otherwise send the first one.
-    wc.on("select-client-certificate", (e, _url, _list, answer) => {
-      e.preventDefault();
-      (answer as (c?: Certificate) => void)();
-    });
     // A server that asks for a name and a password itself. The user is asked, only about the tab in front, and nobody else can answer.
     wc.on("login", (e, details, auth, answer) => {
       const site = siteOf(details.url);
@@ -394,17 +379,11 @@ function wrap(project: string, kind: Kind, root: string, view: WebContentsView, 
       void askSignIn({ site: siteLabel(site), secure: site.startsWith("https:"), still }).then((g) => (g ? answer(g.name, g.password) : answer()), () => answer());
     });
     // A sign-in pop-up needs its opener, so it stays a real pop-up, in a tab where its address shows.
-    wc.setWindowOpenHandler(({ url, disposition }) => {
+    wc.setWindowOpenHandler((url) => {
       if (!popupAllowed({ url, sinceInput: Date.now() - tab.pressed, tabs: tabsOf(project).length })) return { action: "deny" };
       return {
         action: "allow",
-        outlivesOpener: true,
-        overrideBrowserWindowOptions: { webPreferences: LOCKED },
-        createWindow: (options) => {
-          const child = wrap(project, "web", root, new WebContentsView({ webContents: (options as { webContents?: WebContents }).webContents, webPreferences: options.webPreferences }), tab.agents);
-          if (disposition !== "background-tab") show(child);
-          return child.wc;
-        },
+        createWindow: ({ webContents }) => show(wrap(project, "web", root, new WebContentsView({ webContents }), tab.agents)),
       };
     });
   }
@@ -455,7 +434,7 @@ function zoom(tab: Tab, to: "in" | "out" | "reset") {
 }
 
 /** A browser's usual keys while the page has the keyboard. True when one was handled here. */
-function shortcut(tab: Tab, input: Electron.Input): boolean {
+function shortcut(tab: Tab, input: PageKey): boolean {
   if (input.type !== "keyDown" || !tab.docked) return false;
   const mod = process.platform === "darwin" ? input.meta && !input.control : input.control && !input.meta;
   if (!mod || input.alt) return false;
@@ -498,16 +477,6 @@ function show(tab: Tab) {
   place(tab);
 }
 
-/** App windows whose closing is already watched, so their pages go back to the holders. */
-const watched = new WeakSet<BrowserWindow>();
-function watchClosed(win: BrowserWindow) {
-  if (watched.has(win)) return;
-  watched.add(win);
-  win.once("closed", () => {
-    for (const t of tabs.values()) if (t.docked === win) undock(t);
-  });
-}
-
 /** Puts the shown tab over the panel, or back in its holder when it has no page to show. */
 function place(tab: Tab) {
   const at = places.get(tab.project);
@@ -520,7 +489,6 @@ function place(tab: Tab) {
     if (!tab.holder.isDestroyed()) tab.holder.contentView.removeChildView(tab.view);
     at.win.contentView.addChildView(tab.view);
     tab.docked = at.win;
-    watchClosed(at.win);
   }
   tab.view.setBounds(at.rect);
 }
@@ -538,7 +506,7 @@ async function inspect(tab: Tab): Promise<void> {
   if (tab.kind !== "local" || dbg.isAttached()) return;
   const found = (secret: string) => remember(tab, secret);
   try {
-    dbg.attach("1.3");
+    dbg.attach();
   } catch {
     return; // The page is gone, or the system's web view has none: the other tools still work.
   }
@@ -934,8 +902,6 @@ async function openLocal(tab: Tab, address: string): Promise<void> {
     throw new ToolError(`Couldn't open ${url}: ${e instanceof Error ? e.message : String(e)}. Is the dev server running?`);
   });
   await loaded(tab);
-  // Back never leads to the blank page the tab started on.
-  if (tab.wc.navigationHistory.getEntryAtIndex(0)?.url === "about:blank") tab.wc.navigationHistory.removeEntryAtIndex(0);
 }
 
 
@@ -1059,13 +1025,8 @@ async function runTool(p: Owner, name: string, a: Record<string, unknown>, asked
     case "browser_screenshot": {
       const capture = () => shoot(tab);
       const img = tab.kind === "local" ? await capture() : await onSite(p, tab, "look", () => masked(tab, capture));
-      // Resized to its page size (getSize is in page pixels; a 2x screen's capture holds twice that), longest
-      // side at most 1568 (models scale anything bigger down), as JPEG: a PNG of a busy page can be megabytes
-      // in every later request.
       const size = img.getSize();
-      const fit = Math.min(1, 1568 / Math.max(size.width, size.height));
-      const shot = img.resize({ width: Math.round(size.width * fit), height: Math.round(size.height * fit), quality: "good" });
-      return { output: `Screenshot of ${tab.kind === "web" ? hideTokens(wc.getURL()) : wc.getURL()} (${size.width}×${size.height})`, image: `data:image/jpeg;base64,${shot.toJPEG(80).toString("base64")}` };
+      return { output: `Screenshot of ${tab.kind === "web" ? hideTokens(wc.getURL()) : wc.getURL()} (${size.width}×${size.height})`, image: `data:image/jpeg;base64,${img.toJPEG().toString("base64")}` };
     }
     case "browser_snapshot":
       return { output: await snapshotTool(p, tab, a) };
@@ -1102,14 +1063,13 @@ async function runTool(p: Owner, name: string, a: Record<string, unknown>, asked
  * A picture of the page as it is. A page nobody sees may have no drawn frame yet (right after a load, or in an app
  * window that is hidden or minimized), so it is drawn in its holder, its size nudged, and the shot tried again.
  */
-async function shoot(tab: Tab): Promise<NativeImage> {
+async function shoot(tab: Tab): Promise<Shot> {
   const win = tab.docked;
   if (win && !win.isDestroyed() && (!win.isVisible() || win.isMinimized())) undock(tab);
   try {
     for (let i = 0; ; i++) {
       try {
-        // stayHidden: the holder window is never shown.
-        return await tab.wc.capturePage(undefined, { stayHidden: true });
+        return await tab.wc.capturePage();
       } catch (e) {
         if (i >= 8 || !tabs.has(tab.id)) throw new ToolError(`The page couldn't be drawn for a screenshot (${e instanceof Error ? e.message : String(e)}). Try again, or use browser_read.`);
         if (!tab.docked) {
@@ -1127,7 +1087,7 @@ async function shoot(tab: Tab): Promise<NativeImage> {
 /** Runs `work` while what secret fields show is hidden (a password the user made visible, a code). */
 async function masked<T>(tab: Tab, work: () => Promise<T>): Promise<T> {
   await inPage(tab, MASK_SCRIPT);
-  const css = await tab.wc.insertCSS(MASK_CSS, { cssOrigin: "user" });
+  const css = await tab.wc.insertCSS(MASK_CSS);
   try {
     await settle(50);
     return await work();
@@ -1154,7 +1114,7 @@ async function drawn(tab: Tab): Promise<void> {
   // A system's web view (the native app's) takes its input another way.
   if (!can.devtools) return;
   for (let i = 0; i < 40 && !(await inPage<boolean>(tab, DRAWN)); i++) {
-    await tab.wc.capturePage({ x: 0, y: 0, width: 1, height: 1 }, { stayHidden: true }).catch(() => undefined);
+    await tab.wc.capturePage().catch(() => undefined);
     await settle(50);
   }
   await inPage(tab, "globalThis.ngtrDrawn = true");
@@ -1175,8 +1135,8 @@ async function click(tab: Tab, at: { x: number; y: number; tag?: string }, count
   // The page's coordinates are in its own pixels, the event's in the view's.
   const z = wc.getZoomFactor();
   const point = { x: Math.round(at.x * z), y: Math.round(at.y * z) };
-  wc.sendInputEvent({ type: "mouseDown", ...point, button: "left", clickCount: count });
-  wc.sendInputEvent({ type: "mouseUp", ...point, button: "left", clickCount: count });
+  wc.sendInputEvent({ type: "mouseDown", ...point, clickCount: count });
+  wc.sendInputEvent({ type: "mouseUp", ...point, clickCount: count });
   for (let i = 0; listens && i < 40; i++) {
     // The click may close the page or open a dialog that holds it: then it arrived.
     if (wc.isDestroyed()) return true;
@@ -1406,10 +1366,10 @@ export async function browserView(p: Owner, win: BrowserWindow, op: ViewOp): Pro
       wc?.stop();
       break;
     case "find":
-      wc?.findInPage(op.text, { forward: !op.back, findNext: !op.next });
+      wc?.findInPage(op.text, { forward: !op.back });
       break;
     case "find-stop":
-      wc?.stopFindInPage("keepSelection");
+      wc?.stopFindInPage();
       if (tab) tab.find = undefined;
       break;
     case "zoom":

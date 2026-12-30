@@ -11,9 +11,8 @@ import path from "node:path";
 
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("electron", () => import("./electron"));
 
-const { configure } = await import("./electron");
+const { configure } = await import("./system");
 const { openEngine, transition } = await import("./engine-pages");
 const { fromPartition, setGivers, setProfileFolder, setWebOrders, WebContents, whenUnkept } = await import("./web-view");
 type Notice = Parameters<Parameters<typeof openEngine>[0]>[0];
@@ -255,7 +254,7 @@ describe("pages in the engine", () => {
     const wanted = vi.fn(() => ({ action: "deny" }));
     other.setWindowOpenHandler(wanted);
     says(7, { said: "opened", ask: null, by: 6, url: "http://localhost:3001/x" });
-    expect(wanted).toHaveBeenCalledWith(expect.objectContaining({ url: "http://localhost:3001/x" }));
+    expect(wanted).toHaveBeenCalledWith("http://localhost:3001/x");
     expect(last("close")).toEqual({ page: 7 });
   });
 
@@ -493,7 +492,7 @@ describe("the place, notifications and what was copied", () => {
   async function there() {
     await web.setProxy();
     web.setPermissionRequestHandler((_wc: unknown, what: string, answer: (yes: boolean) => void) => (yes && allowed.push(what), answer(yes)));
-    web.setPermissionCheckHandler((_wc, what, from) => from === site && allowed.includes(what));
+    web.setPermissionCheckHandler((what, from) => from === site && allowed.includes(what));
     setGivers({ place, copied: async () => "copied", notify: (title, body) => new Promise((done) => (notified.push([title, body]), (press = done))) });
     const wc = new WebContents(web);
     open.push(wc);

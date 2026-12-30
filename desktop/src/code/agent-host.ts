@@ -13,7 +13,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { BrowserWindow, Notification, app, dialog, ipcMain, shell, utilityProcess, type UtilityProcess } from "electron";
+import { BrowserWindow, Notification, app, dialog, ipcMain, shell, utilityProcess, type UtilityProcess } from "../app-host/system.js";
 import { keychainAvailable, readSealed, writeSealed } from "../keychain.js";
 
 import { attentionWatcher } from "@/lib/agent/attention";
@@ -39,7 +39,7 @@ import { cleanGuestTerms, MAX_GUESTS } from "@/lib/pairing/guests";
 import { accountRequest, accountService, browserLinkKey, signedInService, watchAccount } from "../account.js";
 import { appendLog } from "../log-file.js";
 import { withGateway } from "../local-models.js";
-import { networkChildEnv } from "../network-electron.js";
+import { networkChildEnv } from "../use-network.js";
 import { tellUnread, tellUnsaved } from "../unsaved.js";
 import { isAppUrl, systemEnv } from "../policy.js";
 import { deviceKeysFrom, parseDeviceKeys, serializeDeviceKeys, type DeviceKeys } from "./device-keys.js";
@@ -153,7 +153,7 @@ async function approveBrowser(name: string, code: string): Promise<{ access: Acc
     buttons,
     defaultId: 0,
     cancelId: 0,
-    noLink: true,
+
     checkboxLabel: say("browserRemember"),
     checkboxChecked: false,
   });
@@ -346,7 +346,7 @@ export async function installAgentHost(server: { origin: string; token: string }
     if (!existsSync(script)) throw new Error(`The agent host isn't built (${script}). Run \`npm run build\` in desktop/.`);
     // Its environment starts empty, like the web server's: it needs nothing from the app's but the network settings
     // and what Windows needs to run a program.
-    const proc = utilityProcess.fork(script, [], { env: { ...systemEnv(process.env), ...networkChildEnv() }, serviceName: "NeuralGTR agent host", stdio: "pipe" });
+    const proc = utilityProcess.fork(script, [], { env: { ...systemEnv(process.env), ...networkChildEnv() } });
     proc.stdout?.on("data", (d: Buffer) => process.stdout.write(`[agent] ${d}`));
     proc.stderr?.on("data", (d: Buffer) => {
       process.stderr.write(`[agent] ${d}`);

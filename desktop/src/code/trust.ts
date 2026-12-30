@@ -9,7 +9,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { BrowserWindow, app, dialog, type IpcMainInvokeEvent } from "electron";
+import { BrowserWindow, app, dialog, type IpcMainInvokeEvent } from "../app-host/system.js";
 import { appLocale } from "../app-locale.js";
 import { translator } from "../i18n.js";
 
@@ -81,7 +81,7 @@ export async function approveFile(
     q = (async () => {
       const win = e ? BrowserWindow.fromWebContents(e.sender) : null;
       const ask = (detail: string, yes: string) => {
-        const opts = { type: "warning" as const, message: text.message, detail: detail.slice(0, 6000), buttons: [yes, say("dontRun")], defaultId: 1, cancelId: 1, noLink: true };
+        const opts = { type: "warning" as const, message: text.message, detail: detail.slice(0, 6000), buttons: [yes, say("dontRun")], defaultId: 1, cancelId: 1 };
         return win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts);
       };
       let r = await ask(text.detail, text.read?.label ?? text.allow);

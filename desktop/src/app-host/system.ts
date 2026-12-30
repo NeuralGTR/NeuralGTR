@@ -1,8 +1,7 @@
 /**
- * Stands where Electron stood, in the native app's host (docs/product/desktop-core.md#the-app-host): scripts/build-main.mjs
- * bundles the main process's own modules with this file as `electron`, so both apps run one implementation. What only
- * the program with the windows can do is asked of it (native.ts); the rest is Node's. It has the parts those modules
- * use and no more: a new one is added here when the bundle or its tests miss it.
+ * What the host's modules need of the app and the computer (docs/product/desktop-core.md#the-app-host): windows, dialogs, notifications,
+ * the clipboard, the keychain, pages and processes. What only the program with the windows can do is asked of it (native.ts); the
+ * rest is Node's. The names and shapes are Electron's, which these modules were written for. It has the parts they use and no more.
  *
  * A question without an answer is a no: the cancel button, no folder, no keychain.
  */
@@ -13,15 +12,25 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import type { MessageBoxOptions, MessageBoxReturnValue, OpenDialogOptions, OpenDialogReturnValue, SaveDialogOptions, SaveDialogReturnValue } from "electron";
-
 // eslint-disable-next-line no-restricted-syntax -- macOS only, and in a process without a window
 import { fork, spawnSync, type ChildProcess } from "../start.js";
 import { APP_ORIGIN } from "../policy.js";
 
 import { ask, tell, type FileFilter, type Questions } from "./native.js";
 import type { Options } from "./options.js";
-import { BaseWindow, fromPartition, setGivers, setMailer, setProfileFolder, setProxyFinder, WebContentsView } from "./web-view.js";
+import { BaseWindow, fromPartition, setGivers, setMailer, setProfileFolder, setProxyFinder, WebContentsView, type Views } from "./web-view.js";
+
+export type { DownloadItem, PageKey, PermissionDetails, Session, Shot, WebContents } from "./web-view.js";
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace -- how a property is added to Node's own type
+  namespace NodeJS {
+    interface Process {
+      /** The packaged app's own files (`configure`). */
+      resourcesPath: string;
+    }
+  }
+}
 
 // Bundled, so this is dist/.
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -58,6 +67,7 @@ class App extends EventEmitter {
     if (!found) throw new Error(`No path is known for ${name}.`);
     return found;
   }
+  /** Comes to the front. */
   focus = (): void => tell("window.show", { session: null });
   relaunch(): void {
     restart = true;
@@ -75,7 +85,8 @@ export function onWindowMessage(fn: (channel: string, data: unknown) => void): v
   deliver = fn;
 }
 
-class WebContents extends EventEmitter {
+/** Whom a call came from, and whom an answer goes to. */
+export class WindowPage extends EventEmitter {
   readonly id = 1;
   getURL = (): string => `${APP_ORIGIN}/app`;
   getZoomFactor = (): number => 1;
@@ -89,9 +100,9 @@ export class BrowserWindow {
   static focused = false;
   static getAllWindows = (): BrowserWindow[] => [theWindow];
   static getFocusedWindow = (): BrowserWindow | null => (BrowserWindow.focused ? theWindow : null);
-  static fromWebContents = (): BrowserWindow => theWindow;
+  static fromWebContents: (page: WindowPage) => BrowserWindow | null = () => theWindow;
 
-  readonly webContents = new WebContents();
+  readonly webContents = new WindowPage();
   isDestroyed = (): boolean => false;
   isFocused = (): boolean => BrowserWindow.focused;
   /** Showing it does whatever it takes to be seen. */
@@ -101,20 +112,20 @@ export class BrowserWindow {
   focus = (): void => undefined;
   // A page is put where the app draws the panel, so its place in the window means nothing here.
   isVisible = (): boolean => true;
-  once = (): void => undefined;
   getContentBounds = (): { width: number; height: number } => ({ width: 100_000, height: 100_000 });
-  contentView = { addChildView: (): void => undefined, removeChildView: (): void => undefined };
+  contentView: Views = { addChildView: () => undefined, removeChildView: () => undefined };
 }
 const theWindow = new BrowserWindow();
 
-type Sender = { senderFrame: { url: string }; sender: WebContents };
-type Handler = (e: Sender, arg: unknown) => unknown;
+export interface IpcMainInvokeEvent {
+  senderFrame: { url: string } | null;
+  sender: WindowPage;
+}
+type Handler = (e: IpcMainInvokeEvent, arg: unknown) => unknown;
 const handlers = new Map<string, Handler>();
 
 export const ipcMain = {
   handle: (channel: string, fn: Handler): void => void handlers.set(channel, fn),
-  /** A page's synchronous reads as it loads; the app has no page. */
-  on: (): void => undefined,
 };
 
 export const answers = (channel: string): boolean => handlers.has(channel);
@@ -130,17 +141,38 @@ export async function invoke(channel: string, arg: unknown): Promise<unknown> {
 
 // ── Dialogs ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Electron's dialogs take the window they belong to first, or no window. */
+export interface MessageBoxOptions {
+  message: string;
+  type?: "none" | "info" | "error" | "question" | "warning";
+  title?: string;
+  detail?: string;
+  buttons?: string[];
+  defaultId?: number;
+  cancelId?: number;
+  checkboxLabel?: string;
+  checkboxChecked?: boolean;
+}
+export interface OpenDialogOptions {
+  title?: string;
+  message?: string;
+  buttonLabel?: string;
+  defaultPath?: string;
+  filters?: FileFilter[];
+  properties?: ("openFile" | "openDirectory" | "multiSelections" | "createDirectory")[];
+}
+export type SaveDialogOptions = Pick<OpenDialogOptions, "title" | "message" | "defaultPath" | "filters">;
+
+/** A dialog takes the window it belongs to first, or no window. */
 const last = <T>(args: unknown[]): T => args[args.length - 1] as T;
 const filters = (o: { filters?: { name: string; extensions: string[] }[] }): FileFilter[] => (o.filters ?? []).map((f) => ({ name: f.name, extensions: [...f.extensions] }));
 
 export const dialog = {
-  async showMessageBox(...args: [unknown, MessageBoxOptions] | [MessageBoxOptions]): Promise<MessageBoxReturnValue> {
+  async showMessageBox(...args: [unknown, MessageBoxOptions] | [MessageBoxOptions]): Promise<{ response: number; checkboxChecked: boolean }> {
     const o = last<MessageBoxOptions>(args);
     const buttons = o.buttons?.length ? o.buttons : ["OK"];
     const no = { response: o.cancelId ?? -1, checkboxChecked: false };
     const r = await ask("dialog.message", {
-      type: (o.type as "none" | undefined) ?? "none",
+      type: o.type ?? "none",
       title: o.title ?? "",
       message: o.message,
       detail: o.detail ?? "",
@@ -155,7 +187,7 @@ export const dialog = {
     if (!r || r.button === null || !Number.isInteger(r.button) || r.button < 0 || r.button >= buttons.length) return no;
     return { response: r.button, checkboxChecked: !!o.checkboxLabel && r.checked };
   },
-  async showOpenDialog(...args: [unknown, OpenDialogOptions] | [OpenDialogOptions]): Promise<OpenDialogReturnValue> {
+  async showOpenDialog(...args: [unknown, OpenDialogOptions] | [OpenDialogOptions]): Promise<{ canceled: boolean; filePaths: string[] }> {
     const o = last<OpenDialogOptions>(args);
     const many = o.properties?.includes("multiSelections") ?? false;
     const { paths } = await ask("dialog.open", {
@@ -170,12 +202,12 @@ export const dialog = {
     const filePaths = paths.filter((p) => path.isAbsolute(p)).slice(0, many ? undefined : 1);
     return { canceled: !filePaths.length, filePaths };
   },
-  async showSaveDialog(...args: [unknown, SaveDialogOptions] | [SaveDialogOptions]): Promise<SaveDialogReturnValue> {
+  async showSaveDialog(...args: [unknown, SaveDialogOptions] | [SaveDialogOptions]): Promise<{ canceled: boolean; filePath: string }> {
     const o = last<SaveDialogOptions>(args);
     const { path: file } = await ask("dialog.save", { title: o.title ?? "", path: o.defaultPath ?? "", filters: filters(o) });
     return file && path.isAbsolute(file) ? { canceled: false, filePath: file } : { canceled: true, filePath: "" };
   },
-  /** Electron has no such dialog (`askSignIn` in browser-dialogs.ts). */
+  /** `askSignIn` in browser-dialogs.ts. */
   async showSignInBox(o: Questions["dialog.sign-in"]): Promise<{ name: string; password: string } | null> {
     return (await ask("dialog.sign-in", o)).given;
   },
@@ -187,7 +219,7 @@ export const dialog = {
 
 export const shell = {
   openExternal: async (url: string): Promise<void> => void (await ask("open.url", { url })),
-  /** Electron's way: the error's text, or "". */
+  /** The error's text, or "". */
   openPath: (file: string): Promise<string> =>
     ask("open.path", { path: file }).then(
       () => "",
@@ -218,7 +250,7 @@ export class Notification extends EventEmitter {
 let lastBlocker = 0;
 export const systemPreferences = {
   /** macOS asks by itself when a page is let use it. */
-  askForMediaAccess: async (): Promise<boolean> => true,
+  askForMediaAccess: (async () => true) as (what: "microphone") => Promise<boolean>,
 };
 
 export const powerSaveBlocker = {
@@ -236,13 +268,11 @@ export const safeStorage = {
   decryptStringAsync: async (data: Buffer): Promise<{ result: string }> => ({ result: (await ask("keychain.open", { sealed: data.toString("base64") })).text }),
 };
 
-/** Node's requests: the network settings are applied to them (network-electron.ts). */
+/** Node's requests: the network settings are applied to them (use-network.ts). */
 export const net = { fetch: (url: string, init?: RequestInit): Promise<Response> => fetch(url, init) };
 
 export const session = {
   defaultSession: {
-    /** There is no Chromium whose requests would need one. */
-    setProxy: async (): Promise<void> => undefined,
     resolveProxy: async (url: string): Promise<string> =>
       ask("proxy.resolve", { url }).then(
         (r) => r.proxy,
@@ -262,12 +292,9 @@ setGivers({
 });
 export { BaseWindow, WebContentsView };
 
-/** Updates are the native app's own (docs/project/roadmap.md); src/updates.ts is only asked whether they are on. */
-export const autoUpdater = new EventEmitter();
-
 // ── Processes ─────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Electron's utility process as a Node process of its own (child.ts gives it `process.parentPort`). */
+/** A Node process of its own (child.ts gives it `process.parentPort`). */
 export class UtilityProcess extends EventEmitter {
   constructor(private readonly child: ChildProcess) {
     super();
@@ -304,7 +331,7 @@ export const utilityProcess = {
       // This process's own options come first: in a packaged Mac app they check every file that is loaded, also the one here.
       execArgv: [...process.execArgv, "--import", pathToFileURL(path.join(here, "app-host-child.cjs")).href],
       stdio: ["ignore", "pipe", "pipe", "ipc"],
-      // Copies values the way Electron does, `undefined` and bytes included.
+      // Copies values as they are, `undefined` and bytes included.
       serialization: "advanced",
       windowsHide: true,
     } as Parameters<typeof fork>[2]);

@@ -6,7 +6,7 @@
  * can't start, stop or pay for anything. The handlers are in host.ts, with its sender check.
  */
 
-import { BrowserWindow } from "electron";
+import { BrowserWindow } from "../app-host/system.js";
 
 import { cloudSessions, type CloudSessions } from "@/lib/cloud/cloud-sessions";
 import type { RunInfo } from "@/lib/cloud/cloud-machine";

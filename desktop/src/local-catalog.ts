@@ -11,7 +11,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { Notification, app } from "electron";
+import { Notification, app } from "./app-host/system.js";
 
 import { BUNDLED_CATALOG, catalogFrom, newerCatalog, worthTelling, type Catalog } from "@/lib/models/local-catalog";
 

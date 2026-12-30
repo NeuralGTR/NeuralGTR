@@ -7,7 +7,7 @@ import type { HostEvent } from "@/lib/agent/protocol";
 import { serveHost, type Connection } from "@/lib/agent/wire";
 
 import { appCalls } from "./calls";
-import { BrowserWindow, ipcMain, onWindowMessage } from "./electron";
+import { BrowserWindow, ipcMain, onWindowMessage } from "./system";
 import { inPlace, openElsewhere, type Place } from "./elsewhere";
 import type { codeSettingsIn } from "./settings";
 

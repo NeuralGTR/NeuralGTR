@@ -12,7 +12,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, shell } from "electron";
+import { app, shell } from "../app-host/system.js";
 
 import { keychainAvailable, seal, unseal } from "../keychain.js";
 import { oauth, type Entry } from "./mcp-oauth.js";

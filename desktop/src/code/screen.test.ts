@@ -21,7 +21,7 @@ const ui = vi.hoisted(() => ({
   live: [] as Record<string, unknown>[],
 }));
 
-vi.mock("electron", () => {
+vi.mock("../app-host/system", () => {
   // The app's own window, where the setup shows.
   const appWindow = {
     isDestroyed: () => false,

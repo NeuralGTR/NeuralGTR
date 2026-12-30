@@ -10,7 +10,7 @@ import { tellUnsaved } from "../unsaved.js";
 import { readFiles } from "./attachments.js";
 import { computerKeys } from "./computers.js";
 import { addDocuments } from "./documents.js";
-import { app, invoke } from "./electron.js";
+import { app, invoke } from "./system.js";
 import { heldKeys } from "./held-keys.js";
 import type { openPython } from "./python.js";
 import type { codeSettingsIn } from "./settings.js";

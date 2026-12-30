@@ -39,14 +39,3 @@ export function reachOfName(hostname: string): Reach | null {
   const ip = hostname.replace(/^\[|\]$/g, "").replace(/\.$/, "");
   return isIP(ip) ? reachOfAddress(ip) : reachOfHost(hostname);
 }
-
-/**
- * Where a host leads, with `find` for the addresses of a name. A near name is looked up too: `my-laptop.local` can be this
- * computer. One that nobody answers for goes to the proxy or fails.
- */
-export async function reachOfNamed(hostname: string, find: (hostname: string) => Promise<string[]>): Promise<Reach> {
-  const known = reachOfName(hostname);
-  if (known === "public" || known === "loopback") return known;
-  const all = await find(hostname).catch(() => []);
-  return nearest([known ?? "public", ...all.map(reachOfAddress)]);
-}
