@@ -22,9 +22,12 @@ export const APP = mac ? ID : PROGRAM;
 export const shell = (words) => (windows ? ["cmd.exe", "/d", "/s", "/c", `"${words}"`] : ["bash", "-c", words]);
 const asIs = (command) => ({ windowsVerbatimArguments: command === "cmd.exe" });
 
+/** As the Finder starts an app: with 256 files open at most, where a shell on GitHub's Macs allows far more. */
+const opened = (command, args) => (mac ? ["/bin/sh", ["-c", 'ulimit -S -n 256 && exec "$@"', "sh", command, ...args]] : [command, args]);
+
 export function run(command, args, minutes = 4, more = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { env: { ...env, ...more }, stdio: ["ignore", "pipe", "pipe"], ...asIs(command) });
+    const child = spawn(...opened(command, args), { env: { ...env, ...more }, stdio: ["ignore", "pipe", "pipe"], ...asIs(command) });
     let said = "";
     for (const s of [child.stdout, child.stderr]) s.on("data", (d) => (said += d));
     const late = setTimeout(() => {

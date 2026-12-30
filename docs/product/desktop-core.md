@@ -1122,7 +1122,8 @@ without user namespaces it refused. On Arch, on x64, no library was missing. In 
 
 **What tries it:** `--check` starts the package's own engine and has it load an empty page. It says `engine: yes`, or `none`, `damaged`, `ended`, `crashed` or `late`. `try.mjs start` expects a yes unless `NGTR_TRY_ENGINE` says
 otherwise: `none` for packages without one, `there` for the app for Intel on a Mac with Apple silicon, which can't say how it runs, and `ended` in the containers of Fedora and Arch, which give Chromium no sandbox, so that the engine has to refuse. So **on Fedora and Arch only the refusal is tried in CI**.
-GitHub's Mac with Intel starts the package for Intel. On a Mac `try.mjs changed` also changes a file of the engine, which must then not start.
+GitHub's Mac with Intel starts the package for Intel. On a Mac `try.mjs changed` also changes a file of the engine, which must then not start. There the app is tried with 256 open files at most,
+as the Finder starts it: the first version, 0.7.0, held more than that open, so its browser started from a shell and not from the Finder.
 
 ##### The engine in CI
 
