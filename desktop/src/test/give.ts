@@ -2,7 +2,7 @@
 
 import type { Socket } from "node:net";
 
-import { HandoverError, linesFrom, type Source } from "./format.js";
+import { HandoverError, linesFrom, type Source } from "../handover/format.js";
 
 /** Done when the other end has all of it on disk. */
 export async function give(socket: Socket, answers: AsyncIterable<string>, source: Source, stop: AbortSignal, tell: (items: number) => void = () => undefined): Promise<void> {

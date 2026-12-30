@@ -60,7 +60,7 @@ const accountFile = () => path.join(app.getPath("userData"), "account.bin");
 const featuresFile = () => path.join(app.getPath("userData"), "account-features.json");
 
 /**
- * The service this build offers (scripts/build-info.mjs, NEURALGTR_ACCOUNT_SERVER). A run from source without one
+ * The service this build offers (app/packaging/stage.mjs, NEURALGTR_ACCOUNT_SERVER). A run from source without one
  * offers the local dev server (`npm run dev` in web/), where the developer is signed in; a packaged build without one asks.
  */
 function buildServer(): string {

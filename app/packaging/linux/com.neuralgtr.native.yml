@@ -1,6 +1,10 @@
 # The native app as a Flatpak, from the folder linux.mjs packaged (docs/product/desktop-core.md#packages):
 #   node app/packaging/linux.mjs flatpak
-# The permissions are the Electron app's, for the same reasons (desktop/packaging/flatpak/com.neuralgtr.desktop.yml).
+#
+# Why these permissions: NeuralGTR Code works on folders anywhere on the computer and runs their commands, git, hooks and MCP servers with the
+# computer's own tools, so it needs the host file system and org.freedesktop.Flatpak (its programs run through `flatpak-spawn --host`,
+# desktop/src/code/host-command.ts; the command sandbox is then the computer's bubblewrap). /tmp is shared so the Code terminal's files are the
+# same on both sides.
 app-id: com.neuralgtr.native
 # GNOME's, for WebKitGTK, which freedesktop's own doesn't have.
 runtime: org.gnome.Platform

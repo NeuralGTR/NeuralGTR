@@ -97,12 +97,12 @@ jobs:
             # The native app reads its words from the web app's catalogs; the rest it takes from web/src reaches it as app/fixtures.
             # The browser engine is apart from the app's workspace.
             case "$f" in app/browser/*) ;; app/*|web/src/messages/*) app=true ;; esac
-            # Its proof starts the host's proxy, which reads the Electron app's address rules.
+            # Its proof starts the host's proxy, which reads the address rules in desktop/src/code.
             case "$f" in app/browser/*|.github/workflows/browser-engine.yml|app/packaging/linux/apparmor-browser|app/crates/ngtr-engine/*|app/crates/ngtr-app/src/engine_*.rs|app/crates/ngtr-app/src/link.rs|app/crates/ngtr-native/examples/engine_host.rs|app/crates/ngtr-native/examples/engine_sound.*|app/crates/ngtr-app/examples/websites.mjs|desktop/src/app-host/web-*.ts|desktop/src/app-host/engine-pages.ts|desktop/src/app-host/page-files.ts|desktop/src/app-host/python.ts|web/src/lib/chat/python-runner.ts|desktop/scripts/native-host.mjs|desktop/src/code/browser*.ts|desktop/scripts/pinned-archive.mjs) browser=true ;; esac
             # The app's websites are tried in a real window with the host's proxy and address rules (examples/websites.mjs), and with the
             # whole host (websites_host.mjs).
             # The packaging's own tests read what a release and the engine's jobs are made of.
-            case "$f" in desktop/src/app-host/web-*.ts|desktop/src/code/browser*.ts|desktop/scripts/linux-repo-lists.mjs|.github/workflows/desktop-builds.yml|.github/workflows/browser-engine.yml) app=true ;; esac
+            case "$f" in desktop/src/app-host/web-*.ts|desktop/src/code/browser*.ts|desktop/scripts/linux-repo-lists.mjs|desktop/src/code/rules.ts|.github/workflows/release.yml|.github/workflows/browser-engine.yml) app=true ;; esac
             # The local-models image: its files, what it pins and the server's own code.
             case "$f" in deploy/local-models/*|.dockerignore|desktop/llama-server.json|desktop/scripts/fetch-llama.mjs|desktop/scripts/pinned-archive.mjs|desktop/scripts/build-cli.mjs|desktop/package-lock.json|desktop/cli/local-models.ts|desktop/src/local-core.ts|desktop/src/local-api*.ts|desktop/src/local-runner.ts) image=true ;; esac
           done <<< "$files"
@@ -178,7 +178,6 @@ jobs:
           cache-dependency-path: |
             desktop/package-lock.json
             web/package-lock.json
-      # --ignore-scripts: no Electron binary download; lint, typecheck and tests don't need it.
       - run: npm ci --ignore-scripts
       # ngtr (cli/) is typechecked and tested with the web app's agent code, which needs the web app's packages.
       - run: npm ci --ignore-scripts
@@ -199,8 +198,8 @@ jobs:
           bwrap --unshare-pid --unshare-net --ro-bind / / true
       - name: Unit tests
         run: npm test
-      # Fails when a module imports a part of Electron the native app's host doesn't have (src/app-host/electron.ts).
-      - name: Bundle the main process and the native app's host
+      # Fails when a module imports what the app's host doesn't have (src/app-host/electron.ts).
+      - name: Bundle the app's host
         run: node scripts/build-main.mjs
 
   desktop-windows:
@@ -239,9 +238,6 @@ jobs:
       - run: npx vitest run src/app-host/web-view.test.ts -t "is a download"
         if: ${{ !cancelled() }}
       - run: npx vitest run src/code/host.test.ts -t "starts the git of PATH"
-        if: ${{ !cancelled() }}
-      # Whom the app gives the account of the user's computer: Electron itself is asked, with the app's own main process.
-      - run: npx install-electron && node scripts/build-main.mjs && npx vitest run src/computer-account.test.ts
         if: ${{ !cancelled() }}
 
   extension:

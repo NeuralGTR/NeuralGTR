@@ -12,7 +12,11 @@ import { checkRpms, debLists } from "../../desktop/scripts/linux-repo-lists.mjs"
 const skip = process.platform === "win32";
 const root = path.join(import.meta.dirname, "..", "..");
 const NATIVE = path.join(root, "app/packaging/linux");
-const ELECTRON = path.join(root, "desktop/packaging/linux");
+/** What the Electron app's packages run when they are removed, as its last release (0.7.0) has it on people's computers. */
+const ELECTRON = {
+  "deb-postrm": 'set -e\nif [ "$1" = purge ]; then\n  rm -f /etc/apt/sources.list.d/neuralgtr.sources /usr/share/keyrings/neuralgtr.asc\nfi\n',
+  "rpm-postun": 'if [ "$1" = 0 ]; then\n  rm -f /etc/yum.repos.d/neuralgtr.repo /etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr\nfi\n',
+};
 const made = [];
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
@@ -30,11 +34,12 @@ function system() {
   // What the Electron app's packages have added.
   const electron = ["etc/apt/sources.list.d/neuralgtr.sources", "usr/share/keyrings/neuralgtr.asc", "etc/yum.repos.d/neuralgtr.repo", "etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr"];
   for (const f of electron) put(f, "Electron's");
-  const script = (folder, name, ...args) => {
-    const words = readFileSync(path.join(folder, name), "utf8").replaceAll(/(?<=[\s"=])\/(?=etc|usr|sbin)/g, `${at}/`);
+  const run = (text, name, ...args) => {
+    const words = text.replaceAll(/(?<=[\s"=])\/(?=etc|usr|sbin)/g, `${at}/`);
     execFileSync("sh", ["-c", words, name, ...args]);
   };
-  return { at, put, electron, script, has: (f) => existsSync(path.join(at, f)), read: (f) => readFileSync(path.join(at, f), "utf8") };
+  const script = (name, ...args) => run(readFileSync(path.join(NATIVE, name), "utf8"), name, ...args);
+  return { at, put, electron, run, script, has: (f) => existsSync(path.join(at, f)), read: (f) => readFileSync(path.join(at, f), "utf8") };
 }
 
 const KINDS = {
@@ -45,21 +50,22 @@ const KINDS = {
 for (const [kind, k] of Object.entries(KINDS)) {
   test(`.${kind}: it adds a repository of its own, which the Electron app's removal leaves alone`, { skip }, () => {
     const s = system();
-    s.script(NATIVE, ...k.add);
+    s.script(...k.add);
     assert.ok(s.read(k.file).includes(k.address), s.read(k.file));
     // The key it names is its own too: apt stops altogether when a key is missing, or when two files name two for one address.
     assert.ok(s.read(k.file).includes(`/${k.key}`));
     assert.equal(s.read(k.key), "the key");
-    s.script(ELECTRON, ...k.gone);
+    s.run(ELECTRON[k.gone[0]], ...k.gone);
+    assert.ok(!s.has(s.electron.find((f) => f.includes(kind === "deb" ? "apt" : "yum"))));
     assert.ok(s.has(k.file) && s.has(k.key));
   });
 
   test(`.${kind}: its own removal takes its two files and none of the Electron app's`, { skip }, () => {
     const s = system();
-    s.script(NATIVE, ...k.add);
-    s.script(NATIVE, ...k.stays);
+    s.script(...k.add);
+    s.script(...k.stays);
     assert.ok(s.has(k.file) && s.has(k.key));
-    s.script(NATIVE, ...k.gone);
+    s.script(...k.gone);
     assert.ok(!s.has(k.file) && !s.has(k.key));
     for (const f of s.electron) assert.equal(s.read(f), "Electron's");
   });
@@ -67,15 +73,15 @@ for (const [kind, k] of Object.entries(KINDS)) {
   test(`.${kind}: a file that was changed stays, and an admin or a build without an address adds none`, { skip }, () => {
     const changed = system();
     changed.put(k.file, "Enabled: no");
-    changed.script(NATIVE, ...k.add);
+    changed.script(...k.add);
     assert.equal(changed.read(k.file), "Enabled: no");
     const refused = system();
     refused.put("etc/default/neuralgtr", "add_repository=false\n");
-    refused.script(NATIVE, ...k.add);
+    refused.script(...k.add);
     assert.ok(!refused.has(k.file));
     const trial = system();
     rmSync(path.join(trial.at, "usr/lib/neuralgtr-native/linux-repo"), { recursive: true });
-    trial.script(NATIVE, ...k.add);
+    trial.script(...k.add);
     assert.ok(!trial.has(k.file) && !trial.has(k.key));
   });
 }
@@ -90,23 +96,23 @@ test("the browser engine's profile is loaded where the system knows such ones, a
     return s;
   };
   const s = with4();
-  s.script(NATIVE, "deb-postinst", "configure");
+  s.script("deb-postinst", "configure");
   assert.equal(s.read(profile), "the profile");
   // An update calls the old package's script too, after the new one's files are there.
-  s.script(NATIVE, "deb-postrm", "upgrade");
+  s.script("deb-postrm", "upgrade");
   assert.ok(s.has(profile));
-  s.script(NATIVE, "deb-postrm", "remove");
+  s.script("deb-postrm", "remove");
   assert.ok(!s.has(profile));
   assert.deepEqual(s.read("asked").trim().split("\n"), [`-r -T -W ${s.at}/${profile}`, `-R ${s.at}/${profile}`]);
   // Nothing of AppArmor's keeps the package from being installed or removed.
   const refused = with4("exit 1");
-  refused.script(NATIVE, "deb-postinst", "configure");
+  refused.script("deb-postinst", "configure");
   assert.ok(refused.has(profile) && refused.has(KINDS.deb.file));
-  refused.script(NATIVE, "deb-postrm", "purge");
+  refused.script("deb-postrm", "purge");
   assert.ok(!refused.has(profile) && !refused.has(KINDS.deb.file));
   // Without AppArmor 4 there is none.
   const older = system();
-  older.script(NATIVE, "deb-postinst", "configure");
+  older.script("deb-postinst", "configure");
   assert.ok(!older.has(profile) && older.has(KINDS.deb.file));
 });
 

@@ -1,6 +1,6 @@
 #!/bin/bash
 # The handover in Arch's container (.github/workflows/native-handover.yml): makes both packages from their recipes, the native app's .deb and the
-# Electron app's zip lying there already, installs them, and tries the handover as a user who isn't root.
+# Electron app's zip and recipe (electron/) lying there already, installs them, and tries the handover as a user who isn't root.
 set -euxo pipefail
 pacman -Syu --noconfirm --needed nodejs git xorg-server-xvfb xorg-xauth vulkan-swrast dbus at-spi2-core python-gobject imagemagick \
   xorg-xwininfo xdotool tesseract tesseract-data-eng ttf-dejavu glib2 procps-ng
@@ -8,7 +8,7 @@ useradd -m builder
 
 node app/packaging/linux.mjs aur
 mkdir /tmp/electron
-cp desktop/packaging/aur/* LICENSE desktop/out/NeuralGTR-linux-x64-*.zip /tmp/electron/
+cp electron/desktop/packaging/aur/* electron/LICENSE electron/NeuralGTR-linux-x64-*.zip /tmp/electron/
 cp -R app/packaging/build/aur /tmp/native
 chown -R builder /tmp/electron /tmp/native
 for dir in /tmp/native /tmp/electron; do

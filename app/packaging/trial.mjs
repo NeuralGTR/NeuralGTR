@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import os from "node:os";
 import path from "node:path";
 
-import { until, wait } from "../../desktop/scripts/app-page.mjs";
+import { until, wait } from "./app-page.mjs";
 import { ID, OWN, PROGRAM } from "./stage.mjs";
 
 const mac = process.platform === "darwin";

@@ -1,4 +1,4 @@
-# A rehearsal of the native app's release (docs/product/desktop-core.md#a-rehearsal), by hand: what desktop-builds.yml and release-channels.yml do with a
+# A rehearsal of the native app's release (docs/product/desktop-core.md#a-rehearsal), by hand: what release.yml and release-channels.yml do with a
 # version's tag, with keys made here and nothing sent anywhere. The packages come from a run of "Native app builds" of the last 24 hours. The two
 # for Linux on x64 are built here, an earlier version and the release's, with the update address that a release has. A stand-in for GitHub on the
 # same machine then has the release (app/packaging/rehearse.mjs): the website reads it there, and the app, apt, dnf and winget get it through the website.
@@ -77,7 +77,7 @@ jobs:
           fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
           echo "NEURALGTR_LINUX_REPO_KEY=$fpr" >> "$GITHUB_ENV"
           # The packages carry this one, and the app's own scripts tell apt and dnf of it.
-          gpg --armor --export "$fpr" > desktop/packaging/linux/neuralgtr.asc
+          gpg --armor --export "$fpr" > app/packaging/linux/neuralgtr.asc
           node app/packaging/rehearse.mjs certificate "$RUNNER_TEMP/certificate"
       - name: Build the earlier version and the release's
         run: |
@@ -109,8 +109,7 @@ jobs:
           rm -rf made
           grep -q "macos.*MADE UP" collected.txt || echo "mac=yes" >> "$GITHUB_OUTPUT"
           cp desktop/build/neuralgtr-ngtr-*.tgz release/
-          touch release/SHA256SUMS.txt
-          mkdir from && mv release/NeuralGTR-* from/
+          mv release from
           NGTR_UPDATE_SIGNING_KEY="$(cat "$RUNNER_TEMP/update-key.pem")" node app/packaging/draft.mjs gather from release "$VERSION" "https://github.com/NeuralGTR/NeuralGTR/releases/download/v$VERSION"
           rm -rf from
           (cd release && sha256sum --check --quiet SHA256SUMS.txt && ls -l && du -sh .)
@@ -167,7 +166,7 @@ jobs:
           (cd web && npm run build)
           feed="$NGTR_UPDATE_FEED"
           electron=https://neuralgtr.com/updates/desktop/linux-x64/latest.json
-          last=$(jq -r '[.[] | select((.draft or .prerelease) | not)][0].tag_name | ltrimstr("v")' "$RUNNER_TEMP/releases.json")
+          last=$(jq -r '[.[] | select((.draft or .prerelease | not) and any(.assets[]; .name == "RELEASES-x64"))][0].tag_name | ltrimstr("v")' "$RUNNER_TEMP/releases.json")
           for is in draft prerelease published; do
             echo $is > "$state"
             # What it read of GitHub it keeps for an hour, so it starts anew.

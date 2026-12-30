@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import os from "node:os";
 import path from "node:path";
 
-import { until, wait } from "../../desktop/scripts/app-page.mjs";
+import { until, wait } from "./app-page.mjs";
 import { serve } from "./serve.mjs";
 import { ID, OWN, PROGRAM } from "./stage.mjs";
 import { ownKeychain, readyForNext } from "./throwaway.mjs";

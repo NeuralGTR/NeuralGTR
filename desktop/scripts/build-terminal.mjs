@@ -1,6 +1,6 @@
 // Builds the terminal service (desktop/native/terminal, docs/product/code.md#terminal) with cargo:
 // build/bin/<arch>/ngtr-terminal[.exe] for each processor given (default: this one), and build/bin/ngtr-terminal[.exe]
-// for this computer, which `npm start` and ngtr use. forge.config.js puts the matching one in each package.
+// for this computer, which the app from source and ngtr use. app/packaging puts the matching one in each package.
 // `node scripts/build-terminal.mjs x64 arm64`; each target needs `rustup target add <triple>`, and on Linux the
 // arm64 build from an x64 machine needs gcc-aarch64-linux-gnu (its linker).
 import { execFileSync } from "node:child_process";

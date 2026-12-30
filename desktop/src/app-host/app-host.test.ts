@@ -38,7 +38,6 @@ vi.mock("electron", async () => ({
     },
   },
 }));
-vi.mock("../code/screen-system.js", () => import("./screen-system"));
 
 const { limitBrowser } = await import("../code/browser");
 const { followLanguage } = await import("../app-locale");

@@ -26,10 +26,10 @@ import type { Item } from "./format";
 vi.mock("electron", () => import("../app-host/electron"));
 
 const { openDoor, enter, sweepDoor } = await import("./door");
-const { feed } = await import("./feed");
+const { feed } = await import("../test/feed");
 const { filesData } = await import("./files-data");
 const { HandoverError, linesFrom, jsonItem, PART_BYTES } = await import("./format");
-const { give } = await import("./give");
+const { give } = await import("../test/give");
 const { handedOver, mergeStaged } = await import("./merge");
 const { stage, staged } = await import("./staging");
 const { take } = await import("./take");

@@ -1,7 +1,7 @@
 /**
  * The website's download links (docs/product/web.md#website): `/download/<package>` sends the browser straight to that
  * file of the latest stable GitHub Release, so a download starts with one click instead of a page of files. The names
- * are the native app's (app/packaging), and the Electron app's (desktop/scripts/release-assets.mjs) for a release without it.
+ * are the native app's (app/packaging), and the Electron app's for a release without it (0.6.1 and before).
  * A package the release doesn't have falls back to the release's page.
  */
 

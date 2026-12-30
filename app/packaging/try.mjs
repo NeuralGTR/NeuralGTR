@@ -31,7 +31,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
-import { until } from "../../desktop/scripts/app-page.mjs";
+import { until } from "./app-page.mjs";
 import { handsOver } from "./handover.mjs";
 import { follows, linkable } from "./links.mjs";
 import { opensFromMenu } from "./menu.mjs";

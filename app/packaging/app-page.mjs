@@ -1,5 +1,5 @@
 // Reaching a page of a packaged Electron app through the port it was started with (--remote-debugging-port), for the checks that start
-// one: start-package.mjs here, and the handover's trial (app/packaging/try.mjs).
+// one: the handover's trial (handover.mjs), with the last Electron app that was released.
 
 export const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 

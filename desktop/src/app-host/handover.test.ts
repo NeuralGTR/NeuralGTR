@@ -13,11 +13,11 @@ import type { CodeSession } from "@/lib/agent/protocol";
 import { KEEP_MS, copyFolder, waitingCopy } from "../handover/copy-file";
 import { doorFolder, openDoor } from "../handover/door";
 import { jsonItem, linesFrom, type Source } from "../handover/format";
-import { give } from "../handover/give";
 import { handedOver } from "../handover/merge";
 import { staged } from "../handover/staging";
 
 import { ggufFile } from "../test/gguf-file";
+import { give } from "../test/give";
 
 import { addHandedOver, openHandover, type HandoverState } from "./handover";
 

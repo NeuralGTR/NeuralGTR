@@ -111,7 +111,7 @@ jobs:
           fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
           dir="$RUNNER_TEMP/repo-test"; mkdir -p "$dir"
           cp app/packaging/build/packages/*.deb app/packaging/build/packages/*.rpm "$dir/"
-          NEURALGTR_LINUX_REPO_KEY="$fpr" node desktop/scripts/linux-repo.mjs "$dir" native
+          NEURALGTR_LINUX_REPO_KEY="$fpr" node desktop/scripts/linux-repo.mjs "$dir"
           gpg --batch --verify "$dir/native-apt-InRelease"
           gpg --batch --verify "$dir/native-rpm-repodata_repomd.xml.asc" "$dir/native-rpm-repodata_repomd.xml"
           grep -hx "Package: neuralgtr-native" "$dir"/native-apt-main_binary-*_Packages

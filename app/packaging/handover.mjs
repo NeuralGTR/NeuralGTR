@@ -1,11 +1,11 @@
 // The whole handover between the two packaged apps, as a user does it (try.mjs handover): a large made-up install, a no, a copy that is broken off
-// from each side, one that goes through, and the Electron app again afterwards. On a Mac the copy goes through a file
+// from each side, one that goes through, and the Electron app again afterwards. The Electron app is the last one that was released. On a Mac the copy goes through a file
 // (docs/product/desktop-core.md#the-copy-on-a-mac), so there the way to it differs, and what has to be true of it doesn't.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { evaluate, until, wait } from "../../desktop/scripts/app-page.mjs";
+import { evaluate, until, wait } from "./app-page.mjs";
 import { copiedWrong, differ, madeCheckpoint, sums, wentBack } from "./checkpoints.mjs";
 import { PORT } from "./serve.mjs";
 import { OWN } from "./stage.mjs";
@@ -151,8 +151,9 @@ export async function handsOver(all, folder) {
   const shed = path.join(folder, "shed");
   mkdirSync(shed);
   for (const f of [native, other]) uncounted(f);
-  // As the update feed names the release to move to, which this build has none of.
-  const { version } = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "..", "desktop", "package.json"), "utf8"));
+  // As the update feed names the release to move to, which can't be reached here.
+  const version = process.env.ELECTRON;
+  if (!version) throw new Error("ELECTRON must be the Electron app's version.");
   const named = { version: "1.0.0", url: "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v1.0.0" };
   const feed = path.join(other, "new-app.json");
   writeFileSync(feed, JSON.stringify({ of: version, app: named, moved: false }));

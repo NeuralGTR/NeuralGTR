@@ -1,5 +1,5 @@
 // Builds the web app (../web) as a Next.js standalone server and copies it to build/web, which the
-// desktop app runs in a utility process (src/main.ts) and bundles as a resource (forge.config.js).
+// desktop app's host runs as a process of its own (src/web-server.ts) and every package ships.
 import { execFileSync } from "node:child_process";
 import { cpSync, existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";

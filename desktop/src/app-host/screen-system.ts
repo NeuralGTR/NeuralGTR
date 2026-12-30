@@ -1,5 +1,5 @@
 /**
- * What screen control needs of the operating system (src/code/screen-system.ts), for the native app: this host has no
+ * What screen control (src/code/screen.ts) needs of the operating system: this host has no
  * windows, so `ngtr-input --screen` (desktop/native/input/src/screen/) knows the screens and macOS's permissions, takes the
  * pictures, draws the glow, the cursor and the bar, and hears Esc. macOS counts it as the app, which started this host.
  * One JSON request a line, answered in order; the user's Pause, Resume and Stop come in between.
@@ -8,10 +8,35 @@
 import readline from "node:readline";
 
 import { spawn, type ChildProcessWithoutNullStreams } from "../start.js";
-import type { Display, OverlayAction, Rectangle, Source } from "../code/screen-system.js";
 import { bundleIdIn, inputEnv, program } from "../programs.js";
 
-export type { Display, OverlayAction, Picture, Rectangle, Source } from "../code/screen-system.js";
+export interface Rectangle {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+export interface Display {
+  id: number;
+  bounds: Rectangle;
+  /** Without the menu bar, the taskbar and the Dock. */
+  workArea: Rectangle;
+  scaleFactor: number;
+}
+export interface Picture {
+  isEmpty(): boolean;
+  getSize(): { width: number; height: number };
+  toJPEG(quality: number): Buffer;
+}
+/** A screen or a window the system can picture. */
+export interface Source {
+  /** `window:<the system's window id>:<n>` for a window. */
+  id: string;
+  name: string;
+  display_id: string;
+  thumbnail: Picture;
+}
+export type OverlayAction = "pause" | "resume" | "stop";
 
 export const GLIDE_MS = 420;
 

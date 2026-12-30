@@ -33,7 +33,7 @@ import { isAppUrl } from "../policy.js";
 import { lastWindow } from "../windows.js";
 
 import { hostPath, onHost } from "./host-command.js";
-import * as system from "./screen-system.js";
+import * as system from "../app-host/screen-system.js";
 import { ToolError } from "./rules.js";
 import {
   APP_TOOLS,

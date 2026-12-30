@@ -1,12 +1,11 @@
 // The Linux package repositories' metadata for one release (docs/product/desktop.md#linux-repositories), written into
-// the release folder as files the website serves at /linux/apt and /linux/rpm (web/src/lib/changelog/linux-repo.ts):
-//   node scripts/linux-repo.mjs <release folder> [native]
-// With `native` it makes the native app's own, of its packages alone, under /linux/native/apt and /linux/native/rpm, and its files
-// begin with `native-` (docs/product/desktop-core.md#linux-repositories).
-// Run by release-assets.mjs on Linux, with the signing key already in gpg's keyring and its fingerprint in
+// the release folder as files the website serves at /linux/native/apt and /linux/native/rpm (web/src/lib/changelog/linux-repo.ts):
+//   node desktop/scripts/linux-repo.mjs <release folder>
+// /linux/apt and /linux/rpm are the Electron app's, whose files are in the release 0.7.0 and the ones before.
+// Run by app/packaging/draft.mjs on Linux, with the signing key already in gpg's keyring and its fingerprint in
 // NEURALGTR_LINUX_REPO_KEY. It signs the .rpm files in place (rpmsign), then writes the apt repository (apt-ftparchive:
-// Packages for amd64 and arm64, Release, InRelease, Release.gpg) as `apt-<path with / as _>` and the dnf repository
-// (createrepo_c, fixed file names, repomd.xml.asc) as `rpm-repodata_<file>`. Needs apt-utils, createrepo-c, rpm and gpg.
+// Packages for amd64 and arm64, Release, InRelease, Release.gpg) as `native-apt-<path with / as _>` and the dnf repository
+// (createrepo_c, fixed file names, repomd.xml.asc) as `native-rpm-repodata_<file>`. Needs apt-utils, createrepo-c, rpm and gpg.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -15,16 +14,14 @@ import { gunzipSync, zstdDecompressSync } from "node:zlib";
 
 import { checkRpms, debLists } from "./linux-repo-lists.mjs";
 
-const [out, whose] = process.argv.slice(2);
-const native = whose === "native";
+const [out] = process.argv.slice(2);
 const key = process.env.NEURALGTR_LINUX_REPO_KEY;
-if (!out || !key || (whose && !native)) {
-  console.error("usage: NEURALGTR_LINUX_REPO_KEY=<fingerprint> node scripts/linux-repo.mjs <release folder> [native]");
+if (!out || !key) {
+  console.error("usage: NEURALGTR_LINUX_REPO_KEY=<fingerprint> node scripts/linux-repo.mjs <release folder>");
   process.exit(1);
 }
-/** The native app's packages have the system in their name, the Electron app's don't: neither repository gives the other's. */
-const files = readdirSync(out).filter((f) => /^NeuralGTR-\d.*-linux-/.test(f) === native);
-const [program, before] = native ? ["neuralgtr-native", "native-"] : ["neuralgtr", ""];
+const files = readdirSync(out);
+const [program, before] = ["neuralgtr-native", "native-"];
 const debs = files.filter((f) => f.endsWith(".deb"));
 const rpms = files.filter((f) => f.endsWith(".rpm"));
 if (!debs.length || !rpms.length) throw new Error(`linux-repo: no .deb or .rpm in ${out}`);

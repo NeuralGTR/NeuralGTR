@@ -5,7 +5,7 @@ import { existsSync, lstatSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { until, wait } from "../../desktop/scripts/app-page.mjs";
+import { until, wait } from "./app-page.mjs";
 import { follows, linkable } from "./links.mjs";
 import { ID, NAME, OWN } from "./stage.mjs";
 import { APP, dataOf, onlyForGitHub, programs, run, screen, tellLogs } from "./trial.mjs";

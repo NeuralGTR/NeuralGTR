@@ -4,7 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, wr
 import os from "node:os";
 import path from "node:path";
 
-// Only electron is stood in for. The input helper is a real process speaking ngtr-input's JSON lines (its own checks
+// Only the app's window and the system's screens are stood in for. The input helper is a real process speaking ngtr-input's JSON lines (its own checks
 // are tested in desktop/native/input); the dialogs and macOS's permissions answer as each test says.
 const ui = vi.hoisted(() => ({
   answers: [] as number[],
@@ -16,31 +16,12 @@ const ui = vi.hoisted(() => ({
   setup: [] as unknown[],
   restarted: 0,
   userData: "",
-  workspaces: [] as unknown[],
+  overlays: 0,
   shared: [] as number[],
   live: [] as Record<string, unknown>[],
 }));
 
 vi.mock("electron", () => {
-  class BrowserWindow {
-    static getAllWindows = () => [appWindow];
-    private gone = false;
-    webContents = { setWindowOpenHandler: () => {}, on: () => {}, executeJavaScript: async () => undefined };
-    loadURL = async () => {};
-    showInactive = () => {};
-    hide = () => {};
-    setBounds = () => {};
-    setOpacity = () => {};
-    setAlwaysOnTop = () => {};
-    setVisibleOnAllWorkspaces = (_on: boolean, opts: unknown) => ui.workspaces.push(opts);
-    setContentProtection = () => {};
-    setIgnoreMouseEvents = () => {};
-    getMediaSourceId = () => "window:777:0";
-    isDestroyed = () => this.gone;
-    destroy = () => {
-      this.gone = true;
-    };
-  }
   // The app's own window, where the setup shows.
   const appWindow = {
     isDestroyed: () => false,
@@ -50,31 +31,40 @@ vi.mock("electron", () => {
     restore: () => {},
     webContents: { getURL: () => "neuralgtr://app/", send: (channel: string, data: unknown) => (channel === "screen:setup" ? ui.setup.push(data) : channel === "screen:live" && ui.live.push(data as Record<string, unknown>)) },
   };
-  const display = { id: 1, bounds: { x: 0, y: 0, width: 1600, height: 900 }, workArea: { x: 0, y: 25, width: 1600, height: 875 }, scaleFactor: 1 };
-  const keys = new Set<string>();
   return {
     app: { focus: () => {}, getPath: () => ui.userData, relaunch: () => ui.restarted++, quit: () => {}, getPreferredSystemLanguages: () => ["en-US"] },
-    BrowserWindow,
+    BrowserWindow: { getAllWindows: () => [appWindow] },
     dialog: {
       showMessageBox: async (o: { message: string }) => {
         ui.asked.push(o.message);
         return { response: ui.answers.shift() ?? 1 };
       },
     },
-    globalShortcut: { isRegistered: (k: string) => keys.has(k), register: (k: string) => keys.add(k), unregister: (k: string) => keys.delete(k) },
-    screen: { getPrimaryDisplay: () => display, getAllDisplays: () => [display], dipToScreenPoint: (p: unknown) => p },
-    session: { fromPartition: () => ({ setPermissionRequestHandler: () => {}, setPermissionCheckHandler: () => {} }) },
     shell: { openExternal: async (u: string) => void ui.opened.push(u) },
-    systemPreferences: { isTrustedAccessibilityClient: () => ui.trusted, getMediaAccessStatus: () => ui.recording },
-    desktopCapturer: {
-      getSources: async (o: { types: string[] }) => {
-        if (ui.captureFails) throw new Error("Failed to get sources.");
-        // Windows: one source per window id the system shares (the helper lists the windows).
-        if (o.types.includes("window"))
-          return ui.shared.map((id) => ({ id: `window:${id}:0`, name: `window ${id}`, thumbnail: { isEmpty: () => false, getSize: () => ({ width: 800, height: 600 }), toJPEG: () => Buffer.from("jpeg") } }));
-        return [{ display_id: "1", thumbnail: { isEmpty: () => false, getSize: () => ({ width: 1600, height: 900 }), toJPEG: () => Buffer.from("jpeg") } }];
-      },
+  };
+});
+
+// The screens, macOS's permissions, the pictures and the glow, which `ngtr-input --screen` knows and draws (tested in screen-system.test.ts).
+vi.mock("../app-host/screen-system", () => {
+  const picture = (width: number, height: number) => ({ isEmpty: () => false, getSize: () => ({ width, height }), toJPEG: () => Buffer.from("jpeg") });
+  return {
+    GLIDE_MS: 420,
+    refresh: async () => {},
+    ownPids: () => [process.pid],
+    recordingAllowed: () => ui.recording === "granted",
+    accessibilityAllowed: () => ui.trusted,
+    askAccessibility: async () => {},
+    bundleId: () => undefined,
+    displays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1600, height: 900 }, workArea: { x: 0, y: 25, width: 1600, height: 875 }, scaleFactor: 1 }],
+    toPhysical: (p: unknown) => p,
+    stopKey: async () => {},
+    // One picture per window id that the system shares (the helper lists the windows).
+    sources: async (kind: "screen" | "window") => {
+      if (ui.captureFails) throw new Error("Failed to get sources.");
+      if (kind === "window") return ui.shared.map((id) => ({ id: `window:${id}:0`, name: "", display_id: "", thumbnail: picture(800, 600) }));
+      return [{ id: "screen:1:0", name: "", display_id: "1", thumbnail: picture(1600, 900) }];
     },
+    overlay: { show: async () => void ui.overlays++, hide: async () => {}, pause: () => {}, move: () => {}, ripple: () => {}, ids: () => [777], close: () => {} },
   };
 });
 
@@ -126,7 +116,7 @@ const FIRST_USE = "Let NeuralGTR see and use your screen?";
 
 beforeEach(async () => {
   vi.resetModules();
-  Object.assign(ui, { answers: [], asked: [], captureFails: false, trusted: true, recording: "granted", opened: [], setup: [], restarted: 0, workspaces: [], shared: [], live: [] });
+  Object.assign(ui, { answers: [], asked: [], captureFails: false, trusted: true, recording: "granted", opened: [], setup: [], restarted: 0, overlays: 0, shared: [], live: [] });
   ui.userData = mkdtempSync(path.join(dir, "user-"));
   mod = await import("./screen");
   mod.useScreenControl(helper);
@@ -334,10 +324,9 @@ describe.skipIf(process.platform === "win32")("screen control in the main proces
     expect(ui.setup).toMatchObject([{ accessibility: "missing" }]);
   });
 
-  it("puts its glow and bar on every Space without switching macOS's process type (which hides the app's windows)", async () => {
+  it("shows its glow and bar before it uses the screen", async () => {
     await mod.screenTool("screen_screenshot", {});
-    expect(ui.workspaces.length).toBeGreaterThan(0);
-    for (const opts of ui.workspaces) expect(opts).toMatchObject({ skipTransformProcessType: true });
+    expect(ui.overlays).toBeGreaterThan(0);
   });
 
   it("opens the right System Settings pane", async () => {
@@ -386,7 +375,7 @@ describe.skipIf(process.platform === "win32")("background app control in the mai
     await mod.screenTool("app_type", { app: "Notes", text: "milk" });
     expect(sent("app_type")).toEqual([expect.objectContaining({ pid: 601, window: 22, text: "milk" })]);
     // Nothing of the whole-screen control: no overlay windows, no global Esc, no screen-wide input.
-    expect(ui.workspaces).toEqual([]);
+    expect(ui.overlays).toBe(0);
     expect(sent("click").length + sent("type").length + sent("at").length).toBe(0);
   });
 

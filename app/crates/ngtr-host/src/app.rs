@@ -73,8 +73,7 @@ impl AppHost {
     }
 }
 
-/// Everything that steers Node or its OpenSSL: they load code, trust other servers, or write files. The Electron app's fuses turn
-/// off the ones that Electron reads (`desktop/forge.config.js`). `NODE_ENV` only says how a program was built, and
+/// Everything that steers Node or its OpenSSL: they load code, trust other servers, or write files. `NODE_ENV` only says how a program was built, and
 /// `SSL_CERT_FILE` is for the commands the user runs: Node doesn't read it unless it is told to.
 fn loads_code(name: &OsString) -> bool {
     // Windows doesn't tell letters apart by case.

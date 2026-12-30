@@ -1,4 +1,4 @@
-// The Windows installer, one per processor: `node app/packaging/windows.mjs x64`. Signed as desktop/forge.config.js signs:
+// The Windows installer, one per processor: `node app/packaging/windows.mjs x64`. Signed
 // with Azure Artifact Signing (AZURE_ARTIFACT_SIGNING_DLIB, AZURE_ARTIFACT_SIGNING_METADATA, WINDOWS_SIGNTOOL_PATH) or a
 // certificate file (WINDOWS_CERTIFICATE_FILE, WINDOWS_CERTIFICATE_PASSWORD, WINDOWS_SIGNTOOL_PATH); without either it isn't.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";

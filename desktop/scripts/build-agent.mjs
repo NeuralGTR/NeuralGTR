@@ -1,6 +1,6 @@
 // Bundles NeuralGTR Code's agent host (web/src/lib/agent, entry node/host-main.ts) into build/agent-host/host.cjs,
-// which the main process runs in a utility process from launch (src/code/agent-host.ts)
-// and forge.config.js ships as a resource. docs/product/agent-host.md
+// which the app's host runs as a process of its own (src/code/agent-host.ts)
+// and every package ships. docs/product/agent-host.md
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 

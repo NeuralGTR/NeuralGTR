@@ -1,6 +1,6 @@
 /** The items the window reads, one at a time: it is told to read the next one only once this one is on its way. */
 
-import type { Item } from "./format.js";
+import type { Item } from "../handover/format.js";
 
 export interface Feed {
   items: AsyncGenerator<Item>;

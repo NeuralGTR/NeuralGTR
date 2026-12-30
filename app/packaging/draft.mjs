@@ -1,11 +1,10 @@
-// The native app's part of a release (docs/product/desktop-core.md#in-a-release), for .github/workflows/desktop-builds.yml while the
-// repository variable NEURALGTR_NATIVE_RELEASE is `on`:
+// What a release is made of (docs/product/desktop-core.md#in-a-release), for .github/workflows/release.yml:
 //   node app/packaging/draft.mjs ready                                     everything a release needs is set, else it lists what isn't
 //   node app/packaging/draft.mjs gather <artifacts> <release> <version> <address>
-// `gather` puts every package into the release's folder, signs the .rpm files, the Linux repositories and the update answer, and writes SHA256SUMS.txt again.
+// `gather` puts every package and ngtr into the release's folder, signs the .rpm files, the Linux repositories and the update answer, and writes SHA256SUMS.txt.
 import { execFileSync } from "node:child_process";
 import { createHash, createPrivateKey, createPublicKey, verify } from "node:crypto";
-import { copyFileSync, existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { packAur } from "./aur.mjs";
@@ -18,7 +17,7 @@ const PACKAGES = { macos: ["dmg", "zip"], windows: ["exe"], linux: ["deb", "rpm"
 const PROCESSORS = ["aarch64", "x86_64"];
 /** Over how many days a release reaches everyone, by version: 0 is everybody at once, for a security fix. The others take a week. */
 const ROLLOUT = path.join(import.meta.dirname, "rollout.json");
-/** All of these or none. Without them the Windows app is unsigned, as the Electron one is, and the draft says so. */
+/** All of these or none. Without them the Windows app is unsigned, and the draft says so. */
 const WINDOWS = ["AZURE_ARTIFACT_SIGNING_ENDPOINT", "AZURE_ARTIFACT_SIGNING_ACCOUNT", "AZURE_ARTIFACT_SIGNING_PROFILE", "AZURE_CLIENT_ID", "AZURE_CLIENT_SECRET", "AZURE_TENANT_ID"];
 /** What else must be set: by the signing steps and the release job. */
 const NEEDED = {
@@ -71,8 +70,8 @@ function ready() {
   }
   const feed = URL.parse(process.env.NGTR_UPDATE_FEED ?? "");
   if (feed?.protocol !== "https:" || feed.pathname !== FEED || feed.search || feed.hash) wrong.push(`NGTR_UPDATE_FEED must be the website's https address with ${FEED}.`);
-  if (wrong.length) throw new Error(`The native app can't be released:\n${wrong.map((w) => `  ${w}`).join("\n")}`);
-  console.log("Everything a release of the native app needs is set.");
+  if (wrong.length) throw new Error(`It can't be released:\n${wrong.map((w) => `  ${w}`).join("\n")}`);
+  console.log("Everything a release needs is set.");
   if (!signsWindows) console.log(`${process.env.GITHUB_ACTIONS ? "::warning::" : ""}The Windows installers will not be signed: none of ${WINDOWS.join(", ")} is set.`);
 }
 
@@ -82,11 +81,14 @@ function gather(artifacts, release, version, address) {
   if (!process.env.NEURALGTR_LINUX_REPO_KEY) throw new Error("NEURALGTR_LINUX_REPO_KEY isn't set, so the .rpm files and the Linux repositories can't be signed.");
   const from = readdirSync(artifacts, { recursive: true }).map((f) => path.join(artifacts, f));
   const names = Object.entries(PACKAGES).flatMap(([system, endings]) => PROCESSORS.flatMap((cpu) => endings.map((e) => `NeuralGTR-${version}-${system}-${cpu}.${e}`)));
+  names.push(`neuralgtr-ngtr-${version}.tgz`);
   const missing = names.filter((n) => !from.some((f) => path.basename(f) === n));
   if (missing.length) throw new Error(`The release would be without:\n${missing.map((n) => `  ${n}`).join("\n")}`);
+  mkdirSync(release, { recursive: true });
+  if (readdirSync(release).length) throw new Error(`${release} isn't empty.`);
   for (const n of names) copyFileSync(from.find((f) => path.basename(f) === n), path.join(release, n));
   // It signs the .rpm files, so before anything takes their checksum.
-  execFileSync(process.execPath, [path.join(import.meta.dirname, "..", "..", "desktop", "scripts", "linux-repo.mjs"), release, "native"], { stdio: "inherit" });
+  execFileSync(process.execPath, [path.join(import.meta.dirname, "..", "..", "desktop", "scripts", "linux-repo.mjs"), release], { stdio: "inherit" });
 
   packAur(release, version);
 
@@ -100,13 +102,11 @@ function gather(artifacts, release, version, address) {
   if (!known.some((k) => verify(null, message, k, Buffer.from(signatures[0], "base64"))) || systems !== 6 || said.rolloutDays !== days) throw new Error("The update answer isn't whole.");
   writeFileSync(path.join(release, ANSWER), answer);
 
-  const sums = path.join(release, "SHA256SUMS.txt");
-  if (!existsSync(sums)) throw new Error("Run desktop/scripts/release-assets.mjs first.");
-  const files = readdirSync(release).filter((f) => f !== "SHA256SUMS.txt").sort();
-  writeFileSync(sums, files.map((f) => `${createHash("sha256").update(readFileSync(path.join(release, f))).digest("hex")}  ${f}\n`).join(""));
-  console.log(`${names.length} native packages, the recipe for Arch and ${ANSWER} are in ${release}.`);
+  const files = readdirSync(release).sort();
+  writeFileSync(path.join(release, "SHA256SUMS.txt"), files.map((f) => `${createHash("sha256").update(readFileSync(path.join(release, f))).digest("hex")}  ${f}\n`).join(""));
+  console.log(`${names.length - 1} packages, ngtr, the recipe for Arch and ${ANSWER} are in ${release}.`);
   const reach = days ? `reaches everybody over ${days} days` : "is for everybody at once";
-  console.log(`${process.env.GITHUB_ACTIONS ? "::notice::" : ""}The native app's ${version} ${reach} (app/packaging/rollout.json).`);
+  console.log(`${process.env.GITHUB_ACTIONS ? "::notice::" : ""}${version} ${reach} (app/packaging/rollout.json).`);
 }
 
 const [what, ...args] = process.argv.slice(2);

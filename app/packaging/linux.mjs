@@ -89,7 +89,7 @@ function ownRepository(usr) {
   if (!feed?.startsWith("https://")) return;
   const to = path.join(usr, "lib", PROGRAM, "linux-repo");
   mkdirSync(to);
-  copyFileSync(path.join(desktop, "packaging", "linux", "neuralgtr.asc"), path.join(to, "key.asc"));
+  copyFileSync(path.join(here, "linux", "neuralgtr.asc"), path.join(to, "key.asc"));
   writeFileSync(path.join(to, "origin"), new URL(feed).origin + "\n");
 }
 

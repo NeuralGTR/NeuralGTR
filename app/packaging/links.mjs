@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { wait } from "../../desktop/scripts/app-page.mjs";
+import { wait } from "./app-page.mjs";
 import { env } from "./trial.mjs";
 
 /** Puts made-up sessions with these ids into the app's data folder. */

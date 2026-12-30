@@ -7,7 +7,7 @@
 import { Notification, clipboard, shell } from "electron";
 
 import { ToolError, clip, openableUrl } from "./rules.js";
-import { displays, refresh, sources } from "./screen-system.js";
+import { displays, refresh, sources } from "../app-host/screen-system.js";
 import type { ToolResult } from "./tools.js";
 
 /** Notifications per minute, so a looping model can't flood the screen. */
