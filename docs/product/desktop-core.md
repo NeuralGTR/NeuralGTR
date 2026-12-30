@@ -1086,7 +1086,7 @@ others on macOS, the proof also when another failed.
 ```bash
 (cd desktop && npm run build) && (cd app && cargo build -p ngtr-native --example engine_host)   # for window.test.mjs; needs `npm ci` in desktop/ and web/
 (cd desktop && npm run web) && (cd app && cargo build -p ngtr-native --example whole)   # for pages.test.mjs, after the line above
-cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # needs cmake and ninja; fetches Chromium once (141 MB)
+cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # needs cmake and ninja; fetches Chromium once (145 MB)
 ```
 
 #### The engine in the package
@@ -1493,20 +1493,20 @@ summary. There is no such package to download. **Status (2026-12-28, `c36def81`)
 the app and its host start, a page and the engine load, commands run in the sandbox and are kept from other folders, and the terminal service and screen control work. **The sandbox with the network off doesn't:** it can't change the
 permissions of its own file there, so a command is refused, never run with the network on. What the app keeps in AppData goes to the package's private folder.
 
-Sizes in MB (millions of bytes), as downloaded: version 0.1.0 with the browser engine (2026-12-28, commit `c36def81`) beside the
-Electron app 0.6.1. Each run says them in its **Sizes** steps, in whole MiB, so these can be 1 too many.
+Sizes in MB (millions of bytes), as downloaded: version 0.1.0 with the browser engine (2026-12-30, commit `41edd753`, the first
+with our own Chromium on four systems) beside the Electron app 0.6.1, from the files themselves. Each run says them in its **Sizes** steps too, in whole MiB.
 
 | Package | x86_64 | Electron | aarch64 | Electron |
 | --- | --- | --- | --- | --- |
-| macOS `.dmg` | 235 | 245 | 210 | 237 |
-| macOS `.zip`, for updates | 303 | 286 | 286 | 278 |
-| Windows installer | 230 | 323 | 210 | 313 |
-| `.deb` | 234 | 138 | 234 | 130 |
-| `.rpm` | 235 | 156 | 234 | 146 |
-| `.tar.xz`; the Electron app has a `.zip` | 234 | 303 | 223 | 296 |
-| AppImage | 310 | 291 | 307 | 285 |
-| Snap, with `lzo` (2026-12-30) | 376 | 227 | 377 | |
-| Flatpak, without the runtime it shares with other apps | 224 | 143 | 217 | |
+| macOS `.dmg` | 238 | 245 | 213 | 237 |
+| macOS `.zip`, for updates | 302 | 286 | 285 | 278 |
+| Windows installer | 234 | 323 | 211 | 313 |
+| `.deb` | 238 | 138 | 224 | 130 |
+| `.rpm` | 239 | 156 | 225 | 146 |
+| `.tar.xz`; the Electron app has a `.zip` | 239 | 303 | 215 | 296 |
+| AppImage | 314 | 291 | 294 | 285 |
+| Snap | 377 | 227 | 359 | |
+| Flatpak, without the runtime it shares with other apps | 230 | 143 | 208 | |
 
 The Electron app 0.6.1 still has the website's prerendered pages, which its next release leaves out.
 
