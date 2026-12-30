@@ -20,6 +20,6 @@ fn main() {
             "the password question was dismissed"
         );
         assert_eq!(locked.on(), what == "put");
-        println!("{}", ngtr_system::Locked::home().display());
+        println!("{}", locked.home().display());
     }
 }

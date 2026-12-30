@@ -68,7 +68,7 @@ impl Fetch {
             // For a reader that nobody listens to any more.
             .timeout_global(Some(Duration::from_secs(6 * 60 * 60)))
             .tls_config(tls.build())
-            .user_agent("NeuralGTR-Native")
+            .user_agent("NeuralGTR")
             .build()
             .new_agent();
         Self(Arc::new(Inner {

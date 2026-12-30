@@ -34,6 +34,11 @@ impl Once {
     /// Takes the data folder, made when it isn't there, or hands `words` to the copy that has it. Inside a tokio runtime.
     pub async fn start(data: &Path, words: &str) -> io::Result<Self> {
         make_private(data)?;
+        Self::enter(data, words).await
+    }
+
+    /// The same for a folder that has to be there.
+    pub(crate) async fn enter(data: &Path, words: &str) -> io::Result<Self> {
         let lock = File::create(data.join("app.lock"))?;
         match lock.try_lock() {
             // Without a door the app still runs; a second start then only ends.
@@ -151,7 +156,7 @@ mod door {
         pipe: NamedPipeServer,
     }
 
-    /// Of this data folder, which has the user's name in it.
+    /// Of this data folder, which has the user's name in it. 0.7.0 is asked to come forward by the same name, so it stays.
     fn name(data: &Path) -> String {
         let mut h = DefaultHasher::new();
         data.hash(&mut h);

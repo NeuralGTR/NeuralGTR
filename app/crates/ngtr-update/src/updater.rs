@@ -117,7 +117,7 @@ impl Updater {
             .timeout_connect(Some(Duration::from_secs(30)))
             .timeout_global(Some(Duration::from_secs(60 * 60)))
             .tls_config(tls.build())
-            .user_agent("NeuralGTR-Native")
+            .user_agent("NeuralGTR")
             .build()
             .new_agent();
         let version = Version::parse(version).map_err(|_| Error::Unreadable)?;

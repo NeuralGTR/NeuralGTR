@@ -11,8 +11,8 @@ use serde::Deserialize;
 use crate::Error;
 
 /// What is signed starts with this, so that nothing else signed with the key can pass for a release.
-const FOR: &[u8] = b"neuralgtr-native-update-v1\n";
-const PRODUCT: &str = "neuralgtr-native";
+const FOR: &[u8] = b"neuralgtr-update-v1\n";
+const PRODUCT: &str = "neuralgtr";
 /// A file larger than this is no release of ours.
 const LARGEST: u64 = 2 << 30;
 

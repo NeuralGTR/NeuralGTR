@@ -35,7 +35,9 @@ pub enum KeychainError {
 
 pub struct Keychain {
     store: Arc<CredentialStore>,
+    /// The name of its entry, and the one that had in an earlier version.
     service: String,
+    before: Option<String>,
     key: Mutex<Option<Key<XChaCha20Poly1305>>>,
 }
 
@@ -55,7 +57,17 @@ impl Keychain {
         Keychain {
             store,
             service: service.to_owned(),
+            before: None,
             key: Mutex::new(None),
+        }
+    }
+
+    /// What an earlier version called the entry. The key it has goes on being used, and what is sealed stays bound to that name for good.
+    #[must_use]
+    pub fn called_before(self, name: &str) -> Keychain {
+        Keychain {
+            before: Some(name.to_owned()),
+            ..self
         }
     }
 
@@ -89,11 +101,12 @@ impl Keychain {
         String::from_utf8(text).map_err(|_| KeychainError::NotOurs)
     }
 
-    /// Bound to the app's name, so one app's can't be passed off as another's.
+    /// Bound to the app's name, so one app's can't be passed off as another's. That is the name from before, if there was one: bound to
+    /// another, nothing that was sealed then could be opened.
     fn with<'a>(&'a self, msg: &'a [u8]) -> Payload<'a, 'a> {
         Payload {
             msg,
-            aad: self.service.as_bytes(),
+            aad: self.before.as_ref().unwrap_or(&self.service).as_bytes(),
         }
     }
 
@@ -102,19 +115,65 @@ impl Keychain {
         if let Some(key) = *known {
             return Ok(key);
         }
-        let entry = Entry::new_in_store(&self.store, &self.service, USER).map_err(KeychainError::Unavailable)?;
-        let bytes = match entry.get_secret() {
-            // Only when there surely is none: a new key over one that couldn't be read now would lose every secret.
-            Err(keyring_core::Error::NoEntry) => {
-                let new = Key::<XChaCha20Poly1305>::generate();
-                entry.set_secret(&new).map_err(KeychainError::Unavailable)?;
-                // What is kept counts, not what was given.
-                entry.get_secret()
-            }
-            found => found,
-        }
-        .map_err(KeychainError::Unavailable)?;
-        let bytes: [u8; 32] = bytes.try_into().map_err(|_| KeychainError::WrongKey)?;
-        Ok(*known.insert(bytes.into()))
+        Ok(*known.insert(self.kept()?))
     }
+
+    /// The key as the system has it. A new one is made only when there surely is none under either name: a new one in the place of one
+    /// that couldn't be read now would lose every secret.
+    fn kept(&self) -> Result<Key<XChaCha20Poly1305>, KeychainError> {
+        let entry = self.entry(&self.service)?;
+        match (found(&entry), &self.before) {
+            (Ok(Some(key)), _) => Ok(key),
+            (Ok(None), None) => made(&entry),
+            (Err(e @ KeychainError::Unavailable(_)), _) | (Err(e), None) => Err(e),
+            (ours, Some(before)) => match (found(&self.entry(before)?)?, ours) {
+                (Some(key), Ok(_)) => {
+                    also(&entry, &key);
+                    Ok(key)
+                }
+                (Some(key), Err(_)) => Ok(key),
+                (None, Ok(_)) => made(&entry),
+                (None, Err(e)) => Err(e),
+            },
+        }
+    }
+
+    fn entry(&self, name: &str) -> Result<Entry, KeychainError> {
+        Entry::new_in_store(&self.store, name, USER).map_err(KeychainError::Unavailable)
+    }
+}
+
+/// None only when there surely is no such entry.
+fn found(entry: &Entry) -> Result<Option<Key<XChaCha20Poly1305>>, KeychainError> {
+    match entry.get_secret() {
+        Ok(bytes) => <[u8; 32]>::try_from(bytes)
+            .map(|b| Some(b.into()))
+            .map_err(|_| KeychainError::WrongKey),
+        Err(keyring_core::Error::NoEntry) => Ok(None),
+        Err(e) => Err(KeychainError::Unavailable(e)),
+    }
+}
+
+fn made(entry: &Entry) -> Result<Key<XChaCha20Poly1305>, KeychainError> {
+    let new = Key::<XChaCha20Poly1305>::generate();
+    entry.set_secret(&new).map_err(KeychainError::Unavailable)?;
+    // What is kept counts, not what was given.
+    found(entry)?.ok_or(KeychainError::Unavailable(keyring_core::Error::NoEntry))
+}
+
+/// The key from the entry of before under the new name too. That entry stays, so without this one nothing is lost, and the next start
+/// tries again.
+fn also(entry: &Entry, key: &Key<XChaCha20Poly1305>) {
+    let set = entry.set_secret(key);
+    match found(entry) {
+        Ok(Some(kept)) if kept == *key => return,
+        // It would be taken for the key from then on.
+        Ok(Some(_)) => {
+            if let Err(e) = entry.delete_credential() {
+                eprintln!("A wrong key stays in the system's keychain: {e}");
+            }
+        }
+        _ => {}
+    }
+    eprintln!("The key keeps its old name in the system's keychain for now: {set:?}");
 }

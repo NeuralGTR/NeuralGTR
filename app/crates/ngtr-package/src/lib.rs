@@ -1,22 +1,35 @@
 //! The installed app: where its parts are, how it was installed, where its data goes, and that it runs once
 //! (docs/product/desktop-core.md#packages). `app/packaging/` makes the folders this reads.
 //!
-//! Its id and folders are its own: it is another app than the Electron one and never uses anything of it.
+//! The app before this one, which was made with Electron, has the folder "NeuralGTR" for its data. That stays its user's: this app never
+//! writes to it or deletes it.
 
+mod moved;
 mod once;
 
+pub use moved::take;
 pub use once::{First, Once};
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
-/// The name people see. The Electron app has the same.
+/// The name people see.
 pub const NAME: &str = "NeuralGTR";
-/// The name of its data folder and of its entry in the keychain. It never changes, or an update would leave the user's data
-/// behind (docs/product/desktop-core.md#its-name). The Electron app's folder is "NeuralGTR".
-pub const OWN: &str = "NeuralGTR Native";
-/// Its bundle id on macOS.
-pub const ID: &str = "com.neuralgtr.native";
+/// The name of its data folder and of its entry in the keychain. Another name needs a move for both, or an update would leave the
+/// user's data behind (docs/product/desktop-core.md#its-name).
+pub const OWN: &str = "NeuralGTR Desktop";
+/// What both were called in 0.7.0. What is sealed stays bound to this word for good, so it is never taken out.
+pub const BEFORE: &str = "NeuralGTR Native";
+/// Its id. On macOS the updates of 0.7.0, the keychain and the permissions go by it, and on Windows its login entry and its place in the
+/// taskbar, so there it stays as it was.
+pub const ID: &str = if cfg!(target_os = "linux") {
+    "com.neuralgtr.NeuralGTR"
+} else {
+    "com.neuralgtr.native"
+};
+/// The id and the program of 0.7.0, for the files on Linux and the login entry that it wrote for itself.
+pub const ID_BEFORE: &str = "com.neuralgtr.native";
+pub const PROGRAM_BEFORE: &str = "neuralgtr-native";
 /// The app's version. A build may be given another one, to try an update from one to the next.
 pub const VERSION: &str = match option_env!("NGTR_APP_VERSION") {
     Some(v) => v,
@@ -58,8 +71,8 @@ pub enum Brings {
 
 /// What a `.deb` or an `.rpm` writes to add our repository (`app/packaging/linux/`).
 const REPOSITORIES: [&str; 2] = [
-    "/etc/apt/sources.list.d/neuralgtr-native.sources",
-    "/etc/yum.repos.d/neuralgtr-native.repo",
+    "/etc/apt/sources.list.d/neuralgtr-desktop.sources",
+    "/etc/yum.repos.d/neuralgtr-desktop.repo",
 ];
 
 /// The parts of an installed app.
@@ -147,7 +160,7 @@ fn in_flatpak(env: impl Fn(&str) -> Option<OsString>) -> bool {
 }
 
 fn loose_share(package: &Package, env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
-    // usr/lib/neuralgtr-native/resources
+    // usr/lib/neuralgtr-desktop/resources
     let usr = package.resources.ancestors().nth(3)?;
     let installed = usr == Path::new("/usr") || in_flatpak(&env) || env("SNAP").is_some_and(|dir| usr.starts_with(dir));
     (cfg!(target_os = "linux") && !installed).then(|| usr.join("share"))
@@ -177,7 +190,7 @@ fn starts(install: &Install, program: &Path, env: impl Fn(&str) -> Option<OsStri
         // The program's own path is another one after each update of a Snap, and means nothing outside a Flatpak.
         Install::Other if in_flatpak(&env) => Some(["flatpak", "run", ID].map(str::to_owned).to_vec()),
         Install::Other if cfg!(target_os = "linux") && env("SNAP").is_some_and(|dir| program.starts_with(dir)) => {
-            Some(vec!["/snap/bin/neuralgtr-native".to_owned()])
+            Some(vec!["/snap/bin/neuralgtr-desktop".to_owned()])
         }
         Install::Other => Some(vec![word(program)?]),
     }
@@ -223,7 +236,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let app = dir.path().join("Some Name.app");
         made(&app.join("Contents/Resources"));
-        let p = Package::of(&app.join("Contents/MacOS/neuralgtr-native"), |_| None).unwrap();
+        let p = Package::of(&app.join("Contents/MacOS/neuralgtr-desktop"), |_| None).unwrap();
         assert_eq!(p.install, Install::Mac(app.clone()));
         assert_eq!(p.node(), app.join("Contents/Resources/bin/node"));
     }
@@ -249,8 +262,8 @@ mod tests {
     fn only_a_program_inside_an_appimage_is_one() {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().join("mounted");
-        made(&root.join("usr/lib/neuralgtr-native/resources"));
-        let program = root.join("usr/lib/neuralgtr-native/neuralgtr-native");
+        made(&root.join("usr/lib/neuralgtr-desktop/resources"));
+        let program = root.join("usr/lib/neuralgtr-desktop/neuralgtr-desktop");
         let env = |appdir: &str| {
             let appdir = OsString::from(appdir);
             move |name: &str| match name {
@@ -268,7 +281,7 @@ mod tests {
     #[test]
     fn it_is_started_again_by_what_an_update_leaves_in_place() {
         let none = |_: &str| None;
-        let program = Path::new("/opt/neuralgtr-native/neuralgtr-native");
+        let program = Path::new("/opt/neuralgtr-desktop/neuralgtr-desktop");
         let said = |install: Install| starts(&install, program, none).map(|w| w.join(" "));
         assert_eq!(
             said(Install::Mac("/Applications/A.app".into())).unwrap(),
@@ -284,13 +297,13 @@ mod tests {
         if cfg!(target_os = "linux") {
             let within = |name: &'static str, value: &'static str| {
                 let env = move |n: &str| (n == name).then(|| OsString::from(value));
-                starts(&Install::Other, Path::new("/snap/neuralgtr-native/7/usr/lib/a"), env)
+                starts(&Install::Other, Path::new("/snap/neuralgtr-desktop/7/usr/lib/a"), env)
                     .unwrap()
                     .join(" ")
             };
-            assert_eq!(within("SNAP", "/snap/neuralgtr-native/7"), "/snap/bin/neuralgtr-native");
+            assert_eq!(within("SNAP", "/snap/neuralgtr-desktop/7"), "/snap/bin/neuralgtr-desktop");
             // Started from a terminal inside another Snap.
-            assert_eq!(within("SNAP", "/snap/code/1"), "/snap/neuralgtr-native/7/usr/lib/a");
+            assert_eq!(within("SNAP", "/snap/code/1"), "/snap/neuralgtr-desktop/7/usr/lib/a");
             assert_eq!(within("FLATPAK_ID", ID), format!("flatpak run {ID}"));
         }
     }
@@ -305,22 +318,22 @@ mod tests {
             };
             loose_share(&package, move |n| (n == name).then(|| value.into()))
         };
-        let unpacked = "/home/a/neuralgtr-native-1.2.3/usr/lib/neuralgtr-native/resources";
-        assert_eq!(of(unpacked, "", ""), Some("/home/a/neuralgtr-native-1.2.3/usr/share".into()));
+        let unpacked = "/home/a/neuralgtr-desktop-1.2.3/usr/lib/neuralgtr-desktop/resources";
+        assert_eq!(of(unpacked, "", ""), Some("/home/a/neuralgtr-desktop-1.2.3/usr/share".into()));
         assert_eq!(
             of(unpacked, "SNAP", "/snap/code/1"),
-            Some("/home/a/neuralgtr-native-1.2.3/usr/share".into())
+            Some("/home/a/neuralgtr-desktop-1.2.3/usr/share".into())
         );
-        assert_eq!(of("/usr/lib/neuralgtr-native/resources", "", ""), None);
+        assert_eq!(of("/usr/lib/neuralgtr-desktop/resources", "", ""), None);
         assert_eq!(
             of(
-                "/snap/neuralgtr-native/7/usr/lib/neuralgtr-native/resources",
+                "/snap/neuralgtr-desktop/7/usr/lib/neuralgtr-desktop/resources",
                 "SNAP",
-                "/snap/neuralgtr-native/7"
+                "/snap/neuralgtr-desktop/7"
             ),
             None
         );
-        assert_eq!(of("/app/lib/neuralgtr-native/resources", "FLATPAK_ID", ID), None);
+        assert_eq!(of("/app/lib/neuralgtr-desktop/resources", "FLATPAK_ID", ID), None);
     }
 
     #[test]
@@ -334,16 +347,16 @@ mod tests {
             )
         };
         let (deb, snap, x1) = (
-            "/usr/lib/neuralgtr-native/resources",
-            "/snap/neuralgtr-native/7/usr/lib/neuralgtr-native/resources",
-            "/snap/neuralgtr-native/x1/usr/lib/neuralgtr-native/resources",
+            "/usr/lib/neuralgtr-desktop/resources",
+            "/snap/neuralgtr-desktop/7/usr/lib/neuralgtr-desktop/resources",
+            "/snap/neuralgtr-desktop/x1/usr/lib/neuralgtr-desktop/resources",
         );
         let [apt, dnf] = REPOSITORIES;
         let (none, linux) = (("", ""), |b| cfg!(target_os = "linux").then_some(b));
         assert_eq!(of(Install::Other, deb, none, apt), linux(Brings::Repository));
         assert_eq!(of(Install::Other, deb, none, dnf), linux(Brings::Repository));
         assert_eq!(
-            of(Install::Other, snap, ("SNAP", "/snap/neuralgtr-native/7"), ""),
+            of(Install::Other, snap, ("SNAP", "/snap/neuralgtr-desktop/7"), ""),
             linux(Brings::Store)
         );
         // Started from a terminal inside another Snap.
@@ -351,11 +364,12 @@ mod tests {
         for (install, resources, env, file) in [
             // Arch's, or one whose repository was taken out.
             (Install::Other, deb, none, ""),
-            // The repository of the Electron app.
+            // The repositories of the app before this one, and of 0.7.0.
             (Install::Other, deb, none, "/etc/apt/sources.list.d/neuralgtr.sources"),
-            (Install::Other, x1, ("SNAP", "/snap/neuralgtr-native/x1"), apt),
-            (Install::Other, "/home/a/usr/lib/neuralgtr-native/resources", none, apt),
-            (Install::Other, "/app/lib/neuralgtr-native/resources", ("FLATPAK_ID", ID), apt),
+            (Install::Other, deb, none, "/etc/apt/sources.list.d/neuralgtr-native.sources"),
+            (Install::Other, x1, ("SNAP", "/snap/neuralgtr-desktop/x1"), apt),
+            (Install::Other, "/home/a/usr/lib/neuralgtr-desktop/resources", none, apt),
+            (Install::Other, "/app/lib/neuralgtr-desktop/resources", ("FLATPAK_ID", ID), apt),
             (
                 Install::AppImage("/home/a/A.AppImage".into()),
                 "/tmp/.mount/usr/lib/resources",
@@ -368,10 +382,10 @@ mod tests {
     }
 
     #[test]
-    fn its_data_is_never_the_electron_apps() {
+    fn its_data_has_a_folder_of_its_own() {
         let home = if cfg!(windows) { r"C:\Users\someone" } else { "/home/someone" };
         let data = data_in(|name| matches!(name, "HOME" | "APPDATA").then(|| home.into())).unwrap();
-        assert_eq!(data.file_name().unwrap(), "NeuralGTR Native");
+        assert_eq!(data.file_name().unwrap(), "NeuralGTR Desktop");
         assert_eq!(
             data_in(|_| Some("somewhere".into())),
             None,

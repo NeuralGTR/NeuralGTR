@@ -77,7 +77,7 @@ impl Restart {
 fn app_image(file: &Path, update: &Path) -> Result<(), Error> {
     use std::os::unix::fs::PermissionsExt;
     let folder = file.parent().ok_or(Error::Place)?;
-    let mut new = tempfile::Builder::new().prefix(".neuralgtr-native-").tempfile_in(folder)?;
+    let mut new = tempfile::Builder::new().prefix(".neuralgtr-").tempfile_in(folder)?;
     io::copy(&mut std::fs::File::open(update)?, &mut new)?;
     new.as_file().set_permissions(std::fs::Permissions::from_mode(0o755))?;
     new.as_file().sync_all()?;
@@ -135,7 +135,7 @@ pub mod mac {
     pub fn replace(app: &Path, update: &Path, version: &Version) -> Result<(), Error> {
         let folder = app.parent().ok_or(Error::Place)?;
         // On the same disk, so that changing over is one rename.
-        let stage = tempfile::Builder::new().prefix(".neuralgtr-native-").tempdir_in(folder)?;
+        let stage = tempfile::Builder::new().prefix(".neuralgtr-").tempdir_in(folder)?;
         let unpacked = stage.path().join("new");
         let ok = Command::new("/usr/bin/ditto")
             .args(["-x", "-k"])
@@ -197,7 +197,7 @@ pub mod mac {
     /// macOS would go on running it from a copy of its own.
     pub fn put(from: &Path, to: &Path, old: impl Fn(&Path) -> Result<PathBuf, Error>) -> Result<(), Error> {
         let folder = to.parent().ok_or(Error::Place)?;
-        let stage = tempfile::Builder::new().prefix(".neuralgtr-native-").tempdir_in(folder)?;
+        let stage = tempfile::Builder::new().prefix(".neuralgtr-").tempdir_in(folder)?;
         let new = stage.path().join("new");
         let old = old(stage.path())?;
         let ok = Command::new("/usr/bin/ditto")

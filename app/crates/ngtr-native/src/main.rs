@@ -1,4 +1,4 @@
-//! NeuralGTR's native desktop app, as it is installed (docs/product/desktop-core.md#packages): it finds its own Node and host,
+//! NeuralGTR's desktop app, as it is installed (docs/product/desktop-core.md#packages): it finds its own Node and host,
 //! runs once per data folder, and puts an update in place when it ends. The window itself is `ngtr-app`'s.
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
@@ -21,7 +21,8 @@ use ngtr_fetch::{Packed, Wait};
 use ngtr_host::{AppHost, HostProcess, Own};
 use ngtr_keychain::Keychain;
 use ngtr_package::{
-    ENGINE_FILES, First, HOST_FILES, ID, NAME, OWN, Once, PACKAGED, Package, TEAM, VERSION, data_folder,
+    BEFORE, ENGINE_FILES, First, HOST_FILES, ID, ID_BEFORE, NAME, OWN, Once, PACKAGED, PROGRAM_BEFORE, Package, TEAM, VERSION, data_folder,
+    take,
 };
 use ngtr_protocol::Ask;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -44,9 +45,9 @@ mod system;
 use notice::Notice;
 
 #[derive(Parser)]
-#[command(name = "neuralgtr-native", about = "NeuralGTR's native desktop app", version = VERSION)]
+#[command(name = "neuralgtr-desktop", about = "NeuralGTR's desktop app", version = VERSION)]
 struct Cli {
-    /// The folder for its data, by its full path. Never the Electron app's
+    /// The folder for its data, by its full path
     #[arg(long, value_name = "FOLDER")]
     data: Option<PathBuf>,
     /// The language, `de` or `pt-BR`, instead of the system's; one picked in Settings goes before both
@@ -126,16 +127,16 @@ fn main() -> ExitCode {
 
 fn run(cli: Cli, link: &str) -> Ended {
     let parts = parts(&cli)?;
-    let data = cli
-        .data
-        .clone()
-        .or_else(data_folder)
-        .ok_or("The system doesn't say where your data goes. Use --data.")?;
-    if !data.is_absolute() {
-        return Err("--data must be a full path.".into());
-    }
     let runtime = tokio::runtime::Builder::new_multi_thread().worker_threads(2).enable_all().build()?;
-    let first = match runtime.block_on(Once::start(&data, link))? {
+    let (data, once) = match &cli.data {
+        Some(data) if !data.is_absolute() => return Err("--data must be a full path.".into()),
+        Some(data) => (data.clone(), runtime.block_on(Once::start(data, link))?),
+        None => {
+            let new = data_folder().ok_or("The system doesn't say where your data goes. Use --data.")?;
+            runtime.block_on(take(&new, &new.with_file_name(BEFORE), link))?
+        }
+    };
+    let first = match once {
         Once::First(first) => first,
         // What the user wanted has happened, unless they asked for something else.
         Once::Other { told: true } if !cli.check && !cli.update => return Ok(()),
@@ -203,8 +204,8 @@ fn parts(cli: &Cli) -> Result<Parts, Box<dyn std::error::Error>> {
     let engine_may_start = locked.as_ref().is_none_or(ngtr_system::Locked::on);
     #[cfg(target_os = "linux")]
     let engine = match locked.filter(|_| engine_may_start) {
-        Some(_) if package.in_flatpak() => packed(ngtr_system::Locked::home().to_owned()).map(FromWhere::Outside),
-        Some(_) => packed(ngtr_system::Locked::home().to_owned()).map(FromWhere::Packed),
+        Some(l) if package.in_flatpak() => packed(l.home()).map(FromWhere::Outside),
+        Some(l) => packed(l.home()).map(FromWhere::Packed),
         // Its own could never run.
         None if package.in_flatpak() => None,
         None => own(),
@@ -305,6 +306,7 @@ fn window(
     let keychain = (!cli.check)
         .then(|| {
             Keychain::system(OWN)
+                .map(|k| k.called_before(BEFORE))
                 .inspect_err(|e| eprintln!("{NAME}: no keychain, so secrets are kept until it closes: {e}"))
                 .ok()
         })
@@ -315,12 +317,29 @@ fn window(
         .as_ref()
         .filter(|_| cli.data.is_none())
         .and_then(|p| Login::new(ID, NAME, &p.starts()?));
+    // The entries that 0.7.0 wrote name its program, and on Linux its id.
+    if let Some(Err(e)) = at_login
+        .as_ref()
+        .filter(|_| !cli.check)
+        .map(|l| l.take_over(ID_BEFORE, PROGRAM_BEFORE))
+    {
+        eprintln!("{NAME}: it may not start with the computer: {e}");
+    }
     #[cfg(target_os = "linux")]
     let in_menu = parts
         .package
         .as_ref()
         .filter(|_| cli.data.is_none())
         .and_then(|p| ngtr_system::Menu::new(ID, &p.loose_share()?, &p.starts()?));
+    #[cfg(target_os = "linux")]
+    if let Some(menu) = in_menu.clone().filter(|_| !cli.check) {
+        // The desktop is told with programs of its own, which the window doesn't wait for.
+        std::thread::spawn(move || {
+            if let Err(e) = menu.take_over(ID_BEFORE) {
+                eprintln!("{NAME}: the menu keeps the entry of an earlier version: {e}");
+            }
+        });
+    }
     // Without websites the engine isn't worth a password: the web view shows the user's own pages.
     #[cfg(target_os = "linux")]
     let locked = parts
