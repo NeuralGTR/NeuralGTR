@@ -1,0 +1,43 @@
+name: The Snap with lzo
+# On its own branch only: the Snap made anew from an earlier run's archive as a release makes it, put over that run's Snap, and started cold and warm.
+on:
+  push:
+    branches: [try-starts]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  snap:
+    name: ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: X64, os: ubuntu-24.04 }
+          - { arch: ARM64, os: ubuntu-24.04-arm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-linux-stores-${{ matrix.arch }}
+          path: old
+          run-id: 52655201142
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-linux-${{ matrix.arch }}
+          path: app/packaging/build/packages
+          run-id: 52655201142
+          github-token: ${{ github.token }}
+      - run: |
+          sudo apt-get update && sudo apt-get install -y xvfb dbus-x11 mesa-vulkan-drivers libxkbcommon-x11-0 libwebkit2gtk-4.1-0 libasound2t64 libnss3 libgbm1 libcups2t64 libxcomposite1 libxdamage1 libxrandr2 squashfs-tools
+          sudo snap install snapcraft --classic
+          mkdir -p app/packaging/build/linux/root
+          tar -xJf app/packaging/build/packages/*.tar.xz --strip-components=1 -C app/packaging/build/linux/root
+          time node app/packaging/linux.mjs snap
+          bash app/packaging/snap2.sh
