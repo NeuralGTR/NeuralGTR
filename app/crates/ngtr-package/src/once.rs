@@ -44,7 +44,7 @@ impl Once {
             // Without a door the app still runs; a second start then only ends.
             Ok(()) => Ok(Self::First(First {
                 _lock: lock,
-                door: door::Door::open(data).ok(),
+                door: door::Door::open(data).await.ok(),
             })),
             Err(TryLockError::WouldBlock) => Ok(Self::Other {
                 told: door::knock(data, words).await,
@@ -112,7 +112,7 @@ mod door {
     }
 
     impl Door {
-        pub fn open(data: &Path) -> io::Result<Self> {
+        pub async fn open(data: &Path) -> io::Result<Self> {
             // Left by a copy that crashed: this one has the lock.
             match fs::remove_file(path(data)) {
                 Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
@@ -144,11 +144,11 @@ mod door {
     use std::hash::{DefaultHasher, Hash, Hasher};
     use std::io;
     use std::path::Path;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use tokio::net::windows::named_pipe::{ClientOptions, NamedPipeServer, ServerOptions};
 
-    use super::{heard, say};
+    use super::{PATIENCE, heard, say};
 
     #[derive(Debug)]
     pub struct Door {
@@ -164,11 +164,21 @@ mod door {
     }
 
     impl Door {
-        pub fn open(data: &Path) -> io::Result<Self> {
+        pub async fn open(data: &Path) -> io::Result<Self> {
             let name = name(data);
-            // First: another program's pipe of this name isn't joined. Pipes refuse other computers by themselves.
-            let pipe = ServerOptions::new().first_pipe_instance(true).create(&name)?;
-            Ok(Self { name, pipe })
+            let begun = Instant::now();
+            loop {
+                // First: another program's pipe of this name isn't joined. Pipes refuse other computers by themselves.
+                match ServerOptions::new().first_pipe_instance(true).create(&name) {
+                    Ok(pipe) => return Ok(Self { name, pipe }),
+                    // The one before is there until Windows is done with it, a moment after it was dropped. The runtime has to go on
+                    // for that.
+                    Err(e) if e.kind() == io::ErrorKind::PermissionDenied && begun.elapsed() < PATIENCE => {
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
         }
 
         pub async fn knocked(&mut self) -> String {
@@ -223,8 +233,24 @@ mod tests {
         }
         // Another folder is another app.
         assert!(matches!(Once::start(&dir.path().join("other"), "").await.unwrap(), Once::First(_)));
-        drop(first);
-        assert!(matches!(Once::start(&data, "").await.unwrap(), Once::First(_)));
+    }
+
+    #[tokio::test]
+    async fn the_next_first_is_brought_forward_like_the_one_before() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir.path().join("data");
+        for _ in 0..5 {
+            // Each has the folder as soon as the one before let go of it.
+            let Once::First(mut first) = Once::start(&data, "").await.unwrap() else {
+                panic!("nobody has it")
+            };
+            let (asked, second) = tokio::join!(
+                tokio::time::timeout(Duration::from_secs(5), first.asked_forward()),
+                Once::start(&data, "a link")
+            );
+            assert_eq!(asked.expect("it was told"), "a link");
+            assert!(matches!(second.unwrap(), Once::Other { told: true }));
+        }
     }
 
     #[cfg(unix)]
