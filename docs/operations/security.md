@@ -318,7 +318,7 @@ and a skill it offers makes every later command in that session ask ([code.md](.
 
 ### Starting programs
 
-The desktop app, the native app's host and `ngtr` start other programs through `desktop/src/start.ts` and nowhere else; the
+The desktop app's host and `ngtr` start other programs through `desktop/src/start.ts` and nowhere else; the
 linter refuses `node:child_process` in any other file. CI tries it on Windows too, with the
 programs of an ordinary PATH. It guarantees:
 
@@ -352,21 +352,18 @@ programs of an ordinary PATH. It guarantees:
 | `code/terminal.ts`, `code/terminal-service.ts` | the project's terminal, `mkfifo`, `ps` | by name or path |
 | `code/screen.ts`, `app-host/screen-system.ts` | the input helper, `open`, `gio`, `tccutil` | by path; `gio` by name |
 | `code/editors.ts`, `code/elsewhere.ts`, `code/elsewhere-hosts.ts` | editors, `ssh`, `docker`, `wsl.exe` | the full path from PATH, or by name |
-| `code/browser-import.ts`, `code/browser-profile.ts`, `handover/access.ts`, `app-host/electron.ts` | the keychain's tool, `xattr`, `whoami`, `icacls`, `codesign`, the host's own processes | by path; Linux's `secret-tool` by name |
+| `code/browser-import.ts`, `code/browser-profile.ts`, `handover/access.ts`, `app-host/system.ts` | the keychain's tool, `xattr`, `whoami`, `icacls`, `codesign`, the host's own processes | by path; Linux's `secret-tool` by name |
 | `app-host/system-voice.ts` | the system's voice | by name or path |
 | `local-*.ts` | llama-server, MLX, converters, `tar`, the graphics card's tools | by path, or by name |
-| `main.ts` | the Windows installer's updater | by path |
 | `cli/` | npm for `ngtr upgrade`, the tools of `ngtr launch`, your editor, the browser, the clipboard, `ssh` | by name, or the full path from PATH |
 
 Outside it are the web app's test provider for cloud sessions (`web/src/lib/server/cloud/local-provider.ts`), which
-works in the server's own folder, and three parts of Electron: `utilityProcess`, which starts only the app's own scripts,
-`app.relaunch`, which starts the app again, and `shell.openPath`, which opens a file, a folder or an app by its full path the way the
-system does. The linter refuses `node:child_process` in the rest of the web app's code too, which the app and `ngtr` share. The native app's
+works in the server's own folder. The linter refuses `node:child_process` in the rest of the web app's code too, which the app and `ngtr` share. The app's
 Rust code starts system tools by full path or through Rust's standard library, which doesn't look in the current folder.
 
-### Handing data to the native app
+### Taking the Electron app's data
 
-The Electron app can give its data to the native app on the same computer, only after a press in its own window and a yes in the main process's
+The Electron app (0.7.0, its last version) can give its data to today's app on the same computer, only after a press in its own window and a yes in its own
 dialog, which names what is copied. Another program of the same user can't be kept out of that channel, so nothing secret goes through it, and
 what arrives is treated as untrusted. On macOS there is no channel but a file in the Electron app's data folder, for the user alone, out of the
 backup and deleted within a week when either app is opened ([The copy on a Mac](../product/desktop-core.md#the-copy-on-a-mac)). The threat model is in [desktop-core.md](../product/desktop-core.md#who-can-take-part); the refusals are tested in
@@ -389,11 +386,11 @@ of its own.
 | Secrets reach the model | Password, code and card fields are never read or typed into and are blank in screenshots; token-like parameters are hidden; there is no cookie, header, console or script tool for websites |
 | The page's own scripts fool the reader | Reading scripts run in an isolated world with their own built-ins |
 | A bad certificate | The page isn't opened and there is no way past it. Client certificates are never offered |
-| A website asks for the account of the user's computer | None gets it by itself, also not one that Windows counts as the user's own network. In the Electron app that holds for the whole app (`auth-server-whitelist` in `main.ts`; `computer-account.test.ts` tries it on Windows). A proxy that asks for the account still gets it |
+| A website asks for the account of the user's computer | None gets it by itself, also not one that Windows counts as the user's own network. A proxy that asks for the account still gets it |
 | A harmful download | Held in the app's folder until the user picks a place in the system's dialog; never opened; marked as from the internet before it has its name there. The name offered has no folder, nothing invisible, and its ending in sight |
 | Theft of the profile | Cookies are encrypted with a key in the system's keychain. The agent's file tools and sandbox don't reach the app's data folder. It is never synced and paired devices can't reach it |
 | Import reads more than the user meant | Two native questions, a list of sites from the browser itself, values only in the main process, and a private copy that is deleted. App-bound encryption and Safari's protection are reported, not worked around |
-| An extension changes after it was approved | The app runs its own copy, made before the question, and only while its files have the SHA-256 they had then, sealed with the keychain. In the Electron app that is looked at when it is loaded, one from before 2026-12-28 is taken as it is once, and without a keychain changes are noticed only until the app ends. No file access and no local pages |
+| An extension changes after it was approved | The app runs its own copy, made before the question, and only while its files have the SHA-256 they had then, sealed with the keychain. Without a keychain changes are noticed only until the app ends. No file access and no local pages |
 
 Known gaps:
 
@@ -425,9 +422,9 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
   says that they are near.
 - It looks a name up once and connects only to the addresses it judged, so a server that changes its answer in between gains nothing. Few names are
   looked up at once and none for long, so a page can't hold up the app's own requests.
-- Known gap: where the system or the user has set a proxy, that one looks the name up again, as in the Electron app. If it runs on this computer, a name
-  that changes its answer could lead back to this computer. Other names that this computer can't look up are passed on to it too, for the same
-  reason as in the Electron app (above).
+- Known gap: where the system or the user has set a proxy, that one looks the name up again. If it runs on this computer, a name
+  that changes its answer could lead back to this computer. Other names that this computer can't look up are passed on to it too, as on a company's
+  network only its proxy may know them.
 - It listens on this computer only and asks for a password made at each start. Sandboxed commands may reach this computer's ports with
   their network off, and this must not be their way to the internet.
 - When the host starts again the proxy has a new port and password. The pages of the old one are closed first, and those opened after that go through the new
@@ -452,7 +449,7 @@ in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where th
   `~/.local/share/neuralgtr-native` on Linux, `%LOCALAPPDATA%\neuralgtr-native` on Windows. The agent's file tools and sandbox reach none of them
   (`PRIVATE_HOME_PATHS`).
 - Known gap of the system's web view, and one reason why websites open in the engine instead: **it doesn't encrypt cookies on macOS and Linux.** It writes them as plain text, as Safari's does, and offers no
-  key. The Electron app encrypts its own with a key from the keychain. A program or a command without the sandbox that runs as the user can read
+  key. A program or a command without the sandbox that runs as the user can read
   sign-ins there without asking the keychain, and so can whoever gets a copy of the disk or a backup that isn't encrypted. On Windows WebView2 encrypts them for the
   user's Windows account.
 
@@ -482,7 +479,7 @@ and send them away.
 
 - Every page has a proxy, the user's own pages too. Chromium's own check of requests to a local network is off, because it would ask in a dialog that
   nobody sees. So the proxy alone decides, and websites and the user's own pages never share an engine or a proxy.
-- The proxy for the user's own pages reaches this computer and its network, as such pages do in the Electron app, but asks for its password too. A project's files are
+- The proxy for the user's own pages reaches this computer and its network, as such pages must, but asks for its password too. A project's files are
   given out under a random site for each page, so another page can't ask for them by a name it knows. That site isn't under `localhost`: many dev
   servers let every page there read their answers, and one from a stranger's repository could then have sent them away.
 - Known gap, on Windows: a program that swaps a folder of the project for a link while a page asks for a file in it could get a file from outside given out.
@@ -491,7 +488,7 @@ and send them away.
   doesn't read. The engine gets nothing of the user's environment, and its folder is the user's alone. The proxy's password goes to it through its own pipe and is written nowhere.
 - The engine doesn't start without Chromium's sandbox, on Linux and Windows too (made, not tried there yet), and on Linux it has no connection to the screen.
 - The engine does only the developer tools on its list, so neither a page nor an agent can get at files, downloads or the browser as a whole through them.
-- The agent may run a script in the user's own pages (`browser_eval`, also in the Electron app; asked like a click, for the page the question
+- The agent may run a script in the user's own pages (`browser_eval`; asked like a click, for the page the question
   names, and never in an automation). It can do there what the page can and no
   more: its requests go out as the page's do. It runs apart from the app's own scripts, whose answers and covered secrets it can't
   change. The engine refuses the world for it, the accessibility tree and the page's nodes on a website, whatever the host asks, and runs
@@ -648,7 +645,7 @@ What websites expose is that strangers' pages run on the user's computer, in a C
 | The microphone | On Linux the lock keeps every website from a real one, also after a yes. Elsewhere the app asks for each site, and macOS once for the app. In a release only the engine's main program has the entitlement for it. Nobody has let a website listen on a Mac yet | A trial in a signed package |
 | The Privacy Policy | What websites store is kept too, sealed ([how](../product/desktop-core.md#what-websites-store)). The owner has agreed to the sentence that says so (2026-12-29) | That sentence, in every language, with a new `LEGAL_VERSION`, before a release has websites |
 | Patents | Our own Chromium plays H.264 and AAC, and HEVC with a decoder of the system. Patents hold on them in some countries ([who is responsible](../product/desktop-core.md#patents-on-video-formats)) | Decided by the owner on 2026-12-27: we ship them on every system, as other apps with their own Chromium do ([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). That isn't a finding that no licence is needed |
-| Near networks | Another subnet of the same home looks like the internet (above) | Accepted, as in the Electron app |
+| Near networks | Another subnet of the same home looks like the internet (above) | Accepted |
 
 On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in CI (`27a2754f`, 2026-12-27). What each still lacks for the same proof as on macOS:
 
@@ -663,7 +660,7 @@ On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in
 | MP4 videos | Play, with our own build | Play, with our own build |
 | A review of websites, as on macOS | The lock's code was reviewed (2026-12-29); websites as a whole weren't | Not done |
 
-**What Windows doesn't have.** On macOS and Linux the system itself keeps the engine to the app's proxy, whatever happens inside it. On Windows nothing of ours does that. There, pages are held by Chromium's own sandbox, as in Chrome and in the Electron app today, and that the engine goes
+**What Windows doesn't have.** On macOS and Linux the system itself keeps the engine to the app's proxy, whatever happens inside it. On Windows nothing of ours does that. There, pages are held by Chromium's own sandbox, as in Chrome, and that the engine goes
 nowhere but through the proxy rests on how the app starts it. The proof that a hostile page reaches nothing on the computer or its network passes on Windows too. The difference is a second wall for the case that somebody gets out of Chromium's sandbox: with it they would still be shut in, without it they aren't. The owner
 decided on 2026-12-29 that this is enough for the first version ([decision](../project/decisions.md#2026-12-29-websites-on-windows-without-a-lock-of-our-own)).
 

@@ -74,12 +74,12 @@ devices. Then, in detail:
 
 ## Desktop update rollout
 
-**Settings** (`/settings`, permission `settings.manage`) holds how a new desktop release reaches the installed copies
-([staged rollout](desktop.md#updates)), as Google Play and App Store Connect let a release be phased:
+**Settings** (`/settings`, permission `settings.manage`) holds how [the Electron app](desktop.md#the-electron-app)'s last version reaches the copies that are
+still out there. How fast a release of today's app goes out is [signed into it](desktop-core.md#in-a-release) and not set here.
 
 - **Desktop update rollout:** the days a release takes to reach every copy, a seventh of them at a time (default 7,
   0 = everyone at once, at most 14). Saved with the other settings.
-- **Release X to everyone now:** (X is the newest release with the Electron app; the native one's rollout is [signed into it](desktop-core.md#in-a-release)) ends that release's rollout at once (`updateReleasedToAll`); the next release
+- **Release X to everyone now:** ends that release's rollout at once (`updateReleasedToAll`); the next release
   rolls out over the days set above. To stop a bad release instead, mark it **Pre-release** on GitHub.
 
 The update feed sends the length in `latest.json` (`rolloutDays`, `web/src/lib/desktop/rollout.ts`), and each copy

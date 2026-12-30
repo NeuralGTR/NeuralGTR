@@ -90,13 +90,8 @@ works with a Gemini API key.
   the connections with each model request in the `X-NeuralGTR-Providers` header; the server uses
   them for that request only and never stores them. They don't sync.
   In **NeuralGTR Desktop** they're encrypted with the system keychain (Keychain on macOS, DPAPI on Windows, the
-  Secret Service on Linux) in the app's data folder, not in the window's Local Storage, which Electron writes to disk
-  as plain text. The main process keeps them and the window reads them from there (`lib/desktop/device-keys.ts`,
-  `desktop/src/code/device-keys.ts`); the search backend's key is kept the same way. Keys an earlier version left in
-  Local Storage move into the keychain on the first launch, and the plain copies are deleted (Chromium may keep old
-  bytes on disk until it compacts that storage). Without a keychain the
-  Electron app keeps them as a browser does. In the native app
-  its host holds the keys. One that the keychain doesn't take, because it is missing, locked or refuses, is written nowhere and lasts until
+  Secret Service on Linux) in the app's data folder. The app's host keeps them (`lib/desktop/device-keys.ts`,
+  `desktop/src/code/device-keys.ts`); the search backend's key is kept the same way. One that the keychain doesn't take, because it is missing, locked or refuses, is written nowhere and lasts until
   the app quits: **Settings → Models** says so at the provider, and the log why. A plain copy that an earlier build left goes once the
   keychain has the key, or at once into memory where there is no keychain, and is overwritten in the file (`lib/workspace/page/storage.ts`).
 - **Account** (signed in): AES-256-GCM with the user's own key (the one [sync.md](sync.md) uses),

@@ -61,7 +61,7 @@ so the loop itself barely changes. What moves is `sessions.ts`'s driver.
 
 There's one versioned message protocol (`agent-protocol/v1`). It's JSON, and the same messages run over every
 transport:
-- Electron IPC for the window,
+- the app's host over stdio for the desktop app's window ([desktop-core.md](desktop-core.md#the-app-host)),
 - stdio for `ngtr`,
 - an end-to-end encrypted channel through a relay for a paired phone ([phone.md](phone.md)).
 
@@ -114,7 +114,7 @@ up without a reload. Additions only within `v1`; a breaking change is `v2` next 
 ## The wire
 
 Over stdio and sockets the protocol travels as JSON messages (`web/src/lib/agent/wire.ts`): one per line on stdio,
-one per frame on a WebSocket. The window uses Electron IPC instead, through the main process.
+one per frame on a WebSocket. The desktop app's window speaks it with its host over stdio.
 
 | Message | Direction | What it is |
 | --- | --- | --- |
@@ -207,7 +207,7 @@ within three seconds while it keeps changing, as during a reply. A running turn'
 at once, so the desktop app can continue a turn a crash cut off ([After a crash](code.md#after-a-crash)); of the reply, its
 last three seconds at most are lost. Saves of one session go one at a time, so an older one never lands last. Quitting waits for the saves still held back, two seconds at most.
 A save that fails, as on a full disk, is tried again every five seconds, and the app says so in a dialog, once until it works again
-(`desktop/src/unsaved.ts`; the native app's chats do the same). Nothing is written to the project's `.neuralgtr/`,
+(`desktop/src/unsaved.ts`; the chats do the same). Nothing is written to the project's `.neuralgtr/`,
 because a repo must not be able to grant itself anything. The window's IndexedDB sessions (from before the host) are
 copied over once (`sessions.import`). Automations are kept the same way in `code-automations.json`. Big tool outputs (`keepWhole`, for `read_output`) stay in the host's memory for now, so they last until the
 app quits rather than 7 days.
@@ -289,7 +289,7 @@ Code).
    window (`agent:rules`). If the process dies, windows get `agent:reset` and take a fresh snapshot from a new one.
 3. **Sessions on disk** and the one-time copy from IndexedDB (done, 2026-11-26; see [Sessions on disk](#sessions-on-disk)).
 4. **Turns that survive the window** (done, 2026-11-26). The host starts with the app, not with Code. Closing the
-   last window keeps running turns and automations going, with the app in the tray (`desktop/src/lifecycle.ts`), and a
+   last window keeps running turns and automations going, with the app in the tray ([how](desktop-core.md#menus-and-the-tray)), and a
    turn that waits for an answer with no window shows a notification. A reopened window takes a snapshot.
 5. **`ngtr`** (done, 2026-11-26): a Node CLI that runs the host in its own process with the desktop app's tool code
    (`desktop/src/code/local-calls.ts`, sharing `run-tool.ts` with the main process), and speaks the protocol over

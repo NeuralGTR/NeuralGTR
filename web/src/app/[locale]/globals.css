@@ -599,7 +599,7 @@
   margin: 0;
 }
 
-/* NeuralGTR Desktop (docs/product/desktop.md#native-feel): <html data-desktop="darwin|win32|linux"> is set
+/* NeuralGTR Desktop (docs/product/desktop-core.md#the-window): <html data-desktop="darwin|win32|linux"> is set
    by lib/desktop/desktop-app.ts inside the app only. A native title bar, a translucent sidebar over the
    window's vibrancy, no web-page behavior (rubber-band scrolling, hand cursors, selectable chrome). */
 html[data-desktop] {

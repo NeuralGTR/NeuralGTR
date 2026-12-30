@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Running inside NeuralGTR Desktop (docs/product/desktop.md#native-feel). The app's preload script exposes
+ * Running inside NeuralGTR Desktop (docs/product/desktop-core.md#the-window). The app's preload script exposes
  * `window.neuralgtrDesktop` and turns native menu items into `neuralgtr:<command>` window events.
  * The root layout marks the page for it before first paint (lib/desktop/desktop-script.ts).
  */
