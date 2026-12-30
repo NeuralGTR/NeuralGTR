@@ -1006,6 +1006,7 @@
     "kept": "Tu copia está lista. Abre el nuevo NeuralGTR para añadirla allí. Se elimina después, o a partir del {date}.",
     "deleteCopy": "Eliminar la copia",
     "here": "El nuevo NeuralGTR ya está aquí. Las novedades y correcciones llegan ahora a él, y puedes llevarte tus chats, ajustes y sesiones de Code.",
+    "policy": "Con él cambia también la <link>Política de privacidad</link>.",
     "install": "Descarga el nuevo NeuralGTR, instálalo y ábrelo una vez. Después elige aquí otra vez «Pasarte al nuevo NeuralGTR».",
     "download": "Descargarlo"
   }

@@ -8,6 +8,7 @@ import { CloseIcon } from "@/components/ui/icons";
 import { useDesktopUpdates } from "@/hooks/use-desktop-updates";
 import { useHandoverWords } from "@/hooks/use-handover-words";
 import { startHandover, stopHandover, useHandover } from "@/lib/desktop/handover";
+import { absoluteUrl } from "@/lib/site-url";
 
 import { secondaryBtn } from "./settings-controls";
 
@@ -32,6 +33,18 @@ export function NewAppBanner({ busy }: { busy: boolean }) {
     <div role="status" className="mx-auto mb-2 flex w-full max-w-3xl flex-wrap items-center justify-end gap-2 rounded-2xl border border-border bg-background py-2 pl-4 pr-2 shadow-soft">
       <p className="min-w-60 flex-1 text-sm">
         {says ?? t("here")}
+        {!says && (
+          <>
+            {" "}
+            {t.rich("policy", {
+              link: (words) => (
+                <a href={absoluteUrl("/privacy-policy")} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                  {words}
+                </a>
+              ),
+            })}
+          </>
+        )}
         {(state.status === "install" || state.status === "kept") && (
           <>
             {" "}
