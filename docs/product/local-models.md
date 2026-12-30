@@ -79,8 +79,31 @@ older build saved in `<userData>/models` as if they were models, are deleted whe
 Downloads run in the main process (`desktop/src/local-download-machine.ts`), one at a time, only from
 `https://huggingface.co` / `hf.co`. The page names a repository and a file, never a path. A download is saved in
 the models folder (`<userData>/models` unless another is set, [The models folder](#the-models-folder)) and shows its
-progress, with **Cancel**. When a download fails, the reason is said in plain words (gated, not found, rate limited, disk
+progress, with **Cancel** ([How a download connects](#how-a-download-connects)). When a download fails, the reason is said in plain words (gated, not found, rate limited, disk
 full).
+
+### How a download connects
+
+A server like Hugging Face's gives each connection only so much. On a 1 Gbps line, one connection brought about 24 MB/s,
+two 47, four 71 and six no more than four (measured on 2026-12-30). So `desktop/src/local-fetch.ts`, which the app and
+`ngtr models pull` share, fetches a file of 64 MB or more over **four connections at once**; the files of a model still
+come one after another. A model of 1 GB took 18 seconds instead of 39 that way.
+
+- **Pieces:** the file is fetched in pieces of up to 128 MB (at least four), in order, each written to its place in the
+  one `<name>.part`, which gets its name when all of it is there.
+- **Only where the server can:** one byte is asked for first. The answer must be a 206 with the right range, the size
+  that is expected and a strong `ETag`. If it isn't, the file comes in one request, as smaller files do.
+- **Never two files in one:** every piece must have the same range, size and `ETag`. When the file changes on the way, or
+  the server stops giving ranges, the download starts over in one request.
+- **A piece that breaks off** (the connection drops, or gives nothing for 30 seconds, or the server is busy) is asked
+  for again up to three times, a few seconds apart, from where it stopped. After a minute without data on any
+  connection the download fails.
+- **Cancel, a failure and closing the app end the download**, and the next one starts from the beginning. Going on with
+  one later isn't there: it would need the finished pieces and the `ETag` kept beside the file, and a rule for
+  when unfinished files, which can be tens of GB, are deleted.
+
+Proxies and certificates work as for every other request
+([Corporate networks](../operations/corporate-networks.md)).
 
 ### The models folder
 

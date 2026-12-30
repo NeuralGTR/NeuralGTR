@@ -12,12 +12,10 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { createWriteStream, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, rm, statfs, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 
 import type { Locale } from "@/messages";
 
@@ -26,6 +24,7 @@ import { commandEnv } from "./code/rules.js";
 import { readGguf, type GgufInfo } from "./gguf.js";
 import { translator } from "./i18n.js";
 import { IDLE, busy, transition, type DownloadEvent, type DownloadState } from "./local-download-machine.js";
+import { HttpStatus, fetchFile } from "./local-fetch.js";
 import { earlierFound, foundId, sharedFile, takeModel } from "./local-earlier.js";
 import { findModels, type FoundModel } from "./local-found.js";
 import { MLX_BYTES, MLX_ENV, diskCacheEnv, mlxArgs, mlxFiles, mlxFolder, mlxFolderName } from "./local-mlx-rules.js";
@@ -658,31 +657,19 @@ export function createLocalCore(o: CoreOptions) {
       }
       const part = `${dest}.part`;
       try {
-        // A download that stops sending for a minute ends as failed instead of hanging.
-        const stall = new AbortController();
-        let timer = setTimeout(() => stall.abort(), 60_000);
-        const res = await fetch(p.url, { signal: AbortSignal.any([signal, stall.signal]), redirect: "follow" });
-        if (!res.ok || !res.body) throw httpError(res.status);
-        const body = Readable.fromWeb(res.body as import("node:stream/web").ReadableStream<Uint8Array>);
         let last = 0;
-        body.on("data", (c: Buffer) => {
-          done += c.length;
-          clearTimeout(timer);
-          timer = setTimeout(() => stall.abort(), 60_000);
+        await fetchFile(p.url, part, p.size, signal, (bytes) => {
+          done += bytes;
           if (Date.now() - last > 400) {
             last = Date.now();
             dispatch({ type: "progress", id, done });
           }
         });
-        try {
-          await pipeline(body, createWriteStream(part));
-        } finally {
-          clearTimeout(timer);
-        }
         await rename(part, dest);
       } catch (err) {
         await rm(part, { force: true });
         if (signal.aborted) throw err;
+        if (err instanceof HttpStatus) throw httpError(err.status);
         if (err instanceof Error && err.name === "AbortError") throw stalled();
         throw err instanceof TypeError ? offline() : err;
       }
