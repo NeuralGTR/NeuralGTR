@@ -11,6 +11,8 @@ description: |
 license: AGPL-3.0-only
 grade: stable
 confinement: classic
+# A Snap stays packed on the disk: with snapcraft's own choice, xz, the browser engine comes from there 10 s later (docs/product/desktop-core.md#using-a-package).
+compression: lzo
 icon: icon-512.png
 
 platforms:

@@ -1505,7 +1505,7 @@ Electron app 0.6.1. Each run says them in its **Sizes** steps, in whole MiB, so 
 | `.rpm` | 235 | 156 | 234 | 146 |
 | `.tar.xz`; the Electron app has a `.zip` | 234 | 303 | 223 | 296 |
 | AppImage | 310 | 291 | 307 | 285 |
-| Snap | 287 | 227 | 277 | |
+| Snap, with `lzo` (2026-12-30) | 376 | 227 | 377 | |
 | Flatpak, without the runtime it shares with other apps | 224 | 143 | 217 | |
 
 The Electron app 0.6.1 still has the website's prerendered pages, which its next release leaves out.
@@ -1546,6 +1546,10 @@ whether the reply is still being written, and on Linux what the app's threads wa
 **The Snap took 57 s to open on GitHub's machine, and 8 to 10 s since** `start.sh` takes `SNAP_NAME` and `SNAP_REVISION` away before it starts the app. WebKitGTK takes every program with a Snap's
 variables for a confined one, which ours isn't, and asks the desktop's portal about it, which didn't answer there: 25 s, twice. The same silent portal costs 5 s on every Linux package there, when the app asks
 for the proxy; that wait stays, as a slow answer may name a company's proxy.
+
+**The Snap is packed with `lzo`,** as a Snap stays packed on the disk and is unpacked as it is read. With `xz`, snapcraft's own choice, it is 290 MB instead of 376, but whenever
+the system had none of it in memory, as after a restart of the computer, the browser engine worked only 14 to 15 s after the start on x64, and 12 s on ARM. With `lzo` it is 4 s and 3 s, and the same as before
+once it is in memory (2026-12-30, on GitHub's machines, with a D-Bus session of its own).
 
 #### The keychain in the trial
 
