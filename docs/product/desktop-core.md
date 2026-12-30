@@ -998,8 +998,15 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   ([the rule, and when an honest page goes too](../operations/security.md#websites-in-the-native-app)). The console says why, and a stopped page can be loaded again.
 - **MP4 videos play on Linux, Windows and Macs with Apple silicon,** which have our own build. Macs with Intel have the CEF project's, which comes without H.264 and AAC. `h264` in `chromium.json` says it for each system, and a test holds the build to it. Ours
   also plays HEVC where macOS can decode it; no decoder for it is in our files.
-  They get our own build too [with Chromium 160](../operations/chromium-updates.md#the-steps), with the same formats. Patents hold on them in some countries
-  ([what was decided](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)).
+  They get our own build too [with Chromium 160](../operations/chromium-updates.md#the-steps), with the same formats. [Patents hold on them](#patents-on-video-formats).
+
+#### Patents on video formats
+
+H.264, AAC and HEVC are covered by patents in some countries. Our Chromium builds contain decoders for H.264 and AAC, and none for HEVC. No patent licence comes with
+those builds, with NeuralGTR or with its source code: the AGPL covers the code, not other people's patents on a format. **Whoever distributes the builds, or an app that contains them, is
+responsible for the patent licences that apply to them.** That holds for forks too. The CEF project's own builds come without H.264 and AAC; with them, MP4 videos don't play.
+
+We ship these formats ([what was decided](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). That isn't a finding that no licence is needed.
 
 #### What websites keep
 
