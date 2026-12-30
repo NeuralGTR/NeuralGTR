@@ -12,7 +12,7 @@ const read = (f: string) => readFileSync(path.join(root, f), "utf8");
 const version = (JSON.parse(read("package.json")) as { version: string }).version;
 
 describe("Linux packages", () => {
-  const FLATPAK = "../app/packaging/linux/com.neuralgtr.native.yml";
+  const FLATPAK = "../app/packaging/linux/com.neuralgtr.NeuralGTR.yml";
 
   it("reach the folder where the app meets the earlier one, ~/.neuralgtr", () => {
     // A strict Snap doesn't see hidden folders of the home folder, and a Flatpak only what its manifest names.

@@ -131,6 +131,8 @@ export const PRIVATE_HOME_PATHS = [
   "Library/Keychains",
   "Library/Cookies",
   "Library/Application Support/NeuralGTR",
+  "Library/Application Support/NeuralGTR Desktop",
+  // As 0.7.0 called it, here and below: its copies are still out there.
   "Library/Application Support/NeuralGTR Native",
   "Library/WebKit/com.neuralgtr.native",
   "Library/HTTPStorages/com.neuralgtr.native",
@@ -142,9 +144,12 @@ export const PRIVATE_HOME_PATHS = [
   "Library/Mail",
   // Linux's places for the same things.
   ".config/NeuralGTR",
+  ".config/NeuralGTR Desktop",
   ".config/NeuralGTR Native",
+  ".local/share/neuralgtr-desktop",
   ".local/share/neuralgtr-native",
   ".var/app/com.neuralgtr.desktop",
+  ".var/app/com.neuralgtr.NeuralGTR",
   ".var/app/com.neuralgtr.native",
   ".config/google-chrome",
   ".config/chromium",
@@ -156,7 +161,9 @@ export const PRIVATE_HOME_PATHS = [
   ".cargo/credentials.toml",
   // Windows's places for the same things.
   "AppData/Roaming/NeuralGTR",
+  "AppData/Roaming/NeuralGTR Desktop",
   "AppData/Roaming/NeuralGTR Native",
+  "AppData/Local/neuralgtr-desktop",
   "AppData/Local/neuralgtr-native",
   // Of its builds before the first release.
   "AppData/Local/NeuralGTR Native",

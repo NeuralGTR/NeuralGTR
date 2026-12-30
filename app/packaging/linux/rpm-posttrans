@@ -1,0 +1,6 @@
+# Once 0.7.0's package is gone: one that is open during the update finds its files under the old name until it is closed.
+if [ -e /var/lib/rpm-state/neuralgtr-renamed ]; then
+  rm -f /var/lib/rpm-state/neuralgtr-renamed
+  if [ ! -e /usr/lib/neuralgtr-native ] && [ ! -L /usr/lib/neuralgtr-native ]; then ln -s neuralgtr-desktop /usr/lib/neuralgtr-native; fi
+fi
+exit 0

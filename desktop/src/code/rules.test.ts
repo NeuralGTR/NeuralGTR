@@ -80,18 +80,18 @@ describe("sandbox", () => {
     const open = seatbeltProfile(projectPolicy({ root: "/Users/me/proj", home: "/Users/me", tmp: [], network: true }));
     expect(open).not.toContain("deny network");
   });
-  it("hides both apps' data and what the native app's web view keeps, under the names they are packaged with", () => {
+  it("hides both apps' data and what the app's web view keeps, under the names they are packaged with and those of 0.7.0", () => {
     const stage = readFileSync(new URL("../../../app/packaging/stage.mjs", import.meta.url), "utf8");
     const named = (what: string) => new RegExp(`^export const ${what} = "([^"]+)";$`, "m").exec(stage)![1];
-    const [shown, own, program, id] = [named("NAME"), named("OWN"), named("PROGRAM"), named("ID")];
+    const [shown, own, program] = [named("NAME"), named("OWN"), named("PROGRAM")];
+    const [, linuxId, id] = /^export const ID = process\.platform === "linux" \? "([^"]+)" : "([^"]+)";$/m.exec(stage)!;
     const home = path.resolve("/home/me");
     const hidden = [
-      ...["NeuralGTR", own].flatMap((n) => [`Library/Application Support/${n}/chats.db`, `.config/${n}/chats.db`, `AppData/Roaming/${n}/chats.db`]),
+      ...["NeuralGTR", own, "NeuralGTR Native"].flatMap((n) => [`Library/Application Support/${n}/chats.db`, `.config/${n}/chats.db`, `AppData/Roaming/${n}/chats.db`]),
       ...["WebKit", "HTTPStorages", "Caches"].map((d) => `Library/${d}/${id}/Cookies.binarycookies`),
       // On Linux and Windows the web view names its folder after the program.
-      `.local/share/${program}/web/00/cookies`,
-      `AppData/Local/${program}/web/00/EBWebView/Default/Network/Cookies`,
-      ...["com.neuralgtr.desktop", id].map((app) => `.var/app/${app}/config/NeuralGTR/chats.db`),
+      ...[program, "neuralgtr-native"].flatMap((n) => [`.local/share/${n}/web/00/cookies`, `AppData/Local/${n}/web/00/EBWebView/Default/Network/Cookies`]),
+      ...["com.neuralgtr.desktop", linuxId, "com.neuralgtr.native"].map((app) => `.var/app/${app}/config/NeuralGTR/chats.db`),
     ];
     for (const p of hidden) expect(isPrivatePath(path.join(home, p), home), p).toBe(true);
     expect(isPrivatePath(path.join(home, ".neuralgtr/handover/door.json"), home)).toBe(true);
@@ -310,13 +310,13 @@ describe("computer access", () => {
     try {
       const apps = path.join(base, "Library/Application Support");
       const copy = path.join(apps, "NeuralGTR", "handover-copy", "copy");
-      const theirs = [copy, path.join(apps, "NeuralGTR", "chats"), path.join(apps, "NeuralGTR Native", "chats.db")];
+      const theirs = [copy, path.join(apps, "NeuralGTR", "chats"), path.join(apps, "NeuralGTR Native", "chats.db"), path.join(apps, "NeuralGTR Desktop", "chats.db")];
       const free = path.join(apps, "Other", "notes");
       for (const f of [...theirs, free]) {
         mkdirSync(path.dirname(f), { recursive: true });
         writeFileSync(f, "what is in it");
       }
-      expect(theirs.map((f) => isPrivatePath(f, base))).toEqual([true, true, true]);
+      expect(theirs.map((f) => isPrivatePath(f, base))).toEqual([true, true, true, true]);
       for (const policy of [computerPolicy(base), projectPolicy({ root: path.join(base, "p"), home: base, tmp: [], network: false })]) {
         const said = (command: string) => spawnSync("/usr/bin/sandbox-exec", ["-p", seatbeltProfile(policy), "/bin/sh", "-c", command], { encoding: "utf8" }).stdout;
         expect(said(`cat "${free}"`)).toBe("what is in it");

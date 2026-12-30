@@ -77,6 +77,8 @@ export const earlierDownload = (releases: Release[]): string | null => electronR
  * packages and lists, checksums, `ngtr`, and the Mac zip that updates download.
  */
 export function installerSystem(name: string): "mac" | "windows" | "linux" | null {
+  // Only leads apt from the package's earlier name to today's (desktop/scripts/linux-repo.mjs).
+  if (name.startsWith("neuralgtr-native_")) return null;
   if (/\.dmg$/.test(name)) return "mac";
   if (/-Setup\.exe$/.test(name) || /^NeuralGTR-win32-.*\.zip$/.test(name) || /^NeuralGTR-\d.*-windows-.*\.exe$/.test(name)) return "windows";
   if (/\.(?:deb|rpm|AppImage|flatpak|snap)$/.test(name) || /^NeuralGTR-linux-.*\.zip$/.test(name) || /^NeuralGTR-\d.*-linux-.*\.tar\.xz$/.test(name)) return "linux";

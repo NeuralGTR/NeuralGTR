@@ -41,7 +41,7 @@ jobs:
       entries: ${{ steps.kept.outcome }}
     env:
       NGTR_SHARED_BUILT: "1"
-      NGTR_UPDATE_FEED: https://neuralgtr.com/updates/native/latest.json
+      NGTR_UPDATE_FEED: https://neuralgtr.com/updates/app/latest.json
       CARGO_INCREMENTAL: "0"
     steps:
       - uses: actions/checkout@v7
@@ -185,7 +185,7 @@ jobs:
           [ "$code" = 200 ]
           jq -r .signed answer.json | base64 -d | jq -e --arg v "$VERSION" '.version == $v and .rolloutDays == 7 and (.files | length) == 6'
           jq -e --argjson now "$(date +%s)" '.publishedAt <= $now and .publishedAt > $now - 7200' answer.json
-          [ "$(jq -r .signed answer.json)" = "$(jq -r .signed release/NeuralGTR-Native-latest.json)" ]
+          [ "$(jq -r .signed answer.json)" = "$(jq -r .signed release/NeuralGTR-latest.json)" ]
           jq -e --arg v "$VERSION" '.native.version == $v' electron.json
           for page in download changelog "changelog/v$VERSION"; do curl -sfL -o /dev/null -w "$page: %{http_code}\n" "https://neuralgtr.com/$page"; done
       - name: The AppImage updates itself
@@ -202,11 +202,11 @@ jobs:
         run: |
           echo published > "$RUNNER_TEMP/state"
           sudo apt-get install -y "./own/$EARLIER"/*.deb
-          cat /etc/apt/sources.list.d/neuralgtr-native.sources
+          cat /etc/apt/sources.list.d/neuralgtr-desktop.sources
           sudo apt-get update
-          sudo apt-get install -y --only-upgrade neuralgtr-native
-          dpkg-query -W -f '${Version}\n' neuralgtr-native | grep -F "$VERSION"
-          neuralgtr-native --version | grep -F "$VERSION"
+          sudo apt-get install -y --only-upgrade neuralgtr-desktop
+          dpkg-query -W -f '${Version}\n' neuralgtr-desktop | grep -F "$VERSION"
+          neuralgtr-desktop --version | grep -F "$VERSION"
       - name: dnf updates the .rpm, from the repository that the package adds
         if: ${{ !cancelled() && steps.stand-in.outcome == 'success' }}
         run: |
@@ -215,9 +215,9 @@ jobs:
             -v "$PWD/own/$EARLIER:/own:ro" -v "$RUNNER_TEMP/certificate/authority.crt:/etc/pki/ca-trust/source/anchors/rehearsal.crt:ro" fedora:latest bash -euxc '
               update-ca-trust
               dnf install -y /own/*.rpm
-              cat /etc/yum.repos.d/neuralgtr-native.repo
-              dnf upgrade -y neuralgtr-native
-              rpm -q --qf "%{VERSION}\n" neuralgtr-native | grep -Fx "$VERSION"'
+              cat /etc/yum.repos.d/neuralgtr-desktop.repo
+              dnf upgrade -y neuralgtr-desktop
+              rpm -q --qf "%{VERSION}\n" neuralgtr-desktop | grep -Fx "$VERSION"'
       - name: What the stand-in and the website said
         if: always()
         run: tail -n 60 stand-in.log website.log || true
@@ -308,7 +308,7 @@ jobs:
             throw "winget didn't end"
           }
           if ($p.ExitCode -ne 0) { throw "winget ended with $($p.ExitCode)" }
-          node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"; must
+          node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-desktop.exe"; must
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
@@ -353,6 +353,6 @@ jobs:
           brew install --cask neuralgtr/tap/neuralgtr
           # Apple didn't notarize this one, so macOS would ask about it.
           xattr -dr com.apple.quarantine /Applications/NeuralGTR.app
-          node app/packaging/try.mjs start /Applications/NeuralGTR.app/Contents/MacOS/neuralgtr-native
+          node app/packaging/try.mjs start /Applications/NeuralGTR.app/Contents/MacOS/neuralgtr-desktop
           brew uninstall --cask neuralgtr/tap/neuralgtr
           test ! -e /Applications/NeuralGTR.app

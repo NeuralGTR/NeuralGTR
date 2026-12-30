@@ -28,7 +28,7 @@ import { WHATS_NEW_MAX_NOTES, WHATS_NEW_MAX_RELEASES, type WhatsNew } from "@/li
 import { newer } from "@/lib/semver";
 
 import { plainText, type Release } from "./changelog";
-import { nativeRelease } from "./native-feed";
+import { APP_FEED, appRelease, FEED_BEFORE } from "./native-feed";
 
 export type FeedAnswer =
   | { kind: "json"; body: unknown }
@@ -110,7 +110,7 @@ export function feedAnswer(
     const appimage = platform === "linux" ? asset(`NeuralGTR-${version}-${arch}.AppImage`) : undefined;
     const sums = asset("SHA256SUMS.txt");
     const days = rollout ? { rolloutDays: feedRolloutDays(rollout.days, rollout.releasedToAll, version) } : {};
-    const next = nativeRelease(releases)?.release;
+    const next = appRelease(releases, APP_FEED, FEED_BEFORE)?.release;
     const native = next ? { native: { version: next.tag.slice(1), url: next.url } } : {};
     return { kind: "json", body: { version, name: release.title, url: release.url, date: release.date, ...days, ...native, ...(appimage && sums ? { appimage, sums } : {}) } };
   }

@@ -14,9 +14,9 @@ function started(whole, env = {}) {
   try {
     copyFileSync(path.join(import.meta.dirname, "linux", "start.sh"), path.join(dir, "start"));
     const says = (name, code) => `#!/bin/sh\n[ "$1" = --version ] && exit ${code}\necho "${name} [$1] \${SNAP-none} \${SNAP_NAME-none} \${SNAP_REVISION-none}"\n`;
-    writeFileSync(path.join(dir, "neuralgtr-native"), says("whole", whole));
-    writeFileSync(path.join(dir, "neuralgtr-native-plain"), says("plain", 0));
-    for (const f of ["start", "neuralgtr-native", "neuralgtr-native-plain"]) chmodSync(path.join(dir, f), 0o755);
+    writeFileSync(path.join(dir, "neuralgtr-desktop"), says("whole", whole));
+    writeFileSync(path.join(dir, "neuralgtr-desktop-plain"), says("plain", 0));
+    for (const f of ["start", "neuralgtr-desktop", "neuralgtr-desktop-plain"]) chmodSync(path.join(dir, f), 0o755);
     symlinkSync("start", path.join(dir, "link"));
     return execFileSync(path.join(dir, "link"), ["two words"], { encoding: "utf8", env: { PATH: "/usr/bin:/bin", ...env } }).trim();
   } finally {
@@ -30,6 +30,6 @@ test("the whole program where it can start, the plain one elsewhere, with the sa
 });
 
 test("in the Snap, WebKitGTK isn't told of one, and the app still is", { skip }, () => {
-  const snap = { SNAP: "/snap/neuralgtr-native/7", SNAP_NAME: "neuralgtr-native", SNAP_REVISION: "7" };
-  assert.equal(started(0, snap), "whole [two words] /snap/neuralgtr-native/7 none none");
+  const snap = { SNAP: "/snap/neuralgtr-desktop/7", SNAP_NAME: "neuralgtr-desktop", SNAP_REVISION: "7" };
+  assert.equal(started(0, snap), "whole [two words] /snap/neuralgtr-desktop/7 none none");
 });

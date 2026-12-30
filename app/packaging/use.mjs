@@ -88,7 +88,7 @@ export async function uses(all, folder) {
     const name = path.basename(command[0]);
     const runs = async () => {
       if (windows) return (await run("tasklist", ["/FI", `IMAGENAME eq ${name}`, "/NH"], 1)).said.includes(name);
-      return (await run("pgrep", ["-f", mac ? `^${command[0]}` : "^([^ ]*/)?neuralgtr-native( |$)"], 1)).code === 0;
+      return (await run("pgrep", ["-f", mac ? `^${command[0]}` : "^([^ ]*/)?neuralgtr-desktop( |$)"], 1)).code === 0;
     };
     await until("No program of it is left", async () => !(await runs()), left, seconds);
   };

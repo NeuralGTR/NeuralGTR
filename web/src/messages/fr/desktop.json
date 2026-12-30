@@ -91,8 +91,8 @@
   },
   "engineLock": {
     "title": "Configurer le navigateur intégré ?",
-    "detail": "Votre système ne laisse NeuralGTR isoler les sites web qu’une fois qu’un administrateur l’autorise. Avec votre mot de passe, NeuralGTR copie son navigateur dans /opt/neuralgtr-native-browser et ajoute une règle pour cette seule copie. D’ici là, les sites web s’ouvrent dans votre propre navigateur.\n\nVous pouvez annuler cela dans Réglages → Général. Une mise à jour qui modifie le navigateur redemande.",
-    "flatpak": "Flatpak ne laisse pas NeuralGTR isoler les sites web. Avec votre mot de passe, NeuralGTR copie son navigateur dans /opt/neuralgtr-native-browser et le lance depuis cet emplacement, hors de Flatpak. Il a alors les mêmes droits que tout autre programme que vous lancez, et isole lui-même chaque site web. D’ici là, les sites web s’ouvrent dans votre propre navigateur.\n\nVous pouvez annuler cela dans Réglages → Général. Une mise à jour qui modifie le navigateur redemande.",
+    "detail": "Votre système ne laisse NeuralGTR isoler les sites web qu’une fois qu’un administrateur l’autorise. Avec votre mot de passe, NeuralGTR copie son navigateur dans /opt/neuralgtr-desktop-browser et ajoute une règle pour cette seule copie. D’ici là, les sites web s’ouvrent dans votre propre navigateur.\n\nVous pouvez annuler cela dans Réglages → Général. Une mise à jour qui modifie le navigateur redemande.",
+    "flatpak": "Flatpak ne laisse pas NeuralGTR isoler les sites web. Avec votre mot de passe, NeuralGTR copie son navigateur dans /opt/neuralgtr-desktop-browser et le lance depuis cet emplacement, hors de Flatpak. Il a alors les mêmes droits que tout autre programme que vous lancez, et isole lui-même chaque site web. D’ici là, les sites web s’ouvrent dans votre propre navigateur.\n\nVous pouvez annuler cela dans Réglages → Général. Une mise à jour qui modifie le navigateur redemande.",
     "setUp": "Configurer…",
     "ready": "Le navigateur intégré est configuré",
     "readyDetail": "Redémarrez NeuralGTR pour l’utiliser. Ce qui est en cours (une réponse, une tâche de code) s’arrête au redémarrage.",

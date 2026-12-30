@@ -15,7 +15,8 @@ import { feedAnswer } from "./update-feed";
 
 const NAMES = readFileSync(path.join(import.meta.dirname, "../../test/fixtures/github/release-0.7.0.txt"), "utf8").trim().split("\n");
 /** Those a release still has: today's app, its repositories and its feed, `ngtr` and the checksums. */
-const NEW = NAMES.filter((n) => /^NeuralGTR-0\.7\.0-(?:linux|macos|windows)-|^native-|^NeuralGTR-Native-|^neuralgtr-ngtr-|^SHA256SUMS/.test(n));
+const KEPT = NAMES.filter((n) => /^NeuralGTR-0\.7\.0-(?:linux|macos|windows)-|^native-|^NeuralGTR-Native-|^neuralgtr-ngtr-|^SHA256SUMS/.test(n));
+const NEW = [...KEPT.map((n) => n.replace(/^native-/, "desktop-")), "NeuralGTR-latest.json", "neuralgtr-native_0.7.0_all.deb"];
 
 const PAGE = "https://github.com/NeuralGTR/NeuralGTR/releases";
 const release = (id: number, version: string, names: string[]) => ({
@@ -90,7 +91,7 @@ describe("a release without the Electron app", () => {
     for (const [repo, at] of paths) {
       expect(linuxRepoAnswer(after, repo, at), at.join("/")).toEqual({ kind: "redirect", url: expect.stringContaining("/v0.7.0/") as string });
     }
-    // The new app's are the newer release's.
-    expect(linuxRepoAnswer(after, "native", ["apt", "dists", "stable", "InRelease"])).toMatchObject({ url: `${PAGE}/download/v0.7.1/native-apt-InRelease` });
+    // Today's app's are the newer release's, also for its version 0.7.0, which asks at the old address.
+    for (const repo of ["desktop", "native"]) expect(linuxRepoAnswer(after, repo, ["apt", "dists", "stable", "InRelease"])).toMatchObject({ url: `${PAGE}/download/v0.7.1/desktop-apt-InRelease` });
   });
 });

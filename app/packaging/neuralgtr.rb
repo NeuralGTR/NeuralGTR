@@ -26,6 +26,7 @@ cask "neuralgtr" do
 
   # Not the earlier app's data, which is the user's only copy until they brought it over.
   zap trash: [
+    "~/Library/Application Support/NeuralGTR Desktop",
     "~/Library/Application Support/NeuralGTR Native",
     "~/Library/Preferences/com.neuralgtr.native.plist",
     "~/Library/Saved Application State/com.neuralgtr.native.savedState",

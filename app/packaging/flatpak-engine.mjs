@@ -8,8 +8,8 @@ import { existsSync } from "node:fs";
 import { start, startProxy, until } from "../browser/test/engine.mjs";
 import { processes, withPages } from "../browser/test/system.mjs";
 
-const APP = "com.neuralgtr.native";
-const ENGINE = "/opt/neuralgtr-native-browser/ngtr-browser/";
+const APP = "com.neuralgtr.NeuralGTR";
+const ENGINE = "/opt/neuralgtr-desktop-browser/ngtr-browser/";
 const me = import.meta.filename;
 
 if (existsSync("/.flatpak-info")) {
@@ -28,7 +28,7 @@ const left = () => all().filter((p) => p.args.startsWith(ENGINE));
 const told = () => left().map((p) => `${p.pid} ${p.state} ${p.args.slice(0, 160)}`).join("\n");
 
 if (left().length) throw new Error(`The engine runs already:\n${told()}`);
-const node = "/app/lib/neuralgtr-native/resources/bin/node";
+const node = "/app/lib/neuralgtr-desktop/resources/bin/node";
 const app = spawn("flatpak", ["run", `--command=${node}`, APP, me], { stdio: ["ignore", "pipe", "inherit"] });
 let said = "";
 app.stdout.on("data", (d) => (said += d));

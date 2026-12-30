@@ -47,7 +47,7 @@ jobs:
             cp native/*.AppImage "$program" && chmod +x "$program"
           else
             mkdir "$HOME/apps" && tar -xJf native/*.tar.xz -C "$HOME/apps"
-            program="$(ls "$HOME"/apps/*/usr/bin/neuralgtr-native)"
+            program="$(ls "$HOME"/apps/*/usr/bin/neuralgtr-desktop)"
           fi
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs menu "$program"
       - name: Keep pictures of the menu and of a trial that failed

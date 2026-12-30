@@ -91,8 +91,8 @@
   },
   "engineLock": {
     "title": "Configurar o navegador integrado?",
-    "detail": "Seu sistema só deixa o NeuralGTR isolar sites depois que um administrador permite. Com sua senha, o NeuralGTR copia o navegador dele para /opt/neuralgtr-native-browser e adiciona uma regra só para essa cópia. Até lá, os sites abrem no seu próprio navegador.\n\nVocê pode desfazer isso em Configurações → Geral. Uma atualização que mude o navegador pergunta de novo.",
-    "flatpak": "O Flatpak não deixa o NeuralGTR isolar sites. Com sua senha, o NeuralGTR copia o navegador dele para /opt/neuralgtr-native-browser e o executa de lá, fora do Flatpak. Ele passa a ter os mesmos direitos de qualquer outro programa que você inicia e isola cada site por conta própria. Até lá, os sites abrem no seu próprio navegador.\n\nVocê pode desfazer isso em Configurações → Geral. Uma atualização que mude o navegador pergunta de novo.",
+    "detail": "Seu sistema só deixa o NeuralGTR isolar sites depois que um administrador permite. Com sua senha, o NeuralGTR copia o navegador dele para /opt/neuralgtr-desktop-browser e adiciona uma regra só para essa cópia. Até lá, os sites abrem no seu próprio navegador.\n\nVocê pode desfazer isso em Configurações → Geral. Uma atualização que mude o navegador pergunta de novo.",
+    "flatpak": "O Flatpak não deixa o NeuralGTR isolar sites. Com sua senha, o NeuralGTR copia o navegador dele para /opt/neuralgtr-desktop-browser e o executa de lá, fora do Flatpak. Ele passa a ter os mesmos direitos de qualquer outro programa que você inicia e isola cada site por conta própria. Até lá, os sites abrem no seu próprio navegador.\n\nVocê pode desfazer isso em Configurações → Geral. Uma atualização que mude o navegador pergunta de novo.",
     "setUp": "Configurar…",
     "ready": "O navegador integrado está configurado",
     "readyDetail": "Reinicie o NeuralGTR para usá-lo. O que ainda estiver em andamento (uma resposta, uma tarefa de código) para quando ele reiniciar.",

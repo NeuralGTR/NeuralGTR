@@ -5,7 +5,7 @@ here=$(dirname "$(readlink -f "$0")")
 # WebKitGTK takes any Snap for a confined one and asks the desktop's portal for what it may do itself. Where no portal answers, the first
 # page waits 25 seconds, twice. This Snap is classic, so nothing confines it. SNAP stays: the app knows by it how it was installed.
 unset SNAP_NAME SNAP_REVISION
-if "$here/neuralgtr-native" --version >/dev/null 2>&1; then
-  exec "$here/neuralgtr-native" "$@"
+if "$here/neuralgtr-desktop" --version >/dev/null 2>&1; then
+  exec "$here/neuralgtr-desktop" "$@"
 fi
-exec "$here/neuralgtr-native-plain" "$@"
+exec "$here/neuralgtr-desktop-plain" "$@"

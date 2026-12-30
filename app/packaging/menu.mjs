@@ -12,7 +12,7 @@ import { APP, dataOf, onlyForGitHub, programs, run, screen, tellLogs } from "./t
 import { HOSTED } from "./use.mjs";
 
 const FINDER = "xfce4-appfinder";
-/** An app that every such desktop has, and the line below ours in the finder (linux/neuralgtr-native.desktop). */
+/** An app that every such desktop has, and the line below ours in the finder (linux/neuralgtr-desktop.desktop). */
 const ALWAYS = "File Manager";
 const ABOUT = "with a coding agent";
 const SWITCH = "Show in the apps menu";
@@ -32,7 +32,7 @@ export async function opensFromMenu(command, folder) {
   const begun = Date.now();
   const step = (words) => console.log(`${String(Math.round((Date.now() - begun) / 1000)).padStart(4)} s  ${words}`);
   const opener = async () => (await run("xdg-mime", ["query", "default", LINKS], 1)).said;
-  const runs = async () => (await run("pgrep", ["-f", "^([^ ]*/)?neuralgtr-native( |$)"], 1)).code === 0;
+  const runs = async () => (await run("pgrep", ["-f", "^([^ ]*/)?neuralgtr-desktop( |$)"], 1)).code === 0;
   const closes = async () => {
     await s.quit(APP);
     await until("No program of it is left", async () => !(await runs()), () => s.shows(APP), 60);
@@ -122,7 +122,7 @@ export async function opensFromMenu(command, folder) {
   } finally {
     await own.stopAll();
     // One that the menu or a link started isn't a child of this.
-    await run("pkill", ["-f", "^([^ ]*/)?neuralgtr-native( |$)"], 1).catch(() => undefined);
+    await run("pkill", ["-f", "^([^ ]*/)?neuralgtr-desktop( |$)"], 1).catch(() => undefined);
     for (const f of [data, entry, icon, link]) rmSync(f, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
   }
 }

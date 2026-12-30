@@ -1,16 +1,16 @@
-# The native app as a Flatpak, from the folder linux.mjs packaged (docs/product/desktop-core.md#packages):
+# The desktop app as a Flatpak, from the folder linux.mjs packaged (docs/product/desktop-core.md#packages):
 #   node app/packaging/linux.mjs flatpak
 #
 # Why these permissions: NeuralGTR Code works on folders anywhere on the computer and runs their commands, git, hooks and MCP servers with the
 # computer's own tools, so it needs the host file system and org.freedesktop.Flatpak (its programs run through `flatpak-spawn --host`,
 # desktop/src/code/host-command.ts; the command sandbox is then the computer's bubblewrap). /tmp is shared so the Code terminal's files are the
 # same on both sides.
-app-id: com.neuralgtr.native
+app-id: com.neuralgtr.NeuralGTR
 # GNOME's, for WebKitGTK, which freedesktop's own doesn't have.
 runtime: org.gnome.Platform
 runtime-version: "51"
 sdk: org.gnome.Sdk
-command: neuralgtr-native
+command: neuralgtr-desktop
 separate-locales: false
 finish-args:
   - --share=ipc
@@ -53,22 +53,22 @@ modules:
         dest: sonic
     # From the folder it is built in, inside its sources.
     post-install:
-      - install -Dm644 -t /app/share/licenses/com.neuralgtr.native/espeak-ng ../COPYING*
-      - install -Dm644 ../sonic/LICENSE /app/share/licenses/com.neuralgtr.native/espeak-ng/sonic-LICENSE
+      - install -Dm644 -t /app/share/licenses/com.neuralgtr.NeuralGTR/espeak-ng ../COPYING*
+      - install -Dm644 ../sonic/LICENSE /app/share/licenses/com.neuralgtr.NeuralGTR/espeak-ng/sonic-LICENSE
     cleanup:
       - /include
       - /lib*/pkgconfig
       - /lib*/*.a
       - /share/vim
-  - name: neuralgtr-native
+  - name: neuralgtr-desktop
     buildsystem: simple
     sources:
       - type: dir
         path: ../build/flatpak-source
     build-commands:
       - mkdir -p /app/lib /app/bin
-      - cp -a neuralgtr-native /app/lib/neuralgtr-native
-      - ln -s /app/lib/neuralgtr-native/neuralgtr-native /app/bin/neuralgtr-native
-      - install -Dm644 com.neuralgtr.native.desktop /app/share/applications/com.neuralgtr.native.desktop
-      - install -Dm644 com.neuralgtr.native.metainfo.xml /app/share/metainfo/com.neuralgtr.native.metainfo.xml
-      - install -Dm644 icon-512.png /app/share/icons/hicolor/512x512/apps/com.neuralgtr.native.png
+      - cp -a neuralgtr-desktop /app/lib/neuralgtr-desktop
+      - ln -s /app/lib/neuralgtr-desktop/neuralgtr-desktop /app/bin/neuralgtr-desktop
+      - install -Dm644 com.neuralgtr.NeuralGTR.desktop /app/share/applications/com.neuralgtr.NeuralGTR.desktop
+      - install -Dm644 com.neuralgtr.NeuralGTR.metainfo.xml /app/share/metainfo/com.neuralgtr.NeuralGTR.metainfo.xml
+      - install -Dm644 icon-512.png /app/share/icons/hicolor/512x512/apps/com.neuralgtr.NeuralGTR.png

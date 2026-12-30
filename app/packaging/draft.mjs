@@ -10,8 +10,10 @@ import path from "node:path";
 import { packAur } from "./aur.mjs";
 
 /** The name the website looks for (web/src/lib/changelog/native-feed.ts), and the address it answers at. */
-const ANSWER = "NeuralGTR-Native-latest.json";
-const FEED = "/updates/native/latest.json";
+const ANSWER = "NeuralGTR-latest.json";
+/** The same in the words of 0.7.0, which asks at another address. Every release has it, or a copy of that version would never update. */
+const BEFORE = "NeuralGTR-Native-latest.json";
+const FEED = "/updates/app/latest.json";
 /** Every package a release has, and the Arch package's recipe besides. */
 const PACKAGES = { macos: ["dmg", "zip"], windows: ["exe"], linux: ["deb", "rpm", "AppImage", "tar.xz", "flatpak", "snap"] };
 const PROCESSORS = ["aarch64", "x86_64"];
@@ -92,15 +94,17 @@ function gather(artifacts, release, version, address) {
 
   packAur(release, version);
 
-  const answer = execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), release, address, String(days)], { encoding: "utf8" });
-  const { signed, signatures } = JSON.parse(answer);
-  const bytes = Buffer.from(signed, "base64");
-  const message = Buffer.concat([Buffer.from("neuralgtr-native-update-v1\n"), bytes]);
   const known = publicKeys().map((k) => createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: Buffer.from(k, "base64").toString("base64url") }, format: "jwk" }));
-  const said = JSON.parse(bytes.toString());
-  const systems = Object.keys(said.files).length;
-  if (!known.some((k) => verify(null, message, k, Buffer.from(signatures[0], "base64"))) || systems !== 6 || said.rolloutDays !== days) throw new Error("The update answer isn't whole.");
-  writeFileSync(path.join(release, ANSWER), answer);
+  for (const [name, product, ...words] of [[ANSWER, "neuralgtr"], [BEFORE, "neuralgtr-native", "before"]]) {
+    const answer = execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), release, address, String(days), ...words], { encoding: "utf8" });
+    const { signed, signatures } = JSON.parse(answer);
+    const bytes = Buffer.from(signed, "base64");
+    const message = Buffer.concat([Buffer.from(`${product}-update-v1\n`), bytes]);
+    const said = JSON.parse(bytes.toString());
+    const whole = said.product === product && Object.keys(said.files).length === 6 && said.rolloutDays === days;
+    if (!whole || !known.some((k) => verify(null, message, k, Buffer.from(signatures[0], "base64")))) throw new Error(`${name} isn't whole.`);
+    writeFileSync(path.join(release, name), answer);
+  }
 
   const files = readdirSync(release).sort();
   writeFileSync(path.join(release, "SHA256SUMS.txt"), files.map((f) => `${createHash("sha256").update(readFileSync(path.join(release, f))).digest("hex")}  ${f}\n`).join(""));

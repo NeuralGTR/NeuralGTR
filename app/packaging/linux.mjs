@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { writeAur } from "./aur.mjs";
 import { listEngine, putEngine } from "./engine-files.mjs";
-import { ABOUT, buildShared, desktop, here, ID, NAME, out, packageName, packages, pinned, PROGRAM, program, resources, run, version } from "./stage.mjs";
+import { ABOUT, buildShared, desktop, here, ID, NAME, out, packageName, packages, pinned, PROGRAM, PROGRAM_BEFORE, program, resources, run, version } from "./stage.mjs";
 
 const arch = process.arch;
 /** The oldest C and C++ libraries it runs with: those of the system CI builds it on, and that the pinned llama-server needs. */
@@ -80,6 +80,12 @@ function onlyWhole(usr) {
   symlinkSync(`../lib/${PROGRAM}/${PROGRAM}`, link);
 }
 
+/** For the .deb and the .rpm, which take the place of 0.7.0's: its command, and its program for an entry that starts it at login. */
+function namesBefore(usr) {
+  symlinkSync(PROGRAM, path.join(usr, "bin", PROGRAM_BEFORE));
+  symlinkSync(PROGRAM, path.join(usr, "lib", PROGRAM, PROGRAM_BEFORE));
+}
+
 /**
  * For the .deb and the .rpm: the address of the repository that their scripts add, and its key. Only a release's feed is
  * at a website that has one, so a trial's package adds none.
@@ -102,6 +108,7 @@ function deb() {
   const dir = path.join(out, "linux", "deb");
   cpSync(root, dir, { recursive: true, verbatimSymlinks: true });
   onlyWhole(path.join(dir, "usr"));
+  namesBefore(path.join(dir, "usr"));
   copyFileSync(path.join(files, "apparmor-browser"), path.join(dir, "usr", "lib", PROGRAM, "apparmor-browser"));
   ownRepository(path.join(dir, "usr"));
   const size = Number(String(run("du", ["-sk", dir], { stdio: "pipe" })).split("\t")[0]);
@@ -117,6 +124,8 @@ Section: utils
 Priority: optional
 Homepage: https://github.com/NeuralGTR/NeuralGTR
 Depends: libc6 (>= ${glibc}), libgcc-s1, libstdc++6 (>= ${libstdcxx}), libx11-6, libx11-xcb1, libxcursor1, libxi6, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libwebkit2gtk-4.1-0, libgtk-3-0t64 | libgtk-3-0, libasound2t64 | libasound2, libvulkan1 | libgl1, libnss3, libnspr4, libatk1.0-0t64 | libatk1.0-0, libatk-bridge2.0-0t64 | libatk-bridge2.0-0, libatspi2.0-0t64 | libatspi2.0-0, libcups2t64 | libcups2, libdbus-1-3, libexpat1, libgbm1, libcairo2, libpango-1.0-0, libudev1, libxcb1, libxcomposite1, libxdamage1, libxext6, libxfixes3, libxrandr2
+Breaks: ${PROGRAM_BEFORE} (<< 0.7.1~)
+Replaces: ${PROGRAM_BEFORE} (<< 0.7.1~)
 Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell | aspell, espeak-ng, ${soundDeb}
 Description: ${NAME}
  ${ABOUT}
@@ -137,6 +146,7 @@ function rpm() {
   const inside = path.join(dir, "root");
   cpSync(root, inside, { recursive: true, verbatimSymlinks: true });
   onlyWhole(path.join(inside, "usr"));
+  namesBefore(path.join(inside, "usr"));
   ownRepository(path.join(inside, "usr"));
   const script = (name) => readFileSync(path.join(files, name), "utf8");
   const spec = path.join(dir, "app.spec");
@@ -156,6 +166,9 @@ Requires: glibc >= ${glibc}, libgcc, libstdc++ >= ${libstdcxx}, libX11, libX11-x
 Requires: libwebkit2gtk-4.1.so.0()(64bit), libgtk-3.so.0()(64bit), libasound.so.2()(64bit)
 # Chromium's.
 Requires: libnss3.so()(64bit), libnspr4.so()(64bit), libatk-1.0.so.0()(64bit), libatk-bridge-2.0.so.0()(64bit), libatspi.so.0()(64bit), libcups.so.2()(64bit), libdbus-1.so.3()(64bit), libexpat.so.1()(64bit), libgbm.so.1()(64bit), libcairo.so.2()(64bit), libpango-1.0.so.0()(64bit), libudev.so.1()(64bit), libxcb.so.1()(64bit), libXcomposite.so.1()(64bit), libXdamage.so.1()(64bit), libXext.so.6()(64bit), libXfixes.so.3()(64bit), libXrandr.so.2()(64bit)
+# What it was called in 0.7.0: dnf puts this one in its place.
+Obsoletes: ${PROGRAM_BEFORE} < 0.7.1~
+Provides: ${PROGRAM_BEFORE} = ${version.replace("-", "~")}
 Recommends: bubblewrap, git, mesa-vulkan-drivers, xdg-desktop-portal, hunspell, espeak-ng, ${soundRpm}
 %global __os_install_post %{nil}
 %global debug_package %{nil}
@@ -173,9 +186,12 @@ cp -a ${inside}/. %{buildroot}/
 ${script("rpm-post")}
 %postun
 ${script("rpm-postun")}
+%posttrans
+${script("rpm-posttrans")}
 %files
 %defattr(-,root,root)
 /usr/bin/${PROGRAM}
+/usr/bin/${PROGRAM_BEFORE}
 /usr/lib/${PROGRAM}
 /usr/share/applications/${ID}.desktop
 /usr/share/metainfo/${ID}.metainfo.xml

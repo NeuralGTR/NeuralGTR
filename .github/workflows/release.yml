@@ -255,7 +255,7 @@ jobs:
             done
             hdiutil detach -quiet /tmp/native
             # Whether the one for Intel runs, this Mac can't say (native-builds.yml does).
-            NGTR_TRY_ENGINE=$([ "$arch" = aarch64 ] && echo yes || echo there) node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
+            NGTR_TRY_ENGINE=$([ "$arch" = aarch64 ] && echo yes || echo there) node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-desktop"
           done
       # Without a certificate ours have no signature; one that is broken is an error either way.
       - name: The Windows app is signed, if a certificate is set up, and starts
@@ -268,17 +268,17 @@ jobs:
           $app = "$env:LOCALAPPDATA\Programs\NeuralGTR"
           $p = Start-Process $setup -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-          foreach ($file in @($setup) + @(Get-ChildItem $app -Recurse -Include "neuralgtr-native.exe", "ngtr-*.exe", "rg.exe") + @(Get-ChildItem "$app\*\browser" -Recurse -Include "*.exe", "*.dll")) {
+          foreach ($file in @($setup) + @(Get-ChildItem $app -Recurse -Include "neuralgtr-desktop.exe", "ngtr-*.exe", "rg.exe") + @(Get-ChildItem "$app\*\browser" -Recurse -Include "*.exe", "*.dll")) {
             $state = (Get-AuthenticodeSignature $file.FullName).Status
             if ($state -ne "Valid" -and ($env:SIGNED -eq "true" -or $state -ne "NotSigned")) { throw "the signature of $($file.Name) is $state" }
           }
-          node app/packaging/try.mjs start "$app\neuralgtr-native.exe"
+          node app/packaging/try.mjs start "$app\neuralgtr-desktop.exe"
           if ($LASTEXITCODE -ne 0) { throw "it didn't start" }
       - name: The Linux packages start
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y ./app/packaging/build/packages/*.deb
-          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-desktop
           [ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
       - uses: actions/upload-artifact@v7
@@ -320,13 +320,13 @@ jobs:
         run: |
           node app/packaging/linux.mjs flatpak
           flatpak install --user -y app/packaging/build/packages/*.flatpak
-          NGTR_TRY_ENGINE=none xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native
+          NGTR_TRY_ENGINE=none xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.NeuralGTR
       - name: Snap
         run: |
           node app/packaging/linux.mjs snap
           sudo snap install --dangerous --classic app/packaging/build/packages/*.snap
           sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64 libnss3 libgbm1 libcups2t64 libxcomposite1 libxdamage1 libxrandr2
-          NGTR_TRY_ENGINE=there xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /snap/bin/neuralgtr-native
+          NGTR_TRY_ENGINE=there xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /snap/bin/neuralgtr-desktop
       - uses: actions/upload-artifact@v7
         with:
           name: native-stores-${{ matrix.arch }}
@@ -355,8 +355,8 @@ jobs:
           cd app/packaging/build/aur
           su builder -c "makepkg --printsrcinfo" | diff -u .SRCINFO -
           su builder -c "makepkg --nodeps --force"
-          pacman -U --noconfirm neuralgtr-native-bin-*.pkg.tar.*
-          cd - && NGTR_TRY_ENGINE=ended xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+          pacman -U --noconfirm neuralgtr-desktop-bin-*.pkg.tar.*
+          cd - && NGTR_TRY_ENGINE=ended xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-desktop
 
   release:
     # Every file under the names that the update feed, the download links and the Linux repositories read (app/packaging/draft.mjs), with

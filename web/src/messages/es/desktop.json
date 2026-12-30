@@ -91,8 +91,8 @@
   },
   "engineLock": {
     "title": "¿Configurar el navegador integrado?",
-    "detail": "Tu sistema solo deja que NeuralGTR aísle los sitios web cuando un administrador lo permite. Con tu contraseña, NeuralGTR copia su navegador en /opt/neuralgtr-native-browser y añade una regla solo para esa copia. Hasta entonces, los sitios web se abren en tu propio navegador.\n\nPuedes deshacerlo en Ajustes → General. Una actualización que cambie el navegador vuelve a preguntar.",
-    "flatpak": "Flatpak no deja que NeuralGTR aísle los sitios web. Con tu contraseña, NeuralGTR copia su navegador en /opt/neuralgtr-native-browser y lo ejecuta desde ahí, fuera de Flatpak. Entonces tiene los mismos permisos que cualquier otro programa que inicies y aísla cada sitio web por sí mismo. Hasta entonces, los sitios web se abren en tu propio navegador.\n\nPuedes deshacerlo en Ajustes → General. Una actualización que cambie el navegador vuelve a preguntar.",
+    "detail": "Tu sistema solo deja que NeuralGTR aísle los sitios web cuando un administrador lo permite. Con tu contraseña, NeuralGTR copia su navegador en /opt/neuralgtr-desktop-browser y añade una regla solo para esa copia. Hasta entonces, los sitios web se abren en tu propio navegador.\n\nPuedes deshacerlo en Ajustes → General. Una actualización que cambie el navegador vuelve a preguntar.",
+    "flatpak": "Flatpak no deja que NeuralGTR aísle los sitios web. Con tu contraseña, NeuralGTR copia su navegador en /opt/neuralgtr-desktop-browser y lo ejecuta desde ahí, fuera de Flatpak. Entonces tiene los mismos permisos que cualquier otro programa que inicies y aísla cada sitio web por sí mismo. Hasta entonces, los sitios web se abren en tu propio navegador.\n\nPuedes deshacerlo en Ajustes → General. Una actualización que cambie el navegador vuelve a preguntar.",
     "setUp": "Configurar…",
     "ready": "El navegador integrado está configurado",
     "readyDetail": "Reinicia NeuralGTR para usarlo. Lo que siga en marcha (una respuesta, una tarea de código) se detiene al reiniciar.",

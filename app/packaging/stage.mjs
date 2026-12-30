@@ -19,11 +19,13 @@ export const packages = path.join(out, "packages");
 
 /** The name people see: the Mac app's file, the installer and its folder, the menus. */
 export const NAME = "NeuralGTR";
-/** What nobody sees, and what never changes (names.test.mjs): the program and the Linux packages, the id, and the folder of the user's data with the
- * keychain's entry (docs/product/desktop-core.md#its-name). */
-export const PROGRAM = "neuralgtr-native";
-export const ID = "com.neuralgtr.native";
-export const OWN = "NeuralGTR Native";
+/** The program and the Linux packages, the id, and the folder of the user's data with the keychain's entry. An update goes by all of them
+ * (docs/product/desktop-core.md#its-name, names.test.mjs). The id is 0.7.0's on macOS and Windows. */
+export const PROGRAM = "neuralgtr-desktop";
+export const ID = process.platform === "linux" ? "com.neuralgtr.NeuralGTR" : "com.neuralgtr.native";
+export const OWN = "NeuralGTR Desktop";
+/** What the program and the Linux packages were called in 0.7.0. */
+export const PROGRAM_BEFORE = "neuralgtr-native";
 export const ABOUT = "A free AI workspace for local models, with a coding agent.";
 const cargo = readFileSync(path.join(app, "Cargo.toml"), "utf8");
 export const version = process.env.NGTR_APP_VERSION || /\[workspace\.package\]\nversion = "([^"]+)"/.exec(cargo.replaceAll("\r\n", "\n"))[1];
@@ -158,7 +160,7 @@ export function program(arch, { link = [], plain = false, built = {} } = {}) {
   } else delete env.NGTR_ENGINE_FROM;
   for (const name of ["NGTR_UPDATE_FEED", "NGTR_UPDATE_KEYS", "NGTR_COUNT_FEED"]) if (!env[name]) delete env[name];
   const flags = link.flatMap((a) => ["-C", `link-arg=${a}`]);
-  run("cargo", ["rustc", "--release", "--locked", "--target", TARGETS[arch], "-p", "ngtr-native", "--bin", "neuralgtr-native", ...(plain ? ["--no-default-features", "--features", "location"] : []), "--", ...flags], { cwd: app, env });
+  run("cargo", ["rustc", "--release", "--locked", "--target", TARGETS[arch], "-p", "ngtr-native", "--bin", PROGRAM, ...(plain ? ["--no-default-features", "--features", "location"] : []), "--", ...flags], { cwd: app, env });
   const target = process.env.CARGO_TARGET_DIR ? path.resolve(app, process.env.CARGO_TARGET_DIR) : path.join(app, "target");
   console.log(`updates: ${env.NGTR_UPDATE_FEED ?? "off"}, counted: ${env.NGTR_COUNT_FEED ?? "no"}, browser engine: ${env.NGTR_ENGINE_FROM ?? "none"}`);
   return path.join(target, TARGETS[arch], "release", exe(PROGRAM));

@@ -91,8 +91,8 @@
   },
   "engineLock": {
     "title": "Set up the built-in browser?",
-    "detail": "Your system lets NeuralGTR lock websites in only once an administrator allows it. With your password, NeuralGTR copies its browser to /opt/neuralgtr-native-browser and adds a rule for that copy alone. Until then, websites open in your own browser.\n\nYou can undo this in Settings → General. An update that changes the browser asks again.",
-    "flatpak": "Flatpak doesn't let NeuralGTR lock websites in. With your password, NeuralGTR copies its browser to /opt/neuralgtr-native-browser and runs it from there, outside Flatpak. It then has the same rights as any other program you start, and locks each website in itself. Until then, websites open in your own browser.\n\nYou can undo this in Settings → General. An update that changes the browser asks again.",
+    "detail": "Your system lets NeuralGTR lock websites in only once an administrator allows it. With your password, NeuralGTR copies its browser to /opt/neuralgtr-desktop-browser and adds a rule for that copy alone. Until then, websites open in your own browser.\n\nYou can undo this in Settings → General. An update that changes the browser asks again.",
+    "flatpak": "Flatpak doesn't let NeuralGTR lock websites in. With your password, NeuralGTR copies its browser to /opt/neuralgtr-desktop-browser and runs it from there, outside Flatpak. It then has the same rights as any other program you start, and locks each website in itself. Until then, websites open in your own browser.\n\nYou can undo this in Settings → General. An update that changes the browser asks again.",
     "setUp": "Set Up…",
     "ready": "The built-in browser is set up",
     "readyDetail": "Restart NeuralGTR to use it. Anything still running (a reply, a coding task) stops when it restarts.",

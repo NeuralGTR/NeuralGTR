@@ -89,8 +89,8 @@ jobs:
           code=0; said=$(build/ngtr-browser/ngtr-browser < /dev/null 2>&1) || code=$?
           echo "$said"
           test "$code" = 2 && grep "lock its pages in" <<< "$said"
-          sed "s,/usr/lib/neuralgtr-native/resources/browser,$PWD/build," ../packaging/linux/apparmor-browser | sudo tee /etc/apparmor.d/neuralgtr-native-browser
-          sudo apparmor_parser -r -T -W /etc/apparmor.d/neuralgtr-native-browser
+          sed "s,/usr/lib/neuralgtr-desktop/resources/browser,$PWD/build," ../packaging/linux/apparmor-browser | sudo tee /etc/apparmor.d/neuralgtr-desktop-browser
+          sudo apparmor_parser -r -T -W /etc/apparmor.d/neuralgtr-desktop-browser
       - name: The engine
         timeout-minutes: 20
         run: node --test --test-force-exit --test-concurrency=1 test/engine.test.mjs test/sites.test.mjs test/own.test.mjs test/extensions.test.mjs

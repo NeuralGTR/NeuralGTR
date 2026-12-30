@@ -7,8 +7,8 @@ import path from "node:path";
 /** Another one when something else has it, for programs built with that address. */
 export const PORT = Number(process.env.NGTR_TRY_PORT || 47391);
 
-/** The signed answer for a folder of packages. */
-export const answer = (folder, env = process.env) => execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), folder, `http://127.0.0.1:${PORT}`, "0"], { env });
+/** The signed answer for a folder of packages. NGTR_TRY_FROM=0.7.0 has it in the words that version knows. */
+export const answer = (folder, env = process.env) => execFileSync(process.execPath, [path.join(import.meta.dirname, "release.mjs"), folder, `http://127.0.0.1:${PORT}`, "0", ...(env.NGTR_TRY_FROM === "0.7.0" ? ["before"] : [])], { env });
 
 /**
  * Serves a folder of packages as the update feed. `state.spoil`: with one byte changed; `state.until`: it answers only once that

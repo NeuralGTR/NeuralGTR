@@ -38,7 +38,7 @@ export function manifest(arch) {
   <Properties><DisplayName>NeuralGTR trial</DisplayName><PublisherDisplayName>Nobody</PublisherDisplayName><Logo>logo.png</Logo></Properties>
   <Dependencies><TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" /></Dependencies>
   <Resources><Resource Language="en-us" /></Resources>
-  <Applications>${app("App", "neuralgtr-native.exe", ALIAS.app, false)}${app("Probe", "ngtr-msix-node.exe", ALIAS.node, true)}
+  <Applications>${app("App", "neuralgtr-desktop.exe", ALIAS.app, false)}${app("Probe", "ngtr-msix-node.exe", ALIAS.node, true)}
   </Applications>
   <Capabilities><rescap:Capability Name="runFullTrust" /></Capabilities>
 </Package>
@@ -219,7 +219,7 @@ async function main(app) {
     said["Its terminal service answers a program outside"] = await terminal(path.join(home, `${mark}-terminal`));
 
     // The app itself, with its host. A folder in AppData that isn't there yet, as on a first start.
-    const program = where === "package" ? alias(ALIAS.app) : path.join(app, "neuralgtr-native.exe");
+    const program = where === "package" ? alias(ALIAS.app) : path.join(app, "neuralgtr-desktop.exe");
     const data = path.join(APPDATA, `${mark}-app`);
     const check = spawnSync(program, ["--check", "--data", data], { encoding: "utf8", timeout: 180_000 });
     said["The app's own check"] = `${check.status ?? check.signal ?? check.error?.message}: ${(check.stdout ?? "").split(/\r?\n/).filter((l) => l && !l.includes(": after ")).join("; ").slice(0, 400)}`;

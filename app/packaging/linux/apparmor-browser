@@ -4,8 +4,8 @@
 abi <abi/4.0>,
 include <tunables/global>
 
-profile neuralgtr-native-browser /usr/lib/neuralgtr-native/resources/browser/ngtr-browser/ngtr-browser{,-helper} flags=(unconfined) {
+profile neuralgtr-desktop-browser /usr/lib/neuralgtr-desktop/resources/browser/ngtr-browser/ngtr-browser{,-helper} flags=(unconfined) {
   userns,
 
-  include if exists <local/neuralgtr-native-browser>
+  include if exists <local/neuralgtr-desktop-browser>
 }

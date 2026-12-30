@@ -9,7 +9,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -32,8 +32,42 @@ const done = () => path.join(home(), "installed");
 
 export const mlxAvailable = () => mlxSupported(process.platform, process.arch, os.release());
 
+/**
+ * Python's environment names its own folder by its full path, in links and in `pyvenv.cfg`. When the data folder got another name
+ * (docs/product/desktop-core.md#its-name) those lead nowhere, so they are written anew instead of downloading 400 MB again.
+ */
+function repair(): void {
+  const now = (at: string) => {
+    const rest = at.split(`/mlx/${version}/`)[1];
+    return rest && existsSync(path.join(home(), rest)) ? path.join(home(), rest) : null;
+  };
+  // Python's own folder first: the environment may lead through a link in there.
+  for (const dir of ["python", "venv/bin"].map((d) => path.join(home(), d))) {
+    for (const link of readdirSync(dir).map((f) => path.join(dir, f))) {
+      if (!lstatSync(link).isSymbolicLink() || existsSync(link)) continue;
+      const to = now(readlinkSync(link));
+      if (!to) continue;
+      rmSync(link);
+      symlinkSync(to, link);
+    }
+  }
+  const file = path.join(home(), "venv", "pyvenv.cfg");
+  writeFileSync(file, readFileSync(file, "utf8").replace(/^home = (.*)$/m, (line, at: string) => (now(at) ? `home = ${now(at)}` : line)));
+}
+
 /** The engine's Python, or null when it isn't installed. */
-export const mlxPython = (): string | null => (mlxAvailable() && existsSync(done()) && existsSync(python()) ? python() : null);
+export function mlxPython(): string | null {
+  if (!mlxAvailable() || !existsSync(done())) return null;
+  if (!existsSync(python())) {
+    try {
+      repair();
+    } catch {
+      // Then it counts as not installed, and can be installed again.
+      return null;
+    }
+  }
+  return existsSync(python()) ? python() : null;
+}
 
 /** An older engine is here and this app pins a newer one: installing again is an update. */
 export const mlxOutdated = () => !mlxPython() && existsSync(root()) && readdirSync(root()).some((d) => existsSync(path.join(root(), d, "installed")));

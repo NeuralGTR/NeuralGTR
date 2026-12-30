@@ -323,12 +323,29 @@ export function createLocalCore(o: CoreOptions) {
     return download;
   }
 
+  /**
+   * A file or folder of ours that a list names by its full path. 0.7.0's data folder was called NeuralGTR Native, and the app has renamed it
+   * since (docs/product/desktop-core.md#its-name): what was there is at the same place below today's.
+   */
+  function here(at: string): string {
+    const rest = /[\\/]NeuralGTR Native[\\/](.+)$/.exec(at)?.[1];
+    if (!rest || existsSync(at)) return at;
+    const now = path.join(o.dataDir(), rest);
+    return existsSync(now) ? now : at;
+  }
+  const allHere = (m: LocalModel): LocalModel => ({
+    ...m,
+    path: here(m.path),
+    ...(m.encoder ? { encoder: { ...m.encoder, path: here(m.encoder.path) } } : {}),
+    ...(m.draft ? { draft: { ...m.draft, path: here(m.draft.path) } } : {}),
+  });
+
   const customFile = () => path.join(o.dataDir(), "local-custom.json");
   const adaptersDir = () => path.join(o.dataDir(), "adapters");
   function customs(): CustomModel[] {
     try {
       const list = JSON.parse(readFileSync(customFile(), "utf8")) as CustomModel[];
-      return Array.isArray(list) ? list : [];
+      return Array.isArray(list) ? list.map((c) => (c.adapter ? { ...c, adapter: { ...c.adapter, path: here(c.adapter.path) } } : c)) : [];
     } catch {
       return [];
     }
@@ -353,7 +370,7 @@ export function createLocalCore(o: CoreOptions) {
     try {
       const list = JSON.parse(readFileSync(listFile(), "utf8")) as LocalModel[];
       // A projector saved by an older build (it could download one as a model) can never load, so it isn't listed.
-      return Array.isArray(list) ? list.filter((m) => existsSync(m.path) && !notAModel(m.path)) : [];
+      return Array.isArray(list) ? list.map(allHere).filter((m) => existsSync(m.path) && !notAModel(m.path)) : [];
     } catch {
       return [];
     }
@@ -369,7 +386,8 @@ export function createLocalCore(o: CoreOptions) {
 
   function settings(): LocalSettings {
     try {
-      return settingsFrom(JSON.parse(readFileSync(settingsFile(), "utf8")));
+      const kept = settingsFrom(JSON.parse(readFileSync(settingsFile(), "utf8")));
+      return { ...kept, folder: kept.folder && here(kept.folder), folders: kept.folders.map(here) };
     } catch {
       return settingsFrom(null);
     }

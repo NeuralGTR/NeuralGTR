@@ -91,8 +91,8 @@
   },
   "engineLock": {
     "title": "设置内置浏览器？",
-    "detail": "你的系统需要管理员允许后，NeuralGTR 才能隔离网站。输入密码后，NeuralGTR 会将其浏览器复制到 /opt/neuralgtr-native-browser，并只为这份副本添加一条规则。在此之前，网站会在你自己的浏览器中打开。\n\n你可以在“设置 → 通用”中撤销。更新改变浏览器时会再次询问。",
-    "flatpak": "Flatpak 不允许 NeuralGTR 隔离网站。输入密码后，NeuralGTR 会将其浏览器复制到 /opt/neuralgtr-native-browser，并从那里在 Flatpak 之外运行。此时它与你启动的其他程序拥有相同的权限，并自行隔离每个网站。在此之前，网站会在你自己的浏览器中打开。\n\n你可以在“设置 → 通用”中撤销。更新改变浏览器时会再次询问。",
+    "detail": "你的系统需要管理员允许后，NeuralGTR 才能隔离网站。输入密码后，NeuralGTR 会将其浏览器复制到 /opt/neuralgtr-desktop-browser，并只为这份副本添加一条规则。在此之前，网站会在你自己的浏览器中打开。\n\n你可以在“设置 → 通用”中撤销。更新改变浏览器时会再次询问。",
+    "flatpak": "Flatpak 不允许 NeuralGTR 隔离网站。输入密码后，NeuralGTR 会将其浏览器复制到 /opt/neuralgtr-desktop-browser，并从那里在 Flatpak 之外运行。此时它与你启动的其他程序拥有相同的权限，并自行隔离每个网站。在此之前，网站会在你自己的浏览器中打开。\n\n你可以在“设置 → 通用”中撤销。更新改变浏览器时会再次询问。",
     "setUp": "设置…",
     "ready": "内置浏览器已设置好",
     "readyDetail": "重启 NeuralGTR 后即可使用。仍在运行的内容（回复、编码任务）会在重启时停止。",
