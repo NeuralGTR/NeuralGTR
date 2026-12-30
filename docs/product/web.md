@@ -167,8 +167,9 @@ linked, shared and found. Nothing on the page is written by hand: publishing a r
   direction.md marks true, nothing private about the organization. A tag never changes once published; it is the
   page's address.
 - **Loading.** `loadReleases()` (`web/src/lib/server/changelog.ts`) asks GitHub's REST API for the repository in
-  `SOURCE_URL` (`lib/site.ts`) and caches the answer for an hour (`"use cache"`; a failure for five minutes, so a
-  short outage heals itself). That is about one call an hour per server, inside GitHub's 60 an hour without a token.
+  `SOURCE_URL` (`lib/site.ts`) and caches the answer for five minutes (`"use cache"`), so a new release, or one taken
+  back, shows within minutes. That is about twelve calls an hour per server, inside GitHub's 60 an hour without a token.
+  When GitHub doesn't answer, the last list the server read stays, for a day at most.
   `parseReleases()` (`lib/changelog/changelog.ts`) checks the reply where it enters: drafts, releases with no publish
   date, tags that can't be one path segment and links that aren't GitHub's are dropped. Pre-releases are shown and
   marked **Pre-release**; the newest stable one is marked **Latest**, as GitHub does.
@@ -200,7 +201,7 @@ them (good first issues, help wanted, Discussions). The footer links it under **
 **Settings → About**, and the README shows the same people as a picture.
 
 - **Where the list comes from:** GitHub's contributors list for `SOURCE_URL`, fetched by `lib/server/contributors.ts`
-  and cached like the changelog (an hour, a failure for five minutes; `NEURALGTR_GITHUB_TOKEN` only while the repository
+  and cached for an hour (a failure for five minutes; `NEURALGTR_GITHUB_TOKEN` only while the repository
   is private). `parseContributors` (`lib/contributors.ts`) checks each entry where it enters: bots are left out, and
   addresses are built from the checked username and id, never taken from the reply.
 - **No call to GitHub from the visitor's browser:** pictures go through the site's own image server (`next/image`,

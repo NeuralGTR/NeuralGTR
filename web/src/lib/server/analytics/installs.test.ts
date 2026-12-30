@@ -69,6 +69,8 @@ describe("POST /updates/desktop/<target>/count", () => {
     vi.stubEnv("NEURALGTR_ANALYTICS", "off");
     expect((await send({ version: "0.2.0", gap: 1 })).status).toBe(204);
     vi.unstubAllEnvs();
+    // The last list read counts for a day, so GitHub has to be out for longer.
+    vi.setSystemTime(NOW + 2 * DAY);
     vi.stubGlobal("fetch", async () => new Response(null, { status: 500 }));
     expect((await send({ version: "0.2.0", gap: 1 })).status).toBe(503);
     expect(await rows()).toEqual([]);

@@ -2004,7 +2004,7 @@ the file `NeuralGTR-Native-latest.json` in the newest stable GitHub release that
 
 - Pre-releases, drafts and tags other than `vX.Y.Z` are passed over, so a beta is never offered as an update. A newer release without the native app is passed over too.
 - An answer that isn't its release's own gets a 404 as well: another version than the tag's, another app, no files, or a file that release doesn't have.
-- When GitHub can't be reached the answer is 503, and nothing keeps it. The website reads the list of releases once an hour, so a new one can take that long to show.
+- When GitHub can't be reached, the last list the website read counts for a day; without one the answer is 503, and nothing keeps it. The website [reads the list every five minutes](web.md#changelog), so a new release shows within minutes.
 
 ### In a release
 

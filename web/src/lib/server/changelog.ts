@@ -12,16 +12,22 @@ export type ReleaseList = { status: "ok"; releases: Release[] } | { status: "una
 
 const TIMEOUT_MS = 8_000;
 
+const KEPT_MS = 24 * 60 * 60 * 1000;
+let lastRead: { list: ReleaseList; at: number } | null = null;
+
 /**
- * The repository's GitHub Releases, cached: an answer is kept for an hour (about one call an hour per server, well
- * inside GitHub's 60 an hour without a token), a failure for five minutes so a short outage heals itself.
+ * The repository's GitHub Releases, cached for five minutes, so a new release (or one taken back) shows soon: about
+ * twelve calls an hour per server, inside GitHub's 60 an hour without a token. That limit counts per address, which
+ * hosts share, so when GitHub doesn't answer the last list this server read stays, for a day at most.
  * `NEURALGTR_GITHUB_TOKEN` (a read-only token) is only needed while the repository is private.
  */
 export async function loadReleases(): Promise<ReleaseList> {
   "use cache";
   const result = await fetchReleases();
-  cacheLife(result.status === "ok" ? { stale: 300, revalidate: 3_600, expire: 86_400 } : { stale: 60, revalidate: 300, expire: 600 });
-  return result;
+  if (result.status === "ok") lastRead = { list: result, at: Date.now() };
+  const kept = result.status === "ok" || !lastRead || Date.now() - lastRead.at > KEPT_MS ? result : lastRead.list;
+  cacheLife(kept.status === "ok" ? { stale: 60, revalidate: 300, expire: 86_400 } : { stale: 60, revalidate: 300, expire: 600 });
+  return kept;
 }
 
 async function fetchReleases(): Promise<ReleaseList> {

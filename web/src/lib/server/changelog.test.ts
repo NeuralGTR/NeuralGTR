@@ -1,8 +1,15 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
 
-import { loadReleases, releasesOrNone } from "./changelog";
+let loadReleases: typeof import("./changelog").loadReleases;
+let releasesOrNone: typeof import("./changelog").releasesOrNone;
+
+/** A server that has just started: it remembers no list yet. */
+beforeEach(async () => {
+  vi.resetModules();
+  ({ loadReleases, releasesOrNone } = await import("./changelog"));
+});
 
 /**
  * The changelog's fetch (docs/product/web.md#changelog): GitHub's answer becomes the release list, and any failure
@@ -51,6 +58,24 @@ describe("loadReleases", () => {
       vi.stubGlobal("fetch", fetch);
       expect(await loadReleases()).toEqual({ status: "unavailable" });
       expect(await releasesOrNone()).toEqual([]);
+    }
+  });
+
+  it("keeps the last list for a day when GitHub stops answering, and takes a newer one at once", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", reply(RELEASES_REPLY));
+      const read = await loadReleases();
+      vi.stubGlobal("fetch", reply({ message: "API rate limit exceeded" }, 403));
+      vi.advanceTimersByTime(23 * 60 * 60 * 1000);
+      expect(await loadReleases()).toEqual(read);
+      vi.advanceTimersByTime(2 * 60 * 60 * 1000);
+      expect(await loadReleases()).toEqual({ status: "unavailable" });
+      vi.stubGlobal("fetch", reply([]));
+      expect(await loadReleases()).toEqual({ status: "ok", releases: [] });
+    } finally {
+      vi.useRealTimers();
     }
   });
 });
