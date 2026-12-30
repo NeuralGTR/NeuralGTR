@@ -32,7 +32,7 @@ so **160's stable build replaces it as soon as CEF has it**, about 2027-01-08 to
   between 2027-01-08 and 2027-01-13, and the crate by 2027-01-15. That is an estimate.
 - It lives longest: CEF counts it as Extended and as LTS, with a last refresh on 2027-09-01. For about its first eight weeks it gets all fixes, and after that only those that aren't about one system.
 - **Tried as a beta** (2026-12-27, CEF's 160.1.0+chromium-160.0.8195.19, macOS on Apple silicon): the engine's tests, the host's on it, a person's steps in the app's window and the proof for websites all pass. The `cef` crate made for 158 runs with 160's files, so nothing has to wait for the new one.
-  On **Linux on x64** (2026-12-29, our own build of the same beta, in CI on a branch of its own) all passed too, with MP4 videos and the proof for extensions, and with 158's crate. On **Windows on x64** (2026-12-29) and **Linux on ARM** (2026-12-30) our own builds passed their trials too, MP4 videos and the proof of websites included.
+  On **Linux on x64** (2026-12-29, our own build of the same beta, in CI on a branch of its own) all passed too, with MP4 videos and the proof for extensions, and with 158's crate. On **Windows on x64** (2026-12-29) and on **Linux on ARM** and **Macs with Apple silicon** (2026-12-30) our own builds passed their trials too, MP4 videos and the proof of websites included.
   **CEF's own build on all six systems** (2026-12-29, in CI): everything passed, on Macs with Intel in a later full run only, as two of the engine's tests had run out of time there.
 - **What is left for the day it is stable:** the pins, the crate when it is there, CI on every system.
 - **What is new for pages in 159 and 160** was looked at beside [what the engine refuses](security.md#websites-in-the-native-app) (2026-12-28, Chrome's own lists for both, tried on 158 where it is there):
@@ -110,12 +110,12 @@ Each of our builds is a chain of jobs of under six hours on GitHub's free machin
 
 | For | Hours | Where the number is from |
 | --- | --- | --- |
-| Macs with Apple silicon | 17 | Measured: 17 h 14 min, in four parts |
-| Macs with Intel | About 17 | The same machine and the same work |
+| Macs with Apple silicon | 15 | Measured with 160: 14 h 33 min, in three parts, without the waiting for a Mac. 158 took 17 h 14 min |
+| Macs with Intel | About 15 | The same work |
 | Linux on x64 | 7 | Measured with 160: 6 h 42 min, in two parts |
 | Linux on ARM | 15 | Measured with 160: 14 h 44 min, in six parts |
 | Windows on x64 | 15 | Measured with 160: 14 h 20 min, in three parts |
-| Windows on ARM | 50 to 60 | The same public build, about 50. Windows on x64 took less than half of what it did there |
+| Windows on ARM | 50 to 60 | A public build of Chromium on the same machines took about 50. Windows on x64 took less than half of what it did there |
 
 What is for ARM on Linux and Windows is built on x64, as Google gives out no compiler for those machines. Windows is built on Windows: elsewhere it would take Microsoft's files, which we may not give out. A part that fails can be gone on from.
 
