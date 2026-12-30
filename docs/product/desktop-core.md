@@ -1041,7 +1041,9 @@ locked one, nothing is kept,** neither this nor a cookie: nothing is ever writte
 Not kept:
 
 - A database with something that can't be copied out, such as a key that the site made unreadable. Some banks and encrypted messengers have those, and ask again.
-- A very large database on a slow computer: 20,000 rows were read on a Mac's fast cores and not on its slow ones.
+- A site that takes longer than half a second to read, with all it stores, `localStorage` too. What counts is the rows rather than the megabytes: on a Mac's fast cores 30,000 small rows (3.5 MB) took 0.4 seconds and 40,000 (4.6 MB) too long, on its slow cores 20,000 were too many.
+- What a site changed right before its page goes to another site, as nobody reads it any more: in the last 0.2 seconds, within a second after the last read, and up to ten after one that was slow. It is kept after all when a page of the site is opened again before the app
+  is quit. Closing the page or quitting the app loses nothing of it, and a crash what wasn't read yet.
 - What a site inside another site's page stores.
 - What a site changes in the very moment it is left for another one. A sign-out that happens only then may come back.
 
