@@ -4,6 +4,7 @@
 //   node app/packaging/try.mjs menu <program of an AppImage or an unpacked archive>
 //   node app/packaging/try.mjs changed <program>
 //   node app/packaging/try.mjs use <program> [words before its options...] -- update <folder> <version> | replace <command> <version> | remove <command>
+//   node app/packaging/try.mjs earlier <program of 0.7.0> <the next version's program> update <folder of its packages> <version> | replace <command> <version>
 //   node app/packaging/try.mjs update <program> <folder of the newer version's packages> <newer version>
 // NGTR_TRY_PAGES=no expects a computer without a web view, where the app starts all the same; otherwise it must draw a page.
 // NGTR_TRY_ENGINE says what is expected of the browser engine in the package: yes when nothing is said, none for a package without one, there where it is
@@ -17,6 +18,7 @@
 // user would, by name, through what the system offers screen readers (press/).
 // `use` (use.mjs) is a person's day with one package: first start, a session, quitting, starting again, a second start, starting at login, an update during a
 // reply, uninstalling. `update` after its -- is for an app that updates itself, `replace` for one that a package manager updates.
+// `earlier` (earlier.mjs) updates an installed 0.7.0, which had other names, with what a user has in it. On GitHub's machines only, too.
 // `update` serves the packages on this computer, signed with NGTR_UPDATE_SIGNING_KEY, for a program built with that key and
 // NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json. It gives an answer signed with another key first, then a changed file, and after the update
 // an older version: each must be refused. NGTR_TRY_PORT gives the feed another port.
@@ -26,6 +28,7 @@ import os from "node:os";
 import path from "node:path";
 
 import { until } from "./app-page.mjs";
+import { fromEarlier } from "./earlier.mjs";
 import { follows, linkable } from "./links.mjs";
 import { opensFromMenu } from "./menu.mjs";
 import { answer, serve } from "./serve.mjs";
@@ -183,7 +186,8 @@ try {
   else if (what === "menu") await opensFromMenu([program, ...more], path.dirname(data));
   else if (what === "changed") await changed();
   else if (what === "use") await uses([program, ...more], path.dirname(data));
-  else throw new Error("Say start, link, menu, changed, use or update.");
+  else if (what === "earlier") await fromEarlier([program, ...more], path.dirname(data));
+  else throw new Error("Say start, link, menu, changed, use, earlier or update.");
 } finally {
   // Something it started may take a moment to let go of its files.
   rmSync(path.dirname(data), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

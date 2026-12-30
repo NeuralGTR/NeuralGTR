@@ -13,6 +13,10 @@ on:
         type: choice
         options: [all, macOS, Windows, Linux]
         default: all
+      earlier:
+        description: Also update an installed 0.7.0, with what a user has in it (docs/product/desktop-core.md#its-name)
+        type: boolean
+        default: false
   pull_request:
     paths:
       - app/packaging/**
@@ -65,30 +69,59 @@ jobs:
             update-key.pub
           retention-days: 1
 
+  shared-earlier:
+    # The same of 0.7.0, for the trial that updates it.
+    name: Host and web app of 0.7.0
+    if: ${{ inputs.earlier }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: v0.7.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+      - run: npm ci
+        working-directory: web
+      - run: npm ci --ignore-scripts
+        working-directory: desktop
+      - run: for s in main agent cli web; do node "scripts/build-$s.mjs"; done
+        working-directory: desktop
+      - run: tar -czf shared-earlier.tar.gz desktop/dist/app-host* desktop/build/web desktop/build/agent-host desktop/build/cli
+      - uses: actions/upload-artifact@v7
+        with:
+          name: shared-earlier
+          path: shared-earlier.tar.gz
+          retention-days: 1
+
   # Each system by itself. What comes after runs as soon as its packages are there, and is skipped when they weren't made.
   mac:
     name: macOS
-    if: ${{ contains(fromJSON('["", "all", "macOS"]'), inputs.system || '') }}
-    needs: shared
+    if: ${{ !cancelled() && needs.shared.result == 'success' && contains(fromJSON('["", "all", "macOS"]'), inputs.system || '') }}
+    needs: [shared, shared-earlier]
     uses: ./.github/workflows/native-system.yml
     with:
       system: macOS
+      earlier: ${{ inputs.earlier || false }}
 
   windows:
     name: Windows
-    if: ${{ contains(fromJSON('["", "all", "Windows"]'), inputs.system || '') }}
-    needs: shared
+    if: ${{ !cancelled() && needs.shared.result == 'success' && contains(fromJSON('["", "all", "Windows"]'), inputs.system || '') }}
+    needs: [shared, shared-earlier]
     uses: ./.github/workflows/native-system.yml
     with:
       system: Windows
+      earlier: ${{ inputs.earlier || false }}
 
   linux:
     name: Linux
-    if: ${{ contains(fromJSON('["", "all", "Linux"]'), inputs.system || '') }}
-    needs: shared
+    if: ${{ !cancelled() && needs.shared.result == 'success' && contains(fromJSON('["", "all", "Linux"]'), inputs.system || '') }}
+    needs: [shared, shared-earlier]
     uses: ./.github/workflows/native-system.yml
     with:
       system: Linux
+      earlier: ${{ inputs.earlier || false }}
 
   own-files-windows:
     # That the host runs only what it was built with, on Windows too.
