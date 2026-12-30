@@ -72,9 +72,16 @@ export function startApp({ home = fs.mkdtempSync(path.join(os.tmpdir(), "ngtr-wh
     look: () => step("/look"),
     until: (what) => waited(`/until ${what}`),
     gone: (what) => waited(`/gone ${what}`),
-    async press(what) {
+    /** Once it is there and can be pressed: a button is off while the app does what was asked before, as adding a folder. */
+    async press(what, ms = 30_000) {
       await waited(`/until ${what}`);
-      await step(`click ${what}`);
+      for (const end = Date.now() + ms; ; await new Promise((r) => setTimeout(r, 50))) {
+        try {
+          return await step(`click ${what}`);
+        } catch (e) {
+          if (Date.now() > end || !e.message.endsWith("is disabled.")) throw e;
+        }
+      }
     },
     /** Answers the system's dialog for files or a folder, once it is there. */
     async pick(file, ms = 10_000) {
