@@ -578,8 +578,10 @@ and send them away.
   site's own page. Tests on macOS look for traces: a site with a service worker counts one page, and functions that it replaced aren't called. Others check that another port, a subdomain and another site's frame get nothing, that what was deleted
   or cleared doesn't come back, that a page without storage or one that hangs takes nothing away, and that one file put in another's place gives nobody anybody else's data. What stays: somebody who has taken over the engine can plant data for a site
   that was opened, and can ask the app for the data of any site whose address they name, as the engine asks before a page is there. They have all cookies already.
-  Since 2026-12-30 a change that couldn't be read takes nothing from what is kept, as that may be the user's work. So a site that signs somebody out by a change in a database, in a page that then hangs, crashes or is left before the change was read,
+  Since 2026-12-30 a change that couldn't be read takes nothing from what is kept, as that may be the user's work. So a site that signs somebody out by a change in a database, right before the engine crashes, or in a page that hangs when the app is quit,
   may have them signed in again after the next start. What it takes out of `localStorage`, and what its server clears, is still forgotten at once.
+  A site that was left is read by an empty page of ours at its address. That page's address is answered by the engine, it may go nowhere else, and the site's service worker isn't asked for it, which a test checks. A worker that still runs can count it for a moment, so a site that looks
+  for that could tell that something reads it; there is no way around that but to stop the site's worker, which may be saving something.
 - **Downloads** (2026-12-26). Chromium takes no pause before it knows where a file goes, and one that nobody had answered for filled the disk at the
   server's speed. So the engine writes it into the app's folder for held downloads and stops it there: about 1 MB of it comes before a yes, and what one second brings at most. The
   engine takes no other folder, no name that is taken, and no download from the user's own pages, whatever the app says. Chromium's Safe Browsing is off, as it sends Google the

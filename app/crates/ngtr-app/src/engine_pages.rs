@@ -572,7 +572,7 @@ impl Engines {
                         }
                     }
                     Heard::Said(_, said) if said["said"] == "extension-stored" => return extensions.stored(said),
-                    Heard::Said(_, mut said) if said["said"] == "site" || said["said"] == "site-wanted" => {
+                    Heard::Said(_, mut said) if ["site", "site-less", "site-wanted"].map(Value::from).contains(&said["said"]) => {
                         let (Some(turn), Some(site)) = (sites_turn, said["site"].as_str().map(str::to_owned)) else {
                             return;
                         };
@@ -590,8 +590,13 @@ impl Engines {
                                 Kept::Shut => json!({ "site": { "site": site, "shut": true } }),
                             });
                         }
+                        // Forgetting harms nobody, so it isn't asked whether a page was there.
+                        if said["said"] == "site-less" {
+                            let _ = sites.less(turn, &site);
+                            return;
+                        }
                         let new = Some(said["all"].take()).filter(|a| !a.is_null());
-                        // Whose it is, the address says. Forgetting harms nobody.
+                        // Whose it is, the address says.
                         if new.is_some() && !opened.contains(&site) {
                             return;
                         }
