@@ -302,6 +302,34 @@ test("a page of the site that has no storage takes nothing from it, and nor does
   await until("it is gone", () => !JSON.stringify(sites.get(A) ?? "").includes("s3ssion"), 3000);
 });
 
+test("what the app has of a site stays when a change can't be read, or not in time", async () => {
+  // Its work is in a database, and it changes that.
+  const work = () => ({ local: [["v", "s3ssion"]], databases: [{ name: "work", version: 1, stores: [{ name: "s", path: null, auto: false, indexes: [], rows: [[1, "l0ng ago"]] }] }] });
+  const change = (then) => `(() => { const o = indexedDB.open("work"); o.onsuccess = () => { const t = o.result.transaction("s", "readwrite"), s = t.objectStore("s"); s.put("n3w", 2); ${then} }; })()`;
+  const ways = {
+    "it hangs, and is closed": [change("t.oncomplete = () => { for (;;); };"), (one, page) => one.tell({ close: { page } })],
+    "it hangs, and the engine ends": [change("t.oncomplete = () => { for (;;); };"), (one) => one.child.stdin.end()],
+    // Nobody can read a database meanwhile, and the engine stops trying after half a second.
+    "it goes on writing": [change("const end = Date.now() + 3000, on = () => { if (Date.now() < end) s.put(1, 3).onsuccess = on; }; on();"), () => undefined],
+    "it is left at once": [change(""), (one, page) => one.tell({ go: { page, url: `${B}/` } })],
+  };
+  for (const [why, [does, then]] of Object.entries(ways)) {
+    const sites = new Map([[A, work()]]);
+    const one = await begin(sites), page = await one.open(`${A}/`);
+    assert.equal(await title(one, page), "s3ssion", why);
+    await wait(1500);
+    const from = one.said.length;
+    await one.run(page, `(() => { const s = document.createElement("script"); s.textContent = ${JSON.stringify(does)}; document.documentElement.append(s); })()`);
+    await wait(why === "it is left at once" ? 0 : 1000);
+    then(one, page);
+    await wait(2000);
+    if (one.child.exitCode === null) one.child.stdin.end();
+    await one.ended;
+    for (const { all } of one.said.slice(from).filter((s) => s.said === "site")) assert.match(JSON.stringify(all ?? null), /s3ssion.*l0ng ago/, why);
+    assert.match(JSON.stringify(sites.get(A) ?? null), /s3ssion.*l0ng ago/, why);
+  }
+});
+
 test("a site that never stops writing holds up nobody, and the app gets it now and then", async () => {
   const sites = new Map();
   const one = await begin(sites);

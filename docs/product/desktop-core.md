@@ -1023,7 +1023,9 @@ locked one, nothing is kept,** neither this nor a cookie: nothing is ever writte
 
 - **Reading** (`sites.rs`, `take.js`): shortly after a site changed something, the engine reads it in the page that is open, in a world of its own beside the site's scripts. The site can't find it, and it only reads. It opens only databases that are
   there, lets go at once when the site wants to change one, and stops after half a second or at 10 MB.
-- **Telling the app:** the whole of the site's data, once a second at most and less often the more there is. What a site takes away is told at once. A page is read once more before it closes, which can take up to 0.7 seconds.
+- **Telling the app:** the whole of the site's data, once a second at most and less often the more there is. What a site takes out of `localStorage`, or its server clears, is told at once, and the app then forgets the site until what is left has been read. A page is read once more before it closes, which can take up to 0.7 seconds.
+- **When a read fails** or comes too late, what the app has of the site stays as it was (since 2026-12-30; before that a change in a database could make the app forget the whole site). Of a database Chromium doesn't say what changed, so a sign-in that a site
+  took out of one is still kept when that couldn't be read any more.
 - **Putting back** (`put.js`): the first page of a site waits, 2 seconds at most, until the app has said what it has, and when that is something, up to 6 more until it is in, which only a slow computer needs. An empty page of the engine's at the site's address puts it in, before anything of the site runs, and sends nothing. If that
   fails or comes too late, what was put in by then is cleared first, and the site is left alone until the engine ends: nothing is put in, and what the app has isn't replaced.
 - **Keeping** (`kept_sites.rs`): one file for each site in `browser-sites` in the app's data folder, sealed as the cookies are, with the site's address inside. The names are random, and a sealed list says whose they are. The app takes data only for

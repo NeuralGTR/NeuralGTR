@@ -115,7 +115,7 @@ struct Site {
     waits: Vec<Callback>,
     /// Something changed that hasn't been read.
     changed: bool,
-    /// So has something that may have been taken away.
+    /// So has something that was taken away, and what is being read may still have it.
     less: bool,
     /// It is to be read soon.
     planned: bool,
@@ -129,9 +129,8 @@ struct Site {
 /// What is known of a change.
 #[derive(Clone, Copy, PartialEq)]
 enum What {
-    More,
     /// Of a database Chromium doesn't say what.
-    Perhaps,
+    Any,
     Less,
 }
 
@@ -152,8 +151,6 @@ struct Read {
     site: String,
     step: Step,
     since: Instant,
-    /// Something may have been taken away before.
-    less: bool,
 }
 
 /// Our own page at a site, which puts in what the app had.
@@ -251,25 +248,17 @@ pub fn gone(page: i32) {
     }
 }
 
-/// Nothing is read from what was in the page any more. What may have been taken away there, and nobody has read, is forgotten.
+/// Nothing is read from what was in the page any more. What the app has stays, though something may have changed since: it may be the
+/// user's work.
 fn dropped(page: i32) {
-    let reads: Vec<Read> = READS.with_borrow_mut(|r| r.extract_if(.., |_, r| r.page == page).map(|(_, r)| r).collect());
-    for read in reads.into_iter().filter(|r| r.less) {
-        with(&read.site, |s| s.less = true);
-    }
+    READS.with_borrow_mut(|r| r.retain(|_, r| r.page != page));
     go_on(|l| l.page == page);
-    let unread: Vec<String> = SITES.with_borrow(|s| s.iter().filter(|(_, s)| s.less).map(|(site, _)| site.clone()).collect());
-    for site in unread {
-        if reader(&site).is_none_or(|p| p == page) {
-            forget(&site);
-        }
-    }
 }
 
 /// All of the page is there. What its first scripts did may have come before Chromium was asked to say it.
 pub fn loaded(page: i32) {
     if on() {
-        changed(&engine::site_of(page), What::More);
+        changed(&engine::site_of(page), What::Any);
     }
 }
 
@@ -313,8 +302,8 @@ pub fn heard(page: i32, message: &[u8]) -> bool {
         Some(id) if name.starts_with(b"DOMStorage.domStorageItemRemoved") || name.starts_with(b"DOMStorage.domStorageItemsCleared") => {
             (id.storage_key, What::Less)
         }
-        Some(id) => (id.storage_key, What::More),
-        None => (params.storage_key, What::Perhaps),
+        Some(id) => (id.storage_key, What::Any),
+        None => (params.storage_key, What::Any),
     };
     // Of the page itself, and not of another site inside it.
     let site = engine::site_of(page);
@@ -340,14 +329,15 @@ fn forget(site: &str) {
 }
 
 /// The site's storage isn't what the app has any more. What a site takes away has to be gone at once, as it may be how it signs
-/// somebody out: the app forgets the site then, until what is left has been read.
+/// somebody out: the app forgets the site then, until what is left has been read. Any other change, and a read that fails, takes nothing
+/// from what the app has.
 fn changed(site: &str, what: What) {
     let Some((wait, new)) = with(site, |s| {
         if !matches!(s.state, State::Open) {
             return None;
         }
         s.changed = true;
-        s.less |= what != What::More;
+        s.less |= what == What::Less;
         Some((
             s.rest.saturating_duration_since(Instant::now()).max(SOON),
             !std::mem::replace(&mut s.planned, true),
@@ -356,7 +346,7 @@ fn changed(site: &str, what: What) {
     .flatten() else {
         return;
     };
-    if what == What::Less || what == What::Perhaps && wait > REST {
+    if what == What::Less {
         // It is read all the same.
         forget(site);
         with(site, |s| s.less = true);
@@ -371,7 +361,7 @@ wrap_task! {
         fn execute(&self) {
             let changed = with(&self.site, |s| (s.planned = false, s.changed).1) == Some(true);
             if changed && hold::holds() {
-                self::changed(&self.site, What::More);
+                self::changed(&self.site, What::Any);
             } else if changed && let Some(page) = reader(&self.site) {
                 // Without a page of it nothing changes, and the next one looks when it is there.
                 read(page);
@@ -392,16 +382,13 @@ fn answers(page: i32) -> bool {
 fn read(page: i32) {
     let site = engine::site_of(page);
     // One that hangs gives no answer, and another of the same site may.
-    let lost = READS.with_borrow_mut(|r| {
-        r.extract_if(.., |_, r| r.site == site && r.since.elapsed() > LOST)
-            .any(|(_, r)| r.less)
-    });
+    READS.with_borrow_mut(|r| r.retain(|_, r| r.site != site || r.since.elapsed() <= LOST));
     if READS.with_borrow(|r| r.values().any(|r| r.site == site)) {
         return;
     }
     let document = DOCUMENTS.with_borrow(|d| d.get(&page).copied().unwrap_or_default());
     // What changes from here on is read again.
-    let less = with(&site, |s| (std::mem::take(&mut s.less), s.changed = false).0) == Some(true) || lost;
+    with(&site, |s| (s.less, s.changed) = (false, false));
     let (step, since) = (Step::Frame, Instant::now());
     ask(
         Read {
@@ -410,7 +397,6 @@ fn read(page: i32) {
             site,
             step,
             since,
-            less,
         },
         "Page.getFrameTree",
         &json!({}),
@@ -481,21 +467,21 @@ fn answered(id: u64, message: &[u8]) {
         // A page of the site that has no storage, as a server may say of one. Another one may still be asked.
         Some("none") => blind(&read),
         None if matches!(step, Step::Frame) => blind(&read),
-        // Something may have been taken away since, and then this is no longer all of it.
-        None | Some("busy") => changed(&site, What::Perhaps),
+        None | Some("busy") => changed(&site, What::Any),
+        // Something was taken away since.
         Some(_) if with(&site, |s| s.less) == Some(true) => {}
         // Too much of it, or nothing that can be read: it isn't kept, and what the app has is older.
         Some(text) => tell(&site, Kept::read(text).filter(|k| !k.is_empty())),
     }
     last_again(page, &site);
     if with(&site, |s| s.changed && !s.planned) == Some(true) {
-        changed(&site, What::More);
+        changed(&site, What::Any);
     }
 }
 
 fn blind(read: &Read) {
     DOCUMENTS.with_borrow_mut(|d| d.remove(&read.page));
-    changed(&read.site, if read.less { What::Perhaps } else { What::More });
+    changed(&read.site, What::Any);
 }
 
 fn tell(site: &str, all: Option<Kept>) {
@@ -512,7 +498,7 @@ fn tell(site: &str, all: Option<Kept>) {
 /// The app couldn't write it down, and is told again after a while, as the disk may have room then.
 pub fn again(site: &str) {
     with(site, |s| (s.told, s.rest) = (None, Instant::now() + TRIES));
-    changed(site, What::More);
+    changed(site, What::Any);
 }
 
 /// Reads a page a last time before it is left or closed. What changed just now may not have been said yet, so it is read in any case,
