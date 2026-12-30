@@ -22,7 +22,9 @@ const PAGES = {
     for (const p of part) { const d = document.createElement("article"); d.style.height = "120px"; d.innerHTML = "<h2></h2><img src='/picture?" + ++all + "'>"; d.firstChild.textContent = p + all; document.body.append(d); } busy = false; };
     more(); setInterval(() => { scrollBy(0, 150); if (scrollY + innerHeight > document.body.scrollHeight - 600) more(); }, 100)</script>`,
   "/form": `<title>form</title><form><input id=name><textarea id=text rows=5></textarea></form>`,
-  "/loud": `<title>loud</title><body><script>setInterval(() => document.body.replaceChildren(...${frames(40)}), 1000)</script>`,
+  // It opens with 40 frames, says "whole" once each of them has loaded, and only then begins to put new ones in their place.
+  "/loud": `<title>loud</title><body><script>const more = () => { const all = ${frames(40)}; document.body.replaceChildren(...all); return all; };
+    setTimeout(() => Promise.all(more().map((f) => new Promise((done) => f.onload = done))).then(() => { document.title = "whole"; setInterval(more, 1000); }), 1000)</script>`,
   // As many as a page may open with (`OPENS` in ../src/crowd.rs), each with something in it, and as many again in a window of its own.
   "/many": `<title>many</title><body>${"<iframe src=/one width=60 height=40></iframe>".repeat(300)}`,
   "/one": "<body><h3>One</h3><img src=/picture width=40><script>document.title = 'one'</script>",
@@ -55,49 +57,64 @@ after(stopAll);
 
 const stopped = (e, page, from = 0) => e.said.slice(from).filter((s) => s.page === page && (s.said === "crashed" || (s.said === "console" && /never stopped saying things/.test(s.text)))).map((s) => s.text ?? s.said);
 
-/** How many frames the page has, once it has any. One that was stopped never says it, so that is asked first. When it fails, it tells what came instead. */
-async function framesOf(e, page, when, ms, from) {
+/** Where a page that goes on replacing 40 frames was stopped although nothing else was loud: a known limit (docs/operations/security.md). */
+const LIMITED = process.platform === "darwin" && process.arch === "x64";
+/** Whether "/loud" had all the frames it opens with before anything stopped it. */
+const opened = (e, page, from = 0) => {
+  const its = e.said.slice(from).filter((s) => s.page === page);
+  const whole = its.findIndex((s) => s.said === "title" && s.title === "whole");
+  return whole >= 0 && stopped({ said: its.slice(0, whole) }, page).length === 0;
+};
+/** Waits until "/loud" has opened, with all its frames, and gives whether it was stopped after that, which may only be where that is a known limit.
+ *  One that was stopped before, or whose process ended by itself, fails everywhere. What the page answered meanwhile is told then. */
+async function opens(e, page, when, ms, from = 0) {
   const began = Date.now(), said = [];
   const ask = async () => {
-    assert.deepEqual(stopped(e, page, from), [], `${when}, ${Date.now() - began} ms after it was asked for its frames. It said: ${said.join(", ") || "nothing yet"}`);
+    const [gone, after] = [stopped(e, page, from), opened(e, page, from)];
+    if (LIMITED && after && gone[0]?.startsWith("This page was stopped")) return "stopped";
+    assert.deepEqual(gone, [], `${when}, ${after ? "after" : "before"} it had all its frames, ${Date.now() - began} ms after it was first asked. It said: ${said.join(", ") || "nothing yet"}`);
     const asked = Date.now();
     const got = await e.js(page, "document.querySelectorAll('iframe').length").catch((no) => no.message);
     said.push(`${got} after ${Date.now() - asked} ms`);
-    return typeof got === "number" && got;
+    // Whether it was stopped meanwhile is looked at once more.
+    return after && typeof got === "number" && stopped(e, page, from).length === 0 && got;
   };
-  return until("its frames", ask, ms).catch((no) => {
+  const got = await until("its frames", ask, ms).catch((no) => {
     if (no instanceof assert.AssertionError) throw no;
     throw new Error(`${when}: ${no.message}. In ${Date.now() - began} ms it said ${said.length} times: ${said.slice(-10).join(", ")}`);
   });
+  if (got !== "stopped") assert.equal(got, 40, when);
+  return got === "stopped";
+}
+/** One load has to bring back a page that was stopped. */
+async function comesBack(e, page, when) {
+  await until("its end", () => e.said.some((s) => s.page === page && s.said === "crashed"), 20_000);
+  const from = e.said.length;
+  e.tell({ go: { page, url: at("/loud") } });
+  await until("the page again", () => e.said.slice(from).some((s) => s.page === page && s.said === "loaded"), 60_000);
+  await opens(e, page, `${when}, loaded again`, 30_000, from);
 }
 
 test("a page that says much and is alone is never stopped while it opens, and comes back if it is later", { timeout: 240_000 }, async (t) => {
   const e = start(proxy);
   await e.heard("ready");
-  const whole = async (page, when) => {
-    await wait(3000);
-    assert.deepEqual(stopped(e, page), [], when);
-    assert.equal(await framesOf(e, page, when, 60_000), 40);
-    assert.deepEqual(stopped(e, page), [], when);
-  };
   // A start is the most work.
   for (let i = 1; i < 5; i++) {
     const page = await e.open(at("/loud"), undefined, 60_000);
-    await whole(page, `the ${i}. time`);
+    await wait(3000);
+    if (await opens(e, page, `the ${i}. time`, 60_000)) {
+      t.diagnostic(`the ${i}. time it was stopped after it had opened`);
+      await comesBack(e, page, `the ${i}. time`);
+    }
     e.tell({ close: { page } });
   }
   // On a slow computer it can be stopped when it goes on like that (docs/operations/security.md). One load has to bring it back then.
   const page = await e.open(at("/loud"), undefined, 60_000);
   await wait(30_000);
   const gone = stopped(e, page).length > 0;
+  assert.ok(opened(e, page), `in half a minute it never had all its frames${gone ? " before it was stopped" : ""}`);
   t.diagnostic(`after half a minute it ${gone ? "was stopped" : "stayed"}`);
-  if (gone) {
-    await until("its end", () => e.said.some((s) => s.page === page && s.said === "crashed"), 20_000);
-    const from = e.said.length;
-    e.tell({ go: { page, url: at("/loud") } });
-    await until("the page again", () => e.said.slice(from).some((s) => s.page === page && s.said === "loaded"), 60_000);
-    assert.equal(await framesOf(e, page, "loaded again", 30_000, from), 40);
-  }
+  if (gone) await comesBack(e, page, "after half a minute");
   e.child.stdin.end();
   await e.ended;
 });
