@@ -1,7 +1,8 @@
 /**
- * The desktop app's update feed (docs/product/desktop.md#updates), read from the latest GitHub Release: the website
+ * The update feed of the Electron app, which 0.7.0 was the last release of (docs/product/desktop.md#updates), read from the
+ * GitHub Releases for the copies that still ask: the website
  * answers `/updates/desktop/<platform>-<arch>/<file>` and the release's files are the packages. A build finds the feed
- * at the address fixed when it was made (`NEURALGTR_UPDATE_FEED`, `updateFeedUrl` in desktop/src/policy.ts):
+ * at the address fixed when it was made (`NEURALGTR_UPDATE_FEED`):
  *
  * - macOS: `darwin-<arch>/RELEASES.json`, Squirrel.Mac's JSON format, pointing at the release's zip for that processor
  *   (`NeuralGTR-darwin-<arch>-<version>.zip`), else its universal zip (older releases). A universal app asks with
@@ -12,17 +13,14 @@
  * - Every system: `<platform>-<arch>/latest.json`, the newest version, its name, its release page and the day it was
  *   published, and how many days the staged rollout lasts (`rolloutDays`, set in the admin console, lib/desktop/rollout.ts;
  *   left out when the server has no settings, so a copy waits its default week); on Linux also the AppImage for that
- *   processor and the release's SHA256SUMS.txt, which an AppImage downloads to replace itself (desktop/src/updates.ts).
+ *   processor and the release's SHA256SUMS.txt, which an AppImage downloads to replace itself.
  * - Every system: `<platform>-<arch>/notes.json?v=<running>`, the notes of the newest stable releases up to the running
- *   version, newest first, for the dialog after an update (lib/desktop/whats-new.ts). The app picks the ones since the
+ *   version, newest first, for the dialog after an update, which today's app asks for here too (lib/desktop/whats-new.ts). The app picks the ones since the
  *   version it ran before on its own, so that version never leaves the computer.
  *
- * Once a release has the native app, `latest.json` names it too (`native`: its version and release page), so the last Electron
- * version can say that it is there (desktop/src/new-app.ts).
- *
- * Only the latest stable release that has the Electron app is ever offered (`electronRelease`): the native app's have a feed of
- * their own (native-feed.ts), and once releases carry that one alone, old copies go on getting the last Electron version
- * (docs/product/desktop-switch.md). Every address handed out is a file of that release on github.com.
+ * Only the latest stable release that has the Electron app is ever offered (`electronRelease`). `latest.json` also names today's
+ * app (`native`: its version and release page), so that the last Electron version can say that it is there. That app has a feed of
+ * its own (native-feed.ts). Every address handed out is a file of that release on github.com.
  */
 
 import { feedRolloutDays } from "@/lib/desktop/rollout";
@@ -44,6 +42,9 @@ const VERSION = /^v?(\d+\.\d+\.\d+)$/;
 
 /** The files a copy of the Electron app updates from. */
 const ELECTRON = /^(?:RELEASES-(?:x64|arm64)|NeuralGTR-darwin-(?:x64|arm64|universal)-[\d.]+\.zip|NeuralGTR-[\d.]+-(?:x64|arm64)\.AppImage)$/;
+
+/** The last release with it (docs/product/desktop.md#updates). */
+export const LAST_ELECTRON_TAG = "v0.7.0";
 
 /** The newest stable release with the Electron app in it. */
 export const electronRelease = (releases: Release[]) => releases.find((r) => !r.prerelease && r.assets.some((a) => ELECTRON.test(a.name)));
