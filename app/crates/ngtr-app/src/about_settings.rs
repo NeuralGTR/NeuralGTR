@@ -181,29 +181,28 @@ impl Page<'_> {
         vec![col().align(Align::Stretch).child(head).child(update).maybe(devices).child(last)]
     }
 
-    /// What is happening, in a line and a sentence, and the one thing to do about it: `aboutUpdate`.
+    /// What is happening, in a line and a sentence, and the one thing to do about it.
     fn update(&self, u: &Update) -> El<Msg> {
         let (t, w) = (self.t, self.w);
         let next = u.newer.as_ref().map(|n| n.version.as_str()).unwrap_or_default();
         let by_hand = u.newer.as_ref().and_then(|n| n.url.clone());
         let title = |id: &str| w.say(&format!("settings.about.titles.{id}"), &[("version", next.into())]);
-        let versioned = |id: &str| {
-            if next.is_empty() {
-                title(id)
-            } else {
-                title(&format!("{id}Version"))
-            }
-        };
+        let versioned = |id, with_version| title(if next.is_empty() { id } else { with_version });
         let detail = |id: &str| self.word(&format!("settings.about.details.{id}"));
         let brought = u.newer.as_ref().and_then(|n| n.brought);
         let check = || Some(("settings.about.checkNow", false, set(CHECK)));
         let (icon, title, detail, button) = match (u.status, by_hand) {
             (UpdateStatus::Off, _) => (Pic::Alert, title("off"), detail("off"), None),
             (UpdateStatus::Checking, _) => (Pic::Refresh, title("checking"), detail("checking"), None),
-            (UpdateStatus::Downloading, _) => (Pic::Refresh, versioned("downloading"), detail("downloading"), None),
+            (UpdateStatus::Downloading, _) => (
+                Pic::Refresh,
+                versioned("downloading", "downloadingVersion"),
+                detail("downloading"),
+                None,
+            ),
             (UpdateStatus::Ready, _) => {
                 let restart = Some(("settings.about.restart", true, set(RESTART)));
-                (Pic::Up, versioned("ready"), detail("ready"), restart)
+                (Pic::Up, versioned("ready", "readyVersion"), detail("ready"), restart)
             }
             (UpdateStatus::Error, _) => (Pic::Alert, title("failed"), u.error.clone().unwrap_or_default(), check()),
             (UpdateStatus::Idle, Some(url)) => {

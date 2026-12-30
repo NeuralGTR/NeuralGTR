@@ -1,7 +1,7 @@
 /**
  * The session tabs of one window of NeuralGTR Code (docs/product/code.md#session-tabs): which sessions are open, in
- * what order, which one is shown, and the ones closed lately. Pure: the workspace sends events and the main process
- * keeps the result with the window (desktop/src/windows.ts), so a restart brings the tabs back.
+ * what order, which one is shown, and the ones closed lately. Pure. The desktop app has the same in Rust
+ * (app/crates/ngtr-session/src/tabs.rs), checked against this one (app-fixtures.test.ts); a page shows only the active one.
  */
 
 export interface SessionTabs {
@@ -29,7 +29,7 @@ export type TabsEvent =
   /** The sessions there are: tabs of deleted ones go, and can't be reopened. */
   | { type: "sessions"; ids: ReadonlySet<string> };
 
-/** More open tabs than this and the first one closes (desktop/src/windows-machine.ts keeps as many). */
+/** More open tabs than this and the first one closes. */
 export const MAX_TABS = 30;
 const MAX_CLOSED = 20;
 

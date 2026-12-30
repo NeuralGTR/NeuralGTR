@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import { chatWindow } from "@/lib/chat/api-client";
 import { imageDescriber } from "@/lib/chat/image-describe";
-import { Activity, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from "react";
+import { Activity, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 
 import {
@@ -39,8 +39,7 @@ import { modelSwitch } from "@/lib/chat/model-switch";
 import { useReadAhead } from "@/hooks/use-read-ahead";
 import { useRemoteOffer } from "@/hooks/use-remote-offer";
 import { afterDeleted } from "@/lib/models/model-choice";
-import { closeWindow, isCodeWindow, windowStart } from "@/lib/desktop/app-windows";
-import { useDesktopCommands, useIsDesktopApp } from "@/lib/desktop/desktop-app";
+import { useIsDesktopApp } from "@/lib/desktop/desktop-app";
 import { activePreset, pickModel, pickPreset } from "@/lib/models/presets";
 import { waitLabel } from "@/lib/models/anywhere";
 import { modelTitle } from "@/lib/models/model-strengths";
@@ -90,7 +89,7 @@ import { Sidebar } from "./sidebar";
 import { useChatSkills } from "@/hooks/use-chat-skills";
 import { CODE_NEW_EVENT, CODE_SEARCH_EVENT } from "@/components/code/code-events";
 import { ElsewhereFrame } from "@/components/code/elsewhere";
-import { desktopBridge, onDesktopEvent, useCodeBridge, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
+import { desktopBridge, useCodeBridge, useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { UpdateBanner } from "./update-banner";
 import { WelcomeDialog, type Route } from "./welcome-dialog";
 
@@ -99,13 +98,11 @@ import { WelcomeDialog, type Route } from "./welcome-dialog";
  * (docs/product/web.md#loading-speed). Settings and Schedules stay mounted (closed) as before and load right after the
  * page; Code, voice mode and the canvas load when they're shown.
  */
-const CodeWindow = dynamic(() => import("@/components/code/code-window").then((m) => m.CodeWindow), { ssr: false });
 const SettingsPage = dynamic(() => import("./settings-page").then((m) => m.SettingsPage), { ssr: false });
 const SchedulesDialog = dynamic(() => import("./schedules-dialog").then((m) => m.SchedulesDialog), { ssr: false });
 const VoiceMode = dynamic(() => import("./voice-mode").then((m) => m.VoiceMode), { ssr: false });
 const HandoffDialog = dynamic(() => import("./handoff-dialog").then((m) => m.HandoffDialog), { ssr: false });
 const TerminalHandoffDialog = dynamic(() => import("./terminal-handoff-dialog").then((m) => m.TerminalHandoffDialog), { ssr: false });
-const NewAppBanner = dynamic(() => import("./new-app-banner").then((m) => m.NewAppBanner), { ssr: false });
 const WhatsNewDialog = dynamic(() => import("./whats-new-dialog").then((m) => m.WhatsNewDialog), { ssr: false });
 const CanvasPanel = dynamic(() => import("./canvas-panel").then((m) => m.CanvasPanel), { ssr: false });
 const codeLoading = () => <div className="flex-1 bg-background" />;
@@ -150,8 +147,7 @@ export function ChatApp({ initialView = "chat" }: { initialView?: AppView } = {}
   // Chat state lives in localStorage, so render only in the browser.
   const isClient = useIsClient();
   return isClient ? (
-    // A window with Code sessions only never loads the chats: one page keeps them (docs/product/desktop.md#windows).
-    isCodeWindow() ? <CodeWindow /> : <ChatView initialView={initialView} />
+    <ChatView initialView={initialView} />
   ) : (
     // While the app starts: the mark, fading in only if starting takes a moment (no flash on fast loads).
     <div className="flex h-dvh items-center justify-center bg-background text-foreground" aria-busy="true" aria-label={t("loadingNeuralgtr")}>
@@ -448,8 +444,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
       openSettings("shortcuts");
     },
     sidebar: () => (isDesktop ? toggleDesktop(!desktopOpen) : setMobileOpen((v) => !v)),
-    // In Code it closes a session tab (components/code/code-workspace.tsx); here, the window.
-    closeTab: () => (view === "code" || !bridge ? false : closeWindow()),
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -462,7 +456,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [mobileOpen, stop, isStreaming]);
 
-  // The desktop app's native menus (File -> New Chat, View -> Toggle Sidebar, ...; lib/desktop/desktop-app.ts).
   const isDesktopApp = useIsDesktopApp();
   const whatsNew = useWhatsNew();
   useLinkedWorkspaces(chat.projects, chat.memories, isDesktopApp);
@@ -473,39 +466,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
     () => chat.setSettings((s) => ({ ...s, model: afterDeleted(chat.models, s.model) })),
   );
   useReadAhead(!inCode && !isStreaming, chat.settings.model, chat.models.find((m) => m.id === chat.settings.model)?.provider?.label, chat.readChatAhead);
-  const desktopCommands = useMemo(
-    () => ({
-      "new-chat": () => (inCode ? window.dispatchEvent(new Event(CODE_NEW_EVENT)) : startNew()),
-      "private-chat": togglePrivate,
-      search: () => (inCode ? window.dispatchEvent(new Event(CODE_SEARCH_EVENT)) : setSearchOpen(true)),
-      settings: () => openSettings(),
-      about: () => openSettings("about"),
-      // A notification about a better local model (desktop/src/local-catalog.ts).
-      "local-models": () => openSettings("models", "local"),
-      shortcuts: () => openSettings("shortcuts"),
-      "browser-settings": () => openSettings("browser"),
-      code: () => goView("code"),
-      ...(view === "code" ? {} : { "close-tab": closeWindow }),
-      "toggle-sidebar": () => (isDesktop ? toggleDesktop(!desktopOpen) : setMobileOpen((v) => !v)),
-    }),
-    [startNew, togglePrivate, openSettings, isDesktop, toggleDesktop, desktopOpen, goView, inCode, view],
-  );
-  useDesktopCommands(desktopCommands);
-  // Asked for in another window, by a notification or while this page loaded (docs/product/desktop.md#windows).
-  const showSession = useEffectEvent((id: unknown) => {
-    if (typeof id !== "string") return;
-    setCodeOpen({ key: uuid(), sessionId: id });
-    goView("code");
-  });
-  useEffect(() => {
-    const off = onDesktopEvent("windows:open-session", (id) => showSession(id));
-    void windowStart().then((s) => {
-      s?.commands.forEach((c) => window.dispatchEvent(new Event(`neuralgtr:${c}`)));
-      s?.sessions.forEach((id) => showSession(id));
-    });
-    return off;
-  }, []);
-
   // "Open in canvas" from a code block or reply: the canvas takes the new content and
   // keeps what it had as a version (Undo brings it back).
   const canvasRequest = useCanvasRequest();
@@ -999,7 +959,6 @@ function ChatView({ initialView }: { initialView: AppView }) {
                 />
               )}
               <UpdateBanner busy={chat.isStreaming} />
-              {isDesktopApp && <NewAppBanner busy={chat.isStreaming} />}
               {nudge && promptEvery > 0 && <SignupNudge signupOpen={account.info?.signup !== "closed"} onDismiss={dismissNudge} />}
               {chat.sync.typing && (
                 <p role="status" className="mb-2 px-2 text-xs text-muted">

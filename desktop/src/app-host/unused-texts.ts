@@ -27,20 +27,12 @@ export const UNUSED: { why: string; keys: string }[] = [
       chat.welcomeDialog.* chat.chatApp.freeAndPrivateNo2 chat.chatApp.loadingNeuralgtr common.languageMenu.site common.actions.reload`,
   },
   {
-    why: "The Electron app's half of handing its data over.",
-    keys: "settings.handover.* settings.about.titles.moved settings.about.titles.movedNewer",
-  },
-  {
     why: "Settings has the Browser section only once what it shows is known, so it can't fail to load there.",
     keys: "settings.browser.cantLoad",
   },
   {
     why: "Said by macOS when it asks the user: the package carries them (app/packaging/mac.mjs).",
     keys: "desktop.permissions.*",
-  },
-  {
-    why: "Not built yet: waits for the native app's own update feed.",
-    keys: "settings.about.getItNow settings.about.details.*",
   },
   {
     why: "A browser tab says it after the website was updated (update-banner.tsx).",

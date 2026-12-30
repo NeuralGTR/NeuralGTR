@@ -5,7 +5,7 @@
  * window is read by the app's own code and added to the native app's file.
  */
 
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -21,7 +21,7 @@ import { openStorage } from "@/lib/workspace/page/storage";
 import type { Item, Missed } from "./items";
 import { filesHere, HandoverError, mergeHandover } from "./merge";
 import { takePreferences } from "./preferences";
-import { planHandover, readHandover, STAYS } from "./read";
+import { planHandover, readHandover } from "./read";
 
 let dir: string;
 let open: ReturnType<typeof openStorage> | null = null;
@@ -251,22 +251,4 @@ describe("the handover", () => {
       expect(await getFullText("pic299")).toBe(picture);
     });
   }, 30_000);
-});
-
-describe("what stays", () => {
-  /** Every key and database the web app names. */
-  it("is decided for every key the window keeps", () => {
-    const src = path.join(import.meta.dirname, "../..");
-    const files = readdirSync(src, { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f) && !/\.test\.|\.d\.|handover/.test(f));
-    const keys = new Set<string>();
-    for (const f of files) {
-      const text = readFileSync(path.join(src, f), "utf8");
-      if (!/localStorage|sessionStorage|indexedDB/.test(text)) continue;
-      for (const m of text.matchAll(/(?:_KEY|\bKEY|\bDB|\bKEEP|\bIMPORTED|LOCAL_KEYS[^;]*?)[^;"'`\n]*?["'](neuralgtr[.-][\w.-]+)["']/g)) keys.add(m[1]);
-    }
-    expect(keys.size).toBeGreaterThan(25);
-    const moved = ["conversations.v1", "projects.v1", "memory.v1", "knowledge.v1", "settings.v1", "shortcuts", "theme", "customTheme", "location-ask", "code.settings", "code.skills.off"].map((k) => `neuralgtr.${k}`);
-    const stores = ["neuralgtr-files", "neuralgtr-knowledge", "neuralgtr-outputs"];
-    expect([...keys].filter((k) => ![...moved, ...stores].includes(k) && !(k in STAYS))).toEqual([]);
-  });
 });

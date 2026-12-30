@@ -9,12 +9,8 @@ import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { fetchModels, type ModelInfo } from "@/lib/chat/api-client";
 import { codeCall, isRemoteCode, useRemoteCode, type CodeProject } from "@/lib/desktop/desktop-bridge";
-import { useDesktopCommands } from "@/lib/desktop/desktop-app";
-import { closeWindow, useMyWindow, windowWith } from "@/lib/desktop/app-windows";
-import { desktopCall } from "@/lib/desktop/desktop-bridge";
 import { useLocalModels } from "@/hooks/use-local-models";
 import { useSessionTabs } from "@/hooks/use-session-tabs";
-import { useShortcutKeys, useShortcuts } from "@/hooks/use-shortcuts";
 import { useElsewhere } from "@/lib/elsewhere/link";
 import { onDeviceConnections } from "@/lib/models/device-providers";
 import { afterDeleted, chooseModel } from "@/lib/models/model-choice";
@@ -45,7 +41,6 @@ import { AutomationsDialog } from "./automations-dialog";
 
 import { ElsewhereButton, ElsewhereNav } from "./elsewhere";
 import { ProjectGroup } from "./project-group";
-import { SessionTabStrip } from "./session-tabs";
 import { SessionView } from "./session-view";
 
 const FoldersDialog = dynamic(() => import("./folders-dialog").then((m) => m.FoldersDialog));
@@ -140,24 +135,10 @@ export function CodeWorkspace({
   const [error, setError] = useState<string | null>(null);
   // Working in a paired computer's Code from a browser: the desktop-only controls are hidden (docs/product/remote.md).
   const remote = useRemoteCode();
-  // The sessions open in this window, as tabs (docs/product/code.md#session-tabs); a paired computer's Code shows one at a time.
-  const { state: tabs, send: sendTabs, first } = useSessionTabs(!remote, code.loaded ? code.sessions : null);
-  const mine = useMyWindow();
-  const keys = useShortcuts();
+  // One session is shown at a time; Back goes to the one before (lib/agent/session-tabs.ts).
+  const { state: tabs, send: sendTabs } = useSessionTabs(code.loaded ? code.sessions : null);
   const sessionId = tabs.active;
-  /** Shows a session: in its tab, a new one, or the window that has it already. */
-  const openSession = (id: string) => {
-    if (!remote && windowWith(id)) void desktopCall("windows:show", { session: id }).catch(() => undefined);
-    else sendTabs({ type: "open", id });
-  };
-  const moveSession = async (id: string, to?: string) => {
-    try {
-      await desktopCall("windows:move", { session: id, to });
-      sendTabs({ type: "close", id });
-    } catch (e) {
-      window.alert(e instanceof Error && e.message === "TOO_MANY" ? t("tooManyWindows") : e instanceof Error ? e.message : String(e));
-    }
-  };
+  const openSession = (id: string) => sendTabs({ type: "open", id });
   // A paired computer has its own models, so ids typed on this device aren't added there.
   const customModels = remote ? undefined : shell.customModels;
   const models = useMemo(() => withCustomModels(listed, customModels ?? []), [listed, customModels]);
@@ -207,17 +188,11 @@ export function CodeWorkspace({
   const searchBox = useRef<HTMLInputElement>(null);
   const sessions = useMemo(() => Object.values(code.sessions).sort((a, b) => b.updatedAt - a.updatedAt), [code.sessions]);
   const latest = sessions.find((s) => s.projectId === pickedProject && !s.archived);
-  const session = (sessionId ? code.sessions[sessionId] : undefined) ?? (remote ? latest : undefined) ?? null;
+  const session = (sessionId ? code.sessions[sessionId] : undefined) ?? latest ?? null;
   const projectId = session?.projectId ?? pickedProject;
   const project = projects.find((p) => p.id === projectId) ?? null;
-  // Once its last tab is closed, the project it was in stays.
+  // The project stays once its session is gone.
   if (session && project && session.projectId !== pickedProject) setProjectId(session.projectId);
-  // A window that never had tabs starts with the project's latest session.
-  const [startedWith, setStartedWith] = useState(false);
-  if (first && !remote && !startedWith && code.loaded && pickedProject) {
-    setStartedWith(true);
-    if (latest && !tabs.tabs.length) sendTabs({ type: "open", id: latest.id });
-  }
   // A worktree session works in its own checkout (docs/product/code.md#worktrees); null once that was removed.
   const workProject = session?.workProjectId ? (projects.find((p) => p.id === session.workProjectId) ?? null) : project;
   // A session uses the model it last ran with (or was picked in), when that model is still offered; a new one the last pick.
@@ -225,7 +200,7 @@ export function CodeWorkspace({
 
   // Continued from the synced sessions (components/code/synced-code.tsx): open that session once it's in the view.
   const [wanted, setWanted] = useState<string | null>(() => (remote ? takeOpenAfterConnect() : null));
-  // Asked for from outside Code, by another window or by a notification.
+  // Asked for from outside Code.
   const [asked, setAsked] = useState<string | null>(null);
   if (open?.sessionId && open.key !== asked) {
     setAsked(open.key);
@@ -427,17 +402,6 @@ export function CodeWorkspace({
       window.removeEventListener(CODE_SEARCH_EVENT, onSearch);
     };
   }, [shell]);
-  // The tabs' keys, and the same from the desktop app's menu. With no tab to close, the window closes, as anywhere else.
-  const tabKeys = {
-    // Not from behind a dialog, where nobody would see it.
-    newTab: () => (document.querySelector('dialog[open], [aria-modal="true"]') ? false : newRef.current(true)),
-    closeTab: () => (sessionId ? sendTabs({ type: "close", id: sessionId }) : closeWindow()),
-    reopenTab: () => sendTabs({ type: "reopen" }),
-    nextTab: () => sendTabs({ type: "next" }),
-    previousTab: () => sendTabs({ type: "previous" }),
-  };
-  useShortcutKeys(remote ? {} : tabKeys);
-  useDesktopCommands(remote ? {} : { "new-tab": () => void tabKeys.newTab(), "close-tab": tabKeys.closeTab, "reopen-tab": tabKeys.reopenTab, "next-tab": tabKeys.nextTab, "previous-tab": tabKeys.previousTab });
   const q = query?.trim().toLowerCase() ?? "";
   // Titles, messages, replies and changed files (lib/agent/session-search.ts); archived sessions too while searching.
   const hits = useMemo(() => new Map(searchSessions(sessions, q, 500).map((h) => [h.session.id, h])), [sessions, q]);
@@ -566,7 +530,6 @@ export function CodeWorkspace({
   const automationsCtx = automationsProject && ctx ? { ...ctx, project: automationsProject } : null;
 
   // The strip is there as soon as there is a tab; with none, the page below offers what to do.
-  const tabbed = !remote && !!session && !!project;
 
   return (
     <>
@@ -595,20 +558,7 @@ export function CodeWorkspace({
           openSession(sid);
         }}
       />
-      <main className="flex min-w-0 flex-1 flex-col" data-under-tabs={tabbed ? "" : undefined}>
-        {tabbed && (
-          <SessionTabStrip
-            state={tabs}
-            send={sendTabs}
-            sessions={code.sessions}
-            running={code.running}
-            mine={mine}
-            sidebarOpen={sidebar}
-            onOpenSidebar={() => setSidebar(true)}
-            onNew={() => newRef.current(true)}
-            onMove={(id, to) => void moveSession(id, to)}
-          />
-        )}
+      <main className="flex min-w-0 flex-1 flex-col">
         {project && session ? (
           <SessionView
             modEnter={shell.modEnter}
@@ -622,7 +572,7 @@ export function CodeWorkspace({
             onWorktreeRemoved={() => session.workProjectId && forgetWorktree(session.workProjectId)}
             running={!!code.running[session.id]}
             pending={code.running[session.id]?.pending ?? null}
-            sidebarOpen={sidebar || tabbed}
+            sidebarOpen={sidebar}
             onOpenSidebar={() => setSidebar(true)}
             ctx={ctx}
             models={models}
@@ -651,7 +601,6 @@ export function CodeWorkspace({
             sidebarOpen={sidebar}
             onOpenSidebar={() => setSidebar(true)}
             name={project.name}
-            reopen={!remote && tabs.closed.length ? { keys: keys.text("reopenTab"), run: tabKeys.reopenTab } : undefined}
             onNew={() => sendTabs({ type: "open", id: createSession(project.id).id })}
           />
         ) : (
@@ -674,14 +623,11 @@ function NoSession({
   onOpenSidebar,
   name,
   onNew,
-  reopen,
 }: {
   sidebarOpen: boolean;
   onOpenSidebar: () => void;
   name: string;
   onNew: () => void;
-  /** Brings the last closed tab back, and its shortcut. */
-  reopen?: { keys: string; run: () => void };
 }) {
   const t = useTranslations("code.codeWorkspace");
   return (
@@ -698,11 +644,6 @@ function NoSession({
         <button type="button" onClick={onNew} className="min-h-11 rounded-full bg-accent px-5 text-sm font-medium text-accent-foreground">
           {t("newSession")}
         </button>
-        {reopen && (
-          <button type="button" onClick={reopen.run} className="min-h-11 rounded-full px-5 text-sm text-muted hover:bg-hover hover:text-foreground">
-            {t("reopenTab", { keys: reopen.keys })}
-          </button>
-        )}
       </div>
     </>
   );

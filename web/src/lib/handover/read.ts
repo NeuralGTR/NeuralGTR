@@ -1,7 +1,6 @@
 /**
- * Reading what this window keeps, to bring it to the native app (docs/product/desktop-core.md#from-the-electron-app).
- * Only reads: nothing here is changed, and a store that was never used isn't made. Keys, sign-ins, pairings and what
- * sync remembers are never read (`STAYS`).
+ * What the Electron app's window read to hand its chats over, as its last release has it (docs/product/desktop-core.md#from-the-electron-app).
+ * No app has it any more: the tests of the side that takes them use it, so it isn't changed.
  */
 
 import { loadSettings } from "@/lib/chat/conversation-store";
@@ -128,34 +127,3 @@ export async function* readHandover(missed: (m: Missed) => void, has: (kind: Ite
     }
   }
 }
-
-/**
- * What this window keeps and doesn't hand over, and why. A key that is neither read above nor named here fails a test
- * (read.test.ts), so a new one is decided on.
- */
-export const STAYS: Record<string, string> = {
-  "neuralgtr.providers.v1": "keys",
-  "neuralgtr.search-backend.v1": "keys",
-  "neuralgtr.serve.token": "keys",
-  "neuralgtr-anywhere": "paired computers, with their keys",
-  "neuralgtr-phone": "paired phones, with their keys",
-  "neuralgtr.code.remote": "a computer Code is connected to",
-  "neuralgtr.sync.v1": "sync starts over and finds the same ids",
-  "neuralgtr.knowledge-sync.v1": "sync starts over and finds the same ids",
-  "neuralgtr.code-sessions.v1": "the account's copy, which sync brings",
-  "neuralgtr-code": "sessions of before they were files, moved long ago",
-  "neuralgtr.code.imported": "about those sessions",
-  "neuralgtr.schedules.v1": "what was seen, by account",
-  "neuralgtr.signupNudge": "a hint about signing up",
-  "neuralgtr.welcome": "the native app has its own first start",
-  "neuralgtr.setup": "the native app has its own first start",
-  "neuralgtr-local-setup-dismissed": "a hint about local models",
-  "neuralgtr.modelInvite": "a link being opened now",
-  "neuralgtr.model-active": "when a local model last answered",
-  "neuralgtr.model.pick": "the model picked in another window",
-  "neuralgtr.location-skip": "for one visit only",
-  "neuralgtr.sidebar": "how this window was left",
-  "neuralgtr.code.open": "how this window was left",
-  "neuralgtr.code.model": "how this window was left",
-  "neuralgtr.skills.mine": "skills of the website; the desktop app's are files both apps read",
-};

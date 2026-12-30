@@ -40,8 +40,6 @@ import { isAccountSection, type AccountSection, type GoogleResult } from "@/lib/
 import { backupJson, downloadFile, parseBackup } from "@/lib/chat/chat-export";
 import { DEFAULT_SETTINGS } from "@/lib/chat/conversation-store";
 import { detectLocation } from "@/lib/chat/location";
-import { useHandoverWords } from "@/hooks/use-handover-words";
-import { deleteHandedOver, startHandover, stopHandover, useHandover } from "@/lib/desktop/handover";
 import { useDesktopBridge } from "@/lib/desktop/desktop-bridge";
 import { MAX_TOOL_ROUNDS, MAX_TOOL_ROUNDS_LIMIT } from "@/lib/tools/chat-tools";
 import { usePlugins } from "@/lib/desktop/plugins-client";
@@ -762,7 +760,7 @@ function SettingsBody(props: SettingsPageProps) {
             {isAccountSection(section) && <AccountSettings section={section} details={details} google={props.googleResult ?? null} />}
 
             {section === "about" && (
-              <AboutSettings desktop={desktop} devices={props.signedIn ? (details.data?.sessions ?? null) : null} onDevices={() => setSection("devices")} />
+              <AboutSettings devices={props.signedIn ? (details.data?.sessions ?? null) : null} onDevices={() => setSection("devices")} />
             )}
 
             {section === "data" && (
@@ -775,7 +773,6 @@ function SettingsBody(props: SettingsPageProps) {
                   </Group>
                 )}
                 <PrivacyGroup desktop={desktop} onChange={(on) => set("analytics", on)} />
-                {desktop && <HandoverGroup />}
                 <Group title={tr("groups.backups")}>
                   <Row title={tr("exportChats")} hint={tr("downloadAllSavedChats", { length: saved.length })}>
                     <button
@@ -914,29 +911,6 @@ function LocationRow({ value, onChange }: { value: string; onChange: (v: string)
         </p>
       </div>
     </Row>
-  );
-}
-
-/** Bringing everything to the native app. Shown once there is one to move to, which the main process says. */
-function HandoverGroup() {
-  const tr = useTranslations("settings");
-  const state = useHandover();
-  const words = useHandoverWords();
-  if (!state || state.status === "off") return null;
-  const going = state.status === "open" || state.status === "giving";
-  return (
-    <Group title={tr("handover.group")}>
-      <Row title={tr("handover.title")} hint={<span role="status">{words(state) ?? tr("handover.hint")}</span>}>
-        {state.status === "kept" && (
-          <button type="button" onClick={() => void deleteHandedOver()} className={secondaryBtn}>
-            {tr("handover.deleteCopy")}
-          </button>
-        )}
-        <button type="button" disabled={state.status === "asking"} onClick={() => void (going ? stopHandover() : startHandover())} className={`${secondaryBtn} disabled:opacity-40`}>
-          {going ? tr("handover.stop") : tr("handover.start")}
-        </button>
-      </Row>
-    </Group>
   );
 }
 

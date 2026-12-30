@@ -873,7 +873,6 @@
     "terms": "Terms",
     "license": "Free and open source under the GNU AGPL v3.0.",
     "checkNow": "Check for updates",
-    "getItNow": "Update now",
     "restart": "Restart to update",
     "download": "Download",
     "titles": {
@@ -885,9 +884,7 @@
       "ready": "An update is ready",
       "readyVersion": "Version {version} is ready",
       "failed": "Couldn't check for updates",
-      "available": "Version {version} is available",
-      "moved": "You moved to the new NeuralGTR",
-      "movedNewer": "Version {version} of the earlier NeuralGTR is out"
+      "available": "Version {version} is available"
     },
     "details": {
       "off": "Copies run from source, or built without an update feed, don't update themselves.",
@@ -896,13 +893,7 @@
       "checking": "This takes a few seconds.",
       "downloading": "You can keep working. You'll be asked before NeuralGTR restarts.",
       "ready": "Restarting takes a few seconds. Anything still running, like a reply or a coding task, stops.",
-      "rollingOut": "New versions reach everyone over a few days. Update now to get it today.",
-      "systemUpdates": "Your system's software updates install it with your other apps.",
-      "store": "It installs with your other apps' updates from the store you got NeuralGTR from.",
-      "download": "This copy can't update itself. Download the new version and install it over this one: your chats and settings stay.",
-      "moved": "This earlier version no longer updates itself. What you have here stays.",
-      "movedNewer": "You moved to the new NeuralGTR, so this earlier one no longer updates itself. If you still use it, download the newer version: what you have here stays.",
-      "movedNewerOnMac": "Open it from your Downloads folder. In Applications it would take the place of the new NeuralGTR."
+      "download": "This copy can't update itself. Download the new version and install it over this one: your chats and settings stay."
     }
   },
   "keepAwake": {
@@ -992,22 +983,5 @@
     "clearHint": "Signs you out of every website here and deletes cookies, stored site data, history, and what you allowed the agent and websites.",
     "clear": "Clear data…",
     "cleared": "Cleared."
-  },
-  "handover": {
-    "group": "The new NeuralGTR",
-    "title": "Move to the new NeuralGTR",
-    "hint": "Copies your chats, projects, files, memories, knowledge bases, settings, downloaded models and Code sessions to the new NeuralGTR app. Nothing changes here.",
-    "start": "Copy…",
-    "stop": "Stop",
-    "open": "Now open the new NeuralGTR and choose to bring your data over. It has 5 minutes.",
-    "giving": "{items, plural, one {# item copied} other {# items copied}}. Keep NeuralGTR open until it is done.",
-    "done": "Everything was sent. The new NeuralGTR shows what it added.",
-    "failed": "{why, select, updating {An update of this app isn''t finished. Restart NeuralGTR if an update is ready, or wait a moment, then try again.} expired {The new NeuralGTR didn't come for it. Nothing was copied. Try again.} full {The disk is full. Nothing was copied.} version {The two apps are too far apart in version. Update both, then try again.} other {It was interrupted, so nothing was copied. Try again.}}",
-    "kept": "Your copy is ready. Open the new NeuralGTR to add it there. It is deleted after that, or from {date} on.",
-    "deleteCopy": "Delete the copy",
-    "here": "The new NeuralGTR is here. New features and fixes now go to it, and your chats, settings and Code sessions can come with you.",
-    "policy": "The <link>Privacy Policy</link> changes with it.",
-    "install": "Download the new NeuralGTR, install it and open it once. Then choose Move to the new NeuralGTR here again.",
-    "download": "Download it"
   }
 }
