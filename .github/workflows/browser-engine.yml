@@ -64,8 +64,15 @@ jobs:
       - name: macOS tools
         if: runner.os == 'macOS'
         run: for tool in cmake ninja; do command -v $tool || brew install $tool; done
+      # Our own build, which isn't published. It is checked against its SHA-256 like any other.
       - name: Chromium
-        run: node scripts/build.mjs --fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52511745624 -R NeuralGTR/cef-builds -n cef-linuxarm64 -D own
+          mkdir -p ../../desktop/build/cache
+          find own -name '*_minimal.tar.bz2' -exec mv {} ../../desktop/build/cache/ \;
+          node scripts/build.mjs --fetch
       # The test of Linux's lock needs what Ubuntu gives only to a program with a profile. The engine gets one below, and Ubuntu's rule is on then.
       - name: Lint and tests
         run: |
