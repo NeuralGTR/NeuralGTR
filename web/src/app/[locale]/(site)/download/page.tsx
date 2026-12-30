@@ -1,13 +1,14 @@
-import { useTranslations } from "next-intl";
 import type { Metadata } from "next";
-import { getLocale } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { SiteLink as Link } from "@/components/site/site-link";
 
 import { wrap } from "@/components/site/parts";
 import { DownloadForThisComputer } from "@/components/site/download-button";
 import { Actions } from "@/components/site/shell";
+import { downloadFile } from "@/lib/changelog/downloads";
 import { docsPageUrl } from "@/lib/docs/url";
-import { DOWNLOAD_URL } from "@/lib/site";
+import { releasesOrNone } from "@/lib/server/changelog";
+import { DOWNLOAD_URL, EARLIER, WINDOWS_SIGNED } from "@/lib/site";
 import { sitePageMetadata } from "@/components/site/seo";
 import type { Locale } from "@/messages";
 
@@ -24,12 +25,17 @@ const NGTR_INSTALL = ["npm install -g @neuralgtr/ngtr", "brew install neuralgtr/
 /**
  * /download: the desktop app for each system (docs/product/desktop.md#builds), kept to one screen: a title, the file
  * for the visitor's own computer, then one line per system. Every link starts its file at once through
- * /download/<package> (lib/changelog/downloads.ts), then `ngtr` for the terminal (npm or Homebrew). Until DOWNLOAD_URL is
+ * /download/<package> (lib/changelog/downloads.ts), then `ngtr` for the terminal (npm or Homebrew). Who has the earlier app is told
+ * first how to bring their chats, as on a Mac this one takes its place. While our Windows installer isn't signed, the page says so and
+ * shows the files' SHA-256. Until DOWNLOAD_URL is
  * set (lib/site.ts) it says plainly that the app isn't out yet and points to the browser app.
  */
-export default function DownloadPage() {
-  const t = useTranslations("site.download");
-  const shell = useTranslations("site.shell");
+export default async function DownloadPage() {
+  const t = await getTranslations("site.download");
+  const shell = await getTranslations("site.shell");
+  const releases = WINDOWS_SIGNED ? [] : await releasesOrNone();
+  const windowsFiles = [downloadFile(releases, "windows"), downloadFile(releases, "windows-arm")].filter((f) => f?.sha256);
+  const windowsSteps = WINDOWS_SIGNED ? t("windowsSteps") : `${t("windowsSteps")} ${t("windowsUnsigned")}`;
   // Each system: its name, what it needs and how to install it, and its files (the Mac's one per processor; elsewhere
   // x64 first, then the Arm build if any).
   const platforms: { id: string; name: string; steps: string; files: { pkg: string; label: string; arm?: string }[] }[] = [
@@ -42,7 +48,7 @@ export default function DownloadPage() {
         { pkg: "mac-intel", label: t("intel") },
       ],
     },
-    { id: "windows", name: t("windows"), steps: t("windowsSteps"), files: [{ pkg: "windows", label: t("download"), arm: "windows-arm" }] },
+    { id: "windows", name: t("windows"), steps: windowsSteps, files: [{ pkg: "windows", label: t("download"), arm: "windows-arm" }] },
     {
       id: "linux",
       name: t("linux"),
@@ -67,7 +73,25 @@ export default function DownloadPage() {
               {shell("openInYourBrowser")}
             </Link>
           </div>
-          <ul className="mt-12 border-t border-[var(--site-line)]">
+          <div id="moving" className="mt-10 max-w-2xl scroll-mt-24 rounded-xl border border-[var(--site-line)] p-5">
+            <h2 className="font-semibold">{t("movingTitle")}</h2>
+            <p className="mt-2 text-sm leading-6 text-[var(--site-muted)]">
+              {t.rich("movingBody", {
+                b: (s) => <strong className="font-semibold text-[var(--site-text)]">{s}</strong>,
+                docs: (s) => (
+                  <a href={docsPageUrl("moving")} className={link}>
+                    {s}
+                  </a>
+                ),
+                earlier: (s) => (
+                  <a href={fileHref(EARLIER)} className={link}>
+                    {s}
+                  </a>
+                ),
+              })}
+            </p>
+          </div>
+          <ul className="mt-10 border-t border-[var(--site-line)]">
             {platforms.map((p) => (
               <li key={p.id} id={p.id} className="grid scroll-mt-24 gap-3 border-b border-[var(--site-line)] py-5 sm:grid-cols-[8rem_1fr] sm:gap-8">
                 <h2 className="text-lg font-semibold">{p.name}</h2>
@@ -106,6 +130,12 @@ export default function DownloadPage() {
                         })
                       ))}
                   </p>
+                  {p.id === "windows" &&
+                    windowsFiles.map((f) => (
+                      <p key={f!.name} className="mt-3 text-xs leading-5 text-[var(--site-muted)]">
+                        {t("sha256Of", { file: f!.name })} <code className="font-mono break-all select-all">{f!.sha256}</code>
+                      </p>
+                    ))}
                 </div>
               </li>
             ))}

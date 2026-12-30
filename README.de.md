@@ -36,14 +36,14 @@ einen OpenAI-kompatiblen Server, oder einem gehosteten Modell. Es ist kostenlos,
 | **Chat** | Websuche mit Quellenangaben, angehängte Dateien und Ordner, Projekte mit eigenen Dateien, Anweisungen und eigenem Gedächtnis (mit Code-Ordnern verknüpft), Wissenssammlungen aus deinen eigenen Dokumenten, Modellvorlagen, ein Gedächtnis über Chats hinweg, Diagramme und Tabellen in Antworten, Sprachmodus, Skills. → [Web-App](docs/product/web.md) · [Suche](docs/product/search.md) · [Gedächtnis](docs/product/memory.md) |
 | **NeuralGTR Code** | Ein Coding-Agent in einem Ordner auf deinem Computer: von Anfang an eine Karte des Projekts und seine eigenen Test- und Build-Befehle, Befehle in der Sandbox, Diffs und git (blame, Konflikte, `gh` für Pull-Requests und CI; das Umschreiben der Historie wird immer erfragt), Planmodus, Subagenten, MCP, Plugins von npm oder Git, ein echtes Terminal, `@`-Erwähnungen von Dateien; dazu `ngtr` im Terminal, in Zed oder JetBrains, für deinen Browser (`ngtr serve`) und an Projekten über SSH oder in WSL. → [Code](docs/product/code.md) |
 | **Konnektoren** | Notion, Linear, GitHub, Sentry und 40 weitere Apps mit einem Klick, oder jeder MCP-Server; und NeuralGTR selbst als MCP-Server für Claude und andere KI-Apps (`ngtr mcp serve`). → [Konnektoren](docs/product/connectors.md) |
-| **Desktop-App** | macOS, Windows und Linux, mit lokalen Modellen, Computerzugriff und Bildschirmsteuerung (eine App im Hintergrund oder der ganze Bildschirm), einem eingebauten Browser, den du mit dem Agenten teilst, Sitzungen in Tabs und Fenstern, Dateivorschau, Designs und eigenen Tastenkürzeln. → [Download](https://neuralgtr.com/download) · [Desktop](docs/product/desktop.md) |
+| **Desktop-App** | macOS, Windows und Linux, mit lokalen Modellen, Computerzugriff und Bildschirmsteuerung (eine App im Hintergrund oder der ganze Bildschirm), einem eingebauten Browser, den du mit dem Agenten teilst, Sitzungen in Tabs und Fenstern, Dateivorschau, Designs und eigenen Tastenkürzeln. Eine native App, geschrieben in Rust. → [Download](https://neuralgtr.com/download) · [Desktop](docs/product/desktop-core.md) |
 | **Überall sonst** | Installierbare Web-App, eine Chrome-Erweiterung, VS Code und dein Handy, gekoppelt mit dem Desktop: Code verfolgen oder mit den lokalen Modellen deines Computers chatten (Local Anywhere), und Freunde oder ein Team mit einem Tageslimit dazu einladen. → [Erweiterung](docs/product/browser-extension.md) · [VS Code](docs/product/vscode.md) · [Handy](docs/product/phone.md) · [Local Anywhere](docs/product/local-anywhere.md) |
 | **Konten (optional)** | Passkeys, Anmeldung mit Google, verschlüsselte Synchronisierung zwischen Geräten, geteilte Chats und Links zu Code-Sitzungen, Modelle, die du mit anderen Konten teilst (dein Server oder Schlüssel, mit einem Tageslimit pro Person), geplante Chats, Passwort zurücksetzen und Sicherheitswarnungen per E-Mail. → [Konten](docs/product/accounts.md) · [Synchronisierung](docs/product/sync.md) · [E-Mail](docs/product/mail.md) |
 | **Hosting** | Alles auf Modal, mit einer GPU, die auf null herunterskaliert; eine Admin-Konsole auf einem eigenen Host mit eigener Nutzungsstatistik. → [Hosting](docs/operations/hosting.md) · [Admin](docs/product/admin.md) · [Nutzungsstatistik](docs/product/analytics.md) |
 
 ## Schnellstart
 
-**[Lade die Desktop-App herunter](https://neuralgtr.com/download)** für macOS, Windows oder Linux, oder nutze NeuralGTR im Browser unter
+**[Lade die Desktop-App herunter](https://neuralgtr.com/download)** für macOS, Windows oder Linux ([kommst du von der früheren App?](https://docs.neuralgtr.com/moving)), oder nutze NeuralGTR im Browser unter
 [neuralgtr.com/app](https://neuralgtr.com/app).
 
 Um es aus dem Quellcode zu starten, brauchst du Node.js. Füge dann unter **Einstellungen → Modelle** ein Modell hinzu: deinen eigenen API-Schlüssel oder
@@ -66,7 +66,8 @@ brew install neuralgtr/tap/ngtr
 <summary><b>Desktop-App, Erweiterungen und weitere Befehle</b></summary>
 
 ```bash
-cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop
+(cd web && npm install) && (cd desktop && npm install && npm run web && npm run build)   # NeuralGTR Desktop, braucht auch Rust: zuerst, was hinter dem Fenster läuft
+cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data "$HOME/ngtr-native"   # dann die App
 cd desktop && npm run cli && node build/cli/ngtr.cjs    # ngtr in a terminal
 cd extension && npm install && npm run build            # Chrome extension: load extension/dist unpacked
 cd vscode && npm ci && npm run build                    # VS Code extension

@@ -59,7 +59,7 @@ export default function HomePage() {
   const t = useTranslations("site.home");
   /** What sets the app apart from a chat app: every line one the app keeps today. */
   const standout: { title: string; body: string }[] = [
-    { title: t("standout.quick.title"), body: t("standout.quick.body") },
+    { title: t("standout.native.title"), body: t("standout.native.body") },
     { title: t("standout.encrypted.title"), body: t("standout.encrypted.body") },
     { title: t("standout.anyBrowser.title"), body: t("standout.anyBrowser.body") },
     { title: t("standout.desktop.title"), body: t("standout.desktop.body") },

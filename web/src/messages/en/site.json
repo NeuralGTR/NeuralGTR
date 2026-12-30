@@ -81,7 +81,7 @@
     "itReadsEditsTests": "It reads, edits and tests your code, shows every change as a diff, and saves checkpoints you can rewind to. You decide what it may do without asking.",
     "runSeveralSessionsAt": "Run several sessions at once, each on its own git worktree, or let them split a task between them. Goal mode keeps going until the tests show it's done.",
     "yourModelAtWork": "Your model, at work across your desktop.",
-    "askAndTheModel": "Ask, and the model takes a screenshot, then clicks, types and scrolls in your apps on macOS, Windows and Linux. The screen's edges glow while it works, and Esc stops it.",
+    "askAndTheModel": "Ask, and the model takes a screenshot, then clicks, types and scrolls in your apps on macOS, Windows and Linux. The screen's edges glow while it works, and you can stop it at any time.",
     "itNeverTouchesPassword": "It never touches password managers or sign-in prompts, and only reads terminals and system settings. Any model that calls tools can use it.",
     "codeOnYourComputer": "Code on your computer, from anywhere.",
     "pairYourPhoneOr": "Pair your phone or any browser and follow your sessions live: allow a command, answer the agent, steer or stop a turn, or start new work with full control.",
@@ -89,9 +89,9 @@
     "everythingInOneWorkspace": "Everything in one workspace.",
     "localRunnersCodingAgents": "Local model runners and coding agents each do part of this. NeuralGTR does it in one free app.",
     "standout": {
-      "quick": {
-        "title": "Opens in about a second",
-        "body": "The window shows about 0.35 s after you click and the chat a second later, on an Apple silicon Mac."
+      "native": {
+        "title": "A native app",
+        "body": "Its window is our own code in Rust, not a web page, on macOS, Windows and Linux."
       },
       "encrypted": {
         "title": "End-to-end encrypted remote",
@@ -103,7 +103,7 @@
       },
       "desktop": {
         "title": "Screen control everywhere",
-        "body": "Clicks and types in your apps on macOS, Windows and Linux, Wayland included."
+        "body": "Clicks and types in your apps on macOS, Windows and Linux, and you can stop it at any time."
       },
       "sandbox": {
         "title": "A sandbox on every system",
@@ -360,7 +360,7 @@
           "everythingInThe": "Everything in the browser app, plus connectors (your apps and MCP servers) in chats",
           "computerAccessWhen": "Computer access when you ask: the model can run a command, open a file or take a screenshot, and asks before each step",
           "worksWithoutAn": "Works without an account; sign in only if you want sync",
-          "macosWindowsAnd": "macOS, Windows and Linux: deb, rpm, AppImage, Flatpak, Snap and AUR"
+          "macosWindowsAnd": "macOS, Windows and Linux (.deb, .rpm, AppImage, Flatpak, Snap and Arch), for Intel, AMD and Arm processors"
         }
       },
       "code": {
@@ -822,7 +822,7 @@
     "serversTitle": "Use the server you have.",
     "serversBody": "Connect Ollama, LM Studio, vLLM or any OpenAI-compatible server you already run, and its models show up in the same picker.",
     "privateTitle": "Nothing leaves the computer.",
-    "platforms": "Running models works on macOS and Linux today. On Windows you can already find and download them; running them there is on the way.",
+    "platforms": "Running models works on macOS, Windows and Linux: on the graphics card where the computer has one that fits, otherwise on the processor.",
     "moreDesktop": "More about the desktop app",
     "moreHowItWorks": "How NeuralGTR works",
     "endTitle": "Try it in your browser while you wait.",
@@ -833,9 +833,11 @@
   },
   "download": {
     "metaTitle": "Download for macOS, Windows and Linux",
-    "metaDescription": "NeuralGTR Desktop is free for macOS (Apple silicon and Intel), Windows and Linux (deb, rpm, AppImage, Flatpak, Snap and AUR). Run AI models on your own computer, with no account.",
+    "metaDescription": "The free NeuralGTR desktop app for macOS (Apple silicon and Intel), Windows and Linux (.deb, .rpm, AppImage, Flatpak, Snap and Arch). Run AI models on your own computer, with no account.",
     "title": "Download NeuralGTR",
     "lead": "The free desktop app for macOS, Windows and Linux. Run models on your own computer, use your own keys, and work on projects with Code, with no account.",
+    "movingTitle": "Already have NeuralGTR on this computer?",
+    "movingBody": "This is a new app, and your chats, settings and Code sessions can come with you. <b>On a Mac, start in the app you have:</b> update it, then choose <b>Move to the new NeuralGTR</b>. The new app takes its place in Applications. On Windows and Linux, install this one beside it first. <docs>How to move</docs> · <earlier>Get the earlier app</earlier>",
     "comingSoon": "The desktop app isn't out yet. Use NeuralGTR in your browser today; the downloads will be here with the first release.",
     "forThisMac": "Download for Mac (Apple silicon)",
     "forThisMacIntel": "Download for Mac (Intel)",
@@ -847,19 +849,21 @@
     "linux": "Linux",
     "download": "Download",
     "deb": ".deb (Ubuntu, Debian)",
-    "rpm": ".rpm (Fedora, openSUSE)",
+    "rpm": ".rpm (Fedora)",
     "appimage": "AppImage",
     "appleSilicon": "Apple silicon",
     "intel": "Intel",
-    "macosSteps": "macOS 13 or later. Not sure which? Apple menu → About This Mac: a Chip line means Apple silicon, a Processor line means Intel. Open the file and drag NeuralGTR into Applications, or install it with Homebrew: brew install --cask neuralgtr/tap/neuralgtr.",
-    "windowsSteps": "Open the installer and NeuralGTR starts when it's done. If Windows warns about a new app, choose More info, then Run anyway.",
-    "linuxSteps": "Open the .deb or .rpm with your software center, or allow the AppImage to run as a program.",
+    "macosSteps": "macOS 13.5 or later. Not sure which? Apple menu → About This Mac: a Chip line means Apple silicon, a Processor line means Intel. Open the file and drag NeuralGTR into Applications, or install it with Homebrew: brew install --cask neuralgtr/tap/neuralgtr.",
+    "windowsSteps": "Windows 10 (version 1809) or later. Open the installer, and start NeuralGTR when it's done.",
+    "windowsUnsigned": "This installer isn't signed yet, so Windows may warn you: choose More info, then Run anyway.",
+    "sha256Of": "SHA-256 of {file}:",
+    "linuxSteps": "For Ubuntu 22.04, Debian 12, Fedora 36 or newer. On Arm: Ubuntu 24.04, Debian 13, Fedora 40 or newer. Open the .deb or .rpm with your software center, or allow the AppImage to run as a program.",
     "armVersion": "Download for Arm",
     "armFiles": "For Arm: <deb>.deb</deb>, <rpm>.rpm</rpm> or <appimage>AppImage</appimage>.",
     "terminal": "Terminal",
     "terminalSteps": "<code>ngtr</code> is NeuralGTR Code in your terminal, on macOS, Windows and Linux, and runs local models on a server without the app (<code>ngtr models serve</code>). It needs Node.js 22 or later; the desktop app includes it. Update it with <code>npm update -g @neuralgtr/ngtr</code> or <code>brew upgrade ngtr</code>. <docs>How to use ngtr</docs>",
-    "keepsUpToDate": "The app keeps itself up to date.",
-    "allFiles": "All files and checksums, plus Flatpak and Snap"
+    "keepsUpToDate": "On Mac, Windows and as an AppImage, the app updates itself. The .deb and .rpm update with your system.",
+    "allFiles": "All files and checksums, plus Flatpak, Snap and Arch"
   },
   "contributors": {
     "metaTitle": "Contributors",

@@ -36,14 +36,14 @@ OpenAI-compatible server, or a hosted model. It's free, private by default and n
 | **Chat** | Web search with citations, attached files and folders, projects with their own files, instructions and memory (linked to Code folders), knowledge bases of your own documents, model presets, memory across chats, charts and tables in replies, voice mode, skills. → [Web app](docs/product/web.md) · [Search](docs/product/search.md) · [Memory](docs/product/memory.md) |
 | **NeuralGTR Code** | A coding agent in a folder on your computer: a map of the project and its own test and build commands from the start, sandboxed commands, diffs and git (blame, conflicts, `gh` for pull requests and CI; history rewrites always asked), plan mode, subagents, MCP, plugins from npm or Git, a real terminal, `@` mentions of files; also `ngtr` in a terminal, inside Zed or JetBrains, served to your browser (`ngtr serve`), and on projects over SSH or in WSL. → [Code](docs/product/code.md) |
 | **Connectors** | Notion, Linear, GitHub, Sentry and 40 more apps in one click, or any MCP server; and NeuralGTR as an MCP server for Claude and other AI apps (`ngtr mcp serve`). → [Connectors](docs/product/connectors.md) |
-| **Desktop app** | macOS, Windows and Linux, with local models, computer access and screen control (one app in the background, or the whole screen), a built-in browser you share with the agent, session tabs and windows, file previews, themes and shortcuts of your own. → [Download](https://neuralgtr.com/download) · [Desktop](docs/product/desktop.md) |
+| **Desktop app** | macOS, Windows and Linux, with local models, computer access and screen control (one app in the background, or the whole screen), a built-in browser you share with the agent, session tabs and windows, file previews, themes and shortcuts of your own. A native app, written in Rust. → [Download](https://neuralgtr.com/download) · [Desktop](docs/product/desktop-core.md) |
 | **Everywhere else** | Installable web app, a Chrome extension, VS Code, and your phone paired to the desktop: follow Code, or chat with your computer's local models (Local Anywhere), and invite friends or a team to them with a daily limit. → [Extension](docs/product/browser-extension.md) · [VS Code](docs/product/vscode.md) · [Phone](docs/product/phone.md) · [Local Anywhere](docs/product/local-anywhere.md) |
 | **Accounts (optional)** | Passkeys, Google sign-in, encrypted sync across devices, shared chats and Code session links, models shared with other accounts (your server or key, with a daily limit per person), scheduled chats, password reset and security alerts by email. → [Accounts](docs/product/accounts.md) · [Sync](docs/product/sync.md) · [Email](docs/product/mail.md) |
 | **Hosting** | The whole stack on Modal, with a GPU that scales to zero; an admin console on its own host with first-party usage statistics. → [Hosting](docs/operations/hosting.md) · [Admin](docs/product/admin.md) · [Usage statistics](docs/product/analytics.md) |
 
 ## Quickstart
 
-**[Download the desktop app](https://neuralgtr.com/download)** for macOS, Windows or Linux, or use NeuralGTR in the browser at
+**[Download the desktop app](https://neuralgtr.com/download)** for macOS, Windows or Linux ([coming from the earlier app?](https://docs.neuralgtr.com/moving)), or use NeuralGTR in the browser at
 [neuralgtr.com/app](https://neuralgtr.com/app).
 
 To run it from source you need Node.js. Then add a model in **Settings → Models**: your own API key, or a local server such as Ollama or
@@ -65,7 +65,8 @@ brew install neuralgtr/tap/ngtr
 <summary><b>Desktop app, extensions and more commands</b></summary>
 
 ```bash
-cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop
+(cd web && npm install) && (cd desktop && npm install && npm run web && npm run build)   # NeuralGTR Desktop, which needs Rust too: first what runs behind its window
+cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data "$HOME/ngtr-native"   # then the app
 cd desktop && npm run cli && node build/cli/ngtr.cjs    # ngtr in a terminal
 cd extension && npm install && npm run build            # Chrome extension: load extension/dist unpacked
 cd vscode && npm ci && npm run build                    # VS Code extension

@@ -81,7 +81,7 @@
     "itReadsEditsTests": "コードを読み、編集し、テストします。すべての変更を差分で表示し、巻き戻せるチェックポイントを保存します。確認なしで何をしてよいかは、あなたが決めます。",
     "runSeveralSessionsAt": "複数のセッションを同時に、それぞれ専用の git ワークツリーで実行したり、1 つのタスクを分担させたりできます。ゴールモードは、テストで完了が確認できるまで作業を続けます。",
     "yourModelAtWork": "デスクトップ全体で、モデルが働く。",
-    "askAndTheModel": "頼むと、モデルがスクリーンショットを撮り、macOS、Windows、Linux のアプリでクリック、入力、スクロールを行います。作業中は画面の端が光り、Esc で止められます。",
+    "askAndTheModel": "頼むと、モデルがスクリーンショットを撮り、macOS、Windows、Linux のアプリでクリック、入力、スクロールを行います。作業中は画面の端が光り、いつでも止められます。",
     "itNeverTouchesPassword": "パスワードマネージャーやサインインの画面には決して触れず、ターミナルとシステム設定は読むだけです。ツールを呼び出せるモデルなら、どれでも使えます。",
     "codeOnYourComputer": "自分のコンピューターでコーディングを、どこからでも。",
     "pairYourPhoneOr": "スマートフォンやどのブラウザでもペアリングすれば、セッションをリアルタイムで追えます：コマンドを許可し、エージェントに答え、ターンを誘導したり止めたりでき、フル操作で新しい作業も始められます。",
@@ -89,9 +89,9 @@
     "everythingInOneWorkspace": "すべてを 1 つのワークスペースに。",
     "localRunnersCodingAgents": "ローカルモデルの実行ツールやコーディングエージェントは、それぞれこの一部をこなします。NeuralGTR は、それを 1 つの無料アプリで行います。",
     "standout": {
-      "quick": {
-        "title": "約 1 秒で起動",
-        "body": "Apple シリコンの Mac では、クリックから約 0.35 秒でウィンドウが表示され、その 1 秒後にチャットが表示されます。"
+      "native": {
+        "title": "ネイティブアプリ",
+        "body": "macOS、Windows、Linux のどれでも、ウィンドウはウェブページではなく、Rust で書いた独自のコードです。"
       },
       "encrypted": {
         "title": "エンドツーエンドで暗号化されたリモート",
@@ -103,7 +103,7 @@
       },
       "desktop": {
         "title": "どこでも画面操作",
-        "body": "macOS、Windows、Linux（Wayland を含む）のアプリでクリックや入力を行います。"
+        "body": "macOS、Windows、Linux のアプリでクリックや入力を行います。いつでも止められます。"
       },
       "sandbox": {
         "title": "どのシステムにもサンドボックス",
@@ -360,7 +360,7 @@
           "everythingInThe": "ブラウザアプリのすべての機能に加え、チャットでコネクター（自分のアプリや MCP サーバー）も使えます",
           "computerAccessWhen": "頼んだときのコンピューターアクセス：モデルはコマンドの実行、ファイルを開く、スクリーンショットを撮ることができ、各ステップの前に確認します",
           "worksWithoutAn": "アカウントなしで使えます。同期したい場合だけサインイン",
-          "macosWindowsAnd": "macOS、Windows、Linux：deb、rpm、AppImage、Flatpak、Snap、AUR"
+          "macosWindowsAnd": "macOS、Windows、Linux（.deb、.rpm、AppImage、Flatpak、Snap、Arch）、Intel、AMD、Arm プロセッサ対応"
         }
       },
       "code": {
@@ -822,7 +822,7 @@
     "serversTitle": "手持ちのサーバーを使う。",
     "serversBody": "すでに動かしている Ollama、LM Studio、vLLM、または OpenAI 互換のサーバーに接続すると、そのモデルが同じピッカーに表示されます。",
     "privateTitle": "コンピューターの外には何も出ません。",
-    "platforms": "モデルの実行は、現在 macOS と Linux で使えます。Windows ではすでにモデルを探してダウンロードでき、実行も対応予定です。",
+    "platforms": "モデルの実行は macOS、Windows、Linux で使えます。対応するグラフィックカードがあればそこで、なければプロセッサで動きます。",
     "moreDesktop": "デスクトップアプリについて詳しく",
     "moreHowItWorks": "NeuralGTR のしくみ",
     "endTitle": "待つ間に、ブラウザで試せます。",
@@ -833,9 +833,11 @@
   },
   "download": {
     "metaTitle": "macOS、Windows、Linux 向けダウンロード",
-    "metaDescription": "NeuralGTR Desktop は、macOS（Apple シリコンと Intel）、Windows、Linux（deb、rpm、AppImage、Flatpak、Snap、AUR）向けに無料で使えます。AI モデルを自分のコンピューターで、アカウントなしで動かせます。",
+    "metaDescription": "NeuralGTR Desktop は、macOS（Apple シリコンと Intel）、Windows、Linux（.deb、.rpm、AppImage、Flatpak、Snap、Arch）向けに無料で使えます。AI モデルを自分のコンピューターで、アカウントなしで動かせます。",
     "title": "NeuralGTR をダウンロード",
     "lead": "macOS、Windows、Linux 向けの無料デスクトップアプリ。モデルを自分のコンピューターで動かし、自分のキーを使い、Code でプロジェクトに取り組めます。アカウントは不要です。",
+    "movingTitle": "このコンピューターにすでに NeuralGTR がありますか？",
+    "movingBody": "これは新しいアプリです。チャット、設定、Code のセッションを引き継げます。<b>Mac では、今お使いのアプリから始めてください。</b>アップデートしてから <b>新しい NeuralGTR に移る</b> を選びます。新しいアプリは「アプリケーション」で以前のアプリと入れ替わります。Windows と Linux では、まずこのアプリを並べてインストールしてください。<docs>移り方</docs> · <earlier>以前のアプリを入手</earlier>",
     "comingSoon": "デスクトップアプリはまだ公開されていません。今日からブラウザで NeuralGTR を使えます。ダウンロードは最初のリリースとともにここに置かれます。",
     "forThisMac": "Mac 版をダウンロード（Apple シリコン）",
     "forThisMacIntel": "Mac 版をダウンロード（Intel）",
@@ -847,19 +849,21 @@
     "linux": "Linux",
     "download": "ダウンロード",
     "deb": ".deb（Ubuntu、Debian）",
-    "rpm": ".rpm（Fedora、openSUSE）",
+    "rpm": ".rpm（Fedora）",
     "appimage": "AppImage",
     "appleSilicon": "Apple シリコン",
     "intel": "Intel",
-    "macosSteps": "macOS 13 以降。どちらかわからない場合は、Apple メニュー →「この Mac について」を開きます：「チップ」の行があれば Apple シリコン、「プロセッサ」の行があれば Intel です。ファイルを開いて NeuralGTR を「アプリケーション」にドラッグするか、Homebrew でインストールします：brew install --cask neuralgtr/tap/neuralgtr。",
-    "windowsSteps": "インストーラーを開くと、完了後に NeuralGTR が起動します。Windows が新しいアプリについて警告した場合は、「詳細情報」を選び、「実行」を選んでください。",
-    "linuxSteps": ".deb または .rpm をソフトウェアセンターで開くか、AppImage をプログラムとして実行できるよう許可してください。",
+    "macosSteps": "macOS 13.5 以降。どちらかわからない場合は、Apple メニュー →「この Mac について」を開きます：「チップ」の行があれば Apple シリコン、「プロセッサ」の行があれば Intel です。ファイルを開いて NeuralGTR を「アプリケーション」にドラッグするか、Homebrew でインストールします：brew install --cask neuralgtr/tap/neuralgtr。",
+    "windowsSteps": "Windows 10（バージョン 1809）以降。インストーラーを開き、完了したら NeuralGTR を起動してください。",
+    "windowsUnsigned": "このインストーラーはまだ署名されていないため、Windows が警告することがあります。「詳細情報」を選び、「実行」を選んでください。",
+    "sha256Of": "{file} の SHA-256：",
+    "linuxSteps": "Ubuntu 22.04、Debian 12、Fedora 36 以降向けです。Arm では Ubuntu 24.04、Debian 13、Fedora 40 以降が必要です。.deb または .rpm をソフトウェアセンターで開くか、AppImage をプログラムとして実行できるよう許可してください。",
     "armVersion": "Arm 版をダウンロード",
     "armFiles": "Arm 向け：<deb>.deb</deb>、<rpm>.rpm</rpm>、または <appimage>AppImage</appimage>。",
     "terminal": "ターミナル",
     "terminalSteps": "<code>ngtr</code> は、ターミナルで使う NeuralGTR Code です。macOS、Windows、Linux で使え、アプリなしでサーバー上でローカルモデルを動かすこともできます（<code>ngtr models serve</code>）。Node.js 22 以降が必要で、デスクトップアプリには含まれています。更新は <code>npm update -g @neuralgtr/ngtr</code> または <code>brew upgrade ngtr</code> で行います。<docs>ngtr の使い方</docs>",
-    "keepsUpToDate": "アプリは自動で最新の状態に保たれます。",
-    "allFiles": "すべてのファイルとチェックサム、Flatpak と Snap"
+    "keepsUpToDate": "Mac、Windows、AppImage では、アプリが自動で更新されます。.deb と .rpm はシステムと一緒に更新されます。",
+    "allFiles": "すべてのファイルとチェックサム、Flatpak、Snap、Arch"
   },
   "contributors": {
     "metaTitle": "コントリビューター",

@@ -6,6 +6,9 @@
 /** The latest release on GitHub, with every file and checksum; set once the desktop app is out. The site's buttons start a download through /download/<package> (lib/changelog/downloads.ts). Null: "Coming soon". */
 export const DOWNLOAD_URL: string | null = "https://github.com/NeuralGTR/NeuralGTR/releases/latest";
 
+/** Whether our own Windows installer carries a signature. While it doesn't, the download page says that Windows may warn, with the file's SHA-256. */
+export const WINDOWS_SIGNED: boolean = false;
+
 /** `/download/<this>`: the last desktop app before the native one, which the native app links to (lib/changelog/downloads.ts). */
 export const EARLIER = "earlier";
 

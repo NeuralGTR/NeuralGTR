@@ -3,9 +3,9 @@ title: "Dépannage"
 description: "Réglez les problèmes courants de NeuralGTR : premières réponses lentes, fournisseur qui ne se connecte pas, modèles locaux qui ne démarrent pas, et comment faire un rapport de bogue privé."
 section: help
 order: 0
-reviewed: 2026-11-30
+reviewed: 2026-12-27
 sources: docs/operations/troubleshooting.md, docs/product/web.md#waiting, docs/product/providers.md
-translated: bff99b4873ba06fd
+translated: f9629303ff6c890a
 ---
 
 La plupart des problèmes se règlent vite. Si le vôtre n’est pas ici, un rapport de bogue nous aide à le trouver.
@@ -27,6 +27,10 @@ Les modèles hébergés ont un quota d’utilisation. Le message indique quand i
 ## Un modèle local ne démarre pas
 
 L’application de bureau apporte son propre llama.cpp, il n’y a donc rien à installer. Si l’application indique que llama-server est manquant, réinstallez-la depuis la [page de téléchargement](/desktop-app). Si un modèle est marqué **Risque de ne pas tenir**, essayez-en un plus petit ([Modèles locaux](/local-models#will-it-fit)).
+
+## Je ne trouve pas mes conversations dans la nouvelle application de bureau
+
+Elles sont encore dans l’ancienne application. [Passer à la nouvelle application](/moving) explique comment les récupérer, même si vous ne l’avez plus.
 
 ## Derrière un réseau d’entreprise
 

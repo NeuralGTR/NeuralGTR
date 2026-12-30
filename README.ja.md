@@ -36,14 +36,14 @@
 | **チャット** | 出典付きのウェブ検索、ファイルやフォルダーの添付、独自のファイル・指示・メモリーを持つプロジェクト（Code のフォルダーと連携）、自分のドキュメントのナレッジベース、モデルのプリセット、チャットをまたぐメモリー、回答の中のグラフや表、ボイスモード、スキル。→ [ウェブアプリ](docs/product/web.md) · [検索](docs/product/search.md) · [メモリー](docs/product/memory.md) |
 | **NeuralGTR Code** | コンピューター上のフォルダーで働くコーディングエージェント：最初からプロジェクトの地図と、そのテストやビルドのコマンドを把握し、サンドボックス内のコマンド、差分と git（blame、コンフリクト、プルリクエストと CI のための `gh`。履歴の書き換えは必ず確認）、プランモード、サブエージェント、MCP、npm や Git からのプラグイン、本物のターミナル、ファイルの `@` メンション。`ngtr` としてターミナル、Zed や JetBrains の中、ブラウザー（`ngtr serve`）、SSH や WSL 上のプロジェクトでも使えます。→ [Code](docs/product/code.md) |
 | **コネクター** | Notion、Linear、GitHub、Sentry ほか 40 以上のアプリをワンクリックで、または任意の MCP サーバー。Claude などの AI アプリ向けの MCP サーバーとしての NeuralGTR も（`ngtr mcp serve`）。→ [コネクター](docs/product/connectors.md) |
-| **デスクトップアプリ** | macOS、Windows、Linux。ローカルモデル、コンピューターアクセス、画面操作（バックグラウンドで 1 つのアプリ、または画面全体）を備えています。エージェントと共有できる内蔵ブラウザー、セッションのタブとウィンドウ、ファイルのプレビュー、テーマ、変更できるショートカットも備えています。→ [ダウンロード](https://neuralgtr.com/download) · [デスクトップ](docs/product/desktop.md) |
+| **デスクトップアプリ** | macOS、Windows、Linux。ローカルモデル、コンピューターアクセス、画面操作（バックグラウンドで 1 つのアプリ、または画面全体）を備えています。エージェントと共有できる内蔵ブラウザー、セッションのタブとウィンドウ、ファイルのプレビュー、テーマ、変更できるショートカットも備えています。Rust で書かれたネイティブアプリです。 → [ダウンロード](https://neuralgtr.com/download) · [デスクトップ](docs/product/desktop-core.md) |
 | **ほかの場所でも** | インストールできるウェブアプリ、Chrome 拡張機能、VS Code、デスクトップとペアリングしたスマートフォン：Code を見守ったり、コンピューターのローカルモデルとチャットしたり（Local Anywhere）、友だちやチームを 1 日の上限付きで招待したりできます。→ [拡張機能](docs/product/browser-extension.md) · [VS Code](docs/product/vscode.md) · [スマートフォン](docs/product/phone.md) · [Local Anywhere](docs/product/local-anywhere.md) |
 | **アカウント（任意）** | パスキー、Google でのサインイン、デバイス間の暗号化された同期、共有チャットと Code セッションのリンク、ほかのアカウントと共有するモデル（自分のサーバーやキーを、1 人あたりの 1 日の上限付きで）、予約チャット、メールでのパスワード再設定とセキュリティ通知。→ [アカウント](docs/product/accounts.md) · [同期](docs/product/sync.md) · [メール](docs/product/mail.md) |
 | **ホスティング** | スタック全体を Modal で、使われていないときはゼロまで縮小する GPU とともに。独自のホストで動く管理コンソールと、自前の利用統計。→ [ホスティング](docs/operations/hosting.md) · [管理](docs/product/admin.md) · [利用統計](docs/product/analytics.md) |
 
 ## クイックスタート
 
-macOS、Windows、Linux 向けの **[デスクトップアプリをダウンロード](https://neuralgtr.com/download)** するか、ブラウザで
+macOS、Windows、Linux 向けの **[デスクトップアプリをダウンロード](https://neuralgtr.com/download)** する（[以前のアプリをお使いの方はこちら](https://docs.neuralgtr.com/moving)）か、ブラウザで
 [neuralgtr.com/app](https://neuralgtr.com/app) から NeuralGTR を使えます。
 
 ソースから動かすには Node.js が必要です。そのあと **設定 → モデル** でモデルを追加します：自分の API キー、または Ollama や
@@ -65,7 +65,8 @@ brew install neuralgtr/tap/ngtr
 <summary><b>デスクトップアプリ、拡張機能、その他のコマンド</b></summary>
 
 ```bash
-cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop
+(cd web && npm install) && (cd desktop && npm install && npm run web && npm run build)   # NeuralGTR Desktop（Rust も必要）。まずウィンドウの裏で動く部分
+cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data "$HOME/ngtr-native"   # 次にアプリ
 cd desktop && npm run cli && node build/cli/ngtr.cjs    # ngtr in a terminal
 cd extension && npm install && npm run build            # Chrome extension: load extension/dist unpacked
 cd vscode && npm ci && npm run build                    # VS Code extension

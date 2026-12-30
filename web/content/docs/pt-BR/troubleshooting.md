@@ -3,9 +3,9 @@ title: Solução de problemas
 description: Resolva problemas comuns do NeuralGTR: primeiras respostas lentas, um provedor que não conecta, modelos locais que não iniciam, e como fazer um relatório de bug privado.
 section: help
 order: 0
-reviewed: 2026-11-30
+reviewed: 2026-12-27
 sources: docs/operations/troubleshooting.md, docs/product/web.md#waiting, docs/product/providers.md
-translated: bff99b4873ba06fd
+translated: f9629303ff6c890a
 ---
 
 A maioria dos problemas tem solução rápida. Se o seu não está aqui, um relatório de bug nos ajuda a encontrá-lo.
@@ -27,6 +27,10 @@ Os modelos hospedados têm uma cota de uso. A mensagem diz quando ela é liberad
 ## Um modelo local não inicia
 
 O app para desktop traz seu próprio llama.cpp, então não é preciso instalar nada. Se o app disser que o llama-server está faltando, reinstale o app pela [página de download](/desktop-app). Se um modelo estiver marcado como **Pode não caber**, tente um menor ([Modelos locais](/local-models#will-it-fit)).
+
+## Não encontro meus chats no novo app para desktop
+
+Eles ainda estão no app anterior. [Mudar para o novo app](/moving) explica como trazê-los, mesmo que você não o tenha mais.
 
 ## Em uma rede corporativa
 

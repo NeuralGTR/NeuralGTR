@@ -3,18 +3,38 @@ title: O app para desktop
 description: "NeuralGTR Desktop para macOS, Windows e Linux: modelos locais, NeuralGTR Code, acesso ao computador e controle da tela. Disponibilidade e primeira execução."
 section: apps
 order: 10
-reviewed: 2026-12-22
-sources: docs/product/desktop.md
-translated: 115837126d54e671
+reviewed: 2026-12-29
+sources: docs/product/desktop-core.md
+translated: c4feb3e39139f59a
 ---
 
 O NeuralGTR Desktop é a principal forma de usar o NeuralGTR: o espaço de trabalho inteiro como um app no seu computador, mais o que um navegador não consegue fazer.
 
 ## Disponibilidade
 
-Baixe para macOS (13 ou mais recente), Windows (10 ou mais recente) e Linux na [página de download](https://neuralgtr.com/download). No Mac, você também pode instalar com o Homebrew: `brew install --cask neuralgtr/tap/neuralgtr`.
+Baixe na [página de download](https://neuralgtr.com/download). Ele roda em processadores Intel, AMD e Arm. No Mac, você também pode instalar com o Homebrew: `brew install --cask neuralgtr/tap/neuralgtr`.
 
-O app se mantém atualizado sozinho. No macOS e no Windows, ele baixa uma nova versão em segundo plano e pergunta antes de reiniciar, para que nada do que está rodando seja interrompido. No Linux, ele avisa quando sai uma nova versão e abre o download dela; instale por cima da antiga, e seus chats e configurações continuam. **Verificar atualizações…** no menu do app verifica na hora. O instalador do Windows ainda não tem assinatura de código, então o Windows pode mostrar um aviso na primeira vez: escolha **Mais informações → Executar assim mesmo**.
+| Sistema | Precisa de | Arquivo |
+| --- | --- | --- |
+| Mac | macOS 13.5 ou mais recente | `.dmg`, um para Apple silicon e um para Intel |
+| Windows | Windows 10 (versão 1809) ou mais recente | instalador |
+| Linux | Ubuntu 22.04, Debian 12, Fedora 36 ou mais recente; em Arm, Ubuntu 24.04, Debian 13, Fedora 40 ou mais recente | `.deb`, `.rpm`, AppImage, `.tar.xz`, Flatpak, Snap ou uma receita para o Arch |
+
+O instalador do Windows ainda não é assinado, então o Windows pode mostrar um aviso na primeira vez: escolha **Mais informações → Executar assim mesmo**. Se o **Controle Inteligente de Aplicativos** (Smart App Control) estiver ativado no Windows 11, ele pode bloquear o instalador, e o Windows não permite exceção para um único app. A página de download mostra o SHA-256 do arquivo, para você conferir se tem o certo.
+
+O Flatpak e, no Ubuntu 24.04 ou mais recente, o AppImage e o `.tar.xz` pedem sua senha para configurar o navegador integrado, e de novo quando uma atualização traz uma versão nova dele. Até lá, os sites abrem no seu próprio navegador.
+
+Você tem o app anterior do NeuralGTR? Leia primeiro [Mudar para o novo app](/moving).
+
+## Atualizações
+
+- **Mac, Windows e AppImage:** o app baixa uma nova versão em segundo plano e a instala quando você o fecha, ou na hora se você escolher **Reiniciar agora**. Nada do que está rodando é interrompido sem perguntar.
+- **`.deb` e `.rpm`:** as novas versões chegam com as atualizações do seu sistema. Instalar o pacote adiciona nosso repositório para isso.
+- **`.tar.xz`, Flatpak, Snap e Arch:** o app avisa quando sai uma nova versão, e você a instala por cima da que tem.
+
+Um AppImage ou o `.tar.xz` não adiciona nada ao seu sistema por conta própria. **Configurações → Geral → Mostrar no menu de aplicativos** coloca o NeuralGTR lá e permite que ele abra os links dele.
+
+Uma nova versão chega a todos em cerca de uma semana. **Verificar atualizações…** no menu do app (no menu **Arquivo** no Windows e no Linux) traz a versão na hora.
 
 ## O que ele adiciona ao app web
 
@@ -22,9 +42,10 @@ O app se mantém atualizado sozinho. No macOS e no Windows, ele baixa uma nova v
 - **[NeuralGTR Code](/code)**: um agente de programação que trabalha em uma pasta do seu computador.
 - **[Acesso ao computador e controle da tela](/computer-access)**: o modelo pode executar comandos, ler e gravar arquivos e usar seus apps, com o seu OK.
 - **[Seu celular e outros navegadores](/phone-and-remote)**: acompanhe e direcione sessões do Code longe da sua mesa.
-- **Um navegador integrado**: abra qualquer site ao lado da sua sessão do Code, com abas e logins salvos, e deixe o agente usar um site depois que você permitir. As opções ficam em **Configurações → Navegador**.
+- **Um navegador integrado**: abra qualquer site ao lado da sua sessão do Code, com abas e logins salvos, e deixe o agente usar um site depois que você permitir. As opções ficam em **Configurações → Navegador**. Vídeos que um site oferece só em MP4 ainda não são reproduzidos em Macs com processador Intel.
 - **Abas e janelas para o Code**: mantenha várias sessões abertas em abas ou mova uma para a própria janela.
 - **Prévia de arquivos**: PDF, Word, Excel, PowerPoint, imagens e texto abrem dentro do app.
+- **Pronto quando você entra no computador**: **Configurações → Geral → Abrir ao iniciar sessão** abre o app para você. Fica desativado até você ativar.
 - **Sua aparência e suas teclas**: escolha um tema em **Configurações → Aparência** e mude os atalhos em **Configurações → Atalhos de teclado**.
 - Sem conta: o app roda inteiro no seu computador. Entrar é opcional e adiciona os provedores e a sincronização da sua conta.
 
@@ -39,6 +60,10 @@ Na primeira vez que abre, o app pergunta **Onde seus chats devem rodar?**
 | **Modelos hospedados do NeuralGTR** | Os chats usam o modelo hospedado padrão | Para os nossos servidores, para serem respondidas |
 
 Você pode mudar de ideia a qualquer momento no seletor de modelos.
+
+## No Linux com Wayland
+
+O app roda pelo XWayland, que a maioria dos ambientes de desktop tem. Sem ele, os diagramas, as prévias de HTML e o Python nos chats são mostrados pelo navegador integrado, depois de configurado. Em uma tela com escala como 125%, o texto pode parecer um pouco borrado.
 
 ## Solução de problemas
 

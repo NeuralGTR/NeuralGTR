@@ -35,14 +35,14 @@
 | **对话** | 带引用的网页搜索，添加文件和文件夹，拥有自己的文件、指令和记忆的项目（可关联 Code 文件夹），你自己文档的知识库，模型预设，跨对话的记忆，回复中的图表和表格，语音模式，技能。→ [Web 应用](docs/product/web.md) · [搜索](docs/product/search.md) · [记忆](docs/product/memory.md) |
 | **NeuralGTR Code** | 在你电脑上某个文件夹里工作的编程智能体：一开始就有项目地图以及项目自己的测试和构建命令，沙盒中运行的命令，diff 和 git（blame、冲突、用 `gh` 处理拉取请求和 CI；改写历史一律先询问），计划模式，子智能体，MCP，来自 npm 或 Git 的插件，真正的终端，用 `@` 提及文件；也可以用 `ngtr`：在终端里、在 Zed 或 JetBrains 里、通过 `ngtr serve` 在浏览器里，以及用于 SSH 或 WSL 上的项目。→ [Code](docs/product/code.md) |
 | **连接器** | 一键连接 Notion、Linear、GitHub、Sentry 等 40 多个应用，或任何 MCP 服务器；NeuralGTR 本身也可以作为 MCP 服务器供 Claude 等 AI 应用使用（`ngtr mcp serve`）。→ [连接器](docs/product/connectors.md) |
-| **桌面应用** | macOS、Windows 和 Linux，带本地模型、电脑访问和屏幕控制（在后台操作一个应用，或操作整个屏幕），还有与智能体共用的内置浏览器、会话标签页和窗口、文件预览、主题和自定义快捷键。→ [下载](https://neuralgtr.com/download) · [桌面应用](docs/product/desktop.md) |
+| **桌面应用** | macOS、Windows 和 Linux，带本地模型、电脑访问和屏幕控制（在后台操作一个应用，或操作整个屏幕），还有与智能体共用的内置浏览器、会话标签页和窗口、文件预览、主题和自定义快捷键。用 Rust 编写的原生应用。→ [下载](https://neuralgtr.com/download) · [桌面应用](docs/product/desktop-core.md) |
 | **其他地方** | 可安装的 Web 应用、Chrome 扩展、VS Code，以及与桌面应用配对的手机：跟进 Code，或与你电脑上的本地模型对话（Local Anywhere），还可以邀请朋友或团队使用它们，并设置每日限额。→ [扩展](docs/product/browser-extension.md) · [VS Code](docs/product/vscode.md) · [手机](docs/product/phone.md) · [Local Anywhere](docs/product/local-anywhere.md) |
 | **账号（可选）** | 通行密钥、Google 登录、跨设备加密同步、分享的对话和 Code 会话链接、与其他账号共享的模型（你的服务器或密钥，每人有每日限额）、定时对话、通过邮件重置密码和接收安全提醒。→ [账号](docs/product/accounts.md) · [同步](docs/product/sync.md) · [邮件](docs/product/mail.md) |
 | **托管** | 整套系统部署在 Modal 上，GPU 可缩容到零；管理控制台在独立的主机上，带第一方使用统计。→ [托管](docs/operations/hosting.md) · [管理](docs/product/admin.md) · [使用统计](docs/product/analytics.md) |
 
 ## 快速开始
 
-**[下载桌面应用](https://neuralgtr.com/download)**（macOS、Windows 或 Linux），或在浏览器中打开
+**[下载桌面应用](https://neuralgtr.com/download)**（macOS、Windows 或 Linux；[从之前的应用迁移？](https://docs.neuralgtr.com/moving)），或在浏览器中打开
 [neuralgtr.com/app](https://neuralgtr.com/app) 使用 NeuralGTR。
 
 从源代码运行需要 Node.js。然后在 **设置 → 模型** 中添加一个模型：你自己的 API 密钥，或 Ollama、LM Studio 这样的本地服务器
@@ -64,7 +64,8 @@ brew install neuralgtr/tap/ngtr
 <summary><b>桌面应用、扩展和更多命令</b></summary>
 
 ```bash
-cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop
+(cd web && npm install) && (cd desktop && npm install && npm run web && npm run build)   # NeuralGTR Desktop，还需要 Rust：先构建窗口背后运行的部分
+cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data "$HOME/ngtr-native"   # 然后是应用
 cd desktop && npm run cli && node build/cli/ngtr.cjs    # ngtr in a terminal
 cd extension && npm install && npm run build            # Chrome extension: load extension/dist unpacked
 cd vscode && npm ci && npm run build                    # VS Code extension

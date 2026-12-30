@@ -1,11 +1,10 @@
 # The native desktop app
 
-NeuralGTR Desktop is moving from Electron to a native Rust app. This page covers the parts that exist: the core in `app/`, a
-first window for NeuralGTR Code, and the TypeScript program behind them, in `desktop/src/app-host/`. The core starts that
-host, keeps its sessions current, and turns them into plain data the window draws.
+NeuralGTR Desktop is a native Rust app. This page covers its parts: the core in `app/`, the window, and the TypeScript program
+behind them, in `desktop/src/app-host/`. The core starts that host, keeps its sessions current, and turns them into plain data the window draws.
 
-Status (2026-12-22): the core works against the app's own host, `ngtr host` and `ngtr serve`. The window runs a whole Code
-task on macOS; on Windows and Linux only its tests have run. Nothing here is shipped: the desktop app people install is the Electron one ([desktop.md](desktop.md)).
+Status: this is the desktop app people download. The Electron app before it ([desktop.md](desktop.md)) gets no new features;
+[what differs](desktop-parity.md) and [how its users move](#from-the-electron-app) are written down.
 
 ## Contents
 

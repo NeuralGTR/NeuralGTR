@@ -3,17 +3,37 @@ title: The desktop app
 description: NeuralGTR Desktop for macOS, Windows and Linux: local models, NeuralGTR Code, computer access and screen control. Availability and first run.
 section: apps
 order: 10
-reviewed: 2026-12-22
-sources: docs/product/desktop.md
+reviewed: 2026-12-29
+sources: docs/product/desktop-core.md
 ---
 
 NeuralGTR Desktop is the main way to use NeuralGTR: the whole workspace as an app on your computer, plus the things a browser can't do.
 
 ## Availability
 
-Download it for macOS (13 or later), Windows (10 or later) and Linux from the [download page](https://neuralgtr.com/download). On a Mac you can also install it with Homebrew: `brew install --cask neuralgtr/tap/neuralgtr`.
+Download it from the [download page](https://neuralgtr.com/download). It runs on Intel, AMD and Arm processors. On a Mac you can also install it with Homebrew: `brew install --cask neuralgtr/tap/neuralgtr`.
 
-The app keeps itself up to date. On macOS and Windows it downloads a new version in the background and asks before restarting, so nothing you have running is cut off. On Linux it tells you when a new version is out and opens its download; install it over the old one and your chats and settings stay. **Check for Updates…** in the app menu checks now. The Windows installer isn't code-signed yet, so Windows may warn you the first time: choose **More info → Run anyway**.
+| System | Needs | File |
+| --- | --- | --- |
+| Mac | macOS 13.5 or later | `.dmg`, one for Apple silicon and one for Intel |
+| Windows | Windows 10 (version 1809) or later | installer |
+| Linux | Ubuntu 22.04, Debian 12, Fedora 36 or newer; on Arm, Ubuntu 24.04, Debian 13, Fedora 40 or newer | `.deb`, `.rpm`, AppImage, `.tar.xz`, Flatpak, Snap or a recipe for Arch |
+
+The Windows installer isn't signed yet, so Windows may warn you the first time: choose **More info → Run anyway**. If **Smart App Control** is on in Windows 11, it can block the installer, and Windows has no exception for a single app. The download page shows the file's SHA-256, so you can check that you have the right one.
+
+The Flatpak, and on Ubuntu 24.04 or newer the AppImage and the `.tar.xz`, ask for your password to set up the built-in browser, and again when an update brings a new version of it. Until then, websites open in your own browser.
+
+Do you have the earlier NeuralGTR app? See [Moving to the new app](/moving) first.
+
+## Updates
+
+- **Mac, Windows and AppImage:** the app downloads a new version in the background and puts it in place when you close it, or at once when you choose **Restart Now**. Nothing you have running is cut off without asking.
+- **`.deb` and `.rpm`:** new versions come with your system's own updates. Installing the package adds our package repository for that.
+- **`.tar.xz`, Flatpak, Snap and Arch:** the app tells you when a new version is out, and you install it over the one you have.
+
+An AppImage or the `.tar.xz` adds nothing to your system by itself. **Settings → General → Show in the apps menu** puts NeuralGTR there and lets it open its links.
+
+A new version reaches everyone over about a week. **Check for Updates…** in the app menu (in the **File** menu on Windows and Linux) gets it now.
 
 ## What it adds to the web app
 
@@ -21,9 +41,10 @@ The app keeps itself up to date. On macOS and Windows it downloads a new version
 - **[NeuralGTR Code](/code)**: a coding agent that works in a folder on your computer.
 - **[Computer access and screen control](/computer-access)**: the model can run commands, read and write files, and use your apps, with your OK.
 - **[Your phone and other browsers](/phone-and-remote)**: follow and steer Code sessions away from your desk.
-- **A built-in browser**: open any website beside your Code session, with tabs and saved sign-ins, and let the agent use a site after you allow it. Its options are in **Settings → Browser**.
+- **A built-in browser**: open any website beside your Code session, with tabs and saved sign-ins, and let the agent use a site after you allow it. Its options are in **Settings → Browser**. Videos that a website offers only as MP4 don't play yet on Macs with an Intel processor.
 - **Tabs and windows for Code**: keep several sessions open as tabs, or move one to its own window.
 - **File previews**: PDF, Word, Excel, PowerPoint, pictures and text open inside the app.
+- **There when you sign in to your computer**: **Settings → General → Start at login** opens the app for you. It's off until you turn it on.
 - **Your own look and keys**: pick a theme in **Settings → Appearance** and change shortcuts in **Settings → Keyboard shortcuts**.
 - No account needed: the app runs entirely on your computer. Signing in is optional and adds your account's providers and sync.
 
@@ -38,6 +59,10 @@ The first time it opens, the app asks **Where should your chats run?**
 | **NeuralGTR's hosted models** | Chats use the hosted default | Our servers, to be answered |
 
 You can change your mind any time in the model picker.
+
+## On Linux with Wayland
+
+The app runs through XWayland, which most desktops have. Without it, diagrams, HTML previews and Python in chats are shown by the built-in browser, once that is set up. On a screen with a scale like 125%, text can look a little blurred.
 
 ## Troubleshooting
 

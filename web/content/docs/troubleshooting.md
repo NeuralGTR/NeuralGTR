@@ -3,7 +3,7 @@ title: Troubleshooting
 description: Fix common NeuralGTR problems: slow first replies, a provider that won't connect, local models that don't start, and how to make a private bug report.
 section: help
 order: 0
-reviewed: 2026-11-30
+reviewed: 2026-12-27
 sources: docs/operations/troubleshooting.md, docs/product/web.md#waiting, docs/product/providers.md
 ---
 
@@ -26,6 +26,10 @@ The hosted models have a usage allowance. The message says when it frees up. You
 ## A local model won't start
 
 The desktop app brings its own llama.cpp, so nothing needs installing. If the app says llama-server is missing, reinstall the app from the [download page](/desktop-app). If a model is marked **May not fit**, try a smaller one ([Local models](/local-models#will-it-fit)).
+
+## I can't find my chats in the new desktop app
+
+They are still in the earlier app. [Moving to the new app](/moving) says how to bring them over, also when you no longer have it.
 
 ## Behind a company network
 

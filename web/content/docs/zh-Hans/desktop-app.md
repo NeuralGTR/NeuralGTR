@@ -3,18 +3,38 @@ title: 桌面应用
 description: 适用于 macOS、Windows 和 Linux 的 NeuralGTR Desktop：本地模型、NeuralGTR Code、电脑访问和屏幕控制。获取方式与首次运行。
 section: apps
 order: 10
-reviewed: 2026-12-22
-sources: docs/product/desktop.md
-translated: 115837126d54e671
+reviewed: 2026-12-29
+sources: docs/product/desktop-core.md
+translated: c4feb3e39139f59a
 ---
 
 NeuralGTR Desktop 是使用 NeuralGTR 的主要方式：整个工作区作为一个应用装在你的电脑上，外加浏览器做不到的那些功能。
 
 ## 获取方式
 
-从[下载页面](https://neuralgtr.com/download)下载适用于 macOS（13 或更高版本）、Windows（10 或更高版本）和 Linux 的版本。在 Mac 上也可以用 Homebrew 安装：`brew install --cask neuralgtr/tap/neuralgtr`。
+从[下载页面](https://neuralgtr.com/download)下载。它可在 Intel、AMD 和 Arm 处理器上运行。在 Mac 上也可以用 Homebrew 安装：`brew install --cask neuralgtr/tap/neuralgtr`。
 
-应用会自动保持更新。在 macOS 和 Windows 上，它会在后台下载新版本，并在重启前询问你，所以你正在运行的任何东西都不会被中断。在 Linux 上，它会在有新版本时通知你并打开下载；把新版本安装在旧版本之上，你的对话和设置都会保留。应用菜单中的 **检查更新…** 会立即检查。Windows 安装程序目前还没有代码签名，所以第一次运行时 Windows 可能会发出警告：请选择 **更多信息 → 仍要运行**。
+| 系统 | 需要 | 文件 |
+| --- | --- | --- |
+| Mac | macOS 13.5 或更高版本 | `.dmg`，Apple 芯片和 Intel 各一个 |
+| Windows | Windows 10（版本 1809）或更高版本 | 安装程序 |
+| Linux | Ubuntu 22.04、Debian 12、Fedora 36 或更高版本；Arm 上需要 Ubuntu 24.04、Debian 13、Fedora 40 或更高版本 | `.deb`、`.rpm`、AppImage、`.tar.xz`、Flatpak、Snap，或用于 Arch 的构建配方 |
+
+Windows 安装程序尚未签名，所以第一次运行时 Windows 可能会发出警告：请选择 **更多信息 → 仍要运行**。如果 Windows 11 中开启了**智能应用控制**（Smart App Control），它可能会阻止安装程序，而 Windows 不支持为单个应用设置例外。下载页面会显示文件的 SHA-256，方便你确认拿到的是正确的文件。
+
+Flatpak，以及在 Ubuntu 24.04 或更高版本上的 AppImage 和 `.tar.xz`，会要求你输入密码来设置内置浏览器；更新带来新版本的内置浏览器时，会再次要求输入。设置完成之前，网站会在你自己的浏览器中打开。
+
+你有之前的 NeuralGTR 应用吗？请先阅读[迁移到新应用](/moving)。
+
+## 更新
+
+- **Mac、Windows 和 AppImage：** 应用会在后台下载新版本，并在你关闭应用时换上；选择 **立即重启** 则马上换上。不会不经询问就中断你正在运行的任何东西。
+- **`.deb` 和 `.rpm`：** 新版本随系统更新一起到来。为此，安装软件包时会添加我们的软件包仓库。
+- **`.tar.xz`、Flatpak、Snap 和 Arch：** 有新版本时应用会告诉你，把它覆盖安装到现有版本上即可。
+
+AppImage 和 `.tar.xz` 本身不会向你的系统添加任何东西。**设置 → 通用 → 在应用菜单中显示** 会把 NeuralGTR 放进应用菜单，并让它打开自己的链接。
+
+新版本会在大约一周内送达所有人。应用菜单（在 Windows 和 Linux 上是 **文件** 菜单）中的 **检查更新…** 可以立即获取。
 
 ## 它比 Web 应用多了什么
 
@@ -22,9 +42,10 @@ NeuralGTR Desktop 是使用 NeuralGTR 的主要方式：整个工作区作为一
 - **[NeuralGTR Code](/code)**：在你电脑上某个文件夹里工作的编程智能体。
 - **[电脑访问与屏幕控制](/computer-access)**：经你同意后，模型可以运行命令、读写文件并使用你的应用。
 - **[你的手机和其他浏览器](/phone-and-remote)**：离开办公桌时也能跟进和引导 Code 会话。
-- **内置浏览器**：在 Code 会话旁打开任何网站，支持标签页和保存的登录；经你允许后，智能体也能使用该网站。选项在 **设置 → 浏览器** 中。
+- **内置浏览器**：在 Code 会话旁打开任何网站，支持标签页和保存的登录；经你允许后，智能体也能使用该网站。选项在 **设置 → 浏览器** 中。网站仅以 MP4 提供的视频，在使用 Intel 处理器的 Mac 上暂时还不能播放。
 - **Code 的标签页和窗口**：用标签页同时打开多个会话，或把其中一个移到单独的窗口。
 - **文件预览**：PDF、Word、Excel、PowerPoint、图片和文本可在应用内打开。
+- **登录电脑时就已就绪**：**设置 → 通用 → 登录时启动** 会为你打开应用。在你开启之前，它是关闭的。
 - **你的外观和按键**：在 **设置 → 外观** 中选择主题，在 **设置 → 键盘快捷键** 中更改快捷键。
 - 无需账号：应用完全在你的电脑上运行。登录是可选的，登录后可使用你账号的提供商和同步。
 
@@ -39,6 +60,10 @@ NeuralGTR Desktop 是使用 NeuralGTR 的主要方式：整个工作区作为一
 | **NeuralGTR 的托管模型** | 对话使用托管的默认模型 | 我们的服务器，在那里得到回答 |
 
 你随时可以在模型选择器中改变主意。
+
+## 在使用 Wayland 的 Linux 上
+
+应用通过 XWayland 运行，大多数桌面环境都带有它。没有它时，对话中的图表、HTML 预览和 Python 由内置浏览器显示，前提是它已设置好。在缩放比例为 125% 之类的屏幕上，文字可能会略显模糊。
 
 ## 故障排除
 

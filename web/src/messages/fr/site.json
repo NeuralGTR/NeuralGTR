@@ -81,7 +81,7 @@
     "itReadsEditsTests": "Il lit, modifie et teste votre code, montre chaque changement sous forme de diff, et enregistre des points de contrôle sur lesquels revenir. Vous décidez de ce qu’il peut faire sans demander.",
     "runSeveralSessionsAt": "Lancez plusieurs sessions à la fois, chacune sur son propre worktree git, ou laissez-les se répartir une tâche. Le mode objectif continue jusqu’à ce que les tests montrent que c’est fait.",
     "yourModelAtWork": "Votre modèle, au travail sur tout votre bureau.",
-    "askAndTheModel": "Demandez, et le modèle prend une capture d’écran, puis clique, tape et fait défiler dans vos applications sur macOS, Windows et Linux. Les bords de l’écran s’illuminent pendant qu’il travaille, et Esc l’arrête.",
+    "askAndTheModel": "Demandez, et le modèle prend une capture d’écran, puis clique, tape et fait défiler dans vos applications sur macOS, Windows et Linux. Les bords de l’écran s’illuminent pendant qu’il travaille, et vous pouvez l’arrêter à tout moment.",
     "itNeverTouchesPassword": "Il ne touche jamais aux gestionnaires de mots de passe ni aux invites de connexion, et se contente de lire les terminaux et les réglages système. Tout modèle qui appelle des outils peut l’utiliser.",
     "codeOnYourComputer": "Codez sur votre ordinateur, depuis n’importe où.",
     "pairYourPhoneOr": "Associez votre téléphone ou n’importe quel navigateur et suivez vos sessions en direct : autorisez une commande, répondez à l’agent, orientez ou arrêtez un tour, ou lancez un nouveau travail avec un contrôle total.",
@@ -89,9 +89,9 @@
     "everythingInOneWorkspace": "Tout dans un seul espace de travail.",
     "localRunnersCodingAgents": "Les lanceurs de modèles locaux et les agents de code font chacun une partie de tout cela. NeuralGTR le fait dans une seule application gratuite.",
     "standout": {
-      "quick": {
-        "title": "S’ouvre en une seconde environ",
-        "body": "La fenêtre s’affiche environ 0,35 s après le clic et la conversation une seconde plus tard, sur un Mac Apple silicon."
+      "native": {
+        "title": "Une application native",
+        "body": "Sa fenêtre est notre propre code en Rust, pas une page web, sur macOS, Windows et Linux."
       },
       "encrypted": {
         "title": "Accès à distance chiffré de bout en bout",
@@ -103,7 +103,7 @@
       },
       "desktop": {
         "title": "Contrôle de l’écran partout",
-        "body": "Clique et tape dans vos applications sur macOS, Windows et Linux, Wayland compris."
+        "body": "Clique et tape dans vos applications sur macOS, Windows et Linux, et vous pouvez l’arrêter à tout moment."
       },
       "sandbox": {
         "title": "Un bac à sable sur chaque système",
@@ -360,7 +360,7 @@
           "everythingInThe": "Tout ce qu’offre l’application web, plus les connecteurs (vos applications et serveurs MCP) dans les conversations",
           "computerAccessWhen": "Accès à l’ordinateur quand vous le demandez : le modèle peut lancer une commande, ouvrir un fichier ou prendre une capture d’écran, et demande avant chaque étape",
           "worksWithoutAn": "Fonctionne sans compte ; connectez-vous seulement si vous voulez la synchronisation",
-          "macosWindowsAnd": "macOS, Windows et Linux : deb, rpm, AppImage, Flatpak, Snap et AUR"
+          "macosWindowsAnd": "macOS, Windows et Linux (.deb, .rpm, AppImage, Flatpak, Snap et Arch), pour les processeurs Intel, AMD et Arm"
         }
       },
       "code": {
@@ -822,7 +822,7 @@
     "serversTitle": "Utilisez le serveur que vous avez.",
     "serversBody": "Connectez Ollama, LM Studio, vLLM ou tout serveur compatible OpenAI que vous faites déjà tourner, et ses modèles apparaissent dans le même sélecteur.",
     "privateTitle": "Rien ne quitte l’ordinateur.",
-    "platforms": "L’exécution des modèles fonctionne aujourd’hui sur macOS et Linux. Sous Windows, vous pouvez déjà les trouver et les télécharger ; leur exécution arrive bientôt.",
+    "platforms": "Les modèles s’exécutent sur macOS, Windows et Linux : sur la carte graphique si l’ordinateur en a une qui convient, sinon sur le processeur.",
     "moreDesktop": "En savoir plus sur l’application de bureau",
     "moreHowItWorks": "Comment fonctionne NeuralGTR",
     "endTitle": "Essayez-le dans votre navigateur en attendant.",
@@ -833,9 +833,11 @@
   },
   "download": {
     "metaTitle": "Télécharger pour macOS, Windows et Linux",
-    "metaDescription": "NeuralGTR Desktop est gratuit pour macOS (Apple silicon et Intel), Windows et Linux (deb, rpm, AppImage, Flatpak, Snap et AUR). Exécutez des modèles d’IA sur votre propre ordinateur, sans compte.",
+    "metaDescription": "NeuralGTR Desktop est gratuit pour macOS (Apple silicon et Intel), Windows et Linux (.deb, .rpm, AppImage, Flatpak, Snap et Arch). Exécutez des modèles d’IA sur votre propre ordinateur, sans compte.",
     "title": "Télécharger NeuralGTR",
     "lead": "L’application de bureau gratuite pour macOS, Windows et Linux. Exécutez des modèles sur votre propre ordinateur, utilisez vos propres clés, et travaillez sur vos projets avec Code, sans compte.",
+    "movingTitle": "Vous avez déjà NeuralGTR sur cet ordinateur ?",
+    "movingBody": "C’est une nouvelle application, et vos conversations, vos réglages et vos sessions Code peuvent vous suivre. <b>Sur Mac, commencez dans l’application que vous avez :</b> mettez-la à jour, puis choisissez <b>Passer au nouveau NeuralGTR</b>. La nouvelle application prend sa place dans Applications. Sous Windows et Linux, installez d’abord celle-ci à côté. <docs>Comment passer à la nouvelle</docs> · <earlier>Obtenir l’ancienne app</earlier>",
     "comingSoon": "L’application de bureau n’est pas encore sortie. Utilisez NeuralGTR dans votre navigateur dès aujourd’hui ; les téléchargements seront ici dès la première version.",
     "forThisMac": "Télécharger pour Mac (Apple silicon)",
     "forThisMacIntel": "Télécharger pour Mac (Intel)",
@@ -847,19 +849,21 @@
     "linux": "Linux",
     "download": "Télécharger",
     "deb": ".deb (Ubuntu, Debian)",
-    "rpm": ".rpm (Fedora, openSUSE)",
+    "rpm": ".rpm (Fedora)",
     "appimage": "AppImage",
     "appleSilicon": "Apple silicon",
     "intel": "Intel",
-    "macosSteps": "macOS 13 ou plus récent. Vous ne savez pas lequel choisir ? Menu Apple → À propos de ce Mac : une ligne Puce signifie Apple silicon, une ligne Processeur signifie Intel. Ouvrez le fichier et faites glisser NeuralGTR dans Applications, ou installez-le avec Homebrew : brew install --cask neuralgtr/tap/neuralgtr.",
-    "windowsSteps": "Ouvrez le programme d’installation, et NeuralGTR démarre une fois terminé. Si Windows vous avertit au sujet d’une nouvelle application, choisissez Informations complémentaires, puis Exécuter quand même.",
-    "linuxSteps": "Ouvrez le .deb ou le .rpm avec votre logithèque, ou autorisez l’AppImage à s’exécuter comme un programme.",
+    "macosSteps": "macOS 13.5 ou plus récent. Vous ne savez pas lequel choisir ? Menu Apple → À propos de ce Mac : une ligne Puce signifie Apple silicon, une ligne Processeur signifie Intel. Ouvrez le fichier et faites glisser NeuralGTR dans Applications, ou installez-le avec Homebrew : brew install --cask neuralgtr/tap/neuralgtr.",
+    "windowsSteps": "Windows 10 (version 1809) ou plus récent. Ouvrez le programme d’installation, puis lancez NeuralGTR une fois terminé.",
+    "windowsUnsigned": "Ce programme d’installation n’est pas encore signé, Windows peut donc vous avertir : choisissez Informations complémentaires, puis Exécuter quand même.",
+    "sha256Of": "SHA-256 de {file} :",
+    "linuxSteps": "Pour Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent. Sur Arm : Ubuntu 24.04, Debian 13, Fedora 40 ou plus récent. Ouvrez le .deb ou le .rpm avec votre logithèque, ou autorisez l’AppImage à s’exécuter comme un programme.",
     "armVersion": "Télécharger pour Arm",
     "armFiles": "Pour Arm : <deb>.deb</deb>, <rpm>.rpm</rpm> ou <appimage>AppImage</appimage>.",
     "terminal": "Terminal",
     "terminalSteps": "<code>ngtr</code>, c’est NeuralGTR Code dans votre terminal, sur macOS, Windows et Linux, et il exécute des modèles locaux sur un serveur sans l’application (<code>ngtr models serve</code>). Il nécessite Node.js 22 ou plus récent ; l’application de bureau l’inclut. Mettez-le à jour avec <code>npm update -g @neuralgtr/ngtr</code> ou <code>brew upgrade ngtr</code>. <docs>Comment utiliser ngtr</docs>",
-    "keepsUpToDate": "L’application se met à jour toute seule.",
-    "allFiles": "Tous les fichiers et sommes de contrôle, plus Flatpak et Snap"
+    "keepsUpToDate": "Sur Mac, sous Windows et en AppImage, l’application se met à jour toute seule. Le .deb et le .rpm se mettent à jour avec votre système.",
+    "allFiles": "Tous les fichiers et sommes de contrôle, plus Flatpak, Snap et Arch"
   },
   "contributors": {
     "metaTitle": "Contributeurs",

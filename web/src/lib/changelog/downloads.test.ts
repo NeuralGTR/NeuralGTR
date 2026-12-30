@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
 
 import { parseReleases } from "./changelog";
-import { DOWNLOAD_PACKAGES, downloadTarget, earlierDownload, installerDownloads, isDownloadPackage } from "./downloads";
+import { DOWNLOAD_PACKAGES, downloadFile, downloadTarget, earlierDownload, installerDownloads, isDownloadPackage } from "./downloads";
 
 /**
  * The website's one-click downloads (lib/changelog/downloads.ts): each package goes to its file of the latest stable
@@ -36,6 +36,19 @@ describe("downloadTarget", () => {
     ["windows-arm", PAGE],
     ["linux-appimage-arm", PAGE],
   ] as const)("%s", (pkg, url) => expect(downloadTarget(RELEASES, pkg)).toBe(url));
+
+  it("prefers the native app where a release has both, on every system", () => {
+    const files = { mac: "macos-aarch64.dmg", "mac-intel": "macos-x86_64.dmg", windows: "windows-x86_64.exe", "windows-arm": "windows-aarch64.exe", "linux-deb": "linux-x86_64.deb", "linux-deb-arm": "linux-aarch64.deb", "linux-rpm": "linux-x86_64.rpm", "linux-rpm-arm": "linux-aarch64.rpm", "linux-appimage": "linux-x86_64.AppImage", "linux-appimage-arm": "linux-aarch64.AppImage" };
+    const both = RELEASES.map((r) => (r.tag === "v0.2.0" ? { ...r, assets: [...r.assets, ...Object.values(files).map((f) => ({ name: `NeuralGTR-0.2.0-${f}`, url: `${DL}NeuralGTR-0.2.0-${f}` }))] } : r));
+    for (const p of DOWNLOAD_PACKAGES) expect(downloadTarget(both, p), p).toBe(`${DL}NeuralGTR-0.2.0-${files[p]}`);
+  });
+
+  it("knows a file's SHA-256 from GitHub, and nothing that isn't one", () => {
+    const name = "NeuralGTR-0.2.0-windows-x86_64.exe";
+    const reply = (digest: string) => [{ ...RELEASES_REPLY.find((r) => r.tag_name === "v0.2.0")!, assets: [{ name, digest, state: "uploaded", browser_download_url: `${DL}${name}` }] }];
+    expect(downloadFile(parseReleases(reply(`sha256:${"ab".repeat(32)}`)), "windows")).toEqual({ name, url: `${DL}${name}`, sha256: "ab".repeat(32) });
+    expect(downloadFile(parseReleases(reply("sha256:<b>")), "windows")).toEqual({ name, url: `${DL}${name}` });
+  });
 
   it("prefers the Mac disk image to the zip", () => {
     const withDmg = RELEASES.map((r) => (r.tag === "v0.2.0" ? { ...r, assets: [...r.assets, { name: "NeuralGTR-0.2.0-universal.dmg", url: `${DL}NeuralGTR-0.2.0-universal.dmg` }] } : r));

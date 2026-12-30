@@ -3,18 +3,38 @@ title: "L’application de bureau"
 description: "NeuralGTR Desktop pour macOS, Windows et Linux : modèles locaux, NeuralGTR Code, accès à l’ordinateur et contrôle de l’écran. Disponibilité et premier lancement."
 section: apps
 order: 10
-reviewed: 2026-12-22
-sources: docs/product/desktop.md
-translated: 115837126d54e671
+reviewed: 2026-12-29
+sources: docs/product/desktop-core.md
+translated: c4feb3e39139f59a
 ---
 
 NeuralGTR Desktop est la façon principale d’utiliser NeuralGTR : tout l’espace de travail sous forme d’application sur votre ordinateur, plus ce qu’un navigateur ne sait pas faire.
 
 ## Disponibilité
 
-Téléchargez-la pour macOS (13 ou plus récent), Windows (10 ou plus récent) et Linux depuis la [page de téléchargement](https://neuralgtr.com/download). Sur Mac, vous pouvez aussi l’installer avec Homebrew : `brew install --cask neuralgtr/tap/neuralgtr`.
+Téléchargez-la depuis la [page de téléchargement](https://neuralgtr.com/download). Elle fonctionne sur les processeurs Intel, AMD et Arm. Sur Mac, vous pouvez aussi l’installer avec Homebrew : `brew install --cask neuralgtr/tap/neuralgtr`.
 
-L’application se tient à jour toute seule. Sous macOS et Windows, elle télécharge une nouvelle version en arrière-plan et demande avant de redémarrer, pour que rien de ce qui tourne ne soit interrompu. Sous Linux, elle vous prévient quand une nouvelle version est sortie et ouvre son téléchargement ; installez-la par-dessus l’ancienne, vos conversations et vos paramètres sont conservés. **Rechercher des mises à jour…** dans le menu de l’application vérifie tout de suite. Le programme d’installation Windows n’est pas encore signé, Windows peut donc vous avertir la première fois : choisissez **Informations complémentaires → Exécuter quand même**.
+| Système | Nécessite | Fichier |
+| --- | --- | --- |
+| Mac | macOS 13.5 ou plus récent | `.dmg`, un pour Apple silicon et un pour Intel |
+| Windows | Windows 10 (version 1809) ou plus récent | programme d’installation |
+| Linux | Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent ; sur Arm, Ubuntu 24.04, Debian 13, Fedora 40 ou plus récent | `.deb`, `.rpm`, AppImage, `.tar.xz`, Flatpak, Snap ou une recette pour Arch |
+
+Le programme d’installation Windows n’est pas encore signé, Windows peut donc vous avertir la première fois : choisissez **Informations complémentaires → Exécuter quand même**. Si le **Contrôle intelligent des applications** (Smart App Control) est activé dans Windows 11, il peut bloquer le programme d’installation, et Windows ne permet pas d’exception pour une seule application. La page de téléchargement affiche le SHA-256 du fichier, pour vérifier que vous avez le bon.
+
+Le Flatpak et, sous Ubuntu 24.04 ou plus récent, l’AppImage et le `.tar.xz` demandent votre mot de passe pour configurer le navigateur intégré, puis de nouveau quand une mise à jour en apporte une nouvelle version. D’ici là, les sites web s’ouvrent dans votre propre navigateur.
+
+Vous avez l’ancienne application NeuralGTR ? Lisez d’abord [Passer à la nouvelle application](/moving).
+
+## Mises à jour
+
+- **Mac, Windows et AppImage :** l’application télécharge une nouvelle version en arrière-plan et l’installe quand vous la fermez, ou tout de suite si vous choisissez **Redémarrer maintenant**. Rien de ce qui tourne n’est interrompu sans vous demander.
+- **`.deb` et `.rpm` :** les nouvelles versions arrivent avec les mises à jour de votre système. Installer le paquet ajoute notre dépôt pour cela.
+- **`.tar.xz`, Flatpak, Snap et Arch :** l’application vous signale une nouvelle version, et vous l’installez par-dessus celle que vous avez.
+
+Une AppImage ou le `.tar.xz` n’ajoute rien à votre système de lui-même. **Paramètres → Général → Afficher dans le menu des applications** y place NeuralGTR et lui permet d’ouvrir ses liens.
+
+Une nouvelle version atteint tout le monde en une semaine environ. **Rechercher des mises à jour…** dans le menu de l’application (dans le menu **Fichier** sous Windows et Linux) l’obtient tout de suite.
 
 ## Ce qu’elle ajoute à l’application Web
 
@@ -22,10 +42,11 @@ L’application se tient à jour toute seule. Sous macOS et Windows, elle télé
 - **[NeuralGTR Code](/code)** : un agent de code qui travaille dans un dossier de votre ordinateur.
 - **[Accès à l’ordinateur et contrôle de l’écran](/computer-access)** : le modèle peut lancer des commandes, lire et écrire des fichiers, et utiliser vos applications, avec votre accord.
 - **[Votre téléphone et d’autres navigateurs](/phone-and-remote)** : suivez et orientez les sessions Code loin de votre bureau.
-- **Un navigateur intégré** : ouvrez n’importe quel site à côté de votre session Code, avec des onglets et des connexions enregistrées, et laissez l’agent utiliser un site une fois que vous l’avez autorisé. Ses options sont dans **Réglages → Navigateur**.
+- **Un navigateur intégré** : ouvrez n’importe quel site à côté de votre session Code, avec des onglets et des connexions enregistrées, et laissez l’agent utiliser un site une fois que vous l’avez autorisé. Ses options sont dans **Réglages → Navigateur**. Les vidéos qu’un site ne propose qu’en MP4 ne sont pas encore lues sur les Mac avec un processeur Intel.
 - **Onglets et fenêtres pour Code** : gardez plusieurs sessions ouvertes en onglets, ou déplacez-en une dans sa propre fenêtre.
 - **Aperçu des fichiers** : PDF, Word, Excel, PowerPoint, images et texte s’ouvrent dans l’app.
-- **Votre apparence et vos raccourcis** : choisissez un thème dans **Réglages → Apparence** et modifiez les raccourcis dans **Réglages → Raccourcis clavier**.
+- **Là quand vous ouvrez votre session** : **Paramètres → Général → Lancer à l’ouverture de session** ouvre l’application pour vous. C’est désactivé tant que vous ne l’activez pas.
+- **Votre apparence et vos raccourcis** : choisissez un thème dans **Paramètres → Apparence** et modifiez les raccourcis dans **Paramètres → Raccourcis clavier**.
 - Aucun compte nécessaire : l’application tourne entièrement sur votre ordinateur. Se connecter est facultatif et ajoute les fournisseurs et la synchronisation de votre compte.
 
 ## Premier lancement
@@ -39,6 +60,10 @@ L’application se tient à jour toute seule. Sous macOS et Windows, elle télé
 | **Les modèles hébergés de NeuralGTR** | Les conversations utilisent le modèle hébergé par défaut | Sur nos serveurs, pour obtenir la réponse |
 
 Vous pouvez changer d’avis à tout moment dans le sélecteur de modèles.
+
+## Sous Linux avec Wayland
+
+L’application passe par XWayland, présent sur la plupart des bureaux. Sans lui, les diagrammes, les aperçus HTML et Python dans les conversations sont affichés par le navigateur intégré, une fois celui-ci configuré. Sur un écran avec une échelle comme 125 %, le texte peut paraître un peu flou.
 
 ## Dépannage
 

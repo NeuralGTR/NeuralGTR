@@ -1,13 +1,13 @@
 /**
  * The website's download links (docs/product/web.md#website): `/download/<package>` sends the browser straight to that
  * file of the latest stable GitHub Release, so a download starts with one click instead of a page of files. The names
- * are the release's own (desktop/scripts/release-assets.mjs). A package the release doesn't have falls back to the
- * release's page.
+ * are the native app's (app/packaging), and the Electron app's (desktop/scripts/release-assets.mjs) for a release without it.
+ * A package the release doesn't have falls back to the release's page.
  */
 
 import type { ReleaseDownloads } from "@/lib/analytics/installs";
 
-import { latestRelease, type Release } from "./changelog";
+import { latestRelease, type Release, type ReleaseAsset } from "./changelog";
 import { electronRelease } from "./update-feed";
 
 export const DOWNLOAD_PACKAGES = [
@@ -30,43 +30,41 @@ export const isDownloadPackage = (v: string): v is DownloadPackage => (DOWNLOAD_
 /** A Mac package's names in release `v`: the processor's disk image and zip, then the universal app's. */
 const macNames = (arch: "arm64" | "x64", v: string) => [`NeuralGTR-${v}-${arch}.dmg`, `NeuralGTR-darwin-${arch}-${v}.zip`, `NeuralGTR-${v}-universal.dmg`, `NeuralGTR-darwin-universal-${v}.zip`];
 
-/** The file names a package may have in release `v`, best first (the Mac's disk image before its zip). */
+/** The file names a package may have in release `v`, best first: the native app's, then the Electron app's (the Mac's disk image before its zip). */
 function namesFor(p: DownloadPackage, v: string): string[] {
   switch (p) {
     case "mac":
-      return macNames("arm64", v);
+      return [`NeuralGTR-${v}-macos-aarch64.dmg`, ...macNames("arm64", v)];
     case "mac-intel":
-      return macNames("x64", v);
+      return [`NeuralGTR-${v}-macos-x86_64.dmg`, ...macNames("x64", v)];
     case "windows":
-      return [`NeuralGTR-${v}-x64-Setup.exe`];
+      return [`NeuralGTR-${v}-windows-x86_64.exe`, `NeuralGTR-${v}-x64-Setup.exe`];
     case "windows-arm":
-      return [`NeuralGTR-${v}-arm64-Setup.exe`];
+      return [`NeuralGTR-${v}-windows-aarch64.exe`, `NeuralGTR-${v}-arm64-Setup.exe`];
     case "linux-deb":
-      return [`neuralgtr_${v}_amd64.deb`];
+      return [`NeuralGTR-${v}-linux-x86_64.deb`, `neuralgtr_${v}_amd64.deb`];
     case "linux-deb-arm":
-      return [`neuralgtr_${v}_arm64.deb`];
+      return [`NeuralGTR-${v}-linux-aarch64.deb`, `neuralgtr_${v}_arm64.deb`];
     case "linux-rpm":
-      return [`neuralgtr-${v}-1.x86_64.rpm`];
+      return [`NeuralGTR-${v}-linux-x86_64.rpm`, `neuralgtr-${v}-1.x86_64.rpm`];
     case "linux-rpm-arm":
-      return [`neuralgtr-${v}-1.arm64.rpm`];
+      return [`NeuralGTR-${v}-linux-aarch64.rpm`, `neuralgtr-${v}-1.arm64.rpm`];
     case "linux-appimage":
-      return [`NeuralGTR-${v}-x64.AppImage`];
+      return [`NeuralGTR-${v}-linux-x86_64.AppImage`, `NeuralGTR-${v}-x64.AppImage`];
     case "linux-appimage-arm":
-      return [`NeuralGTR-${v}-arm64.AppImage`];
+      return [`NeuralGTR-${v}-linux-aarch64.AppImage`, `NeuralGTR-${v}-arm64.AppImage`];
   }
 }
 
-/** Where `/download/<package>` sends the browser: the file, else the latest release's page, else null (no release yet). */
-export function downloadTarget(releases: Release[], p: DownloadPackage): string | null {
+/** The latest release's file for a package; undefined when it has none. */
+export function downloadFile(releases: Release[], p: DownloadPackage): ReleaseAsset | undefined {
   const release = latestRelease(releases);
-  if (!release) return null;
-  const v = release.tag.replace(/^v/, "");
-  for (const name of namesFor(p, v)) {
-    const hit = release.assets.find((a) => a.name === name);
-    if (hit) return hit.url;
-  }
-  return release.url;
+  const names = release ? namesFor(p, release.tag.replace(/^v/, "")) : [];
+  return names.map((name) => release?.assets.find((a) => a.name === name)).find(Boolean);
 }
+
+/** Where `/download/<package>` sends the browser: the file, else the latest release's page, else null (no release yet). */
+export const downloadTarget = (releases: Release[], p: DownloadPackage): string | null => downloadFile(releases, p)?.url ?? latestRelease(releases)?.url ?? null;
 
 /**
  * `/download/earlier` (EARLIER, lib/site.ts): the release page of the last desktop app before the native one, for who has data of it and not the app
