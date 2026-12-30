@@ -1536,7 +1536,8 @@ test("websites' cookies outlive the engine through the app alone, and nothing th
     await file.write("in-memory-only".repeat(1e5));
     await file.close();
   })()`);
-  await until("the app has what it stores", () => JSON.stringify(sites.get("http://site.localhost") ?? "").includes("in-memory-only"));
+  // After a read that took too long the engine rests ten seconds (`TIMES` times `READS_MS` in sites.rs), and gives one up after five (`LOST`).
+  await until("the app has what it stores", () => JSON.stringify(sites.get("http://site.localhost") ?? "").includes("in-memory-only"), 15_000);
   await first.open(at("/sign-in"));
   await until("the new cookie", () => last(first)?.some((c) => c.name === "new"), 15_000);
   // From another browser. Chromium doesn't take a cookie with such a name.
