@@ -17,6 +17,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use url::{Host, Url};
 
+use crate::browser::Browse;
 use crate::desk::{Desk, Msg, Out, Tag};
 use crate::websites;
 
@@ -639,7 +640,10 @@ impl Desk {
         // The pages lie beside the rest of the browser, so its keys are asked for here too.
         Some(view.on_key(crate::browser_view::shortcut).on_live(move |e| {
             page.hears(&e);
-            None
+            match e {
+                LiveEvent::Focus(on) => Some(Msg::Browse(Browse::Typed(on))),
+                _ => None,
+            }
         }))
     }
 

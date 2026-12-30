@@ -418,7 +418,7 @@ The app should feel like a Mac app, not a web page in a frame:
 - **Sidebar:** its colour is mixed with the page's own background, which lets no desktop through (`html[data-desktop] .bg-sidebar` in
   `globals.css`).
 - **Menus** (`desktop/src/menu.ts`): the app menu (About, Check for Updates…, Settings ⌘,), File
-  (New Chat ⌘N, New Window ⇧⌘N, New Private Chat, Search Chats ⌘K, Open Code ⌘⇧C, Close Tab ⌘W, Reopen Closed Tab ⇧⌘T, Close Window ⇧⌘W), Edit,
+  (New Chat ⌘N, New Window ⇧⌘N, New Private Chat, Search Chats ⌘K, Open Code ⌘⇧C, New Tab ⌘T, Close Tab ⌘W, Reopen Closed Tab ⇧⌘T, Close Window ⇧⌘W), Edit,
   View (Toggle Sidebar ⌘B, zoom, full screen), Window (Next Tab ⌃Tab, Previous Tab ⌃⇧Tab), Help
   (Keyboard Shortcuts, Troubleshooting: [logs, a bug report, profiles](../operations/troubleshooting.md)). Items for shortcuts the page already handles show their key, [the user's own](web.md#keyboard-shortcuts) if they changed it, without taking
   it; clicks reach the page as `neuralgtr:<command>` events (`web/src/lib/desktop/desktop-app.ts`). Every item, and the

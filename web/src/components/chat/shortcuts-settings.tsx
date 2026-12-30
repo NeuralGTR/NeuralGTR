@@ -62,6 +62,7 @@ export function ShortcutsSettings() {
     terminal: t("items.terminal"),
     nextTab: t("items.nextTab"),
     previousTab: t("items.previousTab"),
+    newTab: t("items.newTab"),
     closeTab: t("items.closeTab"),
     reopenTab: t("items.reopenTab"),
   };

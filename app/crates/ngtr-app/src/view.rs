@@ -59,20 +59,25 @@ impl Desk {
                         .on_dismiss(Msg::Sidebar(false)),
                 )
         });
-        let over = [
-            self.side_host(env, side),
-            drawer,
-            peek,
+        let over = [self.side_host(env, side), drawer, peek];
+        let dialogs = [
             self.automations_dialog(env),
             self.link_dialog(env),
             self.screen_dialog(env),
             self.donate_dialog(env),
         ];
-        self.whole(env, page, over.into_iter().chain(self.chats_over(env).into_iter().map(Some)))
-            .maybe(self.folders_dialog(env))
-            .maybe(self.elsewhere_dialog(env))
-            .maybe(self.cloud_dialog(env))
-            .maybe(self.server_form(env))
+        let dialogs: Vec<_> = dialogs.into_iter().flatten().chain(self.chats_over(env)).collect();
+        let last = [
+            self.folders_dialog(env),
+            self.elsewhere_dialog(env),
+            self.cloud_dialog(env),
+            self.server_form(env),
+        ];
+        let last: Vec<_> = last.into_iter().flatten().collect();
+        let some = !dialogs.is_empty() || !last.is_empty();
+        let all = self.whole(env, page, over.into_iter().chain(dialogs.into_iter().map(Some)));
+        self.covered.set(some || self.covered.get());
+        all.children(last)
     }
 
     /// The host hasn't said its chats yet, so the window can't show them, and Code isn't what the user goes to.
@@ -137,17 +142,17 @@ impl Desk {
         } else {
             self.chats.handover_dialog(t, &self.words, size)
         };
+        let news = if self.beside_main { None } else { self.news_dialog(t, size) };
+        let asked = self.asked.front().map(|_| self.dialog(t));
+        let dialogs = [news, handover, self.large_frame(t), self.sure_dialog(t), asked];
+        self.covered.set(dialogs.iter().any(Option::is_some));
         stack()
             .w_full()
             .h_full()
             .fill(t.background)
             .child(page)
             .children(over.into_iter().flatten())
-            .maybe(if self.beside_main { None } else { self.news_dialog(t, size) })
-            .maybe(handover)
-            .maybe(self.large_frame(t))
-            .maybe(self.sure_dialog(t))
-            .maybe(self.asked.front().map(|_| self.dialog(t)))
+            .children(dialogs.into_iter().flatten())
             .maybe(self.said.as_ref().map(|s| ui::toast(t, s.clone())))
     }
 

@@ -17,6 +17,7 @@
     "terminal": "Code のターミナルを表示または非表示",
     "nextTab": "次のセッションタブ",
     "previousTab": "前のセッションタブ",
+    "newTab": "新しいセッションタブを開く",
     "closeTab": "セッションタブを閉じる",
     "reopenTab": "最後に閉じたタブを開き直す"
   },

@@ -8,6 +8,7 @@ use everglass::prelude::*;
 use ngtr_chat::ChatCommand;
 use ngtr_session::TabsEvent;
 
+use crate::browser::Browse;
 use crate::chats::{Act, Chats};
 use crate::chats_settings::{Section, Setting};
 use crate::desk::{Desk, Msg};
@@ -59,6 +60,11 @@ impl Desk {
             "sidebar" => Some(Msg::Sidebar(!self.sidebar_shown())),
             "nextTab" => Some(Msg::Tab(TabsEvent::Next)),
             "previousTab" => Some(Msg::Tab(TabsEvent::Previous)),
+            // Not from behind a dialog, where nobody would see it.
+            "newTab" if self.covered.get() => None,
+            "newTab" if self.tab_typed_in().is_some() => Some(Msg::Browse(Browse::New)),
+            "newTab" => Some(Msg::NewHere),
+            "closeTab" if let Some(tab) = self.tab_typed_in() => Some(Msg::Browse(Browse::Close(tab.to_owned()))),
             "closeTab" => Some(self.open.clone().map_or(Msg::CloseWindow, |id| Msg::Tab(TabsEvent::Close(id)))),
             "reopenTab" => Some(Msg::Tab(TabsEvent::Reopen)),
             // A private chat is one of the chats.
@@ -116,6 +122,7 @@ impl Desk {
             .line()
             .item(item("desktop.menu.openCode", "code", Some("mod+shift+c")))
             .line()
+            .item(item("desktop.menu.newTab", "newTab", None))
             .item(item("desktop.menu.closeTab", "closeTab", None))
             .item(item("desktop.menu.reopenTab", "reopenTab", None))
             .item(Item::new(self.words.t("desktop.menu.closeWindow"), Msg::CloseWindow).keys("primary+shift+w"));

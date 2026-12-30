@@ -33,6 +33,10 @@ impl Desk {
         self.tabs = std::mem::take(&mut self.tabs).next(event);
         if self.tabs.active != self.open {
             self.shown(cx);
+            // With many of them it may be scrolled out of sight.
+            if let Some(id) = &self.open {
+                cx.reveal(format!("tab-{id}"));
+            }
         }
     }
 
@@ -67,7 +71,7 @@ impl Desk {
             "code.sessionTabs.withKeys",
             &[
                 ("label", (&w.t("code.sessionTabs.new")).into()),
-                ("keys", (&self.keys_of("newChat", "primary+o")).into()),
+                ("keys", (&self.keys_of("newTab", "primary+t")).into()),
             ],
         );
         let options = self.tabs.active.as_ref().map(|id| {

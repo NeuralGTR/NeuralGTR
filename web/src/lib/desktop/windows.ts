@@ -25,6 +25,6 @@ export interface WindowStart {
 }
 
 /** Menu commands a Code window answers itself; the rest go to the main window. */
-const IN_CODE_WINDOW = new Set(["new-chat", "search", "toggle-sidebar", "close-tab", "reopen-tab", "next-tab", "previous-tab"]);
+const IN_CODE_WINDOW = new Set(["new-chat", "search", "toggle-sidebar", "new-tab", "close-tab", "reopen-tab", "next-tab", "previous-tab"]);
 
 export const opensHere = (kind: AppWindow["kind"], command: string): boolean => kind === "main" || IN_CODE_WINDOW.has(command);

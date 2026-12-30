@@ -389,7 +389,7 @@ Different from the web app: sessions there have tabs too, which aren't kept, and
 
 The sidebar has the open projects with their sessions, what each is doing and what waits for you, archived ones folded away, and
 each project's menu; **⌘K** searches titles, messages and changed files. Open sessions are tabs across the top, as in the
-Electron app ([code.md](code.md#session-tabs)): drag one to move it, or use the arrow keys, Delete and the menu. The window starts with
+Electron app ([code.md](code.md#session-tabs)): drag one to move it, or use the arrow keys, Delete and the menu. **⌘T** starts a session in a new one, but not from behind a dialog. The window starts with
 the first project's latest session. Which tabs are open, what a search finds and how a folder's path is shown follow the web app's
 code (`ngtr-session/src/tabs.rs` and `search.rs`, checked against recordings). Deleting a session and removing a project are asked about first.
 **Open folders…** and a project's **Add folders…** open the web app's dialog (`folders.rs`): folders are picked or dropped a few at a
@@ -1065,7 +1065,8 @@ Not kept:
 - `engine_pages.rs` in `ngtr-app` carries the messages beside the window, so a slow engine never holds the window up. At most 16 of an engine's messages wait for the
   host's answer, and until then no more is read from it, so what a page says can't hold up what the user asks of the host. The window gets a picture that
   Everglass shows (`Live`) and a way to tell the page what a person does; `engine_input.rs` puts that in the engine's words. The browser's own keys,
-  such as **⌘L**, are the app's before they are the page's.
+  such as **⌘L**, are the app's before they are the page's. **⌘T** and **⌘W** open and close the browser's tabs while an engine's page has the keyboard,
+  and Code's session tabs otherwise.
 - A page is in one window at most, the one that shows it. The others are hidden and have the size the host gave them, so the agent goes on in them as before.
 - The engines end with the host, and with the app, which waits for them before an update may change its files.
 - Pictures come as plain pixels, so far. Memory shared with the graphics card comes later.

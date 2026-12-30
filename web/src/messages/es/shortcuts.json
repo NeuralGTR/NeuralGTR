@@ -17,6 +17,7 @@
     "terminal": "Mostrar u ocultar la terminal en Code",
     "nextTab": "Pestaña de sesión siguiente",
     "previousTab": "Pestaña de sesión anterior",
+    "newTab": "Abrir una pestaña de sesión nueva",
     "closeTab": "Cerrar la pestaña de sesión",
     "reopenTab": "Reabrir la última pestaña cerrada"
   },

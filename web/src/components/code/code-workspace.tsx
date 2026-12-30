@@ -428,13 +428,15 @@ export function CodeWorkspace({
   }, [shell]);
   // The tabs' keys, and the same from the desktop app's menu. With no tab to close, the window closes, as anywhere else.
   const tabKeys = {
+    // Not from behind a dialog, where nobody would see it.
+    newTab: () => (document.querySelector('dialog[open], [aria-modal="true"]') ? false : newRef.current()),
     closeTab: () => (sessionId ? sendTabs({ type: "close", id: sessionId }) : closeWindow()),
     reopenTab: () => sendTabs({ type: "reopen" }),
     nextTab: () => sendTabs({ type: "next" }),
     previousTab: () => sendTabs({ type: "previous" }),
   };
   useShortcutKeys(remote ? {} : tabKeys);
-  useDesktopCommands(remote ? {} : { "close-tab": tabKeys.closeTab, "reopen-tab": tabKeys.reopenTab, "next-tab": tabKeys.nextTab, "previous-tab": tabKeys.previousTab });
+  useDesktopCommands(remote ? {} : { "new-tab": () => void tabKeys.newTab(), "close-tab": tabKeys.closeTab, "reopen-tab": tabKeys.reopenTab, "next-tab": tabKeys.nextTab, "previous-tab": tabKeys.previousTab });
   const q = query?.trim().toLowerCase() ?? "";
   // Titles, messages, replies and changed files (lib/agent/session-search.ts); archived sessions too while searching.
   const hits = useMemo(() => new Map(searchSessions(sessions, q, 500).map((h) => [h.session.id, h])), [sessions, q]);

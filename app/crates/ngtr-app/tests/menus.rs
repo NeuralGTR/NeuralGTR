@@ -30,7 +30,10 @@ fn an_item_does_what_its_key_does_where_the_user_is() {
         assert!(by_menu.contains("chat:command"), "{by_menu}");
         assert_eq!(by_menu, sent(&mut s, &format!("key {key}")), "{item}");
     }
-    assert!(menus(&mut s).contains("File > Reopen Closed Tab (disabled)"), "tabs are Code's");
+    let bar = menus(&mut s);
+    for item in ["New Tab", "Reopen Closed Tab"] {
+        assert!(bar.contains(&format!("File > {item} (disabled)")), "tabs are Code's: {bar}");
+    }
     for (item, key, shown) in [
         ("File > Search Chats…", "primary+k", "Search chats"),
         ("Help > Keyboard Shortcuts", "primary+/", "Keyboard shortcuts"),

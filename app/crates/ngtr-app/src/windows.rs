@@ -530,6 +530,7 @@ impl Windows {
             }
         }
         for (w, id) in self.all.iter_mut().zip(has) {
+            w.desk.page_typed_in &= w.desk.engine_here == id;
             w.desk.engine_here = id;
         }
     }

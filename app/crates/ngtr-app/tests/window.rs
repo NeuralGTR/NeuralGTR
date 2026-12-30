@@ -2010,6 +2010,84 @@ fn a_new_session_that_is_still_empty_is_used_again() {
 }
 
 #[test]
+fn a_new_tab_has_a_key_as_in_a_browser() {
+    let (mut s, stage) = sample();
+    let made = |stage: &Stage| match &commands(stage)[..] {
+        [] => None,
+        [HostCommand::Create { session }] => Some(session.project_id.clone()),
+        more => panic!("{more:?}"),
+    };
+    s.click("#message").unwrap();
+    s.key("primary+t").unwrap();
+    assert_eq!(made(&stage).as_deref(), Some("p1"), "also while something is written");
+    s.key("primary+t").unwrap();
+    assert_eq!(made(&stage), None, "one with nothing in it is a new one");
+    // With no tab left, in the project the user is in.
+    while !tabs(&mut s).is_empty() {
+        s.key("primary+w").unwrap();
+        s.settle();
+    }
+    stage.take();
+    s.key("primary+t").unwrap();
+    assert_eq!(made(&stage).as_deref(), Some("p1"));
+}
+
+#[test]
+fn the_shown_tab_is_in_sight_among_many() {
+    let mut view = sample::view();
+    for i in 0..14 {
+        let mut one = view["sessions"]["s1"].clone();
+        (one["id"], one["title"]) = (json!(format!("m{i}")), json!(format!("Task {i}")));
+        view["sessions"][format!("m{i}")] = one;
+    }
+    let (mut s, stage) = open(view);
+    let in_sight = |s: &mut Session, id: &str| {
+        s.settle();
+        let (tab, end) = (s.find(&format!("#tab-{id}")).unwrap().rect, s.find("#new-tab").unwrap().rect.x0);
+        let start = s.find("#tabs").unwrap().rect.x0;
+        assert!(tab.x0 >= start - 1.0 && tab.x1 <= end + 1.0, "{id}: {tab:?} in {start} to {end}");
+    };
+    let open = |s: &mut Session, i: usize| {
+        stage.say(Msg::Address(ngtr_app::address::Address::Session(format!("m{i}"))));
+        s.settle();
+    };
+    for i in 0..14 {
+        open(&mut s, i);
+        in_sight(&mut s, &format!("m{i}"));
+    }
+    open(&mut s, 0);
+    in_sight(&mut s, "m0");
+    for i in 1..14 {
+        s.key("ctrl+tab").unwrap();
+        in_sight(&mut s, &format!("m{i}"));
+    }
+}
+
+#[test]
+fn no_tab_is_made_behind_a_dialog() {
+    let (desk, stage) = sample::desk_with("en", sample::view(), Some(ngtr_app::chats_sample::start()));
+    let mut s = everglass::test(desk);
+    s.settle();
+    s.click("#to-code").unwrap();
+    s.settle();
+    stage.take();
+    for open in ["key primary+,", "click #donate"] {
+        s.step(open).unwrap();
+        s.settle();
+        stage.take();
+        s.key("primary+t").unwrap();
+        s.settle();
+        assert!(commands(&stage).is_empty(), "{open}");
+        assert!(s.look().contains("File > New Tab (disabled)"), "{open}: {}", s.look());
+        s.key("escape").unwrap();
+        s.settle();
+    }
+    s.step("choose File > New Tab").unwrap();
+    s.settle();
+    assert!(matches!(&commands(&stage)[..], [HostCommand::Create { .. }]));
+}
+
+#[test]
 fn control_and_tab_go_through_the_tabs_from_the_message() {
     let (mut s, _stage) = sample();
     s.click("list-item \"New session\"").unwrap();

@@ -9,7 +9,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 /** Commands the desktop app's menus and notifications send (desktop/src/menu.ts, local-catalog.ts). */
-export type DesktopCommand = "new-chat" | "search" | "settings" | "toggle-sidebar" | "shortcuts" | "private-chat" | "code" | "about" | "local-models" | "browser-settings" | "close-tab" | "reopen-tab" | "next-tab" | "previous-tab";
+export type DesktopCommand = "new-chat" | "search" | "settings" | "toggle-sidebar" | "shortcuts" | "private-chat" | "code" | "about" | "local-models" | "browser-settings" | "new-tab" | "close-tab" | "reopen-tab" | "next-tab" | "previous-tab";
 
 const noop = () => () => {};
 

@@ -1671,7 +1671,7 @@ Click one's keys, then press the new ones; × takes a shortcut away, and a chang
 | Keyboard shortcuts | ⌘/ | Ctrl+/ |
 | Show or hide Code's terminal (desktop) | ⌃` | Ctrl+` |
 | Next, previous [session tab](code.md#session-tabs) (desktop) | ⌃Tab, ⌃⇧Tab | Ctrl+Tab, Ctrl+Shift+Tab |
-| Close, reopen a session tab (desktop) | ⌘W, ⇧⌘T | Ctrl+W, Ctrl+Shift+T |
+| New, close, reopen a session tab (desktop) | ⌘T, ⌘W, ⇧⌘T | Ctrl+T, Ctrl+W, Ctrl+Shift+T |
 
 Enter, Shift+Enter and Esc keep their meaning and can't be changed here (**Settings → Responses → Send with** has the send key).
 

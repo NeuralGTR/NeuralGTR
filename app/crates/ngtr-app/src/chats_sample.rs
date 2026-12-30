@@ -135,11 +135,12 @@ pub fn shortcuts() -> Value {
         one("terminal", &ctrl("`"), &[], &[control, "`"]),
         one("nextTab", &ctrl("tab"), &[], &[control, tab]),
         one("previousTab", &ctrl("shift+tab"), &[], &[control, shift, tab]),
+        one("newTab", "mod+t", &[], &[primary, "T"]),
         one("closeTab", "mod+w", &[], &[primary, "W"]),
         one("reopenTab", "mod+shift+t", &[], &[primary, shift, "T"]),
     ];
     list[3] = json!({ "id": "sidebar", "keys": "mod+j", "also": [], "shown": [primary, "J"], "own": true });
-    list[9] = json!({ "id": "reopenTab", "keys": null, "also": [], "shown": [], "own": true });
+    list[10] = json!({ "id": "reopenTab", "keys": null, "also": [], "shown": [], "own": true });
     json!({ "mac": mac, "list": list })
 }
 

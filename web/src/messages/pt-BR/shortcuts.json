@@ -17,6 +17,7 @@
     "terminal": "Mostrar ou ocultar o terminal no Code",
     "nextTab": "Próxima aba de sessão",
     "previousTab": "Aba de sessão anterior",
+    "newTab": "Abrir uma nova aba de sessão",
     "closeTab": "Fechar a aba de sessão",
     "reopenTab": "Reabrir a última aba fechada"
   },

@@ -17,6 +17,7 @@
     "terminal": "显示或隐藏 Code 中的终端",
     "nextTab": "下一个会话标签页",
     "previousTab": "上一个会话标签页",
+    "newTab": "打开新的会话标签页",
     "closeTab": "关闭会话标签页",
     "reopenTab": "重新打开最近关闭的标签页"
   },

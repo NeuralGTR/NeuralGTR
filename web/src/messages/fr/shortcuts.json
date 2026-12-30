@@ -17,6 +17,7 @@
     "terminal": "Afficher ou masquer le terminal dans Code",
     "nextTab": "Onglet de session suivant",
     "previousTab": "Onglet de session précédent",
+    "newTab": "Ouvrir un nouvel onglet de session",
     "closeTab": "Fermer l’onglet de session",
     "reopenTab": "Rouvrir le dernier onglet fermé"
   },

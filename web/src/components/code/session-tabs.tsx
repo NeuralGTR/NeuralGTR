@@ -148,7 +148,7 @@ export function SessionTabStrip({ state, send, sessions, running, mine, sidebarO
           );
         })}
       </div>
-      <button type="button" onClick={onNew} aria-label={t("new")} title={t("withKeys", { label: t("new"), keys: keys.text("newChat") })} className={`${iconBtn} mb-0.5`}>
+      <button type="button" onClick={onNew} aria-label={t("new")} title={t("withKeys", { label: t("new"), keys: keys.text("newTab") })} className={`${iconBtn} mb-0.5`}>
         <PlusIcon size={16} />
       </button>
       <span className="flex-1" />

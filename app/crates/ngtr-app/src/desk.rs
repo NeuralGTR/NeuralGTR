@@ -487,6 +487,8 @@ pub struct Desk {
     pub(crate) tab: Panel,
     /// The window has room for the panel beside a session, as last drawn.
     pub(crate) wide: std::cell::Cell<Option<bool>>,
+    /// A dialog is over the page, as last drawn.
+    pub(crate) covered: std::cell::Cell<bool>,
     pub(crate) facts: Facts,
     pub(crate) plugged: Plugged,
     /// The dialog of a session's read-only link, and how often one was asked about.
@@ -509,6 +511,8 @@ pub struct Desk {
     pub(crate) engine_pages: HashMap<Arc<str>, crate::engine_pages::EnginePage>,
     pub(crate) engine_fetch: ngtr_fetch::State,
     pub(crate) engine_here: Option<Arc<str>>,
+    /// That page has the keyboard, so the keys for tabs are its browser's.
+    pub(crate) page_typed_in: bool,
     pub(crate) runs: crate::running::Running,
     pub(crate) forms: crate::server_form::Forms,
     /// The dialog that gathers folders, while it is open, and how often the host was asked for some.
@@ -624,6 +628,7 @@ impl Desk {
             painted: std::cell::Cell::default(),
             tab: Panel::Overview,
             wide: std::cell::Cell::new(None),
+            covered: std::cell::Cell::new(false),
             facts: Facts::default(),
             plugged: Plugged::default(),
             linked: None,
@@ -641,6 +646,7 @@ impl Desk {
             engine_pages: HashMap::new(),
             engine_fetch: ngtr_fetch::State::default(),
             engine_here: None,
+            page_typed_in: false,
             runs: Default::default(),
             forms: Default::default(),
             folders: None,
@@ -2011,6 +2017,7 @@ fn fixed(key: &Key, mods: Mods) -> Option<&'static str> {
     Some(match key {
         Key::Char('o') if mods.primary() => "newChat",
         Key::Char('k') if mods.primary() => "searchChats",
+        Key::Char('t') if mods.primary() && !mods.shift => "newTab",
         Key::Char('w') if mods.primary() && !mods.shift => "closeTab",
         Key::Char('t') if mods.primary() && mods.shift => "reopenTab",
         Key::Tab if mods.ctrl => {

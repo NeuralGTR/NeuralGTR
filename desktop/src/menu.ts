@@ -62,6 +62,8 @@ export function installAppMenu(windows: Pick<AppWindows, "command" | "newWindow"
         { type: "separator" },
         { label: t("openCode"), accelerator: "CmdOrCtrl+Shift+C", click: send("code") },
         { type: "separator" },
+        // ⌘T starts a session in a tab of its own, as the + beside the tabs does.
+        pageShortcut(t("newTab"), "newTab", "new-tab"),
         // ⌘W closes the session tab in front, or the window when none is; ⇧⌘W always the window.
         pageShortcut(t("closeTab"), "closeTab", "close-tab"),
         pageShortcut(t("reopenTab"), "reopenTab", "reopen-tab"),

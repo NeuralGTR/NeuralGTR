@@ -17,6 +17,7 @@
     "terminal": "Terminal in Code ein- oder ausblenden",
     "nextTab": "Nächster Sitzungstab",
     "previousTab": "Vorheriger Sitzungstab",
+    "newTab": "Neuen Sitzungstab öffnen",
     "closeTab": "Sitzungstab schließen",
     "reopenTab": "Zuletzt geschlossenen Tab wieder öffnen"
   },

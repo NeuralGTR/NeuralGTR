@@ -32,7 +32,10 @@ it("does what the defaults say, with the second keys some have", () => {
   expect(shortcutFor(press("?", "Slash", "cs"), {}, pc)).toBe("shortcuts");
   expect(shortcutFor(press("`", "Backquote", "c"), {}, pc)).toBe("terminal");
   expect(shortcutFor(press("o", "KeyO"), {}, mac)).toBeNull();
+  expect(shortcutFor(press("t", "KeyT", "m"), {}, mac)).toBe("newTab");
+  expect(shortcutFor(press("t", "KeyT", "c"), {}, pc)).toBe("newTab");
   // The desktop app's own actions leave a browser's keys alone.
+  expect(shortcutFor(press("t", "KeyT", "m"), {}, macWeb)).toBeNull();
   expect(shortcutFor(press("w", "KeyW", "m"), {}, macWeb)).toBeNull();
 });
 
@@ -108,6 +111,8 @@ it.each([
   ['{"searchChats":"mod+j","sidebar":"mod+j"}', { searchChats: "mod+j" }],
   // Keys given away without saying so: the action they came from has none.
   ['{"searchChats":"mod+b"}', { searchChats: "mod+b", sidebar: null }],
+  // Given to another action before there was a shortcut for a new tab: that one keeps them.
+  ['{"terminal":"mod+t"}', { terminal: "mod+t", newTab: null }],
   ['{"sidebar":null}', { sidebar: null }],
 ])("reads %s", (raw, own) => expect(parseOwnKeys(raw, mac)).toEqual(own));
 

@@ -31,6 +31,7 @@ export const SHORTCUTS = [
   { id: "terminal", keys: "ctrl+`", desktop: true },
   { id: "nextTab", keys: "ctrl+tab", desktop: true },
   { id: "previousTab", keys: "ctrl+shift+tab", desktop: true },
+  { id: "newTab", keys: "mod+t", desktop: true },
   { id: "closeTab", keys: "mod+w", desktop: true },
   { id: "reopenTab", keys: "mod+shift+t", desktop: true },
 ] as const satisfies readonly Shortcut[];

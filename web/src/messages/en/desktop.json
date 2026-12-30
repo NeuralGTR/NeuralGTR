@@ -146,6 +146,7 @@
     "copyLink": "Copy Link",
     "lookUp": "Look Up “{text}”",
     "newWindow": "New Window",
+    "newTab": "New Tab",
     "closeTab": "Close Tab",
     "reopenTab": "Reopen Closed Tab",
     "closeWindow": "Close Window",

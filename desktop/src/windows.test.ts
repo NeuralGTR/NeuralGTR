@@ -126,7 +126,8 @@ describe("windows", () => {
     const code = made[1];
     call(code, "windows:ready");
     app.command("new-chat");
-    expect(code.got("command")).toEqual(["new-chat"]);
+    app.command("new-tab");
+    expect(code.got("command")).toEqual(["new-chat", "new-tab"]);
     app.command("settings");
     expect(main.got("command")).toEqual(["settings"]);
     main.close();

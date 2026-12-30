@@ -22,6 +22,7 @@ use ngtr_app::windows::{Saved, Windows};
 use ngtr_app::{Msg, Out, Tag};
 use ngtr_fetch::{Config, Packed, State as Fetched, Wait, Why};
 use ngtr_keychain::Keychain;
+use ngtr_protocol::HostCommand;
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -470,6 +471,50 @@ fn what_a_person_does_reaches_the_page() {
     t.s.type_text("3000").unwrap();
     t.s.settle();
     assert!(!t.told.iter().any(|o| o["write"].is_object()), "{:?}", t.told);
+}
+
+fn the_keys_for_tabs_are_the_browsers_while_its_page_has_the_keyboard() {
+    let mut t = Trial::new();
+    t.shown();
+    // What its browser is asked, or that a session is made.
+    let does = |t: &mut Trial, key: &str| {
+        t.stage.take();
+        t.s.key(key).unwrap();
+        t.s.settle();
+        let out = t.stage.take();
+        if out.iter().any(|o| {
+            matches!(
+                o,
+                Out::Command(HostCommand::Create { .. }) | Out::Order(_, HostCommand::Create { .. })
+            )
+        }) {
+            return "a session".to_owned();
+        }
+        let op = out.iter().find_map(|o| match o {
+            Out::Call(_, "code:browser-view", Some(arg)) => arg["op"].as_str().map(str::to_owned),
+            _ => None,
+        });
+        op.unwrap_or_default()
+    };
+    let page = |t: &mut Trial| {
+        t.s.step("click-at #engine-page-v1 60 90").unwrap();
+        t.s.settle();
+    };
+    page(&mut t);
+    assert_eq!(does(&mut t, "primary+w"), "close-tab");
+    assert!(t.s.find("#tab-s1").is_ok(), "the session stays: {}", t.s.look());
+    assert_ne!(does(&mut t, "primary+t"), "a session");
+    assert!(t.s.find("#browser-fresh-close").is_ok(), "{}", t.s.look());
+    t.s.click("#browser-fresh-close").unwrap();
+    t.s.settle();
+    page(&mut t);
+    // Out of sight and back, the page hasn't the keyboard any more.
+    for tab in ["#side-files", "#side-browser"] {
+        t.s.click(tab).unwrap();
+        t.s.settle();
+    }
+    assert!(t.s.find("#engine-page-v1").is_ok());
+    assert_eq!(does(&mut t, "primary+t"), "a session");
 }
 
 fn a_page_or_an_engine_that_is_gone_is_gone_from_the_window() {
@@ -1166,6 +1211,7 @@ fn main() {
         s.spawn(a_page_is_drawn_where_it_is_seen_and_hidden_where_not);
         s.spawn(a_page_is_in_one_window_only);
         s.spawn(what_a_person_does_reaches_the_page);
+        s.spawn(the_keys_for_tabs_are_the_browsers_while_its_page_has_the_keyboard);
         s.spawn(a_page_or_an_engine_that_is_gone_is_gone_from_the_window);
         s.spawn(what_a_page_plays_is_played_here_until_it_is_over);
         s.spawn(the_app_waits_for_an_engine_that_was_told_to_end_before);
@@ -1189,5 +1235,5 @@ fn main() {
         s.spawn(|| one_of_the_apps_own_pages_that_ends_is_followed_by_a_new_one("REFUSED"));
         s.spawn(without_an_engine_the_app_says_that_it_has_no_pages);
     });
-    println!("The browser engine's pages in the window: 22 tests passed");
+    println!("The browser engine's pages in the window: 23 tests passed");
 }

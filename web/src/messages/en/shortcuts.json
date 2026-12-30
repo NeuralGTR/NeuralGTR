@@ -17,6 +17,7 @@
     "terminal": "Show or hide the terminal in Code",
     "nextTab": "Next session tab",
     "previousTab": "Previous session tab",
+    "newTab": "Open a new session tab",
     "closeTab": "Close the session tab",
     "reopenTab": "Reopen the last closed tab"
   },

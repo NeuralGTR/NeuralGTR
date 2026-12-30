@@ -215,6 +215,8 @@ pub enum Browse {
         permission: Option<String>,
     },
     Dismiss,
+    /// The page has the keyboard now, or lost it.
+    Typed(bool),
     /// About the engine's download.
     Engine(FetchAsk),
 }
@@ -388,6 +390,12 @@ impl Desk {
         b.project.as_deref().filter(|_| there)
     }
 
+    /// The tab whose page has the keyboard.
+    pub(crate) fn tab_typed_in(&self) -> Option<&str> {
+        self.browser_shows().filter(|_| self.page_typed_in)?;
+        self.browser.state.as_ref()?.active.as_deref()
+    }
+
     /// The page that is in sight, when it isn't one of the browser's own.
     pub(crate) fn browser_shows(&self) -> Option<&str> {
         let b = &self.browser;
@@ -552,6 +560,7 @@ impl Desk {
                     self.open_address(&to);
                 }
             }
+            Browse::Typed(on) => self.page_typed_in = on,
             Browse::Address => cx.focus(ADDRESS),
             Browse::Leave => {
                 b.stop_typing();
