@@ -115,8 +115,6 @@ export async function uses(all, folder) {
   const keychain = mac ? ownKeychain() : null;
   try {
     app = own.start(command);
-    // A Flatpak can't see whether the Electron app has data, so it asks everyone first.
-    if (flatpakOf(command)) await s.tap(APP, "Not now");
     await s.tap(APP, HOSTED);
     await s.sees(APP, "New chat");
     await closes(app);

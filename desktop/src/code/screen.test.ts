@@ -94,6 +94,7 @@ const onePassword = { pid: 503, name: "1Password", path: "/Applications/1Passwor
 /** The other NeuralGTR desktop app, as each of the two sees the other: a program of its own, with its own process. */
 const electronApp = { pid: 504, name: "NeuralGTR", path: "/Applications/NeuralGTR.app/Contents/MacOS/NeuralGTR", window: 13 };
 const nativeApp = { pid: 505, name: "NeuralGTR Native", path: "/Applications/NeuralGTR Native.app/Contents/MacOS/neuralgtr-native", window: 14 };
+const nowApp = { pid: 506, name: "neuralgtr-desktop", path: "/usr/lib/neuralgtr-desktop/neuralgtr-desktop", window: 15 };
 const ownApp = { pid: process.pid, name: "NeuralGTR", path: process.execPath, window: 12 };
 
 const setup = (c: { left?: object; right?: object; front?: object | null; trusted?: boolean; background?: boolean; windows?: object[] }) => writeFileSync(config, JSON.stringify({ left: textEdit, right: terminal, front: textEdit, ...c }));
@@ -207,8 +208,9 @@ describe.skipIf(process.platform === "win32")("screen control in the main proces
     ["a terminal", { right: terminal }, "run_terminal"],
     ["a password manager", { right: onePassword }, "holds passwords"],
     ["NeuralGTR's own window (its own dialogs)", { right: ownApp }, "NeuralGTR's own window"],
-    ["the Electron app, from the native one", { right: electronApp }, "NeuralGTR's own window"],
-    ["the native app, from the Electron one", { right: nativeApp }, "NeuralGTR's own window"],
+    ["the Electron app", { right: electronApp }, "NeuralGTR's own window"],
+    ["a copy of 0.7.0", { right: nativeApp }, "NeuralGTR's own window"],
+    ["another copy of the app", { right: nowApp }, "NeuralGTR's own window"],
     ["no window", { right: null }, "no app window"],
   ])("refuses to click in %s, with or without the questions", async (_what, apps, why) => {
     setup(apps);
