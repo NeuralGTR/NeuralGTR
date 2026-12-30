@@ -85,17 +85,6 @@ fn it_waits_for_what_has_to_be_answered_first() {
     let (mut s, stage) = open("en", Some(first));
     say(&mut s, &stage, Ok(two()));
     assert!(s.find(DIALOG).is_err(), "{}", s.look());
-
-    let (mut s, stage) = open("en", Some(chats_sample::start()));
-    stage.say(Msg::Notice(
-        "handover:state".into(),
-        json!({ "status": "ready", "offer": true, "before": false }),
-    ));
-    say(&mut s, &stage, Ok(two()));
-    assert!(s.find(DIALOG).is_err(), "{}", s.look());
-    s.click("button \"Not now\"").unwrap();
-    s.settle();
-    s.find(DIALOG).unwrap();
 }
 
 #[test]

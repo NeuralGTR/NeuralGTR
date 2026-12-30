@@ -69,7 +69,7 @@ impl Chats {
 
     /// The notes, once nothing that has to be answered first is in front.
     pub(crate) fn news(&self) -> Option<&News> {
-        let first = self.handing.shown() || self.state.is_none() || self.welcome().is_some();
+        let first = self.state.is_none() || self.welcome().is_some();
         self.news.as_ref().filter(|_| !first)
     }
 }

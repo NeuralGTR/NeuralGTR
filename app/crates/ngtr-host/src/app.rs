@@ -21,8 +21,6 @@ pub struct AppHost {
     pub version: String,
     /// The system's languages, the preferred one first.
     pub languages: Vec<String>,
-    /// The Electron app's data folder, for the host to offer a copy of it. It only reads there.
-    pub electron_data: Option<PathBuf>,
     /// The server this copy tells once a day that it was used, without an id (docs/product/analytics.md#app-installs), and
     /// asks for newer recommended local models (docs/product/local-models.md#the-recommended-list). None for one that does
     /// neither.
@@ -45,9 +43,6 @@ impl AppHost {
         }
         give("--version", self.version.clone().into());
         give("--languages", self.languages.join(",").into());
-        if let Some(electron) = &self.electron_data {
-            give("--electron-data", electron.clone().into());
-        }
         if let Some(feed) = &self.count_feed {
             give("--count-feed", feed.into());
         }

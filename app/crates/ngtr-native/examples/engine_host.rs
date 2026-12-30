@@ -106,7 +106,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         resources: None,
         version: "0.0.0".into(),
         languages: vec!["en".into()],
-        electron_data: None,
         count_feed: None,
         own: None,
     };

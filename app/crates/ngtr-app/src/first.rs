@@ -78,7 +78,6 @@ impl Chats {
             || s.voice.is_some()
             || self.setup.open.is_some()
             || self.signing.is_some()
-            || self.handing.shown()
             || self.news.is_some()
             || self.sharing.is_some()
             || self.planning.is_some()

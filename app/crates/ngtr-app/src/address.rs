@@ -102,13 +102,13 @@ mod tests {
             "neuralgtr://session/%61",
             "neuralgtr://Session/a",
             "neuralgtr://run/a",
-            "neuralgtr-native://session/a",
+            "neuralgtr-desktop://session/a",
             "https://session/a",
             " neuralgtr://session/a",
             &long,
         ] {
             assert_eq!(Address::read(bad), None, "{bad}");
         }
-        assert!(Address::ours("NEURALgtr:anything") && !Address::ours("neuralgtr-native://x"));
+        assert!(Address::ours("NEURALgtr:anything") && !Address::ours("neuralgtr-desktop://x"));
     }
 }

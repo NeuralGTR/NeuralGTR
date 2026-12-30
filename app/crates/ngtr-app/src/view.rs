@@ -132,19 +132,13 @@ impl Desk {
         row().w_full().h_full().align(Align::Stretch).maybe(side).child(main)
     }
 
-    /// The page with what lies over it, whichever page it is. The offer to bring the Electron app's data over may come before
-    /// the chats do: it is drawn here for all, or a press on its button would be on one that is gone.
+    /// The page with what lies over it, whichever page it is.
     fn whole(&self, env: &Env, page: El<Msg>, over: impl IntoIterator<Item = Option<El<Msg>>>) -> El<Msg> {
         let t = &env.theme;
         let size = (env.size.width, env.size.height);
-        let handover = if self.beside_main {
-            None
-        } else {
-            self.chats.handover_dialog(t, &self.words, size)
-        };
         let news = if self.beside_main { None } else { self.news_dialog(t, size) };
         let asked = self.asked.front().map(|_| self.dialog(t));
-        let dialogs = [news, handover, self.large_frame(t), self.sure_dialog(t), asked];
+        let dialogs = [news, self.large_frame(t), self.sure_dialog(t), asked];
         self.covered.set(dialogs.iter().any(Option::is_some));
         stack()
             .w_full()

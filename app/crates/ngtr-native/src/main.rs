@@ -21,7 +21,7 @@ use ngtr_fetch::{Packed, Wait};
 use ngtr_host::{AppHost, HostProcess, Own};
 use ngtr_keychain::Keychain;
 use ngtr_package::{
-    ENGINE_FILES, First, HOST_FILES, ID, NAME, OWN, Once, PACKAGED, Package, TEAM, VERSION, data_folder, electron_data_folder,
+    ENGINE_FILES, First, HOST_FILES, ID, NAME, OWN, Once, PACKAGED, Package, TEAM, VERSION, data_folder,
 };
 use ngtr_protocol::Ask;
 #[cfg(any(target_os = "macos", target_os = "linux"))]
@@ -49,9 +49,6 @@ struct Cli {
     /// The folder for its data, by its full path. Never the Electron app's
     #[arg(long, value_name = "FOLDER")]
     data: Option<PathBuf>,
-    /// The Electron app's data folder, to offer a copy of it. It is found without this, unless --data is given
-    #[arg(long, value_name = "FOLDER")]
-    electron_data: Option<PathBuf>,
     /// The language, `de` or `pt-BR`, instead of the system's; one picked in Settings goes before both
     #[arg(long, value_name = "TAG")]
     language: Option<String>,
@@ -312,12 +309,6 @@ fn window(
                 .ok()
         })
         .flatten();
-    // A trial with a folder of its own has nothing to do with the user's installed app.
-    let electron_data = cli
-        .electron_data
-        .clone()
-        .or_else(|| electron_data_folder().filter(|_| cli.data.is_none()))
-        .filter(|f| !cli.check && f.is_absolute() && f.is_dir());
     // One with a data folder of its own would start with the usual one instead.
     let at_login = parts
         .package
@@ -356,7 +347,6 @@ fn window(
         data,
         version: VERSION.to_owned(),
         languages: vec![language.clone()],
-        electron_data,
         count_feed: count_feed(cli, updater.is_some()),
         own: HOST_FILES.map(|list| Own {
             list: list.to_owned(),

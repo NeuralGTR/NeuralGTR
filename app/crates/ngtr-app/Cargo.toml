@@ -1,6 +1,6 @@
 [package]
 name = "ngtr-app"
-description = "The native desktop app's window"
+description = "The desktop app's window"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

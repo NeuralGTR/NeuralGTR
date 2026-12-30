@@ -115,7 +115,7 @@ impl Offer {
                     let title = self.say("desktop.engineLock.failed");
                     (
                         OURS,
-                        message(MessageKind::Error, title, why, [self.say("desktop.handover.close")], 0),
+                        message(MessageKind::Error, title, why, [self.say("localModels.setup.close")], 0),
                     )
                 }
             };
