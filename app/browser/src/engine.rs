@@ -1511,7 +1511,7 @@ wrap_life_span_handler! {
             OUT.forget(page);
             crate::sound::forget(page);
             OUT.say(page, &Said::Closed);
-            sites::gone(page);
+            sites::gone(page, true);
             own::closed(page);
             ends();
         }
@@ -1620,7 +1620,7 @@ wrap_request_handler! {
                 }
             });
             OUT.say(page, &Said::Crashed);
-            sites::gone(page);
+            sites::gone(page, false);
         }
     }
 }

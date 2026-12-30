@@ -1023,7 +1023,9 @@ locked one, nothing is kept,** neither this nor a cookie: nothing is ever writte
 
 - **Reading** (`sites.rs`, `take.js`): shortly after a site changed something, the engine reads it in the page that is open, in a world of its own beside the site's scripts. The site can't find it, and it only reads. It opens only databases that are
   there, lets go at once when the site wants to change one, and stops after half a second or at 10 MB.
-- **Telling the app:** the whole of the site's data, once a second at most and less often the more there is. What a site takes out of `localStorage`, or its server clears, is told at once, and the app then forgets the site until what is left has been read. A page is read once more before it closes, which can take up to 0.7 seconds.
+- **Telling the app:** the whole of the site's data, once a second at most and less often the more there is. When a site takes something out of `localStorage`, the app forgets all of the site's `localStorage` at once, until what is left has been read, and keeps its databases. When the server clears the site, all of it goes at once. A page is read once more before it closes, which can take up to 0.7 seconds.
+- **After a site was left** for another one, however that came about, or its page crashed or was closed before it could be read, an empty page of the engine's at the site's address reads it, 0.2 seconds later and for 2 seconds at most, as nobody is there who would wait. So leaving takes no
+  longer, also when the page hangs. When the site is opened again meanwhile, that page goes at once. Neither the site's server nor its service worker is asked for it. A service worker that still runs can see, for a moment, that a page of its site is there.
 - **When a read fails** or comes too late, what the app has of the site stays as it was (since 2026-12-30; before that a change in a database could make the app forget the whole site). Of a database Chromium doesn't say what changed, so a sign-in that a site
   took out of one is still kept when that couldn't be read any more.
 - **Putting back** (`put.js`): the first page of a site waits, 2 seconds at most, until the app has said what it has, and when that is something, up to 6 more until it is in, which only a slow computer needs. An empty page of the engine's at the site's address puts it in, before anything of the site runs, and sends nothing. If that
@@ -1041,11 +1043,10 @@ locked one, nothing is kept,** neither this nor a cookie: nothing is ever writte
 Not kept:
 
 - A database with something that can't be copied out, such as a key that the site made unreadable. Some banks and encrypted messengers have those, and ask again.
-- A site that takes longer than half a second to read, with all it stores, `localStorage` too. What counts is the rows rather than the megabytes: on a Mac's fast cores 30,000 small rows (3.5 MB) took 0.4 seconds and 40,000 (4.6 MB) too long, on its slow cores 20,000 were too many.
-- What a site changed right before its page goes to another site, as nobody reads it any more: in the last 0.2 seconds, within a second after the last read, and up to ten after one that was slow. It is kept after all when a page of the site is opened again before the app
-  is quit. Closing the page or quitting the app loses nothing of it, and a crash what wasn't read yet.
+- What takes too long to read. What counts is the rows rather than the megabytes. An open page is read for half a second at most, which on a Mac's fast cores was enough for 30,000 small rows (3.5 MB) and not for 40,000 (4.6 MB), and on its slow cores not for 20,000. After it was left or closed
+  there are 2 seconds, and 80,000 rows (9.3 MB) were read on the fast ones. Until then the app has the site as it was before.
+- The last change of a page that hangs, or of a site that takes longer than 0.7 seconds to read, when the app is quit. When the engine itself crashes, what wasn't read yet: mostly the last second, and up to ten after a slow read.
 - What a site inside another site's page stores.
-- What a site changes in the very moment it is left for another one. A sign-out that happens only then may come back.
 
 **The host's side is off** without `NEURALGTR_BROWSER_ENGINE=on`. Only an app that starts an engine, its package's own or one named with `--engine` or `--fetch-engine`, sets it for its host, and it drops one from the user's environment.
 
