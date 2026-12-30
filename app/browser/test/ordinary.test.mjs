@@ -2,9 +2,9 @@
 // pages that never stop saying things (../src/crowd.rs), and nobody may lose what they typed because another page is one.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { after, before, test } from "node:test";
+import { after, afterEach, before, test } from "node:test";
 
-import { start, startProxy, stopAll, until, wait } from "./engine.mjs";
+import { engines, start, startProxy, stopAll, until, wait } from "./engine.mjs";
 
 const { h264 } = JSON.parse(readFileSync(new URL("../chromium.json", import.meta.url), "utf8")).archives[`${process.platform}-${process.arch}`];
 const FILM = readFileSync(new URL("green.mp4", import.meta.url));
@@ -44,9 +44,32 @@ const at = (where) => `http://site.test${where}`;
 
 let proxy;
 before(async () => (proxy = await startProxy(site)));
+afterEach(async (t) => {
+  for (const one of engines) {
+    if (!t.passed) console.log(one.story());
+    engines.delete(one);
+    await one.stop().catch(() => undefined);
+  }
+});
 after(stopAll);
 
-const stopped = (e, page) => e.said.filter((s) => s.page === page && (s.said === "crashed" || (s.said === "console" && /never stopped saying things/.test(s.text)))).map((s) => s.text ?? s.said);
+const stopped = (e, page, from = 0) => e.said.slice(from).filter((s) => s.page === page && (s.said === "crashed" || (s.said === "console" && /never stopped saying things/.test(s.text)))).map((s) => s.text ?? s.said);
+
+/** How many frames the page has, once it has any. One that was stopped never says it, so that is asked first. When it fails, it tells what came instead. */
+async function framesOf(e, page, when, ms, from) {
+  const began = Date.now(), said = [];
+  const ask = async () => {
+    assert.deepEqual(stopped(e, page, from), [], `${when}, ${Date.now() - began} ms after it was asked for its frames. It said: ${said.join(", ") || "nothing yet"}`);
+    const asked = Date.now();
+    const got = await e.js(page, "document.querySelectorAll('iframe').length").catch((no) => no.message);
+    said.push(`${got} after ${Date.now() - asked} ms`);
+    return typeof got === "number" && got;
+  };
+  return until("its frames", ask, ms).catch((no) => {
+    if (no instanceof assert.AssertionError) throw no;
+    throw new Error(`${when}: ${no.message}. In ${Date.now() - began} ms it said ${said.length} times: ${said.slice(-10).join(", ")}`);
+  });
+}
 
 test("a page that says much and is alone is never stopped while it opens, and comes back if it is later", { timeout: 240_000 }, async (t) => {
   const e = start(proxy);
@@ -54,7 +77,7 @@ test("a page that says much and is alone is never stopped while it opens, and co
   const whole = async (page, when) => {
     await wait(3000);
     assert.deepEqual(stopped(e, page), [], when);
-    assert.equal(await until("its frames", () => e.js(page, "document.querySelectorAll('iframe').length").catch(() => 0), 60_000), 40);
+    assert.equal(await framesOf(e, page, when, 60_000), 40);
     assert.deepEqual(stopped(e, page), [], when);
   };
   // A start is the most work.
@@ -73,7 +96,7 @@ test("a page that says much and is alone is never stopped while it opens, and co
     const from = e.said.length;
     e.tell({ go: { page, url: at("/loud") } });
     await until("the page again", () => e.said.slice(from).some((s) => s.page === page && s.said === "loaded"), 60_000);
-    assert.equal(await until("its frames", () => e.js(page, "document.querySelectorAll('iframe').length").catch(() => 0), 30_000), 40);
+    assert.equal(await framesOf(e, page, "loaded again", 30_000, from), 40);
   }
   e.child.stdin.end();
   await e.ended;
