@@ -137,15 +137,16 @@ wrap_app! {
     }
 }
 
+unsafe extern "C" {
+    /// Chromium's own word on its version. The crate has only the one that it was made for, and a newer one may run.
+    fn cef_version_info(entry: std::os::raw::c_int) -> std::os::raw::c_int;
+}
+
 /// Pages can open now.
 fn ready() {
-    let v = sys::CHROME_VERSION_MAJOR;
-    let chromium = format!(
-        "{v}.{}.{}.{}",
-        sys::CHROME_VERSION_MINOR,
-        sys::CHROME_VERSION_BUILD,
-        sys::CHROME_VERSION_PATCH
-    );
+    // SAFETY: it takes a number and gives one, and these four are Chromium's version (`cef_version_info.h`).
+    let [major, minor, build, patch] = [4, 5, 6, 7].map(|entry| unsafe { cef_version_info(entry) });
+    let chromium = format!("{major}.{minor}.{build}.{patch}");
     OUT.say(0, &out::Said::Ready { chromium: &chromium });
 }
 

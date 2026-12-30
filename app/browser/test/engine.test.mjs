@@ -435,6 +435,12 @@ test("a page that is held when the engine crashes doesn't stay", async () => {
   await until("the end of the held one", () => !there());
 });
 
+test("the engine says which Chromium runs, and not which one it was made for", async () => {
+  const page = await e.open(at("/words"));
+  const its = await e.js(page, "navigator.userAgent.match(/Chrome\\/(\\d+)/)[1]");
+  assert.match(e.said.find((s) => s.said === "ready").chromium, new RegExp(`^${its}\\.\\d+\\.\\d+\\.\\d+$`));
+});
+
 test("looking for words shows each place in turn, in a box that scrolls too, at any size, and gives the page no person's press", async () => {
   const page = await e.open(at("/words"));
   await e.heard("loaded", page);
