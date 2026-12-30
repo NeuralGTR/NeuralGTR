@@ -420,7 +420,8 @@ test("an engine that ends right after a site was left has what it stored", async
   await wait(500);
   const from = Date.now();
   await end(one);
-  assert.ok(Date.now() - from < 3000, `${Date.now() - from} ms`);
+  // On Linux Chromium itself gives a process that doesn't answer two seconds more before it kills it. After five the engine would end with an error.
+  assert.ok(Date.now() - from < (process.platform === "linux" ? 4000 : 3000), `${Date.now() - from} ms`);
 });
 
 test("a site that is read after it was left is asked for nothing: neither its server nor its worker", async () => {
