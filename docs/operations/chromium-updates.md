@@ -25,14 +25,14 @@ next branch about every eight weeks, and gets that branch's fixes in between.
 
 **The branch we pin now is 160, as a beta** (CEF's 160.1.0, since 2026-12-29), until its stable build is there. The one before, 158, is dead: Chrome gives it to nobody any more, so it gets no fixes, and the beta has newer ones. A beta gets fixes with each new beta only,
 so **160's stable build replaces it as soon as CEF has it**, about 2027-01-08 to 2027-01-13, without waiting for the weekly check ([decision](../project/decisions.md#2026-12-29-the-built-in-browser-starts-on-a-beta-of-chromium)). `"beta": true` in
-`app/browser/chromium.json` says that a beta is pinned, and goes with it. Each system takes CEF's build or our own of the same version, by its line in `app/browser/chromium.json`; only ours plays MP4. Of 160's beta Linux, Windows on x64 and Macs with Apple silicon have ours, and Windows on ARM and Macs with Intel have CEF's until ours for them passed their trials.
+`app/browser/chromium.json` says that a beta is pinned, and goes with it. Each system takes CEF's build or our own of the same version, by its line in `app/browser/chromium.json`; only ours plays MP4. Of 160's beta every system has ours but Macs with Intel, which have CEF's until ours for them passed its trial.
 
 - Chrome's [schedule](https://chromiumdash.appspot.com/schedule) has it as stable on 2027-01-05, and CEF had it as a beta. CEF gives no day for its stable build. For 156 and 158 the first came two and three days after Chrome's date, and was still
   a beta's version; the first of a stable Chrome came after three and eight days. The `cef` crate followed within one or two. So: CEF's build
   between 2027-01-08 and 2027-01-13, and the crate by 2027-01-15. That is an estimate.
 - It lives longest: CEF counts it as Extended and as LTS, with a last refresh on 2027-09-01. For about its first eight weeks it gets all fixes, and after that only those that aren't about one system.
 - **Tried as a beta** (2026-12-27, CEF's 160.1.0+chromium-160.0.8195.19, macOS on Apple silicon): the engine's tests, the host's on it, a person's steps in the app's window and the proof for websites all pass. The `cef` crate made for 158 runs with 160's files, so nothing has to wait for the new one.
-  On **Linux on x64** (2026-12-29, our own build of the same beta, in CI on a branch of its own) all passed too, with MP4 videos and the proof for extensions, and with 158's crate. On **Windows on x64** (2026-12-29) and on **Linux on ARM** and **Macs with Apple silicon** (2026-12-30) our own builds passed their trials too, MP4 videos and the proof of websites included.
+  On **Linux on x64** (2026-12-29, our own build of the same beta, in CI on a branch of its own) all passed too, with MP4 videos and the proof for extensions, and with 158's crate. On **Windows on x64** (2026-12-29) and on **Linux on ARM**, **Macs with Apple silicon** and **Windows on ARM** (2026-12-30) our own builds passed their trials too, MP4 videos and the proof of websites included.
   **CEF's own build on all six systems** (2026-12-29, in CI): everything passed, on Macs with Intel in a later full run only, as two of the engine's tests had run out of time there.
 - **What is left for the day it is stable:** the pins, the crate when it is there, CI on every system.
 - **What is new for pages in 159 and 160** was looked at beside [what the engine refuses](security.md#websites-in-the-native-app) (2026-12-28, Chrome's own lists for both, tried on 158 where it is there):
@@ -95,13 +95,13 @@ An installed app asks for a new version ten seconds after its start and every fo
 
 ## How long it takes
 
-From the runs of November and December 2026. Only our build for Macs with Apple silicon was measured; all else is an estimate.
+From the runs of November and December 2026. Our builds were measured, but for Macs with Intel; all else is an estimate.
 
 | Part | At best | Why |
 | --- | --- | --- |
 | Chrome's release to CEF's build | 2 days, up to 10 | Not in our hands |
 | Until we know | Up to a day | With the daily schedule. Until then up to a week |
-| Our builds | 50 to 60 hours | As long as the slowest, which is Windows on ARM (below) |
+| Our builds | About 20 hours | As long as the slowest, which is Macs with Intel (below) |
 | Pins, tests, the app's packages | 3 hours | |
 | Until the owner publishes | | Somebody has to be there |
 | Until a running app knows | 5 hours | The website reads the releases every hour, the app asks every four |
@@ -111,15 +111,15 @@ Each of our builds is a chain of jobs of under six hours on GitHub's free machin
 | For | Hours | Where the number is from |
 | --- | --- | --- |
 | Macs with Apple silicon | 15 | Measured with 160: 14 h 33 min, in three parts, without the waiting for a Mac. 158 took 17 h 14 min |
-| Macs with Intel | About 15 | The same work |
+| Macs with Intel | 16 to 21 | An estimate: with 160 three parts took 15 h 34 min, and a fourth was needed |
 | Linux on x64 | 7 | Measured with 160: 6 h 42 min, in two parts |
 | Linux on ARM | 15 | Measured with 160: 14 h 44 min, in six parts |
 | Windows on x64 | 15 | Measured with 160: 14 h 20 min, in three parts |
-| Windows on ARM | 50 to 60 | A public build of Chromium on the same machines took about 50. Windows on x64 took less than half of what it did there |
+| Windows on ARM | 15 | Measured with 160: 15 h, in three parts, without one of 2 hours that failed and was done again |
 
 What is for ARM on Linux and Windows is built on x64, as Google gives out no compiler for those machines. Windows is built on Windows: elsewhere it would take Microsoft's files, which we may not give out. A part that fails can be gone on from.
 
-So at best **three to four days after CEF's build, and five to six after Chrome's release**, as every system gets the same version of the app. More often it will be over a week, and up to two. Chrome's own users have it within days. In between, holes that everybody can read about are open in our
+So at best **one to two days after CEF's build, and three to four after Chrome's release**, as every system gets the same version of the app. More often it will be over a week, and up to two. Chrome's own users have it within days. In between, holes that everybody can read about are open in our
 browser.
 
 **What would make it shorter:**
@@ -127,7 +127,7 @@ browser.
 | Way | Saves | Costs |
 | --- | --- | --- |
 | Keep a finished build's tree and compile only what changed | Perhaps most of the hours on the same branch. Not tried | Nothing |
-| CEF's own builds for Windows first, ours with the next release | About two days | MP4 videos don't play there in between |
+| CEF's own build for Macs with Intel first, ours with the next release | A few hours | MP4 videos don't play there in between |
 | Start our build by itself when CEF has a new one | Up to a day of waiting for somebody | A token that may start it |
 | A larger Mac at GitHub (`xcode-27-xlarge`) | About 7 hours, an estimate | $0.102 a minute, so about $60 a build, and a paid plan with a spending limit ([prices](https://docs.github.com/en/billing/reference/actions-runner-pricing), 2026-12-26) |
 | CEF's own builds everywhere | All of the hours | No MP4 videos |

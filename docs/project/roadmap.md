@@ -1196,7 +1196,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
     - [x] The engine on Linux and Windows, on x64 and ARM: its own tests and the proof for websites pass in CI (2026-12-27)
           ([desktop-core.md](../product/desktop-core.md#the-engine-on-linux-and-windows))
     - [x] The engine on Macs with Intel: all its tests and both proofs pass in CI (2026-12-29; [desktop-core.md](../product/desktop-core.md#the-engine-on-macs-with-intel))
-    - [ ] MP4 videos on every system, with Chromium builds of our own. Linux, Windows on x64 and Macs with Apple silicon have ours. Windows on ARM and Macs with Intel follow when theirs are built and tried ([chromium-updates.md](../operations/chromium-updates.md#how-long-it-takes))
+    - [ ] MP4 videos on every system, with Chromium builds of our own. Linux, Windows and Macs with Apple silicon have ours. Macs with Intel follow when theirs is built and tried ([chromium-updates.md](../operations/chromium-updates.md#how-long-it-takes))
     - [x] How we learn of Chromium's security releases, and the way of one into the app, written (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md))
     - [x] Chromium 160 as a beta, as 158 gets no fixes any more (2026-12-29)
     - [ ] Its stable build, and that way gone through once with it

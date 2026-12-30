@@ -636,7 +636,7 @@ What websites expose is that strangers' pages run on the user's computer, in a C
 | Open | What it means | Closed by |
 | --- | --- | --- |
 | No signed package was tried | The packages have the engine, but none was built with a developer's signature yet, which the lock needs | A build with `APPLE_SIGN_IDENTITY`, tried on a Mac |
-| Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days, and on macOS a build of our own before it. At best that is four days after Chrome's, often a week or more. The engine is on 160, a beta until 2027-01-05, which has fixes that 158 doesn't get | [The routine](chromium-updates.md), gone through once, with 160's first stable build |
+| Chromium's own fixes | A package takes only the engine it was built with, so each security release of Chromium needs a release of the app, within days, and builds of our own before it. At best that is three days after Chrome's, often a week or more. The engine is on 160, a beta until 2027-01-05, which has fixes that 158 doesn't get | [The routine](chromium-updates.md), gone through once, with 160's first stable build |
 | A taken-over engine | Its main process can't reach the network, but can read and write the user's files. That of websites can also plant cookies for any site, or empty them, and what it leaves comes back at every start, until the user clears it | Keeping it to its own folders |
 | Harmful sites and files | No Safe Browsing, as it sends addresses to Google. There is the user's yes and the system's mark on a file | Accepted for now |
 | Sound on Linux | The engine reaches no sound service, as that would give one that was taken over the microphone and what other programs play. It hands the samples of a page to the app, which takes no more than a second of it at a time and no number that is none, plays them, and keeps no more than half a second waiting | - |
@@ -655,7 +655,7 @@ On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in
 | Cookies and site data sealed with the system's own keychain | A test in CI, with GNOME's keyring. Without one nothing is kept, and another test asks for that. KDE's wallet isn't tried | A test in CI |
 | Certificates that the user or a company added | The engine finds none, neither trusted nor distrusted ones | Read in Chromium's code, not tried |
 | Chromium's sandbox in a package | Tried in CI for the `.deb` with Ubuntu's rule on, the Snap, and an archive and a Flatpak after [their setup](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package) (2026-12-28). Without its sandbox the engine doesn't start | The starter wants [three files signed alike](../product/desktop-core.md#the-engine-on-linux-and-windows). Tried in CI in unsigned packages. In signed ones it looks at the certificate without the network, so a computer that doesn't know its issuer yet may refuse; not tried |
-| MP4 videos | Play, with our own build | Play on x64, with our own build. Not on ARM, which has CEF's |
+| MP4 videos | Play, with our own build | Play, with our own build |
 | A review of websites, as on macOS | The lock's code was reviewed (2026-12-29); websites as a whole weren't | Not done |
 
 **What Windows doesn't have.** On macOS and Linux the system itself keeps the engine to the app's proxy, whatever happens inside it. On Windows nothing of ours does that. There, pages are held by Chromium's own sandbox, as in Chrome and in the Electron app today, and that the engine goes
