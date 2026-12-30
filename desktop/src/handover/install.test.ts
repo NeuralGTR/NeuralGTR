@@ -18,7 +18,11 @@ vi.mock("electron", () => ({
 }));
 
 /** Its tool for the backup is a Mac's, and has its own test (copy-file.test.ts). */
-vi.mock("../start.js", async (real) => ({ ...(await real<object>()), execFile: Object.assign(() => undefined, { [promisify.custom]: async () => (await made.backup(), { stdout: "", stderr: "" }) }) }));
+vi.mock("../start.js", async (real) => {
+  const start = await real<typeof import("../start")>();
+  const run = async (...a: [string, string[], object]) => (a[0].endsWith("tmutil") ? (await made.backup(), { stdout: "", stderr: "" }) : promisify(start.execFile)(...a));
+  return { ...start, execFile: Object.assign(() => undefined, { [promisify.custom]: run }) };
+});
 /** How much is free on the disk, when the test says so. */
 vi.mock("node:fs", async (real) => {
   const fs = await real<typeof import("node:fs")>();
