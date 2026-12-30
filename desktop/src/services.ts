@@ -1,6 +1,6 @@
 /**
  * What runs behind the app's window, in the order it starts: the bundled programs, NeuralGTR Code's calls, the keychain,
- * the account, local models and the agent host. Used by the Electron app (src/main.ts) and the native app's host
+ * the account, local models and the agent host. Used by the app's host
  * (src/app-host/main.ts).
  */
 
@@ -32,8 +32,8 @@ export interface Window {
 
 let agentHost: { stop: () => void } | null = null;
 
-/** `feed` is our server's `/updates/desktop`, where newer recommended local models come from; null for a build without one. `earlier`: the Electron app's data folder, for the native app. */
-export async function startServices(server: Pick<WebServer, "origin" | "token">, window: Window, feed: string | null, earlier: string | null = null): Promise<void> {
+/** `feed` is our server's `/updates/desktop`, where newer recommended local models come from; null for a build without one. */
+export async function startServices(server: Pick<WebServer, "origin" | "token">, window: Window, feed: string | null): Promise<void> {
   // The Windows command sandbox (docs/product/code.md#the-sandbox-on-windows).
   useSandboxHelper(path.join(path.dirname(program("ngtr-sandbox")), "ngtr-sandbox.exe"));
   // ripgrep for the agent's grep tool (docs/product/code.md#search), fetched by scripts/fetch-ripgrep.mjs.
@@ -51,7 +51,7 @@ export async function startServices(server: Pick<WebServer, "origin" | "token">,
   await installPlan();
   // Before the agent host, which gets the local models' address with its first message.
   installKeepAwake();
-  await installLocalModels(() => window.showMain(), feed, earlier);
+  await installLocalModels(() => window.showMain(), feed);
   agentHost = await installAgentHost(
     server,
     (w) => {

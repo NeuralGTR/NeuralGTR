@@ -231,14 +231,12 @@ Accepted on 2026-12-29, with the reason beside each in the tables above. They ar
 | One running copy, the lock on its data | Yes | T |
 | Updates | Yes, from 0.7.0 on. A copy from a store or a Linux repository says that its system brings the new version | I: macOS, Windows, Linux (AppImage) |
 | The offer to move to **Applications**, when a Mac app is opened from Downloads or its disk image | Yes ([how](desktop-core.md#moving-to-applications)) | T: the question and the move; not tried with a signed app from a real disk image |
-| Bringing over what the Electron app has, its downloaded models too, which take no space twice | Yes; with models not yet tried in packages | T |
 | What's new after an update | Yes | T |
 | Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes; a release has the Flatpak and the Snap for x64 and ARM, and Arch's recipe as a `.tar.gz` | I: each started, reached its host and showed a page on 2026-12-25. With the browser engine in it, only Windows' have started so far |
 | The Windows installer's signature | [Not yet](desktop.md#signing-on-windows): SmartScreen warns before an unsigned one runs | - |
 | Linux repositories | Yes, since 0.7.0 | T |
 | Homebrew and winget | They get each release that is published ([Homebrew](desktop.md#homebrew), [winget](desktop.md#winget)) | - |
 | Stores | **No** | Nothing to try yet |
-| The Electron app's data | Everything but sign-ins and keys, when the user asks for it in both apps; on a Mac through a file that waits | H; I on Windows and Linux; on a Mac on 2026-12-25, before it went through a file |
 | Proxies, corporate certificates, PAC files | Yes | T; I on Windows |
 | Keeping the computer awake, one lock however many ask | Yes | T |
 

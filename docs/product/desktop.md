@@ -242,8 +242,7 @@ the version that ran before, newest first, each with its title, day and notes as
   app keeps the releases since the version it had before (`pickWhatsNew`), so that version never leaves the computer.
   Offline or a failed answer shows nothing and asks again at the next launch; an answer with no release to show is
   recorded as seen.
-- **In the window** `ngtr-app/src/whats_new.rs` draws the dialog. It waits for the first-run dialog and for the offer to copy the
-  earlier app's data, and closing it records the running version.
+- **In the window** `ngtr-app/src/whats_new.rs` draws the dialog. It waits for the first-run dialog, and closing it records the running version.
 - Builds without the [address that counts](desktop-core.md#updates) and runs from source never show it.
 
 ## Publishing a release
@@ -490,9 +489,9 @@ answer is to move to today's app.
 
 A new version reached them over some days, which [the admin console](admin.md#desktop-update-rollout) still sets.
 
-**Moving over:** 0.7.0 says above the message box that the new NeuralGTR is here, with **Move to the new NeuralGTR**, also in **Settings → Your data**. It
-asks first, gives its chats, settings and Code sessions to today's app and keeps all of them ([From the Electron app](desktop-core.md#from-the-electron-app)). An
-older version updates to 0.7.0 first. Who has the data but not the app any more gets 0.7.0 from `/download/earlier`.
+**Its data stays where it is.** Today's app never changes or deletes that folder, and since 0.7.1 it doesn't copy from it either. Only 0.7.0 of both apps does that: the Electron one offers **Move to the new NeuralGTR**, and
+[the guide](https://docs.neuralgtr.com/moving) says how. What 0.7.0 had already brought over stays. Its models are the same files under names of today's app's own, so deleting one in one app leaves the other's (`sharedFile` in
+`desktop/src/local-core.ts`). A no to **Share usage statistics** in the Electron app holds here too, for which one small file in its folder is read (`desktop/src/install-count.ts`). `/download/earlier` leads to 0.7.0.
 
 **Going back:** the Electron app is still there on Windows and Linux, and its data on every system, since nothing of today's app changes it. On a Mac both have the same file
 name, so 0.7.0 is put back from its release. What was made in today's app since then stays there: there is no copy in that direction. Signed in, what the account

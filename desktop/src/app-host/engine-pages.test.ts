@@ -20,7 +20,7 @@ type Life = Parameters<typeof transition>[0];
 type Item = Parameters<Parameters<ReturnType<typeof fromPartition>["on"]>[1]>[1];
 
 const data = mkdtempSync(path.join(os.tmpdir(), "ngtr-pages-"));
-configure({ data, logs: data, downloads: data, resources: data, version: "1.0.0", languages: ["en-US"], electronData: null, countFeed: null });
+configure({ data, logs: data, downloads: data, resources: data, version: "1.0.0", languages: ["en-US"], countFeed: null });
 afterAll(() => rmSync(data, { recursive: true, force: true }));
 
 let told: Notice[] = [];

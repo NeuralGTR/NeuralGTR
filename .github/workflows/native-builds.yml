@@ -20,7 +20,6 @@ on:
       - app/crates/ngtr-package/**
       - app/crates/ngtr-system/**
       - app/crates/ngtr-update/**
-      - desktop/src/handover/**
       - .github/workflows/native-builds.yml
       - .github/workflows/native-system.yml
       - .github/workflows/engine-parts.yml
@@ -91,9 +90,9 @@ jobs:
     with:
       system: Linux
 
-  handover-windows:
-    # Who can open the folder where the two desktop apps meet, and their pipe, can only be tried on Windows.
-    name: Handover (Windows)
+  own-files-windows:
+    # That the host runs only what it was built with, on Windows too.
+    name: Own files (Windows)
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
@@ -109,7 +108,7 @@ jobs:
         working-directory: web
       - run: npm ci --ignore-scripts
         working-directory: desktop
-      - run: npx vitest run src/handover src/app-host/handover.test.ts src/app-host/own-files.test.ts
+      - run: npx vitest run src/app-host/own-files.test.ts
         working-directory: desktop
 
   intel:
@@ -179,7 +178,6 @@ jobs:
           node app/packaging/linux.mjs flatpak
           flatpak install --user -y app/packaging/build/packages/*.flatpak
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs start "$(command -v flatpak)" run com.neuralgtr.native
-          node app/packaging/try.mjs meet "$(command -v flatpak)" run --command=/app/lib/neuralgtr-native/resources/bin/node com.neuralgtr.native
           # The marks under misspelled words come from a program the app starts: the runtime's own here.
           echo "^speling" | flatpak run --command=hunspell com.neuralgtr.native -a -i utf-8 -d en_US | grep "spelling"
           # Reading aloud with a voice of the computer comes with the package, as a WAV file.
@@ -200,7 +198,6 @@ jobs:
           NGTR_TRY_PAGES=no xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /snap/bin/neuralgtr-native
           sudo apt-get install -y libwebkit2gtk-4.1-0 libasound2t64 libnss3 libgbm1 libcups2t64 libxcomposite1 libxdamage1 libxrandr2
           NGTR_TRY_ENGINE=there xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /snap/bin/neuralgtr-native
-          node app/packaging/try.mjs meet "$(command -v snap)" run --shell neuralgtr-native -c 'exec "$SNAP/usr/lib/neuralgtr-native/resources/bin/node" "$@"' node
           # And the computer's own here.
           sudo apt-get install -y hunspell hunspell-en-us
           echo "^speling" | snap run --shell neuralgtr-native -c "hunspell -a -i utf-8 -d en_US" | grep "spelling"

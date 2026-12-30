@@ -16,7 +16,6 @@ import { app, BrowserWindow, invoke } from "./system.js";
 import { goesThere, inPlace, type openElsewhere } from "./elsewhere.js";
 import { openFrames } from "./frames.js";
 import { previewFile } from "./preview.js";
-import type { openHandover } from "./handover.js";
 import type { openPython } from "./python.js";
 import { rulesIn } from "./rules.js";
 import { openSessionFile, saveSession } from "./session-files.js";
@@ -46,7 +45,7 @@ export interface AppInfo {
   locale: string;
 }
 
-export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>, elsewhere?: ReturnType<typeof openElsewhere>, handover?: ReturnType<typeof openHandover>) {
+export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () => AppInfo, notice: (channel: string, data: unknown) => void, python: ReturnType<typeof openPython>, elsewhere?: ReturnType<typeof openElsewhere>) {
   // The app says it, system by system (docs/operations/security.md#switching-websites-on).
   limitBrowser({ websites: process.env.NEURALGTR_NATIVE_WEBSITES === "on", devtools: ENGINE, extensions: takesExtensions() && (!ENGINE || process.platform === "darwin") });
   const engine = ENGINE ? openEngine((o) => notice("app:engine", o)) : null;
@@ -100,8 +99,6 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
     ...python.calls,
     /** Another computer that Code works on. */
     ...elsewhere?.calls,
-    /** Bringing the Electron app's data over. */
-    ...handover?.calls,
     "code:plugin-remove": async (a) => {
       const r = (await invoke("code:plugin-remove", a)) as { removed?: boolean };
       if (r.removed) frames.forget(String(a.id));

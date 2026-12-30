@@ -352,7 +352,7 @@ programs of an ordinary PATH. It guarantees:
 | `code/terminal.ts`, `code/terminal-service.ts` | the project's terminal, `mkfifo`, `ps` | by name or path |
 | `code/screen.ts`, `app-host/screen-system.ts` | the input helper, `open`, `gio`, `tccutil` | by path; `gio` by name |
 | `code/editors.ts`, `code/elsewhere.ts`, `code/elsewhere-hosts.ts` | editors, `ssh`, `docker`, `wsl.exe` | the full path from PATH, or by name |
-| `code/browser-import.ts`, `code/browser-profile.ts`, `handover/access.ts`, `app-host/system.ts` | the keychain's tool, `xattr`, `whoami`, `icacls`, `codesign`, the host's own processes | by path; Linux's `secret-tool` by name |
+| `code/browser-import.ts`, `code/browser-profile.ts`, `app-host/system.ts` | the keychain's tool, `xattr`, `codesign`, the host's own processes | by path; Linux's `secret-tool` by name |
 | `app-host/system-voice.ts` | the system's voice | by name or path |
 | `local-*.ts` | llama-server, MLX, converters, `tar`, the graphics card's tools | by path, or by name |
 | `cli/` | npm for `ngtr upgrade`, the tools of `ngtr launch`, your editor, the browser, the clipboard, `ssh` | by name, or the full path from PATH |
@@ -360,14 +360,6 @@ programs of an ordinary PATH. It guarantees:
 Outside it are the web app's test provider for cloud sessions (`web/src/lib/server/cloud/local-provider.ts`), which
 works in the server's own folder. The linter refuses `node:child_process` in the rest of the web app's code too, which the app and `ngtr` share. The app's
 Rust code starts system tools by full path or through Rust's standard library, which doesn't look in the current folder.
-
-### Taking the Electron app's data
-
-The Electron app (0.7.0, its last version) can give its data to today's app on the same computer, only after a press in its own window and a yes in its own
-dialog, which names what is copied. Another program of the same user can't be kept out of that channel, so nothing secret goes through it, and
-what arrives is treated as untrusted. On macOS there is no channel but a file in the Electron app's data folder, for the user alone, out of the
-backup and deleted within a week when either app is opened ([The copy on a Mac](../product/desktop-core.md#the-copy-on-a-mac)). The threat model is in [desktop-core.md](../product/desktop-core.md#who-can-take-part); the refusals are tested in
-`desktop/src/handover/` and `desktop/src/app-host/handover.test.ts`.
 
 ## The built-in browser
 

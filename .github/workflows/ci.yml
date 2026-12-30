@@ -86,7 +86,7 @@ jobs:
             case "$f" in web/*|heroku.yml|app/fixtures/*) web=true ;; esac
             # The desktop app, ngtr and both extensions build on web/src and web's packages; the desktop tests also read evals/app
             # (the scoreboard's cases) and the native app's sources (which texts its windows use).
-            case "$f" in desktop/*|app/fixtures/*|app/crates/*/src/*|app/packaging/host-files.mjs|app/packaging/checkpoints.mjs|app/packaging/neuralgtr.rb|app/packaging/linux/*|evals/app/*|web/src/*|web/package.json|web/package-lock.json) desktop=true ;; esac
+            case "$f" in desktop/*|app/fixtures/*|app/crates/*/src/*|app/packaging/host-files.mjs|app/packaging/neuralgtr.rb|app/packaging/linux/*|evals/app/*|web/src/*|web/package.json|web/package-lock.json) desktop=true ;; esac
             case "$f" in extension/*|web/src/*|web/package.json|web/package-lock.json) extension=true ;; esac
             case "$f" in vscode/*|web/src/*|web/package.json|web/package-lock.json) vscode=true ;; esac
             case "$f" in sdk/*|web/src/*|web/package.json|web/package-lock.json) sdk=true ;; esac
@@ -198,13 +198,13 @@ jobs:
           bwrap --unshare-pid --unshare-net --ro-bind / / true
       - name: Unit tests
         run: npm test
-      # Fails when a module imports what the app's host doesn't have (src/app-host/electron.ts).
+      # Fails when a module imports what the app's host doesn't have (src/app-host/system.ts).
       - name: Bundle the app's host
         run: node scripts/build-main.mjs
 
   desktop-windows:
     # Which program a name starts (docs/operations/security.md#starting-programs) and what becomes of a model that both desktop
-    # apps have (docs/product/desktop-core.md#models) can only be tried on Windows.
+    # apps have (docs/product/desktop.md#the-electron-app) can only be tried on Windows.
     name: Desktop (what only Windows shows)
     needs: changes
     if: needs.changes.outputs.desktop == 'true'
@@ -228,7 +228,7 @@ jobs:
       # Each of these runs also when one before it failed, so that one run shows all that is wrong.
       - run: npx vitest run src/start.test.ts
       # What becomes of a file that is open in another program, and of its other name, is the system's.
-      - run: npx vitest run src/local-earlier.test.ts
+      - run: npx vitest run src/local-shared.test.ts
         if: ${{ !cancelled() }}
       - run: npx vitest run src/code/lsp.test.ts -t "diagnoseFile"
         if: ${{ !cancelled() }}

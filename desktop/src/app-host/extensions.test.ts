@@ -89,7 +89,7 @@ const add = async (manifest: object, more: Record<string, string> = {}) => {
 };
 
 beforeAll(async () => {
-  configure({ data, logs: data, downloads: data, resources: data, version: "1.0.0", languages: ["en-US"], electronData: null, countFeed: null });
+  configure({ data, logs: data, downloads: data, resources: data, version: "1.0.0", languages: ["en-US"], countFeed: null });
   setProfileFolder(() => data);
   await web.setProxy();
   await (await import("../keychain")).startKeychain();

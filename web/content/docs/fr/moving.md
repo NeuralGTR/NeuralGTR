@@ -3,19 +3,21 @@ title: "Passer à la nouvelle application"
 description: "Emportez vos conversations, vos réglages et vos sessions Code de l’ancienne application de bureau NeuralGTR vers la nouvelle, sur Mac, Windows ou Linux."
 section: apps
 order: 11
-reviewed: 2026-12-27
+reviewed: 2026-12-31
 sources: docs/product/desktop-core.md, docs/product/desktop.md
-translated: f606ab1c5e5eab67
+translated: 4f1478258e0f076a
 ---
 
 L’application de bureau NeuralGTR a été réécrite. La nouvelle est une application à part, avec son propre dossier de données, et elle copie ce que vous avez quand vous le demandez. L’ancienne application garde tout ce qu’elle a.
+
+**Il faut la version 0.7.0 des deux applications.** Les versions suivantes de la nouvelle ne peuvent plus rien reprendre : prenez donc la nouvelle application sur [la page de la version 0.7.0](https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.7.0) et faites la copie avant qu’elle ne se mette à jour. Si une version plus récente de la nouvelle application a déjà été ouverte sur cet ordinateur, ce que vous copiez avec la 0.7.0 n’y apparaît plus.
 
 ## Sur Mac
 
 Les deux applications s’appellent NeuralGTR : dans Applications, la nouvelle prend donc la place de l’ancienne. Faites la copie avant de la remplacer.
 
 1. Dans l’application que vous avez, choisissez **Rechercher des mises à jour…** dans le menu de l’application et installez la version la plus récente.
-2. Choisissez **Passer au nouveau NeuralGTR**, au-dessus du champ de message ou dans **Paramètres → Vos données**, et autorisez la copie. La page de téléchargement de la nouvelle application s’ouvre quand la copie est prête.
+2. Choisissez **Passer au nouveau NeuralGTR**, au-dessus du champ de message ou dans **Paramètres → Vos données**, et autorisez la copie. Quand la copie est prête, une page de téléchargement s’ouvre. Prenez plutôt la nouvelle application sur [la page de la version 0.7.0](https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.7.0).
 3. Ouvrez le fichier de la nouvelle application et faites glisser **NeuralGTR** dans Applications. Choisissez **Remplacer**.
 4. Ouvrez-la. Elle a trouvé votre copie et demande **L’ajouter ici ?** Choisissez **Ajouter**.
 
@@ -26,13 +28,13 @@ La copie est un fichier privé sur votre Mac. Elle est supprimée une fois ajout
 Les deux applications peuvent être installées côte à côte, et elles communiquent entre elles sur votre ordinateur.
 
 1. Mettez à jour l’application que vous avez.
-2. [Téléchargez](https://neuralgtr.com/download) la nouvelle application, installez-la et ouvrez-la.
+2. Téléchargez la nouvelle application sur [la page de la version 0.7.0](https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.7.0), installez-la et ouvrez-la.
 3. Dans la nouvelle application, choisissez **Copier**.
 4. Dans les 5 minutes, choisissez **Passer au nouveau NeuralGTR** dans l’ancienne application, au-dessus du champ de message ou dans **Paramètres → Vos données**, et autorisez la copie.
 
 Vous pouvez fermer la fenêtre qui montre l’avancement et continuer à utiliser NeuralGTR pendant ce temps.
 
-Si vous avez l’ancienne application sous forme de Flatpak, de Snap ou de paquet Arch, la nouvelle existe aussi sous cette forme : elle se trouve sur la page de téléchargement, sous **Tous les fichiers et sommes de contrôle, plus Flatpak, Snap et Arch**. Elle s’installe à côté de l’ancienne.
+Si vous avez l’ancienne application sous forme de Flatpak, de Snap ou de paquet Arch, la nouvelle existe aussi sous cette forme, sur la même page. Elle s’installe à côté de l’ancienne.
 
 ## Ce qui vous suit
 

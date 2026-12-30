@@ -104,7 +104,7 @@ const tool = async (name: string, a: Record<string, unknown> = {}) => browserToo
 beforeAll(() => {
   mkdirSync(path.join(root, "sub"), { recursive: true });
   writeFileSync(path.join(root, "sub", "página.html"), "");
-  configure({ data: path.join(base, "data"), logs: base, downloads: base, resources: base, version: "1.0.0", languages: ["en-US"], electronData: null, countFeed: null });
+  configure({ data: path.join(base, "data"), logs: base, downloads: base, resources: base, version: "1.0.0", languages: ["en-US"], countFeed: null });
   setBrowserEmitter((s) => states.push(s));
   setWebOrders(system);
   whenUnkept(tellUnkept);

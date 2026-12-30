@@ -837,7 +837,7 @@
     "title": "Descarga NeuralGTR",
     "lead": "La app de escritorio gratuita para macOS, Windows y Linux. Ejecuta modelos en tu propio equipo, usa tus propias claves y trabaja en proyectos con Code, sin cuenta.",
     "movingTitle": "¿Ya tienes NeuralGTR en este equipo?",
-    "movingBody": "Esta es una app nueva, y tus chats, ajustes y sesiones de Code pueden venir contigo. <b>En un Mac, empieza en la app que tienes:</b> actualízala y luego elige <b>Pasarte al nuevo NeuralGTR</b>. La app nueva ocupa su lugar en Aplicaciones. En Windows y Linux, instala primero esta junto a la otra. <docs>Cómo pasarte</docs> · <earlier>Obtener la app anterior</earlier>",
+    "movingBody": "Los chats, ajustes y sesiones de Code de la app anterior no se pueden traer a esta versión. La versión 0.7.0 de las dos apps todavía puede hacerlo. En cualquier caso, los datos de la app anterior se quedan en tu equipo. <docs>Cómo pasarte</docs> · <earlier>Versión 0.7.0</earlier>",
     "comingSoon": "La app de escritorio todavía no ha salido. Usa hoy NeuralGTR en tu navegador; las descargas estarán aquí con la primera versión.",
     "forThisMac": "Descargar para Mac (Apple silicon)",
     "forThisMacIntel": "Descargar para Mac (Intel)",

@@ -3,19 +3,21 @@ title: "Pasarte a la nueva app"
 description: "Lleva tus chats, ajustes y sesiones de Code de la app de escritorio anterior de NeuralGTR a la nueva, en un Mac, Windows o Linux."
 section: apps
 order: 11
-reviewed: 2026-12-27
+reviewed: 2026-12-31
 sources: docs/product/desktop-core.md, docs/product/desktop.md
-translated: f606ab1c5e5eab67
+translated: 4f1478258e0f076a
 ---
 
 La app de escritorio de NeuralGTR se ha escrito de nuevo. La nueva es una app aparte, con su propia carpeta de datos, y copia lo que tienes cuando se lo pides. La app anterior conserva todo lo que tiene.
+
+**Hace falta la versión 0.7.0 de las dos apps.** Las versiones posteriores de la nueva ya no pueden traer nada, así que descarga la nueva app desde [la página de la versión 0.7.0](https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.7.0) y haz la copia antes de que se actualice. Si en este equipo ya se ha abierto una versión más reciente de la nueva app, lo que copies con la 0.7.0 ya no aparecerá en ella.
 
 ## En un Mac
 
 Las dos apps se llaman NeuralGTR, así que en Aplicaciones la nueva ocupa el lugar de la anterior. Haz la copia antes de reemplazarla.
 
 1. En la app que tienes, elige **Buscar actualizaciones…** en el menú de la app e instala la versión más reciente.
-2. Elige **Pasarte al nuevo NeuralGTR**, encima del cuadro de mensaje o en **Ajustes → Tus datos**, y permite la copia. La página para descargar la nueva app se abre cuando la copia está lista.
+2. Elige **Pasarte al nuevo NeuralGTR**, encima del cuadro de mensaje o en **Ajustes → Tus datos**, y permite la copia. Cuando la copia está lista, se abre una página de descarga. Descarga la nueva app desde [la página de la versión 0.7.0](https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.7.0) en su lugar.
 3. Abre el archivo de la nueva app y arrastra **NeuralGTR** a Aplicaciones. Elige **Reemplazar**.
 4. Ábrela. Ha encontrado tu copia y pregunta **¿Añadirla aquí?** Elige **Añadir**.
 
@@ -26,13 +28,13 @@ La copia es un archivo privado en tu Mac. Se elimina en cuanto se añade. Si no 
 Las dos apps pueden estar instaladas a la vez y se comunican entre sí en tu equipo.
 
 1. Actualiza la app que tienes.
-2. [Descarga](https://neuralgtr.com/download) la nueva app, instálala y ábrela.
+2. Descarga la nueva app desde [la página de la versión 0.7.0](https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.7.0), instálala y ábrela.
 3. En la nueva app, elige **Copiar**.
 4. Antes de que pasen 5 minutos, elige **Pasarte al nuevo NeuralGTR** en la app anterior, encima del cuadro de mensaje o en **Ajustes → Tus datos**, y permite la copia.
 
 Puedes cerrar la ventana que muestra el progreso y seguir usando NeuralGTR mientras tanto.
 
-Si tienes la app anterior como Flatpak, Snap o paquete de Arch, la nueva también viene así: la encontrarás en la página de descarga, en **Todos los archivos y sumas de verificación, además de Flatpak, Snap y Arch**. Se instala junto a la anterior.
+Si tienes la app anterior como Flatpak, Snap o paquete de Arch, la nueva también viene así, en la misma página. Se instala junto a la anterior.
 
 ## Qué viene contigo
 

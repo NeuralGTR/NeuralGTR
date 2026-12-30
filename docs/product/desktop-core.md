@@ -4,7 +4,7 @@ NeuralGTR Desktop is a native Rust app. This page covers its parts: the core in 
 behind them, in `desktop/src/app-host/`. The core starts that host, keeps its sessions current, and turns them into plain data the window draws.
 
 Status: this is the desktop app people download, since 0.7.0. What it is for its users, and how it is released, is in [desktop.md](desktop.md). The Electron app
-before it is gone from the repository: [what became of it](desktop.md#the-electron-app), [how its users move](#from-the-electron-app).
+before it is gone from the repository: [what became of it](desktop.md#the-electron-app).
 
 ## Contents
 
@@ -21,7 +21,6 @@ before it is gone from the repository: [what became of it](desktop.md#the-electr
 - [The text models](#the-text-models)
 - [The window](#the-window)
 - [Packages](#packages)
-- [From the Electron app](#from-the-electron-app)
 - [Updates](#updates)
 - [ngtr-follow](#ngtr-follow)
 - [Tests](#tests)
@@ -289,7 +288,6 @@ and seals each text with it (XChaCha20-Poly1305). The host writes the sealed tex
 - Without a keychain, or with one that is locked or refuses, sign-ins and keys last until the app quits. Settings says so beside a provider's or a search engine's key and names what to install on Linux. No key is written down unsealed instead.
 - Calls may wait for the user to unlock the keychain, so they never go on the thread that draws.
 - Texts the Electron app sealed can't be opened with this key, and the app never asks for that one's (**NeuralGTR Safe Storage**): macOS would ask the user for their password.
-  So no key and no sign-in is carried over ([the whole handover](#the-whole-handover)).
 
 **On macOS the entry opens without a question only for the app that made it.** macOS knows that app by the requirement in its signature:
 
@@ -352,7 +350,6 @@ cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --ap
 | --- | --- |
 | `--data FOLDER` | Where it keeps its data. Use a folder of its own, never the Electron app's; only one copy opens it at a time |
 | `--language TAG` | The language, instead of the system's. One picked in Settings goes before both, and shows from the next start |
-| `--electron-data FOLDER` | The Electron app's data, to [offer a copy of it](#from-the-electron-app). With `--data` it isn't looked for |
 
 Its secrets are sealed with a key in the system's keychain, named "NeuralGTR Native". The host may ask for them, so **a packaged program
 refuses `--node` and `--app-host`**, also when it is copied out of its package: another program could otherwise start the installed app with
@@ -1454,34 +1451,7 @@ host to answer and closes it again. `try.mjs` uses it to try a package with a da
 node app/packaging/try.mjs start "/path/to/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
 ```
 
-`try.mjs changed` alters one file of a Mac app's host at a time and expects the app to refuse each, and `try.mjs meet` checks that a Flatpak or a Snap
-reaches the folder of [the whole handover](#the-whole-handover).
-
-`try.mjs handover` tries that handover between the two packaged apps, on GitHub's machines only, since it deletes both apps' data at the end.
-It gives the Electron app a large made-up install: 3,000 chats, 40 files of 1 MB, 300 sessions and a checkpoint of 400 MB in a real git store. It starts both apps
-and presses the buttons a user would, by name, through what the system offers screen readers (`app/packaging/press/`). On
-Linux the Electron app's own question box isn't among that, so the trial reads it from the screen. Neither app has a way around its questions. In order:
-
-1. A no in the Electron app, after which nothing may be sent.
-2. A copy during which the native app is killed. Its next start must say so, with nothing half done left behind.
-3. A copy during which the Electron app is killed. The native app must say so too.
-4. A copy that goes through. The trial looks for what came over, and that no key did. All of a store that holds checkpoints must be the same
-   file for file, its settings new and nothing else there (`app/packaging/checkpoints.mjs`; what differs is named with sizes and sums). Going back
-   to the checkpoint must give the files that were there. `desktop/src/handover/handover.test.ts` checks the same without the apps, with a copy that is cut at every line of a store.
-5. The native app's data is deleted and the Electron app started again. Its chats, files, sessions and checkpoints must be what they were.
-
-On a Mac it goes through [the copy in a file](#the-copy-on-a-mac): a no writes nothing, half a copy is never offered and goes at the Electron app's next
-start, nobody else can open a whole one, and it still waits after the native app was killed while adding it. It goes once it was added.
-
-**Status (2026-12-28): all five steps passed in one run on a Mac with Apple silicon, Windows, the `.deb`, the Flatpak and the Snap** (x64 but for the Mac; `61992989`, with the packages of `c36def81`).
-With 3000 chats, 300 sessions and 400 MB to go back to, bringing it all over took 45 s on the Mac and 20 to 30 s on the others.
-
-It waits for two things: on Windows, that Chromium has written down what it encrypts the made-up keys with before that first start is ended, and that the
-result can be read whole, since a screen reader may get only a part of a window that is changing. Before all that, the Electron app is given what the feed would say, and its page must show that the new NeuralGTR is here, with the button to move (not run yet, 2026-12-29).
-`.github/workflows/native-handover.yml` runs it on macOS,
-Windows and Linux (the `.deb`, both Flatpaks, both Snaps and both Arch packages): by hand, with the number of an earlier run whose native packages it takes, for all of them or for one system (`-f system=Arch`).
-On Arch both packages are made from their recipes in Arch's own container (`app/packaging/press/arch.sh`), as no machine of GitHub's has Arch.
-**Status (2026-12-28):** passed there too, in 1 min 48 s. Since the Electron app left the repository, the trial takes that app from the release 0.7.0, on every system; it hasn't run that way yet.
+`try.mjs changed` alters one file of a Mac app's host at a time and expects the app to refuse each.
 
 It also offers the package another host with `--node` and `--app-host`, which must be refused without being run, and prints how long the parts of the
 start and of closing took.
@@ -1525,8 +1495,8 @@ with our own Chromium on four systems), from the files themselves. Each run says
 
 ### Using a package
 
-`try.mjs use` does with an installed package what a person does, against a made-up model on the same computer. It presses the buttons by name like the
-handover's trial, and runs on GitHub's machines only, as it uses the app's real folders and deletes them:
+`try.mjs use` does with an installed package what a person does, against a made-up model on the same computer. It presses the buttons by name, through what the system offers screen readers
+(`app/packaging/press/`), and runs on GitHub's machines only, as it uses the app's real folders and deletes them:
 
 1. The first start and its welcome, then quitting.
 2. A session with a command, which mustn't run before the yes, and a question, whose answer must reach the model.
@@ -1817,147 +1787,6 @@ own application finder, links with the app closed and open, turning it off, and 
 
 The app doesn't show or copy these addresses anywhere yet.
 
-## From the Electron app
-
-Until the user answers, the native app's window offers to bring over what the Electron app has (`desktop/src/app-host/handover.ts`).
-**Nothing waits for the answer:** chats, models and settings work meanwhile. After **Not now** it stays in Settings → Your data, and a second
-time adds only what is new. The user starts all of it:
-
-- **Copy** brings everything, with the Electron app's help ([the whole handover](#the-whole-handover)).
-- **Whoever has that app's data and not the app any more** is told **Your earlier chats are still on this computer**, with **Get the earlier app**. The
-  website's `/download/earlier` leads to the last release that has it, also after later ones without it. On a Mac it is opened from Downloads: in
-  Applications it would take this app's place, and it doesn't offer to move there.
-- **Copy only Code** needs no other app: it reads what Code keeps as files in the Electron app's data folder, also while that app
-  runs, and changes nothing there. It is offered while there are such files.
-
-Both show how far they are and can be stopped. Once all of it is there and no turn or reply is running, the app starts its host again, which adds
-it first. Of NeuralGTR Code, both bring the same:
-
-| Copied | How |
-| --- | --- |
-| Projects | As they are, with the sandbox on where it was on |
-| Worktrees | Only what git itself knows as a worktree of a project that is here or in the copy, in `~/NeuralGTR Code/.worktrees`. The sandbox, network and other folders are its project's here, as the user's rules for that project hold in it too |
-| Sessions | What was said and where they work, in **Ask** mode. Without a running turn or goal, computer access, and what plugins and the project's instructions had put into the prompt, which the app makes anew |
-| Checkpoints | So a copied session can still be rewound. Only git's own data: its settings are written anew, as they can name a program for git to run. A store that isn't in git's usual format is left out and named |
-| Automations | Turned off, so none runs in both apps, in **Ask** mode, and with the project as it is here. One without its project is left out and named |
-
-- **Not copied on purpose:** remembered approvals, trusted hooks, screen control's permission, paired phones and browsers, and the
-  computer's id. The app asks again.
-- **Only with the Electron app's help:** chats, settings, memories and knowledge bases, which its window keeps in Chromium's own storage.
-- **What can't be read** is left out and named in the window. If the projects can't be read or the disk is full, nothing is copied, the app
-  says so and the user can try again.
-- **A session's worktree is shared:** it is a folder in `~/NeuralGTR Code`, not in either app's data, so removing it in one app removes it for
-  the other.
-
-### The whole handover
-
-Everything else needs the Electron app's help, so here the Electron app gives its data and the native app takes it.
-
-On macOS it goes through a file ([the copy on a Mac](#the-copy-on-a-mac)); on Windows and Linux like this:
-
-1. The user starts it in the native app, which waits for up to 5 minutes.
-2. In the Electron app they press **Move to the new NeuralGTR**, in [the notice](desktop.md#the-electron-app) or in Settings → Your data, and say yes
-   in a native dialog that names what is copied and what isn't. Nothing else starts it: no other page, model, link or paired device.
-3. The data is streamed. Both apps show how far it is and can stop it.
-4. When all of it is there and no turn or reply is running, the native app starts its host again, which adds it before anything else reads the
-   data. Then the window says what was added, what was there already, what couldn't be copied, and what to set up again.
-
-| Copied | How |
-| --- | --- |
-| Chats, projects, memories, knowledge bases, attachments, canvases, made pictures and videos | Read by the Electron app's own window (a copy of its code is in `web/src/lib/handover/read.ts`, for the tests), one item at a time |
-| Settings, shortcuts, presets, skills, theme and language | Taken only where the native app still has the default |
-| Local models, and your own on top of them | The same files, without taking space twice ([Models](#models)) |
-| Code's projects, sessions, checkpoints and automations | As in the table above |
-| MCP servers with a plain web address | Only its scheme and host, with no path, `/mcp` or `/sse`. Any other part may hold a key, so a server with more in its address, with a header or with a command is named, to be set up again |
-
-- **Signed in to or typed again:** the account, a ChatGPT plan, connectors, provider keys and search keys. The result names them, also on
-  a computer without a keychain; no key is in what is sent.
-- **What the user wrote comes as it is.** A key that they put into a chat, a session or an automation's words is in the copy too.
-- **Left in the account:** chats shared with others. They are back once the user signs in, and the result names them.
-- **Asked anew:** permission modes (sessions and automations come in **Ask**), computer access, rules, remembered approvals, trusted hooks, screen control, paired phones and browsers.
-- **The Electron app only reads its data.** Both apps go on side by side, and what is deleted later in one stays in the other.
-- **Nothing here is replaced, and a second time adds only what is new.** What was brought over once and deleted here doesn't come back.
-- **An interruption leaves nothing half done.** What arrives waits in `handover/` in the native app's data folder, and counts only once its last line, with
-  the number of items and their SHA-256, matches. Adding it is one transaction for the chats and a rename for each file; when the app is closed
-  meanwhile, the next start does it again. What a crash left half done is deleted at the next start of either app.
-- **A copy that failed is said until the user has read it,** also after the native app was closed (`handover-failed` in its data folder).
-- **On Windows and Linux, in every package.** The two meet in `~/.neuralgtr/handover/`, which the Flatpaks reach too (`--filesystem=host`), and the Snaps, being classic. A Flatpak doesn't see whether
-  the other app is installed, so there it is always offered.
-
-#### The copy on a Mac
-
-On a Mac both apps are `NeuralGTR.app`, so putting the new one into Applications can take the earlier one's place, and then there is none to ask.
-So the Electron app writes its copy into a file, which waits for this one (`desktop/src/handover/copy-file.ts`). It says what the stream
-would and has the same in it: no sign-in and no key.
-
-1. In the Electron app the user presses **Move to the new NeuralGTR** and says yes in a native dialog, which names what is copied and what
-   becomes of the file. When the disk is too full, that is said instead.
-2. The copy is written to `handover-copy/` in the Electron app's own data folder. Settings then says that it waits, and has **Delete the copy**.
-3. The native app looks every few seconds whether there is one, asks **Add it here?** with its day and the number of chats, and adds it like the stream.
-
-| | |
-| --- | --- |
-| Who can open it | Only the user: the folder and the file are theirs alone from the moment they are made. The native app takes no file that others can open, that belongs to someone else, or that has a second name |
-| Links | None is followed, for the folder or the file, by either app |
-| Half a copy | Has another name until all of it is on the disk, and is never offered. One that a crash left is deleted at the Electron app's next start |
-| Backups | The folder is taken out of Time Machine before anything is in it; if macOS refuses, there is no copy. A local snapshot of the whole disk can still have it for as long as macOS keeps that |
-| How long it stays | Until it was added and the native app's own data says so, until **Delete the copy** in either app, or for 7 days: then either app deletes it, at its start or within the hour while it runs. If neither is opened again it stays, which the dialog says |
-| The agent | The folder is in the Electron app's data, one of `PRIVATE_HOME_PATHS`: file tools refuse it, and sandboxed and computer-access commands can't read it. A command that the user allows in a project without the sandbox, or with their credentials, runs as the user and can, as it can the data itself |
-| Another program of the same user | Can read it, as it can the Electron app's data ([Who can take part](#who-can-take-part)). The dialog says so |
-
-#### Who can take part
-
-On macOS there is no such channel. Elsewhere the Electron app opens a Unix socket (Windows: a named pipe with a random name) after the user's yes, for 5 minutes and one connection, and
-leaves its address and a random 256-bit word in that folder, which only the user can open: by its mode, and on Windows by an access list with the user alone. Files there
-and in `handover/` are the user's only from the moment they are made, and no link is followed. Node can't set who may open a named pipe on Windows; its
-default lets others read at most, and without the word nothing is said. Whoever connects must say the word first; a wrong one
-closes the door.
-
-| Who | What stops them |
-| --- | --- |
-| Another user of the computer | The folder's permissions, and the word |
-| A web page, a model's reply, a link, a paired device | The calls answer only the app's own window, and the dialog is the main process's |
-| Something that pretends to be the Electron app | What arrives is treated as a backup of unknown origin: checked, never over what is there, no path from it is used, and nothing in it can run (only git's data of a checkpoint and none of its settings or hooks, sessions and automations in **Ask** mode, automations off, no folder that takes a project's rules or approvals for itself, no project that the app wouldn't open, no MCP server that is a command). A session, project or automation with a part that isn't what the app writes is left out and named (`web/src/lib/agent/shapes.ts`). An automation brings no instructions that the user doesn't see, and the result names each MCP server with its address. A server with the name of one whose tools the user no longer wants to be asked about is left out |
-| **The agent** | The folder is one of `PRIVATE_HOME_PATHS`: file tools refuse it, and sandboxed and computer-access commands can't read it. bubblewrap covers only what is there when a command starts, so on Linux the app makes the folder before each one, and it is never deleted. A command without a sandbox runs as the user and can read it |
-| **Another program of the same user** | **Nothing.** It can read the word. It could already read the same data from the Electron app's folder, except where a package keeps that folder from it (Flatpak), and there only in the minutes after a yes |
-
-The last row is why no key goes this way. A program can't soundly prove which app it is to another one of the same user on Windows (DPAPI opens
-for every program of the user) or Linux (nor does the keyring tell programs apart). On macOS it can, between two apps signed by
-the same team, with a keychain group both are in; that isn't built ([decision](../project/decisions.md#2026-12-24-the-electron-app-hands-its-data-over-without-keys)).
-
-#### Models
-
-The Electron app's downloaded models aren't sent. While the rest is added, the native app reads that app's list itself and gives each file a second name (a
-hard link) in its own `models` folder (`desktop/src/handover/models.ts`, `desktop/src/local-earlier.ts`). There is one file on the disk, which each app has
-under a name of its own.
-
-- **Only after the user's Copy or Add of everything.** Whoever copied only Code, or said no, finds these models in **Settings → Models → On this computer →
-  Already on this computer** and takes them one at a time.
-- **Neither app changes a finished file.** A download, an import and a conversion write a new file and rename it, so what one app downloads or deletes
-  leaves the other's file whole, also while it runs. Windows may refuse to delete a file that a program has open: the app then says to stop the model in the other app first.
-- **Deleting a model in one app frees no space while the other has it.** The question before says so, in both apps.
-- **Kept elsewhere:** a file of the user's own, one in a folder they chose for downloads, and Ollama's and LM Studio's are used where they are, and this
-  app never deletes them.
-- **The user's own models** come with their instructions, settings and adapter. The instructions are text for the model; nothing in them runs or
-  turns a tool on. How models are run (idle time, context, what speaks and listens) comes too while nothing was set here. The downloads folder and the conversations
-  kept on disk don't, and a model that was too big for the computer's memory has to be started by hand again.
-- **Not the engines.** A GPU engine and the MLX engine are programs, which this app downloads and checks for itself. The result says when one is needed.
-- **What can't come is named** under **Still to set up here**: on another disk, on one without hard links (exFAT), or where a package doesn't see the other
-  app's folder (Flatpak). Nothing is copied in full instead.
-
-The list and the files count as being of unknown origin:
-
-| Checked | How |
-| --- | --- |
-| The list | At most 16 MB and 1,000 models. One that can't be read means no models, and the rest is added all the same |
-| Names | Only a plain name directly in that app's `models` or `adapters` folder. The size in the list isn't believed |
-| Files | Only a regular file of the same user, opened without following a link. After it has its second name, that must be the very file that was opened (device and file number); otherwise the new name goes again |
-| Content | Read under the new name, as for **Add from a file**: a GGUF model, all parts of a split one, or a whole MLX folder |
-| What is here | Never replaced: another file of that name makes the new one `name-2` |
-
-The code is in `desktop/src/handover/` (the channel, the format and the taking end; the giving end, as 0.7.0 has it, is in `desktop/src/test/` for the tests), `desktop/src/app-host/handover.ts` (the native app's state and
-calls) and `web/src/lib/handover/` (what the window has, and adding it to the chats' file).
-
 ## Updates
 
 `ngtr-update` looks 10 seconds after the start and every four hours, downloads a newer version, and puts it in place when the app
@@ -2065,9 +1894,7 @@ A release has them as files. None is in a store: Flathub, the Snap Store and the
 - **The app says that a new version is out** and opens the release's page. It installs nothing over a package that something else put there.
 - **Arch's recipe** (`app/packaging/aur.mjs`, from `linux/PKGBUILD` and `linux/SRCINFO`) names the release's two `.deb` files with their SHA-256. It is what the AUR takes, as `neuralgtr-native-bin`. CI
   compares `SRCINFO` with what `makepkg` says of the `PKGBUILD`.
-- **From the Electron app's Flatpak, Snap or Arch package:** install the native one beside it, start it and bring the data over ([the whole handover](#the-whole-handover)). They have different names, so neither replaces the
-  other.
-- `native-builds.yml` makes and uses the x64 ones. `native-handover.yml` tries the handover between both Flatpaks, both Snaps and both Arch packages.
+- `native-builds.yml` makes and uses the x64 ones.
 
 ### A rehearsal
 
@@ -2168,4 +1995,3 @@ hangs or speaks another version.
 - **Screen control on a real screen:** it hasn't been tried on one yet ([Screen control](#screen-control)).
 - **Extensions in the built-in browser** are off ([what is built](engine-extensions.md#what-is-built)), and [some of its parts](#the-built-in-browser) aren't on every system.
 - **Around the package:** the stores: Flathub, the Snap Store and the AUR ([as files until then](#flatpak-snap-and-arch)).
-- **An earlier app's account and keys** never come over ([the whole handover](#the-whole-handover)): the user signs in and types them again.

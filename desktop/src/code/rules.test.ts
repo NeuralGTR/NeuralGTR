@@ -33,8 +33,6 @@ import {
   verbatimArgs,
   windowsSandboxArgs,
 } from "./rules";
-import { copyFolder } from "../handover/copy-file";
-import { doorFolder } from "../handover/door";
 
 describe("opening files from Code", () => {
   it("opens pages, images, PDFs and text only", () => {
@@ -96,7 +94,7 @@ describe("sandbox", () => {
       ...["com.neuralgtr.desktop", id].map((app) => `.var/app/${app}/config/NeuralGTR/chats.db`),
     ];
     for (const p of hidden) expect(isPrivatePath(path.join(home, p), home), p).toBe(true);
-    expect(isPrivatePath(path.join(doorFolder(home), "door.json"), home)).toBe(true);
+    expect(isPrivatePath(path.join(home, ".neuralgtr/handover/door.json"), home)).toBe(true);
     // The installed program is no secret: the Windows sandbox grants whole folders, and none may hold one.
     expect(isPrivatePath(path.join(home, "AppData/Local/Programs", shown), home)).toBe(false);
   });
@@ -311,7 +309,7 @@ describe("computer access", () => {
     const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-home-")));
     try {
       const apps = path.join(base, "Library/Application Support");
-      const copy = path.join(copyFolder(path.join(apps, "NeuralGTR")), "copy");
+      const copy = path.join(apps, "NeuralGTR", "handover-copy", "copy");
       const theirs = [copy, path.join(apps, "NeuralGTR", "chats"), path.join(apps, "NeuralGTR Native", "chats.db")];
       const free = path.join(apps, "Other", "notes");
       for (const f of [...theirs, free]) {

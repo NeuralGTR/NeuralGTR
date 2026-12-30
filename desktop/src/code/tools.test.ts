@@ -1,14 +1,12 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 
-import { doorFolder, openDoor } from "../handover/door";
 
 import { pickFormatter } from "./format";
-import { computerPolicy, projectPolicy } from "./rules";
 import { Snapshots } from "./snapshots";
 import {
   backgroundEnded,
@@ -33,7 +31,6 @@ import {
   readFileTool,
   run,
   runCommand,
-  sandboxArgv,
   sandboxAvailable,
   sandboxKnown,
   setUpNetworkOff,
@@ -582,30 +579,6 @@ describe.runIf(sandboxAvailable())("commands in the sandbox", () => {
     if (hadSsh) expect((await runCommand(sp, { command: `ls -A ${JSON.stringify(secret)} | wc -l` })).output).toMatch(/^0\b|Operation not permitted/m);
     const net = await runCommand(sp, { command: "exec 3<>/dev/tcp/1.1.1.1/80 && echo connected", timeout_ms: 5000 });
     expect(net.output).not.toContain("connected");
-  });
-  it.skipIf(process.platform === "win32")("never see the way in for the other desktop app, whether they start before or after it opens", async () => {
-    const home = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-home-")));
-    onTestFinished(() => rmSync(home, { recursive: true, force: true }));
-    const note = path.join(doorFolder(home), "door.json");
-    for (const policy of [projectPolicy({ root: p.root, home, tmp: [], network: true }), computerPolicy(home)]) {
-      const look = () => {
-        const [program, args] = sandboxArgv(policy, ["/bin/sh", "-c", 'echo ready; read go; cat "$1" && echo seen; echo done', "sh", note]);
-        const child = spawn(program, args, { stdio: ["pipe", "pipe", "ignore"] });
-        let said = "";
-        child.stdout!.on("data", (d) => (said += String(d)));
-        const ended = new Promise((resolve) => child.on("close", resolve));
-        return { ready: () => vi.waitFor(() => expect(said).toContain("ready"), 10_000), said: async () => (child.stdin!.end("go\n"), await ended, said) };
-      };
-      const before = look();
-      await before.ready();
-      const door = await openDoor(doorFolder(home));
-      const after = look();
-      await after.ready();
-      expect(readFileSync(note, "utf8")).toContain("word");
-      expect(await before.said()).toBe("ready\ndone\n");
-      expect(await after.said()).toBe("ready\ndone\n");
-      door.close();
-    }
   });
   it("may write the project's other folders too (docs/product/code.md#projects-with-several-folders)", async () => {
     // Outside the temp folders, which commands may always write.

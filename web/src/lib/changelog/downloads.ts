@@ -67,8 +67,8 @@ export function downloadFile(releases: Release[], p: DownloadPackage): ReleaseAs
 export const downloadTarget = (releases: Release[], p: DownloadPackage): string | null => downloadFile(releases, p)?.url ?? latestRelease(releases)?.url ?? null;
 
 /**
- * `/download/earlier` (EARLIER, lib/site.ts): the release page of the last desktop app before the native one, for who has data of it and not the app
- * any more (docs/product/desktop-core.md#from-the-electron-app). Null while there is no release of it.
+ * `/download/earlier` (EARLIER, lib/site.ts): the release page of 0.7.0, the last one with the Electron app, whose data only that release's apps can still bring over
+ * (docs/product/desktop.md#the-electron-app). Null while there is no release of it.
  */
 export const earlierDownload = (releases: Release[]): string | null => electronRelease(releases)?.url ?? null;
 

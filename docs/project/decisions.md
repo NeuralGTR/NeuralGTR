@@ -4092,7 +4092,7 @@ Electron app is not counted in the native one either. Only a release that was bu
 
 The owner decided that the native app takes over everything a user has in the Electron app. The Electron app gives it after a yes in its own
 dialog, since only it can read its window's storage, and nothing is released until the owner says so: both sides are off without
-`NEURALGTR_HANDOVER=1` ([desktop-core.md](../product/desktop-core.md#the-whole-handover)).
+`NEURALGTR_HANDOVER=1` ([gone since](#2026-12-31-the-electron-app-is-removed)).
 
 - **A socket with a word in the user's folder,** not a file with everything in it: nothing is left lying about, it can be stopped, and it works in
   every package. It keeps other users out, not other programs of the same user, so no secret goes through it.
@@ -4395,8 +4395,9 @@ The weekly check, with the owner's go-ahead. The Rust part has its own entry abo
 
 - **The owner decided that the Electron app leaves the repository with the version after 0.7.0,** the last one that had both apps: its window, preload, packaging, workflow and release files. This is what
   [2026-12-26](#2026-12-26-the-native-app-becomes-neuralgtr-without-a-beta) said would happen once the new app is ready.
-- **What stays** is what today's app runs: its host and everything behind the window (`desktop/src/`), `ngtr` (`desktop/cli/`), and the side of the move that takes the data. The side that gives it is kept for the tests, as 0.7.0 has it.
+- **What stays** is what today's app runs: its host and everything behind the window (`desktop/src/`), and `ngtr` (`desktop/cli/`).
 - **Old copies aren't left alone.** Their update feed and Linux repositories go on with 0.7.0, however many releases come after it, and that version says that the new app is here. The website finds 0.7.0 by its tag once it is no longer among the newest
   100 releases. Without it in the list the website gives no list at all, since "nothing there" would make `apt update` fail.
 - **What it costs:** a security fault in the Electron app has no fix any more. The answer is to move to today's app.
-- **A window of the bundled web app no longer exists,** so its session tabs, move notice and update row went too. What the shared pages still ask of the desktop bridge is what the app's host uses to run them.
+- **The move of the data goes too,** both sides of it. 0.7.0 of both apps, which stays on GitHub, can still do it. Today's app never changes or deletes the Electron app's folder.
+- **A window of the bundled web app no longer exists,** so its session tabs and update row went too. What the shared pages still ask of the desktop bridge is what the app's host uses to run them.
