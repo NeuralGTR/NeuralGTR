@@ -46,7 +46,7 @@ before(async () => {
 
   await bundle(path.join(base, "host.mjs"));
   app = await import(pathToFileURL(path.join(base, "host.mjs")).href);
-  app.configure({ data: path.join(base, "data"), logs: base, downloads: base, resources: base, version: "1.0.0", languages: ["en-US"], electronData: null, countFeed: null });
+  app.configure({ data: path.join(base, "data"), logs: base, downloads: base, resources: base, version: "1.0.0", languages: ["en-US"], countFeed: null });
   app.limitBrowser({ websites: false, devtools: true });
   app.setBrowserEmitter(() => undefined);
   engine = app.openEngine(window);

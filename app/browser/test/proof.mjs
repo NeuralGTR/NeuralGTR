@@ -14,7 +14,7 @@ const [host, port, user, password] = line.split(" ");
 // In our Flatpak, by its own Node: the engine that was set up outside, started as the app does it (`outside` in ngtr-system).
 const ENGINES = {
   flatpak: () => ({
-    at: "/opt/neuralgtr-native-browser/ngtr-browser/ngtr-engine-starter",
+    at: "/opt/neuralgtr-desktop-browser/ngtr-browser/ngtr-engine-starter",
     inside: ["/usr/bin/env", ...["DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR"].filter((n) => process.env[n]).map((n) => `${n}=${process.env[n]}`), "/usr/bin/flatpak-spawn", "--host", "--watch-bus"],
   }),
 };

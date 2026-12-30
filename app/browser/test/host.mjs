@@ -14,7 +14,7 @@ export async function bundle(outfile) {
     entryPoints: undefined,
     stdin: {
       contents: `export { browserTool, browserView, closeBrowser, limitBrowser, scriptPage, setBrowserEmitter } from "./src/code/browser";
-        export { BrowserWindow, configure } from "./src/app-host/electron";
+        export { BrowserWindow, configure } from "./src/app-host/system";
         export { openEngine } from "./src/app-host/engine-pages";
         export { pythonPage } from "./src/app-host/python";
         export { setWebOrders } from "./src/app-host/web-view";`,
