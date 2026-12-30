@@ -34,7 +34,7 @@ use orders::{Order, Proxy, Start};
 compile_error!("Made-up microphones and cameras are for tests, never for a release.");
 use std::{
     fs::File,
-    io::{BufRead, BufReader},
+    io::{BufRead, BufReader, Write},
     path::{Path, PathBuf},
     sync::Mutex,
     time::Duration,
@@ -137,15 +137,16 @@ wrap_app! {
     }
 }
 
+unsafe extern "C" {
+    /// Chromium's own word on its version. The crate has only the one that it was made for, and a newer one may run.
+    fn cef_version_info(entry: std::os::raw::c_int) -> std::os::raw::c_int;
+}
+
 /// Pages can open now.
 fn ready() {
-    let v = sys::CHROME_VERSION_MAJOR;
-    let chromium = format!(
-        "{v}.{}.{}.{}",
-        sys::CHROME_VERSION_MINOR,
-        sys::CHROME_VERSION_BUILD,
-        sys::CHROME_VERSION_PATCH
-    );
+    // SAFETY: it takes a number and gives one, and these four are Chromium's version (`cef_version_info.h`).
+    let [major, minor, build, patch] = [4, 5, 6, 7].map(|entry| unsafe { cef_version_info(entry) });
+    let chromium = format!("{major}.{minor}.{build}.{patch}");
     OUT.say(0, &out::Said::Ready { chromium: &chromium });
 }
 
@@ -195,11 +196,14 @@ wrap_task! {
 
 /// The app removes its folder too, unless it was killed. Only one that was made for this.
 fn leave(folder: &Path) {
+    leave_within(folder, 20);
+}
+fn leave_within(folder: &Path, tries: u32) {
     if !folder.file_name().is_some_and(|n| n.to_string_lossy().starts_with("ngtr-browser-")) {
         return;
     }
     // On Windows nobody can remove what another program still has open, and Chromium's other processes end a moment later.
-    for _ in 0..20 {
+    for _ in 0..tries {
         if std::fs::remove_dir_all(folder).is_ok() || !folder.exists() {
             // By this the app knows of a folder that was left (`crates/ngtr-engine/src/folder.rs`).
             let _ = std::fs::remove_file(folder.with_extension("in-use"));
@@ -246,13 +250,24 @@ fn quit(proxy: &Proxy, folder: &Path) {
     let folder = folder.to_owned();
     std::thread::spawn(move || {
         std::thread::sleep(Duration::from_secs(5));
-        eprintln!(
+        // Nobody may be there to read it, where `eprintln!` would end this thread instead.
+        let _ = writeln!(
+            std::io::stderr(),
             "It didn't end in time and still waited for {}.",
             ENDS_WITH.lock().unwrap_or_else(|e| e.into_inner())
         );
-        leave(&folder);
-        std::process::exit(1);
+        // This process has some of it open itself, and the app doesn't wait for long (`GRACE` in `crates/ngtr-engine`).
+        leave_within(&folder, 5);
+        end_now();
     });
+}
+
+/// Ends it whatever its other threads do. Windows has each library say goodbye when a program ends as usual, which waits for good
+/// where Chromium is stuck in the middle of something.
+fn end_now() -> ! {
+    #[cfg(windows)]
+    let _ = winsafe::HPROCESS::GetCurrentProcess().TerminateProcess(1);
+    std::process::exit(1);
 }
 
 /// The pipes to the app, taken away from their usual places: Chromium's other processes get those, and must not read orders or
