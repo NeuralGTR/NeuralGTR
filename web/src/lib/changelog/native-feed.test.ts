@@ -7,7 +7,7 @@ import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
  * GitHub's own reply: nothing without a native release, never a pre-release, and never an answer that isn't its release's own.
  */
 vi.mock("server-only", () => ({}));
-vi.mock("next/cache", () => ({ cacheLife: () => undefined }));
+vi.mock("next/cache", () => ({ cacheLife: () => undefined, cacheTag: () => undefined }));
 vi.mock("next/server", async (all) => ({ ...(await all<object>()), connection: async () => undefined }));
 
 const { GET } = await import("@/app/updates/native/latest.json/route");

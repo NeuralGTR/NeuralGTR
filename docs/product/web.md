@@ -170,6 +170,11 @@ linked, shared and found. Nothing on the page is written by hand: publishing a r
   `SOURCE_URL` (`lib/site.ts`) and caches the answer for five minutes (`"use cache"`), so a new release, or one taken
   back, shows within minutes. That is about twelve calls an hour per server, inside GitHub's 60 an hour without a token.
   When GitHub doesn't answer, the last list the server read stays, for a day at most.
+- **At once.** With `NEURALGTR_GITHUB_WEBHOOK_SECRET` set (32 characters or more), GitHub can say when a release changes:
+  a webhook of the repository with that secret, content type `application/json` and only the **Releases** event, sent to
+  `<site>/api/releases/changed`. A message counts only with GitHub's signature (`X-Hub-Signature-256`). Nothing in it is
+  used: it only has the list read again, from GitHub itself. It reaches the one server process that gets it, so others,
+  and a message that is lost, wait the five minutes.
   `parseReleases()` (`lib/changelog/changelog.ts`) checks the reply where it enters: drafts, releases with no publish
   date, tags that can't be one path segment and links that aren't GitHub's are dropped. Pre-releases are shown and
   marked **Pre-release**; the newest stable one is marked **Latest**, as GitHub does.

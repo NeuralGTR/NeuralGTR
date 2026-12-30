@@ -10,7 +10,7 @@ import { installsReport } from "./installs";
 
 /** Contracts of counting installed copies (docs/product/analytics.md#app-installs), through the route the app calls. */
 
-vi.mock("next/cache", () => ({ cacheLife: () => {} }));
+vi.mock("next/cache", () => ({ cacheLife: () => {}, cacheTag: () => {} }));
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 5, 20, 12);

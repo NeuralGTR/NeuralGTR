@@ -338,10 +338,10 @@ export async function body<T = Record<string, unknown>>(request: Request): Promi
 }
 
 /**
- * A JSON body of at most `maxBytes`, read as it arrives: past that it stops reading and answers 413 with `tooBig`, so a
+ * A body of at most `maxBytes`, read as it arrives: past that it stops reading and answers 413 with `tooBig`, so a
  * huge body is never held in memory. Works without Content-Length too (NeuralGTR Desktop forwards bodies as a stream).
  */
-export async function limitedBody<T = Record<string, unknown>>(request: Request, maxBytes: number, tooBig: string): Promise<T> {
+export async function limitedBytes(request: Request, maxBytes: number, tooBig: string): Promise<Buffer> {
   if (Number(request.headers.get("content-length")) > maxBytes) throw new AccountError(tooBig, 413);
   const reader = request.body?.getReader();
   const chunks: Uint8Array[] = [];
@@ -357,8 +357,14 @@ export async function limitedBody<T = Record<string, unknown>>(request: Request,
       }
       chunks.push(value);
     }
+  return Buffer.concat(chunks);
+}
+
+/** A JSON body, read with `limitedBytes`. */
+export async function limitedBody<T = Record<string, unknown>>(request: Request, maxBytes: number, tooBig: string): Promise<T> {
+  const bytes = await limitedBytes(request, maxBytes, tooBig);
   try {
-    const data = JSON.parse(Buffer.concat(chunks).toString("utf8")) as unknown;
+    const data = JSON.parse(bytes.toString("utf8")) as unknown;
     return (data && typeof data === "object" ? data : {}) as T;
   } catch {
     return {} as T;

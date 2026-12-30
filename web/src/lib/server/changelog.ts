@@ -1,6 +1,6 @@
 import "server-only";
 
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 
 import { parseReleases, sourceRepo, type Release } from "@/lib/changelog/changelog";
 
@@ -11,6 +11,9 @@ import { parseReleases, sourceRepo, type Release } from "@/lib/changelog/changel
 export type ReleaseList = { status: "ok"; releases: Release[] } | { status: "unavailable" };
 
 const TIMEOUT_MS = 8_000;
+
+/** Marks the cached list, so GitHub's word of a change (`/api/releases/changed`) has it read again. */
+export const RELEASES_TAG = "releases";
 
 const KEPT_MS = 24 * 60 * 60 * 1000;
 let lastRead: { list: ReleaseList; at: number } | null = null;
@@ -23,6 +26,7 @@ let lastRead: { list: ReleaseList; at: number } | null = null;
  */
 export async function loadReleases(): Promise<ReleaseList> {
   "use cache";
+  cacheTag(RELEASES_TAG);
   const result = await fetchReleases();
   if (result.status === "ok") lastRead = { list: result, at: Date.now() };
   const kept = result.status === "ok" || !lastRead || Date.now() - lastRead.at > KEPT_MS ? result : lastRead.list;
