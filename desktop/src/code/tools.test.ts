@@ -36,6 +36,7 @@ import {
   sandboxArgv,
   sandboxAvailable,
   sandboxKnown,
+  setUpNetworkOff,
   showArtifact,
   statusNote,
   stopAllBackground,
@@ -622,43 +623,62 @@ describe.runIf(sandboxAvailable())("commands in the sandbox", () => {
 });
 
 describe.skipIf(process.platform === "win32")("finding out whether there is a sandbox", () => {
-  it("doesn't stand still for it, and what asks afterwards starts nothing", async () => {
-    const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-known-")));
-    const starts = path.join(dir, "starts");
-    // The helper as Windows' computers have it, which takes a while: --status says that network off isn't set up.
-    const helper = path.join(dir, "ngtr-sandbox.exe");
-    writeFileSync(helper, `#!/bin/sh\necho x >> "${starts}"\nsleep 0.3\n[ "$1" != --status ]\n`, { mode: 0o755 });
-    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
-    onTestFinished(() => {
-      Object.defineProperty(process, "platform", platform);
-      useSandboxHelper("");
-      rmSync(dir, { recursive: true, force: true });
-    });
+  let dir: string;
+  const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
+  /** The helper as Windows' computers have it. */
+  const helper = (text: string) => {
+    const file = path.join(dir, "ngtr-sandbox.exe");
+    writeFileSync(file, text, { mode: 0o755 });
     Object.defineProperty(process, "platform", { ...platform, value: "win32" });
-    useSandboxHelper(helper);
+    useSandboxHelper(file);
+  };
+  const started = () => readFileSync(path.join(dir, "starts"), "utf8").trim().split("\n");
+  beforeEach(() => {
+    dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-known-")));
+  });
+  afterEach(() => {
+    Object.defineProperty(process, "platform", platform);
+    useSandboxHelper("");
+    rmSync(dir, { recursive: true, force: true });
+  });
+  /** Takes a while for everything; network off is set up once `--setup` has run. */
+  const SLOW = `#!/bin/sh
+cd "$(dirname "$0")"
+case "$1" in --status | --setup) echo "$1" ;; *) echo command ;; esac >> starts
+sleep 0.3
+case "$1" in --status) test -e set ;; --setup) touch set ;; esac
+`;
+
+  it("doesn't stand still for it, and what asks afterwards starts nothing", async () => {
+    helper(SLOW);
     let turns = 0;
     const ticking = setInterval(() => turns++, 10);
     await Promise.all([sandboxKnown(), sandboxKnown()]);
     clearInterval(ticking);
     expect(turns).toBeGreaterThan(10);
-    const started = () => readFileSync(starts, "utf8").trim().split("\n").length;
-    expect(started()).toBe(2);
     expect([sandboxAvailable(), networkOffReady()]).toEqual([true, false]);
-    expect(started()).toBe(2);
+    expect(started()).toEqual(["command", "--status"]);
   });
 
-  it("says there is none when the helper can't start a command", async () => {
-    const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), "ngtr-known-")));
-    const helper = path.join(dir, "ngtr-sandbox.exe");
-    writeFileSync(helper, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
-    const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
-    onTestFinished(() => {
-      Object.defineProperty(process, "platform", platform);
-      useSandboxHelper("");
-      rmSync(dir, { recursive: true, force: true });
-    });
-    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
-    useSandboxHelper(helper);
+  it("goes by the old answer until setting up network off has given a new one", async () => {
+    helper(SLOW);
+    await sandboxKnown();
+    const meanwhile = new Set<boolean>();
+    const asking = setInterval(() => meanwhile.add(networkOffReady()), 10);
+    const error = await setUpNetworkOff();
+    clearInterval(asking);
+    expect(error).toBeNull();
+    expect([...meanwhile]).toEqual([false]);
+    expect(networkOffReady()).toBe(true);
+    expect(started()).toEqual(["command", "--status", "--setup", "--status"]);
+  });
+
+  it.each([
+    ["can't start a command", "#!/bin/sh\nexit 1\n"],
+    // The system refuses to start it, which Node throws on macOS.
+    ["has a wrong format", "\x7fnot a program\n"],
+  ])("says there is none when the helper %s", async (_what, text) => {
+    helper(text);
     await sandboxKnown();
     expect(sandboxAvailable()).toBe(false);
   });

@@ -566,12 +566,17 @@ function expected(): { sandbox: Sandboxer; probe: Start | null } | null {
 
 const networkOffStart = (helper: string): Start => [helper, ["--status"], { stdio: "ignore", timeout: 15_000, windowsHide: true }];
 
-/** Whether a start ends well, without standing still meanwhile. */
+/** Whether a start ends well, without standing still meanwhile. Never fails: a start that the system refuses didn't end well. */
 const endsWell = ([file, args, options]: Start): Promise<boolean> =>
   new Promise((resolve) => {
-    const child = spawn(file, args, options);
-    child.once("error", () => resolve(false));
-    child.once("exit", (code) => resolve(code === 0));
+    try {
+      const child = spawn(file, args, options);
+      child.once("error", () => resolve(false));
+      child.once("exit", (code) => resolve(code === 0));
+    } catch {
+      // Node throws most of the system's refusals (a file of a wrong format, one that a rule blocks), and hands only a few to `error`.
+      resolve(false);
+    }
   });
 
 let looking: Promise<void> | null = null;
@@ -625,9 +630,11 @@ export function setUpNetworkOff(): Promise<string | null> {
   return new Promise((resolve) =>
     execFile(sb.path, ["--setup"], { windowsHide: true, timeout: 10 * 60_000 }, (err, _out, stderr) => {
       const error = err ? String(stderr).replace(/^ngtr-sandbox: /, "").trim() || err.message : null;
-      offReady = undefined;
-      looking = null;
-      void sandboxKnown().then(() => resolve(error));
+      // Until the new answer is there the old one counts, so nobody who asks meanwhile stands still for it.
+      void endsWell(networkOffStart(sb.path)).then((ready) => {
+        offReady = ready;
+        resolve(error);
+      });
     }),
   );
 }
