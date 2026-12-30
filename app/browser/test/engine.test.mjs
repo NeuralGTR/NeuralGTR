@@ -1372,6 +1372,9 @@ test("a site gets the sound of an MP4 file to work with", { skip: !h264 }, async
     return [Math.round(b.duration), wave.filter((w, i) => i && wave[i - 1] < 0 && w >= 0).length].join();
   }, String)`);
   assert.match(got, /^3,4[34]\d$/);
+  // More at once than there are threads to wait on, as a game may have them.
+  const many = await e.js(page, `fetch("/green.mp4").then((r) => r.arrayBuffer()).then((b) => Promise.all(Array.from({ length: 300 }, () => new OfflineAudioContext(1, 1, 44100).decodeAudioData(b.slice(0))))).then((all) => all.filter((b) => b.duration > 2.9).length, String)`);
+  assert.equal(many, 300);
 });
 
 test(`the engine has ${h264 === true ? "" : "no "}decoders for H.264 and AAC of its own, as chromium.json has it`, () => {
