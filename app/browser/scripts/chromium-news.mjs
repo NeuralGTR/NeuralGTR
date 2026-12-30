@@ -27,7 +27,10 @@ export function news(pinned, cef, chrome, now) {
   const ours = /\+chromium-(\d+\.\d+\.\d+\.\d+)$/.exec(pinned.release)?.[1];
   if (!ours) throw new Error("chromium.json names no version of Chromium");
   const beta = pinned.beta === true;
-  if (!beta && Object.values(pinned.archives).some((a) => /_beta_/.test(a.file ?? ""))) throw new Error("chromium.json pins a beta and doesn't say so");
+  // Ours don't have it in their names, so CEF's list is asked too.
+  const channels = Object.keys(pinned.archives).flatMap((system) => (cef[SYSTEMS[system]]?.versions ?? []).filter((v) => v.cef_version === pinned.release).map((v) => v.channel));
+  const isBeta = Object.values(pinned.archives).some((a) => /_beta_/.test(a.file ?? "")) || (channels.length > 0 && !channels.includes("stable"));
+  if (!beta && isBeta) throw new Error("chromium.json pins a beta and doesn't say so");
   const lines = [`Pinned: Chromium ${ours} (CEF ${pinned.release.split("+")[0]})${beta ? ", a BETA until CEF has the stable build" : ""}`];
   let act = false;
   const todo = (line) => {

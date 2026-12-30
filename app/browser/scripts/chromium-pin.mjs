@@ -1,8 +1,9 @@
 // Writes the pins of another build of CEF into chromium.json:
 //   node scripts/chromium-pin.mjs 158.0.7+g8900448+chromium-158.0.8127.108
 // It reads every archive once, over 1 GB in all, and keeps none. Those of the CEF project have to match the checksum in its list.
-// A system whose file is ours keeps ours, which has to be published first, and with --ours every system gets ours. With --cef all get the
-// CEF project's, which is there sooner and plays no H.264. A beta is taken only with --beta, and chromium.json then says that it is one.
+// A system whose file is ours keeps ours, which has to be published first, and with --ours every system gets ours, or with
+// --ours=win32-arm64,darwin-x64 those too. With --cef all get the CEF project's, which is there sooner and plays no H.264. A beta is taken
+// only with --beta, and chromium.json then says that it is one.
 // docs/operations/chromium-updates.md has the whole way.
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -32,8 +33,10 @@ async function hashed(address, { sha1, size } = {}) {
 }
 
 const [release, ...options] = process.argv.slice(2);
-if (!/^[\d.]+\+g[0-9a-f]+\+chromium-[\d.]+$/.test(release ?? "") || options.some((o) => !["--cef", "--ours", "--beta"].includes(o)) || (options.includes("--cef") && options.includes("--ours"))) {
-  console.error("Which build? node scripts/chromium-pin.mjs <version, as the CEF project names it> [--cef | --ours] [--beta]");
+const named = options.filter((o) => o.startsWith("--ours=")).flatMap((o) => o.slice(7).split(","));
+const known = (o) => ["--cef", "--ours", "--beta"].includes(o) || o.startsWith("--ours=");
+if (!/^[\d.]+\+g[0-9a-f]+\+chromium-[\d.]+$/.test(release ?? "") || !options.every(known) || !named.every((s) => Object.hasOwn(SYSTEMS, s)) || (options.includes("--cef") && options.some((o) => o.startsWith("--ours")))) {
+  console.error("Which build? node scripts/chromium-pin.mjs <version, as the CEF project names it> [--cef | --ours | --ours=<system>,...] [--beta]");
   process.exit(2);
 }
 const text = readFileSync(file, "utf8");
@@ -47,7 +50,7 @@ for (const [system, { from }] of Object.entries(pinned.archives)) {
   const build = list[SYSTEMS[system]].versions.find((v) => v.cef_version === release && v.channel === channel)?.files.find((f) => f.type === "minimal");
   if (!build) throw new Error(`The CEF project has no ${channel} build ${release} for ${system}`);
   let pin;
-  if (options.includes("--ours") || (from.startsWith(OURS) && !options.includes("--cef"))) {
+  if (options.includes("--ours") || named.includes(system) || (from.startsWith(OURS) && !options.includes("--cef"))) {
     const name = `cef_binary_${release}_${SYSTEMS[system]}_minimal.tar.bz2`;
     const at = `${OURS}${encodeURIComponent(release)}/`;
     pin = { from: at, file: name, sha256: await hashed(at + encodeURIComponent(name)), h264: true };

@@ -514,7 +514,7 @@ second Chromium. `draws_own` in `ngtr-native` decides it at the start.
 - The page is in a sandbox without an origin: no storage, no cookies, no windows, dialogs or downloads. It stays where it is, and a frame in it has its text with it (`srcdoc`). Devices, the place, notifications, reading and writing the clipboard by a script, and calls between browsers (WebRTC) are closed. Nobody gets the developer tools of one.
 - It speaks as in a web view: `window.ipc.postMessage` takes a text out, 32 MB at most, and the app's word arrives as the event `everglass`. What the app says before the page can hear it waits. A page that floods the app is stopped, and the others go on: also on a slow computer, where one goes once it has said 96 MB while the engine is behind. What it had still said is thrown away unread. One that empties itself (`about:blank`) is ended.
 - **Python's worker is another kind there** (`data:` in its address, not `blob:`): in a page without an origin Chromium starts no module worker from a blob. It takes the page's policy with it, as do workers that it starts, and `test/python.test.mjs` holds it to that.
-- MP4 videos play only where the engine has H.264 ([below](#the-browser-engine)): nowhere with Chromium 160 yet. There a made video is named, and can be saved.
+- MP4 videos play only where the engine has H.264 ([below](#the-browser-engine)): so far not on Windows on ARM and Macs with Intel. There a made video is named, and can be saved.
 - What a page still can do, as in the system's web view: copy after the user pressed something in it (`execCommand`).
 - When a page's process ends, or the engine can't make the page, a diagram says so and the next gets a new page, what Python ran is over and the next run starts anew, an app or a preview says that it ended and can be started again, and a video is named. That is so in the system's web view too.
 
@@ -717,7 +717,7 @@ Electron app; a window of its own for a session has no canvas, and no button for
 picks. The host keeps them beside the chats (`web/src/lib/workspace/media-commands.ts`), and the window asks for those of the chat that
 is open. A video plays in the system's web view (`made_video.rs`), with the decoders the computer already has; the app ships none. Its page is
 the app's own, may load nothing and is told the video in pieces. Where there is no page for it (Wayland without XWayland and without [the engine](#the-apps-own-pages)), or it can't be played (Linux
-without the GStreamer codecs; an MP4 in the engine while it is Chromium 160 without our own build), the card shows its name. A file made on another device isn't here, and the card says so.
+without the GStreamer codecs; an MP4 in the engine on Windows on ARM and Macs with Intel), the card shows its name. A file made on another device isn't here, and the card says so.
 `NGTR_SAMPLE_CHATS=media` shows the cards.
 
 A hint in an empty field or line is darker than in the web app, so it can be read. As there,
@@ -919,7 +919,7 @@ Not there yet, or not on every system:
 ### The browser engine
 
 `app/browser/` is Chromium without a window, in a program of its own: pinned in `chromium.json` by its SHA-256, with
-`ngtr-browser` on top. It is the CEF project's own build of Chromium 160's beta on every system. [Our own](https://github.com/NeuralGTR/cef-builds), of the same sources, has H.264 and AAC for MP4 videos, and isn't published for 160 yet. The app's packages have the engine (no release does yet); an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS, Linux and Windows, and has
+`ngtr-browser` on top. It is Chromium 160's beta: on Linux, Windows on x64 and Macs with Apple silicon [our own build](https://github.com/NeuralGTR/cef-builds), which has H.264 and AAC for MP4 videos, and on Windows on ARM and Macs with Intel the CEF project's own, of the same sources, until ours is ready there. The app's packages have the engine (no release does yet); an app built from source starts it with `--engine`, and the app can [fetch it](#fetching-the-engine), which is off. It is made for macOS, Linux and Windows, and has
 passed its tests in CI on all three, each on both processors: see [Linux and Windows](#the-engine-on-linux-and-windows) and [Macs with Intel](#the-engine-on-macs-with-intel). It is apart from
 the app's workspace, as it needs Chromium to build and has the `unsafe` for calling it.
 
@@ -996,9 +996,9 @@ the same kind loaded such a library without it and not with it. So **a macOS rel
   in its memory and hold up the other pages. The engine looks at itself four times a second (`watch` in `engine.rs`): once its main thread
   has cost the others about two seconds in all by answering late, the page that says the most has its process ended, and with it those that say more than a quarter as much
   ([the rule, and when an honest page goes too](../operations/security.md#websites-in-the-native-app)). The console says why, and a stopped page can be loaded again.
-- **MP4 videos play on no system with Chromium 160 yet.** The CEF project's builds, which all have now, come without H.264 and AAC; our own have them, and aren't published for 160. `h264` in `chromium.json` says it for each system, and a test holds the build to it. Ours
+- **MP4 videos play on Linux, Windows on x64 and Macs with Apple silicon,** which have our own build. Windows on ARM and Macs with Intel have the CEF project's, which comes without H.264 and AAC. `h264` in `chromium.json` says it for each system, and a test holds the build to it. Ours
   also plays HEVC where macOS can decode it; no decoder for it is in our files.
-  Every system gets our own build [with Chromium 160](../operations/chromium-updates.md#the-steps), with the same formats. Patents hold on them in some countries
+  Those two get our own build too [with Chromium 160](../operations/chromium-updates.md#the-steps), with the same formats. Patents hold on them in some countries
   ([what was decided](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)).
 
 #### What websites keep

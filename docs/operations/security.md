@@ -655,7 +655,7 @@ On Linux and Windows, on x64 and ARM, the engine's tests and the proof passed in
 | Cookies and site data sealed with the system's own keychain | A test in CI, with GNOME's keyring. Without one nothing is kept, and another test asks for that. KDE's wallet isn't tried | A test in CI |
 | Certificates that the user or a company added | The engine finds none, neither trusted nor distrusted ones | Read in Chromium's code, not tried |
 | Chromium's sandbox in a package | Tried in CI for the `.deb` with Ubuntu's rule on, the Snap, and an archive and a Flatpak after [their setup](../product/desktop-core.md#the-engines-sandbox-in-each-linux-package) (2026-12-28). Without its sandbox the engine doesn't start | The starter wants [three files signed alike](../product/desktop-core.md#the-engine-on-linux-and-windows). Tried in CI in unsigned packages. In signed ones it looks at the certificate without the network, so a computer that doesn't know its issuer yet may refuse; not tried |
-| MP4 videos | Not in CEF's build, which every system has with Chromium 160 | The same |
+| MP4 videos | Play, with our own build | Play on x64, with our own build. Not on ARM, which has CEF's |
 | A review of websites, as on macOS | The lock's code was reviewed (2026-12-29); websites as a whole weren't | Not done |
 
 **What Windows doesn't have.** On macOS and Linux the system itself keeps the engine to the app's proxy, whatever happens inside it. On Windows nothing of ours does that. There, pages are held by Chromium's own sandbox, as in Chrome and in the Electron app today, and that the engine goes

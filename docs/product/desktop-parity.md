@@ -103,7 +103,7 @@ They open in the app's own Chromium only ([the engine](desktop-core.md#the-brows
 | What the Electron app does | Native | Where |
 | --- | --- | --- |
 | Opens websites | The Flatpak [sets the engine up first](desktop-core.md#the-engines-sandbox-in-each-linux-package), with the user's password, as the AppImage and the `.tar.xz` do on Ubuntu. Passed in CI on 2026-12-28 for the Flatpak | Linux |
-| Plays MP4 videos | Not with Chromium 160, which is CEF's build so far. Our own plays them, and isn't published yet; the ones for Linux, Windows on x64 and Macs with Apple silicon passed their trials (2026-12-30) | All |
+| Plays MP4 videos | Yes, with our own build of Chromium 160, which passed its trials (2026-12-30). Not yet on Windows on ARM and Macs with Intel, which have CEF's build until ours is ready | Windows on ARM, Macs with Intel |
 | Keeps all that a site stores | Its cookies, `localStorage` and IndexedDB, sealed with the system's keychain; without one nothing, and the app says so once. Caches and workers are gone after a restart | All |
 | Opens a site whose certificate the user or their company added to the system | On macOS and Windows. On Linux not: such a site is refused, as the engine sees only Chromium's own list ([why](desktop-core.md#the-engine-on-linux-and-windows)). Read in the code, not tried | Linux |
 | Plays a website's sound | Yes. On Linux the engine hands it to the app, which plays it ([why](desktop-core.md#the-engine-on-linux-and-windows)); on macOS and Windows Chromium does. CI hears it on Linux, and on macOS the system said that the engine was playing while a page did, and not once it was muted (2026-12-29); no person has listened yet | - |

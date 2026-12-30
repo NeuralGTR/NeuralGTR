@@ -56,6 +56,10 @@ for (const [name, lists, act, says] of [
 test("a beta that chromium.json doesn't call one is an error", () => {
   const quiet = { ...pinned, archives: { "darwin-arm64": { file: "cef_binary_160_macosarm64_beta_minimal.tar.xz" } } };
   assert.throws(() => news(quiet, cef([build("160.0.8195.60")]), both(stable), NOW), /doesn't say so/);
+  // Our own builds have CEF's version, and no "beta" in their names.
+  const ours = { release: build("164.0.8350.19").cef_version, archives: { "darwin-arm64": { file: "cef_binary_164_macosarm64_minimal.tar.bz2" } } };
+  assert.throws(() => news(ours, cef(older), both(stable), NOW), /doesn't say so/);
+  assert.doesNotThrow(() => news(ours, cef([...older, build("164.0.8350.19")]), both(stable), NOW));
 });
 
 // An empty or changed list must never read as "nothing new".

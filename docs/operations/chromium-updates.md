@@ -17,7 +17,7 @@ gone, as no release of the app has the engine yet.
 
 ## Which Chromium we take
 
-The CEF project builds Chromium for programs like ours, and we take its **stable** builds, with one exception today (below). They play no MP4 videos, so for Macs with Apple silicon we [build the same sources ourselves](https://github.com/NeuralGTR/cef-builds), with H.264 and AAC, and from 160 on for every system
+The CEF project builds Chromium for programs like ours, and we take its **stable** builds, with one exception today (below). They play no MP4 videos, so we [build the same sources ourselves](https://github.com/NeuralGTR/cef-builds), with H.264 and AAC, for every system
 ([decision](../project/decisions.md#2026-12-27-the-switch-from-electron-begins)). HEVC plays where the system has a decoder, on all of them: Chromium has none of its own, and none is added.
 
 A branch is only worth having while Chrome still gives it to its users. CEF builds every second one, and Chrome's **Extended Stable** channel keeps such a branch alive for about eight weeks longer. So the engine moves to the
@@ -25,7 +25,7 @@ next branch about every eight weeks, and gets that branch's fixes in between.
 
 **The branch we pin now is 160, as a beta** (CEF's 160.1.0, since 2026-12-29), until its stable build is there. The one before, 158, is dead: Chrome gives it to nobody any more, so it gets no fixes, and the beta has newer ones. A beta gets fixes with each new beta only,
 so **160's stable build replaces it as soon as CEF has it**, about 2027-01-08 to 2027-01-13, without waiting for the weekly check ([decision](../project/decisions.md#2026-12-29-the-built-in-browser-starts-on-a-beta-of-chromium)). `"beta": true` in
-`app/browser/chromium.json` says that a beta is pinned, and goes with it. Each system takes CEF's build or our own of the same version, by its line in `app/browser/chromium.json`; only ours plays MP4.
+`app/browser/chromium.json` says that a beta is pinned, and goes with it. Each system takes CEF's build or our own of the same version, by its line in `app/browser/chromium.json`; only ours plays MP4. Of 160's beta Linux, Windows on x64 and Macs with Apple silicon have ours, and Windows on ARM and Macs with Intel have CEF's until ours for them passed their trials.
 
 - Chrome's [schedule](https://chromiumdash.appspot.com/schedule) has it as stable on 2027-01-05, and CEF had it as a beta. CEF gives no day for its stable build. For 156 and 158 the first came two and three days after Chrome's date, and was still
   a beta's version; the first of a stable Chrome came after three and eight days. The `cef` crate followed within one or two. So: CEF's build
@@ -75,14 +75,14 @@ It goes on failing until the new pins are on `main`. GitHub stops schedules in a
 ## The steps
 
 1. **Build ours.** In [cef-builds](https://github.com/NeuralGTR/cef-builds), write the version into `VERSION` as CEF names it, and start **Build** once for each system; they run beside each other. A new branch can need another Xcode or Windows SDK. Try
-   each archive, then start **Publish** with its system and that run's number.
+   each archive, then start **Publish** with its system and that run's number, on the branch whose `VERSION` it was built with.
 2. **Write the new pins.** The script reads every archive once, over 1 GB, and compares CEF's with the checksums in its list. The pins are the SHA-256 of what it read.
 
    ```bash
    node app/browser/scripts/chromium-pin.mjs <version, as CEF names it>
    ```
 
-   A beta is taken only with `--beta`, which also marks it. A system keeps the kind of build it has. The first time that ours are there for all, add `--ours`.
+   A beta is taken only with `--beta`, which also marks it. A system keeps the kind of build it has. The first time that ours are there for all, add `--ours`, and for single systems name them, as in `--ours=win32-arm64,darwin-x64`.
 
 3. **On a new branch, take the `cef` crate made for it,** in `app/browser/Cargo.toml`. Within a branch the crate can stay when it builds and the tests pass. It asks CEF for the interface it was made for, which newer ones still have: 158's crate passed all tests with 160.
 4. **Try it.** The engine's own tests, the host's browser tools on it, its pages in the app's window, and the proof that a website reaches nothing: the job **Browser engine** in CI on macOS, and `browser-engine.yml` on Windows,

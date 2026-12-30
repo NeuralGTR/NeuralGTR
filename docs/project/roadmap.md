@@ -1196,7 +1196,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
     - [x] The engine on Linux and Windows, on x64 and ARM: its own tests and the proof for websites pass in CI (2026-12-27)
           ([desktop-core.md](../product/desktop-core.md#the-engine-on-linux-and-windows))
     - [x] The engine on Macs with Intel: all its tests and both proofs pass in CI (2026-12-29; [desktop-core.md](../product/desktop-core.md#the-engine-on-macs-with-intel))
-    - [ ] MP4 videos on every system, with Chromium builds of our own. The ones for Linux, Windows on x64 and Macs with Apple silicon passed their trials (2026-12-30), the others are being built, and none is published ([chromium-updates.md](../operations/chromium-updates.md#how-long-it-takes))
+    - [ ] MP4 videos on every system, with Chromium builds of our own. Linux, Windows on x64 and Macs with Apple silicon have ours. Windows on ARM and Macs with Intel follow when theirs are built and tried ([chromium-updates.md](../operations/chromium-updates.md#how-long-it-takes))
     - [x] How we learn of Chromium's security releases, and the way of one into the app, written (2026-12-27; [chromium-updates.md](../operations/chromium-updates.md))
     - [x] Chromium 160 as a beta, as 158 gets no fixes any more (2026-12-29)
     - [ ] Its stable build, and that way gone through once with it
@@ -1213,7 +1213,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
   - [x] The agent's console, network and performance tools, with Chromium: only in tabs it uses, without secrets (2026-12-26)
   - [ ] Extensions, with Chromium: only behind a lock of the system's, as the background of one gets past the proxy without it. On macOS it is built, the app's side too, and off (2026-12-28). Open: the first run of the lock on Linux, and one for Windows, whose trial is written
         ([engine-extensions.md](../product/engine-extensions.md))
-  - [x] MP4 videos (H.264 and AAC) on Macs with Apple silicon, with our own build of Chromium 158 (2026-12-26). With 160 every system has CEF's build, which doesn't play them, until ours is published
+  - [x] MP4 videos (H.264 and AAC) on Macs with Apple silicon, with our own build of Chromium 158 (2026-12-26). With 160 too
   - [x] Downloads of websites, with Chromium: held until the user says yes (2026-12-26)
   - [x] Permissions of websites, with Chromium: the microphone and the clipboard, asked for by the app (2026-12-26)
   - [x] Websites that ask for a name and a password themselves, and no way past a bad certificate, with Chromium (2026-12-26)
