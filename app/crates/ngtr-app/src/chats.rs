@@ -16,7 +16,7 @@ use ngtr_text::markdown::Block;
 use serde_json::{Value, json};
 
 use crate::about_settings::{AboutApp, UPDATES};
-use crate::attach::{Handed, picture, small};
+use crate::attach::{Come, Handed, Lots, Seen, Writing, picture, small};
 use crate::canvas::{Draw, Drawing};
 use crate::chats_account::{SignIn, Signing};
 use crate::chats_settings::{Setting, Setup, save, saving};
@@ -241,6 +241,15 @@ pub(crate) struct Written {
     pub files: Vec<Attachment>,
 }
 
+impl Written {
+    fn writing(&mut self) -> Writing<'_> {
+        Writing {
+            text: &mut self.text,
+            files: &mut self.files,
+        }
+    }
+}
+
 /// A picture or video the model made, which the host keeps.
 #[derive(Clone, Default)]
 pub(crate) enum Made {
@@ -294,7 +303,8 @@ pub(crate) struct Chats {
     /// The card has its field, and how the search for the place goes.
     pub(crate) types_place: bool,
     pub(crate) locating: crate::locating::Locating,
-    pub reading: usize,
+    /// Files being read, for the chats they were given to.
+    pub(crate) lots: Lots<String>,
     pub held: bool,
     pub trouble: Option<String>,
     /// Opened rows and projects; the ones the window opened by itself too.
@@ -436,7 +446,7 @@ impl Chats {
             .state
             .as_ref()
             .is_some_and(|s| !s.models.is_empty() && !s.settings.model.is_empty());
-        written && model && !self.dictation.holds(&self.field()) && self.reading == 0 && !self.going.contains_key(&self.here())
+        written && model && !self.dictation.holds(&self.field()) && self.reading() == 0 && !self.going.contains_key(&self.here())
     }
 
     /// Whether the chosen model can be given pictures: it sees, or one that sees describes them to it.
@@ -615,8 +625,7 @@ impl Chats {
                 return None;
             }
             (Err(error), Asked::Read(_)) => {
-                self.reading = self.reading.saturating_sub(1);
-                self.trouble = Some(error);
+                self.have_read(Err(error), out, cx);
                 return None;
             }
             (Err(error), _) => return Some(error),
@@ -649,13 +658,7 @@ impl Chats {
                 }
             }
             Asked::Devices => self.about.devices = serde_json::from_value(value).unwrap_or_default(),
-            Asked::Read(chat) => {
-                self.reading = self.reading.saturating_sub(1);
-                let files: Vec<Attachment> = serde_json::from_value(value["attachments"].clone()).unwrap_or_default();
-                self.draw(files.iter(), cx);
-                self.drafts.entry(chat).or_default().files.extend(files);
-                self.trouble = value["error"].as_str().map(str::to_owned);
-            }
+            Asked::Read(_) => self.have_read(Ok(value), out, cx),
             Asked::Export => {
                 if let Ok(Some(export)) = serde_json::from_value::<Option<Export>>(value) {
                     save(&export.name, export.text, cx);
@@ -691,6 +694,53 @@ impl Chats {
             _ => {}
         }
         None
+    }
+
+    /// How many files are on their way into the open chat's message.
+    pub(crate) fn reading(&self) -> usize {
+        self.lots.reading(&self.here())
+    }
+
+    /// How a message box on the page that is shown is seen.
+    pub(crate) fn seen(&self, shown: bool) -> Seen {
+        match (shown, self.beneath()) {
+            (false, _) => Seen::No,
+            (true, true) => Seen::Beneath,
+            (true, false) => Seen::Front,
+        }
+    }
+
+    fn read_next(&self, out: &dyn Fn(Out)) {
+        let Some(lot) = self.lots.first() else { return };
+        out(Out::Read {
+            files: lot.files.clone(),
+            images: self.sees(),
+            videos: self.watches(),
+            taken: lot.taken(self.drafts.get(&lot.to).map_or(&[], |d| &d.files)),
+            to: Tag::Chat(Asked::Read(lot.to.clone())),
+        });
+    }
+
+    /// The host read a lot, or couldn't.
+    fn have_read(&mut self, read: Result<Value, String>, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
+        let Some(chat) = self.lots.done() else { return };
+        // Code's message box is another one.
+        let here = self.shown() && self.here() == chat;
+        let seen = self.seen(here);
+        let trouble = match read {
+            Ok(value) => {
+                let come = Come::of(value);
+                let trouble = come.trouble.clone();
+                self.draw(come.files.iter(), cx);
+                self.drafts.entry(chat).or_default().writing().gets(come, seen, cx);
+                trouble
+            }
+            Err(error) => Some(error),
+        };
+        if here && trouble.is_some() {
+            self.trouble = trouble;
+        }
+        self.read_next(out);
     }
 
     /// A message that didn't go out is in the box again, before what was typed since.
@@ -753,7 +803,7 @@ impl Chats {
             }
             Act::Draft(text) => {
                 let draft = self.drafts.entry(self.here()).or_default();
-                let before = std::mem::replace(&mut draft.text, text);
+                let before = draft.writing().typed(text);
                 // The list is read again each time the menu opens.
                 let opens = typed(&draft.text).is_some() && typed(&before).is_none();
                 (self.offer, self.closed) = (0, None);
@@ -881,34 +931,18 @@ impl Chats {
                     .flat_map(|s| &s.messages)
                     .flat_map(|m| &m.attachments)
                     .map(|a| &a.name);
-                let taken = said
-                    .chain(self.draft().into_iter().flat_map(|d| &d.files).map(|f| &f.name))
-                    .cloned()
-                    .collect();
-                let images = self.sees();
-                self.reading += 1;
+                let said = said.cloned().collect();
                 self.trouble = None;
-                out(Out::Read {
-                    files,
-                    images,
-                    videos: self.watches(),
-                    taken,
-                    to: Tag::Chat(Asked::Read(chat)),
-                });
+                if self.lots.add(chat, files, said) {
+                    self.read_next(out);
+                }
             }
             Act::Remove(id) => {
                 if let Some(d) = self.drafts.get_mut(&self.here()) {
-                    d.files.retain(|f| f.id != id);
+                    d.writing().loses(&id);
                 }
             }
-            Act::Mention(name) => {
-                let text = &mut self.drafts.entry(self.here()).or_default().text;
-                if !text.is_empty() && !text.ends_with(char::is_whitespace) {
-                    text.push(' ');
-                }
-                *text = format!("{text}@{name} ");
-                cx.focus("message");
-            }
+            Act::Mention(name) => crate::attach::name(vec![name], cx),
             Act::Held(on) => self.held = on,
             Act::Tool(name) => {
                 let Some(s) = self.state.as_ref().map(|s| &s.settings) else {

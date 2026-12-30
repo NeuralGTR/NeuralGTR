@@ -1767,7 +1767,7 @@ impl App for Desk {
                     *at = picture;
                 }
             }
-            Msg::Mention(name) => self.name(vec![name], cx),
+            Msg::Mention(name) => crate::attach::name(vec![name], cx),
             Msg::Remove(id) => self.take_away(&id),
             Msg::Send => self.send(false, cx),
             Msg::Later => self.send(true, cx),

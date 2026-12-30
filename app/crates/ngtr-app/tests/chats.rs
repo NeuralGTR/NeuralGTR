@@ -640,6 +640,171 @@ fn files_and_pictures_are_pasted_into_a_chat() {
     );
 }
 
+/// A chat, or the page of a new one, whose model sees.
+fn seeing(mut chats: Value) -> (Session, Stage) {
+    let eyes = json!({ "id": "eyes", "context_length": 65_536, "vision": true });
+    chats["models"].as_array_mut().unwrap().push(eyes);
+    chats["settings"]["model"] = json!("eyes");
+    open(chats)
+}
+
+/// A picture as the host gives it back, in the answer to the lot it was in.
+fn read(names: &[&str]) -> Result<Value, String> {
+    let picture = |n: &&str| json!({ "id": n, "name": n, "size": 70, "kind": "image", "text": "", "truncated": false, "dataUrl": DOT });
+    Ok(json!({ "attachments": names.iter().map(picture).collect::<Vec<_>>(), "mention": names, "error": null }))
+}
+
+#[test]
+fn a_picture_is_named_in_a_chats_message_whichever_way_it_came() {
+    for chats in [chats_sample::talk(), chats_sample::start()] {
+        let (mut s, stage) = seeing(chats);
+        // The file button.
+        s.click("button \"Attach and tools\"").unwrap();
+        s.click("menu-item \"Attach files\"").unwrap();
+        s.step("files /work/notes.md, /work/shot.png").unwrap();
+        s.settle();
+        assert_eq!(typed(&mut s), "@shot.png ");
+        // Dropped, and the keyboard is in the text without a press on it.
+        s.type_text("beside").unwrap();
+        s.step("drop #chat-main = /work/plan.png").unwrap();
+        s.settle();
+        assert_eq!(typed(&mut s), "@shot.png beside @plan.png ");
+        // A copied picture, such as a screenshot: where the caret is.
+        let file = std::env::temp_dir().join(format!("ngtr-chat-paste-{}.png", std::process::id()));
+        std::fs::write(&file, s.png()).unwrap();
+        s.key("home").unwrap();
+        let pasted = s.step(&format!("paste-picture {}", file.display()));
+        std::fs::remove_file(&file).unwrap();
+        pasted.unwrap();
+        s.settle();
+        let words = "@pasted-image-4.png @shot.png beside @plan.png";
+        assert_eq!(typed(&mut s).trim_end(), words);
+        s.key("enter").unwrap();
+        let sent = commands(&stage).into_iter().map(|c| c.1).find(|c| c["type"] == "send").unwrap();
+        assert_eq!(sent["text"], words);
+        let files: Vec<&Value> = sent["attachments"].as_array().unwrap().iter().map(|a| &a["name"]).collect();
+        assert_eq!(files, ["notes.md", "shot.png", "plan.png", "pasted-image-4.png"]);
+    }
+}
+
+#[test]
+fn a_picture_in_a_chats_message_and_its_name_go_together() {
+    let (mut s, stage) = seeing(chats_sample::talk());
+    s.step("drop #chat-main = /work/a.png, /work/b.png").unwrap();
+    s.settle();
+    assert_eq!(typed(&mut s), "@a.png @b.png ");
+    // Backspace after a name takes both.
+    s.key("backspace").unwrap();
+    assert_eq!(typed(&mut s), "@a.png ");
+    assert!(s.find("button \"Remove b.png\"").is_err() && s.find("button \"Remove a.png\"").is_ok());
+    // Pressing the picture names it where the caret is.
+    s.type_text("too").unwrap();
+    s.key("home").unwrap();
+    s.click("button \"Write @a.png in the message\"").unwrap();
+    assert_eq!(typed(&mut s), "@a.png @a.png too");
+    // Named twice, it stays for the other name.
+    s.key("backspace").unwrap();
+    assert!(s.find("button \"Remove a.png\"").is_ok(), "{}", s.look());
+    s.click("button \"Remove a.png\"").unwrap();
+    assert_eq!(typed(&mut s).trim(), "too");
+    // Deleted with other words, a name leaves its picture.
+    s.fill("#message", "").unwrap();
+    s.step("drop #chat-main = /work/c.png").unwrap();
+    s.settle();
+    s.type_text("is it").unwrap();
+    s.key("primary+a").unwrap();
+    s.key("backspace").unwrap();
+    assert_eq!(typed(&mut s), "");
+    assert!(s.find("button \"Remove c.png\"").is_ok(), "{}", s.look());
+    stage.take();
+}
+
+#[test]
+fn a_picture_read_late_is_named_in_its_own_chat() {
+    let (mut s, stage) = seeing(chats_sample::talk());
+    s.fill("#message", "Look at").unwrap();
+    s.step("drop #chat-main = /slow/late.png").unwrap();
+    // The next one waits for it: its name depends on the one before.
+    s.step("drop #chat-main = /slow/late.png").unwrap();
+    let asked = |stage: &Stage| {
+        let read = |o| match o {
+            Out::Read {
+                to: Tag::Chat(to), taken, ..
+            } => Some((to, taken)),
+            _ => None,
+        };
+        stage.take().into_iter().filter_map(read).collect::<Vec<_>>()
+    };
+    let mut first = asked(&stage);
+    assert_eq!(first.len(), 1, "{first:?}");
+    s.key("enter").unwrap();
+    assert!(
+        commands(&stage).iter().all(|c| c.1["type"] != "send"),
+        "nothing goes out while one is read"
+    );
+
+    let show = |s: &mut Session, seq: u64, id: &str| {
+        event(s, &stage, json!({ "seq": seq, "type": "messages", "open": id, "messages": [] }));
+        assert!(s.find("#message").is_ok());
+    };
+    show(&mut s, 1, "c1");
+    s.fill("#message", "Something else").unwrap();
+    answer(&mut s, &stage, first.remove(0).0, read(&["late.png"]));
+    let (to, taken) = asked(&stage).remove(0);
+    assert!(taken.contains(&"late.png".to_owned()), "{taken:?}");
+    answer(&mut s, &stage, to, read(&["late-2.png"]));
+    assert_eq!(typed(&mut s), "Something else");
+    assert!(!s.look().contains("late.png"), "{}", s.look());
+
+    show(&mut s, 2, "c3");
+    assert_eq!(typed(&mut s), "Look at @late.png @late-2.png ");
+    assert!(s.find("button \"Remove late.png\"").is_ok() && s.find("button \"Remove late-2.png\"").is_ok());
+    // The next one goes to the end, wherever the caret was in the other chat's message.
+    s.step("drop #chat-main = /work/z.png").unwrap();
+    s.settle();
+    assert_eq!(typed(&mut s), "Look at @late.png @late-2.png @z.png ");
+}
+
+#[test]
+fn a_picture_read_late_doesnt_take_the_keyboard_or_write_in_codes_message() {
+    let (mut s, stage) = seeing(chats_sample::talk());
+    let late = |s: &mut Session| {
+        s.step("drop #chat-main = /slow/late.png").unwrap();
+        stage.take().into_iter().find_map(|o| match o {
+            Out::Read { to: Tag::Chat(to), .. } => Some(to),
+            _ => None,
+        })
+    };
+    let to = late(&mut s).unwrap();
+    s.click("#to-settings").unwrap();
+    s.settle();
+    answer(&mut s, &stage, to, read(&["late.png"]));
+    let on_message = |s: &mut Session| s.nodes().into_iter().any(|n| n.focused && n.key.as_deref() == Some("message"));
+    assert!(!on_message(&mut s), "Settings is in front");
+    s.key("escape").unwrap();
+    s.settle();
+    assert_eq!(typed(&mut s), "@late.png ");
+
+    let to = late(&mut s).unwrap();
+    s.click("#to-code").unwrap();
+    s.click("list-item \"New session\"").unwrap();
+    answer(&mut s, &stage, to, read(&["late-2.png"]));
+    assert_eq!(typed(&mut s), "");
+    // The same in Code.
+    s.step("drop #main = /slow/code.png").unwrap();
+    s.click("#to-settings").unwrap();
+    s.settle();
+    stage.say(Msg::Reply(Tag::Read, read(&["code.png"])));
+    s.settle();
+    assert!(!on_message(&mut s), "Settings is in front");
+    s.key("escape").unwrap();
+    s.settle();
+    assert_eq!(typed(&mut s), "@code.png ");
+    s.click("#to-chats").unwrap();
+    s.settle();
+    assert_eq!(typed(&mut s), "@late.png @late-2.png ");
+}
+
 #[test]
 fn a_video_is_read_for_a_model_that_watches_them() {
     for watches in [false, true] {
@@ -650,7 +815,7 @@ fn a_video_is_read_for_a_model_that_watches_them() {
         }
         let (mut s, stage) = open(chats);
         s.click("#message").unwrap();
-        s.step("paste-files /tmp/waves.mp4").unwrap();
+        s.step("paste-files /slow/waves.mp4").unwrap();
         let read = stage.take().into_iter().find_map(|o| match o {
             Out::Read {
                 to: Tag::Chat(to), videos, ..
@@ -713,7 +878,7 @@ fn files_longer_than_the_model_reads_say_so() {
     let (mut s, stage) = open(chats);
     s.click("#message").unwrap();
     for (long, said) in [(3000, false), (2000, true)] {
-        s.step("paste-files /tmp/notes.txt").unwrap();
+        s.step("paste-files /slow/notes.txt").unwrap();
         let read = stage.take().into_iter().find_map(|o| match o {
             Out::Read { to: Tag::Chat(to), .. } => Some(to),
             _ => None,

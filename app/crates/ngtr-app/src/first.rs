@@ -67,9 +67,13 @@ impl Chats {
 
     /// Something is in front of the chats, or they aren't shown: no tips.
     fn covered(&self) -> bool {
-        let Some(s) = &self.state else { return true };
-        !self.shown()
-            || self.welcome().is_some()
+        !self.shown() || self.beneath()
+    }
+
+    /// Settings or another dialog of the chats' is in front of the page, which may be Code's.
+    pub(crate) fn beneath(&self) -> bool {
+        let Some(s) = &self.state else { return false };
+        self.welcome().is_some()
             || s.handoff.is_some()
             || s.voice.is_some()
             || self.setup.open.is_some()

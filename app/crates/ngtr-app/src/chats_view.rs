@@ -1781,9 +1781,9 @@ impl Look<'_> {
         let can = self.c.can_send();
         let set = &self.s.settings;
 
-        let chips = (!files.is_empty() || self.c.reading > 0).then(|| {
+        let chips = (!files.is_empty() || self.c.reading() > 0).then(|| {
             let small = |id: &str| self.c.small.get(id).and_then(Option::as_ref);
-            let reading = (self.c.reading > 0).then(|| {
+            let reading = (self.c.reading() > 0).then(|| {
                 let words = w.t("composer.attach.reading");
                 row()
                     .gap(8.0)

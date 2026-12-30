@@ -1,5 +1,6 @@
 //! Files on their way into a message: picked, dropped or pasted, read by the host one lot at a time, shown above the text
-//! and named in it (`web/src/hooks/use-image-mentions.ts`, `attachment-chip.tsx`).
+//! and named in it (`web/src/hooks/use-image-mentions.ts`, `attachment-chip.tsx`). [`Lots`] and [`Writing`] are for the
+//! chats' message box too.
 
 use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
@@ -30,11 +31,139 @@ const SMALL: u32 = 320;
 /// How many pixels a picture that a step looked at has on its longer side: a card's width on a sharp screen.
 const LOOKED_AT: u32 = 1280;
 
+/// Files handed over together, for the message box of one session or chat.
+pub(crate) struct Lot<K> {
+    pub to: K,
+    pub files: Vec<Handed>,
+    /// What the pictures already sent there are called.
+    said: Vec<String>,
+}
+
+impl<K> Lot<K> {
+    /// The names its pictures can't have.
+    pub(crate) fn taken(&self, attached: &[Attachment]) -> Vec<String> {
+        self.said.iter().chain(attached.iter().map(|a| &a.name)).cloned().collect()
+    }
+}
+
+/// What is being read, the first one now; the names of a lot depend on the one before.
+pub(crate) struct Lots<K>(VecDeque<Lot<K>>);
+
+impl<K> Default for Lots<K> {
+    fn default() -> Self {
+        Lots(VecDeque::new())
+    }
+}
+
+impl<K: PartialEq> Lots<K> {
+    /// True when nothing is read before it.
+    pub(crate) fn add(&mut self, to: K, files: Vec<Handed>, said: Vec<String>) -> bool {
+        self.0.push_back(Lot { to, files, said });
+        self.0.len() == 1
+    }
+
+    pub(crate) fn first(&self) -> Option<&Lot<K>> {
+        self.0.front()
+    }
+
+    /// The first one was read, or couldn't be: whose it was.
+    pub(crate) fn done(&mut self) -> Option<K> {
+        self.0.pop_front().map(|l| l.to)
+    }
+
+    /// How many files are on their way there.
+    pub(crate) fn reading(&self, to: &K) -> usize {
+        self.0.iter().filter(|l| l.to == *to).map(|l| l.files.len()).sum()
+    }
+}
+
+/// What the host made of a lot.
+pub(crate) struct Come {
+    pub files: Vec<Attachment>,
+    /// The pictures to name in the text.
+    names: Vec<String>,
+    pub trouble: Option<String>,
+}
+
+impl Come {
+    pub(crate) fn of(mut read: Value) -> Come {
+        Come {
+            files: serde_json::from_value(read["attachments"].take()).unwrap_or_default(),
+            names: serde_json::from_value(read["mention"].take()).unwrap_or_default(),
+            trouble: read["error"].as_str().map(str::to_owned),
+        }
+    }
+}
+
+/// Whether the message box that files were read for is on screen.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Seen {
+    No,
+    /// With a dialog in front of it.
+    Beneath,
+    Front,
+}
+
+/// A message being written: its text, and what is attached to it.
+pub(crate) struct Writing<'a> {
+    pub text: &'a mut String,
+    pub files: &'a mut Vec<Attachment>,
+}
+
+impl Writing<'_> {
+    /// Files were read. Pictures are named where the caret is, or at the end of a text that isn't on screen.
+    pub(crate) fn gets(self, come: Come, seen: Seen, cx: &mut Cx<Msg>) {
+        self.files.extend(come.files);
+        if come.names.is_empty() {
+        } else if seen != Seen::No {
+            put(come.names, cx);
+            // The keyboard stays in a dialog that was opened meanwhile.
+            if seen == Seen::Front {
+                cx.focus("message");
+            }
+        } else {
+            let names = mentions::put(self.text, "", &come.names);
+            self.text.push_str(&names);
+        }
+    }
+
+    /// Takes a file out, and a picture's name with it.
+    pub(crate) fn loses(self, file: &str) {
+        let Some(at) = self.files.iter().position(|a| a.id == file) else {
+            return;
+        };
+        let gone = self.files.remove(at);
+        if gone.kind == "image" {
+            *self.text = mentions::remove(self.text, &gone.name);
+        }
+    }
+
+    /// The text changed; gives what it was. Backspace after a picture's name takes the name out whole, and the picture with
+    /// it; so does deleting a text that is nothing but the name.
+    pub(crate) fn typed(self, new: String) -> String {
+        let old = std::mem::replace(self.text, new);
+        let names: Vec<&str> = pictures(self.files).collect();
+        if let Some(gone) = mentions::taken(&old, self.text, &names).map(str::to_owned) {
+            self.files.retain(|a| a.name != gone);
+        }
+        old
+    }
+}
+
+/// Writes the pictures' names where the caret is in the message box.
+pub(crate) fn name(names: Vec<String>, cx: &mut Cx<Msg>) {
+    put(names, cx);
+    cx.focus("message");
+}
+
+fn put(names: Vec<String>, cx: &mut Cx<Msg>) {
+    cx.insert("message", move |before, after| mentions::put(before, after, &names));
+}
+
 #[derive(Default)]
 pub(crate) struct Attached {
     files: HashMap<Arc<str>, Vec<Attachment>>,
-    /// Being read, the first one now; the names of a lot depend on the one before.
-    lots: VecDeque<(Arc<str>, Vec<Handed>)>,
+    lots: Lots<Arc<str>>,
     /// Small pictures to show, by their attachment. None: not drawn yet, or nothing that can be.
     pub(crate) small: Rc<HashMap<String, Option<Image>>>,
     /// Files are held over the session.
@@ -62,7 +191,7 @@ impl Attached {
 
     /// How many files of this session are still being read.
     pub(crate) fn reading(&self, id: Option<&Arc<str>>) -> usize {
-        self.lots.iter().filter(|l| Some(&l.0) == id).map(|l| l.1.len()).sum()
+        id.map_or(0, |id| self.lots.reading(id))
     }
 
     /// A new session starts with these.
@@ -112,46 +241,44 @@ impl Desk {
             return;
         };
         self.attached.trouble = None;
-        self.attached.lots.push_back((id, all));
-        if self.attached.lots.len() == 1 {
+        let session = self.view.sessions.get(&id);
+        let sent = session.into_iter().flat_map(|s| &s.items).filter_map(|i| match &**i {
+            Said::User(u) => Some(&u.attachments),
+            _ => None,
+        });
+        let said = sent.flatten().map(|a| a.name.clone()).collect();
+        if self.attached.lots.add(id, all, said) {
             self.read_next();
         }
     }
 
     fn read_next(&mut self) {
-        let Some((id, all)) = self.attached.lots.front() else { return };
-        let session = self.view.sessions.get(id);
-        let named = session.into_iter().flat_map(|s| &s.items).filter_map(|i| match &**i {
-            Said::User(u) => Some(&u.attachments),
-            _ => None,
-        });
-        let taken = named.flatten().chain(self.attached.of(Some(id))).map(|a| a.name.clone()).collect();
+        let Some(lot) = self.attached.lots.first() else { return };
         self.out(Out::Read {
-            files: all.clone(),
-            images: self.model_of(session).is_some_and(|m| m.sees()),
+            files: lot.files.clone(),
+            images: self.model_of(self.view.sessions.get(&lot.to)).is_some_and(|m| m.sees()),
             videos: false,
-            taken,
+            taken: lot.taken(self.attached.of(Some(&lot.to))),
             to: crate::desk::Tag::Read,
         });
     }
 
     /// The host read a lot, or couldn't.
     pub(crate) fn have_read(&mut self, read: Result<Value, String>, cx: &mut Cx<Msg>) {
-        let Some((id, _)) = self.attached.lots.pop_front() else { return };
-        let here = self.open.as_ref() == Some(&id);
+        let Some(id) = self.attached.lots.done() else { return };
+        // The chats' message box is another one.
+        let here = self.open.as_ref() == Some(&id) && !self.chats.shown();
         let trouble = match read {
-            Ok(mut value) => {
-                let files: Vec<Attachment> = serde_json::from_value(value["attachments"].take()).unwrap_or_default();
-                let names: Vec<String> = serde_json::from_value(value["mention"].take()).unwrap_or_default();
-                self.draw(&files, cx);
-                self.attached.files.entry(id.clone()).or_default().extend(files);
-                if !names.is_empty() && here {
-                    self.name(names, cx);
-                } else if !names.is_empty() {
-                    let draft = self.drafts.entry(id).or_default();
-                    draft.push_str(&mentions::put(draft, "", &names));
-                }
-                value["error"].as_str().map(str::to_owned)
+            Ok(value) => {
+                let come = Come::of(value);
+                let trouble = come.trouble.clone();
+                self.draw(&come.files, cx);
+                let writing = Writing {
+                    files: self.attached.files.entry(id.clone()).or_default(),
+                    text: self.drafts.entry(id).or_default(),
+                };
+                writing.gets(come, self.chats.seen(here), cx);
+                trouble
             }
             Err(error) => Some(error),
         };
@@ -161,35 +288,22 @@ impl Desk {
         self.read_next();
     }
 
-    /// Writes the pictures' names where the caret is.
-    pub(crate) fn name(&mut self, names: Vec<String>, cx: &mut Cx<Msg>) {
-        cx.insert("message", move |before, after| mentions::put(before, after, &names));
-        cx.focus("message");
-    }
-
     pub(crate) fn take_away(&mut self, file: &str) {
-        let Some(id) = self.open.clone() else { return };
-        let Some(all) = self.attached.files.get_mut(&id) else { return };
-        let Some(at) = all.iter().position(|a| a.id == file) else { return };
-        let gone = all.remove(at);
-        if gone.kind == "image"
-            && let Some(draft) = self.drafts.get_mut(&id)
-        {
-            *draft = mentions::remove(draft, &gone.name);
-        }
+        let Some(id) = &self.open else { return };
+        let Some(files) = self.attached.files.get_mut(id) else { return };
+        let text = self.drafts.entry(id.clone()).or_default();
+        Writing { text, files }.loses(file);
     }
 
-    /// The text changed. Backspace after a picture's name takes the name out whole, and the picture with it;
-    /// so does deleting a text that is nothing but the name.
     pub(crate) fn typed(&mut self, new: String) {
-        let Some(id) = self.open.clone() else { return };
-        let old = self.drafts.insert(id.clone(), new.clone()).unwrap_or_default();
-        if let Some(all) = self.attached.files.get_mut(&id) {
-            let names: Vec<&str> = pictures(all).collect();
-            if let Some(gone) = mentions::taken(&old, &new, &names).map(str::to_owned) {
-                all.retain(|a| a.name != gone);
-            }
+        let Some(id) = &self.open else { return };
+        let text = self.drafts.entry(id.clone()).or_default();
+        let files = self.attached.files.get_mut(id);
+        Writing {
+            text,
+            files: files.unwrap_or(&mut Vec::new()),
         }
+        .typed(new);
     }
 
     /// Makes the small pictures that aren't there yet, on another thread.
