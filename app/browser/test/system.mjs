@@ -7,17 +7,23 @@ const windows = process.platform === "win32";
 const run = (program, ...args) => execFileSync(program, args, { maxBuffer: 1 << 26 }).toString();
 const powershell = (script) => run("powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script);
 
+/** The one with this number among `all`, with what it started and what that started. Windows keeps the number of a parent that ended, and
+ *  gives it to a new program: who is older than its parent (`born`) isn't its child. Elsewhere such a process gets another parent. */
+export function family(all, pid) {
+  const ours = all.filter((p) => p.pid === pid);
+  for (const p of ours) ours.push(...all.filter((c) => c.parent === p.pid && !(c.born < p.born) && !ours.includes(c)));
+  return ours;
+}
+
 /** The engine's processes, with all that they started: number, command line, and memory in use in MB. `doing` is what `ps` says of it,
  *  as `T` for one that is held, and the time that it had the processor. On Windows it is when it was started. */
 export function processes(pid) {
   const all = windows
-    ? JSON.parse(powershell("ConvertTo-Json @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CommandLine, WorkingSetSize, @{ n = 'Since'; e = { $_.CreationDate.ToString('HH:mm:ss.fff') } })"))
-        .map((p) => ({ pid: p.ProcessId, parent: p.ParentProcessId, command: p.CommandLine ?? "", doing: `since ${p.Since}`, memory: Number(p.WorkingSetSize) / 2 ** 20 }))
+    ? JSON.parse(powershell("ConvertTo-Json @(Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, CommandLine, WorkingSetSize, @{ n = 'Since'; e = { $_.CreationDate.ToString('HH:mm:ss.fff') } }, @{ n = 'Born'; e = { $_.CreationDate.Ticks } })"))
+        .map((p) => ({ pid: p.ProcessId, parent: p.ParentProcessId, command: p.CommandLine ?? "", doing: `since ${p.Since}`, born: Number(p.Born), memory: Number(p.WorkingSetSize) / 2 ** 20 }))
     : run("ps", "-axo", "pid=,ppid=,rss=,stat=,time=,command=").split("\n").map((l) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\S+\s+\S+)\s+(.*)$/.exec(l)).filter(Boolean)
         .map(([, pid, parent, rss, doing, command]) => ({ pid: Number(pid), parent: Number(parent), command, doing, memory: Number(rss) / 1024 }));
-  const ours = all.filter((p) => p.pid === pid);
-  for (const p of ours) ours.push(...all.filter((c) => c.parent === p.pid && !ours.includes(c)));
-  return ours;
+  return family(all, pid);
 }
 
 /** Looks again and again at which processes with pages wait until they are told to go on. `paused` gives those of a new look, `ever` has

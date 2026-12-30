@@ -4,6 +4,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { family } from "../../../../browser/test/system.mjs";
+
 const root = path.resolve(import.meta.dirname, "../../../../..");
 const program = path.join(root, `app/target/debug/examples/whole${process.platform === "win32" ? ".exe" : ""}`);
 
@@ -12,13 +14,11 @@ export function below(pid) {
   const run = (program, ...args) => execFileSync(program, args, { encoding: "utf8", maxBuffer: 1 << 26 });
   // Windows has no `ps`, and doesn't say how busy a program is without measuring it: 0 there.
   const list = process.platform === "win32"
-    ? run("powershell", "-NoProfile", "-Command", 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $([int]($_.WorkingSetSize / 1KB)) 0 $($_.CommandLine)" }')
-    : run("ps", "-axo", "pid=,ppid=,rss=,%cpu=,command=");
-  const all = list.split(/\r?\n/).map((l) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+([\d.,]+)\s+(.*)$/.exec(l)).filter(Boolean)
-    .map(([, pid, up, rss, cpu, command]) => ({ pid: +pid, up: +up, rss: +rss, cpu: Number(cpu.replace(",", ".")), command }));
-  const found = all.filter((p) => p.pid === pid);
-  for (const f of found) found.push(...all.filter((p) => p.up === f.pid));
-  return found;
+    ? run("powershell", "-NoProfile", "-Command", 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId) $([int]($_.WorkingSetSize / 1KB)) 0 $([long]$_.CreationDate.Ticks) $($_.CommandLine)" }')
+    : run("ps", "-axo", "pid=,ppid=,rss=,%cpu=,command=").replace(/^(\s*\d+\s+\d+\s+\d+\s+[\d.,]+)/gm, "$1 0");
+  const all = list.split(/\r?\n/).map((l) => /^\s*(\d+)\s+(\d+)\s+(\d+)\s+([\d.,]+)\s+(\d+)\s+(.*)$/.exec(l)).filter(Boolean)
+    .map(([, pid, parent, rss, cpu, born, command]) => ({ pid: +pid, parent: +parent, born: +born, rss: +rss, cpu: Number(cpu.replace(",", ".")), command }));
+  return family(all, pid);
 }
 
 export function startApp({ home = fs.mkdtempSync(path.join(os.tmpdir(), "ngtr-whole-")), env = {} } = {}) {
