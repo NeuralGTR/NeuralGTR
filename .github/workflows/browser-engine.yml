@@ -52,11 +52,12 @@ jobs:
         with:
           node-version: lts/*
       # What builds Chromium's wrapper, what Chromium runs with, and what the app's window needs.
+      # FFmpeg's libavcodec plays MP4 videos. Its package has a number that changes with Ubuntu; the one for developers brings the right one.
       - name: Linux libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y cmake ninja-build lsof libnss3 libatk-bridge2.0-0 libcups2 libgbm1 libxcomposite1 libxdamage1 libxrandr2 \
+          sudo apt-get install -y cmake ninja-build lsof libavcodec-dev libnss3 libatk-bridge2.0-0 libcups2 libgbm1 libxcomposite1 libxdamage1 libxrandr2 \
             libpango-1.0-0 libcairo2 libwebkit2gtk-4.1-dev libasound2-dev libxkbcommon-x11-0 mesa-vulkan-drivers
       - name: Windows tools
         if: runner.os == 'Windows'
@@ -65,7 +66,13 @@ jobs:
         if: runner.os == 'macOS'
         run: for tool in cmake ninja; do command -v $tool || brew install $tool; done
       - name: Chromium
-        run: node scripts/build.mjs --fetch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52987867745 -R NeuralGTR/cef-builds -n cef-linux64 -D own
+          mkdir -p ../../desktop/build/cache
+          find own -name '*_minimal.tar.bz2' -exec mv {} ../../desktop/build/cache/ \;
+          node scripts/build.mjs --fetch
       # The test of Linux's lock needs what Ubuntu gives only to a program with a profile. The engine gets one below, and Ubuntu's rule is on then.
       - name: Lint and tests
         run: |
@@ -141,3 +148,12 @@ jobs:
       - name: Nor does an extension
         if: ${{ !cancelled() && steps.engine.outcome == 'success' && runner.os != 'Windows' }}
         run: node ../crates/ngtr-app/examples/websites.mjs "$PWD/test/proof.mjs" trial extension
+      # A computer without FFmpeg: the engine starts, sites work, and an MP4 video says that it can't be played.
+      - name: Without FFmpeg
+        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
+        run: |
+          find /usr/lib /usr/local/lib /lib -name 'libavcodec*.so*' 2>/dev/null
+          sudo find /usr/lib /usr/local/lib -name 'libavcodec*.so*' -delete
+          sed -i 's/"h264": "system"/"h264": false/' chromium.json
+          node --test --test-force-exit --test-name-pattern="MP4" --test-name-pattern="decoders for H.264" test/engine.test.mjs
+          node --test --test-force-exit test/ordinary.test.mjs
