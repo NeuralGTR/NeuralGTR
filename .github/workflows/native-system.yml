@@ -305,6 +305,8 @@ jobs:
           if [ -d app/target ]; then mv app/target earlier/app/target; fi
           # Unsigned, as Windows' 0.7.0 was.
           unset WINDOWS_CERTIFICATE_FILE WINDOWS_CERTIFICATE_PASSWORD
+          # A package without a version is 0.1.0, as its Cargo.toml says.
+          export NGTR_APP_VERSION=0.7.0
           (cd earlier && node app/packaging/${{ matrix.script }}.mjs ${{ matrix.script != 'linux' && matrix.update || '' }})
           ls earlier/app/packaging/build/packages
       - name: Update an installed 0.7.0 on macOS
