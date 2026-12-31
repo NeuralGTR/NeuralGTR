@@ -1315,7 +1315,8 @@ window passed everywhere, and the hostile page reached nothing on the computer o
 
 On `5ad1ab83` (2026-12-28) Windows on ARM passed. On Linux a background of an extension wasn't ended ([Extensions](engine-extensions.md#the-lock-on-linux)), and on ARM a page that wrote lines went on ([Security](../operations/security.md)). One more there was the test's: the empty page that each new one begins with is one step back in its history
 only when it was there before the next was asked for, so the test counted 1 or 2. Nothing that a site stores was lost or came twice. On Windows on x64 three engines in a row, which had lived for less than a second, didn't end within their five seconds and were ended by their own guard, with 1. All they had to tell the app was told before that. Why isn't known: the engine
-now says what it still waited for.
+now says what it still waited for. That guard came too late itself: it took more than the 6 seconds that the app waits, and once the app was gone without ending the engine, a stuck one stayed for good.
+Since 2026-12-31 it is gone within 6 seconds, also then, tried on Linux and Windows on x64 and on a Mac with Apple silicon with an engine that was made to hang.
 
 In the third run (2026-12-27) 36 or 37 of 41 passed on each machine, the hostile page reached nothing on all four, and nobody was asked for a dictionary any more:
 
