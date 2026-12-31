@@ -4413,3 +4413,20 @@ The weekly check, with the owner's go-ahead. The Rust part has its own entry abo
 - **Snap, Flatpak, Arch and the archive are changed by hand.** Few have them, and the first two can't be renamed by an update.
 - **What it costs:** an old Electron app and an older `ngtr` don't know the new data folder as a private one. An agent there could read chats in it, but no key or sign-in, as those are sealed.
 - **Names that only the code has** (the crate `ngtr-native`, the workflows `native-*.yml`) follow later, apart from this version.
+
+## 2026-12-31: Update check
+
+The weekly check, two days after the last one, now with `app/browser` and the organization's other repositories.
+
+- **Python:** FastAPI 0.170.8, huggingface-hub 2.9.0, anyio 4.17.0.
+- **Web, desktop, extensions and SDK:** KaTeX 0.19.6, `@noble/post-quantum` 0.8.2, and smaller ones that others bring.
+- **Rust:** patch releases in the desktop app, the browser engine, its trial, the terminal service and the input helper. The Windows sandbox had nothing to update. Rust 1.101.0 is the latest.
+- **MLX engine:** pinned again with the newest of its packages; mlx-lm 0.32.2, uv 0.14.0 and Python 3.13.18 are still the latest.
+- **Mermaid still held at 12.2.0,** for one more reason than on 2026-12-29: 13 draws a node's words without the group (`g.label`) by which the desktop app centers them.
+- **Chromium stays 160.0.8195.19, a beta:** neither CEF nor Chrome has 160 as stable yet.
+- **Held, unchanged:** llama.cpp v1.1.1 (v1.2.0 has no file for Macs with Intel), TypeScript 6.0, `zbus` 5.x, `tokenizers` below 1.0, `@types/vscode` 1.146, `intl-messageformat` 12, `add_python="3.12"` in the Modal images.
+- **Still current:** ripgrep 16.0.0, Node 26.15.1, Inno Setup 7.1.1, the AppImage runtime, every GitHub Action and Docker tag.
+- **Prices:** Exa, Tavily, Firecrawl, Brave Search, Perplexity and Heroku are as the docs say. Linkup now asks dollars, $5 to $6 per 1,000 standard searches. The pages of Kagi, Jina, Serper and Modal showed no price to a
+  program, so those weren't checked again.
+- **Comparison table:** what the others released since 2026-12-23, as far as their own notes say, changes no cell.
+- **Other repositories:** Everglass has the same patch releases. The Homebrew tap and the Chromium builds had nothing to update.

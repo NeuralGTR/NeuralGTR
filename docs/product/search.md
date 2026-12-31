@@ -276,7 +276,7 @@ tool work unchanged, with any model.
 | Brave Search | `GET api.search.brave.com/res/v1/web/search` (`news/search` for news) | `freshness: pd/pw/pm/py` | about $5 per 1,000 searches, with a monthly free credit ([brave.com/search/api](https://brave.com/search/api/)) |
 | Serper | `POST google.serper.dev/search` (`/news` for news) | `tbs: qdr:*` | about $0.30–1 per 1,000 searches, 2,500 free ([serper.dev](https://serper.dev)) |
 | Jina | `GET s.jina.ai`, without page content | none | paid in tokens, 10 million free with a new key ([jina.ai](https://jina.ai/reader/)) |
-| Linkup | `POST api.linkup.so/v1/search`, standard depth | `fromDate` | about €5 per 1,000 standard searches ([linkup.so/pricing](https://www.linkup.so/pricing)) |
+| Linkup | `POST api.linkup.so/v1/search`, standard depth | `fromDate` | about $5–6 per 1,000 standard searches ([linkup.so/pricing](https://www.linkup.so/pricing)) |
 | Perplexity | `POST api.perplexity.ai/search` | `search_recency_filter` | about $5 per 1,000 searches ([docs.perplexity.ai](https://docs.perplexity.ai)) |
 | Kagi | `GET kagi.com/api/v0/search` | none | about $25 per 1,000 searches; the API is invite-only ([help.kagi.com](https://help.kagi.com/kagi/api/search.html)) |
 

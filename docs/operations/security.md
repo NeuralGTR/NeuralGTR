@@ -187,6 +187,8 @@ would change the request itself (`Host`, `Cookie`, `Content-Length`, ...) are re
     `iss`/`aud`/`nonce`/expired tokens, an unverified email, no auto-linking, sign-up closed/invite/Terms, suspension,
     two-step, the admin host, link/unlink rules and rotation.
 
+- **Dependency audit (2026-12-31, weekly update check):** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app, the desktop
+  app, both extensions and the SDK. GitHub has no open alert for this repository or Everglass, whose Rust crates it reads too.
 - **Dependency audit (2026-12-29, weekly update check):** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app, the desktop
   app, both extensions and the SDK. The `plist` advisory of 2026-12-23 is gone. The Rust crates weren't part of this audit.
 - **Dependency audit (2026-12-23, weekly update check):** `pip-audit` no known vulnerabilities; `npm audit` 0 in the web app,
