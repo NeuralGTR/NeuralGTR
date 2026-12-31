@@ -196,7 +196,9 @@ wrap_task! {
 
 /// The app removes its folder too, unless it was killed. Only one that was made for this.
 fn leave(folder: &Path) {
-    leave_within(folder, 20);
+    // On Windows Chromium still has some files open in this very program, which go only after it. The app does that, at once or at its
+    // next start.
+    leave_within(folder, if cfg!(windows) { 3 } else { 20 });
 }
 fn leave_within(folder: &Path, tries: u32) {
     if !folder.file_name().is_some_and(|n| n.to_string_lossy().starts_with("ngtr-browser-")) {
@@ -256,8 +258,13 @@ fn quit(proxy: &Proxy, folder: &Path) {
             "It didn't end in time and still waited for {}.",
             ENDS_WITH.lock().unwrap_or_else(|e| e.into_inner())
         );
-        // This process has some of it open itself, and the app doesn't wait for long (`GRACE` in `crates/ngtr-engine`).
-        leave_within(&folder, 5);
+        // The disk may be what it waits for, and the app doesn't wait for long (`GRACE` in `crates/ngtr-engine`).
+        let (done, cleared) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            leave_within(&folder, 5);
+            let _ = done.send(());
+        });
+        let _ = cleared.recv_timeout(Duration::from_millis(500));
         end_now();
     });
 }

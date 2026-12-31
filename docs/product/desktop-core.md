@@ -1317,8 +1317,10 @@ window passed everywhere, and the hostile page reached nothing on the computer o
 On `5ad1ab83` (2026-12-28) Windows on ARM passed. On Linux a background of an extension wasn't ended ([Extensions](engine-extensions.md#the-lock-on-linux)), and on ARM a page that wrote lines went on ([Security](../operations/security.md)). One more there was the test's: the empty page that each new one begins with is one step back in its history
 only when it was there before the next was asked for, so the test counted 1 or 2. Nothing that a site stores was lost or came twice. On Windows on x64 three engines in a row, which had lived for less than a second, didn't end within their five seconds and were ended by their own guard, with 1. All they had to tell the app was told before that. Why isn't known: the engine
 now says what it still waited for. That guard came too late itself: it took more than the 6 seconds that the app waits, and once the app was gone without ending the engine, a stuck one stayed for good.
-Since 2026-12-31 it ends such an engine after about 5.5 seconds, also then, tried on Linux and Windows on x64 and on a Mac with Apple silicon with an engine that was made to hang. On Windows it can take longer: of 400 ordinary ends on GitHub's machine 397 took about 2.8 seconds, one 6.7 by itself,
-and two 8.8 and 12.6 by the guard. All ended ([#111](https://github.com/NeuralGTR/NeuralGTR/issues/111)).
+Since 2026-12-31 it ends such an engine after 5 to 5.6 seconds, also then, tried on Linux and Windows on x64 and on a Mac with Apple silicon with an engine that was made to hang. Clearing its folder gets half a second of that at most.
+
+Windows' ordinary ends were slow too: about 2.8 seconds, and now and then so late that the guard ended them. Chromium keeps some files of its folder open in the engine until that is gone, and the engine went on trying to remove them for two seconds. It now tries three times, and the app removes the rest at once or at its
+next start. Of 400 ends on GitHub's Windows machine none then took more than 1.3 seconds, and none needed the guard ([#111](https://github.com/NeuralGTR/NeuralGTR/issues/111)). Before that Chromium's own shutdown hung now and then. It hasn't since, but why it did isn't known.
 
 In the third run (2026-12-27) 36 or 37 of 41 passed on each machine, the hostile page reached nothing on all four, and nobody was asked for a dictionary any more:
 
