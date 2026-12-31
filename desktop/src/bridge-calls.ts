@@ -108,7 +108,6 @@ export const CALLS: ReadonlySet<string> = new Set([
   "account:sign-in",
   "account:reopen",
   "account:cancel",
-  "account:sign-out",
   "account:set-feature",
   "plan:status",
   "plan:sign-in",
