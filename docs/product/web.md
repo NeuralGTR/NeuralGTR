@@ -240,7 +240,8 @@ footer with plain link text, and the structure is spelled out for crawlers.
   routes such as `/changelog/<slug>` excepted) or it names a page that doesn't exist. A new page also goes in
   `SITE_PAGES` (`lib/site-pages.ts`).
 - **`/sitemap.xml`** (`app/sitemap.ts`) lists those pages at the site's address, then the entries of every source in
-  `EXTRA_ENTRIES` (today the changelog's releases, `changelogSitemap()`). The app, sign-in and shared links are left
+  `EXTRA_ENTRIES` (today the changelog's releases, `changelogSitemap()`). Each page is there in every language, except
+  `/changelog`, whose translations name the English page as their canonical one (`englishOnly` in `site-map.ts`). The app, sign-in and shared links are left
   out. Its `lastModified` is `SITE_UPDATED` in `site-map.ts`: bump it when the site's words or pages change.
   `/changelog` takes its newest release's date instead. The docs site has its own sitemap.
 - **Breadcrumbs** on every page below home, with `BreadcrumbList` JSON-LD, and the navigation as an `ItemList` of

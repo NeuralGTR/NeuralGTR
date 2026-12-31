@@ -5,7 +5,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import sitemap from "@/app/sitemap";
 import { parseReleases, releasePath } from "@/lib/changelog/changelog";
+import { localePath } from "@/lib/i18n/routing";
 import { siteUrl, SITE_URL } from "@/lib/site-url";
+import { LOCALES } from "@/messages/locales";
 import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
 
 import { siteContent } from "./content";
@@ -100,6 +102,13 @@ describe("sitemap.xml", () => {
     const urls = (await sitemap()).map((e) => e.url);
     for (const r of RELEASES) expect(urls).toContain(`${SITE_URL}${releasePath(r)}`);
     expect(new Set(urls).size).toBe(urls.length);
+  });
+
+  it("has a page in every language, but the changelog only where its translations send search engines: in English", async () => {
+    const entries = await sitemap();
+    const of = (path: string) => entries.filter((e) => LOCALES.some((l) => e.url === SITE_URL + localePath(l, path)));
+    expect(of("/download")).toHaveLength(LOCALES.length);
+    expect(of("/changelog").map((e) => [e.url, e.alternates])).toEqual([[`${SITE_URL}/changelog`, undefined]]);
   });
 
   it("dates the site's last change as a real day", () => {

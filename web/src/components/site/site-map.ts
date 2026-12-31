@@ -22,13 +22,18 @@ export interface SitePage {
   /** 0 to 1: how important the page is within this site, for search engines. */
   priority: number;
   changeFrequency: ChangeFrequency;
+  /**
+   * Its translations name the English page as their canonical one, as release notes are written in English only: search
+   * engines get that page alone.
+   */
+  englishOnly?: boolean;
 }
 
 /**
  * When the website's words last changed: the sitemap's `lastModified`. Bump it with any change to the site's copy
  * (messages/en/site.json) or its pages, so search engines come back for them.
  */
-export const SITE_UPDATED = "2026-12-20";
+export const SITE_UPDATED = "2026-12-31";
 
 /** The pages that should stand out as sitelinks under a search result rank above the rest. */
 const PRIORITY: Record<string, number> = {
@@ -52,6 +57,7 @@ export function siteMap(locale: Locale = DEFAULT_LOCALE): SitePage[] {
     parent,
     priority: PRIORITY[path] ?? (parent === "/products" ? 0.8 : 0.7),
     changeFrequency,
+    ...(path === "/changelog" && { englishOnly: true }),
   });
   return [
     page("/", t("siteMap.home"), undefined, "weekly"),
