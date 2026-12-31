@@ -18,7 +18,6 @@ import {
   terminalInput,
   terminalKeys,
   terminalResize,
-  terminalState,
   type TerminalState,
 } from "./terminal.js";
 
@@ -134,11 +133,12 @@ describe.skipIf(process.platform === "win32" || !existsSync(service))("a termina
     vi.unstubAllEnvs();
   });
 
-  const state = async (pred: (s: NonNullable<Awaited<ReturnType<typeof terminalState>>>) => boolean, ms = 10_000) => {
+  // Opening one that runs gives how it is, as when its panel is shown again. A new shell would have none of what is waited for.
+  const state = async (pred: (s: Awaited<ReturnType<typeof openTerminal>>) => boolean, ms = 10_000) => {
     const started = Date.now();
     for (;;) {
-      const s = await terminalState(project.id);
-      if (s && pred(s)) return s;
+      const s = await openTerminal(project);
+      if (pred(s)) return s;
       if (Date.now() - started > ms) throw new Error(`timed out: ${JSON.stringify(s)?.slice(-600)}`);
       await new Promise((r) => setTimeout(r, 30));
     }
@@ -172,7 +172,6 @@ describe.skipIf(process.platform === "win32" || !existsSync(service))("a termina
     expect(seen.join("")).toContain("hi-42");
 
     await closeTerminal(project.id);
-    expect(await terminalState(project.id)).toBeNull();
     await expect(terminalInput(project.id, "ls")).rejects.toThrow(/No terminal/);
   });
 

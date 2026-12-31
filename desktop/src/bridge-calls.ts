@@ -83,7 +83,6 @@ export const CALLS: ReadonlySet<string> = new Set([
   "code:mcp-app",
   "chat:mcp-app-call",
   "code:terminal-open",
-  "code:terminal-state",
   "code:terminal-input",
   "code:terminal-keys",
   "code:terminal-resize",

@@ -521,7 +521,6 @@ async function ownPty(id: string): Promise<ServiceTerminal> {
   return t;
 }
 
-export const terminalState = async (id: string) => snapshot(await found(id));
 export const terminalInput = async (id: string, line: string) => (await own(id)).input(line);
 export const terminalKeys = async (id: string, data: string) => (await ownPty(id)).keys(data);
 export const terminalResize = async (id: string, cols: number, rows: number) => (await ownPty(id)).resize(cols, rows);

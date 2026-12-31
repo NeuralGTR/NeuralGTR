@@ -66,7 +66,7 @@ import { approvalHash, commandProblem, enoughFor, fitsDialog, readScript, script
 import { automationWatcher } from "./automation-watch.js";
 import { Secrets } from "./secrets.js";
 import { computerId, computerName } from "./this-computer.js";
-import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, terminalState, type TerminalState } from "./terminal.js";
+import { closeTerminal, detachAllTerminals, openTerminal, setTerminalEmitter, terminalClear, terminalInput, terminalInterrupt, terminalKeys, terminalResize, type TerminalState } from "./terminal.js";
 import { backgroundEnded, backgroundRunning, gitCommit, locate, networkOffReady, projectChecks, projectInstructions, projectRoots, sandboxAvailable, sandboxCovers, sandboxKnown, sandboxed, setUpNetworkOff, stopAllBackground, type Project } from "./tools.js";
 import { createWorktree, finishTaskWorktree, mergeHelper, mergeWorktree, removeWorktree, worktreeStatus } from "./worktrees.js";
 import { appLocale } from "../app-locale.js";
@@ -1326,7 +1326,6 @@ export function installCodeHost(): void {
   };
   setTerminalEmitter(emitTerminal);
   handle("code:terminal-open", async (_e, a) => openTerminal(project(a.project)));
-  handle("code:terminal-state", async (_e, a) => terminalState(project(a.project).id));
   handle("code:terminal-input", async (_e, a) => {
     await terminalInput(project(a.project).id, String(a.line ?? ""));
     return true;
