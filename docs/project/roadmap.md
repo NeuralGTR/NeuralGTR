@@ -148,6 +148,8 @@ without an account, and the app is free.
 - [x] **First run sets up a local model** (2026-12-07): **On this computer** in the first-run question gets the best
       model that fits this computer and starts it in one click, with its progress, then opens the chat with it; no account,
       no settings ([desktop.md](../product/desktop.md#first-run)) ([#8](https://github.com/NeuralGTR/NeuralGTR/issues/8))
+- [x] **The first start is a setup screen** (2026-12-31): how the app looks, an account or none with what each means and what may be
+      saved, then where chats run ([desktop.md](../product/desktop.md#first-run))
 - [x] **Local models load when asked for and unload when idle** (2026-12-10): a chat or Code session that picks a
       downloaded model starts it, an idle model stops after a time the user sets, and several can run at once, an older
       one stopping when memory runs short; **Start** and **Stop** stay for doing it by hand

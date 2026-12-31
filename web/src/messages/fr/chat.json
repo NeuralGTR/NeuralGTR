@@ -643,6 +643,33 @@
       "hosted": "Modèles hébergés par NeuralGTR",
       "hostedText": "Commencez tout de suite avec des modèles ouverts sur nos serveurs, gratuitement et sans compte. Les conversations y sont envoyées pour obtenir une réponse ; nous ne les utilisons pas pour l’entraînement et n’enregistrons pas leur texte.",
       "recommended": "Recommandé"
+    },
+    "setup": {
+      "step": "Étape {step, number} sur {steps, number}",
+      "continue": "Continuer",
+      "back": "Retour",
+      "lookText": "Trois petites étapes et tout est prêt. D’abord, quelle apparence voulez-vous ?",
+      "colors": "Ou choisissez un thème de couleur",
+      "accountTitle": "Voulez-vous un compte ?",
+      "accountText": "Ce n’est pas nécessaire. Un compte gratuit protège vos conversations et les garde identiques sur tous vos appareils.",
+      "with": "Avec un compte gratuit",
+      "withText": "Choisissez ce qui peut y être enregistré.",
+      "saves": "{id, select, sync {Conversations, projets, souvenirs et paramètres} providers {Clés de fournisseur} schedules {Conversations programmées} other {Conversations partagées}}",
+      "savesHint": "{id, select, sync {Identiques sur chaque appareil et chiffrés, avec une courte copie de vos sessions Code.} providers {Utilisez sur chaque appareil les clés enregistrées dans votre compte. Celles de cet ordinateur y restent.} schedules {S’exécutent aux heures choisies, même quand cet ordinateur est éteint.} other {Des liens vers vos conversations, et des conversations avec d’autres personnes.}}",
+      "signIn": "Se connecter ou s’inscrire",
+      "without": "Sans compte",
+      "withoutText": "Aucune inscription. Commencez tout de suite.",
+      "keepsWorking": "Les conversations, Code et les modèles locaux fonctionnent de la même façon",
+      "keepsHere": "Vos conversations sont enregistrées uniquement sur cet ordinateur",
+      "missed": "Ce que vous n’aurez pas",
+      "missDevices": "Vos conversations sur vos autres appareils",
+      "missCopy": "Une copie si cet ordinateur est perdu ou réinitialisé",
+      "missSchedules": "Les conversations programmées",
+      "missSharing": "Le partage de conversations et les conversations à plusieurs",
+      "continueWithout": "Continuer sans compte",
+      "later": "Vous pouvez vous connecter à tout moment, en bas de la barre latérale, et modifier dans les paramètres ce qui est enregistré.",
+      "signedIn": "Vous êtes connecté",
+      "signedInText": "{email}. Choisissez ce qui peut être enregistré dans votre compte. Vous pourrez le modifier plus tard dans les paramètres."
     }
   },
   "callout": {

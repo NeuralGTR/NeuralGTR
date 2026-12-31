@@ -643,6 +643,33 @@
       "hosted": "Modelos hospedados do NeuralGTR",
       "hostedText": "Comece agora com modelos abertos nos nossos servidores, gratuitos e sem conta. Os chats são enviados para lá para serem respondidos; não treinamos com eles nem registramos o texto deles.",
       "recommended": "Recomendado"
+    },
+    "setup": {
+      "step": "Etapa {step, number} de {steps, number}",
+      "continue": "Continuar",
+      "back": "Voltar",
+      "lookText": "Três etapas curtas e está pronto. Primeiro, que aparência você quer?",
+      "colors": "Ou escolha um tema de cor",
+      "accountTitle": "Você quer uma conta?",
+      "accountText": "Você não precisa de uma. Uma conta gratuita protege seus chats e os mantém iguais em todos os seus dispositivos.",
+      "with": "Com uma conta gratuita",
+      "withText": "Escolha o que pode ser salvo nela.",
+      "saves": "{id, select, sync {Chats, projetos, memórias e configurações} providers {Chaves de provedor} schedules {Chats agendados} other {Chats compartilhados}}",
+      "savesHint": "{id, select, sync {Iguais em cada dispositivo e criptografados, com uma cópia curta das suas sessões do Code.} providers {Use em cada dispositivo as chaves que você salvar na conta. As deste computador ficam aqui.} schedules {Rodam nos horários definidos, mesmo com este computador desligado.} other {Links para seus chats e chats com outras pessoas.}}",
+      "signIn": "Entrar ou criar conta",
+      "without": "Sem conta",
+      "withoutText": "Sem cadastro. Comece agora mesmo.",
+      "keepsWorking": "Chats, Code e modelos locais funcionam do mesmo jeito",
+      "keepsHere": "Seus chats ficam salvos só neste computador",
+      "missed": "O que você não terá",
+      "missDevices": "Seus chats nos seus outros dispositivos",
+      "missCopy": "Uma cópia se este computador for perdido ou redefinido",
+      "missSchedules": "Chats agendados",
+      "missSharing": "Compartilhar chats e conversar com outras pessoas",
+      "continueWithout": "Continuar sem conta",
+      "later": "Você pode entrar a qualquer momento, no fim da barra lateral, e mudar nas configurações o que é salvo.",
+      "signedIn": "Você entrou na sua conta",
+      "signedInText": "{email}. Escolha o que pode ser salvo na sua conta. Você pode mudar isso depois nas configurações."
     }
   },
   "callout": {

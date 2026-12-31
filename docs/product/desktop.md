@@ -242,7 +242,7 @@ the version that ran before, newest first, each with its title, day and notes as
   app keeps the releases since the version it had before (`pickWhatsNew`), so that version never leaves the computer.
   Offline or a failed answer shows nothing and asks again at the next launch; an answer with no release to show is
   recorded as seen.
-- **In the window** `ngtr-app/src/whats_new.rs` draws the dialog. It waits for the first-run dialog, and closing it records the running version.
+- **In the window** `ngtr-app/src/whats_new.rs` draws the dialog. It waits for the setup of the first start, and closing it records the running version.
 - Builds without the [address that counts](desktop-core.md#updates) and runs from source never show it.
 
 ## Publishing a release
@@ -391,8 +391,14 @@ nothing syncs, as when signed out, and connectors can't be kept in the account
 
 ## First run
 
-The first time the desktop app opens it asks **Where should your chats run?**
-(its lifecycle is `web/src/lib/models/first-run-machine.ts`, saved as `neuralgtr.setup`):
+The first time the desktop app opens, a setup screen fills its window (`first.rs`, saved as `neuralgtr.setup` once it is answered). It has three
+steps, with **Back** and dots that show how far it is:
+
+1. **How it looks:** system, light, dark or one of the built-in themes. The window wears what is pressed at once, as in **Settings → Appearance**.
+2. **An account, or none:** two cards. One has a switch for each thing that goes through the account
+   ([What goes through your account](#what-goes-through-your-account)) and **Sign in or sign up**; the other says what works the same without one and
+   what is missed. The switches hold before anyone signs in, so nothing is sent that wasn't wanted. After signing in, the step says which account it is, with the same switches.
+3. **Where should your chats run?** (its lifecycle is `web/src/lib/models/first-run-machine.ts`):
 
 | Choice | What happens | Where messages go |
 | --- | --- | --- |
@@ -400,7 +406,7 @@ The first time the desktop app opens it asks **Where should your chats run?**
 | **With your own API key** | Opens Settings → Models to connect a provider | That provider, under its terms |
 | **NeuralGTR's hosted models** | Closes; chats use the hosted default | Our servers, to be answered (no training, no message text in logs) |
 
-Closing it without a choice is the same as the hosted one. Whatever is picked, the model button under the
+Escape closes the setup at any step, which is the same as choosing the hosted models without an account. Whatever is picked, the model button under the
 message box names where each chat goes ([Model picker](web.md#model-picker)).
 
 **On this computer in one click** (`firstRunPick` and `runFirstRun` in `web/src/lib/models/local-models.ts`): the card names what it will do, read from the
@@ -410,8 +416,8 @@ computer's memory and GPU ([Local models](local-models.md)):
 - else the best recommended model that fits (`top` in `suggestions`), at the size picked for this computer:
   **Gets** it (its size in GB on the card), then starts it.
 
-The dialog stays open with the download's progress, then **Starting…**, and closes into the chat with the model picked
-(`takeStartedModel`). It can be closed at any time: the download goes on in the header's **N models running**, and the
+The screen stays open with the download's progress, then **Starting…**, and closes into the chat with the model picked
+(`takeStartedModel`). **Start chatting** closes it at any time: the download goes on in the header's **N models running**, and the
 model is still picked when it runs. A failure stays on the card in plain words, and a click tries again. A model here
 that may not fit is never started on its own (on a computer short of memory that can stall everything). When there is
 nothing to do in one click (no llama-server, a download already running, or no recommended model fits), the card

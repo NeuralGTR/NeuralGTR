@@ -643,6 +643,33 @@
       "hosted": "Modelos alojados de NeuralGTR",
       "hostedText": "Empieza ya con modelos abiertos en nuestros servidores, gratis y sin cuenta. Los chats se envían allí para responderlos; no entrenamos con ellos ni registramos su texto.",
       "recommended": "Recomendado"
+    },
+    "setup": {
+      "step": "Paso {step, number} de {steps, number}",
+      "continue": "Continuar",
+      "back": "Atrás",
+      "lookText": "Tres pasos cortos y listo. Primero, ¿qué aspecto quieres?",
+      "colors": "O elige un tema de color",
+      "accountTitle": "¿Quieres una cuenta?",
+      "accountText": "No la necesitas. Una cuenta gratuita protege tus chats y los mantiene iguales en todos tus dispositivos.",
+      "with": "Con una cuenta gratuita",
+      "withText": "Elige qué se puede guardar en ella.",
+      "saves": "{id, select, sync {Chats, proyectos, recuerdos y ajustes} providers {Claves de proveedores} schedules {Chats programados} other {Chats compartidos}}",
+      "savesHint": "{id, select, sync {Iguales en cada dispositivo y cifrados, con una copia breve de tus sesiones de Code.} providers {Usa en cada dispositivo las claves que guardes en tu cuenta. Las de este equipo se quedan aquí.} schedules {Se ejecutan a las horas que elijas, también con este equipo apagado.} other {Enlaces a tus chats y chats con otras personas.}}",
+      "signIn": "Iniciar sesión o registrarse",
+      "without": "Sin cuenta",
+      "withoutText": "Sin registro. Empieza ahora mismo.",
+      "keepsWorking": "Los chats, Code y los modelos locales funcionan igual",
+      "keepsHere": "Tus chats se guardan solo en este equipo",
+      "missed": "Lo que te perderás",
+      "missDevices": "Tus chats en tus otros dispositivos",
+      "missCopy": "Una copia si este equipo se pierde o se restablece",
+      "missSchedules": "Los chats programados",
+      "missSharing": "Compartir chats y chatear con otras personas",
+      "continueWithout": "Continuar sin cuenta",
+      "later": "Puedes iniciar sesión cuando quieras, al final de la barra lateral, y cambiar en los ajustes qué se guarda.",
+      "signedIn": "Has iniciado sesión",
+      "signedInText": "{email}. Elige qué se puede guardar en tu cuenta. Podrás cambiarlo más tarde en los ajustes."
     }
   },
   "callout": {

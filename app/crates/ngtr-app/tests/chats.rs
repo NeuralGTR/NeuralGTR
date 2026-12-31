@@ -1887,12 +1887,63 @@ fn a_providers_model_takes_raw_fields_and_the_setup_goes_to_a_file() {
     assert!(s.look().contains("Imported 1 provider") && !s.look().contains("no room left"));
 }
 
+/// The setup's last step, without an account.
+fn to_models(s: &mut Session) {
+    s.click("#setup-on").unwrap();
+    s.click("#setup-without").unwrap();
+}
+
+#[test]
+fn the_first_start_sets_up_the_look_and_the_account() {
+    let (mut s, stage) = open(chats_sample::start());
+    let ask = json!({ "pick": null, "working": false, "error": null });
+    part(&mut s, &stage, 1, "welcome", ask);
+    stage.take();
+    // How it looks is worn at once, as in Settings.
+    s.click("#theme-dark").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "look", "theme": "dark", "look": null }));
+    s.click("#swatch-midnight").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "look", "look": "midnight" }));
+    s.click("#setup-on").unwrap();
+
+    // What may be saved is chosen before anybody signs in, and what is missed without an account is said.
+    assert!(s.look().contains("What you'll miss"), "{}", s.look());
+    assert!(s.find("#setup-on").is_err(), "the cards have the two ways on");
+    s.click("#saves-sync").unwrap();
+    assert_eq!(one(&stage), json!({ "type": "account.feature", "feature": "sync", "on": false }));
+    let mut account = chats_sample::account("signed-out");
+    account["off"] = json!(["sync"]);
+    part(&mut s, &stage, 2, "account", account);
+    assert_eq!(s.find("#saves-sync").unwrap().checked, Some(false));
+    // Signing in is asked over the setup, and Escape closes only that.
+    s.click("#setup-sign-in").unwrap();
+    assert!(s.look().contains("Sign in with browser"), "{}", s.look());
+    s.key("escape").unwrap();
+    assert!(
+        s.find("#welcome").is_ok() && !s.look().contains("Sign in with browser"),
+        "{}",
+        s.look()
+    );
+    s.click("#setup-back").unwrap();
+    s.click("#setup-on").unwrap();
+
+    // Signed in, the same switches stay, with the way on.
+    let mut account = chats_sample::account("signed-in");
+    account["off"] = json!(["sync"]);
+    part(&mut s, &stage, 3, "account", account);
+    assert!(s.look().contains("sam@example.test"), "{}", s.look());
+    assert_eq!(s.find("#saves-sync").unwrap().checked, Some(false));
+    s.click("#setup-on").unwrap();
+    s.find("#route-local").unwrap();
+}
+
 #[test]
 fn the_first_start_asks_where_chats_run() {
     let ask = |pick: Value, working: bool, error: Value| json!({ "pick": pick, "working": working, "error": error });
     let pick = json!({ "kind": "get", "name": "Made-up 9B", "size": 5.7e9 });
     let (mut s, stage) = open(chats_sample::start());
     part(&mut s, &stage, 1, "welcome", ask(pick.clone(), false, Value::Null));
+    to_models(&mut s);
     assert!(s.look().contains("Gets Made-up 9B (5.7 GB)"), "{}", s.look());
     stage.take();
     s.click("#route-local").unwrap();
@@ -1936,7 +1987,13 @@ fn an_answered_first_start_is_gone_before_the_host_says_so() {
         part(&mut s, &stage, 1, "welcome", ask.clone());
         stage.take();
         let answered = |s: &mut Session| {
-            if route == "escape" { s.key(route) } else { s.click(route) }.unwrap();
+            if route == "escape" {
+                s.key(route).unwrap();
+            } else {
+                to_models(s);
+                stage.take();
+                s.click(route).unwrap();
+            }
             let (asked, command) = commands(&stage).remove(0);
             assert_eq!(command, close, "{route}");
             assert!(gone(s), "{route}: {}", s.look());
@@ -2037,7 +2094,12 @@ fn the_first_start_and_tips_can_be_read_everywhere() {
             let mut s = everglass::test(desk);
             s.set(size).unwrap();
             s.settle();
-            bad.extend(s.audit().into_iter().map(|f| format!("{language} {size} welcome: {f:?}")));
+            for step in ["#setup-on", "#setup-without", ""] {
+                bad.extend(s.audit().into_iter().map(|f| format!("{language} {size} before {step:?}: {f:?}")));
+                if !step.is_empty() {
+                    s.click(step).unwrap();
+                }
+            }
             part(&mut s, &stage, 1, "welcome", Value::Null);
             let hints = ["attach", "model"]
                 .into_iter()

@@ -5,7 +5,7 @@ section: apps
 order: 10
 reviewed: 2026-12-29
 sources: docs/product/desktop-core.md
-translated: c4feb3e39139f59a
+translated: fff9b767d4c17ae0
 ---
 
 NeuralGTR Desktop est la façon principale d’utiliser NeuralGTR : tout l’espace de travail sous forme d’application sur votre ordinateur, plus ce qu’un navigateur ne sait pas faire.
@@ -51,7 +51,11 @@ Une nouvelle version atteint tout le monde en une semaine environ. **Rechercher 
 
 ## Premier lancement
 
-À la première ouverture, l’application demande **Où vos conversations doivent-elles s’exécuter ?**
+À la première ouverture, l’application se configure en trois petites étapes :
+
+1. **Son apparence** : système, clair, sombre ou un thème de couleur.
+2. **Avec ou sans compte** : vous n’en avez pas besoin. Il garde vos conversations identiques sur tous vos appareils, avec une copie si cet ordinateur est perdu, et ajoute les conversations programmées et partagées. Vous choisissez ce qui peut y être enregistré avant de vous connecter.
+3. **Où vos conversations s’exécutent** :
 
 | Choix | Ce qui se passe | Où vont les messages |
 | --- | --- | --- |
@@ -59,7 +63,7 @@ Une nouvelle version atteint tout le monde en une semaine environ. **Rechercher 
 | **Avec votre propre clé d’API** | Vous connectez un fournisseur | Chez ce fournisseur, selon ses conditions |
 | **Les modèles hébergés de NeuralGTR** | Les conversations utilisent le modèle hébergé par défaut | Sur nos serveurs, pour obtenir la réponse |
 
-Vous pouvez changer d’avis à tout moment dans le sélecteur de modèles.
+Vous pouvez changer d’avis à tout moment : le modèle dans le sélecteur de modèles, le reste dans les **Paramètres**.
 
 ## Sous Linux avec Wayland
 

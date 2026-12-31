@@ -50,7 +50,11 @@ A new version reaches everyone over about a week. **Check for Updates…** in th
 
 ## First run
 
-The first time it opens, the app asks **Where should your chats run?**
+The first time it opens, the app sets itself up in three short steps:
+
+1. **How it looks:** system, light, dark or a color theme.
+2. **An account, or none:** you don't need one. It keeps your chats the same on all your devices, with a copy if this computer is lost, and adds scheduled and shared chats. You choose what may be saved to it before you sign in.
+3. **Where your chats run:**
 
 | Choice | What happens | Where messages go |
 | --- | --- | --- |
@@ -58,7 +62,7 @@ The first time it opens, the app asks **Where should your chats run?**
 | **With your own API key** | You connect a provider | That provider, under its terms |
 | **NeuralGTR's hosted models** | Chats use the hosted default | Our servers, to be answered |
 
-You can change your mind any time in the model picker.
+You can change your mind any time: the model in the model picker, the rest in **Settings**.
 
 ## On Linux with Wayland
 

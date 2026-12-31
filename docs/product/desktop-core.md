@@ -732,8 +732,9 @@ host at the place picked in the window, so keys the user wants in it never come 
 `web/src/lib/built-in-themes.ts`, and the whole window wears the chosen one. Those of
 turned-on plugins are under them (`plugin-looks.ts`): their colours come as hex, and one in use follows its plugin and goes with it.
 
-**The first start** (`first.rs`) asks where chats run ([desktop.md](desktop.md#first-run)), with the same one click for a model on this
-computer; `welcome` in `ChatState` says how far that is. An answer that closes it takes it off the window at once, and it is back only when the
+**The first start** (`first.rs`) is a setup over the whole window: how the app looks, an account or none, and where chats run
+([desktop.md](desktop.md#first-run)), with one click for a model on this computer. Which step it is, only the window knows; `welcome` in
+`ChatState` says how far the model is. An answer that closes it takes it off the window at once, and it is back only when the
 host couldn't keep that. Then come the [tips](web.md#tips): the window tells the host which of their controls
 are on screen once nothing has changed for a moment, and the host picks the one that is due. **Show tips** is in General. **Detect** there and
 **Share location** over a message that needs the user's place (`locating.rs`) ask the system, only once they are pressed; the host looks up the
@@ -1901,7 +1902,7 @@ only make copies wait longer, never shorter, and whoever could send it could hol
 **The app's own update doesn't look at Windows' signature,** so it goes from an unsigned version to another and to a signed one. What it demands on every system is the update key's signature on the answer and the file's SHA-256 in it.
 `native-builds.yml` tries that with a forged answer and a changed file: on ARM between two unsigned versions, on x64 to one that a certificate made in the run has signed.
 
-**Status (2026-12-31):** 0.7.0 was made this way, in the workflow that also built the Electron app; without that app's part it hasn't run yet. On Windows x64 an unsigned app updated itself there to a version signed with a certificate made for the run, and on ARM to another unsigned one. `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: a certificate for Windows, and the Azure tool on Windows on ARM.
+**Status (2026-12-31):** 0.7.0 was made this way, in the workflow that also built the Electron app, and 0.7.1 in today's, without that app's part. On Windows x64 an unsigned app updated itself there to a version signed with a certificate made for the run, and on ARM to another unsigned one. `draft.test.mjs` tries `draft.mjs` with made-up packages and keys. Not tried: a certificate for Windows, and the Azure tool on Windows on ARM.
 
 ### Flatpak, Snap and Arch
 

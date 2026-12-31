@@ -1720,7 +1720,7 @@ The first visit on a device opens a short welcome (`components/chat/welcome-dial
 NeuralGTR is and four points, Private, Any model, Does real work and Free, then **Start
 chatting**. Its copy only uses promises [direction.md](direction.md) marks true. Closing it sets
 `neuralgtr.welcome` in the browser's storage, so it shows once per device; tips wait until it is
-closed. The desktop app asks **Where should your chats run?** instead ([desktop.md](desktop.md#first-run)).
+closed. The desktop app has a setup in three steps instead ([desktop.md](desktop.md#first-run)).
 
 ### Tips
 

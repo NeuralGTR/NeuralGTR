@@ -9,7 +9,7 @@ import { until, wait } from "./app-page.mjs";
 import { follows, linkable } from "./links.mjs";
 import { ID, NAME, OWN } from "./stage.mjs";
 import { APP, dataOf, onlyForGitHub, programs, run, screen, tellLogs } from "./trial.mjs";
-import { HOSTED } from "./use.mjs";
+import { SETUP } from "./use.mjs";
 
 const FINDER = "xfce4-appfinder";
 /** An app that every such desktop has, and the line below ours in the finder (linux/neuralgtr-desktop.desktop). */
@@ -73,7 +73,7 @@ export async function opensFromMenu(command, folder) {
     await finds(false);
     if (await opener()) throw new Error(`Something opens such links already: ${await opener()}`);
     own.start(command);
-    await s.tap(APP, HOSTED);
+    for (const button of SETUP) await s.tap(APP, button);
     await s.sees(APP, "New chat");
     await closes();
     await finds(false);

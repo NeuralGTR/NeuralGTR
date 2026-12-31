@@ -643,6 +643,33 @@
       "hosted": "NeuralGTR 的托管模型",
       "hostedText": "立即开始使用我们服务器上的开放模型，免费且无需账号。对话会发送到那里以获得回答；我们不会用它们进行训练，也不会记录其文本。",
       "recommended": "推荐"
+    },
+    "setup": {
+      "step": "第 {step, number} 步，共 {steps, number} 步",
+      "continue": "继续",
+      "back": "返回",
+      "lookText": "只需三个简短步骤。首先，选择你喜欢的外观。",
+      "colors": "或选择一个颜色主题",
+      "accountTitle": "你想要一个账号吗？",
+      "accountText": "没有账号也能使用。免费账号可以保护你的对话，并让它们在你的所有设备上保持一致。",
+      "with": "使用免费账号",
+      "withText": "选择可以保存到账号的内容。",
+      "saves": "{id, select, sync {对话、项目、记忆和设置} providers {提供商密钥} schedules {定时对话} other {共享对话}}",
+      "savesHint": "{id, select, sync {在每台设备上保持一致并加密，还包括 Code 会话的简短副本。} providers {在每台设备上使用你保存到账号的密钥。这台电脑上的密钥留在这里。} schedules {在你设定的时间运行，这台电脑关机时也可以。} other {对话链接，以及与他人对话。}}",
+      "signIn": "登录或注册",
+      "without": "不使用账号",
+      "withoutText": "无需注册，立即开始。",
+      "keepsWorking": "对话、Code 和本地模型的使用方式相同",
+      "keepsHere": "你的对话只保存在这台电脑上",
+      "missed": "你将无法使用",
+      "missDevices": "在其他设备上查看你的对话",
+      "missCopy": "这台电脑丢失或重置时的副本",
+      "missSchedules": "定时对话",
+      "missSharing": "分享对话以及与他人对话",
+      "continueWithout": "不使用账号并继续",
+      "later": "你可以随时在侧边栏底部登录，并在设置中更改保存的内容。",
+      "signedIn": "你已登录",
+      "signedInText": "{email}。选择可以保存到你账号的内容。以后可以在设置中更改。"
     }
   },
   "callout": {
