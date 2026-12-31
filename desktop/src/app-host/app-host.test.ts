@@ -102,7 +102,7 @@ beforeAll(async () => {
   onWindowMessage((channel, d) => (channel === "agent:reset" ? link.restarted() : link.notice(channel, d)));
   await followLanguage(() => undefined);
   installCounting(null);
-  installWhatsNew(null, false);
+  installWhatsNew(null);
   await startServices({ origin: "http://127.0.0.1:9", token: "the-servers-secret" }, { showMain: () => undefined, showSession: () => undefined, onWork: () => undefined }, null);
 }, 30_000);
 beforeEach(() => {

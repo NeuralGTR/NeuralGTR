@@ -143,8 +143,7 @@ async function run(): Promise<void> {
   }, options.countFeed);
   const feed = updateFeedUrl(options.countFeed, process.platform, process.arch, options.version);
   installCounting(feed?.count ?? null, options.data);
-  // Every version of this app keeps which one was seen, so one without a record is new.
-  installWhatsNew(feed?.notes ?? null, false);
+  installWhatsNew(feed?.notes ?? null);
   reached("services");
   await invoke("agent:config", settings.get());
   door = await openDoor(server.answer);
