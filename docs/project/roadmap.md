@@ -12,7 +12,7 @@ work. Model versions: [model-versions.md](../models/model-versions.md) (archived
 - [Next: bring your own model](#next-bring-your-own-model-see-directionmd)
 - [Next: chats](#next-chats-see-webmd)
 - [Next: NeuralGTR Code](#next-neuralgtr-code-see-desktopmd)
-- [Next: the native desktop app](#next-the-native-desktop-app-see-desktop-coremd)
+- [Next: the desktop app in Rust](#next-the-desktop-app-in-rust-see-desktop-coremd)
 - [To check later](#to-check-later-not-scheduled)
 - [Archived: the GTR models](#archived-the-gtr-models)
 
@@ -112,7 +112,7 @@ without an account, and the app is free.
 - [ ] Publish the browser extension in the Chrome Web Store and set `EXTENSION_URL` in `web/src/lib/site.ts` (the
       model then gives its link when it recommends it) ([#4](https://github.com/NeuralGTR/NeuralGTR/issues/4))
 - [ ] Publish the Flatpak, Snap and AUR packages on Flathub, the Snap Store and the AUR (built and checked by
-      `desktop/packaging/` and the **Desktop builds** workflow; publishing needs the project's accounts there,
+      `app/packaging/` and the **Native app builds** workflow; publishing needs the project's accounts there,
       [desktop.md](../product/desktop.md#builds)) ([#5](https://github.com/NeuralGTR/NeuralGTR/issues/5))
 - [x] The model knows every NeuralGTR product: it answers, then recommends the one that would do the task (the
       extension for websites, the desktop app for the computer, Code for projects), and uses what is connected
@@ -634,13 +634,13 @@ and privacy policy first.
 - [ ] Every platform (owner, 2026-11-25): macOS on Apple silicon and Intel (separate or universal builds),
       Windows (x64 and arm64), and Linux on every common distribution and package format
       (deb, rpm, AppImage, Flatpak, Snap, AUR; check the current list when this starts), each with a working command sandbox ([#5](https://github.com/NeuralGTR/NeuralGTR/issues/5))
-  - [x] Zip packages for macOS, Windows and Linux (`maker-zip` in `desktop/forge.config.js`)
-  - [x] Intel and arm builds: Mac apps for Apple silicon and Intel, Windows x64 and arm64, Linux x64 and arm64 (`npm run make:mac|win|linux`,
-        the **Desktop builds** workflow; [desktop.md](../product/desktop.md#builds))
+  - [x] Zip packages for macOS, Windows and Linux (of the Electron app; today's packages are made in `app/packaging/`)
+  - [x] Intel and arm builds: Mac apps for Apple silicon and Intel, Windows x64 and arm64, Linux x64 and arm64 (today the
+        **Native app builds** workflow; [desktop.md](../product/desktop.md#builds))
   - [x] Installers and the main Linux formats: the Windows Squirrel installer, `.deb`, `.rpm` and AppImage
   - [x] The command sandbox on Linux: bubblewrap with the same policy as macOS ([desktop.md](../product/code.md#the-sandbox-on-linux))
   - [x] Flatpak, Snap and AUR packages: a Flatpak whose Code commands run on the computer through `flatpak-spawn --host`
-        (with its bubblewrap), a classic Snap and the `neuralgtr-bin` PKGBUILD ([desktop.md](../product/desktop.md#flatpak));
+        (with its bubblewrap), a classic Snap and a PKGBUILD ([desktop.md](../product/desktop.md#flatpak));
         publishing them waits on the owner's Flathub, Snap Store and AUR accounts
   - [x] A command sandbox on Windows: a restricted, low-integrity token started by a Rust helper, with the same
         policy for writes and reads ([desktop.md](../product/code.md#the-sandbox-on-windows))
@@ -1122,11 +1122,11 @@ listed above are left out). Roughly in order of value for the effort.
       turned off per browser and refused by the server ([accounts.md](../product/accounts.md#through-your-account));
       shared projects reach the account from the desktop app
 
-## Next: the native desktop app (see desktop-core.md)
-The desktop app leaves Electron for Rust and our own interface framework
-([decision](decisions.md#2026-12-22-the-desktop-app-leaves-electron-for-rust)). The Electron app ships, with every feature and
-fix, until the last stage. Every step of the change itself, who does it and how it is undone:
-[desktop-switch.md](../product/desktop-switch.md). In order:
+## Next: the desktop app in Rust (see desktop-core.md)
+The desktop app left Electron for Rust and our own interface framework
+([decision](decisions.md#2026-12-22-the-desktop-app-leaves-electron-for-rust)): 0.7.0 came out on 2026-12-30 with both apps and is the
+Electron one's last version ([what its copies still get](../product/desktop.md#the-electron-app)). "The native app" below is today's
+desktop app. How the switch went: [desktop-switch.md](../product/desktop-switch.md). In order:
 - [x] **The core** (2026-12-22): the protocol client, the host process, session and text models, checked against
       recordings of the TypeScript code; `ngtr-follow` follows a real session ([desktop-core.md](../product/desktop-core.md))
 - [ ] **The framework:** windows, text, input, accessibility and use without a screen on macOS, Windows and Linux first,
@@ -1173,7 +1173,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
   - [ ] The other screens, area by area ([the list](#every-screen-outside-code))
   - [x] Python in chats, in a locked-down page of the system's web view
   - [x] Connected computers' models (Local Anywhere)
-  - [ ] The chats an Electron install already has
+  - [x] The chats an Electron install already has: 0.7.0 brought them over; later versions don't
 - [ ] **The built-in browser** in the native app ([desktop-core.md](../product/desktop-core.md#the-built-in-browser))
   - [x] The user's own servers and the project's pages, in the web app's panel (2026-12-25)
   - [x] Websites and the agent's tools, built (2026-12-25)
@@ -1184,7 +1184,7 @@ fix, until the last stage. Every step of the change itself, who does it and how 
   - [ ] The engine ends quickly on Windows each time, and by itself ([#111](https://github.com/NeuralGTR/NeuralGTR/issues/111))
   - [x] The app's own pages (diagrams, previews, Python) in the engine, for windows without a web view: the engine's part (2026-12-28), and on by itself on Wayland without X11 (2026-12-29)
   - [x] One switch for each system in the app, and real websites tried on macOS (2026-12-26)
-  - [x] Websites turned on, on macOS, Windows and Linux (2026-12-29), in no release yet. What is still open is listed under each system
+  - [x] Websites turned on, on macOS, Windows and Linux (2026-12-29), in 0.7.0. What is still open is listed under each system
         ([security.md](../operations/security.md#websites-in-the-native-app))
   - [x] Sign-in windows of websites, and clearing what they keep (2026-12-25)
   - [x] Importing sign-ins (2026-12-25)
@@ -1225,30 +1225,30 @@ fix, until the last stage. Every step of the change itself, who does it and how 
 - [ ] **The system around it:**
   - [x] Packages for macOS, Windows and Linux, one running copy, and updates that verify what they install (2026-12-22;
         [desktop-core.md](../product/desktop-core.md#packages))
-  - [ ] The update key and a served feed, signed and notarized packages, the Linux repositories, Homebrew, winget and the stores
-  - [x] Carrying an Electron install over: Code's projects, sessions, checkpoints and automations (2026-12-23;
-        [desktop-core.md](../product/desktop-core.md#from-the-electron-app))
-  - [x] Carrying an Electron install over: chats, projects, memories, knowledge bases and settings, on since 2026-12-27
-        ([desktop-core.md](../product/desktop-core.md#the-whole-handover)); the trial with a large install, copies that break off and the way back passed
+  - [x] The update key and a served feed, signed and notarized Mac packages and the Linux repositories, with 0.7.0 (2026-12-30); Homebrew and
+        winget get each release that is published
+  - [ ] Signed Windows packages ([desktop.md](../product/desktop.md#signing-on-windows)) and the Linux stores ([#5](https://github.com/NeuralGTR/NeuralGTR/issues/5))
+  - [x] Carrying an Electron install over: Code's projects, sessions, checkpoints and automations (2026-12-23). This and
+        the next two were in 0.7.0 only: the code left with the Electron app ([desktop.md](../product/desktop.md#the-electron-app))
+  - [x] Carrying an Electron install over: chats, projects, memories, knowledge bases and settings, on since 2026-12-27;
+        the trial with a large install, copies that break off and the way back passed
         in CI on macOS, Windows and Linux (2026-12-28)
   - [x] Carrying an Electron install over: downloaded local models and the user's own on top of them, as the same files
-        (2026-12-27; [desktop-core.md](../product/desktop-core.md#models)); on Windows the test is written, to pass in CI
-  - [ ] Each package used in CI as a person would, from the first start to uninstalling: written, to pass on each system ([desktop-core.md](../product/desktop-core.md#using-a-package))
+        (2026-12-27; [desktop.md](../product/desktop.md#the-electron-app))
+  - [x] Each package used in CI as a person would, from the first start to uninstalling, on each system (2026-12-31; [desktop-core.md](../product/desktop-core.md#using-a-package))
   - [x] Keys typed in the Electron app are typed again on every system; the native app lists them (2026-12-24;
         [decision](decisions.md#2026-12-24-the-electron-app-hands-its-data-over-without-keys))
   - [x] A Mac package runs only the host it was built with (2026-12-24; [desktop-core.md](../product/desktop-core.md#only-its-own-host))
   - [x] Menus, tray, going on without the window, and coming to the front on a second start (2026-12-23;
         [desktop-core.md](../product/desktop-core.md#menus-and-the-tray))
-- [ ] **Parity:** every row of [the checklist](../product/desktop-parity.md) on macOS, Windows and Linux, then a beta next to the Electron app
-- [ ] **Before the native app's first public build** (owner only): make its update key, choose the feed's address, connect the
-      release workflow's signing secrets to its builds ([desktop-core.md](../product/desktop-core.md#updates))
-  - [x] Prepared, and off: the website's [feed](../product/desktop-core.md#the-served-feed), and the native packages in the
-        [release's draft](../product/desktop-core.md#in-a-release) (2026-12-26)
-- [ ] **Electron removed** once parity holds on all three
+- [x] **The switch** (2026-12-30): the native app came out as NeuralGTR, for everyone and without a beta
+      ([decision](decisions.md#2026-12-26-the-native-app-becomes-neuralgtr-without-a-beta))
+- [ ] **Parity:** what [the checklist](../product/desktop-parity.md) still names as missing or untried
+- [x] **Electron removed** (2026-12-31; [decision](decisions.md#2026-12-31-the-electron-app-is-removed))
 - [x] Sooner, in the Electron app: leave the prerendered website and docs pages (about 290 MB) out of the desktop build
 
 ### Every screen outside Code
-What the current desktop app has, and where the native one is (2026-12-22). What is missing in all of it, Code included, is in [the checklist](../product/desktop-parity.md). **Behind**: the app's host answers it and a typed
+What the Electron app had, and where today's app is (listed 2026-12-22). What is missing in all of it, Code included, is in [the checklist](../product/desktop-parity.md). **Behind**: the app's host answers it and a typed
 message exists, or it is a call of the main process the window can already make. **Screen**: it is drawn in the native window.
 
 | Area | What it has | Behind | Screen |
@@ -1272,10 +1272,10 @@ message exists, or it is a call of the main process the window can already make.
 | **Settings: Connectors** | Your connectors, where each is kept, signing in, the directory, a server of your own | Yes | Yes |
 | **Settings: Skills** | Your skills, the built-in ones, the form with the model's help, catalogs | Yes | Yes |
 | **Settings: Code** | Code's settings, permission rules, MCP servers, hooks, plugins, the browser extension, phones, other editors | Yes | Yes |
-| **Settings: Browser** | The built-in browser's profile and what it remembers | No built-in browser | No |
+| **Settings: Browser** | The built-in browser's profile and what it remembers | Yes | Yes, where websites open |
 | **Settings: Memory and Knowledge** | Memories by category and project, pin, where they are kept; bases with files and links, sync, export and import | Yes | Yes |
 | **Settings: Shortcuts** | Every shortcut, with the user's own keys | Yes | Yes |
-| **Settings: Account** | Profile, password, passkeys, two-step codes, devices, usage, export, deleting it | Yes | Yes; adding a passkey and Google happen in the browser, as in the current app |
+| **Settings: Account** | Profile, password, passkeys, two-step codes, devices, usage, export, deleting it | Yes | Yes; adding a passkey and Google happen in the browser, as they did there |
 | **Settings: Data** | What goes through the account, sync, backup and import, delete all chats, analytics | Yes | Yes |
 | **Settings: About** | Version, updates, what's new, devices | Yes | Yes |
 | **Signing in** | Through the browser, waiting, cancel, sign out, another server | Yes | Yes |

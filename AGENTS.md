@@ -201,11 +201,11 @@ neuralgtr/            Python package: the archived GTR models (2026-11-30), kept
 web/                  Next.js: the website, the browser app (/app, /app/code), the docs site, the API routes, and the shared
                       code every other app imports by `@/` (src/lib, src/components, src/messages); area rules and its
                       files: web/AGENTS.md#layout
-desktop/              NeuralGTR Desktop (Electron + TypeScript): the main process (src/), NeuralGTR Code's tools (src/code/),
-                      `ngtr` (cli/), the Rust helpers (native/), packaging/ and the scoreboard; area rules and its files:
-                      desktop/AGENTS.md#layout
-app/                  The coming native desktop app (Rust; docs/product/desktop-core.md): its core and a first Code window on Everglass, a Cargo
-                      workspace (its TypeScript host is desktop/src/app-host/); not shipped, the Electron app in desktop/ is; area rules and its files: app/AGENTS.md#layout
+app/                  NeuralGTR Desktop (Rust; docs/product/desktop-core.md): the window, on Everglass, the installed program, its browser engine and
+                      packaging/, a Cargo workspace; area rules and its files: app/AGENTS.md#layout
+desktop/              What is behind that window (TypeScript in Node; docs/product/desktop-core.md#the-app-host): the app's host (src/, started by
+                      src/app-host/), NeuralGTR Code's tools (src/code/), `ngtr` (cli/), the Rust helpers (native/) and the scoreboard; area rules and
+                      its files: desktop/AGENTS.md#layout
 extension/            NeuralGTR for Chrome (MV3 + TypeScript, esbuild; docs/product/browser-extension.md): src/background.ts the service worker
                       (CDP through chrome.debugger, the NeuralGTR tab group, per-site approvals in public/approve.html, links to the
                       desktop app and ngtr, the side panel's port, the page bridge); src/bridge.ts content script for paired NeuralGTR
@@ -237,19 +237,18 @@ deploy/               free hosting on Modal (docs/operations/hosting.md, docs/op
   gcp/billing-shutoff/ Google Cloud billing shut-off: main.py unlinks billing once the budget reports real cost, setup.sh
                       deploys it in Cloud Shell (docs/operations/hosting.md#google-cloud-billing-shut-off)
 .github/workflows/    CI: Python lint/format/tests, web lint/test/build, desktop lint/test, the extensions, the SDK; deploy.yml (the web app to Heroku after CI passes on main);
-                      desktop-builds.yml (every platform's packages; on a version tag signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget);
-                      native-builds.yml (the native app's packages, started and updated; by hand and on pull requests);
+                      release.yml (on a version tag: every package of the desktop app and ngtr, signed, into a draft release); release-channels.yml (a published release to npm, Homebrew, winget);
+                      native-builds.yml (the desktop app's packages, started, updated and used; by hand and on pull requests);
                       native-system.yml (those packages for one system, with its engine; called by native-builds.yml, once for each system)
                       engine-container.yml (a trial: whether a Windows container can keep the browser engine to its proxy; by hand)
-                      browser-engine.yml (its browser engine on Linux, Windows and Macs with Intel, not in CI yet; by hand and on pull requests)
-                      engine-parts.yml (builds the browser engine for the packages; called by native-system.yml and desktop-builds.yml)
+                      browser-engine.yml (its browser engine on Linux, which ci.yml calls, and on Windows and Macs with Intel, by hand and on pull requests)
+                      engine-parts.yml (builds the browser engine for the packages; called by native-system.yml and release.yml)
                       chromium-news.yml (fails when the browser engine's Chromium misses a security fix, and says when it is a beta; daily)
-                      native-whole.yml (the native app used without a screen, with its real host and a made-up provider; when its code changes, and by hand)
+                      native-whole.yml (the desktop app used without a screen, with its real host and a made-up provider; when its code changes, and by hand)
                       native-closing.yml (what an earlier run's Windows packages wait for while they close; by hand)
-                      native-msix.yml (what of the native app works in an MSIX package, from an earlier run's installer; by hand)
+                      native-msix.yml (what of the desktop app works in an MSIX package, from an earlier run's installer; by hand)
                       native-menu.yml (whether an AppImage and an unpacked archive get into a Linux desktop's menu, from an earlier run's packages; by hand)
-                      native-rehearsal.yml (the native app's whole release with throwaway keys, sending nothing; by hand)
-                      native-handover.yml (the handover between the two packaged desktop apps, with made-up data; by hand)
+                      native-rehearsal.yml (the desktop app's whole release with throwaway keys, sending nothing; by hand)
 .github/ISSUE_TEMPLATE/, DISCUSSION_TEMPLATE/, pull_request_template.md   issue forms, Discussions forms (Q&A, Ideas) and the PR checklist
 CONTRIBUTING.md, CLA.md, TRADEMARKS.md, SECURITY.md, CODE_OF_CONDUCT.md, .editorconfig   community files for a public repo (keep them in line with this file)
 configs/              one YAML per model scale (+ hardware variants, e.g. -kaggle)
@@ -311,7 +310,7 @@ scripts/serve/embed.sh                          # Qwen3-Embedding-0.6B on :8091 
 cd web && npm install && npm run dev             # website on :3000, the app at :3000/app (needs `serve` running)
 cd web && npm run lint && npm test && npm run build   # must pass before committing web changes
 cd web && NEURALGTR_DATABASE_URL=postgres://... node scripts/sqlite-to-postgres.mts .data/neuralgtr.db   # once: old SQLite accounts into Postgres
-cd desktop && npm install && npm run web && npm start   # NeuralGTR Desktop: build the web app into it, then run it (docs/product/desktop.md)
+cd desktop && npm install && npm run build && npm run web   # what is behind NeuralGTR Desktop's window, with the web app in it (docs/product/desktop.md#shared-code); then run the app, below
 cd desktop && npm run lint && npm test                  # must pass before committing desktop changes
 cd vscode && npm ci && npm run lint && npm test && npm run build   # the VS Code extension (docs/product/vscode.md#installing-it to package it)
 cd sdk && npm ci && npm run lint && npm test && npm run build         # the SDK for ngtr serve (docs/product/agent-host.md#for-your-own-programs)
@@ -321,18 +320,16 @@ ngtr models pull ggml-org/Qwen3.5-4B-GGUF && ngtr models serve   # local models 
 docker build -f deploy/local-models/Dockerfile -t neuralgtr-models .   # the same in a container (from the repository's root)
 cd desktop && npm run cli:pack                       # ngtr as an npm package: build/neuralgtr-ngtr-<version>.tgz
 cd desktop && npm run scoreboard -- --models <id,id> --server http://127.0.0.1:3000   # the app scoreboard: real tasks through ngtr per model (docs/product/scoreboard.md)
-cd desktop && npm run make:linux                     # packages for one system, every processor (make:mac, make:win; docs/product/desktop.md#builds)
-cd desktop && npm run make:flatpak && npm run make:snap   # after make:linux: the Flatpak (flatpak-builder) and the Snap (snapcraft, Ubuntu 24.04)
 cd desktop && npm run sandbox                        # Windows only: build the command sandbox (cargo) into build/bin/
-cd desktop && npm run terminal                       # the terminal service (cargo) into build/bin/, for npm start and the tests
+cd desktop && npm run terminal                       # the terminal service (cargo) into build/bin/, for a run from source and the tests
 cd desktop && npm run input                          # screen control's input helper (cargo) into build/bin/ (docs/product/code.md#screen-control)
-cd desktop && npm run ripgrep                        # the bundled ripgrep (its release, checked by SHA-256) into build/bin/ for npm start and the tests
-cd desktop && npm run llama                          # the bundled llama-server (llama.cpp's release, checked by SHA-256) into build/llama/<arch>/ for npm start
-cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked   # the native app
+cd desktop && npm run ripgrep                        # the bundled ripgrep (its release, checked by SHA-256) into build/bin/ for a run from source and the tests
+cd desktop && npm run llama                          # the bundled llama-server (llama.cpp's release, checked by SHA-256) into build/llama/<arch>/ for a run from source
+cd app && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked   # the desktop app
 cd app && cargo run -p ngtr-app --example sample                    # its window with made-up sessions (-- --look or --picture FILE without a screen)
-cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data <folder>   # its window on the real host (docs/product/desktop-core.md#the-window)
-cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # the native app's browser engine (tried on macOS on Apple silicon only, needs cmake and ninja, and `cargo build -p ngtr-native --example engine_host` in app/; docs/product/desktop-core.md#the-browser-engine)
-node app/packaging/mac.mjs arm64                     # the native app's packages (windows.mjs, linux.mjs; docs/product/desktop-core.md#packages)
+cd app && cargo run --release -p ngtr-native -- --node "$(command -v node)" --app-host "$PWD/../desktop/dist/app-host.js" --data <folder>   # the app from source, on the real host (docs/product/desktop-core.md#the-window)
+cd app/browser && node scripts/build.mjs && node --test --test-force-exit test/*.test.mjs   # the desktop app's browser engine (needs cmake and ninja, and `cargo build -p ngtr-native --example engine_host` in app/; docs/product/desktop-core.md#the-browser-engine)
+node app/packaging/mac.mjs arm64                     # the desktop app's packages (windows.mjs, linux.mjs; docs/product/desktop-core.md#packages)
 node app/packaging/engine.mjs --trial                # the browser engine in two parts to download, and their pins (switched off; packages take it from engine-files.mjs); a release without --trial, on macOS with APPLE_SIGN_IDENTITY (Apple silicon tried; docs/product/desktop-core.md#fetching-the-engine)
 node --test "app/packaging/*.test.mjs"               # that an engine without its signatures gets into no release, and how the Linux packages start
 node app/packaging/try.mjs start <program>           # that a packaged app opens and reaches its host, with a data folder of its own
@@ -383,7 +380,7 @@ Use `configs/smoke.yaml` to verify end-to-end changes; it runs in minutes.
 - **One implementation, shared.** When the web app, the desktop app, `ngtr`, the browser extension or the VS Code
   extension need the same thing (a model's name, a rule, a format, a parser, UI words), it lives once in
   `web/src/lib` (or `web/src/components`) and the others import it by the `@/` alias. Never copy it into another
-  folder or keep two in step by a comment or test; only what needs Electron, Chrome's extension APIs or a terminal
+  folder or keep two in step by a comment or test; only what needs the desktop app, Chrome's extension APIs or a terminal
   stays in its own folder. Before adding a helper outside `web/`, look for the web one.
 - **Keep code plain.** Don't extract a helper that is used once unless it names a real concept or hides
   a hard boundary. Comment non-obvious constraints and surprising behavior, not what the code plainly does.
@@ -515,7 +512,7 @@ consistent:
   then `npm install <pkg>@latest`), Python and Node versions, the Docker images in `deploy/` and
   `deploy/searxng/`, GitHub Action versions, tools in `scripts/`, and the bundled llama.cpp (`desktop/llama-server.json`:
   the newest stable release's build and its archives' SHA-256, the optional GPU engines' `engines` with it, docs/product/local-models.md#the-bundled-llama-server), the bundled ripgrep
-  (`desktop/ripgrep.json`: the newest release and its archives' SHA-256, docs/product/code.md#search), the native app's
+  (`desktop/ripgrep.json`: the newest release and its archives' SHA-256, docs/product/code.md#search), the desktop app's
   Node and packaging tools (`app/packaging/pins.json`: the newest Node LTS and each archive's SHA-256), its browser engine's Chromium
   (`app/browser/chromium.json`, with the `cef` crate made for it; `node app/browser/scripts/chromium-news.mjs` says whether it is due,
   docs/operations/chromium-updates.md), and the MLX engine
@@ -537,10 +534,10 @@ consistent:
   that breaks a user's setup bumps MINOR (`0.2.0`), a release with only fixes bumps PATCH (`0.1.1`). 1.0.0 is the owner's
   call. Never write versions any other way (`v1`, `0.1`, dates, build numbers).
 - **One version for what ships together:** the desktop app and `ngtr` share `version` in `desktop/package.json`
-  (`scripts/pack-cli.mjs` gives it to `@neuralgtr/ngtr`), and the packaging files carry it too (Snap, AUR, Flatpak
-  metainfo, the Homebrew formula and cask; `desktop/src/packaging.test.ts` checks). Change them together, in one commit that does only that:
+  (`scripts/pack-cli.mjs` gives it to `@neuralgtr/ngtr`, the scripts of `app/packaging/` to the packages), and the Homebrew
+  formula of `ngtr` carries it too (`desktop/src/packaging.test.ts` checks). Change them together, in one commit that does only that:
   `Release vX.Y.Z`.
-- **Tags and releases:** that commit on `main` is tagged `vX.Y.Z` once CI has passed on it (the release build refuses a tag
+- **Tags and releases:** that commit on `main` is tagged `vX.Y.Z` once CI and the browser engine's tests have passed on it (the release build refuses a tag
   on any other commit); the tag makes CI build, sign and gather every package
   and `ngtr`'s `.tgz` into a draft GitHub Release named `NeuralGTR X.Y.Z`, which the owner publishes with notes written
   for users (they are the public changelog, docs/product/web.md#changelog; docs/product/desktop.md#publishing-a-release).
@@ -643,7 +640,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   - **Python:** `uv sync --locked` (lockfile must match `pyproject.toml`),
     `ruff check`, `ruff format --check`, `pytest`.
   - **Web:** `npm ci`, `npm run lint`, `npm test` (vitest), `npm run build` (includes the TypeScript typecheck).
-  - **Desktop:** `npm ci --ignore-scripts`, `npm run lint` (eslint + typecheck), `npm test` (vitest), with the bundled ripgrep fetched first, and the main process's bundles.
+  - **Desktop:** `npm ci --ignore-scripts`, `npm run lint` (eslint + typecheck), `npm test` (vitest), with the bundled ripgrep fetched first, and the bundle of the app's host;
+    what only Windows shows runs there too.
   - **Browser extension:** `npm ci`, `npm run lint` (eslint + typecheck), `npm test` (vitest), `npm run build`.
   - **Local models image:** builds `deploy/local-models/Dockerfile`, runs it, and checks it runs without privileges and
     answers only with its key (only when the image's files or the server's code change).
@@ -655,7 +653,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
     `desktop/native/input` (key parsing, keycode tables, and the check that input only reaches the approved app).
   - **Native app** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in `app/`, its window
     without a screen too, that a hostile website in a real window reaches nothing on the machine, that no agent mode is in what ships, that an unsigned browser engine gets into no release, and the core against the messages and views the web tests recorded in `app/fixtures/` (a change there runs the web and desktop jobs too).
-  - **Browser engine** (macOS): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in `app/browser`, the built engine's own tests, the host's browser tools on it, its pages in the app's window, and the
+  - **Browser engine** (macOS; Linux through `browser-engine.yml`): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in `app/browser`, the built engine's own tests, the host's browser tools on it, its pages in the app's window, and the
     proof that a website in it reaches nothing on the computer or its network.
   - **Terminal service** (Linux, macOS, Windows): `cargo fmt --check`, `cargo clippy -D warnings` and `cargo test` in
     `desktop/native/terminal`, including a real shell in the service; the desktop job builds it before its tests.
@@ -663,23 +661,22 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   `HEROKU_API_KEY`; docs/operations/hosting.md#deploying-on-every-push), then checks the new release answers. It skips a
   push that changed nothing under `web/` or `heroku.yml` since the commit live on Heroku.
 - `.github/workflows/cla.yml` asks outside contributors to sign CLA.md on their pull request.
-- `.github/workflows/desktop-builds.yml` builds every package (and installs the AUR one on Arch, and signs the Linux
-  repositories' metadata with a throwaway key), then starts them on macOS, Windows and Linux and fails unless the first page
-  shows (`desktop/scripts/start-package.mjs`, docs/product/desktop.md#builds); it runs by hand, on pull requests that change the packaging, and on a
-  version tag, where it signs everything and drafts the release, with the native app's packages only while the variable `NEURALGTR_NATIVE_RELEASE` is `on` (it isn't set; docs/product/desktop-core.md#in-a-release). `.github/workflows/release-channels.yml` runs when a
+- `.github/workflows/release.yml` runs on a version tag only: once CI and the browser engine's tests have passed on that commit, it builds, signs and starts every
+  package of the desktop app, packs `ngtr`, signs the Linux repositories' metadata and the update answer, and drafts the release
+  (docs/product/desktop-core.md#in-a-release). `.github/workflows/release-channels.yml` runs when a
   release is published (npm, Homebrew, winget; each only with its secret).
 - `.github/workflows/browser-engine.yml` builds and tries the browser engine on Linux and Windows, x64 and ARM, and on Macs with Intel; by hand and on pull requests that
-  change it. Linux and Windows have passed, Macs with Intel haven't yet; a system that does joins the macOS job in `ci.yml` (docs/product/desktop-core.md#the-engine-on-linux-and-windows).
+  change it. `ci.yml` calls it for Linux, beside its own macOS job; Windows and Macs with Intel join once they pass as steadily
+  (docs/product/desktop-core.md#the-engine-on-linux-and-windows).
 - `.github/workflows/engine-parts.yml` builds the browser engine for the packages, once for each system and processor, without secrets; `native-system.yml` and
-  `desktop-builds.yml` call it (docs/product/desktop-core.md#the-engine-in-ci).
+  `release.yml` call it (docs/product/desktop-core.md#the-engine-in-ci).
 - `.github/workflows/chromium-news.yml` reads CEF's and Chrome's public lists every day, warns while a beta is pinned, and fails when the browser engine's Chromium misses a security fix or
   gets none any more. That is no fault of a commit: go by docs/operations/chromium-updates.md.
-- `.github/workflows/native-builds.yml` builds the native app's packages, starts each and tries an update; by hand and on pull requests that
+- `.github/workflows/native-builds.yml` builds the desktop app's packages, starts and uses each and tries an update; by hand and on pull requests that
   change them, never on a release, without secrets (docs/product/desktop-core.md#packages). It calls `native-system.yml` once for each system, so that one without a machine keeps no other waiting. `native-closing.yml` tries an earlier
-  run's Windows packages again, by hand, to see what they wait for while they close. `native-msix.yml` tries them in an MSIX package with a made-up name, by hand. `native-menu.yml` has the AppImage and the unpacked archive put themselves into the menu of a Linux desktop, by hand. `native-rehearsal.yml` rehearses the native app's
-  whole release with throwaway keys and sends nothing, by hand (docs/product/desktop-core.md#a-rehearsal). `native-handover.yml` tries the handover from the
-  packaged Electron app to an earlier run's native packages, by hand (docs/product/desktop-core.md#packages).
-- `.github/workflows/native-whole.yml` uses the native app without a screen, with its real host and a made-up provider, on macOS, Windows and
+  run's Windows packages again, by hand, to see what they wait for while they close. `native-msix.yml` tries them in an MSIX package with a made-up name, by hand. `native-menu.yml` has the AppImage and the unpacked archive put themselves into the menu of a Linux desktop, by hand. `native-rehearsal.yml` rehearses the desktop app's
+  whole release with throwaway keys and sends nothing, by hand (docs/product/desktop-core.md#a-rehearsal).
+- `.github/workflows/native-whole.yml` uses the desktop app without a screen, with its real host and a made-up provider, on macOS, Windows and
   Linux: on a push or pull request that changes the app or the host's code, and by hand
   (docs/product/desktop-core.md#the-whole-app-without-a-screen).
 - `main` is branch-protected: **CI passed** (the last CI job: every job passed or was skipped because its area didn't
@@ -732,27 +729,28 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   that makes no sense alone (a lone dot, a cut-off label). Check every UI change at 375px wide in the
   browser: no overflow, no clipped menus, nothing the user needs hidden.
 
-### Native app (`app/`, docs/product/desktop-core.md)
+### Desktop app (`app/`, docs/product/desktop-core.md)
 - **More rules for this folder are in `app/AGENTS.md`**; read it before changing `app/`.
-- The desktop app is moving off Electron to Rust and our own interface framework (owner, 2026-12-22, docs/project/decisions.md).
-  The Electron app ships, and keeps getting every feature and fix, until the native one matches it on macOS, Windows and Linux.
-- The agent, its tools and the server stay TypeScript in their own process; the native app is a client of `agent-protocol/v1`.
+- NeuralGTR Desktop is written in Rust, on our own interface framework (owner, 2026-12-22, docs/project/decisions.md). The Electron
+  app before it ended with 0.7.0 and gets no fixes; what its copies still get is in docs/product/desktop.md#the-electron-app.
+- The agent, its tools and the server stay TypeScript in their own process; the window is a client of `agent-protocol/v1`.
 - A change to the protocol's types, `applyEvent`, or what `transcript.ts`, `activity.ts`, `team.ts` or `diff.ts` give is
   made in `app/` in the same change: record the fixtures again (`app-fixtures.test.ts` fails when they are out of date), then
   `app/`'s tests check the Rust side.
-- Behind the window the native app runs the Electron main process's own modules (`desktop/src/app-host/`): build features
-  there once, for both. What the host asks the app is taken as a no without a clear yes.
+- What is behind the window is the app's host (`desktop/`). What the host asks the app is taken as a no without a clear yes.
 
-### Desktop (`desktop/`, docs/product/desktop.md)
-- **More rules for this folder are in `desktop/AGENTS.md`** (its file map, main-process lifecycles, IPC tests); read it
+### Desktop host (`desktop/`, docs/product/desktop-core.md#the-app-host)
+- **More rules for this folder are in `desktop/AGENTS.md`** (its file map, the host's lifecycles, the tests of its calls); read it
   before changing `desktop/`.
-- Electron with a TypeScript core; Rust only for CPU-heavy, OS-level or security-boundary parts (docs/project/decisions.md).
-- The window stays locked down: sandboxed renderer, context isolation, no Node in pages, no `<webview>`, links to
-  other sites open in the browser. Never loosen these or the fuses in `forge.config.js` without a written reason.
-- The bundled server runs with `NEURALGTR_SURFACE=desktop` and answers only the app's window (per-launch secret
-  header added by the main process + loopback host, `desktopRequestAllowed`). Never expose it on another interface or drop the check.
+- **"The main process" in these rules, the docs and the code is the app's host:** a Node process that the app starts, with everything
+  behind the window. "A native dialog" is one that the app itself shows for it, never the page or the model.
+- TypeScript; Rust only for CPU-heavy, OS-level or security-boundary parts (docs/project/decisions.md).
+- Nothing from the internet runs in the window: websites, previews and other pages run in processes of their own (the browser engine, or the
+  system's web view), locked down and with no way to call the app, and links to other sites open in the browser. Never loosen this without a written reason.
+- The bundled server runs with `NEURALGTR_SURFACE=desktop` and answers only the app's host (per-launch secret
+  header + loopback host, `desktopRequestAllowed`). Never expose it on another interface or drop the check.
 - Its environment starts empty (`serverEnv`): never pass the app's whole environment to it.
-- Shared UI and logic live in `web/`; the desktop app reuses them rather than copying them. The main process is
+- Shared UI and logic live in `web/`; the desktop app reuses them rather than copying them. The host is
   bundled like `ngtr` and the agent host (`scripts/build-main.mjs`) and imports `web/src` by the `@/` alias
   (docs/product/desktop.md#shared-code).
 - **Every platform gets every feature** (owner, 2026-11-26): the macOS, Windows and Linux versions (every Linux package
@@ -765,8 +763,8 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
   `web/src/lib/accounts/features.ts` when signed in (each one a switch in Settings → Your data, enforced in the main process), and shows a way to sign in when signed out instead of hiding.
   Links others open point at the account service, never at the app. When you add or change a web feature, check it in
   the desktop app in the same change; a gap that can't be closed yet is listed in docs/product/desktop.md.
-- New main-process calls go through the preload's allowlist and a handler that checks the sender (`isAppUrl`);
-  the page names projects by id, never by path, and every path is resolved inside the project.
+- New calls of the window go through the host's allowlist (`desktop/src/bridge-calls.ts`) and a handler that checks the sender (`isAppUrl`);
+  the window names projects by id, never by path, and every path is resolved inside the project.
 - NeuralGTR Code's commands (and git calls on a project) always get `commandEnv`, and run in the sandbox
   (`seatbeltProfile`, `bwrapArgs`, `windowsSandboxArgs`: one `SandboxPolicy` for all three) when the project has it on; never widen its read or write rules without a written reason. The
   sandbox is off by default (owner, 2026-11-26) and turned on per project (`sandboxed(p)` in tools.ts, `code:set-sandbox`;
