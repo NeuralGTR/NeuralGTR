@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest";
 
 import pin from "../llama-convert.json";
 import server from "../llama-server.json";
-import { IDLE, busy, canStart, overall, preview, transition, view, type ImportEvent, type ImportState, type Source } from "./local-convert-machine";
+import { IDLE, busy, overall, preview, transition, view, type ImportEvent, type ImportState, type Source } from "./local-convert-machine";
 import { convertCommand, dataFile, repoFromLink, importSizes, paramsFromApi, paramsOf, progressOf, quantOk, quantizeCommand, resultName, sourceFiles, unsupported } from "./local-convert-rules";
 import type { Hardware } from "./local-rules";
 
@@ -110,7 +110,7 @@ describe("the import's lifecycle", () => {
     expect(preview(s)).toMatchObject({ result: 2.425e9, diskShort: false, fit: { level: "fits" } });
     const q8 = transition(s, { type: "quant", quant: "Q8_0" });
     expect(preview(q8)?.result).toBe(4.25e9);
-    expect(canStart(q8)).toBe(true);
+    expect(transition(q8, { type: "start", attempt: 1 }).status).toBe("working");
   });
 
   it("goes through every step to done, with progress", () => {
@@ -125,14 +125,13 @@ describe("the import's lifecycle", () => {
 
   it("refuses to start without the disk space, even if a caller tries", () => {
     const s = checked({ ...MAC, freeDisk: 10 * GB });
-    expect(canStart(s)).toBe(false);
     expect(transition(s, { type: "start", attempt: 1 })).toEqual({ status: "failed", attempt: 1, error: "disk", detail: "" });
   });
 
   it("shows a model that may not fit but lets it start", () => {
     const s = checked({ ...MAC, memory: 8 * GB, gpu: { name: "Apple GPU", vram: 8 * GB, unified: true } }, 30e9);
     expect(preview(s)?.fit.level).toBe("too-big");
-    expect(canStart(s)).toBe(true);
+    expect(transition(s, { type: "start", attempt: 1 }).status).toBe("working");
   });
 
   it("ignores results of an earlier attempt and a second start", () => {

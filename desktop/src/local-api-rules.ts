@@ -31,7 +31,6 @@ export interface ApiSettings {
 
 /** Away from the ports other local model servers use by default (Ollama 11434, LM Studio 1234, llama.cpp 8080). */
 export const DEFAULT_PORT = 11800;
-export const DEFAULT_SETTINGS: ApiSettings = { on: false, port: DEFAULT_PORT, key: "", origins: [] };
 const MAX_ORIGINS = 20;
 
 export { keyOk };

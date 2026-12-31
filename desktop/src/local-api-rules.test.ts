@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_SETTINGS, OFF, changeFrom, check, originOf, serverSettings, settingsFrom, transition, type ApiSettings, type Asked } from "./local-api-rules";
+import { OFF, changeFrom, check, originOf, serverSettings, settingsFrom, transition, type ApiSettings, type Asked } from "./local-api-rules";
 
 const KEY = `ngtr-local-${"a".repeat(43)}`;
 const ON: ApiSettings = { on: true, port: 11800, key: KEY, origins: ["https://app.example"] };
@@ -87,9 +87,10 @@ describe("the server's settings from its options", () => {
 });
 
 describe("the settings", () => {
+  const FRESH: ApiSettings = { on: false, port: 11800, key: "", origins: [] };
   it.each<[unknown, ApiSettings]>([
-    [null, DEFAULT_SETTINGS],
-    [{ on: true, port: 11800, key: "" }, DEFAULT_SETTINGS],
+    [null, FRESH],
+    [{ on: true, port: 11800, key: "" }, FRESH],
     [{ on: true, port: 80, key: KEY, origins: ["https://a.example/path", "https://b.example", "https://b.example", 5] }, { on: true, port: 11800, key: KEY, origins: ["https://b.example"] }],
   ])("reads %j from disk", (input, want) => expect(settingsFrom(input)).toEqual(want));
 

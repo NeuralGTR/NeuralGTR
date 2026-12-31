@@ -79,17 +79,12 @@ export function transition(s: ImportState, e: ImportEvent): ImportState {
 
 export const busy = (s: ImportState) => s.status === "checking" || s.status === "working";
 
-/** What the checked import would take and make, and whether it may start. */
+/** What the checked import would take and make, and how it fits. */
 export function preview(s: ImportState): (ImportSizes & ReturnType<typeof importCheck>) | null {
   if (s.status !== "checked") return null;
   const sizes = importSizes(s.params, s.quant, s.download);
   return { ...sizes, ...importCheck(sizes, s.hw) };
 }
-
-export const canStart = (s: ImportState) => {
-  const p = preview(s);
-  return !!p && !p.diskShort && p.params > 0;
-};
 
 /** The whole import's progress, 0 to 1: the download and the conversion are most of the work. */
 export function overall(s: ImportState): number | null {

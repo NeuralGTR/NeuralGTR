@@ -73,8 +73,6 @@ async function askTooBig({ name, size, fit }: { name: string; size: number; fit:
   return response === 0;
 }
 
-/** The Electron app's data folder, for the native app. */
-
 const core = createLocalCore({
   dataDir: () => app.getPath("userData"),
   locale,
