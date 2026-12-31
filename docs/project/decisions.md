@@ -4402,6 +4402,15 @@ The weekly check, with the owner's go-ahead. The Rust part has its own entry abo
 - **The move of the data goes too,** both sides of it. 0.7.0 of both apps, which stays on GitHub, can still do it. Today's app never changes or deletes the Electron app's folder.
 - **A window of the bundled web app no longer exists,** so its session tabs and update row went too. What the shared pages still ask of the desktop bridge is what the app's host uses to run them.
 
+## 2026-12-31: Nothing serves the Electron app any more
+
+- **The owner decided that nothing is kept for copies of the Electron app,** the same day it was [removed](#2026-12-31-the-electron-app-is-removed). This takes the place of "Old copies aren't left alone" there.
+- **Gone from the website:** its update feed, its Linux repositories (`/linux/apt`, `/linux/rpm`), `/download/earlier`, the rollout length in the admin console, and the guide for moving to the new app. Today's app no longer sets that app
+  aside when it moves to Applications: it leaves it alone and offers nothing.
+- **Why:** very few people ever had it, and code for it would have to be kept working for good.
+- **What it costs:** a copy that is still there hears of no new version, and on Linux `apt` and `dnf` report its repository as gone until the package is removed.
+- **What stays:** its data folder is never changed or deleted, coding agents may not read it, and a no to usage statistics said there holds. The addresses that 0.7.0 of today's app asks answer on.
+
 ## 2026-12-31: No "native" in the desktop app's names
 
 - **The owner decided that what a user can see of the app no longer says "native",** from the version after 0.7.0. That word only told it apart from the Electron app, which is gone ([the names](../product/desktop-core.md#its-name)).

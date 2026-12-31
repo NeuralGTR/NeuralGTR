@@ -43,7 +43,7 @@
 
 ## クイックスタート
 
-macOS、Windows、Linux 向けの **[デスクトップアプリをダウンロード](https://neuralgtr.com/download)** する（[以前のアプリをお使いの方はこちら](https://docs.neuralgtr.com/moving)）か、ブラウザで
+macOS、Windows、Linux 向けの **[デスクトップアプリをダウンロード](https://neuralgtr.com/download)** するか、ブラウザで
 [neuralgtr.com/app](https://neuralgtr.com/app) から NeuralGTR を使えます。
 
 ソースから動かすには Node.js が必要です。そのあと **設定 → モデル** でモデルを追加します：自分の API キー、または Ollama や

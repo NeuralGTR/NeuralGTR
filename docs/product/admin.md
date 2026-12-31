@@ -14,7 +14,6 @@ what is inside it.
 - [Look](#look)
 - [Overview](#overview)
 - [App installs](#app-installs)
-- [Desktop update rollout](#desktop-update-rollout)
 - [Staff roles](#staff-roles)
 - [Sections and links](#sections-and-links)
 - [Search: Cmd+K](#search-cmdk)
@@ -76,20 +75,6 @@ devices. Then, in detail:
   automated downloads too, and on Windows and Linux the app's own updates, which fetch the installer (on a Mac they
   fetch a file of their own, which isn't counted). The first row adds up all versions. Both are public numbers, free of
   charge: GitHub's are read at most every five minutes, npm's once an hour.
-
-## Desktop update rollout
-
-**Settings** (`/settings`, permission `settings.manage`) holds how [the Electron app](desktop.md#the-electron-app)'s last version reaches the copies that are
-still out there. How fast a release of today's app goes out is [signed into it](desktop-core.md#in-a-release) and not set here.
-
-- **Desktop update rollout:** the days a release takes to reach every copy, a seventh of them at a time (default 7,
-  0 = everyone at once, at most 14). Saved with the other settings.
-- **Release X to everyone now:** ends that release's rollout at once (`updateReleasedToAll`); the next release
-  rolls out over the days set above. To stop a bad release instead, mark it **Pre-release** on GitHub.
-
-The update feed sends the length in `latest.json` (`rolloutDays`, `web/src/lib/desktop/rollout.ts`), and each copy
-waits its group's share of it. Copies on 0.4.0 or older don't read it and keep a week. Changes reach copies within a few
-minutes (the feed is cached for 5), and every change is in the [audit log](#audit-log).
 
 ## Staff roles
 

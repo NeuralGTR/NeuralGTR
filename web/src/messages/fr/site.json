@@ -836,8 +836,6 @@
     "metaDescription": "NeuralGTR Desktop est gratuit pour macOS (Apple silicon et Intel), Windows et Linux (.deb, .rpm, AppImage, Flatpak, Snap et Arch). Exécutez des modèles d’IA sur votre propre ordinateur, sans compte.",
     "title": "Télécharger NeuralGTR",
     "lead": "L’application de bureau gratuite pour macOS, Windows et Linux. Exécutez des modèles sur votre propre ordinateur, utilisez vos propres clés, et travaillez sur vos projets avec Code, sans compte.",
-    "movingTitle": "Vous avez déjà NeuralGTR sur cet ordinateur ?",
-    "movingBody": "Les conversations, réglages et sessions Code de l’ancienne application ne peuvent pas être repris dans cette version. La version 0.7.0 des deux applications le permet encore. Dans tous les cas, les données de l’ancienne application restent sur votre ordinateur. <docs>Comment passer à la nouvelle</docs> · <earlier>Version 0.7.0</earlier>",
     "comingSoon": "L’application de bureau n’est pas encore sortie. Utilisez NeuralGTR dans votre navigateur dès aujourd’hui ; les téléchargements seront ici dès la première version.",
     "forThisMac": "Télécharger pour Mac (Apple silicon)",
     "forThisMacIntel": "Télécharger pour Mac (Intel)",

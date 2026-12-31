@@ -5,7 +5,7 @@ section: apps
 order: 10
 reviewed: 2026-12-29
 sources: docs/product/desktop-core.md
-translated: fff9b767d4c17ae0
+translated: 6dceaf2624e627e1
 ---
 
 NeuralGTR Desktop 是使用 NeuralGTR 的主要方式：整个工作区作为一个应用装在你的电脑上，外加浏览器做不到的那些功能。
@@ -23,8 +23,6 @@ NeuralGTR Desktop 是使用 NeuralGTR 的主要方式：整个工作区作为一
 Windows 安装程序尚未签名，所以第一次运行时 Windows 可能会发出警告：请选择 **更多信息 → 仍要运行**。如果 Windows 11 中开启了**智能应用控制**（Smart App Control），它可能会阻止安装程序，而 Windows 不支持为单个应用设置例外。下载页面会显示文件的 SHA-256，方便你确认拿到的是正确的文件。
 
 Flatpak，以及在 Ubuntu 24.04 或更高版本上的 AppImage 和 `.tar.xz`，会要求你输入密码来设置内置浏览器；更新带来新版本的内置浏览器时，会再次要求输入。设置完成之前，网站会在你自己的浏览器中打开。
-
-你有之前的 NeuralGTR 应用吗？请先阅读[迁移到新应用](/moving)。
 
 ## 更新
 

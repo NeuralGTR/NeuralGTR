@@ -43,7 +43,7 @@ servidor compatível com a OpenAI, ou um modelo hospedado. É gratuito, privado 
 
 ## Início rápido
 
-**[Baixe o app para desktop](https://neuralgtr.com/download)** para macOS, Windows ou Linux ([vem do app anterior?](https://docs.neuralgtr.com/moving)), ou use o NeuralGTR no navegador em
+**[Baixe o app para desktop](https://neuralgtr.com/download)** para macOS, Windows ou Linux, ou use o NeuralGTR no navegador em
 [neuralgtr.com/app](https://neuralgtr.com/app).
 
 Para rodar a partir do código-fonte, você precisa do Node.js. Depois adicione um modelo em **Configurações → Modelos**: sua própria chave de API ou um servidor local como o Ollama ou

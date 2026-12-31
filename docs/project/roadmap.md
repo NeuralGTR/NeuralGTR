@@ -1127,7 +1127,7 @@ listed above are left out). Roughly in order of value for the effort.
 ## Next: the desktop app in Rust (see desktop-core.md)
 The desktop app left Electron for Rust and our own interface framework
 ([decision](decisions.md#2026-12-22-the-desktop-app-leaves-electron-for-rust)): 0.7.0 came out on 2026-12-30 with both apps and is the
-Electron one's last version ([what its copies still get](../product/desktop.md#the-electron-app)). "The native app" below is today's
+Electron one's last version ([what became of it](../product/desktop.md#the-electron-app)). "The native app" below is today's
 desktop app. How the switch went: [desktop-switch.md](../product/desktop-switch.md). In order:
 - [x] **The core** (2026-12-22): the protocol client, the host process, session and text models, checked against
       recordings of the TypeScript code; `ngtr-follow` follows a real session ([desktop-core.md](../product/desktop-core.md))

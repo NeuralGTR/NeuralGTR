@@ -4,7 +4,7 @@ import { allDownloads } from "@/lib/analytics/installs";
 import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
 
 import { parseReleases } from "./changelog";
-import { DOWNLOAD_PACKAGES, downloadFile, downloadTarget, earlierDownload, installerDownloads, isDownloadPackage } from "./downloads";
+import { DOWNLOAD_PACKAGES, downloadFile, downloadTarget, installerDownloads, isDownloadPackage } from "./downloads";
 
 /**
  * The website's one-click downloads (lib/changelog/downloads.ts): each package goes to its file of the latest stable
@@ -14,34 +14,13 @@ const RELEASES = parseReleases(RELEASES_REPLY);
 const DL = "https://github.com/NeuralGTR/NeuralGTR/releases/download/v0.2.0/";
 const PAGE = "https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.2.0";
 
-describe("earlierDownload", () => {
-  const release = (tag: string, name: string, prerelease = false) => ({ ...RELEASES[0], tag, prerelease, url: `https://github.com/NeuralGTR/NeuralGTR/releases/tag/${tag}`, assets: [{ name, url: `${DL}${name}` }] });
-  const native = release("v0.9.0", "NeuralGTR-0.9.0-macos-aarch64.zip");
-
-  it("goes on naming the last release with that app, past later ones without it", () => {
-    const all = [native, release("v0.8.1-beta.1", "NeuralGTR-darwin-arm64-0.8.1.zip", true), release("v0.8.0", "NeuralGTR-darwin-arm64-0.8.0.zip"), release("v0.7.0", "NeuralGTR-darwin-arm64-0.7.0.zip")];
-    expect(earlierDownload(all)).toBe("https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.8.0");
-  });
-
-  it("names none when there is none", () => expect(earlierDownload([native])).toBeNull());
-});
-
 describe("downloadTarget", () => {
-  it.each([
-    // a release with only the universal app: both Mac packages get it
-    ["mac", `${DL}NeuralGTR-darwin-universal-0.2.0.zip`],
-    ["mac-intel", `${DL}NeuralGTR-darwin-universal-0.2.0.zip`],
-    ["windows", `${DL}NeuralGTR-0.2.0-x64-Setup.exe`],
-    ["linux-deb", `${DL}neuralgtr_0.2.0_amd64.deb`],
-    // not in the release: its page
-    ["windows-arm", PAGE],
-    ["linux-appimage-arm", PAGE],
-  ] as const)("%s", (pkg, url) => expect(downloadTarget(RELEASES, pkg)).toBe(url));
+  const files = { mac: "macos-aarch64.dmg", "mac-intel": "macos-x86_64.dmg", windows: "windows-x86_64.exe", "windows-arm": "windows-aarch64.exe", "linux-deb": "linux-x86_64.deb", "linux-deb-arm": "linux-aarch64.deb", "linux-rpm": "linux-x86_64.rpm", "linux-rpm-arm": "linux-aarch64.rpm", "linux-appimage": "linux-x86_64.AppImage", "linux-appimage-arm": "linux-aarch64.AppImage" };
+  const whole = RELEASES.map((r) => (r.tag === "v0.2.0" ? { ...r, assets: [...r.assets, ...Object.values(files).map((f) => ({ name: `NeuralGTR-0.2.0-${f}`, url: `${DL}NeuralGTR-0.2.0-${f}` }))] } : r));
 
-  it("prefers the native app where a release has both, on every system", () => {
-    const files = { mac: "macos-aarch64.dmg", "mac-intel": "macos-x86_64.dmg", windows: "windows-x86_64.exe", "windows-arm": "windows-aarch64.exe", "linux-deb": "linux-x86_64.deb", "linux-deb-arm": "linux-aarch64.deb", "linux-rpm": "linux-x86_64.rpm", "linux-rpm-arm": "linux-aarch64.rpm", "linux-appimage": "linux-x86_64.AppImage", "linux-appimage-arm": "linux-aarch64.AppImage" };
-    const both = RELEASES.map((r) => (r.tag === "v0.2.0" ? { ...r, assets: [...r.assets, ...Object.values(files).map((f) => ({ name: `NeuralGTR-0.2.0-${f}`, url: `${DL}NeuralGTR-0.2.0-${f}` }))] } : r));
-    for (const p of DOWNLOAD_PACKAGES) expect(downloadTarget(both, p), p).toBe(`${DL}NeuralGTR-0.2.0-${files[p]}`);
+  it.each(DOWNLOAD_PACKAGES)("%s is its own file, else the release's page", (p) => {
+    expect(downloadTarget(whole, p)).toBe(`${DL}NeuralGTR-0.2.0-${files[p]}`);
+    expect(downloadTarget(RELEASES, p)).toBe(PAGE);
   });
 
   it("knows a file's SHA-256 from GitHub, and nothing that isn't one", () => {
@@ -49,21 +28,6 @@ describe("downloadTarget", () => {
     const reply = (digest: string) => [{ ...RELEASES_REPLY.find((r) => r.tag_name === "v0.2.0")!, assets: [{ name, digest, state: "uploaded", browser_download_url: `${DL}${name}` }] }];
     expect(downloadFile(parseReleases(reply(`sha256:${"ab".repeat(32)}`)), "windows")).toEqual({ name, url: `${DL}${name}`, sha256: "ab".repeat(32) });
     expect(downloadFile(parseReleases(reply("sha256:<b>")), "windows")).toEqual({ name, url: `${DL}${name}` });
-  });
-
-  it("prefers the Mac disk image to the zip", () => {
-    const withDmg = RELEASES.map((r) => (r.tag === "v0.2.0" ? { ...r, assets: [...r.assets, { name: "NeuralGTR-0.2.0-universal.dmg", url: `${DL}NeuralGTR-0.2.0-universal.dmg` }] } : r));
-    expect(downloadTarget(withDmg, "mac")).toBe(`${DL}NeuralGTR-0.2.0-universal.dmg`);
-  });
-
-  it("each Mac processor gets its own disk image once the release has them", () => {
-    const own = RELEASES.map((r) =>
-      r.tag === "v0.2.0"
-        ? { ...r, assets: [...r.assets, ...["arm64", "x64", "universal"].map((a) => ({ name: `NeuralGTR-0.2.0-${a}.dmg`, url: `${DL}NeuralGTR-0.2.0-${a}.dmg` }))] }
-        : r,
-    );
-    expect(downloadTarget(own, "mac")).toBe(`${DL}NeuralGTR-0.2.0-arm64.dmg`);
-    expect(downloadTarget(own, "mac-intel")).toBe(`${DL}NeuralGTR-0.2.0-x64.dmg`);
   });
 
   it("nothing before the first stable release, and only known package names", () => {

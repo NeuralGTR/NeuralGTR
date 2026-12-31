@@ -1,6 +1,6 @@
 /**
- * The desktop app's update feed (docs/product/desktop-core.md#the-served-feed): `/updates/app/latest.json`, apart from the
- * Electron app's (update-feed.ts). A release carries its answer as a file, signed when the release was
+ * The desktop app's update feed (docs/product/desktop-core.md#the-served-feed): `/updates/app/latest.json`.
+ * A release carries its answer as a file, signed when the release was
  * made (app/packaging/release.mjs). The website hands out what is signed as it is and holds no key: the app believes only the
  * signature. Beside it goes when the release was published, which nobody knew when it was signed. What is checked here keeps a release that was put together wrongly from reaching anyone.
  */

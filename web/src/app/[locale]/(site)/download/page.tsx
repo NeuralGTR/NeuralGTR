@@ -8,7 +8,7 @@ import { Actions } from "@/components/site/shell";
 import { downloadFile } from "@/lib/changelog/downloads";
 import { docsPageUrl } from "@/lib/docs/url";
 import { releasesOrNone } from "@/lib/server/changelog";
-import { DOWNLOAD_URL, EARLIER, WINDOWS_SIGNED } from "@/lib/site";
+import { DOWNLOAD_URL, WINDOWS_SIGNED } from "@/lib/site";
 import { sitePageMetadata } from "@/components/site/seo";
 import type { Locale } from "@/messages";
 
@@ -25,8 +25,7 @@ const NGTR_INSTALL = ["npm install -g @neuralgtr/ngtr", "brew install neuralgtr/
 /**
  * /download: the desktop app for each system (docs/product/desktop.md#builds), kept to one screen: a title, the file
  * for the visitor's own computer, then one line per system. Every link starts its file at once through
- * /download/<package> (lib/changelog/downloads.ts), then `ngtr` for the terminal (npm or Homebrew). Who has the earlier app is told
- * first how to bring their chats, as on a Mac this one takes its place. While our Windows installer isn't signed, the page says so and
+ * /download/<package> (lib/changelog/downloads.ts), then `ngtr` for the terminal (npm or Homebrew). While our Windows installer isn't signed, the page says so and
  * shows the files' SHA-256. Until DOWNLOAD_URL is
  * set (lib/site.ts) it says plainly that the app isn't out yet and points to the browser app.
  */
@@ -72,23 +71,6 @@ export default async function DownloadPage() {
             <Link href="/app" className={`text-[15px] text-[var(--site-muted)] ${link}`}>
               {shell("openInYourBrowser")}
             </Link>
-          </div>
-          <div id="moving" className="mt-10 max-w-2xl scroll-mt-24 rounded-xl border border-[var(--site-line)] p-5">
-            <h2 className="font-semibold">{t("movingTitle")}</h2>
-            <p className="mt-2 text-sm leading-6 text-[var(--site-muted)]">
-              {t.rich("movingBody", {
-                docs: (s) => (
-                  <a href={docsPageUrl("moving")} className={link}>
-                    {s}
-                  </a>
-                ),
-                earlier: (s) => (
-                  <a href={fileHref(EARLIER)} className={link}>
-                    {s}
-                  </a>
-                ),
-              })}
-            </p>
           </div>
           <ul className="mt-10 border-t border-[var(--site-line)]">
             {platforms.map((p) => (

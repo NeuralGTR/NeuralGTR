@@ -438,7 +438,7 @@ fn a_download_moves_to_applications_and_takes_nothing_from_what_is_there() {
     };
 
     let first = Settle::into(&from, &folder).unwrap();
-    assert!(!first.earlier && matches!(first.now(), Ok(Settled::Moved(_))));
+    assert!(matches!(first.now(), Ok(Settled::Moved(_))));
     assert_eq!((id(&place), names()), (ngtr_package::ID, vec!["NeuralGTR.app".to_owned()]));
     assert!(from.exists(), "the one it was opened from stays");
 
@@ -449,18 +449,10 @@ fn a_download_moves_to_applications_and_takes_nothing_from_what_is_there() {
     mac_app(&place, "com.example.other", "1.0.0");
     assert_eq!(Settle::into(&from, &folder), None, "another app of that name");
 
-    // The Electron app has the same name.
-    mac_app(&place, "com.neuralgtr.desktop", "0.6.2");
-    let beside = Settle::into(&from, &folder).unwrap();
-    assert!(beside.earlier && matches!(beside.now(), Ok(Settled::Moved(_))));
-    let kept = folder.join("NeuralGTR (earlier version).app");
-    assert_eq!((id(&place), id(&kept)), (ngtr_package::ID, "com.neuralgtr.desktop"));
-    assert_eq!(names(), ["NeuralGTR (earlier version).app", "NeuralGTR.app"]);
-
     // Changed after it was signed: nothing changes.
     fs::remove_dir_all(&place).unwrap();
     let plist = from.join("Contents/Info.plist");
     fs::write(&plist, fs::read_to_string(&plist).unwrap() + " ").unwrap();
     assert!(Settle::into(&from, &folder).unwrap().now().is_err());
-    assert_eq!(names(), ["NeuralGTR (earlier version).app"]);
+    assert_eq!(names(), Vec::<String>::new());
 }

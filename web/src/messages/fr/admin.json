@@ -224,13 +224,6 @@
     "noCap": "Aucun plafond",
     "announcement": "Annonce",
     "aShortMessageShown": "Un court message affiché au-dessus de la conversation pour tout le monde (maintenance, actualités). Vide le masque.",
-    "updateRollout": "Déploiement des mises à jour de bureau",
-    "updateRolloutHint": "Nombre de jours que met une nouvelle version de bureau à atteindre toutes les copies installées, un septième à la fois, pour qu’une mauvaise version puisse être arrêtée (marquez-la Pre-release sur GitHub) avant que la plupart des gens ne la reçoivent. 0 = tout le monde d’un coup. Les copies en 0.4.0 ou plus ancienne prennent toujours 7 jours. Jusqu’à {max, number}.",
-    "updateRolloutDays": "Durée du déploiement, en jours",
-    "releaseToEveryone": "Publier {version} pour tout le monde",
-    "releaseToEveryoneHint": "Termine le déploiement de la version actuelle : chaque copie qui suit ce réglage la reçoit lors de sa prochaine vérification. La version suivante sera déployée comme réglé ci-dessus.",
-    "reachingEveryCopy": "Chaque copie qui suit ce réglage la reçoit lors de sa prochaine vérification.",
-    "releaseNow": "Publier pour tout le monde maintenant",
     "saveSettings": "Enregistrer les paramètres",
     "discard": "Annuler les modifications"
   },

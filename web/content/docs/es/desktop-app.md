@@ -5,7 +5,7 @@ section: apps
 order: 10
 reviewed: 2026-12-29
 sources: docs/product/desktop-core.md
-translated: fff9b767d4c17ae0
+translated: 6dceaf2624e627e1
 ---
 
 NeuralGTR Desktop es la forma principal de usar NeuralGTR: todo el espacio de trabajo como una app en tu equipo, más lo que un navegador no puede hacer.
@@ -23,8 +23,6 @@ Descárgala desde la [página de descarga](https://neuralgtr.com/download). Func
 El instalador de Windows aún no está firmado, así que Windows puede avisarte la primera vez: elige **Más información → Ejecutar de todas formas**. Si el **Control inteligente de aplicaciones** (Smart App Control) está activado en Windows 11, puede bloquear el instalador, y Windows no permite hacer una excepción para una sola app. La página de descarga muestra el SHA-256 del archivo, para que compruebes que tienes el correcto.
 
 El Flatpak y, en Ubuntu 24.04 o posterior, la AppImage y el `.tar.xz` piden tu contraseña para configurar el navegador integrado, y otra vez cuando una actualización trae una versión nueva de él. Hasta entonces, los sitios web se abren en tu propio navegador.
-
-¿Tienes la app anterior de NeuralGTR? Lee primero [Pasarte a la nueva app](/moving).
 
 ## Actualizaciones
 

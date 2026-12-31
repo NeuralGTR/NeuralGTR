@@ -9,9 +9,6 @@ export const DOWNLOAD_URL: string | null = "https://github.com/NeuralGTR/NeuralG
 /** Whether our own Windows installer carries a signature. While it doesn't, the download page says that Windows may warn, with the file's SHA-256. */
 export const WINDOWS_SIGNED: boolean = false;
 
-/** `/download/<this>`: the last desktop app before the native one, which the native app links to (lib/changelog/downloads.ts). */
-export const EARLIER = "earlier";
-
 /**
  * Whether a published desktop release has Local Anywhere (docs/product/local-anywhere.md). True since
  * 0.2.0; false makes the website, the comparison and the model say it comes with the next release.

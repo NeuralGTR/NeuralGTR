@@ -24,16 +24,11 @@ cask "neuralgtr" do
 
   app "NeuralGTR.app"
 
-  # Not the earlier app's data, which is the user's only copy until they brought it over.
+  # Not "NeuralGTR" beside them: the data of the app before 0.7.0, which is the user's only copy.
   zap trash: [
     "~/Library/Application Support/NeuralGTR Desktop",
     "~/Library/Application Support/NeuralGTR Native",
     "~/Library/Preferences/com.neuralgtr.native.plist",
     "~/Library/Saved Application State/com.neuralgtr.native.savedState",
   ]
-
-  caveats <<~EOS
-    This is the new NeuralGTR. Chats of the earlier app aren't deleted, and it brings them over when you ask it to:
-      https://neuralgtr.com/docs/moving
-  EOS
 end

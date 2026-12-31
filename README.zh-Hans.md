@@ -42,7 +42,7 @@
 
 ## 快速开始
 
-**[下载桌面应用](https://neuralgtr.com/download)**（macOS、Windows 或 Linux；[从之前的应用迁移？](https://docs.neuralgtr.com/moving)），或在浏览器中打开
+**[下载桌面应用](https://neuralgtr.com/download)**（macOS、Windows 或 Linux），或在浏览器中打开
 [neuralgtr.com/app](https://neuralgtr.com/app) 使用 NeuralGTR。
 
 从源代码运行需要 Node.js。然后在 **设置 → 模型** 中添加一个模型：你自己的 API 密钥，或 Ollama、LM Studio 这样的本地服务器

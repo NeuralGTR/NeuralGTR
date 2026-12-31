@@ -78,7 +78,6 @@
   "install": {
     "moveTitle": "Move NeuralGTR to your Applications folder?",
     "moveDetail": "In Applications it can keep itself up to date, and you'll find it with your other apps.",
-    "moveKeepsEarlier": "The earlier NeuralGTR that is there stays, named “NeuralGTR (earlier version)”.",
     "moveOpen": "NeuralGTR is open from your Applications folder. Quit it there, then open this copy again.",
     "move": "Move to Applications",
     "notNow": "Not Now",

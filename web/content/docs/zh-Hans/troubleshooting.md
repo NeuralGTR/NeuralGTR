@@ -5,7 +5,7 @@ section: help
 order: 0
 reviewed: 2026-12-27
 sources: docs/operations/troubleshooting.md, docs/product/web.md#waiting, docs/product/providers.md
-translated: f9629303ff6c890a
+translated: bff99b4873ba06fd
 ---
 
 大多数问题都有快速的解决办法。如果你的问题不在这里，一份错误报告能帮我们找到它。
@@ -27,10 +27,6 @@ translated: f9629303ff6c890a
 ## 本地模型无法启动
 
 桌面应用自带 llama.cpp，无需安装任何东西。如果应用提示缺少 llama-server，请从[下载页面](/desktop-app)重新安装应用。如果某个模型标为 **可能装不下**，请换一个更小的（[本地模型](/local-models#will-it-fit)）。
-
-## 在新的桌面应用中找不到我的对话
-
-它们还在之前的应用里。[迁移到新应用](/moving)说明了如何把它们带过来，即使你已经没有那个应用了。
 
 ## 在公司网络中
 

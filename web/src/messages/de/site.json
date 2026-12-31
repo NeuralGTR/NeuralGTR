@@ -836,8 +836,6 @@
     "metaDescription": "NeuralGTR Desktop ist kostenlos für macOS (Apple Silicon und Intel), Windows und Linux (.deb, .rpm, AppImage, Flatpak, Snap und Arch). Führe KI-Modelle auf deinem eigenen Computer aus, ohne Konto.",
     "title": "NeuralGTR herunterladen",
     "lead": "Die kostenlose Desktop-App für macOS, Windows und Linux. Führe Modelle auf deinem eigenen Computer aus, nutze deine eigenen Schlüssel und arbeite mit Code an Projekten, ohne Konto.",
-    "movingTitle": "Hast du NeuralGTR schon auf diesem Computer?",
-    "movingBody": "Chats, Einstellungen und Code-Sitzungen aus der früheren App lassen sich nicht in diese Version holen. Mit Version 0.7.0 beider Apps geht es noch. Die Daten der früheren App bleiben in jedem Fall auf deinem Computer. <docs>So ziehst du um</docs> · <earlier>Version 0.7.0</earlier>",
     "comingSoon": "Die Desktop-App ist noch nicht erschienen. Nutze NeuralGTR heute im Browser; die Downloads gibt es hier mit der ersten Version.",
     "forThisMac": "Download für Mac (Apple Silicon)",
     "forThisMacIntel": "Download für Mac (Intel)",

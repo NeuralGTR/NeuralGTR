@@ -78,7 +78,6 @@
   "install": {
     "moveTitle": "NeuralGTR in deinen Programme-Ordner verschieben?",
     "moveDetail": "In „Programme“ kann es sich selbst aktuell halten, und du findest es bei deinen anderen Apps.",
-    "moveKeepsEarlier": "Das frühere NeuralGTR, das dort liegt, bleibt erhalten und heißt dann „NeuralGTR (earlier version)“.",
     "moveOpen": "NeuralGTR ist aus deinem Programme-Ordner geöffnet. Beende es dort und öffne dann diese Kopie noch einmal.",
     "move": "In „Programme“ verschieben",
     "notNow": "Nicht jetzt",

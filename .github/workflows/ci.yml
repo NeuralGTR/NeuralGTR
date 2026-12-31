@@ -203,8 +203,8 @@ jobs:
         run: node scripts/build-main.mjs
 
   desktop-windows:
-    # Which program a name starts (docs/operations/security.md#starting-programs) and what becomes of a model that today's app
-    # shares with the Electron app before it (docs/product/desktop.md#the-electron-app) can only be tried on Windows.
+    # Which program a name starts (docs/operations/security.md#starting-programs) and what becomes of a model that 0.7.0 shared with
+    # the app before it (docs/product/desktop.md#the-electron-app) can only be tried on Windows.
     name: Desktop (what only Windows shows)
     needs: changes
     if: needs.changes.outputs.desktop == 'true'

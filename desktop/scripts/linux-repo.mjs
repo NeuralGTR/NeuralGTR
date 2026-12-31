@@ -1,7 +1,6 @@
 // The Linux package repositories' metadata for one release (docs/product/desktop.md#linux-repositories), written into
 // the release folder as files the website serves at /linux/desktop/apt and /linux/desktop/rpm (web/src/lib/changelog/linux-repo.ts):
 //   node desktop/scripts/linux-repo.mjs <release folder>
-// /linux/apt and /linux/rpm are the Electron app's, whose files are in the release 0.7.0 and the ones before.
 // Run by app/packaging/draft.mjs on Linux, with the signing key already in gpg's keyring and its fingerprint in
 // NEURALGTR_LINUX_REPO_KEY. It signs the .rpm files in place (rpmsign), then writes the apt repository (apt-ftparchive:
 // Packages for amd64 and arm64, Release, InRelease, Release.gpg) as `desktop-apt-<path with / as _>` and the dnf repository

@@ -55,8 +55,6 @@
     "promptInterval": "Das Intervall für die Registrierungsaufforderung muss 0 bis 1000 Nachrichten betragen.",
     "rateLimits": "Ratenlimits müssen 0 bis 10000 sein (0 = kein Limit).",
     "siteCap": "Die monatliche Obergrenze der Website ist eine Stundenzahl über 0, oder leer für keine.",
-    "rolloutDays": "Der Rollout ist eine ganze Zahl von Tagen von 0 bis {max, number}.",
-    "releaseVersion": "Das ist keine Release-Version.",
     "staffOnly": "Nur für das Team.",
     "thisSession": "Das ist diese Sitzung. Nutze stattdessen „Abmelden“.",
     "youAreOnlyAdmin": "Du bist der einzige Admin. Mach zuerst jemand anderen zum Admin."

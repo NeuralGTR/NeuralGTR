@@ -224,13 +224,6 @@
     "noCap": "Sem teto",
     "announcement": "Aviso",
     "aShortMessageShown": "Uma mensagem curta mostrada acima do chat para todos (manutenção, novidades). Vazio esconde.",
-    "updateRollout": "Distribuição de atualizações do desktop",
-    "updateRolloutHint": "Dias que uma nova versão do desktop leva para chegar a todas as cópias instaladas, um sétimo delas por vez, para que uma versão ruim possa ser parada (marque-a como Pre-release no GitHub) antes que a maioria a receba. 0 = todos de uma vez. Cópias na 0.4.0 ou anterior sempre levam 7 dias. Até {max, number}.",
-    "updateRolloutDays": "Duração da distribuição, dias",
-    "releaseToEveryone": "Liberar a {version} para todos",
-    "releaseToEveryoneHint": "Encerra a distribuição da versão atual: toda cópia que segue esta configuração a recebe na próxima verificação. A próxima versão será distribuída como definido acima.",
-    "reachingEveryCopy": "Toda cópia que segue esta configuração a recebe na próxima verificação.",
-    "releaseNow": "Liberar para todos agora",
     "saveSettings": "Salvar configurações",
     "discard": "Descartar"
   },

@@ -72,7 +72,7 @@ header and footer (`(site)/layout.tsx`, `components/site/shell.tsx`):
 | `/compare` | The comparison (below) and notes for people coming from other apps |
 | `/privacy`, `/teams`, `/faq` | The promises, self-hosting and team controls, questions and answers |
 | `/contact` | How to reach us: two choices, people using the app and companies, each an **Email us** link to `CONTACT_EMAIL` (`neuralgtr@gmail.com` for now) with its own subject; security reports, bugs, and questions and ideas (Discussions) on GitHub; then the social accounts. Plain `mailto:` links, no form, so nothing is stored on our side |
-| `/download` | The file for the visitor's computer, how to bring what the earlier app has, then one line per system with its packages, and `ngtr` for the terminal (npm, Homebrew). While `WINDOWS_SIGNED` in `web/src/lib/site.ts` is false it says that Windows may warn and shows the installers' SHA-256, as GitHub says it |
+| `/download` | The file for the visitor's computer, then one line per system with its packages, and `ngtr` for the terminal (npm, Homebrew). While `WINDOWS_SIGNED` in `web/src/lib/site.ts` is false it says that Windows may warn and shows the installers' SHA-256, as GitHub says it |
 | `/changelog` and `/changelog/<slug>` | Every release, newest first, and each release on its own page ([Changelog](#changelog)) |
 | `/contributors` | Everyone whose commits are in the repository, then three ways to join them ([Contributors](#contributors)) |
 

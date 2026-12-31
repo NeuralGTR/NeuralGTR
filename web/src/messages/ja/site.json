@@ -836,8 +836,6 @@
     "metaDescription": "NeuralGTR Desktop は、macOS（Apple シリコンと Intel）、Windows、Linux（.deb、.rpm、AppImage、Flatpak、Snap、Arch）向けに無料で使えます。AI モデルを自分のコンピューターで、アカウントなしで動かせます。",
     "title": "NeuralGTR をダウンロード",
     "lead": "macOS、Windows、Linux 向けの無料デスクトップアプリ。モデルを自分のコンピューターで動かし、自分のキーを使い、Code でプロジェクトに取り組めます。アカウントは不要です。",
-    "movingTitle": "このコンピューターにすでに NeuralGTR がありますか？",
-    "movingBody": "以前のアプリのチャット、設定、Code のセッションは、このバージョンには引き継げません。両方のアプリのバージョン 0.7.0 なら引き継げます。どちらの場合も、以前のアプリのデータはコンピューターに残ります。<docs>移り方</docs> · <earlier>バージョン 0.7.0</earlier>",
     "comingSoon": "デスクトップアプリはまだ公開されていません。今日からブラウザで NeuralGTR を使えます。ダウンロードは最初のリリースとともにここに置かれます。",
     "forThisMac": "Mac 版をダウンロード（Apple シリコン）",
     "forThisMacIntel": "Mac 版をダウンロード（Intel）",

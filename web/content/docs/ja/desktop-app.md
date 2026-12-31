@@ -5,7 +5,7 @@ section: apps
 order: 10
 reviewed: 2026-12-29
 sources: docs/product/desktop-core.md
-translated: fff9b767d4c17ae0
+translated: 6dceaf2624e627e1
 ---
 
 NeuralGTR Desktop は NeuralGTR を使ういちばんの方法です：ワークスペース全体をコンピューター上のアプリとして使え、さらにブラウザではできないことができます。
@@ -23,8 +23,6 @@ NeuralGTR Desktop は NeuralGTR を使ういちばんの方法です：ワーク
 Windows のインストーラーはまだ署名されていないため、最初に Windows が警告を出すことがあります：**詳細情報 → 実行** を選んでください。Windows 11 で**スマート アプリ コントロール**（Smart App Control）がオンになっていると、インストーラーがブロックされることがあります。Windows では特定のアプリだけを例外にすることはできません。ダウンロードページにファイルの SHA-256 が表示されるので、正しいファイルかどうか確かめられます。
 
 Flatpak と、Ubuntu 24.04 以降での AppImage と `.tar.xz` は、内蔵ブラウザーを設定するためにパスワードを求めます。アップデートで内蔵ブラウザーが新しいバージョンになると、もう一度求めます。設定するまで、ウェブサイトは普段お使いのブラウザーで開きます。
-
-以前の NeuralGTR アプリをお使いですか？先に [新しいアプリに移る](/moving) を読んでください。
 
 ## アップデート
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # The desktop app's .deb, when it is removed: takes the browser engine's AppArmor profile away. On purge also the apt repository and key that
-# its postinst added, and nothing of the Electron app's.
+# its postinst added.
 set -e
 PROFILE=/etc/apparmor.d/neuralgtr-desktop-browser
 if [ "$1" = remove ] || [ "$1" = purge ]; then

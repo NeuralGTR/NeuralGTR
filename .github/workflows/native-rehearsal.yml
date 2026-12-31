@@ -165,10 +165,6 @@ jobs:
           export NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/certificate/authority.crt"
           (cd web && npm run build)
           feed="$NGTR_UPDATE_FEED"
-          electron=https://neuralgtr.com/updates/desktop/linux-x64/latest.json
-          last=$(jq -r '[.[] | select((.draft or .prerelease | not) and any(.assets[]; .name == "RELEASES-x64"))][0].tag_name | ltrimstr("v")' "$RUNNER_TEMP/releases.json")
-          # The newest published release with this app, which copies of the Electron app are told of until the next is out.
-          before=$(jq -r '[.[] | select((.draft or .prerelease | not) and any(.assets[]; .name == "NeuralGTR-latest.json" or .name == "NeuralGTR-Native-latest.json"))][0].tag_name | ltrimstr("v")' "$RUNNER_TEMP/releases.json")
           has=$(jq '[.[] | select((.draft or .prerelease | not) and any(.assets[]; .name == "NeuralGTR-latest.json"))] | length' "$RUNNER_TEMP/releases.json")
           for is in draft prerelease published; do
             echo $is > "$state"
@@ -177,13 +173,9 @@ jobs:
             for _ in $(seq 60); do curl -s -o /dev/null http://127.0.0.1:3000/api/version && break; sleep 1; done
             code=$(curl -s -o answer.json -w '%{http_code}' "$feed")
             echo "$is: $code"
-            curl -sf "$electron" | tee electron.json; echo
-            # The Electron app's copies go on getting its last version.
-            [ "$(jq -r .version electron.json)" = "$last" ]
             if [ $is != published ]; then
               # Until a release has the answer at this address, there is none.
               if [ "$has" = 0 ]; then [ "$code" = 404 ]; else [ "$(jq -r .signed answer.json | base64 -d | jq -r .version)" != "$VERSION" ]; fi
-              [ "$(jq -r .native.version electron.json)" = "$before" ]
               pkill -f "next-server|next start"; sleep 2
             fi
           done
@@ -191,7 +183,6 @@ jobs:
           jq -r .signed answer.json | base64 -d | jq -e --arg v "$VERSION" '.version == $v and .rolloutDays == 7 and (.files | length) == 6'
           jq -e --argjson now "$(date +%s)" '.publishedAt <= $now and .publishedAt > $now - 7200' answer.json
           [ "$(jq -r .signed answer.json)" = "$(jq -r .signed release/NeuralGTR-latest.json)" ]
-          jq -e --arg v "$VERSION" '.native.version == $v' electron.json
           # Copies of 0.7.0 ask at their own address, and are answered in their own words.
           curl -sf https://neuralgtr.com/updates/native/latest.json | jq -r .signed | base64 -d | jq -e --arg v "$VERSION" '.version == $v and .product == "neuralgtr-native" and (.files | length) == 6'
           for page in download changelog "changelog/v$VERSION"; do curl -sfL -o /dev/null -w "$page: %{http_code}\n" "https://neuralgtr.com/$page"; done

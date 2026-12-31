@@ -78,7 +78,6 @@
   "install": {
     "moveTitle": "Mover o NeuralGTR para a pasta Aplicativos?",
     "moveDetail": "Em Aplicativos, ele consegue se manter atualizado e você o encontra com seus outros apps.",
-    "moveKeepsEarlier": "O NeuralGTR anterior que está lá é mantido, com o nome “NeuralGTR (earlier version)”.",
     "moveOpen": "O NeuralGTR está aberto a partir da pasta Aplicativos. Encerre-o lá e abra esta cópia de novo.",
     "move": "Mover para Aplicativos",
     "notNow": "Agora não",

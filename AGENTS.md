@@ -733,7 +733,7 @@ The model rules below (configs, checkpoints, the gate, evals, preference data) c
 ### Desktop app (`app/`, docs/product/desktop-core.md)
 - **More rules for this folder are in `app/AGENTS.md`**; read it before changing `app/`.
 - NeuralGTR Desktop is written in Rust, on our own interface framework (owner, 2026-12-22, docs/project/decisions.md). The Electron
-  app before it ended with 0.7.0 and gets no fixes; what its copies still get is in docs/product/desktop.md#the-electron-app.
+  app before it ended with 0.7.0; it gets no fixes and nothing serves it any more (docs/product/desktop.md#the-electron-app).
 - The agent, its tools and the server stay TypeScript in their own process; the window is a client of `agent-protocol/v1`.
 - A change to the protocol's types, `applyEvent`, or what `transcript.ts`, `activity.ts`, `team.ts` or `diff.ts` give is
   made in `app/` in the same change: record the fixtures again (`app-fixtures.test.ts` fails when they are out of date), then

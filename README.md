@@ -43,7 +43,7 @@ OpenAI-compatible server, or a hosted model. It's free, private by default and n
 
 ## Quickstart
 
-**[Download the desktop app](https://neuralgtr.com/download)** for macOS, Windows or Linux ([coming from the earlier app?](https://docs.neuralgtr.com/moving)), or use NeuralGTR in the browser at
+**[Download the desktop app](https://neuralgtr.com/download)** for macOS, Windows or Linux, or use NeuralGTR in the browser at
 [neuralgtr.com/app](https://neuralgtr.com/app).
 
 To run it from source you need Node.js. Then add a model in **Settings → Models**: your own API key, or a local server such as Ollama or

@@ -224,13 +224,6 @@
     "noCap": "Keine Obergrenze",
     "announcement": "Ankündigung",
     "aShortMessageShown": "Eine kurze Nachricht, die allen über dem Chat angezeigt wird (Wartung, Neuigkeiten). Leer blendet sie aus.",
-    "updateRollout": "Rollout von Desktop-Updates",
-    "updateRolloutHint": "Tage, die ein neues Desktop-Release braucht, um jede installierte Kopie zu erreichen, jeweils ein Siebtel auf einmal, damit ein schlechtes Release gestoppt werden kann (auf GitHub als Pre-release markieren), bevor die meisten es bekommen. 0 = alle auf einmal. Kopien mit 0.4.0 oder älter brauchen immer 7 Tage. Bis zu {max, number}.",
-    "updateRolloutDays": "Dauer des Rollouts, Tage",
-    "releaseToEveryone": "{version} für alle freigeben",
-    "releaseToEveryoneHint": "Beendet den Rollout des aktuellen Releases: Jede Kopie, die dieser Einstellung folgt, bekommt es bei ihrer nächsten Prüfung. Das nächste Release wird wie oben eingestellt ausgerollt.",
-    "reachingEveryCopy": "Jede Kopie, die dieser Einstellung folgt, bekommt es bei ihrer nächsten Prüfung.",
-    "releaseNow": "Jetzt für alle freigeben",
     "saveSettings": "Einstellungen speichern",
     "discard": "Verwerfen"
   },

@@ -5,7 +5,7 @@ section: help
 order: 0
 reviewed: 2026-12-27
 sources: docs/operations/troubleshooting.md, docs/product/web.md#waiting, docs/product/providers.md
-translated: f9629303ff6c890a
+translated: bff99b4873ba06fd
 ---
 
 ほとんどの問題はすぐに解決できます。ここにない問題でも、バグレポートがあれば原因を見つける助けになります。
@@ -27,10 +27,6 @@ translated: f9629303ff6c890a
 ## ローカルモデルが起動しない
 
 デスクトップアプリには llama.cpp が同梱されているので、何もインストールする必要はありません。llama-server が見つからないと表示された場合は、[ダウンロードページ](/desktop-app)からアプリを再インストールしてください。モデルに **収まらない可能性あり** と表示されている場合は、より小さいモデルを試してください（[ローカルモデル](/local-models#will-it-fit)）。
-
-## 新しいデスクトップアプリにチャットが見つからない
-
-チャットは以前のアプリに残っています。[新しいアプリに移る](/moving) に引き継ぎ方があります。以前のアプリがもうない場合の方法も載っています。
 
 ## 社内ネットワークの中で
 

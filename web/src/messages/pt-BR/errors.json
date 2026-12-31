@@ -55,8 +55,6 @@
     "promptInterval": "O intervalo do convite para criar conta precisa ser de 0 a 1000 mensagens.",
     "rateLimits": "Os limites de taxa precisam ser de 0 a 10000 (0 = sem limite).",
     "siteCap": "O teto mensal do site é um número de horas acima de 0, ou vazio para nenhum.",
-    "rolloutDays": "A distribuição é um número inteiro de dias de 0 a {max, number}.",
-    "releaseVersion": "Isso não é uma versão de lançamento.",
     "staffOnly": "Somente para a equipe.",
     "thisSession": "Esta é a sessão atual. Use Sair.",
     "youAreOnlyAdmin": "Você é o único administrador. Torne outra pessoa administrador primeiro."

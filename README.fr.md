@@ -43,7 +43,7 @@ n’importe quel serveur compatible OpenAI, ou un modèle hébergé. C’est gra
 
 ## Démarrage rapide
 
-**[Téléchargez l’application de bureau](https://neuralgtr.com/download)** pour macOS, Windows ou Linux ([vous venez de l’ancienne application ?](https://docs.neuralgtr.com/moving)), ou utilisez NeuralGTR dans le navigateur sur
+**[Téléchargez l’application de bureau](https://neuralgtr.com/download)** pour macOS, Windows ou Linux, ou utilisez NeuralGTR dans le navigateur sur
 [neuralgtr.com/app](https://neuralgtr.com/app).
 
 Pour la lancer depuis les sources, il vous faut Node.js. Ajoutez ensuite un modèle dans **Paramètres → Modèles** : votre propre clé d’API, ou un serveur local comme Ollama ou

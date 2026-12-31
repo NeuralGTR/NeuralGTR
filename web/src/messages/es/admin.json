@@ -224,13 +224,6 @@
     "noCap": "Sin tope",
     "announcement": "Anuncio",
     "aShortMessageShown": "Un mensaje breve que se muestra a todos encima del chat (mantenimiento, novedades). Vacío lo oculta.",
-    "updateRollout": "Despliegue de actualizaciones de escritorio",
-    "updateRolloutHint": "Días que tarda una nueva versión de escritorio en llegar a todas las copias instaladas, una séptima parte cada vez, para poder detener una versión defectuosa (márcala como Pre-release en GitHub) antes de que le llegue a la mayoría. 0 = a todos a la vez. Las copias en la 0.4.0 o anteriores siempre tardan 7 días. Hasta {max, number}.",
-    "updateRolloutDays": "Duración del despliegue, días",
-    "releaseToEveryone": "Publicar {version} para todos",
-    "releaseToEveryoneHint": "Termina el despliegue de la versión actual: todas las copias que siguen este ajuste la reciben en su próxima comprobación. La siguiente versión se despliega como se indica arriba.",
-    "reachingEveryCopy": "Todas las copias que siguen este ajuste la reciben en su próxima comprobación.",
-    "releaseNow": "Publicar para todos ahora",
     "saveSettings": "Guardar ajustes",
     "discard": "Descartar"
   },

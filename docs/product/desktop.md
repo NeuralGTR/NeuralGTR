@@ -145,8 +145,8 @@ workflow ([Publishing a release](#publishing-a-release)) writes the tap's files 
 
 - **The formula** points at npm's tarball (the release's own `.tgz`, published by the same workflow).
 - **The cask** has one zip per Mac processor and says `auto_updates true`, as Homebrew asks of apps that update themselves: `brew upgrade`
-  leaves the app to its own updater unless run with `--greedy`. That puts it in the Electron app's place where that one was installed; its data stays, and the
-  cask says how to bring it over. `brew uninstall --zap` deletes this app's data only.
+  leaves the app to its own updater unless run with `--greedy`. That puts it in the Electron app's place where that one was installed; its data stays.
+  `brew uninstall --zap` deletes this app's data only.
 - **A Homebrew install of `ngtr` knows it is one** (`installKind` in `desktop/cli/upkeep.ts`): `ngtr upgrade` and `ngtr uninstall` say to use
   `brew upgrade ngtr` and `brew uninstall ngtr` instead of changing npm's copy behind Homebrew's back.
 
@@ -245,7 +245,7 @@ the version that ran before, newest first, each with its title, day and notes as
 - **Which notes:** the main process keeps the version last seen in `whats-new.json` in the app's data folder
   (`whatsNewSince` in `desktop/src/whats-new.ts`, tested). A fresh install records its version at once and shows
   nothing. Up to 10 releases are listed; the rest are in the changelog.
-- **Where they come from:** `/updates/desktop/<platform>-<arch>/notes.json?v=<version>` (`web/src/lib/changelog/update-feed.ts`), asked with only the running version like every other check; the
+- **Where they come from:** `/updates/desktop/<platform>-<arch>/notes.json?v=<version>` (`web/src/lib/changelog/release-notes.ts`), asked with only the running version like every other check; the
   app keeps the releases since the version it had before (`pickWhatsNew`), so that version never leaves the computer.
   Offline or a failed answer shows nothing and asks again at the next launch; an answer with no release to show is
   recorded as seen.
@@ -488,27 +488,17 @@ On a Mac, a copy opened from **Downloads** or a disk image offers to move itself
 
 ## The Electron app
 
-Until 0.7.0 the desktop app was built on Electron. That version is its last and came out together with the first one of today's app; since then its code is no
-longer in the repository ([decision](../project/decisions.md#2026-12-31-the-electron-app-is-removed)). **It gets no fixes any more, not for security either:** the
-answer is to move to today's app.
+Until 0.7.0 the desktop app was built on Electron. That version is its last; its code is no longer in the repository
+([decision](../project/decisions.md#2026-12-31-the-electron-app-is-removed)). **It gets no fixes any more, not for security either:** the
+answer is to install today's app.
 
-**What copies out there still get** (tested in `web/src/lib/changelog/old-copies.test.ts` with the files of the real release):
+**Nothing serves it any more** ([decision](../project/decisions.md#2026-12-31-nothing-serves-the-electron-app-any-more)): the website has no update feed and no Linux
+repositories for its copies, and no guide for moving from it. A copy that is still there goes on working, but hears of no new version, and on Linux `apt` and `dnf`
+report that its repository is gone until the package is removed. Its last release stays on [GitHub](https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.7.0).
 
-| They ask | They get |
-| --- | --- |
-| Their update feed, `/updates/desktop/<platform>-<arch>/…` | 0.7.0, the newest release that has their files, however many come after it. The website reads GitHub's newest 100 releases, and that one by its tag once it isn't among them |
-| `latest.json` there | 0.7.0 too, and the newest version of today's app (`native`), with its release page |
-| `/linux/apt` and `/linux/rpm` | The packages of 0.7.0, so `apt update` and `dnf` don't fail |
-
-A new version reached them over some days, which [the admin console](admin.md#desktop-update-rollout) still sets.
-
-**Its data stays where it is.** Today's app never changes or deletes that folder, and since 0.7.1 it doesn't copy from it either. Only 0.7.0 of both apps does that: the Electron one offers **Move to the new NeuralGTR**, and
-[the guide](https://docs.neuralgtr.com/moving) says how. What 0.7.0 had already brought over stays. Its models are the same files under names of today's app's own, so deleting one in one app leaves the other's (`sharedFile` in
-`desktop/src/local-core.ts`). A no to **Share usage statistics** in the Electron app holds here too, for which one small file in its folder is read (`desktop/src/install-count.ts`). `/download/earlier` leads to 0.7.0.
-
-**Going back:** the Electron app is still there on Windows and Linux, and its data on every system, since nothing of today's app changes it. On a Mac both have the same file
-name, so 0.7.0 is put back from its release. What was made in today's app since then stays there: there is no copy in that direction. Signed in, what the account
-syncs is in both.
+**Its data stays where it is.** Today's app never changes or deletes that folder, nor copies from it. What 0.7.0 had already brought over stays: its models are the same
+files under names of today's app's own, so deleting one in one app leaves the other's (`sharedFile` in `desktop/src/local-core.ts`). A no to **Share usage statistics** in
+the Electron app holds here too, for which one small file in its folder is read (`desktop/src/install-count.ts`).
 
 ## What is left
 

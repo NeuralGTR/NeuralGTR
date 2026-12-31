@@ -1674,8 +1674,8 @@ put into another folder isn't asked about. **Not Now** is kept in the data folde
 
 - **It goes to** `/Applications`, or to `~/Applications` for a user who can't write there.
 - **A copy is made and checked first,** signature and signer, then changed over in one step. The one it was opened from stays.
-- **What is there already:** an older or the same version is replaced. For a newer one, or an app that isn't ours, there is no offer. The Electron
-  app, which has the same file name, becomes **NeuralGTR (earlier version)** beside it, and the question says so. If that name is taken too, nothing moves.
+- **What is there already:** an older or the same version is replaced. For a newer one, or an app that isn't ours, there is no offer. That
+  goes for the Electron app too, which has the same file name.
 - **An app that is open there** is left alone, and the user is told to quit it first.
 - **The copy isn't marked as a download,** since the user has opened this app and asked for the move. Otherwise macOS would go on running it from a copy.
 
@@ -1848,28 +1848,27 @@ finds nothing when given an old answer. A program that already runs as the user 
 ### Linux repositories
 
 The `.deb` and the `.rpm` add a repository when they are installed: signed lists as files of the
-GitHub Release, to which the website redirects ([how it works](desktop.md#linux-repositories)). **It is another one than the Electron app's**, with files of its own:
+GitHub Release, to which the website redirects ([how it works](desktop.md#linux-repositories)):
 
 | | Address | Added as |
 | --- | --- | --- |
 | apt | `https://<site>/linux/desktop/apt` | `/etc/apt/sources.list.d/neuralgtr-desktop.sources`, key in `/usr/share/keyrings/neuralgtr-desktop.asc` |
 | dnf | `https://<site>/linux/desktop/rpm` | `/etc/yum.repos.d/neuralgtr-desktop.repo`, key in `/etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-desktop` |
 
-- **Why files of its own:** purging the Electron app's `.deb`, or removing its `.rpm`, deletes that app's file and key. A shared one would go too, and the native app would never hear of an update again.
-- **Why an address of its own:** apt refuses one address that two files give different keys for, and then no update of the whole system works.
+- **Why files and an address of its own:** the Electron app's packages had others. Removing those deletes that app's file and key, and apt refuses one address that two files give different keys for.
 - **0.7.0 asks at `/linux/native/`,** which gives the same newest release. There `neuralgtr-native` is an empty package that brings `neuralgtr-desktop`; dnf goes by what the new `.rpm` says it replaces.
-- **Only a release's package adds it,** one built with an `https` update feed. `add_repository=false` in `/etc/default/neuralgtr` keeps both apps' out. The scripts are in `app/packaging/linux/`.
-- **Status:** 0.7.0 is the first release that has it. `linux-repo.test.mjs` runs the scripts of this app and the Electron app's on a made-up system. `native-builds.yml` makes the lists with a throwaway key.
+- **Only a release's package adds it,** one built with an `https` update feed. `add_repository=false` in `/etc/default/neuralgtr` keeps it out. The scripts are in `app/packaging/linux/`.
+- **Status:** 0.7.0 is the first release that has it. `linux-repo.test.mjs` runs the packages' scripts on a made-up system. `native-builds.yml` makes the lists with a throwaway key.
   In its first run apt's were empty, as they went by the files' names; since then [every package has to be in them](desktop.md#linux-repositories). With that, small made-up packages under the real names were
   installed by apt on Ubuntu 24.04 and dnf on Fedora, both on ARM, through the website's redirects and from the repository that the packages' own scripts add. The app's real packages weren't tried that way.
 
 ### The served feed
 
-The website answers `/updates/app/latest.json` (`web/src/lib/changelog/native-feed.ts`), apart from the Electron app's `/updates/desktop`. It looks for
+The website answers `/updates/app/latest.json` (`web/src/lib/changelog/native-feed.ts`). It looks for
 the file `NeuralGTR-latest.json` in the newest stable GitHub release that has one, and hands out what is signed as it is: that was done when the release was made, with a key the website doesn't have. It adds only [when the release was published](#in-a-release).
 
 - **0.7.0 asks at `/updates/native/latest.json`** and knows only the words of its time. So each release also has the same answer in those, `NeuralGTR-Native-latest.json`, and the website goes on giving it out there.
-- Pre-releases, drafts and tags other than `vX.Y.Z` are passed over, so a beta is never offered as an update. A newer release without the native app is passed over too.
+- Pre-releases, drafts and tags other than `vX.Y.Z` are passed over, so a beta is never offered as an update. A newer release without this answer is passed over too.
 - An answer that isn't its release's own gets a 404 as well: another version than the tag's, another app, no files, or a file that release doesn't have.
 - When GitHub can't be reached, the last list the website read counts for a day; without one the answer is 503, and nothing keeps it. The website [reads the list every five minutes](web.md#changelog), so a new release shows within minutes.
 
@@ -1941,7 +1940,7 @@ sends nothing anywhere: no tag, no draft, no upload. It builds two Linux version
 - has `draft.mjs` refuse without certificates, and gather, sign and list the 18 packages;
 - makes what npm, Homebrew and winget get: `npm publish --dry-run`, `brew style` and `brew audit`, `winget validate`, and it installs the app by winget's entry and by the cask;
 - puts the release on a stand-in for GitHub on the same machine (`rehearse.mjs`), whose certificate only that machine believes. The website's own code reads it there: a draft and a pre-release give no update, a published one does, also
-  at the address that 0.7.0 asks, and the Electron app's feed goes on with its last version;
+  at the address that 0.7.0 asks;
 - lets the earlier AppImage update itself through `https://neuralgtr.com`, and apt and dnf update the `.deb` and the `.rpm` from the repository that the packages themselves added.
 
 ```bash

@@ -55,8 +55,6 @@
     "promptInterval": "注册提示间隔必须为 0 到 1000 条消息。",
     "rateLimits": "速率限制必须为 0 到 10000（0 = 不限）。",
     "siteCap": "网站的每月上限为大于 0 的小时数，留空表示不设上限。",
-    "rolloutDays": "发布期为 0 到 {max, number} 之间的整数天数。",
-    "releaseVersion": "这不是一个发布版本号。",
     "staffOnly": "仅限工作人员。",
     "thisSession": "这是当前会话。请改用“退出登录”。",
     "youAreOnlyAdmin": "你是唯一的管理员。请先将其他人设为管理员。"

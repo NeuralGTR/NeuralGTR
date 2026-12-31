@@ -49,14 +49,10 @@ impl Offer {
     }
 
     fn question(&self) -> Ask {
-        let mut detail = self.say("desktop.install.moveDetail");
-        if self.settle.earlier {
-            detail = format!("{detail}\n\n{}", self.say("desktop.install.moveKeepsEarlier"));
-        }
         message(
             MessageKind::Question,
             self.say("desktop.install.moveTitle"),
-            detail,
+            self.say("desktop.install.moveDetail"),
             [self.say("desktop.install.move"), self.say("desktop.install.notNow")],
             0,
         )

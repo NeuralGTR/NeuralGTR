@@ -836,8 +836,6 @@
     "metaDescription": "The free NeuralGTR desktop app for macOS (Apple silicon and Intel), Windows and Linux (.deb, .rpm, AppImage, Flatpak, Snap and Arch). Run AI models on your own computer, with no account.",
     "title": "Download NeuralGTR",
     "lead": "The free desktop app for macOS, Windows and Linux. Run models on your own computer, use your own keys, and work on projects with Code, with no account.",
-    "movingTitle": "Already have NeuralGTR on this computer?",
-    "movingBody": "Chats, settings and Code sessions from the earlier app can't be brought into this version. Version 0.7.0 of both apps can still do it. Your earlier app's data stays on your computer either way. <docs>How to move</docs> · <earlier>Version 0.7.0</earlier>",
     "comingSoon": "The desktop app isn't out yet. Use NeuralGTR in your browser today; the downloads will be here with the first release.",
     "forThisMac": "Download for Mac (Apple silicon)",
     "forThisMacIntel": "Download for Mac (Intel)",

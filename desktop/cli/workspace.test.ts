@@ -66,7 +66,7 @@ describe("the project linked to ngtr's folder", () => {
     const all = process.platform === "darwin" ? path.join(home, "Library", "Application Support") : home;
     try {
       expect(path.basename(desktopDataDir())).toBe("NeuralGTR Desktop");
-      for (const name of ["NeuralGTR", "NeuralGTR Native", "NeuralGTR Desktop"]) {
+      for (const name of ["NeuralGTR Native", "NeuralGTR Desktop"]) {
         mkdirSync(path.join(all, name), { recursive: true });
         expect(desktopDataDir()).toBe(path.join(all, name));
       }

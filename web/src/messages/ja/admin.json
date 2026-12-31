@@ -224,13 +224,6 @@
     "noCap": "上限なし",
     "announcement": "お知らせ",
     "aShortMessageShown": "チャットの上に全員向けに表示される短いメッセージです（メンテナンス、ニュース）。空欄にすると非表示になります。",
-    "updateRollout": "デスクトップ版アップデートの段階配信",
-    "updateRolloutHint": "新しいデスクトップ版リリースがインストール済みのすべてのコピーに届くまでの日数です。1 日に 7 分の 1 ずつ配信するため、問題のあるリリースは多くの人に届く前に止められます（GitHub で Pre-release にします）。0 = 全員に一度に配信。0.4.0 以前のコピーは常に 7 日かかります。最大 {max, number}。",
-    "updateRolloutDays": "配信期間（日）",
-    "releaseToEveryone": "{version} を全員に配信",
-    "releaseToEveryoneHint": "現在のリリースの段階配信を終了します：この設定に従うすべてのコピーが次回の確認時に受け取ります。次のリリースは上の設定どおりに配信されます。",
-    "reachingEveryCopy": "この設定に従うすべてのコピーが次回の確認時に受け取ります。",
-    "releaseNow": "今すぐ全員に配信",
     "saveSettings": "設定を保存",
     "discard": "破棄"
   },

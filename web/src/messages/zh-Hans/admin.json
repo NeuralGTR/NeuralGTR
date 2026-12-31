@@ -224,13 +224,6 @@
     "noCap": "不设上限",
     "announcement": "公告",
     "aShortMessageShown": "在对话上方向所有人显示的简短消息（维护、新闻）。留空则隐藏。",
-    "updateRollout": "桌面更新的分批发布",
-    "updateRolloutHint": "新的桌面版本到达所有已安装副本所需的天数，每次七分之一，以便在大多数人收到之前能够叫停有问题的版本（在 GitHub 上将其标记为 Pre-release）。0 = 所有人同时收到。0.4.0 或更早版本的副本始终需要 7 天。最多 {max, number}。",
-    "updateRolloutDays": "分批发布时长，天",
-    "releaseToEveryone": "向所有人发布 {version}",
-    "releaseToEveryoneHint": "结束当前版本的分批发布：遵循此设置的每个副本都会在下次检查时收到它。下一个版本将按上面的设置分批发布。",
-    "reachingEveryCopy": "遵循此设置的每个副本都会在下次检查时收到它。",
-    "releaseNow": "立即向所有人发布",
     "saveSettings": "保存设置",
     "discard": "放弃"
   },

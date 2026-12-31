@@ -23,8 +23,6 @@ The Windows installer isn't signed yet, so Windows may warn you the first time: 
 
 The Flatpak, and on Ubuntu 24.04 or newer the AppImage and the `.tar.xz`, ask for your password to set up the built-in browser, and again when an update brings a new version of it. Until then, websites open in your own browser.
 
-Do you have the earlier NeuralGTR app? See [Moving to the new app](/moving) first.
-
 ## Updates
 
 - **Mac, Windows and AppImage:** the app downloads a new version in the background and puts it in place when you close it, or at once when you choose **Restart Now**. Nothing you have running is cut off without asking.

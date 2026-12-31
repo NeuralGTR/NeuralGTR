@@ -55,8 +55,6 @@
     "promptInterval": "El intervalo del aviso de registro debe ser de 0 a 1000 mensajes.",
     "rateLimits": "Los límites de frecuencia deben ser de 0 a 10000 (0 = sin límite).",
     "siteCap": "El tope mensual del sitio es un número de horas mayor que 0, o vacío para no tener tope.",
-    "rolloutDays": "El despliegue es un número entero de días de 0 a {max, number}.",
-    "releaseVersion": "Esa no es una versión publicada.",
     "staffOnly": "Solo para el equipo.",
     "thisSession": "Es esta sesión. Usa Cerrar sesión.",
     "youAreOnlyAdmin": "Eres el único administrador. Haz primero administrador a otra persona."

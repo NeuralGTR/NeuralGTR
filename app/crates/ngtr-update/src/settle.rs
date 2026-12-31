@@ -8,18 +8,11 @@ use semver::Version;
 
 use crate::{Error, Restart, place::mac};
 
-/// The app before this one, made with Electron. It and its data stay the user's.
-const ELECTRON: &str = "com.neuralgtr.desktop";
-/// What that app is called then.
-const EARLIER: &str = "NeuralGTR (earlier version)";
-
 /// A copy that isn't in Applications, and what is in the place it would take.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settle {
     from: PathBuf,
     to: PathBuf,
-    /// The Electron app has this app's file name. It stays, under another one.
-    pub earlier: bool,
 }
 
 /// How it went. An app that is open is left alone: its files would go from under it.
@@ -46,19 +39,17 @@ impl Settle {
 
     pub fn into(from: &Path, folder: &Path) -> Option<Self> {
         let to = folder.join(format!("{NAME}.app"));
-        let settle = |earlier| Self {
+        let settle = || Self {
             from: from.to_owned(),
             to: to.clone(),
-            earlier,
         };
         if !to.exists() {
-            return Some(settle(false));
+            return Some(settle());
         }
         match mac::said(&to, "CFBundleIdentifier").ok()?.as_str() {
-            ELECTRON => Some(settle(true)),
             ngtr_package::ID => {
                 let there = Version::parse(&mac::said(&to, "CFBundleShortVersionString").ok()?).ok()?;
-                (there <= Version::parse(VERSION).ok()?).then(|| settle(false))
+                (there <= Version::parse(VERSION).ok()?).then(settle)
             }
             _ => None,
         }
@@ -69,13 +60,7 @@ impl Settle {
         if mac::is_open(&self.to)? {
             return Ok(Settled::Open);
         }
-        let old = |stage: &Path| match self.to.with_file_name(format!("{EARLIER}.app")) {
-            // One from an earlier time may have another copy of the user's data in mind: it isn't replaced.
-            kept if self.earlier && !kept.exists() => Ok(kept),
-            _ if self.earlier => Err(Error::Place),
-            _ => Ok(stage.join("old")),
-        };
-        mac::put(&self.from, &self.to, old)?;
+        mac::put(&self.from, &self.to, |stage| Ok(stage.join("old")))?;
         Ok(Settled::Moved(Restart::of(&Install::Mac(self.to.clone()))))
     }
 }

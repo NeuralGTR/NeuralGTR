@@ -3,7 +3,6 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { parseReleases, sourceRepo, type Release } from "@/lib/changelog/changelog";
-import { LAST_ELECTRON_TAG } from "@/lib/changelog/update-feed";
 
 /**
  * What the changelog shows (docs/product/web.md#changelog): the releases, or `unavailable` when GitHub couldn't be
@@ -35,21 +34,12 @@ export async function loadReleases(): Promise<ReleaseList> {
   return kept;
 }
 
-/** GitHub's longest page of releases. */
-const PAGE = 100;
-
-/**
- * The newest releases, and the last one with the Electron app once it is no longer among them: old copies go on asking for its
- * files (lib/changelog/update-feed.ts, linux-repo.ts). A list without it counts as no answer, or their `apt update` would fail.
- */
+/** The newest releases, as many as GitHub gives in one page. */
 async function fetchReleases(): Promise<ReleaseList> {
-  const newest = await ask(`releases?per_page=${PAGE}`);
+  const newest = await ask("releases?per_page=100");
   if (!newest) return { status: "unavailable" };
   try {
-    const releases = parseReleases(newest);
-    if ((newest as unknown[]).length < PAGE || releases.some((r) => r.tag === LAST_ELECTRON_TAG)) return { status: "ok", releases };
-    const last = await ask(`releases/tags/${LAST_ELECTRON_TAG}`);
-    return last ? { status: "ok", releases: [...releases, ...parseReleases([last])] } : { status: "unavailable" };
+    return { status: "ok", releases: parseReleases(newest) };
   } catch (err) {
     console.warn(`changelog: GitHub releases weren't understood: ${err instanceof Error ? err.message : String(err)}`);
     return { status: "unavailable" };
@@ -89,7 +79,7 @@ export async function releasesOrNone(): Promise<Release[]> {
 }
 
 /**
- * A small text file of a release (the update feed's Windows `RELEASES-<arch>` list), cached like the releases. Only
+ * A small text file of a release (the update feed's signed answer), cached like the releases. Only
  * the repository's own release files on github.com are fetched; null when it couldn't be read.
  */
 export async function releaseFileText(url: string): Promise<string | null> {

@@ -5,7 +5,7 @@ section: help
 order: 0
 reviewed: 2026-12-27
 sources: docs/operations/troubleshooting.md, docs/product/web.md#waiting, docs/product/providers.md
-translated: f9629303ff6c890a
+translated: bff99b4873ba06fd
 ---
 
 La mayoría de los problemas tienen una solución rápida. Si el tuyo no está aquí, un informe de errores nos ayuda a encontrarlo.
@@ -27,10 +27,6 @@ Los modelos alojados tienen un margen de uso. El mensaje dice cuándo se libera.
 ## Un modelo local no arranca
 
 La app de escritorio trae su propio llama.cpp, así que no hay nada que instalar. Si la app dice que falta llama-server, reinstala la app desde la [página de descarga](/desktop-app). Si un modelo aparece como **Puede no caber**, prueba uno más pequeño ([Modelos locales](/local-models#will-it-fit)).
-
-## No encuentro mis chats en la nueva app de escritorio
-
-Siguen en la app anterior. [Pasarte a la nueva app](/moving) explica cómo traerlos, aunque ya no la tengas.
 
 ## En una red de empresa
 

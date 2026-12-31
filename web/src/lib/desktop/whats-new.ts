@@ -1,7 +1,7 @@
 /**
  * What's new after the desktop app updates (docs/product/desktop.md#whats-new-after-an-update): the notes of every
  * release since the version that ran before, shown once in a dialog. The website's update feed answers them
- * (`notes.json`, lib/changelog/update-feed.ts), the main process fetches and checks them (desktop/src/whats-new.ts) and
+ * (`notes.json`, lib/changelog/release-notes.ts), the main process fetches and checks them (desktop/src/whats-new.ts) and
  * hands them to the page (`updates:whats-new`), which checks them again with the same parser.
  */
 
