@@ -80,3 +80,5 @@ jobs:
         working-directory: app
       - run: node --test --test-timeout=600000 crates/ngtr-native/tests/whole/whole.test.mjs
         working-directory: app
+      - run: node --test --test-timeout=300000 crates/ngtr-native/tests/whole/sign-in.test.mjs
+        working-directory: app

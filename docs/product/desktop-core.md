@@ -164,7 +164,8 @@ calls tools, and fails in the ways its message asks for: it breaks off, sends no
 
 `tests/whole/whole.test.mjs` uses both as a person would: a first start with a provider added, a chat whose reply breaks off, a file that Code
 writes only after the yes, a host that is killed in the middle of a reply, a restart, that no program runs on after quitting, and a keychain that answers
-late or is refused.
+late or is refused. `tests/whole/sign-in.test.mjs` signs in from the setup, first with a no and then with a yes, to the real account service on this
+computer (port 3000 has to be free) with a made-up account and its data in memory.
 `.github/workflows/native-whole.yml` runs it on macOS, Windows and Linux.
 
 ```bash
