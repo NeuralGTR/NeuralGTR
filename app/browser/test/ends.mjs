@@ -13,7 +13,7 @@ for (let i = 0; i < times; i++) {
   const from = Date.now(); one.child.stdin.end();
   if (i % 2) one.child.stderr.destroy(); // as when the app is gone
   let ended = await Promise.race([one.ended, wait(3800).then(() => "late")]);
-  if (ended === "late" && existsSync(cdb) && code === 0) console.log(spawnSync(cdb, ["-pv", "-p", String(one.child.pid), "-c", "~*k 25;q"], { encoding: "utf8", timeout: 60000 }).stdout?.slice(0, 60000));
+  if (ended === "late" && false) console.log(spawnSync(cdb, ["-pv", "-p", String(one.child.pid), "-c", "~*k 25;q"], { encoding: "utf8", timeout: 60000 }).stdout?.slice(0, 60000));
   if (ended === "late") ended = await Promise.race([one.ended, wait(15000).then(() => "still there")]);
   const ms = Date.now() - from; took.push(ms);
   if (ended !== code || ms > most) { bad++; console.log(`${i}: ${ended} after ${ms} ms; ${one.errors()}`); if (ended === "still there") one.child.kill("SIGKILL"); }

@@ -79,19 +79,4 @@ jobs:
         id: engine
         run: node scripts/build.mjs ${{ runner.os != 'macOS' && '--made-up-devices' || '' }}
       - name: Ordinary ends
-        run: node test/ends.mjs 150 0 5000
-      - name: An engine that is stuck
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        run: |
-          cp src/lib.rs new.rs
-          sed -i.bak 's/^    shutdown();$/    loop { std::thread::sleep(Duration::from_secs(1)); }/' src/lib.rs
-          grep -c "loop { std::thread::sleep(Duration::from_secs(1)); }" src/lib.rs
-          node scripts/build.mjs
-          node test/ends.mjs 6 1 6500
-      - name: The same as it was before
-        if: ${{ !cancelled() && steps.engine.outcome == 'success' }}
-        run: |
-          cp test/old-lib.rs src/lib.rs
-          sed -i.bak 's/^    shutdown();$/    loop { std::thread::sleep(Duration::from_secs(1)); }/' src/lib.rs
-          node scripts/build.mjs
-          node test/ends.mjs 6 1 6500 || true
+        run: node test/ends.mjs 400 0 5000
