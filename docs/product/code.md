@@ -1388,8 +1388,8 @@ the computer: it doesn't survive a restart of the system).
   program's contents). When it finds a service from another build (the app was rebuilt, moved or updated), it asks it
   to end (`quit`) and starts its own; a service with an open terminal refuses and stays in use until its terminals
   end, so a running shell is never cut off by an update.
-- **On macOS it runs as a background app of its own** (**NeuralGTR Terminal**, no Dock tile): a copy of the
-  service in a small background-only app bundle beside the service's folder, started with `open`. macOS counts a
+- **On macOS it runs as a background app of its own** (**NeuralGTR Terminal**, no Dock tile): a copy of a
+  small background-only app that ships with NeuralGTR, signed as a whole, beside the service's folder, started with `open`. macOS counts a
   program an app starts as part of that app even after it quits, so a service started directly kept the app's Dock
   tile as "running in background", and after a rebuild or move that tile wouldn't open.
 - **The shell:** bash on macOS and Linux, PowerShell on Windows, started without your profile and set up to report

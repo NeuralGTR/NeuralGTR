@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 
-import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, realpathSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -143,6 +143,31 @@ describe.skipIf(process.platform === "win32" || !existsSync(service))("a termina
       await new Promise((r) => setTimeout(r, 30));
     }
   };
+
+  it("isn't started to close or read a terminal that was never opened", async () => {
+    await closeTerminal(project.id);
+    await expect(terminalInput(project.id, "ls")).rejects.toThrow(/No terminal/);
+    expect(existsSync(serviceDir())).toBe(false);
+  });
+
+  it.runIf(process.platform === "darwin")("runs on macOS from an app that is signed as a whole, also after a part of it was cleaned away", async () => {
+    const helper = () => {
+      const beside = path.dirname(serviceDir());
+      return path.join(beside, readdirSync(beside).find((n) => /^helper-[0-9a-f]{16}$/.test(n))!, "NeuralGTR Terminal.app");
+    };
+    const sound = () => execFileSync("/usr/bin/codesign", ["--verify", "--strict", helper()], { stdio: "pipe" });
+    await openTerminal(project);
+    sound();
+    await closeTerminal(project.id);
+    const info = JSON.parse(readFileSync(path.join(serviceDir(), "service.json"), "utf8")) as { pid: number };
+    detachAllTerminals();
+    process.kill(info.pid);
+    rmSync(path.join(helper(), "Contents", "Info.plist"));
+    await vi.waitFor(() => expect(() => process.kill(info.pid, 0)).toThrow(), 5000);
+    await openTerminal(project);
+    sound();
+    await closeTerminal(project.id);
+  }, 20_000);
 
   it("runs a real shell that reports its exit codes and folder, shows full-screen programs, and outlives the app", async () => {
     const opened = await openTerminal(project);

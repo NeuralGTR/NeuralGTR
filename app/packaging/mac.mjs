@@ -9,7 +9,7 @@ import path from "node:path";
 import { listEngine, putEngine } from "./engine-files.mjs";
 import { appleTeam } from "./engine-signed.mjs";
 import { refuseUnlasting } from "./requirement.mjs";
-import { app, arches, buildShared, desktop, here, ID, NAME, out, packageName, packages, PROGRAM, program, resources, run, version } from "./stage.mjs";
+import { app, arches, buildShared, desktop, here, ID, NAME, out, packageName, packages, PROGRAM, program, resources, run, TERMINAL_APP, version } from "./stage.mjs";
 
 const identity = process.env.APPLE_SIGN_IDENTITY;
 const trial = process.env.NGTR_TRIAL_IDENTITY;
@@ -140,8 +140,12 @@ for (const arch of arches(["arm64", "x64"])) {
 
   // From the inside out: the app's own signature covers the others. The engine is signed, with rights of its own, and its files are listed.
   const engineIn = path.join(contents, "Resources", "browser") + path.sep;
-  const inside = files(path.join(contents, "Resources")).filter((f) => !f.startsWith(engineIn) && isCode(f));
+  const terminal = path.join(contents, "Resources", "bin", TERMINAL_APP);
+  const inside = files(path.join(contents, "Resources")).filter((f) => !f.startsWith(engineIn) && !f.startsWith(terminal + path.sep) && isCode(f));
   for (const f of inside) sign(f, ...(path.basename(f) === "node" && identity ? ["--entitlements", path.join(here, "entitlements.plist")] : []));
+  sign(terminal);
+  // It is started by itself, from a copy (desktop/src/code/terminal-service.ts), so it must be sound without the app around it.
+  run("/usr/bin/codesign", ["--verify", "--strict", terminal]);
   sign(bundle, ...(identity ? ["--entitlements", path.join(here, "app-entitlements.plist")] : []));
   run("/usr/bin/codesign", ["--verify", "--deep", "--strict", bundle]);
   if (team) refuseUnlasting(bundle, team);

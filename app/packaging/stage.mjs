@@ -89,6 +89,9 @@ function buildHelpers(arch) {
   for (const s of scripts) run(process.execPath, [path.join(desktop, "scripts", `${s}.mjs`), arch]);
 }
 
+/** The terminal service on macOS, in the package's `bin`. */
+export const TERMINAL_APP = "NeuralGTR Terminal.app";
+
 /** Lays out `to` as the `resources` folder that `ngtr-package` reads. */
 export async function resources(arch, to) {
   buildHelpers(arch);
@@ -97,7 +100,10 @@ export async function resources(arch, to) {
   const host = path.join(to, "host");
   for (const d of [bin, host]) mkdirSync(d, { recursive: true });
   await node(arch, bin);
-  const helpers = ["ngtr-terminal", "ngtr-input", "rg", ...(windows ? ["ngtr-sandbox"] : [])].map(exe);
+  // On macOS the terminal service is an app of its own (desktop/scripts/build-terminal.mjs).
+  const mac = process.platform === "darwin";
+  if (mac) cpSync(path.join(desktop, "build", "bin", arch, TERMINAL_APP), path.join(bin, TERMINAL_APP), { recursive: true });
+  const helpers = [...(mac ? [] : ["ngtr-terminal"]), "ngtr-input", "rg", ...(windows ? ["ngtr-sandbox"] : [])].map(exe);
   for (const f of [...helpers, "rg-LICENSE.txt"]) copyFileSync(path.join(desktop, "build", "bin", arch, f), path.join(bin, f));
   cpSync(path.join(desktop, "build", "llama", arch), path.join(to, "llama"), { recursive: true });
   for (const d of ["web", "agent-host", "cli"]) cpSync(path.join(desktop, "build", d), path.join(to, d), { recursive: true });

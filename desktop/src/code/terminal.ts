@@ -24,7 +24,7 @@ import path from "node:path";
 import { execFileSync, spawn } from "../start.js";
 import { onHost } from "./host-command.js";
 import { ToolError, commandEnv } from "./rules.js";
-import { connectService, terminalServiceAvailable, type ServiceClient, type ServiceEvent, type ServiceScreen, type ServiceSnapshot } from "./terminal-service.js";
+import { connectService, terminalServiceAvailable, terminalServiceRuns, type ServiceClient, type ServiceEvent, type ServiceScreen, type ServiceSnapshot } from "./terminal-service.js";
 import { commandPolicy, sandboxArgv, sandboxed, type Project, type ToolResult } from "./tools.js";
 
 /** Marks around a command: RS + RS when it starts, RS code US folder RS when it ends. Written by the shell's loop only. */
@@ -458,6 +458,8 @@ type AnyTerminal = Terminal | ServiceTerminal;
 async function inServiceTerminal(id: string): Promise<ServiceTerminal | null> {
   const t = inService.get(id);
   if (t) return t;
+  // Looking for a terminal never starts the service: without one running there is none.
+  if (!service && !terminalServiceRuns()) return null;
   const c = await client();
   const snap = await c.call<ServiceSnapshot | null>("attach", { id });
   if (!snap) return null;

@@ -10,7 +10,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
@@ -63,18 +63,38 @@ const CONNECT_MS = 3000;
 const START_MS = 8000;
 const CALL_MS = 15_000;
 
-let binary: { file: string; build: string } | null = null;
+/** The service as an app of its own, beside the program or instead of it (macOS only). */
+const HELPER = "NeuralGTR Terminal.app";
+const HELPER_PROGRAM = "MacOS/ngtr-terminal";
+
+/** `helper`: the app that `file` is in, on macOS. */
+let binary: { file: string; build: string; helper: string | null } | null = null;
 
 /** Names a build of the service by its contents, so a rebuilt or moved app is told apart from the one before. */
 const buildOf = (file: string) => createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 16);
 
 /** Where `ngtr-terminal` is (next to the app, set once at start); without it the terminal falls back (terminal.ts). */
 export function useTerminalService(file: string): void {
-  binary = existsSync(file) ? { file, build: buildOf(file) } : null;
+  const helper = path.join(path.dirname(file), HELPER);
+  const inHelper = path.join(helper, "Contents", HELPER_PROGRAM);
+  if (existsSync(inHelper)) binary = { file: inHelper, build: buildOf(inHelper), helper };
+  else binary = existsSync(file) ? { file, build: buildOf(file), helper: null } : null;
 }
 
 /** Whether terminals go to the service: it is installed here, or running (ngtr reads the app's terminals through it). */
 export const terminalServiceAvailable = () => binary !== null || readInfo() !== null;
+
+/** Whether a service may be running: one that is gone leaves no file, or one with a process that has ended. */
+export function terminalServiceRuns(): boolean {
+  const info = readInfo();
+  if (!info) return false;
+  try {
+    process.kill(info.pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
 
 function readInfo(): ServiceInfo | null {
   try {
@@ -178,36 +198,24 @@ export class ServiceClient {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-const HELPER_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleExecutable</key><string>ngtr-terminal</string>
-  <key>CFBundleIdentifier</key><string>com.neuralgtr.desktop.terminal</string>
-  <key>CFBundleName</key><string>NeuralGTR Terminal</string>
-  <key>CFBundlePackageType</key><string>APPL</string>
-  <key>LSBackgroundOnly</key><true/>
-</dict>
-</plist>
-`;
-
 /**
  * macOS counts a program an app starts as part of that app, even after the app quits, and so does a launchd job the
  * app loads: the Dock then keeps the app's tile as "running in background" while the service runs, and a tile that
  * won't open once the app was rebuilt or moved (a second copy, which hands over to the running one). Started with
- * `open` as a background-only app of its own, the service belongs to no copy of the app. The helper is a copy of this
- * build's service, made once beside the service's folder; the executable is written last, so a half-made helper is
- * never started.
+ * `open` as a background-only app of its own, the service belongs to no copy of the app. That app ships with this one,
+ * signed as a whole (scripts/build-terminal.mjs), and runs from a copy beside the service's folder. The copy is renamed
+ * into place last and made again when a part is missing, as after macOS cleaned the temp folder.
  */
-function macHelper(file: string, build: string): string {
-  const app = path.join(path.dirname(serviceDir()), `helper-${build}`, "NeuralGTR Terminal.app");
-  const exe = path.join(app, "Contents", "MacOS", "ngtr-terminal");
-  if (!existsSync(exe)) {
-    mkdirSync(path.dirname(exe), { recursive: true, mode: 0o700 });
-    writeFileSync(path.join(app, "Contents", "Info.plist"), HELPER_PLIST);
-    copyFileSync(file, `${exe}.tmp`);
-    chmodSync(`${exe}.tmp`, 0o755);
-    renameSync(`${exe}.tmp`, exe);
+function macHelper(shipped: string, build: string): string {
+  const folder = path.join(path.dirname(serviceDir()), `helper-${build}`);
+  const app = path.join(folder, HELPER);
+  if (!["Info.plist", HELPER_PROGRAM, "_CodeSignature/CodeResources"].every((f) => existsSync(path.join(app, "Contents", f)))) {
+    const part = `${folder}.${process.pid}`;
+    rmSync(part, { recursive: true, force: true });
+    mkdirSync(part, { recursive: true, mode: 0o700 });
+    cpSync(shipped, path.join(part, HELPER), { recursive: true });
+    rmSync(folder, { recursive: true, force: true });
+    renameSync(part, folder);
   }
   return app;
 }
@@ -263,12 +271,12 @@ export async function connectService(onEvent: (e: ServiceEvent) => void, onClose
     }
   }
   if (!binary) throw new ToolError("The terminal service isn't installed with this app.");
-  const { file, build } = binary;
+  const { file, build, helper } = binary;
   const args = ["serve", "--dir", serviceDir(), "--build", build];
   const direct = () => spawn(file, args, { detached: true, stdio: "ignore", windowsHide: true, env: {} }).unref();
-  if (process.platform === "darwin") {
+  if (helper) {
     // `open` starts it as an app of its own (`macHelper`); without it (no window session) the service starts directly.
-    const opener = spawn("/usr/bin/open", ["-g", "-j", "-n", "-a", macHelper(file, build), "--args", ...args], { stdio: "ignore", env: {} });
+    const opener = spawn("/usr/bin/open", ["-g", "-j", "-n", "-a", macHelper(helper, build), "--args", ...args], { stdio: "ignore", env: {} });
     opener.on("error", direct).on("exit", (code) => code !== 0 && direct());
   } else direct();
   const until = Date.now() + START_MS;
