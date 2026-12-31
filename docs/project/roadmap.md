@@ -1183,7 +1183,7 @@ desktop app. How the switch went: [desktop-switch.md](../product/desktop-switch.
   - [x] The proof that websites reach nothing on the computer or its network, on macOS, Windows and Linux, and the security review (2026-12-25)
   - [x] Websites' cookies outlive a restart, sealed with a key from the keychain, with Chromium (2026-12-26)
   - [x] What websites store besides cookies (`localStorage`, databases) is kept the same way (2026-12-29), also what a site stored right before it was left ([#109](https://github.com/NeuralGTR/NeuralGTR/issues/109))
-  - [ ] The engine ends quickly on Windows each time, and by itself ([#111](https://github.com/NeuralGTR/NeuralGTR/issues/111))
+  - [x] The engine ends quickly on Windows each time, and by itself ([#111](https://github.com/NeuralGTR/NeuralGTR/issues/111))
   - [x] The app's own pages (diagrams, previews, Python) in the engine, for windows without a web view: the engine's part (2026-12-28), and on by itself on Wayland without X11 (2026-12-29)
   - [x] One switch for each system in the app, and real websites tried on macOS (2026-12-26)
   - [x] Websites turned on, on macOS, Windows and Linux (2026-12-29), in 0.7.0. What is still open is listed under each system
