@@ -187,6 +187,9 @@ struct Trial {
     data: TempDir,
     /// What the window was given to play.
     sounds: Vec<LiveSound>,
+    /// Hardly any time goes by in the window, less than one moment of a sound. Otherwise some does with every look, so more of it on
+    /// a slow computer.
+    still: bool,
 }
 
 impl Trial {
@@ -219,6 +222,7 @@ impl Trial {
             kind: "local",
             data,
             sounds: Vec::new(),
+            still: false,
         };
         t.start();
         t.ready();
@@ -261,7 +265,7 @@ impl Trial {
                 Some(order) => self.told.push(order),
             }
         }
-        self.s.wait(0.01);
+        self.s.wait(if self.still { 1e-9 } else { 0.01 });
     }
 
     fn until(&mut self, what: &str, there: impl Fn(&mut Trial) -> bool) {
@@ -556,6 +560,8 @@ fn what_a_page_plays_is_played_here_until_it_is_over() {
     let plays = |t: &mut Trial, page: i32, long: usize| t.tell(json!({ "play": { "page": page, "long": long } }));
     let heard = |t: &mut Trial| t.s.look().to_string().matches("the app plays a sound: /page").count();
     let waits = |t: &Trial| t.sounds.iter().map(LiveSound::waiting).collect::<Vec<_>>();
+    // What waits is what came, as long as no time goes by.
+    t.still = true;
     // One that isn't there, and the end of what never began.
     plays(&mut t, 9, 960);
     plays(&mut t, 1, 0);
@@ -567,20 +573,23 @@ fn what_a_page_plays_is_played_here_until_it_is_over() {
     }
     t.calm();
     assert_eq!((t.sounds.len(), heard(&mut t)), (2, 2), "{}", t.s.look());
-    assert!(waits(&t)[0] > 0.2 && waits(&t)[1] > 0.0, "{:?}", waits(&t));
+    assert_eq!(waits(&t), [0.4, 0.2]);
     // It is over: nothing that waits is heard, and the page may play again.
     plays(&mut t, 1, 0);
     t.calm();
-    assert_eq!(waits(&t)[0], 0.0);
+    assert_eq!(waits(&t), [0.0, 0.2]);
     plays(&mut t, 1, 19_200);
     plays(&mut t, 2, 19_200);
     t.calm();
-    assert!(t.sounds.len() == 2 && waits(&t).iter().all(|w| *w > 0.2), "{:?}", waits(&t));
+    assert_eq!(t.sounds.len(), 2);
+    assert_eq!(waits(&t), [0.4, 0.5], "half a second at most");
     // With the page it ends at once, and with the engine all of it.
     t.tell(json!({ "close": { "page": 1 } }));
     t.calm();
-    assert!(waits(&t)[0] == 0.0 && waits(&t)[1] > 0.1, "{:?}", waits(&t));
+    assert_eq!(waits(&t), [0.0, 0.5]);
+    t.still = false;
     t.until("the end of the one", |t| heard(t) == 1);
+    t.still = true;
     plays(&mut t, 1, 9600);
     plays(&mut t, 2, 19_200);
     t.calm();
@@ -588,6 +597,7 @@ fn what_a_page_plays_is_played_here_until_it_is_over() {
     let (engines, window) = (t.engines.clone(), t.window.clone());
     engines.stop(&window);
     assert_eq!(waits(&t), [0.0, 0.0]);
+    t.still = false;
     t.until("silence", |t| heard(t) == 0);
     // The host has no use for any of it.
     assert!(
