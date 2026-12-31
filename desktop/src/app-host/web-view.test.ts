@@ -345,7 +345,7 @@ describe("what a website wants", () => {
   // Only a tab in front of the user may ask for something.
   beforeEach(() => view({ op: "dock", rect: { x: 0, y: 0, width: 1, height: 1 } }));
 
-  it("is asked about by name, once for each site, and refused where Electron's is", async () => {
+  it("is asked about by name, once for each site, and refused where there is nothing to ask", async () => {
     await open("https://meet.example/");
     const { id } = orders[0];
     answer = 0;

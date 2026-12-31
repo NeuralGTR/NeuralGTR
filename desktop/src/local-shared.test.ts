@@ -1,4 +1,4 @@
-/** Model files that 0.7.0 took over from the Electron app: each app has the same file under a name of its own (local-core.ts, sharedFile). */
+/** Model files that 0.7.0 took over from the app before it: each app has the same file under a name of its own (local-core.ts, sharedFile). */
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";

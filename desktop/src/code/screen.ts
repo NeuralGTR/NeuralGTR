@@ -426,7 +426,7 @@ async function screenshot(display: number | null): Promise<ToolResult> {
   await system.overlay.hide(true);
   await wait(90);
   try {
-    // Without the Screen Recording permission macOS gives no sources and Electron rejects ("Failed to get sources").
+    // Without the Screen Recording permission macOS gives no picture, which is an error here.
     const sources = await system.sources("screen", size).catch(() => []);
     const src = sources.find((s) => s.display_id === String(d.id)) ?? sources[display ?? 0] ?? sources[0];
     if (!src || src.thumbnail.isEmpty()) {

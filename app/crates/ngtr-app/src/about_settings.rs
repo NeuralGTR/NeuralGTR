@@ -1,6 +1,6 @@
 //! Settings, About (`web/src/components/chat/about-settings.tsx`): which version this is, its updates, where the account is
-//! signed in, and the links. The program around the window has the updates (`ngtr-native`): it tells them on [`UPDATES`] as
-//! the Electron app does (`UpdateView` in `web/src/lib/desktop/update-status.ts`), and is asked for a check or a restart.
+//! signed in, and the links. The program around the window has the updates (`ngtr-native`): it tells them on [`UPDATES`],
+//! and is asked for a check or a restart.
 
 use everglass::prelude::*;
 use ngtr_chat::Device;

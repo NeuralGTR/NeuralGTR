@@ -1,5 +1,5 @@
 /**
- * Pure rules for the coding agent's tools (docs/product/code.md), kept free of Electron and
+ * Pure rules for the coding agent's tools (docs/product/code.md), kept free of the system's parts and
  * file-system calls so they can be unit tested: which paths a tool may touch, the macOS sandbox profile
  * commands run under, the environment they get, and how long outputs are cut.
  */

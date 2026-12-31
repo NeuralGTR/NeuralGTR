@@ -1,7 +1,7 @@
 /**
  * IPC contracts of NeuralGTR Code's main-process side (host.ts), through the raw messages the page and the agent host
  * send: the real handlers, their sender check, real git worktrees in a temporary folder and the real approval code,
- * with only Electron itself stood in for (ipcMain collects the handlers, the native dialogs answer as each test says).
+ * with only the system stood in for (app-host/system.ts: ipcMain collects the handlers, the native dialogs answer as each test says).
  */
 
 import { execFileSync } from "node:child_process";
@@ -217,7 +217,7 @@ describe("projects with several folders (code:add-project, code:add-folder, code
     ipc.pick = main;
     const [a] = await value<Picked[]>(invoke("code:pick-folder", {}));
     expect(a).toMatchObject({ name: "app", path: main });
-    // Dropped folders come through the preload's own channel, with the paths Electron gave for the dropped files.
+    // Dropped folders come through a channel of their own, with the paths of what was dropped.
     const [b] = await value<Picked[]>(invoke("code:stage-dropped", { paths: [api] }));
     const p = await value<P>(invoke("code:add-project", { folders: [a.id, b.id] }));
     expect(p).toMatchObject({ root: main, folders: [api] });

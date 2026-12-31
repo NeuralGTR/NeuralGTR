@@ -4,11 +4,11 @@ import path from "node:path";
 
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-/** Contracts of keeping the recommended local models current (docs/product/local-models.md#the-recommended-list); only Electron and the server are stood in for. */
+/** Contracts of keeping the recommended local models current (docs/product/local-models.md#the-recommended-list); only the system and the server are stood in for. */
 
-const electron = vi.hoisted(() => ({ userData: "", shown: [] as { title: string; body: string; click: () => void }[] }));
+const system = vi.hoisted(() => ({ userData: "", shown: [] as { title: string; body: string; click: () => void }[] }));
 vi.mock("./app-host/system", () => ({
-  app: { getPath: () => electron.userData, getVersion: () => "0.2.0", getPreferredSystemLanguages: () => ["en-US"] },
+  app: { getPath: () => system.userData, getVersion: () => "0.2.0", getPreferredSystemLanguages: () => ["en-US"] },
   Notification: class {
     static isSupported = () => true;
     private click = () => {};
@@ -17,7 +17,7 @@ vi.mock("./app-host/system", () => ({
       this.click = fn;
     }
     show() {
-      electron.shown.push({ ...this.o, click: this.click });
+      system.shown.push({ ...this.o, click: this.click });
     }
   },
 }));
@@ -40,8 +40,8 @@ async function start(feed: string | null, opened = vi.fn(), changed = vi.fn()) {
 
 beforeEach(() => {
   vi.useFakeTimers({ now: Date.now() });
-  electron.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-catalog-"));
-  electron.shown = [];
+  system.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-catalog-"));
+  system.shown = [];
   asked = [];
   answer = { updated: "2099-01-01", models: [...BUNDLED_CATALOG.models, NEW] };
   vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
@@ -52,7 +52,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
-  rmSync(electron.userData, { recursive: true, force: true });
+  rmSync(system.userData, { recursive: true, force: true });
 });
 
 it("takes a newer list from beside the feed, says once that a better model is there, and keeps both", async () => {
@@ -63,8 +63,8 @@ it("takes a newer list from beside the feed, says once that a better model is th
   expect(asked[0].init?.body ?? asked[0].init?.headers).toBeUndefined();
   expect(first.currentCatalog().models.at(-1)).toEqual(NEW);
   expect(first.changed).toHaveBeenCalledOnce();
-  expect(electron.shown.map((n) => n.body)).toEqual([expect.stringContaining("Better")]);
-  electron.shown[0].click();
+  expect(system.shown.map((n) => n.body)).toEqual([expect.stringContaining("Better")]);
+  system.shown[0].click();
   expect(first.opened).toHaveBeenCalledOnce();
 
   // Once a day at most, also after a restart, and no second notice.
@@ -74,7 +74,7 @@ it("takes a newer list from beside the feed, says once that a better model is th
   expect(second.currentCatalog().models.at(-1)).toEqual(NEW);
   await vi.advanceTimersByTimeAsync(18 * HOUR);
   expect(asked.length).toBeGreaterThan(1);
-  expect(electron.shown).toHaveLength(1);
+  expect(system.shown).toHaveLength(1);
 });
 
 it("keeps the list it came with when there is no feed, or the answer isn't a list", async () => {
@@ -83,11 +83,11 @@ it("keeps the list it came with when there is no feed, or the answer isn't a lis
   expect(asked).toEqual([]);
   expect(none.currentCatalog()).toEqual(BUNDLED_CATALOG);
 
-  rmSync(path.join(electron.userData, "local-catalog.json"), { force: true });
+  rmSync(path.join(system.userData, "local-catalog.json"), { force: true });
   answer = { updated: "2099-01-01", models: [{ repo: "../etc", name: "x" }] };
   const bad = await start(FEED);
   await vi.advanceTimersByTimeAsync(31_000);
   expect(asked).toHaveLength(1);
   expect(bad.currentCatalog()).toEqual(BUNDLED_CATALOG);
-  expect(electron.shown).toEqual([]);
+  expect(system.shown).toEqual([]);
 });

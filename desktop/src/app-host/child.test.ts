@@ -1,4 +1,4 @@
-/** What the host's processes get in place of Electron's `process.parentPort` (child.ts), in a real process. */
+/** What the host's processes get as `process.parentPort` (child.ts), in a real process. */
 
 import { fork } from "node:child_process";
 import { once } from "node:events";

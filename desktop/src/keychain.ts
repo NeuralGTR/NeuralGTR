@@ -1,5 +1,5 @@
 /**
- * The system keychain (Electron's `safeStorage`, async API) for the secrets the main process writes down: the account
+ * The system keychain (`safeStorage` in app-host/system.ts) for the secrets the app's host writes down: the account
  * session, This-device keys, phone pairings, MCP secrets and sign-ins, the local API's key.
  *
  * Whether the keychain works is asked once at startup (`startKeychain`, after `ready`) and kept, so the places that

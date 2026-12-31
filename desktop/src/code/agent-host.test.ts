@@ -1,6 +1,6 @@
 /**
  * Pairing and Local Anywhere in agent-host.ts, through the raw messages the page and the agent host send
- * (desktop/AGENTS.md#tests): what is kept, what the host is told to serve, and who is asked. Only Electron is stood in
+ * (desktop/AGENTS.md#tests): what is kept, what the host is told to serve, and who is asked. Only the system is stood in
  * for: the host's process records what it gets, the keychain encrypts by reversing the bytes.
  */
 

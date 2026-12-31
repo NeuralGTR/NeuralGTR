@@ -3,7 +3,7 @@
  * a project gets, starting and connecting them, and the IPC calls the page uses to list and call their tools.
  *
  * - Yours: saved in the app's data folder (`mcp-servers.json`), made in Settings → Code. Values of `env` and
- *   `headers` (tokens, keys) are encrypted with the system keychain (Electron safeStorage) and never go back to
+ *   `headers` (tokens, keys) are encrypted with the system keychain (keychain.ts) and never go back to
  *   the page; it only sees their names.
  * - The project's: its `.neuralgtr/mcp.json` and `.mcp.json` (PROJECT_MCP_FILES; the first wins on a name). They come
  *   from the repo, so its servers start only after the user approved those exact files in a native dialog

@@ -1,10 +1,9 @@
 /**
- * The native app's host (docs/product/desktop-core.md#the-app-host): everything the Electron main process does behind
+ * The native app's host (docs/product/desktop-core.md#the-app-host): everything behind
  * the window, in plain Node. The app starts it with its own Node and talks to it over stdin and stdout (serve.ts).
- * The modules are the main process's own: scripts/build-main.mjs bundles them with electron.ts, screen-system.ts and
- * browser.ts of this folder in place of the ones that need Electron.
+ * The modules in src/ and src/code/ do the work; what they need of the app and the computer is in system.ts and screen-system.ts.
  *
- * It trusts the program that started it as the main process trusts its own dialogs, since that program is the window
+ * It trusts the program that started it, since that program is the window
  * and the dialogs. Nothing else can reach it: stdio has one other end, and the loopback address wants this launch's key.
  */
 
@@ -51,7 +50,7 @@ async function run(): Promise<void> {
   // Where a slow start spends its time, from the start of this process.
   const reached = (part: string) => appendLog(mainLogFile(), "info", `Start: ${part} after ${(performance.now() / 1000).toFixed(1)} s`);
   reached("code");
-  // Electron logs these and goes on; Node alone would end every session over one.
+  // Logged, and it goes on: Node alone would end every session over one.
   process.on("unhandledRejection", (e) => console.error("Nobody waited for this:", e));
 
   let server: WebServer | null = null;
@@ -108,7 +107,7 @@ async function run(): Promise<void> {
       const r = data as { projectId: string; rules: string[] };
       settings.keepRules(r.projectId, r.rules);
     }
-    // "command" is a clicked notification's, which the preload hears apart from the others.
+    // "command" is a clicked notification's, which is not among EVENTS.
     if (EVENTS.has(channel) || channel === "command") link.notice(channel, data);
   });
 

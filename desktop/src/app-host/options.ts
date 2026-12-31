@@ -12,7 +12,7 @@ export interface Options {
   /** The packaged app's resources (the web app, the agent host, the bundled programs); null when run from this repository. */
   resources: string | null;
   version: string;
-  /** The Apple team whose Node this is; the processes the host starts have to be the same (electron.ts). */
+  /** The Apple team whose Node this is; the processes the host starts have to be the same (system.ts). */
   nodeTeam: string | null;
   /**
    * Our server's `/updates/desktop`: this copy tells it once a day that it was used (install-count.ts) and asks it for newer

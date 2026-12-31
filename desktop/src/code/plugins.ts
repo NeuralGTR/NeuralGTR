@@ -13,7 +13,7 @@
  * too, does nothing until you approve it in a native dialog (trust.ts), and any change to its files asks again.
  * plugin-install.ts puts one there from npm or a git repository.
  *
- * Plain Node (no Electron): read and checked here, approved in host.ts.
+ * Plain Node: read and checked here, approved in host.ts.
  */
 
 import { createHash } from "node:crypto";

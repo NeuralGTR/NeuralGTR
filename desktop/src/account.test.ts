@@ -1,7 +1,7 @@
 /**
  * account.ts's IPC handlers through the raw message the page sends and the real sender check (desktop/AGENTS.md#tests):
  * which saved sign-in a launch takes up, and which service addresses signing in accepts, in a run from source and in
- * the installed app. Only Electron is stood in for, with `userData` in a temporary folder and a keychain that
+ * the installed app. Only the system is stood in for, with `userData` in a temporary folder and a keychain that
  * encrypts by reversing the bytes.
  */
 
@@ -11,7 +11,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const electron = vi.hoisted(() => ({
+const system = vi.hoisted(() => ({
   handlers: new Map<string, (e: unknown, arg: unknown) => unknown>(),
   userData: "",
   packaged: true,
@@ -23,12 +23,12 @@ const electron = vi.hoisted(() => ({
 }));
 
 vi.mock("./app-host/system", () => ({
-  ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => electron.handlers.set(channel, fn) },
+  ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => system.handlers.set(channel, fn) },
   app: {
-    getPath: () => electron.userData,
+    getPath: () => system.userData,
     getVersion: () => "0.1.0",
     get isPackaged() {
-      return electron.packaged;
+      return system.packaged;
     },
     focus: () => undefined,
   },
@@ -37,8 +37,8 @@ vi.mock("./app-host/system", () => ({
     encryptStringAsync: async (s: string) => Buffer.from(s).reverse(),
     decryptStringAsync: async (b: Buffer) => ({ result: Buffer.from(b).reverse().toString(), shouldReEncrypt: false }),
   },
-  shell: { openExternal: async (url: string) => (electron.browser ? void electron.opened.push(url) : Promise.reject(new Error("no browser"))) },
-  net: { fetch: (url: string, init?: RequestInit) => electron.fetch(url, init) },
+  shell: { openExternal: async (url: string) => (system.browser ? void system.opened.push(url) : Promise.reject(new Error("no browser"))) },
+  net: { fetch: (url: string, init?: RequestInit) => system.fetch(url, init) },
   BrowserWindow: { getAllWindows: () => [], fromWebContents: () => null, getFocusedWindow: () => null },
   dialog: {},
 }));
@@ -47,15 +47,15 @@ type Reply = { ok: true; value: { status: string; server: string; user?: { email
 
 /** A fresh launch: the module's state starts from the saved files, as when the app opens. */
 async function launch({ packaged }: { packaged: boolean }) {
-  electron.packaged = packaged;
-  electron.handlers.clear();
+  system.packaged = packaged;
+  system.handlers.clear();
   vi.resetModules();
   const { installAccount } = await import("./account");
   const { APP_ORIGIN } = await import("./policy");
   await (await import("./keychain")).startKeychain();
   await installAccount(() => undefined);
   return async (channel: string, arg: unknown = {}, url = `${APP_ORIGIN}/app`): Promise<Reply> => {
-    const fn = electron.handlers.get(channel);
+    const fn = system.handlers.get(channel);
     if (!fn) throw new Error(`No handler for ${channel}`);
     return (await fn({ senderFrame: { url }, sender: {} }, arg)) as Reply;
   };
@@ -64,16 +64,16 @@ async function launch({ packaged }: { packaged: boolean }) {
 /** What account.ts saves after signing in (account.bin), as the keychain stand-in encrypts it. */
 function saveSignIn(server: string) {
   const saved = { server, token: "tok_123", user: { id: "usr_1", email: "person@example.com", name: "Person" } };
-  writeFileSync(path.join(electron.userData, "account.bin"), Buffer.from(JSON.stringify(saved)).reverse());
+  writeFileSync(path.join(system.userData, "account.bin"), Buffer.from(JSON.stringify(saved)).reverse());
 }
 
 beforeEach(() => {
-  electron.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-account-"));
-  electron.opened = [];
-  electron.browser = true;
-  electron.fetch = () => Promise.reject(new Error("offline"));
+  system.userData = mkdtempSync(path.join(os.tmpdir(), "ngtr-account-"));
+  system.opened = [];
+  system.browser = true;
+  system.fetch = () => Promise.reject(new Error("offline"));
 });
-afterEach(() => rmSync(electron.userData, { recursive: true, force: true }));
+afterEach(() => rmSync(system.userData, { recursive: true, force: true }));
 
 describe("the saved sign-in a launch takes up", () => {
   // A run from source and the installed app share the data folder. A sign-in a run from source made to the local dev
@@ -119,7 +119,7 @@ describe("signing in to another server", () => {
 });
 
 it("says so when the browser can't be opened, instead of waiting for it", async () => {
-  electron.browser = false;
+  system.browser = false;
   const invoke = await launch({ packaged: true });
   await invoke("account:sign-in", { server: "https://neuralgtr.example" });
   await vi.waitFor(async () => expect(await invoke("account:status")).toMatchObject({ value: { status: "signed-out", error: expect.stringContaining("your browser") } }));
@@ -133,7 +133,7 @@ describe("the relay to the service's hosted models (docs/product/desktop.md#host
     const { startRelay } = await import("./account");
     const { url, secret } = await startRelay();
     const got: { url: string; cookie: string | null; body: string | null }[] = [];
-    electron.fetch = async (u, init) => {
+    system.fetch = async (u, init) => {
       const headers = new Headers(init?.headers);
       const body = init?.body ? await new Response(init.body as BodyInit).text() : null;
       got.push({ url: u, cookie: headers.get("cookie"), body });
@@ -211,7 +211,7 @@ describe("the relay to the service's hosted models (docs/product/desktop.md#host
 
   it("turns a proxy's error page into plain words, never passing the page on as the reply", async () => {
     const { url, secret } = await relay({ packaged: true, signedIn: true });
-    electron.fetch = async () =>
+    system.fetch = async () =>
       new Response("<!DOCTYPE html><html><head><title>Application Error</title></head></html>", { status: 503, headers: { "content-type": "text/html" } });
     const res = await fetch(`${url}/hosted/v1/chat/completions`, { method: "POST", headers: { authorization: `Bearer ${secret}` }, body: "{}" });
     expect(res.status).toBe(502);
@@ -220,7 +220,7 @@ describe("the relay to the service's hosted models (docs/product/desktop.md#host
 
   it("says which service didn't answer", async () => {
     const { url, secret } = await relay({ packaged: true, signedIn: true });
-    electron.fetch = () => Promise.reject(new Error("offline"));
+    system.fetch = () => Promise.reject(new Error("offline"));
     const res = await fetch(`${url}/hosted/v1/models`, { headers: { authorization: `Bearer ${secret}` } });
     expect(res.status).toBe(502);
     expect(await res.json()).toEqual({ error: expect.stringMatching(/neuralgtr\.example/) });
@@ -236,7 +236,7 @@ describe("the window's phone relay (docs/product/local-anywhere.md#on-the-other-
     const { relayForward } = await import("./account");
     const { APP_ORIGIN } = await import("./policy");
     const got: { url: string; method: string; cookie: string | null; body: string | null }[] = [];
-    electron.fetch = async (u, init) => {
+    system.fetch = async (u, init) => {
       const headers = new Headers(init?.headers);
       got.push({ url: u, method: init?.method ?? "GET", cookie: headers.get("cookie"), body: init?.body ? await new Response(init.body as BodyInit).text() : null });
       return init?.method === "POST" ? new Response(null, { status: 204 }) : new Response("data: frame\n\n", { headers: { "content-type": "text/event-stream", "set-cookie": "x=1" } });

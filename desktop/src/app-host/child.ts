@@ -1,6 +1,6 @@
 /**
- * Runs first in the processes the host starts (electron.ts `utilityProcess`): gives them the `process.parentPort` they
- * have under Electron, and ends them with the host, however it ends. Its own bundle, dist/app-host-child.cjs.
+ * Runs first in the processes the host starts (system.ts `utilityProcess`): gives them the `process.parentPort` they
+ * speak through, and ends them with the host, however it ends. Its own bundle, dist/app-host-child.cjs.
  */
 
 type Listener = (e: { data: unknown }) => void;

@@ -8,7 +8,7 @@ use ngtr_chat::ChatCommand;
 use crate::chats::Act;
 use crate::desk::{Desk, Msg};
 
-/// Every package that installs something registers it. The Electron app never did: its `neuralgtr://app` is only inside its window.
+/// Every package that installs something registers it.
 pub const SCHEME: &str = "neuralgtr";
 
 /// What to show.

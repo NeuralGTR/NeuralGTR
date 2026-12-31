@@ -272,7 +272,6 @@ impl Look<'_> {
         let id = || s.id.clone();
         let acts = row().wrap().gap(4.0).margin(8.0, 0.0, 0.0, -12.0);
         let acts = if mine.sure.as_ref() == Some(&s.id) {
-            // Electron asks this in a dialog of the system.
             acts.child(press("chat.schedulesDialog.delete", "delete-yes", Plan::Delete(id())).color(t.danger))
                 .child(press("chat.schedulesDialog.cancel", "keep", Plan::Sure(None)))
         } else {

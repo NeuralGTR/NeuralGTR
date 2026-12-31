@@ -1,6 +1,6 @@
 //! `ngtr-input --screen`: what screen control shows and sees, for the native app, whose host has no windows of its own
 //! (docs/product/desktop-core.md#screen-control). It says which screens and permissions there are, takes the pictures, draws
-//! the glow, NeuralGTR's cursor and the Pause/Stop bar, and hears Esc. The Electron app does all of this itself.
+//! the glow, NeuralGTR's cursor and the Pause/Stop bar, and hears Esc.
 //!
 //! One JSON request a line on stdin, one answer a line on stdout, in order. What the user does comes between them as
 //! `{"event":"pause" | "resume" | "stop"}`. Nothing is decided here: the host asks the user, and it never uses the screen when the

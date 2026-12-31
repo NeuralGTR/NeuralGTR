@@ -70,7 +70,7 @@ type FromHost =
   | { t: "remote-call"; id: number; channel: string; arg: unknown };
 
 
-// The main process is one bundle, dist/main.js (scripts/build-main.mjs), so this is dist/.
+// The app's host is one bundle, dist/app-host.js (scripts/native-host.mjs), so this is dist/.
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 function hostScript(): string {
@@ -185,7 +185,7 @@ type Seen =
   | { type: "run.changed"; id: string; run: RunView | null }
   | { type: "automations.changed"; automations: { enabled: boolean }[] };
 
-/** What keeps the app running without a window (src/lifecycle.ts). */
+/** What keeps the app running without a window (`app:work`). */
 export interface Work {
   running: number;
   automations: number;
@@ -479,7 +479,7 @@ export async function installAgentHost(server: { origin: string; token: string }
 
   handle("agent:command", async (cmd) => (typeof cmd.type === "string" ? ask({ t: "command", cmd }) : { ok: false, error: "Not a command." }));
   handle("agent:snapshot", async () => ask({ t: "snapshot" }));
-  // Not the preload's: a page asks its own server. The native app asks here (src/app-host/main.ts).
+  // Not among CALLS: the app's host asks here (src/app-host/main.ts).
   handle("code:models", async () => ask({ t: "models" }));
   handle("agent:config", async (config) => {
     const a = (config.settings as { attention?: { sound?: unknown; notify?: unknown } } | undefined)?.attention;

@@ -25,7 +25,7 @@ use crate::project_dialog::Frame;
 use crate::shares_settings::Shares;
 use crate::style::{Pic, pic};
 
-/// The notices about devices, as the Electron app's window gets them.
+/// The host's notices about devices.
 const CHANGED: &str = "phone:changed";
 const PAIRED: &str = "phone:paired";
 /// How the sign-in with a ChatGPT plan is.

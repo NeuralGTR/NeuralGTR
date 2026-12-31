@@ -48,7 +48,7 @@ const broadcast = () => send("local-models:changed");
  */
 export function llamaServer(): string | null {
   const exe = process.platform === "win32" ? "llama-server.exe" : "llama-server";
-  // From source this file runs as dist/main.js, so build/ is beside dist/.
+  // From source this file runs as dist/app-host.js, so build/ is beside dist/.
   return findLlamaServer(app.isPackaged ? path.join(process.resourcesPath, "llama", exe) : path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "build", "llama", process.arch, exe));
 }
 

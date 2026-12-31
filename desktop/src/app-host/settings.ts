@@ -1,7 +1,7 @@
 /**
  * NeuralGTR Code's settings for the native app: Settings → Code, the skills turned off and each project's permission
- * rules. In the Electron app the window keeps them in its page's storage; a native window has none, so they are kept
- * here, in `<data>/code-settings.json`, and checked with the page's own rules (web/src/lib/agent/code-settings.ts).
+ * rules. They are kept
+ * here, in `<data>/code-settings.json`, and checked with the web app's own rules (web/src/lib/agent/code-settings.ts).
  */
 
 import { readFileSync, renameSync, writeFileSync } from "node:fs";

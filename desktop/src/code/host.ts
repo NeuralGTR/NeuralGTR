@@ -506,8 +506,7 @@ export function installCodeHost(): void {
     });
   };
   handle("code:pick-folder", async (e) => stage(e, await pickFolders(e, "Add folders", "Add")));
-  // Not in the preload's CALLS: only its drop handler sends this, with the paths Electron gives for files the user
-  // dropped (webUtils.getPathForFile), so a page can't name a path of its own.
+  // Not in CALLS: only the app sends this, with the paths of files the user dropped (app-host/calls.ts).
   handle("code:stage-dropped", async (e, a) => {
     const paths = Array.isArray(a.paths) ? a.paths.filter((x): x is string => typeof x === "string" && path.isAbsolute(x)).slice(0, 64) : [];
     return stage(e, paths.map((x) => path.resolve(x)));

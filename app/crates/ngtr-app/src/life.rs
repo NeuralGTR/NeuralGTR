@@ -1,4 +1,4 @@
-//! Whether the app goes on without its window, as `desktop/src/lifecycle.ts` decides it for the Electron app: closing the window
+//! Whether the app goes on without its window: closing the window
 //! leaves running turns, automations and Local Anywhere going, with the app in the tray, and the app ends with the last of them.
 //! On macOS an app stays open without a window anyway. Quitting stops what runs.
 
