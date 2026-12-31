@@ -172,7 +172,7 @@ export function groupSites(hosts: readonly string[]): { site: string; cookies: n
   return [...out].map(([site, cookies]) => ({ site, cookies })).sort((a, b) => a.site.localeCompare(b.site));
 }
 
-/** A cookie as Electron takes it. Without a domain it stays with its exact host, as it was. */
+/** A cookie as the profile takes it (`cookies.set` in src/app-host/web-view.ts). Without a domain it stays with its exact host, as it was. */
 export function toSet(c: FoundCookie) {
   const host = bare(c.host);
   return {

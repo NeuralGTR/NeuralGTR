@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ENGINE_HAS, readManifest } from "./browser-extension-rules.js";
+import { readManifest } from "./browser-extension-rules.js";
 
 const none = () => undefined;
 const base = { manifest_version: 3, name: "Notes", version: "1.2" };
@@ -13,18 +13,17 @@ describe("an extension's manifest", () => {
   });
   it.each(["<all_urls>", "*://*/*", "https://*/*", "https://*.com/*"])("says %s means every site", (h) => expect(readManifest({ ...base, host_permissions: [h] }, none)).toMatchObject({ everySite: true }));
   it("names what won't work here", () => {
-    expect(readManifest({ ...base, permissions: ["cookies", "tabs"], action: {}, side_panel: {} }, none)).toMatchObject({ missing: ["cookies", "action", "side_panel"] });
+    expect(readManifest({ ...base, permissions: ["cookies", "tabs"], action: {}, side_panel: {} }, none)).toMatchObject({ missing: ["cookies", "tabs", "action", "side_panel"] });
   });
-  it("names what won't work in the native app's engine, which runs no older kind", () => {
+  it("names what the engine leaves out, and takes no older kind", () => {
     const wants = { ...base, permissions: ["alarms", "tabs", "activeTab", "management", "storage"], commands: {} };
-    expect(readManifest(wants, none, ENGINE_HAS)).toMatchObject({ missing: ["tabs", "activeTab", "management", "commands"] });
-    expect(readManifest({ ...base, manifest_version: 2 }, none, ENGINE_HAS)).toEqual({ error: "old" });
-    expect(readManifest({ ...base, manifest_version: 2 }, none)).toMatchObject({ name: "Notes" });
+    expect(readManifest(wants, none)).toMatchObject({ missing: ["tabs", "activeTab", "management", "commands"] });
+    expect(readManifest({ ...base, manifest_version: 2 }, none)).toEqual({ error: "old" });
   });
-  it("says that one can block what websites load, only where that works", () => {
+  it("says that one can block what websites load", () => {
     const wants = { ...base, permissions: ["declarativeNetRequest", "declarativeNetRequestFeedback"], declarative_net_request: { rule_resources: [] } };
-    expect(readManifest(wants, none, ENGINE_HAS)).toMatchObject({ blocks: true, hosts: [], missing: ["declarativeNetRequestFeedback"] });
-    expect(readManifest(wants, none)).toMatchObject({ blocks: false, missing: ["declarativeNetRequest", "declarativeNetRequestFeedback", "declarative_net_request"] });
+    expect(readManifest(wants, none)).toMatchObject({ blocks: true, hosts: [], missing: ["declarativeNetRequestFeedback"] });
+    expect(readManifest({ ...wants, permissions: [] }, none)).toMatchObject({ blocks: false, missing: ["declarative_net_request"] });
   });
   it("shows a translated name", () => {
     expect(readManifest({ ...base, name: "__MSG_app__" }, (k) => (k === "app" ? "Real name" : undefined))).toMatchObject({ name: "Real name" });

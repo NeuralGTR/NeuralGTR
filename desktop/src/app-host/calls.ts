@@ -25,7 +25,6 @@ import { openEngine } from "./engine-pages.js";
 import { visualOf } from "./visuals.js";
 import { agentsOf, commandAction, commandsOf } from "./slash.js";
 import { type Session as WebSession, setWebOrders, takesExtensions, webSaid } from "./web-view.js";
-import { ENGINE_HAS } from "../code/browser-extension-rules.js";
 import { setExtensionHome } from "../code/browser-extensions.js";
 import { limitBrowser } from "../code/browser.js";
 
@@ -52,7 +51,6 @@ export function appCalls(settings: ReturnType<typeof codeSettingsIn>, info: () =
   // Only on macOS does the system keep the engine to the proxy, whatever an extension does (docs/product/engine-extensions.md).
   if (engine)
     setExtensionHome({
-      has: ENGINE_HAS,
       begin: (s, folders) => (s as unknown as WebSession).begin(folders),
       failed: engine.unloaded,
       removed: engine.forget,

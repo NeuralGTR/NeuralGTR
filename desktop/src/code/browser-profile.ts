@@ -199,7 +199,7 @@ function startDownload(e: { preventDefault: () => void }, item: DownloadItem) {
   });
 }
 
-/** The mark that makes Windows and macOS warn before a downloaded program first runs. Electron sets neither itself. */
+/** The mark that makes Windows and macOS warn before a downloaded program first runs. Nothing else here sets it. */
 async function markFromInternet(file: string): Promise<void> {
   if (process.platform === "win32") await writeFile(`${file}:Zone.Identifier`, "[ZoneTransfer]\r\nZoneId=3\r\n").catch(() => undefined);
   if (process.platform === "darwin")

@@ -33,7 +33,6 @@ vi.mock("./native", async (real) => ({
 const { configure } = await import("./system");
 const { openEngine } = await import("./engine-pages");
 const { fromPartition, setProfileFolder, setWebOrders, WebContents } = await import("./web-view");
-const { ENGINE_HAS } = await import("../code/browser-extension-rules");
 const { addExtension, extensionList, extensionSum, loadExtensions, removeExtension, setExtensionHome, sumOf, switchExtension } = await import("../code/browser-extensions");
 type Notice = Parameters<Parameters<typeof openEngine>[0]>[0];
 type Start = Extract<Notice, { start: object }>;
@@ -103,7 +102,7 @@ beforeEach(() => {
   [told, asked, answer, picked, bad] = [[], [], 0, null, {}];
   engine = openEngine(hears);
   setWebOrders(engine.ordered, engine);
-  setExtensionHome({ has: ENGINE_HAS, begin: (_s, all) => web.begin(all), failed: engine.unloaded, removed: engine.forget });
+  setExtensionHome({ begin: (_s, all) => web.begin(all), failed: engine.unloaded, removed: engine.forget });
 });
 afterEach(async () => {
   for (const wc of open.splice(0)) wc.close();
@@ -195,7 +194,7 @@ describe("extensions in the browser engine", () => {
     told = [];
     engine = openEngine(hears);
     setWebOrders(engine.ordered, engine);
-    setExtensionHome({ has: ENGINE_HAS, begin: (_s, all) => web.begin(all), failed: engine.unloaded, removed: engine.forget });
+    setExtensionHome({ begin: (_s, all) => web.begin(all), failed: engine.unloaded, removed: engine.forget });
     bad = { Broken: "version" };
     await loadExtensions(s);
     expect(told).toEqual([]);
@@ -252,25 +251,28 @@ describe("extensions in the browser engine", () => {
     expect(failed).toHaveBeenCalledWith(expect.stringContaining("An extension may be the reason"));
   });
 
-  it("in the Electron app load only with the files that were said yes to, where one from before is taken as it is, once", async () => {
+  it("in a system's web view load only with the files that were said yes to, and none that nobody vouches for", async () => {
     await add(good);
     const [{ id }] = await extensionList();
     const own = path.join(copies, id);
     const load = vi.fn(async (dir: string) => ({ id: path.basename(dir) }));
-    const electron = { extensions: { loadExtension: load, removeExtension: vi.fn() } } as unknown as Session;
-    setExtensionHome({ has: ENGINE_HAS });
-    rmSync(path.join(copies, "approved"));
-    await loadExtensions(electron);
+    const view = { extensions: { loadExtension: load, removeExtension: vi.fn() } } as unknown as Session;
+    setExtensionHome({});
+    await loadExtensions(view);
     expect(load).toHaveBeenCalledOnce();
     writeFileSync(path.join(own, "new.js"), "");
-    await loadExtensions(electron);
+    await loadExtensions(view);
     expect(load).toHaveBeenCalledOnce();
     expect(await extensionList()).toMatchObject([{ failed: true, changed: true }]);
     rmSync(path.join(own, "new.js"));
-    await switchExtension(electron, id, false);
-    await switchExtension(electron, id, true);
+    await switchExtension(view, id, false);
+    await switchExtension(view, id, true);
     expect(load).toHaveBeenCalledTimes(2);
     expect(await extensionList()).toMatchObject([{ failed: false, changed: false }]);
-    setExtensionHome({ has: ENGINE_HAS, begin: (_s, all) => web.begin(all), failed: engine.unloaded, removed: engine.forget });
+    rmSync(path.join(copies, "approved"));
+    await loadExtensions(view);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(await extensionList()).toMatchObject([{ failed: true, changed: true }]);
+    setExtensionHome({ begin: (_s, all) => web.begin(all), failed: engine.unloaded, removed: engine.forget });
   });
 });

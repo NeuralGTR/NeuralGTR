@@ -29,7 +29,7 @@ pub struct Extension {
 }
 
 /// No other reaches Chromium, also none that a later one adds: some change the proxy, go around it, or are developer tools. Those are left
-/// out, as in the Electron app, and the app says which ones before the user says yes. What needs them doesn't work, and the rest does.
+/// out, and the app says which ones before the user says yes. What needs them doesn't work, and the rest does.
 /// With the last two, Chromium itself blocks what websites load, by the extension's rules. Rules that send a request elsewhere or change its
 /// headers work only on sites that the extension may read, and none works on what another one or the engine asks for.
 const PERMISSIONS: [&str; 6] = [

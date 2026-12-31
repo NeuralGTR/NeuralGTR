@@ -60,7 +60,7 @@ import {
   showDownload,
   webSession,
 } from "./browser-profile.js";
-import { askSignIn, canAskSignIn } from "./browser-dialogs.js";
+import { askSignIn } from "./browser-dialogs.js";
 import { reachOfName } from "./browser-reach.js";
 import { READ_SCRIPT, dockRect, findScript, normalizeAddress, pageAllowed, type Rect, type ViewOp } from "./browser-rules.js";
 import { addVisit, clearHistory, findVisits, flushHistory, searchEngine, setSearchEngine } from "./browser-store.js";
@@ -91,8 +91,7 @@ import { ToolError, resolveInside } from "./rules.js";
 import type { Project, ToolResult } from "./tools.js";
 
 /**
- * What this app's web pages can do. All of it in the Electron app; the native app's host says what its system's web view
- * has (src/app-host/calls.ts).
+ * What the app's web pages can do. The host says what there is on this system (src/app-host/calls.ts).
  */
 const can = { websites: true, devtools: true, extensions: true };
 export const limitBrowser = (o: Partial<typeof can>): void => void Object.assign(can, o);
@@ -374,7 +373,7 @@ function wrap(project: string, kind: Kind, root: string, view: WebContentsView, 
     wc.on("login", (e, details, auth, answer) => {
       const site = siteOf(details.url);
       const still = () => !wc.isDestroyed() && inFront(wc);
-      if (auth.isProxy || !site || !canAskSignIn()) return;
+      if (auth.isProxy || !site) return;
       e.preventDefault();
       void askSignIn({ site: siteLabel(site), secure: site.startsWith("https:"), still }).then((g) => (g ? answer(g.name, g.password) : answer()), () => answer());
     });
@@ -1111,7 +1110,7 @@ function targetOf(name: string, a: Record<string, unknown>) {
  * nothing to draw never says that it did, but takes input a second after it was asked to, so the wait ends by itself.
  */
 async function drawn(tab: Tab): Promise<void> {
-  // A system's web view (the native app's) takes its input another way.
+  // A system's web view takes its input another way.
   if (!can.devtools) return;
   for (let i = 0; i < 40 && !(await inPage<boolean>(tab, DRAWN)); i++) {
     await tab.wc.capturePage().catch(() => undefined);
