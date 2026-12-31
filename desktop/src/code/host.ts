@@ -47,7 +47,7 @@ import { addCatalog, readCatalogs, refreshCatalog, refreshDue, removeCatalog } f
 import { readZip } from "./zip.js";
 import { projectFiles } from "./project-files.js";
 import { projectMap } from "./project-map.js";
-import { approvalDetail, listReferences, referencesForPrompt, setReferenceApproval } from "./references.js";
+import { approvalDetail, keepClonesIn, listReferences, referencesForPrompt, setReferenceApproval } from "./references.js";
 import { approveFile, forget, forgetProject, isChanged, isTrusted, trust } from "./trust.js";
 import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHooksPath, type Hook } from "./hooks.js";
 import { browserSettings, browserTool, browserView, closeBrowser, scriptPage, setBrowserEmitter } from "./browser.js";
@@ -394,6 +394,7 @@ const pluginsOn = async (p: StoredProject | null): Promise<Plugin[]> => (await l
 
 export function installCodeHost(): void {
   const snaps = new Snapshots(path.join(app.getPath("userData"), "snapshots"));
+  keepClonesIn(path.join(app.getPath("userData"), "references"));
   const handle = (channel: string, fn: Handler) => {
     handlers.set(channel, fn);
     ipcMain.handle(channel, (e, arg: unknown) => {

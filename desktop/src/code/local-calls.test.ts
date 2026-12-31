@@ -1,8 +1,8 @@
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { localCalls, localProject } from "./local-calls";
 
@@ -68,6 +68,21 @@ describe("ngtr's calls", () => {
       await expect(call("code:tool", { project: id, name: "reference", args: { name: "docs" }, hooks: false })).rejects.toThrow("no references");
     } finally {
       process.env.HOME = saved;
+    }
+  });
+
+  it("clones your references into ngtr's own folder: the app's isn't ngtr's to make", async () => {
+    const home = path.join(path.dirname(state), "home");
+    vi.stubEnv("HOME", home);
+    vi.stubEnv("USERPROFILE", home);
+    try {
+      mkdirSync(path.join(home, ".neuralgtr"), { recursive: true });
+      writeFileSync(path.join(home, ".neuralgtr", "references.json"), JSON.stringify({ lib: "https://127.0.0.1:1/team/lib.git" }));
+      await expect(call("code:tool", { project: id, name: "reference", args: { name: "lib" }, hooks: false })).rejects.toThrow("Couldn't clone");
+      expect(existsSync(path.join(state, "references"))).toBe(true);
+      expect(readdirSync(home)).toEqual([".neuralgtr"]);
+    } finally {
+      vi.unstubAllEnvs();
     }
   });
 

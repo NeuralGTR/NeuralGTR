@@ -18,7 +18,7 @@ import type { PluginSource } from "@/lib/agent/plugins";
 import { managedPolicy, policyPath } from "../managed-policy.js";
 import { loadHooks, type Hook } from "./hooks.js";
 import { ToolError, projectFolderAllowed } from "./rules.js";
-import { referencesForPrompt } from "./references.js";
+import { keepClonesIn, referencesForPrompt } from "./references.js";
 import { isTool, runTool, turnEndHooks } from "./run-tool.js";
 import { loadPlugins, pluginAdds, pluginCommand, pluginCommands, pluginSummary, type Plugin } from "./plugins.js";
 import { projectFiles } from "./project-files.js";
@@ -140,11 +140,13 @@ export function pluginApprovals(stateDir: string, root: string, home = os.homedi
 }
 
 /**
- * `call` for createHost: `stateDir` keeps checkpoints and plugin approvals (never inside the project). `askPlugin` is
+ * `call` for createHost: `stateDir` keeps checkpoints, plugin approvals and references' clones (never inside the project). `askPlugin` is
  * read at each turn (the terminal's interface sets it); without it, only plugins approved before run.
  */
 export function localCalls(p: LocalProject, stateDir: string, o: { askPlugin?: () => AskPlugin | null; plugins?: boolean; home?: string } = {}): (channel: string, arg?: unknown) => Promise<unknown> {
   const snaps = new Snapshots(path.join(stateDir, "snapshots"));
+  // Never the app's folder: one that isn't there yet is the app's to make (docs/product/desktop-core.md#its-name).
+  keepClonesIn(path.join(stateDir, "references"));
   const approvals = pluginApprovals(stateDir, p.root, o.home);
   const running = new Map<string, AbortController>();
   const secrets = new Secrets();
