@@ -21,6 +21,8 @@ const post = async (where, body) => {
 };
 /** What the person answers on the page that the app opened, and what their browser shows then. */
 const answers = async (approve) => {
+  // The window says that it waits for the browser. Before that it may still have the button that starts it.
+  await app.until("#reopen");
   const page = /http:\/\/localhost:3000\/link\?[^"\\]+/g;
   let link;
   for (const end = Date.now() + 20_000; !link; await new Promise((r) => setTimeout(r, 100))) {
@@ -33,7 +35,9 @@ const answers = async (approve) => {
   const { port, state, challenge, name } = Object.fromEntries(new URL(link).searchParams);
   const { redirect } = await (await post("/api/auth/device/approve", { port, state, challenge, name, approve })).json();
   assert.equal(new URL(redirect).host, `127.0.0.1:${port}`);
-  return (await fetch(redirect)).text();
+  const shown = await (await fetch(redirect)).text();
+  await app.gone("#reopen");
+  return shown;
 };
 
 before(async () => {
