@@ -212,6 +212,10 @@ fn leave_within(folder: &Path, tries: u32) {
             return;
         }
         remove_all_but_open(folder);
+        // Locked in on Linux it can only empty its folder. The one outside takes it away once this one is gone (`run`).
+        if cfg!(target_os = "linux") && std::fs::read_dir(folder).is_ok_and(|mut left| left.next().is_none()) {
+            return;
+        }
         std::thread::sleep(Duration::from_millis(100));
     }
 }

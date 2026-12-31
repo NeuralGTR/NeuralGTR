@@ -1565,8 +1565,11 @@ test("it ends when the app is gone", async () => {
   const other = start(proxy);
   await other.heard("ready");
   await other.open(at("/red"));
+  const from = Date.now();
   other.child.stdin.end();
   assert.equal(await Promise.race([other.ended, wait(8000).then(() => "still there")]), 0);
+  // It doesn't go on trying for two seconds to remove a folder that it can only empty. Windows can be slow by itself.
+  if (process.platform !== "win32") assert.ok(Date.now() - from < 1500, `${Date.now() - from} ms`);
 });
 
 test("it doesn't start without a proxy on this computer", async () => {
