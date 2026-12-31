@@ -5,7 +5,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { keepClonesIn, listReferences, mentionedReferences, parseReferences, referenceTool, setReferenceApproval, type Reference } from "./references";
+import { keepClonesIn, listReferences, parseReferences, referenceTool, setReferenceApproval, type Reference } from "./references";
 
 // Real files and the real git: HOME points at a temp folder, so the user's file and the clones land there.
 const savedHome = process.env.HOME;
@@ -131,13 +131,5 @@ describe("the reference tool", () => {
     writeFileSync(path.join(clone, "README.md"), "The library\n");
     writeFileSync(`${clone}.fetched`, String(Date.now()));
     expect((await referenceTool([r], { name: "lib", path: "README.md" })).output).toContain("The library");
-  });
-});
-
-describe("@name in a message", () => {
-  it("finds named references, not e-mail addresses", () => {
-    const refs = parseReferences(JSON.stringify({ docs: "../product-docs", effect: "Effect-TS/effect" }), project, "user");
-    expect(mentionedReferences("check @docs and mail me@effect.dev", refs).map((r) => r.name)).toEqual(["docs"]);
-    expect(mentionedReferences("@Effect: how do layers work?", refs).map((r) => r.name)).toEqual(["effect"]);
   });
 });

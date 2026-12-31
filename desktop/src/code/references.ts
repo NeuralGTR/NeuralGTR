@@ -262,9 +262,3 @@ export async function referencesForPrompt(p: ReferenceProject): Promise<{ refere
   const { references, notes } = await listReferences(p);
   return { references: references.map(({ name, kind, source, use }) => ({ name, kind, source, use })), notes };
 }
-
-/** The note a message gets for each reference it names with `@name` (an e-mail address isn't a mention). */
-export function mentionedReferences(text: string, refs: readonly Reference[]): Reference[] {
-  const names = new Set([...text.matchAll(/(?:^|\s)@([\w-]+)/g)].map((m) => m[1].toLowerCase()));
-  return refs.filter((r) => names.has(r.name.toLowerCase()));
-}
