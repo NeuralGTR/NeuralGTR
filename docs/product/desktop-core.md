@@ -1429,8 +1429,9 @@ People see **NeuralGTR**. What the system and the packages go by has a name of i
   one move `~/.var/app/com.neuralgtr.native/config/NeuralGTR Native` to `~/.var/app/com.neuralgtr.NeuralGTR/config/`. On Linux an app that was pinned has to be pinned again.
 - **Going back to 0.7.0** starts it as new. The data is in `NeuralGTR Desktop`, and with the folder's old name it is there again.
 
-`try.mjs earlier` updates an installed 0.7.0 with a session, a provider's key and the start at login in it, breaks the update and the first start off, and tries both folders (`native-builds.yml` with `earlier` on). **Status (2026-12-31):** its first run isn't
-through yet.
+`try.mjs earlier` updates an installed 0.7.0 with a session, a provider's key and the start at login in it, breaks the update and the first start off, and tries both folders (`native-builds.yml` with `earlier` on). **Status (2026-12-31): passed**
+on Windows x64, on a Mac with Apple silicon, and on Linux x64 with the AppImage and the `.deb`, for 0.7.1. Not tried: an installed 0.7.0 from the `.rpm`, on ARM on Windows and Linux or on a Mac with Intel, a signed-in account, and the keychain on a Mac with
+Apple's own certificate.
 
 `app/packaging/` has one script per system. Each builds what it needs and puts the packages in `app/packaging/build/packages/`:
 
@@ -1933,8 +1934,8 @@ sends nothing anywhere: no tag, no draft, no upload. It builds two Linux version
 
 - has `draft.mjs` refuse without certificates, and gather, sign and list the 18 packages;
 - makes what npm, Homebrew and winget get: `npm publish --dry-run`, `brew style` and `brew audit`, `winget validate`, and it installs the app by winget's entry and by the cask;
-- puts the release on a stand-in for GitHub on the same machine (`rehearse.mjs`), whose certificate only that machine believes. The website's own code reads it there: a draft and a pre-release give no update, a published one does, and the
-  Electron app's feed goes on with its last version;
+- puts the release on a stand-in for GitHub on the same machine (`rehearse.mjs`), whose certificate only that machine believes. The website's own code reads it there: a draft and a pre-release give no update, a published one does, also
+  at the address that 0.7.0 asks, and the Electron app's feed goes on with its last version;
 - lets the earlier AppImage update itself through `https://neuralgtr.com`, and apt and dnf update the `.deb` and the `.rpm` from the repository that the packages themselves added.
 
 ```bash
@@ -1942,7 +1943,7 @@ gh workflow run native-rehearsal.yml -f run=<the number of the run>
 gh workflow run native-rehearsal.yml -f run=<the number of the run> -f entries=<the number of a rehearsal>   # Homebrew's and winget's part alone, with what that one made for them
 ```
 
-**Status (2026-12-29): passed,** over two runs. The 18 packages were made, signed and gathered, the `.rpm` signatures are right, the website answered for a draft, a pre-release and a published release as it should, and the AppImage, apt and dnf updated the app. `brew style`, `brew audit` and `winget validate` passed, and the app installed and opened by the cask and by winget's entry. From an entry on the computer itself, winget marks the installer as a file from the internet, and Windows asks about it, so the rehearsal turns that question off. By winget's own code, what comes from its own list is marked as trusted, and users aren't asked. A step that fails doesn't keep the later ones from being tried. It can't show real certificates, notarization, the token for winget, or a release on GitHub itself. How a release reaches copies over days is tested in `ngtr-update`.
+**Status (2026-12-31): passed** for 0.7.1, in one run and under today's names. The 18 packages were made, signed and gathered, the `.rpm` signatures are right, the website answered for a draft, a pre-release and a published release as it should, and the AppImage, apt and dnf updated the app. `brew style`, `brew audit` and `winget validate` passed, and the app installed and opened by the cask and by winget's entry. From an entry on the computer itself, winget marks the installer as a file from the internet, and Windows asks about it, so the rehearsal turns that question off. By winget's own code, what comes from its own list is marked as trusted, and users aren't asked. A step that fails doesn't keep the later ones from being tried. It can't show real certificates, notarization, the token for winget, or a release on GitHub itself. How a release reaches copies over days is tested in `ngtr-update`.
 
 **With real signatures it also has to show that macOS asks nothing,** on a Mac that never had the app: save a provider's key in the older version, let it update itself, and use that key in the newer one. No question
 about the keychain may come up, neither at the first start nor after the update ([why](#the-keychain)). Nothing else shows this: [the packages' trial can't](#the-keychain-in-the-trial).

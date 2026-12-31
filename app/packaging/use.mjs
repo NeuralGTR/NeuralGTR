@@ -220,6 +220,8 @@ export async function uses(all, folder) {
       if ((await version()) !== before) throw new Error("It was put in place before the user said so.");
       if (!model.open.size) throw new Error("The reply had ended by then.");
       if (mac) step(readyForNext(command[0].replace(/\.app\/.*/, ".app"), packages, keychain));
+      // A press in the first half second of a question doesn't count.
+      await wait(2000);
       await s.tap(APP, "Restart Now");
       await until(`${next} is in place`, async () => (await version().catch(() => null)) === next, () => s.shows(APP), 240);
       // It opens again by itself.

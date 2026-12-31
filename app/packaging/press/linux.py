@@ -8,6 +8,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 
 import gi
 
@@ -95,6 +96,14 @@ if what == "fill":
             field = node.get_editable_text_iface() if shown and sys.argv[3] in name else None
             if field and field.set_text_contents(os.environ["NGTR_PRESS_WORDS"]):
                 sys.exit()
+            # A field for a secret gives screen readers nothing to write to, so it is typed into, as a user does.
+            if shown and sys.argv[3] in name and node.get_role() == Atspi.Role.PASSWORD_TEXT:
+                if node.get_component_iface().grab_focus():
+                    time.sleep(1)
+                    if node.get_state_set().contains(Atspi.StateType.FOCUSED):
+                        said("xdotool", "type", "--delay", "40", os.environ["NGTR_PRESS_WORDS"])
+                        sys.exit()
+                    sys.exit(f"{name} doesn't take the focus")
     sys.exit(f"No field {sys.argv[3]}")
 
 button = sys.argv[3]

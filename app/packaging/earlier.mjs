@@ -76,12 +76,16 @@ export async function fromEarlier([then, now, how, by, next], folder) {
     await s.sees(app, RAN);
     await s.sees(app, "word15");
   };
-  /** The provider is asked with the key that is kept, as the field for one stays empty. */
+  /** The provider is asked with the key that is kept, as the field for one stays empty. Its address gets a new end each time: what a provider
+   * lists is known for some minutes, and it wouldn't be asked again. */
+  let asked = 0;
   const hasKey = async (app) => {
     await s.tap(app, "Settings");
     await s.tap(app, "Models");
     await s.tap(app, "API keys");
     await s.tap(app, "Edit Garage");
+    await s.fill(app, "Server address", `${shop.url}/${++asked}`);
+    await wait(1000);
     shop.keys.length = 0;
     await s.tap(app, "Test connection");
     await until("The provider is asked", () => shop.keys.length, () => s.shows(app), 30);
@@ -100,7 +104,7 @@ export async function fromEarlier([then, now, how, by, next], folder) {
   /** 0.7.0's data in its place again, as it was before the update. What is there of today's goes aside. */
   let aside = 0;
   const backTo070 = () => {
-    if (existsSync(data)) renameSync(data, `${data} aside ${++aside}`);
+    if (existsSync(data)) renameSync(data, `${data} aside ${process.pid} ${++aside}`);
     cpSync(kept, old, { recursive: true, verbatimSymlinks: true });
   };
 
@@ -119,7 +123,11 @@ export async function fromEarlier([then, now, how, by, next], folder) {
       // 0.7.0 has ended by then. Its installer has this word, and nothing else does.
       const installer = "Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*/RESTARTAPP=*' -and $_.ProcessId -ne $PID } | ForEach-Object { Stop-Process -Force -Id $_.ProcessId }";
       await run("powershell.exe", ["-NoProfile", "-Command", installer], 1);
-    } else if (how === "replace") await run("sudo", ["kill", "-9", "--", `-${child.pid}`], 1);
+    } else if (how === "replace") {
+      await run("sudo", ["kill", "-9", "--", `-${child.pid}`], 1);
+      // apt runs dpkg in a session of its own, where it would go on and install the rest.
+      if ((await run("sudo", ["pkill", "-9", "-x", "dpkg"], 1)).code !== 0) throw new Error("dpkg wasn't running any more: the update wasn't broken off.");
+    }
     await own.stop(child, "SIGKILL");
     await wait(3000);
   };
@@ -173,6 +181,8 @@ export async function fromEarlier([then, now, how, by, next], folder) {
       await hasSession(THEN);
       step("The update was broken off halfway: 0.7.0 starts, with everything.");
       await s.sees(THEN, `${next} is ready`, 240);
+      // As above: a press right after the question came up doesn't count.
+      await wait(2000);
       await s.tap(THEN, "Restart Now");
       await until(`${next} is in place`, async () => (await versionOf(now)) === next, () => s.shows(THEN), 240);
       // It opens by itself.
