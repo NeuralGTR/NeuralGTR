@@ -32,7 +32,7 @@ before(async () => {
   // The user has turned servers' apps on.
   fs.writeFileSync(path.join(app.data, "mcp-apps.json"), '{"on":true}');
   await app.step("/live");
-  for (const button of ["#route-key", "#settings.models.tabs.providers", "#add-custom"]) await app.press(button);
+  for (const button of ["#setup-on", "#setup-without", "#route-key", "#settings.models.tabs.providers", "#add-custom"]) await app.press(button);
   await app.until("#provider-form");
   await app.do(`fill #provider-name = Made up\nfill #provider-address = ${provider.url}\nclick #provider-save`);
   await app.gone("#provider-form");
