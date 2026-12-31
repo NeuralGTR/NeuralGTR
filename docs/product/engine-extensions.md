@@ -3,7 +3,7 @@
 Status: built and off (2026-12-28). The engine's part is proven on macOS. The app's side is built for macOS and starts only with `NEURALGTR_NATIVE_EXTENSIONS=on`. On Linux the lock held in its first run, and the limit for a background didn't work yet ([below](#the-lock-on-linux)); the app offers no extensions there. On Windows the engine refuses to start with one.
 
 How the native app's browser could run Chrome extensions on [its own Chromium](desktop-core.md#the-browser-engine), and first of all how the background of
-one is kept behind the app's proxy (`desktop/src/app-host/web-proxy.ts`), the only way out for websites. The extensions of the Electron app are in
+one is kept behind the app's proxy (`desktop/src/app-host/web-proxy.ts`), the only way out for websites. What a user does to add one is in
 [code.md](code.md#extensions-in-the-browser), and NeuralGTR's own extension for Chrome is in [browser-extension.md](browser-extension.md).
 
 ## Contents
@@ -102,7 +102,7 @@ rest: files, windows, the interfaces that are gone, the proxy's password, and wh
 - **Known limit: late timers on Macs with Intel.** Chromium gives a hidden background a low priority on macOS. A timer of half a second came after 20 seconds there, and after half a second without that priority. In the same try an answer from the network came in time. It [stays as Chromium has it](#what-the-low-priority-is-worth).
 - **It begins as one.** Websites open only when every extension's background ran, or after 8 seconds; one that didn't come, or whose own script can't run, is refused (`load`).
 
-**In the host** (`desktop/src/code/browser-extensions.ts`, `engine-pages.ts`), the same code as for the Electron app:
+**In the host** (`desktop/src/code/browser-extensions.ts`, `engine-pages.ts`), which the Electron app had too:
 
 - **Adding.** A folder from the system's dialog, a copy of it, and then a native question: the sites, that it can read them signed in and send what it reads to anyone, what won't work here, and that open websites load again. A no leaves nothing behind.
 - **The SHA-256 of what was said yes to** is in `approved`, sealed with the system's keychain, as whoever can change a copy could write a list beside it too. Without a keychain it is known until the app ends, and then the extension has to be added again.
@@ -112,12 +112,12 @@ rest: files, windows, the interfaces that are gone, the proxy's password, and wh
 
 **In the app** (`kept_sites.rs`, `engine_pages.rs`): the settings are sealed like [what sites keep](desktop-core.md#the-browser-engine), one file for each extension in `browser-extension-settings`, with the key from the system's keychain. Without a key nothing is kept. The host never gets them. **Clear browsing data** empties them too.
 
-**What the Electron app's extensions can do and these can't:**
+**What the Electron app's extensions could do and these can't:**
 
 | Permission | Why not here |
 | --- | --- |
 | `tabs` | Accepted there. Here it is left out: our pages aren't Chrome's tabs, so the list is empty, and opening one would open a window of Chromium's own |
-| `activeTab` | It counts only after a press on the extension's button, and there is no button. The same holds in the Electron app, which only accepts the word |
+| `activeTab` | It counts only after a press on the extension's button, and there is no button. The word is only accepted |
 | `management` | It can switch other extensions off and read what is there. Left out on purpose |
 | Manifest V2 | Chromium runs only the newer kind for extensions that are loaded from a folder. It says so when one is picked |
 
@@ -152,8 +152,8 @@ So it costs nothing while backgrounds behave. When they don't, a visible page on
    Without its lock the engine doesn't start with extensions. It never falls back to rules alone.
 3. **Rules on the manifest** (built), decided in the engine, on a list of what is allowed: `storage`, `scripting`, `alarms`, `unlimitedStorage`, `declarativeNetRequest` ([below](#blockers)), and the sites it names. `proxy`,
    `privacy`, `debugger`, `nativeMessaging`, `cookies`, `management`, `downloads`, `webRequest` and all we don't know are left out of the copy that Chromium gets, and optional ones too. The question before adding
-   names them as what won't work, as in the Electron app. `activeTab` needs a button, which there isn't.
-4. **The user's yes, as in the Electron app:** a folder picked in the system's dialog, copied before the question, no store, no updates by itself, no access to files, never on local pages.
+   names them as what won't work. `activeTab` needs a button, which there isn't.
+4. **The user's yes:** a folder picked in the system's dialog, copied before the question, no store, no updates by itself, no access to files, never on local pages.
    The agent can't add one. The question says that the extension can read the sites it names, with the user signed in, and send what it reads anywhere. "All sites" gets words of its own.
 5. **A profile and a password of its own** (built). Pages and extensions need the same profile, and what it keeps on the disk has to go when the engine ends, as pages keep nothing today. The background needs the proxy's
    password from the engine, and must not be able to read it.

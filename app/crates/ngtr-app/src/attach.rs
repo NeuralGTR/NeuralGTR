@@ -108,6 +108,8 @@ pub(crate) enum Seen {
 pub(crate) struct Writing<'a> {
     pub text: &'a mut String,
     pub files: &'a mut Vec<Attachment>,
+    /// Pictures whose name was deleted from the text. Naming one again, by undoing that or pasting it, brings it back.
+    pub gone: &'a mut Vec<Attachment>,
 }
 
 impl Writing<'_> {
@@ -138,14 +140,23 @@ impl Writing<'_> {
         }
     }
 
-    /// The text changed; gives what it was. Backspace after a picture's name takes the name out whole, and the picture with
-    /// it; so does deleting a text that is nothing but the name.
+    /// The text changed; gives what it was. A picture that it no longer names goes, and one that it names again comes back
+    /// (`picturesAfterEdit` in `image-mentions.ts`).
     pub(crate) fn typed(self, new: String) -> String {
         let old = std::mem::replace(self.text, new);
-        let names: Vec<&str> = pictures(self.files).collect();
-        if let Some(gone) = mentions::taken(&old, self.text, &names).map(str::to_owned) {
-            self.files.retain(|a| a.name != gone);
+        let here: Vec<&str> = pictures(self.files).collect();
+        let away: Vec<&str> = pictures(self.gone).filter(|n| !here.contains(n)).collect();
+        let owned = |names: Vec<&str>| names.into_iter().map(str::to_owned).collect::<Vec<_>>();
+        let lost = owned(mentions::lost(&old, self.text, &here));
+        let back = owned(mentions::said(self.text, &away));
+        if lost.is_empty() && back.is_empty() {
+            return old;
         }
+        let is = |names: &[String], a: &Attachment| a.kind == "image" && names.contains(&a.name);
+        let back: Vec<Attachment> = self.gone.extract_if(.., |a| is(&back, a)).collect();
+        self.gone.retain(|a| !is(&lost, a));
+        self.gone.extend(self.files.extract_if(.., |a| is(&lost, a)));
+        self.files.extend(back);
         old
     }
 }
@@ -163,6 +174,8 @@ fn put(names: Vec<String>, cx: &mut Cx<Msg>) {
 #[derive(Default)]
 pub(crate) struct Attached {
     files: HashMap<Arc<str>, Vec<Attachment>>,
+    /// See [`Writing::gone`].
+    gone: HashMap<Arc<str>, Vec<Attachment>>,
     lots: Lots<Arc<str>>,
     /// Small pictures to show, by their attachment. None: not drawn yet, or nothing that can be.
     pub(crate) small: Rc<HashMap<String, Option<Image>>>,
@@ -201,6 +214,7 @@ impl Attached {
 
     pub(crate) fn sent(&mut self, id: &Arc<str>) {
         self.files.remove(id);
+        self.gone.remove(id);
         self.trouble = None;
     }
 }
@@ -275,6 +289,7 @@ impl Desk {
                 self.draw(&come.files, cx);
                 let writing = Writing {
                     files: self.attached.files.entry(id.clone()).or_default(),
+                    gone: self.attached.gone.entry(id.clone()).or_default(),
                     text: self.drafts.entry(id).or_default(),
                 };
                 writing.gets(come, self.chats.seen(here), cx);
@@ -292,7 +307,8 @@ impl Desk {
         let Some(id) = &self.open else { return };
         let Some(files) = self.attached.files.get_mut(id) else { return };
         let text = self.drafts.entry(id.clone()).or_default();
-        Writing { text, files }.loses(file);
+        let gone = self.attached.gone.entry(id.clone()).or_default();
+        Writing { text, files, gone }.loses(file);
     }
 
     pub(crate) fn typed(&mut self, new: String) {
@@ -302,6 +318,7 @@ impl Desk {
         Writing {
             text,
             files: files.unwrap_or(&mut Vec::new()),
+            gone: self.attached.gone.entry(id.clone()).or_default(),
         }
         .typed(new);
     }
@@ -356,7 +373,14 @@ impl Desk {
 
     /// Another session is shown: only the pictures of messages not sent yet are kept.
     pub(crate) fn forget_pictures(&mut self) {
-        let kept: Vec<&String> = self.attached.files.values().flatten().map(|a| &a.id).collect();
+        let kept: Vec<&String> = self
+            .attached
+            .files
+            .values()
+            .chain(self.attached.gone.values())
+            .flatten()
+            .map(|a| &a.id)
+            .collect();
         let small = self.attached.small.iter().filter(|(id, _)| kept.contains(id));
         self.attached.small = Rc::new(small.map(|(id, p)| (id.clone(), p.clone())).collect());
         self.attached.trouble = None;

@@ -12,8 +12,10 @@ use std::process::{Command, Stdio};
 const ROOT: &str = include_str!("../../../packaging/linux/engine-root.sh");
 /// The `.deb`'s, which names the place that the `.deb` has the engine in.
 const PROFILE: &str = include_str!("../../../packaging/linux/apparmor-browser");
-const HOME: &str = "/opt/neuralgtr-native-browser";
-const OWN: &str = "/etc/apparmor.d/neuralgtr-native-browser-own";
+/// The engine's folder in /opt, and the start of its profile's name.
+const NAME: &str = "neuralgtr-desktop-browser";
+/// What both were called in 0.7.0. An engine there is used until the next one has to be put in place, which asks for the password anyway.
+const BEFORE: &str = "neuralgtr-native-browser";
 const PKEXEC: &str = "/usr/bin/pkexec";
 const RULE: &str = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
 const ABI: &str = "/etc/apparmor.d/abi/4.0";
@@ -32,11 +34,24 @@ pub fn outside(program: &Path) -> Command {
     command
 }
 
-fn profile() -> String {
+fn home(name: &str) -> PathBuf {
+    Path::new("/opt").join(name)
+}
+
+fn own(name: &str) -> String {
+    format!("/etc/apparmor.d/{name}-own")
+}
+
+fn profile(name: &str) -> String {
     PROFILE
-        .replace("/usr/lib/neuralgtr-native/resources/browser", HOME)
-        .replace("neuralgtr-native-browser ", "neuralgtr-native-browser-own ")
-        .replace("local/neuralgtr-native-browser>", "local/neuralgtr-native-browser-own>")
+        .replace("/usr/lib/neuralgtr-desktop/resources/browser", &format!("/opt/{name}"))
+        .replace("profile neuralgtr-desktop-browser ", &format!("profile {name}-own "))
+        .replace("local/neuralgtr-desktop-browser>", &format!("local/{name}-own>"))
+}
+
+/// What a profile says, without the words for its reader, which may have been others in an earlier version.
+fn rules(profile: &str) -> impl Iterator<Item = &str> {
+    profile.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'))
 }
 
 #[derive(Debug, Clone)]
@@ -86,15 +101,19 @@ impl Locked {
     }
 
     /// Where the engine is then. The app checks every file there before each start, as in its package.
-    pub fn home() -> &'static Path {
-        Path::new(HOME)
+    pub fn home(&self) -> PathBuf {
+        home(if !self.on_as(NAME) && self.on_as(BEFORE) { BEFORE } else { NAME })
     }
 
     /// Whether this app's own engine is there, with our profile where the system wants one. After an update of the app it may be an older one, which is never started.
     pub fn on(&self) -> bool {
+        self.on_as(NAME) || self.on_as(BEFORE)
+    }
+
+    fn on_as(&self, name: &str) -> bool {
         let same = |a: &Path, b: &Path| matches!((fs::read(a), fs::read(b)), (Ok(a), Ok(b)) if a == b);
-        same(&Path::new(HOME).join("files.txt"), &self.engine.join("files.txt"))
-            && (!ruled() || fs::read_to_string(self.seen(OWN)).is_ok_and(|w| w.trim_end() == profile().trim_end()))
+        same(&home(name).join("files.txt"), &self.engine.join("files.txt"))
+            && (!ruled() || fs::read_to_string(self.seen(&own(name))).is_ok_and(|w| rules(&w).eq(rules(&profile(name)))))
     }
 
     /// Asks for the password, and takes as long as the user does. False for one who dismissed the question, which has changed nothing.
@@ -118,7 +137,7 @@ impl Locked {
                 .map_err(|e| e.to_string())?;
             // An AppImage is mounted for its user alone, and a Flatpak has paths of its own: root can't read there, so it is given the files.
             let stream = files.stdout.take().map_or_else(Stdio::null, Stdio::from);
-            root.args(["put", &self.list, &profile()]);
+            root.args(["put", &self.list, &profile(NAME)]);
             let done = ended(root.stdin(stream));
             // It would wait for a reader that is gone.
             let _ = files.kill();
@@ -170,17 +189,20 @@ mod tests {
 
     #[test]
     fn the_profile_names_the_place_that_only_root_writes_to_and_nothing_else() {
-        let own = profile();
-        let line = own.lines().find(|l| l.starts_with("profile ")).unwrap();
-        assert_eq!(
-            line,
-            "profile neuralgtr-native-browser-own /opt/neuralgtr-native-browser/ngtr-browser/ngtr-browser{,-helper} flags=(unconfined) {"
-        );
-        assert!(
-            own.contains("include if exists <local/neuralgtr-native-browser-own>") && !own.contains("/usr/lib/"),
-            "{own}"
-        );
-        for place in [HOME, OWN, RULE] {
+        // The second as 0.7.0 wrote it, or its engine would count as not set up.
+        for name in [NAME, BEFORE] {
+            let own = profile(name);
+            let want = [
+                "abi <abi/4.0>,".to_owned(),
+                "include <tunables/global>".to_owned(),
+                format!("profile {name}-own /opt/{name}/ngtr-browser/ngtr-browser{{,-helper}} flags=(unconfined) {{"),
+                "userns,".to_owned(),
+                format!("include if exists <local/{name}-own>"),
+                "}".to_owned(),
+            ];
+            assert_eq!(rules(&own).collect::<Vec<_>>(), want);
+        }
+        for place in [home(NAME).to_str().unwrap(), &own(NAME), RULE] {
             assert!(ROOT.contains(&format!("={place}\n")), "the script has another place than {place}");
         }
         assert!(ROOT.contains(ABI));
@@ -206,7 +228,7 @@ mod tests {
         };
         assert!(wanted(read("1\n", "unconfined\n")));
         assert!(!wanted(read("0\n", "unconfined\n")));
-        assert!(!wanted(read("1\n", "snap.neuralgtr-native.neuralgtr-native (enforce)\n")));
+        assert!(!wanted(read("1\n", "snap.neuralgtr-desktop.neuralgtr-desktop (enforce)\n")));
         assert!(!wanted(|_: &str| None));
     }
 }

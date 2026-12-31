@@ -82,6 +82,20 @@ export function removeMention(text: string, name: string): string {
   return out;
 }
 
+/**
+ * What an edit of the text does to its pictures: `lost` are the attached ones it no longer names, and `back` those lost
+ * earlier (`gone`) that it names again, after an undo or a paste. One that was never named isn't touched.
+ */
+export function picturesAfterEdit<T extends { kind: string; name: string }>(before: string, after: string, attached: readonly T[], gone: readonly T[]): { lost: T[]; back: T[] } {
+  const named = (text: string, list: readonly T[]) => {
+    const found = new Set(mentionParts(text, list.map((a) => a.name)).map((p) => p.name));
+    return list.filter((a) => found.has(a.name));
+  };
+  const lost = named(before, attached.filter((a) => a.kind === "image")).filter((a) => !after.includes(`@${a.name}`));
+  const back = named(after, gone).filter((a) => !attached.some((b) => b.name === a.name));
+  return { lost, back };
+}
+
 /** The picture whose `@name` (or the space after it) ends at the cursor: Backspace there removes the whole mention. */
 export function mentionBefore(text: string, cursor: number, names: readonly string[]): { name: string; start: number } | null {
   let at = 0;

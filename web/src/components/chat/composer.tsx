@@ -232,6 +232,7 @@ export function Composer({
     onSend(withQuestion(text), attachments);
     setText("");
     setAttachments([]);
+    images.sent();
     setError(null);
   };
 
@@ -407,6 +408,7 @@ export function Composer({
             value={text}
             onChange={(e) => {
               voice.typed();
+              images.edited(e.target.value);
               setText(e.target.value);
               setSlashActive(0);
             }}

@@ -8,8 +8,9 @@
  *
  * - apt: `dists/stable/<path>` → the release file `apt-<path with / as _>`; `pool/main/n/neuralgtr/<file>.deb` → that
  *   `.deb`.
- * - The native app's are its own, at `/linux/native/apt` and `/linux/native/rpm`, with `neuralgtr-native` in the pool's path
- *   and `native-` before the names of the metadata's files (docs/product/desktop-core.md#linux-repositories).
+ * - Those are the Electron app's. Today's app has its own at `/linux/desktop/apt` and `/linux/desktop/rpm`, with `neuralgtr-desktop` in
+ *   the pool's path and `desktop-` before the names of the metadata's files (docs/product/desktop-core.md#linux-repositories). 0.7.0 called
+ *   all three "native" and asks at `/linux/native/`: it gets the same, so that its system's updates bring the package of the new name.
  * - rpm: `repodata/<file>` → the release file `rpm-repodata_<file>`; `<file>.rpm` → that `.rpm`.
  */
 
@@ -20,8 +21,8 @@ export type RepoAnswer = { kind: "redirect"; url: string } | { kind: "not-found"
 /** One path segment of a file name a release can hold: no slashes, dots-only or empty names. */
 const NAME = /^(?!\.+$)[A-Za-z0-9._+-]+$/;
 
-/** What the native app's repositories have before the names of their metadata's files. */
-const NATIVE = "native-";
+/** What the files of the app's metadata begin with, and the package in the pool: today's and 0.7.0's. */
+const OWN = [{ before: "desktop-", program: "neuralgtr-desktop" }, { before: "native-", program: "neuralgtr-native" }];
 
 /** The release file a repository path is, or null when the path isn't one. */
 function releaseFile(repo: string, path: string[], program = "neuralgtr"): string | null {
@@ -42,19 +43,20 @@ function releaseFile(repo: string, path: string[], program = "neuralgtr"): strin
 /** What a repository begins with: a release without it has no repository. */
 const INDEX: Record<string, string> = { apt: "apt-InRelease", rpm: "rpm-repodata_repomd.xml" };
 
-/** Where `/linux/<repo>/<path>` or `/linux/native/<repo>/<path>` sends apt or dnf: a file of the latest stable release with that repository, else not found. */
+/** Where `/linux/<repo>/<path>` or `/linux/desktop/<repo>/<path>` sends apt or dnf: a file of the latest stable release with that repository, else not found. */
 export function linuxRepoAnswer(releases: Release[], repo: string, path: string[]): RepoAnswer {
-  if (repo === "native") {
-    const name = releaseFile(path[0], path.slice(1), "neuralgtr-native");
-    return answer(releases, `${NATIVE}${INDEX[path[0]]}`, name && (/^(?:apt-|rpm-repodata_)/.test(name) ? NATIVE + name : name));
-  }
-  return answer(releases, INDEX[repo], releaseFile(repo, path));
+  if (repo !== "desktop" && repo !== "native") return answer(newestWith(releases, INDEX[repo]), releaseFile(repo, path));
+  const index = INDEX[path[0]];
+  const release = newestWith(releases, ...OWN.map((o) => `${o.before}${index}`));
+  const own = OWN.find((o) => release?.assets.some((a) => a.name === `${o.before}${index}`));
+  const name = own ? releaseFile(path[0], path.slice(1), own.program) : null;
+  return answer(release, name && (/^(?:apt-|rpm-repodata_)/.test(name) ? own!.before + name : name));
 }
 
-/** That file of the latest stable release that has the repository's index. */
-function answer(releases: Release[], index: string, name: string | null): RepoAnswer {
-  const has = (r: Release, file: string) => r.assets.find((a) => a.name === file);
-  const release = releases.find((r) => !r.prerelease && has(r, index));
-  const url = name && release ? has(release, name)?.url : undefined;
+/** The latest stable release that has one of these files, a repository's index. */
+const newestWith = (releases: Release[], ...indexes: string[]) => releases.find((r) => !r.prerelease && r.assets.some((a) => indexes.includes(a.name)));
+
+function answer(release: Release | undefined, name: string | null): RepoAnswer {
+  const url = release?.assets.find((a) => a.name === name)?.url;
   return url ? { kind: "redirect", url } : { kind: "not-found" };
 }

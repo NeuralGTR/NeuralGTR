@@ -11,7 +11,6 @@ import {
   reachOfHost,
   reachOfIp,
   readAddress,
-  requestAllowed,
   safeFileName,
   submitNeedsAsk,
   untrusted,
@@ -106,20 +105,7 @@ describe("where an address leads", () => {
   });
 });
 
-describe("requests a website may make", () => {
-  it.each([
-    ["public", false, ["public", "public"], true],
-    ["loopback", false, ["public", "public"], false],
-    ["loopback", true, [], false],
-    ["loopback", false, ["private", "private"], false],
-    ["private", false, ["public", "public"], false],
-    ["private", true, ["public"], true],
-    ["private", false, ["private", "private"], true],
-    // A page from the internet framed by one on the local network, and a worker with no page.
-    ["private", false, ["public", "private"], false],
-    ["private", false, [], false],
-  ] as const)("to %s, main frame %s, from %j: %s", (to, mainFrame, from, ok) => expect(requestAllowed({ to, mainFrame, from })).toBe(ok));
-
+describe("the page a website's tab may show", () => {
   it.each([
     ["https://example.com/", true],
     ["http://192.168.1.1/", true],

@@ -12,12 +12,10 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { createWriteStream, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, rm, statfs, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 
 import type { Locale } from "@/messages";
 
@@ -26,7 +24,7 @@ import { commandEnv } from "./code/rules.js";
 import { readGguf, type GgufInfo } from "./gguf.js";
 import { translator } from "./i18n.js";
 import { IDLE, busy, transition, type DownloadEvent, type DownloadState } from "./local-download-machine.js";
-import { earlierFound, foundId, sharedFile, takeModel } from "./local-earlier.js";
+import { HttpStatus, fetchFile } from "./local-fetch.js";
 import { findModels, type FoundModel } from "./local-found.js";
 import { MLX_BYTES, MLX_ENV, diskCacheEnv, mlxArgs, mlxFiles, mlxFolder, mlxFolderName } from "./local-mlx-rules.js";
 import { BUNDLED_CATALOG, betterPick, type Catalog } from "@/lib/models/local-catalog";
@@ -204,8 +202,6 @@ export interface CoreOptions {
   askTooBig: (q: { name: string; size: number; fit: Fit }) => Promise<boolean>;
   /** Overrides the saved idle setting (the server's `--idle-minutes`). */
   idleMinutes?: number;
-  /** The data folder of the app that this one takes the place of, whose downloads are offered here (local-earlier.ts). */
-  earlier?: () => string | null;
   /** The recommended models (web/src/lib/models/local-catalog.ts): a newer list the app fetched, else the bundled one. */
   catalog?: () => Catalog;
   /** Whether a model is loading or answering, or a download is running: the app keeps the computer awake for it. */
@@ -265,6 +261,21 @@ export function probeGpu(): Promise<Hardware["gpu"]> {
 
 export type LocalCore = ReturnType<typeof createLocalCore>;
 
+/** The file that says which model it is: itself, or the first weights of an MLX model's folder. */
+function weightsOf(m: Pick<LocalModel, "path" | "engine">): string {
+  if (m.engine !== "mlx") return m.path;
+  const first = statSync(m.path, { throwIfNoEntry: false })?.isDirectory() ? readdirSync(m.path).filter((f) => f.endsWith(".safetensors")).sort()[0] : undefined;
+  return first ? path.join(m.path, first) : m.path;
+}
+
+/**
+ * Whether deleting it here frees nothing: 0.7.0 took over the Electron app's downloads as the same files under names of its own, so
+ * that app may still have it.
+ */
+export function sharedFile(m: Pick<LocalModel, "path" | "engine" | "managed">): boolean {
+  return m.managed && (statSync(weightsOf(m), { throwIfNoEntry: false })?.nlink ?? 1) > 1;
+}
+
 export function createLocalCore(o: CoreOptions) {
   const t = translator("desktop.localModels", o.locale);
 
@@ -312,12 +323,29 @@ export function createLocalCore(o: CoreOptions) {
     return download;
   }
 
+  /**
+   * A file or folder of ours that a list names by its full path. 0.7.0's data folder was called NeuralGTR Native, and the app has renamed it
+   * since (docs/product/desktop-core.md#its-name): what was there is at the same place below today's.
+   */
+  function here(at: string): string {
+    const rest = /[\\/]NeuralGTR Native[\\/](.+)$/.exec(at)?.[1];
+    if (!rest || existsSync(at)) return at;
+    const now = path.join(o.dataDir(), rest);
+    return existsSync(now) ? now : at;
+  }
+  const allHere = (m: LocalModel): LocalModel => ({
+    ...m,
+    path: here(m.path),
+    ...(m.encoder ? { encoder: { ...m.encoder, path: here(m.encoder.path) } } : {}),
+    ...(m.draft ? { draft: { ...m.draft, path: here(m.draft.path) } } : {}),
+  });
+
   const customFile = () => path.join(o.dataDir(), "local-custom.json");
   const adaptersDir = () => path.join(o.dataDir(), "adapters");
   function customs(): CustomModel[] {
     try {
       const list = JSON.parse(readFileSync(customFile(), "utf8")) as CustomModel[];
-      return Array.isArray(list) ? list : [];
+      return Array.isArray(list) ? list.map((c) => (c.adapter ? { ...c, adapter: { ...c.adapter, path: here(c.adapter.path) } } : c)) : [];
     } catch {
       return [];
     }
@@ -342,7 +370,7 @@ export function createLocalCore(o: CoreOptions) {
     try {
       const list = JSON.parse(readFileSync(listFile(), "utf8")) as LocalModel[];
       // A projector saved by an older build (it could download one as a model) can never load, so it isn't listed.
-      return Array.isArray(list) ? list.filter((m) => existsSync(m.path) && !notAModel(m.path)) : [];
+      return Array.isArray(list) ? list.map(allHere).filter((m) => existsSync(m.path) && !notAModel(m.path)) : [];
     } catch {
       return [];
     }
@@ -358,7 +386,8 @@ export function createLocalCore(o: CoreOptions) {
 
   function settings(): LocalSettings {
     try {
-      return settingsFrom(JSON.parse(readFileSync(settingsFile(), "utf8")));
+      const kept = settingsFrom(JSON.parse(readFileSync(settingsFile(), "utf8")));
+      return { ...kept, folder: kept.folder && here(kept.folder), folders: kept.folders.map(here) };
     } catch {
       return settingsFrom(null);
     }
@@ -570,11 +599,9 @@ export function createLocalCore(o: CoreOptions) {
           running: state && { ready: state === "ready" },
         };
       }),
-      // The earlier app's, Ollama's and LM Studio's, minus the ones already added.
-      found: [
-        ...ofEarlier(list).map((m) => ({ id: foundId(m), name: m.name, size: m.size, app: t("earlierApp"), engine: m.engine ?? ("llama" as const) })),
-        ...findModels({ home: os.homedir(), platform: process.platform, env: process.env }).filter((f) => !list.some((m) => m.path === f.path)),
-      ]
+      // Ollama's and LM Studio's, minus the ones already added.
+      found: findModels({ home: os.homedir(), platform: process.platform, env: process.env })
+        .filter((f) => !list.some((m) => m.path === f.path))
         .filter((f) => f.engine !== "mlx" || mlxOn())
         .map((f) => ({ id: f.id, name: f.name, size: f.size, app: f.app, engine: f.engine, fit: fitOf({ size: f.size }, { ...hw, freeDisk: null }) })),
       mlx: { available: mlxOn(), installed: !!o.mlx?.python(), outdated: mlxOn() && !!o.mlx?.outdated() },
@@ -658,31 +685,19 @@ export function createLocalCore(o: CoreOptions) {
       }
       const part = `${dest}.part`;
       try {
-        // A download that stops sending for a minute ends as failed instead of hanging.
-        const stall = new AbortController();
-        let timer = setTimeout(() => stall.abort(), 60_000);
-        const res = await fetch(p.url, { signal: AbortSignal.any([signal, stall.signal]), redirect: "follow" });
-        if (!res.ok || !res.body) throw httpError(res.status);
-        const body = Readable.fromWeb(res.body as import("node:stream/web").ReadableStream<Uint8Array>);
         let last = 0;
-        body.on("data", (c: Buffer) => {
-          done += c.length;
-          clearTimeout(timer);
-          timer = setTimeout(() => stall.abort(), 60_000);
+        await fetchFile(p.url, part, p.size, signal, (bytes) => {
+          done += bytes;
           if (Date.now() - last > 400) {
             last = Date.now();
             dispatch({ type: "progress", id, done });
           }
         });
-        try {
-          await pipeline(body, createWriteStream(part));
-        } finally {
-          clearTimeout(timer);
-        }
         await rename(part, dest);
       } catch (err) {
         await rm(part, { force: true });
         if (signal.aborted) throw err;
+        if (err instanceof HttpStatus) throw httpError(err.status);
         if (err instanceof Error && err.name === "AbortError") throw stalled();
         throw err instanceof TypeError ? offline() : err;
       }
@@ -852,24 +867,9 @@ export function createLocalCore(o: CoreOptions) {
     return encoder ? { path: path.join(at, encoder.path), size: encoder.size } : undefined;
   }
 
-  /** The earlier app's downloads that aren't here; those that it uses from Ollama and LM Studio are found there. */
-  const ofEarlier = (list: LocalModel[]) => {
-    const from = o.earlier?.();
-    return from ? earlierFound(from, list).filter((m) => !m.app) : [];
-  };
-
-  /** Adds one of Ollama's or LM Studio's models, used in place, or one of the earlier app's, whose file both apps have then. */
+  /** Adds one of Ollama's or LM Studio's models, used in place. */
   function useFound(wanted: unknown): string {
     const list = load();
-    const theirs = ofEarlier(list).find((m) => foundId(m) === wanted);
-    if (theirs) {
-      const taken = takeModel(o.earlier!()!, theirs, defaultDir());
-      if (!taken) throw new Error(t("notTaken", { name: theirs.name }));
-      const id = list.some((m) => m.id === theirs.id) ? modelIdFromName(theirs.id, list.map((m) => m.id)) : theirs.id;
-      save([...list, { id, ...taken }]);
-      o.changed();
-      return id;
-    }
     const f = findModels({ home: os.homedir(), platform: process.platform, env: process.env }).find((x) => x.id === wanted);
     if (!f) throw new Error(t("unknown"));
     const had = list.find((m) => m.path === f.path);
@@ -1216,7 +1216,7 @@ export function createLocalCore(o: CoreOptions) {
       try {
         for (const p of m.engine === "mlx" ? [m.path] : parts) await rm(p, { recursive: m.engine === "mlx", force: true });
       } catch (e) {
-        // Windows may refuse to delete a file that a program has open, also when it is open under its other name (local-earlier.ts).
+        // Windows may refuse to delete a file that a program has open, also when it is open under its other name (sharedFile).
         if (["EBUSY", "EPERM", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "") && sharedFile(m)) throw new Error(t("openElsewhere", { name: m.name }), { cause: e });
         throw e;
       }

@@ -1,7 +1,4 @@
-/**
- * What a window may ask of the main process and hear from it: the preload's allowlist (preload.cts), and the native
- * app's (src/app-host/main.ts, docs/product/desktop-core.md#the-app-host). The main process checks every call again.
- */
+/** What the app's window may ask of its host and hear from it (src/app-host/main.ts, docs/product/desktop-core.md#the-app-host). Each call is checked again where it is answered. */
 
 export const CALLS: ReadonlySet<string> = new Set([
   "code:info",
@@ -121,9 +118,6 @@ export const CALLS: ReadonlySet<string> = new Set([
   "plan:welcomed",
   "counting:get",
   "counting:set",
-  "updates:status",
-  "updates:check",
-  "updates:restart",
   "updates:whats-new",
   "updates:whats-new-seen",
   "phone:list",
@@ -138,7 +132,6 @@ export const CALLS: ReadonlySet<string> = new Set([
   "local-models:status",
   "keep-awake:get",
   "language:set",
-  "shortcuts:set",
   "keep-awake:set",
   "local-models:add-file",
   "local-models:download",
@@ -180,14 +173,6 @@ export const CALLS: ReadonlySet<string> = new Set([
   "local-api:status",
   "local-api:set",
   "local-api:new-key",
-  "windows:ready",
-  "windows:tabs",
-  "windows:move",
-  "windows:show",
-  "windows:new",
-  "windows:main",
-  "windows:close",
-  "windows:look",
   "elsewhere:choices",
   "elsewhere:forget",
   "elsewhere:connect",
@@ -199,14 +184,6 @@ export const CALLS: ReadonlySet<string> = new Set([
   "elsewhere:retry",
   "elsewhere:close",
   "elsewhere:command",
-  // Giving everything to the native app: the main process asks the user first (src/handover/install.ts).
-  "give:state",
-  "give:start",
-  "give:delete",
-  "give:stop",
-  "give:plan",
-  "give:item",
-  "give:read",
 ]);
 
 export const EVENTS: ReadonlySet<string> = new Set([
@@ -226,12 +203,7 @@ export const EVENTS: ReadonlySet<string> = new Set([
   "mcp:form",
   "screen:setup",
   "screen:live",
-  "updates:changed",
   "code:cloud-changed",
-  "windows:changed",
-  "windows:open-session",
   "elsewhere:state",
   "elsewhere:message",
-  "give:changed",
-  "give:read",
 ]);

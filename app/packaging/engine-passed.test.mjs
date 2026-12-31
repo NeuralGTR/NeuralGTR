@@ -90,8 +90,8 @@ test("a system on which websites open is one whose tests a release asks for", ()
   for (const [, system, processor] of systems) assert.ok(asked.includes(`"${JOBS[system]?.[processor]}"`), `${system} ${processor}`);
 });
 
-test("a release builds nothing of the native app before that was asked, and makes no draft without it", () => {
-  const release = readFileSync(path.join(import.meta.dirname, "..", "..", ".github", "workflows", "desktop-builds.yml"), "utf8").replaceAll("\r\n", "\n");
+test("a release builds nothing of the app before that was asked, and makes no draft without it", () => {
+  const release = readFileSync(path.join(import.meta.dirname, "..", "..", ".github", "workflows", "release.yml"), "utf8").replaceAll("\r\n", "\n");
   const job = (name) => new RegExp(`^  ${name}:\\n((?:(?:    .*)?\\n)+)`, "m").exec(release)[1];
   const first = job("native-shared");
   assert.match(first, /^ {8}run: node app\/packaging\/engine-passed\.mjs$/m);

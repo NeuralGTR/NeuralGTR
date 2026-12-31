@@ -1,4 +1,4 @@
-// winget's entry for a release with the native app (docs/product/desktop-core.md#homebrew-and-winget):
+// winget's entry for a release with the native app (docs/product/desktop.md#winget):
 //   node app/packaging/winget.mjs <folder with SHA256SUMS.txt> <version> <YYYY-MM-DD> <folder for the entry>
 // Written here and not with `wingetcreate update`, which wants a version of the same kind there already.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";

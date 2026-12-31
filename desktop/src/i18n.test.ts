@@ -18,8 +18,7 @@ describe("systemLocale", () => {
 describe("translator", () => {
   it("formats the desktop namespace's messages with their arguments", () => {
     const t = translator("desktop.updates");
-    expect(t("version", { version: "1.2.3" })).toBe("Version 1.2.3");
-    expect(t("ready", { name: t("readyFallbackName") })).toBe("A new version of NeuralGTR is ready");
+    expect(t("ready", { name: "NeuralGTR 1.2.3" })).toBe("NeuralGTR 1.2.3 is ready");
   });
 
   it("returns the key for a message it doesn't have, never a blank", () => {

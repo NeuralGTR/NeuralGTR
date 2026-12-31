@@ -1,6 +1,6 @@
-# The native app for Arch Linux, from its .deb, which has the browser engine (docs/product/desktop-core.md#flatpak-snap-and-arch). It isn't in the
+# The desktop app for Arch Linux, from its .deb, which has the browser engine (docs/product/desktop-core.md#flatpak-snap-and-arch). It isn't in the
 # AUR yet. ../aur.mjs writes the version and the sums. What changes here changes in SRCINFO too: CI compares them.
-pkgname=neuralgtr-native-bin
+pkgname=neuralgtr-desktop-bin
 pkgver=@PKGVER@
 pkgrel=1
 pkgdesc="A free AI workspace for local models, with a coding agent"
@@ -16,8 +16,10 @@ optdepends=('bubblewrap: the command sandbox'
             'pipewire-alsa: sound through PipeWire'
             'pulseaudio-alsa: sound through PulseAudio'
             'xdg-desktop-portal: file windows')
-provides=('neuralgtr-native')
-conflicts=('neuralgtr-native')
+provides=('neuralgtr-desktop')
+# What it was called in 0.7.0.
+conflicts=('neuralgtr-desktop' 'neuralgtr-native')
+replaces=('neuralgtr-native-bin')
 options=('!strip' '!debug')
 source_x86_64=("${url}/releases/download/v@VERSION@/NeuralGTR-@VERSION@-linux-x86_64.deb")
 source_aarch64=("${url}/releases/download/v@VERSION@/NeuralGTR-@VERSION@-linux-aarch64.deb")
@@ -27,5 +29,5 @@ sha256sums_aarch64=('@SUM_aarch64@')
 package() {
   bsdtar -xf "$srcdir"/data.tar.* -C "$pkgdir"
   # What its scripts add on Debian and Ubuntu.
-  rm -rf "$pkgdir/usr/lib/neuralgtr-native/linux-repo" "$pkgdir/usr/lib/neuralgtr-native/apparmor-browser"
+  rm -rf "$pkgdir/usr/lib/neuralgtr-desktop/linux-repo" "$pkgdir/usr/lib/neuralgtr-desktop/apparmor-browser"
 }

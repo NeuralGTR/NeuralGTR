@@ -1,20 +1,29 @@
-# The native app's .rpm, after install or upgrade: adds its own dnf/yum repository, as deb-postinst does for apt.
-DIR=/usr/lib/neuralgtr-native/linux-repo
+# The desktop app's .rpm, after install or upgrade: adds its own dnf/yum repository, as deb-postinst does for apt.
+# In the place of 0.7.0's package, which is still there now: rpm-posttrans goes by it.
+if [ -d /usr/lib/neuralgtr-native ] && [ ! -L /usr/lib/neuralgtr-native ]; then mkdir -p /var/lib/rpm-state && : > /var/lib/rpm-state/neuralgtr-renamed; fi
+DIR=/usr/lib/neuralgtr-desktop/linux-repo
 if [ -f "$DIR/key.asc" ] && [ -f "$DIR/origin" ] && ! { [ -f /etc/default/neuralgtr ] && grep -qx 'add_repository=false' /etc/default/neuralgtr; }; then
   mkdir -p /etc/pki/rpm-gpg /etc/yum.repos.d
-  cp "$DIR/key.asc" /etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-native
-  chmod 644 /etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-native
-  if [ ! -e /etc/yum.repos.d/neuralgtr-native.repo ]; then
-    cat > /etc/yum.repos.d/neuralgtr-native.repo <<REPO
-[neuralgtr-native]
+  cp "$DIR/key.asc" /etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-desktop
+  chmod 644 /etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-desktop
+  REPO=/etc/yum.repos.d/neuralgtr-desktop.repo
+  OLD=/etc/yum.repos.d/neuralgtr-native.repo
+  if [ ! -e "$REPO" ] && [ -e "$OLD" ]; then
+    # 0.7.0's, with what the user changed in it. The old one goes with its package.
+    sed 's,/linux/native/rpm,/linux/desktop/rpm,; s,neuralgtr-native,neuralgtr-desktop,g' "$OLD" > "$REPO.new"
+    chmod 644 "$REPO.new"
+    mv "$REPO.new" "$REPO"
+  elif [ ! -e "$REPO" ]; then
+    cat > "$REPO" <<REPO
+[neuralgtr-desktop]
 name=NeuralGTR
-baseurl=$(cat "$DIR/origin")/linux/native/rpm
+baseurl=$(cat "$DIR/origin")/linux/desktop/rpm
 enabled=1
 gpgcheck=1
 repo_gpgcheck=1
-gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-native
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-desktop
 REPO
-    chmod 644 /etc/yum.repos.d/neuralgtr-native.repo
+    chmod 644 "$REPO"
   fi
 fi
 exit 0

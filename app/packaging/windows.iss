@@ -1,4 +1,4 @@
-; The native app's Windows installer, compiled by windows.mjs (docs/product/desktop-core.md#packages). For one user, without
+; The app's Windows installer, compiled by windows.mjs (docs/product/desktop-core.md#packages). For one user, without
 ; an administrator. The program is beside a folder named after its version with everything else: a new version's folder is
 ; written whole before the program is replaced, so one that stops halfway leaves the old app as it was.
 
@@ -38,7 +38,7 @@ Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#Program}.exe"; AppUserModelID
 Filename: "{app}\{#Program}.exe"; Description: "{cm:LaunchProgram,{#Name}}"; Flags: nowait postinstall skipifsilent
 
 [Registry]
-; Written by the app when the user has it start at login; only taken away here.
+; Written by the app when the user has it start at login; only taken away here, and led to today's program (LeadToNew).
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "com.neuralgtr.native"; Flags: uninsdeletevalue dontcreatekey
 ; Links that open the app. It takes one only when nothing is beside it in the command.
 Root: HKCU; Subkey: "Software\Classes\neuralgtr"; ValueType: string; ValueData: "URL:{#Name}"; Flags: uninsdeletekey
@@ -101,19 +101,30 @@ begin
   Result := ExpandConstant('{app}\{#Program}.exe');
 end;
 
+{ What the program was called in 0.7.0. }
+function OldFile: String;
+begin
+  Result := ExpandConstant('{app}\{#Before}.exe');
+end;
+
 { Windows lets no one write to a program that runs. }
-function Running: Boolean;
+function Runs(const Name: String): Boolean;
 var
   F: TFileStream;
 begin
   Result := False;
-  if FileExists(AppFile) then
+  if FileExists(Name) then
     try
-      F := TFileStream.Create(AppFile, fmOpenReadWrite);
+      F := TFileStream.Create(Name, fmOpenReadWrite);
       F.Free;
     except
       Result := True;
     end;
+end;
+
+function Running: Boolean;
+begin
+  Result := Runs(AppFile) or Runs(OldFile);
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
@@ -151,10 +162,58 @@ begin
   end;
 end;
 
+{ The user's own shortcuts in a folder that open the program under its old name, and no others. }
+procedure LeadShortcuts(const Folder: String);
+var
+  F: TFindRec;
+  Shell, Link: Variant;
+begin
+  if not FindFirst(Folder + '\*.lnk', F) then
+    Exit;
+  try
+    Shell := CreateOleObject('WScript.Shell');
+    repeat
+      try
+        Link := Shell.CreateShortcut(Folder + '\' + F.Name);
+        if CompareText(Link.TargetPath, OldFile) = 0 then
+        begin
+          Link.TargetPath := AppFile;
+          Link.Save;
+          Log('This shortcut opens the new program now: ' + F.Name);
+        end;
+      except
+        Log('This shortcut was left as it is: ' + F.Name + ': ' + GetExceptionMessage);
+      end;
+    until not FindNext(F);
+  except
+    Log('The shortcuts could not be looked at: ' + GetExceptionMessage);
+  finally
+    FindClose(F);
+  end;
+end;
+
+{ From the program's old name to today's: what starts it, and last the old program itself. One that stops before that is finished by the next installer. }
+procedure LeadToNew;
+var
+  Key, Start: String;
+begin
+  if not FileExists(OldFile) then
+    Exit;
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Run';
+  if RegQueryStringValue(HKCU, Key, 'com.neuralgtr.native', Start) and (StringChangeEx(Start, OldFile, AppFile, True) > 0) then
+    if not RegWriteStringValue(HKCU, Key, 'com.neuralgtr.native', Start) then
+      Log('The entry for the login could not be written.');
+  LeadShortcuts(ExpandConstant('{userdesktop}'));
+  LeadShortcuts(ExpandConstant('{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar'));
+  if not DeleteFile(OldFile) then
+    Log('The program under its old name could not be deleted.');
+end;
+
 procedure CurStepChanged(Step: TSetupStep);
 begin
   if Step = ssPostInstall then
   begin
+    LeadToNew;
     DeleteOthers;
     if not HasWebView2 then
       GetWebView2;
@@ -165,7 +224,11 @@ end;
 procedure DeinitializeSetup;
 var
   Code: Integer;
+  Start: String;
 begin
-  if (ExpandConstant('{param:RESTARTAPP|0}') = '1') and FileExists(ExpandConstant('{localappdata}\Programs\{#Name}\{#Program}.exe')) then
-    Exec(ExpandConstant('{localappdata}\Programs\{#Name}\{#Program}.exe'), '', '', SW_SHOWNORMAL, ewNoWait, Code);
+  Start := ExpandConstant('{localappdata}\Programs\{#Name}\{#Program}.exe');
+  if not FileExists(Start) then
+    Start := ExpandConstant('{localappdata}\Programs\{#Name}\{#Before}.exe');
+  if (ExpandConstant('{param:RESTARTAPP|0}') = '1') and FileExists(Start) then
+    Exec(Start, '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;

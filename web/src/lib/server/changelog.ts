@@ -3,6 +3,7 @@ import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 
 import { parseReleases, sourceRepo, type Release } from "@/lib/changelog/changelog";
+import { LAST_ELECTRON_TAG } from "@/lib/changelog/update-feed";
 
 /**
  * What the changelog shows (docs/product/web.md#changelog): the releases, or `unavailable` when GitHub couldn't be
@@ -34,12 +35,34 @@ export async function loadReleases(): Promise<ReleaseList> {
   return kept;
 }
 
+/** GitHub's longest page of releases. */
+const PAGE = 100;
+
+/**
+ * The newest releases, and the last one with the Electron app once it is no longer among them: old copies go on asking for its
+ * files (lib/changelog/update-feed.ts, linux-repo.ts). A list without it counts as no answer, or their `apt update` would fail.
+ */
 async function fetchReleases(): Promise<ReleaseList> {
+  const newest = await ask(`releases?per_page=${PAGE}`);
+  if (!newest) return { status: "unavailable" };
+  try {
+    const releases = parseReleases(newest);
+    if ((newest as unknown[]).length < PAGE || releases.some((r) => r.tag === LAST_ELECTRON_TAG)) return { status: "ok", releases };
+    const last = await ask(`releases/tags/${LAST_ELECTRON_TAG}`);
+    return last ? { status: "ok", releases: [...releases, ...parseReleases([last])] } : { status: "unavailable" };
+  } catch (err) {
+    console.warn(`changelog: GitHub releases weren't understood: ${err instanceof Error ? err.message : String(err)}`);
+    return { status: "unavailable" };
+  }
+}
+
+/** What GitHub says of the repository at `path`; an empty list without a repository, null when it couldn't be asked. */
+async function ask(path: string): Promise<unknown> {
   const repo = sourceRepo();
-  if (!repo) return { status: "ok", releases: [] };
+  if (!repo) return [];
   const token = process.env.NEURALGTR_GITHUB_TOKEN?.trim();
   try {
-    const res = await fetch(`https://api.github.com/repos/${repo.owner}/${repo.repo}/releases?per_page=100`, {
+    const res = await fetch(`https://api.github.com/repos/${repo.owner}/${repo.repo}/${path}`, {
       headers: {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
@@ -50,12 +73,12 @@ async function fetchReleases(): Promise<ReleaseList> {
     });
     if (!res.ok) {
       console.warn(`changelog: GitHub releases answered ${res.status}`);
-      return { status: "unavailable" };
+      return null;
     }
-    return { status: "ok", releases: parseReleases(await res.json()) };
+    return await res.json();
   } catch (err) {
     console.warn(`changelog: GitHub releases failed: ${err instanceof Error ? err.message : String(err)}`);
-    return { status: "unavailable" };
+    return null;
   }
 }
 

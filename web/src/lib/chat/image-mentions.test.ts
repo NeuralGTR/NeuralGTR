@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { messageContent } from "./attachment-content";
-import { insertMentions, mentionBefore, mentionParts, pictureName, removeMention } from "./image-mentions";
+import { insertMentions, mentionBefore, mentionParts, pictureName, picturesAfterEdit, removeMention } from "./image-mentions";
 
 describe("pictures named in a message", () => {
   it("numbers pasted pictures through the conversation, whatever their format", () => {
@@ -37,5 +37,33 @@ describe("pictures named in a message", () => {
       { type: "image_url", image_url: { url: "data:image/png;base64,b.png" } },
       { type: "text", text: "make @a.png like @b.png" },
     ]);
+  });
+});
+
+describe("a picture and its name in the text", () => {
+  const [a, b, notes] = [{ kind: "image", name: "a.png" }, { kind: "image", name: "b.png" }, { kind: "text", name: "notes.md" }];
+  const after = (before: string, now: string, gone: { kind: string; name: string }[] = [], attached = [a, b, notes]) => {
+    const { lost, back } = picturesAfterEdit(before, now, attached, gone);
+    return { lost: lost.map((x) => x.name), back: back.map((x) => x.name) };
+  };
+
+  it("go together, however the name was deleted", () => {
+    expect(after("is @a.png it", "is it").lost).toEqual(["a.png"]);
+    expect(after("is @a.png like @b.png", "").lost).toEqual(["a.png", "b.png"]);
+    expect(after("is @a.png it", "is @a.p it").lost).toEqual(["a.png"]);
+  });
+
+  it("leaves a picture that is still named, was never named, or isn't a picture", () => {
+    expect(after("@a.png or @a.png", "@a.png or ").lost).toEqual([]);
+    expect(after("hello", "").lost).toEqual([]);
+    expect(after("see @notes.md", "see ").lost).toEqual([]);
+    // Typing right after a name doesn't take the picture away.
+    expect(after("@a.png", "@a.pngs").lost).toEqual([]);
+  });
+
+  it("brings one back when its name is, unless another has that name now", () => {
+    expect(after("", "is @a.png it", [a], [b]).back).toEqual(["a.png"]);
+    expect(after("", "is it", [a], [b]).back).toEqual([]);
+    expect(after("", "@a.png", [a], [a]).back).toEqual([]);
   });
 });

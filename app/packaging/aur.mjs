@@ -30,10 +30,10 @@ export function writeAur(dir, version, debs, { whole = false } = {}) {
 export function packAur(release, version) {
   const near = mkdtempSync(path.join(os.tmpdir(), "aur-"));
   try {
-    const dir = path.join(near, "neuralgtr-native-bin");
+    const dir = path.join(near, "neuralgtr-desktop-bin");
     mkdirSync(dir);
     writeAur(dir, version, release, { whole: true });
-    execFileSync("tar", ["-czf", path.join(release, aurName(version)), "-C", near, "neuralgtr-native-bin"]);
+    execFileSync("tar", ["-czf", path.join(release, aurName(version)), "-C", near, "neuralgtr-desktop-bin"]);
   } finally {
     rmSync(near, { recursive: true, force: true });
   }

@@ -161,26 +161,7 @@ export function deviceKeysReady(): Promise<void> {
   return ready;
 }
 
-/** Without a keychain only this window has the keys: the main process, which names them in a handover, hears of them here. */
-export async function tellDeviceKeys(): Promise<void> {
-  const got = await desktopCall<{ keychain: boolean; held?: Held }>("agent:providers-get");
-  if (!got.keychain && !got.held) await push({ providers: legacyKey("providers"), search: legacyKey("search") });
-}
-
-/**
- * Reads the keychain again, for a window that doesn't have the settings and so isn't told when they change: a Code
- * window asks as it comes to the front (docs/product/desktop.md#windows).
- */
-export async function rereadDeviceKeys(): Promise<void> {
-  await deviceKeysReady();
-  const got = await desktopCall<Keys>("agent:providers-get").catch(() => null);
-  if (!got || state?.status !== "keychain") return;
-  const before = state;
-  for (const name of NAMES) state = transition(state, { type: "set", name, value: got[name] });
-  if (state !== before) listeners.forEach((fn) => fn());
-}
-
-/** Called when the keys are loaded, or read again and changed. */
+/** Called when the keys are loaded. */
 export function onDeviceKeysLoaded(fn: () => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);

@@ -1,0 +1,74 @@
+# The desktop app as a Flatpak, from the folder linux.mjs packaged (docs/product/desktop-core.md#packages):
+#   node app/packaging/linux.mjs flatpak
+#
+# Why these permissions: NeuralGTR Code works on folders anywhere on the computer and runs their commands, git, hooks and MCP servers with the
+# computer's own tools, so it needs the host file system and org.freedesktop.Flatpak (its programs run through `flatpak-spawn --host`,
+# desktop/src/code/host-command.ts; the command sandbox is then the computer's bubblewrap). /tmp is shared so the Code terminal's files are the
+# same on both sides.
+app-id: com.neuralgtr.NeuralGTR
+# GNOME's, for WebKitGTK, which freedesktop's own doesn't have.
+runtime: org.gnome.Platform
+runtime-version: "51"
+sdk: org.gnome.Sdk
+command: neuralgtr-desktop
+separate-locales: false
+finish-args:
+  - --share=ipc
+  - --share=network
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --device=dri
+  # The microphone and the loudspeaker.
+  - --socket=pulseaudio
+  - --filesystem=host
+  - --filesystem=/tmp
+  - --talk-name=org.freedesktop.Flatpak
+  # Asking whether a screen reader is on: without it the app tells one nothing.
+  - --talk-name=org.a11y.Bus
+  # Showing a file in its folder.
+  - --talk-name=org.freedesktop.FileManager1
+  - --talk-name=org.freedesktop.Notifications
+  - --talk-name=org.freedesktop.secrets
+  - --talk-name=org.kde.StatusNotifierWatcher
+build-options:
+  # The programs are finished: Node's own signature of itself, and ours, stay as they were checked.
+  strip: false
+  no-debuginfo: true
+modules:
+  # Reads aloud with a voice of the computer (desktop/src/app-host/system-voice.ts): the runtime has none.
+  - name: espeak-ng
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DCMAKE_BUILD_TYPE=Release
+      # It would fetch this while building, where there is no network.
+      - -DFETCHCONTENT_SOURCE_DIR_SONIC-GIT=/run/build/espeak-ng/sonic
+    sources:
+      - type: archive
+        url: https://github.com/espeak-ng/espeak-ng/archive/refs/tags/1.52.0.tar.gz
+        sha256: bb4338102ff3b49a81423da8a1a158b420124b055b60fa76cfb4b18677130a23
+      - type: git
+        url: https://github.com/waywardgeek/sonic.git
+        commit: fbf75c3d6d846bad3bb3d456cbc5d07d9fd8c104
+        dest: sonic
+    # From the folder it is built in, inside its sources.
+    post-install:
+      - install -Dm644 -t /app/share/licenses/com.neuralgtr.NeuralGTR/espeak-ng ../COPYING*
+      - install -Dm644 ../sonic/LICENSE /app/share/licenses/com.neuralgtr.NeuralGTR/espeak-ng/sonic-LICENSE
+    cleanup:
+      - /include
+      - /lib*/pkgconfig
+      - /lib*/*.a
+      - /share/vim
+  - name: neuralgtr-desktop
+    buildsystem: simple
+    sources:
+      - type: dir
+        path: ../build/flatpak-source
+    build-commands:
+      - mkdir -p /app/lib /app/bin
+      - cp -a neuralgtr-desktop /app/lib/neuralgtr-desktop
+      - ln -s /app/lib/neuralgtr-desktop/neuralgtr-desktop /app/bin/neuralgtr-desktop
+      - install -Dm644 com.neuralgtr.NeuralGTR.desktop /app/share/applications/com.neuralgtr.NeuralGTR.desktop
+      - install -Dm644 com.neuralgtr.NeuralGTR.metainfo.xml /app/share/metainfo/com.neuralgtr.NeuralGTR.metainfo.xml
+      - install -Dm644 icon-512.png /app/share/icons/hicolor/512x512/apps/com.neuralgtr.NeuralGTR.png

@@ -1,4 +1,4 @@
-//! A Mac app that was opened from its disk image or from Downloads offers once to move to Applications, as the Electron app does
+//! A Mac app that was opened from its disk image or from Downloads offers once to move to Applications
 //! (docs/product/desktop-core.md#moving-to-applications).
 
 use std::fs;
@@ -15,7 +15,7 @@ use crate::{OURS, message};
 
 /// The number of its question, which no question of the host's or of the updates' has.
 const MOVE: u64 = OURS - 3;
-/// The Electron app's file for the same answer.
+/// Kept in the data folder once the user said no.
 const STAYS: &str = "stay-outside-applications";
 
 #[derive(Clone)]
@@ -64,7 +64,7 @@ impl Offer {
 
     fn failed(&self, detail: String) -> Ask {
         let title = self.say("desktop.install.moveFailed");
-        message(MessageKind::Error, title, detail, [self.say("desktop.handover.close")], 0)
+        message(MessageKind::Error, title, detail, [self.say("localModels.setup.close")], 0)
     }
 
     /// The window's connection, with this question asked and its answer taken out.
@@ -115,7 +115,7 @@ mod tests {
                 let Ask::Message(m) = ask else { panic!("a message") };
                 for text in [&m.message, &m.detail].into_iter().chain(&m.buttons) {
                     assert!(
-                        !text.is_empty() && !text.contains("desktop.install") && !text.contains("desktop.handover"),
+                        !text.is_empty() && !text.contains("desktop.install") && !text.contains("localModels"),
                         "{locale}: {text}"
                     );
                 }

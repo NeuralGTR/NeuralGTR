@@ -34,7 +34,7 @@ const ipc = vi.hoisted(() => ({
   opened: [] as string[],
 }));
 
-vi.mock("electron", () => {
+vi.mock("../app-host/system", () => {
   const none = () => null;
   const stub = new Proxy({}, { get: () => vi.fn() });
   return {

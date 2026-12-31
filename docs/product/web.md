@@ -359,8 +359,9 @@ browser ──> /api/chat (Next.js route handler) ──> model server /v1/chat/
 - <a id="images-in-a-message"></a>**Images in a message:** a pasted, dropped or picked image is also named where the
   cursor is, as a chip: `@pasted-image-1.png`, or the file's own name as one word. So "make @pasted-image-1.png look
   like @pasted-image-2.png" says which is which, and the model gets each picture with its name. Numbers go on through
-  the chat. Click a thumbnail to name it again; **Backspace** after a chip, or the thumbnail's ×, removes both. More than
-  8 at once are attached without being named (`lib/chat/image-mentions.ts`, `hooks/use-image-mentions.ts`; Code and
+  the chat. Click a thumbnail to name it again; **Backspace** after a chip, or the thumbnail's ×, removes both.
+  Deleting or cutting the name with other words takes the picture too; undoing that, or pasting the name back, returns
+  it. A picture that was never named stays. More than 8 at once are attached without being named (`lib/chat/image-mentions.ts`, `hooks/use-image-mentions.ts`; Code and
   `ngtr` too).
 - **Think:** the **Think** (bulb) button asks the model to reason before
   answering (`chat_template_kwargs.enable_thinking`, with 4096 extra reply
@@ -1397,14 +1398,12 @@ over `hooks/use-voice-input.ts`), and voice mode, turn speech into text with one
 | --- | --- | --- |
 | Your transcription model | in NeuralGTR Desktop, when **Use it for voice input** is on for a local model ([local-models.md](local-models.md#speech-transcription-and-decisions)) | nowhere: the model runs on this computer |
 | Local Whisper server | `scripts/serve/whisper.sh` is running (`/api/transcribe` answers) | this machine |
-| Whisper in the browser | in NeuralGTR Desktop, in a browser without speech recognition, or after the browser's recognizer failed with `network` | nowhere: it runs in a Web Worker (`lib/voice/whisper-web.ts`) |
+| Whisper in the browser | in a browser without speech recognition, or after the browser's recognizer failed with `network` | nowhere: it runs in a Web Worker (`lib/voice/whisper-web.ts`) |
 | The browser's recognizer | otherwise (Chrome, Safari, Edge) | the browser vendor's speech service |
 
 Whisper in the browser is Whisper base (multilingual, MIT) on Transformers.js from jsDelivr, with WebGPU when
 there is one and WebAssembly otherwise. The model (about 80 MB) downloads from Hugging Face the first time and is
-kept in the origin's private file system, like Kokoro. It is what makes voice work in the desktop app at all:
-Electron has no access to the speech service Chrome's recognizer uses, so that recognizer always fails there with
-"network". Noise Whisper writes out ("(crickets chirping)", "[BLANK_AUDIO]") is dropped, as on the server.
+kept in the origin's private file system, like Kokoro. The desktop app has [dictation of its own](desktop-core.md#dictation). Noise Whisper writes out ("(crickets chirping)", "[BLANK_AUDIO]") is dropped, as on the server.
 
 ## Voice mode
 
@@ -1854,8 +1853,7 @@ React takes the page over. When the file came within the few milliseconds after 
 twice, lost its place in the page and tried the same step again without end: the page stayed at its loading screen with
 the processor busy, on the website and in the desktop app. Measured on 2026-12-30 on a busy Mac without the browser's
 cache, 23 of 510 loads hung with one such constant in `<head>`, and none of 1,808 without it.
-`web/src/lib/root-head.test.ts` checks the layout. The desktop app also loads a page that is stuck
-[once more](desktop.md#a-window-that-stays-at-its-loading-screen).
+`web/src/lib/root-head.test.ts` checks the layout.
 
 ## Layout and naming
 

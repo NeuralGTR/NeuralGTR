@@ -77,7 +77,6 @@ export default async function DownloadPage() {
             <h2 className="font-semibold">{t("movingTitle")}</h2>
             <p className="mt-2 text-sm leading-6 text-[var(--site-muted)]">
               {t.rich("movingBody", {
-                b: (s) => <strong className="font-semibold text-[var(--site-text)]">{s}</strong>,
                 docs: (s) => (
                   <a href={docsPageUrl("moving")} className={link}>
                     {s}

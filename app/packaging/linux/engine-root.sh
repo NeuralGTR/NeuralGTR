@@ -10,14 +10,17 @@ set -eu
 umask 022
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH LC_ALL=C
-home=/opt/neuralgtr-native-browser
-profile=/etc/apparmor.d/neuralgtr-native-browser-own
+home=/opt/neuralgtr-desktop-browser
+profile=/etc/apparmor.d/neuralgtr-desktop-browser-own
 rule=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
 
+# The second is what both were called in 0.7.0.
 take() {
-  [ ! -e "$profile" ] || apparmor_parser -R "$profile" || true
-  rm -f "$profile"
-  rm -rf "$home"
+  for name in neuralgtr-desktop-browser neuralgtr-native-browser; do
+    [ ! -e "/etc/apparmor.d/$name-own" ] || apparmor_parser -R "/etc/apparmor.d/$name-own" || true
+    rm -f "/etc/apparmor.d/$name-own"
+    rm -rf "/opt/$name"
+  done
 }
 
 case "$1" in

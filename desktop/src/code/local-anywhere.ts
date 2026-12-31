@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, dialog, powerSaveBlocker } from "electron";
+import { app, dialog, powerSaveBlocker } from "../app-host/system.js";
 
 import type { ModelsTrust } from "@/lib/pairing/pairing";
 
@@ -52,7 +52,7 @@ export async function approveModels(name: string, code: string): Promise<{ allow
     buttons: [t("deny"), t("allow")],
     defaultId: 0,
     cancelId: 0,
-    noLink: true,
+
     checkboxLabel: t("remember"),
     checkboxChecked: false,
   });

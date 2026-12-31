@@ -111,9 +111,12 @@ function usedKeys() {
   for (const m of readFileSync(path.join(REPO, "vscode/package.json"), "utf8").matchAll(/"%(\w+)%"/g)) used.set(`vscode.package.${m[1]}`, "vscode/package.json");
   // What only the native app says; its own tests check that the keys it reads are there.
   for (const file of [...rustFiles(path.join(REPO, "app/crates")), path.join(REPO, "app/packaging/mac.mjs")]) {
-    for (const m of readFileSync(file, "utf8").matchAll(/"([a-z][\w-]*(?:\.\w+)+)"/g)) {
-      if (english.has(m[1]) && !used.has(m[1])) used.set(m[1], path.relative(REPO, file));
-    }
+    const text = readFileSync(file, "utf8");
+    const take = (key: string) => english.has(key) && !used.has(key) && used.set(key, path.relative(REPO, file));
+    for (const m of text.matchAll(/"([a-z][\w-]*(?:\.\w+)+)"/g)) take(m[1]);
+    // `format!("desktop.updates.{key}")`, with the keys as words of the same file.
+    const words = [...text.matchAll(/"(\w+)"/g)].map((m) => m[1]);
+    for (const m of text.matchAll(/"([a-z][\w-]*(?:\.\w+)*\.)\{\w*\}"/g)) for (const w of words) take(m[1] + w);
   }
   return { used, dynamic };
 }
@@ -130,7 +133,7 @@ describe("message catalogs", () => {
 
   it("finds the migrated code's keys (the scan works)", () => {
     expect(used.get("sidebar.chat.pin")).toMatch(/^web\/src\/components\/chat\/sidebar\.tsx:\d+$/);
-    expect(used.get("desktop.updates.upToDate")).toMatch(/^desktop\/src\/updates\.ts:\d+$/);
+    expect(used.get("desktop.localModels.badLink")).toMatch(/^desktop\/src\/local-core\.ts:\d+$/);
   });
 
   it("has a message for every key the code uses", () => {

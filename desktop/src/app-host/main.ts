@@ -8,23 +8,20 @@
  * and the dialogs. Nothing else can reach it: stdio has one other end, and the loopback address wants this launch's key.
  */
 
-import { homedir } from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 
 import type { HostConfig } from "@/lib/agent/node/host-process";
 import type { HostEvent, HostView } from "@/lib/agent/protocol";
-import type { ChatState } from "@/lib/workspace/protocol";
 import { toLine } from "@/lib/workspace/wire";
 
 import { appLocale, chosenLanguage, followLanguage } from "../app-locale.js";
 import { EVENTS } from "../bridge-calls.js";
 import { tellUnkept } from "../code/browser-dialogs.js";
-import { doorFolder, sweepDoor } from "../handover/door.js";
 import { installCounting } from "../install-count.js";
 import { appendLog, logConsole } from "../log-file.js";
 import { syncRemotePolicy } from "../managed-policy.js";
-import { useNetwork } from "../network-electron.js";
+import { useNetwork } from "../use-network.js";
 import { updateFeedUrl } from "../policy.js";
 import { startServices, stopServices } from "../services.js";
 import { mainLogFile } from "../troubleshooting.js";
@@ -34,9 +31,8 @@ import { installWhatsNew } from "../whats-new.js";
 import { appCalls } from "./calls.js";
 import { openChats } from "./chats.js";
 import { openDoor } from "./door.js";
-import { app, configure, invoke, onWindowMessage } from "./electron.js";
+import { app, configure, invoke, onWindowMessage } from "./system.js";
 import { inPlace, openElsewhere } from "./elsewhere.js";
-import { addHandedOver, openHandover } from "./handover.js";
 import { askThrough, tell } from "./native.js";
 import { readOptions } from "./options.js";
 import { openPython } from "./python.js";
@@ -76,7 +72,6 @@ async function run(): Promise<void> {
 
   let ready: () => void = () => undefined;
   const started = new Promise<void>((resolve) => (ready = resolve));
-  let working = 0;
   let door: { origin: string; key: string } | null = null;
   const settings = codeSettingsIn(path.join(app.getPath("userData"), CODE_SETTINGS), (c: HostConfig) => invoke("agent:config", c));
 
@@ -123,28 +118,10 @@ async function run(): Promise<void> {
   process.stdout.on("error", () => end(0));
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.on(signal, () => end(0));
 
-  // The order is the Electron app's (src/main.ts).
   await followLanguage(() => undefined);
-  // Before anything has these files open, and after the hello, which the app waits for only so long: gigabytes take a while.
-  sweepDoor(doorFolder(homedir()));
-  const failed = await addHandedOver(options.data, options.electronData);
-  const handover = openHandover({
-    data: options.data,
-    electronData: options.electronData,
-    home: homedir(),
-    failed,
-    notice,
-    busy: async () => {
-      if (working) return true;
-      const { replying, streaming } = ((await chats?.call("chat:state", {})) ?? { replying: [], streaming: [] }) as Pick<ChatState, "replying" | "streaming">;
-      return replying.length + streaming.length > 0;
-    },
-    restart: () => end(0),
-  });
-  const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }), notice, python, elsewhere, handover);
+  const call = appCalls(settings, () => ({ server: door, language: chosenLanguage(), locale: appLocale() }), notice, python, elsewhere);
   // At the first start the welcome is open: this comes after it.
   whenUnkept((why) => void started.then(() => chats?.welcomed()).then(() => tellUnkept(why)));
-  reached("handed over data");
   await useNetwork({ ...envFileSettings(), ...process.env });
   reached("network");
   await Promise.race([syncRemotePolicy(), new Promise((r) => setTimeout(r, 5_000))]);
@@ -161,12 +138,11 @@ async function run(): Promise<void> {
     showMain: () => tell("window.show", { session: null }),
     showSession: (session) => tell("window.show", { session: session ?? null }),
     onWork: (w) => {
-      working = w.running;
       link.notice("app:work", w);
     },
-  }, options.countFeed, options.electronData);
+  }, options.countFeed);
   const feed = updateFeedUrl(options.countFeed, process.platform, process.arch, options.version);
-  installCounting(feed?.count ?? null, options.electronData);
+  installCounting(feed?.count ?? null, options.data);
   // Every version of this app keeps which one was seen, so one without a record is new.
   installWhatsNew(feed?.notes ?? null, false);
   reached("services");

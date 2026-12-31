@@ -27,7 +27,7 @@ const ipc = vi.hoisted(() => ({
   opened: [] as string[],
 }));
 
-vi.mock("electron", () => ({
+vi.mock("./app-host/system", () => ({
   ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => ipc.handlers.set(channel, fn) },
   app: { getPath: () => ipc.userData, getPreferredSystemLanguages: () => ["en-US"] },
   dialog: {

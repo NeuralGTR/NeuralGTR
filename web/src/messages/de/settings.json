@@ -873,7 +873,6 @@
     "terms": "Nutzungsbedingungen",
     "license": "Kostenlos und Open Source unter der GNU AGPL v3.0.",
     "checkNow": "Nach Updates suchen",
-    "getItNow": "Jetzt aktualisieren",
     "restart": "Zum Aktualisieren neu starten",
     "download": "Herunterladen",
     "titles": {
@@ -885,9 +884,7 @@
       "ready": "Ein Update ist bereit",
       "readyVersion": "Version {version} ist bereit",
       "failed": "Suche nach Updates fehlgeschlagen",
-      "available": "Version {version} ist verfügbar",
-      "moved": "Du bist zum neuen NeuralGTR gewechselt",
-      "movedNewer": "Version {version} des früheren NeuralGTR ist da"
+      "available": "Version {version} ist verfügbar"
     },
     "details": {
       "off": "Kopien, die aus dem Quellcode laufen oder ohne Update-Feed gebaut wurden, aktualisieren sich nicht selbst.",
@@ -896,13 +893,7 @@
       "checking": "Das dauert ein paar Sekunden.",
       "downloading": "Du kannst weiterarbeiten. Du wirst gefragt, bevor NeuralGTR neu startet.",
       "ready": "Der Neustart dauert ein paar Sekunden. Alles, was noch läuft, etwa eine Antwort oder eine Programmieraufgabe, stoppt.",
-      "rollingOut": "Neue Versionen erreichen alle im Lauf einiger Tage. Aktualisiere jetzt, um sie heute zu bekommen.",
-      "systemUpdates": "Die Softwareupdates deines Systems installieren sie mit deinen anderen Apps.",
-      "store": "Sie wird mit den Updates deiner anderen Apps aus dem Store installiert, aus dem du NeuralGTR hast.",
-      "download": "Diese Kopie kann sich nicht selbst aktualisieren. Lade die neue Version herunter und installiere sie über diese: Deine Chats und Einstellungen bleiben erhalten.",
-      "moved": "Diese frühere Version aktualisiert sich nicht mehr selbst. Was du hier hast, bleibt.",
-      "movedNewer": "Du bist zum neuen NeuralGTR gewechselt, daher aktualisiert sich dieses frühere nicht mehr selbst. Wenn du es noch benutzt, lade die neuere Version herunter: Was du hier hast, bleibt.",
-      "movedNewerOnMac": "Öffne sie aus deinem Ordner „Downloads“. Im Ordner „Programme“ würde sie das neue NeuralGTR ersetzen."
+      "download": "Diese Kopie kann sich nicht selbst aktualisieren. Lade die neue Version herunter und installiere sie über diese: Deine Chats und Einstellungen bleiben erhalten."
     }
   },
   "keepAwake": {
@@ -992,22 +983,5 @@
     "clearHint": "Meldet dich hier von allen Websites ab und löscht Cookies, gespeicherte Websitedaten, den Verlauf und alles, was du dem Agenten und Websites erlaubt hast.",
     "clear": "Daten löschen…",
     "cleared": "Gelöscht."
-  },
-  "handover": {
-    "group": "Das neue NeuralGTR",
-    "title": "Zum neuen NeuralGTR wechseln",
-    "hint": "Kopiert deine Chats, Projekte, Dateien, Erinnerungen, Wissensdatenbanken, Einstellungen, heruntergeladenen Modelle und Code-Sitzungen in die neue NeuralGTR-App. Hier ändert sich nichts.",
-    "start": "Kopieren…",
-    "stop": "Stoppen",
-    "open": "Öffne jetzt das neue NeuralGTR und wähle dort, deine Daten zu übernehmen. Es hat 5 Minuten Zeit.",
-    "giving": "{items, plural, one {# Element kopiert} other {# Elemente kopiert}}. Lass NeuralGTR geöffnet, bis es fertig ist.",
-    "done": "Alles wurde gesendet. Das neue NeuralGTR zeigt, was es hinzugefügt hat.",
-    "failed": "{why, select, updating {Ein Update dieser App ist noch nicht fertig. Starte NeuralGTR neu, wenn ein Update bereit ist, oder warte einen Moment und versuche es dann noch einmal.} expired {Das neue NeuralGTR hat die Daten nicht abgeholt. Nichts wurde kopiert. Versuche es noch einmal.} full {Der Speicherplatz ist voll. Nichts wurde kopiert.} version {Die Versionen der beiden Apps passen nicht zusammen. Aktualisiere beide und versuche es noch einmal.} other {Das Kopieren wurde unterbrochen, also wurde nichts kopiert. Versuche es noch einmal.}}",
-    "kept": "Deine Kopie ist bereit. Öffne das neue NeuralGTR, um sie dort hinzuzufügen. Danach wird sie gelöscht, spätestens ab dem {date}.",
-    "deleteCopy": "Kopie löschen",
-    "here": "Das neue NeuralGTR ist da. Neue Funktionen und Korrekturen kommen jetzt dorthin, und deine Chats, Einstellungen und Code-Sitzungen kannst du mitnehmen.",
-    "policy": "Damit ändert sich auch die <link>Datenschutzerklärung</link>.",
-    "install": "Lade das neue NeuralGTR herunter, installiere es und öffne es einmal. Wähle dann hier noch einmal „Zum neuen NeuralGTR wechseln“.",
-    "download": "Herunterladen"
   }
 }

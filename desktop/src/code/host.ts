@@ -15,7 +15,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 
-import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } from "electron";
+import { BrowserWindow, app, dialog, ipcMain, shell, type IpcMainInvokeEvent } from "../app-host/system.js";
 
 import { managedPolicy, policyPath, policyRefusal } from "../managed-policy.js";
 import { isAppUrl } from "../policy.js";
@@ -23,7 +23,7 @@ import { COMPUTER_TOOLS, computerTarget, runComputerTool } from "./computer.js";
 import { installedEditors, openInEditor } from "./editors.js";
 import { runExtraTool } from "./extras.js";
 import { SCREEN_TOOLS } from "./screen-rules.js";
-import { refresh } from "./screen-system.js";
+import { refresh } from "../app-host/screen-system.js";
 import { cloudSource, cloudStart, cloudStatus, cloudStop, cloudTool } from "./cloud.js";
 import { SCREEN_ACCESS, openScreenSettings, restartForScreenControl, screenPermissions, screenSettings, screenStatus, screenTool, screenTurnEnded, setScreenSettings, stopAppControl, showLiveApp, stopScreenControl } from "./screen.js";
 import { CODE_PROJECTS_FILE, EXTRA_TOOLS, SCRATCH_DIR, ToolError, addFolders, approvalText, computerPolicy, canPreview, isInside, nextScratchName, projectFolderAllowed, remoteCallAllowed } from "./rules.js";
@@ -53,7 +53,7 @@ import { blocks, hookNote, hooksHash, hooksJson, loadHooks, parseHooks, userHook
 import { browserSettings, browserTool, browserView, closeBrowser, scriptPage, setBrowserEmitter } from "./browser.js";
 import { parseViewOp } from "./browser-rules.js";
 import { appCall, callChatTool, callTool as callMcpTool, chatProject, chatToolReadOnly, chatTools, closeConnections, connectedSkills, listServers, mcpSkill, openApp, projectTools, readForApp, saveUserServers, setFormAsker, setServerPlace, signInServer, unapprovedServers, untrustProject, watchServer, watchServersInAccount } from "./mcp-host.js";
-import { keepFramesInPlace, mcpAppsOn, setMcpApps } from "./mcp-apps.js";
+import { mcpAppsOn, setMcpApps } from "./mcp-apps.js";
 import { appCallQuestion, chatCallQuestion, checkFormAnswer, type FormAnswer, type FormRequest } from "./mcp.js";
 import { isTool, runHooks, runTool, turnEndHooks } from "./run-tool.js";
 import { stopLanguageServers } from "./lsp.js";
@@ -325,7 +325,7 @@ async function activeHooks(e: IpcMainInvokeEvent | null, p: StoredProject & { un
 async function mcpAllowed(e: IpcMainInvokeEvent | null, name: string, readOnly: boolean, question: () => { message: string; detail: string }): Promise<boolean> {
   if (readOnly || remembered().tools.includes(`mcp:${name}`)) return true;
   const win = windowOf(e);
-  const opts = { type: "warning" as const, ...question(), buttons: [say("allow"), say("dontAllow")], defaultId: 1, cancelId: 1, noLink: true, checkboxLabel: say("dontAskTool"), checkboxChecked: false };
+  const opts = { type: "warning" as const, ...question(), buttons: [say("allow"), say("dontAllow")], defaultId: 1, cancelId: 1, checkboxLabel: say("dontAskTool"), checkboxChecked: false };
   const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
   if (r.response !== 0) return false;
   if (r.checkboxChecked) remember("tools", `mcp:${name}`);
@@ -431,7 +431,7 @@ export function installCodeHost(): void {
         buttons: [say("pluginInstallAllow", { action: q.action }), say("cancel")],
         defaultId: 1,
         cancelId: 1,
-        noLink: true,
+
       };
       return (win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)).response === 0;
     };
@@ -453,7 +453,7 @@ export function installCodeHost(): void {
         buttons: [say("pluginRemoveAllow"), say("cancel")],
         defaultId: 1,
         cancelId: 1,
-        noLink: true,
+
       };
       return (win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)).response === 0;
     });
@@ -980,7 +980,7 @@ export function installCodeHost(): void {
   const catalogPaths = { state: path.join(app.getPath("userData"), "skill-catalogs.json"), skills: path.join(os.homedir(), ".neuralgtr", "skills") };
   const askCatalog = (e: IpcMainInvokeEvent | null) => async (t: { message: string; detail: string; allow: string }) => {
     const win = windowOf(e);
-    const opts = { type: "warning" as const, message: t.message, detail: t.detail.slice(0, 4000), buttons: [t.allow, say("cancel")], defaultId: 1, cancelId: 1, noLink: true };
+    const opts = { type: "warning" as const, message: t.message, detail: t.detail.slice(0, 4000), buttons: [t.allow, say("cancel")], defaultId: 1, cancelId: 1 };
     return (win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts)).response === 0;
   };
   handle("code:catalogs", async () => readCatalogs(catalogPaths));
@@ -1218,7 +1218,6 @@ export function installCodeHost(): void {
     }
     return { on: mcpAppsOn() };
   });
-  app.on("web-contents-created", (_e, contents) => keepFramesInPlace(contents));
   const appPlace = (a: Args) => (a.project === "@chats" ? chatProject() : project(a.project));
   // The page of a call's app, or (`read`) a resource that app asks its server for. Window only.
   // `start`: the user asked to connect to its server first, for a conversation opened again.
@@ -1398,7 +1397,7 @@ export function installCodeHost(): void {
           buttons: [say("allow"), say("dontAllow")],
           defaultId: 1,
           cancelId: 1,
-          noLink: true,
+
           ...(REMEMBERABLE_EXTRAS.has(name) ? { checkboxLabel: say("dontAskThis"), checkboxChecked: false } : {}),
         };
         const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);
@@ -1437,7 +1436,7 @@ export function installCodeHost(): void {
         buttons,
         defaultId: buttons.length - 1,
         cancelId: buttons.length - 1,
-        noLink: true,
+
         ...(checkbox ? { checkboxLabel: checkbox, checkboxChecked: false } : {}),
       };
       const r = win ? await dialog.showMessageBox(win, opts) : await dialog.showMessageBox(opts);

@@ -599,7 +599,7 @@
   margin: 0;
 }
 
-/* NeuralGTR Desktop (docs/product/desktop.md#native-feel): <html data-desktop="darwin|win32|linux"> is set
+/* NeuralGTR Desktop (docs/product/desktop-core.md#the-window): <html data-desktop="darwin|win32|linux"> is set
    by lib/desktop/desktop-app.ts inside the app only. A native title bar, a translucent sidebar over the
    window's vibrancy, no web-page behavior (rubber-band scrolling, hand cursors, selectable chrome). */
 html[data-desktop] {
@@ -642,19 +642,9 @@ html[data-desktop] [data-logo] {
     padding-left: 92px;
   }
 }
-/* Windows and Linux: the window's minimize/maximize/close buttons sit over the top right corner
-   (titleBarOverlay in desktop/src/main.ts), so the rows there leave room for them. */
+/* Windows and Linux: the window's minimize/maximize/close buttons sit over the top right corner, so the rows there leave room for them. */
 html:is([data-desktop="win32"], [data-desktop="linux"]) :is([data-titlebar="main"], [data-titlebar="page"], [data-titlebar="panel"]) {
   padding-right: 150px;
-}
-/* Code's session tabs are the window's top row (components/code/session-tabs.tsx): the headers below it are lower, and
-   leave no room for the window's buttons. */
-[data-under-tabs] :is([data-titlebar="main"], [data-titlebar="panel"]):not([data-under-tabs] > [data-titlebar]) {
-  height: 3.25rem;
-}
-html[data-desktop] [data-under-tabs] :is([data-titlebar="main"], [data-titlebar="panel"]):not([data-under-tabs] > [data-titlebar]) {
-  padding-right: 0.75rem;
-  padding-left: 1rem;
 }
 html[data-desktop] :is(button, a, summary, label, [role="button"], [role="menuitem"], [role="tab"]) {
   cursor: default;

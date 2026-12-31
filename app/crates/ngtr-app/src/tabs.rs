@@ -1,4 +1,4 @@
-//! The open sessions as tabs across the top of Code, as `session-tabs.tsx` draws them.
+//! The open sessions as tabs across the top of Code.
 
 use std::collections::HashSet;
 use std::sync::Arc;

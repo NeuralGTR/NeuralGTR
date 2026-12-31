@@ -1,4 +1,4 @@
-//! The window of the native desktop app (docs/product/desktop-core.md#the-window): NeuralGTR Code, on Everglass. [`Desk`] is all of it
+//! The window of the desktop app (docs/product/desktop-core.md#the-window): NeuralGTR Code, on Everglass. [`Desk`] is all of it
 //! that can be seen and pressed in one window, [`windows::Windows`] the app with all of them, and `Desk` knows the host only through [`Out`] and [`Msg`], so tests use it without either a
 //! host or a screen; `link` is the real connection.
 
@@ -43,7 +43,6 @@ mod folders;
 mod foot;
 mod frames;
 mod handoff;
-mod handover;
 mod joins;
 mod kept_cookies;
 mod kept_sites;

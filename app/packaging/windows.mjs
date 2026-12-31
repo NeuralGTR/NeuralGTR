@@ -1,11 +1,11 @@
-// The Windows installer, one per processor: `node app/packaging/windows.mjs x64`. Signed as desktop/forge.config.js signs:
+// The Windows installer, one per processor: `node app/packaging/windows.mjs x64`. Signed
 // with Azure Artifact Signing (AZURE_ARTIFACT_SIGNING_DLIB, AZURE_ARTIFACT_SIGNING_METADATA, WINDOWS_SIGNTOOL_PATH) or a
 // certificate file (WINDOWS_CERTIFICATE_FILE, WINDOWS_CERTIFICATE_PASSWORD, WINDOWS_SIGNTOOL_PATH); without either it isn't.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { listEngine, putEngine } from "./engine-files.mjs";
-import { ABOUT, arches, buildShared, desktop, here, NAME, out, packageName, packages, pinned, PROGRAM, program, resources, run, version } from "./stage.mjs";
+import { ABOUT, arches, buildShared, desktop, here, NAME, out, packageName, packages, pinned, PROGRAM, PROGRAM_BEFORE, program, resources, run, version } from "./stage.mjs";
 import { signer, unsigned } from "./windows-signed.mjs";
 
 const { AZURE_ARTIFACT_SIGNING_DLIB: dlib, AZURE_ARTIFACT_SIGNING_METADATA: metadata, WINDOWS_CERTIFICATE_FILE: pfx, WINDOWS_CERTIFICATE_PASSWORD: password, WINDOWS_SIGNTOOL_PATH: signtool } = process.env;
@@ -102,6 +102,7 @@ for (const arch of arches(["x64", "arm64"])) {
     `/DName=${NAME}`,
     `/DAbout=${ABOUT}`,
     `/DProgram=${PROGRAM}`,
+    `/DBefore=${PROGRAM_BEFORE}`,
     `/DFrom=${folder}`,
     `/DIcon=${path.join(desktop, "assets", "icon.ico")}`,
     `/DArch=${arch === "arm64" ? "arm64" : "x64compatible"}`,

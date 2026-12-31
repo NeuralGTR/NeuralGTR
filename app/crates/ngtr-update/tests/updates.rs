@@ -16,7 +16,7 @@ use ngtr_update::{By, Config, Error, Found, Updater};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
-const FOR: &[u8] = b"neuralgtr-native-update-v1\n";
+const FOR: &[u8] = b"neuralgtr-update-v1\n";
 
 struct Server {
     address: String,
@@ -97,7 +97,7 @@ impl Setup {
             .iter()
             .flat_map(|os| ["x86_64", "aarch64"].map(|arch| (format!("{os}-{arch}"), artifact.clone())))
             .collect();
-        json!({ "product": "neuralgtr-native", "version": version, "published": 1_700_000_000, "page": "https://example.com/", "files": files })
+        json!({ "product": "neuralgtr", "version": version, "published": 1_700_000_000, "page": "https://example.com/", "files": files })
     }
 
     fn publish(&self, release: &Value) {
@@ -151,12 +151,16 @@ fn only_what_our_key_signed_for_this_app_is_a_release() {
     s.server.give("/latest.json", envelope.to_string());
     assert!(matches!(u.check(By::User), Err(Error::Signature)), "not signed at all");
 
+    // The words of 0.7.0, which is answered at another address.
+    s.publish_as(&signed, &[&b"neuralgtr-native-update-v1\n"[..], &signed].concat(), &s.key);
+    assert!(matches!(u.check(By::User), Err(Error::Signature)), "for an earlier version");
+
     let mut other = release.clone();
-    other["product"] = json!("neuralgtr");
+    other["product"] = json!("neuralgtr-native");
     s.publish(&other);
     assert!(matches!(u.check(By::User), Err(Error::OtherApp)));
 
-    s.publish(&json!({ "product": "neuralgtr-native", "version": "2.0.0" }));
+    s.publish(&json!({ "product": "neuralgtr", "version": "2.0.0" }));
     assert!(matches!(u.check(By::User), Err(Error::Unreadable)));
     s.server.give("/latest.json", "<html>");
     assert!(matches!(u.check(By::User), Err(Error::Unreadable)));

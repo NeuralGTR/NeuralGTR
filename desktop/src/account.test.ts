@@ -22,7 +22,7 @@ const electron = vi.hoisted(() => ({
   fetch: (() => Promise.reject(new Error("offline"))) as (url: string, init?: RequestInit) => Promise<Response>,
 }));
 
-vi.mock("electron", () => ({
+vi.mock("./app-host/system", () => ({
   ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => electron.handlers.set(channel, fn) },
   app: {
     getPath: () => electron.userData,

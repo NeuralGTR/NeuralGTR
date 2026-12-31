@@ -13,7 +13,7 @@ const e = vi.hoisted(() => ({
   state: { status: "asking", attempt: 1, plan: { platform: "linux", arch: "x64", node: "24.0.0", dir: "/home/me/x", size: 4e6, version: "0.0.0" } } as unknown,
   did: [] as unknown[],
 }));
-vi.mock("electron", () => ({
+vi.mock("../app-host/system", () => ({
   ipcMain: { handle: (c: string, f: (e: unknown, a: unknown) => unknown) => e.handlers.set(c, f), on: vi.fn() },
   app: { getPath: () => e.userData, getVersion: () => "0.0.0", isPackaged: true, on: vi.fn(), getPreferredSystemLanguages: () => ["en-US"] },
   BrowserWindow: { fromWebContents: () => null },

@@ -1,6 +1,6 @@
 // The Homebrew tap's formula and cask for a release (docs/product/desktop.md#homebrew), from the release's
 // SHA256SUMS.txt: `node scripts/homebrew.mjs <release folder> <tap folder>` writes <tap>/Formula/ngtr.rb and
-// <tap>/Casks/neuralgtr.rb from the copies in packaging/homebrew/ (the cask from app/packaging/ once the release has the native app), with this version, ngtr's .tgz checksum and the Mac
+// <tap>/Casks/neuralgtr.rb from the copies in packaging/homebrew/Formula/ and app/packaging/, with this version, ngtr's .tgz checksum and the Mac
 // zips' checksums (one per processor, Homebrew's `arch` form). The release-channels workflow runs it when a release is
 // published, pushes the tap and proposes the same files back to this repository.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,11 +31,8 @@ const formula = readFileSync(path.join(root, "packaging", "homebrew", "Formula",
   .replace(/^(\s*url "https:\/\/registry\.npmjs\.org\/@neuralgtr\/ngtr\/-\/ngtr-)[^"]+(\.tgz")$/m, `$1${version}$2`)
   .replace(/^(\s*sha256 )"[0-9a-f]{64}"$/m, `$1"${sum(`neuralgtr-ngtr-${version}.tgz`)}"`);
 
-/** A release with the native app gives that one, under the same name (docs/product/desktop-core.md#homebrew-and-winget). */
-const native = sums.has(`NeuralGTR-${version}-macos-aarch64.zip`);
-const zip = native ? (cpu) => `NeuralGTR-${version}-macos-${{ arm: "aarch64", intel: "x86_64" }[cpu]}.zip` : (cpu) => `NeuralGTR-darwin-${{ arm: "arm64", intel: "x64" }[cpu]}-${version}.zip`;
-const from = native ? path.join(root, "..", "app", "packaging") : path.join(root, "packaging", "homebrew", "Casks");
-const cask = readFileSync(path.join(from, "neuralgtr.rb"), "utf8")
+const zip = (cpu) => `NeuralGTR-${version}-macos-${{ arm: "aarch64", intel: "x86_64" }[cpu]}.zip`;
+const cask = readFileSync(path.join(root, "..", "app", "packaging", "neuralgtr.rb"), "utf8")
   .replace(/^(\s*version )"[^"]+"$/m, `$1"${version}"`)
   .replace(/^([ \t]*)sha256 arm: .*\n\s*intel: .*$/m, (_m, i) => `${i}sha256 arm:   "${sum(zip("arm"))}",\n${i}       intel: "${sum(zip("intel"))}"`);
 

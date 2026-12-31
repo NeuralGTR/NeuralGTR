@@ -2851,7 +2851,7 @@ The owner set an age limit of 18 for accounts. Guests, who need no account, stay
   (WebKit on macOS and Linux), which renders differently and, for at least one similar app (OpenCode's desktop app),
   more slowly, which is why that app moved from Tauri to Electron (corrected and replaced on 2026-12-22,
   [below](#2026-12-22-the-desktop-app-leaves-electron-for-rust)). Instead the window now opens at once and the chat
-  fills it when the bundled server answers (docs/product/desktop.md#startup).
+  fills it when the bundled server answers.
 
 ## 2026-12-06: Official open weights for every hosted model
 
@@ -4092,7 +4092,7 @@ Electron app is not counted in the native one either. Only a release that was bu
 
 The owner decided that the native app takes over everything a user has in the Electron app. The Electron app gives it after a yes in its own
 dialog, since only it can read its window's storage, and nothing is released until the owner says so: both sides are off without
-`NEURALGTR_HANDOVER=1` ([desktop-core.md](../product/desktop-core.md#the-whole-handover)).
+`NEURALGTR_HANDOVER=1` ([gone since](#2026-12-31-the-electron-app-is-removed)).
 
 - **A socket with a word in the user's folder,** not a file with everything in it: nothing is left lying about, it can be stopped, and it works in
   every package. It keeps other users out, not other programs of the same user, so no secret goes through it.
@@ -4270,7 +4270,7 @@ The two are as good as equal, and `line-tables-only` keeps the line numbers in a
 
 ## 2026-12-26: The native app becomes NeuralGTR, without a beta
 
-The owner's decisions on [the switch from Electron](../product/desktop-switch.md):
+The owner's decisions on [the switch from Electron](../product/desktop.md#the-electron-app):
 
 - **Its name is NeuralGTR.** "NeuralGTR Native" was only for telling the two apart while both are built.
 - **Electron ends when the native app is ready.** It isn't kept beside it with fixes for a while. Until then it ships and gets every fix.
@@ -4282,7 +4282,7 @@ The owner's decisions on [the switch from Electron](../product/desktop-switch.md
 
 ## 2026-12-27: The switch from Electron begins
 
-The owner's answers, so that the work before [the release](../product/desktop-switch.md#before-the-release) can be finished:
+The owner's answers, so that the work before the release can be finished:
 
 - **The browser's engine is packed into the app,** not fetched on first use. A download is then about as large as the Electron app's. It works without a network, has one signature and one
   notarization with the app, brings no further host into the Privacy Policy, and lies at a fixed place that Linux's own locks can name. The cost: each update brings the engine again, about
@@ -4390,3 +4390,26 @@ The weekly check, with the owner's go-ahead. The Rust part has its own entry abo
 - **Why:** they are CEF's unchanged sources with H.264 and AAC switched on. Without them no video that a website offers only as MP4 plays, and many websites have such videos. Each of the five passed its trial, the proof that a website reaches nothing included.
 - **Macs with Intel keep the CEF project's build** of the same version until ours is built and tried there. A gap like this between systems is one to close, not a design.
 - **What it costs:** patents hold on these formats in some countries, as [decided before](#2026-12-27-the-switch-from-electron-begins) for the build of 158. And the stable build of 160 has to be built by us again, or those five systems would lose MP4 when it replaces the beta.
+
+## 2026-12-31: The Electron app is removed
+
+- **The owner decided that the Electron app leaves the repository with the version after 0.7.0,** the last one that had both apps: its window, preload, packaging, workflow and release files. This is what
+  [2026-12-26](#2026-12-26-the-native-app-becomes-neuralgtr-without-a-beta) said would happen once the new app is ready.
+- **What stays** is what today's app runs: its host and everything behind the window (`desktop/src/`), and `ngtr` (`desktop/cli/`).
+- **Old copies aren't left alone.** Their update feed and Linux repositories go on with 0.7.0, however many releases come after it, and that version says that the new app is here. The website finds 0.7.0 by its tag once it is no longer among the newest
+  100 releases. Without it in the list the website gives no list at all, since "nothing there" would make `apt update` fail.
+- **What it costs:** a security fault in the Electron app has no fix any more. The answer is to move to today's app.
+- **The move of the data goes too,** both sides of it. 0.7.0 of both apps, which stays on GitHub, can still do it. Today's app never changes or deletes the Electron app's folder.
+- **A window of the bundled web app no longer exists,** so its session tabs and update row went too. What the shared pages still ask of the desktop bridge is what the app's host uses to run them.
+
+## 2026-12-31: No "native" in the desktop app's names
+
+- **The owner decided that what a user can see of the app no longer says "native",** from the version after 0.7.0. That word only told it apart from the Electron app, which is gone ([the names](../product/desktop-core.md#its-name)).
+- **The same version does it all:** every later one would have more installed copies to bring along.
+- **The id on macOS stays `com.neuralgtr.native`** ([#110](https://github.com/NeuralGTR/NeuralGTR/issues/110)). 0.7.0 refuses an update with another id, and macOS ties saved keys and permissions to it. No window shows it.
+- **`neuralgtr-desktop`, not `neuralgtr`:** that name is the Electron app's on Linux, and its data folder is `NeuralGTR`. Both stay their user's.
+- **The word that seals keys and sign-ins stays as it was.** With another one nothing that was saved could be opened, and nobody sees it.
+- **The old feed and repository addresses answer on,** and every release has its answer in the old words too: a copy of 0.7.0 that is opened years later still gets to the newest version in one step.
+- **Snap, Flatpak, Arch and the archive are changed by hand.** Few have them, and the first two can't be renamed by an update.
+- **What it costs:** an old Electron app and an older `ngtr` don't know the new data folder as a private one. An agent there could read chats in it, but no key or sign-in, as those are sealed.
+- **Names that only the code has** (the crate `ngtr-native`, the workflows `native-*.yml`) follow later, apart from this version.

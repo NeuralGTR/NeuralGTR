@@ -183,6 +183,7 @@ export function start(proxy, { at = program, first, inside = [], args = [], page
         // Nobody hears a test. Whether a video has sound is asked of the page.
         if (m.said === "opened") tell({ mute: { page, on: true } });
         if (sites && m.said === "site") m.all ? sites.set(m.site, m.all) : sites.delete(m.site);
+        if (sites && m.said === "site-less") sites.get(m.site)?.databases.length ? sites.set(m.site, { ...sites.get(m.site), local: [] }) : sites.delete(m.site);
         if (sites && m.said === "site-wanted") sites.wanted ? sites.wanted(m.site, tell) : tell({ site: { site: m.site, all: sites.get(m.site) } });
         carry({ page, said: m });
       } else {

@@ -8,8 +8,9 @@ use semver::Version;
 
 use crate::{Error, Restart, place::mac};
 
+/// The app before this one, made with Electron. It and its data stay the user's.
 const ELECTRON: &str = "com.neuralgtr.desktop";
-/// What the Electron app's own windows are called once this app is here (desktop/src/new-app.ts).
+/// What that app is called then.
 const EARLIER: &str = "NeuralGTR (earlier version)";
 
 /// A copy that isn't in Applications, and what is in the place it would take.

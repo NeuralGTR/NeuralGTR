@@ -22,7 +22,6 @@ use crate::chats_account::{SignIn, Signing};
 use crate::chats_settings::{Setting, Setup, save, saving};
 use crate::desk::{Msg, Out, Tag};
 use crate::first::First;
-use crate::handover::{self, Hand, Handing};
 use crate::local_offer::{OfferAsk, Offered, Offers};
 use crate::made_video::{self, Heard, Video};
 use crate::projects::{self, Projects};
@@ -122,7 +121,6 @@ pub enum Act {
     Attaches,
     /// The first start, and the tips.
     First(First),
-    Handover(Hand),
     /// What's new was read.
     NewsSeen,
     /// The user picked where a chat's file goes.
@@ -188,8 +186,6 @@ pub enum Asked {
     LocalPart(crate::local_models::Ask),
     /// Chats from a backup.
     Added,
-    /// Bringing over what the Electron app has.
-    Handover,
     /// What's new since the version before.
     News,
     /// A knowledge base was made, with the id it has.
@@ -239,6 +235,8 @@ const WAITING: &str = "waiting for a chat's reply";
 pub(crate) struct Written {
     pub text: String,
     pub files: Vec<Attachment>,
+    /// See [`Writing::gone`].
+    gone: Vec<Attachment>,
 }
 
 impl Written {
@@ -246,6 +244,7 @@ impl Written {
         Writing {
             text: &mut self.text,
             files: &mut self.files,
+            gone: &mut self.gone,
         }
     }
 }
@@ -350,7 +349,6 @@ pub(crate) struct Chats {
     pub carried: Option<Onto>,
     /// The dialog that signs in, while it is open.
     pub signing: Option<Signing>,
-    pub handing: Handing,
     pub news: Option<crate::whats_new::News>,
     /// The first start's question was answered here, and the host still has it open.
     pub(crate) welcomed: bool,
@@ -422,7 +420,6 @@ impl Chats {
     pub fn ask(&mut self, out: &dyn Fn(Out)) {
         self.early.clear();
         out(Out::Call(Tag::Chat(Asked::State), STATE, None));
-        out(Out::Call(Tag::Chat(Asked::Handover), handover::STATE, None));
     }
 
     /// Where the drafts of the open chat are; a chat that isn't there yet has its own place.
@@ -507,7 +504,6 @@ impl Chats {
     pub fn told(&mut self, channel: &str, data: Value, out: &dyn Fn(Out), cx: &mut Cx<Msg>) {
         match channel {
             UPDATES => self.about.told(data),
-            handover::STATE => self.handing.told(data),
             _ if channel.starts_with("phone:") || channel.starts_with("plan:") => {
                 self.setup.joins.told(channel, &data, self.setup.open, out)
             }
@@ -569,10 +565,6 @@ impl Chats {
         // What went wrong is said where the user is.
         if of_settings || (self.setup.open.is_some() && reply.is_err() && matches!(asked, Asked::Done | Asked::Export)) {
             self.setup.replied(&asked, reply, out, cx);
-            return None;
-        }
-        if asked == Asked::Handover {
-            self.handing.replied(reply);
             return None;
         }
         if asked == Asked::News {
@@ -771,7 +763,6 @@ impl Chats {
         match act {
             Act::Attaches => {}
             Act::First(what) => self.first(what, out, cx),
-            Act::Handover(what) => self.handing.press(what, out),
             Act::NewsSeen => self.news_seen(out),
             Act::Show(chats) => {
                 self.code = !chats;
@@ -896,7 +887,10 @@ impl Chats {
             Act::Suggest(text) => {
                 let chat = self.here();
                 if !self.going.contains_key(&chat) {
-                    let written = Written { text, files: Vec::new() };
+                    let written = Written {
+                        text,
+                        ..Written::default()
+                    };
                     self.send(&chat, &written, None, out);
                     self.going.insert(chat, written);
                 }

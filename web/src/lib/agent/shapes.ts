@@ -1,6 +1,6 @@
 /**
- * Sessions and automations as the app writes them, for reading them back from a file (node/file-store.ts) or from a copy
- * (desktop/src/handover/). One with a part of another type would keep Code from starting, or end the native window's connection
+ * Sessions and automations as the app writes them, for reading them back from a file (node/file-store.ts).
+ * One with a part of another type would keep Code from starting, or end the window's connection
  * (`app/crates/ngtr-protocol`). So what nothing depends on is left out or set anew, a cost or a title, and only a session whose
  * words, steps or place can't be read isn't read at all. Nor is one whose limits can't be read, such as whether it stays on this
  * computer: left out, they would allow more.

@@ -1,5 +1,5 @@
 # The native app's browser engine, built once for each system and processor and handed to the jobs that make the packages
-# (docs/product/desktop-core.md#the-engine-in-ci). Called by native-system.yml and desktop-builds.yml, never by itself. It gets no secret:
+# (docs/product/desktop-core.md#the-engine-in-ci). Called by native-system.yml and release.yml, never by itself. It gets no secret:
 # what a release signs, it signs where the package is made. Its own tests are in browser-engine.yml and ci.yml.
 name: Browser engine for the packages
 

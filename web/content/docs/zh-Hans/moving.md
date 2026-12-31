@@ -3,19 +3,21 @@ title: "迁移到新应用"
 description: "在 Mac、Windows 或 Linux 上，把你的对话、设置和 Code 会话从之前的 NeuralGTR 桌面应用带到新应用。"
 section: apps
 order: 11
-reviewed: 2026-12-27
+reviewed: 2026-12-31
 sources: docs/product/desktop-core.md, docs/product/desktop.md
-translated: f606ab1c5e5eab67
+translated: 4f1478258e0f076a
 ---
 
 NeuralGTR 桌面应用已经重新编写。新应用是一个独立的应用，有自己的数据文件夹，会在你要求时复制你已有的内容。之前的应用会保留它的所有内容。
+
+**两个应用都需要 0.7.0 版本。** 新应用的后续版本无法再迁移任何内容，所以请从 [0.7.0 版本的页面](https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.7.0)获取新应用，并在它自动更新之前完成复制。如果这台电脑上已经打开过更新版本的新应用，用 0.7.0 复制的内容就不会再出现在其中。
 
 ## 在 Mac 上
 
 两个应用都叫 NeuralGTR，所以在“应用程序”中，新应用会取代之前的应用。请在替换之前先制作副本。
 
 1. 在你现有的应用中，选择应用菜单里的 **检查更新…**，并安装最新版本。
-2. 在消息框上方或 **设置 → 你的数据** 中选择 **迁移到新版 NeuralGTR**，并允许复制。副本准备好后，会打开新应用的下载页面。
+2. 在消息框上方或 **设置 → 你的数据** 中选择 **迁移到新版 NeuralGTR**，并允许复制。副本准备好后会打开一个下载页面，但请改从 [0.7.0 版本的页面](https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.7.0)获取新应用。
 3. 打开新应用的文件，把 **NeuralGTR** 拖到“应用程序”中。选择 **替换**。
 4. 打开它。它已找到你的副本，并询问 **要在这里添加吗？** 选择 **添加**。
 
@@ -26,13 +28,13 @@ NeuralGTR 桌面应用已经重新编写。新应用是一个独立的应用，�
 两个应用可以同时安装，它们会在你的电脑上互相通信。
 
 1. 更新你现有的应用。
-2. [下载](https://neuralgtr.com/download)新应用，安装并打开它。
+2. 从 [0.7.0 版本的页面](https://github.com/NeuralGTR/NeuralGTR/releases/tag/v0.7.0)下载新应用，安装并打开它。
 3. 在新应用中选择 **复制**。
 4. 在 5 分钟内，在之前的应用的消息框上方或 **设置 → 你的数据** 中选择 **迁移到新版 NeuralGTR**，并允许复制。
 
 你可以关闭显示进度的窗口，期间继续使用 NeuralGTR。
 
-如果你之前的应用是 Flatpak、Snap 或 Arch 软件包，新应用也有同样的形式：在下载页面的 **所有文件和校验和，以及 Flatpak、Snap 和 Arch** 中可以找到。它会与之前的应用并存安装。
+如果你之前的应用是 Flatpak、Snap 或 Arch 软件包，新应用也有同样的形式，在同一页面上。它会与之前的应用并存安装。
 
 ## 哪些内容会带过来
 

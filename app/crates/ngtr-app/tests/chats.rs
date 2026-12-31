@@ -707,7 +707,7 @@ fn a_picture_in_a_chats_message_and_its_name_go_together() {
     assert!(s.find("button \"Remove a.png\"").is_ok(), "{}", s.look());
     s.click("button \"Remove a.png\"").unwrap();
     assert_eq!(typed(&mut s).trim(), "too");
-    // Deleted with other words, a name leaves its picture.
+    // Deleted with other words, a name takes its picture too, and undoing that brings both back.
     s.fill("#message", "").unwrap();
     s.step("drop #chat-main = /work/c.png").unwrap();
     s.settle();
@@ -715,6 +715,9 @@ fn a_picture_in_a_chats_message_and_its_name_go_together() {
     s.key("primary+a").unwrap();
     s.key("backspace").unwrap();
     assert_eq!(typed(&mut s), "");
+    assert!(s.find("button \"Remove c.png\"").is_err(), "{}", s.look());
+    s.key("primary+z").unwrap();
+    assert_eq!(typed(&mut s), "@c.png is it");
     assert!(s.find("button \"Remove c.png\"").is_ok(), "{}", s.look());
     stage.take();
 }

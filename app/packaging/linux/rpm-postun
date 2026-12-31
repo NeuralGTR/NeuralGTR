@@ -1,5 +1,6 @@
-# The native app's .rpm, when it is removed (not upgraded): removes the repository and key that its %post added.
+# The desktop app's .rpm, when it is removed (not upgraded): removes the repository and key that its %post added.
 if [ "$1" = 0 ]; then
-  rm -f /etc/yum.repos.d/neuralgtr-native.repo /etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-native
+  rm -f /etc/yum.repos.d/neuralgtr-desktop.repo /etc/pki/rpm-gpg/RPM-GPG-KEY-neuralgtr-desktop
+  if [ -L /usr/lib/neuralgtr-native ]; then rm -f /usr/lib/neuralgtr-native; fi
 fi
 exit 0

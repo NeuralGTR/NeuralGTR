@@ -1,9 +1,9 @@
-// What keeps an incomplete native app, or one unsigned by mistake, out of a release: node --test app/packaging/draft.test.mjs. Its keys are made here
+// What keeps an incomplete app, or one unsigned by mistake, out of a release: node --test app/packaging/draft.test.mjs. Its keys are made here
 // and thrown away. What signs the Linux files is played by a script (skipped on Windows, where no release is gathered).
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
@@ -19,10 +19,10 @@ for (const d of [here, theirs]) mkdirSync(d, { recursive: true });
 writeFileSync(
   path.join(theirs, "linux-repo.mjs"),
   `import { appendFileSync, readdirSync, writeFileSync } from "node:fs";
-const [out, whose] = process.argv.slice(2);
-if (whose !== "native" || !process.env.NEURALGTR_LINUX_REPO_KEY) throw new Error("not the native app's");
+const [out] = process.argv.slice(2);
+if (!process.env.NEURALGTR_LINUX_REPO_KEY) throw new Error("no key");
 for (const f of readdirSync(out)) if (f.endsWith(".rpm")) appendFileSync(out + "/" + f, " signed");
-writeFileSync(out + "/native-apt-InRelease", "signed");
+writeFileSync(out + "/desktop-apt-InRelease", "signed");
 `,
 );
 mkdirSync(path.join(here, "linux"));
@@ -46,7 +46,7 @@ const env = {
   ...WINDOWS,
   NGTR_UPDATE_SIGNING_KEY: inUse.private,
   NGTR_UPDATE_KEYS: `${inUse.public},${spare.public}`,
-  NGTR_UPDATE_FEED: "https://example.com/updates/native/latest.json",
+  NGTR_UPDATE_FEED: "https://example.com/updates/app/latest.json",
   NEURALGTR_LINUX_REPO_KEY: "made up",
 };
 const draft = (args, change = {}) => {
@@ -81,7 +81,7 @@ test("a key no build knows, no spare, and a feed that isn't ours are refused, an
     { NGTR_UPDATE_KEYS: inUse.public },
     { NGTR_UPDATE_KEYS: `${inUse.public},${inUse.public}` },
     { NGTR_UPDATE_KEYS: `${inUse.public},short` },
-    { NGTR_UPDATE_FEED: "http://example.com/updates/native/latest.json" },
+    { NGTR_UPDATE_FEED: "http://example.com/updates/app/latest.json" },
     { NGTR_UPDATE_FEED: "https://example.com/updates/desktop" },
   ]) {
     const { ok, said } = draft(["ready"], change);
@@ -93,6 +93,7 @@ test("a key no build knows, no spare, and a feed that isn't ours are refused, an
 const VERSION = "1.2.3";
 const SYSTEMS = { macos: ["dmg", "zip"], windows: ["exe"], linux: ["deb", "rpm", "AppImage", "tar.xz", "flatpak", "snap"] };
 const NAMES = Object.entries(SYSTEMS).flatMap(([s, endings]) => ["aarch64", "x86_64"].flatMap((cpu) => endings.map((e) => `NeuralGTR-${VERSION}-${s}-${cpu}.${e}`)));
+NAMES.push(`neuralgtr-ngtr-${VERSION}.tgz`);
 
 const AUR = `NeuralGTR-${VERSION}-linux-aur.tar.gz`;
 
@@ -101,10 +102,7 @@ function gathered(names, change) {
   const dir = mkdtempSync(path.join(folder, "release-"));
   const [artifacts, release] = [path.join(dir, "artifacts"), path.join(dir, "release")];
   mkdirSync(path.join(artifacts, "one"), { recursive: true });
-  mkdirSync(release);
   for (const n of names) writeFileSync(path.join(artifacts, "one", n), n);
-  writeFileSync(path.join(release, "NeuralGTR-1.2.3-arm64.dmg"), "the Electron app");
-  writeFileSync(path.join(release, "SHA256SUMS.txt"), "");
   return { release, ...draft(["gather", artifacts, release, VERSION, "https://example.com/v1.2.3"], change) };
 }
 
@@ -112,7 +110,7 @@ test("a whole release has every package, the signed .rpm files, the answer and a
   const { release, ok, said } = gathered(NAMES);
   assert.ok(ok, said);
   const files = readdirSync(release).filter((f) => f !== "SHA256SUMS.txt").sort();
-  assert.deepEqual(files, [...NAMES, AUR, "NeuralGTR-1.2.3-arm64.dmg", "NeuralGTR-Native-latest.json", "native-apt-InRelease"].sort());
+  assert.deepEqual(files, [...NAMES, AUR, "NeuralGTR-latest.json", BEFORE, "desktop-apt-InRelease"].sort());
   const sum = (f) => createHash("sha256").update(readFileSync(path.join(release, f))).digest("hex");
   assert.equal(readFileSync(path.join(release, "SHA256SUMS.txt"), "utf8"), files.map((f) => `${sum(f)}  ${f}\n`).join(""));
   for (const f of files.filter((f) => f.endsWith(".rpm"))) assert.match(readFileSync(path.join(release, f), "utf8"), / signed$/);
@@ -121,11 +119,16 @@ test("a whole release has every package, the signed .rpm files, the answer and a
   assert.deepEqual(Object.keys(answer.files).sort(), ["linux-aarch64", "linux-x86_64", "macos-aarch64", "macos-x86_64", "windows-aarch64", "windows-x86_64"]);
   const zip = `NeuralGTR-${VERSION}-macos-aarch64.zip`;
   assert.deepEqual(answer.files["macos-aarch64"], { url: `https://example.com/v1.2.3/${zip}`, size: zip.length, sha256: sum(zip) });
+  // 0.7.0 is told of the same files, in the words it knows. Without that it would never update.
+  const { product, published, ...rest } = signedBy(release, BEFORE);
+  assert.deepEqual([answer.product, product], ["neuralgtr", "neuralgtr-native"]);
+  assert.deepEqual({ ...rest, published: answer.published, product: answer.product }, answer);
+  assert.ok(Math.abs(published - answer.published) < 60);
 });
 
 test("the recipe for Arch names the release's own .deb files, with their sums, in both of its files", { skip }, () => {
   const { release } = gathered(NAMES);
-  const [recipe, info] = ["PKGBUILD", ".SRCINFO"].map((f) => execFileSync("tar", ["-xzOf", path.join(release, AUR), `neuralgtr-native-bin/${f}`], { encoding: "utf8" }));
+  const [recipe, info] = ["PKGBUILD", ".SRCINFO"].map((f) => execFileSync("tar", ["-xzOf", path.join(release, AUR), `neuralgtr-desktop-bin/${f}`], { encoding: "utf8" }));
   for (const cpu of ["x86_64", "aarch64"]) {
     const deb = `NeuralGTR-${VERSION}-linux-${cpu}.deb`;
     const sum = createHash("sha256").update(readFileSync(path.join(release, deb))).digest("hex");
@@ -135,7 +138,8 @@ test("the recipe for Arch names the release's own .deb files, with their sums, i
   assert.ok(!/@\w+@|SKIP/.test(recipe + info));
 });
 
-const signedBy = (release) => JSON.parse(Buffer.from(JSON.parse(readFileSync(path.join(release, "NeuralGTR-Native-latest.json"), "utf8")).signed, "base64"));
+const BEFORE = "NeuralGTR-Native-latest.json";
+const signedBy = (release, name = "NeuralGTR-latest.json") => JSON.parse(Buffer.from(JSON.parse(readFileSync(path.join(release, name), "utf8")).signed, "base64"));
 
 test("a release takes a week to reach everyone, unless rollout.json says otherwise for its version", { skip }, () => {
   for (const [days, want] of [
@@ -168,6 +172,6 @@ test("without any one package, with another version's, or without a key there is
   for (const change of [{ NGTR_UPDATE_SIGNING_KEY: "" }, { NGTR_UPDATE_SIGNING_KEY: other.private }, { NEURALGTR_LINUX_REPO_KEY: "" }]) {
     const { ok, release } = gathered(NAMES, change);
     assert.ok(!ok);
-    assert.ok(!readdirSync(release).includes("NeuralGTR-Native-latest.json"));
+    assert.ok(!existsSync(release) || !readdirSync(release).some((f) => f.endsWith("latest.json")));
   }
 });

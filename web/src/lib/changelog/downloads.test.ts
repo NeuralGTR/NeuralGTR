@@ -79,8 +79,8 @@ describe("installerDownloads", () => {
     expect(installerDownloads(parseReleases(reply))).toEqual([{ version: "0.2.0", date: "2026-02-01", mac: 9, windows: 12, linux: 7 }]);
   });
 
-  it("counts the native app's installers, but not the Mac archive its updates fetch", () => {
-    const files = { "NeuralGTR-0.2.0-macos-aarch64.dmg": 5, "NeuralGTR-0.2.0-macos-aarch64.zip": 90, "NeuralGTR-0.2.0-windows-x86_64.exe": 6, "NeuralGTR-0.2.0-linux-x86_64.deb": 1, "NeuralGTR-0.2.0-linux-aarch64.tar.xz": 2, "NeuralGTR-Native-latest.json": 90 };
+  it("counts today's app's installers, but not the Mac archive its updates fetch or the package that leads apt to its new name", () => {
+    const files = { "NeuralGTR-0.2.0-macos-aarch64.dmg": 5, "NeuralGTR-0.2.0-macos-aarch64.zip": 90, "NeuralGTR-0.2.0-windows-x86_64.exe": 6, "NeuralGTR-0.2.0-linux-x86_64.deb": 1, "NeuralGTR-0.2.0-linux-aarch64.tar.xz": 2, "NeuralGTR-Native-latest.json": 90, "neuralgtr-native_0.2.0_all.deb": 90 };
     const reply = [{ ...RELEASES_REPLY.find((r) => r.tag_name === "v0.2.0")!, assets: Object.entries(files).map(([name, download_count]) => ({ name, download_count, state: "uploaded", browser_download_url: `${DL}${name}` })) }];
     expect(installerDownloads(parseReleases(reply))).toEqual([{ version: "0.2.0", date: "2026-02-01", mac: 5, windows: 6, linux: 3 }]);
   });

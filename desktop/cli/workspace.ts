@@ -5,7 +5,7 @@
  * the network.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -13,11 +13,13 @@ import { readWorkspaces, WORKSPACES_FILE, type WorkspaceContext } from "@/lib/ch
 
 import { CODE_PROJECTS_FILE } from "../src/code/rules.js";
 
-/** The desktop app's data folder (Electron's for "NeuralGTR"). */
+/** The desktop app's data folder: today's, else what 0.7.0 called it, else the Electron app's (docs/product/desktop-core.md#its-name). */
 export function desktopDataDir(): string {
-  if (process.platform === "darwin") return path.join(os.homedir(), "Library", "Application Support", "NeuralGTR");
-  if (process.platform === "win32") return path.join(process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming"), "NeuralGTR");
-  return path.join(process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config"), "NeuralGTR");
+  let all = process.env.XDG_CONFIG_HOME ?? path.join(os.homedir(), ".config");
+  if (process.platform === "darwin") all = path.join(os.homedir(), "Library", "Application Support");
+  if (process.platform === "win32") all = process.env.APPDATA ?? path.join(os.homedir(), "AppData", "Roaming");
+  const [own, ...before] = ["NeuralGTR Desktop", "NeuralGTR Native", "NeuralGTR"].map((name) => path.join(all, name));
+  return [own, ...before].find((dir) => existsSync(dir)) ?? own;
 }
 
 /** The context of the project linked to `root` in the desktop app's data folder `dir`, if there is one. */

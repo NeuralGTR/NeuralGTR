@@ -1,7 +1,7 @@
 /**
  * The website's download links (docs/product/web.md#website): `/download/<package>` sends the browser straight to that
  * file of the latest stable GitHub Release, so a download starts with one click instead of a page of files. The names
- * are the native app's (app/packaging), and the Electron app's (desktop/scripts/release-assets.mjs) for a release without it.
+ * are the native app's (app/packaging), and the Electron app's for a release without it (0.6.1 and before).
  * A package the release doesn't have falls back to the release's page.
  */
 
@@ -67,8 +67,8 @@ export function downloadFile(releases: Release[], p: DownloadPackage): ReleaseAs
 export const downloadTarget = (releases: Release[], p: DownloadPackage): string | null => downloadFile(releases, p)?.url ?? latestRelease(releases)?.url ?? null;
 
 /**
- * `/download/earlier` (EARLIER, lib/site.ts): the release page of the last desktop app before the native one, for who has data of it and not the app
- * any more (docs/product/desktop-core.md#from-the-electron-app). Null while there is no release of it.
+ * `/download/earlier` (EARLIER, lib/site.ts): the release page of 0.7.0, the last one with the Electron app, whose data only that release's apps can still bring over
+ * (docs/product/desktop.md#the-electron-app). Null while there is no release of it.
  */
 export const earlierDownload = (releases: Release[]): string | null => electronRelease(releases)?.url ?? null;
 
@@ -77,6 +77,8 @@ export const earlierDownload = (releases: Release[]): string | null => electronR
  * packages and lists, checksums, `ngtr`, and the Mac zip that updates download.
  */
 export function installerSystem(name: string): "mac" | "windows" | "linux" | null {
+  // Only leads apt from the package's earlier name to today's (desktop/scripts/linux-repo.mjs).
+  if (name.startsWith("neuralgtr-native_")) return null;
   if (/\.dmg$/.test(name)) return "mac";
   if (/-Setup\.exe$/.test(name) || /^NeuralGTR-win32-.*\.zip$/.test(name) || /^NeuralGTR-\d.*-windows-.*\.exe$/.test(name)) return "windows";
   if (/\.(?:deb|rpm|AppImage|flatpak|snap)$/.test(name) || /^NeuralGTR-linux-.*\.zip$/.test(name) || /^NeuralGTR-\d.*-linux-.*\.tar\.xz$/.test(name)) return "linux";

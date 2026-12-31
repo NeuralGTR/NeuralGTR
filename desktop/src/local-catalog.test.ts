@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 /** Contracts of keeping the recommended local models current (docs/product/local-models.md#the-recommended-list); only Electron and the server are stood in for. */
 
 const electron = vi.hoisted(() => ({ userData: "", shown: [] as { title: string; body: string; click: () => void }[] }));
-vi.mock("electron", () => ({
+vi.mock("./app-host/system", () => ({
   app: { getPath: () => electron.userData, getVersion: () => "0.2.0", getPreferredSystemLanguages: () => ["en-US"] },
   Notification: class {
     static isSupported = () => true;

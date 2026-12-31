@@ -154,7 +154,38 @@ interface Wait {
   fail: (e: Error) => void;
 }
 
-export class WebContents extends EventEmitter {
+/** What a page says of itself. The first of each is what Electron's had, whose shape `code/browser.ts` was written for. */
+interface PageEvents {
+  "audio-state-changed": [];
+  "before-input-event": [{ preventDefault: () => void }, PageKey];
+  "console-message": [{ level: string; message: string; sourceId: string; lineNumber: number }];
+  destroyed: [];
+  "did-fail-load": [object, code: number, words: string, url: string, isMainFrame: boolean];
+  "did-navigate": [];
+  "did-navigate-in-page": [];
+  "did-start-loading": [];
+  "did-start-navigation": [{ isMainFrame: boolean; isSameDocument: boolean }];
+  "did-stop-loading": [];
+  "found-in-page": [object, { matches: number; activeMatchOrdinal: number }];
+  "input-event": [object, { type: string }];
+  login: [{ preventDefault: () => void }, { url: string }, { isProxy: boolean }, answer: (name?: string, password?: string) => void];
+  "page-moved": [];
+  "page-title-updated": [object, title: string];
+  "render-process-gone": [object, { reason: string }];
+  "will-navigate": [{ preventDefault: () => void }, url: string];
+}
+/** A key pressed while the page has the keyboard. */
+export interface PageKey {
+  type: string;
+  key: string;
+  meta: boolean;
+  control: boolean;
+  alt: boolean;
+}
+/** What a page that wants to open a window gets. */
+type Opened = { action: "deny" } | { action: "allow"; createWindow: (o: { webContents: WebContents }) => void };
+
+export class WebContents extends EventEmitter<PageEvents> {
   readonly id = randomUUID();
   /** Only local pages in the app's own shape need it. */
   root = "/";
@@ -175,7 +206,7 @@ export class WebContents extends EventEmitter {
   #muted = false;
   #opened = false;
   #gone = false;
-  #windows: (o: { url: string; disposition: string }) => { action: string; createWindow?: (o: object) => WebContents } = () => ({ action: "deny" });
+  #windows: (url: string) => Opened = () => ({ action: "deny" });
   #waits: Wait[] = [];
   #answers = new Map<number, { done: (v: Said) => void; fail: (e: Error) => void }>();
   #count = 0;
@@ -212,8 +243,6 @@ export class WebContents extends EventEmitter {
     canGoForward: (): boolean => this.#forward,
     goBack: (): void => this.#tell({ do: "back" }),
     goForward: (): void => this.#tell({ do: "forward" }),
-    getEntryAtIndex: (): undefined => undefined,
-    removeEntryAtIndex: (): boolean => false,
   };
 
   /** Its session is the one with this profile. */
@@ -349,9 +378,9 @@ export class WebContents extends EventEmitter {
         return void this.emit("page-title-updated", {}, this.#title);
       case "window": {
         if (e.pressed === true) this.emit("input-event", {}, { type: "mouseDown" });
-        const answer = this.#windows({ url, disposition: "foreground-tab" });
+        const answer = this.#windows(url);
         // One that is there already and isn't shown is closed by the app.
-        if (answer.action !== "allow" || !answer.createWindow) return;
+        if (answer.action !== "allow") return;
         const page = new WebContents(this.#session);
         page.root = this.root;
         answer.createWindow({ webContents: page });
@@ -461,11 +490,9 @@ export class WebContents extends EventEmitter {
     this.#tell({ do: "find", words, back });
   }
   stopFindInPage = (): void => this.#tell({ do: "find-stop" });
-  setWindowOpenHandler(fn: (o: { url: string; disposition: string }) => { action: string }): void {
+  setWindowOpenHandler(fn: (url: string) => Opened): void {
     this.#windows = fn;
   }
-  /** Calls between pages are off in every page that has a proxy. */
-  setWebRTCIPHandlingPolicy = (): void => undefined;
 
   #ask(order: (n: number) => WebOrder, ms = ANSWER_MS): Promise<Said> {
     const n = ++this.#count;
@@ -551,23 +578,22 @@ export class WebContents extends EventEmitter {
 }
 
 /** A picture that is ready to send as it is. */
-class Shot {
+export class Shot {
   constructor(
     private jpeg: Buffer,
     private size: { width: number; height: number },
   ) {}
   getSize = () => this.size;
-  resize = (): Shot => this;
   toJPEG = (): Buffer => this.jpeg;
 }
 
 // ── What pages keep ────────────────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * A download as `browser-profile.ts` knows Electron's: it waits until `resume` says where it goes. The page's view has
+ * A download: it waits until `resume` says where it goes. The page's view has
  * it, so it ends when that is closed.
  */
-class DownloadItem extends EventEmitter {
+export class DownloadItem extends EventEmitter<{ updated: [object, "progressing"]; done: [object, "completed" | "cancelled" | "interrupted"] }> {
   #file = "";
   #got = 0;
   #over = false;
@@ -583,8 +609,6 @@ class DownloadItem extends EventEmitter {
   getTotalBytes = (): number => this.of.size;
   getReceivedBytes = (): number => this.#got;
   setSavePath = (file: string): void => void (this.#file = file);
-  /** It hasn't begun. */
-  pause = (): void => undefined;
   resume(): void {
     if (this.#over || this.#begun) return;
     this.#begun = true;
@@ -665,8 +689,15 @@ class Keeper {
 /** What a page may want, in Chromium's words (`permissionFor`). What isn't here is refused. */
 const PERMISSIONS: Record<string, string> = { location: "geolocation", notifications: "notifications", clipboard: "clipboard-read", mail: "openExternal" };
 
-type Asker = (wc: WebContents, permission: string, answer: (yes: boolean) => void, details: object) => void;
-type Checker = (wc: WebContents | null, permission: string, site: string, details: object) => boolean;
+/** What is asked, by whom, and for "media" which of the two. */
+export interface PermissionDetails {
+  isMainFrame: boolean;
+  requestingUrl: string;
+  mediaTypes?: readonly string[];
+  externalURL?: string;
+}
+type Asker = (wc: WebContents, permission: string, answer: (yes: boolean) => void, details: PermissionDetails) => void;
+type Checker = (permission: string, site: string) => boolean;
 type Downloader = (e: { preventDefault: () => void }, item: DownloadItem, wc: WebContents) => void;
 interface SetCookie {
   url: string;
@@ -707,7 +738,7 @@ export class Session {
   setPermissionRequestHandler = (fn: Asker): void => void (this.#ask = fn);
   setPermissionCheckHandler = (fn: Checker | null): void => void (this.#check = fn);
   /** Whether the user said yes to it for this site earlier. */
-  may = (permission: string, site: string): boolean => !!site && this.#check?.(null, permission, site, {}) === true;
+  may = (permission: string, site: string): boolean => !!site && this.#check?.(permission, site) === true;
   on = (_what: "will-download", fn: Downloader): void => void (this.#downloader = fn);
   /** Everything it wants at once, or none of it. */
   async asks(wc: WebContents, what: string[], from: string, mail?: string): Promise<boolean> {
@@ -736,11 +767,6 @@ export class Session {
     if (this.#downloader) this.#downloader({ preventDefault: () => item.cancel() }, item, wc);
     else item.cancel();
   }
-
-  // The app asks before every permission and keeps none, no device is offered, and the proxy judges each request.
-  setDevicePermissionHandler = (): void => undefined;
-  setDisplayMediaRequestHandler = (): void => undefined;
-  webRequest = { onBeforeRequest: (): void => undefined };
 
   // ── What it keeps ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -772,14 +798,6 @@ export class Session {
       this.#let();
     }
   }
-  // Part of it.
-  closeAllConnections = async (): Promise<void> => undefined;
-  clearStorageData = async (): Promise<void> => undefined;
-  clearCache = async (): Promise<void> => undefined;
-  clearAuthCache = async (): Promise<void> => undefined;
-  clearHostResolverCache = async (): Promise<void> => undefined;
-  clearCodeCaches = async (): Promise<void> => undefined;
-
   /** Every page of the profile has the same ones. */
   #have(all: string[]): void {
     this.#extensions = all;
@@ -860,14 +878,18 @@ export function fromPartition(name: string): Session {
 /** The app says where pages are shown, and there is nothing here to put them in. */
 export class WebContentsView {
   readonly webContents: WebContents;
-  constructor(o: { webContents?: WebContents; webPreferences?: { session?: unknown } }) {
-    this.webContents = o.webContents ?? new WebContents(o.webPreferences?.session as Session);
+  constructor(o: { webContents: WebContents } | { session: Session }) {
+    this.webContents = "webContents" in o ? o.webContents : new WebContents(o.session);
   }
-  setBounds = (): void => undefined;
+  setBounds: (at: object) => void = () => undefined;
+}
+export interface Views {
+  addChildView: (view: WebContentsView) => void;
+  removeChildView: (view: WebContentsView) => void;
 }
 export class BaseWindow {
   #gone = false;
-  contentView = { addChildView: (): void => undefined, removeChildView: (): void => undefined };
+  contentView: Views = { addChildView: () => undefined, removeChildView: () => undefined };
   isDestroyed = (): boolean => this.#gone;
   destroy = (): void => void (this.#gone = true);
 }

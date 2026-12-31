@@ -11,7 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fromLine, toLine } from "@/lib/workspace/wire";
 
-import { BrowserWindow, dialog, safeStorage, session, shell } from "./electron";
+import { BrowserWindow, dialog, safeStorage, session, shell } from "./system";
 import { answered, ask, askThrough, type AskMessage, type Questions } from "./native";
 
 /** One of each, with an answer the app gives. */

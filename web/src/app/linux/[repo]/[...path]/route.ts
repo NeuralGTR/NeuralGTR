@@ -4,7 +4,7 @@ import { linuxRepoAnswer } from "@/lib/changelog/linux-repo";
 import { loadReleases } from "@/lib/server/changelog";
 
 /**
- * GET /linux/<apt|rpm>/<path>, and /linux/native/<apt|rpm>/<path> for the native app: the Linux package repositories, each path a redirect to a file of the latest GitHub
+ * GET /linux/<apt|rpm>/<path>, and /linux/desktop/<apt|rpm>/<path> for today's app (/linux/native/ for its version 0.7.0): the Linux package repositories, each path a redirect to a file of the latest GitHub
  * Release (lib/changelog/linux-repo.ts, docs/product/desktop.md#linux-repositories). apt and dnf follow redirects and
  * check the signatures themselves. The same for everyone, so a CDN may keep it for a few minutes.
  */

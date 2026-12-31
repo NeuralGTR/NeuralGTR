@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
@@ -85,6 +85,7 @@ function start() {
       keys.write(key);
       await new Promise((r) => setTimeout(r, 10));
     },
+    sent,
     answers: () => sent.flatMap((c) => (c.type === "session.answer" ? [[c.ask, c.approval]] : [])),
   };
 }
@@ -225,4 +226,28 @@ it.each([0, 5, 15, 120])("takes no yes %d ms after the next question came, drawn
   if (gap) await new Promise((r) => setTimeout(r, gap));
   await t.press("\r");
   expect(t.answers()).toEqual([["ask-t1", "once"]]);
+});
+
+it("takes a pasted picture out with its name, and back in with it", async () => {
+  const file = path.join(home, "shot.png");
+  // The smallest PNG: one pixel.
+  writeFileSync(file, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
+  const t = start();
+  await t.press(`\x1b[200~${file}\x1b[201~`);
+  await vi.waitFor(() => expect(seen()).toContain("@shot.png"));
+  // Ctrl+U clears the line, and the picture goes with its name.
+  await t.press("\x15");
+  await t.press("one");
+  await t.press("\r");
+  const messages = () => t.sent.flatMap((c) => (c.type === "session.send" ? [c] : []));
+  await vi.waitFor(() => expect(messages()).toHaveLength(1));
+  expect(messages()[0].attachments).toBeUndefined();
+  await t.press(`\x1b[200~${file}\x1b[201~`);
+  await vi.waitFor(() => expect(seen()).toContain("@shot.png"));
+  await t.press("\x15");
+  // The space closes the list of files that the @ opens.
+  await t.press("see @shot.png ");
+  await t.press("\r");
+  await vi.waitFor(() => expect(messages()).toHaveLength(2));
+  expect(messages()[1].attachments?.map((a) => a.name)).toEqual(["shot.png"]);
 });

@@ -10,7 +10,7 @@ import { expect, it, vi } from "vitest";
 import { PREVIEW_BYTES, type PreviewAnswer } from "@/lib/documents/preview";
 
 const ipc = vi.hoisted(() => ({ handlers: new Map<string, (e: unknown, arg?: unknown) => Promise<unknown>>() }));
-vi.mock("electron", () => ({
+vi.mock("../app-host/system", () => ({
   ipcMain: { handle: (channel: string, fn: (e: unknown, arg?: unknown) => Promise<unknown>) => ipc.handlers.set(channel, fn) },
   app: { getPath: () => os.tmpdir(), getPreferredSystemLanguages: () => ["en-US"], isPackaged: false },
 }));

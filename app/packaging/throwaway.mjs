@@ -14,7 +14,7 @@ import { onlyForGitHub } from "./trial.mjs";
 /** Of keychains that are gone after the run, with nothing real in them. */
 const PASSWORD = "throwaway";
 /** As the app names its entry: OWN in ngtr-package, USER in ngtr-keychain. */
-const ENTRY = ["-s", OWN, "-a", "sealing key"];
+const entry = (name) => ["-s", name, "-a", "sealing key"];
 const certificates = path.join(os.homedir(), "Library", "Keychains", "ngtr-trial-certificate.keychain-db");
 
 const security = (...args) => execFileSync("/usr/bin/security", args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] });
@@ -90,8 +90,8 @@ export function hashOf(bundle) {
 }
 
 /** Before an update: checks that the next version, a .zip in `packages`, is the same program to macOS, and does for the app's entry what only a
- * certificate from Apple does by itself. Gives what that leaves unshown. */
-export function readyForNext(bundle, packages, keychain) {
+ * certificate from Apple does by itself. Gives what that leaves unshown. `name`: what an earlier version called the entry. */
+export function readyForNext(bundle, packages, keychain, name = OWN) {
   const zips = readdirSync(packages).filter((f) => f.endsWith(".zip"));
   if (zips.length !== 1) throw new Error(`One .zip should be in ${packages}, not ${zips.length}.`);
   const folder = mkdtempSync(path.join(os.tmpdir(), "ngtr-next-"));
@@ -100,7 +100,7 @@ export function readyForNext(bundle, packages, keychain) {
     const next = path.join(folder, path.basename(bundle));
     const known = sameProgram(requirementOf(bundle), requirementOf(next));
     const list = [bundle, next].map((b) => `cdhash:${hashOf(b)}`).join(",");
-    security("set-generic-password-partition-list", "-S", list, ...ENTRY, "-k", PASSWORD, keychain.file);
+    security("set-generic-password-partition-list", "-S", list, ...entry(name), "-k", PASSWORD, keychain.file);
     return `macOS knows both versions by: ${known}
       NOT SHOWN HERE: that a release's update opens the keychain without a question. macOS also keeps a list of teams with each entry, and only a
       certificate from Apple has a team. This trial wrote the next version into that list itself. The rehearsal with real signatures has to show it.`;

@@ -1,7 +1,7 @@
 /**
  * The way out for websites in the native app's browser (docs/operations/security.md#websites-in-the-native-app). A system web
- * view has no hook that sees every request before it leaves, as Electron's has, so its pages are given this proxy and
- * no other way out. It refuses what `requestAllowed` refuses and more: a proxy can't see which page a request is from,
+ * view has no hook that sees every request before it leaves, so its pages are given this proxy and
+ * no other way out. It can't see which page a request is from,
  * so nothing on a website reaches the local network either, not even as a page of its own. With IPv6 this computer and
  * its neighbours have public addresses, which a site learns from the visit itself, so the networks it is on count too.
  *
@@ -10,7 +10,7 @@
  * - It asks for a password made at each start. Commands in the sandbox may reach this computer's own ports with the
  *   network off (`seatbeltProfile`), and without one this would be their way to the internet.
  * - The user's own pages in the browser engine have one of their own (`own`, docs/product/desktop-core.md#the-browser-engine), as
- *   the engine has no other way out: it reaches what they reach in Electron, which is everything, and gives out the project's files.
+ *   the engine has no other way out: it reaches everything, and gives out the project's files.
  *   Websites never get that one.
  * - It reads and keeps nothing: encrypted pages pass through as they are, and no address is logged.
  */

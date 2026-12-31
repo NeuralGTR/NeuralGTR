@@ -83,7 +83,7 @@ const INTERNAL = /\.(local|internal|home\.arpa|lan|home|corp|intranet|private|lo
 
 /**
  * Where a URL's host leads by its name alone, or null when only looking the name up tells. A name of one word is always a
- * near one. "private" says that it isn't on the internet; it can still be this computer's own (`reachOfNamed`).
+ * near one. "private" says that it isn't on the internet; it can still be this computer's own (`reachOfName`).
  */
 export function reachOfHost(hostname: string): Reach | null {
   const h = hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.$/, "");
@@ -96,18 +96,6 @@ export function reachOfHost(hostname: string): Reach | null {
 const NEAR: Record<Reach, number> = { public: 0, private: 1, loopback: 2 };
 /** The closest of several addresses: a name that also points at this computer counts as this computer. */
 export const nearest = (all: readonly Reach[]): Reach => all.reduce<Reach>((a, b) => (NEAR[b] > NEAR[a] ? b : a), "public");
-
-/**
- * Whether a website's request may go out. Nothing on a website reaches this computer: not the app's own server, the
- * local model API, `ngtr`'s links or a dev server (those open in the isolated localhost mode instead). The local
- * network opens as a page of its own (a router, an office wiki), and a page there may use that network; a page from
- * the internet, or one framing it, may not.
- */
-export function requestAllowed(o: { to: Reach; mainFrame: boolean; from: readonly Reach[] }): boolean {
-  if (o.to === "loopback") return false;
-  if (o.to === "public" || o.mainFrame) return true;
-  return o.from.length > 0 && o.from.every((r) => r === "private");
-}
 
 /** Whether a website's tab may show `raw` as its page: http(s) only, without a name or password in the address. */
 export function webPageAllowed(raw: string): boolean {

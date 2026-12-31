@@ -1,15 +1,16 @@
 #!/bin/sh
-# The native app's .deb, when it is removed: takes the browser engine's AppArmor profile away. On purge also the apt repository and key that
+# The desktop app's .deb, when it is removed: takes the browser engine's AppArmor profile away. On purge also the apt repository and key that
 # its postinst added, and nothing of the Electron app's.
 set -e
-PROFILE=/etc/apparmor.d/neuralgtr-native-browser
+PROFILE=/etc/apparmor.d/neuralgtr-desktop-browser
 if [ "$1" = remove ] || [ "$1" = purge ]; then
   if [ -f "$PROFILE" ]; then
     if [ -x /sbin/apparmor_parser ]; then /sbin/apparmor_parser -R "$PROFILE" || true; fi
     rm -f "$PROFILE"
   fi
+  if [ -L /usr/lib/neuralgtr-native ]; then rm -f /usr/lib/neuralgtr-native; fi
 fi
 if [ "$1" = purge ]; then
-  rm -f /etc/apt/sources.list.d/neuralgtr-native.sources /usr/share/keyrings/neuralgtr-native.asc
+  rm -f /etc/apt/sources.list.d/neuralgtr-desktop.sources /usr/share/keyrings/neuralgtr-desktop.asc
 fi
 exit 0

@@ -1,4 +1,4 @@
-pkgbase = neuralgtr-native-bin
+pkgbase = neuralgtr-desktop-bin
 	pkgdesc = A free AI workspace for local models, with a coding agent
 	pkgver = @PKGVER@
 	pkgrel = 1
@@ -41,8 +41,10 @@ pkgbase = neuralgtr-native-bin
 	optdepends = pipewire-alsa: sound through PipeWire
 	optdepends = pulseaudio-alsa: sound through PulseAudio
 	optdepends = xdg-desktop-portal: file windows
-	provides = neuralgtr-native
+	provides = neuralgtr-desktop
+	conflicts = neuralgtr-desktop
 	conflicts = neuralgtr-native
+	replaces = neuralgtr-native-bin
 	options = !strip
 	options = !debug
 	source_x86_64 = https://github.com/NeuralGTR/NeuralGTR/releases/download/v@VERSION@/NeuralGTR-@VERSION@-linux-x86_64.deb
@@ -50,4 +52,4 @@ pkgbase = neuralgtr-native-bin
 	source_aarch64 = https://github.com/NeuralGTR/NeuralGTR/releases/download/v@VERSION@/NeuralGTR-@VERSION@-linux-aarch64.deb
 	sha256sums_aarch64 = @SUM_aarch64@
 
-pkgname = neuralgtr-native-bin
+pkgname = neuralgtr-desktop-bin

@@ -1,7 +1,7 @@
 // Fetches the ripgrep the app bundles for the agent's grep tool (docs/product/code.md#search): the project's own
 // release build for each processor given (default: this one), pinned with its SHA-256 in ripgrep.json, as
-// build/bin/<arch>/rg[.exe] with its license, and build/bin/rg[.exe] for this computer, which `npm start` and ngtr
-// use. forge.config.js puts the matching one in each package. `node scripts/fetch-ripgrep.mjs x64 arm64`.
+// build/bin/<arch>/rg[.exe] with its license, and build/bin/rg[.exe] for this computer, which the app from source and ngtr
+// use. app/packaging puts the matching one in each package. `node scripts/fetch-ripgrep.mjs x64 arm64`.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import os from "node:os";

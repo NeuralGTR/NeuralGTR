@@ -8,10 +8,13 @@ import { engines, start, startProxy, stopAll, until, wait, written } from "./eng
 const test = (name, run) => plain(name, { timeout: 120_000 }, run);
 const WORKER = `oninstall = () => skipWaiting(); onactivate = (e) => e.waitUntil(clients.claim());
   onmessage = async (e) => e.source.postMessage((await clients.matchAll({ includeUncontrolled: true, type: "all" })).length)`;
+const NOTING = `oninstall = () => skipWaiting(); onactivate = (e) => e.waitUntil(clients.claim());
+  onfetch = (e) => e.respondWith(fetch("/saw-" + (new URL(e.request.url).pathname.slice(1) || "page")).then(() => fetch(e.request)))`;
 const asked = [];
 const site = (url, s) => {
   asked.push(`${url.host}${url.pathname}`);
   if (url.pathname === "/worker.js") return s.writeHead(200, { "content-type": "text/javascript" }).end(WORKER);
+  if (url.pathname === "/noting.js") return s.writeHead(200, { "content-type": "text/javascript" }).end(NOTING);
   if (url.pathname === "/moved") return s.writeHead(302, { location: "http://other.localhost/" }).end();
   if (url.pathname === "/signed-out") return s.writeHead(200, { "content-type": "text/html", "clear-site-data": '"storage"' }).end("<title>out</title>");
   if (url.pathname === "/walled") return s.writeHead(200, { "content-type": "text/html", "content-security-policy": "sandbox allow-scripts" }).end("<title>walled</title>");
@@ -300,6 +303,158 @@ test("a page of the site that has no storage takes nothing from it, and nor does
   const last = await one.open(`${A}/`);
   await one.run(last, `(() => { const s = document.createElement("script"); s.textContent = "localStorage.removeItem('v'); setTimeout(() => { for (;;); }, 50)"; document.documentElement.append(s); })()`);
   await until("it is gone", () => !JSON.stringify(sites.get(A) ?? "").includes("s3ssion"), 3000);
+});
+
+test("what the app has of a site stays when a change can't be read, or not in time", async () => {
+  // Its work is in a database, and it changes that.
+  const work = () => ({ local: [["v", "s3ssion"]], databases: [{ name: "work", version: 1, stores: [{ name: "s", path: null, auto: false, indexes: [], rows: [[1, "l0ng ago"]] }] }] });
+  const change = (then) => `(() => { const o = indexedDB.open("work"); o.onsuccess = () => { const t = o.result.transaction("s", "readwrite"), s = t.objectStore("s"); s.put("n3w", 2); ${then} }; })()`;
+  const ways = {
+    "it hangs, and is closed": [change("t.oncomplete = () => { for (;;); };"), (one, page) => one.tell({ close: { page } })],
+    "it hangs, and the engine ends": [change("t.oncomplete = () => { for (;;); };"), (one) => one.child.stdin.end()],
+    // Nobody can read a database meanwhile, and the engine stops trying after half a second.
+    "it goes on writing": [change("const end = Date.now() + 3000, on = () => { if (Date.now() < end) s.put(1, 3).onsuccess = on; }; on();"), () => undefined],
+    "it is left at once": [change(""), (one, page) => one.tell({ go: { page, url: `${B}/` } })],
+  };
+  for (const [why, [does, then]] of Object.entries(ways)) {
+    const sites = new Map([[A, work()]]);
+    const one = await begin(sites), page = await one.open(`${A}/`);
+    assert.equal(await title(one, page), "s3ssion", why);
+    await wait(1500);
+    const from = one.said.length;
+    await one.run(page, `(() => { const s = document.createElement("script"); s.textContent = ${JSON.stringify(does)}; document.documentElement.append(s); })()`);
+    await wait(why === "it is left at once" ? 0 : 1000);
+    then(one, page);
+    await wait(2000);
+    if (one.child.exitCode === null) one.child.stdin.end();
+    await one.ended;
+    for (const { all } of one.said.slice(from).filter((s) => s.said === "site")) assert.match(JSON.stringify(all ?? null), /s3ssion.*l0ng ago/, why);
+    assert.match(JSON.stringify(sites.get(A) ?? null), /s3ssion.*l0ng ago/, why);
+  }
+});
+
+/** Changes what a site keeps in both places, and says so once it is written. */
+const CHANGE = `(() => new Promise((done, no) => {
+  localStorage.v = "n3w-local";
+  const o = indexedDB.open("work", 1);
+  o.onupgradeneeded = () => o.result.createObjectStore("s");
+  o.onerror = no;
+  o.onsuccess = () => { const t = o.result.transaction("s", "readwrite"); t.objectStore("s").put("n3w-work", 1); t.oncomplete = () => (o.result.close(), done(1)); };
+}))()`;
+
+test("what a site stored right before it is left is kept, however it is left, and whatever comes right after", async () => {
+  const go = (url) => (one, page) => one.tell({ go: { page, url } });
+  // What a page does by itself comes with the change, so that nothing is in between.
+  const itself = (what) => [`${CHANGE}.then(() => { ${what} })`, () => undefined];
+  const ways = {
+    "the address bar": [CHANGE, go(`${B}/`)],
+    "back": [CHANGE, (one, page) => one.tell({ move: { page, to: "back" } }), "back"],
+    "forward": [CHANGE, (one, page) => one.tell({ move: { page, to: "forward" } }), "forward"],
+    "a link": itself(`const a = document.createElement("a"); a.href = "${B}/"; document.body.append(a); a.click();`),
+    "its own script": itself(`location = "${B}/";`),
+    "an address that isn't there": [CHANGE, go("http://nobody.invalid/")],
+    "reloading": [CHANGE, (one, page) => one.tell({ move: { page, to: "reload" } })],
+    "closing": [CHANGE, (one, page) => one.tell({ close: { page } })],
+// The engine ends a page that never stops talking, and that is as sudden as a crash.
+    "the end of its process": [`${CHANGE}.then(() => setTimeout(() => { for (;;) console.log("x".repeat(1000)); }, 0))`, () => undefined],
+    // It answers nobody from then on.
+    "hanging, and the address bar": [`${CHANGE}.then(() => setTimeout(() => { for (;;); }, 0))`, go(`${B}/`)],
+    "hanging, and closing": [`${CHANGE}.then(() => setTimeout(() => { for (;;); }, 0))`, (one, page) => one.tell({ close: { page } })],
+    // A page may save when it is told that it goes.
+    "saving as it goes": [`addEventListener("pagehide", () => (localStorage.late = "l4te")), ${CHANGE}`, go(`${B}/`)],
+  };
+  for (const [why, [does, leave, from]] of Object.entries(ways)) {
+    const sites = new Map();
+    const one = await begin(sites), page = await one.open(from ? `${B}/` : `${A}/`);
+    const goes = async (order, to) => {
+      one.tell(order);
+      await until(`${why}: ${to}`, () => one.js(page, "location.origin").then((o) => o === to, () => false));
+    };
+    if (from) await goes({ go: { page, url: `${A}/` } }, A);
+    if (from === "forward") {
+      await goes({ go: { page, url: `${B}/` } }, B);
+      await goes({ move: { page, to: "back" } }, A);
+    }
+    // The first look at it has been, and the rest after it.
+    await one.js(page, `localStorage.v = "0ld"`);
+    await has(sites, A, "0ld");
+    await wait(1500);
+    const before = one.said.length;
+    await one.js(page, does);
+    await leave(one, page);
+    // It is really gone, or this would show nothing.
+    if (["closing", "hanging, and closing"].includes(why)) await one.heard("closed", page);
+    else if (why === "the end of its process") await one.heard("crashed", page);
+    else if (why === "reloading") await until("it again", () => one.said.slice(before).some((s) => s.said === "loaded"));
+    else if (why !== "an address that isn't there") await until(`${why}: gone`, () => one.js(page, "location.origin").then((o) => o === B, () => false));
+    const all = () => JSON.stringify(sites.get(A) ?? null);
+    await until(`the app has it after ${why}, and not only ${all()}`, () => /n3w-local.*n3w-work/.test(all()) && (why !== "saving as it goes" || all().includes("l4te")), 5000);
+    // And when the site is opened again it is as it was.
+    if (why === "the address bar") {
+      await goes({ go: { page, url: `${A}/` } }, A);
+      assert.equal(await one.js(page, "localStorage.v"), "n3w-local");
+    }
+    await end(one);
+    assert.match(all(), /n3w-local.*n3w-work/, why);
+  }
+});
+
+test("an engine that ends right after a site was left has what it stored", async () => {
+  for (const pause of [0, 100, 300]) {
+    const sites = new Map();
+    const one = await begin(sites), page = await one.open(`${A}/`);
+    await one.js(page, `localStorage.v = "0ld"`);
+    await has(sites, A, "0ld");
+    await one.js(page, CHANGE);
+    one.tell({ go: { page, url: `${B}/` } });
+    await until("the other site", () => one.js(page, "location.origin").then((o) => o === B, () => false));
+    await wait(pause);
+    const from = Date.now();
+    await end(one);
+    assert.ok(Date.now() - from < 3000, `${Date.now() - from} ms`);
+    assert.match(JSON.stringify(sites.get(A)), /n3w-local.*n3w-work/, `after ${pause} ms`);
+  }
+  // A page that answers nobody doesn't keep it any longer.
+  const one = await begin(new Map()), page = await one.open(`${A}/`);
+  await one.js(page, `setTimeout(() => { for (;;); }, 0), 1`);
+  await wait(500);
+  const from = Date.now();
+  await end(one);
+  // On Linux Chromium itself gives a process that doesn't answer two seconds more before it kills it. After five the engine would end with an error.
+  assert.ok(Date.now() - from < (process.platform === "linux" ? 4000 : 3000), `${Date.now() - from} ms`);
+});
+
+test("a site that is read after it was left is asked for nothing: neither its server nor its worker", async () => {
+  const sites = new Map();
+  const one = await begin(sites), page = await one.open(`${A}/`);
+  // The worker says to the server what it is asked for, and goes on for a while after the page is gone.
+  await one.js(page, `navigator.serviceWorker.register("/noting.js").then(() => navigator.serviceWorker.ready).then(() => navigator.serviceWorker.controller || new Promise((done) => (navigator.serviceWorker.oncontrollerchange = done))).then(() => 1)`);
+  await one.js(page, `fetch("/through").then(() => 1)`);
+  assert.ok(asked.includes("site.localhost/saw-through"), "its worker isn't there");
+  await one.js(page, CHANGE);
+  await wait(1500);
+  await one.js(page, `localStorage.v = "l4st"`);
+  asked.length = 0;
+  one.tell({ go: { page, url: `${B}/` } });
+  await has(sites, A, "l4st");
+  await wait(1000);
+  assert.deepEqual(asked.filter((a) => a.startsWith("site.localhost/")), []);
+  assert.equal(one.said.filter((s) => s.said === "opened").length, 1, "the app hears of our own page");
+});
+
+test("a page that takes something out of localStorage and is gone takes nothing else with it", async () => {
+  const work = { name: "work", version: 1, stores: [{ name: "s", path: null, auto: false, indexes: [], rows: [[1, "l0ng ago"]] }] };
+  const sites = new Map([[A, { local: [["v", "s3ssion"], ["w", "stays"]], databases: [work] }]]);
+  const one = await begin(sites), page = await one.open(`${A}/`);
+  assert.equal(await title(one, page), "s3ssion");
+  await wait(1500);
+  await one.js(page, `localStorage.removeItem("v")`);
+  await until("it is gone", () => !JSON.stringify(sites.get(A)).includes("s3ssion"), 1000);
+  assert.match(JSON.stringify(sites.get(A)), /l0ng ago/);
+  // The same where the engine is ended from outside, and has no time for more.
+  await one.stop();
+  assert.match(JSON.stringify(sites.get(A)), /l0ng ago/);
+  assert.doesNotMatch(JSON.stringify(sites.get(A)), /s3ssion/);
 });
 
 test("a site that never stops writing holds up nobody, and the app gets it now and then", async () => {

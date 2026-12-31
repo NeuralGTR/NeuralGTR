@@ -207,7 +207,7 @@ impl Desk {
             .into_iter()
             .chain(signing)
             .chain(look.handoff_dialog(size))
-            .chain(if self.chats.handing.shown() { None } else { look.welcome(size) })
+            .chain(look.welcome(size))
             .chain(self.side_panel(env))
             .collect()
     }
@@ -278,7 +278,7 @@ impl Desk {
             .maybe(look.bases_dialog(env))
             .maybe(look.handoff_dialog(size))
             .maybe(look.voice_mode(env))
-            .maybe(if self.chats.handing.shown() { None } else { look.welcome(size) })
+            .maybe(look.welcome(size))
             .maybe(signing)
     }
 }

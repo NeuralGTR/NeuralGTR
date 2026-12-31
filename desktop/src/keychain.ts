@@ -8,7 +8,7 @@
  */
 import { rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { safeStorage } from "electron";
+import { safeStorage } from "./app-host/system.js";
 
 let available = false;
 

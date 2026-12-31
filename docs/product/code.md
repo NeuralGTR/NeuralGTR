@@ -268,7 +268,7 @@ the window closed, and the permission mode still decides what each turn may do.
 
 ## Session tabs
 
-In the desktop app the open sessions are tabs across the top of Code (`components/code/session-tabs.tsx`). Opening a
+In the desktop app the open sessions are tabs across the top of Code. Opening a
 session in the sidebar opens its tab, or shows the one it has. Closing a tab only puts the session away: it stays in the
 sidebar, and a turn it is running goes on.
 
@@ -283,10 +283,10 @@ sidebar, and a turn it is running goes on.
   moves to any other open window ([Windows](desktop.md#windows)).
 - **What you were writing** stays with its session: text and attachments not sent yet are there when you come back to the
   tab. They are kept until the window closes, not longer.
-- **After a restart** the tabs come back in their order, with the same one open. The main process keeps them with the
-  window (`windows:tabs`); a session deleted meanwhile is left out.
+- **After a restart** the tabs come back in their order, with the same one open. They are kept with the
+  [window](desktop-core.md#several-windows); a session deleted meanwhile is left out.
 - At most 30 tabs are open in a window; one more closes the first. The rules are a pure machine
-  (`lib/agent/session-tabs.ts`), driven by `hooks/use-session-tabs.ts`.
+  (`ngtr-session/src/tabs.rs`, checked against `lib/agent/session-tabs.ts`).
 
 A browser paired with the computer shows one session at a time, without tabs: the tabs belong to the computer's windows.
 
@@ -530,8 +530,7 @@ that project has them all without opening them again.
 - **Where paths come from.** The page never sends a path. Each folder picked in the native dialog
   (`code:pick-folder`) or dropped on the dialog is kept by the main process under a random id for that
   window, and `code:add-project` / `code:add-folder` take those ids (`folders`). A dropped folder's path
-  comes from Electron for the real dropped file (`webUtils.getPathForFile` in the preload, sent on
-  `code:stage-dropped`, which isn't in the page's call list). Each is checked to be a folder and not the
+  comes from the window that it was dropped on (`code:stage-dropped`). Each is checked to be a folder and not the
   home folder or a system folder before it gets an id. On a paired computer
   ([remote control](remote.md)) **Open folders…** asks in that computer's own dialog.
 
@@ -1196,7 +1195,7 @@ a project gets and how they run.
 
 - **Yours:** **Settings → Code → Your MCP servers** (with examples), used in every project. Saved in the app's data
   folder (`mcp-servers.json`); the values of `env` and `headers` (tokens, keys) are encrypted with the system
-  keychain (Electron `safeStorage`) and never sent back to the page, which sees only their names. A name on its
+  keychain and never sent back to the page, which sees only their names. A name on its
   own line keeps its saved value.
 - **The project's:** `.neuralgtr/mcp.json` and `.mcp.json` at the project root, both the common `mcpServers` shape
   (`.neuralgtr/mcp.json` wins on a name; at most 20 servers in all). They come with the repo, so their servers
@@ -1421,8 +1420,8 @@ the computer: it doesn't survive a restart of the system).
 
 The desktop app has a browser of its own, in the Inspector's **Browser** tab, that you and the agent share. It opens
 your dev server and the project's pages, and any website. To let the agent use your own Chrome, signed in where you
-are, use the [browser extension](browser-extension.md) instead. In the [native app](desktop-core.md#the-built-in-browser)
-it opens no websites yet: what follows about them is the Electron app's.
+are, use the [browser extension](browser-extension.md) instead. How it is built is in
+[desktop-core.md](desktop-core.md#the-built-in-browser).
 
 It has two kinds of tabs, which never mix:
 
@@ -1517,8 +1516,7 @@ first time, which a page nobody sees doesn't do by itself, so the app has it dra
   devices, full screen and pointer lock are always refused.
 - **Pop-ups** open right after you click or type, as sign-in windows need; others are blocked.
 
-What it can't do: sign in to servers that ask for a name and password with HTTP authentication (Electron has no dialog for it; the native app's
-[browser engine](desktop-core.md#the-browser-engine) asks), client certificates,
+A server that asks for a name and password with HTTP authentication gets a question of the app's. What it can't do: client certificates,
 passkeys, protected (DRM) video, and links to other apps except `mailto:`. Some companies (Google among them) may refuse
 sign-in in a browser inside an app. A sign-in that comes back to an address on this computer (`localhost`) is stopped in a
 website tab. `NEURALGTR_PROXY` applies when it is in the app's environment, not when it is only in the settings file.
@@ -1578,17 +1576,12 @@ name, the sites it can read and change, and what won't work, and it is added onl
 so a later change to the folder does nothing until you add it again. The question also says that an extension can send what it reads to anyone.
 Each one in the list has the sites it may read, and can be switched off without losing it. One whose files in the app's copy changed doesn't run, and the list says so. Extensions run on websites, never on local pages, and get no access to files.
 
-Electron has only part of Chrome's extension features. Scripts that change pages, storage, and basic tab and scripting calls work.
-Toolbar buttons and their pop-ups, options and side-panel pages, cookies, `declarativeNetRequest`, and blocking requests don't, so most
-ad blockers and password managers won't work. NeuralGTR doesn't install from the Chrome Web Store.
-The native app has [its own way](engine-extensions.md), which is off so far.
+**This is off in the app so far** ([why, and what will work](engine-extensions.md)). NeuralGTR doesn't install from the Chrome Web Store.
 
 ### How the browser is built
 
-`desktop/src/code/browser.ts` owns the tabs. Each is a native view (`WebContentsView`), sandboxed, with no preload script and
-no way to call the app. The panel (`web/src/components/code/browser-panel.tsx`) reports the area it has (`code:browser-view`, from the
-app's window only: not the agent host, not a paired device); `dockRect` checks it and cuts it to the window. The view moves aside while a menu or
-dialog would be covered, and waits in a hidden window at 1280×860 otherwise, so the agent keeps working with the tab closed. When
+`desktop/src/code/browser.ts` owns the tabs. Each is a page in the browser's engine or the system's web view, with no way to call the app
+([desktop-core.md](desktop-core.md#the-built-in-browser)). It goes on while the panel is closed, so the agent keeps working with the tab closed. When
 the agent opens a page, the Inspector switches to it on wide windows. The rules are pure and tested as tables:
 `browser-rules.ts` (local pages, the panel's requests), `browser-web-rules.ts` (websites), `browser-import-rules.ts` and
 `browser-extension-rules.ts`. The threats are in [security.md](../operations/security.md#the-built-in-browser).
@@ -1597,8 +1590,7 @@ the agent opens a page, the Inspector switches to it on wide windows. The rules 
 
 Code's turns run in the app's background process, the [agent host](agent-host.md), not in the window. Closing the
 last window doesn't stop them:
-- The app stays in the **tray** (the menu bar on macOS, where its icon is a template image that the bar tints like other
-  apps', `assets/trayTemplate.png` from `scripts/make_icon.py`) while turns run, automations are on (both with a count) or [Local Anywhere](local-anywhere.md) is on, and the
+- The app stays in the **tray** (the menu bar on macOS) while turns run, automations are on (both with a count) or [Local Anywhere](local-anywhere.md) is on, and the
   Dock icon shows the number of running turns. **Open NeuralGTR** brings the window back, where the sessions are as
   they are now; **Quit and stop running turns** ends them.
 - On Windows and Linux the app quits by itself when the last turn ends, no automation is on and Local Anywhere is off. On macOS it stays
@@ -1606,7 +1598,7 @@ last window doesn't stop them:
 - A turn that needs your answer or finishes while you're not looking shows a system notification
   ([Attention](#attention)). Clicking it opens the window.
 
-The rules are a state machine in `desktop/src/lifecycle.ts`, driven by `main.ts`.
+The rules are in `life.rs` ([desktop-core.md](desktop-core.md#menus-and-the-tray)).
 
 ## Attention
 
@@ -3275,14 +3267,14 @@ itself, so the screen tools go only to a model that reads images (`vision` in th
    - **Terminals** (Terminal, iTerm2, Windows Terminal, PowerShell, GNOME Terminal, Konsole, ...) and **system
      settings and process managers** (System Settings, Registry Editor, Task Manager, GNOME Settings, Activity Monitor,
      ...): read-only, so they show in screenshots but get no input. Commands go through `run_terminal`, asked one by one.
-   - **NeuralGTR's own windows and dialogs**, so the model can't answer its own questions. Where both desktop apps are
-     installed ([desktop-switch.md](desktop-switch.md)), each refuses the other's too, known by name (`isNeuralGtr`).
+   - **NeuralGTR's own windows and dialogs**, so the model can't answer its own questions. A copy of
+     [the Electron app](desktop.md#the-electron-app) beside it is refused too, known by name (`isNeuralGtr`).
 
 The input itself goes through `ngtr-input` (`desktop/native/input`), a small Rust helper that ships with the app. The main
 process asks it which app is under the point (or has the keyboard), checks that app (and asks about it, if that's on), then sends the
 action with that app's process id. The helper checks again right before it posts that the same app is still there, and
 refuses if it isn't. NeuralGTR's own windows are those of the program that started the helper and of the one named with
-`--app <process id>`. For the native app the same program also takes the pictures and draws the glow
+`--app <process id>`. The same program also takes the pictures and draws the glow
 ([desktop-core.md](desktop-core.md#screen-control)).
 
 **While it runs** the screen's edges glow and a NeuralGTR cursor glides to each point before the click, with a ripple

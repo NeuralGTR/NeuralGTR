@@ -22,6 +22,12 @@ impl Login {
     pub fn set(&self, on: bool) -> Result<(), String> {
         self.0.set(on)
     }
+
+    /// Goes on from the entry that an earlier version of the app wrote, whose program had the file name `program`, and which had this `id`
+    /// where entries are files. One that the user turned off stays off. The error is for the log.
+    pub fn take_over(&self, id: &str, program: &str) -> Result<(), String> {
+        self.0.take_over(id, program)
+    }
 }
 
 #[cfg(target_os = "linux")]
@@ -63,6 +69,32 @@ mod file {
                 }
             };
             done.map_err(|e| format!("{}: {e}", self.file.display()))
+        }
+
+        /// Whichever copy it starts: what the user wants is this app, and the copy from before has its data no more.
+        #[cfg(target_os = "linux")]
+        pub fn take_over(&self, id: &str, _program: &str) -> Result<(), String> {
+            let before = Self {
+                file: self.file.with_file_name(format!("{id}.desktop")),
+                ..self.clone()
+            };
+            fn rest(words: &str) -> impl Iterator<Item = &str> {
+                nameless(words).filter(|l| !l.starts_with("Exec="))
+            }
+            // With another line in it the desktop's own settings turned it off, or it is the user's.
+            let ours = fs::read_to_string(&before.file).is_ok_and(|w| rest(&w).eq(rest(&self.words)));
+            if before.file == self.file || !ours {
+                return Ok(());
+            }
+            self.set(true)?;
+            before.set(false)
+        }
+
+        /// Its id is the same, and so is what is started: the app's folder.
+        #[cfg(target_os = "macos")]
+        #[expect(clippy::unused_self, clippy::unnecessary_wraps, reason = "as on the other systems")]
+        pub fn take_over(&self, _id: &str, _program: &str) -> Result<(), String> {
+            Ok(())
         }
     }
 
@@ -215,6 +247,21 @@ mod system {
             }
             Ok(())
         }
+
+        /// The id is the same here. Whether the user turned it off elsewhere isn't touched.
+        pub fn take_over(&self, _id: &str, program: &str) -> Result<(), String> {
+            let Ok(run) = CURRENT_USER.options().read().write().open(&self.run) else {
+                return Ok(());
+            };
+            let Some((folder, _)) = self.words.rsplit_once('\\') else {
+                return Ok(());
+            };
+            let before = format!(r#"{folder}\{program}.exe""#);
+            if run.get_string(&self.id).is_ok_and(|w| w.eq_ignore_ascii_case(&before)) {
+                run.set_string(&self.id, &self.words).map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
     }
 }
 
@@ -293,6 +340,37 @@ mod tests {
         std::fs::remove_file(file).unwrap();
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn it_goes_on_from_the_entry_of_an_earlier_version() {
+        let dir = std::env::temp_dir().join(format!("ngtr-login-before-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let entry = |id: &str, program: &str| system::Entry {
+            file: dir.join(format!("{id}.desktop")),
+            words: system::words("Notes", &start(&[program])),
+        };
+        let (before, now) = (entry("before", "/usr/lib/before/before"), entry("now", "/usr/lib/now/now"));
+        let login = Login(now.clone());
+        // Off stays off.
+        login.take_over("before", "before").unwrap();
+        assert!(!login.on());
+        before.set(true).unwrap();
+        // Stopped between the two files, it is done the next time.
+        for stopped in [false, true] {
+            before.set(true).unwrap();
+            now.set(stopped).unwrap();
+            login.take_over("before", "before").unwrap();
+            assert!(login.on() && !before.file.exists());
+        }
+        login.set(false).unwrap();
+        for line in ["Hidden=true", "X-GNOME-Autostart-enabled=false"] {
+            std::fs::write(&before.file, format!("{}{line}\n", before.words)).unwrap();
+            login.take_over("before", "before").unwrap();
+            assert!(!now.file.exists() && before.file.exists(), "{line}: the user turned it off");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
     #[cfg(windows)]
     #[test]
     fn windows_has_it_until_it_is_turned_off_there() {
@@ -319,6 +397,28 @@ mod tests {
         assert!(login.on());
         login.set(false).unwrap();
         login.set(false).unwrap();
+        assert!(!login.on());
+        // Off stays off, another program's stays, and one from an earlier version of this app starts this one.
+        let run = CURRENT_USER.create(&login.0.run).unwrap();
+        login.take_over("", "before").unwrap();
+        assert!(run.get_string("com.example.notes").is_err());
+        for (there, taken) in [
+            (r#""C:\Program Files\Notes\before.exe""#, true),
+            (r#""C:\Elsewhere\before.exe""#, false),
+            (r#""C:\Program Files\Notes\other.exe""#, false),
+        ] {
+            run.set_string("com.example.notes", there).unwrap();
+            login.take_over("", "before").unwrap();
+            assert_eq!(login.on(), taken, "{there}");
+        }
+        // Turned off in Task Manager.
+        run.set_string("com.example.notes", r#""C:\Program Files\Notes\before.exe""#)
+            .unwrap();
+        allowed
+            .set_bytes("com.example.notes", windows_registry::Type::Bytes, &[3, 0, 0, 0])
+            .unwrap();
+        login.take_over("", "before").unwrap();
+        assert_eq!(run.get_string("com.example.notes").unwrap(), format!("\"{program}\""));
         assert!(!login.on());
         CURRENT_USER.remove_tree(&own).unwrap();
         assert!(system::words(&start(&["a\" b"])).is_none());

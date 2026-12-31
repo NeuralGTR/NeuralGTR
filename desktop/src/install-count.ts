@@ -8,7 +8,7 @@
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app, ipcMain, net, type IpcMainInvokeEvent } from "electron";
+import { app, ipcMain, net, type IpcMainInvokeEvent } from "./app-host/system.js";
 
 import { dayOf, nextPing, parseLastPing, type LastPing } from "@/lib/analytics/installs";
 
@@ -48,11 +48,12 @@ function usedBefore(): boolean {
 }
 
 /**
- * A no said in the Electron app holds in the native one too, whether or not its data is copied (app-host/handover.ts). Its
- * folder is only read, and only until something was chosen here.
+ * A no said in the Electron app, which this one followed, holds here too. That app's folder is beside this one's; it is only
+ * read, and only until something was chosen here.
  */
-function keepTheNo(folder: string): void {
-  if (existsSync(file())) return;
+function keepTheNo(data: string): void {
+  if (existsSync(file()) || !/^NeuralGTR (Desktop|Native)$/.test(path.basename(data))) return;
+  const folder = path.join(path.dirname(data), "NeuralGTR");
   try {
     const { off } = JSON.parse(readFileSync(path.join(folder, FILE), "utf8")) as { off?: unknown };
     if (off === true) save({ ...load(), off });
@@ -89,11 +90,11 @@ async function report(url: string): Promise<void> {
 }
 
 /**
- * The switch in Settings, and the daily report to `url` (null when this build has no update feed). `before`: the data
- * folder of the app this one follows, whose no is kept.
+ * The switch in Settings, and the daily report to `url` (null when this build has no update feed). `data`: this
+ * app's data folder.
  */
-export function installCounting(url: string | null, before: string | null = null): void {
-  if (before) keepTheNo(before);
+export function installCounting(url: string | null, data: string | null = null): void {
+  if (data) keepTheNo(data);
   const handle = (channel: string, fn: (arg: unknown) => { ok: true; value: unknown } | { ok: false; error: string }) =>
     ipcMain.handle(channel, (e: IpcMainInvokeEvent, arg: unknown) => {
       if (!isAppUrl(e.senderFrame?.url ?? "")) throw new Error("Only NeuralGTR's own page can do this.");

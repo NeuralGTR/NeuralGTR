@@ -63,7 +63,7 @@ export interface LocalModel {
   /** Reading images: on, turned off, its image encoder can be downloaded ("get"), or it can't (docs/product/local-models.md#images). */
   images: "on" | "off" | "get" | null;
   running: { ready: boolean } | null;
-  /** The other NeuralGTR app has the same file, so deleting it here frees no space (docs/product/desktop-core.md#models). */
+  /** The Electron app has the same file, so deleting it here frees no space (docs/product/desktop.md#the-electron-app). */
   shared?: boolean;
   /**
    * The last speed check here, tokens a second (docs/product/local-models.md#speed-check), when it ran and on which

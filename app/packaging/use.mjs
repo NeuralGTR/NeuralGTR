@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import os from "node:os";
 import path from "node:path";
 
-import { until, wait } from "../../desktop/scripts/app-page.mjs";
+import { until, wait } from "./app-page.mjs";
 import { serve } from "./serve.mjs";
 import { ID, OWN, PROGRAM } from "./stage.mjs";
 import { ownKeychain, readyForNext } from "./throwaway.mjs";
@@ -88,7 +88,7 @@ export async function uses(all, folder) {
     const name = path.basename(command[0]);
     const runs = async () => {
       if (windows) return (await run("tasklist", ["/FI", `IMAGENAME eq ${name}`, "/NH"], 1)).said.includes(name);
-      return (await run("pgrep", ["-f", mac ? `^${command[0]}` : "^([^ ]*/)?neuralgtr-native( |$)"], 1)).code === 0;
+      return (await run("pgrep", ["-f", mac ? `^${command[0]}` : "^([^ ]*/)?neuralgtr-desktop( |$)"], 1)).code === 0;
     };
     await until("No program of it is left", async () => !(await runs()), left, seconds);
   };
@@ -115,8 +115,6 @@ export async function uses(all, folder) {
   const keychain = mac ? ownKeychain() : null;
   try {
     app = own.start(command);
-    // A Flatpak can't see whether the Electron app has data, so it asks everyone first.
-    if (flatpakOf(command)) await s.tap(APP, "Not now");
     await s.tap(APP, HOSTED);
     await s.sees(APP, "New chat");
     await closes(app);

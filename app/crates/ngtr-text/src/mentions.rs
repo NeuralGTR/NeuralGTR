@@ -50,17 +50,15 @@ pub fn remove(text: &str, name: &str) -> String {
     out
 }
 
-/// The name that Backspace took out whole, when that is all that changed and the text names it nowhere else.
-pub fn taken<'a>(old: &str, new: &str, names: &[&'a str]) -> Option<&'a str> {
-    let mut at = 0;
-    for (piece, is_name) in parts(old, names) {
-        let end = at + piece.len();
-        let gone = |to: usize| old[..at].len() + old[to..].len() == new.len() && new.starts_with(&old[..at]) && new.ends_with(&old[to..]);
-        if is_name && (gone(end) || (old[end..].starts_with(' ') && gone(end + 1))) {
-            let name = names.iter().find(|n| **n == &piece[1..])?;
-            return (!new.contains(piece)).then_some(*name);
-        }
-        at = end;
-    }
-    None
+/// The names among these that the text said before an edit, and no longer does.
+pub fn lost<'a>(old: &str, new: &str, names: &[&'a str]) -> Vec<&'a str> {
+    let gone = said(old, names).into_iter();
+    gone.filter(|n| !new.contains(&format!("@{n}"))).collect()
+}
+
+/// The names among these that the text says.
+pub fn said<'a>(text: &str, names: &[&'a str]) -> Vec<&'a str> {
+    let parts = parts(text, names);
+    let says = |n: &&str| parts.iter().any(|(piece, is_name)| *is_name && piece[1..] == **n);
+    names.iter().copied().filter(says).collect()
 }

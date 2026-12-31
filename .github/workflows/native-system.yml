@@ -10,6 +10,10 @@ on:
         description: macOS, Windows or Linux
         type: string
         required: true
+      earlier:
+        description: Also update an installed 0.7.0
+        type: boolean
+        default: false
     outputs:
       # "made" for what a job after this one can take, also when something failed later on.
       packages-X64:
@@ -36,7 +40,7 @@ jobs:
       packages-ARM64: ${{ steps.packages.outputs.packages-ARM64 }}
       next-X64: ${{ steps.next.outputs.next-X64 }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 100
+    timeout-minutes: ${{ inputs.earlier && 170 || 100 }}
     strategy:
       fail-fast: false
       matrix:
@@ -103,7 +107,7 @@ jobs:
         run: node app/packaging/${{ matrix.script }}.mjs ${{ matrix.arches }}
 
       # As the release job makes it, from this processor's .deb and .rpm and with a key of this run.
-      - name: The native app's Linux repositories (throwaway key)
+      - name: The Linux repositories (throwaway key)
         if: matrix.script == 'linux'
         run: |
           sudo apt-get install -y apt-utils createrepo-c gnupg
@@ -111,11 +115,13 @@ jobs:
           fpr=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')
           dir="$RUNNER_TEMP/repo-test"; mkdir -p "$dir"
           cp app/packaging/build/packages/*.deb app/packaging/build/packages/*.rpm "$dir/"
-          NEURALGTR_LINUX_REPO_KEY="$fpr" node desktop/scripts/linux-repo.mjs "$dir" native
-          gpg --batch --verify "$dir/native-apt-InRelease"
-          gpg --batch --verify "$dir/native-rpm-repodata_repomd.xml.asc" "$dir/native-rpm-repodata_repomd.xml"
-          grep -hx "Package: neuralgtr-native" "$dir"/native-apt-main_binary-*_Packages
-          grep -h "^Filename: pool/main/n/neuralgtr-native/" "$dir"/native-apt-main_binary-*_Packages
+          NEURALGTR_LINUX_REPO_KEY="$fpr" node desktop/scripts/linux-repo.mjs "$dir"
+          gpg --batch --verify "$dir/desktop-apt-InRelease"
+          gpg --batch --verify "$dir/desktop-rpm-repodata_repomd.xml.asc" "$dir/desktop-rpm-repodata_repomd.xml"
+          grep -hx "Package: neuralgtr-desktop" "$dir"/desktop-apt-main_binary-*_Packages
+          grep -h "^Filename: pool/main/n/neuralgtr-desktop/" "$dir"/desktop-apt-main_binary-*_Packages
+          # The empty one that leads from the name of 0.7.0 to today's.
+          grep -hx "Package: neuralgtr-native" "$dir"/desktop-apt-main_binary-*_Packages
       - name: Start the Mac apps
         if: matrix.script == 'mac'
         run: |
@@ -126,7 +132,7 @@ jobs:
             codesign --verify --deep --strict "/tmp/NeuralGTR.app"
             # Whether the one for Intel runs is seen on such a Mac, in the job below.
             case "$dmg" in *-x86_64.dmg) export NGTR_TRY_ENGINE=there ;; *) export NGTR_TRY_ENGINE=yes ;; esac
-            node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
+            node app/packaging/try.mjs start "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-desktop"
             # It wrote nothing into itself.
             codesign --verify --deep --strict "/tmp/NeuralGTR.app"
           done
@@ -138,10 +144,10 @@ jobs:
           # A link, once the app is where a user puts it.
           ditto "/tmp/native/NeuralGTR.app" "/Applications/NeuralGTR.app"
           hdiutil detach -quiet /tmp/native
-          node app/packaging/try.mjs changed "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
+          node app/packaging/try.mjs changed "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-desktop"
           rm -rf "/tmp/NeuralGTR.app"
           /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "/Applications/NeuralGTR.app"
-          node app/packaging/try.mjs link "/Applications/NeuralGTR.app/Contents/MacOS/neuralgtr-native"
+          node app/packaging/try.mjs link "/Applications/NeuralGTR.app/Contents/MacOS/neuralgtr-desktop"
           rm -rf "/Applications/NeuralGTR.app"
       - name: Install and start the Windows app
         if: matrix.script == 'windows'
@@ -157,21 +163,21 @@ jobs:
           Get-Content "$env:RUNNER_TEMP\setup.log" | Select-String WebView2
           if (-not (Select-String -Quiet -SimpleMatch "WebView2 comes from Microsoft." "$env:RUNNER_TEMP\setup.log")) { throw "it didn't get WebView2" }
           if (Test-Path "$env:RUNNER_TEMP\webview2.reg") { reg import "$env:RUNNER_TEMP\webview2.reg" }
-          node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"
+          node app/packaging/try.mjs start "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-desktop.exe"
           if ($LASTEXITCODE -ne 0) { throw "it didn't start" }
-          node app/packaging/try.mjs link "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"
+          node app/packaging/try.mjs link "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-desktop.exe"
           if ($LASTEXITCODE -ne 0) { throw "a link didn't open it" }
       - name: Install and start the .deb, and start the AppImage
         if: matrix.script == 'linux'
         run: |
           sudo apt-get install -y ./app/packaging/build/packages/*.deb
-          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-native
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start /usr/bin/neuralgtr-desktop
           # Where Ubuntu wants a profile for the engine is the business of the job for the Flatpak and the Snap.
           [ ! -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ] || sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs start "$(ls "$PWD"/app/packaging/build/packages/*.AppImage)"
           sudo apt-get install -y xdg-utils desktop-file-utils && sudo update-desktop-database
           # xdg-open asks the screen something first. Without -noreset Xvfb starts over when that one leaves, and may turn away the app.
-          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs link /usr/lib/neuralgtr-native/neuralgtr-native
+          xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" dbus-run-session node app/packaging/try.mjs link /usr/lib/neuralgtr-desktop/neuralgtr-desktop
           # ALSA's way to the sound service comes with what the .deb recommends: PulseAudio's on Ubuntu 22.04, PipeWire's from 24.04 on.
           sudo apt-get install -y pulseaudio-utils
           if dpkg -s pipewire-alsa > /dev/null 2>&1; then sudo apt-get install -y pipewire-pulse wireplumber; fi
@@ -195,7 +201,7 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = "Stop"
-          $was = (Get-AuthenticodeSignature "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe").Status
+          $was = (Get-AuthenticodeSignature "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-desktop.exe").Status
           if ($was -ne "NotSigned") { throw "the first version's signature is $was" }
           $c = New-SelfSignedCertificate -Type CodeSigningCert -Subject "CN=Throwaway for a trial" -CertStoreLocation Cert:\CurrentUser\My -NotAfter (Get-Date).AddDays(1)
           $password = [guid]::NewGuid().ToString()
@@ -218,18 +224,18 @@ jobs:
           case ${{ matrix.script }} in
             mac)
               rm -rf "/tmp/NeuralGTR.app" && ditto -x -k app/packaging/build/first/*-aarch64.zip /tmp
-              node app/packaging/try.mjs update "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-native" "$next" 0.99.0
+              node app/packaging/try.mjs update "/tmp/NeuralGTR.app/Contents/MacOS/neuralgtr-desktop" "$next" 0.99.0
               codesign --verify --deep --strict "/tmp/NeuralGTR.app" ;;
-            windows) node app/packaging/try.mjs update "$LOCALAPPDATA/Programs/NeuralGTR/neuralgtr-native.exe" "$next" 0.99.0 ;;
+            windows) node app/packaging/try.mjs update "$LOCALAPPDATA/Programs/NeuralGTR/neuralgtr-desktop.exe" "$next" 0.99.0 ;;
             linux)
-              cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Native.AppImage"
-              xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs update "$RUNNER_TEMP/Native.AppImage" "$next" 0.99.0 ;;
+              cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/App.AppImage"
+              xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" node app/packaging/try.mjs update "$RUNNER_TEMP/App.AppImage" "$next" 0.99.0 ;;
           esac
       - name: The updated Windows app is the signed one
         if: matrix.script == 'windows' && matrix.update == 'x64'
         shell: pwsh
         run: |
-          $is = Get-AuthenticodeSignature "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe"
+          $is = Get-AuthenticodeSignature "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-desktop.exe"
           if ($is.Status -ne "Valid" -or $is.SignerCertificate.Subject -ne "CN=Throwaway for a trial") { throw "its signature is $($is.Status)" }
       # For the packages that something else updates, in the jobs below.
       - uses: actions/upload-artifact@v7
@@ -254,7 +260,7 @@ jobs:
           hdiutil attach -quiet -nobrowse -mountpoint /tmp/native app/packaging/build/first/*-aarch64.dmg
           ditto "/tmp/native/NeuralGTR.app" "$app"
           hdiutil detach -quiet /tmp/native
-          node app/packaging/try.mjs use "$app/Contents/MacOS/neuralgtr-native" -- update "$PWD/app/packaging/build/packages" 0.99.0 remove "rm -rf '$app'"
+          node app/packaging/try.mjs use "$app/Contents/MacOS/neuralgtr-desktop" -- update "$PWD/app/packaging/build/packages" 0.99.0 remove "rm -rf '$app'"
       - name: Use the Windows app
         if: matrix.script == 'windows'
         shell: pwsh
@@ -264,21 +270,82 @@ jobs:
           $quiet = "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"
           # The next version is there from the step above.
           Start-Process "$app\unins000.exe" -ArgumentList $quiet -Wait
-          for ($i = 0; (Test-Path "$app\neuralgtr-native.exe") -and $i -lt 60; $i++) { Start-Sleep 1 }
+          for ($i = 0; (Test-Path "$app\neuralgtr-desktop.exe") -and $i -lt 60; $i++) { Start-Sleep 1 }
           $p = Start-Process (Get-Item app/packaging/build/first/*.exe) -ArgumentList $quiet -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
-          node app/packaging/try.mjs use "$app\neuralgtr-native.exe" '--' update "$pwd\app\packaging\build\packages" 0.99.0 remove "`"$app\unins000.exe`" $quiet"
+          node app/packaging/try.mjs use "$app\neuralgtr-desktop.exe" '--' update "$pwd\app\packaging\build\packages" 0.99.0 remove "`"$app\unins000.exe`" $quiet"
           if ($LASTEXITCODE -ne 0) { throw "its use failed" }
       - name: Use the .deb and the AppImage
         if: matrix.script == 'linux'
         run: |
           NGTR_UPDATE_SIGNING_KEY="$(cat update-key.pem)"; export NGTR_UPDATE_SIGNING_KEY
           next="$PWD/app/packaging/build/packages"
-          bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /usr/bin/neuralgtr-native -- \
-            replace "sudo apt-get install -y $(ls "$next"/*.deb)" 0.99.0 remove "sudo apt-get remove -y neuralgtr-native"
+          bash app/packaging/press/desktop.sh node app/packaging/try.mjs use /usr/bin/neuralgtr-desktop -- \
+            replace "sudo apt-get install -y $(ls "$next"/*.deb)" 0.99.0 remove "sudo apt-get remove -y neuralgtr-desktop"
           cp app/packaging/build/first/*.AppImage "$RUNNER_TEMP/Used.AppImage"
           bash app/packaging/press/desktop.sh node app/packaging/try.mjs use "$RUNNER_TEMP/Used.AppImage" -- \
             update "$next" 0.99.0 remove "rm '$RUNNER_TEMP/Used.AppImage'"
+
+      # An installed 0.7.0, made from its own code with this run's key and feed, becomes the next version with what a user has in it.
+      - uses: actions/checkout@v7
+        if: inputs.earlier && matrix.name != 'Linux (arm64)' && matrix.name != 'Windows (arm64)'
+        with:
+          ref: v0.7.0
+          path: earlier
+      - uses: actions/download-artifact@v8
+        if: inputs.earlier && matrix.name != 'Linux (arm64)' && matrix.name != 'Windows (arm64)'
+        with:
+          name: shared-earlier
+      - name: Build 0.7.0
+        if: inputs.earlier && matrix.name != 'Linux (arm64)' && matrix.name != 'Windows (arm64)'
+        run: |
+          tar -xzf shared-earlier.tar.gz -C earlier && rm shared-earlier.tar.gz
+          # What this run built already is taken again where it is the same.
+          CARGO_TARGET_DIR="$(node -p 'path.resolve("app/target")')"; export CARGO_TARGET_DIR
+          # Unsigned, as Windows' 0.7.0 was.
+          unset WINDOWS_CERTIFICATE_FILE WINDOWS_CERTIFICATE_PASSWORD
+          (cd earlier && node app/packaging/${{ matrix.script }}.mjs ${{ matrix.script != 'linux' && matrix.update || '' }})
+          ls earlier/app/packaging/build/packages
+      - name: Update an installed 0.7.0 on macOS
+        if: inputs.earlier && matrix.script == 'mac'
+        run: |
+          export NGTR_TRY_FROM=0.7.0
+          NGTR_UPDATE_SIGNING_KEY="$(cat update-key.pem)"; export NGTR_UPDATE_SIGNING_KEY
+          app="/Applications/NeuralGTR.app"
+          ditto -x -k earlier/app/packaging/build/packages/*-aarch64.zip /Applications
+          node app/packaging/try.mjs earlier "$app/Contents/MacOS/neuralgtr-native" "$app/Contents/MacOS/neuralgtr-desktop" update "$PWD/app/packaging/build/packages" 0.99.0
+          codesign --verify --deep --strict "$app"
+      - name: Update an installed 0.7.0 on Windows
+        if: inputs.earlier && matrix.script == 'windows' && matrix.update == 'x64'
+        shell: pwsh
+        run: |
+          $env:NGTR_TRY_FROM = "0.7.0"
+          $env:NGTR_UPDATE_SIGNING_KEY = Get-Content -Raw update-key.pem
+          $app = "$env:LOCALAPPDATA\Programs\NeuralGTR"
+          $p = Start-Process (Get-Item earlier/app/packaging/build/packages/*.exe) -ArgumentList /VERYSILENT, /SUPPRESSMSGBOXES, /NORESTART -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "the installer ended with $($p.ExitCode)" }
+          node app/packaging/try.mjs earlier "$app\neuralgtr-native.exe" "$app\neuralgtr-desktop.exe" update "$pwd\app\packaging\build\packages" 0.99.0
+          if ($LASTEXITCODE -ne 0) { throw "the update failed" }
+      - name: Update an installed 0.7.0 on Linux
+        if: inputs.earlier && matrix.name == 'Linux (x64)'
+        run: |
+          export NGTR_TRY_FROM=0.7.0
+          NGTR_UPDATE_SIGNING_KEY="$(cat update-key.pem)"; export NGTR_UPDATE_SIGNING_KEY
+          sudo apt-get install -y gnome-keyring
+          old="$PWD/earlier/app/packaging/build/packages" next="$PWD/app/packaging/build/packages"
+          mkdir "$RUNNER_TEMP/image" && cp "$old"/*.AppImage "$RUNNER_TEMP/image/App.AppImage"
+          bash app/packaging/press/desktop.sh node app/packaging/try.mjs earlier "$RUNNER_TEMP/image/App.AppImage" "$RUNNER_TEMP/image/App.AppImage" update "$next" 0.99.0
+          # The next one starts without what this one had, which is kept for a look.
+          for name in "NeuralGTR Native" "NeuralGTR Desktop"; do [ ! -e "$HOME/.config/$name" ] || mv "$HOME/.config/$name" "$RUNNER_TEMP/image/"; done
+          mv "$HOME"/.config/autostart/com.neuralgtr.* "$HOME/.local/share/keyrings" "$RUNNER_TEMP/image/"
+          # The repository of the next version, for the last package of the old name.
+          leads="$RUNNER_TEMP/leads"; mkdir "$leads" && cp "$next"/*.deb "$next"/*.rpm "$leads/"
+          NEURALGTR_LINUX_REPO_KEY=$(gpg --batch --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }') node desktop/scripts/linux-repo.mjs "$leads"
+          sudo apt-get install -y "$old"/*.deb
+          # As `apt full-upgrade` does from the repository: the last package of the old name brings today's.
+          bash app/packaging/press/desktop.sh node app/packaging/try.mjs earlier /usr/bin/neuralgtr-native /usr/lib/neuralgtr-desktop/neuralgtr-desktop \
+            replace "sudo apt-get install -y $(ls "$next"/*.deb) $(ls "$leads"/neuralgtr-native_*_all.deb)" 0.99.0
+          [ ! -e /usr/lib/neuralgtr-native ] || [ -L /usr/lib/neuralgtr-native ]
       - name: Delete the certificate
         if: always() && env.NGTR_TRIAL_IDENTITY != ''
         run: node app/packaging/throwaway.mjs remove

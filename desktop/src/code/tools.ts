@@ -8,7 +8,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, statSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { copyFile, glob, lstat, mkdir, readFile, readdir, realpath, rename, rm, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -18,7 +18,6 @@ import { CHECK_FILES, projectChecks as checksFrom } from "@/lib/agent/project-ch
 
 // eslint-disable-next-line no-restricted-syntax -- for ngtr, which has no window; the apps wait for sandboxKnown
 import { execFile, gitArgs, NOT_FROM_HERE, programFile, spawn, spawnSync, withoutShim, type ChildProcess } from "../start.js";
-import { doorFolder } from "../handover/door.js";
 import { managedPolicy } from "../managed-policy.js";
 import { hostPath, onHost } from "./host-command.js";
 import { imageDataUrl, imageType, isPdf, MAX_IMAGE_BYTES, MAX_PDF_BYTES, readPdf } from "./media-files.js";
@@ -656,15 +655,7 @@ export function sandboxArgv(policy: SandboxPolicy, argv: readonly string[]): [st
   const sb = findSandbox();
   if (!sb) throw new ToolError("This computer has no command sandbox.");
   if (sb.kind === "seatbelt") return [sb.path, ["-p", seatbeltProfile(policy), ...argv]];
-  if (sb.kind === "bwrap") {
-    // bubblewrap covers only what is there, and a command may still run when the user says yes to the handover, which would make it.
-    try {
-      mkdirSync(doorFolder(policy.home), { recursive: true, mode: 0o700 });
-    } catch {
-      // Where it can't be made there is no handover either.
-    }
-    return [sb.path, [...bwrapArgs(policy, pathKind), "--", ...argv]];
-  }
+  if (sb.kind === "bwrap") return [sb.path, [...bwrapArgs(policy, pathKind), "--", ...argv]];
   return [sb.path, [...windowsArgs(policy), "--", ...withoutShim(argv[0], argv.slice(1))]];
 }
 

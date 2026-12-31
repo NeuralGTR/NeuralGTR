@@ -44,7 +44,7 @@ jobs:
           if (-not (Test-Path $cdb)) { Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers" -ErrorAction SilentlyContinue; throw "no debugger here" }
           $dumps = New-Item -ItemType Directory "$env:RUNNER_TEMP\dumps"
           $begun = Get-Date
-          $app = Start-Process "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-native.exe" -ArgumentList --check, --data, "$env:RUNNER_TEMP\data" -RedirectStandardOutput "$env:RUNNER_TEMP\said.txt" -PassThru
+          $app = Start-Process "$env:LOCALAPPDATA\Programs\NeuralGTR\neuralgtr-desktop.exe" -ArgumentList --check, --data, "$env:RUNNER_TEMP\data" -RedirectStandardOutput "$env:RUNNER_TEMP\said.txt" -PassThru
           $handle = $app.Handle
           for ($i = 0; $i -lt 40 -and -not $app.HasExited; $i++) {
             Start-Sleep 2

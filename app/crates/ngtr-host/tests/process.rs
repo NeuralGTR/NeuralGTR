@@ -214,7 +214,6 @@ fn the_apps_own_host_gets_the_environment_without_what_loads_code() {
         resources: None,
         version: "1.2.3".to_owned(),
         languages: vec!["de-DE".to_owned(), "en".to_owned()],
-        electron_data: None,
         count_feed: None,
         own: None,
     };
@@ -253,7 +252,6 @@ fn the_apps_own_host_gets_the_environment_without_what_loads_code() {
     assert_eq!(
         AppHost {
             resources: Some("/res".into()),
-            electron_data: Some("/electron".into()),
             count_feed: Some("https://a.example/d".into()),
             ..app
         }
@@ -266,8 +264,6 @@ fn the_apps_own_host_gets_the_environment_without_what_loads_code() {
             "1.2.3",
             "--languages",
             "de-DE,en",
-            "--electron-data",
-            "/electron",
             "--count-feed",
             "https://a.example/d"
         ]
@@ -285,7 +281,6 @@ fn a_packaged_mac_apps_host_is_told_which_files_and_whose_node_are_its_own() {
         resources: Some("/app".into()),
         version: "1.2.3".to_owned(),
         languages: Vec::new(),
-        electron_data: None,
         count_feed: None,
         own: Some(Own {
             list: "abc".to_owned(),

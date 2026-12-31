@@ -2,7 +2,7 @@
 // release build for each processor given (default: this one), pinned with its SHA-256 in llama-server.json, into
 // build/llama/<arch>/. Only llama-server, llama-quantize (for imported Safetensors models, src/local-convert.ts), the
 // libraries they load and the licenses are kept.
-// forge.config.js puts the matching folder in each package as resources/llama; `npm start` uses build/llama/<arch>.
+// app/packaging puts the matching folder in each package; the app from source uses build/llama/<arch>.
 // `node scripts/fetch-llama.mjs x64 arm64`. Archives are kept in build/cache/ and checked again on every run.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync } from "node:fs";

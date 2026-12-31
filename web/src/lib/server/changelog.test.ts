@@ -61,6 +61,27 @@ describe("loadReleases", () => {
     }
   });
 
+  describe("once a hundred releases came after the last one with the Electron app", () => {
+    const [stable] = RELEASES_REPLY.filter((r) => r.tag_name === "v0.2.0");
+    const newest = Array.from({ length: 100 }, (_, i) => ({ ...stable, id: 1000 + i, tag_name: `v1.${i}.0` }));
+    const github = (byTag: () => Response) => vi.fn(async (url: string) => (url.includes("/tags/") ? byTag() : Response.json(newest)));
+
+    it("asks for that one by its tag, as old copies still need its files", async () => {
+      const fetch = github(() => Response.json({ ...stable, tag_name: "v0.7.0" }));
+      vi.stubGlobal("fetch", fetch);
+      const releases = await releasesOrNone();
+      expect(releases).toHaveLength(101);
+      expect(releases.at(-1)!.tag).toBe("v0.7.0");
+      expect(fetch.mock.calls.map(([url]) => url)[1]).toBe("https://api.github.com/repos/NeuralGTR/NeuralGTR/releases/tags/v0.7.0");
+    });
+
+    it("has no list without it, rather than one that tells old copies there is nothing", async () => {
+      vi.spyOn(console, "warn").mockImplementation(() => {});
+      vi.stubGlobal("fetch", github(() => Response.json({ message: "API rate limit exceeded" }, { status: 403 })));
+      expect(await loadReleases()).toEqual({ status: "unavailable" });
+    });
+  });
+
   it("keeps the last list for a day when GitHub stops answering, and takes a newer one at once", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     vi.useFakeTimers();

@@ -1,10 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { desktopWorkspace } from "./workspace";
+import { desktopDataDir, desktopWorkspace } from "./workspace";
 
 const dirs: string[] = [];
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
@@ -57,6 +57,22 @@ describe("the project linked to ngtr's folder", () => {
     const dir = projects === null ? mkdtempSync(path.join(os.tmpdir(), "ngtr-ws-")) : appData(projects, workspaces);
     if (projects === null) dirs.push(dir);
     expect(desktopWorkspace(dir, "/work/site")).toBeUndefined();
+  });
+
+  it("reads today's app, not one from before that is there too", () => {
+    const home = mkdtempSync(path.join(os.tmpdir(), "ngtr-home-"));
+    dirs.push(home);
+    for (const name of ["HOME", "XDG_CONFIG_HOME", "APPDATA"]) vi.stubEnv(name, home);
+    const all = process.platform === "darwin" ? path.join(home, "Library", "Application Support") : home;
+    try {
+      expect(path.basename(desktopDataDir())).toBe("NeuralGTR Desktop");
+      for (const name of ["NeuralGTR", "NeuralGTR Native", "NeuralGTR Desktop"]) {
+        mkdirSync(path.join(all, name), { recursive: true });
+        expect(desktopDataDir()).toBe(path.join(all, name));
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("cuts what it reads to what a turn takes", () => {

@@ -26,14 +26,13 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline";
 
-import { BrowserWindow, app, dialog, shell } from "electron";
+import { BrowserWindow, app, dialog, shell } from "../app-host/system.js";
 
 import { spawn, type ChildProcessWithoutNullStreams } from "../start.js";
 import { isAppUrl } from "../policy.js";
-import { lastWindow } from "../windows.js";
 
 import { hostPath, onHost } from "./host-command.js";
-import * as system from "./screen-system.js";
+import * as system from "../app-host/screen-system.js";
 import { ToolError } from "./rules.js";
 import {
   APP_TOOLS,
@@ -340,12 +339,7 @@ export function screenTurnEnded(): void {
   endLive();
   if (!isOn(phase)) return;
   stopScreenControl();
-  const win = lastWindow();
-  if (!win) return;
-  if (win.isMinimized()) win.restore();
-  win.show();
-  if (process.platform === "darwin") app.focus({ steal: true });
-  win.focus();
+  BrowserWindow.getAllWindows()[0]?.show();
 }
 
 const DENIED =
@@ -353,8 +347,8 @@ const DENIED =
 
 /** The native dialog: free-standing (the app window may be behind the app in use), "Don't allow" by default. */
 async function ask(q: { message: string; detail: string }, allow = say("allow")): Promise<boolean> {
-  if (process.platform === "darwin") app.focus({ steal: true });
-  const r = await dialog.showMessageBox({ type: "warning", message: q.message, detail: q.detail, buttons: [allow, say("dontAllow")], defaultId: 1, cancelId: 1, noLink: true });
+  if (process.platform === "darwin") app.focus();
+  const r = await dialog.showMessageBox({ type: "warning", message: q.message, detail: q.detail, buttons: [allow, say("dontAllow")], defaultId: 1, cancelId: 1 });
   return r.response === 0;
 }
 

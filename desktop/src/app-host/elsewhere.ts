@@ -14,7 +14,7 @@ import type { LinkState } from "@/lib/elsewhere/machine";
 import { cleanTarget, targetId, targetName, type Target } from "@/lib/elsewhere/target";
 import { REMOTE_CALLS } from "@/lib/pairing/pairing";
 
-import { invoke } from "./electron.js";
+import { invoke } from "./system.js";
 
 /** What the window is told. */
 export interface Place {

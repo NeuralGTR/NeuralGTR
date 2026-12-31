@@ -159,6 +159,10 @@ pub enum Said<'a> {
         site: &'a str,
         all: Option<&'a Kept>,
     },
+    /// A site took something out of its localStorage, so all of that is gone for now, and its databases stay.
+    SiteLess {
+        site: &'a str,
+    },
     /// The app's cookies are in, except so many that Chromium refused.
     Took {
         n: u32,

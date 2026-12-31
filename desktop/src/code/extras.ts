@@ -4,10 +4,10 @@
  * dialog first (all but `notify`, which only shows text the user can dismiss); this file does the work.
  */
 
-import { Notification, clipboard, shell } from "electron";
+import { Notification, clipboard, shell } from "../app-host/system.js";
 
 import { ToolError, clip, openableUrl } from "./rules.js";
-import { displays, refresh, sources } from "./screen-system.js";
+import { displays, refresh, sources } from "../app-host/screen-system.js";
 import type { ToolResult } from "./tools.js";
 
 /** Notifications per minute, so a looping model can't flood the screen. */

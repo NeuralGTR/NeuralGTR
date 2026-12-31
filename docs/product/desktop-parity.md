@@ -1,7 +1,7 @@
 # Native app parity checklist
 
-Every feature of the [Electron app](desktop.md) and whether the [native app](desktop-core.md) has it. The native app replaces the Electron one only
-when nothing here is missing on macOS, Windows and Linux. Taken from the code on 2026-12-24 and gone through again on 2026-12-26 and 2026-12-27: the
+Every feature that [the Electron app](desktop.md#the-electron-app) had and whether the [desktop app](desktop-core.md) has it. The list was made before the one
+replaced the other, with 0.7.0, and names what is still missing on macOS, Windows or Linux. Taken from the code on 2026-12-24 and gone through again on 2026-12-26 and 2026-12-27: the
 calls and events a window may use (`desktop/src/bridge-calls.ts`), the components of the chats and Code, the words each of them shows, looked for in
 `app/crates/`, and the menus, keys, right clicks, file pickers and system hooks of `desktop/src`, and what a page gets from Chromium without a word in
 the code. A test keeps the list of the words the native app doesn't show, each with its reason (`desktop/src/app-host/unused-texts.ts`).
@@ -100,7 +100,7 @@ No row was checked with a real provider's model, and none on a real screen by a 
 
 They open in the app's own Chromium only ([the engine](desktop-core.md#the-browser-engine)). Read in the code and in its tests on 2026-12-27.
 
-| What the Electron app does | Native | Where |
+| What the Electron app did | Native | Where |
 | --- | --- | --- |
 | Opens websites | The Flatpak [sets the engine up first](desktop-core.md#the-engines-sandbox-in-each-linux-package), with the user's password, as the AppImage and the `.tar.xz` do on Ubuntu. Passed in CI on 2026-12-28 for the Flatpak | Linux |
 | Plays MP4 videos | Yes, with our own build of Chromium 160, which passed its trials (2026-12-30). Not yet on Macs with Intel, which have CEF's build until ours is ready | Macs with Intel |
@@ -189,7 +189,7 @@ AppImage or archive outside of Ubuntu. Elsewhere, so in every Flatpak on Wayland
 
 ## Differences that stay
 
-Accepted on 2026-12-29, with the reason beside each in the tables above. They are no gaps, so the switch from the Electron app doesn't wait for them.
+Accepted on 2026-12-29, with the reason beside each in the tables above. They are no gaps.
 
 - **The native app is easier to read or to press:** taller buttons, descriptions and icons where the screen is touched, the usual grey for what isn't set, a solid sidebar over a chat, the whole title of a canvas, voice mode's words over its
   circle and where its recording goes, a card that asks for approval always open, **Rewind** and a worktree's menu at their button.
@@ -227,18 +227,16 @@ Accepted on 2026-12-29, with the reason beside each in the tables above. They ar
 | Chats or sessions that can't be saved, as on a full disk: said once, and tried again until it works | Yes | T, H: a file that refuses to be written |
 | Several windows, and their places at the next start | Yes | T, W: a session moved to a window of its own, used there and closed |
 | Links that open the app | Yes; for the AppImage and the `.tar.xz` after a press in **Settings → General → Show in the apps menu**, tried on Xfce without a screen, both passed (2026-12-29) | T; opened by the system on CI's macOS, Windows and Linux (`.deb`) |
-| Starting at login (the Electron app has none) | Yes | T |
+| Starting at login (the Electron app had none) | Yes | T |
 | One running copy, the lock on its data | Yes | T |
-| Updates | Yes, but no feed is set. A copy from a store or a Linux repository says that its system brings the new version | I: macOS, Windows, Linux (AppImage) |
+| Updates | Yes, from 0.7.0 on. A copy from a store or a Linux repository says that its system brings the new version | I: macOS, Windows, Linux (AppImage) |
 | The offer to move to **Applications**, when a Mac app is opened from Downloads or its disk image | Yes ([how](desktop-core.md#moving-to-applications)) | T: the question and the move; not tried with a signed app from a real disk image |
-| Bringing over what the Electron app has, its downloaded models too, which take no space twice | Yes; with models not yet tried in packages | T |
-| What's new after an update | Yes, but no feed is set | T |
-| Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes; a release has the Flatpak and the Snap for x64 and ARM, and Arch's recipe as a `.tar.gz`, but there was none yet | I: each started, reached its host and showed a page on 2026-12-25. With the browser engine in it, only Windows' have started so far |
-| The Windows installer's signature | Not yet, as for the [Electron app's](desktop.md#signing-on-windows): SmartScreen warns before an unsigned one runs | - |
-| Linux repositories | Made with a release only; none is published | T |
-| Homebrew and winget | They get the native app with the first release that has it | Nothing sent yet |
+| What's new after an update | Yes | T |
+| Packages: `.dmg`, installer, `.deb`, `.rpm`, AppImage, archive, Flatpak, Snap, AUR | Yes; a release has the Flatpak and the Snap for x64 and ARM, and Arch's recipe as a `.tar.gz` | I: each started, reached its host and showed a page on 2026-12-25. With the browser engine in it, only Windows' have started so far |
+| The Windows installer's signature | [Not yet](desktop.md#signing-on-windows): SmartScreen warns before an unsigned one runs | - |
+| Linux repositories | Yes, since 0.7.0 | T |
+| Homebrew and winget | They get each release that is published ([Homebrew](desktop.md#homebrew), [winget](desktop.md#winget)) | - |
 | Stores | **No** | Nothing to try yet |
-| The Electron app's data | Everything but sign-ins and keys, when the user asks for it in both apps; on a Mac through a file that waits | H; I on Windows and Linux; on a Mac on 2026-12-25, before it went through a file |
 | Proxies, corporate certificates, PAC files | Yes | T; I on Windows |
 | Keeping the computer awake, one lock however many ask | Yes | T |
 

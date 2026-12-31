@@ -136,7 +136,6 @@ fn start(Cli { at, app, .. }: &Cli, args: &[String], retry: Retry) -> Result<Cli
             resources: None,
             version: env!("CARGO_PKG_VERSION").to_owned(),
             languages: vec!["en".to_owned()],
-            electron_data: None,
             count_feed: None,
             own: None,
         };

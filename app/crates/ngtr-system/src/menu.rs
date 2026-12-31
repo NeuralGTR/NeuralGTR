@@ -96,6 +96,25 @@ impl Menu {
         Ok(())
     }
 
+    /// Goes on from the entry that an earlier version of the app wrote under this `id`. One that the user hid stays. The error is for the log.
+    pub fn take_over(&self, id: &str) -> Result<(), String> {
+        let named = |file: &Path, ending: &str| file.with_file_name(format!("{id}.{ending}"));
+        let before = Self {
+            entry: named(&self.entry, "desktop"),
+            icon: named(&self.icon, "png"),
+            link: named(&self.link, "program"),
+            ..self.clone()
+        };
+        let Ok(words) = fs::read_to_string(&before.entry) else {
+            return Ok(());
+        };
+        if before.entry == self.entry || words.lines().any(|l| matches!(l.trim_end(), "NoDisplay=true" | "Hidden=true")) {
+            return Ok(());
+        }
+        self.set(true)?;
+        before.set(false)
+    }
+
     /// Desktops look up who opens a link in a list made from the entries, and first in the user's own list of choices, where another
     /// app may stand. Neither program missing is an error: the menu has the app then all the same.
     fn tell_desktop(&self, on: bool) {
@@ -220,6 +239,26 @@ mod tests {
             "[Default Applications]\ntext/plain=a.desktop\n"
         );
         assert!(!here.on() && !here.entry.exists() && !here.icon.exists() && !here.link.is_symlink());
+
+        // An earlier version had another id. Without an entry of it nothing is put there, nor for one that was hidden.
+        let before = Menu {
+            entry: own.join("applications/before.desktop"),
+            icon: own.join("icons/hicolor/512x512/apps/before.png"),
+            link: own.join("applications/before.program"),
+            ..here.clone()
+        };
+        here.take_over("before").unwrap();
+        assert!(!here.on());
+        before.set(true).unwrap();
+        fs::write(&before.entry, format!("{}NoDisplay=true\n", before.words)).unwrap();
+        here.take_over("before").unwrap();
+        assert!(!here.on() && before.entry.exists());
+        for stopped in [false, true] {
+            before.set(true).unwrap();
+            here.set(stopped).unwrap();
+            here.take_over("before").unwrap();
+            assert!(here.on() && !before.entry.exists() && !before.icon.exists() && !before.link.is_symlink());
+        }
         fs::remove_dir_all(dir).unwrap();
     }
 }

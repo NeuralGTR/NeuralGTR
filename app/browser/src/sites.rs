@@ -5,6 +5,10 @@
 //! extensions: the site has no way to find it. Chromium's developer tools carry the answer, which no page can reach, and it counts
 //! only for the question that was asked, for the page that was there then. What came is unknown input all the same.
 //!
+//! **After the last page** of a site went elsewhere, crashed or was closed before it could be read, an empty page of ours at the site's
+//! address reads it, as all of it is still in memory. So nobody waits, and a page that hangs keeps nobody. The site's service worker isn't
+//! asked for that page, though it can count it if it still runs, and it goes at once when the site is opened again.
+//!
 //! **Putting back** happens before anything of the site is there. The first load of a page or a frame of a site waits, for two seconds
 //! at most, until the app has said what it has. An empty page of ours at the site's address then puts it in, for which it waits a little
 //! longer: its one answer comes from here and nothing goes to the network. When that comes to nothing, the site is left alone for as
@@ -48,7 +52,9 @@ const SLOW: Duration = Duration::from_millis(100);
 const LOST: Duration = Duration::from_secs(5);
 /// So long after the app couldn't write something down it is told again.
 const TRIES: Duration = Duration::from_secs(10);
-/// So long a page that is left or closed waits, until what changed in it is read.
+/// The same where nobody is at the site who would wait for it.
+const ALONE_MS: u32 = 2000;
+/// So long a page that is closed waits, until what changed in it is read, and an engine that ends for all that is still to be read.
 const LAST_MS: i64 = 700;
 /// So many of our own pages are there at a time, as each is a process.
 const AT_ONCE: usize = 4;
@@ -57,6 +63,7 @@ const MANY: usize = 2000;
 /// The numbers of our questions to the developer tools begin after the engine's own one.
 const FIRST: u64 = rules::OURS + 1;
 const WORLD: &str = "ngtr-sites";
+const EMPTY: &str = "about:blank";
 
 /// All that a site keeps, as `take.js` writes it.
 #[derive(Deserialize, Serialize)]
@@ -115,28 +122,47 @@ struct Site {
     waits: Vec<Callback>,
     /// Something changed that hasn't been read.
     changed: bool,
-    /// So has something that may have been taken away.
+    /// So has something that was taken away, and what is being read may still have it.
     less: bool,
     /// It is to be read soon.
     planned: bool,
+    /// Nobody is there any more, and what they left hasn't been read.
+    left: Option<Left>,
     /// Not before then.
     rest: Instant,
     /// Reading it took more than a moment.
     slow: bool,
-    /// What the app has of it. None: nothing.
-    told: Option<u64>,
+    /// What the app has of it.
+    told: Told,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Left {
+    /// A page may write until it has really gone.
+    Just,
+    Due,
+}
+#[derive(Clone, Copy, PartialEq)]
+enum Told {
+    Nothing,
+    /// Its databases, as they were, without its localStorage.
+    Databases,
+    All(u64),
 }
 /// What is known of a change.
 #[derive(Clone, Copy, PartialEq)]
 enum What {
-    More,
     /// Of a database Chromium doesn't say what.
-    Perhaps,
+    Any,
+    /// It took something out of localStorage.
     Less,
+    /// Its server had all of it cleared.
+    Cleared,
 }
 
 #[derive(Clone, Copy)]
 enum Step {
+    /// The site's service worker isn't asked for our page.
+    Past,
     /// Which frame is the page itself.
     Frame,
     World,
@@ -152,45 +178,44 @@ struct Read {
     site: String,
     step: Step,
     since: Instant,
-    /// Something may have been taken away before.
-    less: bool,
 }
 
-/// Our own page at a site, which puts in what the app had.
-struct Putter {
+/// Our own page at a site.
+struct Own {
     site: String,
-    all: Option<Kept>,
-    hash: u64,
+    does: Does,
     /// The question that it waits for.
     asked: Option<(u64, Step)>,
-    then: State,
     browser: Browser,
     /// Its developer tools are heard as long as this is kept.
     _tools: Option<Registration>,
 }
-
-enum Then {
-    Close,
-    Load(Callback, String),
+enum Does {
+    /// It puts in what the app had.
+    Put { all: Option<Kept>, hash: u64, then: State },
+    /// It reads what was left there. `at`: it is at the site by now.
+    Take { at: bool },
 }
-/// What waits until a page was read a last time.
+
+/// A page that is closed once it was read a last time.
 struct Last {
     n: u64,
     page: i32,
     again: bool,
-    then: Then,
 }
 
 thread_local! {
     static SITES: RefCell<BTreeMap<String, Site>> = const { RefCell::new(BTreeMap::new()) };
     static READS: RefCell<BTreeMap<u64, Read>> = const { RefCell::new(BTreeMap::new()) };
-    static PUTTERS: RefCell<BTreeMap<i32, Putter>> = const { RefCell::new(BTreeMap::new()) };
-    /// Whose page is being made.
-    static NEXT: RefCell<Option<(String, Kept)>> = const { RefCell::new(None) };
-    /// How many documents each page has had.
-    static DOCUMENTS: RefCell<BTreeMap<i32, u32>> = const { RefCell::new(BTreeMap::new()) };
+    static OWN: RefCell<BTreeMap<i32, Own>> = const { RefCell::new(BTreeMap::new()) };
+    /// Whose page is being made, and what it puts in.
+    static NEXT: RefCell<Option<(String, Option<Kept>)>> = const { RefCell::new(None) };
+    /// How many documents each page has had, and the site of the one that is there.
+    static DOCUMENTS: RefCell<BTreeMap<i32, (u32, String)>> = const { RefCell::new(BTreeMap::new()) };
     static LASTS: RefCell<Vec<Last>> = const { RefCell::new(Vec::new()) };
     static COUNT: Cell<u64> = const { Cell::new(FIRST) };
+    /// The engine ends, and waits for no more reads.
+    static ENOUGH: Cell<bool> = const { Cell::new(false) };
 }
 
 /// Whether the app keeps what websites store. Any thread may ask.
@@ -232,9 +257,17 @@ pub fn arrived(page: i32) {
     if !on() {
         return;
     }
-    DOCUMENTS.with_borrow_mut(|d| *d.entry(page).or_default() += 1);
-    dropped(page);
     let site = engine::site_of(page);
+    let before = DOCUMENTS.with_borrow_mut(|d| {
+        let its = d.entry(page).or_default();
+        its.0 += 1;
+        std::mem::replace(&mut its.1, site.clone())
+    });
+    dropped(page);
+    if before != site {
+        left(&before);
+    }
+    opens(&site);
     if on_the_web(&site)
         && let Some(host) = engine::host(page)
     {
@@ -243,33 +276,86 @@ pub fn arrived(page: i32) {
     }
 }
 
-/// The page is closed, or its process has ended.
-pub fn gone(page: i32) {
-    if on() {
-        DOCUMENTS.with_borrow_mut(|d| d.remove(&page));
-        dropped(page);
+/// The page is closed, or its process has ended. `read`: it was read a last time, unless something says that it wasn't.
+pub fn gone(page: i32, read: bool) {
+    if !on() {
+        return;
+    }
+    let was = DOCUMENTS.with_borrow_mut(|d| d.remove(&page));
+    dropped(page);
+    if let Some((_, site)) = was
+        && (!read || with(&site, |s| s.changed) == Some(true))
+    {
+        left(&site);
     }
 }
 
-/// Nothing is read from what was in the page any more. What may have been taken away there, and nobody has read, is forgotten.
+/// Nothing is read from what was in the page any more. What the app has stays, though something may have changed since: it may be the
+/// user's work.
 fn dropped(page: i32) {
     let reads: Vec<Read> = READS.with_borrow_mut(|r| r.extract_if(.., |_, r| r.page == page).map(|(_, r)| r).collect());
-    for read in reads.into_iter().filter(|r| r.less) {
-        with(&read.site, |s| s.less = true);
+    for read in reads {
+        with(&read.site, |s| s.changed = true);
     }
     go_on(|l| l.page == page);
-    let unread: Vec<String> = SITES.with_borrow(|s| s.iter().filter(|(_, s)| s.less).map(|(site, _)| site.clone()).collect());
-    for site in unread {
-        if reader(&site).is_none_or(|p| p == page) {
-            forget(&site);
+}
+
+/// A page isn't at the site any more. When it was the last one, we look ourselves. What it did just before may not have been said, so
+/// that doesn't depend on a change.
+fn left(site: &str) {
+    if ENOUGH.get() {
+        return;
+    }
+    let new = with(site, |s| matches!(s.state, State::Open) && s.left.replace(Left::Just).is_none());
+    if new == Some(true) {
+        let wait = if engine::quits() { Duration::ZERO } else { SOON };
+        post_delayed_task(ThreadId::UI, Some(&mut After::new(site.to_owned())), wait.as_millis() as i64);
+    }
+}
+wrap_task! {
+    struct After { site: String }
+    impl Task {
+        fn execute(&self) {
+            // It was opened again, or the engine ends and it is being read.
+            if with(&self.site, |s| s.left == Some(Left::Just)) != Some(true) {
+                return;
+            }
+            // Nobody answers now, also those that are there.
+            if hold::holds() && !engine::quits() {
+                post_delayed_task(ThreadId::UI, Some(&mut After::new(self.site.clone())), SOON.as_millis() as i64);
+                return;
+            }
+            let there = reader(&self.site).is_some();
+            with(&self.site, |s| s.left = (!there).then_some(Left::Due));
+            if there {
+                changed(&self.site, What::Any);
+            } else {
+                more();
+            }
         }
     }
+}
+/// The site is opened, and nobody of ours may be in its way. A change that wasn't read is read there.
+fn opens(site: &str) {
+    let ours = OWN.with_borrow_mut(|o| {
+        let (page, its) = o.iter_mut().find(|(_, o)| o.site == site && matches!(o.does, Does::Take { .. }))?;
+        // What it still says is older than what the site does now.
+        its.asked = None;
+        Some(*page)
+    });
+    if with(site, |s| s.left.take()).flatten().is_none() && ours.is_none() {
+        return;
+    }
+    if let Some(page) = ours {
+        post_task(ThreadId::UI, Some(&mut Close::new(page)));
+    }
+    changed(site, What::Any);
 }
 
 /// All of the page is there. What its first scripts did may have come before Chromium was asked to say it.
 pub fn loaded(page: i32) {
     if on() {
-        changed(&engine::site_of(page), What::More);
+        changed(&engine::site_of(page), What::Any);
     }
 }
 
@@ -313,8 +399,8 @@ pub fn heard(page: i32, message: &[u8]) -> bool {
         Some(id) if name.starts_with(b"DOMStorage.domStorageItemRemoved") || name.starts_with(b"DOMStorage.domStorageItemsCleared") => {
             (id.storage_key, What::Less)
         }
-        Some(id) => (id.storage_key, What::More),
-        None => (params.storage_key, What::Perhaps),
+        Some(id) => (id.storage_key, What::Any),
+        None => (params.storage_key, What::Any),
     };
     // Of the page itself, and not of another site inside it.
     let site = engine::site_of(page);
@@ -329,25 +415,35 @@ fn ours(message: &[u8]) -> Option<u64> {
     str::from_utf8(digits).ok()?.parse().ok().filter(|id| *id >= FIRST)
 }
 
-/// The app has nothing of the site any more.
-fn forget(site: &str) {
-    if with(site, |s| {
-        (s.less = false, matches!(s.state, State::Open) && s.told.take().is_some()).1
-    }) == Some(true)
-    {
-        OUT.say(0, &Said::Site { site, all: None });
+/// The app has nothing of the site any more, or only its `databases`.
+fn forget(site: &str, databases: bool) {
+    let left = if databases { Told::Databases } else { Told::Nothing };
+    let new = with(site, |s| {
+        s.less = false;
+        matches!(s.state, State::Open) && s.told != Told::Nothing && std::mem::replace(&mut s.told, left) != left
+    });
+    if new == Some(true) {
+        OUT.say(
+            0,
+            &if databases {
+                Said::SiteLess { site }
+            } else {
+                Said::Site { site, all: None }
+            },
+        );
     }
 }
 
 /// The site's storage isn't what the app has any more. What a site takes away has to be gone at once, as it may be how it signs
-/// somebody out: the app forgets the site then, until what is left has been read.
+/// somebody out: the app forgets the site's localStorage then, until what is left has been read. Any other change, and a read that fails,
+/// takes nothing from what the app has.
 fn changed(site: &str, what: What) {
     let Some((wait, new)) = with(site, |s| {
         if !matches!(s.state, State::Open) {
             return None;
         }
         s.changed = true;
-        s.less |= what != What::More;
+        s.less |= what != What::Any;
         Some((
             s.rest.saturating_duration_since(Instant::now()).max(SOON),
             !std::mem::replace(&mut s.planned, true),
@@ -356,9 +452,9 @@ fn changed(site: &str, what: What) {
     .flatten() else {
         return;
     };
-    if what == What::Less || what == What::Perhaps && wait > REST {
+    if what != What::Any {
         // It is read all the same.
-        forget(site);
+        forget(site, what == What::Less);
         with(site, |s| s.less = true);
     }
     if new {
@@ -371,10 +467,12 @@ wrap_task! {
         fn execute(&self) {
             let changed = with(&self.site, |s| (s.planned = false, s.changed).1) == Some(true);
             if changed && hold::holds() {
-                self::changed(&self.site, What::More);
-            } else if changed && let Some(page) = reader(&self.site) {
-                // Without a page of it nothing changes, and the next one looks when it is there.
-                read(page);
+                self::changed(&self.site, What::Any);
+            } else if changed {
+                match reader(&self.site) {
+                    Some(page) => read(page),
+                    None => left(&self.site),
+                }
             }
         }
     }
@@ -392,16 +490,13 @@ fn answers(page: i32) -> bool {
 fn read(page: i32) {
     let site = engine::site_of(page);
     // One that hangs gives no answer, and another of the same site may.
-    let lost = READS.with_borrow_mut(|r| {
-        r.extract_if(.., |_, r| r.site == site && r.since.elapsed() > LOST)
-            .any(|(_, r)| r.less)
-    });
+    READS.with_borrow_mut(|r| r.retain(|_, r| r.site != site || r.since.elapsed() <= LOST));
     if READS.with_borrow(|r| r.values().any(|r| r.site == site)) {
         return;
     }
-    let document = DOCUMENTS.with_borrow(|d| d.get(&page).copied().unwrap_or_default());
+    let document = DOCUMENTS.with_borrow(|d| d.get(&page).map_or(0, |d| d.0));
     // What changes from here on is read again.
-    let less = with(&site, |s| (std::mem::take(&mut s.less), s.changed = false).0) == Some(true) || lost;
+    with(&site, |s| (s.less, s.changed) = (false, false));
     let (step, since) = (Step::Frame, Instant::now());
     ask(
         Read {
@@ -410,7 +505,6 @@ fn read(page: i32) {
             site,
             step,
             since,
-            less,
         },
         "Page.getFrameTree",
         &json!({}),
@@ -448,7 +542,7 @@ fn answered(id: u64, message: &[u8]) {
     let result = serde_json::from_slice::<Answer>(message).map(|a| a.result).unwrap_or_default();
     let (page, site) = (read.page, read.site.clone());
     // The page may be another one by now, and what was in it has been dropped.
-    let same = DOCUMENTS.with_borrow(|d| d.get(&page).copied().unwrap_or_default()) == read.document;
+    let same = DOCUMENTS.with_borrow(|d| d.get(&page).map_or(0, |d| d.0)) == read.document;
     if !same || engine::site_of(page) != site {
         return;
     }
@@ -468,7 +562,7 @@ fn answered(id: u64, message: &[u8]) {
                 return ask(read, "Runtime.callFunctionOn", &script(its, include_str!("take.js"), &limits));
             }
         }
-        Step::Ran | Step::Cleared => {}
+        Step::Past | Step::Ran | Step::Cleared => {}
     }
     let text = result["result"]["value"].as_str().filter(|_| matches!(step, Step::Ran));
     let took = read.since.elapsed();
@@ -481,26 +575,32 @@ fn answered(id: u64, message: &[u8]) {
         // A page of the site that has no storage, as a server may say of one. Another one may still be asked.
         Some("none") => blind(&read),
         None if matches!(step, Step::Frame) => blind(&read),
-        // Something may have been taken away since, and then this is no longer all of it.
-        None | Some("busy") => changed(&site, What::Perhaps),
-        Some(_) if with(&site, |s| s.less) == Some(true) => {}
-        // Too much of it, or nothing that can be read: it isn't kept, and what the app has is older.
-        Some(text) => tell(&site, Kept::read(text).filter(|k| !k.is_empty())),
+        None | Some("busy") => changed(&site, What::Any),
+        Some(text) => came(&site, text),
     }
     last_again(page, &site);
     if with(&site, |s| s.changed && !s.planned) == Some(true) {
-        changed(&site, What::More);
+        changed(&site, What::Any);
     }
 }
 
 fn blind(read: &Read) {
     DOCUMENTS.with_borrow_mut(|d| d.remove(&read.page));
-    changed(&read.site, if read.less { What::Perhaps } else { What::More });
+    changed(&read.site, What::Any);
+}
+
+/// What a site has now, as `take.js` wrote it.
+fn came(site: &str, text: &str) {
+    // Something was taken away since, and this may still have it.
+    if with(site, |s| s.less) != Some(true) {
+        // Too much of it, or nothing that can be read: it isn't kept, and what the app has is older.
+        tell(site, Kept::read(text).filter(|k| !k.is_empty()));
+    }
 }
 
 fn tell(site: &str, all: Option<Kept>) {
-    let Some(all) = all else { return forget(site) };
-    let its = Some(hash(&all));
+    let Some(all) = all else { return forget(site, false) };
+    let its = Told::All(hash(&all));
     let new = with(site, |s| {
         matches!(s.state, State::Open) && std::mem::replace(&mut s.told, its) != its
     });
@@ -511,28 +611,23 @@ fn tell(site: &str, all: Option<Kept>) {
 
 /// The app couldn't write it down, and is told again after a while, as the disk may have room then.
 pub fn again(site: &str) {
-    with(site, |s| (s.told, s.rest) = (None, Instant::now() + TRIES));
-    changed(site, What::More);
+    with(site, |s| (s.told, s.rest) = (Told::Nothing, Instant::now() + TRIES));
+    changed(site, What::Any);
 }
 
-/// Reads a page a last time before it is left or closed. What changed just now may not have been said yet, so it is read in any case,
-/// except where that takes long. Gives back what can happen now.
-fn last(page: i32, then: Then) -> Option<Then> {
-    let site = engine::site_of(page);
+/// Closes a page, once what changed in it has been read. What changed just now may not have been said yet, so it is read in any case,
+/// except where that takes long.
+pub fn close(page: i32) {
     let reads = READS.with_borrow(|r| r.values().any(|r| r.page == page));
-    // The next document of the same site is read as well.
-    let stays = matches!(&then, Then::Load(_, to) if *to == site);
-    let open = with(&site, |s| {
-        matches!(s.state, State::Open) && !stays && (s.changed || reads || !s.slow)
-    });
-    if open != Some(true) || !answers(page) {
-        return Some(then);
+    let first = |s: &mut Site| matches!(s.state, State::Open) && (s.changed || reads || !s.slow);
+    if on() && answers(page) && with(&engine::site_of(page), first) == Some(true) {
+        let n = next();
+        LASTS.with_borrow_mut(|l| l.push(Last { n, page, again: true }));
+        post_delayed_task(ThreadId::UI, Some(&mut Enough::new(n)), LAST_MS);
+        read(page);
+    } else if let Some(host) = engine::host(page) {
+        host.close_browser(1);
     }
-    let (n, again) = (next(), true);
-    LASTS.with_borrow_mut(|l| l.push(Last { n, page, again, then }));
-    post_delayed_task(ThreadId::UI, Some(&mut Enough::new(n)), LAST_MS);
-    read(page);
-    None
 }
 /// It was read. When something changed meanwhile, that is read too, and then no more.
 fn last_again(page: i32, site: &str) {
@@ -555,33 +650,19 @@ wrap_task! {
 fn go_on(which: impl Fn(&Last) -> bool) {
     let all: Vec<Last> = LASTS.with_borrow_mut(|l| l.extract_if(.., |l| which(l)).collect());
     for last in all {
-        match last.then {
-            // Not from in here: Chromium may still be going through those that hear an answer.
-            Then::Close => {
-                post_task(ThreadId::UI, Some(&mut Close::new(last.page)));
-            }
-            Then::Load(load, site) => begin(load, &site, false),
-        }
+        // Not from in here: Chromium may still be going through those that hear an answer.
+        post_task(ThreadId::UI, Some(&mut Close::new(last.page)));
     }
 }
 wrap_task! {
     struct Close { page: i32 }
     impl Task {
         fn execute(&self) {
-            let ours = PUTTERS.with_borrow(|p| p.get(&self.page).map(|p| p.browser.clone()));
+            let ours = OWN.with_borrow(|o| o.get(&self.page).map(|o| o.browser.clone()));
             if let Some(host) = ours.map_or_else(|| engine::host(self.page), |b| b.host()) {
                 host.close_browser(1);
             }
         }
-    }
-}
-
-/// Closes a page, once what changed in it has been read.
-pub fn close(page: i32) {
-    if (!on() || last(page, Then::Close).is_some())
-        && let Some(host) = engine::host(page)
-    {
-        host.close_browser(1);
     }
 }
 
@@ -628,7 +709,7 @@ wrap_task! {
     struct Cleared { site: String }
     impl Task {
         fn execute(&self) {
-            changed(&self.site, What::Less);
+            changed(&self.site, What::Cleared);
         }
     }
 }
@@ -643,8 +724,8 @@ wrap_task! {
                 } else {
                     self.load.cont();
                 }
-            } else if let Some(Then::Load(load, site)) = last(self.page, Then::Load(self.load.clone(), self.site.clone())) {
-                begin(load, &site, false);
+            } else {
+                begin(self.load.clone(), &self.site, false);
             }
         }
     }
@@ -652,6 +733,7 @@ wrap_task! {
 
 /// Lets a load go on as soon as its site has what the app kept.
 fn begin(load: Callback, site: &str, frame: bool) {
+    opens(site);
     let mut load = Some(load);
     let new = SITES.with_borrow_mut(|s| {
         if let Some(its) = s.get_mut(site) {
@@ -668,9 +750,10 @@ fn begin(load: Callback, site: &str, frame: bool) {
                 changed: false,
                 less: false,
                 planned: false,
+                left: None,
                 rest: Instant::now(),
                 slow: false,
-                told: None,
+                told: Told::Nothing,
             };
             s.insert(site.to_owned(), its);
         }
@@ -721,7 +804,7 @@ wrap_task! {
             }
             match with(&self.site, |s| matches!(s.state, State::Putting)) {
                 Some(true) => {
-                    let page = PUTTERS.with_borrow(|p| p.iter().find(|(_, p)| p.site == self.site).map(|(page, _)| *page));
+                    let page = OWN.with_borrow(|o| o.iter().find(|(_, o)| o.site == self.site).map(|(page, _)| *page));
                     match page {
                         Some(page) => put(page, false),
                         None => settle(&self.site, State::Shut),
@@ -734,46 +817,62 @@ wrap_task! {
     }
 }
 
-/// Opens our own pages for those that wait, as many as may be there.
+/// Opens our own pages for those that wait, as many as may be there. A site that somebody opens comes before one that was left.
 fn more() {
-    while !engine::quits() && PUTTERS.with_borrow(BTreeMap::len) < AT_ONCE {
+    while OWN.with_borrow(BTreeMap::len) < AT_ONCE {
         let next = SITES.with_borrow_mut(|s| {
-            s.iter_mut().find_map(|(site, s)| match &mut s.state {
+            let put = s.iter_mut().filter(|_| !engine::quits()).find_map(|(site, s)| match &mut s.state {
                 State::Asked(all @ Some(_)) => {
                     let all = all.take()?;
                     s.state = State::Putting;
-                    Some((site.clone(), all))
+                    Some((site.clone(), Some(all)))
                 }
                 _ => None,
+            });
+            put.or_else(|| {
+                let (site, s) = s.iter_mut().find(|(_, s)| s.left == Some(Left::Due))?;
+                (s.left, s.less, s.changed) = (None, false, false);
+                Some((site.clone(), None))
             })
         });
         let Some((site, all)) = next else { return };
-        let url = key(&site);
+        // One that reads tells its site's worker nothing, and for that it has to be there before it goes to the site.
+        let (puts, url) = (all.is_some(), key(&site));
+        let first = if puts { url.as_str() } else { EMPTY };
         NEXT.set(Some((site.clone(), all)));
         let made = engine::memory().and_then(|mut memory| {
             browser_host_create_browser_sync(
                 Some(&engine::windowless()),
                 Some(&mut Ours::new(url.clone())),
-                Some(&url.as_str().into()),
+                Some(&first.into()),
                 Some(&BrowserSettings::default()),
                 None,
                 Some(&mut memory),
             )
         });
-        if made.is_none() {
-            NEXT.take();
-            settle(&site, State::Shut);
+        match made {
+            Some(page) if !puts => {
+                post_delayed_task(ThreadId::UI, Some(&mut Close::new(page.identifier())), PUTS_MS);
+            }
+            Some(_) => {}
+            None => {
+                NEXT.take();
+                if puts {
+                    settle(&site, State::Shut);
+                }
+            }
         }
     }
 }
 
 /// The data is in our own page's site, or it isn't. Then there must be nothing of it, or the site would find a part.
 fn put(page: i32, worked: bool) {
-    let site = PUTTERS.with_borrow_mut(|p| {
-        let p = p.get_mut(&page)?;
-        p.asked = None;
-        p.then = if worked { State::Open } else { State::Shut };
-        Some(p.site.clone())
+    let site = OWN.with_borrow_mut(|o| {
+        let o = o.get_mut(&page)?;
+        o.asked = None;
+        let Does::Put { then, .. } = &mut o.does else { return None };
+        *then = if worked { State::Open } else { State::Shut };
+        Some(o.site.clone())
     });
     let Some(site) = site.filter(|_| !worked) else {
         post_task(ThreadId::UI, Some(&mut Close::new(page)));
@@ -786,10 +885,10 @@ fn put(page: i32, worked: bool) {
 }
 fn put_next(page: i32, step: Step, method: &str, params: &Value) {
     let id = next();
-    let host = PUTTERS.with_borrow_mut(|p| {
-        let p = p.get_mut(&page)?;
-        p.asked = Some((id, step));
-        p.browser.host()
+    let host = OWN.with_borrow_mut(|o| {
+        let o = o.get_mut(&page)?;
+        o.asked = Some((id, step));
+        o.browser.host()
     });
     if let Some(host) = host {
         send(&host, id, method, params);
@@ -797,46 +896,86 @@ fn put_next(page: i32, step: Step, method: &str, params: &Value) {
 }
 fn put_answered(page: i32, message: &[u8]) {
     let id = ours(message);
-    let step = PUTTERS.with_borrow_mut(|p| {
-        let p = p.get_mut(&page)?;
-        let (_, step) = p.asked.take_if(|(asked, _)| Some(*asked) == id)?;
-        Some((step, p.site.clone()))
+    let step = OWN.with_borrow_mut(|o| {
+        let o = o.get_mut(&page)?;
+        let (_, step) = o.asked.take_if(|(asked, _)| Some(*asked) == id)?;
+        Some((step, o.site.clone()))
     });
     let Some((step, site)) = step else { return };
     let message: Value = serde_json::from_slice(message).unwrap_or_default();
     let result = &message["result"];
     match step {
+        Step::Past if message["error"].is_null() => {
+            let frame = OWN.with_borrow_mut(|o| {
+                let o = o.get_mut(&page)?;
+                o.does = Does::Take { at: true };
+                o.browser.main_frame()
+            });
+            if let Some(frame) = frame {
+                frame.load_url(Some(&key(&site).as_str().into()));
+            }
+        }
+        Step::Past => put(page, false),
         Step::Frame => match frame_of(result, &site) {
             Some(frame) => put_next(page, Step::World, "Page.createIsolatedWorld", &world(frame)),
             None => put(page, false),
         },
         Step::World => {
-            let all = PUTTERS.with_borrow_mut(|p| p.get_mut(&page).and_then(|p| p.all.take()));
             let its = &result["executionContextId"];
-            match all.filter(|_| its.is_i64()) {
-                Some(all) => {
-                    let how = script(its, include_str!("put.js"), &json!([{ "value": all }]));
-                    put_next(page, Step::Ran, "Runtime.callFunctionOn", &how);
-                }
+            let how = OWN.with_borrow_mut(|o| match &mut o.get_mut(&page)?.does {
+                Does::Put { all, .. } => Some(script(its, include_str!("put.js"), &json!([{ "value": all.take()? }]))),
+                Does::Take { .. } => Some(script(
+                    its,
+                    include_str!("take.js"),
+                    &json!([{ "value": MOST }, { "value": ALONE_MS }]),
+                )),
+            });
+            match how.filter(|_| its.is_i64()) {
+                Some(how) => put_next(page, Step::Ran, "Runtime.callFunctionOn", &how),
                 None => put(page, false),
             }
         }
-        Step::Ran => put(page, result["result"]["value"] == "in"),
+        Step::Ran => {
+            let its = result["result"]["value"].as_str().unwrap_or_default();
+            let takes = OWN.with_borrow(|o| o.get(&page).is_some_and(|o| matches!(o.does, Does::Take { .. })));
+            // One that couldn't be read leaves what the app has.
+            if takes && !["", "busy", "none"].contains(&its) {
+                came(&site, its);
+            }
+            put(page, its == "in");
+        }
         Step::Cleared => {
             post_task(ThreadId::UI, Some(&mut Close::new(page)));
         }
     }
 }
 
-/// The engine ends, and so do our own pages.
+/// The engine ends, and so do our own pages. What was left just now is still read, but nobody waits long for it.
 pub fn quit() {
-    for page in PUTTERS.with_borrow(|p| p.keys().copied().collect::<Vec<_>>()) {
+    let puts = |o: &Own| matches!(o.does, Does::Put { .. });
+    for page in OWN.with_borrow(|o| o.iter().filter(|(_, o)| puts(o)).map(|(page, _)| *page).collect::<Vec<_>>()) {
         put(page, false);
     }
+    SITES.with_borrow_mut(|s| s.values_mut().for_each(|s| s.left = s.left.and(Some(Left::Due))));
+    more();
+    post_delayed_task(ThreadId::UI, Some(&mut Over::new()), LAST_MS);
 }
-/// Whether none of them is there.
+wrap_task! {
+    struct Over;
+    impl Task {
+        fn execute(&self) {
+            ENOUGH.set(true);
+            SITES.with_borrow_mut(|s| s.values_mut().for_each(|s| s.left = None));
+            for page in OWN.with_borrow(|o| o.keys().copied().collect::<Vec<_>>()) {
+                Close::new(page).execute();
+            }
+            engine::ends();
+        }
+    }
+}
+/// Whether none of them is there, nor will be.
 pub fn idle() -> bool {
-    PUTTERS.with_borrow(BTreeMap::is_empty)
+    OWN.with_borrow(BTreeMap::is_empty) && !SITES.with_borrow(|s| s.values().any(|s| s.left.is_some()))
 }
 
 // Our own page. It is empty, it may load nothing and go nowhere, and all it asks for is answered here.
@@ -885,16 +1024,19 @@ wrap_life_span_handler! {
                 host.was_hidden(1);
                 host.add_dev_tools_message_observer(Some(&mut Tools::new(page)))
             });
-            let putter = Putter { site, hash: hash(&all), all: Some(all), asked: None, then: State::Shut, browser, _tools: tools };
-            PUTTERS.with_borrow_mut(|p| p.insert(page, putter));
+            let does = match all {
+                Some(all) => Does::Put { hash: hash(&all), all: Some(all), then: State::Shut },
+                None => Does::Take { at: false },
+            };
+            OWN.with_borrow_mut(|o| o.insert(page, Own { site, does, asked: None, browser, _tools: tools }));
         }
         fn on_before_close(&self, browser: Option<&mut Browser>) {
             let page = browser.map_or(0, |b| b.identifier());
             // Let go of outside the borrow, as Chromium may ask something back.
-            let was = PUTTERS.with_borrow_mut(|p| p.remove(&page));
-            if let Some(Putter { site, hash, then, .. }) = was {
+            let was = OWN.with_borrow_mut(|o| o.remove(&page));
+            if let Some(Own { site, does: Does::Put { hash, then, .. }, .. }) = was {
                 if matches!(then, State::Open) {
-                    with(&site, |s| s.told = Some(hash));
+                    with(&site, |s| s.told = Told::All(hash));
                 }
                 settle(&site, then);
             }
@@ -908,7 +1050,15 @@ wrap_load_handler! {
     impl LoadHandler {
         fn on_load_end(&self, browser: Option<&mut Browser>, _frame: Option<&mut Frame>, _http_status_code: c_int) {
             let page = browser.map_or(0, |b| b.identifier());
-            put_next(page, Step::Frame, "Page.getFrameTree", &json!({}));
+            let begins = OWN.with_borrow(|o| o.get(&page).is_some_and(|o| matches!(o.does, Does::Take { at: false })));
+            if begins {
+                if let Some(host) = OWN.with_borrow(|o| o.get(&page).and_then(|o| o.browser.host())) {
+                    send(&host, rules::OURS, "Network.enable", &json!({}));
+                }
+                put_next(page, Step::Past, "Network.setBypassServiceWorker", &json!({ "bypass": true }));
+            } else {
+                put_next(page, Step::Frame, "Page.getFrameTree", &json!({}));
+            }
         }
     }
 }
@@ -925,7 +1075,7 @@ wrap_request_handler! {
     struct Requests { url: String }
     impl RequestHandler {
         fn on_before_browse(&self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>, request: Option<&mut Request>, _user_gesture: c_int, _is_redirect: c_int) -> c_int {
-            request.is_none_or(|r| CefString::from(&r.url()).to_string() != self.url).into()
+            request.is_none_or(|r| ![self.url.as_str(), EMPTY].contains(&CefString::from(&r.url()).to_string().as_str())).into()
         }
         fn resource_request_handler(&self, _browser: Option<&mut Browser>, _frame: Option<&mut Frame>, _request: Option<&mut Request>, _is_navigation: c_int, _is_download: c_int, _request_initiator: Option<&CefString>, _disable_default_handling: Option<&mut c_int>) -> Option<ResourceRequestHandler> {
             Some(Nothing::new())

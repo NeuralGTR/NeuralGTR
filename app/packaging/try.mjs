@@ -3,9 +3,8 @@
 //   node app/packaging/try.mjs link <program>
 //   node app/packaging/try.mjs menu <program of an AppImage or an unpacked archive>
 //   node app/packaging/try.mjs changed <program>
-//   node app/packaging/try.mjs meet <the package's Node> [words before its options...]
-//   node app/packaging/try.mjs handover <program> [words before its options...] -- <the Electron app's program> [words before its options...]
 //   node app/packaging/try.mjs use <program> [words before its options...] -- update <folder> <version> | replace <command> <version> | remove <command>
+//   node app/packaging/try.mjs earlier <program of 0.7.0> <the next version's program> update <folder of its packages> <version> | replace <command> <version>
 //   node app/packaging/try.mjs update <program> <folder of the newer version's packages> <newer version>
 // NGTR_TRY_PAGES=no expects a computer without a web view, where the app starts all the same; otherwise it must draw a page.
 // NGTR_TRY_ENGINE says what is expected of the browser engine in the package: yes when nothing is said, none for a package without one, there where it is
@@ -14,25 +13,22 @@
 // `link` is for an installed app on a computer that never had it, such as CI's: it puts two sessions into the app's usual data
 // folder and has the system open a link to each, first with the app closed and then with it open. It ends the app and takes the folder away.
 // `changed` is for a copy of a Mac app: it changes one file of the host at a time, and the app mustn't reach its host. Then one of the browser engine, which mustn't start.
-// `meet` is for a Flatpak or a Snap: that what runs in it reaches ~/.neuralgtr/handover, where the two desktop apps meet.
 // `menu` (menu.mjs) has such a copy put itself into the menu of a Linux desktop, and starts it from there. On GitHub's machines only, too.
-// `handover` and `use` run on GitHub's machines only, as they use an installed app's own folders and delete them at the end. They press the buttons a
+// `use` runs on GitHub's machines only, as it uses an installed app's own folders and deletes them at the end. It presses the buttons a
 // user would, by name, through what the system offers screen readers (press/).
-// `handover` (handover.mjs) carries a large made-up install from the Electron app: a no first, then a copy that is broken off from each side, then one
-// that goes through, and no key with it. Then the Electron app must still have everything.
 // `use` (use.mjs) is a person's day with one package: first start, a session, quitting, starting again, a second start, starting at login, an update during a
 // reply, uninstalling. `update` after its -- is for an app that updates itself, `replace` for one that a package manager updates.
+// `earlier` (earlier.mjs) updates an installed 0.7.0, which had other names, with what a user has in it. On GitHub's machines only, too.
 // `update` serves the packages on this computer, signed with NGTR_UPDATE_SIGNING_KEY, for a program built with that key and
 // NGTR_UPDATE_FEED=http://127.0.0.1:47391/latest.json. It gives an answer signed with another key first, then a changed file, and after the update
 // an older version: each must be refused. NGTR_TRY_PORT gives the feed another port.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 
-import { until } from "../../desktop/scripts/app-page.mjs";
-import { handsOver } from "./handover.mjs";
+import { until } from "./app-page.mjs";
+import { fromEarlier } from "./earlier.mjs";
 import { follows, linkable } from "./links.mjs";
 import { opensFromMenu } from "./menu.mjs";
 import { answer, serve } from "./serve.mjs";
@@ -114,26 +110,6 @@ async function links() {
   }
 }
 
-async function meets() {
-  const folder = path.join(os.homedir(), ".neuralgtr", "handover");
-  if (existsSync(folder)) throw new Error(`${folder} is there already. This is for a computer that never had the app.`);
-  mkdirSync(folder, { recursive: true, mode: 0o700 });
-  const address = path.join(folder, "door");
-  const word = String(Math.random());
-  const server = net.createServer((s) => s.end(word)).listen(address);
-  try {
-    await new Promise((r) => server.on("listening", r));
-    const inside = `const at = require("node:path").join(require("node:os").homedir(), ".neuralgtr", "handover", "door");
-      require("node:net").connect(at).on("data", (d) => console.log("said " + d)).on("error", (e) => { console.error(e); process.exitCode = 1; });`;
-    const { code, said } = await run(program, [...more, "-e", inside]);
-    if (code !== 0 || !said.includes(`said ${word}`)) throw new Error(`It doesn't reach ${address} (${code}):\n${said}`);
-    console.log("It reaches the folder where the apps meet.");
-  } finally {
-    server.close();
-    rmSync(folder, { recursive: true, force: true });
-  }
-}
-
 async function changed() {
   const resources = path.join(path.dirname(program), "..", "Resources");
   for (const name of ["host/app-host.js", "host/app-host-chats.cjs", "host/app-host-child.cjs", "web/server.js", "agent-host/host.cjs", "host-files.txt"]) {
@@ -209,10 +185,9 @@ try {
   else if (what === "link") await links();
   else if (what === "menu") await opensFromMenu([program, ...more], path.dirname(data));
   else if (what === "changed") await changed();
-  else if (what === "meet") await meets();
-  else if (what === "handover") await handsOver([program, ...more], path.dirname(data));
   else if (what === "use") await uses([program, ...more], path.dirname(data));
-  else throw new Error("Say start, link, menu, changed, meet, handover, use or update.");
+  else if (what === "earlier") await fromEarlier([program, ...more], path.dirname(data));
+  else throw new Error("Say start, link, menu, changed, use, earlier or update.");
 } finally {
   // Something it started may take a moment to let go of its files.
   rmSync(path.dirname(data), { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });

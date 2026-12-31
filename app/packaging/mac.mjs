@@ -1,6 +1,7 @@
 // The Mac app and its packages, one per processor: `node app/packaging/mac.mjs arm64 x64`. The .dmg is the download, the
-// .zip is for updates. Signed with APPLE_SIGN_IDENTITY and notarized with the settings of desktop/forge.config.js; without
-// them it is signed for this computer only, for trying it, or with the trial's own certificate (NGTR_TRIAL_IDENTITY, throwaway.mjs).
+// .zip is for updates. Signed with APPLE_SIGN_IDENTITY and notarized with an App Store Connect key
+// (APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER); without them it is signed for this computer only, for trying it, or with the
+// trial's own certificate (NGTR_TRIAL_IDENTITY, throwaway.mjs).
 import { execFileSync } from "node:child_process";
 import { copyFileSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, closeSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";

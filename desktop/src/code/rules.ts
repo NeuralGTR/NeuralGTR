@@ -126,11 +126,13 @@ export const PRIVATE_HOME_PATHS = [
   ".git-credentials",
   ".config/gh",
   ".config/gcloud",
-  // The way in for the other desktop app, with the word that opens it (handover/door.ts).
+  // Where the two desktop apps of 0.7.0 met, with the word that opened the way in.
   ".neuralgtr/handover",
   "Library/Keychains",
   "Library/Cookies",
   "Library/Application Support/NeuralGTR",
+  "Library/Application Support/NeuralGTR Desktop",
+  // As 0.7.0 called it, here and below: its copies are still out there.
   "Library/Application Support/NeuralGTR Native",
   "Library/WebKit/com.neuralgtr.native",
   "Library/HTTPStorages/com.neuralgtr.native",
@@ -142,9 +144,12 @@ export const PRIVATE_HOME_PATHS = [
   "Library/Mail",
   // Linux's places for the same things.
   ".config/NeuralGTR",
+  ".config/NeuralGTR Desktop",
   ".config/NeuralGTR Native",
+  ".local/share/neuralgtr-desktop",
   ".local/share/neuralgtr-native",
   ".var/app/com.neuralgtr.desktop",
+  ".var/app/com.neuralgtr.NeuralGTR",
   ".var/app/com.neuralgtr.native",
   ".config/google-chrome",
   ".config/chromium",
@@ -156,7 +161,9 @@ export const PRIVATE_HOME_PATHS = [
   ".cargo/credentials.toml",
   // Windows's places for the same things.
   "AppData/Roaming/NeuralGTR",
+  "AppData/Roaming/NeuralGTR Desktop",
   "AppData/Roaming/NeuralGTR Native",
+  "AppData/Local/neuralgtr-desktop",
   "AppData/Local/neuralgtr-native",
   // Of its builds before the first release.
   "AppData/Local/NeuralGTR Native",
@@ -246,8 +253,7 @@ export function seatbeltProfile(policy: SandboxPolicy): string {
  * /dev/null for a file) so it can be neither read nor changed, a fresh /dev and /proc, and without `network` a
  * network namespace of its own: only its own loopback, so unlike Seatbelt it can't reach this computer's servers
  * either. `kind` says what a path is (bind mounts need it to exist); missing ones are left out. Mounts apply in order,
- * so the secrets, last, win over a writable folder that holds them. What is made while a command runs isn't covered in it,
- * so the handover's folder is there before each one (`sandboxArgv` in tools.ts).
+ * so the secrets, last, win over a writable folder that holds them. What is made while a command runs isn't covered in it.
  */
 export function bwrapArgs(policy: SandboxPolicy, kind: (p: string) => "dir" | "file" | null): string[] {
   const args = ["--unshare-pid", "--unshare-ipc", "--unshare-uts"];

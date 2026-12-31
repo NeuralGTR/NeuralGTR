@@ -837,7 +837,7 @@
     "title": "下载 NeuralGTR",
     "lead": "适用于 macOS、Windows 和 Linux 的免费桌面应用。在你自己的电脑上运行模型、使用你自己的密钥，并用 Code 处理项目，无需账号。",
     "movingTitle": "这台电脑上已经有 NeuralGTR 了？",
-    "movingBody": "这是一款新应用，你的对话、设置和 Code 会话都可以一起带过来。<b>在 Mac 上，请从你现有的应用开始：</b>先更新它，然后选择 <b>迁移到新版 NeuralGTR</b>。新应用会在“应用程序”中取代它的位置。在 Windows 和 Linux 上，请先把这款应用安装在它旁边。<docs>如何迁移</docs> · <earlier>获取之前的应用</earlier>",
+    "movingBody": "之前应用中的对话、设置和 Code 会话无法带入此版本，两个应用的 0.7.0 版本仍然可以迁移。无论如何，之前应用的数据都会留在你的电脑上。<docs>如何迁移</docs> · <earlier>0.7.0 版本</earlier>",
     "comingSoon": "桌面应用尚未发布。今天就可以在浏览器中使用 NeuralGTR；首个版本发布后，下载会出现在这里。",
     "forThisMac": "下载 Mac 版（Apple 芯片）",
     "forThisMacIntel": "下载 Mac 版（Intel）",

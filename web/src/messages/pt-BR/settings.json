@@ -873,7 +873,6 @@
     "terms": "Termos",
     "license": "Gratuito e de código aberto sob a GNU AGPL v3.0.",
     "checkNow": "Procurar atualizações",
-    "getItNow": "Atualizar agora",
     "restart": "Reiniciar para atualizar",
     "download": "Baixar",
     "titles": {
@@ -885,9 +884,7 @@
       "ready": "Uma atualização está pronta",
       "readyVersion": "A versão {version} está pronta",
       "failed": "Não foi possível procurar atualizações",
-      "available": "A versão {version} está disponível",
-      "moved": "Você mudou para o novo NeuralGTR",
-      "movedNewer": "Saiu a versão {version} do NeuralGTR anterior"
+      "available": "A versão {version} está disponível"
     },
     "details": {
       "off": "Cópias rodadas a partir do código-fonte, ou compiladas sem um feed de atualizações, não se atualizam sozinhas.",
@@ -896,13 +893,7 @@
       "checking": "Isso leva alguns segundos.",
       "downloading": "Você pode continuar trabalhando. Vamos perguntar antes de o NeuralGTR reiniciar.",
       "ready": "Reiniciar leva alguns segundos. Tudo o que ainda estiver rodando, como uma resposta ou uma tarefa de programação, para.",
-      "rollingOut": "Novas versões chegam a todos ao longo de alguns dias. Atualize agora para recebê-la hoje.",
-      "systemUpdates": "As atualizações de software do seu sistema a instalam junto com seus outros apps.",
-      "store": "Ela é instalada com as atualizações dos seus outros apps, pela loja de onde você baixou o NeuralGTR.",
-      "download": "Esta cópia não consegue se atualizar sozinha. Baixe a nova versão e instale-a por cima desta: seus chats e configurações continuam.",
-      "moved": "Esta versão anterior não se atualiza mais sozinha. O que você tem aqui permanece.",
-      "movedNewer": "Você mudou para o novo NeuralGTR, então este anterior não se atualiza mais sozinho. Se ainda o usa, baixe a versão mais recente: o que você tem aqui permanece.",
-      "movedNewerOnMac": "Abra-a da pasta Transferências. Em Aplicativos, ela tomaria o lugar do novo NeuralGTR."
+      "download": "Esta cópia não consegue se atualizar sozinha. Baixe a nova versão e instale-a por cima desta: seus chats e configurações continuam."
     }
   },
   "keepAwake": {
@@ -992,22 +983,5 @@
     "clearHint": "Desconecta você de todos os sites aqui e apaga cookies, dados de sites, histórico e o que você permitiu ao agente e aos sites.",
     "clear": "Limpar dados…",
     "cleared": "Dados limpos."
-  },
-  "handover": {
-    "group": "O novo NeuralGTR",
-    "title": "Mudar para o novo NeuralGTR",
-    "hint": "Copia suas conversas, projetos, arquivos, memórias, bases de conhecimento, configurações, modelos baixados e sessões do Code para o novo app do NeuralGTR. Nada muda aqui.",
-    "start": "Copiar…",
-    "stop": "Parar",
-    "open": "Agora abra o novo NeuralGTR e escolha trazer seus dados. Ele tem 5 minutos.",
-    "giving": "{items, plural, one {# item copiado} other {# itens copiados}}. Mantenha o NeuralGTR aberto até terminar.",
-    "done": "Tudo foi enviado. O novo NeuralGTR mostra o que adicionou.",
-    "failed": "{why, select, updating {Uma atualização deste app não terminou. Reinicie o NeuralGTR se houver uma atualização pronta, ou espere um momento, e tente de novo.} expired {O novo NeuralGTR não veio buscar os dados. Nada foi copiado. Tente de novo.} full {O disco está cheio. Nada foi copiado.} version {As versões dos dois apps não são compatíveis. Atualize os dois e tente de novo.} other {Houve uma interrupção, então nada foi copiado. Tente de novo.}}",
-    "kept": "Sua cópia está pronta. Abra o novo NeuralGTR para adicioná-la lá. Ela é excluída depois disso, ou a partir de {date}.",
-    "deleteCopy": "Excluir a cópia",
-    "here": "O novo NeuralGTR chegou. As novidades e correções agora vão para ele, e você pode levar seus chats, configurações e sessões do Code.",
-    "policy": "Com ele, a <link>Política de Privacidade</link> também muda.",
-    "install": "Baixe o novo NeuralGTR, instale-o e abra-o uma vez. Depois escolha aqui de novo “Mudar para o novo NeuralGTR”.",
-    "download": "Baixar"
   }
 }

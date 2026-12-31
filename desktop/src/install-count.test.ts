@@ -13,7 +13,7 @@ const electron = vi.hoisted(() => ({
   sent: [] as { url: string; init: RequestInit }[],
   status: 204,
 }));
-vi.mock("electron", () => ({
+vi.mock("./app-host/system", () => ({
   app: { getPath: () => electron.userData, getVersion: () => electron.version },
   ipcMain: { handle: (channel: string, fn: (e: unknown, arg: unknown) => unknown) => electron.handlers.set(channel, fn) },
   net: {
@@ -96,15 +96,15 @@ describe("counting this copy", () => {
   });
 
   it("keeps a no from the app it follows, and lets the user say yes again here", async () => {
-    const before = path.join(electron.userData, "electron");
+    const before = path.join(electron.userData, "NeuralGTR");
     mkdirSync(before);
     writeFileSync(path.join(before, "install-count.json"), JSON.stringify({ last: { day: 1, version: "0.1.2" }, off: true, used: false }));
-    installCounting(URL_, before);
+    installCounting(URL_, path.join(electron.userData, "NeuralGTR Desktop"));
     expect(invoke("counting:get")).toEqual({ ok: true, value: false });
     await after(48 * HOUR);
     expect(electron.sent).toEqual([]);
     invoke("counting:set", { on: true });
-    installCounting(URL_, before);
+    installCounting(URL_, path.join(electron.userData, "NeuralGTR Desktop"));
     expect(invoke("counting:get")).toEqual({ ok: true, value: true });
   });
 

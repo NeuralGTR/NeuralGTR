@@ -8,7 +8,7 @@
 import { constants } from "node:fs";
 import { open, realpath } from "node:fs/promises";
 
-import { ipcMain } from "electron";
+import { ipcMain } from "../app-host/system.js";
 
 import { PREVIEW_BYTES, cutsLongFiles, looksBinary, previewKind, type PreviewAnswer } from "@/lib/documents/preview";
 

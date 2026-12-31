@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-import { app } from "electron";
+import { app } from "../app-host/system.js";
 
 import { siteOf } from "@/lib/browser/policy";
 

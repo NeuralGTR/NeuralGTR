@@ -152,7 +152,8 @@ fn held(file: &Path) -> io::Result<File> {
     how.open(file)
 }
 
-/// Whether each of these files is what its list says. They are given open.
+/// Whether each of these files is what its list says. On Windows they are given open, which is what holds them (`held`). Elsewhere that
+/// would hold nothing, and macOS lets an app that is opened from the Finder have 256 files open, fewer than an engine has.
 pub fn right(dir: &Path, all: &[Entry]) -> Result<Vec<File>, Error> {
     let (next, open) = (AtomicUsize::new(0), Mutex::new(Vec::with_capacity(all.len())));
     let work = || -> Result<(), Error> {
@@ -163,7 +164,9 @@ pub fn right(dir: &Path, all: &[Entry]) -> Result<Vec<File>, Error> {
             if size != entry.size || hex(sum) != entry.sha256 {
                 return Err(Error::Changed);
             }
-            open.lock().unwrap_or_else(PoisonError::into_inner).push(file);
+            if cfg!(windows) {
+                open.lock().unwrap_or_else(PoisonError::into_inner).push(file);
+            }
         }
         Ok(())
     };
@@ -183,8 +186,8 @@ pub enum Whose {
     TheApps,
 }
 
-/// Everything in the folder is what its lists say, nothing else is there, and it is the right one's. Gives the files open. `lists`: each
-/// by its full path, with its SHA-256.
+/// Everything in the folder is what its lists say, nothing else is there, and it is the right one's. Gives what `right` does. `lists`:
+/// each by its full path, with its SHA-256.
 pub fn check(dir: &Path, program: &str, lists: &[(PathBuf, &str)], whose: Whose) -> Result<Vec<File>, Error> {
     let mut all = Vec::new();
     for (file, pinned) in lists {

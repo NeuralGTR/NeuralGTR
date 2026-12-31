@@ -1,6 +1,6 @@
 // Whether what plays through ALSA in a package's surroundings reaches the desktop's sound service, as the app's sound has to on Linux:
 //   dbus-run-session node app/packaging/sound.mjs <how Python is started where the package runs>
-// such as `python3`, or `flatpak run --command=python3 com.neuralgtr.native`. It starts PipeWire, or PulseAudio where that is what is installed, with a
+// such as `python3`, or `flatpak run --command=python3 com.neuralgtr.NeuralGTR`. It starts PipeWire, or PulseAudio where that is what is installed, with a
 // loudspeaker that nobody hears, has press/tone.py play there, and listens. On a machine without a sound card, such as CI's, there is no other way to be heard.
 // It needs pactl and parec. The app itself plays nothing here: its own part is tried in crates/ngtr-app.
 import { execFile, spawn, spawnSync } from "node:child_process";

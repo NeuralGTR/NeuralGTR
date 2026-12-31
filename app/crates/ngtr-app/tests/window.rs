@@ -817,10 +817,13 @@ fn a_copied_picture_is_pasted_and_named() {
             .any(|o| matches!(o, Out::Read { files, images: true, .. } if matches!(files[..], [Handed::Picture(_)])))
     );
     assert_eq!(message(&mut s), "@pasted-image-1.png ");
-    // Text alone isn't needed to send a file.
-    s.type_text("x").unwrap();
+    // Deleting the text deletes the picture that it names.
     s.fill("#message", "").unwrap();
-    assert_eq!(send(&mut s, &stage), Some((String::new(), vec!["pasted-image-1.png".into()])));
+    assert!(s.find("button \"Remove pasted-image-1.png\"").is_err(), "{}", s.look());
+    // A file that isn't named needs no text to be sent.
+    s.step("drop #main = /work/notes.md").unwrap();
+    s.settle();
+    assert_eq!(send(&mut s, &stage), Some((String::new(), vec!["notes.md".into()])));
 }
 
 #[test]
@@ -841,11 +844,13 @@ fn a_picture_and_its_name_go_together() {
     assert_eq!(message(&mut s), "@a.png @a.png ");
     s.click("button \"Remove a.png\"").unwrap();
     assert_eq!(message(&mut s), "");
-    // Deleted with other words, a name leaves its picture.
+    // Deleted with other words, names take their pictures too, and undoing that brings them back.
     attach(&mut s);
     s.type_text("differ").unwrap();
     s.key("primary+a").unwrap();
     s.key("backspace").unwrap();
+    assert!(s.find("button \"Remove a.png\"").is_err() && s.find("button \"Remove b.png\"").is_err());
+    s.key("primary+z").unwrap();
     assert_eq!(send(&mut s, &stage).unwrap().1, ["a.png", "b.png"]);
 }
 

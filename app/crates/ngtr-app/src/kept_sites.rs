@@ -240,6 +240,19 @@ impl Sites {
         done.inspect_err(|_| drop(self.forget(&mut state, site)))
     }
 
+    /// The site took something out of its localStorage, which may be how somebody was signed in: that part goes, and its databases stay.
+    /// What can't be opened now goes as a whole.
+    pub(crate) fn less(&self, turn: u64, site: &str) -> Result<(), String> {
+        let left = match self.get(turn, site) {
+            Kept::All(mut all) => all["databases"].as_array().is_some_and(|d| !d.is_empty()).then(|| {
+                all["local"] = json!([]);
+                all
+            }),
+            Kept::Nothing | Kept::Shut => None,
+        };
+        self.set(turn, site, left)
+    }
+
     /// The new file is there and on the list before the one from before goes, so a crash leaves one of them whole.
     fn replace(&self, state: &mut State, site: &str, sealed: &str) -> Result<(), String> {
         let text = |e: std::io::Error| e.to_string();
@@ -399,6 +412,32 @@ mod tests {
         its.clear().unwrap();
         let next = its.begin().unwrap();
         assert_eq!(its.get(next, BANK), Kept::Nothing);
+    }
+
+    #[test]
+    fn what_a_site_took_out_of_its_local_storage_goes_and_its_databases_stay() {
+        let (data, store) = (tempfile::tempdir().unwrap(), store());
+        let its = sites(data.path(), Some(&store));
+        let turn = its.begin().unwrap();
+        let work = json!([{ "name": "work" }]);
+        its.set(turn, SHOP, Some(json!({ "local": [["v", "s3ssion"]], "databases": work })))
+            .unwrap();
+        its.set(turn, BANK, Some(json!({ "local": [["v", "s3ssion"]], "databases": [] })))
+            .unwrap();
+        for site in [SHOP, BANK, "https://never.test"] {
+            its.less(turn, site).unwrap();
+        }
+        let left = json!({ "local": [], "databases": work });
+        assert_eq!((its.get(turn, SHOP), its.get(turn, BANK)), (Kept::All(left), Kept::Nothing));
+        // Nor does an engine from before say it of what a newer one has.
+        let new = its.begin().unwrap();
+        its.set(new, SHOP, Some(one("new"))).unwrap();
+        its.less(turn, SHOP).unwrap();
+        assert_eq!(its.get(new, SHOP), Kept::All(one("new")));
+        // Without its file nobody can say what was in it.
+        std::fs::write(data.path().join(FOLDER).join(&its.state().list[SHOP].file), "no longer sealed").unwrap();
+        its.less(new, SHOP).unwrap();
+        assert_eq!((its.get(new, SHOP), files(data.path()).len()), (Kept::Nothing, 0));
     }
 
     #[test]
