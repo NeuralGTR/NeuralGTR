@@ -68,8 +68,6 @@ export interface Elsewhere {
   send(message: unknown): void;
   /** A call of the app's own (lib/elsewhere/protocol.ts). */
   ask(channel: string, arg: unknown): Promise<unknown>;
-  /** Now instead of after the wait, or once more after a failure. */
-  retry(): void;
   close(): void;
 }
 
@@ -258,7 +256,6 @@ export function connectElsewhere(o: {
         write({ t: "call", id, channel, arg });
         waiting.set(id, { resolve, reject });
       }),
-    retry: () => send({ type: "retry" }),
     close: () => send({ type: "close" }),
   };
 }

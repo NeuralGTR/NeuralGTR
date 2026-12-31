@@ -57,7 +57,6 @@ export type LinkEvent =
   | { type: "up"; attempt: number }
   | { type: "ended"; attempt: number; trouble: Trouble; detail: string }
   | { type: "again" }
-  | { type: "retry" }
   | { type: "close" };
 
 export type LinkEffect =
@@ -107,9 +106,6 @@ export function link(s: LinkState, ev: LinkEvent, was: { live: boolean; links: n
       return { state: { status: "lost", attempt, tries, wait, trouble: ev.trouble, detail: ev.detail }, effects: [{ type: "stop" }, { type: "wait", ms: wait }], was: { ...was, tries } };
     }
     case "again":
-      return s.status === "lost" && s.wait > 0 ? { state: { ...s, attempt, wait: 0 }, effects: [{ type: "start", attempt }], was } : same;
-    case "retry":
-      if (s.status === "failed") return { state: { status: "looking", attempt }, effects: [{ type: "start", attempt }], was: { ...was, live: false, tries: 0 } };
       return s.status === "lost" && s.wait > 0 ? { state: { ...s, attempt, wait: 0 }, effects: [{ type: "start", attempt }], was } : same;
     case "close":
       return { state: { status: "closed", attempt }, effects: [{ type: "stop" }], was };

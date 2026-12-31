@@ -179,7 +179,6 @@ export const CALLS: ReadonlySet<string> = new Set([
   "elsewhere:open-folder",
   "elsewhere:close-folder",
   "elsewhere:send",
-  "elsewhere:retry",
   "elsewhere:close",
   "elsewhere:command",
 ]);

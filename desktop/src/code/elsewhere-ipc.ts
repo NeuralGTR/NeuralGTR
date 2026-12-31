@@ -149,10 +149,6 @@ export function installElsewhere(): void {
       mine(w).link.send(a.message);
       return true;
     },
-    "elsewhere:retry": (w) => {
-      mine(w).link.retry();
-      return true;
-    },
     "elsewhere:close": (w) => {
       drop(w);
       return true;

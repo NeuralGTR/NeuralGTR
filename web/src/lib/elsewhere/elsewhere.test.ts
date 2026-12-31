@@ -73,7 +73,7 @@ describe("the connection", () => {
     expect(run([open, found(true), up, ended("host-key-changed")]).state.status).toBe("failed");
   });
   it("ignores what an older attempt says, and everything once closed", () => {
-    expect(run([open, ended("sign-in"), () => ({ type: "retry" }), () => ({ type: "up", attempt: 1 })]).state.status).toBe("looking");
+    expect(run([open, found(true), up, ended("unreachable"), () => ({ type: "again" }), () => ({ type: "up", attempt: 1 })]).state.status).toBe("lost");
     expect(run([open, () => ({ type: "close" }), () => ({ type: "open" })]).state.status).toBe("closed");
   });
 });
