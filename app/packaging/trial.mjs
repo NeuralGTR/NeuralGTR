@@ -15,7 +15,7 @@ const windows = process.platform === "win32";
 export const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(NODE|npm_|NGTR_|NEURALGTR_)/i.test(k)));
 if (!windows) env.PATH = "/usr/bin:/bin";
 
-/** How screen readers find the app: by its id on macOS, where the Electron app has the same name, else by its program. */
+/** How screen readers find the app: by its id on macOS, else by its program. */
 export const APP = mac ? ID : PROGRAM;
 
 /** Words for the system's own shell, which on Windows takes them as they are. */

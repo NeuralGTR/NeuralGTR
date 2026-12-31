@@ -364,13 +364,13 @@ Rust code starts system tools by full path or through Rust's standard library, w
 ## The built-in browser
 
 The desktop app's browser ([code.md](../product/code.md#the-agent-browser)) opens websites the user is signed in to, and an agent
-can use them. Each page is a sandboxed native view with context isolation, no preload script and no Node, in a session
-of its own.
+can use them. Each page is one of [the browser engine](../product/desktop-core.md#the-browser-engine), a Chromium in processes of its own,
+and has no way to call the app.
 
 | Threat | What stops it |
 | --- | --- |
 | A hostile page tries to reach the app | No bridge exists in the page. Requests to the app's own `neuralgtr:` and other schemes are refused, and the bundled server also needs its per-launch secret header |
-| A website reaches this computer or the local network | Requests to this computer are refused: loopback addresses, its own name, and its own addresses on every network it is on. Other private addresses, and any on a network this computer is on (with IPv6 those are public), are allowed only from pages that are themselves on the local network. Names are resolved first and judged by their nearest address (`requestAllowed`); a name of one word, or with an ending that only local networks use (`.local`, `.lan`, `.corp` and others, `reachOfHost`), is on the local network whatever its address; a failed check blocks the request |
+| A website reaches this computer or the local network | The engine's only way out is a proxy of the app's host, which refuses this computer, every private address and the networks this computer is on, whatever page asks. Names are looked up first and judged by their addresses; a name of one word, or with an ending that only local networks use, is refused by the name alone ([the rules and their gaps](#websites-in-the-native-app)) |
 | Prompt injection: a page's text tells the agent what to do | The text is marked as untrusted. That can fail, so the real limits don't depend on the model: each site is asked about natively, and steps that may buy, send, delete or agree are asked every time |
 | A page swaps the button while the question is open | The element is found and compared again after the answer; a change means nothing is pressed |
 | A page fakes or rewrites a question | Questions are native dialogs, one at a time, and a site's words are stripped of control and direction characters and cut |
@@ -387,8 +387,8 @@ of its own.
 Known gaps:
 
 - A program that already runs as the user can read the profile's files and ask the keychain, as with any browser.
-- Names are resolved before the request, so a server that changes its answer in between (DNS rebinding) could still point a
-  website at the local network. Local servers should check the `Host` header. A company proxy resolves names itself.
+- Where the system or the user has set a proxy, that one looks names up again, so a server that changes its answer in between (DNS rebinding)
+  could point a website at the network of that proxy. Local servers should check the `Host` header.
 - A name that this computer can't look up is passed on to the company's proxy where there is one, so a website can ask that proxy for an
   internal name that looks like a public one (`jira.company.example`), and gets an answer if the proxy allows it. In many companies only the
   proxy can look up public names, so refusing every unknown one would leave no website there. Names that only a local network has are refused.
@@ -400,7 +400,7 @@ Known gaps:
 
 ### Websites in the native app
 
-The [native app](../product/desktop-core.md#the-built-in-browser) opens websites on macOS, Windows and Linux (in the code since 2026-12-29; no release has it yet), in
+The [native app](../product/desktop-core.md#the-built-in-browser) opens websites on macOS, Windows and Linux (since 0.7.0), in
 [the browser engine](../product/desktop-core.md#the-browser-engine) only ([Switching websites on](#switching-websites-on)). The system's web view opens them only in an app from source with
 `NEURALGTR_NATIVE_WEBSITES=on`, for trying. Neither asks the app about each request, so websites have one way out: a proxy
 in the app's host (`desktop/src/app-host/web-proxy.ts`). Without it, or where the web view can't take one, no website loads.

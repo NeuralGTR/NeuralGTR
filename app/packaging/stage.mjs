@@ -31,7 +31,7 @@ const cargo = readFileSync(path.join(app, "Cargo.toml"), "utf8");
 export const version = process.env.NGTR_APP_VERSION || /\[workspace\.package\]\nversion = "([^"]+)"/.exec(cargo.replaceAll("\r\n", "\n"))[1];
 
 const windows = process.platform === "win32";
-// From Git Bash, `tar` would be Git's, which reads neither zips nor `D:`. Also for the Electron app's scripts run from here.
+// From Git Bash, `tar` would be Git's, which reads neither zips nor `D:`. Also for the scripts in desktop/ that are run from here.
 if (windows) process.env.PATH = `${path.join(process.env.SystemRoot, "System32")};${process.env.PATH}`;
 const exe = (name) => (windows ? `${name}.exe` : name);
 const TARGETS = {
@@ -83,7 +83,7 @@ export function buildShared() {
   for (const s of ["build-main", "build-agent", "build-cli", "build-web"]) run(process.execPath, [path.join(desktop, "scripts", `${s}.mjs`)], { cwd: desktop });
 }
 
-/** The Rust helpers and the bundled tools of the Electron app, by its own scripts. */
+/** The Rust helpers and the bundled tools, by the scripts in desktop/. */
 function buildHelpers(arch) {
   const scripts = ["build-terminal", "build-input", "fetch-llama", "fetch-ripgrep", ...(windows ? ["build-sandbox"] : [])];
   for (const s of scripts) run(process.execPath, [path.join(desktop, "scripts", `${s}.mjs`), arch]);
@@ -105,7 +105,7 @@ export async function resources(arch, to) {
   const dist = path.join(desktop, "dist");
   for (const f of readdirSync(dist).filter((f) => /^app-host(-child|-chats)?\.c?js$|^app-host-mermaid\.txt$/.test(f))) copyFileSync(path.join(dist, f), path.join(host, f));
   writeFileSync(path.join(host, "package.json"), '{ "type": "module" }\n');
-  // Never the Electron app's feed: this app updates itself, from its own (crates/ngtr-update).
+  // None for the host: the app updates itself (crates/ngtr-update).
   const accountServer = process.env.NEURALGTR_ACCOUNT_SERVER?.trim() || null;
   writeFileSync(path.join(host, "build-info.json"), JSON.stringify({ updateFeed: null, accountServer }, null, 2) + "\n");
   copyFileSync(path.join(app, "..", "LICENSE"), path.join(to, "LICENSE.txt"));

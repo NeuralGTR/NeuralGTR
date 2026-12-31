@@ -2690,7 +2690,7 @@ The agent writes the file in the project first, then shows it; the session gets 
 `grep` runs [ripgrep](https://github.com/BurntSushi/ripgrep), which every desktop package carries (`resources/bin/rg`,
 MIT, with its license beside it), so search is fast and the same on every computer. The build is the project's own
 release, pinned with its SHA-256 per system and processor in `desktop/ripgrep.json`; `npm run ripgrep` fetches it for
-`npm start`, and the `make` scripts for each package. The npm `ngtr` uses an installed one, looked for only in fixed
+an app from source, and `app/packaging/stage.mjs` for each package. The npm `ngtr` uses an installed one, looked for only in fixed
 places and never on `PATH`, where a project could put its own first. Without any, and for a pattern ripgrep's engine
 doesn't take (look-around, backreferences), a slower search in TypeScript answers (`walkGrep` in
 `desktop/src/code/tools.ts`). A path that doesn't exist and a pattern that can't be read come back as errors, not as "no
