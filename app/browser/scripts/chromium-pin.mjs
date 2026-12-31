@@ -60,6 +60,8 @@ for (const [system, { from }] of Object.entries(pinned.archives)) {
   console.log(`${system}: ${pin.sha256}`);
   lines.push(`    ${JSON.stringify(system)}: { ${Object.entries(pin).map(([key, value]) => `${JSON.stringify(key)}: ${JSON.stringify(value)}`).join(", ")} }`);
 }
+// What the cef crate builds with stays as it is written there: it goes by the crate, not by this.
+const its = pinned.crate ? text.slice(text.indexOf(',\n  "crate": {'), text.lastIndexOf("\n}")) : "";
 // Only when every one was right.
-writeFileSync(file, `{\n  "$comment": ${JSON.stringify(pinned.$comment)},\n  "release": ${JSON.stringify(release)},\n${channel === "beta" ? '  "beta": true,\n' : ""}  "archives": {\n${lines.join(",\n")}\n  }\n}\n`);
+writeFileSync(file, `{\n  "$comment": ${JSON.stringify(pinned.$comment)},\n  "release": ${JSON.stringify(release)},\n${channel === "beta" ? '  "beta": true,\n' : ""}  "archives": {\n${lines.join(",\n")}\n  }${its}\n}\n`);
 console.log("chromium.json has them. The cef crate in Cargo.toml has to be made for the same branch of CEF.");

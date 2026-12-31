@@ -1139,7 +1139,7 @@ as the Finder starts it: the first version, 0.7.0, held more than that open, so 
 
 `native-system.yml` (for one system) and `release.yml` (for all) call `engine-parts.yml`, which builds the engine once for each system and processor, on the machines that make the packages, and for Macs with Intel on one of those. The jobs have no secrets.
 
-- **Chromium's archive** is checked against its SHA-256 in `chromium.json` before anything of it is unpacked.
+- **Chromium's archive** is checked against its SHA-256 in `chromium.json` before anything of it is unpacked. So is the older one that the `cef` crate builds with while it isn't made for the pinned Chromium (`crate`): its headers, and on macOS and Windows a small part of CEF that is linked into the engine. The crate can't fetch one by itself.
 - **Only this run's engine is taken.** `engine-part.mjs` packs it, unsigned, and its SHA-256 goes on as the job's result, not beside the file. The package's script refuses another file, and one without a hash.
 - **It is signed where the package is made,** with the app's own certificate.
 - **A release needs the engine's own tests too,** passed on the same commit ([In a release](#in-a-release)).
