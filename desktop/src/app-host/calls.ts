@@ -1,6 +1,6 @@
 /**
- * What the native app may call (docs/product/desktop-core.md#what-the-app-calls): what a window of the Electron app may
- * (bridge-calls.ts), and a few calls of the host's own. Anything else is refused.
+ * What the native app may call (docs/product/desktop-core.md#what-the-app-calls): those of
+ * bridge-calls.ts, and a few calls of the host's own. Anything else is refused.
  */
 
 import path from "node:path";
@@ -33,7 +33,7 @@ const ENGINE = process.env.NEURALGTR_BROWSER_ENGINE === "on";
 
 /** Commands, the view and the settings have their own way in. */
 const NOT_CALLS = new Set(["agent:command", "agent:snapshot", "agent:config"]);
-/** Dropped files, whose paths the preload gives for a page's drop. */
+/** What was dropped on the window, by its paths. */
 const ALSO = new Set(["code:stage-dropped"]);
 
 export interface AppInfo {
