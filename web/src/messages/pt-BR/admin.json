@@ -150,7 +150,12 @@
     "activeDay": "ativas em 24 horas",
     "activeWeek": "ativas em 7 dias",
     "activeMonth": "ativas em 30 dias",
-    "seeInstalls": "Ver instalações do app"
+    "seeInstalls": "Ver instalações do app",
+    "downloads": "Downloads do app para computador, desde sempre",
+    "downloadsHint": "Todas as versões desde a primeira, contadas pelo GitHub. Inclui bots, pessoas baixando duas vezes e as atualizações que o próprio app baixa no Windows e no Linux.",
+    "downloadsByVersion": "Por versão",
+    "downloadsOf": "{id, select, total {no total} mac {Mac} windows {Windows} other {Linux}}",
+    "downloadsFailed": "Não foi possível acessar o GitHub. Tente de novo em alguns minutos."
   },
   "reports": {
     "peopleReportSharedChats": "As pessoas denunciam chats e mensagens compartilhados aqui. Você vê só o que foi denunciado (com um pouco do chat antes), não o resto do chat. Não há filtros automáticos: toda decisão é sua.",
@@ -541,7 +546,7 @@
     "devicesHint": "Dispositivos conectados a uma conta e usados nos últimos 30 dias. Toda versão aparece aqui, inclusive as antigas demais para informar acima.",
     "device": "{app, select, ngtr {ngtr} other {App para desktop}} {version}",
     "downloads": "Downloads por versão",
-    "downloadsHint": "Quantas vezes o instalador de cada versão foi baixado do GitHub. Um download não é uma instalação: o GitHub também conta bots, espelhos e a mesma pessoa baixando duas vezes.",
+    "downloadsHint": "Quantas vezes o instalador de cada versão foi baixado do GitHub. Um download não é uma instalação: o GitHub também conta bots, espelhos e a mesma pessoa baixando duas vezes. No Windows e no Linux, as atualizações do app baixam os mesmos arquivos desde a 0.7.0, então também contam.",
     "downloadsFailed": "Não foi possível acessar o GitHub. Tente de novo em alguns minutos.",
     "release": "Versão",
     "mac": "Mac",
@@ -556,12 +561,13 @@
     "inUseShort": "Cópias em uso {range, select, today {hoje} 7d {nos últimos 7 dias} other {nos últimos 30 dias}}",
     "inUseHint": "A menor contagem: só cópias na 0.2.0 ou posterior, online, com as estatísticas de uso ativadas.",
     "downloadsShort": "Downloads do instalador, desde sempre",
-    "downloadsShortHint": "A maior contagem: inclui bots, espelhos e pessoas baixando duas vezes.",
+    "downloadsShortHint": "A maior contagem: inclui bots, espelhos, pessoas baixando duas vezes e, no Windows e no Linux, as atualizações do próprio app.",
     "devicesShort": "Dispositivos conectados",
     "devicesShortHint": "Apps para desktop e ngtr conectados a uma conta nos últimos 30 dias.",
     "inUseTitle": "Cópias em uso",
     "installedHint": "Abertos pela primeira vez",
     "updatedHint": "Passaram para uma versão mais nova",
-    "ngtrTotal": "{count, plural, one {ngtr pelo npm: # download nos últimos 7 dias} other {ngtr pelo npm: # downloads nos últimos 7 dias}}"
+    "ngtrTotal": "{count, plural, one {ngtr pelo npm: # download nos últimos 7 dias} other {ngtr pelo npm: # downloads nos últimos 7 dias}}",
+    "allVersions": "Todas as versões"
   }
 }

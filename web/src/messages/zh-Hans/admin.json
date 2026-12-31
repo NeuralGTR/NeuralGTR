@@ -150,7 +150,12 @@
     "activeDay": "24 小时内活跃",
     "activeWeek": "7 天内活跃",
     "activeMonth": "30 天内活跃",
-    "seeInstalls": "查看应用安装"
+    "seeInstalls": "查看应用安装",
+    "downloads": "桌面应用下载量，全部时间",
+    "downloadsHint": "自第一个版本以来的所有版本，由 GitHub 统计。其中包括机器人、重复下载的人，以及应用在 Windows 和 Linux 上自行下载的更新。",
+    "downloadsByVersion": "按版本",
+    "downloadsOf": "{id, select, total {总计} mac {Mac} windows {Windows} other {Linux}}",
+    "downloadsFailed": "无法连接 GitHub。请几分钟后重试。"
   },
   "reports": {
     "peopleReportSharedChats": "人们在这里举报已分享的对话和消息。你只能看到被举报的内容（以及之前的一小部分对话），看不到对话的其余部分。没有自动过滤：每个决定都由你做出。",
@@ -541,7 +546,7 @@
     "devicesHint": "已登录账号且在过去 30 天内使用过的设备。这里显示所有版本，包括太旧而无法在上面报告的版本。",
     "device": "{app, select, ngtr {ngtr} other {桌面应用}} {version}",
     "downloads": "按版本统计的下载量",
-    "downloadsHint": "每个版本的安装程序从 GitHub 下载的次数。下载不等于安装：GitHub 也会统计机器人、镜像以及同一人的重复下载。",
+    "downloadsHint": "每个版本的安装程序从 GitHub 下载的次数。下载不等于安装：GitHub 也会统计机器人、镜像以及同一人的重复下载。自 0.7.0 起，应用在 Windows 和 Linux 上的自身更新会下载相同的文件，因此也计算在内。",
     "downloadsFailed": "无法连接 GitHub。请几分钟后重试。",
     "release": "版本",
     "mac": "Mac",
@@ -556,12 +561,13 @@
     "inUseShort": "{range, select, today {今天} 7d {过去 7 天内} other {过去 30 天内}}使用中的副本",
     "inUseHint": "最低的统计：只包括 0.2.0 或更高版本、在线且开启了使用统计的副本。",
     "downloadsShort": "安装程序下载量，全部时间",
-    "downloadsShortHint": "最高的统计：包括机器人、镜像和重复下载的人。",
+    "downloadsShortHint": "最高的统计：包括机器人、镜像、重复下载的人，以及 Windows 和 Linux 上应用自身的更新。",
     "devicesShort": "已登录的设备",
     "devicesShortHint": "过去 30 天内登录了账号的桌面应用和 ngtr。",
     "inUseTitle": "使用中的副本",
     "installedHint": "首次打开",
     "updatedHint": "更新到了较新的版本",
-    "ngtrTotal": "{count, plural, other {来自 npm 的 ngtr：过去 7 天内 # 次下载}}"
+    "ngtrTotal": "{count, plural, other {来自 npm 的 ngtr：过去 7 天内 # 次下载}}",
+    "allVersions": "所有版本"
   }
 }

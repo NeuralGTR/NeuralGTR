@@ -147,10 +147,20 @@ export interface InstallsReport {
   ngtr: { version: string; downloads: number }[] | null;
 }
 
-export interface ReleaseDownloads {
-  version: string;
-  date: string;
+export interface SystemDownloads {
   mac: number;
   windows: number;
   linux: number;
+}
+
+export interface ReleaseDownloads extends SystemDownloads {
+  version: string;
+  date: string;
+}
+
+/** Every release's downloads together, by system and in all. */
+export function allDownloads(releases: readonly ReleaseDownloads[]): SystemDownloads & { total: number } {
+  const sum = (system: keyof SystemDownloads) => releases.reduce((n, r) => n + r[system], 0);
+  const [mac, windows, linux] = [sum("mac"), sum("windows"), sum("linux")];
+  return { mac, windows, linux, total: mac + windows + linux };
 }

@@ -150,7 +150,12 @@
     "activeDay": "active in 24 hours",
     "activeWeek": "active in 7 days",
     "activeMonth": "active in 30 days",
-    "seeInstalls": "See App installs"
+    "seeInstalls": "See App installs",
+    "downloads": "Desktop app downloads, all time",
+    "downloadsHint": "Every version since the first, counted by GitHub. Bots and people downloading twice are in it, and so are the updates that the app itself downloads on Windows and Linux.",
+    "downloadsByVersion": "By version",
+    "downloadsOf": "{id, select, total {in all} mac {Mac} windows {Windows} other {Linux}}",
+    "downloadsFailed": "GitHub couldn't be reached. Try again in a few minutes."
   },
   "reports": {
     "peopleReportSharedChats": "People report shared chats and messages here. You see only what was reported (with a little of the chat before it), not the rest of the chat. There are no automatic filters: every decision is yours.",
@@ -541,7 +546,7 @@
     "devicesHint": "Devices signed in to an account and used in the last 30 days. Every version shows here, including ones too old to report above.",
     "device": "{app, select, ngtr {ngtr} other {Desktop app}} {version}",
     "downloads": "Downloads by version",
-    "downloadsHint": "How many times each version's installer was downloaded from GitHub. A download isn't an install: GitHub also counts bots, mirrors and the same person downloading twice.",
+    "downloadsHint": "How many times each version's installer was downloaded from GitHub. A download isn't an install: GitHub also counts bots, mirrors and the same person downloading twice. On Windows and Linux, the app's own updates download the same files since 0.7.0, so they count too.",
     "downloadsFailed": "GitHub couldn't be reached. Try again in a few minutes.",
     "release": "Version",
     "mac": "Mac",
@@ -556,12 +561,13 @@
     "inUseShort": "Copies in use {range, select, today {today} 7d {in the last 7 days} other {in the last 30 days}}",
     "inUseHint": "The lowest count: only copies on 0.2.0 or later, online, with usage statistics on.",
     "downloadsShort": "Installer downloads, all time",
-    "downloadsShortHint": "The highest count: includes bots, mirrors and people downloading twice.",
+    "downloadsShortHint": "The highest count: includes bots, mirrors, people downloading twice and, on Windows and Linux, the app's own updates.",
     "devicesShort": "Signed-in devices",
     "devicesShortHint": "Desktop apps and ngtr signed in to an account in the last 30 days.",
     "inUseTitle": "Copies in use",
     "installedHint": "Opened for the first time",
     "updatedHint": "Moved to a newer version",
-    "ngtrTotal": "{count, plural, one {ngtr from npm: # download in the last 7 days} other {ngtr from npm: # downloads in the last 7 days}}"
+    "ngtrTotal": "{count, plural, one {ngtr from npm: # download in the last 7 days} other {ngtr from npm: # downloads in the last 7 days}}",
+    "allVersions": "All versions"
   }
 }

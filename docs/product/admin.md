@@ -50,6 +50,7 @@ The first page answers **how many people use the app**, with or without an accou
   every 30 seconds while the page is open);
 - the number of people who opened the app in that range, the change from the range before, and how many of them were
   **without an account** and **signed in**, also as a chart over time ([how people are counted](analytics.md#people));
+- **Desktop app downloads, all time:** every release's installers together and by system, whatever the range;
 - **What people did** (visited the website, opened the app, started a chat, ...), **Where they came from** and
   **Countries**;
 - **Accounts:** how many there are, how many are new, and how many were active;
@@ -70,7 +71,9 @@ devices. Then, in detail:
 - **Signed-in devices** used in the last 30 days, by app and version, from their sessions (a device's session follows
   the version its app updates to). This covers every version, and `ngtr`;
 - **Downloads** of each release's installers from GitHub, and of `ngtr` from npm in the last 7 days. These count
-  automated downloads too. Both are public numbers, fetched at most once an hour, free of charge.
+  automated downloads too, and on Windows and Linux the app's own updates, which fetch the installer (on a Mac they
+  fetch a file of their own, which isn't counted). The first row adds up all versions. Both are public numbers, free of
+  charge: GitHub's are read at most every five minutes, npm's once an hour.
 
 ## Desktop update rollout
 
@@ -208,7 +211,7 @@ database, and nothing is kept.
 | Route | Methods | Needs | What |
 | --- | --- | --- | --- |
 | `/api/admin/stats` | GET | overview.view | accounts, and their requests to the models |
-| `/api/admin/people` | GET | analytics.view | how many people use the app, guests and signed in (`range, tz`) |
+| `/api/admin/people` | GET | analytics.view | how many people use the app, guests and signed in (`range, tz`), and the desktop app's downloads of all time |
 | `/api/admin/installs` | GET | analytics.view | copies of the desktop app in use and their versions, signed-in devices, downloads (`range`: `today`, `7d`, `30d`) |
 | `/api/admin/analytics` | GET | analytics.view | the [analytics](analytics.md#the-console) report (`range, tz, f.<dimension>`) |
 | `/api/admin/users` | GET, POST | users.view; POST users.manage (+ staff.manage with `staffRole`) | list (`q, role, status, sort, page`; `role` takes `admin` for all staff or a staff role); create |

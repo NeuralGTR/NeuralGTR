@@ -150,7 +150,12 @@
     "activeDay": "actifs en 24 heures",
     "activeWeek": "actifs en 7 jours",
     "activeMonth": "actifs en 30 jours",
-    "seeInstalls": "Voir Installations de l’application"
+    "seeInstalls": "Voir Installations de l’application",
+    "downloads": "Téléchargements de l’application de bureau, depuis le début",
+    "downloadsHint": "Toutes les versions depuis la première, comptées par GitHub. Cela inclut les robots, les personnes qui téléchargent deux fois et les mises à jour que l’application télécharge elle-même sous Windows et Linux.",
+    "downloadsByVersion": "Par version",
+    "downloadsOf": "{id, select, total {au total} mac {Mac} windows {Windows} other {Linux}}",
+    "downloadsFailed": "Impossible de joindre GitHub. Réessayez dans quelques minutes."
   },
   "reports": {
     "peopleReportSharedChats": "Les gens signalent ici des conversations et des messages partagés. Vous ne voyez que ce qui a été signalé (avec un peu de la conversation qui précède), pas le reste de la conversation. Il n’y a aucun filtre automatique : chaque décision vous revient.",
@@ -541,7 +546,7 @@
     "devicesHint": "Appareils connectés à un compte et utilisés au cours des 30 derniers jours. Toutes les versions apparaissent ici, y compris celles trop anciennes pour se signaler ci-dessus.",
     "device": "{app, select, ngtr {ngtr} other {Application de bureau}} {version}",
     "downloads": "Téléchargements par version",
-    "downloadsHint": "Nombre de fois où l’installateur de chaque version a été téléchargé depuis GitHub. Un téléchargement n’est pas une installation : GitHub compte aussi les robots, les miroirs et une même personne qui télécharge deux fois.",
+    "downloadsHint": "Nombre de fois où l’installateur de chaque version a été téléchargé depuis GitHub. Un téléchargement n’est pas une installation : GitHub compte aussi les robots, les miroirs et une même personne qui télécharge deux fois. Sous Windows et Linux, les mises à jour de l’application téléchargent les mêmes fichiers depuis la 0.7.0 et comptent donc aussi.",
     "downloadsFailed": "Impossible de joindre GitHub. Réessayez dans quelques minutes.",
     "release": "Version",
     "mac": "Mac",
@@ -556,12 +561,13 @@
     "inUseShort": "Copies utilisées {range, select, today {aujourd’hui} 7d {au cours des 7 derniers jours} other {au cours des 30 derniers jours}}",
     "inUseHint": "Le chiffre le plus bas : uniquement les copies en 0.2.0 ou plus récente, en ligne, avec les statistiques d’utilisation activées.",
     "downloadsShort": "Téléchargements de l’installateur, depuis le début",
-    "downloadsShortHint": "Le chiffre le plus élevé : inclut les robots, les miroirs et les personnes qui téléchargent deux fois.",
+    "downloadsShortHint": "Le chiffre le plus élevé : inclut les robots, les miroirs, les personnes qui téléchargent deux fois et, sous Windows et Linux, les mises à jour de l’application elle-même.",
     "devicesShort": "Appareils connectés",
     "devicesShortHint": "Applications de bureau et ngtr connectés à un compte au cours des 30 derniers jours.",
     "inUseTitle": "Copies utilisées",
     "installedHint": "Ouvertes pour la première fois",
     "updatedHint": "Passées à une version plus récente",
-    "ngtrTotal": "{count, plural, one {ngtr depuis npm : # téléchargement au cours des 7 derniers jours} other {ngtr depuis npm : # téléchargements au cours des 7 derniers jours}}"
+    "ngtrTotal": "{count, plural, one {ngtr depuis npm : # téléchargement au cours des 7 derniers jours} other {ngtr depuis npm : # téléchargements au cours des 7 derniers jours}}",
+    "allVersions": "Toutes les versions"
   }
 }

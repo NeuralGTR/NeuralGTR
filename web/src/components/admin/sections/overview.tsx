@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Notice } from "@/components/account/ui";
 import { useAdminData } from "@/hooks/use-admin-data";
 import type { AdminStats } from "@/lib/accounts/types";
+import type { allDownloads } from "@/lib/analytics/installs";
 import type { PeopleReport, RangeId } from "@/lib/analytics/report";
 
 import { ConsoleLink, useConsole } from "../console-context";
@@ -74,7 +75,7 @@ function People() {
   const { can } = useConsole();
   const [range, setRange] = useState<(typeof RANGES)[number]>("7d");
   const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
-  const { data, error, reload } = useAdminData<{ enabled: boolean; report: PeopleReport }>(`/api/admin/people?${new URLSearchParams({ range, tz })}`);
+  const { data, error, reload } = useAdminData<{ enabled: boolean; report: PeopleReport; downloads: ReturnType<typeof allDownloads> | null }>(`/api/admin/people?${new URLSearchParams({ range, tz })}`);
   // The page stays current while it's open.
   useEffect(() => {
     const id = setInterval(() => void reload(), REFRESH_MS);
@@ -144,6 +145,21 @@ function People() {
               </ConsoleLink>
             </p>
           </section>
+          <Block
+            title={t("downloads")}
+            hint={t("downloadsHint")}
+            action={
+              <ConsoleLink to={{ section: "installs" }} className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline">
+                {t("downloadsByVersion")}
+              </ConsoleLink>
+            }
+          >
+            {data.downloads ? (
+              <Figures items={(["total", "mac", "windows", "linux"] as const).map((id) => ({ label: t("downloadsOf", { id }), value: format.number(data.downloads![id]) }))} />
+            ) : (
+              <p className="text-sm text-muted">{t("downloadsFailed")}</p>
+            )}
+          </Block>
           <div className="grid gap-x-12 md:grid-cols-3">
             <Top
               title={t("whatTheyDid")}
