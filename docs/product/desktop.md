@@ -160,6 +160,13 @@ release (secret `WINGET_TOKEN`): `app/packaging/winget.mjs` writes the whole ent
 installer of the same kind. `winget upgrade --all` passes over a copy of the Electron app, whose installer was of another kind; who names the package gets
 this app beside it. The installed app updates itself; winget sees the new version too.
 
+The entry goes through the token's account's fork of that repository. Once the fork is far behind, the job ends with "The forked repository could
+not be synced" (0.7.0 and 0.7.1, 2026-12-31). Bring it up to date before a release, or then, and run the failed job again:
+
+```bash
+gh repo sync <account>/winget-pkgs -b master
+```
+
 ### Linux repositories
 
 The `.deb` and `.rpm` update with the system's own updates, as Chrome's, VS Code's and Slack's do: installing either
