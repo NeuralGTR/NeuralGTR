@@ -151,11 +151,12 @@
     "activeWeek": "7 天内活跃",
     "activeMonth": "30 天内活跃",
     "seeInstalls": "查看应用安装",
-    "downloads": "桌面应用下载量，全部时间",
-    "downloadsHint": "自第一个版本以来的所有版本，由 GitHub 统计。其中包括机器人、重复下载的人，以及应用在 Windows 和 Linux 上自行下载的更新。",
-    "downloadsByVersion": "按版本",
-    "downloadsOf": "{id, select, total {总计} mac {Mac} windows {Windows} other {Linux}}",
-    "downloadsFailed": "无法连接 GitHub。请几分钟后重试。"
+    "downloads": "文件从 GitHub 下载了 {total, number} 次（Mac {mac, number}，Windows {windows, number}，Linux {linux, number}），包括机器人、重复下载和更新。",
+    "downloadsFailed": "无法连接 GitHub。请几分钟后重试。",
+    "installs": "安装过桌面应用的人，全部时间",
+    "installsHint": "{since, select, none {还没有人打开过。} other {自 {since} 起，每个副本在首次打开时计一次。}}不包括机器人、重复下载和更新。有两台电脑的人会计两次；离线、早于 0.2.0 或关闭了使用统计的副本不计算在内。",
+    "installsMore": "查看应用安装",
+    "installsOf": "{id, select, total {总计} mac {Mac} windows {Windows} other {Linux}}"
   },
   "reports": {
     "peopleReportSharedChats": "人们在这里举报已分享的对话和消息。你只能看到被举报的内容（以及之前的一小部分对话），看不到对话的其余部分。没有自动过滤：每个决定都由你做出。",

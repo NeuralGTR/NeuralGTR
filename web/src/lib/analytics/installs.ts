@@ -158,8 +158,17 @@ export interface ReleaseDownloads extends SystemDownloads {
   date: string;
 }
 
+/** One number per system, and all of them together. */
+export type SystemTotals = SystemDownloads & { total: number };
+
+/** Copies opened for the first time since counting began, each once: as near to people who installed it as can be told. */
+export interface EverInstalled extends SystemTotals {
+  /** The first day counted, YYYY-MM-DD; null when nothing has been yet. */
+  since: string | null;
+}
+
 /** Every release's downloads together, by system and in all. */
-export function allDownloads(releases: readonly ReleaseDownloads[]): SystemDownloads & { total: number } {
+export function allDownloads(releases: readonly ReleaseDownloads[]): SystemTotals {
   const sum = (system: keyof SystemDownloads) => releases.reduce((n, r) => n + r[system], 0);
   const [mac, windows, linux] = [sum("mac"), sum("windows"), sum("linux")];
   return { mac, windows, linux, total: mac + windows + linux };

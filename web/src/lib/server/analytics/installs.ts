@@ -1,6 +1,6 @@
 import "server-only";
 
-import { INSTALL_RANGES, NEW_COPY, activeCopies, dayOf, dayText, type InstallPing, type InstallRange, type InstallRow, type InstallsReport } from "@/lib/analytics/installs";
+import { INSTALL_RANGES, NEW_COPY, activeCopies, dayOf, dayText, type EverInstalled, type InstallPing, type InstallRange, type InstallRow, type InstallsReport } from "@/lib/analytics/installs";
 import { all, get, run } from "@/lib/server/accounts/db";
 
 import { KEEP_MS } from "./store";
@@ -30,6 +30,20 @@ export async function countInstall(ping: InstallPing, platform: string, arch: st
     prunedOn = dayOf(now);
     await run("DELETE FROM install_counts WHERE day < ?", dayOf(now) - KEEP_DAYS);
   }
+}
+
+/** Every new install still counted, by system. Bots that fetch a file, second downloads and updates aren't in it. */
+export async function everInstalled(): Promise<EverInstalled> {
+  const r = await get<Record<"since" | "mac" | "windows" | "linux", unknown>>(
+    `SELECT MIN(day) AS since, SUM(copies) FILTER (WHERE gap = ? AND platform = 'darwin') AS mac,
+       SUM(copies) FILTER (WHERE gap = ? AND platform = 'win32') AS windows, SUM(copies) FILTER (WHERE gap = ? AND platform = 'linux') AS linux
+     FROM install_counts`,
+    NEW_COPY,
+    NEW_COPY,
+    NEW_COPY,
+  );
+  const [mac, windows, linux] = [Number(r?.mac ?? 0), Number(r?.windows ?? 0), Number(r?.linux ?? 0)];
+  return { mac, windows, linux, total: mac + windows + linux, since: r?.since === null || r?.since === undefined ? null : dayText(Number(r.since)) };
 }
 
 export async function installsReport(range: InstallRange, now = Date.now()): Promise<Omit<InstallsReport, "latest" | "downloads" | "ngtr">> {

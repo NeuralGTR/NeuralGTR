@@ -50,7 +50,9 @@ The first page answers **how many people use the app**, with or without an accou
   every 30 seconds while the page is open);
 - the number of people who opened the app in that range, the change from the range before, and how many of them were
   **without an account** and **signed in**, also as a chart over time ([how people are counted](analytics.md#people));
-- **Desktop app downloads, all time:** every release's installers together and by system, whatever the range;
+- **People who installed the desktop app, all time:** copies opened for the first time, each once, by system, whatever the
+  range ([how they are counted](analytics.md#app-installs), so for as long as totals are kept), with GitHub's own count of
+  the files under it, bots and updates included;
 - **What people did** (visited the website, opened the app, started a chat, ...), **Where they came from** and
   **Countries**;
 - **Accounts:** how many there are, how many are new, and how many were active;
@@ -211,7 +213,7 @@ database, and nothing is kept.
 | Route | Methods | Needs | What |
 | --- | --- | --- | --- |
 | `/api/admin/stats` | GET | overview.view | accounts, and their requests to the models |
-| `/api/admin/people` | GET | analytics.view | how many people use the app, guests and signed in (`range, tz`), and the desktop app's downloads of all time |
+| `/api/admin/people` | GET | analytics.view | how many people use the app, guests and signed in (`range, tz`), and the desktop app's installs and downloads of all time |
 | `/api/admin/installs` | GET | analytics.view | copies of the desktop app in use and their versions, signed-in devices, downloads (`range`: `today`, `7d`, `30d`) |
 | `/api/admin/analytics` | GET | analytics.view | the [analytics](analytics.md#the-console) report (`range, tz, f.<dimension>`) |
 | `/api/admin/users` | GET, POST | users.view; POST users.manage (+ staff.manage with `staffRole`) | list (`q, role, status, sort, page`; `role` takes `admin` for all staff or a staff role); create |

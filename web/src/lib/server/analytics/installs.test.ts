@@ -6,7 +6,7 @@ import { resetRateLimitsForTests } from "@/lib/server/accounts/http";
 import { createUser, startSession, userForSession } from "@/lib/server/accounts/store";
 import RELEASES_REPLY from "@/test/fixtures/github/releases.json";
 
-import { installsReport } from "./installs";
+import { everInstalled, installsReport } from "./installs";
 
 /** Contracts of counting installed copies (docs/product/analytics.md#app-installs), through the route the app calls. */
 
@@ -74,6 +74,17 @@ describe("POST /updates/desktop/<target>/count", () => {
     vi.stubGlobal("fetch", async () => new Response(null, { status: 500 }));
     expect((await send({ version: "0.2.0", gap: 1 })).status).toBe(503);
     expect(await rows()).toEqual([]);
+  });
+});
+
+describe("everInstalled", () => {
+  it("counts each copy once, at its first report, by system, and never its updates or later days", async () => {
+    expect(await everInstalled()).toEqual({ mac: 0, windows: 0, linux: 0, total: 0, since: null });
+    for (const target of ["darwin-arm64", "win32-x64", "win32-arm64", "linux-x64"]) await send({ version: "0.2.0", gap: -1 }, { target });
+    vi.setSystemTime(NOW + 3 * DAY);
+    await send({ version: "0.2.0", gap: 3 }, { target: "win32-x64" });
+    await send({ version: "0.2.0", gap: 3, from: "0.1.0" }, { target: "linux-x64" });
+    expect(await everInstalled()).toEqual({ mac: 1, windows: 2, linux: 1, total: 4, since: "2026-06-20" });
   });
 });
 

@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Notice } from "@/components/account/ui";
 import { useAdminData } from "@/hooks/use-admin-data";
 import type { AdminStats } from "@/lib/accounts/types";
-import type { allDownloads } from "@/lib/analytics/installs";
+import type { EverInstalled, SystemTotals } from "@/lib/analytics/installs";
 import type { PeopleReport, RangeId } from "@/lib/analytics/report";
 
 import { ConsoleLink, useConsole } from "../console-context";
@@ -15,6 +15,7 @@ import { ColumnChart, Dot } from "./column-chart";
 import { ModelUse } from "./model-use";
 
 const RANGES = ["today", "7d", "30d", "12m"] as const satisfies readonly RangeId[];
+const SYSTEMS = ["total", "mac", "windows", "linux"] as const;
 const REFRESH_MS = 30_000;
 
 /**
@@ -75,7 +76,7 @@ function People() {
   const { can } = useConsole();
   const [range, setRange] = useState<(typeof RANGES)[number]>("7d");
   const tz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", []);
-  const { data, error, reload } = useAdminData<{ enabled: boolean; report: PeopleReport; downloads: ReturnType<typeof allDownloads> | null }>(`/api/admin/people?${new URLSearchParams({ range, tz })}`);
+  const { data, error, reload } = useAdminData<{ enabled: boolean; report: PeopleReport; installs: EverInstalled; downloads: SystemTotals | null }>(`/api/admin/people?${new URLSearchParams({ range, tz })}`);
   // The page stays current while it's open.
   useEffect(() => {
     const id = setInterval(() => void reload(), REFRESH_MS);
@@ -146,19 +147,18 @@ function People() {
             </p>
           </section>
           <Block
-            title={t("downloads")}
-            hint={t("downloadsHint")}
+            title={t("installs")}
+            hint={t("installsHint", { since: data.installs.since ? format.dateTime(new Date(`${data.installs.since}T00:00:00Z`), { timeZone: "UTC", dateStyle: "medium" }) : "none" })}
             action={
               <ConsoleLink to={{ section: "installs" }} className="text-sm text-muted underline-offset-4 hover:text-foreground hover:underline">
-                {t("downloadsByVersion")}
+                {t("installsMore")}
               </ConsoleLink>
             }
           >
-            {data.downloads ? (
-              <Figures items={(["total", "mac", "windows", "linux"] as const).map((id) => ({ label: t("downloadsOf", { id }), value: format.number(data.downloads![id]) }))} />
-            ) : (
-              <p className="text-sm text-muted">{t("downloadsFailed")}</p>
-            )}
+            <Figures items={SYSTEMS.map((id) => ({ label: t("installsOf", { id }), value: format.number(data.installs[id]) }))} />
+            <p className="mt-6 max-w-2xl text-sm leading-6 text-muted">
+              {data.downloads ? t("downloads", { total: data.downloads.total, mac: data.downloads.mac, windows: data.downloads.windows, linux: data.downloads.linux }) : t("downloadsFailed")}
+            </p>
           </Block>
           <div className="grid gap-x-12 md:grid-cols-3">
             <Top

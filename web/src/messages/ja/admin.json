@@ -151,11 +151,12 @@
     "activeWeek": "7 日以内にアクティブ",
     "activeMonth": "30 日以内にアクティブ",
     "seeInstalls": "アプリのインストールを見る",
-    "downloads": "デスクトップアプリのダウンロード、全期間",
-    "downloadsHint": "最初のバージョンからの合計で、GitHub が数えたものです。ボット、2 回ダウンロードした人、Windows と Linux でアプリ自身がダウンロードするアップデートも含みます。",
-    "downloadsByVersion": "バージョン別",
-    "downloadsOf": "{id, select, total {合計} mac {Mac} windows {Windows} other {Linux}}",
-    "downloadsFailed": "GitHub に接続できませんでした。数分後にもう一度お試しください。"
+    "downloads": "ファイルは GitHub から {total, number} 回ダウンロードされました（Mac {mac, number}、Windows {windows, number}、Linux {linux, number}）。ボット、2 回目のダウンロード、アップデートを含みます。",
+    "downloadsFailed": "GitHub に接続できませんでした。数分後にもう一度お試しください。",
+    "installs": "デスクトップアプリをインストールした人、全期間",
+    "installsHint": "{since, select, none {まだ誰も開いていません。} other {{since} から、各コピーを最初に開いたときに 1 回だけ数えます。}}ボット、2 回目のダウンロード、アップデートは含みません。2 台のコンピューターを使う人は 2 回数えられ、オフラインのコピー、0.2.0 より古いコピー、使用統計をオフにしたコピーは数えません。",
+    "installsMore": "アプリのインストールを見る",
+    "installsOf": "{id, select, total {合計} mac {Mac} windows {Windows} other {Linux}}"
   },
   "reports": {
     "peopleReportSharedChats": "共有チャットやメッセージの報告がここに届きます。表示されるのは報告された内容（とその直前のチャットの一部）だけで、チャットの残りは見えません。自動フィルターはありません：判断はすべてあなたが行います。",

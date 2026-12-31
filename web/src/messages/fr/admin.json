@@ -151,11 +151,12 @@
     "activeWeek": "actifs en 7 jours",
     "activeMonth": "actifs en 30 jours",
     "seeInstalls": "Voir Installations de l’application",
-    "downloads": "Téléchargements de l’application de bureau, depuis le début",
-    "downloadsHint": "Toutes les versions depuis la première, comptées par GitHub. Cela inclut les robots, les personnes qui téléchargent deux fois et les mises à jour que l’application télécharge elle-même sous Windows et Linux.",
-    "downloadsByVersion": "Par version",
-    "downloadsOf": "{id, select, total {au total} mac {Mac} windows {Windows} other {Linux}}",
-    "downloadsFailed": "Impossible de joindre GitHub. Réessayez dans quelques minutes."
+    "downloads": "Les fichiers ont été téléchargés {total, number} fois depuis GitHub (Mac {mac, number}, Windows {windows, number}, Linux {linux, number}), avec les robots, les téléchargements répétés et les mises à jour.",
+    "downloadsFailed": "Impossible de joindre GitHub. Réessayez dans quelques minutes.",
+    "installs": "Personnes ayant installé l’application de bureau, depuis le début",
+    "installsHint": "{since, select, none {Personne ne l’a encore ouverte.} other {Chaque copie compte une fois, à sa première ouverture, depuis le {since}.}} Les robots, les téléchargements répétés et les mises à jour n’y sont pas. Une personne avec deux ordinateurs compte deux fois, et les copies hors ligne, antérieures à la 0.2.0 ou dont les statistiques d’utilisation sont désactivées ne sont pas comptées.",
+    "installsMore": "Voir Installations de l’application",
+    "installsOf": "{id, select, total {au total} mac {Mac} windows {Windows} other {Linux}}"
   },
   "reports": {
     "peopleReportSharedChats": "Les gens signalent ici des conversations et des messages partagés. Vous ne voyez que ce qui a été signalé (avec un peu de la conversation qui précède), pas le reste de la conversation. Il n’y a aucun filtre automatique : chaque décision vous revient.",

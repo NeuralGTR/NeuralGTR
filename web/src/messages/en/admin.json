@@ -151,11 +151,12 @@
     "activeWeek": "active in 7 days",
     "activeMonth": "active in 30 days",
     "seeInstalls": "See App installs",
-    "downloads": "Desktop app downloads, all time",
-    "downloadsHint": "Every version since the first, counted by GitHub. Bots and people downloading twice are in it, and so are the updates that the app itself downloads on Windows and Linux.",
-    "downloadsByVersion": "By version",
-    "downloadsOf": "{id, select, total {in all} mac {Mac} windows {Windows} other {Linux}}",
-    "downloadsFailed": "GitHub couldn't be reached. Try again in a few minutes."
+    "downloads": "The files were downloaded {total, number} times from GitHub (Mac {mac, number}, Windows {windows, number}, Linux {linux, number}), with bots, second downloads and updates.",
+    "downloadsFailed": "GitHub couldn't be reached. Try again in a few minutes.",
+    "installs": "People who installed the desktop app, all time",
+    "installsHint": "{since, select, none {Nobody has opened it yet.} other {Each copy counts once, the first time it is opened, since {since}.}} Bots, second downloads and updates aren't in it. Someone with two computers counts twice, and copies that are offline, older than 0.2.0 or have usage statistics off aren't counted.",
+    "installsMore": "See App installs",
+    "installsOf": "{id, select, total {in all} mac {Mac} windows {Windows} other {Linux}}"
   },
   "reports": {
     "peopleReportSharedChats": "People report shared chats and messages here. You see only what was reported (with a little of the chat before it), not the rest of the chat. There are no automatic filters: every decision is yours.",

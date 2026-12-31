@@ -151,11 +151,12 @@
     "activeWeek": "ativas em 7 dias",
     "activeMonth": "ativas em 30 dias",
     "seeInstalls": "Ver instalações do app",
-    "downloads": "Downloads do app para computador, desde sempre",
-    "downloadsHint": "Todas as versões desde a primeira, contadas pelo GitHub. Inclui bots, pessoas baixando duas vezes e as atualizações que o próprio app baixa no Windows e no Linux.",
-    "downloadsByVersion": "Por versão",
-    "downloadsOf": "{id, select, total {no total} mac {Mac} windows {Windows} other {Linux}}",
-    "downloadsFailed": "Não foi possível acessar o GitHub. Tente de novo em alguns minutos."
+    "downloads": "Os arquivos foram baixados {total, number} vezes do GitHub (Mac {mac, number}, Windows {windows, number}, Linux {linux, number}), com bots, downloads repetidos e atualizações.",
+    "downloadsFailed": "Não foi possível acessar o GitHub. Tente de novo em alguns minutos.",
+    "installs": "Pessoas que instalaram o app para computador, desde sempre",
+    "installsHint": "{since, select, none {Ninguém o abriu ainda.} other {Cada cópia conta uma vez, na primeira vez que é aberta, desde {since}.}} Não inclui bots, downloads repetidos nem atualizações. Quem tem dois computadores conta duas vezes, e cópias offline, anteriores à 0.2.0 ou com as estatísticas de uso desativadas não são contadas.",
+    "installsMore": "Ver instalações do app",
+    "installsOf": "{id, select, total {no total} mac {Mac} windows {Windows} other {Linux}}"
   },
   "reports": {
     "peopleReportSharedChats": "As pessoas denunciam chats e mensagens compartilhados aqui. Você vê só o que foi denunciado (com um pouco do chat antes), não o resto do chat. Não há filtros automáticos: toda decisão é sua.",

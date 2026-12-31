@@ -151,11 +151,12 @@
     "activeWeek": "aktiv in 7 Tagen",
     "activeMonth": "aktiv in 30 Tagen",
     "seeInstalls": "App-Installationen ansehen",
-    "downloads": "Downloads der Desktop-App, insgesamt",
-    "downloadsHint": "Alle Versionen seit der ersten, gezählt von GitHub. Darin sind auch Bots, Personen, die zweimal herunterladen, und die Updates, die die App unter Windows und Linux selbst herunterlädt.",
-    "downloadsByVersion": "Nach Version",
-    "downloadsOf": "{id, select, total {insgesamt} mac {Mac} windows {Windows} other {Linux}}",
-    "downloadsFailed": "GitHub war nicht erreichbar. Versuch es in ein paar Minuten noch mal."
+    "downloads": "Die Dateien wurden {total, number}-mal von GitHub heruntergeladen (Mac {mac, number}, Windows {windows, number}, Linux {linux, number}), mit Bots, wiederholten Downloads und Updates.",
+    "downloadsFailed": "GitHub war nicht erreichbar. Versuch es in ein paar Minuten noch mal.",
+    "installs": "Personen, die die Desktop-App installiert haben, insgesamt",
+    "installsHint": "{since, select, none {Noch niemand hat sie geöffnet.} other {Jede Kopie zählt einmal, beim ersten Öffnen, seit {since}.}} Bots, wiederholte Downloads und Updates sind nicht dabei. Wer zwei Computer hat, zählt zweimal, und Kopien, die offline, älter als 0.2.0 oder ohne Nutzungsstatistiken sind, werden nicht gezählt.",
+    "installsMore": "App-Installationen ansehen",
+    "installsOf": "{id, select, total {insgesamt} mac {Mac} windows {Windows} other {Linux}}"
   },
   "reports": {
     "peopleReportSharedChats": "Hier melden Personen geteilte Chats und Nachrichten. Du siehst nur, was gemeldet wurde (mit ein wenig vom Chat davor), nicht den Rest des Chats. Es gibt keine automatischen Filter: Jede Entscheidung liegt bei dir.",
