@@ -196,7 +196,9 @@ wrap_task! {
 
 /// The app removes its folder too, unless it was killed. Only one that was made for this.
 fn leave(folder: &Path) {
-    leave_within(folder, 20);
+    // On Windows Chromium still has some files open in this very program, which go only after it. The app does that, at once or at its
+    // next start.
+    leave_within(folder, if cfg!(windows) { 3 } else { 20 });
 }
 fn leave_within(folder: &Path, tries: u32) {
     if !folder.file_name().is_some_and(|n| n.to_string_lossy().starts_with("ngtr-browser-")) {
@@ -212,18 +214,6 @@ fn leave_within(folder: &Path, tries: u32) {
         remove_all_but_open(folder);
         std::thread::sleep(Duration::from_millis(100));
     }
-    fn left(at: &Path, all: &mut Vec<String>) {
-        for one in std::fs::read_dir(at).into_iter().flatten().flatten() {
-            if one.path().is_dir() {
-                left(&one.path(), all)
-            } else {
-                all.push(one.file_name().to_string_lossy().into())
-            }
-        }
-    }
-    let mut all = Vec::new();
-    left(folder, &mut all);
-    eprintln!("LEFT {all:?}");
 }
 
 /// `remove_dir_all` ends at the first file that it can't remove, and leaves the others too.
@@ -268,8 +258,13 @@ fn quit(proxy: &Proxy, folder: &Path) {
             "It didn't end in time and still waited for {}.",
             ENDS_WITH.lock().unwrap_or_else(|e| e.into_inner())
         );
-        // This process has some of it open itself, and the app doesn't wait for long (`GRACE` in `crates/ngtr-engine`).
-        leave_within(&folder, 5);
+        // The disk may be what it waits for, and the app doesn't wait for long (`GRACE` in `crates/ngtr-engine`).
+        let (done, cleared) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            leave_within(&folder, 5);
+            let _ = done.send(());
+        });
+        let _ = cleared.recv_timeout(Duration::from_millis(500));
         end_now();
     });
 }
@@ -497,19 +492,16 @@ pub fn run(sandbox: *mut u8) -> u8 {
         quit(&proxy, &its);
     });
     run_message_loop();
-    let from = std::time::Instant::now();
     ends_with("Chromium");
     hold::over();
     // What was stored in the last second.
     extensions::tell();
     shutdown();
     engine::leave_none();
-    eprintln!("SHUTDOWN {} ms", from.elapsed().as_millis());
     ends_with("the app to read");
     OUT.end();
     let _ = writer.join();
     ends_with("its folder");
     leave(&folder);
-    eprintln!("ALL {} ms", from.elapsed().as_millis());
     0
 }

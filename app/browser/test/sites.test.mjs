@@ -411,8 +411,7 @@ test("an engine that ends right after a site was left has what it stored", async
     await wait(pause);
     const from = Date.now();
     await end(one);
-    // On Windows half of all ends take 2.8 to 3 seconds, with nothing to keep. After five the engine would end with an error.
-    assert.ok(Date.now() - from < (process.platform === "win32" ? 4000 : 3000), `${Date.now() - from} ms`);
+    assert.ok(Date.now() - from < 3000, `${Date.now() - from} ms`);
     assert.match(JSON.stringify(sites.get(A)), /n3w-local.*n3w-work/, `after ${pause} ms`);
   }
   // A page that answers nobody doesn't keep it any longer.
@@ -421,8 +420,8 @@ test("an engine that ends right after a site was left has what it stored", async
   await wait(500);
   const from = Date.now();
   await end(one);
-  // On Linux Chromium itself gives a process that doesn't answer two seconds more before it kills it.
-  assert.ok(Date.now() - from < (process.platform === "darwin" ? 3000 : 4000), `${Date.now() - from} ms`);
+  // On Linux Chromium itself gives a process that doesn't answer two seconds more before it kills it. After five the engine would end with an error.
+  assert.ok(Date.now() - from < (process.platform === "linux" ? 4000 : 3000), `${Date.now() - from} ms`);
 });
 
 test("a site that is read after it was left is asked for nothing: neither its server nor its worker", async () => {
