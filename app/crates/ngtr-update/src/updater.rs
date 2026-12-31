@@ -12,6 +12,7 @@ use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use ngtr_package::Install;
 use semver::Version;
+use tokio::runtime::Handle;
 use tokio::sync::watch;
 use ureq::Agent;
 use ureq::tls::{RootCerts, TlsConfig};
@@ -261,7 +262,7 @@ fn group(data: &Path) -> u64 {
 pub struct Updates {
     state: watch::Sender<State>,
     ready: Arc<Mutex<Option<Ready>>>,
-    updater: Option<Arc<Updater>>,
+    updater: Option<(Arc<Updater>, Handle)>,
 }
 
 impl Updates {
@@ -275,7 +276,7 @@ impl Updates {
         let updates = Self {
             state: watch::Sender::new(first),
             ready: Arc::default(),
-            updater: updater.map(Arc::new),
+            updater: updater.map(|u| (Arc::new(u), Handle::current())),
         };
         if updates.updater.is_some() {
             let own = updates.clone();
@@ -295,9 +296,9 @@ impl Updates {
         self.state.subscribe()
     }
 
-    /// Starts a check, unless one runs or an update is ready.
+    /// Starts a check, unless one runs or an update is ready. From any thread: the window's is in no runtime.
     pub fn check(&self, by: By) {
-        let Some(updater) = self.updater.clone() else { return };
+        let Some((updater, runtime)) = self.updater.clone() else { return };
         let mut starts = false;
         self.state.send_if_modified(|s| {
             starts = s.can_check();
@@ -308,7 +309,7 @@ impl Updates {
         });
         if starts {
             let own = self.clone();
-            tokio::task::spawn_blocking(move || own.run(&updater, by).unwrap_or_else(|e| own.tell(Event::Failed(e.to_string()))));
+            runtime.spawn_blocking(move || own.run(&updater, by).unwrap_or_else(|e| own.tell(Event::Failed(e.to_string()))));
         }
     }
 

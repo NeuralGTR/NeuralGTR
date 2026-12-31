@@ -338,6 +338,8 @@ has the web app's colour (`style::sidebar`) and lets no desktop through. Its wor
 When no window can be opened, as without a graphics driver, a dialog says so with the reason and what to do, in the app's language, and
 the reason is in `main.log` (`no_window.rs`). The dialog is one the system has by itself (`ngtr-system`'s `tell.rs`): `osascript` on macOS, a
 message box through PowerShell on Windows, and `zenity` or `kdialog` on Linux, or else a notification. `--try-no-window` shows it.
+When the app itself fails, `main.log` has the place in the code, which the system's crash report doesn't say. It never has the words of the
+failure, as they may be from a chat.
 
 From a checkout it is told where Node and the host are, both by their full path ([a package](#packages) brings its own). Build the host first
 (`cd desktop && npm run web && npm run build`):
@@ -1813,7 +1815,7 @@ The app doesn't show or copy these addresses anywhere yet.
 ## Updates
 
 `ngtr-update` looks 10 seconds after the start and every four hours, downloads a newer version, and puts it in place when the app
-closes. Restart Now in its dialog closes the app for it and opens it again. `--update` does all of it without the window.
+closes. Restart Now in its dialog closes the app for it and opens it again. **Check now** in Settings → About and **Check for Updates…** in the menu look at once. `--update` does all of it without the window.
 
 **A build updates itself only when it was given both** `NGTR_UPDATE_FEED` (an `https` address) and `NGTR_UPDATE_KEYS` (Ed25519 public keys,
 separated by commas). Neither can be changed later by a setting, a file or the environment. Releases are given both; a build from source has neither and doesn't update itself.

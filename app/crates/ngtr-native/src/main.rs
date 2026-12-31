@@ -146,6 +146,7 @@ fn run(cli: Cli, link: &str) -> Ended {
     if cli.update {
         return update(updater, first);
     }
+    no_window::note_failures(data.join("logs"));
     let install = parts.package.as_ref().map(|p| p.install.clone());
     let (update, again, shown) = window(&cli, link, parts, data, updater, first, runtime);
     // The copy it was moved to looks for updates itself, and one that starts again finds this one the next time.

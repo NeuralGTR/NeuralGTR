@@ -1,7 +1,8 @@
 //! The app has no window to say that it has none, as without a graphics driver: a dialog of the system's says so, and the log.
+//! The log also has where the app failed.
 
 use std::io::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use ngtr_app::words::{Words, log_time};
@@ -13,18 +14,30 @@ fn say(words: &Words, why: &str) -> [String; 3] {
 }
 
 pub fn tell(words: &Words, logs: &Path, why: &str) {
-    log(logs, why);
+    log(logs, &format!("The window couldn't be opened: {why}"));
     let [title, detail, button] = say(words, why);
     if !ngtr_system::tell(&title, &detail, &button) {
         eprintln!("{title}\n\n{detail}");
     }
 }
 
-/// A line in the host's log, as the host writes them (`desktop/src/log-file.ts`). The host has ended by now.
+/// Writes down where the app failed, which the system's crash report doesn't say. Never the words of the failure: they may be
+/// from a chat.
+pub fn note_failures(logs: PathBuf) {
+    let before = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |failure| {
+        if let Some(at) = failure.location() {
+            log(&logs, &format!("The app failed at {at}"));
+        }
+        before(failure);
+    }));
+}
+
+/// A line in the host's log, as the host writes them (`desktop/src/log-file.ts`).
 fn log(logs: &Path, why: &str) {
     let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
     let time = log_time(i64::try_from(now).unwrap_or_default());
-    let line = format!("{time} error The window couldn't be opened: {}\n", why.replace('\n', "\n    "));
+    let line = format!("{time} error {}\n", why.replace('\n', "\n    "));
     let mut open = std::fs::OpenOptions::new();
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut open, 0o600);
@@ -61,10 +74,21 @@ mod tests {
         let text = std::fs::read_to_string(logs.join("main.log")).unwrap();
         let lines: Vec<_> = text.lines().collect();
         assert_eq!((lines.len(), lines[1]), (3, "    two"), "{text}");
+        assert!(lines[0].starts_with("20") && lines[0].ends_with("Z error one"), "{text}");
+        assert!(lines[2].ends_with(" three"), "{text}");
+    }
+
+    #[test]
+    fn the_log_has_where_the_app_failed_and_none_of_its_words() {
+        let folder = tempfile::tempdir().unwrap();
+        note_failures(folder.path().to_owned());
+        let failed = std::thread::spawn(|| panic!("words of a chat")).join();
+        assert!(failed.is_err());
+        let text = std::fs::read_to_string(folder.path().join("main.log")).unwrap();
         assert!(
-            lines[0].starts_with("20") && lines[0].contains("Z error The window couldn't be opened: one"),
+            text.contains("error The app failed at ") && text.contains("no_window.rs:"),
             "{text}"
         );
-        assert!(lines[2].ends_with(": three"), "{text}");
+        assert!(!text.contains("words of a chat"), "{text}");
     }
 }

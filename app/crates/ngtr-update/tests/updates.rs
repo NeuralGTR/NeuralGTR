@@ -12,7 +12,7 @@ use aws_lc_rs::signature::{Ed25519KeyPair, KeyPair};
 use base64::Engine;
 use base64::prelude::BASE64_STANDARD;
 use ngtr_package::Install;
-use ngtr_update::{By, Config, Error, Found, Updater};
+use ngtr_update::{By, Config, Error, Found, State, Updater, Updates};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
@@ -254,6 +254,29 @@ fn a_download_that_isnt_what_was_signed_is_deleted() {
         assert!(matches!(u.download(&release), Err(Error::Changed)), "{why}");
         assert_eq!(fs::read_dir(s.data.path().join("updates")).unwrap().count(), 0, "{why}");
     }
+}
+
+/// "Check now" is pressed on the window's thread, which is in no runtime.
+#[test]
+fn a_check_from_the_windows_thread_downloads_what_is_new() {
+    let s = Setup::new();
+    s.publish(&s.release("1.1.0", b"the new app"));
+    s.server.give("/file", "the new app");
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    let updater = s.updater(&somewhere(s.data.path()));
+    let updates = runtime.block_on(async { Updates::start(Some(updater)) });
+    let mut states = updates.watch();
+    updates.check(By::User);
+    let ready = async {
+        states
+            .wait_for(|s| matches!(s, State::Ready { .. } | State::Failed { .. }))
+            .await
+            .unwrap()
+            .clone()
+    };
+    let ready = runtime.block_on(async { tokio::time::timeout(std::time::Duration::from_secs(20), ready).await });
+    assert!(matches!(ready.unwrap(), State::Ready { version } if version == "1.1.0"));
+    assert!(updates.take_ready().is_some());
 }
 
 #[test]
